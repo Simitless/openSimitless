@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import { signOut, useSession } from "./auth-client";
+import AuthForm from "./AuthForm";
 
 function useRealtimeInvalidation() {
   const queryClient = useQueryClient();
@@ -25,6 +27,17 @@ function useRealtimeInvalidation() {
 }
 
 export default function App() {
+  const session = useSession();
+  if (session.isPending) {
+    return <div className="p-8 text-gray-400">Loading…</div>;
+  }
+  if (!session.data) {
+    return <AuthForm />;
+  }
+  return <Home userName={session.data.user.name || session.data.user.email} />;
+}
+
+function Home({ userName }: { userName: string }) {
   const queryClient = useQueryClient();
   const events = useRealtimeInvalidation();
 
@@ -45,6 +58,18 @@ export default function App() {
     <div className="mx-auto max-w-2xl p-8 font-sans">
       <header className="mb-8 flex items-baseline justify-between">
         <h1 className="text-2xl font-bold">Simitless</h1>
+        <div className="flex items-baseline gap-3 text-sm">
+          <span className="text-gray-500">{userName}</span>
+          <button
+            className="text-blue-600 hover:underline"
+            type="button"
+            onClick={() => {
+              void signOut().then(() => queryClient.clear());
+            }}
+          >
+            Sign out
+          </button>
+        </div>
         <span
           className={`rounded-full px-3 py-1 text-sm ${
             health.data?.ok ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"

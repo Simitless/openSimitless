@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { createEntrySchema, dataSchema, updateEntrySchema } from "@simitless/core";
-import { currentUserId } from "../auth";
+import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
 import { registry } from "../plugins";
@@ -21,6 +21,9 @@ async function fieldsOfType(
 }
 
 export default async function entryRoutes(app: FastifyInstance) {
+  app.addHook("preHandler", requireUser);
+  app.addHook("preHandler", requireWorkspaceMember);
+
   app.get("/workspaces/:workspaceId/applications/:appId/entries", async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
     const query = request.query as { typeId?: string; q?: string; limit?: string };

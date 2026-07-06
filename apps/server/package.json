@@ -7,23 +7,26 @@
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
     "db:migrate": "tsx src/db/migrate.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@fastify/cors": "^11.0.1",
     "@fastify/websocket": "^11.0.2",
+    "better-auth": "^1.2.0",
     "@simitless/core": "workspace:*",
     "@simitless/field-number": "workspace:*",
     "@simitless/field-text": "workspace:*",
     "@simitless/plugin-sdk": "workspace:*",
-    "drizzle-orm": "^0.44.2",
+    "drizzle-orm": "^0.45.2",
     "fastify": "^5.3.2",
     "postgres": "^3.4.5",
     "tsx": "^4.19.4",
-    "zod": "^3.25.28"
+    "zod": "^4.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.0"
   }
 }

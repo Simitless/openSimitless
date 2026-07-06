@@ -9,6 +9,7 @@ try {
 }
 
 const envSchema = z.object({
+  NODE_ENV: z.string().default("development"),
   PORT: z.coerce.number().default(3001),
   CORS_ORIGIN: z.string().default("http://localhost:5173"),
   CONTROL_DATABASE_URL: z
@@ -17,6 +18,12 @@ const envSchema = z.object({
   DATA_DATABASE_URL: z
     .string()
     .default("postgres://simitless:simitless@localhost:5432/simitless_data"),
+  BETTER_AUTH_URL: z.string().default("http://localhost:3001"),
+  BETTER_AUTH_SECRET: z.string().default("dev-only-secret-change-me"),
 });
 
 export const env = envSchema.parse(process.env);
+
+if (env.NODE_ENV === "production" && env.BETTER_AUTH_SECRET === "dev-only-secret-change-me") {
+  throw new Error("BETTER_AUTH_SECRET must be set in production");
+}

@@ -1,12 +1,16 @@
 import type { FastifyInstance } from "fastify";
 import { desc, eq } from "drizzle-orm";
 import { createApplicationSchema, dataSchema } from "@simitless/core";
+import { requireUser, requireWorkspaceMember } from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
 import { bus } from "../realtime";
 
 const { applications } = dataSchema;
 
 export default async function applicationRoutes(app: FastifyInstance) {
+  app.addHook("preHandler", requireUser);
+  app.addHook("preHandler", requireWorkspaceMember);
+
   app.get("/workspaces/:workspaceId/applications", async (request) => {
     const { workspaceId } = request.params as { workspaceId: string };
     const { db } = await dataDbForWorkspace(workspaceId);

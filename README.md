@@ -44,8 +44,9 @@ pnpm db:up        # start Postgres (docker-compose.dev.yml)
 pnpm dev          # server on :3001 (migrates on boot), web on :5173
 ```
 
-The server seeds a dev user at boot; real auth (Better Auth, with migration
-of legacy Meteor password hashes) is the next milestone.
+Auth is Better Auth (email/password + cookie sessions) mounted at
+`/api/auth/*`; create an account from the web app's sign-up form. All
+workspace routes require a session and workspace membership.
 
 ## Production
 

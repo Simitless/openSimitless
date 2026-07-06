@@ -1,5 +1,4 @@
 import { buildApp } from "./app";
-import { ensureDevUser } from "./auth";
 import { env } from "./config";
 import { controlSql } from "./db/control";
 import { migrateAll } from "./db/migrate";
@@ -7,7 +6,6 @@ import { closeDataConnections } from "./db/routing";
 
 async function main() {
   await migrateAll();
-  await ensureDevUser();
 
   const app = await buildApp();
   await app.listen({ port: env.PORT, host: "0.0.0.0" });
