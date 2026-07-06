@@ -5,6 +5,14 @@
  */
 import { ClientPluginRegistry } from "@simitless/plugin-sdk/client";
 import fieldBoolean from "@simitless/field-boolean/client";
+import fieldGeo from "@simitless/field-geo/client";
+import fieldIdentifier from "@simitless/field-identifier/client";
+import fieldOrder from "@simitless/field-order/client";
+import fieldPostal from "@simitless/field-postal/client";
+import fieldRichtext from "@simitless/field-richtext/client";
+import fieldSlider from "@simitless/field-slider/client";
+import fieldTimezone from "@simitless/field-timezone/client";
+import fieldVotes from "@simitless/field-votes/client";
 import fieldColor from "@simitless/field-color/client";
 import fieldDatetime from "@simitless/field-datetime/client";
 import fieldDuration from "@simitless/field-duration/client";
@@ -34,6 +42,14 @@ for (const plugin of [
   fieldRating,
   fieldMoney,
   fieldColor,
+  fieldGeo,
+  fieldIdentifier,
+  fieldOrder,
+  fieldPostal,
+  fieldRichtext,
+  fieldSlider,
+  fieldTimezone,
+  fieldVotes,
 ]) {
   clientRegistry.register(plugin);
 }

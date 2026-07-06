@@ -57,6 +57,16 @@ export interface FieldTypePlugin {
   validate(value: FieldValue, config: FieldConfig): ValidationResult;
   /** Convert a raw imported value (CSV cell, API payload) into the stored representation. */
   deserialize?(raw: unknown, config: FieldConfig): FieldValue;
+  /**
+   * Rewrite a value before validation and storage on every write — e.g.
+   * sanitize HTML, trim, clamp. Must be idempotent.
+   */
+  normalize?(value: FieldValue, config: FieldConfig): FieldValue;
+  /**
+   * Produce a value for entries created without one (auto-generated
+   * identifiers, sequence codes). Only called on create, never on update.
+   */
+  generateDefault?(config: FieldConfig): FieldValue;
   /** Plain-text form of a value, used for exports and full-text search. */
   toText?(value: FieldValue, config: FieldConfig): string;
   /** Filter operators this field type supports. */

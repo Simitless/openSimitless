@@ -8,26 +8,37 @@ const validate = (kind: string, value: unknown, config: Record<string, unknown> 
 };
 
 describe("field-type registry", () => {
-  it("registers all 17 built-in kinds", () => {
+  it("registers all 28 built-in kinds", () => {
     expect(registry.listFieldTypes().map((f) => f.kind).sort()).toEqual(
       [
         "checkbox",
+        "checkicon",
         "color",
+        "cumulvote",
         "date",
         "datetime",
         "dropdownselect",
         "duration",
         "email",
+        "identicode",
+        "identitext",
+        "latlng",
         "money",
         "number",
+        "order",
+        "postal",
         "rating",
+        "richtext",
+        "slider",
         "tags",
         "text",
         "textblock",
         "time",
+        "timezone",
         "toggle",
         "url",
         "valueselect",
+        "voting",
       ].sort(),
     );
   });
@@ -58,8 +69,38 @@ describe("validators", () => {
     ["money", "12", {}, false],
     ["color", "#a1b2c3", {}, true],
     ["color", "red", {}, false],
+    ["slider", 50, { min: 0, max: 100 }, true],
+    ["slider", 150, { min: 0, max: 100 }, false],
+    ["postal", "75011", {}, true],
+    ["postal", "x", {}, false],
+    ["timezone", "Europe/Paris", {}, true],
+    ["timezone", "Mars/Olympus", {}, false],
+    ["voting", 1, {}, true],
+    ["voting", 2, {}, false],
+    ["cumulvote", -7, {}, true],
+    ["latlng", { lat: 48.85, lng: 2.35 }, {}, true],
+    ["latlng", { lat: 120, lng: 0 }, {}, false],
+    ["richtext", "<p>ok</p>", {}, true],
+    ["identicode", "INV-ABC123", {}, true],
+    ["identicode", "", {}, false],
   ])("%s(%j) valid=%j", (kind, value, config, expected) => {
     expect(validate(kind as string, value, config as Record<string, unknown>).ok).toBe(expected);
+  });
+
+  it("normalizes on write (sanitize, clamp)", () => {
+    const richtext = registry.getFieldType("richtext")!;
+    expect(richtext.normalize?.('<p>hi</p><script>alert(1)</script>', {})).toBe("<p>hi</p>");
+    const slider = registry.getFieldType("slider")!;
+    expect(slider.normalize?.(500, { min: 0, max: 100 })).toBe(100);
+    const postal = registry.getFieldType("postal")!;
+    expect(postal.normalize?.(" 75011 ", {})).toBe("75011");
+  });
+
+  it("generates defaults for identifiers", () => {
+    const identicode = registry.getFieldType("identicode")!;
+    const generated = identicode.generateDefault?.({ prefix: "INV-" });
+    expect(String(generated)).toMatch(/^INV-[A-Z0-9]+-[A-Z0-9]{4}$/);
+    expect(identicode.validate(generated, {}).ok).toBe(true);
   });
 
   it("deserializes imported values", () => {

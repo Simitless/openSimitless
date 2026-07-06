@@ -6,6 +6,14 @@
  */
 import { PluginRegistry } from "@simitless/plugin-sdk";
 import fieldBoolean from "@simitless/field-boolean";
+import fieldGeo from "@simitless/field-geo";
+import fieldIdentifier from "@simitless/field-identifier";
+import fieldOrder from "@simitless/field-order";
+import fieldPostal from "@simitless/field-postal";
+import fieldRichtext from "@simitless/field-richtext";
+import fieldSlider from "@simitless/field-slider";
+import fieldTimezone from "@simitless/field-timezone";
+import fieldVotes from "@simitless/field-votes";
 import fieldColor from "@simitless/field-color";
 import fieldDatetime from "@simitless/field-datetime";
 import fieldDuration from "@simitless/field-duration";
@@ -35,6 +43,14 @@ for (const plugin of [
   fieldRating,
   fieldMoney,
   fieldColor,
+  fieldGeo,
+  fieldIdentifier,
+  fieldOrder,
+  fieldPostal,
+  fieldRichtext,
+  fieldSlider,
+  fieldTimezone,
+  fieldVotes,
 ]) {
   registry.register(plugin);
 }
