@@ -1,0 +1,16 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web",
+      "runtimeExecutable": "wsl",
+      "runtimeArgs": [
+        "-e",
+        "bash",
+        "-c",
+        "cd /home/fafou/Simitless/Platform && pnpm --filter @simitless/web dev"
+      ],
+      "port": 5173
+    }
+  ]
+}

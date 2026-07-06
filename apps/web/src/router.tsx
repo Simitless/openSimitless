@@ -1,0 +1,83 @@
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Link,
+  Outlet,
+} from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import AuthForm from "./AuthForm";
+import { signOut, useSession } from "./auth-client";
+import AppPage from "./pages/AppPage";
+import WorkspacePage from "./pages/WorkspacePage";
+import WorkspacesPage from "./pages/WorkspacesPage";
+import { useRealtimeInvalidation } from "./useRealtime";
+
+function AuthedShell() {
+  const session = useSession();
+  const queryClient = useQueryClient();
+
+  if (session.isPending) {
+    return <div className="p-8 text-gray-400">Loading…</div>;
+  }
+  if (!session.data) {
+    return <AuthForm />;
+  }
+  return <Shell userName={session.data.user.name || session.data.user.email} onSignOut={() => {
+    void signOut().then(() => queryClient.clear());
+  }} />;
+}
+
+function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => void }) {
+  useRealtimeInvalidation();
+  return (
+    <div className="min-h-screen font-sans">
+      <header className="mb-6 border-b">
+        <div className="mx-auto flex max-w-5xl items-baseline justify-between px-6 py-4">
+          <Link to="/" className="text-xl font-bold">
+            Simitless
+          </Link>
+          <div className="flex items-baseline gap-3 text-sm">
+            <span className="text-gray-500">{userName}</span>
+            <button className="text-blue-600 hover:underline" type="button" onClick={onSignOut}>
+              Sign out
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="px-6 pb-16">
+        <Outlet />
+      </main>
+    </div>
+  );
+}
+
+const rootRoute = createRootRoute({ component: AuthedShell });
+
+const indexRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/",
+  component: WorkspacesPage,
+});
+
+const workspaceRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/w/$workspaceId",
+  component: WorkspacePage,
+});
+
+const appRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/w/$workspaceId/a/$appId",
+  component: AppPage,
+});
+
+const routeTree = rootRoute.addChildren([indexRoute, workspaceRoute, appRoute]);
+
+export const router = createRouter({ routeTree });
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router;
+  }
+}

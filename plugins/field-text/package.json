@@ -4,7 +4,8 @@
   "license": "MIT",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./client": "./src/client.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
@@ -12,7 +13,16 @@
   "dependencies": {
     "@simitless/plugin-sdk": "workspace:*"
   },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@types/react": "^19.1.0",
     "typescript": "^5.8.3"
   }
 }

@@ -10,7 +10,11 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@simitless/field-number": "workspace:*",
+    "@simitless/field-text": "workspace:*",
+    "@simitless/plugin-sdk": "workspace:*",
     "@tanstack/react-query": "^5.75.0",
+    "@tanstack/react-router": "^1.120.0",
     "better-auth": "^1.2.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
