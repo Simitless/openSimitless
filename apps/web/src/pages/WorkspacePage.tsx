@@ -1,0 +1,72 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useParams } from "@tanstack/react-router";
+import { useState } from "react";
+import { api, slugify } from "../api";
+
+export default function WorkspacePage() {
+  const { workspaceId } = useParams({ from: "/w/$workspaceId" });
+  const queryClient = useQueryClient();
+
+  const workspaces = useQuery({ queryKey: ["workspaces"], queryFn: api.workspaces });
+  const workspace = workspaces.data?.find((candidate) => candidate.id === workspaceId);
+
+  const applications = useQuery({
+    queryKey: ["applications", workspaceId],
+    queryFn: () => api.applications(workspaceId),
+  });
+
+  const [name, setName] = useState("");
+  const create = useMutation({
+    mutationFn: () => api.createApplication(workspaceId, { name: name.trim(), slug: slugify(name) }),
+    onSuccess: () => {
+      setName("");
+      void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] });
+    },
+  });
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <h2 className="mb-4 text-lg font-semibold">{workspace?.name ?? "Workspace"} — apps</h2>
+      <ul className="mb-4 divide-y rounded-lg border">
+        {(applications.data ?? []).map((application) => (
+          <li key={application.id}>
+            <Link
+              className="flex justify-between px-4 py-3 hover:bg-gray-50"
+              to="/w/$workspaceId/a/$appId"
+              params={{ workspaceId, appId: application.id }}
+            >
+              <span className="font-medium">{application.name}</span>
+              <span className="text-sm text-gray-400">/{application.slug}</span>
+            </Link>
+          </li>
+        ))}
+        {applications.data?.length === 0 && (
+          <li className="px-4 py-3 text-gray-400">No apps yet — create one below.</li>
+        )}
+      </ul>
+
+      <form
+        className="flex gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (name.trim()) create.mutate();
+        }}
+      >
+        <input
+          className="flex-1 rounded-lg border px-3 py-2"
+          placeholder="New app name"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <button
+          className="rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
+          disabled={create.isPending}
+          type="submit"
+        >
+          Create
+        </button>
+      </form>
+      {create.isError && <p className="mt-2 text-sm text-red-600">{create.error.message}</p>}
+    </div>
+  );
+}

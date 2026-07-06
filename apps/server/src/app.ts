@@ -5,7 +5,7 @@ import { fromNodeHeaders } from "better-auth/node";
 import { ZodError } from "zod";
 import { auth } from "./auth/auth";
 import { env } from "./config";
-import { bus } from "./realtime";
+import { bus, loadWorkspaceIds } from "./realtime";
 import applicationRoutes from "./routes/applications";
 import entryRoutes from "./routes/entries";
 import metaRoutes from "./routes/meta";
@@ -47,10 +47,20 @@ export async function buildApp(): Promise<FastifyInstance> {
     },
   });
 
-  // Realtime invalidation stream.
-  // TODO(auth): scope events to workspaces the socket's user is a member of.
-  app.get("/ws", { websocket: true }, (socket) => {
-    bus.add(socket);
+  // Realtime invalidation stream — authenticated at upgrade, events scoped
+  // to the user's workspace memberships.
+  app.get("/ws", { websocket: true }, async (socket, request) => {
+    const session = await auth.api.getSession({
+      headers: fromNodeHeaders(request.headers),
+    });
+    if (!session) {
+      socket.close(1008, "authentication required");
+      return;
+    }
+    bus.add(socket, {
+      userId: session.user.id,
+      workspaceIds: await loadWorkspaceIds(session.user.id),
+    });
   });
 
   await app.register(metaRoutes, { prefix: "/api" });
