@@ -1,0 +1,55 @@
+/**
+ * Data-plane schema: everything that lives in a workspace's (possibly
+ * dedicated) data database — applications, user-defined schemas ("types"),
+ * and the entries themselves.
+ *
+ * The authoritative DDL lives in apps/server/src/db/migrations/data/.
+ * Partitioning of `entries` and its generated `search` tsvector column are
+ * expressed there in raw SQL; these definitions are for query building.
+ */
+import { integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+
+export const applications = pgTable("applications", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  slug: text("slug").notNull(),
+  name: text("name").notNull(),
+  icon: jsonb("icon"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * A node in a user-defined schema tree (the "Types" system from
+ * simitless-pro). kind = "object" is a container; every other kind must be
+ * a field type registered in the plugin registry ("text", "number", …).
+ */
+export const types = pgTable("types", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  appId: uuid("app_id").notNull(),
+  parentId: uuid("parent_id"),
+  kind: text("kind").notNull(),
+  name: text("name").notNull(),
+  config: jsonb("config").notNull().default({}),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * One row per user data record. User field values live in `data`, keyed by
+ * field (type) id — short opaque keys so renaming a field never rewrites
+ * rows. The table is hash-partitioned by workspace_id (see SQL migration);
+ * a generated `search` tsvector column indexes all string values.
+ */
+export const entries = pgTable("entries", {
+  id: uuid("id").notNull().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  appId: uuid("app_id").notNull(),
+  typeId: uuid("type_id").notNull(),
+  data: jsonb("data").notNull().default({}),
+  createdBy: uuid("created_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

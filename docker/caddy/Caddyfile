@@ -1,0 +1,15 @@
+# Caddy provisions TLS automatically when DOMAIN is a public domain.
+# For a local prod-like run, set DOMAIN=localhost (self-signed cert).
+{$DOMAIN} {
+	handle /api/* {
+		reverse_proxy server:3001
+	}
+
+	handle /ws {
+		reverse_proxy server:3001
+	}
+
+	handle {
+		reverse_proxy web:80
+	}
+}

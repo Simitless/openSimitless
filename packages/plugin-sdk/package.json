@@ -1,0 +1,16 @@
+{
+  "name": "@simitless/plugin-sdk",
+  "version": "0.1.0",
+  "description": "Typed contracts for building Simitless addons: field types, views, workflow actions.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3"
+  }
+}

@@ -1,0 +1,110 @@
+/**
+ * @simitless/plugin-sdk — the stable, MIT-licensed contract between the
+ * Simitless platform and addons.
+ *
+ * An addon is an npm package whose default export is `definePlugin({...})`.
+ * The platform registers it in a PluginRegistry at boot (server) and at
+ * bundle time (web client). Built-in field types go through this exact same
+ * API — if the core team can't build the text field with it, nobody can
+ * build addons with it.
+ */
+
+/** A field value as stored in an entry's JSONB `data` column, keyed by field id. */
+export type FieldValue = unknown;
+
+/**
+ * Per-field configuration authored by the user when designing their schema
+ * (required, min/max, options list, …). Plugins define what they understand;
+ * unknown keys must be ignored.
+ */
+export interface FieldConfig {
+  required?: boolean;
+  [key: string]: unknown;
+}
+
+export type ValidationResult = { ok: true } | { ok: false; message: string };
+
+export const valid: ValidationResult = { ok: true };
+export function invalid(message: string): ValidationResult {
+  return { ok: false, message };
+}
+
+/** Filter operators a field type can support in views and queries. */
+export type FilterOperator =
+  | "eq"
+  | "neq"
+  | "contains"
+  | "gt"
+  | "gte"
+  | "lt"
+  | "lte"
+  | "between"
+  | "empty"
+  | "notEmpty";
+
+/**
+ * A field type: the primary extension point of the platform.
+ * Server-safe by design — UI components (input widget, cell renderer,
+ * stats panel) are contributed separately via the web plugin entry so the
+ * server never imports client code.
+ */
+export interface FieldTypePlugin {
+  /** Unique kind across the registry, e.g. "text", "number", "gps". */
+  kind: string;
+  /** Human-readable name shown in the schema designer. */
+  name: string;
+  /** Validate a stored value against the field's config. */
+  validate(value: FieldValue, config: FieldConfig): ValidationResult;
+  /** Convert a raw imported value (CSV cell, API payload) into the stored representation. */
+  deserialize?(raw: unknown, config: FieldConfig): FieldValue;
+  /** Plain-text form of a value, used for exports and full-text search. */
+  toText?(value: FieldValue, config: FieldConfig): string;
+  /** Filter operators this field type supports. */
+  operators: readonly FilterOperator[];
+}
+
+export interface PluginManifest {
+  /** npm-style unique name, e.g. "@simitless/field-text". */
+  name: string;
+  version: string;
+  fieldTypes?: FieldTypePlugin[];
+  // Future extension points, added here as the platform grows:
+  // views?: ViewPlugin[];
+  // workflowTriggers?: WorkflowTriggerPlugin[];
+  // workflowActions?: WorkflowActionPlugin[];
+  // importers?: ImporterPlugin[];
+}
+
+/** Identity helper that gives addon authors full type inference. */
+export function definePlugin(manifest: PluginManifest): PluginManifest {
+  return manifest;
+}
+
+export class PluginRegistry {
+  private manifests: PluginManifest[] = [];
+  private fieldTypes = new Map<string, FieldTypePlugin>();
+
+  register(manifest: PluginManifest): void {
+    this.manifests.push(manifest);
+    for (const fieldType of manifest.fieldTypes ?? []) {
+      if (this.fieldTypes.has(fieldType.kind)) {
+        throw new Error(
+          `Field type kind "${fieldType.kind}" is already registered (while loading ${manifest.name})`,
+        );
+      }
+      this.fieldTypes.set(fieldType.kind, fieldType);
+    }
+  }
+
+  getFieldType(kind: string): FieldTypePlugin | undefined {
+    return this.fieldTypes.get(kind);
+  }
+
+  listFieldTypes(): FieldTypePlugin[] {
+    return [...this.fieldTypes.values()];
+  }
+
+  listPlugins(): PluginManifest[] {
+    return [...this.manifests];
+  }
+}
