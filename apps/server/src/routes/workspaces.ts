@@ -1,15 +1,25 @@
 import type { FastifyInstance } from "fastify";
 import { desc, eq } from "drizzle-orm";
 import { controlSchema, createWorkspaceSchema } from "@simitless/core";
-import { currentUserId } from "../auth";
+import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { controlDb } from "../db/control";
 import { bus } from "../realtime";
 
 const { workspaces, workspaceMembers, workspaceDatabases } = controlSchema;
 
 export default async function workspaceRoutes(app: FastifyInstance) {
-  app.get("/workspaces", async () => {
-    return controlDb.select().from(workspaces).orderBy(desc(workspaces.createdAt));
+  app.addHook("preHandler", requireUser);
+  app.addHook("preHandler", requireWorkspaceMember);
+
+  /** Workspaces the current user is a member of. */
+  app.get("/workspaces", async (request) => {
+    const rows = await controlDb
+      .select({ workspace: workspaces, role: workspaceMembers.role })
+      .from(workspaces)
+      .innerJoin(workspaceMembers, eq(workspaceMembers.workspaceId, workspaces.id))
+      .where(eq(workspaceMembers.userId, currentUserId(request)))
+      .orderBy(desc(workspaces.createdAt));
+    return rows.map((row) => ({ ...row.workspace, role: row.role }));
   });
 
   app.get("/workspaces/:workspaceId", async (request, reply) => {

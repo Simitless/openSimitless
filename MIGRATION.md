@@ -13,12 +13,12 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | # | Milestone | Status | PR |
 |---|---|---|---|
 | 0 | Scaffold: monorepo, plugin SDK, DB planes, Docker | ✅ | #1 |
-| 1 | Auth: Better Auth + legacy Meteor hash migration, membership enforcement | ⬜ | |
+| 1 | Auth: Better Auth (email/password + sessions), membership enforcement, login UI, tests + CI | ✅ | #2 |
 | 2 | Field-type client contract + schema designer + entries table UI | ⬜ | |
 | 3 | Remaining field-type plugins (see inventory below) | ⬜ | |
 | 4 | Perspectives (views), dashboards, graphs | ⬜ | |
 | 5 | Import/export + workflows | ⬜ | |
-| 6 | Mongo → Postgres ETL for legacy production data | ⬜ | |
+| 6 | ~~Mongo → Postgres ETL for legacy production data~~ | 🚫 fresh start — no legacy data carried over (decision 2026-07-06) | |
 | 7 | Notifications, emails, invitations | ⬜ | |
 | 8 | Calculations engine | ⬜ | |
 | 9 | Files/uploads, maps, barcode | ⬜ | |
@@ -30,8 +30,8 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | `.meteor/`, build scripts | Runtime & build | Turborepo + tsx + Vite + Docker | ✅ |
 | `database/collections/tools` | Collection setup, indexes | SQL migrations + Drizzle schemas | ✅ |
 | DataManager dynamic per-type collections | Per-type Mongo collections | Single partitioned `entries` table | ✅ |
-| `security/accounts` (accounts-password) | Login, register, password reset | Better Auth; custom verify for legacy `bcrypt(sha256(pw))` hashes | ⬜ M1 |
-| `security/` roles & per-field permissions (`tools/fieldLocker`) | Authorization | Membership roles + per-field ACL | ⬜ M1 (roles) / later (field ACL) |
+| `security/accounts` (accounts-password) | Login, register, password reset | Better Auth email/password + sessions (fresh start — no legacy hash compat) | ✅ M1 |
+| `security/` roles & per-field permissions (`tools/fieldLocker`) | Authorization | Membership enforced on all workspace routes (owner/member recorded); granular roles + field ACL later | 🚧 M1 |
 | `invitations/` | Invite users to workspace/app | control-plane invitations table + email | ⬜ M7 |
 | `workspace/` (main, drawer, billing, sliders) | Workspace mgmt UI + billing | `routes/workspaces.ts` (API ✅), UI ⬜, billing 🔒 | 🚧 |
 | `database/collections/applications.js` | Apps registry | `routes/applications.ts` | ✅ API, ⬜ UI |
@@ -166,7 +166,7 @@ mobile (legacy had Cordova; new: responsive web first, native later).
 | Item | Status |
 |---|---|
 | Dev & prod Docker environments | ✅ |
-| Mongo → Postgres ETL (incl. users & password hashes) | ⬜ M6 |
-| Tests (legacy: mocha; new: Vitest + Playwright) | ⬜ start in M1 |
-| CI (typecheck, tests, builds) | ⬜ start in M1 |
+| Mongo → Postgres ETL (incl. users & password hashes) | 🚫 fresh start |
+| Tests (legacy: mocha; new: Vitest + Playwright) | 🚧 Vitest unit tests started (M1) |
+| CI (typecheck, tests, builds) | ✅ GitHub Actions (M1) |
 | Backups, monitoring docs | ⬜ |

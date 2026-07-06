@@ -17,17 +17,17 @@ export const createApplicationSchema = z.object({
 });
 
 export const createTypeSchema = z.object({
-  parentId: z.string().uuid().nullish(),
+  parentId: z.uuid().nullish(),
   kind: z.string().min(1).max(64),
   name: z.string().min(1).max(200),
-  config: z.record(z.unknown()).default({}),
+  config: z.record(z.string(), z.unknown()).default({}),
   sortOrder: z.number().int().default(0),
 });
 
-export const entryDataSchema = z.record(z.unknown());
+export const entryDataSchema = z.record(z.string(), z.unknown());
 
 export const createEntrySchema = z.object({
-  typeId: z.string().uuid(),
+  typeId: z.uuid(),
   data: entryDataSchema,
 });
 
