@@ -1,0 +1,147 @@
+import type { FastifyInstance } from "fastify";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { createEntrySchema, dataSchema, updateEntrySchema } from "@simitless/core";
+import { currentUserId } from "../auth";
+import { dataDbForWorkspace } from "../db/routing";
+import { validateEntryData, type FieldRow } from "../modules/entries/validate";
+import { registry } from "../plugins";
+import { bus } from "../realtime";
+
+const { entries, types } = dataSchema;
+
+async function fieldsOfType(
+  db: Awaited<ReturnType<typeof dataDbForWorkspace>>["db"],
+  workspaceId: string,
+  typeId: string,
+): Promise<FieldRow[]> {
+  return db
+    .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+    .from(types)
+    .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)));
+}
+
+export default async function entryRoutes(app: FastifyInstance) {
+  app.get("/workspaces/:workspaceId/applications/:appId/entries", async (request, reply) => {
+    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+    const query = request.query as { typeId?: string; q?: string; limit?: string };
+    if (!query.typeId) return reply.code(400).send({ error: "typeId query param is required" });
+    const limit = Math.min(Number(query.limit) || 50, 200);
+
+    const { db } = await dataDbForWorkspace(workspaceId);
+    const conditions = [
+      eq(entries.workspaceId, workspaceId),
+      eq(entries.appId, appId),
+      eq(entries.typeId, query.typeId),
+    ];
+    if (query.q) {
+      // Full-text search over the generated tsvector column.
+      conditions.push(sql`search @@ websearch_to_tsquery('simple', ${query.q})`);
+    }
+    return db
+      .select()
+      .from(entries)
+      .where(and(...conditions))
+      .orderBy(desc(entries.updatedAt))
+      .limit(limit);
+  });
+
+  app.post("/workspaces/:workspaceId/applications/:appId/entries", async (request, reply) => {
+    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+    const body = createEntrySchema.parse(request.body);
+    const { db } = await dataDbForWorkspace(workspaceId);
+
+    const fields = await fieldsOfType(db, workspaceId, body.typeId);
+    const errors = validateEntryData(fields, body.data, registry);
+    if (errors.length > 0) return reply.code(422).send({ errors });
+
+    const [entry] = await db
+      .insert(entries)
+      .values({
+        workspaceId,
+        appId,
+        typeId: body.typeId,
+        data: body.data,
+        createdBy: currentUserId(request),
+      })
+      .returning();
+    if (!entry) throw new Error("insert returned no row");
+
+    bus.publish({
+      scope: "entries",
+      action: "created",
+      workspaceId,
+      appId,
+      typeId: body.typeId,
+      id: entry.id,
+    });
+    return reply.code(201).send(entry);
+  });
+
+  app.patch(
+    "/workspaces/:workspaceId/applications/:appId/entries/:entryId",
+    async (request, reply) => {
+      const { workspaceId, appId, entryId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        entryId: string;
+      };
+      const body = updateEntrySchema.parse(request.body);
+      const { db } = await dataDbForWorkspace(workspaceId);
+
+      const [existing] = await db
+        .select()
+        .from(entries)
+        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+        .limit(1);
+      if (!existing) return reply.code(404).send({ error: "entry not found" });
+
+      const merged = { ...(existing.data as Record<string, unknown>), ...body.data };
+      const fields = await fieldsOfType(db, workspaceId, existing.typeId);
+      const errors = validateEntryData(fields, merged, registry);
+      if (errors.length > 0) return reply.code(422).send({ errors });
+
+      const [updated] = await db
+        .update(entries)
+        .set({ data: merged, updatedAt: new Date() })
+        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+        .returning();
+
+      bus.publish({
+        scope: "entries",
+        action: "updated",
+        workspaceId,
+        appId,
+        typeId: existing.typeId,
+        id: entryId,
+      });
+      return updated;
+    },
+  );
+
+  app.delete(
+    "/workspaces/:workspaceId/applications/:appId/entries/:entryId",
+    async (request, reply) => {
+      const { workspaceId, appId, entryId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        entryId: string;
+      };
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const deleted = await db
+        .delete(entries)
+        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+        .returning({ id: entries.id, typeId: entries.typeId });
+      if (deleted.length === 0) return reply.code(404).send({ error: "entry not found" });
+
+      bus.publish({
+        scope: "entries",
+        action: "deleted",
+        workspaceId,
+        appId,
+        typeId: deleted[0]?.typeId,
+        id: entryId,
+      });
+      return reply.code(204).send();
+    },
+  );
+}

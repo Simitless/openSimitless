@@ -1,0 +1,172 @@
+# Migration: simitless-pro → Platform
+
+Complete inventory of the legacy codebase (simitless-pro: ~98K lines, Meteor
+2.8 / Blaze / MongoDB) and port status. This file is the single source of
+truth for migration progress — update it in every PR that ports something.
+
+Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started ·
+🚫 will not port (obsolete or replaced by platform architecture) ·
+🔒 stays closed-source (not in this repo)
+
+## Milestones → PRs
+
+| # | Milestone | Status | PR |
+|---|---|---|---|
+| 0 | Scaffold: monorepo, plugin SDK, DB planes, Docker | ✅ | #1 |
+| 1 | Auth: Better Auth + legacy Meteor hash migration, membership enforcement | ⬜ | |
+| 2 | Field-type client contract + schema designer + entries table UI | ⬜ | |
+| 3 | Remaining field-type plugins (see inventory below) | ⬜ | |
+| 4 | Perspectives (views), dashboards, graphs | ⬜ | |
+| 5 | Import/export + workflows | ⬜ | |
+| 6 | Mongo → Postgres ETL for legacy production data | ⬜ | |
+| 7 | Notifications, emails, invitations | ⬜ | |
+| 8 | Calculations engine | ⬜ | |
+| 9 | Files/uploads, maps, barcode | ⬜ | |
+
+## 1. Platform core
+
+| Legacy | What it is | New home | Status |
+|---|---|---|---|
+| `.meteor/`, build scripts | Runtime & build | Turborepo + tsx + Vite + Docker | ✅ |
+| `database/collections/tools` | Collection setup, indexes | SQL migrations + Drizzle schemas | ✅ |
+| DataManager dynamic per-type collections | Per-type Mongo collections | Single partitioned `entries` table | ✅ |
+| `security/accounts` (accounts-password) | Login, register, password reset | Better Auth; custom verify for legacy `bcrypt(sha256(pw))` hashes | ⬜ M1 |
+| `security/` roles & per-field permissions (`tools/fieldLocker`) | Authorization | Membership roles + per-field ACL | ⬜ M1 (roles) / later (field ACL) |
+| `invitations/` | Invite users to workspace/app | control-plane invitations table + email | ⬜ M7 |
+| `workspace/` (main, drawer, billing, sliders) | Workspace mgmt UI + billing | `routes/workspaces.ts` (API ✅), UI ⬜, billing 🔒 | 🚧 |
+| `database/collections/applications.js` | Apps registry | `routes/applications.ts` | ✅ API, ⬜ UI |
+| `database/collections/types.js` + `tools/systemfields.js` | User schema tree + field registry | `types` table + plugin registry | ✅ core, ⬜ most field types |
+| `data/input/` (data.js, methodsData, updateDataFunctions) | Entry CRUD, bulk edit | `routes/entries.ts` | ✅ CRUD+validation+FTS; ⬜ bulk ops, UI |
+| `tools/history` + `*_history` collections | Audit trail | `entries_history` (or temporal tables) | ⬜ |
+| `editlocks` collection | Concurrent-edit locks | WS-based presence/locks | ⬜ |
+| `tools/quotas` | Plan limits | control-plane quotas | ⬜ (with billing) |
+| `tools/searchsource` | Custom search | Generated tsvector + GIN (better) | ✅ |
+| `keepactive`, `tools/userStatus`, `userconnections` | Presence | WS presence | ⬜ |
+| `tools/timesync`, `tools/deployDate`, `reload` | Meteor-isms | not needed | 🚫 |
+| `router/` (flow-router + SSR) | Routing | TanStack Router (web) | ⬜ M2 |
+| `locales/i18n` + per-module `*.i18n.json` (EN/FR) | i18n | i18next (or equivalent), reuse JSON keys | ⬜ |
+| `montiapm`, `raven` | Monitoring | OpenTelemetry + Sentry | ⬜ |
+| `tools/serverstats`, `platformstats` | Platform metrics | control-plane stats | ⬜ |
+| `admin/` | Admin panel | separate admin routes/UI | ⬜ |
+| `tools/geoip`, `infoCollectionBot` | Visitor analytics | reassess (privacy) | 🚫 for now |
+
+## 2. Field & display types (74 codes in `tools/systemfields.js`)
+
+Each becomes a field-type plugin (`plugins/field-*`) or a view plugin
+(`plugins/view-*`). Legacy metadata to preserve per type: `storeAs`,
+`isArray`, filter operators, sort modes, stats panels (`statsAble`),
+importability, bulk-editability, init settings.
+
+**Scalar inputs** — ⬜ unless noted:
+`text` ✅ · `number` ✅ · `email` · `url` · `textblock` · `richtext` (TinyMCE → TipTap) ·
+`webcontent` · `button` · `color` · `checkbox` · `checkicon` · `toggle` ·
+`slider` · `money` (+ `tools/currenciesConfig`, `VATRates`) · `order` ·
+`identicode` · `identitext` · `postal`
+
+**Date & time** — ⬜:
+`date` · `datetime` · `time` · `startend` (event) · `duration` · `timezone`
+(moment → date-fns/Temporal; recurrence via `tools/recurrenceConfig`)
+
+**Geo** — ⬜: `latlng` · `latlngmap` (Leaflet)
+
+**Selects** — ⬜: `userselect` · `valueselect` · `carouselselect` ·
+`namedselect` · `indexselect` · `buttonselect` · `dropdownselect` ·
+`multinamedselect` · `valuesuggest`
+
+**Tags** — ⬜: `tags` · `userstags` · `categoriestags`
+
+**Votes/ratings** — ⬜: `rating` · `voting` · `cumulvote`
+
+**Files** — ⬜ (needs S3/local storage layer, legacy Slingshot → presigned
+uploads): `file` · `image` · `audio` · `video`
+
+**Relations** — ⬜ (needs link semantics + backlinks in JSONB):
+`objectselect` · `multiselect` · `objectsuggest` · `namedlink`
+
+**Containers / display variants of object nodes** — these are *views over
+children*, port as part of M2/M4 view system — ⬜:
+`table` · `tableh` · `calendar` · `agenda` (FullCalendar) · `cards` ·
+`cardssm` · `tree` · `kanbanlist` · `kanban` · `indexlist` · `checklist` ·
+`bulletlist` · `orderlist` · `map` · `panel` · `gallery` · `cardgallery` ·
+`minicardgallery` · `folder` · `audiolist` · `videolist` · `fullcontent` ·
+`discussion` · `gant`
+
+**Stats panels** (`data/input/client/actions/stats/`, 14 types) — ⬜:
+text, html, average, range, deviation, distrib, domainDistrib, gps, color,
+date, duration, timeDistrib, file, array
+
+## 3. Data features
+
+| Legacy | Detail | Status |
+|---|---|---|
+| `data/perspective/` | Saved views: filters + display config per type, sharing, publications | ⬜ M4 |
+| `data/dash/` | Dashboards (dashEdit/dashList/dashView), widget grid | ⬜ M4 |
+| `data/graph/` | 6 d3 graph types: lineNumbers, lineDate, discreteBar, multiBarNumbers, multiBarDate, pie | ⬜ M4 |
+| `data/calculation/` | Formula engine: **215 functions**, 12 categories (data, static, filters, logics, text, dates, geodata, numbers, money, boolean, array, object), calcHistory collection | ⬜ M8 |
+| `data/transform/` + `transformmodels` | Data transformation models, tag matching | ⬜ M8 |
+| `data/import/` | CSV import wizard: format→params→typeId→joint mapping steps (papaparse) | ⬜ M5 |
+| `data/export/` (dataOut) | CSV/JSON export, jsPDF, jszip | ⬜ M5 |
+| `data/input/filterTools.js` | Filter builder (per-field-type operators → queries) | ⬜ M2 (basics) / M4 (full) |
+| `workflows/` | Engine: triggers (manual live; datatrigger/datacheck/pagecheck/filecheck were planned), steps `create`/`edit` with typed in/out variable wiring, step editor UI | ⬜ M5 |
+| `tools/dataManager` | Legacy dynamic collection accessor | 🚫 replaced by entries table |
+| `tools/barcode` (+ zxing, jsbarcode, qrcode) | Barcode scan/generate | ⬜ M9 |
+| `tools/maps` | Leaflet + leaflet-draw | ⬜ M9 |
+| `tools/uploadZone` + Slingshot + aws-sdk | Uploads | ⬜ M9 |
+| `tools/math`, `fraction-calculator` | Math helpers | with M8 |
+
+## 4. Communication
+
+| Legacy | Detail | Status |
+|---|---|---|
+| `notifications/` | In-app notifications | ⬜ M7 |
+| `emails/server` + nodemailer + emailhistory/emailsent | Transactional email, templates | ⬜ M7 |
+| `data/input/client/actions/editEmailSend` | Email from entries (bulk) | ⬜ after M7 |
+| `webhookslogs` | Outbound webhooks | ⬜ (fits plugin SDK) |
+
+## 5. Business / closed-source (kept out of this repo)
+
+`payments/` (Stripe subscriptions, invoices) · `sell/pricing` ·
+`sell/marketplace` + `products` · `sell/landing` + `landings` ·
+`sell/prospects` + prospects CRM · `sell/stripeOAuth` · quotas enforcement
+tied to plans — all 🔒. The open core must run fully without them.
+
+## 6. Legacy Mongo collections → new schema
+
+| Legacy collection | New home |
+|---|---|
+| users (Meteor) | control: `users` (+ Better Auth tables) — M1 |
+| workspaces | control: `workspaces` ✅ |
+| invitations | control: `invitations` — M7 |
+| applications | data: `applications` ✅ |
+| types | data: `types` ✅ |
+| per-type data collections (DataManager) | data: `entries` ✅ |
+| perspectives | data: `perspectives` — M4 |
+| dashboards, graphs | data: `dashboards`, `graphs` — M4 |
+| workflows | data: `workflows` — M5 |
+| calcHistory, transformmodels | data — M8 |
+| editlocks, usersActions, usershistory, userconnections | data/control — later |
+| notifications, emailhistory, emailsent | control — M7 |
+| errorlogs, platformstats, globalValues | control/observability — later |
+| invoices, products, landings, prospects | 🔒 closed-source repo |
+| webhookslogs | data — with webhooks |
+| `*_history` variants | history mechanism — later |
+
+## 7. Client app (UI)
+
+Legacy: ~315 Blaze templates. New: one-page shell. Everything below ⬜:
+app shell & navigation (workspace switcher, app drawer), schema designer
+(type tree editor — legacy `appModelPanel`, `modelSearchWizard`), entry
+table/detail/edit views, perspective switcher, dashboard UI, workflow
+editor, import wizard, settings screens (workspace/profile/billing),
+onboarding (`modelWelcomeIntro`, hopscotch tours), i18n EN/FR, dark theme,
+mobile (legacy had Cordova; new: responsive web first, native later).
+
+## 8. Ops
+
+| Item | Status |
+|---|---|
+| Dev & prod Docker environments | ✅ |
+| Mongo → Postgres ETL (incl. users & password hashes) | ⬜ M6 |
+| Tests (legacy: mocha; new: Vitest + Playwright) | ⬜ start in M1 |
+| CI (typecheck, tests, builds) | ⬜ start in M1 |
+| Backups, monitoring docs | ⬜ |

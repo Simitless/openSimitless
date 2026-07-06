@@ -1,0 +1,89 @@
+# Simitless Platform
+
+Open, extensible no-code data platform — the reboot of simitless-pro on a
+modern stack: TypeScript, Fastify, Postgres, React 19, and a plugin SDK.
+
+## Architecture
+
+```
+apps/
+  server/          Fastify API + WebSocket realtime (AGPL)
+  web/             React 19 + Vite + Tailwind client (AGPL)
+packages/
+  core/            Domain schemas (Drizzle) + shared validation (AGPL)
+  plugin-sdk/      Typed addon contracts — MIT, so third-party addons
+                   can use any license
+plugins/
+  field-text/      Built-in field types, implemented through the same
+  field-number/    plugin API that third-party addons use
+```
+
+**Two database planes.** The *control plane* (one shared Postgres database)
+holds users, the workspace registry, memberships, and a routing table. The
+*data plane* holds workspace app data — applications, user-defined schemas
+("types"), and entries. By default every workspace lives in the shared data
+database; a row in `workspace_databases` can point any workspace at a
+dedicated Postgres instead (including one the customer hosts). All data
+access resolves through that routing table (`apps/server/src/db/routing.ts`).
+
+**Entries storage.** One `entries` table, hash-partitioned by workspace,
+with user field values in a JSONB column keyed by field id. A generated
+tsvector column provides uniform full-text search across all user schemas.
+Field validation is delegated to field-type plugins via the registry.
+
+**Realtime.** All writes flow through the API, which publishes invalidation
+events on `/ws`; clients invalidate their queries on receipt.
+
+## Development
+
+Requirements: Node >= 22, pnpm 10, Docker.
+
+```sh
+pnpm install
+pnpm db:up        # start Postgres (docker-compose.dev.yml)
+pnpm dev          # server on :3001 (migrates on boot), web on :5173
+```
+
+The server seeds a dev user at boot; real auth (Better Auth, with migration
+of legacy Meteor password hashes) is the next milestone.
+
+## Production
+
+```sh
+cp .env.example .env    # set POSTGRES_PASSWORD and DOMAIN
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+Caddy terminates TLS for `DOMAIN` (automatic certificates for public
+domains), serves the static web build, and proxies `/api` and `/ws` to the
+server. The server applies pending migrations on boot — to the control
+database, the shared data database, and every dedicated workspace database.
+
+## Writing an addon
+
+```ts
+import { definePlugin, valid, invalid } from "@simitless/plugin-sdk";
+
+export default definePlugin({
+  name: "my-org/field-rating",
+  version: "0.1.0",
+  fieldTypes: [{
+    kind: "rating",
+    name: "Rating",
+    operators: ["eq", "gt", "lt"],
+    validate: (value) =>
+      typeof value === "number" && value >= 0 && value <= 5
+        ? valid
+        : invalid("expected a rating between 0 and 5"),
+  }],
+});
+```
+
+Register it in `apps/server/src/plugins.ts` (build-time loading; runtime
+marketplace loading is a later phase). Built-in field types use exactly the
+same API.
+
+## Licensing
+
+- Platform (apps, core, built-in plugins): **AGPL-3.0-only**
+- `@simitless/plugin-sdk`: **MIT** — addons may use any license
