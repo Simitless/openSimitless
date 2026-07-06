@@ -14,7 +14,7 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 |---|---|---|---|
 | 0 | Scaffold: monorepo, plugin SDK, DB planes, Docker | ✅ | #1 |
 | 1 | Auth: Better Auth (email/password + sessions), membership enforcement, login UI, tests + CI | ✅ | #2 |
-| 2 | Field-type client contract + schema designer + entries table UI | ⬜ | |
+| 2 | Field-type client contract + schema designer + entries table UI | ✅ | #3 |
 | 3 | Remaining field-type plugins (see inventory below) | ⬜ | |
 | 4 | Perspectives (views), dashboards, graphs | ⬜ | |
 | 5 | Import/export + workflows | ⬜ | |
@@ -33,17 +33,17 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | `security/accounts` (accounts-password) | Login, register, password reset | Better Auth email/password + sessions (fresh start — no legacy hash compat) | ✅ M1 |
 | `security/` roles & per-field permissions (`tools/fieldLocker`) | Authorization | Membership enforced on all workspace routes (owner/member recorded); granular roles + field ACL later | 🚧 M1 |
 | `invitations/` | Invite users to workspace/app | control-plane invitations table + email | ⬜ M7 |
-| `workspace/` (main, drawer, billing, sliders) | Workspace mgmt UI + billing | `routes/workspaces.ts` (API ✅), UI ⬜, billing 🔒 | 🚧 |
-| `database/collections/applications.js` | Apps registry | `routes/applications.ts` | ✅ API, ⬜ UI |
-| `database/collections/types.js` + `tools/systemfields.js` | User schema tree + field registry | `types` table + plugin registry | ✅ core, ⬜ most field types |
-| `data/input/` (data.js, methodsData, updateDataFunctions) | Entry CRUD, bulk edit | `routes/entries.ts` | ✅ CRUD+validation+FTS; ⬜ bulk ops, UI |
+| `workspace/` (main, drawer, billing, sliders) | Workspace mgmt UI + billing | `routes/workspaces.ts` + list/create UI (M2); settings UI ⬜, billing 🔒 | 🚧 |
+| `database/collections/applications.js` | Apps registry | `routes/applications.ts` + list/create UI (M2) | ✅ |
+| `database/collections/types.js` + `tools/systemfields.js` | User schema tree + field registry | `types` table + plugin registry + minimal schema designer UI (M2; flat fields — nesting later) | 🚧 |
+| `data/input/` (data.js, methodsData, updateDataFunctions) | Entry CRUD, bulk edit | `routes/entries.ts` + table UI with inline edit via plugin Input/Cell (M2); ⬜ bulk ops, detail view | 🚧 |
 | `tools/history` + `*_history` collections | Audit trail | `entries_history` (or temporal tables) | ⬜ |
 | `editlocks` collection | Concurrent-edit locks | WS-based presence/locks | ⬜ |
 | `tools/quotas` | Plan limits | control-plane quotas | ⬜ (with billing) |
 | `tools/searchsource` | Custom search | Generated tsvector + GIN (better) | ✅ |
 | `keepactive`, `tools/userStatus`, `userconnections` | Presence | WS presence | ⬜ |
 | `tools/timesync`, `tools/deployDate`, `reload` | Meteor-isms | not needed | 🚫 |
-| `router/` (flow-router + SSR) | Routing | TanStack Router (web) | ⬜ M2 |
+| `router/` (flow-router + SSR) | Routing | TanStack Router (code-based routes) | ✅ M2 |
 | `locales/i18n` + per-module `*.i18n.json` (EN/FR) | i18n | i18next (or equivalent), reuse JSON keys | ⬜ |
 | `montiapm`, `raven` | Monitoring | OpenTelemetry + Sentry | ⬜ |
 | `tools/serverstats`, `platformstats` | Platform metrics | control-plane stats | ⬜ |
@@ -153,13 +153,18 @@ tied to plans — all 🔒. The open core must run fully without them.
 
 ## 7. Client app (UI)
 
-Legacy: ~315 Blaze templates. New: one-page shell. Everything below ⬜:
-app shell & navigation (workspace switcher, app drawer), schema designer
-(type tree editor — legacy `appModelPanel`, `modelSearchWizard`), entry
-table/detail/edit views, perspective switcher, dashboard UI, workflow
-editor, import wizard, settings screens (workspace/profile/billing),
-onboarding (`modelWelcomeIntro`, hopscotch tours), i18n EN/FR, dark theme,
-mobile (legacy had Cordova; new: responsive web first, native later).
+Legacy: ~315 Blaze templates.
+
+Done in M2 ✅: app shell & navigation (workspaces → apps → tables), minimal
+schema designer (flat fields on root tables), entries table with inline
+create/edit/delete via plugin Input/Cell components, full-text search,
+authenticated + membership-scoped realtime invalidation.
+
+Still ⬜: nested type trees & display variants (legacy `appModelPanel`,
+`modelSearchWizard`), entry detail view, filter builder UI, perspective
+switcher, dashboard UI, workflow editor, import wizard, settings screens
+(workspace/profile/billing), onboarding (`modelWelcomeIntro`, tours), i18n
+EN/FR, dark theme, mobile (legacy had Cordova; responsive web first).
 
 ## 8. Ops
 

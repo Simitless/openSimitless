@@ -3,9 +3,14 @@
  * events at the application layer after commits — no change streams or
  * logical replication needed. Clients use events to invalidate queries.
  *
- * TODO(auth): once real auth lands, scope sockets to the workspaces the
- * user is a member of instead of broadcasting to everyone.
+ * Sockets are authenticated at upgrade (see app.ts) and each event is only
+ * delivered to members of its workspace. Membership sets are loaded at
+ * connect and refreshed whenever a workspaces-scope event occurs (covers
+ * workspace creation; invitation flows will refine this later).
  */
+import { eq } from "drizzle-orm";
+import { controlSchema } from "@simitless/core";
+import { controlDb } from "./db/control";
 
 export interface PlatformEvent {
   scope: "workspaces" | "applications" | "types" | "entries";
@@ -22,20 +27,49 @@ interface SocketLike {
   on(event: "close", listener: () => void): void;
 }
 
+interface SocketMeta {
+  userId: string;
+  workspaceIds: Set<string>;
+}
+
 const OPEN = 1;
 
-class EventBus {
-  private sockets = new Set<SocketLike>();
+export async function loadWorkspaceIds(userId: string): Promise<Set<string>> {
+  const rows = await controlDb
+    .select({ workspaceId: controlSchema.workspaceMembers.workspaceId })
+    .from(controlSchema.workspaceMembers)
+    .where(eq(controlSchema.workspaceMembers.userId, userId));
+  return new Set(rows.map((row) => row.workspaceId));
+}
 
-  add(socket: SocketLike): void {
-    this.sockets.add(socket);
+class EventBus {
+  private sockets = new Map<SocketLike, SocketMeta>();
+
+  add(socket: SocketLike, meta: SocketMeta): void {
+    this.sockets.set(socket, meta);
     socket.on("close", () => this.sockets.delete(socket));
   }
 
   publish(event: PlatformEvent): void {
+    void this.dispatch(event).catch((error) => {
+      console.error("[realtime] dispatch failed:", error);
+    });
+  }
+
+  private async dispatch(event: PlatformEvent): Promise<void> {
+    // Membership just changed somewhere; re-resolve before filtering.
+    if (event.scope === "workspaces") {
+      await Promise.all(
+        [...this.sockets.values()].map(async (meta) => {
+          meta.workspaceIds = await loadWorkspaceIds(meta.userId);
+        }),
+      );
+    }
     const message = JSON.stringify(event);
-    for (const socket of this.sockets) {
-      if (socket.readyState === OPEN) socket.send(message);
+    for (const [socket, meta] of this.sockets) {
+      if (socket.readyState === OPEN && meta.workspaceIds.has(event.workspaceId)) {
+        socket.send(message);
+      }
     }
   }
 }

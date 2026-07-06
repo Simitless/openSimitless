@@ -80,9 +80,24 @@ export default definePlugin({
 });
 ```
 
-Register it in `apps/server/src/plugins.ts` (build-time loading; runtime
-marketplace loading is a later phase). Built-in field types use exactly the
-same API.
+The client half (`./client` export) contributes the React components:
+
+```tsx
+import { defineClientPlugin } from "@simitless/plugin-sdk/client";
+
+export default defineClientPlugin({
+  name: "my-org/field-rating",
+  fieldTypes: [{
+    kind: "rating",
+    Input: ({ value, onChange }) => (/* editing widget */),
+    Cell: ({ value }) => (/* table cell renderer */),
+  }],
+});
+```
+
+Register the server half in `apps/server/src/plugins.ts` and the client half
+in `apps/web/src/plugins.ts` (build-time loading; runtime marketplace loading
+is a later phase). Built-in field types use exactly the same API.
 
 ## Licensing
 
