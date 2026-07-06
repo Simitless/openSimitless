@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { api, ApiError, type Entry, type TypeNode } from "../api";
+import { api, ApiError, type Entry, type EntryFilter, type TypeNode } from "../api";
 import { clientRegistry } from "../plugins";
 
 function FieldCell({ field, value }: { field: TypeNode; value: unknown }) {
@@ -93,11 +93,13 @@ export default function EntriesTable({
   appId,
   table,
   fields,
+  filters = [],
 }: {
   workspaceId: string;
   appId: string;
   table: TypeNode;
   fields: TypeNode[];
+  filters?: EntryFilter[];
 }) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
@@ -106,8 +108,8 @@ export default function EntriesTable({
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const entries = useQuery({
-    queryKey: ["entries", workspaceId, appId, table.id, query],
-    queryFn: () => api.entries(workspaceId, appId, table.id, query || undefined),
+    queryKey: ["entries", workspaceId, appId, table.id, query, JSON.stringify(filters)],
+    queryFn: () => api.entries(workspaceId, appId, table.id, query || undefined, filters),
   });
 
   const invalidate = () =>

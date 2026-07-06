@@ -13,7 +13,7 @@ import { controlSchema } from "@simitless/core";
 import { controlDb } from "./db/control";
 
 export interface PlatformEvent {
-  scope: "workspaces" | "applications" | "types" | "entries";
+  scope: "workspaces" | "applications" | "types" | "entries" | "perspectives" | "dashboards";
   action: "created" | "updated" | "deleted";
   workspaceId: string;
   appId?: string;

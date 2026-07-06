@@ -46,6 +46,39 @@ export interface FieldError {
   message: string;
 }
 
+export interface EntryFilter {
+  fieldId: string;
+  op: string;
+  value?: unknown;
+}
+
+export interface Perspective {
+  id: string;
+  typeId: string;
+  name: string;
+  viewKind: string;
+  config: Record<string, unknown> & { filters?: EntryFilter[] };
+}
+
+export interface DashboardWidget {
+  id: string;
+  kind: "stat" | "graph";
+  title: string;
+  typeId: string;
+  config: {
+    agg?: "count" | "sum" | "avg" | "min" | "max";
+    fieldId?: string;
+    groupByFieldId?: string;
+    graphType?: "bar" | "line" | "pie";
+  };
+}
+
+export interface Dashboard {
+  id: string;
+  name: string;
+  widgets: DashboardWidget[];
+}
+
 export class ApiError extends Error {
   status: number;
   fieldErrors: FieldError[];
@@ -110,9 +143,16 @@ export const api = {
     },
   ) => request<TypeNode>(`/api/workspaces/${workspaceId}/applications/${appId}/types`, json(input)),
 
-  entries: (workspaceId: string, appId: string, typeId: string, q?: string) => {
+  entries: (
+    workspaceId: string,
+    appId: string,
+    typeId: string,
+    q?: string,
+    filters?: EntryFilter[],
+  ) => {
     const params = new URLSearchParams({ typeId });
     if (q) params.set("q", q);
+    if (filters && filters.length > 0) params.set("filters", JSON.stringify(filters));
     return request<Entry[]>(
       `/api/workspaces/${workspaceId}/applications/${appId}/entries?${params}`,
     );
@@ -132,6 +172,62 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ data }),
     }),
+  perspectives: (workspaceId: string, appId: string, typeId: string) =>
+    request<Perspective[]>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/perspectives?typeId=${typeId}`,
+    ),
+  createPerspective: (
+    workspaceId: string,
+    appId: string,
+    input: { typeId: string; name: string; viewKind: string; config: Record<string, unknown> },
+  ) =>
+    request<Perspective>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/perspectives`,
+      json(input),
+    ),
+  updatePerspective: (
+    workspaceId: string,
+    appId: string,
+    perspectiveId: string,
+    input: { name?: string; viewKind?: string; config?: Record<string, unknown> },
+  ) =>
+    request<Perspective>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/perspectives/${perspectiveId}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    ),
+  deletePerspective: (workspaceId: string, appId: string, perspectiveId: string) =>
+    request<void>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/perspectives/${perspectiveId}`,
+      { method: "DELETE" },
+    ),
+
+  dashboards: (workspaceId: string, appId: string) =>
+    request<Dashboard[]>(`/api/workspaces/${workspaceId}/applications/${appId}/dashboards`),
+  createDashboard: (workspaceId: string, appId: string, input: { name: string }) =>
+    request<Dashboard>(`/api/workspaces/${workspaceId}/applications/${appId}/dashboards`, json(input)),
+  updateDashboard: (
+    workspaceId: string,
+    appId: string,
+    dashboardId: string,
+    input: { name?: string; widgets?: DashboardWidget[] },
+  ) =>
+    request<Dashboard>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/dashboards/${dashboardId}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    ),
+  stats: (
+    workspaceId: string,
+    appId: string,
+    params: { typeId: string; agg: string; fieldId?: string; groupBy?: string },
+  ) => {
+    const search = new URLSearchParams({ typeId: params.typeId, agg: params.agg });
+    if (params.fieldId) search.set("fieldId", params.fieldId);
+    if (params.groupBy) search.set("groupBy", params.groupBy);
+    return request<{ value: number } | { key: string; value: number }[]>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/stats?${search}`,
+    );
+  },
+
   deleteEntry: (workspaceId: string, appId: string, entryId: string) =>
     request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}`, {
       method: "DELETE",

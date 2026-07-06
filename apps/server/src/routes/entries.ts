@@ -1,10 +1,14 @@
 import type { FastifyInstance } from "fastify";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { createEntrySchema, dataSchema, updateEntrySchema } from "@simitless/core";
+import { z } from "zod";
+import { createEntrySchema, dataSchema, filterSchema, updateEntrySchema } from "@simitless/core";
 import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
+import { translateFilters } from "../modules/entries/filters";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
+
+const filterListSchema = z.array(filterSchema);
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
@@ -27,7 +31,7 @@ export default async function entryRoutes(app: FastifyInstance) {
 
   app.get("/workspaces/:workspaceId/applications/:appId/entries", async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-    const query = request.query as { typeId?: string; q?: string; limit?: string };
+    const query = request.query as { typeId?: string; q?: string; limit?: string; filters?: string };
     if (!query.typeId) return reply.code(400).send({ error: "typeId query param is required" });
     const limit = Math.min(Number(query.limit) || 50, 200);
 
@@ -40,6 +44,18 @@ export default async function entryRoutes(app: FastifyInstance) {
     if (query.q) {
       // Full-text search over the generated tsvector column.
       conditions.push(sql`search @@ websearch_to_tsquery('simple', ${query.q})`);
+    }
+    if (query.filters) {
+      let parsed;
+      try {
+        parsed = filterListSchema.parse(JSON.parse(query.filters));
+      } catch {
+        return reply.code(400).send({ error: "filters must be a JSON array of {fieldId, op, value}" });
+      }
+      const fields = await fieldsOfType(db, workspaceId, query.typeId);
+      const { conditions: filterConditions, errors } = translateFilters(fields, parsed, registry);
+      if (errors.length > 0) return reply.code(400).send({ error: errors.join("; ") });
+      conditions.push(...filterConditions);
     }
     return db
       .select()

@@ -32,10 +32,14 @@
     "@simitless/field-url": "workspace:*",
     "@simitless/field-votes": "workspace:*",
     "@simitless/plugin-sdk": "workspace:*",
+    "@simitless/view-calendar": "workspace:*",
+    "@simitless/view-cards": "workspace:*",
+    "@simitless/view-kanban": "workspace:*",
     "@tanstack/react-query": "^5.75.0",
     "@tanstack/react-router": "^1.120.0",
     "better-auth": "^1.2.0",
     "react": "^19.1.0",
+    "recharts": "^2.15.0",
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
