@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type TypeNode } from "../api";
+import { clientRegistry } from "../plugins";
 
 /**
  * Minimal schema designer: fields of one table (root object type).
@@ -24,6 +25,9 @@ export default function SchemaPanel({
   const [name, setName] = useState("");
   const [kind, setKind] = useState("text");
   const [required, setRequired] = useState(false);
+  const [config, setConfig] = useState<Record<string, unknown>>({});
+
+  const ConfigEditor = clientRegistry.getFieldType(kind)?.ConfigEditor;
 
   const addField = useMutation({
     mutationFn: () =>
@@ -31,11 +35,12 @@ export default function SchemaPanel({
         parentId: table.id,
         kind,
         name: name.trim(),
-        config: required ? { required: true } : {},
+        config: { ...config, ...(required ? { required: true } : {}) },
       }),
     onSuccess: () => {
       setName("");
       setRequired(false);
+      setConfig({});
       void queryClient.invalidateQueries({ queryKey: ["types", workspaceId, appId] });
     },
   });
@@ -72,7 +77,10 @@ export default function SchemaPanel({
         <select
           className="rounded-lg border px-2 py-1.5"
           value={kind}
-          onChange={(event) => setKind(event.target.value)}
+          onChange={(event) => {
+            setKind(event.target.value);
+            setConfig({});
+          }}
         >
           {(fieldTypes.data ?? []).map((fieldType) => (
             <option key={fieldType.kind} value={fieldType.kind}>
@@ -96,6 +104,11 @@ export default function SchemaPanel({
           Add field
         </button>
       </form>
+      {ConfigEditor && (
+        <div className="mt-2 max-w-sm">
+          <ConfigEditor config={config} onChange={setConfig} />
+        </div>
+      )}
       {addField.isError && <p className="mt-2 text-sm text-red-600">{addField.error.message}</p>}
     </div>
   );
