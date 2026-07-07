@@ -29,6 +29,9 @@ importers:
       '@simitless/field-boolean':
         specifier: workspace:*
         version: link:../../plugins/field-boolean
+      '@simitless/field-calculation':
+        specifier: workspace:*
+        version: link:../../plugins/field-calculation
       '@simitless/field-color':
         specifier: workspace:*
         version: link:../../plugins/field-color
@@ -132,6 +135,9 @@ importers:
       '@simitless/field-boolean':
         specifier: workspace:*
         version: link:../../plugins/field-boolean
+      '@simitless/field-calculation':
+        specifier: workspace:*
+        version: link:../../plugins/field-calculation
       '@simitless/field-color':
         specifier: workspace:*
         version: link:../../plugins/field-color
@@ -295,6 +301,25 @@ importers:
       typescript:
         specifier: ^5.8.3
         version: 5.9.3
+
+  plugins/field-calculation:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+      vitest:
+        specifier: ^3.1.0
+        version: 3.2.7(@types/node@22.20.0)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.23.0)
 
   plugins/field-color:
     dependencies:

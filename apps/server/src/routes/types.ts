@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { and, asc, eq } from "drizzle-orm";
-import { createTypeSchema, dataSchema, OBJECT_KIND } from "@simitless/core";
+import { createTypeSchema, dataSchema, OBJECT_KIND, updateTypeSchema } from "@simitless/core";
 import { requireUser, requireWorkspaceMember } from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
 import { registry } from "../plugins";
@@ -51,4 +51,45 @@ export default async function typeRoutes(app: FastifyInstance) {
     bus.publish({ scope: "types", action: "created", workspaceId, appId, id: type.id });
     return reply.code(201).send(type);
   });
+
+  app.patch(
+    "/workspaces/:workspaceId/applications/:appId/types/:typeId",
+    async (request, reply) => {
+      const { workspaceId, appId, typeId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        typeId: string;
+      };
+      const body = updateTypeSchema.parse(request.body);
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [updated] = await db
+        .update(types)
+        .set({ ...body, updatedAt: new Date() })
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
+        .returning();
+      if (!updated) return reply.code(404).send({ error: "type not found" });
+      bus.publish({ scope: "types", action: "updated", workspaceId, appId, id: typeId });
+      return updated;
+    },
+  );
+
+  /** Deleting a field keeps entry data (orphaned keys are ignored); deleting a table cascades to child fields. */
+  app.delete(
+    "/workspaces/:workspaceId/applications/:appId/types/:typeId",
+    async (request, reply) => {
+      const { workspaceId, appId, typeId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        typeId: string;
+      };
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const deleted = await db
+        .delete(types)
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
+        .returning({ id: types.id });
+      if (deleted.length === 0) return reply.code(404).send({ error: "type not found" });
+      bus.publish({ scope: "types", action: "deleted", workspaceId, appId, id: typeId });
+      return reply.code(204).send();
+    },
+  );
 }

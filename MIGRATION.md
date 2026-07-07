@@ -22,7 +22,7 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 5 | Import/export (CSV via plugin toText/deserialize) + workflow engine (triggers, createEntry/updateEntry/webhook actions, {{fieldId}} templates) | ✅ | #9 |
 | 6 | ~~Mongo → Postgres ETL for legacy production data~~ | 🚫 fresh start — no legacy data carried over (decision 2026-07-06) | |
 | 7 | Notifications (in-app + realtime bell), emails (nodemailer, log fallback), invitations (token links, accept page) | ✅ | #10 |
-| 8 | Calculations engine | ⬜ | |
+| 8 | Calculations engine: `calculation` field kind, formula parser/evaluator, 44-function library, SDK `compute` hook; types PATCH/DELETE | ✅ | #11 |
 | 9 | Files/uploads, maps, barcode | ⬜ | |
 
 ## 1. Platform core
@@ -111,7 +111,7 @@ date, duration, timeDistrib, file, array
 | `data/perspective/` | Saved views: filters + display config per type, sharing, publications | ✅ M4 (perspectives table + save/apply UI); sharing/publications ⬜ |
 | `data/dash/` | Dashboards (dashEdit/dashList/dashView), widget grid | ✅ M4 (dashboards table, stat + graph widgets, `/stats` aggregation endpoint) |
 | `data/graph/` | 6 d3 graph types: lineNumbers, lineDate, discreteBar, multiBarNumbers, multiBarDate, pie | 🚧 M4 — bar/line/pie via recharts; graph configs live in dashboard widgets (no separate graphs collection) |
-| `data/calculation/` | Formula engine: **215 functions**, 12 categories (data, static, filters, logics, text, dates, geodata, numbers, money, boolean, array, object), calcHistory collection | ⬜ M8 |
+| `data/calculation/` | Formula engine: **215 functions**, 12 categories (data, static, filters, logics, text, dates, geodata, numbers, money, boolean, array, object), calcHistory collection | 🚧 M8 — expression evaluator (safe parser, no eval) + `calculation` kind recomputed on write via SDK `compute` hook; **44 of 215 functions** (text/numbers/logic/dates/arrays core). Missing: cross-entry data fns (objects/backlinks/parent), geodata, sentiment, money-fx, calcHistory. Function registry is additive |
 | `data/transform/` + `transformmodels` | Data transformation models, tag matching | ⬜ M8 |
 | `data/import/` | CSV import wizard: format→params→typeId→joint mapping steps (papaparse) | ✅ M5 — browser parse + column→field mapping UI, plugin deserialize server-side, per-row errors (max 5000 rows) |
 | `data/export/` (dataOut) | CSV/JSON export, jsPDF, jszip | 🚧 M5 — CSV via plugin toText; PDF/zip exports ⬜ |

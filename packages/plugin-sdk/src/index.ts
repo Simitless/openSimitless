@@ -67,6 +67,12 @@ export interface FieldTypePlugin {
    * identifiers, sequence codes). Only called on create, never on update.
    */
   generateDefault?(config: FieldConfig): FieldValue;
+  /**
+   * Computed fields: derive this field's value from the whole entry's data
+   * on every write (after normalize/generateDefault of sibling fields).
+   * Client-supplied values for computed fields are discarded.
+   */
+  compute?(data: Record<string, FieldValue>, config: FieldConfig): FieldValue;
   /** Plain-text form of a value, used for exports and full-text search. */
   toText?(value: FieldValue, config: FieldConfig): string;
   /** Filter operators this field type supports. */
