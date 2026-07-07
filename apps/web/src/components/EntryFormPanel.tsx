@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { FieldInputContext } from "@simitless/plugin-sdk/client";
 import { ApiError, type TypeNode } from "../api";
 import { clientRegistry } from "../plugins";
 
@@ -10,6 +11,7 @@ export default function EntryFormPanel({
   error,
   onSave,
   onCancel,
+  context,
 }: {
   fields: TypeNode[];
   initial: Record<string, unknown>;
@@ -17,6 +19,7 @@ export default function EntryFormPanel({
   error: Error | null;
   onSave: (data: Record<string, unknown>) => void;
   onCancel: () => void;
+  context?: FieldInputContext;
 }) {
   const [data, setData] = useState<Record<string, unknown>>(initial);
   const fieldErrors = error instanceof ApiError ? error.fieldErrors : [];
@@ -39,6 +42,7 @@ export default function EntryFormPanel({
                   <Input
                     value={data[field.id]}
                     config={field.config}
+                    context={context}
                     onChange={(value) =>
                       setData((previous) => {
                         const next = { ...previous };

@@ -1,0 +1,99 @@
+import { useState } from "react";
+import {
+  defineClientPlugin,
+  type FieldInputProps,
+  type FieldTypeClientPlugin,
+} from "@simitless/plugin-sdk/client";
+import { asFileMeta } from "./index";
+
+function formatSize(bytes: number): string {
+  if (bytes >= 1_048_576) return `${(bytes / 1_048_576).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${bytes} B`;
+}
+
+function FileInput({ value, onChange, context, accept }: FieldInputProps & { accept?: string }) {
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const meta = asFileMeta(value ?? null);
+
+  if (!context?.uploadFile) {
+    return <span className="text-sm text-gray-400">uploads unavailable</span>;
+  }
+  const upload = context.uploadFile;
+
+  return (
+    <span className="flex items-center gap-2 text-sm">
+      {meta && (
+        <>
+          <a className="text-blue-600 hover:underline" href={meta.url} target="_blank" rel="noreferrer">
+            {meta.name}
+          </a>
+          <button className="text-gray-400 hover:text-red-500" type="button" onClick={() => onChange(null)}>
+            ×
+          </button>
+        </>
+      )}
+      <input
+        type="file"
+        accept={accept}
+        className="text-xs"
+        disabled={uploading}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (!file) return;
+          setUploading(true);
+          setError(null);
+          upload(file)
+            .then((uploaded) => onChange(uploaded))
+            .catch((uploadError: unknown) =>
+              setError(uploadError instanceof Error ? uploadError.message : "upload failed"),
+            )
+            .finally(() => setUploading(false));
+        }}
+      />
+      {uploading && <span className="text-gray-400">uploading…</span>}
+      {error && <span className="text-red-500">{error}</span>}
+    </span>
+  );
+}
+
+function fileCell(kind: string) {
+  return function FileCell({ value }: { value: unknown }) {
+    const meta = asFileMeta((value ?? null) as never);
+    if (!meta) return <span />;
+    if (kind === "image")
+      return (
+        <a href={meta.url} target="_blank" rel="noreferrer">
+          <img className="h-10 rounded object-cover" src={meta.url} alt={meta.name} />
+        </a>
+      );
+    if (kind === "audio") return <audio controls preload="none" className="h-8" src={meta.url} />;
+    if (kind === "video") return <video controls preload="none" className="h-16 rounded" src={meta.url} />;
+    return (
+      <a className="text-blue-600 hover:underline" href={meta.url} target="_blank" rel="noreferrer">
+        {meta.name} <span className="text-gray-400">({formatSize(meta.size)})</span>
+      </a>
+    );
+  };
+}
+
+const ACCEPT: Record<string, string | undefined> = {
+  file: undefined,
+  image: "image/*",
+  audio: "audio/*",
+  video: "video/*",
+};
+
+function fileKind(kind: string): FieldTypeClientPlugin {
+  return {
+    kind,
+    Input: (props) => <FileInput {...props} accept={ACCEPT[kind]} />,
+    Cell: fileCell(kind),
+  };
+}
+
+export default defineClientPlugin({
+  name: "@simitless/field-files",
+  fieldTypes: [fileKind("file"), fileKind("image"), fileKind("audio"), fileKind("video")],
+});

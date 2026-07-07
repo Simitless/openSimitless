@@ -23,7 +23,7 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 6 | ~~Mongo → Postgres ETL for legacy production data~~ | 🚫 fresh start — no legacy data carried over (decision 2026-07-06) | |
 | 7 | Notifications (in-app + realtime bell), emails (nodemailer, log fallback), invitations (token links, accept page) | ✅ | #10 |
 | 8 | Calculations engine: `calculation` field kind, formula parser/evaluator, 44-function library, SDK `compute` hook; types PATCH/DELETE | ✅ | #11 |
-| 9 | Files/uploads, maps, barcode | ⬜ | |
+| 9 | Files/uploads (local storage driver, file/image/audio/video kinds), map location (OSM embed), barcode (CODE128) | ✅ | #12 |
 
 ## 1. Platform core
 
@@ -71,7 +71,8 @@ server-side sanitize-html via `normalize`) · `slider` ✅ · `order` ✅ ·
 `date` ✅ · `datetime` ✅ · `time` ✅ · `duration` ✅ · `timezone` ✅ —
 remaining ⬜: `startend` (event) · recurrence (`tools/recurrenceConfig`)
 
-**Geo**: `latlng` ✅ (numeric inputs) — ⬜ `latlngmap` (Leaflet, M9)
+**Geo**: `latlng` ✅ (numeric inputs) · `latlngmap` ✅ (M9 — OSM embed
+preview cell; interactive Leaflet editing ⬜)
 
 **Selects**: `valueselect` ✅ · `dropdownselect` ✅ (options via ConfigEditor)
 — remaining ⬜: `userselect` (needs SDK data context) · `carouselselect` ·
@@ -84,8 +85,9 @@ remaining ⬜: `startend` (event) · recurrence (`tools/recurrenceConfig`)
 `cumulvote` ✅ (aggregate only — per-user vote tracking returns with
 presence/user-state work)
 
-**Files** — ⬜ (needs S3/local storage layer, legacy Slingshot → presigned
-uploads): `file` · `image` · `audio` · `video`
+**Files**: `file` ✅ · `image` ✅ · `audio` ✅ · `video` ✅ (M9 — local-disk
+storage driver + @fastify/multipart upload, 20MB limit; SDK Input context
+provides uploadFile; S3 driver & signed URLs ⬜)
 
 **Relations** — ⬜ (needs link semantics + backlinks in JSONB):
 `objectselect` · `multiselect` · `objectsuggest` · `namedlink`
@@ -118,9 +120,9 @@ date, duration, timeDistrib, file, array
 | `data/input/filterTools.js` | Filter builder (per-field-type operators → queries) | ✅ M4 — plugin-declared operators → parameterized SQL over JSONB (`filters.ts`) + builder UI |
 | `workflows/` | Engine: triggers (manual live; datatrigger/datacheck/pagecheck/filecheck were planned), steps `create`/`edit` with typed in/out variable wiring, step editor UI | ✅ M5 — triggers manual/entryCreated/entryUpdated, actions createEntry/updateEntry/webhook with `{{fieldId}}` templates, one-level cascade guard, editor UI. Legacy typed step-wiring UI simplified to action list; bulk import does not fire triggers |
 | `tools/dataManager` | Legacy dynamic collection accessor | 🚫 replaced by entries table |
-| `tools/barcode` (+ zxing, jsbarcode, qrcode) | Barcode scan/generate | ⬜ M9 |
-| `tools/maps` | Leaflet + leaflet-draw | ⬜ M9 |
-| `tools/uploadZone` + Slingshot + aws-sdk | Uploads | ⬜ M9 |
+| `tools/barcode` (+ zxing, jsbarcode, qrcode) | Barcode scan/generate | 🚧 M9 — `barcode` kind generates CODE128 (jsbarcode); camera scanning (zxing) & QR ⬜ |
+| `tools/maps` | Leaflet + leaflet-draw | 🚧 M9 — OSM embed preview; interactive Leaflet ⬜ |
+| `tools/uploadZone` + Slingshot + aws-sdk | Uploads | ✅ M9 — local-disk driver, multipart endpoint, static serving, prod volume; S3 driver ⬜ |
 | `tools/math`, `fraction-calculator` | Math helpers | with M8 |
 
 ## 4. Communication

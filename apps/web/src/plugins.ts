@@ -4,7 +4,9 @@
  * (build-time model; runtime loading is a later phase).
  */
 import { ClientPluginRegistry } from "@simitless/plugin-sdk/client";
+import fieldBarcode from "@simitless/field-barcode/client";
 import fieldBoolean from "@simitless/field-boolean/client";
+import fieldFiles from "@simitless/field-files/client";
 import fieldGeo from "@simitless/field-geo/client";
 import fieldIdentifier from "@simitless/field-identifier/client";
 import fieldOrder from "@simitless/field-order/client";
@@ -52,6 +54,8 @@ for (const plugin of [
   fieldColor,
   fieldCalculation,
   fieldGeo,
+  fieldFiles,
+  fieldBarcode,
   fieldIdentifier,
   fieldOrder,
   fieldPostal,

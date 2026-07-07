@@ -1,4 +1,7 @@
+import { mkdir } from "node:fs/promises";
 import cors from "@fastify/cors";
+import multipart from "@fastify/multipart";
+import fastifyStatic from "@fastify/static";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance } from "fastify";
 import { fromNodeHeaders } from "better-auth/node";
@@ -9,6 +12,7 @@ import { bus, loadWorkspaceIds } from "./realtime";
 import applicationRoutes from "./routes/applications";
 import dashboardRoutes from "./routes/dashboards";
 import entryRoutes from "./routes/entries";
+import fileRoutes, { uploadsRoot } from "./routes/files";
 import ioRoutes from "./routes/io";
 import memberRoutes from "./routes/members";
 import metaRoutes from "./routes/meta";
@@ -25,6 +29,13 @@ export async function buildApp(): Promise<FastifyInstance> {
     credentials: true,
   });
   await app.register(websocket);
+  await app.register(multipart, { limits: { fileSize: 20 * 1024 * 1024, files: 1 } });
+  await mkdir(uploadsRoot, { recursive: true });
+  await app.register(fastifyStatic, {
+    root: uploadsRoot,
+    prefix: "/files/",
+    decorateReply: false,
+  });
 
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof ZodError) {
@@ -78,6 +89,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(ioRoutes, { prefix: "/api" });
   await app.register(workflowRoutes, { prefix: "/api" });
   await app.register(memberRoutes, { prefix: "/api" });
+  await app.register(fileRoutes, { prefix: "/api" });
 
   return app;
 }

@@ -9,12 +9,29 @@
 import type { ComponentType, ReactNode } from "react";
 import type { FieldConfig, FieldValue } from "./index";
 
+/** Stored representation of an uploaded file. */
+export interface UploadedFile {
+  url: string;
+  name: string;
+  size: number;
+  mime: string;
+}
+
+/** Host-app services available to Input components (uploads, scoping). */
+export interface FieldInputContext {
+  workspaceId?: string;
+  appId?: string;
+  uploadFile?: (file: File) => Promise<UploadedFile>;
+}
+
 export interface FieldInputProps {
   value: FieldValue | undefined;
   /** Pass null to clear the field. */
   onChange: (value: FieldValue | null) => void;
   config: FieldConfig;
   autoFocus?: boolean;
+  /** Provided by the host app; absent in isolated previews. */
+  context?: FieldInputContext;
 }
 
 export interface FieldCellProps {

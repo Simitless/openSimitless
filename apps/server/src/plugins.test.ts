@@ -8,9 +8,11 @@ const validate = (kind: string, value: unknown, config: Record<string, unknown> 
 };
 
 describe("field-type registry", () => {
-  it("registers all 29 built-in kinds", () => {
+  it("registers all 35 built-in kinds", () => {
     expect(registry.listFieldTypes().map((f) => f.kind).sort()).toEqual(
       [
+        "audio",
+        "barcode",
         "calculation",
         "checkbox",
         "checkicon",
@@ -21,9 +23,13 @@ describe("field-type registry", () => {
         "dropdownselect",
         "duration",
         "email",
+        "file",
         "identicode",
         "identitext",
+        "image",
         "latlng",
+        "latlngmap",
+        "video",
         "money",
         "number",
         "order",
