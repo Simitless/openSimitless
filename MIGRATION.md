@@ -19,7 +19,7 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 3b | Field-type batch 2: 11 more kinds (28 total) + normalize/generateDefault SDK hooks | ✅ | #7 |
 | 4 | Perspectives (views), dashboards, graphs: ViewPlugin SDK contract, cards/kanban/calendar plugins, filter builder → SQL, stats endpoint, recharts widgets | ✅ | #8 |
 | 5 | Import/export (CSV via plugin toText/deserialize) + workflow engine (triggers, createEntry/updateEntry/webhook actions, {{fieldId}} templates) | ✅ | #9 |
-| 6 | ~~Mongo → Postgres ETL for legacy production data~~ | 🚫 fresh start — no legacy data carried over (decision 2026-07-06) | |
+| 6 | Legacy data ETL — **scope revised 2026-07-07**: customer accounts & customer data stay 🚫 (fresh start), but the **~100 app models migrate** → M21 | 🚫 customers / ⬜ models (M21) | |
 | 7 | Notifications (in-app + realtime bell), emails (nodemailer, log fallback), invitations (token links, accept page) | ✅ | #10 |
 | 8 | Calculations engine: `calculation` field kind, formula parser/evaluator, 44-function library, SDK `compute` hook; types PATCH/DELETE | ✅ | #11 |
 | 9 | Files/uploads (local storage driver, file/image/audio/video kinds), map location (OSM embed), barcode (CODE128) | ✅ | #12 |
@@ -34,11 +34,18 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 18 | **Security & settings**: granular roles, per-field permissions (`fieldLocker`), password reset + email verification flows, workspace/profile settings screens | ⬜ | |
 | 19 | **Polish & reach**: i18n EN/FR (reuse legacy JSON keys), onboarding (`modelWelcomeIntro`, tours), dark theme, mobile-responsive pass | ⬜ | |
 | 20 | **Ops & scale**: S3 storage driver + signed URLs, PDF/zip exports (jsPDF/jszip), scheduled workflow triggers (cron), monitoring (OTel + Sentry), platform stats, admin panel, quota hooks (enforcement 🔒), Playwright e2e, backup docs | ⬜ | |
+| 21 | **App-model catalog migration + template gallery** — (a) *template feature*: instantiate an app from a template definition (app + full type tree + perspectives/dashboards/workflows + optional sample rows), template gallery UI for onboarding (legacy `modelSearchWizard`/`appModelTile`); (b) *ETL*: convert the **~100 legacy app models** from the production Mongo dump into template definitions — legacy `code` field kinds → new plugin kinds (mapping table), container display variants → view/perspective configs, nested trees → M10 nesting. Best fidelity after M10 (nesting/relations) + M14 (remaining kinds); can land in passes (models using only shipped kinds first). **Prerequisite: a mongodump/export of the legacy model collections** | ⬜ | |
 
-**Feature-complete v1.0 = M0–M20 done** (minus 🚫 obsolete and 🔒
+**Feature-complete v1.0 = M0–M21 done** (minus 🚫 obsolete and 🔒
 closed-source rows). Every ⬜ elsewhere in this file maps to one of the
 milestones above — if something has no milestone number, that's a bug in
 this document.
+
+Scope note (2026-07-07): the earlier "fresh start" decision is narrowed —
+it covers **customer accounts and customer data only**. The app-model
+catalog (~100 templates) is platform content and migrates via M21.
+Whether the catalog ships as open seed content or stays a private
+deployment asset is an open product decision.
 
 ## 1. Platform core
 
