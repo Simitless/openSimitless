@@ -90,5 +90,45 @@ export const updateDashboardSchema = z.object({
   widgets: z.array(dashboardWidgetSchema).optional(),
 });
 
+export const workflowTriggerSchema = z.object({
+  kind: z.enum(["manual", "entryCreated", "entryUpdated"]),
+  typeId: z.uuid().optional(),
+});
+
+export const workflowActionSchema = z.object({
+  kind: z.enum(["createEntry", "updateEntry", "webhook"]),
+  config: z
+    .object({
+      /** createEntry: target type; data template values may use {{fieldId}} placeholders. */
+      typeId: z.uuid().optional(),
+      data: z.record(z.string(), z.unknown()).optional(),
+      /** webhook: POST target. */
+      url: z.string().optional(),
+    })
+    .loose()
+    .default({}),
+});
+
+export const createWorkflowSchema = z.object({
+  name: z.string().min(1).max(200),
+  enabled: z.boolean().default(true),
+  trigger: workflowTriggerSchema.default({ kind: "manual" }),
+  actions: z.array(workflowActionSchema).default([]),
+});
+
+export const updateWorkflowSchema = z.object({
+  name: z.string().min(1).max(200).optional(),
+  enabled: z.boolean().optional(),
+  trigger: workflowTriggerSchema.optional(),
+  actions: z.array(workflowActionSchema).optional(),
+});
+
+export const importRowsSchema = z.object({
+  typeId: z.uuid(),
+  /** columns[i] is the target fieldId for CSV column i, or null to skip. */
+  columns: z.array(z.uuid().nullable()),
+  rows: z.array(z.array(z.string())),
+});
+
 /** Container kind in the types tree; not a plugin field type. */
 export const OBJECT_KIND = "object";

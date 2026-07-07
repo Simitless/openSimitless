@@ -6,6 +6,7 @@ import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/sess
 import { dataDbForWorkspace } from "../db/routing";
 import { translateFilters } from "../modules/entries/filters";
 import { prepareEntryData } from "../modules/entries/prepare";
+import { triggerWorkflows } from "../modules/workflows/engine";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
 
 const filterListSchema = z.array(filterSchema);
@@ -68,7 +69,8 @@ export default async function entryRoutes(app: FastifyInstance) {
   app.post("/workspaces/:workspaceId/applications/:appId/entries", async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
     const body = createEntrySchema.parse(request.body);
-    const { db } = await dataDbForWorkspace(workspaceId);
+    const connection = await dataDbForWorkspace(workspaceId);
+    const { db } = connection;
 
     const fields = await fieldsOfType(db, workspaceId, body.typeId);
     const data = prepareEntryData(fields, body.data, registry, { isCreate: true });
@@ -95,6 +97,11 @@ export default async function entryRoutes(app: FastifyInstance) {
       typeId: body.typeId,
       id: entry.id,
     });
+    triggerWorkflows(
+      "entryCreated",
+      { workspaceId, appId, typeId: body.typeId, entryId: entry.id, data, depth: 0 },
+      connection,
+    );
     return reply.code(201).send(entry);
   });
 
@@ -107,7 +114,8 @@ export default async function entryRoutes(app: FastifyInstance) {
         entryId: string;
       };
       const body = updateEntrySchema.parse(request.body);
-      const { db } = await dataDbForWorkspace(workspaceId);
+      const connection = await dataDbForWorkspace(workspaceId);
+      const { db } = connection;
 
       const [existing] = await db
         .select()
@@ -140,6 +148,11 @@ export default async function entryRoutes(app: FastifyInstance) {
         typeId: existing.typeId,
         id: entryId,
       });
+      triggerWorkflows(
+        "entryUpdated",
+        { workspaceId, appId, typeId: existing.typeId, entryId, data: merged, depth: 0 },
+        connection,
+      );
       return updated;
     },
   );

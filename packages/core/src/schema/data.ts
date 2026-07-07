@@ -7,7 +7,7 @@
  * Partitioning of `entries` and its generated `search` tsvector column are
  * expressed there in raw SQL; these definitions are for query building.
  */
-import { integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 export const applications = pgTable("applications", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -64,6 +64,19 @@ export const perspectives = pgTable("perspectives", {
   viewKind: text("view_kind").notNull().default("table"),
   config: jsonb("config").notNull().default({}),
   sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Workflow definitions: a trigger fires a list of actions. */
+export const workflows = pgTable("workflows", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  appId: uuid("app_id").notNull(),
+  name: text("name").notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+  trigger: jsonb("trigger").notNull().default({ kind: "manual" }),
+  actions: jsonb("actions").notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

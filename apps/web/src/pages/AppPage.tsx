@@ -44,13 +44,22 @@ export default function AppPage() {
     <div className="mx-auto max-w-5xl">
       <div className="mb-4 flex items-baseline justify-between">
         <h2 className="text-lg font-semibold">{application?.name ?? "App"}</h2>
-        <Link
-          className="text-sm text-blue-600 hover:underline"
-          to="/w/$workspaceId/a/$appId/dashboards"
-          params={{ workspaceId, appId }}
-        >
-          Dashboards →
-        </Link>
+        <span className="flex gap-4">
+          <Link
+            className="text-sm text-blue-600 hover:underline"
+            to="/w/$workspaceId/a/$appId/dashboards"
+            params={{ workspaceId, appId }}
+          >
+            Dashboards →
+          </Link>
+          <Link
+            className="text-sm text-blue-600 hover:underline"
+            to="/w/$workspaceId/a/$appId/workflows"
+            params={{ workspaceId, appId }}
+          >
+            Workflows →
+          </Link>
+        </span>
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
