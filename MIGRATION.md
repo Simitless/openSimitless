@@ -17,13 +17,28 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 2 | Field-type client contract + schema designer + entries table UI | ✅ | #4 (recreated #3) |
 | 3 | Field-type batch 1: 15 new kinds + ConfigEditor contract | ✅ | #5 (landed on main via #6) |
 | 3b | Field-type batch 2: 11 more kinds (28 total) + normalize/generateDefault SDK hooks | ✅ | #7 |
-| 3c | Field types needing infra: relations (`objectselect`…), `userselect`/`userstags` (SDK data context), files, `latlngmap` | ⬜ | with M9/later |
 | 4 | Perspectives (views), dashboards, graphs: ViewPlugin SDK contract, cards/kanban/calendar plugins, filter builder → SQL, stats endpoint, recharts widgets | ✅ | #8 |
 | 5 | Import/export (CSV via plugin toText/deserialize) + workflow engine (triggers, createEntry/updateEntry/webhook actions, {{fieldId}} templates) | ✅ | #9 |
 | 6 | ~~Mongo → Postgres ETL for legacy production data~~ | 🚫 fresh start — no legacy data carried over (decision 2026-07-06) | |
 | 7 | Notifications (in-app + realtime bell), emails (nodemailer, log fallback), invitations (token links, accept page) | ✅ | #10 |
 | 8 | Calculations engine: `calculation` field kind, formula parser/evaluator, 44-function library, SDK `compute` hook; types PATCH/DELETE | ✅ | #11 |
 | 9 | Files/uploads (local storage driver, file/image/audio/video kinds), map location (OSM embed), barcode (CODE128) | ✅ | #12 |
+| 10 | **Data model depth** — nested type trees (sub-objects, legacy tree structure + `appModelPanel` designer), relations with backlinks (`objectselect`, `multiselect`, `objectsuggest`, `namedlink`), SDK **data context** (entry & member lookup for Inputs) → `userselect`, `userstags`, `categoriestags`; entry **detail view** (`panel`, `fullcontent`) | ⬜ | |
+| 11 | **Cross-entry calculations** — async data functions (`objects`, `object`, `field`, `internalfield`, `metafield`, `backlinks`, `parent`), dependency tracking + recompute on referenced-entry change (calcHistory), remaining function long tail (~150: text, geodata, money, sentiment, boolean/array/object); transforms (`transformmodels`, `tagsMatch`) | ⬜ | |
+| 12 | **Views batch 1** (no new infra): list family (`indexlist`, `checklist`, `bulletlist`, `orderlist`), gallery family (`gallery`, `cardgallery`, `minicardgallery`, `cardssm`), `tableh`, `agenda`, `kanbanlist`, `audiolist`, `videolist` | ⬜ | |
+| 13 | **Views batch 2** (infra-dependent): `tree` + `folder` (need M10 nesting), `gant` (needs M14 `startend`), `map` view (interactive Leaflet + leaflet-draw), `discussion` (threaded comments w/ user attribution) | ⬜ | |
+| 14 | **Field types completion**: `startend` (event) + recurrence (`recurrenceConfig`), select variants (`carouselselect`, `namedselect`, `indexselect`, `buttonselect`, `multinamedselect`, `valuesuggest`), `webcontent`, `button`, barcode **camera scanning** (zxing) + QR | ⬜ | |
+| 15 | **Stats panels** as an SDK extension point (14 legacy types: text, html, average, range, deviation, distrib, domainDistrib, gps, color, date, duration, timeDistrib, file, array); perspective **sharing & publications** | ⬜ | |
+| 16 | **Collaboration**: edit locks, user presence/status (`keepactive`, `userStatus`, `userconnections`), per-user vote tracking (voting/cumulvote), bulk edit operations, email-from-entries (`editEmailSend`) | ⬜ | |
+| 17 | **History & audit**: `entries_history` audit trail, `usersActions`/`usershistory`, undo; `webhookslogs` + email send-history persistence, `errorlogs` | ⬜ | |
+| 18 | **Security & settings**: granular roles, per-field permissions (`fieldLocker`), password reset + email verification flows, workspace/profile settings screens | ⬜ | |
+| 19 | **Polish & reach**: i18n EN/FR (reuse legacy JSON keys), onboarding (`modelWelcomeIntro`, tours), dark theme, mobile-responsive pass | ⬜ | |
+| 20 | **Ops & scale**: S3 storage driver + signed URLs, PDF/zip exports (jsPDF/jszip), scheduled workflow triggers (cron), monitoring (OTel + Sentry), platform stats, admin panel, quota hooks (enforcement 🔒), Playwright e2e, backup docs | ⬜ | |
+
+**Feature-complete v1.0 = M0–M20 done** (minus 🚫 obsolete and 🔒
+closed-source rows). Every ⬜ elsewhere in this file maps to one of the
+milestones above — if something has no milestone number, that's a bug in
+this document.
 
 ## 1. Platform core
 
@@ -33,23 +48,23 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | `database/collections/tools` | Collection setup, indexes | SQL migrations + Drizzle schemas | ✅ |
 | DataManager dynamic per-type collections | Per-type Mongo collections | Single partitioned `entries` table | ✅ |
 | `security/accounts` (accounts-password) | Login, register, password reset | Better Auth email/password + sessions (fresh start — no legacy hash compat) | ✅ M1 |
-| `security/` roles & per-field permissions (`tools/fieldLocker`) | Authorization | Membership enforced on all workspace routes (owner/member recorded); granular roles + field ACL later | 🚧 M1 |
+| `security/` roles & per-field permissions (`tools/fieldLocker`) | Authorization | Membership enforced on all workspace routes (owner/member recorded); granular roles + field ACL → M18 | 🚧 M1/M18 |
 | `invitations/` | Invite users to workspace/app | control-plane table, 14-day tokens, email + in-app notification, accept page, revoke; members panel UI | ✅ M7 |
-| `workspace/` (main, drawer, billing, sliders) | Workspace mgmt UI + billing | `routes/workspaces.ts` + list/create UI (M2); settings UI ⬜, billing 🔒 | 🚧 |
+| `workspace/` (main, drawer, billing, sliders) | Workspace mgmt UI + billing | `routes/workspaces.ts` + list/create UI (M2); settings UI → M18, billing 🔒 | 🚧 |
 | `database/collections/applications.js` | Apps registry | `routes/applications.ts` + list/create UI (M2) | ✅ |
-| `database/collections/types.js` + `tools/systemfields.js` | User schema tree + field registry | `types` table + plugin registry + minimal schema designer UI (M2; flat fields — nesting later) | 🚧 |
-| `data/input/` (data.js, methodsData, updateDataFunctions) | Entry CRUD, bulk edit | `routes/entries.ts` + table UI with inline edit via plugin Input/Cell (M2); ⬜ bulk ops, detail view | 🚧 |
-| `tools/history` + `*_history` collections | Audit trail | `entries_history` (or temporal tables) | ⬜ |
-| `editlocks` collection | Concurrent-edit locks | WS-based presence/locks | ⬜ |
-| `tools/quotas` | Plan limits | control-plane quotas | ⬜ (with billing) |
+| `database/collections/types.js` + `tools/systemfields.js` | User schema tree + field registry | `types` table + plugin registry + minimal schema designer UI (M2; flat fields — nesting → M10) | 🚧 |
+| `data/input/` (data.js, methodsData, updateDataFunctions) | Entry CRUD, bulk edit | `routes/entries.ts` + table UI with inline edit via plugin Input/Cell (M2); detail view → M10, bulk ops → M16 | 🚧 |
+| `tools/history` + `*_history` collections | Audit trail | `entries_history` (or temporal tables) | ⬜ M17 |
+| `editlocks` collection | Concurrent-edit locks | WS-based presence/locks | ⬜ M16 |
+| `tools/quotas` | Plan limits | quota hooks M20; plan enforcement 🔒 | ⬜ M20 |
 | `tools/searchsource` | Custom search | Generated tsvector + GIN (better) | ✅ |
-| `keepactive`, `tools/userStatus`, `userconnections` | Presence | WS presence | ⬜ |
+| `keepactive`, `tools/userStatus`, `userconnections` | Presence | WS presence | ⬜ M16 |
 | `tools/timesync`, `tools/deployDate`, `reload` | Meteor-isms | not needed | 🚫 |
 | `router/` (flow-router + SSR) | Routing | TanStack Router (code-based routes) | ✅ M2 |
-| `locales/i18n` + per-module `*.i18n.json` (EN/FR) | i18n | i18next (or equivalent), reuse JSON keys | ⬜ |
-| `montiapm`, `raven` | Monitoring | OpenTelemetry + Sentry | ⬜ |
-| `tools/serverstats`, `platformstats` | Platform metrics | control-plane stats | ⬜ |
-| `admin/` | Admin panel | separate admin routes/UI | ⬜ |
+| `locales/i18n` + per-module `*.i18n.json` (EN/FR) | i18n | i18next (or equivalent), reuse JSON keys | ⬜ M19 |
+| `montiapm`, `raven` | Monitoring | OpenTelemetry + Sentry | ⬜ M20 |
+| `tools/serverstats`, `platformstats` | Platform metrics | control-plane stats | ⬜ M20 |
+| `admin/` | Admin panel | separate admin routes/UI | ⬜ M20 |
 | `tools/geoip`, `infoCollectionBot` | Visitor analytics | reassess (privacy) | 🚫 for now |
 
 ## 2. Field & display types (74 codes in `tools/systemfields.js`)
@@ -65,44 +80,45 @@ importability, bulk-editability, init settings.
 `money` ✅ (currency config; `VATRates` later) · `richtext` ✅ (TipTap,
 server-side sanitize-html via `normalize`) · `slider` ✅ · `order` ✅ ·
 `postal` ✅ · `identicode` ✅ · `identitext` ✅ (auto-generated via
-`generateDefault`, prefix config) — remaining ⬜: `webcontent` · `button`
+`generateDefault`, prefix config) — remaining ⬜ M14: `webcontent` · `button`
 
 **Date & time**:
 `date` ✅ · `datetime` ✅ · `time` ✅ · `duration` ✅ · `timezone` ✅ —
-remaining ⬜: `startend` (event) · recurrence (`tools/recurrenceConfig`)
+remaining ⬜ M14: `startend` (event) · recurrence (`tools/recurrenceConfig`)
 
 **Geo**: `latlng` ✅ (numeric inputs) · `latlngmap` ✅ (M9 — OSM embed
-preview cell; interactive Leaflet editing ⬜)
+preview cell; interactive Leaflet editing → M13)
 
 **Selects**: `valueselect` ✅ · `dropdownselect` ✅ (options via ConfigEditor)
-— remaining ⬜: `userselect` (needs SDK data context) · `carouselselect` ·
-`namedselect` · `indexselect` · `buttonselect` · `multinamedselect` ·
-`valuesuggest`
+— remaining: `userselect` ⬜ M10 (needs SDK data context) · ⬜ M14:
+`carouselselect` · `namedselect` · `indexselect` · `buttonselect` ·
+`multinamedselect` · `valuesuggest`
 
-**Tags**: `tags` ✅ — remaining ⬜: `userstags` · `categoriestags`
+**Tags**: `tags` ✅ — remaining ⬜ M10: `userstags` · `categoriestags`
 
 **Votes/ratings**: `rating` ✅ (max via ConfigEditor) · `voting` ✅ ·
-`cumulvote` ✅ (aggregate only — per-user vote tracking returns with
-presence/user-state work)
+`cumulvote` ✅ (aggregate only — per-user vote tracking → M16)
 
 **Files**: `file` ✅ · `image` ✅ · `audio` ✅ · `video` ✅ (M9 — local-disk
 storage driver + @fastify/multipart upload, 20MB limit; SDK Input context
-provides uploadFile; S3 driver & signed URLs ⬜)
+provides uploadFile; S3 driver & signed URLs → M20)
 
-**Relations** — ⬜ (needs link semantics + backlinks in JSONB):
+**Relations** — ⬜ M10 (link semantics + backlinks in JSONB):
 `objectselect` · `multiselect` · `objectsuggest` · `namedlink`
 
 **Containers / display variants of object nodes** — these are *views over
 children*; the SDK ViewPlugin contract landed in M4 with `table` ✅
 (built-in) · `cards` ✅ · `kanban` ✅ (group-by ConfigEditor) ·
-`calendar` ✅ (month grid, date-field ConfigEditor) — remaining ⬜ (each is
-now a small view plugin): `tableh` · `agenda` · `cardssm` · `tree` ·
-`kanbanlist` · `indexlist` · `checklist` · `bulletlist` · `orderlist` ·
-`map` (M9, Leaflet) · `panel` · `gallery` · `cardgallery` ·
-`minicardgallery` · `folder` · `audiolist` · `videolist` · `fullcontent` ·
-`discussion` · `gant`
+`calendar` ✅ (month grid, date-field ConfigEditor) — remaining (each is
+now a small view plugin):
+⬜ M12: `tableh` · `agenda` · `cardssm` · `kanbanlist` · `indexlist` ·
+`checklist` · `bulletlist` · `orderlist` · `gallery` · `cardgallery` ·
+`minicardgallery` · `audiolist` · `videolist` —
+⬜ M13: `tree` · `folder` (need M10 nesting) · `map` (interactive Leaflet) ·
+`discussion` · `gant` (needs M14 `startend`) —
+⬜ M10: `panel` · `fullcontent` (entry detail view)
 
-**Stats panels** (`data/input/client/actions/stats/`, 14 types) — ⬜:
+**Stats panels** (`data/input/client/actions/stats/`, 14 types) — ⬜ M15:
 text, html, average, range, deviation, distrib, domainDistrib, gps, color,
 date, duration, timeDistrib, file, array
 
@@ -110,29 +126,29 @@ date, duration, timeDistrib, file, array
 
 | Legacy | Detail | Status |
 |---|---|---|
-| `data/perspective/` | Saved views: filters + display config per type, sharing, publications | ✅ M4 (perspectives table + save/apply UI); sharing/publications ⬜ |
+| `data/perspective/` | Saved views: filters + display config per type, sharing, publications | ✅ M4 (perspectives table + save/apply UI); sharing/publications → M15 |
 | `data/dash/` | Dashboards (dashEdit/dashList/dashView), widget grid | ✅ M4 (dashboards table, stat + graph widgets, `/stats` aggregation endpoint) |
 | `data/graph/` | 6 d3 graph types: lineNumbers, lineDate, discreteBar, multiBarNumbers, multiBarDate, pie | 🚧 M4 — bar/line/pie via recharts; graph configs live in dashboard widgets (no separate graphs collection) |
-| `data/calculation/` | Formula engine: **215 functions**, 12 categories (data, static, filters, logics, text, dates, geodata, numbers, money, boolean, array, object), calcHistory collection | 🚧 M8 — expression evaluator (safe parser, no eval) + `calculation` kind recomputed on write via SDK `compute` hook; **44 of 215 functions** (text/numbers/logic/dates/arrays core). Missing: cross-entry data fns (objects/backlinks/parent), geodata, sentiment, money-fx, calcHistory. Function registry is additive |
-| `data/transform/` + `transformmodels` | Data transformation models, tag matching | ⬜ M8 |
+| `data/calculation/` | Formula engine: **215 functions**, 12 categories (data, static, filters, logics, text, dates, geodata, numbers, money, boolean, array, object), calcHistory collection | 🚧 M8 — expression evaluator (safe parser, no eval) + `calculation` kind recomputed on write via SDK `compute` hook; **44 of 215 functions** (text/numbers/logic/dates/arrays core). Missing → M11: cross-entry data fns (objects/backlinks/parent), geodata, sentiment, money-fx, calcHistory. Function registry is additive |
+| `data/transform/` + `transformmodels` | Data transformation models, tag matching | ⬜ M11 |
 | `data/import/` | CSV import wizard: format→params→typeId→joint mapping steps (papaparse) | ✅ M5 — browser parse + column→field mapping UI, plugin deserialize server-side, per-row errors (max 5000 rows) |
-| `data/export/` (dataOut) | CSV/JSON export, jsPDF, jszip | 🚧 M5 — CSV via plugin toText; PDF/zip exports ⬜ |
+| `data/export/` (dataOut) | CSV/JSON export, jsPDF, jszip | 🚧 M5 — CSV via plugin toText; PDF/zip exports → M20 |
 | `data/input/filterTools.js` | Filter builder (per-field-type operators → queries) | ✅ M4 — plugin-declared operators → parameterized SQL over JSONB (`filters.ts`) + builder UI |
 | `workflows/` | Engine: triggers (manual live; datatrigger/datacheck/pagecheck/filecheck were planned), steps `create`/`edit` with typed in/out variable wiring, step editor UI | ✅ M5 — triggers manual/entryCreated/entryUpdated, actions createEntry/updateEntry/webhook with `{{fieldId}}` templates, one-level cascade guard, editor UI. Legacy typed step-wiring UI simplified to action list; bulk import does not fire triggers |
 | `tools/dataManager` | Legacy dynamic collection accessor | 🚫 replaced by entries table |
-| `tools/barcode` (+ zxing, jsbarcode, qrcode) | Barcode scan/generate | 🚧 M9 — `barcode` kind generates CODE128 (jsbarcode); camera scanning (zxing) & QR ⬜ |
-| `tools/maps` | Leaflet + leaflet-draw | 🚧 M9 — OSM embed preview; interactive Leaflet ⬜ |
-| `tools/uploadZone` + Slingshot + aws-sdk | Uploads | ✅ M9 — local-disk driver, multipart endpoint, static serving, prod volume; S3 driver ⬜ |
-| `tools/math`, `fraction-calculator` | Math helpers | with M8 |
+| `tools/barcode` (+ zxing, jsbarcode, qrcode) | Barcode scan/generate | 🚧 M9 — `barcode` kind generates CODE128 (jsbarcode); camera scanning (zxing) & QR → M14 |
+| `tools/maps` | Leaflet + leaflet-draw | 🚧 M9 — OSM embed preview; interactive Leaflet → M13 |
+| `tools/uploadZone` + Slingshot + aws-sdk | Uploads | ✅ M9 — local-disk driver, multipart endpoint, static serving, prod volume; S3 driver → M20 |
+| `tools/math`, `fraction-calculator` | Math helpers | 🚧 M8; long tail → M11 |
 
 ## 4. Communication
 
 | Legacy | Detail | Status |
 |---|---|---|
 | `notifications/` | In-app notifications | ✅ M7 — control-plane table, user-targeted WS delivery, bell UI with unread count/mark-read |
-| `emails/server` + nodemailer + emailhistory/emailsent | Transactional email, templates | 🚧 M7 — nodemailer via SMTP_URL (log transport fallback), invitation template; send-history persistence ⬜ |
-| `data/input/client/actions/editEmailSend` | Email from entries (bulk) | ⬜ after M7 |
-| `webhookslogs` | Outbound webhooks | ⬜ (fits plugin SDK) |
+| `emails/server` + nodemailer + emailhistory/emailsent | Transactional email, templates | 🚧 M7 — nodemailer via SMTP_URL (log transport fallback), invitation template; send-history persistence → M17 |
+| `data/input/client/actions/editEmailSend` | Email from entries (bulk) | ⬜ M16 |
+| `webhookslogs` | Outbound webhook logs | ⬜ M17 (webhook action ✅ M5) |
 
 ## 5. Business / closed-source (kept out of this repo)
 
@@ -154,13 +170,14 @@ tied to plans — all 🔒. The open core must run fully without them.
 | perspectives | data: `perspectives` — M4 |
 | dashboards, graphs | data: `dashboards`, `graphs` — M4 |
 | workflows | data: `workflows` — M5 |
-| calcHistory, transformmodels | data — M8 |
-| editlocks, usersActions, usershistory, userconnections | data/control — later |
-| notifications, emailhistory, emailsent | control — M7 |
-| errorlogs, platformstats, globalValues | control/observability — later |
+| calcHistory, transformmodels | data — M11 |
+| editlocks, userconnections | data/control — M16 |
+| usersActions, usershistory | control — M17 |
+| notifications, emailhistory, emailsent | control — M7 ✅ / send history M17 |
+| errorlogs, platformstats, globalValues | control/observability — M17/M20 |
 | invoices, products, landings, prospects | 🔒 closed-source repo |
-| webhookslogs | data — with webhooks |
-| `*_history` variants | history mechanism — later |
+| webhookslogs | data — M17 |
+| `*_history` variants | history mechanism — M17 |
 
 ## 7. Client app (UI)
 
@@ -171,11 +188,15 @@ schema designer (flat fields on root tables), entries table with inline
 create/edit/delete via plugin Input/Cell components, full-text search,
 authenticated + membership-scoped realtime invalidation.
 
-Still ⬜: nested type trees & display variants (legacy `appModelPanel`,
-`modelSearchWizard`), entry detail view, filter builder UI, perspective
-switcher, dashboard UI, workflow editor, import wizard, settings screens
-(workspace/profile/billing), onboarding (`modelWelcomeIntro`, tours), i18n
-EN/FR, dark theme, mobile (legacy had Cordova; responsive web first).
+Done since ✅: filter builder + perspective switcher + view plugins (M4),
+dashboard UI (M4), workflow editor (M5), import wizard (M5), members panel,
+invite accept page, notification bell (M7).
+
+Still ⬜: nested type trees designer (legacy `appModelPanel`,
+`modelSearchWizard`) → M10, entry detail view → M10, settings screens
+(workspace/profile) → M18 (billing 🔒), onboarding (`modelWelcomeIntro`,
+tours) → M19, i18n EN/FR → M19, dark theme → M19, mobile (legacy had
+Cordova; responsive web first) → M19.
 
 ## 8. Ops
 
@@ -183,6 +204,6 @@ EN/FR, dark theme, mobile (legacy had Cordova; responsive web first).
 |---|---|
 | Dev & prod Docker environments | ✅ |
 | Mongo → Postgres ETL (incl. users & password hashes) | 🚫 fresh start |
-| Tests (legacy: mocha; new: Vitest + Playwright) | 🚧 Vitest unit tests started (M1) |
+| Tests (legacy: mocha; new: Vitest + Playwright) | 🚧 ~90 Vitest unit tests; Playwright e2e → M20 |
 | CI (typecheck, tests, builds) | ✅ GitHub Actions (M1) |
-| Backups, monitoring docs | ⬜ |
+| Backups, monitoring docs | ⬜ M20 |
