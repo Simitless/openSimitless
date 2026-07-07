@@ -10,6 +10,7 @@ import applicationRoutes from "./routes/applications";
 import dashboardRoutes from "./routes/dashboards";
 import entryRoutes from "./routes/entries";
 import ioRoutes from "./routes/io";
+import memberRoutes from "./routes/members";
 import metaRoutes from "./routes/meta";
 import perspectiveRoutes from "./routes/perspectives";
 import workflowRoutes from "./routes/workflows";
@@ -76,6 +77,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(dashboardRoutes, { prefix: "/api" });
   await app.register(ioRoutes, { prefix: "/api" });
   await app.register(workflowRoutes, { prefix: "/api" });
+  await app.register(memberRoutes, { prefix: "/api" });
 
   return app;
 }

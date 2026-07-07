@@ -37,6 +37,9 @@ services:
       DATA_DATABASE_URL: postgres://simitless:${POSTGRES_PASSWORD}@postgres:5432/simitless_data
       BETTER_AUTH_URL: https://${DOMAIN}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
+      WEB_URL: https://${DOMAIN}
+      SMTP_URL: ${SMTP_URL:-}
+      EMAIL_FROM: ${EMAIL_FROM:-Simitless <no-reply@${DOMAIN}>}
     depends_on:
       postgres:
         condition: service_healthy

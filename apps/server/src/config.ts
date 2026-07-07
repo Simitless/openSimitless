@@ -20,6 +20,11 @@ const envSchema = z.object({
     .default("postgres://simitless:simitless@localhost:5432/simitless_data"),
   BETTER_AUTH_URL: z.string().default("http://localhost:3001"),
   BETTER_AUTH_SECRET: z.string().default("dev-only-secret-change-me"),
+  /** Public URL of the web app, used in email links. */
+  WEB_URL: z.string().default("http://localhost:5173"),
+  /** smtp://user:pass@host:587 — unset means emails are logged, not sent. */
+  SMTP_URL: z.string().optional(),
+  EMAIL_FROM: z.string().default("Simitless <no-reply@localhost>"),
 });
 
 export const env = envSchema.parse(process.env);

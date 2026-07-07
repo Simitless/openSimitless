@@ -20,9 +20,13 @@ export interface PlatformEvent {
     | "entries"
     | "perspectives"
     | "dashboards"
-    | "workflows";
+    | "workflows"
+    | "notifications";
   action: "created" | "updated" | "deleted";
-  workspaceId: string;
+  /** Workspace-scoped events: delivered to that workspace's members. */
+  workspaceId?: string;
+  /** User-scoped events (e.g. notifications): delivered to that user only. */
+  userId?: string;
   appId?: string;
   typeId?: string;
   id?: string;
@@ -74,9 +78,11 @@ class EventBus {
     }
     const message = JSON.stringify(event);
     for (const [socket, meta] of this.sockets) {
-      if (socket.readyState === OPEN && meta.workspaceIds.has(event.workspaceId)) {
-        socket.send(message);
-      }
+      if (socket.readyState !== OPEN) continue;
+      const targeted = event.userId
+        ? meta.userId === event.userId
+        : event.workspaceId !== undefined && meta.workspaceIds.has(event.workspaceId);
+      if (targeted) socket.send(message);
     }
   }
 }

@@ -8,8 +8,10 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import AuthForm from "./AuthForm";
 import { signOut, useSession } from "./auth-client";
+import NotificationBell from "./components/NotificationBell";
 import AppPage from "./pages/AppPage";
 import DashboardsPage from "./pages/DashboardsPage";
+import InvitePage from "./pages/InvitePage";
 import WorkflowsPage from "./pages/WorkflowsPage";
 import WorkspacePage from "./pages/WorkspacePage";
 import WorkspacesPage from "./pages/WorkspacesPage";
@@ -40,6 +42,7 @@ function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => voi
             Simitless
           </Link>
           <div className="flex items-baseline gap-3 text-sm">
+            <NotificationBell />
             <span className="text-gray-500">{userName}</span>
             <button className="text-blue-600 hover:underline" type="button" onClick={onSignOut}>
               Sign out
@@ -86,12 +89,19 @@ const workflowsRoute = createRoute({
   component: WorkflowsPage,
 });
 
+const inviteRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/invite/$token",
+  component: InvitePage,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   workspaceRoute,
   appRoute,
   dashboardsRoute,
   workflowsRoute,
+  inviteRoute,
 ]);
 
 export const router = createRouter({ routeTree });

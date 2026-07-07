@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, slugify } from "../api";
+import MembersPanel from "../components/MembersPanel";
 
 export default function WorkspacePage() {
   const { workspaceId } = useParams({ from: "/w/$workspaceId" });
@@ -67,6 +68,8 @@ export default function WorkspacePage() {
         </button>
       </form>
       {create.isError && <p className="mt-2 text-sm text-red-600">{create.error.message}</p>}
+
+      <MembersPanel workspaceId={workspaceId} />
     </div>
   );
 }
