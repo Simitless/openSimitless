@@ -48,6 +48,8 @@ export const entries = pgTable("entries", {
   workspaceId: uuid("workspace_id").notNull(),
   appId: uuid("app_id").notNull(),
   typeId: uuid("type_id").notNull(),
+  /** Parent entry for records of nested tables (API-enforced integrity). */
+  parentId: uuid("parent_id"),
   data: jsonb("data").notNull().default({}),
   createdBy: uuid("created_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

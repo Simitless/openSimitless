@@ -30,9 +30,25 @@ export interface Entry {
   workspaceId: string;
   appId: string;
   typeId: string;
+  parentId: string | null;
   data: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Enriched list shape: entries + display labels for referenced ids. */
+export interface ResolvedEntries {
+  entries: Entry[];
+  refs: Record<string, string>;
+  users: Record<string, string>;
+}
+
+export interface BacklinkGroup {
+  fieldId: string;
+  fieldName: string;
+  tableId: string;
+  tableName: string;
+  entries: { id: string; label: string }[];
 }
 
 export interface FieldTypeMeta {
@@ -191,18 +207,51 @@ export const api = {
     typeId: string,
     q?: string,
     filters?: EntryFilter[],
+    parentId?: string,
   ) => {
     const params = new URLSearchParams({ typeId });
     if (q) params.set("q", q);
     if (filters && filters.length > 0) params.set("filters", JSON.stringify(filters));
+    if (parentId) params.set("parentId", parentId);
     return request<Entry[]>(
       `/api/workspaces/${workspaceId}/applications/${appId}/entries?${params}`,
     );
   },
+  entriesResolved: (
+    workspaceId: string,
+    appId: string,
+    typeId: string,
+    q?: string,
+    filters?: EntryFilter[],
+    parentId?: string,
+  ) => {
+    const params = new URLSearchParams({ typeId, resolve: "refs" });
+    if (q) params.set("q", q);
+    if (filters && filters.length > 0) params.set("filters", JSON.stringify(filters));
+    if (parentId) params.set("parentId", parentId);
+    return request<ResolvedEntries>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries?${params}`,
+    );
+  },
+  entriesLookup: (workspaceId: string, appId: string, typeId: string, q: string) => {
+    const params = new URLSearchParams({ typeId });
+    if (q) params.set("q", q);
+    return request<{ id: string; label: string }[]>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries-lookup?${params}`,
+    );
+  },
+  entry: (workspaceId: string, appId: string, entryId: string) =>
+    request<{ entry: Entry; refs: Record<string, string>; users: Record<string, string> }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}`,
+    ),
+  backlinks: (workspaceId: string, appId: string, entryId: string) =>
+    request<BacklinkGroup[]>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/backlinks`,
+    ),
   createEntry: (
     workspaceId: string,
     appId: string,
-    input: { typeId: string; data: Record<string, unknown> },
+    input: { typeId: string; parentId?: string; data: Record<string, unknown> },
   ) => request<Entry>(`/api/workspaces/${workspaceId}/applications/${appId}/entries`, json(input)),
   updateEntry: (
     workspaceId: string,

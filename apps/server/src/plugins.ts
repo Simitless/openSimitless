@@ -12,9 +12,11 @@ import fieldGeo from "@simitless/field-geo";
 import fieldIdentifier from "@simitless/field-identifier";
 import fieldOrder from "@simitless/field-order";
 import fieldPostal from "@simitless/field-postal";
+import fieldRelation from "@simitless/field-relation";
 import fieldRichtext from "@simitless/field-richtext";
 import fieldSlider from "@simitless/field-slider";
 import fieldTimezone from "@simitless/field-timezone";
+import fieldUser from "@simitless/field-user";
 import fieldVotes from "@simitless/field-votes";
 import fieldCalculation from "@simitless/field-calculation";
 import fieldColor from "@simitless/field-color";
@@ -50,6 +52,8 @@ for (const plugin of [
   fieldGeo,
   fieldFiles,
   fieldBarcode,
+  fieldRelation,
+  fieldUser,
   fieldIdentifier,
   fieldOrder,
   fieldPostal,

@@ -4,10 +4,14 @@ import { z } from "zod";
 import { createEntrySchema, dataSchema, filterSchema, updateEntrySchema } from "@simitless/core";
 import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
+import { collectRefIds, displayValueOf, RELATION_KINDS } from "../modules/entries/display";
 import { translateFilters } from "../modules/entries/filters";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { triggerWorkflows } from "../modules/workflows/engine";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
+import { controlDb } from "../db/control";
+import { controlSchema } from "@simitless/core";
+import { inArray } from "drizzle-orm";
 
 const filterListSchema = z.array(filterSchema);
 import { registry } from "../plugins";
@@ -15,15 +19,46 @@ import { bus } from "../realtime";
 
 const { entries, types } = dataSchema;
 
-async function fieldsOfType(
-  db: Awaited<ReturnType<typeof dataDbForWorkspace>>["db"],
-  workspaceId: string,
-  typeId: string,
-): Promise<FieldRow[]> {
+type DataDb = Awaited<ReturnType<typeof dataDbForWorkspace>>["db"];
+
+async function fieldsOfType(db: DataDb, workspaceId: string, typeId: string): Promise<FieldRow[]> {
   return db
     .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
     .from(types)
     .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)));
+}
+
+/** Labels for a set of entries (grouped by type to reuse field lists). */
+async function labelEntries(
+  db: DataDb,
+  workspaceId: string,
+  ids: string[],
+): Promise<Record<string, string>> {
+  if (ids.length === 0) return {};
+  const rows = await db
+    .select()
+    .from(entries)
+    .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.id, ids)));
+  const fieldsByType = new Map<string, FieldRow[]>();
+  const labels: Record<string, string> = {};
+  for (const row of rows) {
+    let fields = fieldsByType.get(row.typeId);
+    if (!fields) {
+      fields = await fieldsOfType(db, workspaceId, row.typeId);
+      fieldsByType.set(row.typeId, fields);
+    }
+    labels[row.id] = displayValueOf(fields, row.data as Record<string, unknown>, registry, row.id);
+  }
+  return labels;
+}
+
+async function labelUsers(userIds: string[]): Promise<Record<string, string>> {
+  if (userIds.length === 0) return {};
+  const rows = await controlDb
+    .select({ id: controlSchema.users.id, name: controlSchema.users.name, email: controlSchema.users.email })
+    .from(controlSchema.users)
+    .where(inArray(controlSchema.users.id, userIds));
+  return Object.fromEntries(rows.map((row) => [row.id, row.name || row.email]));
 }
 
 export default async function entryRoutes(app: FastifyInstance) {
@@ -32,7 +67,14 @@ export default async function entryRoutes(app: FastifyInstance) {
 
   app.get("/workspaces/:workspaceId/applications/:appId/entries", async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-    const query = request.query as { typeId?: string; q?: string; limit?: string; filters?: string };
+    const query = request.query as {
+      typeId?: string;
+      q?: string;
+      limit?: string;
+      filters?: string;
+      parentId?: string;
+      resolve?: string;
+    };
     if (!query.typeId) return reply.code(400).send({ error: "typeId query param is required" });
     const limit = Math.min(Number(query.limit) || 50, 200);
 
@@ -42,6 +84,9 @@ export default async function entryRoutes(app: FastifyInstance) {
       eq(entries.appId, appId),
       eq(entries.typeId, query.typeId),
     ];
+    if (query.parentId) {
+      conditions.push(eq(entries.parentId, query.parentId));
+    }
     if (query.q) {
       // Full-text search over the generated tsvector column.
       conditions.push(sql`search @@ websearch_to_tsquery('simple', ${query.q})`);
@@ -58,19 +103,183 @@ export default async function entryRoutes(app: FastifyInstance) {
       if (errors.length > 0) return reply.code(400).send({ error: errors.join("; ") });
       conditions.push(...filterConditions);
     }
-    return db
+    const rows = await db
       .select()
       .from(entries)
       .where(and(...conditions))
       .orderBy(desc(entries.updatedAt))
       .limit(limit);
+
+    if (query.resolve !== "refs") return rows;
+
+    // Enriched shape: resolve relation/user references to display labels.
+    const fields = await fieldsOfType(db, workspaceId, query.typeId);
+    const { entryIds, userIds } = collectRefIds(
+      fields,
+      rows as { data: Record<string, unknown> }[],
+    );
+    const [refs, users] = await Promise.all([
+      labelEntries(db, workspaceId, entryIds),
+      labelUsers(userIds),
+    ]);
+    return { entries: rows, refs, users };
   });
+
+  /** Lightweight lookup for relation pickers: [{id, label}]. */
+  app.get("/workspaces/:workspaceId/applications/:appId/entries-lookup", async (request, reply) => {
+    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+    const query = request.query as { typeId?: string; q?: string };
+    if (!query.typeId) return reply.code(400).send({ error: "typeId is required" });
+    const { db } = await dataDbForWorkspace(workspaceId);
+    const conditions = [
+      eq(entries.workspaceId, workspaceId),
+      eq(entries.appId, appId),
+      eq(entries.typeId, query.typeId),
+    ];
+    if (query.q) conditions.push(sql`search @@ websearch_to_tsquery('simple', ${query.q + ":*"})`);
+    const rows = await db
+      .select()
+      .from(entries)
+      .where(and(...conditions))
+      .orderBy(desc(entries.updatedAt))
+      .limit(20);
+    const fields = await fieldsOfType(db, workspaceId, query.typeId);
+    return rows.map((row) => ({
+      id: row.id,
+      label: displayValueOf(fields, row.data as Record<string, unknown>, registry, row.id),
+    }));
+  });
+
+  /** Single entry (detail view). */
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/entries/:entryId",
+    async (request, reply) => {
+      const { workspaceId, entryId } = request.params as { workspaceId: string; entryId: string };
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [entry] = await db
+        .select()
+        .from(entries)
+        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+        .limit(1);
+      if (!entry) return reply.code(404).send({ error: "entry not found" });
+      const fields = await fieldsOfType(db, workspaceId, entry.typeId);
+      const { entryIds, userIds } = collectRefIds(fields, [
+        entry as { data: Record<string, unknown> },
+      ]);
+      const [refs, users] = await Promise.all([
+        labelEntries(db, workspaceId, entryIds),
+        labelUsers(userIds),
+      ]);
+      return { entry, refs, users };
+    },
+  );
+
+  /** Entries elsewhere that reference this one, grouped by referencing field. */
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/entries/:entryId/backlinks",
+    async (request, reply) => {
+      const { workspaceId, appId, entryId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        entryId: string;
+      };
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [entry] = await db
+        .select({ typeId: entries.typeId })
+        .from(entries)
+        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+        .limit(1);
+      if (!entry) return reply.code(404).send({ error: "entry not found" });
+
+      // Relation fields anywhere in this app that target this entry's table.
+      const relationFields = await db
+        .select({
+          id: types.id,
+          kind: types.kind,
+          name: types.name,
+          parentId: types.parentId,
+        })
+        .from(types)
+        .where(
+          and(
+            eq(types.workspaceId, workspaceId),
+            eq(types.appId, appId),
+            inArray(types.kind, [...RELATION_KINDS]),
+            sql`config->>'targetTypeId' = ${entry.typeId}`,
+          ),
+        );
+
+      const groups = [];
+      for (const field of relationFields) {
+        if (!field.parentId) continue;
+        const matches = await db
+          .select()
+          .from(entries)
+          .where(
+            and(
+              eq(entries.workspaceId, workspaceId),
+              eq(entries.typeId, field.parentId),
+              field.kind === "multiselect"
+                ? sql`data->${field.id} @> ${JSON.stringify([entryId])}::jsonb`
+                : sql`data->>${field.id} = ${entryId}`,
+            ),
+          )
+          .limit(50);
+        if (matches.length === 0) continue;
+        const sourceFields = await fieldsOfType(db, workspaceId, field.parentId);
+        const [sourceTable] = await db
+          .select({ name: types.name })
+          .from(types)
+          .where(eq(types.id, field.parentId))
+          .limit(1);
+        groups.push({
+          fieldId: field.id,
+          fieldName: field.name,
+          tableId: field.parentId,
+          tableName: sourceTable?.name ?? "?",
+          entries: matches.map((match) => ({
+            id: match.id,
+            label: displayValueOf(
+              sourceFields,
+              match.data as Record<string, unknown>,
+              registry,
+              match.id,
+            ),
+          })),
+        });
+      }
+      return groups;
+    },
+  );
 
   app.post("/workspaces/:workspaceId/applications/:appId/entries", async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
     const body = createEntrySchema.parse(request.body);
     const connection = await dataDbForWorkspace(workspaceId);
     const { db } = connection;
+
+    // Nesting rules: entries of a nested table require a parent entry of
+    // the enclosing table; root-table entries must not carry one.
+    const [typeNode] = await db
+      .select({ parentId: types.parentId })
+      .from(types)
+      .where(and(eq(types.workspaceId, workspaceId), eq(types.id, body.typeId)))
+      .limit(1);
+    if (!typeNode) return reply.code(404).send({ error: "type not found" });
+    if (typeNode.parentId === null && body.parentId)
+      return reply.code(400).send({ error: "root-table entries cannot have a parent" });
+    if (typeNode.parentId !== null) {
+      if (!body.parentId)
+        return reply.code(400).send({ error: "entries of a nested table require parentId" });
+      const [parent] = await db
+        .select({ typeId: entries.typeId })
+        .from(entries)
+        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, body.parentId)))
+        .limit(1);
+      if (!parent) return reply.code(404).send({ error: "parent entry not found" });
+      if (parent.typeId !== typeNode.parentId)
+        return reply.code(400).send({ error: "parent entry belongs to the wrong table" });
+    }
 
     const fields = await fieldsOfType(db, workspaceId, body.typeId);
     const data = prepareEntryData(fields, body.data, registry, { isCreate: true });
@@ -83,6 +292,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         workspaceId,
         appId,
         typeId: body.typeId,
+        parentId: body.parentId ?? null,
         data,
         createdBy: currentUserId(request),
       })
@@ -166,9 +376,20 @@ export default async function entryRoutes(app: FastifyInstance) {
         entryId: string;
       };
       const { db } = await dataDbForWorkspace(workspaceId);
+      // Cascade: nested child records go with their parent (BFS, capped).
+      const toDelete = [entryId];
+      let frontier = [entryId];
+      while (frontier.length > 0 && toDelete.length < 5000) {
+        const children = await db
+          .select({ id: entries.id })
+          .from(entries)
+          .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.parentId, frontier)));
+        frontier = children.map((child) => child.id);
+        toDelete.push(...frontier);
+      }
       const deleted = await db
         .delete(entries)
-        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+        .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.id, toDelete)))
         .returning({ id: entries.id, typeId: entries.typeId });
       if (deleted.length === 0) return reply.code(404).send({ error: "entry not found" });
 

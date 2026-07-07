@@ -8,13 +8,19 @@ const validate = (kind: string, value: unknown, config: Record<string, unknown> 
 };
 
 describe("field-type registry", () => {
-  it("registers all 35 built-in kinds", () => {
+  it("registers all 41 built-in kinds", () => {
     expect(registry.listFieldTypes().map((f) => f.kind).sort()).toEqual(
       [
         "audio",
         "barcode",
         "calculation",
+        "categoriestags",
         "checkbox",
+        "multiselect",
+        "objectselect",
+        "objectsuggest",
+        "userselect",
+        "userstags",
         "checkicon",
         "color",
         "cumulvote",

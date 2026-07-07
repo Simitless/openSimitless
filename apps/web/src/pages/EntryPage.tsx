@@ -1,0 +1,181 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { useState } from "react";
+import { api, OBJECT_KIND } from "../api";
+import EntriesTable from "../components/EntriesTable";
+import EntryFormPanel from "../components/EntryFormPanel";
+import { buildCellContext, buildInputContext } from "../fieldContext";
+import { clientRegistry } from "../plugins";
+
+/** Entry detail view (legacy panel/fullcontent): fields, sub-records, backlinks. */
+export default function EntryPage() {
+  const { workspaceId, appId, entryId } = useParams({
+    from: "/w/$workspaceId/a/$appId/e/$entryId",
+  });
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [editing, setEditing] = useState(false);
+
+  const detail = useQuery({
+    queryKey: ["entries", workspaceId, appId, "detail", entryId],
+    queryFn: () => api.entry(workspaceId, appId, entryId),
+  });
+  const types = useQuery({
+    queryKey: ["types", workspaceId, appId],
+    queryFn: () => api.types(workspaceId, appId),
+  });
+  const backlinks = useQuery({
+    queryKey: ["entries", workspaceId, appId, "backlinks", entryId],
+    queryFn: () => api.backlinks(workspaceId, appId, entryId),
+  });
+
+  const update = useMutation({
+    mutationFn: (data: Record<string, unknown>) =>
+      api.updateEntry(workspaceId, appId, entryId, data),
+    onSuccess: () => {
+      setEditing(false);
+      void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId] });
+    },
+  });
+  const remove = useMutation({
+    mutationFn: () => api.deleteEntry(workspaceId, appId, entryId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId] });
+      void navigate({ to: "/w/$workspaceId/a/$appId", params: { workspaceId, appId } });
+    },
+  });
+
+  const entry = detail.data?.entry;
+  const table = types.data?.find((node) => node.id === entry?.typeId);
+  const fields = (types.data ?? []).filter(
+    (node) => node.parentId === entry?.typeId && node.kind !== OBJECT_KIND,
+  );
+  const subTables = (types.data ?? []).filter(
+    (node) => node.parentId === entry?.typeId && node.kind === OBJECT_KIND,
+  );
+  const cellContext = buildCellContext(detail.data?.refs, detail.data?.users);
+
+  if (detail.isLoading || types.isLoading)
+    return <p className="text-gray-400">Loading…</p>;
+  if (!entry || !table)
+    return <p className="text-red-600">{detail.error?.message ?? "Entry not found."}</p>;
+
+  const titleField = fields.find((field) => field.kind === "text");
+  const title =
+    (titleField && typeof entry.data[titleField.id] === "string"
+      ? (entry.data[titleField.id] as string)
+      : null) ?? `#${entry.id.slice(0, 8)}`;
+
+  return (
+    <div className="mx-auto max-w-4xl">
+      <div className="mb-4 flex items-baseline justify-between">
+        <div>
+          <Link
+            className="text-sm text-blue-600 hover:underline"
+            to="/w/$workspaceId/a/$appId"
+            params={{ workspaceId, appId }}
+          >
+            ← {table.name}
+          </Link>
+          <h2 className="text-xl font-semibold">{title}</h2>
+        </div>
+        <div className="flex gap-3 text-sm">
+          <button
+            className="text-blue-600 hover:underline"
+            type="button"
+            onClick={() => setEditing((previous) => !previous)}
+          >
+            {editing ? "Cancel edit" : "Edit"}
+          </button>
+          <button
+            className="text-red-500 hover:underline"
+            type="button"
+            onClick={() => remove.mutate()}
+          >
+            Delete
+          </button>
+        </div>
+      </div>
+
+      {editing ? (
+        <EntryFormPanel
+          fields={fields}
+          initial={entry.data}
+          pending={update.isPending}
+          error={update.error}
+          onSave={(data) => update.mutate(data)}
+          onCancel={() => setEditing(false)}
+          context={buildInputContext(workspaceId, appId)}
+        />
+      ) : (
+        <dl className="mb-6 grid grid-cols-1 gap-x-8 gap-y-3 rounded-lg border p-4 sm:grid-cols-2">
+          {fields.map((field) => {
+            const fieldType = clientRegistry.getFieldType(field.kind);
+            const Cell = fieldType?.Cell;
+            return (
+              <div key={field.id}>
+                <dt className="text-xs uppercase tracking-wide text-gray-400">{field.name}</dt>
+                <dd className="mt-0.5">
+                  {Cell ? (
+                    <Cell value={entry.data[field.id]} config={field.config} context={cellContext} />
+                  ) : (
+                    <span className="text-gray-400">({field.kind})</span>
+                  )}
+                </dd>
+              </div>
+            );
+          })}
+          {fields.length === 0 && <p className="text-gray-400">No fields.</p>}
+        </dl>
+      )}
+
+      {subTables.map((subTable) => {
+        const subFields = (types.data ?? []).filter(
+          (node) => node.parentId === subTable.id && node.kind !== OBJECT_KIND,
+        );
+        return (
+          <section key={subTable.id} className="mb-6">
+            <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">
+              {subTable.name}
+            </h3>
+            <EntriesTable
+              workspaceId={workspaceId}
+              appId={appId}
+              table={subTable}
+              fields={subFields}
+              parentId={entry.id}
+            />
+          </section>
+        );
+      })}
+
+      {(backlinks.data ?? []).length > 0 && (
+        <section className="mb-6">
+          <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">
+            Referenced by
+          </h3>
+          {(backlinks.data ?? []).map((group) => (
+            <div key={group.fieldId} className="mb-2">
+              <p className="text-xs text-gray-400">
+                {group.tableName} · {group.fieldName}
+              </p>
+              <ul className="flex flex-wrap gap-2">
+                {group.entries.map((reference) => (
+                  <li key={reference.id}>
+                    <Link
+                      className="rounded-full bg-indigo-50 px-3 py-1 text-sm text-indigo-800 hover:bg-indigo-100"
+                      to="/w/$workspaceId/a/$appId/e/$entryId"
+                      params={{ workspaceId, appId, entryId: reference.id }}
+                    >
+                      {reference.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      )}
+    </div>
+  );
+}

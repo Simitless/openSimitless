@@ -4,20 +4,26 @@ import { api, type TypeNode } from "../api";
 import { clientRegistry } from "../plugins";
 
 /**
- * Minimal schema designer: fields of one table (root object type).
- * The legacy platform supports arbitrarily nested type trees; nesting and
- * display variants (kanban, calendar, …) arrive with the views milestone.
+ * Schema designer for one table: its fields and its nested sub-tables.
+ * Relation ConfigEditors receive the available tables through a transient
+ * `_tables` config key (stripped before saving).
  */
 export default function SchemaPanel({
   workspaceId,
   appId,
   table,
   fields,
+  subTables = [],
+  allTables = [],
 }: {
   workspaceId: string;
   appId: string;
   table: TypeNode;
   fields: TypeNode[];
+  /** Nested object nodes under this table. */
+  subTables?: TypeNode[];
+  /** Every table in the app (relation targets). */
+  allTables?: { id: string; name: string }[];
 }) {
   const queryClient = useQueryClient();
   const fieldTypes = useQuery({ queryKey: ["field-types"], queryFn: api.fieldTypes });
@@ -26,6 +32,7 @@ export default function SchemaPanel({
   const [kind, setKind] = useState("text");
   const [required, setRequired] = useState(false);
   const [config, setConfig] = useState<Record<string, unknown>>({});
+  const [subTableName, setSubTableName] = useState("");
 
   const ConfigEditor = clientRegistry.getFieldType(kind)?.ConfigEditor;
 
@@ -41,6 +48,19 @@ export default function SchemaPanel({
       setName("");
       setRequired(false);
       setConfig({});
+      void queryClient.invalidateQueries({ queryKey: ["types", workspaceId, appId] });
+    },
+  });
+
+  const addSubTable = useMutation({
+    mutationFn: () =>
+      api.createType(workspaceId, appId, {
+        parentId: table.id,
+        kind: "object",
+        name: subTableName.trim(),
+      }),
+    onSuccess: () => {
+      setSubTableName("");
       void queryClient.invalidateQueries({ queryKey: ["types", workspaceId, appId] });
     },
   });
@@ -106,10 +126,50 @@ export default function SchemaPanel({
       </form>
       {ConfigEditor && (
         <div className="mt-2 max-w-sm">
-          <ConfigEditor config={config} onChange={setConfig} />
+          <ConfigEditor
+            config={{ ...config, _tables: allTables }}
+            onChange={(next) => {
+              const { _tables, ...rest } = next;
+              void _tables;
+              setConfig(rest);
+            }}
+          />
         </div>
       )}
       {addField.isError && <p className="mt-2 text-sm text-red-600">{addField.error.message}</p>}
+
+      <div className="mt-4 border-t pt-3">
+        <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+          Sub-tables
+        </h4>
+        <ul className="mb-2 flex flex-wrap gap-2">
+          {subTables.map((subTable) => (
+            <li key={subTable.id} className="rounded-full bg-indigo-50 px-3 py-1 text-sm text-indigo-800">
+              {subTable.name}
+            </li>
+          ))}
+          {subTables.length === 0 && (
+            <li className="text-sm text-gray-400">None — records of a sub-table live inside a parent record.</li>
+          )}
+        </ul>
+        <form
+          className="flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (subTableName.trim()) addSubTable.mutate();
+          }}
+        >
+          <input
+            className="rounded-lg border px-3 py-1.5 text-sm"
+            placeholder="New sub-table name"
+            value={subTableName}
+            onChange={(event) => setSubTableName(event.target.value)}
+          />
+          <button className="rounded-lg border px-3 py-1.5 text-sm" type="submit">
+            Add sub-table
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

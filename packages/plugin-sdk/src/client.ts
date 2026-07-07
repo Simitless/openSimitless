@@ -17,11 +17,29 @@ export interface UploadedFile {
   mime: string;
 }
 
-/** Host-app services available to Input components (uploads, scoping). */
+/** A referencable record, as returned by host-app lookups. */
+export interface EntryRef {
+  id: string;
+  label: string;
+}
+
+/** Host-app services available to Input components (uploads, lookups, scoping). */
 export interface FieldInputContext {
   workspaceId?: string;
   appId?: string;
   uploadFile?: (file: File) => Promise<UploadedFile>;
+  /** Search entries of a target table for relation fields. */
+  searchEntries?: (targetTypeId: string, query: string) => Promise<EntryRef[]>;
+  /** Workspace members for user fields. */
+  listMembers?: () => Promise<EntryRef[]>;
+}
+
+/** Host-app resolvers available to Cell components (label lookups). */
+export interface FieldCellContext {
+  /** Resolve a referenced entry id to its display label. */
+  resolveRef?: (id: string) => string | undefined;
+  /** Resolve a user id to a display name. */
+  resolveUser?: (id: string) => string | undefined;
 }
 
 export interface FieldInputProps {
@@ -37,6 +55,8 @@ export interface FieldInputProps {
 export interface FieldCellProps {
   value: FieldValue | undefined;
   config: FieldConfig;
+  /** Provided by the host app; absent in isolated previews. */
+  context?: FieldCellContext;
 }
 
 export interface FieldConfigEditorProps {
