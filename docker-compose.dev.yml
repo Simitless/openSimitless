@@ -8,7 +8,8 @@ services:
       POSTGRES_PASSWORD: simitless
       POSTGRES_DB: simitless_control
     ports:
-      - "5432:5432"
+      # 5433 on the host: avoids clashing with other local Postgres instances.
+      - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro

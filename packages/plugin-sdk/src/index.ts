@@ -24,6 +24,16 @@ export interface FieldConfig {
 
 export type ValidationResult = { ok: true } | { ok: false; message: string };
 
+/**
+ * Cross-entry data available to computed fields (resolved by the host
+ * before the compute pass): the parent record's data and, per relation
+ * field id, the referenced record(s)' data.
+ */
+export interface ComputeContext {
+  parent?: Record<string, FieldValue>;
+  refs?: Record<string, Record<string, FieldValue> | Record<string, FieldValue>[]>;
+}
+
 export const valid: ValidationResult = { ok: true };
 export function invalid(message: string): ValidationResult {
   return { ok: false, message };
@@ -72,7 +82,11 @@ export interface FieldTypePlugin {
    * on every write (after normalize/generateDefault of sibling fields).
    * Client-supplied values for computed fields are discarded.
    */
-  compute?(data: Record<string, FieldValue>, config: FieldConfig): FieldValue;
+  compute?(
+    data: Record<string, FieldValue>,
+    config: FieldConfig,
+    context?: ComputeContext,
+  ): FieldValue;
   /** Plain-text form of a value, used for exports and full-text search. */
   toText?(value: FieldValue, config: FieldConfig): string;
   /** Filter operators this field type supports. */

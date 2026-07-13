@@ -4,9 +4,11 @@ import { z } from "zod";
 import { createEntrySchema, dataSchema, filterSchema, updateEntrySchema } from "@simitless/core";
 import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
+import { needsComputeContext, resolveComputeContext } from "../modules/entries/computeContext";
 import { collectRefIds, displayValueOf, RELATION_KINDS } from "../modules/entries/display";
 import { translateFilters } from "../modules/entries/filters";
 import { prepareEntryData } from "../modules/entries/prepare";
+import { scheduleRecompute } from "../modules/entries/recompute";
 import { triggerWorkflows } from "../modules/workflows/engine";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
 import { controlDb } from "../db/control";
@@ -282,7 +284,10 @@ export default async function entryRoutes(app: FastifyInstance) {
     }
 
     const fields = await fieldsOfType(db, workspaceId, body.typeId);
-    const data = prepareEntryData(fields, body.data, registry, { isCreate: true });
+    const computeContext = needsComputeContext(fields)
+      ? await resolveComputeContext(db, workspaceId, fields, body.data, body.parentId ?? null)
+      : undefined;
+    const data = prepareEntryData(fields, body.data, registry, { isCreate: true, computeContext });
     const errors = validateEntryData(fields, data, registry);
     if (errors.length > 0) return reply.code(422).send({ errors });
 
@@ -312,6 +317,12 @@ export default async function entryRoutes(app: FastifyInstance) {
       { workspaceId, appId, typeId: body.typeId, entryId: entry.id, data, depth: 0 },
       connection,
     );
+    scheduleRecompute(connection, registry, {
+      workspaceId,
+      appId,
+      typeId: body.typeId,
+      entryId: entry.id,
+    });
     return reply.code(201).send(entry);
   });
 
@@ -335,12 +346,14 @@ export default async function entryRoutes(app: FastifyInstance) {
       if (!existing) return reply.code(404).send({ error: "entry not found" });
 
       const fields = await fieldsOfType(db, workspaceId, existing.typeId);
-      const merged = prepareEntryData(
-        fields,
-        { ...(existing.data as Record<string, unknown>), ...body.data },
-        registry,
-        { isCreate: false },
-      );
+      const mergedInput = { ...(existing.data as Record<string, unknown>), ...body.data };
+      const computeContext = needsComputeContext(fields)
+        ? await resolveComputeContext(db, workspaceId, fields, mergedInput, existing.parentId)
+        : undefined;
+      const merged = prepareEntryData(fields, mergedInput, registry, {
+        isCreate: false,
+        computeContext,
+      });
       const errors = validateEntryData(fields, merged, registry);
       if (errors.length > 0) return reply.code(422).send({ errors });
 
@@ -363,6 +376,12 @@ export default async function entryRoutes(app: FastifyInstance) {
         { workspaceId, appId, typeId: existing.typeId, entryId, data: merged, depth: 0 },
         connection,
       );
+      scheduleRecompute(connection, registry, {
+        workspaceId,
+        appId,
+        typeId: existing.typeId,
+        entryId,
+      });
       return updated;
     },
   );
