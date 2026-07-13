@@ -17,6 +17,7 @@ import fieldSlider from "@simitless/field-slider/client";
 import fieldTimezone from "@simitless/field-timezone/client";
 import fieldUser from "@simitless/field-user/client";
 import fieldVotes from "@simitless/field-votes/client";
+import fieldWeb from "@simitless/field-web/client";
 import fieldCalculation from "@simitless/field-calculation/client";
 import fieldColor from "@simitless/field-color/client";
 import fieldDatetime from "@simitless/field-datetime/client";
@@ -85,6 +86,7 @@ for (const plugin of [
   fieldSlider,
   fieldTimezone,
   fieldVotes,
+  fieldWeb,
 ]) {
   clientRegistry.register(plugin);
 }

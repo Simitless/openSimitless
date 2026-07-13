@@ -56,6 +56,49 @@ function temporalKind(kind: string, name: string): FieldTypePlugin {
   };
 }
 
+export interface StartEnd {
+  start: string;
+  end: string;
+}
+
+export function asStartEnd(value: FieldValue): StartEnd | null {
+  if (typeof value !== "object" || value === null) return null;
+  const candidate = value as Record<string, unknown>;
+  return typeof candidate.start === "string" && typeof candidate.end === "string"
+    ? { start: candidate.start, end: candidate.end }
+    : null;
+}
+
+/** Event span (legacy startend): {start, end} datetime pair, end >= start.
+ * Recurrence rules (legacy recurrenceConfig) are deferred — see MIGRATION.md. */
+const startend: FieldTypePlugin = {
+  kind: "startend",
+  name: "Event (start/end)",
+  operators: ["empty", "notEmpty"],
+  validate(value: FieldValue) {
+    const span = asStartEnd(value);
+    if (!span) return invalid("expected {start, end}");
+    for (const part of [span.start, span.end]) {
+      if (!PATTERNS.datetime!.re.test(part) || Number.isNaN(Date.parse(part)))
+        return invalid("start/end must be datetimes (YYYY-MM-DDTHH:MM)");
+    }
+    if (span.end < span.start) return invalid("end must not be before start");
+    return valid;
+  },
+  deserialize(raw) {
+    // Accept "start/end" or "start,end" from CSV imports.
+    const match = String(raw ?? "").split(/\s*[/,]\s*/);
+    if (match.length !== 2) return null;
+    const [start, end] = match as [string, string];
+    if (Number.isNaN(Date.parse(start)) || Number.isNaN(Date.parse(end))) return null;
+    return { start: start.slice(0, 16), end: end.slice(0, 16) };
+  },
+  toText(value) {
+    const span = asStartEnd(value);
+    return span ? `${span.start} → ${span.end}` : "";
+  },
+};
+
 export default definePlugin({
   name: "@simitless/field-datetime",
   version: "0.1.0",
@@ -63,5 +106,6 @@ export default definePlugin({
     temporalKind("date", "Date"),
     temporalKind("datetime", "Date & time"),
     temporalKind("time", "Time"),
+    startend,
   ],
 });
