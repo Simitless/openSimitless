@@ -33,11 +33,15 @@ import fieldUrl from "@simitless/field-url/client";
 import viewAgenda from "@simitless/view-agenda/client";
 import viewCalendar from "@simitless/view-calendar/client";
 import viewCards from "@simitless/view-cards/client";
+import viewDiscussion from "@simitless/view-discussion/client";
 import viewGallery from "@simitless/view-gallery/client";
+import viewGantt from "@simitless/view-gantt/client";
 import viewKanban from "@simitless/view-kanban/client";
 import viewLists from "@simitless/view-lists/client";
+import viewMap from "@simitless/view-map/client";
 import viewMedia from "@simitless/view-media/client";
 import viewTableh from "@simitless/view-tableh/client";
+import viewTree from "@simitless/view-tree/client";
 
 export const clientRegistry = new ClientPluginRegistry();
 
@@ -49,6 +53,10 @@ clientRegistry.register(viewLists);
 clientRegistry.register(viewGallery);
 clientRegistry.register(viewTableh);
 clientRegistry.register(viewMedia);
+clientRegistry.register(viewTree);
+clientRegistry.register(viewMap);
+clientRegistry.register(viewDiscussion);
+clientRegistry.register(viewGantt);
 
 for (const plugin of [
   fieldText,

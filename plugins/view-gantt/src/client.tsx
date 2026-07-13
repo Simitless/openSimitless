@@ -1,0 +1,118 @@
+import {
+  defineClientPlugin,
+  type FieldLike,
+  type ViewConfigEditorProps,
+  type ViewProps,
+} from "@simitless/plugin-sdk/client";
+
+/**
+ * Gantt view (legacy gant): horizontal bars over a shared time window.
+ * Works with any pair of date/datetime fields (start + end); the legacy
+ * `startend` event kind will feed it too once that field type lands.
+ */
+
+function dateFields(fields: FieldLike[]): FieldLike[] {
+  return fields.filter((field) => ["date", "datetime"].includes(field.kind));
+}
+
+function GanttConfigEditor({ config, onChange, fields }: ViewConfigEditorProps) {
+  const candidates = dateFields(fields);
+  const select = (key: "startFieldId" | "endFieldId", label: string) => (
+    <label className="flex items-center gap-2 text-sm">
+      <span className="text-gray-500">{label}</span>
+      <select
+        className="rounded border px-2 py-1"
+        value={typeof config[key] === "string" ? (config[key] as string) : ""}
+        onChange={(event) => onChange({ ...config, [key]: event.target.value || undefined })}
+      >
+        <option value="">—</option>
+        {candidates.map((field) => (
+          <option key={field.id} value={field.id}>
+            {field.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  return (
+    <span className="flex flex-wrap gap-3">
+      {select("startFieldId", "Start")}
+      {select("endFieldId", "End")}
+    </span>
+  );
+}
+
+function parseDay(value: unknown): number | null {
+  if (typeof value !== "string" || value === "") return null;
+  const time = new Date(value.length === 10 ? `${value}T00:00` : value).getTime();
+  return Number.isNaN(time) ? null : time;
+}
+
+const DAY = 86_400_000;
+
+function GanttView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
+  const startField = fields.find((field) => field.id === config.startFieldId);
+  const endField = fields.find((field) => field.id === config.endFieldId);
+  if (!startField || !endField) {
+    return <p className="text-sm text-gray-400">Pick start and end date fields to use the gantt view.</p>;
+  }
+  const titleField = fields.find(
+    (field) => field.id !== startField.id && field.id !== endField.id,
+  );
+
+  const spans = entries
+    .map((entry) => ({
+      entry,
+      start: parseDay(entry.data[startField.id]),
+      end: parseDay(entry.data[endField.id]),
+    }))
+    .filter(
+      (item): item is { entry: typeof item.entry; start: number; end: number } =>
+        item.start !== null && item.end !== null && item.end >= item.start,
+    )
+    .sort((a, b) => a.start - b.start);
+
+  if (spans.length === 0) return <p className="text-gray-400">No entries with a valid date range.</p>;
+
+  const windowStart = Math.min(...spans.map((span) => span.start)) - DAY;
+  const windowEnd = Math.max(...spans.map((span) => span.end)) + DAY;
+  const windowSize = Math.max(DAY, windowEnd - windowStart);
+  const format = (time: number) =>
+    new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(time));
+
+  return (
+    <div className="rounded-lg border p-3">
+      <div className="mb-2 flex justify-between text-xs text-gray-400">
+        <span>{format(windowStart)}</span>
+        <span>{format(windowEnd)}</span>
+      </div>
+      <div className="space-y-1.5">
+        {spans.map(({ entry, start, end }) => {
+          const left = ((start - windowStart) / windowSize) * 100;
+          const width = Math.max(1.5, ((end - start + DAY) / windowSize) * 100);
+          return (
+            <div key={entry.id} className="flex items-center gap-2">
+              <span className="w-40 shrink-0 truncate text-sm">
+                {titleField ? renderCell(titleField, entry.data[titleField.id]) : entry.id.slice(0, 8)}
+              </span>
+              <div className="relative h-6 flex-1 rounded bg-gray-50">
+                <button
+                  type="button"
+                  title={`${format(start)} → ${format(end)}`}
+                  className="absolute h-6 rounded bg-blue-500/80 hover:bg-blue-600"
+                  style={{ left: `${left}%`, width: `${width}%` }}
+                  onClick={() => onEdit(entry.id)}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export default defineClientPlugin({
+  name: "@simitless/view-gantt",
+  views: [{ kind: "gant", name: "Gantt", View: GanttView, ConfigEditor: GanttConfigEditor }],
+});

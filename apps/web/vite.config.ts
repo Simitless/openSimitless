@@ -1,6 +1,6 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -11,5 +11,9 @@ export default defineConfig({
       "/files": "http://localhost:3001",
       "/ws": { target: "ws://localhost:3001", ws: true },
     },
+  },
+  test: {
+    // Leaflet (view-map) touches window at import time.
+    environment: "happy-dom",
   },
 });

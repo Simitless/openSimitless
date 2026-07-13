@@ -27,7 +27,7 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 11 | **Cross-entry calculations** — `parent()`/`ref()`/`refs()` over a host-resolved ComputeContext, dependency recompute on referenced-entry/parent change (one hop, capped — calcHistory equivalent), function library grown to ~135 (text/numbers/logic/dates/arrays/geodata/money/objects) | ✅ | #15 |
 | 11b | Calc remainder: sentiment functions (needs lib), `backlinks()` aggregation in formulas, transforms (`transformmodels`, `tagsMatch`), transitive recompute chains | ⬜ | |
 | 12 | **Views batch 1**: list family (`indexlist`, `checklist`, `bulletlist`, `orderlist`), gallery family (`gallery`, `cardgallery`, `minicardgallery`, `cardssm`), `tableh`, `agenda`, `kanbanlist`, `audiolist`, `videolist` — 16 views total | ✅ | #16 |
-| 13 | **Views batch 2** (infra-dependent): `tree` + `folder` (need M10 nesting), `gant` (needs M14 `startend`), `map` view (interactive Leaflet + leaflet-draw), `discussion` (threaded comments w/ user attribution) | ⬜ | |
+| 13 | **Views batch 2**: `tree` + `folder` (SDK ViewContext: sub-tables + child fetching), interactive Leaflet `map` (CircleMarkers + popups), `discussion` (createdBy attribution via members), `gant` (any start/end date-field pair; `startend` feeds it in M14) — **21 views, all 24 legacy display variants now covered** | ✅ | #17 |
 | 14 | **Field types completion**: `startend` (event) + recurrence (`recurrenceConfig`), select variants (`carouselselect`, `namedselect`, `indexselect`, `buttonselect`, `multinamedselect`, `valuesuggest`), `webcontent`, `button`, barcode **camera scanning** (zxing) + QR | ⬜ | |
 | 15 | **Stats panels** as an SDK extension point (14 legacy types: text, html, average, range, deviation, distrib, domainDistrib, gps, color, date, duration, timeDistrib, file, array); perspective **sharing & publications** | ⬜ | |
 | 16 | **Collaboration**: edit locks, user presence/status (`keepactive`, `userStatus`, `userconnections`), per-user vote tracking (voting/cumulvote), bulk edit operations, email-from-entries (`editEmailSend`) | ⬜ | |
@@ -122,8 +122,10 @@ children*; the SDK ViewPlugin contract landed in M4 with `table` ✅
 `checklist` (check-field ConfigEditor) · `bulletlist` · `orderlist` ·
 `gallery` · `cardgallery` · `minicardgallery` (image-field ConfigEditor) ·
 `audiolist` · `videolist` (media-field ConfigEditor) —
-⬜ M13: `tree` · `folder` (need M10 nesting) · `map` (interactive Leaflet) ·
-`discussion` · `gant` (needs M14 `startend`) —
+✅ M13: `tree` · `folder` (expand to sub-table children via ViewContext) ·
+`map` (interactive Leaflet; leaflet-draw shapes ⬜ later) · `discussion`
+(chronological thread, author attribution; threaded replies → M16) ·
+`gant` (start/end date-field pair ConfigEditor) —
 `panel` ✅ · `fullcontent` ✅ (M10 — entry detail view with sub-records
 and backlinks)
 
@@ -146,7 +148,7 @@ date, duration, timeDistrib, file, array
 | `workflows/` | Engine: triggers (manual live; datatrigger/datacheck/pagecheck/filecheck were planned), steps `create`/`edit` with typed in/out variable wiring, step editor UI | ✅ M5 — triggers manual/entryCreated/entryUpdated, actions createEntry/updateEntry/webhook with `{{fieldId}}` templates, one-level cascade guard, editor UI. Legacy typed step-wiring UI simplified to action list; bulk import does not fire triggers |
 | `tools/dataManager` | Legacy dynamic collection accessor | 🚫 replaced by entries table |
 | `tools/barcode` (+ zxing, jsbarcode, qrcode) | Barcode scan/generate | 🚧 M9 — `barcode` kind generates CODE128 (jsbarcode); camera scanning (zxing) & QR → M14 |
-| `tools/maps` | Leaflet + leaflet-draw | 🚧 M9 — OSM embed preview; interactive Leaflet → M13 |
+| `tools/maps` | Leaflet + leaflet-draw | 🚧 M9/M13 — OSM embed cell + interactive Leaflet map view; leaflet-draw shapes ⬜ |
 | `tools/uploadZone` + Slingshot + aws-sdk | Uploads | ✅ M9 — local-disk driver, multipart endpoint, static serving, prod volume; S3 driver → M20 |
 | `tools/math`, `fraction-calculator` | Math helpers | 🚧 M8; long tail → M11 |
 
