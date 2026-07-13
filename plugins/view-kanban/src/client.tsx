@@ -80,7 +80,57 @@ function KanbanView({ entries, fields, config, renderCell, onEdit }: ViewProps) 
   );
 }
 
+/** Kanban as a vertical grouped list (legacy kanbanlist). */
+function KanbanListView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
+  const groupField = fields.find((field) => field.id === config.groupByFieldId);
+  if (!groupField) {
+    return <p className="text-sm text-gray-400">Pick a “group by” field to use the grouped list.</p>;
+  }
+  const options = Array.isArray(groupField.config.options)
+    ? (groupField.config.options as string[])
+    : [...new Set(entries.map((entry) => String(entry.data[groupField.id] ?? "")))].filter(Boolean);
+  const titleField = fields.find((field) => field.id !== groupField.id);
+  const groups: { key: string; label: string }[] = [
+    ...options.map((option) => ({ key: option, label: option })),
+    { key: "", label: "—" },
+  ];
+
+  return (
+    <div className="space-y-4">
+      {groups.map((group) => {
+        const groupEntries = entries.filter(
+          (entry) => String(entry.data[groupField.id] ?? "") === group.key,
+        );
+        if (groupEntries.length === 0) return null;
+        return (
+          <section key={group.key || "__none"}>
+            <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+              {group.label} ({groupEntries.length})
+            </h4>
+            <ul className="divide-y rounded-lg border">
+              {groupEntries.map((entry) => (
+                <li key={entry.id} className="px-3 py-2 hover:bg-gray-50">
+                  <button
+                    type="button"
+                    className="text-left font-medium hover:underline"
+                    onClick={() => onEdit(entry.id)}
+                  >
+                    {titleField ? renderCell(titleField, entry.data[titleField.id]) : entry.id.slice(0, 8)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 export default defineClientPlugin({
   name: "@simitless/view-kanban",
-  views: [{ kind: "kanban", name: "Kanban", View: KanbanView, ConfigEditor: GroupByEditor }],
+  views: [
+    { kind: "kanban", name: "Kanban", View: KanbanView, ConfigEditor: GroupByEditor },
+    { kind: "kanbanlist", name: "Grouped list", View: KanbanListView, ConfigEditor: GroupByEditor },
+  ],
 });
