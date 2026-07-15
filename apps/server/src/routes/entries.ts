@@ -486,7 +486,11 @@ export default async function entryRoutes(app: FastifyInstance) {
       if (aclErrors.length > 0) return reply.code(403).send({ errors: aclErrors });
       const mergedInput = { ...(existing.data as Record<string, unknown>), ...body.data };
       const computeContext = needsComputeContext(fields)
-        ? await resolveComputeContext(db, workspaceId, fields, mergedInput, existing.parentId)
+        ? await resolveComputeContext(db, workspaceId, fields, mergedInput, existing.parentId, {
+            entryId,
+            typeId: existing.typeId,
+            appId,
+          })
         : undefined;
       const merged = prepareEntryData(fields, mergedInput, registry, {
         isCreate: false,

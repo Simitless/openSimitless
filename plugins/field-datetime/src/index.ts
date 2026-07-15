@@ -56,21 +56,92 @@ function temporalKind(kind: string, name: string): FieldTypePlugin {
   };
 }
 
+export const RECURRENCE_FREQS = ["daily", "weekly", "monthly", "yearly"] as const;
+export type RecurrenceFreq = (typeof RECURRENCE_FREQS)[number];
+
+/** Recurrence rule (legacy recurrenceConfig): every `interval` freq until `until`. */
+export interface Recurrence {
+  freq: RecurrenceFreq;
+  interval?: number;
+  until?: string;
+}
+
 export interface StartEnd {
   start: string;
   end: string;
+  recurrence?: Recurrence;
 }
 
 export function asStartEnd(value: FieldValue): StartEnd | null {
   if (typeof value !== "object" || value === null) return null;
   const candidate = value as Record<string, unknown>;
-  return typeof candidate.start === "string" && typeof candidate.end === "string"
-    ? { start: candidate.start, end: candidate.end }
-    : null;
+  if (typeof candidate.start !== "string" || typeof candidate.end !== "string") return null;
+  const span: StartEnd = { start: candidate.start, end: candidate.end };
+  const recurrence = candidate.recurrence as Record<string, unknown> | undefined;
+  if (
+    recurrence &&
+    typeof recurrence === "object" &&
+    RECURRENCE_FREQS.includes(recurrence.freq as RecurrenceFreq)
+  ) {
+    span.recurrence = {
+      freq: recurrence.freq as RecurrenceFreq,
+      ...(typeof recurrence.interval === "number" ? { interval: recurrence.interval } : {}),
+      ...(typeof recurrence.until === "string" ? { until: recurrence.until } : {}),
+    };
+  }
+  return span;
 }
 
-/** Event span (legacy startend): {start, end} datetime pair, end >= start.
- * Recurrence rules (legacy recurrenceConfig) are deferred — see MIGRATION.md. */
+/**
+ * Expand a (possibly recurring) span into its occurrences overlapping
+ * [rangeStart, rangeEnd] — used by calendar/agenda/gantt views. Non-recurring
+ * spans yield themselves when overlapping. Capped at `max` occurrences.
+ */
+export function expandOccurrences(
+  span: StartEnd,
+  rangeStart: Date,
+  rangeEnd: Date,
+  max = 100,
+): { start: Date; end: Date }[] {
+  const start = new Date(span.start);
+  const end = new Date(span.end);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return [];
+  const duration = end.getTime() - start.getTime();
+  const rule = span.recurrence;
+  if (!rule) {
+    return start <= rangeEnd && end >= rangeStart ? [{ start, end }] : [];
+  }
+  const interval = Math.max(1, Math.floor(rule.interval ?? 1));
+  const until = rule.until ? new Date(`${rule.until}T23:59`) : null;
+  const occurrences: { start: Date; end: Date }[] = [];
+  const cursor = new Date(start);
+  for (let count = 0; count < 1000 && occurrences.length < max; count++) {
+    if (cursor > rangeEnd) break;
+    if (until && cursor > until) break;
+    const occurrenceEnd = new Date(cursor.getTime() + duration);
+    if (occurrenceEnd >= rangeStart) {
+      occurrences.push({ start: new Date(cursor), end: occurrenceEnd });
+    }
+    switch (rule.freq) {
+      case "daily":
+        cursor.setDate(cursor.getDate() + interval);
+        break;
+      case "weekly":
+        cursor.setDate(cursor.getDate() + 7 * interval);
+        break;
+      case "monthly":
+        cursor.setMonth(cursor.getMonth() + interval);
+        break;
+      case "yearly":
+        cursor.setFullYear(cursor.getFullYear() + interval);
+        break;
+    }
+  }
+  return occurrences;
+}
+
+/** Event span (legacy startend): {start, end} datetime pair, end >= start,
+ * plus an optional recurrence rule (legacy recurrenceConfig). */
 const startend: FieldTypePlugin = {
   kind: "startend",
   name: "Event (start/end)",
@@ -83,6 +154,22 @@ const startend: FieldTypePlugin = {
         return invalid("start/end must be datetimes (YYYY-MM-DDTHH:MM)");
     }
     if (span.end < span.start) return invalid("end must not be before start");
+    const raw = (value as Record<string, unknown>).recurrence;
+    if (raw !== undefined && raw !== null) {
+      const recurrence = raw as Record<string, unknown>;
+      if (!RECURRENCE_FREQS.includes(recurrence.freq as RecurrenceFreq))
+        return invalid("recurrence.freq must be daily|weekly|monthly|yearly");
+      if (
+        recurrence.interval !== undefined &&
+        (typeof recurrence.interval !== "number" || recurrence.interval < 1)
+      )
+        return invalid("recurrence.interval must be a number >= 1");
+      if (
+        recurrence.until !== undefined &&
+        (typeof recurrence.until !== "string" || Number.isNaN(Date.parse(recurrence.until)))
+      )
+        return invalid("recurrence.until must be a date");
+    }
     return valid;
   },
   deserialize(raw) {
@@ -95,7 +182,11 @@ const startend: FieldTypePlugin = {
   },
   toText(value) {
     const span = asStartEnd(value);
-    return span ? `${span.start} → ${span.end}` : "";
+    if (!span) return "";
+    const suffix = span.recurrence
+      ? ` (every ${span.recurrence.interval ?? 1} ${span.recurrence.freq}${span.recurrence.until ? ` until ${span.recurrence.until}` : ""})`
+      : "";
+    return `${span.start} → ${span.end}${suffix}`;
   },
 };
 

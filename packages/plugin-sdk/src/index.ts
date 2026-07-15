@@ -32,6 +32,8 @@ export type ValidationResult = { ok: true } | { ok: false; message: string };
 export interface ComputeContext {
   parent?: Record<string, FieldValue>;
   refs?: Record<string, Record<string, FieldValue> | Record<string, FieldValue>[]>;
+  /** Reverse references: records pointing at this entry, keyed by their relation field id. */
+  backlinks?: Record<string, Record<string, FieldValue>[]>;
 }
 
 export const valid: ValidationResult = { ok: true };

@@ -1,13 +1,14 @@
 import { useState } from "react";
 import {
   defineClientPlugin,
+  expandSpanOccurrences,
   type FieldLike,
   type ViewConfigEditorProps,
   type ViewProps,
 } from "@simitless/plugin-sdk/client";
 
 function dateFields(fields: FieldLike[]): FieldLike[] {
-  return fields.filter((field) => ["date", "datetime"].includes(field.kind));
+  return fields.filter((field) => ["date", "datetime", "startend"].includes(field.kind));
 }
 
 function DateFieldEditor({ config, onChange, fields }: ViewConfigEditorProps) {
@@ -52,19 +53,29 @@ function CalendarView({ entries, fields, config, renderCell, onEdit }: ViewProps
     index < startOffset ? null : index - startOffset + 1,
   );
 
+  const monthStart = new Date(cursor.year, cursor.month, 1);
+  const monthEnd = new Date(cursor.year, cursor.month + 1, 0, 23, 59);
   const byDay = new Map<number, typeof entries>();
+  const addOnDay = (date: Date, entry: (typeof entries)[number]) => {
+    if (date.getFullYear() === cursor.year && date.getMonth() === cursor.month) {
+      const day = date.getDate();
+      const existing = byDay.get(day) ?? [];
+      if (!existing.includes(entry)) byDay.set(day, [...existing, entry]);
+    }
+  };
   for (const entry of entries) {
     const raw = entry.data[dateField.id];
+    if (dateField.kind === "startend") {
+      // Event spans (incl. recurrence rules) place the entry on each
+      // occurrence's start day within the visible month.
+      for (const occurrence of expandSpanOccurrences(raw, monthStart, monthEnd, 62)) {
+        addOnDay(occurrence.start, entry);
+      }
+      continue;
+    }
     if (typeof raw !== "string") continue;
     const date = new Date(dateField.kind === "date" ? `${raw}T00:00` : raw);
-    if (
-      !Number.isNaN(date.getTime()) &&
-      date.getFullYear() === cursor.year &&
-      date.getMonth() === cursor.month
-    ) {
-      const day = date.getDate();
-      byDay.set(day, [...(byDay.get(day) ?? []), entry]);
-    }
+    if (!Number.isNaN(date.getTime())) addOnDay(date, entry);
   }
 
   const shift = (delta: number) => {

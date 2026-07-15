@@ -106,3 +106,33 @@ describe("cross-entry functions", () => {
     expect(evaluateFormula('sum(refs("rel-multi", "t-price"))', data)).toBe(0);
   });
 });
+
+describe("sentiment (M11b)", () => {
+  it("scores positive, negative and neutral text", () => {
+    expect(evaluateFormula('sentiment("this is great and amazing")', data)).toBe(1);
+    expect(evaluateFormula('sentiment("terrible awful broken")', data)).toBe(-1);
+    expect(evaluateFormula('sentiment("the sky is blue")', data)).toBe(0);
+  });
+
+  it("handles negators and french words", () => {
+    expect(evaluateFormula('sentiment("not good")', data)).toBe(-1);
+    expect(evaluateFormula('sentimentlabel("produit génial, vraiment parfait")', data)).toBe("positive");
+    expect(evaluateFormula('sentimentlabel("service nul et lent")', data)).toBe("negative");
+    expect(evaluateFormula('sentimentlabel("livraison mardi")', data)).toBe("neutral");
+  });
+});
+
+describe("backlinks (M11b)", () => {
+  const ctx = {
+    backlinks: {
+      "rel-from-orders": [{ "o-total": 10 }, { "o-total": 32 }],
+    },
+  };
+  it("aggregates values from referencing records", () => {
+    expect(evaluateFormula('sum(backlinks("rel-from-orders", "o-total"))', data, ctx)).toBe(42);
+    expect(evaluateFormula('count(backlinks("rel-from-orders", "o-total"))', data, ctx)).toBe(2);
+  });
+  it("degrades to empty without a context", () => {
+    expect(evaluateFormula('sum(backlinks("rel-from-orders", "o-total"))', data)).toBe(0);
+  });
+});

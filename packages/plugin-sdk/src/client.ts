@@ -159,6 +159,61 @@ export interface ClientPluginManifest {
   // Future: dashboard widgets, workflow step editors.
 }
 
+/** A {start, end} value with an optional recurrence rule (startend fields). */
+export interface DateSpanLike {
+  start?: string;
+  end?: string;
+  recurrence?: { freq: string; interval?: number; until?: string };
+}
+
+/**
+ * Expand a (possibly recurring) date span into occurrences overlapping
+ * [rangeStart, rangeEnd]. Shared by time-based views (calendar, agenda,
+ * gantt) so recurrence semantics stay consistent. Capped at `max`.
+ */
+export function expandSpanOccurrences(
+  value: unknown,
+  rangeStart: Date,
+  rangeEnd: Date,
+  max = 100,
+): { start: Date; end: Date }[] {
+  const span = (value ?? null) as DateSpanLike | null;
+  if (!span || typeof span !== "object" || typeof span.start !== "string") return [];
+  const start = new Date(span.start);
+  const end = new Date(typeof span.end === "string" && span.end !== "" ? span.end : span.start);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return [];
+  const duration = end.getTime() - start.getTime();
+  const rule = span.recurrence;
+  if (!rule || !["daily", "weekly", "monthly", "yearly"].includes(rule.freq)) {
+    return start <= rangeEnd && end >= rangeStart ? [{ start, end }] : [];
+  }
+  const interval = Math.max(1, Math.floor(rule.interval ?? 1));
+  const until = rule.until ? new Date(`${rule.until}T23:59`) : null;
+  const occurrences: { start: Date; end: Date }[] = [];
+  const cursor = new Date(start);
+  for (let count = 0; count < 1000 && occurrences.length < max; count++) {
+    if (cursor > rangeEnd) break;
+    if (until && cursor > until) break;
+    const occurrenceEnd = new Date(cursor.getTime() + duration);
+    if (occurrenceEnd >= rangeStart) occurrences.push({ start: new Date(cursor), end: occurrenceEnd });
+    switch (rule.freq) {
+      case "daily":
+        cursor.setDate(cursor.getDate() + interval);
+        break;
+      case "weekly":
+        cursor.setDate(cursor.getDate() + 7 * interval);
+        break;
+      case "monthly":
+        cursor.setMonth(cursor.getMonth() + interval);
+        break;
+      default:
+        cursor.setFullYear(cursor.getFullYear() + interval);
+        break;
+    }
+  }
+  return occurrences;
+}
+
 export function defineClientPlugin(manifest: ClientPluginManifest): ClientPluginManifest {
   return manifest;
 }

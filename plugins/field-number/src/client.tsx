@@ -23,6 +23,41 @@ export default defineClientPlugin({
       Cell: ({ value }) => (
         <span className="tabular-nums">{typeof value === "number" ? String(value) : ""}</span>
       ),
+      ConfigEditor: ({ config, onChange }) => (
+        <div className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
+          <label className="flex items-center gap-2">
+            transform on save
+            <select
+              className="rounded border px-2 py-1"
+              value={typeof config.transform === "string" ? config.transform : ""}
+              onChange={(event) =>
+                onChange({ ...config, transform: event.target.value || undefined })
+              }
+            >
+              <option value="">none</option>
+              <option value="round">round</option>
+              <option value="floor">floor</option>
+              <option value="ceil">ceil</option>
+              <option value="abs">absolute</option>
+            </select>
+          </label>
+          {config.transform === "round" && (
+            <label className="flex items-center gap-2">
+              decimals
+              <input
+                className="w-16 rounded border px-2 py-1"
+                type="number"
+                min={0}
+                max={6}
+                value={typeof config.precision === "number" ? config.precision : 0}
+                onChange={(event) =>
+                  onChange({ ...config, precision: event.target.valueAsNumber || 0 })
+                }
+              />
+            </label>
+          )}
+        </div>
+      ),
       // Legacy stats: average / range / deviation / distribution.
       Stats: ({ values, total }) => {
         const numbers = values.filter((value): value is number => typeof value === "number");

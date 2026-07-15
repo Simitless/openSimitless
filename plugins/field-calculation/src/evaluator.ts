@@ -197,6 +197,50 @@ const UNIT_MS: Record<string, number> = {
   second: 1000, minute: 60_000, hour: 3_600_000, day: 86_400_000, week: 604_800_000,
 };
 
+// ---------------------------------------------------------------------------
+// Sentiment (tiny lexicon, EN + FR) — parity with the legacy sentiment fns.
+// Scores average word polarity in [-1, 1]; negators flip the next hit.
+// ---------------------------------------------------------------------------
+const POSITIVE_WORDS = new Set([
+  "good", "great", "excellent", "amazing", "awesome", "love", "loved", "like", "liked",
+  "happy", "wonderful", "fantastic", "perfect", "best", "nice", "super", "cool",
+  "beautiful", "brilliant", "delighted", "pleased", "positive", "win", "success",
+  "successful", "easy", "helpful", "fast", "reliable", "recommend", "thanks", "thank",
+  "bon", "bonne", "excellente", "genial", "génial", "super", "adore", "aime",
+  "heureux", "heureuse", "merveilleux", "fantastique", "parfait", "parfaite",
+  "meilleur", "meilleure", "beau", "belle", "bravo", "merci", "agreable", "agréable",
+  "facile", "utile", "rapide", "fiable", "recommande", "reussi", "réussi",
+]);
+const NEGATIVE_WORDS = new Set([
+  "bad", "terrible", "awful", "horrible", "hate", "hated", "dislike", "sad", "angry",
+  "worst", "poor", "broken", "bug", "buggy", "slow", "fail", "failed", "failure",
+  "wrong", "problem", "problems", "issue", "issues", "difficult", "hard", "annoying",
+  "disappointed", "disappointing", "negative", "useless", "expensive", "ugly",
+  "mauvais", "mauvaise", "terrible", "affreux", "horrible", "deteste", "déteste",
+  "triste", "fache", "fâché", "pire", "casse", "cassé", "lent", "lente", "echec",
+  "échec", "erreur", "probleme", "problème", "problemes", "problèmes", "difficile",
+  "penible", "pénible", "decu", "déçu", "decevant", "décevant", "inutile", "cher",
+  "chere", "chère", "moche", "nul", "nulle",
+]);
+const NEGATORS = new Set(["not", "no", "never", "ne", "pas", "jamais", "non", "n'est"]);
+
+function sentimentScore(text: string): number {
+  const words = text.toLowerCase().split(/[^\p{L}']+/u).filter(Boolean);
+  let score = 0;
+  let hits = 0;
+  for (let index = 0; index < words.length; index++) {
+    const word = words[index]!;
+    let polarity = 0;
+    if (POSITIVE_WORDS.has(word)) polarity = 1;
+    else if (NEGATIVE_WORDS.has(word)) polarity = -1;
+    if (polarity === 0) continue;
+    if (index > 0 && NEGATORS.has(words[index - 1]!)) polarity = -polarity;
+    score += polarity;
+    hits++;
+  }
+  return hits === 0 ? 0 : Math.max(-1, Math.min(1, score / hits));
+}
+
 export const FUNCTIONS: Record<string, (...args: Value[]) => Value> = {
   // text
   concat: (...args) => args.map(str).join(""),
@@ -218,6 +262,12 @@ export const FUNCTIONS: Record<string, (...args: Value[]) => Value> = {
     return text.length > num(max) ? `${text.slice(0, num(max))}…` : text;
   },
   reversetext: (value) => [...str(value)].reverse().join(""),
+  // Sentiment (legacy formula sentiment fns): tiny EN+FR lexicon scorer.
+  sentiment: (value) => sentimentScore(str(value)),
+  sentimentlabel: (value) => {
+    const score = sentimentScore(str(value));
+    return score > 0.1 ? "positive" : score < -0.1 ? "negative" : "neutral";
+  },
   slugify: (value) =>
     str(value).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
       .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
@@ -582,6 +632,8 @@ export const FUNCTIONS: Record<string, (...args: Value[]) => Value> = {
 export interface EvalContext {
   parent?: Record<string, Value>;
   refs?: Record<string, Record<string, Value> | Record<string, Value>[]>;
+  /** Records elsewhere referencing this entry, keyed by their relation field id. */
+  backlinks?: Record<string, Record<string, Value>[]>;
 }
 
 interface EvalEnv {
@@ -627,6 +679,14 @@ function evaluateNode(node: Node, env: EvalEnv): Value {
         const fieldId = str(evaluateNode(node.args[0]!, env));
         return env.ctx?.parent?.[fieldId] ?? null;
       }
+      if (node.name === "backlinks") {
+        // backlinks("relFieldId","fieldId") — values of fieldId on records
+        // that reference this entry through relation field relFieldId.
+        const relationFieldId = str(evaluateNode(node.args[0]!, env));
+        const targetFieldId = str(evaluateNode(node.args[1]!, env));
+        const list = env.ctx?.backlinks?.[relationFieldId] ?? [];
+        return list.map((record) => record[targetFieldId] ?? null);
+      }
       if (node.name === "ref" || node.name === "refs") {
         const relationFieldId = str(evaluateNode(node.args[0]!, env));
         const targetFieldId = str(evaluateNode(node.args[1]!, env));
@@ -668,5 +728,10 @@ export function evaluateFormula(
 
 /** True when a formula uses cross-entry functions (needs a resolved context). */
 export function usesCrossEntryData(formula: string): boolean {
-  return /\b(parent|refs?)\s*\(/.test(formula);
+  return /\b(parent|refs?|backlinks)\s*\(/.test(formula);
+}
+
+/** True when a formula uses backlinks() (needs the reverse-reference resolve). */
+export function usesBacklinks(formula: string): boolean {
+  return /\bbacklinks\s*\(/.test(formula);
 }
