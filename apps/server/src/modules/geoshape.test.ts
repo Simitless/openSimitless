@@ -40,7 +40,7 @@ describe("geoshape field (M28, legacy leaflet-draw)", () => {
   });
 
   it("round-trips through deserialize and toText", () => {
-    const parsed = plugin.deserialize?.(JSON.stringify(square));
+    const parsed = plugin.deserialize?.(JSON.stringify(square), {});
     expect(plugin.validate(parsed as never, {}).ok).toBe(true);
     expect(plugin.toText?.(square as never, {})).toBe("Polygon (4 pts)");
   });
