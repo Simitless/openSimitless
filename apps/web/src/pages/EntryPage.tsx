@@ -6,6 +6,9 @@ import EntriesTable from "../components/EntriesTable";
 import EntryFormPanel from "../components/EntryFormPanel";
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { clientRegistry } from "../plugins";
+import { useEntryLock } from "../useEntryLock";
+
+const VOTE_KINDS = new Set(["voting", "cumulvote"]);
 
 /** Entry detail view (legacy panel/fullcontent): fields, sub-records, backlinks. */
 export default function EntryPage() {
@@ -27,6 +30,15 @@ export default function EntryPage() {
   const backlinks = useQuery({
     queryKey: ["entries", workspaceId, appId, "backlinks", entryId],
     queryFn: () => api.backlinks(workspaceId, appId, entryId),
+  });
+
+  const lock = useEntryLock(workspaceId, appId, editing ? entryId : null);
+
+  const vote = useMutation({
+    mutationFn: ({ fieldId, value }: { fieldId: string; value: number }) =>
+      api.castVote(workspaceId, appId, entryId, fieldId, value),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId] }),
   });
 
   const update = useMutation({
@@ -97,6 +109,11 @@ export default function EntryPage() {
         </div>
       </div>
 
+      {editing && lock.lockedByOther && (
+        <p className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          Someone else is editing this record right now — saving may overwrite their changes.
+        </p>
+      )}
       {editing ? (
         <EntryFormPanel
           fields={fields}
@@ -120,6 +137,26 @@ export default function EntryPage() {
                     <Cell value={entry.data[field.id]} config={field.config} context={cellContext} />
                   ) : (
                     <span className="text-gray-400">({field.kind})</span>
+                  )}
+                  {VOTE_KINDS.has(field.kind) && (
+                    <span className="ml-2 inline-flex gap-1">
+                      <button
+                        type="button"
+                        className="rounded-full border px-2 text-sm hover:bg-green-50"
+                        title="Vote up"
+                        onClick={() => vote.mutate({ fieldId: field.id, value: 1 })}
+                      >
+                        👍
+                      </button>
+                      <button
+                        type="button"
+                        className="rounded-full border px-2 text-sm hover:bg-red-50"
+                        title="Vote down"
+                        onClick={() => vote.mutate({ fieldId: field.id, value: -1 })}
+                      >
+                        👎
+                      </button>
+                    </span>
                   )}
                 </dd>
               </div>

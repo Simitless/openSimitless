@@ -5,6 +5,7 @@ import type { FieldCellContext, FieldInputContext } from "@simitless/plugin-sdk/
 import { api, ApiError, type Entry, type EntryFilter, type TypeNode } from "../api";
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { clientRegistry } from "../plugins";
+import BulkBar from "./BulkBar";
 
 function FieldCell({
   field,
@@ -70,6 +71,7 @@ function EntryEditorRow({
 
   return (
     <tr className="bg-blue-50/50">
+      <td className="px-3 py-2" />
       {fields.map((field, index) => {
         const fieldError = fieldErrors.find((candidate) => candidate.fieldId === field.id);
         return (
@@ -133,6 +135,7 @@ export default function EntriesTable({
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
 
   const resolved = useQuery({
     queryKey: ["entries", workspaceId, appId, table.id, query, JSON.stringify(filters), parentId],
@@ -176,6 +179,17 @@ export default function EntriesTable({
 
   return (
     <div>
+      {selected.length > 0 && (
+        <BulkBar
+          workspaceId={workspaceId}
+          appId={appId}
+          tableId={table.id}
+          fields={fields}
+          selected={selected}
+          onDone={() => setSelected([])}
+          inputContext={inputContext}
+        />
+      )}
       <div className="mb-3 flex items-center justify-between gap-2">
         <form
           className="flex gap-2"
@@ -210,6 +224,15 @@ export default function EntriesTable({
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left">
             <tr>
+              <th className="w-8 px-3 py-2">
+                <input
+                  type="checkbox"
+                  checked={selected.length > 0 && selected.length === (entries.data?.length ?? 0)}
+                  onChange={(event) =>
+                    setSelected(event.target.checked ? (entries.data ?? []).map((e) => e.id) : [])
+                  }
+                />
+              </th>
               {fields.map((field) => (
                 <th key={field.id} className="px-3 py-2 font-medium">
                   {field.name}
@@ -245,6 +268,19 @@ export default function EntriesTable({
                 />
               ) : (
                 <tr key={entry.id} className="hover:bg-gray-50">
+                  <td className="px-3 py-2">
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(entry.id)}
+                      onChange={(event) =>
+                        setSelected((previous) =>
+                          event.target.checked
+                            ? [...previous, entry.id]
+                            : previous.filter((id) => id !== entry.id),
+                        )
+                      }
+                    />
+                  </td>
                   {fields.map((field) => (
                     <td key={field.id} className="px-3 py-2">
                       <FieldCell field={field} value={entry.data[field.id]} context={cellContext} />
@@ -281,7 +317,7 @@ export default function EntriesTable({
             )}
             {entries.data?.length === 0 && !adding && (
               <tr>
-                <td className="px-3 py-4 text-gray-400" colSpan={fields.length + 1}>
+                <td className="px-3 py-4 text-gray-400" colSpan={fields.length + 2}>
                   {query ? `No results for “${query}”.` : "No entries yet."}
                 </td>
               </tr>

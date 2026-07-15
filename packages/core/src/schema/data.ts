@@ -7,7 +7,16 @@
  * Partitioning of `entries` and its generated `search` tsvector column are
  * expressed there in raw SQL; these definitions are for query building.
  */
-import { boolean, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 export const applications = pgTable("applications", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -69,6 +78,22 @@ export const perspectives = pgTable("perspectives", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Per-user vote records; the entry's field value stores the aggregate. */
+export const entryVotes = pgTable(
+  "entry_votes",
+  {
+    workspaceId: uuid("workspace_id").notNull(),
+    entryId: uuid("entry_id").notNull(),
+    fieldId: uuid("field_id").notNull(),
+    userId: uuid("user_id").notNull(),
+    value: integer("value").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.entryId, table.fieldId, table.userId] }),
+  ],
+);
 
 /** Workflow definitions: a trigger fires a list of actions. */
 export const workflows = pgTable("workflows", {

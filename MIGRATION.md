@@ -31,7 +31,7 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 14 | **Field types completion**: `startend` (event pair), select variants (`carouselselect`, `namedselect`, `indexselect`, `buttonselect`, `multinamedselect`, `valuesuggest`), `webcontent`, `button`, `namedlink`, barcode camera scanning (zxing, lazy-loaded) + QR/EAN-13 formats — **51 kinds; every legacy field code covered**. Recurrence rules deferred → M14b | ✅ | #18 |
 | 14b | Recurrence rules (`recurrenceConfig` — rrule-style repeat on `startend`, calendar expansion) | ⬜ | |
 | 15 | **Stats panels** — SDK `Stats` extension point + panels for text (fill/top values), numbers (avg/range/σ/histogram), selects & booleans (distrib), email (domainDistrib), date/datetime (timeDistrib), rating; **perspective sharing** — control-plane capability tokens, unauthenticated read-only endpoint + `/p/:token` page. Remaining stats kinds (gps/color/duration/file/array/html) additive per-plugin | ✅ | #19 |
-| 16 | **Collaboration**: edit locks, user presence/status (`keepactive`, `userStatus`, `userconnections`), per-user vote tracking (voting/cumulvote), bulk edit operations, email-from-entries (`editEmailSend`) | ⬜ | |
+| 16 | **Collaboration**: soft edit locks (TTL 30s, in-memory — Redis for multi-node → M20), presence (online members via WS sockets, dots in members panel), per-user votes (`entry_votes` table, aggregate stored on the entry, vote buttons on detail page), bulk select + update/delete, bulk templated email (`editEmailSend`) | ✅ | #20 |
 | 17 | **History & audit**: `entries_history` audit trail, `usersActions`/`usershistory`, undo; `webhookslogs` + email send-history persistence, `errorlogs` | ⬜ | |
 | 18 | **Security & settings**: granular roles, per-field permissions (`fieldLocker`), password reset + email verification flows, workspace/profile settings screens | ⬜ | |
 | 19 | **Polish & reach**: i18n EN/FR (reuse legacy JSON keys), onboarding (`modelWelcomeIntro`, tours), dark theme, mobile-responsive pass | ⬜ | |
@@ -62,12 +62,12 @@ deployment asset is an open product decision.
 | `workspace/` (main, drawer, billing, sliders) | Workspace mgmt UI + billing | `routes/workspaces.ts` + list/create UI (M2); settings UI → M18, billing 🔒 | 🚧 |
 | `database/collections/applications.js` | Apps registry | `routes/applications.ts` + list/create UI (M2) | ✅ |
 | `database/collections/types.js` + `tools/systemfields.js` | User schema tree + field registry | `types` table + plugin registry + schema designer with nested sub-tables (M10) | ✅ |
-| `data/input/` (data.js, methodsData, updateDataFunctions) | Entry CRUD, bulk edit | `routes/entries.ts` + table UI (M2), detail view + nesting + refs resolution (M10); bulk ops → M16 | 🚧 |
+| `data/input/` (data.js, methodsData, updateDataFunctions) | Entry CRUD, bulk edit | `routes/entries.ts` + table UI (M2), detail view + nesting + refs (M10), bulk select/update/delete (M16) | ✅ |
 | `tools/history` + `*_history` collections | Audit trail | `entries_history` (or temporal tables) | ⬜ M17 |
-| `editlocks` collection | Concurrent-edit locks | WS-based presence/locks | ⬜ M16 |
+| `editlocks` collection | Concurrent-edit locks | ✅ M16 — advisory TTL locks (acquire/renew/release endpoints, edit-page banner); in-memory single-node, Redis store → M20 |
 | `tools/quotas` | Plan limits | quota hooks M20; plan enforcement 🔒 | ⬜ M20 |
 | `tools/searchsource` | Custom search | Generated tsvector + GIN (better) | ✅ |
-| `keepactive`, `tools/userStatus`, `userconnections` | Presence | WS presence | ⬜ M16 |
+| `keepactive`, `tools/userStatus`, `userconnections` | Presence | ✅ M16 — online members from authenticated WS sockets, presence events, members-panel dots |
 | `tools/timesync`, `tools/deployDate`, `reload` | Meteor-isms | not needed | 🚫 |
 | `router/` (flow-router + SSR) | Routing | TanStack Router (code-based routes) | ✅ M2 |
 | `locales/i18n` + per-module `*.i18n.json` (EN/FR) | i18n | i18next (or equivalent), reuse JSON keys | ⬜ M19 |
@@ -108,7 +108,8 @@ option index) · `valuesuggest` (datalist suggestions)
 **Tags**: `tags` ✅ · `userstags` ✅ M10 · `categoriestags` ✅ M10
 
 **Votes/ratings**: `rating` ✅ (max via ConfigEditor) · `voting` ✅ ·
-`cumulvote` ✅ (aggregate only — per-user vote tracking → M16)
+`cumulvote` ✅ — per-user tracking ✅ M16 (`entry_votes`, users can change
+their vote, aggregate recomputed on cast)
 
 **Files**: `file` ✅ · `image` ✅ · `audio` ✅ · `video` ✅ (M9 — local-disk
 storage driver + @fastify/multipart upload, 20MB limit; SDK Input context
@@ -166,7 +167,7 @@ file, array, html. Server-side aggregation for large tables → M20
 |---|---|---|
 | `notifications/` | In-app notifications | ✅ M7 — control-plane table, user-targeted WS delivery, bell UI with unread count/mark-read |
 | `emails/server` + nodemailer + emailhistory/emailsent | Transactional email, templates | 🚧 M7 — nodemailer via SMTP_URL (log transport fallback), invitation template; send-history persistence → M17 |
-| `data/input/client/actions/editEmailSend` | Email from entries (bulk) | ⬜ M16 |
+| `data/input/client/actions/editEmailSend` | Email from entries (bulk) | ✅ M16 — bulk bar Email action, {{fieldId}} templated subject/body, per-entry send to its email field (cap 100) |
 | `webhookslogs` | Outbound webhook logs | ⬜ M17 (webhook action ✅ M5) |
 
 ## 5. Business / closed-source (kept out of this repo)

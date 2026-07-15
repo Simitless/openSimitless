@@ -12,6 +12,12 @@ export default function MembersPanel({ workspaceId }: { workspaceId: string }) {
     queryKey: ["workspaces", workspaceId, "invitations"],
     queryFn: () => api.invitations(workspaceId),
   });
+  const presence = useQuery({
+    queryKey: ["presence", workspaceId],
+    queryFn: () => api.presence(workspaceId),
+    refetchInterval: 60_000,
+  });
+  const online = new Set(presence.data?.online ?? []);
 
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("member");
@@ -36,9 +42,13 @@ export default function MembersPanel({ workspaceId }: { workspaceId: string }) {
       <ul className="mb-4 divide-y text-sm">
         {(members.data ?? []).map((member) => (
           <li key={member.userId} className="flex justify-between py-2">
-            <span>
+            <span className="flex items-center gap-2">
+              <span
+                className={`size-2 rounded-full ${online.has(member.userId) ? "bg-green-500" : "bg-gray-200"}`}
+                title={online.has(member.userId) ? "online" : "offline"}
+              />
               {member.name || member.email}
-              <span className="ml-2 text-gray-400">{member.email}</span>
+              <span className="text-gray-400">{member.email}</span>
             </span>
             <span className="text-gray-400">{member.role}</span>
           </li>
