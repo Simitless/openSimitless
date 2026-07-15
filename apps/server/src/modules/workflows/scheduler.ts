@@ -21,7 +21,8 @@ interface ScheduledRow {
 /** Last fire time per workflow id, so a scan never double-fires a minute. */
 const lastFired = new Map<string, number>();
 
-function isDue(cronExpression: string, since: number, now: number): boolean {
+/** Exported for tests: does `cronExpression` fire in (since, now]? */
+export function isDue(cronExpression: string, since: number, now: number): boolean {
   try {
     const cron = new Cron(cronExpression);
     const next = cron.nextRun(new Date(since));
