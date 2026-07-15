@@ -2,10 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { api } from "../api";
+import { useT } from "../i18n";
 
 export default function NotificationBell() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const t = useT();
   const [open, setOpen] = useState(false);
 
   const notifications = useQuery({
@@ -28,7 +30,7 @@ export default function NotificationBell() {
       <button
         className="relative text-lg"
         type="button"
-        title="Notifications"
+        title={t("shell.notifications")}
         onClick={() => setOpen((previous) => !previous)}
       >
         🔔
@@ -41,13 +43,13 @@ export default function NotificationBell() {
       {open && (
         <div className="absolute right-0 top-8 z-20 w-80 rounded-lg border bg-white shadow-lg">
           <div className="flex items-center justify-between border-b px-3 py-2 text-sm">
-            <span className="font-semibold">Notifications</span>
+            <span className="font-semibold">{t("shell.notifications")}</span>
             <button
               className="text-xs text-blue-600 hover:underline"
               type="button"
               onClick={() => markAll.mutate()}
             >
-              Mark all read
+              {t("shell.markAllRead")}
             </button>
           </div>
           <ul className="max-h-80 divide-y overflow-y-auto text-sm">
@@ -72,7 +74,7 @@ export default function NotificationBell() {
               </li>
             ))}
             {notifications.data?.length === 0 && (
-              <li className="px-3 py-4 text-gray-400">Nothing yet.</li>
+              <li className="px-3 py-4 text-gray-400">{t("shell.noNotifications")}</li>
             )}
           </ul>
         </div>

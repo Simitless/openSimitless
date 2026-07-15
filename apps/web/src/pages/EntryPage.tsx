@@ -5,6 +5,7 @@ import { api, OBJECT_KIND } from "../api";
 import EntriesTable from "../components/EntriesTable";
 import EntryFormPanel from "../components/EntryFormPanel";
 import { buildCellContext, buildInputContext } from "../fieldContext";
+import { useT } from "../i18n";
 import { clientRegistry } from "../plugins";
 import { useEntryLock } from "../useEntryLock";
 
@@ -21,6 +22,7 @@ function HistorySection({
   entryId: string;
 }) {
   const queryClient = useQueryClient();
+  const t = useT();
   const [open, setOpen] = useState(false);
   const history = useQuery({
     queryKey: ["entries", workspaceId, appId, "history", entryId],
@@ -40,7 +42,7 @@ function HistorySection({
         type="button"
         onClick={() => setOpen((previous) => !previous)}
       >
-        {open ? "▾" : "▸"} History
+        {open ? "▾" : "▸"} {t("entry.history")}
       </button>
       {open && (
         <ul className="divide-y rounded-lg border text-sm">
@@ -58,13 +60,13 @@ function HistorySection({
                   type="button"
                   onClick={() => restore.mutate(event.id)}
                 >
-                  Restore this version
+                  {t("entry.restore")}
                 </button>
               )}
             </li>
           ))}
           {history.data?.length === 0 && (
-            <li className="px-3 py-2 text-gray-400">No recorded changes.</li>
+            <li className="px-3 py-2 text-gray-400">{t("entry.noHistory")}</li>
           )}
         </ul>
       )}
@@ -79,6 +81,7 @@ export default function EntryPage() {
   });
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const t = useT();
   const [editing, setEditing] = useState(false);
 
   const detail = useQuery({
@@ -130,9 +133,9 @@ export default function EntryPage() {
   const cellContext = buildCellContext(detail.data?.refs, detail.data?.users);
 
   if (detail.isLoading || types.isLoading)
-    return <p className="text-gray-400">Loading…</p>;
+    return <p className="text-gray-400">{t("shell.loading")}</p>;
   if (!entry || !table)
-    return <p className="text-red-600">{detail.error?.message ?? "Entry not found."}</p>;
+    return <p className="text-red-600">{detail.error?.message ?? t("entry.notFound")}</p>;
 
   const titleField = fields.find((field) => field.kind === "text");
   const title =
@@ -159,21 +162,21 @@ export default function EntryPage() {
             type="button"
             onClick={() => setEditing((previous) => !previous)}
           >
-            {editing ? "Cancel edit" : "Edit"}
+            {editing ? t("entry.cancelEdit") : t("entry.edit")}
           </button>
           <button
             className="text-red-500 hover:underline"
             type="button"
             onClick={() => remove.mutate()}
           >
-            Delete
+            {t("entry.delete")}
           </button>
         </div>
       </div>
 
       {editing && lock.lockedByOther && (
         <p className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          Someone else is editing this record right now — saving may overwrite their changes.
+          {t("entry.lockWarning")}
         </p>
       )}
       {editing ? (
@@ -224,7 +227,7 @@ export default function EntryPage() {
               </div>
             );
           })}
-          {fields.length === 0 && <p className="text-gray-400">No fields.</p>}
+          {fields.length === 0 && <p className="text-gray-400">{t("entry.noFields")}</p>}
         </dl>
       )}
 
@@ -253,7 +256,7 @@ export default function EntryPage() {
       {(backlinks.data ?? []).length > 0 && (
         <section className="mb-6">
           <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">
-            Referenced by
+            {t("entry.referencedBy")}
           </h3>
           {(backlinks.data ?? []).map((group) => (
             <div key={group.fieldId} className="mb-2">

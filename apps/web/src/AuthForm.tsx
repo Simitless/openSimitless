@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { requestPasswordReset, signIn, signUp } from "./auth-client";
+import { useT } from "./i18n";
 
 export default function AuthForm() {
+  const t = useT();
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -22,7 +24,7 @@ export default function AuthForm() {
       });
       setPending(false);
       if (result.error) setError(result.error.message ?? "request failed");
-      else setNotice("If that address has an account, a reset link is on its way.");
+      else setNotice(t("auth.resetSent"));
       return;
     }
     const result =
@@ -38,16 +40,16 @@ export default function AuthForm() {
     <div className="mx-auto mt-24 max-w-sm rounded-xl border p-8 font-sans">
       <h1 className="mb-1 text-2xl font-bold">Simitless</h1>
       <p className="mb-6 text-sm text-gray-500">
-        {mode === "signin" && "Sign in to your account"}
-        {mode === "signup" && "Create your account"}
-        {mode === "forgot" && "Reset your password"}
+        {mode === "signin" && t("auth.signInTitle")}
+        {mode === "signup" && t("auth.signUpTitle")}
+        {mode === "forgot" && t("auth.forgotTitle")}
       </p>
 
       <form className="flex flex-col gap-3" onSubmit={submit}>
         {mode === "signup" && (
           <input
             className="rounded-lg border px-3 py-2"
-            placeholder="Name"
+            placeholder={t("auth.name")}
             value={name}
             onChange={(event) => setName(event.target.value)}
           />
@@ -56,7 +58,7 @@ export default function AuthForm() {
           className="rounded-lg border px-3 py-2"
           type="email"
           required
-          placeholder="Email"
+          placeholder={t("auth.email")}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
         />
@@ -66,7 +68,7 @@ export default function AuthForm() {
             type="password"
             required
             minLength={8}
-            placeholder="Password (min. 8 characters)"
+            placeholder={t("auth.password")}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
           />
@@ -76,9 +78,9 @@ export default function AuthForm() {
           disabled={pending}
           type="submit"
         >
-          {mode === "signin" && "Sign in"}
-          {mode === "signup" && "Create account"}
-          {mode === "forgot" && "Send reset link"}
+          {mode === "signin" && t("auth.signIn")}
+          {mode === "signup" && t("auth.signUp")}
+          {mode === "forgot" && t("auth.sendResetLink")}
         </button>
       </form>
 
@@ -91,7 +93,7 @@ export default function AuthForm() {
           type="button"
           onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
         >
-          {mode === "signin" ? "No account yet? Create one" : "Already have an account? Sign in"}
+          {mode === "signin" ? t("auth.toSignUp") : t("auth.toSignIn")}
         </button>
         {mode === "signin" && (
           <button
@@ -99,7 +101,7 @@ export default function AuthForm() {
             type="button"
             onClick={() => setMode("forgot")}
           >
-            Forgot your password?
+            {t("auth.forgotLink")}
           </button>
         )}
       </div>

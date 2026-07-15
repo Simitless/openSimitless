@@ -1,0 +1,131 @@
+/** English UI strings. Keys are dot-namespaced by surface. */
+export const en = {
+  // Shell / chrome
+  "shell.signOut": "Sign out",
+  "shell.loading": "Loading…",
+  "shell.notifications": "Notifications",
+  "shell.markAllRead": "Mark all read",
+  "shell.noNotifications": "No notifications.",
+
+  // Auth
+  "auth.signInTitle": "Sign in to your account",
+  "auth.signUpTitle": "Create your account",
+  "auth.forgotTitle": "Reset your password",
+  "auth.name": "Name",
+  "auth.email": "Email",
+  "auth.password": "Password (min. 8 characters)",
+  "auth.signIn": "Sign in",
+  "auth.signUp": "Create account",
+  "auth.sendResetLink": "Send reset link",
+  "auth.resetSent": "If that address has an account, a reset link is on its way.",
+  "auth.toSignUp": "No account yet? Create one",
+  "auth.toSignIn": "Already have an account? Sign in",
+  "auth.forgotLink": "Forgot your password?",
+  "auth.newPasswordTitle": "Choose a new password",
+  "auth.newPassword": "New password (min. 8 characters)",
+  "auth.setNewPassword": "Set new password",
+  "auth.resetDone": "Your password has been updated. You can sign in with it now.",
+  "auth.goToSignIn": "Go to sign in",
+  "auth.invalidResetLink": "This reset link is invalid or incomplete.",
+
+  // Workspaces list
+  "workspaces.title": "Your workspaces",
+  "workspaces.newPlaceholder": "New workspace name",
+  "workspaces.create": "Create",
+  "workspaces.welcomeTitle": "Welcome to Simitless!",
+  "workspaces.welcomeBody":
+    "A workspace holds your apps, their data and the people you share them with. Create your first workspace to get started — you can rename it any time.",
+
+  // Workspace page
+  "workspace.apps": "apps",
+  "workspace.settings": "Settings",
+  "workspace.noApps": "No apps yet — create one below.",
+  "workspace.newAppPlaceholder": "New app name",
+  "workspace.create": "Create",
+
+  // Members
+  "members.title": "Members",
+  "members.you": "(you)",
+  "members.online": "online",
+  "members.offline": "offline",
+  "members.leave": "Leave",
+  "members.remove": "Remove",
+  "members.leaveConfirm": "Leave this workspace?",
+  "members.removeConfirm": "Remove {name} from the workspace?",
+  "members.pending": "Pending invitations",
+  "members.revoke": "Revoke",
+  "members.invite": "Invite",
+  "members.role.viewer": "viewer",
+  "members.role.member": "member",
+  "members.role.admin": "admin",
+  "members.role.owner": "owner",
+
+  // Workspace settings
+  "wsSettings.title": "Workspace settings",
+  "wsSettings.general": "General",
+  "wsSettings.rename": "Rename",
+  "wsSettings.saved": "Saved.",
+  "wsSettings.yourRole": "Your role:",
+  "wsSettings.danger": "Danger zone",
+  "wsSettings.dangerBody":
+    "Deleting a workspace permanently removes all its applications, records and history.",
+  "wsSettings.delete": "Delete this workspace",
+  "wsSettings.deleteConfirm": 'Really delete "{name}" and ALL of its data? This cannot be undone.',
+  "wsSettings.notFound": "Workspace not found.",
+
+  // Account settings
+  "account.title": "Account settings",
+  "account.profile": "Profile",
+  "account.saveName": "Save name",
+  "account.nameSaved": "Name updated.",
+  "account.email": "Email",
+  "account.verified": "verified",
+  "account.notVerified": "not verified",
+  "account.resendVerification": "Resend verification email",
+  "account.verificationSent": "Verification email sent.",
+  "account.changePassword": "Change password",
+  "account.currentPassword": "Current password",
+  "account.passwordChanged": "Password changed. Other sessions were signed out.",
+
+  // App page chrome
+  "app.dashboards": "Dashboards",
+  "app.workflows": "Workflows",
+  "app.newTablePlaceholder": "New table name",
+  "app.addTable": "Add table",
+  "app.noTables": "No tables yet — add one to define your data.",
+  "app.schema": "Schema",
+  "app.import": "Import",
+  "app.export": "Export CSV",
+
+  // Entry page
+  "entry.edit": "Edit",
+  "entry.cancelEdit": "Cancel edit",
+  "entry.delete": "Delete",
+  "entry.save": "Save",
+  "entry.cancel": "Cancel",
+  "entry.history": "History",
+  "entry.noHistory": "No recorded changes.",
+  "entry.restore": "Restore this version",
+  "entry.referencedBy": "Referenced by",
+  "entry.noFields": "No fields.",
+  "entry.notFound": "Entry not found.",
+  "entry.lockWarning":
+    "Someone else is editing this record right now — saving may overwrite their changes.",
+
+  // Onboarding tour
+  "tour.title": "Quick tour",
+  "tour.step1": "Tables and fields live in the Schema panel — design your data there.",
+  "tour.step2": "Records appear in the middle: add, search, filter and switch views.",
+  "tour.step3": "Dashboards chart your data; Workflows automate it.",
+  "tour.step4": "Invite teammates from the workspace page — roles control what they can do.",
+  "tour.done": "Got it",
+
+  // Theme & language
+  "theme.toggle": "Theme",
+  "theme.light": "Light",
+  "theme.dark": "Dark",
+  "theme.system": "System",
+  "lang.label": "Language",
+} as const;
+
+export type TranslationKey = keyof typeof en;

@@ -1,0 +1,133 @@
+import type { TranslationKey } from "./en";
+
+/** French UI strings (vocabulary aligned with the legacy Simitless FR files). */
+export const fr: Record<TranslationKey, string> = {
+  // Shell / chrome
+  "shell.signOut": "Se déconnecter",
+  "shell.loading": "Chargement…",
+  "shell.notifications": "Notifications",
+  "shell.markAllRead": "Tout marquer comme lu",
+  "shell.noNotifications": "Aucune notification.",
+
+  // Auth
+  "auth.signInTitle": "Connectez-vous à votre compte",
+  "auth.signUpTitle": "Créez votre compte",
+  "auth.forgotTitle": "Réinitialiser votre mot de passe",
+  "auth.name": "Nom",
+  "auth.email": "E-mail",
+  "auth.password": "Mot de passe (8 caractères min.)",
+  "auth.signIn": "Se connecter",
+  "auth.signUp": "Créer le compte",
+  "auth.sendResetLink": "Envoyer le lien de réinitialisation",
+  "auth.resetSent": "Si cette adresse possède un compte, un lien de réinitialisation est en route.",
+  "auth.toSignUp": "Pas encore de compte ? Créez-en un",
+  "auth.toSignIn": "Déjà un compte ? Connectez-vous",
+  "auth.forgotLink": "Mot de passe oublié ?",
+  "auth.newPasswordTitle": "Choisissez un nouveau mot de passe",
+  "auth.newPassword": "Nouveau mot de passe (8 caractères min.)",
+  "auth.setNewPassword": "Définir le nouveau mot de passe",
+  "auth.resetDone": "Votre mot de passe a été mis à jour. Vous pouvez maintenant vous connecter.",
+  "auth.goToSignIn": "Aller à la connexion",
+  "auth.invalidResetLink": "Ce lien de réinitialisation est invalide ou incomplet.",
+
+  // Workspaces list
+  "workspaces.title": "Vos espaces de travail",
+  "workspaces.newPlaceholder": "Nom du nouvel espace",
+  "workspaces.create": "Créer",
+  "workspaces.welcomeTitle": "Bienvenue sur Simitless !",
+  "workspaces.welcomeBody":
+    "Un espace de travail regroupe vos applications, leurs données et les personnes avec qui vous les partagez. Créez votre premier espace pour commencer — vous pourrez le renommer à tout moment.",
+
+  // Workspace page
+  "workspace.apps": "applications",
+  "workspace.settings": "Paramètres",
+  "workspace.noApps": "Aucune application — créez-en une ci-dessous.",
+  "workspace.newAppPlaceholder": "Nom de la nouvelle application",
+  "workspace.create": "Créer",
+
+  // Members
+  "members.title": "Membres",
+  "members.you": "(vous)",
+  "members.online": "en ligne",
+  "members.offline": "hors ligne",
+  "members.leave": "Quitter",
+  "members.remove": "Retirer",
+  "members.leaveConfirm": "Quitter cet espace de travail ?",
+  "members.removeConfirm": "Retirer {name} de l'espace de travail ?",
+  "members.pending": "Invitations en attente",
+  "members.revoke": "Révoquer",
+  "members.invite": "Inviter",
+  "members.role.viewer": "lecteur",
+  "members.role.member": "membre",
+  "members.role.admin": "admin",
+  "members.role.owner": "propriétaire",
+
+  // Workspace settings
+  "wsSettings.title": "Paramètres de l'espace de travail",
+  "wsSettings.general": "Général",
+  "wsSettings.rename": "Renommer",
+  "wsSettings.saved": "Enregistré.",
+  "wsSettings.yourRole": "Votre rôle :",
+  "wsSettings.danger": "Zone de danger",
+  "wsSettings.dangerBody":
+    "Supprimer un espace de travail efface définitivement toutes ses applications, données et historiques.",
+  "wsSettings.delete": "Supprimer cet espace de travail",
+  "wsSettings.deleteConfirm":
+    'Vraiment supprimer « {name} » et TOUTES ses données ? Cette action est irréversible.',
+  "wsSettings.notFound": "Espace de travail introuvable.",
+
+  // Account settings
+  "account.title": "Paramètres du compte",
+  "account.profile": "Profil",
+  "account.saveName": "Enregistrer le nom",
+  "account.nameSaved": "Nom mis à jour.",
+  "account.email": "E-mail",
+  "account.verified": "vérifié",
+  "account.notVerified": "non vérifié",
+  "account.resendVerification": "Renvoyer l'e-mail de vérification",
+  "account.verificationSent": "E-mail de vérification envoyé.",
+  "account.changePassword": "Changer de mot de passe",
+  "account.currentPassword": "Mot de passe actuel",
+  "account.passwordChanged": "Mot de passe modifié. Les autres sessions ont été déconnectées.",
+
+  // App page chrome
+  "app.dashboards": "Tableaux de bord",
+  "app.workflows": "Automatisations",
+  "app.newTablePlaceholder": "Nom de la nouvelle table",
+  "app.addTable": "Ajouter une table",
+  "app.noTables": "Aucune table — ajoutez-en une pour définir vos données.",
+  "app.schema": "Schéma",
+  "app.import": "Importer",
+  "app.export": "Exporter en CSV",
+
+  // Entry page
+  "entry.edit": "Modifier",
+  "entry.cancelEdit": "Annuler la modification",
+  "entry.delete": "Supprimer",
+  "entry.save": "Enregistrer",
+  "entry.cancel": "Annuler",
+  "entry.history": "Historique",
+  "entry.noHistory": "Aucune modification enregistrée.",
+  "entry.restore": "Restaurer cette version",
+  "entry.referencedBy": "Référencé par",
+  "entry.noFields": "Aucun champ.",
+  "entry.notFound": "Fiche introuvable.",
+  "entry.lockWarning":
+    "Quelqu'un d'autre modifie cette fiche en ce moment — enregistrer pourrait écraser ses changements.",
+
+  // Onboarding tour
+  "tour.title": "Visite rapide",
+  "tour.step1": "Les tables et les champs vivent dans le panneau Schéma — concevez-y vos données.",
+  "tour.step2": "Les fiches s'affichent au centre : ajoutez, cherchez, filtrez et changez de vue.",
+  "tour.step3": "Les tableaux de bord visualisent vos données ; les automatisations les font vivre.",
+  "tour.step4":
+    "Invitez des collègues depuis la page de l'espace — les rôles contrôlent leurs droits.",
+  "tour.done": "Compris",
+
+  // Theme & language
+  "theme.toggle": "Thème",
+  "theme.light": "Clair",
+  "theme.dark": "Sombre",
+  "theme.system": "Système",
+  "lang.label": "Langue",
+};

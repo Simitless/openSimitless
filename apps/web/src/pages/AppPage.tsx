@@ -3,11 +3,14 @@ import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, OBJECT_KIND } from "../api";
 import EntriesArea from "../components/EntriesArea";
+import QuickTour from "../components/QuickTour";
 import SchemaPanel from "../components/SchemaPanel";
+import { useT } from "../i18n";
 
 export default function AppPage() {
   const { workspaceId, appId } = useParams({ from: "/w/$workspaceId/a/$appId" });
   const queryClient = useQueryClient();
+  const t = useT();
 
   const applications = useQuery({
     queryKey: ["applications", workspaceId],
@@ -42,22 +45,23 @@ export default function AppPage() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <div className="mb-4 flex items-baseline justify-between">
+      <QuickTour />
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-y-1">
         <h2 className="text-lg font-semibold">{application?.name ?? "App"}</h2>
-        <span className="flex gap-4">
+        <span className="flex flex-wrap gap-4">
           <Link
             className="text-sm text-blue-600 hover:underline"
             to="/w/$workspaceId/a/$appId/dashboards"
             params={{ workspaceId, appId }}
           >
-            Dashboards →
+            {t("app.dashboards")} →
           </Link>
           <Link
             className="text-sm text-blue-600 hover:underline"
             to="/w/$workspaceId/a/$appId/workflows"
             params={{ workspaceId, appId }}
           >
-            Workflows →
+            {t("app.workflows")} →
           </Link>
         </span>
       </div>
@@ -86,12 +90,12 @@ export default function AppPage() {
         >
           <input
             className="rounded-lg border px-3 py-1.5 text-sm"
-            placeholder="New table name"
+            placeholder={t("app.newTablePlaceholder")}
             value={newTableName}
             onChange={(event) => setNewTableName(event.target.value)}
           />
           <button className="rounded-lg border px-3 py-1.5 text-sm" type="submit">
-            Add table
+            {t("app.addTable")}
           </button>
         </form>
       </div>
@@ -124,9 +128,7 @@ export default function AppPage() {
           />
         </div>
       ) : (
-        <p className="text-gray-400">
-          {types.isLoading ? "Loading…" : "Create a table to define your first data structure."}
-        </p>
+        <p className="text-gray-400">{types.isLoading ? t("shell.loading") : t("app.noTables")}</p>
       )}
     </div>
   );

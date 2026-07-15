@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api } from "../api";
 import { useSession } from "../auth-client";
 import MembersPanel from "../components/MembersPanel";
+import { useT } from "../i18n";
 
 /** Workspace settings: rename (admin+), member roles, danger zone (owner). */
 export default function WorkspaceSettingsPage() {
@@ -11,6 +12,7 @@ export default function WorkspaceSettingsPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const session = useSession();
+  const t = useT();
 
   const workspaces = useQuery({ queryKey: ["workspaces"], queryFn: api.workspaces });
   const workspace = workspaces.data?.find((candidate) => candidate.id === workspaceId);
@@ -30,8 +32,8 @@ export default function WorkspaceSettingsPage() {
     },
   });
 
-  if (workspaces.isLoading) return <p className="text-gray-400">Loading…</p>;
-  if (!workspace) return <p className="text-red-600">Workspace not found.</p>;
+  if (workspaces.isLoading) return <p className="text-gray-400">{t("shell.loading")}</p>;
+  if (!workspace) return <p className="text-red-600">{t("wsSettings.notFound")}</p>;
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -42,11 +44,11 @@ export default function WorkspaceSettingsPage() {
       >
         ← {workspace.name}
       </Link>
-      <h2 className="mb-6 text-xl font-semibold">Workspace settings</h2>
+      <h2 className="mb-6 text-xl font-semibold">{t("wsSettings.title")}</h2>
 
       <section className="mb-6 rounded-lg border p-4">
         <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
-          General
+          {t("wsSettings.general")}
         </h3>
         <form
           className="flex flex-wrap items-center gap-2"
@@ -66,13 +68,13 @@ export default function WorkspaceSettingsPage() {
             disabled={!isAdmin || rename.isPending}
             type="submit"
           >
-            Rename
+            {t("wsSettings.rename")}
           </button>
-          {rename.isSuccess && <span className="text-sm text-gray-500">Saved.</span>}
+          {rename.isSuccess && <span className="text-sm text-gray-500">{t("wsSettings.saved")}</span>}
           {rename.isError && <span className="text-sm text-red-600">{rename.error.message}</span>}
         </form>
         <p className="mt-2 text-xs text-gray-400">
-          Your role: <span className="font-medium">{myRole}</span>
+          {t("wsSettings.yourRole")} <span className="font-medium">{myRole}</span>
         </p>
       </section>
 
@@ -85,25 +87,19 @@ export default function WorkspaceSettingsPage() {
       {myRole === "owner" && (
         <section className="mt-6 rounded-lg border border-red-200 p-4">
           <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-red-500">
-            Danger zone
+            {t("wsSettings.danger")}
           </h3>
-          <p className="mb-3 text-sm text-gray-500">
-            Deleting a workspace permanently removes all its applications, records and history.
-          </p>
+          <p className="mb-3 text-sm text-gray-500">{t("wsSettings.dangerBody")}</p>
           <button
             className="rounded-lg border border-red-300 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
             disabled={remove.isPending}
             type="button"
             onClick={() => {
-              if (
-                window.confirm(
-                  `Really delete "${workspace.name}" and ALL of its data? This cannot be undone.`,
-                )
-              )
+              if (window.confirm(t("wsSettings.deleteConfirm", { name: workspace.name })))
                 remove.mutate();
             }}
           >
-            Delete this workspace
+            {t("wsSettings.delete")}
           </button>
           {remove.isError && <p className="mt-2 text-sm text-red-600">{remove.error.message}</p>}
         </section>

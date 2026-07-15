@@ -4,11 +4,13 @@ import { useState } from "react";
 import { api, slugify } from "../api";
 import { useSession } from "../auth-client";
 import MembersPanel from "../components/MembersPanel";
+import { useT } from "../i18n";
 
 export default function WorkspacePage() {
   const { workspaceId } = useParams({ from: "/w/$workspaceId" });
   const queryClient = useQueryClient();
   const session = useSession();
+  const t = useT();
 
   const workspaces = useQuery({ queryKey: ["workspaces"], queryFn: api.workspaces });
   const workspace = workspaces.data?.find((candidate) => candidate.id === workspaceId);
@@ -30,13 +32,15 @@ export default function WorkspacePage() {
   return (
     <div className="mx-auto max-w-2xl">
       <div className="mb-4 flex items-baseline justify-between">
-        <h2 className="text-lg font-semibold">{workspace?.name ?? "Workspace"} — apps</h2>
+        <h2 className="text-lg font-semibold">
+          {workspace?.name ?? "Workspace"} — {t("workspace.apps")}
+        </h2>
         <Link
           className="text-sm text-blue-600 hover:underline"
           to="/w/$workspaceId/settings"
           params={{ workspaceId }}
         >
-          Settings
+          {t("workspace.settings")}
         </Link>
       </div>
       <ul className="mb-4 divide-y rounded-lg border">
@@ -53,7 +57,7 @@ export default function WorkspacePage() {
           </li>
         ))}
         {applications.data?.length === 0 && (
-          <li className="px-4 py-3 text-gray-400">No apps yet — create one below.</li>
+          <li className="px-4 py-3 text-gray-400">{t("workspace.noApps")}</li>
         )}
       </ul>
 
@@ -66,7 +70,7 @@ export default function WorkspacePage() {
       >
         <input
           className="flex-1 rounded-lg border px-3 py-2"
-          placeholder="New app name"
+          placeholder={t("workspace.newAppPlaceholder")}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
@@ -75,7 +79,7 @@ export default function WorkspacePage() {
           disabled={create.isPending}
           type="submit"
         >
-          Create
+          {t("workspace.create")}
         </button>
       </form>
       {create.isError && <p className="mt-2 text-sm text-red-600">{create.error.message}</p>}

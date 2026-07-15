@@ -9,6 +9,8 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import AuthForm from "./AuthForm";
 import { signOut, useSession } from "./auth-client";
+import { useI18n } from "./i18n";
+import { useTheme } from "./theme";
 import NotificationBell from "./components/NotificationBell";
 import AccountPage from "./pages/AccountPage";
 import AppPage from "./pages/AppPage";
@@ -26,6 +28,8 @@ import { useRealtimeInvalidation } from "./useRealtime";
 function AuthedShell() {
   const session = useSession();
   const queryClient = useQueryClient();
+  const { t } = useI18n();
+  useTheme(); // applies the stored/system preference on every page, signed-in or not
   const pathname = useRouterState({ select: (state) => state.location.pathname });
 
   // Public share and password-reset pages render without a session or the app chrome.
@@ -34,7 +38,7 @@ function AuthedShell() {
   }
 
   if (session.isPending) {
-    return <div className="p-8 text-gray-400">Loading…</div>;
+    return <div className="p-8 text-gray-400">{t("shell.loading")}</div>;
   }
   if (!session.data) {
     return <AuthForm />;
@@ -44,27 +48,56 @@ function AuthedShell() {
   }} />;
 }
 
+function ThemeAndLanguage() {
+  const { preference, set } = useTheme();
+  const { language, setLanguage, t } = useI18n();
+  return (
+    <span className="flex items-center gap-1">
+      <button
+        className="rounded border px-1.5 py-0.5 text-xs text-gray-500 hover:bg-gray-50"
+        type="button"
+        title={t("theme.toggle")}
+        onClick={() =>
+          set(preference === "dark" ? "light" : preference === "light" ? "system" : "dark")
+        }
+      >
+        {preference === "dark" ? "🌙" : preference === "light" ? "☀️" : "🌗"}
+      </button>
+      <button
+        className="rounded border px-1.5 py-0.5 text-xs uppercase text-gray-500 hover:bg-gray-50"
+        type="button"
+        title={t("lang.label")}
+        onClick={() => setLanguage(language === "en" ? "fr" : "en")}
+      >
+        {language}
+      </button>
+    </span>
+  );
+}
+
 function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => void }) {
   useRealtimeInvalidation();
+  const { t } = useI18n();
   return (
     <div className="min-h-screen font-sans">
       <header className="mb-6 border-b">
-        <div className="mx-auto flex max-w-5xl items-baseline justify-between px-6 py-4">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-baseline justify-between gap-y-2 px-4 py-4 sm:px-6">
           <Link to="/" className="text-xl font-bold">
             Simitless
           </Link>
-          <div className="flex items-baseline gap-3 text-sm">
+          <div className="flex flex-wrap items-baseline gap-3 text-sm">
+            <ThemeAndLanguage />
             <NotificationBell />
-            <Link to="/account" className="text-gray-500 hover:underline">
+            <Link to="/account" className="max-w-40 truncate text-gray-500 hover:underline">
               {userName}
             </Link>
             <button className="text-blue-600 hover:underline" type="button" onClick={onSignOut}>
-              Sign out
+              {t("shell.signOut")}
             </button>
           </div>
         </div>
       </header>
-      <main className="px-6 pb-16">
+      <main className="px-4 pb-16 sm:px-6">
         <Outlet />
       </main>
     </div>

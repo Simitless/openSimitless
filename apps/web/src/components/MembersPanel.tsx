@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api";
+import { useT } from "../i18n";
 
 const ASSIGNABLE_ROLES = ["viewer", "member", "admin", "owner"] as const;
 
@@ -15,6 +16,7 @@ export default function MembersPanel({
   myUserId?: string;
 }) {
   const queryClient = useQueryClient();
+  const t = useT();
   const isAdmin = myRole === "admin" || myRole === "owner";
   const isOwner = myRole === "owner";
   const roleOptions = ASSIGNABLE_ROLES.filter((role) => role !== "owner" || isOwner);
@@ -62,7 +64,9 @@ export default function MembersPanel({
 
   return (
     <div className="mt-8 rounded-lg border p-4">
-      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">Members</h3>
+      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+        {t("members.title")}
+      </h3>
       <ul className="mb-4 divide-y text-sm">
         {(members.data ?? []).map((member) => {
           const self = member.userId === myUserId;
@@ -73,10 +77,10 @@ export default function MembersPanel({
               <span className="flex items-center gap-2">
                 <span
                   className={`size-2 rounded-full ${online.has(member.userId) ? "bg-green-500" : "bg-gray-200"}`}
-                  title={online.has(member.userId) ? "online" : "offline"}
+                  title={online.has(member.userId) ? t("members.online") : t("members.offline")}
                 />
                 {member.name || member.email}
-                {self && <span className="text-xs text-gray-400">(you)</span>}
+                {self && <span className="text-xs text-gray-400">{t("members.you")}</span>}
                 <span className="text-gray-400">{member.email}</span>
               </span>
               <span className="flex items-center gap-2">
@@ -106,12 +110,12 @@ export default function MembersPanel({
                     type="button"
                     onClick={() => {
                       const label = self
-                        ? "Leave this workspace?"
-                        : `Remove ${member.name || member.email} from the workspace?`;
+                        ? t("members.leaveConfirm")
+                        : t("members.removeConfirm", { name: member.name || member.email });
                       if (window.confirm(label)) removeMember.mutate(member.userId);
                     }}
                   >
-                    {self ? "Leave" : "Remove"}
+                    {self ? t("members.leave") : t("members.remove")}
                   </button>
                 )}
               </span>
@@ -129,7 +133,7 @@ export default function MembersPanel({
       {(invitations.data ?? []).length > 0 && (
         <>
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
-            Pending invitations
+            {t("members.pending")}
           </h4>
           <ul className="mb-4 divide-y text-sm">
             {(invitations.data ?? []).map((invitation) => (
@@ -144,7 +148,7 @@ export default function MembersPanel({
                     type="button"
                     onClick={() => revoke.mutate(invitation.id)}
                   >
-                    Revoke
+                    {t("members.revoke")}
                   </button>
                 )}
               </li>
@@ -184,7 +188,7 @@ export default function MembersPanel({
             disabled={invite.isPending}
             type="submit"
           >
-            Invite
+            {t("members.invite")}
           </button>
         </form>
       )}
