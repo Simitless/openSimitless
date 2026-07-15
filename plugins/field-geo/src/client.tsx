@@ -1,10 +1,12 @@
+import "leaflet/dist/leaflet.css";
 import { useState } from "react";
+import { MapContainer, Polygon, Polyline, TileLayer, useMapEvents } from "react-leaflet";
 import {
   defineClientPlugin,
   type FieldInputProps,
   type FieldTypeClientPlugin,
 } from "@simitless/plugin-sdk/client";
-import { asLatLng } from "./index";
+import { asGeoShape, asLatLng, shapePoints, type GeoShape } from "./index";
 
 function CoordsInput({ value, onChange, autoFocus, context }: FieldInputProps) {
   const coords = asLatLng(value ?? null);
@@ -165,6 +167,113 @@ function GeoStats({ values, total }: { values: unknown[]; total: number }) {
   );
 }
 
+// ---- geoshape: click-to-draw polygon/line (legacy leaflet-draw) ------------
+
+/** [lng,lat] → Leaflet [lat,lng]. */
+const toLatLngs = (points: number[][]) =>
+  points.map(([lng, lat]) => [lat, lng] as [number, number]);
+
+function ClickCollector({ onPoint }: { onPoint: (lng: number, lat: number) => void }) {
+  useMapEvents({
+    click(event) {
+      onPoint(event.latlng.lng, event.latlng.lat);
+    },
+  });
+  return null;
+}
+
+function centerOf(points: number[][]): [number, number] {
+  if (points.length === 0) return [48.85, 2.35];
+  const lat = points.reduce((sum, point) => sum + point[1]!, 0) / points.length;
+  const lng = points.reduce((sum, point) => sum + point[0]!, 0) / points.length;
+  return [lat, lng];
+}
+
+function GeoshapeInput({ value, onChange }: FieldInputProps) {
+  const shape = asGeoShape(value ?? null);
+  const [mode, setMode] = useState<"Polygon" | "LineString">(shape?.type ?? "Polygon");
+  const points = shape ? shapePoints(shape) : [];
+
+  const emit = (nextPoints: number[][], nextMode = mode) => {
+    if (nextPoints.length === 0) {
+      onChange(null);
+      return;
+    }
+    const geometry: GeoShape =
+      nextMode === "Polygon"
+        ? { type: "Polygon", coordinates: [nextPoints] }
+        : { type: "LineString", coordinates: nextPoints };
+    onChange(geometry as never);
+  };
+
+  return (
+    <div className="text-sm">
+      <div className="mb-1 flex flex-wrap items-center gap-2">
+        <select
+          className="rounded border px-2 py-1"
+          value={mode}
+          onChange={(event) => {
+            const nextMode = event.target.value as "Polygon" | "LineString";
+            setMode(nextMode);
+            emit(points, nextMode);
+          }}
+        >
+          <option value="Polygon">polygon</option>
+          <option value="LineString">line</option>
+        </select>
+        <span className="text-gray-400">{points.length} points — click the map to add</span>
+        <button
+          className="rounded border px-2 py-0.5"
+          type="button"
+          disabled={points.length === 0}
+          onClick={() => emit(points.slice(0, -1))}
+        >
+          undo
+        </button>
+        <button
+          className="rounded border px-2 py-0.5 text-red-600"
+          type="button"
+          disabled={points.length === 0}
+          onClick={() => emit([])}
+        >
+          clear
+        </button>
+      </div>
+      <MapContainer
+        center={centerOf(points)}
+        zoom={points.length > 0 ? 13 : 4}
+        style={{ height: 240, width: "100%", borderRadius: 8 }}
+      >
+        <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
+        <ClickCollector onPoint={(lng, lat) => emit([...points, [lng, lat]])} />
+        {points.length > 1 &&
+          (mode === "Polygon" ? (
+            <Polygon positions={toLatLngs(points)} />
+          ) : (
+            <Polyline positions={toLatLngs(points)} />
+          ))}
+      </MapContainer>
+    </div>
+  );
+}
+
+function GeoshapeCell({ value }: { value: unknown }) {
+  const shape = asGeoShape((value ?? null) as never);
+  if (!shape) return <span />;
+  const points = shapePoints(shape);
+  return (
+    <span className="text-sm text-gray-600">
+      {shape.type === "Polygon" ? "⬠" : "〰"} {shape.type} · {points.length} pts
+    </span>
+  );
+}
+
+const geoshape: FieldTypeClientPlugin = {
+  kind: "geoshape",
+  Input: GeoshapeInput,
+  Cell: GeoshapeCell,
+};
+
 const latlng: FieldTypeClientPlugin = {
   kind: "latlng",
   Input: CoordsInput,
@@ -180,5 +289,5 @@ const latlngmap: FieldTypeClientPlugin = {
 
 export default defineClientPlugin({
   name: "@simitless/field-geo",
-  fieldTypes: [latlng, latlngmap],
+  fieldTypes: [latlng, latlngmap, geoshape],
 });
