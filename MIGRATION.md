@@ -37,9 +37,11 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 19 | **Polish & reach**: i18n EN/FR (context provider, browser-detected, persisted, header switcher; ~110 keys across shell/auth/settings/members/entry/app chrome — FR vocabulary aligned with legacy files), onboarding (workspaces welcome card + dismissible app quick tour), dark theme (class strategy, light/dark/system toggle, token remap for legacy surfaces), mobile pass (wrapping header/toolbars, no horizontal overflow at 375px) | ✅ | #23 |
 | 20 | **Ops & scale**: S3-compatible storage driver (aws4fetch) with presign-redirect URLs, zip export (per-table CSVs) + PDF entry sheet (pdfkit), scheduled workflow trigger (cron, croner, minute scanner), Sentry via SENTRY_DSN, Redis lock store via REDIS_URL, entry quota (MAX_ENTRIES_PER_WORKSPACE), platform admin (`/admin` UI + stats/activity/emails endpoints gated by ADMIN_EMAILS), `docs/OPERATIONS.md` (env, backups, scaling). OTel + Playwright e2e → M20b | ✅ | #24 |
 | 20b | **Ops follow-ups**: OpenTelemetry traces, Playwright e2e suite, multi-instance scheduler dedup | ⬜ | |
+| 22 | **Customer emailing (CRM-style)**: per-app SMTP settings (`applications.smtp`, migration 0007; admin-only endpoints, password never echoed, blank keeps stored) with verify + test-send; `entries/email` sends through the app's server **as the acting user** (their name/address + reply-to) with a discreet self-copy, legacy 50ms pacing, per-mail `email_log` records; settings panel on the app page; platform-transport fallback when unconfigured | ✅ | #26 |
+| 23 | **Platform email parity**: template registry with i18n EN/FR subjects/bodies + shared HTML layout (legacy `Mailer.templatesList`/`emails.i18n.json`), notification-to-email delivery, per-user email preferences + unsubscribe links, quota-alert emails, admin bulk send (`simitless-mailing`), mailto/copy-addresses fallbacks, rich-text (HTML) body for record emails | ⬜ | |
 | 21 | **App-model catalog migration + template gallery** — (a) *template feature*: instantiate an app from a template definition (app + full type tree + perspectives/dashboards/workflows + optional sample rows), template gallery UI for onboarding (legacy `modelSearchWizard`/`appModelTile`); (b) *ETL*: convert the **~100 legacy app models** from the production Mongo dump into template definitions — legacy `code` field kinds → new plugin kinds (mapping table), container display variants → view/perspective configs, nested trees → M10 nesting. Best fidelity after M10 (nesting/relations) + M14 (remaining kinds); can land in passes (models using only shipped kinds first). **Prerequisite: a mongodump/export of the legacy model collections** | ⬜ | |
 
-**Feature-complete v1.0 = M0–M21 done** (minus 🚫 obsolete and 🔒
+**Feature-complete v1.0 = M0–M23 done** (minus 🚫 obsolete and 🔒
 closed-source rows). Every ⬜ elsewhere in this file maps to one of the
 milestones above — if something has no milestone number, that's a bug in
 this document.
@@ -167,8 +169,8 @@ file, array, html. Server-side aggregation for large tables → M20
 | Legacy | Detail | Status |
 |---|---|---|
 | `notifications/` | In-app notifications | ✅ M7 — control-plane table, user-targeted WS delivery, bell UI with unread count/mark-read |
-| `emails/server` + nodemailer + emailhistory/emailsent | Transactional email, templates | ✅ M7+M17 — nodemailer via SMTP_URL (log fallback); every send recorded in `email_log` (sent/logged/failed) |
-| `data/input/client/actions/editEmailSend` | Email from entries (bulk) | ✅ M16 — bulk bar Email action, {{fieldId}} templated subject/body, per-entry send to its email field (cap 100) |
+| `emails/server` + nodemailer + emailhistory/emailsent | Transactional email, templates | 🚧 M7/M17 — transport + `email_log` history done; invitation/reset/verification mails hardcoded EN. Template registry w/ i18n bodies, notification emails, preferences/unsubscribe, quota alerts, admin bulk → M23 |
+| `data/input/client/actions/editEmailSend` + `sendSMTPEmails` (app.smtp) | Email from entries (bulk), per-app SMTP, send-as-user | ✅ M16/M22 — bulk bar Email action w/ {{fieldId}} templates (cap 100); per-app SMTP + send-as-user + self-copy + test-send (M22). Rich-text body + mailto/copy fallbacks → M23 |
 | `webhookslogs` | Outbound webhook logs | ✅ M17 — `webhooks_log` records status/error per workflow webhook call |
 
 ## 5. Business / closed-source (kept out of this repo)

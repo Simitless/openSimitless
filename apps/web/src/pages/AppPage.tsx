@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, OBJECT_KIND } from "../api";
+import AppSmtpPanel from "../components/AppSmtpPanel";
 import EntriesArea from "../components/EntriesArea";
 import QuickTour from "../components/QuickTour";
 import SchemaPanel from "../components/SchemaPanel";
@@ -132,6 +133,7 @@ export default function AppPage() {
               (node) => node.parentId === selectedTable.id && node.kind === OBJECT_KIND,
             )}
           />
+          <AppSmtpPanel workspaceId={workspaceId} appId={appId} />
         </div>
       ) : (
         <p className="text-gray-400">{types.isLoading ? t("shell.loading") : t("app.noTables")}</p>

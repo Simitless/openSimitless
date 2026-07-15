@@ -24,6 +24,8 @@ export const applications = pgTable("applications", {
   slug: text("slug").notNull(),
   name: text("name").notNull(),
   icon: jsonb("icon"),
+  /** Per-app SMTP {host, port, user, pass} — emails from records sent as the user (M22). */
+  smtp: jsonb("smtp"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

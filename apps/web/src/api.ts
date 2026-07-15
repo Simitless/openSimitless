@@ -198,6 +198,24 @@ export const api = {
     request<Application[]>(`/api/workspaces/${workspaceId}/applications`),
   createApplication: (workspaceId: string, input: { name: string; slug: string }) =>
     request<Application>(`/api/workspaces/${workspaceId}/applications`, json(input)),
+  appSmtp: (workspaceId: string, appId: string) =>
+    request<{ configured: boolean; host?: string; port?: number; user?: string; hasPassword?: boolean }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/smtp`,
+    ),
+  setAppSmtp: (
+    workspaceId: string,
+    appId: string,
+    input: { host: string; port: number; user: string; pass: string },
+  ) =>
+    request<{ configured: boolean }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/smtp`,
+      { method: "PUT", body: JSON.stringify(input) },
+    ),
+  testAppSmtp: (workspaceId: string, appId: string) =>
+    request<{ ok: boolean }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/smtp/test`,
+      json({}),
+    ),
 
   types: (workspaceId: string, appId: string) =>
     request<TypeNode[]>(`/api/workspaces/${workspaceId}/applications/${appId}/types`),
@@ -472,7 +490,12 @@ export const api = {
     appId: string,
     input: { ids: string[]; emailFieldId: string; subject: string; body: string },
   ) =>
-    request<{ sent: number; skipped: number }>(
+    request<{
+      sent: number;
+      skipped: number;
+      failed?: number;
+      via?: "app-smtp" | "platform";
+    }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/entries/email`,
       json(input),
     ),

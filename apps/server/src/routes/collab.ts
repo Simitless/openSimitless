@@ -3,17 +3,20 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { dataSchema, entryDataSchema } from "@simitless/core";
 import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
+import { asAppSmtp, sendViaAppSmtp, type AppMail } from "../modules/appSmtp";
 import { lockedFieldErrors } from "../modules/entries/acl";
 import { recordEntryHistory } from "../modules/audit";
 import { sendMail } from "../modules/email";
+import { controlSchema } from "@simitless/core";
 import { acquireLock, lockHolder, releaseLock } from "../modules/entries/locks";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
-const { entries, entryVotes, types } = dataSchema;
+const { applications, entries, entryVotes, types } = dataSchema;
 
 const VOTE_KINDS = new Set(["voting", "cumulvote"]);
 const MAX_BULK = 500;
@@ -231,11 +234,17 @@ export default async function collabRoutes(app: FastifyInstance) {
     },
   );
 
-  /** Bulk email (legacy editEmailSend): templated per entry, sent to its email field. */
+  /**
+   * Bulk email (legacy editEmailSend): templated per entry, sent to its email
+   * field. When the app has its own SMTP configured (M22), mails go through
+   * that server AS the acting user (their name/address, reply-to them) with a
+   * self-copy confirmation — the legacy CRM-style customer emailing. Without
+   * app SMTP it falls back to the platform transport.
+   */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/entries/email",
-    async (request) => {
-      const { workspaceId } = request.params as { workspaceId: string };
+    async (request, reply) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = emailSchema.parse(request.body);
       const { db } = await dataDbForWorkspace(workspaceId);
       const rows = await db
@@ -244,7 +253,7 @@ export default async function collabRoutes(app: FastifyInstance) {
         .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.id, body.ids)));
 
       const fieldsByType = new Map<string, FieldRow[]>();
-      let sent = 0;
+      const mails: AppMail[] = [];
       let skipped = 0;
       for (const row of rows) {
         let fields = fieldsByType.get(row.typeId);
@@ -258,14 +267,51 @@ export default async function collabRoutes(app: FastifyInstance) {
           skipped++;
           continue;
         }
-        await sendMail({
+        mails.push({
           to,
           subject: fillTemplate(body.subject, fields, data),
           text: fillTemplate(body.body, fields, data),
         });
+      }
+
+      const [application] = await db
+        .select({ smtp: applications.smtp })
+        .from(applications)
+        .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
+        .limit(1);
+      const smtp = application && asAppSmtp(application.smtp);
+
+      if (smtp) {
+        const [sender] = await controlDb
+          .select({ name: controlSchema.users.name, email: controlSchema.users.email })
+          .from(controlSchema.users)
+          .where(eq(controlSchema.users.id, currentUserId(request)))
+          .limit(1);
+        if (!sender) return reply.code(400).send({ error: "user not found" });
+        if (mails.length > 0) {
+          // Legacy behavior: a discreet self-copy closes the batch.
+          mails.push({
+            to: sender.email,
+            subject: `[copy] ${body.subject}`,
+            text: `Copy of the email sent to ${mails.length} recipient(s):\n\n${body.body}`,
+          });
+        }
+        try {
+          const { sent, errors } = await sendViaAppSmtp(smtp, sender, mails);
+          return { sent, skipped, failed: errors.length, errors: errors.slice(0, 10), via: "app-smtp" };
+        } catch (error) {
+          return reply
+            .code(502)
+            .send({ error: error instanceof Error ? error.message : String(error) });
+        }
+      }
+
+      let sent = 0;
+      for (const mail of mails) {
+        await sendMail(mail);
         sent++;
       }
-      return { sent, skipped };
+      return { sent, skipped, failed: 0, via: "platform" };
     },
   );
 }
