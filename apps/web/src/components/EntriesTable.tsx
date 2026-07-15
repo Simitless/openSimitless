@@ -186,6 +186,7 @@ export default function EntriesTable({
           tableId={table.id}
           fields={fields}
           selected={selected}
+          rows={(resolved.data?.entries ?? []).filter((entry) => selected.includes(entry.id))}
           onDone={() => setSelected([])}
           inputContext={inputContext}
         />

@@ -1,8 +1,12 @@
 import { controlSchema } from "@simitless/core";
 import { controlDb } from "../db/control";
+import { emailProfileOf, sendTemplated } from "./emailTemplates";
 import { bus } from "../realtime";
 
-/** Create an in-app notification and push a realtime nudge to that user. */
+/**
+ * Create an in-app notification, push a realtime nudge, and deliver it by
+ * email too (legacy notificationEmail) unless the user opted out.
+ */
 export async function notifyUser(input: {
   userId: string;
   kind: string;
@@ -18,4 +22,12 @@ export async function notifyUser(input: {
     link: input.link,
   });
   bus.publish({ scope: "notifications", action: "created", userId: input.userId });
+  void (async () => {
+    const profile = await emailProfileOf(input.userId);
+    if (profile)
+      await sendTemplated("notification", profile, {
+        title: input.title,
+        link: input.link ?? "",
+      });
+  })().catch((error) => console.error("[notify] email delivery failed:", error));
 }

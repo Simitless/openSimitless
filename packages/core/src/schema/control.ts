@@ -27,6 +27,10 @@ export const users = pgTable("users", {
   name: text("name").notNull().default(""),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
+  /** Preferred language for emails (mirrors the web i18n choice). */
+  locale: text("locale").notNull().default("en"),
+  /** Per-category delivery opt-outs: { notifications?: false, product?: false }. */
+  emailPrefs: jsonb("email_prefs").notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

@@ -207,6 +207,14 @@ export const api = {
     request<Application[]>(`/api/workspaces/${workspaceId}/applications`),
   createApplication: (workspaceId: string, input: { name: string; slug: string }) =>
     request<Application>(`/api/workspaces/${workspaceId}/applications`, json(input)),
+  mePrefs: () =>
+    request<{ locale: string; emailPrefs: { notifications?: boolean; product?: boolean } }>(
+      "/api/me/prefs",
+    ),
+  setMePrefs: (input: {
+    locale?: string;
+    emailPrefs?: { notifications?: boolean; product?: boolean };
+  }) => request<{ ok: boolean }>("/api/me/prefs", json(input)),
   docTemplates: (workspaceId: string, appId: string, typeId?: string) =>
     request<DocTemplate[]>(
       `/api/workspaces/${workspaceId}/applications/${appId}/doc-templates${typeId ? `?typeId=${typeId}` : ""}`,
@@ -554,7 +562,7 @@ export const api = {
   emailEntries: (
     workspaceId: string,
     appId: string,
-    input: { ids: string[]; emailFieldId: string; subject: string; body: string },
+    input: { ids: string[]; emailFieldId: string; subject: string; body: string; html?: boolean },
   ) =>
     request<{
       sent: number;
