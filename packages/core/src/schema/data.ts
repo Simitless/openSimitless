@@ -79,6 +79,30 @@ export const perspectives = pgTable("perspectives", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Audit trail: snapshot of an entry's data before each write. */
+export const entriesHistory = pgTable("entries_history", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  entryId: uuid("entry_id").notNull(),
+  typeId: uuid("type_id").notNull(),
+  action: text("action").notNull(),
+  data: jsonb("data").notNull(),
+  changedBy: uuid("changed_by"),
+  changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Outbound webhook results (legacy webhookslogs). */
+export const webhooksLog = pgTable("webhooks_log", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  appId: uuid("app_id").notNull(),
+  workflowName: text("workflow_name").notNull(),
+  url: text("url").notNull(),
+  status: integer("status"),
+  error: text("error"),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Per-user vote records; the entry's field value stores the aggregate. */
 export const entryVotes = pgTable(
   "entry_votes",

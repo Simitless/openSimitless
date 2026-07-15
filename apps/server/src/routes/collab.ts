@@ -4,6 +4,7 @@ import { z } from "zod";
 import { dataSchema, entryDataSchema } from "@simitless/core";
 import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
+import { recordEntryHistory } from "../modules/audit";
 import { sendMail } from "../modules/email";
 import { acquireLock, lockHolder, releaseLock } from "../modules/entries/locks";
 import { prepareEntryData } from "../modules/entries/prepare";
@@ -179,6 +180,14 @@ export default async function collabRoutes(app: FastifyInstance) {
           .update(entries)
           .set({ data: merged, updatedAt: new Date() })
           .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, row.id)));
+        recordEntryHistory(db, {
+          workspaceId,
+          entryId: row.id,
+          typeId: row.typeId,
+          action: "updated",
+          data: row.data as Record<string, unknown>,
+          changedBy: currentUserId(request),
+        });
         updated++;
       }
       bus.publish({ scope: "entries", action: "updated", workspaceId, appId });
@@ -195,7 +204,17 @@ export default async function collabRoutes(app: FastifyInstance) {
       const deleted = await db
         .delete(entries)
         .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.id, body.ids)))
-        .returning({ id: entries.id });
+        .returning({ id: entries.id, typeId: entries.typeId, data: entries.data });
+      for (const gone of deleted) {
+        recordEntryHistory(db, {
+          workspaceId,
+          entryId: gone.id,
+          typeId: gone.typeId,
+          action: "deleted",
+          data: gone.data as Record<string, unknown>,
+          changedBy: currentUserId(request),
+        });
+      }
       bus.publish({ scope: "entries", action: "deleted", workspaceId, appId });
       return { deleted: deleted.length };
     },
