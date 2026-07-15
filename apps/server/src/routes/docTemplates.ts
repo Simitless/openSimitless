@@ -1,0 +1,140 @@
+import type { FastifyInstance } from "fastify";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { dataSchema } from "@simitless/core";
+import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import { dataDbForWorkspace } from "../db/routing";
+import { logAction } from "../modules/audit";
+import {
+  docTemplatesOf,
+  renderDocTemplate,
+  sanitizeTemplateBody,
+  templateContainers,
+} from "../modules/docTemplates";
+import { registry } from "../plugins";
+
+const { docTemplates } = dataSchema;
+
+const createTemplateSchema = z.object({
+  typeId: z.uuid(),
+  name: z.string().min(1).max(200),
+  body: z.string().max(200_000).default(""),
+});
+const updateTemplateSchema = z.object({
+  name: z.string().min(1).max(200).optional(),
+  body: z.string().max(200_000).optional(),
+});
+
+/** Document templates (legacy transformmodels): CRUD + per-record rendering. */
+export default async function docTemplateRoutes(app: FastifyInstance) {
+  app.addHook("preHandler", requireUser);
+  app.addHook("preHandler", requireWorkspaceMember);
+
+  app.get("/workspaces/:workspaceId/applications/:appId/doc-templates", async (request) => {
+    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+    const { typeId } = request.query as { typeId?: string };
+    const { db } = await dataDbForWorkspace(workspaceId);
+    return docTemplatesOf(db, workspaceId, appId, typeId);
+  });
+
+  /** Containers usable in {{#each:…}} for a table (editor helper). */
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/doc-templates/containers",
+    async (request, reply) => {
+      const { workspaceId } = request.params as { workspaceId: string };
+      const { typeId } = request.query as { typeId?: string };
+      if (!typeId) return reply.code(400).send({ error: "typeId is required" });
+      const { db } = await dataDbForWorkspace(workspaceId);
+      return templateContainers(db, workspaceId, typeId);
+    },
+  );
+
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/doc-templates",
+    async (request, reply) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const body = createTemplateSchema.parse(request.body);
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [template] = await db
+        .insert(docTemplates)
+        .values({
+          workspaceId,
+          appId,
+          typeId: body.typeId,
+          name: body.name,
+          body: sanitizeTemplateBody(body.body),
+        })
+        .returning();
+      logAction({
+        userId: currentUserId(request),
+        workspaceId,
+        kind: "doc-template.created",
+        detail: { appId, templateId: template?.id, name: body.name },
+      });
+      return reply.code(201).send(template);
+    },
+  );
+
+  app.patch(
+    "/workspaces/:workspaceId/applications/:appId/doc-templates/:templateId",
+    async (request, reply) => {
+      const { workspaceId, templateId } = request.params as {
+        workspaceId: string;
+        templateId: string;
+      };
+      const body = updateTemplateSchema.parse(request.body);
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [updated] = await db
+        .update(docTemplates)
+        .set({
+          ...(body.name !== undefined ? { name: body.name } : {}),
+          ...(body.body !== undefined ? { body: sanitizeTemplateBody(body.body) } : {}),
+          updatedAt: new Date(),
+        })
+        .where(and(eq(docTemplates.workspaceId, workspaceId), eq(docTemplates.id, templateId)))
+        .returning();
+      if (!updated) return reply.code(404).send({ error: "template not found" });
+      return updated;
+    },
+  );
+
+  app.delete(
+    "/workspaces/:workspaceId/applications/:appId/doc-templates/:templateId",
+    async (request, reply) => {
+      const { workspaceId, templateId } = request.params as {
+        workspaceId: string;
+        templateId: string;
+      };
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const deleted = await db
+        .delete(docTemplates)
+        .where(and(eq(docTemplates.workspaceId, workspaceId), eq(docTemplates.id, templateId)))
+        .returning({ id: docTemplates.id });
+      if (deleted.length === 0) return reply.code(404).send({ error: "template not found" });
+      return reply.code(204).send();
+    },
+  );
+
+  /** Render a record through a template — printable HTML page. */
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/entries/:entryId/document/:templateId",
+    async (request, reply) => {
+      const { workspaceId, entryId, templateId } = request.params as {
+        workspaceId: string;
+        entryId: string;
+        templateId: string;
+      };
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [template] = await db
+        .select({ id: docTemplates.id, typeId: docTemplates.typeId, name: docTemplates.name, body: docTemplates.body })
+        .from(docTemplates)
+        .where(and(eq(docTemplates.workspaceId, workspaceId), eq(docTemplates.id, templateId)))
+        .limit(1);
+      if (!template) return reply.code(404).send({ error: "template not found" });
+      const html = await renderDocTemplate(db, registry, workspaceId, template, entryId);
+      const page = `<!doctype html><html><head><meta charset="utf-8"><title>${template.name}</title><style>body{font-family:system-ui,sans-serif;margin:2rem auto;max-width:52rem;line-height:1.5}@media print{body{margin:0;max-width:none}}</style></head><body>${html}</body></html>`;
+      reply.header("Content-Type", "text/html; charset=utf-8");
+      return reply.send(page);
+    },
+  );
+}

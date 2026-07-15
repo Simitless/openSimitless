@@ -13,6 +13,7 @@ import adminRoutes from "./routes/admin";
 import applicationRoutes from "./routes/applications";
 import collabRoutes from "./routes/collab";
 import dashboardRoutes from "./routes/dashboards";
+import docTemplateRoutes from "./routes/docTemplates";
 import entryRoutes from "./routes/entries";
 import fileRoutes, { uploadsRoot } from "./routes/files";
 import ioRoutes from "./routes/io";
@@ -101,6 +102,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(publicRoutes, { prefix: "/api" });
   await app.register(collabRoutes, { prefix: "/api" });
   await app.register(adminRoutes, { prefix: "/api" });
+  await app.register(docTemplateRoutes, { prefix: "/api" });
 
   return app;
 }
