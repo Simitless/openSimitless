@@ -157,6 +157,12 @@ export default function EntryPage() {
           <h2 className="text-xl font-semibold">{title}</h2>
         </div>
         <div className="flex gap-3 text-sm">
+          <a
+            className="text-blue-600 hover:underline"
+            href={`/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/export.pdf`}
+          >
+            PDF ↓
+          </a>
           <button
             className="text-blue-600 hover:underline"
             type="button"

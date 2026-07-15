@@ -76,7 +76,7 @@ export default async function collabRoutes(app: FastifyInstance) {
     "/workspaces/:workspaceId/applications/:appId/entries/:entryId/lock",
     async (request, reply) => {
       const { entryId } = request.params as { entryId: string };
-      releaseLock(entryId, currentUserId(request));
+      await releaseLock(entryId, currentUserId(request));
       return reply.code(204).send();
     },
   );
@@ -84,7 +84,7 @@ export default async function collabRoutes(app: FastifyInstance) {
     "/workspaces/:workspaceId/applications/:appId/entries/:entryId/lock",
     async (request) => {
       const { entryId } = request.params as { entryId: string };
-      return { holderId: lockHolder(entryId) };
+      return { holderId: await lockHolder(entryId) };
     },
   );
 

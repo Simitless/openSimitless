@@ -99,7 +99,11 @@ export interface Workflow {
   id: string;
   name: string;
   enabled: boolean;
-  trigger: { kind: "manual" | "entryCreated" | "entryUpdated"; typeId?: string };
+  trigger: {
+    kind: "manual" | "entryCreated" | "entryUpdated" | "schedule";
+    typeId?: string;
+    cron?: string;
+  };
   actions: {
     kind: "createEntry" | "updateEntry" | "webhook";
     config: Record<string, unknown>;

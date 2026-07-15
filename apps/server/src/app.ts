@@ -9,6 +9,7 @@ import { ZodError } from "zod";
 import { auth } from "./auth/auth";
 import { env } from "./config";
 import { bus, loadWorkspaceIds } from "./realtime";
+import adminRoutes from "./routes/admin";
 import applicationRoutes from "./routes/applications";
 import collabRoutes from "./routes/collab";
 import dashboardRoutes from "./routes/dashboards";
@@ -94,6 +95,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(fileRoutes, { prefix: "/api" });
   await app.register(publicRoutes, { prefix: "/api" });
   await app.register(collabRoutes, { prefix: "/api" });
+  await app.register(adminRoutes, { prefix: "/api" });
 
   return app;
 }

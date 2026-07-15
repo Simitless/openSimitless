@@ -13,6 +13,7 @@ import { useI18n } from "./i18n";
 import { useTheme } from "./theme";
 import NotificationBell from "./components/NotificationBell";
 import AccountPage from "./pages/AccountPage";
+import AdminPage from "./pages/AdminPage";
 import AppPage from "./pages/AppPage";
 import DashboardsPage from "./pages/DashboardsPage";
 import EntryPage from "./pages/EntryPage";
@@ -166,6 +167,12 @@ const accountRoute = createRoute({
   component: AccountPage,
 });
 
+const adminRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin",
+  component: AdminPage,
+});
+
 const workspaceSettingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/w/$workspaceId/settings",
@@ -183,6 +190,7 @@ const routeTree = rootRoute.addChildren([
   publicPerspectiveRoute,
   resetPasswordRoute,
   accountRoute,
+  adminRoute,
   workspaceSettingsRoute,
 ]);
 

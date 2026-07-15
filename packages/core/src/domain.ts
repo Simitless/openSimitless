@@ -98,8 +98,10 @@ export const updateDashboardSchema = z.object({
 });
 
 export const workflowTriggerSchema = z.object({
-  kind: z.enum(["manual", "entryCreated", "entryUpdated"]),
+  kind: z.enum(["manual", "entryCreated", "entryUpdated", "schedule"]),
   typeId: z.uuid().optional(),
+  /** schedule: 5/6-field cron expression, evaluated every minute (M20). */
+  cron: z.string().max(100).optional(),
 });
 
 export const workflowActionSchema = z.object({

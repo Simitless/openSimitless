@@ -6,6 +6,7 @@ import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from 
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction, recordEntryHistory } from "../modules/audit";
 import { lockedFieldErrors, scrubEntryData } from "../modules/entries/acl";
+import { entryQuotaError } from "../modules/quota";
 import { needsComputeContext, resolveComputeContext } from "../modules/entries/computeContext";
 import { collectRefIds, displayValueOf, RELATION_KINDS } from "../modules/entries/display";
 import { translateFilters } from "../modules/entries/filters";
@@ -393,6 +394,9 @@ export default async function entryRoutes(app: FastifyInstance) {
       if (parent.typeId !== typeNode.parentId)
         return reply.code(400).send({ error: "parent entry belongs to the wrong table" });
     }
+
+    const quotaError = await entryQuotaError(db, workspaceId, 1);
+    if (quotaError) return reply.code(403).send({ error: quotaError });
 
     const fields = await fieldsOfType(db, workspaceId, body.typeId);
     const aclErrors = lockedFieldErrors(fields, {}, body.data, currentRole(request));
