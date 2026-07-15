@@ -2,8 +2,9 @@ import type { FastifyInstance } from "fastify";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { dataSchema, entryDataSchema } from "@simitless/core";
-import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
+import { lockedFieldErrors } from "../modules/entries/acl";
 import { recordEntryHistory } from "../modules/audit";
 import { sendMail } from "../modules/email";
 import { acquireLock, lockHolder, releaseLock } from "../modules/entries/locks";
@@ -164,6 +165,16 @@ export default async function collabRoutes(app: FastifyInstance) {
         if (!fields) {
           fields = await fieldsOfType(db, workspaceId, row.typeId);
           fieldsByType.set(row.typeId, fields);
+        }
+        const aclErrors = lockedFieldErrors(
+          fields,
+          row.data as Record<string, unknown>,
+          body.data,
+          currentRole(request),
+        );
+        if (aclErrors.length > 0) {
+          errors.push({ id: row.id, messages: aclErrors.map((error) => error.message) });
+          continue;
         }
         const merged = prepareEntryData(
           fields,

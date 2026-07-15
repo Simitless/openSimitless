@@ -1,0 +1,64 @@
+import { roleAtLeast, type Role } from "../../auth/roles";
+import type { FieldError, FieldRow } from "./validate";
+
+/**
+ * Per-field access control (legacy tools/fieldLocker), stored in the field's
+ * config: `acl: { read?: Role, write?: Role }` — the minimum role required.
+ * Absent keys mean every member may read/write.
+ */
+interface FieldAcl {
+  read?: Role;
+  write?: Role;
+}
+
+function aclOf(field: FieldRow): FieldAcl {
+  const config = (field.config ?? {}) as { acl?: FieldAcl };
+  return config.acl ?? {};
+}
+
+export function canReadField(field: FieldRow, role: string | undefined): boolean {
+  const minimum = aclOf(field).read;
+  return !minimum || roleAtLeast(role, minimum);
+}
+
+export function canWriteField(field: FieldRow, role: string | undefined): boolean {
+  const acl = aclOf(field);
+  // A field you may not see is never writable, whatever `write` says.
+  const minimum = acl.write ?? acl.read;
+  return (!acl.read || roleAtLeast(role, acl.read)) && (!minimum || roleAtLeast(role, minimum));
+}
+
+/** Strip values the role may not read (list/detail/history responses). */
+export function scrubEntryData(
+  fields: FieldRow[],
+  data: Record<string, unknown>,
+  role: string | undefined,
+): Record<string, unknown> {
+  const hidden = fields.filter((field) => !canReadField(field, role));
+  if (hidden.length === 0) return data;
+  const scrubbed = { ...data };
+  for (const field of hidden) delete scrubbed[field.id];
+  return scrubbed;
+}
+
+/**
+ * Errors for locked fields the payload tries to change. Only keys present in
+ * `incoming` count as writes, and unchanged values pass (a full-row echo,
+ * e.g. bulk update or restore, must not trip on locked-but-untouched fields).
+ */
+export function lockedFieldErrors(
+  fields: FieldRow[],
+  previous: Record<string, unknown>,
+  incoming: Record<string, unknown>,
+  role: string | undefined,
+): FieldError[] {
+  const errors: FieldError[] = [];
+  for (const field of fields) {
+    if (canWriteField(field, role)) continue;
+    if (!(field.id in incoming)) continue;
+    if (JSON.stringify(incoming[field.id] ?? null) === JSON.stringify(previous[field.id] ?? null))
+      continue;
+    errors.push({ fieldId: field.id, message: `"${field.name}" is locked for your role` });
+  }
+  return errors;
+}

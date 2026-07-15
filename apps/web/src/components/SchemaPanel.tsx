@@ -31,8 +31,16 @@ export default function SchemaPanel({
   const [name, setName] = useState("");
   const [kind, setKind] = useState("text");
   const [required, setRequired] = useState(false);
+  const [aclWrite, setAclWrite] = useState("");
+  const [aclRead, setAclRead] = useState("");
   const [config, setConfig] = useState<Record<string, unknown>>({});
   const [subTableName, setSubTableName] = useState("");
+
+  // Per-field permissions (legacy fieldLocker): minimum role, empty = everyone.
+  const acl = {
+    ...(aclWrite ? { write: aclWrite } : {}),
+    ...(aclRead ? { read: aclRead } : {}),
+  };
 
   const ConfigEditor = clientRegistry.getFieldType(kind)?.ConfigEditor;
 
@@ -42,11 +50,17 @@ export default function SchemaPanel({
         parentId: table.id,
         kind,
         name: name.trim(),
-        config: { ...config, ...(required ? { required: true } : {}) },
+        config: {
+          ...config,
+          ...(required ? { required: true } : {}),
+          ...(Object.keys(acl).length > 0 ? { acl } : {}),
+        },
       }),
     onSuccess: () => {
       setName("");
       setRequired(false);
+      setAclWrite("");
+      setAclRead("");
       setConfig({});
       void queryClient.invalidateQueries({ queryKey: ["types", workspaceId, appId] });
     },
@@ -76,6 +90,11 @@ export default function SchemaPanel({
             {field.name}
             <span className="ml-1 text-gray-400">({field.kind})</span>
             {field.config.required === true && <span className="ml-1 text-red-500">*</span>}
+            {Boolean(field.config.acl) && (
+              <span className="ml-1" title="role-restricted field">
+                🔒
+              </span>
+            )}
           </li>
         ))}
         {fields.length === 0 && <li className="text-sm text-gray-400">No fields yet.</li>}
@@ -115,6 +134,30 @@ export default function SchemaPanel({
             onChange={(event) => setRequired(event.target.checked)}
           />
           required
+        </label>
+        <label className="flex items-center gap-1 text-sm text-gray-500">
+          editable by
+          <select
+            className="rounded-lg border px-2 py-1.5"
+            value={aclWrite}
+            onChange={(event) => setAclWrite(event.target.value)}
+          >
+            <option value="">everyone</option>
+            <option value="admin">admins</option>
+            <option value="owner">owners</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-1 text-sm text-gray-500">
+          visible to
+          <select
+            className="rounded-lg border px-2 py-1.5"
+            value={aclRead}
+            onChange={(event) => setAclRead(event.target.value)}
+          >
+            <option value="">everyone</option>
+            <option value="admin">admins</option>
+            <option value="owner">owners</option>
+          </select>
         </label>
         <button
           className="rounded-lg bg-gray-800 px-3 py-1.5 text-sm text-white disabled:opacity-50"

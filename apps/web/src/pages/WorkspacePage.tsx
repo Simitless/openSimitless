@@ -2,11 +2,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, slugify } from "../api";
+import { useSession } from "../auth-client";
 import MembersPanel from "../components/MembersPanel";
 
 export default function WorkspacePage() {
   const { workspaceId } = useParams({ from: "/w/$workspaceId" });
   const queryClient = useQueryClient();
+  const session = useSession();
 
   const workspaces = useQuery({ queryKey: ["workspaces"], queryFn: api.workspaces });
   const workspace = workspaces.data?.find((candidate) => candidate.id === workspaceId);
@@ -27,7 +29,16 @@ export default function WorkspacePage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <h2 className="mb-4 text-lg font-semibold">{workspace?.name ?? "Workspace"} — apps</h2>
+      <div className="mb-4 flex items-baseline justify-between">
+        <h2 className="text-lg font-semibold">{workspace?.name ?? "Workspace"} — apps</h2>
+        <Link
+          className="text-sm text-blue-600 hover:underline"
+          to="/w/$workspaceId/settings"
+          params={{ workspaceId }}
+        >
+          Settings
+        </Link>
+      </div>
       <ul className="mb-4 divide-y rounded-lg border">
         {(applications.data ?? []).map((application) => (
           <li key={application.id}>
@@ -69,7 +80,11 @@ export default function WorkspacePage() {
       </form>
       {create.isError && <p className="mt-2 text-sm text-red-600">{create.error.message}</p>}
 
-      <MembersPanel workspaceId={workspaceId} />
+      <MembersPanel
+        workspaceId={workspaceId}
+        myRole={workspace?.role}
+        myUserId={session.data?.user.id}
+      />
     </div>
   );
 }

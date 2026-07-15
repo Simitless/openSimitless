@@ -4,10 +4,12 @@ import { fromNodeHeaders } from "better-auth/node";
 import { controlSchema } from "@simitless/core";
 import { controlDb } from "../db/control";
 import { auth } from "./auth";
+import { roleAtLeast, type Role } from "./roles";
 
 declare module "fastify" {
   interface FastifyRequest {
     userId?: string;
+    memberRole?: string;
   }
 }
 
@@ -43,6 +45,39 @@ export async function requireWorkspaceMember(request: FastifyRequest, reply: Fas
   if (rows.length === 0) {
     return reply.code(403).send({ error: "not a member of this workspace" });
   }
+  request.memberRole = rows[0]?.role;
+  // Viewers are read-only across the whole workspace surface — except
+  // removing their own membership (leaving the workspace).
+  const params = (request.params ?? {}) as { userId?: string };
+  const isSelfLeave =
+    request.method === "DELETE" &&
+    request.url.includes("/members/") &&
+    params.userId === request.userId;
+  if (
+    !roleAtLeast(request.memberRole, "member") &&
+    !isSelfLeave &&
+    request.method !== "GET" &&
+    request.method !== "HEAD"
+  ) {
+    return reply.code(403).send({ error: "your role is read-only in this workspace" });
+  }
+}
+
+/**
+ * Route-level preHandler factory (after requireWorkspaceMember): 403 unless
+ * the member's role is at least `minimum`.
+ */
+export function requireRole(minimum: Role) {
+  return async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!roleAtLeast(request.memberRole, minimum)) {
+      return reply.code(403).send({ error: `requires the ${minimum} role` });
+    }
+  };
+}
+
+/** The member's role in the route's workspace; only after requireWorkspaceMember ran. */
+export function currentRole(request: FastifyRequest): string {
+  return request.memberRole ?? "member";
 }
 
 /** The authenticated user id; only call after requireUser ran. */

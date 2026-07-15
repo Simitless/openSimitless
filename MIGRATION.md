@@ -33,7 +33,7 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 15 | **Stats panels** — SDK `Stats` extension point + panels for text (fill/top values), numbers (avg/range/σ/histogram), selects & booleans (distrib), email (domainDistrib), date/datetime (timeDistrib), rating; **perspective sharing** — control-plane capability tokens, unauthenticated read-only endpoint + `/p/:token` page. Remaining stats kinds (gps/color/duration/file/array/html) additive per-plugin | ✅ | #19 |
 | 16 | **Collaboration**: soft edit locks (TTL 30s, in-memory — Redis for multi-node → M20), presence (online members via WS sockets, dots in members panel), per-user votes (`entry_votes` table, aggregate stored on the entry, vote buttons on detail page), bulk select + update/delete, bulk templated email (`editEmailSend`) | ✅ | #20 |
 | 17 | **History & audit**: `entries_history` pre-change snapshots on every write path (single, bulk, cascade) with restore-any-version on the detail page; `user_actions` activity log; `webhooks_log` + `email_log` persistence. `errorlogs` → server logs + Sentry (M20) | ✅ | #21 |
-| 18 | **Security & settings**: granular roles, per-field permissions (`fieldLocker`), password reset + email verification flows, workspace/profile settings screens | ⬜ | |
+| 18 | **Security & settings**: role hierarchy viewer<member<admin<owner (viewers read-only; admin manages members/settings; owner deletes/grants owner, last-owner protected); per-field ACL `config.acl.read/write` (fieldLocker) enforced on every read+write path; password reset + email verification via Better Auth; account + workspace settings screens (rename, member roles, leave/remove, delete workspace incl. data purge) | ✅ | #22 |
 | 19 | **Polish & reach**: i18n EN/FR (reuse legacy JSON keys), onboarding (`modelWelcomeIntro`, tours), dark theme, mobile-responsive pass | ⬜ | |
 | 20 | **Ops & scale**: S3 storage driver + signed URLs, PDF/zip exports (jsPDF/jszip), scheduled workflow triggers (cron), monitoring (OTel + Sentry), platform stats, admin panel, quota hooks (enforcement 🔒), Playwright e2e, backup docs | ⬜ | |
 | 21 | **App-model catalog migration + template gallery** — (a) *template feature*: instantiate an app from a template definition (app + full type tree + perspectives/dashboards/workflows + optional sample rows), template gallery UI for onboarding (legacy `modelSearchWizard`/`appModelTile`); (b) *ETL*: convert the **~100 legacy app models** from the production Mongo dump into template definitions — legacy `code` field kinds → new plugin kinds (mapping table), container display variants → view/perspective configs, nested trees → M10 nesting. Best fidelity after M10 (nesting/relations) + M14 (remaining kinds); can land in passes (models using only shipped kinds first). **Prerequisite: a mongodump/export of the legacy model collections** | ⬜ | |
@@ -56,10 +56,10 @@ deployment asset is an open product decision.
 | `.meteor/`, build scripts | Runtime & build | Turborepo + tsx + Vite + Docker | ✅ |
 | `database/collections/tools` | Collection setup, indexes | SQL migrations + Drizzle schemas | ✅ |
 | DataManager dynamic per-type collections | Per-type Mongo collections | Single partitioned `entries` table | ✅ |
-| `security/accounts` (accounts-password) | Login, register, password reset | Better Auth email/password + sessions (fresh start — no legacy hash compat) | ✅ M1 |
-| `security/` roles & per-field permissions (`tools/fieldLocker`) | Authorization | Membership enforced on all workspace routes (owner/member recorded); granular roles + field ACL → M18 | 🚧 M1/M18 |
+| `security/accounts` (accounts-password) | Login, register, password reset | ✅ M1/M18 — Better Auth email/password + sessions; forgot/reset-password flow + email verification (send-on-signup, resend) wired to sendMail (fresh start — no legacy hash compat) |
+| `security/` roles & per-field permissions (`tools/fieldLocker`) | Authorization | ✅ M1/M18 — viewer/member/admin/owner hierarchy enforced server-side; field ACL (`acl.read`/`acl.write`) scrubs reads and rejects locked writes (single, bulk, restore) |
 | `invitations/` | Invite users to workspace/app | control-plane table, 14-day tokens, email + in-app notification, accept page, revoke; members panel UI | ✅ M7 |
-| `workspace/` (main, drawer, billing, sliders) | Workspace mgmt UI + billing | `routes/workspaces.ts` + list/create UI (M2); settings UI → M18, billing 🔒 | 🚧 |
+| `workspace/` (main, drawer, billing, sliders) | Workspace mgmt UI + billing | ✅ M2/M18 — list/create + settings screen (rename, member role management, leave, owner delete with data purge); billing 🔒 |
 | `database/collections/applications.js` | Apps registry | `routes/applications.ts` + list/create UI (M2) | ✅ |
 | `database/collections/types.js` + `tools/systemfields.js` | User schema tree + field registry | `types` table + plugin registry + schema designer with nested sub-tables (M10) | ✅ |
 | `data/input/` (data.js, methodsData, updateDataFunctions) | Entry CRUD, bulk edit | `routes/entries.ts` + table UI (M2), detail view + nesting + refs (M10), bulk select/update/delete (M16) | ✅ |
@@ -214,7 +214,7 @@ invite accept page, notification bell (M7).
 
 Still ⬜: nested type trees designer (legacy `appModelPanel`,
 `modelSearchWizard`) → M10, entry detail view → M10, settings screens
-(workspace/profile) → M18 (billing 🔒), onboarding (`modelWelcomeIntro`,
+(workspace/profile) ✅ M18 (billing 🔒), onboarding (`modelWelcomeIntro`,
 tours) → M19, i18n EN/FR → M19, dark theme → M19, mobile (legacy had
 Cordova; responsive web first) → M19.
 

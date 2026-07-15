@@ -2,9 +2,10 @@ import type { FastifyInstance } from "fastify";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { createEntrySchema, dataSchema, filterSchema, updateEntrySchema } from "@simitless/core";
-import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction, recordEntryHistory } from "../modules/audit";
+import { lockedFieldErrors, scrubEntryData } from "../modules/entries/acl";
 import { needsComputeContext, resolveComputeContext } from "../modules/entries/computeContext";
 import { collectRefIds, displayValueOf, RELATION_KINDS } from "../modules/entries/display";
 import { translateFilters } from "../modules/entries/filters";
@@ -82,6 +83,7 @@ export default async function entryRoutes(app: FastifyInstance) {
     const limit = Math.min(Number(query.limit) || 50, 200);
 
     const { db } = await dataDbForWorkspace(workspaceId);
+    const fields = await fieldsOfType(db, workspaceId, query.typeId);
     const conditions = [
       eq(entries.workspaceId, workspaceId),
       eq(entries.appId, appId),
@@ -101,22 +103,26 @@ export default async function entryRoutes(app: FastifyInstance) {
       } catch {
         return reply.code(400).send({ error: "filters must be a JSON array of {fieldId, op, value}" });
       }
-      const fields = await fieldsOfType(db, workspaceId, query.typeId);
       const { conditions: filterConditions, errors } = translateFilters(fields, parsed, registry);
       if (errors.length > 0) return reply.code(400).send({ error: errors.join("; ") });
       conditions.push(...filterConditions);
     }
-    const rows = await db
-      .select()
-      .from(entries)
-      .where(and(...conditions))
-      .orderBy(desc(entries.updatedAt))
-      .limit(limit);
+    const role = currentRole(request);
+    const rows = (
+      await db
+        .select()
+        .from(entries)
+        .where(and(...conditions))
+        .orderBy(desc(entries.updatedAt))
+        .limit(limit)
+    ).map((row) => ({
+      ...row,
+      data: scrubEntryData(fields, row.data as Record<string, unknown>, role),
+    }));
 
     if (query.resolve !== "refs") return rows;
 
     // Enriched shape: resolve relation/user references to display labels.
-    const fields = await fieldsOfType(db, workspaceId, query.typeId);
     const { entryIds, userIds } = collectRefIds(
       fields,
       rows as { data: Record<string, unknown> }[],
@@ -166,14 +172,18 @@ export default async function entryRoutes(app: FastifyInstance) {
         .limit(1);
       if (!entry) return reply.code(404).send({ error: "entry not found" });
       const fields = await fieldsOfType(db, workspaceId, entry.typeId);
+      const scrubbed = {
+        ...entry,
+        data: scrubEntryData(fields, entry.data as Record<string, unknown>, currentRole(request)),
+      };
       const { entryIds, userIds } = collectRefIds(fields, [
-        entry as { data: Record<string, unknown> },
+        scrubbed as { data: Record<string, unknown> },
       ]);
       const [refs, users] = await Promise.all([
         labelEntries(db, workspaceId, entryIds),
         labelUsers(userIds),
       ]);
-      return { entry, refs, users };
+      return { entry: scrubbed, refs, users };
     },
   );
 
@@ -197,12 +207,15 @@ export default async function entryRoutes(app: FastifyInstance) {
       const users = await labelUsers([
         ...new Set(rows.map((row) => row.changedBy).filter((id): id is string => id !== null)),
       ]);
+      const typeId = rows[0]?.typeId;
+      const fields = typeId ? await fieldsOfType(db, workspaceId, typeId) : [];
+      const role = currentRole(request);
       return rows.map((row) => ({
         id: row.id,
         action: row.action,
         changedAt: row.changedAt,
         changedByLabel: row.changedBy ? (users[row.changedBy] ?? "?") : "system",
-        data: row.data,
+        data: scrubEntryData(fields, row.data as Record<string, unknown>, role),
       }));
     },
   );
@@ -239,6 +252,13 @@ export default async function entryRoutes(app: FastifyInstance) {
       if (!existing) return reply.code(404).send({ error: "entry no longer exists" });
 
       const fields = await fieldsOfType(db, workspaceId, existing.typeId);
+      const aclErrors = lockedFieldErrors(
+        fields,
+        existing.data as Record<string, unknown>,
+        snapshot.data as Record<string, unknown>,
+        currentRole(request),
+      );
+      if (aclErrors.length > 0) return reply.code(403).send({ errors: aclErrors });
       const restored = prepareEntryData(fields, snapshot.data as Record<string, unknown>, registry, {
         isCreate: false,
       });
@@ -375,6 +395,8 @@ export default async function entryRoutes(app: FastifyInstance) {
     }
 
     const fields = await fieldsOfType(db, workspaceId, body.typeId);
+    const aclErrors = lockedFieldErrors(fields, {}, body.data, currentRole(request));
+    if (aclErrors.length > 0) return reply.code(403).send({ errors: aclErrors });
     const computeContext = needsComputeContext(fields)
       ? await resolveComputeContext(db, workspaceId, fields, body.data, body.parentId ?? null)
       : undefined;
@@ -451,6 +473,13 @@ export default async function entryRoutes(app: FastifyInstance) {
       if (!existing) return reply.code(404).send({ error: "entry not found" });
 
       const fields = await fieldsOfType(db, workspaceId, existing.typeId);
+      const aclErrors = lockedFieldErrors(
+        fields,
+        existing.data as Record<string, unknown>,
+        body.data,
+        currentRole(request),
+      );
+      if (aclErrors.length > 0) return reply.code(403).send({ errors: aclErrors });
       const mergedInput = { ...(existing.data as Record<string, unknown>), ...body.data };
       const computeContext = needsComputeContext(fields)
         ? await resolveComputeContext(db, workspaceId, fields, mergedInput, existing.parentId)
