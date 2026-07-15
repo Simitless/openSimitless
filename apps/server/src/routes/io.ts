@@ -4,6 +4,7 @@ import { zipSync, strToU8 } from "fflate";
 import PDFDocument from "pdfkit";
 import { dataSchema, importRowsSchema, OBJECT_KIND } from "@simitless/core";
 import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { scrubEntryData } from "../modules/entries/acl";
 import { entriesToCsv, rowsToEntryData } from "../modules/entries/csv";
@@ -20,6 +21,7 @@ const MAX_IMPORT_ROWS = 5000;
 export default async function ioRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
+  app.addHook("preHandler", requireAppAccess);
 
   /** CSV export of a type's entries (legacy data/export/dataOut). */
   app.get("/workspaces/:workspaceId/applications/:appId/export", async (request, reply) => {

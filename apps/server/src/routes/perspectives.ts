@@ -8,6 +8,7 @@ import {
 } from "@simitless/core";
 import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { controlDb } from "../db/control";
+import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { bus } from "../realtime";
 
@@ -17,6 +18,7 @@ const { perspectiveShares } = controlSchema;
 export default async function perspectiveRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
+  app.addHook("preHandler", requireAppAccess);
 
   app.get("/workspaces/:workspaceId/applications/:appId/perspectives", async (request) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };

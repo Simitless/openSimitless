@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { requireAppAccess } from "../auth/appAccess";
 import { requireUser, requireWorkspaceMember } from "../auth/session";
 import { storage } from "../modules/storage";
 
@@ -13,6 +14,7 @@ export { uploadsRoot } from "../modules/storage";
 export default async function fileRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
+  app.addHook("preHandler", requireAppAccess);
 
   app.post("/workspaces/:workspaceId/files", async (request, reply) => {
     const { workspaceId } = request.params as { workspaceId: string };

@@ -26,6 +26,13 @@ export const applications = pgTable("applications", {
   icon: jsonb("icon"),
   /** Per-app SMTP {host, port, user, pass} — emails from records sent as the user (M22). */
   smtp: jsonb("smtp"),
+  /** Publicly reachable at /open/:ws/:appId (legacy open apps). */
+  open: boolean("open").notNull().default(false),
+  openPassphrase: text("open_passphrase"),
+  /** Guests may submit new records through the public page. */
+  openSubmit: boolean("open_submit").notNull().default(false),
+  /** NULL = all members; array of user ids = only they (+ admins). */
+  restrictedTo: jsonb("restricted_to"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

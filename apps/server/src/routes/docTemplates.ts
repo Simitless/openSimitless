@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { dataSchema } from "@simitless/core";
 import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction } from "../modules/audit";
 import {
@@ -29,6 +30,7 @@ const updateTemplateSchema = z.object({
 export default async function docTemplateRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
+  app.addHook("preHandler", requireAppAccess);
 
   app.get("/workspaces/:workspaceId/applications/:appId/doc-templates", async (request) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
