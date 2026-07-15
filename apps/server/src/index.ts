@@ -10,6 +10,21 @@ async function main() {
     const Sentry = await import("@sentry/node");
     Sentry.init({ dsn: env.SENTRY_DSN, environment: env.NODE_ENV });
   }
+  if (env.OTEL_EXPORTER_OTLP_ENDPOINT) {
+    // OpenTelemetry traces (M20b): auto-instruments http/fastify/pg.
+    const { NodeSDK } = await import("@opentelemetry/sdk-node");
+    const { OTLPTraceExporter } = await import("@opentelemetry/exporter-trace-otlp-http");
+    const { getNodeAutoInstrumentations } = await import(
+      "@opentelemetry/auto-instrumentations-node"
+    );
+    const sdk = new NodeSDK({
+      serviceName: "simitless-server",
+      traceExporter: new OTLPTraceExporter({ url: env.OTEL_EXPORTER_OTLP_ENDPOINT }),
+      instrumentations: [getNodeAutoInstrumentations()],
+    });
+    sdk.start();
+    process.on("beforeExit", () => void sdk.shutdown().catch(() => {}));
+  }
 
   await migrateAll();
 

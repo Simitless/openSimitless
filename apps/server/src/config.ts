@@ -40,6 +40,8 @@ const envSchema = z.object({
   REDIS_URL: z.string().optional(),
   /** Sentry error monitoring; unset = disabled. */
   SENTRY_DSN: z.string().optional(),
+  /** OTLP traces endpoint (e.g. http://localhost:4318/v1/traces); unset = no OTel. */
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.string().optional(),
   /** Per-workspace entry cap; 0 = unlimited. */
   MAX_ENTRIES_PER_WORKSPACE: z.coerce.number().default(0),
   /** Per-workspace upload cap in MB (local driver); 0 = unlimited. */
