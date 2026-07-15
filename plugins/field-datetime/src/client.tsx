@@ -9,9 +9,40 @@ const INPUT_TYPES: Record<string, string> = {
   time: "time",
 };
 
+/** Legacy date/timeDistrib stats: counts per month over the result set. */
+function TemporalStats({ values, total }: { values: unknown[]; total: number }) {
+  const months = new Map<string, number>();
+  for (const value of values) {
+    if (typeof value !== "string" || value.length < 7) continue;
+    const month = value.slice(0, 7);
+    months.set(month, (months.get(month) ?? 0) + 1);
+  }
+  const rows = [...months.entries()].sort().slice(-8);
+  if (rows.length === 0) return <span className="text-xs text-gray-400">no values</span>;
+  const peak = Math.max(...rows.map(([, count]) => count));
+  return (
+    <div className="text-xs">
+      <p className="text-gray-600">
+        {values.length}/{total} filled
+      </p>
+      <div className="mt-1 flex h-6 items-end gap-1">
+        {rows.map(([month, count]) => (
+          <span
+            key={month}
+            className="w-4 rounded-t bg-blue-400"
+            style={{ height: `${(count / peak) * 100}%` }}
+            title={`${month}: ${count}`}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function temporalKind(kind: string): FieldTypeClientPlugin {
   return {
     kind,
+    ...(kind !== "time" ? { Stats: TemporalStats } : {}),
     Input: ({ value, onChange, autoFocus }) => (
       <input
         className="rounded border px-2 py-1"

@@ -22,6 +22,29 @@ export default defineClientPlugin({
         ) : (
           <span />
         ),
+      // Legacy domainDistrib stats: count per email domain.
+      Stats: ({ values, total }) => {
+        const domains = new Map<string, number>();
+        for (const value of values) {
+          if (typeof value !== "string") continue;
+          const domain = value.split("@")[1]?.toLowerCase();
+          if (domain) domains.set(domain, (domains.get(domain) ?? 0) + 1);
+        }
+        const rows = [...domains.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+        if (rows.length === 0) return <span className="text-xs text-gray-400">no values</span>;
+        return (
+          <div className="text-xs">
+            <p className="text-gray-600">
+              {values.length}/{total} filled · {domains.size} domains
+            </p>
+            {rows.map(([domain, count]) => (
+              <p key={domain} className="text-gray-500">
+                {count}× @{domain}
+              </p>
+            ))}
+          </div>
+        );
+      },
     },
   ],
 });

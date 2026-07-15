@@ -54,6 +54,19 @@ export default defineClientPlugin({
       },
       Cell: ({ value, config }) =>
         typeof value === "number" ? <Stars count={value} max={maxOf(config)} /> : <span />,
+      Stats: ({ values, total, config }) => {
+        const numbers = values.filter((value): value is number => typeof value === "number");
+        if (numbers.length === 0) return <span className="text-xs text-gray-400">no values</span>;
+        const avg = numbers.reduce((a, b) => a + b, 0) / numbers.length;
+        return (
+          <div className="text-xs">
+            <p className="text-gray-600">
+              {numbers.length}/{total} rated · avg {Math.round(avg * 10) / 10}
+            </p>
+            <Stars count={Math.round(avg)} max={maxOf(config)} />
+          </div>
+        );
+      },
     },
   ],
 });

@@ -17,6 +17,7 @@ import ioRoutes from "./routes/io";
 import memberRoutes from "./routes/members";
 import metaRoutes from "./routes/meta";
 import perspectiveRoutes from "./routes/perspectives";
+import publicRoutes from "./routes/public";
 import workflowRoutes from "./routes/workflows";
 import typeRoutes from "./routes/types";
 import workspaceRoutes from "./routes/workspaces";
@@ -90,6 +91,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(workflowRoutes, { prefix: "/api" });
   await app.register(memberRoutes, { prefix: "/api" });
   await app.register(fileRoutes, { prefix: "/api" });
+  await app.register(publicRoutes, { prefix: "/api" });
 
   return app;
 }

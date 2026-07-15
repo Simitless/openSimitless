@@ -64,6 +64,14 @@ export interface FieldConfigEditorProps {
   onChange: (config: FieldConfig) => void;
 }
 
+/** Statistics panel input: the field's non-null values over the current result set. */
+export interface FieldStatsProps {
+  values: FieldValue[];
+  /** Total entries in the result set (for fill-rate style stats). */
+  total: number;
+  config: FieldConfig;
+}
+
 export interface FieldTypeClientPlugin {
   /** Must match the server half's kind. */
   kind: string;
@@ -77,6 +85,11 @@ export interface FieldTypeClientPlugin {
    * The `required` flag is handled by the designer itself.
    */
   ConfigEditor?: ComponentType<FieldConfigEditorProps>;
+  /**
+   * Optional statistics panel (legacy statsAble) rendered over the values
+   * of the current result set when the user opens the stats strip.
+   */
+  Stats?: ComponentType<FieldStatsProps>;
 }
 
 // ---------------------------------------------------------------------------

@@ -127,6 +127,17 @@ export const notifications = pgTable("notifications", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Public perspective shares: capability tokens resolvable without auth. */
+export const perspectiveShares = pgTable("perspective_shares", {
+  token: text("token").primaryKey(),
+  workspaceId: uuid("workspace_id")
+    .notNull()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  perspectiveId: uuid("perspective_id").notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /**
  * Data-plane routing: which database holds a workspace's app data.
  * A NULL databaseUrl means the default shared data database. Flipping this

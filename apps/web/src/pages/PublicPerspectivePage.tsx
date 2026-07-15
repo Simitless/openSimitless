@@ -1,0 +1,88 @@
+import { useQuery } from "@tanstack/react-query";
+import { useParams } from "@tanstack/react-router";
+import { api, type TypeNode } from "../api";
+import { buildCellContext } from "../fieldContext";
+import { clientRegistry } from "../plugins";
+
+/**
+ * Public read-only perspective (legacy publications). Reached by share
+ * token, rendered without a session — no editing affordances.
+ */
+export default function PublicPerspectivePage() {
+  const { token } = useParams({ from: "/p/$token" });
+  const bundle = useQuery({
+    queryKey: ["public", token],
+    queryFn: () => api.publicPerspective(token),
+    retry: false,
+  });
+
+  if (bundle.isLoading) return <p className="p-8 text-gray-400">Loading…</p>;
+  if (bundle.isError || !bundle.data)
+    return <p className="p-8 text-red-600">{bundle.error?.message ?? "Share not found."}</p>;
+
+  const { name, tableName, viewKind, config, fields, entries, refs, users } = bundle.data;
+  const cellContext = buildCellContext(refs, users);
+  const renderCell = (field: TypeNode, value: unknown) => {
+    const fieldType = clientRegistry.getFieldType(field.kind);
+    if (!fieldType) return <span className="text-gray-400">({field.kind})</span>;
+    const Cell = fieldType.Cell;
+    return <Cell value={value} config={field.config} context={cellContext} />;
+  };
+  const view = clientRegistry.getView(viewKind);
+  const noop = () => {};
+
+  return (
+    <div className="mx-auto max-w-5xl px-6 py-8 font-sans">
+      <header className="mb-6 flex items-baseline justify-between">
+        <div>
+          <h1 className="text-xl font-semibold">{name}</h1>
+          <p className="text-sm text-gray-400">{tableName} · read-only</p>
+        </div>
+        <span className="text-xs text-gray-300">Powered by Simitless</span>
+      </header>
+
+      {viewKind === "table" || !view ? (
+        <div className="overflow-x-auto rounded-lg border">
+          <table className="w-full text-sm">
+            <thead className="bg-gray-50 text-left">
+              <tr>
+                {fields.map((field) => (
+                  <th key={field.id} className="px-3 py-2 font-medium">
+                    {field.name}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {entries.map((entry) => (
+                <tr key={entry.id}>
+                  {fields.map((field) => (
+                    <td key={field.id} className="px-3 py-2">
+                      {renderCell(field, entry.data[field.id])}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+              {entries.length === 0 && (
+                <tr>
+                  <td className="px-3 py-4 text-gray-400" colSpan={fields.length || 1}>
+                    No entries.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <view.View
+          entries={entries}
+          fields={fields}
+          config={config}
+          renderCell={(field, value) => renderCell(field as TypeNode, value)}
+          onEdit={noop}
+          onDelete={noop}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,125 @@
+import type { FastifyInstance } from "fastify";
+import { and, desc, eq } from "drizzle-orm";
+import { controlSchema, dataSchema, filterSchema } from "@simitless/core";
+import { z } from "zod";
+import { controlDb } from "../db/control";
+import { dataDbForWorkspace } from "../db/routing";
+import { collectRefIds, displayValueOf } from "../modules/entries/display";
+import { translateFilters } from "../modules/entries/filters";
+import type { FieldRow } from "../modules/entries/validate";
+import { registry } from "../plugins";
+
+const { perspectiveShares, users } = controlSchema;
+const { entries, perspectives, types } = dataSchema;
+
+const filterListSchema = z.array(filterSchema);
+
+/**
+ * Public read-only perspective access (legacy publications). No auth: the
+ * unguessable token IS the capability, deliberately granted by a member.
+ * The response applies the perspective's own filters and never exposes
+ * write endpoints.
+ */
+export default async function publicRoutes(app: FastifyInstance) {
+  app.get("/public/p/:token", async (request, reply) => {
+    const { token } = request.params as { token: string };
+    const [share] = await controlDb
+      .select()
+      .from(perspectiveShares)
+      .where(eq(perspectiveShares.token, token))
+      .limit(1);
+    if (!share) return reply.code(404).send({ error: "share not found" });
+
+    const { db } = await dataDbForWorkspace(share.workspaceId);
+    const [perspective] = await db
+      .select()
+      .from(perspectives)
+      .where(
+        and(
+          eq(perspectives.workspaceId, share.workspaceId),
+          eq(perspectives.id, share.perspectiveId),
+        ),
+      )
+      .limit(1);
+    if (!perspective) return reply.code(404).send({ error: "perspective no longer exists" });
+
+    const fields = (await db
+      .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+      .from(types)
+      .where(
+        and(eq(types.workspaceId, share.workspaceId), eq(types.parentId, perspective.typeId)),
+      )) as FieldRow[];
+    const [table] = await db
+      .select({ name: types.name })
+      .from(types)
+      .where(eq(types.id, perspective.typeId))
+      .limit(1);
+
+    const conditions = [
+      eq(entries.workspaceId, share.workspaceId),
+      eq(entries.typeId, perspective.typeId),
+    ];
+    const config = perspective.config as { filters?: unknown };
+    const parsedFilters = filterListSchema.safeParse(config.filters ?? []);
+    if (parsedFilters.success && parsedFilters.data.length > 0) {
+      const { conditions: filterConditions } = translateFilters(
+        fields,
+        parsedFilters.data,
+        registry,
+      );
+      conditions.push(...filterConditions);
+    }
+    const rows = await db
+      .select()
+      .from(entries)
+      .where(and(...conditions))
+      .orderBy(desc(entries.updatedAt))
+      .limit(200);
+
+    const { entryIds, userIds } = collectRefIds(fields, rows as { data: Record<string, unknown> }[]);
+    const refs: Record<string, string> = {};
+    if (entryIds.length > 0) {
+      // Labels only — resolved with the same display logic as members see.
+      const refRows = await db
+        .select()
+        .from(entries)
+        .where(and(eq(entries.workspaceId, share.workspaceId)));
+      const wanted = new Set(entryIds);
+      const fieldsByType = new Map<string, FieldRow[]>();
+      for (const row of refRows) {
+        if (!wanted.has(row.id)) continue;
+        let refFields = fieldsByType.get(row.typeId);
+        if (!refFields) {
+          refFields = (await db
+            .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+            .from(types)
+            .where(
+              and(eq(types.workspaceId, share.workspaceId), eq(types.parentId, row.typeId)),
+            )) as FieldRow[];
+          fieldsByType.set(row.typeId, refFields);
+        }
+        refs[row.id] = displayValueOf(refFields, row.data as Record<string, unknown>, registry, row.id);
+      }
+    }
+    const userLabels: Record<string, string> = {};
+    if (userIds.length > 0) {
+      const userRows = await controlDb
+        .select({ id: users.id, name: users.name, email: users.email })
+        .from(users);
+      for (const user of userRows) {
+        if (userIds.includes(user.id)) userLabels[user.id] = user.name || user.email;
+      }
+    }
+
+    return {
+      name: perspective.name,
+      tableName: table?.name ?? "",
+      viewKind: perspective.viewKind,
+      config: perspective.config,
+      fields,
+      entries: rows,
+      refs,
+      users: userLabels,
+    };
+  });
+}
