@@ -133,6 +133,49 @@ function RestrictedAccessSection({
   );
 }
 
+/** Per-app stylesheet (M27, legacy updateAppCss). */
+function CustomCssSection({
+  workspaceId,
+  application,
+}: {
+  workspaceId: string;
+  application: Application;
+}) {
+  const queryClient = useQueryClient();
+  const [css, setCss] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: () =>
+      api.updateApplication(workspaceId, application.id, {
+        customCss: (css ?? application.customCss ?? "").trim() || null,
+      }),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] }),
+  });
+  return (
+    <div className="rounded-lg border p-3">
+      <p className="mb-2 font-medium text-gray-600">Custom CSS</p>
+      <textarea
+        className="h-24 w-full rounded-lg border p-2 font-mono text-xs"
+        placeholder={".my-app h2 { color: rebeccapurple }"}
+        value={css ?? application.customCss ?? ""}
+        onChange={(event) => setCss(event.target.value)}
+      />
+      <button
+        className="mt-1 rounded-lg bg-gray-800 px-3 py-1.5 text-white disabled:opacity-50"
+        disabled={save.isPending}
+        type="button"
+        onClick={() => save.mutate()}
+      >
+        Save CSS
+      </button>
+      <span className="ml-2 text-xs text-gray-400">
+        applied to this app's pages, including the public one
+      </span>
+      {save.isError && <p className="text-red-600">{save.error.message}</p>}
+    </div>
+  );
+}
+
 /** App settings (M24): rename, icon, export definition, danger-zone delete. */
 export default function AppSettingsPanel({
   workspaceId,
@@ -220,6 +263,7 @@ export default function AppSettingsPanel({
 
           <PublicAccessSection workspaceId={workspaceId} application={application} />
           <RestrictedAccessSection workspaceId={workspaceId} application={application} />
+          <CustomCssSection workspaceId={workspaceId} application={application} />
 
           <div className="rounded-lg border border-red-200 p-3">
             <p className="mb-2 text-gray-500">

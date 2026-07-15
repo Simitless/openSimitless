@@ -1,9 +1,28 @@
 import type { FastifyInstance } from "fastify";
+import { readdir, stat } from "node:fs/promises";
+import path from "node:path";
 import { requireAppAccess } from "../auth/appAccess";
 import { requireUser, requireWorkspaceMember } from "../auth/session";
-import { storage } from "../modules/storage";
+import { env } from "../config";
+import { storage, uploadsRoot } from "../modules/storage";
 
 export { uploadsRoot } from "../modules/storage";
+
+/** Bytes used by a workspace's uploads (local driver, legacy file quotas). */
+async function workspaceStorageBytes(workspaceId: string): Promise<number> {
+  try {
+    const directory = path.join(uploadsRoot, workspaceId);
+    const names = await readdir(directory);
+    let total = 0;
+    for (const name of names) {
+      const info = await stat(path.join(directory, name)).catch(() => null);
+      if (info?.isFile()) total += info.size;
+    }
+    return total;
+  } catch {
+    return 0; // no uploads yet
+  }
+}
 
 /**
  * File uploads (legacy tools/uploadZone + Slingshot/S3), behind a storage
@@ -22,6 +41,14 @@ export default async function fileRoutes(app: FastifyInstance) {
     if (!part) return reply.code(400).send({ error: "no file in request" });
 
     const buffer = await part.toBuffer();
+    if (storage.kind === "local" && env.MAX_STORAGE_MB_PER_WORKSPACE > 0) {
+      const used = await workspaceStorageBytes(workspaceId);
+      if (used + buffer.byteLength > env.MAX_STORAGE_MB_PER_WORKSPACE * 1024 * 1024) {
+        return reply.code(403).send({
+          error: `workspace storage quota reached (${Math.round(used / 1024 / 1024)}/${env.MAX_STORAGE_MB_PER_WORKSPACE} MB)`,
+        });
+      }
+    }
     const safeName = part.filename.replaceAll(/[^\w.\-()+ ]/g, "_").slice(0, 120) || "file";
     const stored = await storage.put(
       workspaceId,

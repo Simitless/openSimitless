@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -11,6 +12,7 @@ import {
   requireUser,
   requireWorkspaceMember,
 } from "../auth/session";
+import { env } from "../config";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction } from "../modules/audit";
@@ -36,7 +38,14 @@ const updateApplicationSchema = z.object({
   openSubmit: z.boolean().optional(),
   /** NULL = every member; array of user ids = only they (+ admins). */
   restrictedTo: z.array(z.uuid()).max(500).nullable().optional(),
+  /** Per-app stylesheet (legacy updateAppCss); "<" is stripped on save. */
+  customCss: z.string().max(50_000).nullable().optional(),
 });
+
+/** Open-app passphrases are stored hashed (sha256:…), never plaintext. */
+export function hashPassphrase(passphrase: string): string {
+  return `sha256:${createHmac("sha256", env.BETTER_AUTH_SECRET).update(passphrase).digest("hex")}`;
+}
 
 /** Portable app definition (M24 export/import; the M21 template mechanic). */
 const definitionSchema = z.object({
@@ -120,6 +129,10 @@ export default async function applicationRoutes(app: FastifyInstance) {
       const body = updateApplicationSchema.parse(request.body);
       if (Object.keys(body).length === 0)
         return reply.code(400).send({ error: "nothing to update" });
+      if (typeof body.openPassphrase === "string" && body.openPassphrase !== "")
+        body.openPassphrase = hashPassphrase(body.openPassphrase);
+      if (typeof body.customCss === "string")
+        body.customCss = body.customCss.replaceAll("<", "") || null;
       const { db } = await dataDbForWorkspace(workspaceId);
       const [updated] = await db
         .update(applications)

@@ -23,6 +23,8 @@ const updateWorkspaceSchema = z.object({
     .max(100)
     .regex(/^[a-z0-9-]+$/)
     .optional(),
+  /** Emoji shown next to the workspace name (stored in settings). */
+  icon: z.string().max(16).nullable().optional(),
 });
 
 export default async function workspaceRoutes(app: FastifyInstance) {
@@ -79,9 +81,21 @@ export default async function workspaceRoutes(app: FastifyInstance) {
       const body = updateWorkspaceSchema.parse(request.body);
       if (Object.keys(body).length === 0)
         return reply.code(400).send({ error: "nothing to update" });
+      const { icon, ...columns } = body;
+      let settingsPatch = {};
+      if (icon !== undefined) {
+        const [current] = await controlDb
+          .select({ settings: workspaces.settings })
+          .from(workspaces)
+          .where(eq(workspaces.id, workspaceId))
+          .limit(1);
+        settingsPatch = {
+          settings: { ...((current?.settings ?? {}) as Record<string, unknown>), icon },
+        };
+      }
       const [updated] = await controlDb
         .update(workspaces)
-        .set(body)
+        .set({ ...columns, ...settingsPatch })
         .where(eq(workspaces.id, workspaceId))
         .returning();
       if (!updated) return reply.code(404).send({ error: "workspace not found" });

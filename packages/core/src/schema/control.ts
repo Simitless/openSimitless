@@ -141,6 +141,13 @@ export const userActions = pgTable("user_actions", {
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Daily platform stats snapshots (legacy platformstats). */
+export const platformStats = pgTable("platform_stats", {
+  day: text("day").primaryKey(), // date, kept as text for portability
+  stats: jsonb("stats").notNull().default({}),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Join requests (legacy requestJoinWorkspace): ask to become a member. */
 export const joinRequests = pgTable("join_requests", {
   id: uuid("id").primaryKey().defaultRandom(),

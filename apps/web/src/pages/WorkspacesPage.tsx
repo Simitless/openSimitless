@@ -38,7 +38,10 @@ export default function WorkspacesPage() {
               to="/w/$workspaceId"
               params={{ workspaceId: workspace.id }}
             >
-              <span className="font-medium">{workspace.name}</span>
+              <span className="font-medium">
+                {workspace.settings?.icon && <span className="mr-1">{workspace.settings.icon}</span>}
+                {workspace.name}
+              </span>
               <span className="text-sm text-gray-400">{workspace.role}</span>
             </Link>
           </li>
