@@ -12,9 +12,44 @@ import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction } from "../modules/audit";
 import { asAppSmtp, sendViaAppSmtp, verifyAppSmtp } from "../modules/appSmtp";
+import { purgeApp } from "../modules/purge";
 import { bus } from "../realtime";
 
-const { applications } = dataSchema;
+const { applications, dashboards, perspectives, types, workflows } = dataSchema;
+
+const updateApplicationSchema = z.object({
+  name: z.string().min(1).max(200).optional(),
+  slug: z
+    .string()
+    .min(1)
+    .max(100)
+    .regex(/^[a-z0-9-]+$/)
+    .optional(),
+  /** Emoji or short label shown next to the app name. */
+  icon: z.string().max(16).nullable().optional(),
+});
+
+/** Portable app definition (M24 export/import; the M21 template mechanic). */
+const definitionSchema = z.object({
+  version: z.literal(1),
+  name: z.string().min(1).max(200),
+  icon: z.string().max(16).nullable().optional(),
+  types: z
+    .array(
+      z.object({
+        id: z.string(),
+        parentId: z.string().nullable(),
+        kind: z.string().max(100),
+        name: z.string().max(300),
+        config: z.record(z.string(), z.unknown()).default({}),
+        sortOrder: z.number().int().default(0),
+      }),
+    )
+    .max(2000),
+  perspectives: z.array(z.record(z.string(), z.unknown())).max(500).default([]),
+  dashboards: z.array(z.record(z.string(), z.unknown())).max(200).default([]),
+  workflows: z.array(z.record(z.string(), z.unknown())).max(200).default([]),
+});
 
 const smtpSchema = z.object({
   host: z.string().max(300),
@@ -49,6 +84,163 @@ export default async function applicationRoutes(app: FastifyInstance) {
       .returning();
     if (!application) throw new Error("insert returned no row");
 
+    bus.publish({ scope: "applications", action: "created", workspaceId, id: application.id });
+    return reply.code(201).send(application);
+  });
+
+  /** Rename / re-slug / icon (legacy updateAppName/updateAppIcon). Admin+. */
+  app.patch(
+    "/workspaces/:workspaceId/applications/:appId",
+    { preHandler: requireRole("admin") },
+    async (request, reply) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const body = updateApplicationSchema.parse(request.body);
+      if (Object.keys(body).length === 0)
+        return reply.code(400).send({ error: "nothing to update" });
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [updated] = await db
+        .update(applications)
+        .set({ ...body, updatedAt: new Date() })
+        .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
+        .returning();
+      if (!updated) return reply.code(404).send({ error: "application not found" });
+      logAction({ userId: currentUserId(request), workspaceId, kind: "app.updated", detail: { appId, ...body } });
+      bus.publish({ scope: "applications", action: "updated", workspaceId, id: appId });
+      return updated;
+    },
+  );
+
+  /** Delete the app and ALL of its data (legacy deleteApplication). Admin+. */
+  app.delete(
+    "/workspaces/:workspaceId/applications/:appId",
+    { preHandler: requireRole("admin") },
+    async (request, reply) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [existing] = await db
+        .select({ id: applications.id })
+        .from(applications)
+        .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
+        .limit(1);
+      if (!existing) return reply.code(404).send({ error: "application not found" });
+      await purgeApp(db, workspaceId, appId);
+      logAction({ userId: currentUserId(request), workspaceId, kind: "app.deleted", detail: { appId } });
+      bus.publish({ scope: "applications", action: "deleted", workspaceId, id: appId });
+      return reply.code(204).send();
+    },
+  );
+
+  /** Portable JSON definition: schema tree + perspectives/dashboards/workflows (no entries). */
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/definition",
+    async (request, reply) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [application] = await db
+        .select()
+        .from(applications)
+        .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
+        .limit(1);
+      if (!application) return reply.code(404).send({ error: "application not found" });
+      const where = (table: { workspaceId: unknown; appId: unknown }) =>
+        and(eq(table.workspaceId as never, workspaceId), eq(table.appId as never, appId));
+      const [typeRows, perspectiveRows, dashboardRows, workflowRows] = await Promise.all([
+        db.select().from(types).where(where(types)),
+        db.select().from(perspectives).where(where(perspectives)),
+        db.select().from(dashboards).where(where(dashboards)),
+        db.select().from(workflows).where(where(workflows)),
+      ]);
+      const strip = <T extends { workspaceId?: unknown; appId?: unknown; createdAt?: unknown; updatedAt?: unknown }>(
+        row: T,
+      ) => {
+        const { workspaceId: _ws, appId: _app, createdAt: _c, updatedAt: _u, ...rest } = row;
+        return rest;
+      };
+      const definition = {
+        version: 1 as const,
+        name: application.name,
+        icon: (application.icon as string | null) ?? null,
+        types: typeRows.map(strip),
+        perspectives: perspectiveRows.map(strip),
+        dashboards: dashboardRows.map(strip),
+        workflows: workflowRows.map(strip),
+      };
+      reply.header("Content-Disposition", `attachment; filename="${application.slug}.simitless.json"`);
+      return definition;
+    },
+  );
+
+  /**
+   * Create a new app from a definition (legacy importApplication /
+   * createAppFromModel — the template-instantiation mechanic M21 builds on).
+   * Every id in the definition is remapped to a fresh UUID, including ids
+   * embedded in configs, filters and formula/template strings.
+   */
+  app.post("/workspaces/:workspaceId/applications/import", async (request, reply) => {
+    const { workspaceId } = request.params as { workspaceId: string };
+    const definition = definitionSchema.parse(request.body);
+    const { db } = await dataDbForWorkspace(workspaceId);
+
+    // One string-level pass remaps every occurrence of the old ids (UUIDs are
+    // collision-safe as substrings), covering configs, {{fieldId}} templates
+    // and formulas alike.
+    const idMap = new Map<string, string>();
+    const remapId = (oldId: string) => {
+      let next = idMap.get(oldId);
+      if (!next) {
+        next = crypto.randomUUID();
+        idMap.set(oldId, next);
+      }
+      return next;
+    };
+    for (const node of definition.types) remapId(node.id);
+    for (const row of [...definition.perspectives, ...definition.dashboards, ...definition.workflows]) {
+      if (typeof row.id === "string") remapId(row.id);
+    }
+    let serialized = JSON.stringify(definition);
+    for (const [oldId, newId] of idMap) serialized = serialized.replaceAll(oldId, newId);
+    const remapped = definitionSchema.parse(JSON.parse(serialized));
+
+    const slug = `${remapped.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "app"}-${crypto.randomUUID().slice(0, 8)}`;
+    const [application] = await db
+      .insert(applications)
+      .values({ workspaceId, name: remapped.name, slug, icon: remapped.icon ?? null })
+      .returning();
+    if (!application) throw new Error("insert returned no row");
+
+    if (remapped.types.length > 0) {
+      await db.insert(types).values(
+        remapped.types.map((node) => ({
+          id: node.id,
+          workspaceId,
+          appId: application.id,
+          parentId: node.parentId,
+          kind: node.kind,
+          name: node.name,
+          config: node.config,
+          sortOrder: node.sortOrder,
+        })),
+      );
+    }
+    const insertRows = async (
+      table: typeof perspectives | typeof dashboards | typeof workflows,
+      rows: Record<string, unknown>[],
+    ) => {
+      if (rows.length === 0) return;
+      await db
+        .insert(table)
+        .values(rows.map((row) => ({ ...row, workspaceId, appId: application.id })) as never);
+    };
+    await insertRows(perspectives, remapped.perspectives);
+    await insertRows(dashboards, remapped.dashboards);
+    await insertRows(workflows, remapped.workflows);
+
+    logAction({
+      userId: currentUserId(request),
+      workspaceId,
+      kind: "app.imported",
+      detail: { appId: application.id, name: remapped.name, types: remapped.types.length },
+    });
     bus.publish({ scope: "applications", action: "created", workspaceId, id: application.id });
     return reply.code(201).send(application);
   });

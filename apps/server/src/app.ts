@@ -44,6 +44,11 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (error instanceof ZodError) {
       return reply.code(400).send({ error: "validation failed", issues: error.issues });
     }
+    // Client errors (bad JSON body, payload too large, …) keep their status.
+    const status = (error as { statusCode?: unknown }).statusCode;
+    if (typeof status === "number" && status >= 400 && status < 500) {
+      return reply.code(status).send({ error: (error as Error).message });
+    }
     app.log.error(error);
     return reply.code(500).send({ error: "internal error" });
   });

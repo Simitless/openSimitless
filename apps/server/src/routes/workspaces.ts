@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { controlSchema, createWorkspaceSchema, dataSchema } from "@simitless/core";
+import { controlSchema, createWorkspaceSchema } from "@simitless/core";
 import {
   currentUserId,
   requireRole,
@@ -9,8 +9,8 @@ import {
   requireWorkspaceMember,
 } from "../auth/session";
 import { controlDb } from "../db/control";
-import { dataDbForWorkspace } from "../db/routing";
 import { logAction } from "../modules/audit";
+import { purgeWorkspace } from "../modules/purge";
 import { bus } from "../realtime";
 
 const { workspaces, workspaceMembers, workspaceDatabases } = controlSchema;
@@ -102,21 +102,13 @@ export default async function workspaceRoutes(app: FastifyInstance) {
     { preHandler: requireRole("owner") },
     async (request, reply) => {
       const { workspaceId } = request.params as { workspaceId: string };
-      const { db } = await dataDbForWorkspace(workspaceId);
-      await db.delete(dataSchema.entryVotes).where(eq(dataSchema.entryVotes.workspaceId, workspaceId));
-      await db.delete(dataSchema.entriesHistory).where(eq(dataSchema.entriesHistory.workspaceId, workspaceId));
-      await db.delete(dataSchema.webhooksLog).where(eq(dataSchema.webhooksLog.workspaceId, workspaceId));
-      await db.delete(dataSchema.entries).where(eq(dataSchema.entries.workspaceId, workspaceId));
-      await db.delete(dataSchema.perspectives).where(eq(dataSchema.perspectives.workspaceId, workspaceId));
-      await db.delete(dataSchema.dashboards).where(eq(dataSchema.dashboards.workspaceId, workspaceId));
-      await db.delete(dataSchema.workflows).where(eq(dataSchema.workflows.workspaceId, workspaceId));
-      await db.delete(dataSchema.types).where(eq(dataSchema.types.workspaceId, workspaceId));
-      await db.delete(dataSchema.applications).where(eq(dataSchema.applications.workspaceId, workspaceId));
-      const deleted = await controlDb
-        .delete(workspaces)
+      const [existing] = await controlDb
+        .select({ id: workspaces.id })
+        .from(workspaces)
         .where(eq(workspaces.id, workspaceId))
-        .returning({ id: workspaces.id });
-      if (deleted.length === 0) return reply.code(404).send({ error: "workspace not found" });
+        .limit(1);
+      if (!existing) return reply.code(404).send({ error: "workspace not found" });
+      await purgeWorkspace(workspaceId);
       logAction({ userId: currentUserId(request), workspaceId, kind: "workspace.deleted" });
       bus.publish({ scope: "workspaces", action: "deleted", workspaceId });
       return reply.code(204).send();

@@ -366,6 +366,60 @@ export default async function entryRoutes(app: FastifyInstance) {
     },
   );
 
+  /** Re-evaluate computed fields on every entry of a type (legacy forceRecalculateAllDataOfType). */
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/types/:typeId/recalculate",
+    async (request) => {
+      const { workspaceId, appId, typeId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        typeId: string;
+      };
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const fields = await fieldsOfType(db, workspaceId, typeId);
+      const rows = await db
+        .select()
+        .from(entries)
+        .where(
+          and(
+            eq(entries.workspaceId, workspaceId),
+            eq(entries.appId, appId),
+            eq(entries.typeId, typeId),
+          ),
+        )
+        .limit(1000);
+      let updated = 0;
+      for (const row of rows) {
+        const currentData = row.data as Record<string, unknown>;
+        const computeContext = needsComputeContext(fields)
+          ? await resolveComputeContext(db, workspaceId, fields, currentData, row.parentId, {
+              entryId: row.id,
+              typeId,
+              appId,
+            })
+          : undefined;
+        const recomputed = prepareEntryData(fields, currentData, registry, {
+          isCreate: false,
+          computeContext,
+        });
+        if (JSON.stringify(recomputed) === JSON.stringify(currentData)) continue;
+        await db
+          .update(entries)
+          .set({ data: recomputed, updatedAt: new Date() })
+          .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, row.id)));
+        updated++;
+      }
+      if (updated > 0) bus.publish({ scope: "entries", action: "updated", workspaceId, appId, typeId });
+      logAction({
+        userId: currentUserId(request),
+        workspaceId,
+        kind: "type.recalculated",
+        detail: { appId, typeId, scanned: rows.length, updated },
+      });
+      return { scanned: rows.length, updated };
+    },
+  );
+
   app.post("/workspaces/:workspaceId/applications/:appId/entries", async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
     const body = createEntrySchema.parse(request.body);

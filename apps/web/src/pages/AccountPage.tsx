@@ -1,6 +1,8 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   changePassword,
+  deleteUser,
   sendVerificationEmail,
   updateUser,
   useSession,
@@ -10,8 +12,11 @@ import { useT } from "../i18n";
 /** Profile settings: display name, password change, email verification. */
 export default function AccountPage() {
   const session = useSession();
+  const queryClient = useQueryClient();
   const t = useT();
   const user = session.data?.user;
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const [name, setName] = useState<string | null>(null);
   const [nameNotice, setNameNotice] = useState<string | null>(null);
@@ -147,6 +152,44 @@ export default function AccountPage() {
           {passwordError && <p className="text-sm text-red-600">{passwordError}</p>}
           {passwordNotice && <p className="text-sm text-green-700">{passwordNotice}</p>}
         </form>
+      </section>
+
+      <section className="mt-6 rounded-lg border border-red-200 p-4">
+        <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-red-500">
+          Danger zone
+        </h3>
+        <p className="mb-3 text-sm text-gray-500">
+          Deleting your account removes workspaces where you are the only member. If you are the
+          last owner of a shared workspace, transfer ownership first.
+        </p>
+        <form
+          className="flex max-w-sm flex-wrap items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!window.confirm("Really delete your account? This cannot be undone.")) return;
+            setDeleteError(null);
+            void deleteUser({ password: deletePassword }).then((result) => {
+              if (result.error) setDeleteError(result.error.message ?? "deletion failed");
+              else queryClient.clear();
+            });
+          }}
+        >
+          <input
+            className="rounded-lg border px-3 py-1.5 text-sm"
+            type="password"
+            required
+            placeholder={t("account.currentPassword")}
+            value={deletePassword}
+            onChange={(event) => setDeletePassword(event.target.value)}
+          />
+          <button
+            className="rounded-lg border border-red-300 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50"
+            type="submit"
+          >
+            Delete my account
+          </button>
+        </form>
+        {deleteError && <p className="mt-2 text-sm text-red-600">{deleteError}</p>}
       </section>
     </div>
   );

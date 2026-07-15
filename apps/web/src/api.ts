@@ -11,6 +11,7 @@ export interface Application {
   workspaceId: string;
   slug: string;
   name: string;
+  icon?: string | null;
   createdAt: string;
 }
 
@@ -73,6 +74,7 @@ export interface Perspective {
   typeId: string;
   name: string;
   viewKind: string;
+  isDefault?: boolean;
   config: Record<string, unknown> & { filters?: EntryFilter[] };
 }
 
@@ -198,6 +200,29 @@ export const api = {
     request<Application[]>(`/api/workspaces/${workspaceId}/applications`),
   createApplication: (workspaceId: string, input: { name: string; slug: string }) =>
     request<Application>(`/api/workspaces/${workspaceId}/applications`, json(input)),
+  updateApplication: (
+    workspaceId: string,
+    appId: string,
+    input: { name?: string; icon?: string | null },
+  ) =>
+    request<Application>(`/api/workspaces/${workspaceId}/applications/${appId}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
+  deleteApplication: (workspaceId: string, appId: string) =>
+    request<void>(`/api/workspaces/${workspaceId}/applications/${appId}`, { method: "DELETE" }),
+  importApplication: (workspaceId: string, definition: unknown) =>
+    request<Application>(`/api/workspaces/${workspaceId}/applications/import`, json(definition)),
+  setDefaultPerspective: (workspaceId: string, appId: string, perspectiveId: string) =>
+    request<{ id: string; isDefault: boolean }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/perspectives/${perspectiveId}/default`,
+      json({}),
+    ),
+  recalculateType: (workspaceId: string, appId: string, typeId: string) =>
+    request<{ scanned: number; updated: number }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/types/${typeId}/recalculate`,
+      json({}),
+    ),
   appSmtp: (workspaceId: string, appId: string) =>
     request<{ configured: boolean; host?: string; port?: number; user?: string; hasPassword?: boolean }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/smtp`,
