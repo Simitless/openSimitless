@@ -120,4 +120,10 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "theme.dark": "Dark",
   "theme.system": "System",
   "lang.label": "Leid",
+
+  // Anonymous accounts (M31)
+  "auth.tryAnonymous": "Juist gie it a shot — nae accoont needit",
+  "account.claimTitle": "Claim yer accoont",
+  "account.claimBody": "Ye're uisin a guest accoont. Add an email an passwird tae keep yer data an sign in frae onywhere.",
+  "account.claim": "Mak ma accoont",
 };

@@ -117,4 +117,10 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "theme.dark": "Mørkt",
   "theme.system": "System",
   "lang.label": "Språk",
+
+  // Anonymous accounts (M31)
+  "auth.tryAnonymous": "Prøv uten konto",
+  "account.claimTitle": "Gjør kontoen til din",
+  "account.claimBody": "Du bruker en gjestekonto. Legg til e-post og passord for å beholde dataene dine og logge inn hvor som helst.",
+  "account.claim": "Opprett kontoen min",
 };

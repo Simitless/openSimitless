@@ -5,10 +5,69 @@ import {
   changePassword,
   deleteUser,
   sendVerificationEmail,
+  signUp,
   updateUser,
   useSession,
 } from "../auth-client";
 import { useT } from "../i18n";
+
+/** Guest → real account upgrade (M31): signing up links via the anonymous plugin. */
+function ClaimAccountSection() {
+  const t = useT();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  return (
+    <section className="mb-6 rounded-lg border border-blue-200 bg-blue-50/40 p-4">
+      <h3 className="mb-1 text-sm font-semibold uppercase tracking-wide text-gray-500">
+        {t("account.claimTitle")}
+      </h3>
+      <p className="mb-3 text-sm text-gray-600">{t("account.claimBody")}</p>
+      <form
+        className="flex max-w-sm flex-col gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setError(null);
+          setPending(true);
+          void signUp
+            .email({ email, password, name: email.split("@")[0] ?? "" })
+            .then((result) => {
+              setPending(false);
+              if (result.error) setError(result.error.message ?? "claim failed");
+              else window.location.reload();
+            });
+        }}
+      >
+        <input
+          className="rounded-lg border px-3 py-1.5 text-sm"
+          type="email"
+          required
+          placeholder={t("auth.email")}
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+        />
+        <input
+          className="rounded-lg border px-3 py-1.5 text-sm"
+          type="password"
+          required
+          minLength={8}
+          placeholder={t("auth.password")}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+        />
+        <button
+          className="self-start rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white disabled:opacity-50"
+          disabled={pending}
+          type="submit"
+        >
+          {t("account.claim")}
+        </button>
+        {error && <p className="text-sm text-red-600">{error}</p>}
+      </form>
+    </section>
+  );
+}
 
 /** Profile settings: display name, password change, email verification. */
 export default function AccountPage() {
@@ -36,6 +95,7 @@ export default function AccountPage() {
   const [pending, setPending] = useState(false);
 
   if (!user) return <p className="text-gray-400">{t("shell.loading")}</p>;
+  const isAnonymous = (user as { isAnonymous?: boolean | null }).isAnonymous === true;
 
   async function saveName(event: React.FormEvent) {
     event.preventDefault();
@@ -77,6 +137,8 @@ export default function AccountPage() {
   return (
     <div className="mx-auto max-w-2xl">
       <h2 className="mb-6 text-xl font-semibold">{t("account.title")}</h2>
+
+      {isAnonymous && <ClaimAccountSection />}
 
       <section className="mb-6 rounded-lg border p-4">
         <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">

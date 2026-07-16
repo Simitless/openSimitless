@@ -126,6 +126,12 @@ export const en = {
   "theme.dark": "Dark",
   "theme.system": "System",
   "lang.label": "Language",
+
+  // Anonymous accounts (M31)
+  "auth.tryAnonymous": "Just try it — no account needed",
+  "account.claimTitle": "Claim your account",
+  "account.claimBody": "You're using a guest account. Add an email and password to keep your data and sign in from anywhere.",
+  "account.claim": "Create my account",
 } as const;
 
 export type TranslationKey = keyof typeof en;

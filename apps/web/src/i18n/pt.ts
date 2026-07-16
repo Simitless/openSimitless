@@ -117,4 +117,10 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "theme.dark": "Escuro",
   "theme.system": "Sistema",
   "lang.label": "Idioma",
+
+  // Anonymous accounts (M31)
+  "auth.tryAnonymous": "Experimente sem conta",
+  "account.claimTitle": "Reivindique a sua conta",
+  "account.claimBody": "Está a usar uma conta de convidado. Adicione um e-mail e uma palavra-passe para manter os seus dados e iniciar sessão em qualquer lugar.",
+  "account.claim": "Criar a minha conta",
 };
