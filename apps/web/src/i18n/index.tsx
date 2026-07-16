@@ -1,15 +1,73 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { en, type TranslationKey } from "./en";
 import { fr } from "./fr";
+import { de } from "./de";
+import { es } from "./es";
+import { pt } from "./pt";
+import { sco } from "./sco";
+import { gd } from "./gd";
+import { cy } from "./cy";
+import { hu } from "./hu";
+import { sv } from "./sv";
+import { nb } from "./nb";
+import { fi } from "./fi";
 
-export type Language = "en" | "fr";
-const DICTIONARIES: Record<Language, Record<TranslationKey, string>> = { en, fr };
+/**
+ * UI locales. English is the complete base; every other dictionary may be
+ * partial — missing keys fall back to English. English variants (US/UK/AU/
+ * IE/international) share the `en` dictionary: no current string differs in
+ * spelling, and dates/numbers already format through the browser locale.
+ */
+export const LOCALES = {
+  en: "English",
+  fr: "Français",
+  de: "Deutsch",
+  es: "Español",
+  pt: "Português",
+  sco: "Scots",
+  gd: "Gàidhlig",
+  cy: "Cymraeg",
+  hu: "Magyar",
+  sv: "Svenska",
+  nb: "Norsk",
+  fi: "Suomi",
+} as const;
+
+export type Language = keyof typeof LOCALES;
+
+const DICTIONARIES: Record<Language, Partial<Record<TranslationKey, string>>> = {
+  en,
+  fr,
+  de,
+  es,
+  pt,
+  sco,
+  gd,
+  cy,
+  hu,
+  sv,
+  nb,
+  fi,
+};
+
 const STORAGE_KEY = "simitless.lang";
+
+export function isLanguage(value: unknown): value is Language {
+  return typeof value === "string" && value in LOCALES;
+}
 
 function detectLanguage(): Language {
   const stored = localStorage.getItem(STORAGE_KEY);
-  if (stored === "en" || stored === "fr") return stored;
-  return navigator.language.toLowerCase().startsWith("fr") ? "fr" : "en";
+  if (isLanguage(stored)) return stored;
+  for (const candidate of navigator.languages ?? [navigator.language]) {
+    const lower = candidate.toLowerCase();
+    if (isLanguage(lower)) return lower;
+    const base = lower.split("-")[0]!;
+    if (isLanguage(base)) return base;
+    if (base === "no" || base === "nn") return "nb"; // Norwegian variants
+    if (base === "ga") return "gd"; // nearest available Gaelic
+  }
+  return "en";
 }
 
 interface I18n {
@@ -60,3 +118,5 @@ export function useI18n(): I18n {
 export function useT() {
   return useI18n().t;
 }
+
+export { DICTIONARIES };

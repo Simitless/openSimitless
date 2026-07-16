@@ -9,7 +9,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import AuthForm from "./AuthForm";
 import { signOut, useSession } from "./auth-client";
-import { useI18n } from "./i18n";
+import { isLanguage, LOCALES, useI18n } from "./i18n";
 import { useTheme } from "./theme";
 import NotificationBell from "./components/NotificationBell";
 import AccountPage from "./pages/AccountPage";
@@ -70,14 +70,20 @@ function ThemeAndLanguage() {
       >
         {preference === "dark" ? "🌙" : preference === "light" ? "☀️" : "🌗"}
       </button>
-      <button
-        className="rounded border px-1.5 py-0.5 text-xs uppercase text-gray-500 hover:bg-gray-50"
-        type="button"
+      <select
+        className="rounded border bg-transparent px-1 py-0.5 text-xs text-gray-500"
         title={t("lang.label")}
-        onClick={() => setLanguage(language === "en" ? "fr" : "en")}
+        value={language}
+        onChange={(event) => {
+          if (isLanguage(event.target.value)) setLanguage(event.target.value);
+        }}
       >
-        {language}
-      </button>
+        {Object.entries(LOCALES).map(([code, label]) => (
+          <option key={code} value={code}>
+            {label}
+          </option>
+        ))}
+      </select>
     </span>
   );
 }
