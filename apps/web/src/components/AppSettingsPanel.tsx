@@ -3,6 +3,109 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, type Application } from "../api";
 
+/** M41: lock the configuration, show the attestation, export the bundle. */
+function CertificationSection({
+  workspaceId,
+  application,
+}: {
+  workspaceId: string;
+  application: Application;
+}) {
+  const queryClient = useQueryClient();
+  const certification = useQuery({
+    queryKey: ["certification", workspaceId, application.id],
+    queryFn: () => api.appCertification(workspaceId, application.id),
+  });
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: ["certification", workspaceId, application.id] });
+  const lock = useMutation({
+    mutationFn: (level: "schema" | "full") => api.lockApp(workspaceId, application.id, level),
+    onSuccess: () => void invalidate(),
+  });
+  const unlock = useMutation({
+    mutationFn: () => api.unlockApp(workspaceId, application.id),
+    onSuccess: () => void invalidate(),
+  });
+  const state = certification.data;
+
+  return (
+    <div className="rounded-lg border p-3">
+      <p className="mb-2 font-medium text-gray-600">Locking &amp; certification</p>
+      {state?.locked && state.lock ? (
+        <div className="flex flex-col gap-2">
+          <p>
+            <span className="mr-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+              {state.lock.level === "full" ? "fully locked" : "schema locked"}
+            </span>
+            since {new Date(state.lock.lockedAt).toLocaleString()}
+            {state.intact === true && (
+              <span className="ml-2 text-green-700 dark:text-green-400">
+                ✓ configuration intact
+              </span>
+            )}
+            {state.intact === false && (
+              <span className="ml-2 text-red-600">✗ configuration drifted from the attestation!</span>
+            )}
+          </p>
+          <p className="break-all font-mono text-xs text-gray-400" title="configuration fingerprint">
+            {state.lock.digest}
+          </p>
+          <span className="flex flex-wrap gap-2">
+            <a
+              className="rounded-lg border px-3 py-1.5 text-blue-600 hover:bg-blue-50"
+              href={`/api/workspaces/${workspaceId}/applications/${application.id}/audit-bundle`}
+              download
+            >
+              Download audit bundle ↓
+            </a>
+            <button
+              className="rounded-lg border px-3 py-1.5 disabled:opacity-50"
+              disabled={unlock.isPending}
+              type="button"
+              onClick={() => {
+                if (window.confirm("Unlock this app? The unlock is recorded in the audit log."))
+                  unlock.mutate();
+              }}
+            >
+              Unlock (owner)
+            </button>
+          </span>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <p className="text-gray-500">
+            Locking freezes the app's configuration and records a SHA-256 fingerprint of it (the
+            attestation) — the basis for audits and certification. <b>Schema lock</b> freezes the
+            structure; <b>full lock</b> also freezes views, workflows and settings and forbids
+            deleting records (append-only). Records stay editable and every change is
+            hash-chained in the history.
+          </p>
+          <span className="flex flex-wrap gap-2">
+            <button
+              className="rounded-lg border px-3 py-1.5 disabled:opacity-50"
+              disabled={lock.isPending}
+              type="button"
+              onClick={() => lock.mutate("schema")}
+            >
+              🔒 Lock schema (owner)
+            </button>
+            <button
+              className="rounded-lg border px-3 py-1.5 disabled:opacity-50"
+              disabled={lock.isPending}
+              type="button"
+              onClick={() => lock.mutate("full")}
+            >
+              🔒 Full lock (owner)
+            </button>
+          </span>
+        </div>
+      )}
+      {lock.isError && <p className="mt-2 text-red-600">{lock.error.message}</p>}
+      {unlock.isError && <p className="mt-2 text-red-600">{unlock.error.message}</p>}
+    </div>
+  );
+}
+
 /** Public/open access controls (M26, legacy open apps + passphrase). */
 function PublicAccessSection({
   workspaceId,
@@ -264,6 +367,7 @@ export default function AppSettingsPanel({
           <PublicAccessSection workspaceId={workspaceId} application={application} />
           <RestrictedAccessSection workspaceId={workspaceId} application={application} />
           <CustomCssSection workspaceId={workspaceId} application={application} />
+          <CertificationSection workspaceId={workspaceId} application={application} />
 
           <div className="rounded-lg border border-red-200 p-3">
             <p className="mb-2 text-gray-500">

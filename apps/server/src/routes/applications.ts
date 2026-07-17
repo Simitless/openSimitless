@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { controlSchema, createApplicationSchema, dataSchema } from "@simitless/core";
 import { invalidateAppAccessCache } from "../auth/appAccess";
@@ -17,6 +17,8 @@ import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction } from "../modules/audit";
 import { asAppSmtp, sendViaAppSmtp, verifyAppSmtp } from "../modules/appSmtp";
+import { appLockOf, appLockSchema, asAppLock, lockBlocks } from "../modules/appLock";
+import { canonicalDigest } from "../modules/certify";
 import { purgeApp } from "../modules/purge";
 import { remapIdsInJson } from "../modules/remapIds";
 import { bus } from "../realtime";
@@ -135,6 +137,8 @@ export default async function applicationRoutes(app: FastifyInstance) {
       if (typeof body.customCss === "string")
         body.customCss = body.customCss.replaceAll("<", "") || null;
       const { db } = await dataDbForWorkspace(workspaceId);
+      if (lockBlocks(await appLockOf(db, workspaceId, appId), "config"))
+        return reply.code(423).send({ error: "this app is locked — unlock it first" });
       const [updated] = await db
         .update(applications)
         .set({ ...body, updatedAt: new Date() })
@@ -163,6 +167,8 @@ export default async function applicationRoutes(app: FastifyInstance) {
         .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
         .limit(1);
       if (!existing) return reply.code(404).send({ error: "application not found" });
+      if (lockBlocks(await appLockOf(db, workspaceId, appId), "schema"))
+        return reply.code(423).send({ error: "this app is locked — unlock it before deleting" });
       await purgeApp(db, workspaceId, appId);
       logAction({ userId: currentUserId(request), workspaceId, kind: "app.deleted", detail: { appId } });
       bus.publish({ scope: "applications", action: "deleted", workspaceId, id: appId });
@@ -170,43 +176,185 @@ export default async function applicationRoutes(app: FastifyInstance) {
     },
   );
 
+  /** The portable definition + its application row (export, digests, bundles). */
+  type AppDb = Awaited<ReturnType<typeof dataDbForWorkspace>>["db"];
+  const buildDefinition = async (db: AppDb, workspaceId: string, appId: string) => {
+    const [application] = await db
+      .select()
+      .from(applications)
+      .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
+      .limit(1);
+    if (!application) return null;
+    const where = (table: { workspaceId: unknown; appId: unknown }) =>
+      and(eq(table.workspaceId as never, workspaceId), eq(table.appId as never, appId));
+    const [typeRows, perspectiveRows, dashboardRows, workflowRows] = await Promise.all([
+      db.select().from(types).where(where(types)),
+      db.select().from(perspectives).where(where(perspectives)),
+      db.select().from(dashboards).where(where(dashboards)),
+      db.select().from(workflows).where(where(workflows)),
+    ]);
+    const strip = <T extends { workspaceId?: unknown; appId?: unknown; createdAt?: unknown; updatedAt?: unknown }>(
+      row: T,
+    ) => {
+      const { workspaceId: _ws, appId: _app, createdAt: _c, updatedAt: _u, ...rest } = row;
+      return rest;
+    };
+    const definition = {
+      version: 1 as const,
+      name: application.name,
+      icon: (application.icon as string | null) ?? null,
+      types: typeRows.map(strip),
+      perspectives: perspectiveRows.map(strip),
+      dashboards: dashboardRows.map(strip),
+      workflows: workflowRows.map(strip),
+    };
+    return { application, definition };
+  };
+
   /** Portable JSON definition: schema tree + perspectives/dashboards/workflows (no entries). */
   app.get(
     "/workspaces/:workspaceId/applications/:appId/definition",
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const { db } = await dataDbForWorkspace(workspaceId);
-      const [application] = await db
-        .select()
-        .from(applications)
-        .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
+      const built = await buildDefinition(db, workspaceId, appId);
+      if (!built) return reply.code(404).send({ error: "application not found" });
+      reply.header(
+        "Content-Disposition",
+        `attachment; filename="${built.application.slug}.simitless.json"`,
+      );
+      return built.definition;
+    },
+  );
+
+  // ---- M41: locking, certification & audit bundles ------------------------
+
+  /** Freeze the configuration (owner). The attestation is the certificate. */
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/lock",
+    { preHandler: requireRole("owner") },
+    async (request, reply) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const { level } = z.object({ level: z.enum(["schema", "full"]) }).parse(request.body);
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const built = await buildDefinition(db, workspaceId, appId);
+      if (!built) return reply.code(404).send({ error: "application not found" });
+      const lock = appLockSchema.parse({
+        level,
+        digest: canonicalDigest(built.definition),
+        lockedBy: currentUserId(request),
+        lockedAt: new Date().toISOString(),
+        platformVersion: process.env.npm_package_version ?? "dev",
+        sha: process.env.GIT_SHA ?? null,
+      });
+      await db
+        .update(applications)
+        .set({ lockState: lock, updatedAt: new Date() })
+        .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)));
+      logAction({
+        userId: currentUserId(request),
+        workspaceId,
+        kind: "app.locked",
+        detail: { appId, level, digest: lock.digest },
+      });
+      bus.publish({ scope: "applications", action: "updated", workspaceId, id: appId });
+      return reply.code(201).send(lock);
+    },
+  );
+
+  /** Unlock (owner) — itself an audited event; the old attestation is logged. */
+  app.delete(
+    "/workspaces/:workspaceId/applications/:appId/lock",
+    { preHandler: requireRole("owner") },
+    async (request, reply) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const lock = await appLockOf(db, workspaceId, appId);
+      if (!lock) return reply.code(404).send({ error: "the app is not locked" });
+      await db
+        .update(applications)
+        .set({ lockState: null, updatedAt: new Date() })
+        .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)));
+      logAction({
+        userId: currentUserId(request),
+        workspaceId,
+        kind: "app.unlocked",
+        detail: { appId, previous: lock },
+      });
+      bus.publish({ scope: "applications", action: "updated", workspaceId, id: appId });
+      return reply.code(204).send();
+    },
+  );
+
+  /** Live certification status: attestation vs freshly recomputed digest. */
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/certification",
+    async (request, reply) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const built = await buildDefinition(db, workspaceId, appId);
+      if (!built) return reply.code(404).send({ error: "application not found" });
+      const lock = asAppLock(built.application.lockState);
+      const currentDigest = canonicalDigest(built.definition);
+      return {
+        locked: lock !== null,
+        lock,
+        currentDigest,
+        intact: lock ? lock.digest === currentDigest : null,
+      };
+    },
+  );
+
+  /** Everything an auditor needs, in one attachment (admin+). */
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/audit-bundle",
+    { preHandler: requireRole("admin") },
+    async (request, reply) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const built = await buildDefinition(db, workspaceId, appId);
+      if (!built) return reply.code(404).send({ error: "application not found" });
+      const lock = asAppLock(built.application.lockState);
+      const currentDigest = canonicalDigest(built.definition);
+      // History chains per workspace: the head + count are the evidence.
+      const { entriesHistory } = dataSchema;
+      const [head] = await db
+        .select({ chainHash: entriesHistory.chainHash, changedAt: entriesHistory.changedAt })
+        .from(entriesHistory)
+        .where(eq(entriesHistory.workspaceId, workspaceId))
+        .orderBy(desc(entriesHistory.changedAt))
         .limit(1);
-      if (!application) return reply.code(404).send({ error: "application not found" });
-      const where = (table: { workspaceId: unknown; appId: unknown }) =>
-        and(eq(table.workspaceId as never, workspaceId), eq(table.appId as never, appId));
-      const [typeRows, perspectiveRows, dashboardRows, workflowRows] = await Promise.all([
-        db.select().from(types).where(where(types)),
-        db.select().from(perspectives).where(where(perspectives)),
-        db.select().from(dashboards).where(where(dashboards)),
-        db.select().from(workflows).where(where(workflows)),
-      ]);
-      const strip = <T extends { workspaceId?: unknown; appId?: unknown; createdAt?: unknown; updatedAt?: unknown }>(
-        row: T,
-      ) => {
-        const { workspaceId: _ws, appId: _app, createdAt: _c, updatedAt: _u, ...rest } = row;
-        return rest;
+      const [countRow] = (await db
+        .select({ count: sql`count(*)::int` })
+        .from(entriesHistory)
+        .where(eq(entriesHistory.workspaceId, workspaceId))) as { count: number }[];
+      const count = countRow?.count ?? 0;
+      reply.header(
+        "Content-Disposition",
+        `attachment; filename="${built.application.slug}.audit-bundle.json"`,
+      );
+      return {
+        generatedAt: new Date().toISOString(),
+        platform: {
+          version: process.env.npm_package_version ?? "dev",
+          sha: process.env.GIT_SHA ?? null,
+        },
+        application: {
+          id: built.application.id,
+          name: built.application.name,
+          slug: built.application.slug,
+        },
+        attestation: lock,
+        currentDigest,
+        intact: lock ? lock.digest === currentDigest : null,
+        historyChain: {
+          scope: "workspace",
+          head: head?.chainHash ?? null,
+          headAt: head?.changedAt ?? null,
+          rows: count,
+        },
+        definition: built.definition,
       };
-      const definition = {
-        version: 1 as const,
-        name: application.name,
-        icon: (application.icon as string | null) ?? null,
-        types: typeRows.map(strip),
-        perspectives: perspectiveRows.map(strip),
-        dashboards: dashboardRows.map(strip),
-        workflows: workflowRows.map(strip),
-      };
-      reply.header("Content-Disposition", `attachment; filename="${application.slug}.simitless.json"`);
-      return definition;
     },
   );
 
@@ -317,6 +465,8 @@ export default async function applicationRoutes(app: FastifyInstance) {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = smtpSchema.parse(request.body);
       const { db } = await dataDbForWorkspace(workspaceId);
+      if (lockBlocks(await appLockOf(db, workspaceId, appId), "config"))
+        return reply.code(423).send({ error: "this app is locked — unlock it first" });
       const [existing] = await db
         .select({ smtp: applications.smtp })
         .from(applications)

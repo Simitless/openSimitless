@@ -18,6 +18,7 @@ import { prepareEntryData } from "../modules/entries/prepare";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
+import { appLockGuard } from "../modules/appLock";
 
 const { applications, entries, entryVotes, types } = dataSchema;
 
@@ -55,6 +56,7 @@ export default async function collabRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
   app.addHook("preHandler", requireAppAccess);
+  app.addHook("preHandler", appLockGuard("data-delete", { only: ["/bulk-delete"] }));
 
   /** Online members (connected sockets). */
   app.get("/workspaces/:workspaceId/presence", async (request) => {

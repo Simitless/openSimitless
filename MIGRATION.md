@@ -57,7 +57,7 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 38 | **Agents as users**: scoped API tokens (control migration 0011 — per-workspace and/or read-only, enforced across the whole surface incl. workspace listing/creation; scope picker + badges on the account page) closing risk workstream R1; workflow **AI action** (prompt template over the triggering record → answer written to a chosen field via the workspace provider, injection-framed) | ✅ | #43 |
 | 39 | External data connectors: REST/CSV/RSS/iCal/SQL pull + scheduled sync + mapping UI (docs/ROADMAP.md) | ⬜ | |
 | 40 | **Charting engine → Apache ECharts** (single engine, config unchanged): thin `EChart` wrapper (modular imports, container-resize, dark-theme sync via the class toggle), dashboards route lazy-split (main bundle 1.79→1.21 MB), graph types grown 3→10 (bar, hbar, line, area, pie, donut, rose, funnel, treemap, gauge) — all from the same 1-D grouped stats; recharts removed | ✅ | #42 |
-| 41 | App locking, auditability & certification path: config digests, attestation, hash-chained history (docs/ROADMAP.md) | ⬜ | |
+| 41 | **App locking, auditability & certification** (data migration 0012): owner-only `schema`/`full` locks with SHA-256 configuration fingerprint + attestation (platform version, locker, timestamp); 423 guards across every config surface per level, full-lock = append-only records; hash-chained `entries_history` (per-workspace, tamper-evident); live intact check; one-file **audit bundle** export; settings UI | ✅ | #44 |
 
 **Feature-complete v1.0 = M0–M23 done; full legacy parity = through M31 (all ✅ except M21/M32, which need the legacy model dump)**
 (see also [docs/FEATURES.md](docs/FEATURES.md), the current-feature inventory

@@ -1,11 +1,19 @@
+import { desc, eq } from "drizzle-orm";
 import { controlSchema, dataSchema } from "@simitless/core";
 import { controlDb } from "../db/control";
 import type { DataDb } from "../db/routing";
+import { chainHashOf } from "./certify";
 
 const { entriesHistory } = dataSchema;
 const { userActions } = controlSchema;
 
-/** Record an entry-data snapshot (legacy *_history). Never throws. */
+/**
+ * Record an entry-data snapshot (legacy *_history). Never throws.
+ * M41: every row is hash-chained per workspace (chain_hash =
+ * sha256(previous || row)) so an auditor can prove the history was not
+ * rewritten. Chained best-effort: concurrent writes may fork a link,
+ * which shows up as two rows sharing a parent — still tamper-evident.
+ */
 export function recordEntryHistory(
   db: DataDb,
   input: {
@@ -17,10 +25,17 @@ export function recordEntryHistory(
     changedBy: string | null;
   },
 ): void {
-  void db
-    .insert(entriesHistory)
-    .values(input)
-    .catch((error) => console.error("[audit] entry history failed:", error));
+  void (async () => {
+    const [previous] = await db
+      .select({ chainHash: entriesHistory.chainHash })
+      .from(entriesHistory)
+      .where(eq(entriesHistory.workspaceId, input.workspaceId))
+      .orderBy(desc(entriesHistory.changedAt))
+      .limit(1);
+    await db
+      .insert(entriesHistory)
+      .values({ ...input, chainHash: chainHashOf(previous?.chainHash ?? null, input) });
+  })().catch((error) => console.error("[audit] entry history failed:", error));
 }
 
 /** Record a user action in the control-plane activity log. Never throws. */

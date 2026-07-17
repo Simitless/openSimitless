@@ -22,6 +22,7 @@ import { inArray } from "drizzle-orm";
 const filterListSchema = z.array(filterSchema);
 import { registry } from "../plugins";
 import { bus } from "../realtime";
+import { appLockGuard } from "../modules/appLock";
 
 const { entries, types } = dataSchema;
 
@@ -71,6 +72,7 @@ export default async function entryRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
   app.addHook("preHandler", requireAppAccess);
+  app.addHook("preHandler", appLockGuard("data-delete", { methods: ["DELETE"] }));
 
   app.get("/workspaces/:workspaceId/applications/:appId/entries", async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };

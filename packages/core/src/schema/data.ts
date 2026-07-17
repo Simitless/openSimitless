@@ -35,6 +35,8 @@ export const applications = pgTable("applications", {
   restrictedTo: jsonb("restricted_to"),
   /** Per-app stylesheet injected into the app + public pages (M27). */
   customCss: text("custom_css"),
+  /** M41 lock attestation: {level, digest, lockedBy, lockedAt, platformVersion, sha}. */
+  lockState: jsonb("lock_state"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -113,6 +115,8 @@ export const entriesHistory = pgTable("entries_history", {
   action: text("action").notNull(),
   data: jsonb("data").notNull(),
   changedBy: uuid("changed_by"),
+  /** M41 tamper-evidence: sha256(prev chain_hash || row), chained per workspace. */
+  chainHash: text("chain_hash"),
   changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
