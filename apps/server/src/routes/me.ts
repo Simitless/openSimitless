@@ -1,12 +1,15 @@
+import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { controlSchema } from "@simitless/core";
-import { currentUserId, requireUser } from "../auth/session";
+import { currentUserId, hashApiToken, requireUser } from "../auth/session";
 import { controlDb } from "../db/control";
 import { unsubscribeSignature } from "../modules/emailTemplates";
 
-const { users } = controlSchema;
+const { apiTokens, users } = controlSchema;
+
+const createTokenSchema = z.object({ name: z.string().min(1).max(100) });
 
 const prefsSchema = z.object({
   locale: z
@@ -55,6 +58,44 @@ export default async function meRoutes(app: FastifyInstance) {
         })
         .where(eq(users.id, userId));
       return { ok: true };
+    });
+
+    // ---- personal API tokens (M33) ----------------------------------------
+    scoped.get("/me/tokens", async (request) => {
+      return controlDb
+        .select({
+          id: apiTokens.id,
+          name: apiTokens.name,
+          createdAt: apiTokens.createdAt,
+          lastUsedAt: apiTokens.lastUsedAt,
+        })
+        .from(apiTokens)
+        .where(eq(apiTokens.userId, currentUserId(request)))
+        .orderBy(desc(apiTokens.createdAt));
+    });
+
+    /** The clear-text token appears exactly once, in this response. */
+    scoped.post("/me/tokens", async (request, reply) => {
+      const { name } = createTokenSchema.parse(request.body);
+      // Sessions only: a token must not be able to mint more tokens.
+      if (request.viaApiToken)
+        return reply.code(403).send({ error: "tokens cannot create tokens — use the web app" });
+      const token = `sim_${randomBytes(24).toString("hex")}`;
+      const [created] = await controlDb
+        .insert(apiTokens)
+        .values({ userId: currentUserId(request), name, tokenHash: hashApiToken(token) })
+        .returning({ id: apiTokens.id, name: apiTokens.name, createdAt: apiTokens.createdAt });
+      return reply.code(201).send({ ...created, token });
+    });
+
+    scoped.delete("/me/tokens/:tokenId", async (request, reply) => {
+      const { tokenId } = request.params as { tokenId: string };
+      const deleted = await controlDb
+        .delete(apiTokens)
+        .where(and(eq(apiTokens.id, tokenId), eq(apiTokens.userId, currentUserId(request))))
+        .returning({ id: apiTokens.id });
+      if (deleted.length === 0) return reply.code(404).send({ error: "token not found" });
+      return reply.code(204).send();
     });
 
     /** Address → coordinates via OSM Nominatim (legacy tools/maps geocoder). */

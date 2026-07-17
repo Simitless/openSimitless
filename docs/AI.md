@@ -1,0 +1,130 @@
+# AI integration — state and evolution
+
+Written 2026-07 as the platform reached legacy parity. Covers what shipped
+(the machine-access base), why app generation beats code generation on this
+platform, and a phased roadmap including the long-standing goal of a
+*learning* app-builder (non-LLM models trained on structured app data).
+
+## 1. What exists today (M33 + M34)
+
+**Personal API tokens** — every user can mint `sim_…` tokens (account page;
+hash-stored, revocable, last-used tracking). A token authenticates the
+**entire existing REST surface**: workspaces, apps, schema types, entries,
+perspectives, dashboards, workflows, document templates, imports/exports.
+Everything an agent does runs through the same validation, permissions,
+quotas and audit history as a human — an agent literally cannot corrupt an
+app in ways the UI couldn't.
+
+**MCP server** (`@simitless/mcp-server`, MIT) — a stdio Model Context
+Protocol server any MCP client (Claude Desktop, Claude Code, IDEs, other
+agents) can mount:
+
+```json
+{ "mcpServers": { "simitless": {
+    "command": "npx", "args": ["-y", "@simitless/mcp-server"],
+    "env": { "SIMITLESS_URL": "https://your-instance",
+             "SIMITLESS_TOKEN": "sim_…" } } } }
+```
+
+13 tools: `list_workspaces`, `list_apps`, `get_app_schema`,
+`list_field_kinds`, `create_workspace`, `create_app`,
+**`import_app_definition`** (a whole app in one call),
+`export_app_definition`, `create_type`, `list_entries`, `create_entry`,
+`update_entry`, `delete_entry`.
+
+Verified end-to-end: an MCP session created a two-table app with a relation
+and a `calculation` formula from one JSON definition, then inserted a record
+whose computed field evaluated server-side.
+
+## 2. Why generating apps beats generating code here
+
+The verified example is the argument. The "Garden Log" app — two tables, a
+relation, a computed field, validation, history, permissions, realtime UI,
+i18n, exports, API — was **~40 lines of JSON** (≈1–2K tokens of LLM output).
+The equivalent generated codebase is 10⁴–10⁵ tokens, plus a build pipeline,
+plus nobody maintains it afterwards.
+
+| | Generated code | Generated Simitless definition |
+| --- | --- | --- |
+| Output size | 10⁴–10⁵ tokens | ~10³ tokens |
+| Correctness | must compile, run, be secured | schema-validated on import; invalid parts rejected field-by-field |
+| Security | agent's responsibility | platform's: auth, ACL, quotas, sanitization already audited |
+| Maintenance | rots immediately | platform upgrades carry every generated app forward |
+| Iteration | regenerate/diff code | `export_app_definition` → edit → re-import, or targeted `create_type` calls |
+| Determinism | low | high — small vocabulary (52 field kinds, 21 views) constrains the search space |
+
+The last row is the key insight for the learning-system ambition: **a
+Simitless app is a small, discrete, strongly-typed graph**, not free text.
+That is exactly the kind of object classical ML can learn.
+
+## 3. Roadmap
+
+### Phase 0 — machine access (✅ M33/M34)
+Tokens + MCP + the REST surface. Ships now; unlocks every third-party agent.
+
+### Phase 1 — integrated assistant (M35)
+An in-product chat panel ("Build with AI") that drives the same internal
+tool surface as the MCP server:
+- **App generation from a prompt** — assistant proposes a definition, the
+  user sees a *preview of the schema* (tables/fields/views) and approves
+  before import. Dry-run first, apply second; every write audit-logged as
+  the acting user.
+- **Ask your data** — natural language → filters/aggregations over
+  `list_entries` and the stats endpoints, answered with citations to
+  records.
+- **Provider strategy**: BYO key (Anthropic/OpenAI) per workspace, or a
+  local OpenAI-compatible endpoint (Ollama/vLLM) for self-hosters — no data
+  leaves the instance unless the operator configures it. Keys stored like
+  app-SMTP credentials (never echoed). Hosted-pro can resell metered
+  credits (🔒 billing side stays private).
+
+### Phase 2 — AI woven into the builder (M36)
+Small, targeted uses where a single completion adds outsized value:
+- NL → **formula** ("price with 20% VAT" → `round({{price}} * 1.2, 2)`)
+  and NL → **workflow** suggestions, validated by the existing parsers.
+- **CSV import mapping**: propose column→field mapping + new-field kinds
+  from the header + sample rows (the deserialize pipeline already exists).
+- Schema autocomplete: "add the fields an `Invoices` table usually has".
+- Cleanup suggestions: duplicates, inconsistent selects, empty-heavy fields.
+
+### Phase 3 — the learning system (M37, the original vision)
+The old blocker was data. Two things changed:
+1. **The representation**: definitions are graphs over a 52-kind vocabulary
+   — orders of magnitude more learnable than source code.
+2. **LLMs as data factories**: an LLM can synthesize and label thousands of
+   plausible app definitions per domain, bootstrapping the corpus the
+   Bayesian/NN approach never had. Real usage (opt-in, anonymized schema
+   telemetry: kind co-occurrence, naming, relation patterns — never user
+   data) then corrects the synthetic prior.
+
+Concrete, buildable models — all cheap, offline, self-host friendly:
+- **Field-suggestion model**: P(next field kind + name | table name, fields
+  so far) — a Bayesian network or simple transformer over kind sequences.
+  Powers "suggest fields" with zero latency and zero API cost.
+- **Template retrieval**: embed definitions; "describe your business" →
+  nearest real templates (works today with the M21 catalog as seed corpus).
+- **Schema critic**: learned patterns flag anti-patterns (unrelated tables,
+  select fields that should be relations).
+- Architecture: **LLM as teacher, small model as student** — the LLM
+  handles open-ended generation (Phase 1), the trained model handles the
+  high-frequency, low-latency suggestions inside the builder. Over time the
+  student absorbs more of the traffic; cost per generated app trends
+  towards zero.
+
+### Phase 4 — agents as users (M38)
+Workflows gain an "AI step" (classify/extract/summarize a record through
+the configured provider); agent service-accounts with scoped tokens
+(read-only, per-workspace) once scoping lands; webhooks already let external
+agents react to data changes.
+
+## 4. Honest risks
+- **Token scoping**: v1 tokens carry the user's full access. Fine for a
+  personal instance; scoped tokens (workspace/read-only) should precede any
+  hosted "connect your agent" marketing (small M35 sub-task).
+- **Prompt-injection via data**: an assistant that reads records must treat
+  record content as data, never instructions; the tool surface (no raw SQL,
+  no arbitrary HTTP) keeps the blast radius bounded.
+- **Cost control**: BYO key externalizes it; hosted credits need metering
+  before launch (🔒).
+- **Synthetic-data bias** (Phase 3): LLM-generated corpora skew towards
+  textbook apps; real anonymized telemetry must stay in the loop.

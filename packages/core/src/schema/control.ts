@@ -143,6 +143,18 @@ export const userActions = pgTable("user_actions", {
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Personal API tokens (M33): machine access for agents/MCP/integrations. */
+export const apiTokens = pgTable("api_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+});
+
 /** Daily platform stats snapshots (legacy platformstats). */
 export const platformStats = pgTable("platform_stats", {
   day: text("day").primaryKey(), // date, kept as text for portability

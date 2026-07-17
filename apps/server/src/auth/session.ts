@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { fromNodeHeaders } from "better-auth/node";
@@ -10,11 +11,52 @@ declare module "fastify" {
   interface FastifyRequest {
     userId?: string;
     memberRole?: string;
+    /** True when authenticated with an API token instead of a session. */
+    viaApiToken?: boolean;
   }
 }
 
-/** preHandler: resolve the Better Auth session; 401 when absent. */
+export function hashApiToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+/** last_used_at write throttle: once per token per minute is plenty. */
+const lastUsedWritten = new Map<string, number>();
+
+async function resolveApiToken(header: string | undefined): Promise<string | null> {
+  if (!header?.startsWith("Bearer sim_")) return null;
+  const token = header.slice("Bearer ".length);
+  const { apiTokens } = controlSchema;
+  const [row] = await controlDb
+    .select({ id: apiTokens.id, userId: apiTokens.userId })
+    .from(apiTokens)
+    .where(eq(apiTokens.tokenHash, hashApiToken(token)))
+    .limit(1);
+  if (!row) return null;
+  const last = lastUsedWritten.get(row.id) ?? 0;
+  if (Date.now() - last > 60_000) {
+    lastUsedWritten.set(row.id, Date.now());
+    void controlDb
+      .update(apiTokens)
+      .set({ lastUsedAt: new Date() })
+      .where(eq(apiTokens.id, row.id))
+      .catch(() => {});
+  }
+  return row.userId;
+}
+
+/**
+ * preHandler: authenticate the request — a personal API token
+ * (`Authorization: Bearer sim_…`, M33) or the Better Auth session cookie.
+ * 401 when neither resolves.
+ */
 export async function requireUser(request: FastifyRequest, reply: FastifyReply) {
+  const tokenUserId = await resolveApiToken(request.headers.authorization);
+  if (tokenUserId) {
+    request.userId = tokenUserId;
+    request.viaApiToken = true;
+    return;
+  }
   const session = await auth.api.getSession({
     headers: fromNodeHeaders(request.headers),
   });
