@@ -52,6 +52,12 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 33 | **Personal API tokens**: control migration 0010 (, hash-stored) —  authenticates the whole REST surface (same permissions/validation/audit as sessions, last-used tracking, sessions-only minting, account-page management) | ✅ | #38 |
 | 34 | **MCP server** (, MIT): stdio Model Context Protocol server with 13 tools over workspaces/apps/schemas/records incl.  (whole app in one call) — verified with a full agent session building a relational app with a working formula | ✅ | #38 |
 | 35 | **Integrated AI assistant** (see docs/AI.md): in-app “Build with AI” panel over the same tool surface, BYO-key or local-model providers, dry-run→approve app generation, ask-your-data; scoped tokens | ⬜ | |
+| 36 | AI in the builder: NL→formula, NL→workflow, CSV mapping suggestions, schema autocomplete (docs/ROADMAP.md) | ⬜ | |
+| 37 | Learning system: NN/Bayesian field-suggestion + template retrieval + schema critic trained on definitions (docs/ROADMAP.md) | ⬜ | |
+| 38 | Agents as users: AI workflow step, scoped tokens (R1), service accounts (docs/ROADMAP.md) | ⬜ | |
+| 39 | External data connectors: REST/CSV/RSS/iCal/SQL pull + scheduled sync + mapping UI (docs/ROADMAP.md) | ⬜ | |
+| 40 | Charting engine upgrade to Apache ECharts, new graph types (docs/ROADMAP.md) | ⬜ | |
+| 41 | App locking, auditability & certification path: config digests, attestation, hash-chained history (docs/ROADMAP.md) | ⬜ | |
 
 **Feature-complete v1.0 = M0–M23 done; full legacy parity = through M31 (all ✅ except M21/M32, which need the legacy model dump)**
 (see also [docs/FEATURES.md](docs/FEATURES.md), the current-feature inventory

@@ -117,6 +117,11 @@ the configured provider); agent service-accounts with scoped tokens
 (read-only, per-workspace) once scoping lands; webhooks already let external
 agents react to data changes.
 
+> Roadmap phases below are tracked as milestones in
+> [ROADMAP.md](ROADMAP.md) (the living future-features document); the risks
+> in §4 are tracked there as workstreams R1–R4. Both files are updated as
+> items ship or risks are addressed.
+
 ## 4. Honest risks
 - **Token scoping**: v1 tokens carry the user's full access. Fine for a
   personal instance; scoped tokens (workspace/read-only) should precede any

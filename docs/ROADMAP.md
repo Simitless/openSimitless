@@ -1,0 +1,208 @@
+# Roadmap — future features
+
+**Living document.** This file collects future features and design gems as
+they emerge from working conversations, so nothing is lost between sessions.
+Rules of maintenance:
+
+- [MIGRATION.md](../MIGRATION.md) stays the source of truth for *legacy
+  parity*; this file is the source of truth for *what comes next*.
+- Every idea lands here first (even one-liners, in the backlog section);
+  promoted ideas get a milestone number and a design section.
+- When a milestone ships, flip its status here **and** update the relevant
+  deep-dive doc (e.g. [AI.md](AI.md)); when a risk workstream is addressed,
+  update both this file and the "Honest risks" section of AI.md.
+
+## At a glance
+
+| # | Feature | Status | Notes |
+|---|---|---|---|
+| M21 | Template catalog (~100 legacy models) + gallery | ⬜ blocked | needs the legacy mongodump |
+| M32 | Platform landing page w/ template demos | ⬜ | follows M21 |
+| M35 | Integrated AI assistant (build-with-AI, ask-your-data) | 🚧 | [AI.md](AI.md) Phase 1 |
+| M36 | AI in the builder (NL→formula, import mapping, schema autocomplete) | ⬜ | [AI.md](AI.md) Phase 2 |
+| M37 | **The learning system** (NN/Bayesian app builder) | ⬜ | section below — the long-term gem |
+| M38 | Agents as users (AI workflow step, service accounts) | ⬜ | [AI.md](AI.md) Phase 4 |
+| M39 | External data connectors (pull/sync for aggregation & analysis) | ⬜ | section below |
+| M40 | Charting engine upgrade (Apache ECharts) | ⬜ | section below |
+| M41 | App locking, auditability & certification path | ⬜ | section below |
+| R1–R4 | AI risk workstreams (scoped tokens, injection, metering, bias) | ⬜ | section below |
+| — | Component-audit backlog | ideas | section below; promote items as needed |
+
+---
+
+## M37 — The learning app-builder (NN / Bayesian)
+
+*The original Simitless vision: an AI — not an LLM — that **learns** how apps
+are built and assists or automates the building. Historically blocked by
+data scarcity. Everything gathered about it lives here.*
+
+### Why it becomes possible now
+
+1. **The representation is right.** A Simitless app is a small, discrete,
+   strongly-typed graph: types over a **52-kind field vocabulary**, 21 view
+   kinds, relations, formulas. That is orders of magnitude more learnable
+   than source code — classical ML (Bayesian networks, small NNs) works on
+   exactly this kind of object. A whole real app fits in ~10³ tokens.
+2. **LLMs can be the data factory.** The historical blocker — never enough
+   training data — lifts: an LLM can synthesize thousands of plausible,
+   labeled app definitions per domain (M35's generator doubles as the
+   corpus builder). Real usage then corrects the synthetic prior.
+
+### Data strategy
+
+- **Seed corpus**: the M21 template catalog (~100 real, battle-tested legacy
+  models) — ground truth for what real users actually build.
+- **Synthetic corpus**: LLM-generated definitions per domain/industry,
+  validated by the import schema (invalid samples rejected for free).
+- **Telemetry corpus** (opt-in, anonymized): schema-level signals only —
+  kind co-occurrence, field naming, relation patterns, view choices,
+  which AI suggestions get accepted/edited/rejected. **Never user data.**
+- Canonicalization: definitions normalized (stable field ordering, names
+  lowercased/lemmatized, ids stripped) so models see structure, not noise.
+
+### Concrete, buildable models (cheap, offline, self-host friendly)
+
+- **Field-suggestion model**: P(next field kind + name | table name, fields
+  so far). Start with n-gram/Naive-Bayes baseline over kind sequences, then
+  a Bayesian network over (table-name tokens × kind co-occurrence), then a
+  tiny transformer if warranted. Powers "suggest fields" in the designer at
+  zero latency, zero API cost.
+- **Template retrieval**: embed definitions; "describe your business" →
+  nearest templates. Works as soon as M21 lands.
+- **Schema critic**: learned patterns flag anti-patterns — select fields
+  that should be relations, unrelated tables, empty-heavy fields.
+- **Evaluation**: held-out field-completion accuracy against the real
+  corpus; accept-rate of suggestions in production as the online metric.
+
+### Architecture: LLM as teacher, small model as student
+
+The LLM (M35) handles open-ended generation; the trained model handles the
+high-frequency, low-latency in-builder suggestions. Every accepted/edited
+LLM generation becomes a labeled training example. Over time the student
+absorbs more of the traffic and cost-per-generated-app trends toward zero.
+The student ships **with** the platform: offline, private, no API key — a
+real differentiator for self-hosters and a moat nobody generating raw code
+can copy (they have no structured corpus).
+
+### Risks / guardrails
+
+Synthetic-data bias (textbook apps) — keep real telemetry in the loop;
+cold start — seed with M21 + synthetic only until opt-in volume exists;
+drift — retrain on a schedule, version the model artifact like a migration.
+
+---
+
+## M39 — External data connectors (aggregation & analysis)
+
+Bring outside data into normal Simitless tables so everything already built
+(formulas, dashboards, views, workflows, ask-your-data AI) applies to it.
+
+- **Pull connectors v1**: generic REST/JSON (URL + JSONPath-style record
+  selector), CSV-by-URL, RSS/Atom, iCal. v2: read-only SQL (Postgres/MySQL),
+  S3/bucket file drops, Google Sheets.
+- **Sync engine**: scheduled via the existing croner scheduler (per-minute
+  scanner + Redis dedup already handle multi-instance); modes *append*,
+  *upsert by key field*, *mirror* (delete vanished rows, off by default).
+- **Mapping UI**: reuse the CSV import column→field mapping; M36 later
+  auto-suggests the mapping.
+- **Secrets**: connector credentials stored like per-app SMTP credentials
+  (write-only, never echoed).
+- **SDK**: connectors as a plugin extension point (`ConnectorPlugin`:
+  `test`, `fetchBatch`, cursor state) so third parties can add sources.
+- Synced tables are flagged read-only-from-sync (manual columns allowed
+  beside synced ones — that's the aggregation/annotation workflow).
+
+## M40 — Charting engine upgrade (Apache ECharts)
+
+Today: recharts 2.15, used in exactly one file (`DashboardsPage.tsx`),
+three chart types (bar/line/pie) at fixed size. The graphing system is the
+platform's thinnest feature relative to legacy ambitions.
+
+Decision (2026-07-17): **swap the engine to Apache ECharts rather than
+offering both.** Rationale: the widget config schema (`graphType`, `agg`,
+`groupBy`…) is engine-neutral and stays stable; maintaining two renderers
+doubles surface for zero user value; recharts' composable-React advantage
+is irrelevant since our charts are config-driven, which is exactly
+ECharts' model (option object in, chart out).
+
+What ECharts unlocks: many more chart types (stacked/area, scatter,
+heatmap, treemap, sunburst, sankey, gauge, radar, candlestick, calendar,
+geo/choropleth), built-in zoom/brush/toolbox/export-PNG, canvas rendering
+for large series, theming (dark mode), SSR-free tree-shakeable modular
+imports, Apache-2.0 license. Cost: bundle weight (mitigate: modular import
++ lazy route chunk — dashboards are already a separate page), imperative
+API (mitigate: one small `<EChart option={…}>` wrapper component).
+
+Plan: wrapper component + port the three existing types 1:1, then add
+stacked bar, area, scatter, heatmap, gauge as new `graphType` values; add
+per-widget size presets; dark-theme sync with the existing theme toggle.
+
+## M41 — App locking, auditability & certification path
+
+For regulated domains (accounting, medical, quality management) an app must
+be **provably unchanged** and its data **provably untampered**. Design
+sketch (2026-07-17):
+
+- **App lock**: owner freezes the configuration (schema, formulas,
+  workflows, ACL, views). Locked apps reject every config write; unlocking
+  is itself an audited, owner-only event. Levels: `schema-lock` (structure
+  only) and `full-lock` (config + workflow + ACL).
+- **Configuration digest**: canonicalize the app definition (the M24
+  export format, stable ordering, ids normalized) → SHA-256 → the app's
+  **configuration fingerprint**, displayed in settings and stamped into
+  every export. Any drift is detectable by recomputing the digest.
+- **Attestation record**: on lock, store `{definition digest, platform
+  version, plugin versions, locker, timestamp}`; optionally signed with an
+  instance Ed25519 key so third parties can verify offline.
+- **Tamper-evident history**: extend `entries_history` with hash chaining
+  (each row stores `hash(prev_hash + row_content)`) → an append-only chain
+  whose head can be notarized/exported periodically. Combined with a
+  no-hard-delete retention mode per app.
+- **Audit bundle export**: one archive = definition + digest + attestation
+  + chain head + platform version manifest — what you hand an auditor.
+- **Certification path**: the platform provides the *technical evidence*;
+  actual certification (e.g. France NF203/NF525 for cash-register/
+  accounting software, Germany GoBD, or a future SOC-2 style trust report
+  for hosted) is a per-jurisdiction process built on these primitives.
+  Likely a 🔒 pro service on top of open primitives.
+
+## R1–R4 — AI risk workstreams (tracked from [AI.md](AI.md) §4)
+
+| # | Risk | Mitigation workstream | Status |
+|---|---|---|---|
+| R1 | Tokens carry full user access | **Scoped tokens**: per-workspace + read-only scopes on `api_tokens`, enforced in `requireUser`; UI scope picker. Precedes any hosted "connect your agent" marketing. | ⬜ (target: with M38) |
+| R2 | Prompt injection via record data | Assistant prompts must wrap record content in data-only framing; no raw HTML into prompts; tool allow-list per assistant feature; "ask" endpoints never write. Red-team checklist before hosted launch. | 🚧 (M35 applies the framing) |
+| R3 | AI cost control | BYO key externalizes it for self-host; hosted metered credits need billing integration | 🔒 pro repo |
+| R4 | Synthetic-data bias (M37) | Real telemetry weighted above synthetic in training; eval against the M21 real-app corpus only | ⬜ (with M37) |
+
+## Component-audit backlog (2026-07-17 audit)
+
+Suggestions from a full pass over the platform; unnumbered until promoted.
+Roughly priority-ordered:
+
+1. **Global search** — `tsvector` indexes already exist per entries table;
+   missing: a cross-app search endpoint + a ⌘K UI. High value, low cost.
+2. **Scheduled backups & one-click restore** — zip/definition exports
+   exist; add cron-driven export to S3 + restore flow. Self-host trust.
+3. **OpenAPI spec + docs** — generate from the zod route schemas; unlocks
+   client generation and makes the token/MCP story credible to devs.
+4. **Inbound webhooks** — per-app secret URL that creates/updates entries
+   (the inverse of the existing outbound webhook action). Cheap, huge for
+   integrations (works with Zapier/n8n/IFTTT immediately).
+5. **Embeddable widgets** — perspective shares (`/p/:token`) already exist;
+   add an iframe/JS-snippet embed mode + public *form* embed (open apps
+   with `openSubmit` already accept public submissions).
+6. **SSO for self-host** — OIDC (Better Auth has plugins) → enterprise
+   self-host adoption; SAML later. Pairs with the M30 admin package.
+7. **Import from competitors** — Airtable/Notion/Excel importers mapping
+   to definitions; M36's AI mapping makes these much easier.
+8. **Data-quality rules** — unique constraints, required-if conditions,
+   regex validators as field-config options enforced server-side.
+9. **Rate limiting / abuse protection** — especially for open apps and
+   public shares before any hosted relaunch.
+10. **PWA/offline shell** — installable app, offline read cache; full
+    offline writes (CRDT) is a research-sized follow-up, don't start there.
+11. **Plugin marketplace / third-party plugin loading** — the SDK exists;
+    needs a manifest format, sandbox policy, and a registry story.
+12. **Realtime co-editing depth** — cell-level presence and merge instead
+    of whole-record soft locks (current TTL locks are fine for v1).
