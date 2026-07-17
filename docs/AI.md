@@ -62,9 +62,12 @@ That is exactly the kind of object classical ML can learn.
 ### Phase 0 — machine access (✅ M33/M34)
 Tokens + MCP + the REST surface. Ships now; unlocks every third-party agent.
 
-### Phase 1 — integrated assistant (M35)
-An in-product chat panel ("Build with AI") that drives the same internal
-tool surface as the MCP server:
+### Phase 1 — integrated assistant (✅ M35)
+Shipped: per-workspace provider config (Anthropic or any OpenAI-compatible
+endpoint incl. local Ollama/vLLM; key stored write-only), "Build with AI"
+on the workspace page (prompt → dry-run schema preview → approve → the
+ordinary audited import), and "Ask AI" on the app page (latest records,
+field-ACL-scrubbed, framed as data-not-instructions). As designed:
 - **App generation from a prompt** — assistant proposes a definition, the
   user sees a *preview of the schema* (tables/fields/views) and approves
   before import. Dry-run first, apply second; every write audit-logged as

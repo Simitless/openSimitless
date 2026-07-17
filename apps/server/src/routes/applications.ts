@@ -18,6 +18,7 @@ import { dataDbForWorkspace } from "../db/routing";
 import { logAction } from "../modules/audit";
 import { asAppSmtp, sendViaAppSmtp, verifyAppSmtp } from "../modules/appSmtp";
 import { purgeApp } from "../modules/purge";
+import { remapIdsInJson } from "../modules/remapIds";
 import { bus } from "../realtime";
 
 const { applications, dashboards, perspectives, types, workflows } = dataSchema;
@@ -48,7 +49,7 @@ export function hashPassphrase(passphrase: string): string {
 }
 
 /** Portable app definition (M24 export/import; the M21 template mechanic). */
-const definitionSchema = z.object({
+export const definitionSchema = z.object({
   version: z.literal(1),
   name: z.string().min(1).max(200),
   icon: z.string().max(16).nullable().optional(),
@@ -220,9 +221,8 @@ export default async function applicationRoutes(app: FastifyInstance) {
     const definition = definitionSchema.parse(request.body);
     const { db } = await dataDbForWorkspace(workspaceId);
 
-    // One string-level pass remaps every occurrence of the old ids (UUIDs are
-    // collision-safe as substrings), covering configs, {{fieldId}} templates
-    // and formulas alike.
+    // One string-level pass remaps every occurrence of the old ids, covering
+    // configs, {{fieldId}} templates and formulas alike.
     const idMap = new Map<string, string>();
     const remapId = (oldId: string) => {
       let next = idMap.get(oldId);
@@ -236,43 +236,46 @@ export default async function applicationRoutes(app: FastifyInstance) {
     for (const row of [...definition.perspectives, ...definition.dashboards, ...definition.workflows]) {
       if (typeof row.id === "string") remapId(row.id);
     }
-    let serialized = JSON.stringify(definition);
-    for (const [oldId, newId] of idMap) serialized = serialized.replaceAll(oldId, newId);
+    const serialized = remapIdsInJson(JSON.stringify(definition), idMap);
     const remapped = definitionSchema.parse(JSON.parse(serialized));
 
     const slug = `${remapped.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "app"}-${crypto.randomUUID().slice(0, 8)}`;
-    const [application] = await db
-      .insert(applications)
-      .values({ workspaceId, name: remapped.name, slug, icon: remapped.icon ?? null })
-      .returning();
-    if (!application) throw new Error("insert returned no row");
+    // All-or-nothing: a bad definition must not leave an orphan app behind.
+    const application = await db.transaction(async (tx) => {
+      const [created] = await tx
+        .insert(applications)
+        .values({ workspaceId, name: remapped.name, slug, icon: remapped.icon ?? null })
+        .returning();
+      if (!created) throw new Error("insert returned no row");
 
-    if (remapped.types.length > 0) {
-      await db.insert(types).values(
-        remapped.types.map((node) => ({
-          id: node.id,
-          workspaceId,
-          appId: application.id,
-          parentId: node.parentId,
-          kind: node.kind,
-          name: node.name,
-          config: node.config,
-          sortOrder: node.sortOrder,
-        })),
-      );
-    }
-    const insertRows = async (
-      table: typeof perspectives | typeof dashboards | typeof workflows,
-      rows: Record<string, unknown>[],
-    ) => {
-      if (rows.length === 0) return;
-      await db
-        .insert(table)
-        .values(rows.map((row) => ({ ...row, workspaceId, appId: application.id })) as never);
-    };
-    await insertRows(perspectives, remapped.perspectives);
-    await insertRows(dashboards, remapped.dashboards);
-    await insertRows(workflows, remapped.workflows);
+      if (remapped.types.length > 0) {
+        await tx.insert(types).values(
+          remapped.types.map((node) => ({
+            id: node.id,
+            workspaceId,
+            appId: created.id,
+            parentId: node.parentId,
+            kind: node.kind,
+            name: node.name,
+            config: node.config,
+            sortOrder: node.sortOrder,
+          })),
+        );
+      }
+      const insertRows = async (
+        table: typeof perspectives | typeof dashboards | typeof workflows,
+        rows: Record<string, unknown>[],
+      ) => {
+        if (rows.length === 0) return;
+        await tx
+          .insert(table)
+          .values(rows.map((row) => ({ ...row, workspaceId, appId: created.id })) as never);
+      };
+      await insertRows(perspectives, remapped.perspectives);
+      await insertRows(dashboards, remapped.dashboards);
+      await insertRows(workflows, remapped.workflows);
+      return created;
+    });
 
     logAction({
       userId: currentUserId(request),

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api } from "../api";
 import { useSession } from "../auth-client";
+import AiProviderSection from "../components/AiProviderSection";
 import MembersPanel from "../components/MembersPanel";
 import { useT } from "../i18n";
 
@@ -142,6 +143,8 @@ export default function WorkspaceSettingsPage() {
           {t("wsSettings.yourRole")} <span className="font-medium">{myRole}</span>
         </p>
       </section>
+
+      {isAdmin && <AiProviderSection workspaceId={workspaceId} />}
 
       {isAdmin && <JoinRequestsPanel workspaceId={workspaceId} />}
 

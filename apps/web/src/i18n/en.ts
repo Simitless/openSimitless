@@ -132,6 +132,31 @@ export const en = {
   "account.claimTitle": "Claim your account",
   "account.claimBody": "You're using a guest account. Add an email and password to keep your data and sign in from anywhere.",
   "account.claim": "Create my account",
+
+  // AI assistant (M35)
+  "ai.buildTitle": "Build with AI",
+  "ai.promptPlaceholder": "Describe the app you need — tables, fields, relations…",
+  "ai.generate": "Generate",
+  "ai.generating": "Thinking…",
+  "ai.previewTitle": "Proposed app",
+  "ai.previewHint": "nothing is created yet — review the schema first",
+  "ai.create": "Create this app",
+  "ai.discard": "Discard",
+  "ai.notConfigured": "AI is not configured for this workspace.",
+  "ai.configureLink": "Configure a provider in the workspace settings.",
+  "ai.askTitle": "Ask AI",
+  "ai.askPlaceholder": "Ask a question about this table's records…",
+  "ai.askButton": "Ask",
+  "ai.askRecords": "Based on the {count} most recent records.",
+  "ai.fields": "fields",
+  "ai.settingsTitle": "AI provider",
+  "ai.provider": "Provider",
+  "ai.model": "Model",
+  "ai.baseUrl": "Endpoint URL",
+  "ai.apiKey": "API key (blank keeps the stored one)",
+  "ai.save": "Save",
+  "ai.clear": "Remove configuration",
+  "ai.configured": "Configured: {provider} — {model}",
 } as const;
 
 export type TranslationKey = keyof typeof en;

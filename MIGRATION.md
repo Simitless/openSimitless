@@ -51,7 +51,7 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 32 | **Platform landing & showcase**: public marketing/landing page with live template demos — depends on the M21 template catalog; product landing pages (legacy sell/landing) remain 🔒 with the sell module | ⬜ | |
 | 33 | **Personal API tokens**: control migration 0010 (, hash-stored) —  authenticates the whole REST surface (same permissions/validation/audit as sessions, last-used tracking, sessions-only minting, account-page management) | ✅ | #38 |
 | 34 | **MCP server** (, MIT): stdio Model Context Protocol server with 13 tools over workspaces/apps/schemas/records incl.  (whole app in one call) — verified with a full agent session building a relational app with a working formula | ✅ | #38 |
-| 35 | **Integrated AI assistant** (see docs/AI.md): in-app “Build with AI” panel over the same tool surface, BYO-key or local-model providers, dry-run→approve app generation, ask-your-data; scoped tokens | ⬜ | |
+| 35 | **Integrated AI assistant** (docs/AI.md Phase 1): per-workspace AI provider (Anthropic or any OpenAI-compatible/local endpoint; key write-only), “Build with AI” prompt → dry-run schema preview → approve → import, “Ask AI” over the selected table (field-ACL-scrubbed, injection-framed); + import remap fix for short placeholder ids + transactional import | ✅ | #40 |
 | 36 | AI in the builder: NL→formula, NL→workflow, CSV mapping suggestions, schema autocomplete (docs/ROADMAP.md) | ⬜ | |
 | 37 | Learning system: NN/Bayesian field-suggestion + template retrieval + schema critic trained on definitions (docs/ROADMAP.md) | ⬜ | |
 | 38 | Agents as users: AI workflow step, scoped tokens (R1), service accounts (docs/ROADMAP.md) | ⬜ | |

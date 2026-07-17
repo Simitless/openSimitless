@@ -58,6 +58,32 @@ export interface BacklinkGroup {
   entries: { id: string; label: string }[];
 }
 
+/** Portable app definition (import/export + AI generation preview). */
+export interface AppDefinition {
+  version: 1;
+  name: string;
+  icon?: string | null;
+  types: {
+    id: string;
+    parentId: string | null;
+    kind: string;
+    name: string;
+    config: Record<string, unknown>;
+    sortOrder: number;
+  }[];
+  perspectives?: Record<string, unknown>[];
+  dashboards?: Record<string, unknown>[];
+  workflows?: Record<string, unknown>[];
+}
+
+export interface AiStatus {
+  configured: boolean;
+  provider?: string;
+  model?: string;
+  baseUrl?: string;
+  hasKey?: boolean;
+}
+
 export interface FieldTypeMeta {
   kind: string;
   name: string;
@@ -346,6 +372,28 @@ export const api = {
     request<{ ok: boolean }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/smtp/test`,
       json({}),
+    ),
+  aiStatus: (workspaceId: string) =>
+    request<AiStatus>(`/api/workspaces/${workspaceId}/ai`),
+  setAiConfig: (
+    workspaceId: string,
+    input: { provider: string; model: string; baseUrl?: string; apiKey?: string },
+  ) =>
+    request<AiStatus>(`/api/workspaces/${workspaceId}/ai`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
+  clearAiConfig: (workspaceId: string) =>
+    request<void>(`/api/workspaces/${workspaceId}/ai`, { method: "DELETE" }),
+  aiGenerateApp: (workspaceId: string, prompt: string) =>
+    request<{ definition: AppDefinition; model: string }>(
+      `/api/workspaces/${workspaceId}/ai/generate-app`,
+      json({ prompt }),
+    ),
+  aiAsk: (workspaceId: string, appId: string, typeId: string, question: string) =>
+    request<{ answer: string; records: number }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/ai/ask`,
+      json({ typeId, question }),
     ),
 
   types: (workspaceId: string, appId: string) =>
