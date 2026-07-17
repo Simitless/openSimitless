@@ -15,7 +15,7 @@ import NotificationBell from "./components/NotificationBell";
 import AccountPage from "./pages/AccountPage";
 import AdminPage from "./pages/AdminPage";
 import AppPage from "./pages/AppPage";
-import DashboardsPage from "./pages/DashboardsPage";
+import { lazyRouteComponent } from "@tanstack/react-router";
 import EntryPage from "./pages/EntryPage";
 import InvitePage from "./pages/InvitePage";
 import OpenAppPage from "./pages/OpenAppPage";
@@ -140,7 +140,8 @@ const appRoute = createRoute({
 const dashboardsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/w/$workspaceId/a/$appId/dashboards",
-  component: DashboardsPage,
+  // Lazy: keeps ECharts (M40) out of the main bundle.
+  component: lazyRouteComponent(() => import("./pages/DashboardsPage")),
 });
 
 const workflowsRoute = createRoute({

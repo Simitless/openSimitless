@@ -56,7 +56,7 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 37 | Learning system: NN/Bayesian field-suggestion + template retrieval + schema critic trained on definitions (docs/ROADMAP.md) | ⬜ | |
 | 38 | Agents as users: AI workflow step, scoped tokens (R1), service accounts (docs/ROADMAP.md) | ⬜ | |
 | 39 | External data connectors: REST/CSV/RSS/iCal/SQL pull + scheduled sync + mapping UI (docs/ROADMAP.md) | ⬜ | |
-| 40 | Charting engine upgrade to Apache ECharts, new graph types (docs/ROADMAP.md) | ⬜ | |
+| 40 | **Charting engine → Apache ECharts** (single engine, config unchanged): thin `EChart` wrapper (modular imports, container-resize, dark-theme sync via the class toggle), dashboards route lazy-split (main bundle 1.79→1.21 MB), graph types grown 3→10 (bar, hbar, line, area, pie, donut, rose, funnel, treemap, gauge) — all from the same 1-D grouped stats; recharts removed | ✅ | #42 |
 | 41 | App locking, auditability & certification path: config digests, attestation, hash-chained history (docs/ROADMAP.md) | ⬜ | |
 
 **Feature-complete v1.0 = M0–M23 done; full legacy parity = through M31 (all ✅ except M21/M32, which need the legacy model dump)**

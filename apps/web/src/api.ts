@@ -119,7 +119,17 @@ export interface DashboardWidget {
     agg?: "count" | "sum" | "avg" | "min" | "max";
     fieldId?: string;
     groupByFieldId?: string;
-    graphType?: "bar" | "line" | "pie";
+    graphType?:
+      | "bar"
+      | "hbar"
+      | "line"
+      | "area"
+      | "pie"
+      | "donut"
+      | "rose"
+      | "funnel"
+      | "treemap"
+      | "gauge";
   };
 }
 

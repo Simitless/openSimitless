@@ -81,7 +81,10 @@ export const dashboardWidgetSchema = z.object({
       agg: z.enum(["count", "sum", "avg", "min", "max"]).default("count"),
       fieldId: z.uuid().optional(),
       groupByFieldId: z.uuid().optional(),
-      graphType: z.enum(["bar", "line", "pie"]).optional(),
+      /** M40 (ECharts): all types render from the same 1-D grouped stats. */
+      graphType: z
+        .enum(["bar", "hbar", "line", "area", "pie", "donut", "rose", "funnel", "treemap", "gauge"])
+        .optional(),
     })
     .loose()
     .default({ agg: "count" }),

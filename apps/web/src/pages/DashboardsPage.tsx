@@ -1,59 +1,112 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import type { EChartsCoreOption } from "echarts/core";
 import { api, OBJECT_KIND, type Dashboard, type DashboardWidget, type TypeNode } from "../api";
+import EChart from "../components/EChart";
 
 const COLORS = ["#2563eb", "#16a34a", "#f59e0b", "#dc2626", "#7c3aed", "#0891b2", "#be185d"];
 
-const CHART_WIDTH = 420;
-const CHART_HEIGHT = 200;
+export const GRAPH_TYPES = [
+  "bar",
+  "hbar",
+  "line",
+  "area",
+  "pie",
+  "donut",
+  "rose",
+  "funnel",
+  "treemap",
+  "gauge",
+] as const;
+
+/** Every graph type renders from the same 1-D grouped stats rows (M40). */
+function chartOption(
+  data: { key: string; value: number }[],
+  graphType?: string,
+): EChartsCoreOption {
+  const keys = data.map((row) => row.key);
+  const values = data.map((row) => row.value);
+  const named = data.map((row) => ({ name: row.key, value: row.value }));
+  const base = { color: COLORS, backgroundColor: "transparent", tooltip: {} };
+  const grid = { left: 44, right: 16, top: 24, bottom: 28 };
+
+  switch (graphType) {
+    case "pie":
+    case "donut":
+    case "rose":
+      return {
+        ...base,
+        series: [
+          {
+            type: "pie",
+            radius: graphType === "donut" ? ["40%", "70%"] : "70%",
+            ...(graphType === "rose" ? { roseType: "radius" } : {}),
+            data: named,
+            label: { fontSize: 11 },
+          },
+        ],
+      };
+    case "funnel":
+      return { ...base, series: [{ type: "funnel", data: named, label: { fontSize: 11 } }] };
+    case "treemap":
+      return {
+        ...base,
+        series: [{ type: "treemap", data: named, breadcrumb: { show: false } }],
+      };
+    case "gauge": {
+      const total = Math.round(values.reduce((sum, value) => sum + value, 0) * 100) / 100;
+      return {
+        ...base,
+        series: [
+          {
+            type: "gauge",
+            progress: { show: true },
+            max: Math.max(total, 1),
+            data: [{ value: total }],
+            detail: { fontSize: 18 },
+            axisLabel: { show: false },
+          },
+        ],
+      };
+    }
+    case "hbar":
+      return {
+        ...base,
+        grid: { ...grid, left: 80 },
+        xAxis: { type: "value", axisLabel: { fontSize: 11 } },
+        yAxis: { type: "category", data: keys, axisLabel: { fontSize: 11 } },
+        series: [{ type: "bar", data: values }],
+      };
+    case "line":
+    case "area":
+      return {
+        ...base,
+        grid,
+        xAxis: { type: "category", data: keys, axisLabel: { fontSize: 11 } },
+        yAxis: { type: "value", axisLabel: { fontSize: 11 } },
+        series: [
+          {
+            type: "line",
+            smooth: true,
+            ...(graphType === "area" ? { areaStyle: {} } : {}),
+            data: values,
+          },
+        ],
+      };
+    default:
+      return {
+        ...base,
+        grid,
+        xAxis: { type: "category", data: keys, axisLabel: { fontSize: 11 } },
+        yAxis: { type: "value", axisLabel: { fontSize: 11 } },
+        series: [{ type: "bar", data: values }],
+      };
+  }
+}
 
 function WidgetChart({ data, graphType }: { data: { key: string; value: number }[]; graphType?: string }) {
-  if (graphType === "pie") {
-    return (
-      <PieChart width={CHART_WIDTH} height={CHART_HEIGHT}>
-        <Pie data={data} dataKey="value" nameKey="key" outerRadius={80} label isAnimationActive={false}>
-          {data.map((_, index) => (
-            <Cell key={index} fill={COLORS[index % COLORS.length]} />
-          ))}
-        </Pie>
-        <Tooltip />
-      </PieChart>
-    );
-  }
-  if (graphType === "line") {
-    return (
-      <LineChart width={CHART_WIDTH} height={CHART_HEIGHT} data={data}>
-        <CartesianGrid strokeDasharray="3 3" />
-        <XAxis dataKey="key" tick={{ fontSize: 11 }} />
-        <YAxis tick={{ fontSize: 11 }} />
-        <Tooltip />
-        <Line type="monotone" dataKey="value" stroke={COLORS[0]} isAnimationActive={false} />
-      </LineChart>
-    );
-  }
-  return (
-    <BarChart width={CHART_WIDTH} height={CHART_HEIGHT} data={data}>
-      <CartesianGrid strokeDasharray="3 3" />
-      <XAxis dataKey="key" tick={{ fontSize: 11 }} />
-      <YAxis tick={{ fontSize: 11 }} />
-      <Tooltip />
-      <Bar dataKey="value" fill={COLORS[0]} isAnimationActive={false} />
-    </BarChart>
-  );
+  return <EChart option={chartOption(data, graphType)} height={220} />;
 }
 
 function Widget({
@@ -109,7 +162,7 @@ function WidgetForm({
   const [agg, setAgg] = useState<DashboardWidget["config"]["agg"]>("count");
   const [fieldId, setFieldId] = useState("");
   const [groupBy, setGroupBy] = useState("");
-  const [graphType, setGraphType] = useState<"bar" | "line" | "pie">("bar");
+  const [graphType, setGraphType] = useState<(typeof GRAPH_TYPES)[number]>("bar");
 
   const numericFields = fieldsByTable(typeId).filter((field) =>
     ["number", "money", "slider", "rating", "duration", "cumulvote", "order"].includes(field.kind),
@@ -181,10 +234,16 @@ function WidgetForm({
               </option>
             ))}
           </select>
-          <select className="rounded border px-2 py-1" value={graphType} onChange={(event) => setGraphType(event.target.value as "bar" | "line" | "pie")}>
-            <option value="bar">bar</option>
-            <option value="line">line</option>
-            <option value="pie">pie</option>
+          <select
+            className="rounded border px-2 py-1"
+            value={graphType}
+            onChange={(event) => setGraphType(event.target.value as (typeof GRAPH_TYPES)[number])}
+          >
+            {GRAPH_TYPES.map((candidate) => (
+              <option key={candidate} value={candidate}>
+                {candidate}
+              </option>
+            ))}
           </select>
         </>
       )}
