@@ -162,4 +162,10 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "ai.draftPlaceholder": "esim. kun tietue luodaan, lähetä se webhookiini",
   "ai.draftButton": "Luonnos",
   "ai.draftCreated": "Luonnos luotiin pois käytöstä — tarkista ja ota käyttöön.",
+
+  // Global search (M42)
+  "search.title": "Haku",
+  "search.placeholder": "Hae sovelluksia, tauluja ja tietueita…",
+  "search.noResults": "Ei tuloksia.",
+  "search.hint": "Kirjoita vähintään 2 merkkiä.",
 };

@@ -165,4 +165,10 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "ai.draftPlaceholder": "e.e. pan grëir cofnod, ei POSTio i'm gwe-fachyn",
   "ai.draftButton": "Drafftio",
   "ai.draftCreated": "Crëwyd y drafft wedi'i analluogi — adolygwch ef, yna galluogwch.",
+
+  // Global search (M42)
+  "search.title": "Chwilio",
+  "search.placeholder": "Chwilio apiau, tablau a chofnodion…",
+  "search.noResults": "Dim canlyniadau.",
+  "search.hint": "Teipiwch o leiaf 2 nod.",
 };

@@ -26,6 +26,7 @@ Rules of maintenance:
 | M40 | Charting engine upgrade (Apache ECharts) | ✅ #42 | section below |
 | M41 | App locking, auditability & certification path | ✅ #44 | section below |
 | R1–R4 | AI risk workstreams (scoped tokens, injection, metering, bias) | ⬜ | section below |
+| M42 | Global search (⌘K palette + cross-workspace endpoint) | ✅ #45 | promoted from the backlog |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 
 ---
@@ -195,8 +196,9 @@ sketch (2026-07-17):
 Suggestions from a full pass over the platform; unnumbered until promoted.
 Roughly priority-ordered:
 
-1. **Global search** — `tsvector` indexes already exist per entries table;
-   missing: a cross-app search endpoint + a ⌘K UI. High value, low cost.
+1. ~~**Global search**~~ — ✅ shipped as **M42** (#45): cross-workspace
+   `/api/search` (apps/tables by name, records via tsvector, scope/ACL
+   aware) + ⌘K palette in the header.
 2. **Scheduled backups & one-click restore** — zip/definition exports
    exist; add cron-driven export to S3 + restore flow. Self-host trust.
 3. **OpenAPI spec + docs** — generate from the zod route schemas; unlocks

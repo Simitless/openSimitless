@@ -20,6 +20,7 @@ import fileRoutes, { uploadsRoot } from "./routes/files";
 import ioRoutes from "./routes/io";
 import joinRequestRoutes from "./routes/joinRequests";
 import meRoutes from "./routes/me";
+import searchRoutes from "./routes/search";
 import openRoutes from "./routes/open";
 import memberRoutes from "./routes/members";
 import metaRoutes from "./routes/meta";
@@ -112,6 +113,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(joinRequestRoutes, { prefix: "/api" });
   await app.register(aiRoutes, { prefix: "/api" });
   await app.register(aiAppRoutes, { prefix: "/api" });
+  await app.register(searchRoutes, { prefix: "/api" });
 
   return app;
 }

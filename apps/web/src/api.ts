@@ -426,6 +426,20 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/ai/csv-mapping`,
       json({ typeId, header, sample }),
     ),
+  globalSearch: (q: string) =>
+    request<{
+      hits: {
+        kind: "app" | "table" | "entry";
+        workspaceId: string;
+        workspaceName: string;
+        appId: string;
+        appName: string;
+        typeId?: string;
+        tableName?: string;
+        entryId?: string;
+        label: string;
+      }[];
+    }>(`/api/search?q=${encodeURIComponent(q)}`),
   appCertification: (workspaceId: string, appId: string) =>
     request<{
       locked: boolean;

@@ -165,4 +165,10 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "ai.draftPlaceholder": "e.g. whan a record is made, POST it tae ma webhook",
   "ai.draftButton": "Draft",
   "ai.draftCreated": "Draft made disabled — leuk it ower, then enable.",
+
+  // Global search (M42)
+  "search.title": "Seek",
+  "search.placeholder": "Seek apps, tables an records…",
+  "search.noResults": "Nae results.",
+  "search.hint": "Type at least 2 characters.",
 };
