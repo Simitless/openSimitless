@@ -148,4 +148,18 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "ai.save": "Lagre",
   "ai.clear": "Fjern konfigurasjonen",
   "ai.configured": "Konfigurert: {provider} — {model}",
+
+  // Builder AI (M36)
+  "ai.suggestFields": "Foreslå felter",
+  "ai.suggestNone": "Ingen nye forslag.",
+  "ai.add": "Legg til",
+  "ai.formulaTitle": "Formel fra en beskrivelse",
+  "ai.formulaPlaceholder": "f.eks. pris med 20 % mva, avrundet til 2 desimaler",
+  "ai.formulaFieldName": "Navn på nytt felt",
+  "ai.addCalculation": "Legg til beregningsfelt",
+  "ai.suggestMapping": "Foreslå tilordning",
+  "ai.draftTitle": "Utkast til arbeidsflyt med KI",
+  "ai.draftPlaceholder": "f.eks. når en post opprettes, send den til min webhook",
+  "ai.draftButton": "Utkast",
+  "ai.draftCreated": "Utkastet ble opprettet deaktivert — se over og aktiver det.",
 };

@@ -81,8 +81,14 @@ field-ACL-scrubbed, framed as data-not-instructions). As designed:
   app-SMTP credentials (never echoed). Hosted-pro can resell metered
   credits (🔒 billing side stays private).
 
-### Phase 2 — AI woven into the builder (M36)
-Small, targeted uses where a single completion adds outsized value:
+### Phase 2 — AI woven into the builder (✅ M36)
+Shipped: NL→formula in the schema designer (constrained to the live
+function library, dry-evaluated before returning), "Suggest fields"
+(invalid kinds and duplicates filtered — the warm-up act for the Phase 3
+student model), CSV import mapping proposal, and NL→workflow drafts
+(validated by the real workflow schema, created *disabled* for human
+review). All are dry runs; the only writes go through the ordinary
+audited endpoints. As designed:
 - NL → **formula** ("price with 20% VAT" → `round({{price}} * 1.2, 2)`)
   and NL → **workflow** suggestions, validated by the existing parsers.
 - **CSV import mapping**: propose column→field mapping + new-field kinds

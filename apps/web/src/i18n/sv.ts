@@ -148,4 +148,18 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "ai.save": "Spara",
   "ai.clear": "Ta bort konfigurationen",
   "ai.configured": "Konfigurerad: {provider} — {model}",
+
+  // Builder AI (M36)
+  "ai.suggestFields": "Föreslå fält",
+  "ai.suggestNone": "Inga nya förslag.",
+  "ai.add": "Lägg till",
+  "ai.formulaTitle": "Formel från en beskrivning",
+  "ai.formulaPlaceholder": "t.ex. pris med 20 % moms, avrundat till 2 decimaler",
+  "ai.formulaFieldName": "Nytt fältnamn",
+  "ai.addCalculation": "Lägg till beräkningsfält",
+  "ai.suggestMapping": "Föreslå mappning",
+  "ai.draftTitle": "Utkast till arbetsflöde med AI",
+  "ai.draftPlaceholder": "t.ex. när en post skapas, skicka den till min webhook",
+  "ai.draftButton": "Utkast",
+  "ai.draftCreated": "Utkastet skapades inaktiverat — granska och aktivera det.",
 };

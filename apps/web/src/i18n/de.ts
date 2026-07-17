@@ -148,4 +148,18 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "ai.save": "Speichern",
   "ai.clear": "Konfiguration entfernen",
   "ai.configured": "Konfiguriert: {provider} — {model}",
+
+  // Builder AI (M36)
+  "ai.suggestFields": "Felder vorschlagen",
+  "ai.suggestNone": "Keine neuen Vorschläge.",
+  "ai.add": "Hinzufügen",
+  "ai.formulaTitle": "Formel aus einer Beschreibung",
+  "ai.formulaPlaceholder": "z. B. Preis mit 20 % MwSt., auf 2 Stellen gerundet",
+  "ai.formulaFieldName": "Name des neuen Feldes",
+  "ai.addCalculation": "Berechnungsfeld hinzufügen",
+  "ai.suggestMapping": "Zuordnung vorschlagen",
+  "ai.draftTitle": "Workflow mit KI entwerfen",
+  "ai.draftPlaceholder": "z. B. wenn ein Eintrag erstellt wird, an meinen Webhook senden",
+  "ai.draftButton": "Entwerfen",
+  "ai.draftCreated": "Entwurf deaktiviert angelegt — prüfen, dann aktivieren.",
 };

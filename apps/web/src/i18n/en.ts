@@ -157,6 +157,20 @@ export const en = {
   "ai.save": "Save",
   "ai.clear": "Remove configuration",
   "ai.configured": "Configured: {provider} — {model}",
+
+  // Builder AI (M36)
+  "ai.suggestFields": "Suggest fields",
+  "ai.suggestNone": "No new suggestions.",
+  "ai.add": "Add",
+  "ai.formulaTitle": "Formula from a description",
+  "ai.formulaPlaceholder": "e.g. price with 20% VAT, rounded to 2 decimals",
+  "ai.formulaFieldName": "New field name",
+  "ai.addCalculation": "Add calculation field",
+  "ai.suggestMapping": "Suggest mapping",
+  "ai.draftTitle": "Draft a workflow with AI",
+  "ai.draftPlaceholder": "e.g. when a record is created, POST it to my webhook",
+  "ai.draftButton": "Draft",
+  "ai.draftCreated": "Draft created disabled — review it, then enable.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

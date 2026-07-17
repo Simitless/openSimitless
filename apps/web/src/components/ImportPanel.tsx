@@ -1,7 +1,8 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import Papa from "papaparse";
 import { useState } from "react";
 import { api, type ImportResult, type TypeNode } from "../api";
+import { useT } from "../i18n";
 
 /** CSV import: parse in the browser, map columns to fields, bulk insert. */
 export default function ImportPanel({
@@ -17,6 +18,7 @@ export default function ImportPanel({
   fields: TypeNode[];
   onDone: () => void;
 }) {
+  const t = useT();
   const [header, setHeader] = useState<string[]>([]);
   const [rows, setRows] = useState<string[][]>([]);
   const [columns, setColumns] = useState<(string | null)[]>([]);
@@ -25,6 +27,16 @@ export default function ImportPanel({
   const doImport = useMutation({
     mutationFn: () => api.importRows(workspaceId, appId, { typeId: table.id, columns, rows }),
     onSuccess: (imported) => setResult(imported),
+  });
+
+  const aiStatus = useQuery({
+    queryKey: ["ai", workspaceId],
+    queryFn: () => api.aiStatus(workspaceId),
+  });
+  const suggestMapping = useMutation({
+    mutationFn: () =>
+      api.aiCsvMapping(workspaceId, appId, table.id, header, rows.slice(0, 3)),
+    onSuccess: (proposal) => setColumns(proposal.columns),
   });
 
   const parseFile = (file: File) => {
@@ -115,14 +127,29 @@ export default function ImportPanel({
               </tbody>
             </table>
           </div>
-          <button
-            className="rounded bg-blue-600 px-4 py-1.5 text-sm text-white disabled:opacity-50"
-            disabled={doImport.isPending}
-            type="button"
-            onClick={() => doImport.mutate()}
-          >
-            Import {rows.length} rows
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              className="rounded bg-blue-600 px-4 py-1.5 text-sm text-white disabled:opacity-50"
+              disabled={doImport.isPending}
+              type="button"
+              onClick={() => doImport.mutate()}
+            >
+              Import {rows.length} rows
+            </button>
+            {aiStatus.data?.configured && (
+              <button
+                className="rounded border px-3 py-1.5 text-sm disabled:opacity-50"
+                disabled={suggestMapping.isPending}
+                type="button"
+                onClick={() => suggestMapping.mutate()}
+              >
+                ✨ {suggestMapping.isPending ? t("ai.generating") : t("ai.suggestMapping")}
+              </button>
+            )}
+          </div>
+          {suggestMapping.isError && (
+            <p className="mt-2 text-sm text-red-600">{suggestMapping.error.message}</p>
+          )}
         </>
       )}
 

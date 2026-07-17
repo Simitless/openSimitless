@@ -151,4 +151,18 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "ai.save": "Cadw",
   "ai.clear": "Dileu'r ffurfweddiad",
   "ai.configured": "Wedi'i ffurfweddu: {provider} — {model}",
+
+  // Builder AI (M36)
+  "ai.suggestFields": "Awgrymu meysydd",
+  "ai.suggestNone": "Dim awgrymiadau newydd.",
+  "ai.add": "Ychwanegu",
+  "ai.formulaTitle": "Fformiwla o ddisgrifiad",
+  "ai.formulaPlaceholder": "e.e. pris gyda TAW 20%, wedi'i dalgrynnu i 2 le degol",
+  "ai.formulaFieldName": "Enw'r maes newydd",
+  "ai.addCalculation": "Ychwanegu maes cyfrifo",
+  "ai.suggestMapping": "Awgrymu mapio",
+  "ai.draftTitle": "Drafftio llif gwaith gydag AI",
+  "ai.draftPlaceholder": "e.e. pan grëir cofnod, ei POSTio i'm gwe-fachyn",
+  "ai.draftButton": "Drafftio",
+  "ai.draftCreated": "Crëwyd y drafft wedi'i analluogi — adolygwch ef, yna galluogwch.",
 };

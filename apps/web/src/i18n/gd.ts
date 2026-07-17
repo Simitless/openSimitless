@@ -151,4 +151,18 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "ai.save": "Sàbhail",
   "ai.clear": "Thoir air falbh an rèiteachadh",
   "ai.configured": "Air a rèiteachadh: {provider} — {model}",
+
+  // Builder AI (M36)
+  "ai.suggestFields": "Mol raointean",
+  "ai.suggestNone": "Chan eil moladh ùr ann.",
+  "ai.add": "Cuir ris",
+  "ai.formulaTitle": "Foirmle o mhìneachadh",
+  "ai.formulaPlaceholder": "m.e. prìs le VAT 20%, air a chruinneachadh gu 2 ionad",
+  "ai.formulaFieldName": "Ainm an raoin ùir",
+  "ai.addCalculation": "Cuir raon àireamhachaidh ris",
+  "ai.suggestMapping": "Mol co-fhreagairt",
+  "ai.draftTitle": "Dreachd sruth-obrach le AI",
+  "ai.draftPlaceholder": "m.e. nuair a thèid clàr a chruthachadh, cuir gu mo webhook e",
+  "ai.draftButton": "Dreachd",
+  "ai.draftCreated": "Chaidh an dreachd a chruthachadh à comas — thoir sùil air, an uairsin cuir an comas e.",
 };

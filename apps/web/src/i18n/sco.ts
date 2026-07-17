@@ -151,4 +151,18 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "ai.save": "Save",
   "ai.clear": "Remuive settins",
   "ai.configured": "Set up: {provider} — {model}",
+
+  // Builder AI (M36)
+  "ai.suggestFields": "Propone fields",
+  "ai.suggestNone": "Nae new suggestions.",
+  "ai.add": "Add",
+  "ai.formulaTitle": "Formula frae a description",
+  "ai.formulaPlaceholder": "e.g. price wi 20% VAT, roondit tae 2 decimals",
+  "ai.formulaFieldName": "New field name",
+  "ai.addCalculation": "Add calculation field",
+  "ai.suggestMapping": "Propone mapping",
+  "ai.draftTitle": "Draft a workflow wi AI",
+  "ai.draftPlaceholder": "e.g. whan a record is made, POST it tae ma webhook",
+  "ai.draftButton": "Draft",
+  "ai.draftCreated": "Draft made disabled — leuk it ower, then enable.",
 };

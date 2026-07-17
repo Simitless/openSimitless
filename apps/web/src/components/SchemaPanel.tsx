@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type TypeNode } from "../api";
 import { clientRegistry } from "../plugins";
+import AiSchemaTools from "./AiSchemaTools";
 
 /**
  * Schema designer for one table: its fields and its nested sub-tables.
@@ -213,6 +214,8 @@ export default function SchemaPanel({
           </button>
         </form>
       </div>
+
+      <AiSchemaTools workspaceId={workspaceId} appId={appId} table={table} />
     </div>
   );
 }

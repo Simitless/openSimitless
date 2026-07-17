@@ -2,6 +2,68 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, OBJECT_KIND, type Workflow } from "../api";
+import { useT } from "../i18n";
+
+/** M36: NL → workflow. Drafts are created DISABLED for human review. */
+function AiWorkflowDraftPanel({
+  workspaceId,
+  appId,
+  onCreated,
+}: {
+  workspaceId: string;
+  appId: string;
+  onCreated: () => void;
+}) {
+  const t = useT();
+  const status = useQuery({
+    queryKey: ["ai", workspaceId],
+    queryFn: () => api.aiStatus(workspaceId),
+  });
+  const [description, setDescription] = useState("");
+  const draft = useMutation({
+    mutationFn: async () => {
+      const { workflow } = await api.aiWorkflowDraft(workspaceId, appId, description.trim());
+      return api.createWorkflow(workspaceId, appId, { ...workflow, enabled: false });
+    },
+    onSuccess: () => {
+      setDescription("");
+      onCreated();
+    },
+  });
+
+  if (!status.data?.configured) return null;
+
+  return (
+    <div className="mb-6 rounded-lg border p-4">
+      <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">
+        ✨ {t("ai.draftTitle")}
+      </h3>
+      <form
+        className="flex flex-wrap gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (description.trim()) draft.mutate();
+        }}
+      >
+        <input
+          className="min-w-64 flex-1 rounded-lg border px-3 py-1.5 text-sm"
+          placeholder={t("ai.draftPlaceholder")}
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+        />
+        <button
+          className="rounded-lg border px-3 py-1.5 text-sm disabled:opacity-50"
+          disabled={draft.isPending || !description.trim()}
+          type="submit"
+        >
+          {draft.isPending ? t("ai.generating") : t("ai.draftButton")}
+        </button>
+      </form>
+      {draft.isError && <p className="mt-2 text-sm text-red-600">{draft.error.message}</p>}
+      {draft.isSuccess && <p className="mt-2 text-sm text-green-700">{t("ai.draftCreated")}</p>}
+    </div>
+  );
+}
 
 const TRIGGER_LABELS: Record<string, string> = {
   manual: "Manual",
@@ -200,6 +262,12 @@ export default function WorkflowsPage() {
           <li className="px-4 py-3 text-gray-400">No workflows yet.</li>
         )}
       </ul>
+
+      <AiWorkflowDraftPanel
+        workspaceId={workspaceId}
+        appId={appId}
+        onCreated={() => void invalidate()}
+      />
 
       <div className="rounded-lg border p-4">
         <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">

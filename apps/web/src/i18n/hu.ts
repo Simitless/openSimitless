@@ -148,4 +148,18 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "ai.save": "Mentés",
   "ai.clear": "Beállítás törlése",
   "ai.configured": "Beállítva: {provider} — {model}",
+
+  // Builder AI (M36)
+  "ai.suggestFields": "Mezők javaslása",
+  "ai.suggestNone": "Nincs új javaslat.",
+  "ai.add": "Hozzáadás",
+  "ai.formulaTitle": "Képlet leírásból",
+  "ai.formulaPlaceholder": "pl. ár 20% áfával, 2 tizedesre kerekítve",
+  "ai.formulaFieldName": "Az új mező neve",
+  "ai.addCalculation": "Számított mező hozzáadása",
+  "ai.suggestMapping": "Megfeleltetés javaslása",
+  "ai.draftTitle": "Munkafolyamat vázolása MI-vel",
+  "ai.draftPlaceholder": "pl. rekord létrejöttekor küldje el a webhookomra",
+  "ai.draftButton": "Vázlat",
+  "ai.draftCreated": "A vázlat kikapcsolva jött létre — nézze át, majd kapcsolja be.",
 };
