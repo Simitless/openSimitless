@@ -13,6 +13,8 @@ declare module "fastify" {
     memberRole?: string;
     /** True when authenticated with an API token instead of a session. */
     viaApiToken?: boolean;
+    /** M38 token scope: set only when viaApiToken. */
+    tokenScope?: { workspaceId: string | null; readOnly: boolean };
   }
 }
 
@@ -23,12 +25,23 @@ export function hashApiToken(token: string): string {
 /** last_used_at write throttle: once per token per minute is plenty. */
 const lastUsedWritten = new Map<string, number>();
 
-async function resolveApiToken(header: string | undefined): Promise<string | null> {
+interface ResolvedToken {
+  userId: string;
+  workspaceId: string | null;
+  readOnly: boolean;
+}
+
+async function resolveApiToken(header: string | undefined): Promise<ResolvedToken | null> {
   if (!header?.startsWith("Bearer sim_")) return null;
   const token = header.slice("Bearer ".length);
   const { apiTokens } = controlSchema;
   const [row] = await controlDb
-    .select({ id: apiTokens.id, userId: apiTokens.userId })
+    .select({
+      id: apiTokens.id,
+      userId: apiTokens.userId,
+      workspaceId: apiTokens.workspaceId,
+      readOnly: apiTokens.readOnly,
+    })
     .from(apiTokens)
     .where(eq(apiTokens.tokenHash, hashApiToken(token)))
     .limit(1);
@@ -42,7 +55,7 @@ async function resolveApiToken(header: string | undefined): Promise<string | nul
       .where(eq(apiTokens.id, row.id))
       .catch(() => {});
   }
-  return row.userId;
+  return { userId: row.userId, workspaceId: row.workspaceId, readOnly: row.readOnly };
 }
 
 /**
@@ -51,10 +64,15 @@ async function resolveApiToken(header: string | undefined): Promise<string | nul
  * 401 when neither resolves.
  */
 export async function requireUser(request: FastifyRequest, reply: FastifyReply) {
-  const tokenUserId = await resolveApiToken(request.headers.authorization);
-  if (tokenUserId) {
-    request.userId = tokenUserId;
+  const resolved = await resolveApiToken(request.headers.authorization);
+  if (resolved) {
+    // M38 scope: read-only tokens may only read, everywhere.
+    if (resolved.readOnly && request.method !== "GET" && request.method !== "HEAD") {
+      return reply.code(403).send({ error: "this token is read-only" });
+    }
+    request.userId = resolved.userId;
     request.viaApiToken = true;
+    request.tokenScope = { workspaceId: resolved.workspaceId, readOnly: resolved.readOnly };
     return;
   }
   const session = await auth.api.getSession({
@@ -73,6 +91,11 @@ export async function requireUser(request: FastifyRequest, reply: FastifyReply) 
 export async function requireWorkspaceMember(request: FastifyRequest, reply: FastifyReply) {
   const { workspaceId } = (request.params ?? {}) as { workspaceId?: string };
   if (!workspaceId || !request.userId) return;
+
+  // M38 scope: workspace-scoped tokens cannot leave their workspace.
+  if (request.tokenScope?.workspaceId && request.tokenScope.workspaceId !== workspaceId) {
+    return reply.code(403).send({ error: "this token is scoped to another workspace" });
+  }
 
   const rows = await controlDb
     .select({ role: controlSchema.workspaceMembers.role })

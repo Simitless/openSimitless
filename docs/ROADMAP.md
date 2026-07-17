@@ -21,7 +21,7 @@ Rules of maintenance:
 | M35 | Integrated AI assistant (build-with-AI, ask-your-data) | ✅ #40 | [AI.md](AI.md) Phase 1 |
 | M36 | AI in the builder (NL→formula, import mapping, schema autocomplete) | ✅ #41 | [AI.md](AI.md) Phase 2 |
 | M37 | **The learning system** (NN/Bayesian app builder) | ⬜ | section below — the long-term gem |
-| M38 | Agents as users (AI workflow step, service accounts) | ⬜ | [AI.md](AI.md) Phase 4 |
+| M38 | Agents as users (AI workflow step, scoped tokens) | ✅ #43 | [AI.md](AI.md) Phase 4 |
 | M39 | External data connectors (pull/sync for aggregation & analysis) | ⬜ | section below |
 | M40 | Charting engine upgrade (Apache ECharts) | ✅ #42 | section below |
 | M41 | App locking, auditability & certification path | ⬜ | section below |
@@ -178,7 +178,7 @@ sketch (2026-07-17):
 
 | # | Risk | Mitigation workstream | Status |
 |---|---|---|---|
-| R1 | Tokens carry full user access | **Scoped tokens**: per-workspace + read-only scopes on `api_tokens`, enforced in `requireUser`; UI scope picker. Precedes any hosted "connect your agent" marketing. | ⬜ (target: with M38) |
+| R1 | Tokens carry full user access | **Scoped tokens**: per-workspace + read-only scopes on `api_tokens`, enforced in `requireUser`; UI scope picker. Precedes any hosted "connect your agent" marketing. | ✅ M38 (#43): per-workspace + read-only scopes enforced everywhere; UI picker + badges |
 | R2 | Prompt injection via record data | Assistant prompts must wrap record content in data-only framing; no raw HTML into prompts; tool allow-list per assistant feature; "ask" endpoints never write. Red-team checklist before hosted launch. | 🚧 M35 shipped the framing (data-only DATA section, read-only ask, ACL scrub); red-team pass still open |
 | R3 | AI cost control | BYO key externalizes it for self-host; hosted metered credits need billing integration | 🔒 pro repo |
 | R4 | Synthetic-data bias (M37) | Real telemetry weighted above synthetic in training; eval against the M21 real-app corpus only | ⬜ (with M37) |

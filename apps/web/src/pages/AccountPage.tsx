@@ -14,16 +14,21 @@ import { useT } from "../i18n";
 interface ApiToken {
   id: string;
   name: string;
+  workspaceId?: string | null;
+  readOnly?: boolean;
   createdAt: string;
   lastUsedAt: string | null;
   token?: string;
 }
 
-/** Personal API tokens (M33): machine access for agents, MCP, integrations. */
+/** Personal API tokens (M33, scopes M38): machine access for agents/MCP. */
 function ApiTokensSection() {
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
+  const [scopeWorkspaceId, setScopeWorkspaceId] = useState("");
+  const [readOnly, setReadOnly] = useState(false);
   const [freshToken, setFreshToken] = useState<string | null>(null);
+  const workspaces = useQuery({ queryKey: ["workspaces"], queryFn: api.workspaces });
   const tokens = useQuery({
     queryKey: ["me", "tokens"],
     queryFn: async () => {
@@ -37,13 +42,19 @@ function ApiTokensSection() {
       const response = await fetch("/api/me/tokens", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim() || "token" }),
+        body: JSON.stringify({
+          name: name.trim() || "token",
+          workspaceId: scopeWorkspaceId || null,
+          readOnly,
+        }),
       });
       if (!response.ok) throw new Error(((await response.json()) as { error?: string }).error ?? "failed");
       return (await response.json()) as ApiToken;
     },
     onSuccess: (created) => {
       setName("");
+      setScopeWorkspaceId("");
+      setReadOnly(false);
       setFreshToken(created.token ?? null);
       void queryClient.invalidateQueries({ queryKey: ["me", "tokens"] });
     },
@@ -75,6 +86,17 @@ function ApiTokensSection() {
           <li key={token.id} className="flex items-center justify-between py-2">
             <span>
               {token.name}
+              {token.workspaceId && (
+                <span className="ml-2 rounded bg-blue-50 px-1.5 py-0.5 text-xs text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                  {workspaces.data?.find((candidate) => candidate.id === token.workspaceId)?.name ??
+                    "one workspace"}
+                </span>
+              )}
+              {token.readOnly && (
+                <span className="ml-1 rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                  read-only
+                </span>
+              )}
               <span className="ml-2 text-xs text-gray-400">
                 created {new Date(token.createdAt).toLocaleDateString()}
                 {token.lastUsedAt
@@ -106,6 +128,27 @@ function ApiTokensSection() {
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
+        <select
+          className="rounded-lg border px-2 py-1.5 text-sm"
+          title="Workspace scope"
+          value={scopeWorkspaceId}
+          onChange={(event) => setScopeWorkspaceId(event.target.value)}
+        >
+          <option value="">All workspaces</option>
+          {(workspaces.data ?? []).map((workspace) => (
+            <option key={workspace.id} value={workspace.id}>
+              Only {workspace.name}
+            </option>
+          ))}
+        </select>
+        <label className="flex items-center gap-1.5 text-sm text-gray-600">
+          <input
+            type="checkbox"
+            checked={readOnly}
+            onChange={(event) => setReadOnly(event.target.checked)}
+          />
+          read-only
+        </label>
         <button
           className="rounded-lg bg-gray-800 px-3 py-1.5 text-sm text-white disabled:opacity-50"
           disabled={create.isPending}
