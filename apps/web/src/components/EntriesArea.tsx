@@ -4,6 +4,7 @@ import type { FieldCellContext } from "@simitless/plugin-sdk/client";
 import { api, type EntryFilter, type TypeNode } from "../api";
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { clientRegistry } from "../plugins";
+import Dropdown, { dropdownItem } from "./Dropdown";
 import EntriesTable from "./EntriesTable";
 import EntryFormPanel from "./EntryFormPanel";
 import ImportPanel from "./ImportPanel";
@@ -248,22 +249,26 @@ export default function EntriesArea({
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        {["table", ...views.map((view) => view.kind)].map((kind) => (
-          <button
-            key={kind}
-            type="button"
-            className={`rounded-lg px-3 py-1 text-sm capitalize ${
-              viewKind === kind ? "bg-gray-800 text-white" : "border hover:bg-gray-50"
-            }`}
-            onClick={() => {
-              setViewKind(kind);
+        <label className="flex items-center gap-1.5 text-sm text-gray-500">
+          👁
+          <select
+            className="rounded-lg border px-2 py-1 text-sm"
+            title="Display as"
+            value={viewKind}
+            onChange={(event) => {
+              setViewKind(event.target.value);
               setEditingId(null);
               setAdding(false);
             }}
           >
-            {kind === "table" ? "Table" : clientRegistry.getView(kind)?.name}
-          </button>
-        ))}
+            <option value="table">Table</option>
+            {views.map((view) => (
+              <option key={view.kind} value={view.kind}>
+                {view.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <span className="mx-2 h-5 w-px bg-gray-200" />
         {(perspectives.data ?? []).map((perspective) => (
           <button
@@ -323,35 +328,33 @@ export default function EntriesArea({
               </button>
             </>
           )}
-          {fields.some((field) => field.kind === "calculation") && (
+          <Dropdown label="⇅ Data">
+            <a className={dropdownItem} href={api.exportUrl(workspaceId, appId, table.id)} download>
+              ⬇ Export CSV
+            </a>
             <button
-              className="rounded-lg border px-2 py-1 text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+              className={dropdownItem}
               type="button"
-              disabled={recalculate.isPending}
-              title="Re-evaluate all computed fields of this table"
-              onClick={() => recalculate.mutate()}
+              onClick={() => setImporting((previous) => !previous)}
             >
-              {recalculate.isPending
-                ? "Recalculating…"
-                : recalculate.data
-                  ? `↻ ${recalculate.data.updated}/${recalculate.data.scanned} updated`
-                  : "↻ Recalculate"}
+              ⬆ Import CSV
             </button>
-          )}
-          <a
-            className="rounded-lg border px-2 py-1 text-gray-600 hover:bg-gray-50"
-            href={api.exportUrl(workspaceId, appId, table.id)}
-            download
-          >
-            Export CSV
-          </a>
-          <button
-            className="rounded-lg border px-2 py-1 text-gray-600 hover:bg-gray-50"
-            type="button"
-            onClick={() => setImporting((previous) => !previous)}
-          >
-            Import CSV
-          </button>
+            {fields.some((field) => field.kind === "calculation") && (
+              <button
+                className={dropdownItem}
+                type="button"
+                disabled={recalculate.isPending}
+                title="Re-evaluate all computed fields of this table"
+                onClick={() => recalculate.mutate()}
+              >
+                {recalculate.isPending
+                  ? "↻ Recalculating…"
+                  : recalculate.data
+                    ? `↻ ${recalculate.data.updated}/${recalculate.data.scanned} updated`
+                    : "↻ Recalculate"}
+              </button>
+            )}
+          </Dropdown>
         </span>
         {ViewConfigEditor && (
           <ViewConfigEditor config={viewConfig} onChange={setViewConfig} fields={fields} />
