@@ -6,6 +6,8 @@ import { api, ApiError, type Entry, type EntryFilter, type TypeNode } from "../a
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { clientRegistry } from "../plugins";
 import BulkBar from "./BulkBar";
+import LockableField from "./LockableField";
+import { useEntryFieldLocks } from "../useEntryFieldLocks";
 
 function FieldCell({
   field,
@@ -57,6 +59,7 @@ function EntryEditorRow({
   onSave,
   onCancel,
   context,
+  lockScope,
 }: {
   fields: TypeNode[];
   initial: Record<string, unknown>;
@@ -65,31 +68,54 @@ function EntryEditorRow({
   onSave: (data: Record<string, unknown>) => void;
   onCancel: () => void;
   context?: FieldInputContext;
+  /** Editing an existing row → per-field locks (legacy fieldLocker). */
+  lockScope?: { workspaceId: string; appId: string; entryId: string };
 }) {
   const [data, setData] = useState<Record<string, unknown>>(initial);
   const fieldErrors = error instanceof ApiError ? error.fieldErrors : [];
+  const fieldLocks = useEntryFieldLocks(
+    lockScope?.workspaceId ?? "",
+    lockScope?.appId ?? "",
+    lockScope?.entryId ?? null,
+  );
 
   return (
     <tr className="bg-blue-50/50">
       <td className="px-3 py-2" />
       {fields.map((field, index) => {
         const fieldError = fieldErrors.find((candidate) => candidate.fieldId === field.id);
+        const input = (
+          <FieldInput
+            field={field}
+            value={data[field.id]}
+            autoFocus={index === 0}
+            context={context}
+            onChange={(value) =>
+              setData((previous) => {
+                const next = { ...previous };
+                if (value === null || value === undefined) delete next[field.id];
+                else next[field.id] = value;
+                return next;
+              })
+            }
+          />
+        );
         return (
           <td key={field.id} className="px-3 py-2 align-top">
-            <FieldInput
-              field={field}
-              value={data[field.id]}
-              autoFocus={index === 0}
-              context={context}
-              onChange={(value) =>
-                setData((previous) => {
-                  const next = { ...previous };
-                  if (value === null || value === undefined) delete next[field.id];
-                  else next[field.id] = value;
-                  return next;
-                })
-              }
-            />
+            {lockScope ? (
+              <LockableField
+                fieldId={field.id}
+                holderId={fieldLocks.locks[field.id]}
+                holderName={fieldLocks.nameOf(fieldLocks.locks[field.id] ?? "")}
+                myId={fieldLocks.myId}
+                acquire={fieldLocks.acquire}
+                release={fieldLocks.release}
+              >
+                {input}
+              </LockableField>
+            ) : (
+              input
+            )}
             {fieldError && <p className="mt-1 text-xs text-red-600">{fieldError.message}</p>}
           </td>
         );
@@ -318,6 +344,7 @@ export default function EntriesTable({
                   error={update.error}
                   onSave={(data) => update.mutate({ entryId: entry.id, data })}
                   onCancel={() => setEditingId(null)}
+                  lockScope={{ workspaceId, appId, entryId: entry.id }}
                 />
               ) : (
                 <tr className="hover:bg-gray-50">

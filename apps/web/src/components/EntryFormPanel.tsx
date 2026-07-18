@@ -2,6 +2,8 @@ import { useState } from "react";
 import type { FieldInputContext } from "@simitless/plugin-sdk/client";
 import { ApiError, type TypeNode } from "../api";
 import { clientRegistry } from "../plugins";
+import LockableField from "./LockableField";
+import { useEntryFieldLocks } from "../useEntryFieldLocks";
 
 /** Standalone (non-table) entry editor used by plugin views. */
 export default function EntryFormPanel({
@@ -12,6 +14,7 @@ export default function EntryFormPanel({
   onSave,
   onCancel,
   context,
+  lockScope,
 }: {
   fields: TypeNode[];
   initial: Record<string, unknown>;
@@ -20,9 +23,16 @@ export default function EntryFormPanel({
   onSave: (data: Record<string, unknown>) => void;
   onCancel: () => void;
   context?: FieldInputContext;
+  /** When editing an existing entry: enables per-field locks (legacy fieldLocker). */
+  lockScope?: { workspaceId: string; appId: string; entryId: string };
 }) {
   const [data, setData] = useState<Record<string, unknown>>(initial);
   const fieldErrors = error instanceof ApiError ? error.fieldErrors : [];
+  const fieldLocks = useEntryFieldLocks(
+    lockScope?.workspaceId ?? "",
+    lockScope?.appId ?? "",
+    lockScope?.entryId ?? null,
+  );
 
   return (
     <div className="mb-4 rounded-lg border bg-blue-50/40 p-4">
@@ -39,19 +49,44 @@ export default function EntryFormPanel({
               </span>
               <div className="mt-1">
                 {Input ? (
-                  <Input
-                    value={data[field.id]}
-                    config={field.config}
-                    context={context}
-                    onChange={(value) =>
-                      setData((previous) => {
-                        const next = { ...previous };
-                        if (value === null || value === undefined) delete next[field.id];
-                        else next[field.id] = value;
-                        return next;
-                      })
-                    }
-                  />
+                  lockScope ? (
+                    <LockableField
+                      fieldId={field.id}
+                      holderId={fieldLocks.locks[field.id]}
+                      holderName={fieldLocks.nameOf(fieldLocks.locks[field.id] ?? "")}
+                      myId={fieldLocks.myId}
+                      acquire={fieldLocks.acquire}
+                      release={fieldLocks.release}
+                    >
+                      <Input
+                        value={data[field.id]}
+                        config={field.config}
+                        context={context}
+                        onChange={(value) =>
+                          setData((previous) => {
+                            const next = { ...previous };
+                            if (value === null || value === undefined) delete next[field.id];
+                            else next[field.id] = value;
+                            return next;
+                          })
+                        }
+                      />
+                    </LockableField>
+                  ) : (
+                    <Input
+                      value={data[field.id]}
+                      config={field.config}
+                      context={context}
+                      onChange={(value) =>
+                        setData((previous) => {
+                          const next = { ...previous };
+                          if (value === null || value === undefined) delete next[field.id];
+                          else next[field.id] = value;
+                          return next;
+                        })
+                      }
+                    />
+                  )
                 ) : (
                   <span className="text-gray-400">unsupported: {field.kind}</span>
                 )}

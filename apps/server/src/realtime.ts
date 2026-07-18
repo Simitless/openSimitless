@@ -22,7 +22,8 @@ export interface PlatformEvent {
     | "dashboards"
     | "workflows"
     | "notifications"
-    | "presence";
+    | "presence"
+    | "locks";
   action: "created" | "updated" | "deleted";
   /** Workspace-scoped events: delivered to that workspace's members. */
   workspaceId?: string;
@@ -31,6 +32,10 @@ export interface PlatformEvent {
   appId?: string;
   typeId?: string;
   id?: string;
+  /** locks scope (M-collab): the field-lock that changed and who holds it. */
+  entryId?: string;
+  fieldId?: string;
+  holderId?: string;
 }
 
 interface SocketLike {

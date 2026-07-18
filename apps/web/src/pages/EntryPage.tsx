@@ -231,6 +231,7 @@ export default function EntryPage() {
           onSave={(data) => update.mutate(data)}
           onCancel={() => setEditing(false)}
           context={buildInputContext(workspaceId, appId)}
+          lockScope={{ workspaceId, appId, entryId }}
         />
       ) : (
         <dl className="mb-6 grid grid-cols-1 gap-x-8 gap-y-3 rounded-lg border p-4 sm:grid-cols-2">
