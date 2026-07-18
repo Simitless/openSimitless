@@ -99,7 +99,7 @@ checklist; MIGRATION.md tracks the shipped rows.
 | **Constraints: conditional required** (disabled-when) | ✅ M53b (#57) | `requiredIf` condition list |
 | **Constraints: conditional value availability** (unavailable-when) | ⬜ | deferred (select-specific; ROADMAP) |
 | **Type-level user-rights override** (per-type view/edit/delete type + view/create/edit/delete/import/export data) | ✅ M53c (#58) | `type.config.acl.read/write` enforced in all entries handlers |
-| **Owner-based rights** (view/edit/delete *own* data) | ⬜ (`created_by` stored, never enforced) | **M55** (RLS, shared w/ M48) |
+| **Owner-based rights** (view/edit/delete *own* data) | ✅ M55 (#60) | `config.rowLevel` — `created_by` now enforced (list filter + 403); RLS primitive for M48 |
 | Settings history (3 months) | ✅ entries_history / audit | |
 
 ## 5. Data input + Data lists  🟡

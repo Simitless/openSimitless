@@ -36,6 +36,25 @@ export function typeAccessDenied(
   return !(readOk && (!writeMin || roleAtLeast(role, writeMin)));
 }
 
+/**
+ * Owner-based row permissions (legacy "own data" rights): when a type sets
+ * `config.rowLevel.read/write`, members only see / mutate the records they
+ * created (`entries.created_by`). Admins and above are never restricted — they
+ * retain full access. This is the row-level-security primitive reused by the
+ * external-portal work (M48): a portal end-user owns only their own rows.
+ */
+export function ownRowsOnly(
+  typeConfig: unknown,
+  role: string | undefined,
+  mode: "read" | "write",
+): boolean {
+  if (roleAtLeast(role, "admin")) return false;
+  const rowLevel = ((typeConfig ?? {}) as { rowLevel?: { read?: boolean; write?: boolean } })
+    .rowLevel;
+  if (!rowLevel) return false;
+  return mode === "read" ? rowLevel.read === true : rowLevel.write === true;
+}
+
 export function canReadField(field: FieldRow, role: string | undefined): boolean {
   const minimum = aclOf(field).read;
   return !minimum || roleAtLeast(role, minimum);

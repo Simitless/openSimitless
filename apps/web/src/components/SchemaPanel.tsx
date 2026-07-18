@@ -97,6 +97,12 @@ export default function SchemaPanel({
     if (!role) delete next[key];
     patchTypeConfig.mutate({ acl: Object.keys(next).length > 0 ? next : undefined });
   };
+  const rowLevel = (table.config.rowLevel ?? {}) as { read?: boolean; write?: boolean };
+  const setRowLevel = (key: "read" | "write", on: boolean) => {
+    const next = { ...rowLevel, [key]: on };
+    if (!on) delete next[key];
+    patchTypeConfig.mutate({ rowLevel: Object.keys(next).length > 0 ? next : undefined });
+  };
 
   const addSubTable = useMutation({
     mutationFn: () =>
@@ -341,8 +347,27 @@ export default function SchemaPanel({
             />
           </label>
         </div>
+        <div className="mt-2 flex flex-wrap gap-4 text-sm text-gray-500">
+          <label className="flex items-center gap-1">
+            <input
+              type="checkbox"
+              checked={rowLevel.read === true}
+              onChange={(event) => setRowLevel("read", event.target.checked)}
+            />
+            members see only their own records
+          </label>
+          <label className="flex items-center gap-1">
+            <input
+              type="checkbox"
+              checked={rowLevel.write === true}
+              onChange={(event) => setRowLevel("write", event.target.checked)}
+            />
+            members edit only their own records
+          </label>
+        </div>
         <p className="mt-1 text-xs text-gray-400">
           Overrides app-level access for this table's records; the colour tints its title.
+          Own-records limits apply to members and viewers; admins always see everything.
         </p>
       </div>
 

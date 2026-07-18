@@ -4,6 +4,7 @@ import {
   canReadField,
   canWriteField,
   lockedFieldErrors,
+  ownRowsOnly,
   scrubEntryData,
   typeAccessDenied,
 } from "./acl";
@@ -53,6 +54,27 @@ describe("typeAccessDenied (type-level override)", () => {
     expect(typeAccessDenied(config, "member", "read")).toBe(false);
     expect(typeAccessDenied(config, "member", "write")).toBe(true);
     expect(typeAccessDenied(config, "admin", "write")).toBe(false);
+  });
+});
+
+describe("ownRowsOnly (row-level security)", () => {
+  it("is off when no rowLevel is configured", () => {
+    expect(ownRowsOnly({}, "member", "read")).toBe(false);
+    expect(ownRowsOnly({}, "viewer", "write")).toBe(false);
+  });
+
+  it("restricts members but never admins/owners", () => {
+    const config = { rowLevel: { read: true, write: true } };
+    expect(ownRowsOnly(config, "member", "read")).toBe(true);
+    expect(ownRowsOnly(config, "viewer", "write")).toBe(true);
+    expect(ownRowsOnly(config, "admin", "read")).toBe(false);
+    expect(ownRowsOnly(config, "owner", "write")).toBe(false);
+  });
+
+  it("applies per mode independently", () => {
+    const readOnly = { rowLevel: { read: true } };
+    expect(ownRowsOnly(readOnly, "member", "read")).toBe(true);
+    expect(ownRowsOnly(readOnly, "member", "write")).toBe(false);
   });
 });
 
