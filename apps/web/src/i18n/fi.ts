@@ -61,6 +61,12 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "wsSettings.general": "Yleiset",
   "wsSettings.rename": "Nimeä uudelleen",
   "wsSettings.saved": "Tallennettu.",
+  "wsSettings.profile": "Profiili",
+  "wsSettings.postalAddress": "Ensisijainen postiosoite",
+  "wsSettings.website": "Verkkosivun osoite",
+  "wsSettings.supportContact": "Tukiyhteystieto",
+  "wsSettings.defaultLanguage": "Oletuskieli",
+  "wsSettings.saveProfile": "Tallenna profiili",
   "wsSettings.yourRole": "Roolisi:",
   "wsSettings.danger": "Vaaravyöhyke",
   "wsSettings.dangerBody":

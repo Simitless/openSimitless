@@ -61,6 +61,12 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "wsSettings.general": "Általános",
   "wsSettings.rename": "Átnevezés",
   "wsSettings.saved": "Mentve.",
+  "wsSettings.profile": "Profil",
+  "wsSettings.postalAddress": "Fő postai cím",
+  "wsSettings.website": "Weboldal címe",
+  "wsSettings.supportContact": "Támogatási kapcsolat",
+  "wsSettings.defaultLanguage": "Alapértelmezett nyelv",
+  "wsSettings.saveProfile": "Profil mentése",
   "wsSettings.yourRole": "Az Ön szerepe:",
   "wsSettings.danger": "Veszélyzóna",
   "wsSettings.dangerBody":

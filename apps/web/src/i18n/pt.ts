@@ -61,6 +61,12 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "wsSettings.general": "Geral",
   "wsSettings.rename": "Renomear",
   "wsSettings.saved": "Guardado.",
+  "wsSettings.profile": "Perfil",
+  "wsSettings.postalAddress": "Endereço postal principal",
+  "wsSettings.website": "Endereço do site",
+  "wsSettings.supportContact": "Contacto de apoio",
+  "wsSettings.defaultLanguage": "Idioma predefinido",
+  "wsSettings.saveProfile": "Guardar perfil",
   "wsSettings.yourRole": "O seu papel:",
   "wsSettings.danger": "Zona de perigo",
   "wsSettings.dangerBody":

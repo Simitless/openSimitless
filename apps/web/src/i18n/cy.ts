@@ -64,6 +64,12 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "wsSettings.general": "Cyffredinol",
   "wsSettings.rename": "Ailenwi",
   "wsSettings.saved": "Wedi'i gadw.",
+  "wsSettings.profile": "Proffil",
+  "wsSettings.postalAddress": "Prif gyfeiriad post",
+  "wsSettings.website": "Cyfeiriad gwefan",
+  "wsSettings.supportContact": "Cyswllt cymorth",
+  "wsSettings.defaultLanguage": "Iaith ddiofyn",
+  "wsSettings.saveProfile": "Cadw'r proffil",
   "wsSettings.yourRole": "Eich rôl:",
   "wsSettings.danger": "Parth perygl",
   "wsSettings.dangerBody":

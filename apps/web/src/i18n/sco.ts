@@ -64,6 +64,12 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "wsSettings.general": "General",
   "wsSettings.rename": "Rename",
   "wsSettings.saved": "Saved.",
+  "wsSettings.profile": "Profile",
+  "wsSettings.postalAddress": "Main postal address",
+  "wsSettings.website": "Wabsite address",
+  "wsSettings.supportContact": "Support contact",
+  "wsSettings.defaultLanguage": "Defaut leid",
+  "wsSettings.saveProfile": "Save profile",
   "wsSettings.yourRole": "Yer role:",
   "wsSettings.danger": "Danger zone",
   "wsSettings.dangerBody":

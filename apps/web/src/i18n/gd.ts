@@ -64,6 +64,12 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "wsSettings.general": "Coitcheann",
   "wsSettings.rename": "Thoir ainm ùr air",
   "wsSettings.saved": "Air a shàbhaladh.",
+  "wsSettings.profile": "Pròifil",
+  "wsSettings.postalAddress": "Prìomh sheòladh puist",
+  "wsSettings.website": "Seòladh na làraich-lìn",
+  "wsSettings.supportContact": "Neach-taic",
+  "wsSettings.defaultLanguage": "Cànan bunaiteach",
+  "wsSettings.saveProfile": "Sàbhail a' phròifil",
   "wsSettings.yourRole": "An dreuchd agad:",
   "wsSettings.danger": "Raon cunnairt",
   "wsSettings.dangerBody":

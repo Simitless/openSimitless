@@ -65,6 +65,12 @@ export const en = {
   "wsSettings.general": "General",
   "wsSettings.rename": "Rename",
   "wsSettings.saved": "Saved.",
+  "wsSettings.profile": "Profile",
+  "wsSettings.postalAddress": "Main postal address",
+  "wsSettings.website": "Website address",
+  "wsSettings.supportContact": "Support contact",
+  "wsSettings.defaultLanguage": "Default language",
+  "wsSettings.saveProfile": "Save profile",
   "wsSettings.yourRole": "Your role:",
   "wsSettings.danger": "Danger zone",
   "wsSettings.dangerBody":
