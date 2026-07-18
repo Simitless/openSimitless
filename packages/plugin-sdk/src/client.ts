@@ -34,6 +34,18 @@ export interface FieldInputContext {
   listMembers?: () => Promise<EntryRef[]>;
   /** Address → coordinate candidates for geo fields (M26). */
   geocode?: (query: string) => Promise<{ lat: number; lng: number; label: string }[]>;
+  /**
+   * Real-time collaboration descriptor for this specific field (Mβ). Present
+   * only when editing an existing record; rich-text inputs use it to run a
+   * shared Yjs document with live multi-user cursors. `room` is opaque to the
+   * plugin (the host scopes it per entry × field).
+   */
+  collab?: {
+    room: string;
+    /** Base WS URL for the Yjs sync server, e.g. "wss://host/ws/collab". */
+    wsUrl: string;
+    user: { name: string; color: string };
+  };
 }
 
 /** Host-app resolvers available to Cell components (label lookups). */

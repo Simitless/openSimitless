@@ -1,9 +1,29 @@
 import { useState } from "react";
 import type { FieldInputContext } from "@simitless/plugin-sdk/client";
 import { ApiError, type TypeNode } from "../api";
+import { authClient } from "../auth-client";
 import { clientRegistry } from "../plugins";
 import LockableField from "./LockableField";
 import { useEntryFieldLocks } from "../useEntryFieldLocks";
+
+/** Stable pleasant colour from a user id (for the collaboration cursor). */
+function colorFor(userId: string): string {
+  let hash = 0;
+  for (let i = 0; i < userId.length; i++) hash = (hash * 31 + userId.charCodeAt(i)) | 0;
+  return `hsl(${Math.abs(hash) % 360} 70% 45%)`;
+}
+
+/** 64-bit-ish hex digest of a string (two independent 32-bit hashes). */
+function hash64(input: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x1000193;
+  for (let i = 0; i < input.length; i++) {
+    const c = input.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193);
+    h2 = Math.imul(h2 ^ c, 0x01000197);
+  }
+  return (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0");
+}
 
 /** Standalone (non-table) entry editor used by plugin views. */
 export default function EntryFormPanel({
@@ -33,6 +53,28 @@ export default function EntryFormPanel({
     lockScope?.appId ?? "",
     lockScope?.entryId ?? null,
   );
+  const session = authClient.useSession();
+  const me = session.data?.user;
+  const wsUrl = `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/ws/collab`;
+
+  // Per-field context: rich-text fields of an existing record get a Yjs collab
+  // room (multi-cursor); other fields keep the plain context.
+  const contextFor = (field: TypeNode): FieldInputContext | undefined => {
+    if (lockScope && field.kind === "richtext" && me) {
+      // Room path stays short (WS upgrade routing caps the path segment): the
+      // workspace id (for the membership gate) + a digest of entry×field. The
+      // full doc identity lives in the digest; the workspace prefix scopes it.
+      return {
+        ...context,
+        collab: {
+          room: `${lockScope.workspaceId}.${hash64(`${lockScope.entryId}:${field.id}`)}`,
+          wsUrl,
+          user: { name: me.name || me.email || "Someone", color: colorFor(me.id) },
+        },
+      };
+    }
+    return context;
+  };
 
   return (
     <div className="mb-4 rounded-lg border bg-blue-50/40 p-4">
@@ -49,19 +91,12 @@ export default function EntryFormPanel({
               </span>
               <div className="mt-1">
                 {Input ? (
-                  lockScope ? (
-                    <LockableField
-                      fieldId={field.id}
-                      holderId={fieldLocks.locks[field.id]}
-                      holderName={fieldLocks.nameOf(fieldLocks.locks[field.id] ?? "")}
-                      myId={fieldLocks.myId}
-                      acquire={fieldLocks.acquire}
-                      release={fieldLocks.release}
-                    >
+                  (() => {
+                    const input = (
                       <Input
                         value={data[field.id]}
                         config={field.config}
-                        context={context}
+                        context={contextFor(field)}
                         onChange={(value) =>
                           setData((previous) => {
                             const next = { ...previous };
@@ -71,22 +106,24 @@ export default function EntryFormPanel({
                           })
                         }
                       />
-                    </LockableField>
-                  ) : (
-                    <Input
-                      value={data[field.id]}
-                      config={field.config}
-                      context={context}
-                      onChange={(value) =>
-                        setData((previous) => {
-                          const next = { ...previous };
-                          if (value === null || value === undefined) delete next[field.id];
-                          else next[field.id] = value;
-                          return next;
-                        })
-                      }
-                    />
-                  )
+                    );
+                    // Rich text collaborates via Yjs (multi-cursor) instead of a
+                    // pessimistic lock; other fields get the field lock.
+                    return lockScope && field.kind !== "richtext" ? (
+                      <LockableField
+                        fieldId={field.id}
+                        holderId={fieldLocks.locks[field.id]}
+                        holderName={fieldLocks.nameOf(fieldLocks.locks[field.id] ?? "")}
+                        myId={fieldLocks.myId}
+                        acquire={fieldLocks.acquire}
+                        release={fieldLocks.release}
+                      >
+                        {input}
+                      </LockableField>
+                    ) : (
+                      input
+                    );
+                  })()
                 ) : (
                   <span className="text-gray-400">unsupported: {field.kind}</span>
                 )}
