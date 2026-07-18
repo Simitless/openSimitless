@@ -28,6 +28,10 @@ import WorkspacePage from "./pages/WorkspacePage";
 import WorkspacesPage from "./pages/WorkspacesPage";
 import WorkspaceSettingsPage from "./pages/WorkspaceSettingsPage";
 import WelcomePage from "./pages/WelcomePage";
+import { CommercialLanding } from "@commercial";
+
+/** The branded landing overrides the open /welcome in a pro build (M47). */
+const LandingPage = CommercialLanding ?? WelcomePage;
 import { useRealtimeInvalidation } from "./useRealtime";
 
 function AuthedShell() {
@@ -189,7 +193,7 @@ const resetPasswordRoute = createRoute({
 const welcomeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/welcome",
-  component: WelcomePage,
+  component: LandingPage,
 });
 
 const accountRoute = createRoute({

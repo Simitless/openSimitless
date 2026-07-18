@@ -44,6 +44,7 @@ import viewMedia from "@simitless/view-media/client";
 import viewTableh from "@simitless/view-tableh/client";
 import viewTree from "@simitless/view-tree/client";
 import appViews from "@simitless/app-views/client";
+import { commercialClientPlugins } from "@commercial";
 
 export const clientRegistry = new ClientPluginRegistry();
 
@@ -60,6 +61,11 @@ clientRegistry.register(viewMap);
 clientRegistry.register(viewDiscussion);
 clientRegistry.register(viewGantt);
 clientRegistry.register(appViews);
+
+// Commercial client plugins (M47) — empty in the open build.
+for (const manifest of commercialClientPlugins) {
+  clientRegistry.register(manifest);
+}
 
 for (const plugin of [
   fieldText,

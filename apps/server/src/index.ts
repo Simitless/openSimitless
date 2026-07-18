@@ -1,9 +1,11 @@
 import { buildApp } from "./app";
+import { loadCommercialPlugins } from "./commercial";
 import { env } from "./config";
 import { controlSql } from "./db/control";
 import { migrateAll } from "./db/migrate";
 import { closeDataConnections } from "./db/routing";
 import { startWorkflowScheduler, stopWorkflowScheduler } from "./modules/workflows/scheduler";
+import { registry } from "./plugins";
 
 async function main() {
   if (env.SENTRY_DSN) {
@@ -27,6 +29,7 @@ async function main() {
   }
 
   await migrateAll();
+  await loadCommercialPlugins(registry);
 
   const app = await buildApp();
   await app.listen({ port: env.PORT, host: "0.0.0.0" });

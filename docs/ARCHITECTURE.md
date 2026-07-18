@@ -42,7 +42,8 @@ as core) · ⬜ not ported yet · 🔒 stays closed-source (pro repo) ·
 | `workspace/models/` (template marketplace: publish/search/use app models) | App template catalog | ⬜ M21 (mechanic ready; waits on the mongodump) | ⬜ |
 | `user/` profile/preferences/security | Account | Account page (M18/M23/M31) | ⚙️ |
 | `user/billing/`, `payments/` (Stripe), `sell/` (landing, marketplace, pricing, product, prospects, stripeOAuth), `invoices` | Monetization | Excluded from this repo by decision | 🔒 |
-| _(platform marketing/landing)_ | The commercial front page | Open repo ships a generic `/welcome` (M32, #50) with a **neutral mark**; the branded Simitless landing (registered logo, pricing, marketing carousel) lives in the 🔒 commercial repo and overrides it | ✅ open / 🔒 branded |
+| _(platform marketing/landing)_ | The commercial front page | Open repo ships a generic `/welcome` (M32, #50) with a **neutral mark**; the branded Simitless landing (registered logo, pricing, marketing carousel) lives in the 🔒 commercial repo and overrides it via the M47 composition hooks | ✅ open / 🔒 branded |
+| _(commercial composition)_ | Loading proprietary code into a build | **M47 hooks** (#51): web `@commercial` Vite alias + `apps/web/src/commercial.ts` stub (`commercialClientPlugins`, `CommercialLanding`), overridden by `SIMITLESS_COMMERCIAL_WEB`; server `loadCommercialPlugins` dynamic-imports `SIMITLESS_COMMERCIAL_SERVER`. Open build = no-op; a pro build injects the closed repo without forking | ✅ |
 | `admin/` | Platform admin console | `/admin` UI + stats/activity/emails (M20) | ⚙️ |
 | `app/legal/`, `app/licence/` | Per-app T&C and content licence texts | ⬜ small backlog item | ⬜ |
 | `tools/barcode/`, `tools/maps/` (opencage), `tools/uploadZone/` (S3), `tools/tinymce/`, `colorPicker` | Utilities | `field-barcode` ✅, geo plugin + Nominatim ⚙️, local/S3 storage driver ⚙️, tiptap `field-richtext` ✅, `field-color` ✅ | mixed |
