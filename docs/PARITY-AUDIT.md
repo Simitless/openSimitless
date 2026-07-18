@@ -91,13 +91,13 @@ checklist; MIGRATION.md tracks the shipped rows.
 | **Field settings: unit** | ⬜ | **M54** |
 | **Field settings: default value** | ⬜ | **M54** |
 | Field settings: calculation | ✅ calculation kind | |
-| **Field settings: unique values** | ⬜ | **M53** |
+| **Field settings: unique values** | ✅ M53b (#57) | server-enforced across the type |
 | **Field settings: don't-record-history** | ⬜ | **M54** |
 | **Field settings: read-only / hidden / inline-edition** | 🟡 inline exists in table | read-only/hidden toggles ⬜ **M54** |
 | **Field form-positioning toggles** (hide field name, hide icon, hide validation glow, no frame, force width 1/12–12/12, don't pad, add line under) | ⬜ | **M54** |
-| **Constraints: basic filter validation** | ⬜ (only `required`) | **M53** |
-| **Constraints: conditional required** (disabled-when) | ⬜ | **M53** |
-| **Constraints: conditional value availability** (unavailable-when) | ⬜ | **M53** |
+| **Constraints: basic filter validation** | ✅ M53b (#57) | regex/pattern per field |
+| **Constraints: conditional required** (disabled-when) | ✅ M53b (#57) | `requiredIf` condition list |
+| **Constraints: conditional value availability** (unavailable-when) | ⬜ | deferred (select-specific; ROADMAP) |
 | **Type-level user-rights override** (per-type view/edit/delete type + view/create/edit/delete/import/export data) | ⬜ | **M53** |
 | **Owner-based rights** (view/edit/delete *own* data) | ⬜ (`created_by` stored, never enforced) | **M55** (RLS, shared w/ M48) |
 | Settings history (3 months) | ✅ entries_history / audit | |

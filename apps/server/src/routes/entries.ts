@@ -15,6 +15,7 @@ import { prepareEntryData } from "../modules/entries/prepare";
 import { scheduleRecompute } from "../modules/entries/recompute";
 import { triggerWorkflows } from "../modules/workflows/engine";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
+import { uniqueConstraintErrors } from "../modules/entries/unique";
 import { controlDb } from "../db/control";
 import { controlSchema } from "@simitless/core";
 import { inArray } from "drizzle-orm";
@@ -465,6 +466,8 @@ export default async function entryRoutes(app: FastifyInstance) {
     const data = prepareEntryData(fields, body.data, registry, { isCreate: true, computeContext });
     const errors = validateEntryData(fields, data, registry);
     if (errors.length > 0) return reply.code(422).send({ errors });
+    const uniqueErrors = await uniqueConstraintErrors(db, workspaceId, body.typeId, fields, data);
+    if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
 
     const [entry] = await db
       .insert(entries)
@@ -556,6 +559,15 @@ export default async function entryRoutes(app: FastifyInstance) {
       });
       const errors = validateEntryData(fields, merged, registry);
       if (errors.length > 0) return reply.code(422).send({ errors });
+      const uniqueErrors = await uniqueConstraintErrors(
+        db,
+        workspaceId,
+        existing.typeId,
+        fields,
+        merged,
+        entryId,
+      );
+      if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
 
       const [updated] = await db
         .update(entries)

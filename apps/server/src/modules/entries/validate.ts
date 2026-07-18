@@ -13,6 +13,50 @@ export interface FieldError {
   message: string;
 }
 
+/** A single condition used by `requiredIf` (legacy conditional constraints). */
+export interface Condition {
+  fieldId: string;
+  op: "eq" | "neq" | "empty" | "notEmpty" | "gt" | "lt" | "contains";
+  value?: unknown;
+}
+
+function isEmpty(value: unknown): boolean {
+  return value === undefined || value === null || value === "" ||
+    (Array.isArray(value) && value.length === 0);
+}
+
+/** Evaluate one condition against an entry's data (used by requiredIf). */
+export function conditionHolds(condition: Condition, data: Record<string, unknown>): boolean {
+  const actual = data[condition.fieldId];
+  const expected = condition.value;
+  switch (condition.op) {
+    case "empty":
+      return isEmpty(actual);
+    case "notEmpty":
+      return !isEmpty(actual);
+    case "eq":
+      return actual === expected;
+    case "neq":
+      return actual !== expected;
+    case "gt":
+      return typeof actual === "number" && typeof expected === "number" && actual > expected;
+    case "lt":
+      return typeof actual === "number" && typeof expected === "number" && actual < expected;
+    case "contains":
+      return typeof actual === "string" && typeof expected === "string" && actual.includes(expected);
+    default:
+      return false;
+  }
+}
+
+/** True when a field's `requiredIf` conditions (AND) all hold — so it's required now. */
+function requiredNow(config: FieldConfig, data: Record<string, unknown>): boolean {
+  if (config.required === true) return true;
+  const conditions = config.requiredIf as Condition[] | undefined;
+  if (!Array.isArray(conditions) || conditions.length === 0) return false;
+  return conditions.every((condition) => conditionHolds(condition, data));
+}
+
 /**
  * Validate an entry's data payload against the fields of its type, using
  * the plugin registry — the platform itself doesn't know what a "text" or
@@ -38,7 +82,7 @@ export function validateEntryData(
     const value = data[field.id];
 
     if (value === undefined || value === null) {
-      if (config.required) {
+      if (requiredNow(config, data)) {
         errors.push({ fieldId: field.id, message: `"${field.name}" is required` });
       }
       continue;
@@ -53,6 +97,22 @@ export function validateEntryData(
     const result = plugin.validate(value, config);
     if (!result.ok) {
       errors.push({ fieldId: field.id, message: `"${field.name}": ${result.message}` });
+      continue;
+    }
+
+    // Regex/pattern constraint (legacy "basic filter" validation).
+    const pattern = config.pattern as string | undefined;
+    if (typeof pattern === "string" && pattern !== "" && typeof value === "string") {
+      let matches = true;
+      try {
+        matches = new RegExp(pattern).test(value);
+      } catch {
+        // An invalid stored pattern must not block saves — treat as satisfied.
+        matches = true;
+      }
+      if (!matches) {
+        errors.push({ fieldId: field.id, message: `"${field.name}" does not match the required format` });
+      }
     }
   }
 
