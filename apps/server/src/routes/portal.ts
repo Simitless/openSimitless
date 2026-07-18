@@ -15,9 +15,12 @@ import { bus } from "../realtime";
 const { appGrants, users } = controlSchema;
 const { applications, entries, types } = dataSchema;
 
-/** Simple per-IP sign-up rate limit (public endpoint abuse guard). */
+/**
+ * Simple per-IP sign-up rate limit (public endpoint abuse guard). Set high
+ * enough that a classroom behind one school NAT can all sign up at once.
+ */
 const SIGNUP_WINDOW_MS = 60 * 60 * 1000;
-const SIGNUP_MAX = 5;
+const SIGNUP_MAX = 50;
 const signupHits = new Map<string, number[]>();
 function signupRateLimited(ip: string): boolean {
   const now = Date.now();
