@@ -181,6 +181,7 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "app.documents": "Documentos",
   "app.email": "E-mail",
   "app.exportZip": "Exportar (.zip)",
+  "app.terms": "Termos e condições",
 
   // App main views (M44)
   "app.home": "Início",

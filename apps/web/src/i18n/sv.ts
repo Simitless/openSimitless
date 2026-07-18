@@ -181,6 +181,7 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "app.documents": "Dokument",
   "app.email": "E-post",
   "app.exportZip": "Exportera (.zip)",
+  "app.terms": "Villkor",
 
   // App main views (M44)
   "app.home": "Hem",

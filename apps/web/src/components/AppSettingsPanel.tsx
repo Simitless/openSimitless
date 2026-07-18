@@ -321,6 +321,107 @@ function RestrictedAccessSection({
   );
 }
 
+/** M52: app-edition presentation + landing options (legacy App Edition screen). */
+function AppearanceSection({
+  workspaceId,
+  application,
+}: {
+  workspaceId: string;
+  application: Application;
+}) {
+  const queryClient = useQueryClient();
+  const config = application.config ?? {};
+  const save = useMutation({
+    mutationFn: (patch: Record<string, unknown>) =>
+      api.updateApplication(workspaceId, application.id, { config: patch }),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] }),
+  });
+  const [terms, setTerms] = useState<string | null>(null);
+  const [welcome, setWelcome] = useState<string | null>(null);
+
+  const toggle = (key: "hideBreadcrumbs" | "hideFooter" | "useAppIcon", label: string) => (
+    <label className="flex items-center gap-2">
+      <input
+        type="checkbox"
+        checked={config[key] === true}
+        onChange={(event) => save.mutate({ [key]: event.target.checked })}
+      />
+      {label}
+    </label>
+  );
+
+  return (
+    <div className="rounded-lg border p-3">
+      <p className="mb-2 font-medium text-gray-600">Appearance &amp; landing</p>
+      <div className="flex flex-col gap-2">
+        <label className="flex items-center gap-2">
+          Brand colour
+          <input
+            type="color"
+            className="h-7 w-10 rounded border"
+            value={config.brandColor ?? "#2563eb"}
+            onChange={(event) => save.mutate({ brandColor: event.target.value })}
+          />
+          {config.brandColor && (
+            <button
+              type="button"
+              className="text-xs text-gray-500 hover:underline"
+              onClick={() => save.mutate({ brandColor: null })}
+            >
+              reset
+            </button>
+          )}
+        </label>
+        {toggle("hideBreadcrumbs", "Hide breadcrumbs")}
+        {toggle("hideFooter", "Hide footer")}
+        {toggle("useAppIcon", "Use the app icon instead of the workspace icon")}
+        <label className="flex flex-col gap-1">
+          <span className="text-gray-500">Terms &amp; Conditions link (shown in the app menu)</span>
+          <span className="flex gap-2">
+            <input
+              className="flex-1 rounded-lg border px-3 py-1.5"
+              type="url"
+              placeholder="https://…"
+              value={terms ?? config.termsUrl ?? ""}
+              onChange={(event) => setTerms(event.target.value)}
+            />
+            <button
+              className="rounded-lg border px-3 py-1.5"
+              type="button"
+              onClick={() => save.mutate({ termsUrl: (terms ?? config.termsUrl ?? "").trim() || null })}
+            >
+              Save
+            </button>
+          </span>
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-gray-500">Public landing welcome message</span>
+          <span className="flex gap-2">
+            <textarea
+              className="flex-1 rounded-lg border px-3 py-1.5"
+              rows={2}
+              placeholder="Welcome! Use this app to…"
+              value={welcome ?? config.welcomeMessage ?? ""}
+              onChange={(event) => setWelcome(event.target.value)}
+            />
+            <button
+              className="self-start rounded-lg border px-3 py-1.5"
+              type="button"
+              onClick={() =>
+                save.mutate({ welcomeMessage: (welcome ?? config.welcomeMessage ?? "").trim() || null })
+              }
+            >
+              Save
+            </button>
+          </span>
+        </label>
+        {save.isError && <p className="text-red-600">{save.error.message}</p>}
+      </div>
+    </div>
+  );
+}
+
 /** Per-app stylesheet (M27, legacy updateAppCss). */
 function CustomCssSection({
   workspaceId,
@@ -379,6 +480,7 @@ export default function AppSettingsPanel({
   const [open, setOpen] = useState(defaultOpen);
   const [name, setName] = useState<string | null>(null);
   const [icon, setIcon] = useState<string | null>(null);
+  const [description, setDescription] = useState<string | null>(null);
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] });
@@ -387,6 +489,9 @@ export default function AppSettingsPanel({
       api.updateApplication(workspaceId, application.id, {
         name: (name ?? application.name).trim(),
         icon: (icon ?? application.icon ?? "").trim() || null,
+        config: {
+          description: (description ?? application.config?.description ?? "").trim() || null,
+        },
       }),
     onSuccess: () => void invalidate(),
   });
@@ -439,6 +544,22 @@ export default function AppSettingsPanel({
             {save.isError && <span className="text-red-600">{save.error.message}</span>}
           </form>
 
+          <label className="flex flex-col gap-1">
+            <span className="text-gray-500">Description (shown on the app + public landing)</span>
+            <textarea
+              className="w-full rounded-lg border px-3 py-1.5"
+              rows={2}
+              placeholder="What this app is for…"
+              value={description ?? application.config?.description ?? ""}
+              onChange={(event) => setDescription(event.target.value)}
+              onBlur={() => {
+                const next = (description ?? "").trim();
+                if (description !== null && next !== (application.config?.description ?? ""))
+                  save.mutate();
+              }}
+            />
+          </label>
+
           <p>
             <a
               className="text-blue-600 hover:underline"
@@ -452,6 +573,7 @@ export default function AppSettingsPanel({
           </p>
 
           <MainViewSection workspaceId={workspaceId} application={application} />
+          <AppearanceSection workspaceId={workspaceId} application={application} />
           <PublicAccessSection workspaceId={workspaceId} application={application} />
           <RestrictedAccessSection workspaceId={workspaceId} application={application} />
           <CustomCssSection workspaceId={workspaceId} application={application} />

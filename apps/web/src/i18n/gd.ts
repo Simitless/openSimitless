@@ -184,6 +184,7 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "app.documents": "Sgrìobhainnean",
   "app.email": "Post-d",
   "app.exportZip": "Às-phortaich (.zip)",
+  "app.terms": "Cumhaichean",
 
   // App main views (M44)
   "app.home": "Dhachaigh",

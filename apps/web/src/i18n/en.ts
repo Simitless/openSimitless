@@ -190,6 +190,7 @@ export const en = {
   "app.documents": "Documents",
   "app.email": "Email",
   "app.exportZip": "Export (.zip)",
+  "app.terms": "Terms & Conditions",
 
   // App main views (M44)
   "app.home": "Home",

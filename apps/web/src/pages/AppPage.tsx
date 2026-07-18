@@ -232,15 +232,30 @@ export default function AppPage() {
               🗜 {t("app.exportZip")}
             </a>
           </li>
+          {application?.config?.termsUrl && (
+            <li>
+              <a
+                className={navItem}
+                href={application.config.termsUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                📜 {t("app.terms")}
+              </a>
+            </li>
+          )}
         </ul>
       </div>
     </nav>
   );
 
+  const brandColor = application?.config?.brandColor ?? null;
+
   return (
     <div className="mx-auto max-w-6xl">
       {application?.customCss && <style>{application.customCss}</style>}
       <QuickTour />
+      {brandColor && <div className="mb-3 h-1 rounded" style={{ backgroundColor: brandColor }} />}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-y-1">
         <span className="flex items-center gap-2">
           <button
@@ -250,11 +265,16 @@ export default function AppPage() {
           >
             ☰
           </button>
-          <h2 className="text-lg font-semibold">
-            {application?.icon && <span className="mr-1">{application.icon}</span>}
-            {application?.name ?? "App"}
-            {selectedTable && <span className="ml-2 text-gray-400">· {selectedTable.name}</span>}
-          </h2>
+          <span>
+            <h2 className="text-lg font-semibold" style={brandColor ? { color: brandColor } : undefined}>
+              {application?.icon && <span className="mr-1">{application.icon}</span>}
+              {application?.name ?? "App"}
+              {selectedTable && <span className="ml-2 text-gray-400">· {selectedTable.name}</span>}
+            </h2>
+            {!selectedTable && application?.config?.description && (
+              <p className="text-sm text-gray-500">{application.config.description}</p>
+            )}
+          </span>
         </span>
       </div>
 

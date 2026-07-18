@@ -184,6 +184,7 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "app.documents": "Documents",
   "app.email": "Email",
   "app.exportZip": "Export (.zip)",
+  "app.terms": "Terms & Conditions",
 
   // App main views (M44)
   "app.home": "Hame",

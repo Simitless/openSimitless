@@ -26,7 +26,23 @@ export interface Application {
   customCss?: string | null;
   /** M44 app main view: {kind, config}; null = default "lists". */
   mainView?: { kind: string; config: Record<string, unknown> } | null;
+  /** M52 app-edition options bag (description, branding, landing). */
+  config?: AppConfig | null;
   createdAt: string;
+}
+
+/** M52: legacy App Edition options, all optional. */
+export type CollectField = "off" | "optional" | "required";
+export interface AppConfig {
+  description?: string | null;
+  brandColor?: string | null;
+  hideBreadcrumbs?: boolean;
+  hideFooter?: boolean;
+  useAppIcon?: boolean;
+  termsUrl?: string | null;
+  welcomeMessage?: string | null;
+  collectUserData?: { name?: CollectField; email?: CollectField; phone?: CollectField };
+  passphraseSensitive?: boolean;
 }
 
 export interface TypeNode {
@@ -370,6 +386,7 @@ export const api = {
       restrictedTo?: string[] | null;
       customCss?: string | null;
       mainView?: { kind: string; config: Record<string, unknown> } | null;
+      config?: Partial<AppConfig>;
     },
   ) =>
     request<Application>(`/api/workspaces/${workspaceId}/applications/${appId}`, {

@@ -194,6 +194,7 @@ export const fr: Record<TranslationKey, string> = {
   "app.documents": "Documents",
   "app.email": "E-mail",
   "app.exportZip": "Exporter (.zip)",
+  "app.terms": "Conditions générales",
 
   // App main views (M44)
   "app.home": "Accueil",
