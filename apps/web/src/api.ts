@@ -45,6 +45,8 @@ export interface AppConfig {
   passphraseSensitive?: boolean;
   /** M53: default data-licence id (see src/licences.ts). */
   licence?: string | null;
+  /** M48: allow external end-users to sign up for a portal to this app. */
+  portalSignup?: boolean;
 }
 
 export interface TypeNode {

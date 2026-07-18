@@ -364,6 +364,14 @@ export default function SchemaPanel({
             />
             members edit only their own records
           </label>
+          <label className="flex items-center gap-1" title="External portal users can submit + see their own records here (M48)">
+            <input
+              type="checkbox"
+              checked={table.config.portal === true}
+              onChange={(event) => patchTypeConfig.mutate({ portal: event.target.checked || undefined })}
+            />
+            portal-visible (external users)
+          </label>
         </div>
         <p className="mt-1 text-xs text-gray-400">
           Overrides app-level access for this table's records; the colour tints its title.

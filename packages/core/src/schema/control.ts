@@ -105,6 +105,24 @@ export const workspaceMembers = pgTable(
   (table) => [primaryKey({ columns: [table.workspaceId, table.userId] })],
 );
 
+/**
+ * M48 external portals: grants a user access to one application as an external
+ * "portal" end-user (no workspace membership). Portal users reach data only via
+ * the /portal routes, gated by this grant + row-level security (own rows only).
+ */
+export const appGrants = pgTable("app_grants", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  workspaceId: uuid("workspace_id")
+    .notNull()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  appId: uuid("app_id").notNull(),
+  role: text("role").notNull().default("portal"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const invitations = pgTable("invitations", {
   id: uuid("id").primaryKey().defaultRandom(),
   workspaceId: uuid("workspace_id")
