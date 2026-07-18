@@ -264,6 +264,41 @@ core-hardcoded. Target extension points, phased by value:
 Loading stays build-time (self-hosters add packages to the workspace);
 runtime/marketplace loading of untrusted plugins remains backlog #11.
 
+## M50 — Permissions / constraints / licences parity audit (2026-07-18 findings)
+
+Cross-referenced the legacy rights model + `appType*Constraints` + `app/licence`
+against the new codebase. Results:
+
+**Migrated ✅**
+- Workspace roles viewer<member<admin<owner (M18) — `requireRole`, viewers
+  read-only.
+- App access allow-list (`restrictedTo` + `requireAppAccess`, M26).
+- **Field-level ACL** (`config.acl.read/write` = min role, enforced on every
+  read+write via `scrubEntryData`/`lockedFieldErrors`; designer UI in
+  SchemaPanel) — M18.
+- **Ownership tracing**: `entries.created_by` stamped on create,
+  `entries_history.changed_by` per change (attribution). M13/M17.
+- **Transformation templates** = **document templates** (`doc_templates`,
+  `renderDocTemplate`, {{tag}} + barcodes, PDF/print, M25) — same feature.
+- Field constraints: `required`, `minLength`/`maxLength`, per-kind `validate()`,
+  save-time transforms (M18/M11b).
+
+**Gaps ⬜ (promote as needed; fit the M45-queue "types/apps + settings" pass)**
+- **Type-level permission override** — legacy had per-type rights (rightsPanel
+  when `type.override`); new side has only workspace-role + app-restrictedTo +
+  field-ACL, no per-**type** ACL. *(add: `config.acl` on object types too)*
+- **Owner-based row permissions** — `created_by` is stored but never gates
+  access (a maker can't be restricted to "edit only rows you created"). Legacy
+  had data-level ownership rights. **Folds into the M48 row-level-security
+  work** — build the RLS layer once, use it for makers and portal end-users.
+- **Data licences** — legacy `app/licence` (per-app / per-type content-licensing
+  texts) was **not** migrated. *(add: a licence text field on app + type, shown
+  on public/shared surfaces.)*
+- **Richer constraints** — `unique`, regex/pattern, conditional (required-if),
+  and **object/type-level** constraints (min children, relationship cardinality
+  — legacy `appTypeObjectConstraints`). Only basic field constraints exist.
+  *(overlaps the "data-quality rules" backlog item.)*
+
 ## M45 — Workflows: visual editor + the n8n question
 
 Decision (2026-07-18 analysis): **keep the native engine, make it
