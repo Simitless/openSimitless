@@ -80,7 +80,7 @@ checklist; MIGRATION.md tracks the shipped rows.
 | Field ACL (visible-to / editable-by) | ✅ SchemaPanel + config.acl | |
 | Required | ✅ | |
 | **Display value (representative fields)** | 🟡 display.ts | verify config UI |
-| **Display color per record/type** | ⬜ | **M53c** |
+| **Display color per record/type** | ✅ M53c (#58) | `type.config.color` tints title + nav dot |
 | **Object settings: default page size** | ⬜ | **M54** |
 | **Object settings: popup form mode** (extensible / popup-only / fullscreen) | ⬜ | **M54** |
 | **Object settings: read-only-first** (combined / edit-only / read-first) | ⬜ | **M54** |
@@ -98,7 +98,7 @@ checklist; MIGRATION.md tracks the shipped rows.
 | **Constraints: basic filter validation** | ✅ M53b (#57) | regex/pattern per field |
 | **Constraints: conditional required** (disabled-when) | ✅ M53b (#57) | `requiredIf` condition list |
 | **Constraints: conditional value availability** (unavailable-when) | ⬜ | deferred (select-specific; ROADMAP) |
-| **Type-level user-rights override** (per-type view/edit/delete type + view/create/edit/delete/import/export data) | ⬜ | **M53** |
+| **Type-level user-rights override** (per-type view/edit/delete type + view/create/edit/delete/import/export data) | ✅ M53c (#58) | `type.config.acl.read/write` enforced in all entries handlers |
 | **Owner-based rights** (view/edit/delete *own* data) | ⬜ (`created_by` stored, never enforced) | **M55** (RLS, shared w/ M48) |
 | Settings history (3 months) | ✅ entries_history / audit | |
 

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { roleAtLeast } from "../../auth/roles";
-import { canReadField, canWriteField, lockedFieldErrors, scrubEntryData } from "./acl";
+import {
+  canReadField,
+  canWriteField,
+  lockedFieldErrors,
+  scrubEntryData,
+  typeAccessDenied,
+} from "./acl";
 import type { FieldRow } from "./validate";
 
 function field(id: string, acl?: { read?: string; write?: string }): FieldRow {
@@ -19,6 +25,34 @@ describe("roleAtLeast", () => {
   it("treats unknown/legacy roles as member", () => {
     expect(roleAtLeast("editor", "member")).toBe(true);
     expect(roleAtLeast(undefined, "admin")).toBe(false);
+  });
+});
+
+describe("typeAccessDenied (type-level override)", () => {
+  it("allows everything when no acl is set", () => {
+    expect(typeAccessDenied({}, "viewer", "read")).toBe(false);
+    expect(typeAccessDenied({}, "viewer", "write")).toBe(false);
+    expect(typeAccessDenied(undefined, "viewer", "write")).toBe(false);
+  });
+
+  it("gates read by the read role", () => {
+    const config = { acl: { read: "admin" } };
+    expect(typeAccessDenied(config, "member", "read")).toBe(true);
+    expect(typeAccessDenied(config, "admin", "read")).toBe(false);
+    expect(typeAccessDenied(config, "owner", "read")).toBe(false);
+  });
+
+  it("write also requires read access", () => {
+    const config = { acl: { read: "admin", write: "admin" } };
+    expect(typeAccessDenied(config, "member", "write")).toBe(true);
+    expect(typeAccessDenied(config, "admin", "write")).toBe(false);
+  });
+
+  it("a write role without a read role still lets lower roles read", () => {
+    const config = { acl: { write: "admin" } };
+    expect(typeAccessDenied(config, "member", "read")).toBe(false);
+    expect(typeAccessDenied(config, "member", "write")).toBe(true);
+    expect(typeAccessDenied(config, "admin", "write")).toBe(false);
   });
 });
 

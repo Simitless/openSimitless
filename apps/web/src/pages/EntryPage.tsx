@@ -172,7 +172,14 @@ export default function EntryPage() {
           >
             ← {table.name}
           </Link>
-          <h2 className="text-xl font-semibold">{title}</h2>
+          <h2
+            className="text-xl font-semibold"
+            style={
+              typeof table.config.color === "string" ? { color: table.config.color } : undefined
+            }
+          >
+            {title}
+          </h2>
         </div>
         <div className="flex gap-3 text-sm">
           {(docTemplates.data ?? []).map((template) => (

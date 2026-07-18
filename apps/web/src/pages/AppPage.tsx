@@ -167,7 +167,15 @@ export default function AppPage() {
                   setNavOpen(false);
                 }}
               >
-                🗂 <span className="truncate">{table.name}</span>
+                {typeof table.config?.color === "string" ? (
+                  <span
+                    className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: table.config.color as string }}
+                  />
+                ) : (
+                  "🗂"
+                )}{" "}
+                <span className="truncate">{table.name}</span>
               </button>
             </li>
           ))}

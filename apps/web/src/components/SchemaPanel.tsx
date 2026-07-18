@@ -74,14 +74,26 @@ export default function SchemaPanel({
     },
   });
 
-  // M53: per-type data-licence override (empty = inherit the app default).
-  const setLicence = useMutation({
-    mutationFn: (licence: string | null) =>
+  // M53: per-type config patches (licence, ACL override, display colour).
+  const patchTypeConfig = useMutation({
+    mutationFn: (patch: Record<string, unknown>) =>
       api.updateType(workspaceId, appId, table.id, {
-        config: { ...table.config, ...(licence ? { licence } : { licence: undefined }) },
+        config: { ...table.config, ...patch },
       }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["types", workspaceId, appId] }),
   });
+  const setLicence = {
+    mutate: (licence: string | null) =>
+      patchTypeConfig.mutate({ licence: licence ?? undefined }),
+    isError: patchTypeConfig.isError,
+    error: patchTypeConfig.error,
+  };
+  const typeAcl = (table.config.acl ?? {}) as { read?: string; write?: string };
+  const setTypeAcl = (key: "read" | "write", role: string) => {
+    const next = { ...typeAcl, ...(role ? { [key]: role } : {}) };
+    if (!role) delete next[key];
+    patchTypeConfig.mutate({ acl: Object.keys(next).length > 0 ? next : undefined });
+  };
 
   const addSubTable = useMutation({
     mutationFn: () =>
@@ -258,6 +270,59 @@ export default function SchemaPanel({
 
       <div className="mt-4 border-t pt-3">
         <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+          Type permissions &amp; display
+        </h4>
+        <div className="flex flex-wrap items-center gap-3 text-sm text-gray-500">
+          <label className="flex items-center gap-1">
+            viewable by
+            <select
+              className="rounded-lg border px-2 py-1.5"
+              value={typeAcl.read ?? ""}
+              onChange={(event) => setTypeAcl("read", event.target.value)}
+            >
+              <option value="">everyone</option>
+              <option value="admin">admins</option>
+              <option value="owner">owners</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-1">
+            editable by
+            <select
+              className="rounded-lg border px-2 py-1.5"
+              value={typeAcl.write ?? ""}
+              onChange={(event) => setTypeAcl("write", event.target.value)}
+            >
+              <option value="">everyone</option>
+              <option value="admin">admins</option>
+              <option value="owner">owners</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-1">
+            colour
+            <input
+              type="color"
+              className="h-7 w-10 rounded border"
+              value={(table.config.color as string | undefined) ?? "#6b7280"}
+              onChange={(event) => patchTypeConfig.mutate({ color: event.target.value })}
+            />
+            {table.config.color != null && (
+              <button
+                type="button"
+                className="text-xs hover:underline"
+                onClick={() => patchTypeConfig.mutate({ color: undefined })}
+              >
+                reset
+              </button>
+            )}
+          </label>
+        </div>
+        <p className="mt-1 text-xs text-gray-400">
+          Overrides app-level access for this table's records; the colour tints its title.
+        </p>
+      </div>
+
+      <div className="mt-4 border-t pt-3">
+        <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
           Data licence
         </h4>
         <label className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
@@ -270,7 +335,7 @@ export default function SchemaPanel({
           />
         </label>
         {setLicence.isError && (
-          <p className="mt-1 text-sm text-red-600">{setLicence.error.message}</p>
+          <p className="mt-1 text-sm text-red-600">{setLicence.error?.message}</p>
         )}
       </div>
 
