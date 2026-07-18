@@ -27,7 +27,7 @@ as core) · ⬜ not ported yet · 🔒 stays closed-source (pro repo) ·
 | `data/perspective/` | Saved searches ("perspectives") + drawer | Perspectives + sharing (M4/M15) | ⚙️ (views inside are plugins) |
 | `data/calculation/` (editor, inventory, calcHistory, server process) | Computed fields | `field-calculation` plugin, ~140 functions, transitive recompute ➕ | ✅ |
 | `data/import/` (CSV wizard) | Data import | `ImportPanel` + `importRows` + AI mapping (M36) | 🧩 M44 P3 `ImporterPlugin` |
-| `data/export/` (CSV only) + `exportAppDataToFile` | Data export | CSV + zip + PDF endpoints ➕ | 🧩 M44 P1 `ExporterPlugin` |
+| `data/export/` (CSV only) + `exportAppDataToFile` | Data export | `@simitless/exporters` (CSV + JSON) on the `ExporterPlugin` SDK; `?format=` routes + `/meta/exporters` (M44 P1a, #49) ➕ | ✅ |
 | `data/transform/` (transform models: `pdfable/printable/basicable`, tag engine, barcodes) | Document templates | `doc_templates` + `renderDocTemplate` + CODE128 (M25) | 🧩 M44 P2 `DocumentRendererPlugin` |
 | `data/input/client/actions/stats/*` (16 stat kinds) | Per-column statistics | Stats panels SDK extension point (M15) | ✅ |
 | `data/input/client/actions/*` (bulk select/email/copy) | Bulk record actions | Bulk update/delete/email (M16) | ⚙️ (pluggable bulk actions = nice-to-have) |
@@ -121,7 +121,7 @@ dropdowns; grouped button clusters in the same order; primary action
 Legacy already isolated these behind registries — the new SDK should
 expose each as an extension point: field editors ✅ · view renderers ✅ ·
 stats panels ✅ · app main views (`AppViewsConfig`) ✅ · chart kinds
-(`GraphConfig.graphTypes`) 🧩 · dashboard widget kinds 🧩 · exporters 🧩 ·
+(`GraphConfig.graphTypes`) 🧩 · dashboard widget kinds 🧩 · exporters ✅ ·
 document renderers (`transformmodels`) 🧩 · email transports + template
 registry 🧩 · workflow triggers (`WorkflowConfig.triggers`) 🧩 · workflow
 step/action types (`WorkflowConfig.stepTypes`, with in/out variable

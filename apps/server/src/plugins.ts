@@ -32,8 +32,11 @@ import fieldTags from "@simitless/field-tags";
 import fieldText from "@simitless/field-text";
 import fieldTextblock from "@simitless/field-textblock";
 import fieldUrl from "@simitless/field-url";
+import exporters from "@simitless/exporters";
 
 export const registry = new PluginRegistry();
+
+registry.register(exporters);
 
 for (const plugin of [
   fieldText,

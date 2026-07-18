@@ -236,6 +236,7 @@ export default function EntriesArea({
     queryFn: () => api.members(workspaceId),
     enabled: viewKind !== "table",
   });
+  const exporters = useQuery({ queryKey: ["exporters"], queryFn: api.exporters });
   const viewContext = {
     subTables: subTables.map((subTable) => ({ id: subTable.id, name: subTable.name })),
     listChildren: (typeId: string, parentEntryId: string) =>
@@ -329,9 +330,16 @@ export default function EntriesArea({
             </>
           )}
           <Dropdown label="⇅ Data">
-            <a className={dropdownItem} href={api.exportUrl(workspaceId, appId, table.id)} download>
-              ⬇ Export CSV
-            </a>
+            {(exporters.data ?? [{ kind: "csv", label: "CSV", app: false }]).map((exporter) => (
+              <a
+                key={exporter.kind}
+                className={dropdownItem}
+                href={api.exportUrl(workspaceId, appId, table.id, exporter.kind)}
+                download
+              >
+                ⬇ Export {exporter.label}
+              </a>
+            ))}
             <button
               className={dropdownItem}
               type="button"

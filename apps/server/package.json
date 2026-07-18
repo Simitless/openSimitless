@@ -47,6 +47,7 @@
     "@simitless/field-user": "workspace:*",
     "@simitless/field-votes": "workspace:*",
     "@simitless/field-web": "workspace:*",
+    "@simitless/exporters": "workspace:*",
     "@simitless/plugin-sdk": "workspace:*",
     "@xmldom/xmldom": "^0.9.10",
     "aws4fetch": "^1.0.20",

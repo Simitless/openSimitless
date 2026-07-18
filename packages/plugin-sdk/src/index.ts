@@ -95,11 +95,63 @@ export interface FieldTypePlugin {
   operators: readonly FilterOperator[];
 }
 
+// ---------------------------------------------------------------------------
+// Exporters — pluggable output formats for a table's or an app's records
+// (legacy data/export). Server-side and platform-independent: an exporter
+// receives resolved fields/rows and a `toText` resolver, and returns file
+// bytes. New formats (XLSX, JSON feeds, pushes to other platforms) ship as
+// their own packages.
+// ---------------------------------------------------------------------------
+
+export interface ExportField {
+  id: string;
+  kind: string;
+  name: string;
+  config: FieldConfig;
+}
+
+/** Resolve a stored value to plain text via its field type (host-provided). */
+export type ToTextResolver = (field: ExportField, value: FieldValue) => string;
+
+export interface ExportTableInput {
+  tableName: string;
+  fields: ExportField[];
+  rows: { data: Record<string, FieldValue> }[];
+  toText: ToTextResolver;
+}
+
+export interface ExportAppInput {
+  appName: string;
+  tables: ExportTableInput[];
+}
+
+export interface ExportResult {
+  content: Uint8Array | string;
+  contentType: string;
+  /** Filename extension without the dot, e.g. "csv", "json". */
+  extension: string;
+}
+
+export interface ExporterPlugin {
+  /** Unique format kind, e.g. "csv", "json". */
+  kind: string;
+  /** Human-readable label shown in the export menu. */
+  label: string;
+  /** One table's records → a file. */
+  exportTable(input: ExportTableInput): ExportResult | Promise<ExportResult>;
+  /**
+   * The whole app → a single file. Optional: when absent, the platform
+   * zips the per-table `exportTable` outputs (so CSV needs no zip code).
+   */
+  exportApp?(input: ExportAppInput): ExportResult | Promise<ExportResult>;
+}
+
 export interface PluginManifest {
   /** npm-style unique name, e.g. "@simitless/field-text". */
   name: string;
   version: string;
   fieldTypes?: FieldTypePlugin[];
+  exporters?: ExporterPlugin[];
   // Future extension points, added here as the platform grows:
   // views?: ViewPlugin[];
   // workflowTriggers?: WorkflowTriggerPlugin[];
@@ -115,6 +167,7 @@ export function definePlugin(manifest: PluginManifest): PluginManifest {
 export class PluginRegistry {
   private manifests: PluginManifest[] = [];
   private fieldTypes = new Map<string, FieldTypePlugin>();
+  private exporters = new Map<string, ExporterPlugin>();
 
   register(manifest: PluginManifest): void {
     this.manifests.push(manifest);
@@ -126,6 +179,14 @@ export class PluginRegistry {
       }
       this.fieldTypes.set(fieldType.kind, fieldType);
     }
+    for (const exporter of manifest.exporters ?? []) {
+      if (this.exporters.has(exporter.kind)) {
+        throw new Error(
+          `Exporter kind "${exporter.kind}" is already registered (while loading ${manifest.name})`,
+        );
+      }
+      this.exporters.set(exporter.kind, exporter);
+    }
   }
 
   getFieldType(kind: string): FieldTypePlugin | undefined {
@@ -134,6 +195,14 @@ export class PluginRegistry {
 
   listFieldTypes(): FieldTypePlugin[] {
     return [...this.fieldTypes.values()];
+  }
+
+  getExporter(kind: string): ExporterPlugin | undefined {
+    return this.exporters.get(kind);
+  }
+
+  listExporters(): ExporterPlugin[] {
+    return [...this.exporters.values()];
   }
 
   listPlugins(): PluginManifest[] {

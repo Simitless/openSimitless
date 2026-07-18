@@ -26,4 +26,13 @@ export default async function metaRoutes(app: FastifyInstance) {
       fieldTypes: (plugin.fieldTypes ?? []).map((f) => f.kind),
     }));
   });
+
+  /** Available export formats (M44 exporters). */
+  app.get("/meta/exporters", async () => {
+    return registry.listExporters().map((exporter) => ({
+      kind: exporter.kind,
+      label: exporter.label,
+      app: typeof exporter.exportApp === "function",
+    }));
+  });
 }

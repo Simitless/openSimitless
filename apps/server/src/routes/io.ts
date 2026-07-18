@@ -1,13 +1,19 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { and, desc, eq } from "drizzle-orm";
 import { zipSync, strToU8 } from "fflate";
 import PDFDocument from "pdfkit";
+import type {
+  ExportField,
+  ExportResult,
+  ExportTableInput,
+  FieldConfig,
+} from "@simitless/plugin-sdk";
 import { dataSchema, importRowsSchema, OBJECT_KIND } from "@simitless/core";
 import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { scrubEntryData } from "../modules/entries/acl";
-import { entriesToCsv, rowsToEntryData } from "../modules/entries/csv";
+import { rowsToEntryData } from "../modules/entries/csv";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
 import { entryQuotaError } from "../modules/quota";
@@ -18,18 +24,46 @@ const { entries, types } = dataSchema;
 
 const MAX_IMPORT_ROWS = 5000;
 
+/** Field-type toText resolver handed to exporter plugins (M44). */
+const toText = (field: ExportField, value: unknown): string => {
+  const plugin = registry.getFieldType(field.kind);
+  return plugin?.toText ? plugin.toText(value, field.config) : String(value);
+};
+
+const asExportFields = (rows: FieldRow[]): ExportField[] =>
+  rows.map((row) => ({
+    id: row.id,
+    kind: row.kind,
+    name: row.name,
+    config: (row.config ?? {}) as FieldConfig,
+  }));
+
+/** Send an ExportResult as a download. */
+function sendExport(reply: FastifyReply, result: ExportResult, filename: string) {
+  reply.header("Content-Type", result.contentType);
+  reply.header("Content-Disposition", `attachment; filename="${filename}.${result.extension}"`);
+  return reply.send(typeof result.content === "string" ? result.content : Buffer.from(result.content));
+}
+
 export default async function ioRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
   app.addHook("preHandler", requireAppAccess);
 
-  /** CSV export of a type's entries (legacy data/export/dataOut). */
+  /** Export a type's entries in a pluggable format (legacy data/export). */
   app.get("/workspaces/:workspaceId/applications/:appId/export", async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-    const { typeId } = request.query as { typeId?: string };
+    const { typeId, format = "csv" } = request.query as { typeId?: string; format?: string };
     if (!typeId) return reply.code(400).send({ error: "typeId is required" });
+    const exporter = registry.getExporter(format);
+    if (!exporter) return reply.code(400).send({ error: `unknown export format "${format}"` });
 
     const { db } = await dataDbForWorkspace(workspaceId);
+    const [table] = await db
+      .select({ name: types.name })
+      .from(types)
+      .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
+      .limit(1);
     const fields = (await db
       .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
       .from(types)
@@ -47,24 +81,37 @@ export default async function ioRoutes(app: FastifyInstance) {
       .orderBy(desc(entries.updatedAt))
       .limit(10_000);
 
-    const csv = entriesToCsv(fields, rows as { data: Record<string, unknown> }[], registry);
-    reply.header("Content-Type", "text/csv; charset=utf-8");
-    reply.header("Content-Disposition", `attachment; filename="export-${typeId}.csv"`);
-    return reply.send(csv);
+    const result = await exporter.exportTable({
+      tableName: table?.name ?? typeId,
+      fields: asExportFields(fields),
+      rows: rows as { data: Record<string, unknown> }[],
+      toText,
+    });
+    return sendExport(reply, result, `export-${table?.name ?? typeId}`);
   });
 
-  /** Zip export: one CSV per table of the app (legacy full-app export). */
-  app.get("/workspaces/:workspaceId/applications/:appId/export.zip", async (request, reply) => {
-    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+  /**
+   * Whole-app export in a pluggable format. If the exporter has no
+   * `exportApp`, the platform zips the per-table `exportTable` outputs
+   * (so CSV yields the legacy one-CSV-per-table zip).
+   */
+  const exportApp = async (workspaceId: string, appId: string, format: string, r: FastifyReply) => {
+    const exporter = registry.getExporter(format);
+    if (!exporter) return r.code(400).send({ error: `unknown export format "${format}"` });
     const { db } = await dataDbForWorkspace(workspaceId);
     const allNodes = await db
       .select()
       .from(types)
       .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId)));
-    const tables = allNodes.filter((node) => node.kind === OBJECT_KIND);
+    const [application] = await db
+      .select({ name: dataSchema.applications.name, slug: dataSchema.applications.slug })
+      .from(dataSchema.applications)
+      .where(and(eq(dataSchema.applications.workspaceId, workspaceId), eq(dataSchema.applications.id, appId)))
+      .limit(1);
+    const tableNodes = allNodes.filter((node) => node.kind === OBJECT_KIND);
 
-    const zipEntries: Record<string, Uint8Array> = {};
-    for (const table of tables) {
+    const tableInputs: ExportTableInput[] = [];
+    for (const table of tableNodes) {
       const fields = allNodes.filter(
         (node) => node.parentId === table.id && node.kind !== OBJECT_KIND,
       ) as FieldRow[];
@@ -80,15 +127,43 @@ export default async function ioRoutes(app: FastifyInstance) {
         )
         .orderBy(desc(entries.updatedAt))
         .limit(10_000);
-      const csv = entriesToCsv(fields, rows as { data: Record<string, unknown> }[], registry);
-      const safe = table.name.replaceAll(/[^\w\- ]/g, "_") || table.id;
-      zipEntries[`${safe}.csv`] = strToU8(csv);
+      tableInputs.push({
+        tableName: table.name,
+        fields: asExportFields(fields),
+        rows: rows as { data: Record<string, unknown> }[],
+        toText,
+      });
     }
+    const base = `export-${application?.slug ?? appId}`;
 
+    if (exporter.exportApp) {
+      const result = await exporter.exportApp({ appName: application?.name ?? appId, tables: tableInputs });
+      return sendExport(r, result, base);
+    }
+    // Zip per-table exports.
+    const zipEntries: Record<string, Uint8Array> = {};
+    for (const input of tableInputs) {
+      const result = await exporter.exportTable(input);
+      const safe = input.tableName.replaceAll(/[^\w\- ]/g, "_") || "table";
+      const content = typeof result.content === "string" ? strToU8(result.content) : result.content;
+      zipEntries[`${safe}.${result.extension}`] = content;
+    }
     const zipped = zipSync(zipEntries, { level: 6 });
-    reply.header("Content-Type", "application/zip");
-    reply.header("Content-Disposition", `attachment; filename="export-${appId}.zip"`);
-    return reply.send(Buffer.from(zipped));
+    r.header("Content-Type", "application/zip");
+    r.header("Content-Disposition", `attachment; filename="${base}.zip"`);
+    return r.send(Buffer.from(zipped));
+  };
+
+  app.get("/workspaces/:workspaceId/applications/:appId/export-app", async (request, reply) => {
+    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+    const { format = "csv" } = request.query as { format?: string };
+    return exportApp(workspaceId, appId, format, reply);
+  });
+
+  /** Back-compat: the app "export zip" link (CSV per table). */
+  app.get("/workspaces/:workspaceId/applications/:appId/export.zip", async (request, reply) => {
+    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+    return exportApp(workspaceId, appId, "csv", reply);
   });
 
   /** PDF sheet of one entry (legacy record print/PDF export). */
