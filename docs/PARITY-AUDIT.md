@@ -110,7 +110,7 @@ checklist; MIGRATION.md tracks the shipped rows.
 | Perspectives (saved searches) | ✅ | |
 | Filter builder (per-type operators, AND/OR) | ✅ FilterBuilder | verify OR groups |
 | Multi-column sort | 🟡 | verify multi-sort UI ⬜ **M54** |
-| **Group by** | ⬜ (table view) | **M54** |
+| **Group by** | ✅ M54b (#61) | table view: group-by-field selector + grouped section headers |
 | Column selection | ✅ | |
 | Text search | ✅ | |
 | Export CSV (all / this page) | ✅ exporters | |

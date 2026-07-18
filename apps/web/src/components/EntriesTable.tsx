@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { FieldCellContext, FieldInputContext } from "@simitless/plugin-sdk/client";
 import { api, ApiError, type Entry, type EntryFilter, type TypeNode } from "../api";
 import { buildCellContext, buildInputContext } from "../fieldContext";
@@ -136,6 +136,7 @@ export default function EntriesTable({
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
+  const [groupBy, setGroupBy] = useState("");
 
   const pageSize = (table.config?.pageSize as number | undefined) || undefined;
   const resolved = useQuery({
@@ -178,6 +179,33 @@ export default function EntriesTable({
     return <p className="text-sm text-gray-400">Add a field above to start entering data.</p>;
   }
 
+  // Group-by (client-side over the loaded page): a readable key per row, then
+  // a stable sort so rows of the same group are contiguous.
+  const groupKeyOf = (entry: Entry): string => {
+    const raw = entry.data[groupBy];
+    if (raw == null || raw === "") return "—";
+    if (Array.isArray(raw)) return raw.map((v) => String(v)).join(", ") || "—";
+    // Resolve relation/user references to their labels when available.
+    const label = resolved.data?.refs?.[String(raw)] ?? resolved.data?.users?.[String(raw)];
+    return label ?? String(raw);
+  };
+  const orderedEntries = groupBy
+    ? [...(entries.data ?? [])].sort((a, b) => groupKeyOf(a).localeCompare(groupKeyOf(b)))
+    : (entries.data ?? []);
+  const colSpan = fields.length + 2;
+  // Entry ids that start a new group → the header label to show above them.
+  const groupHeaders: Record<string, string> = {};
+  if (groupBy) {
+    let last: string | null = null;
+    for (const entry of orderedEntries) {
+      const key = groupKeyOf(entry);
+      if (key !== last) {
+        groupHeaders[entry.id] = key;
+        last = key;
+      }
+    }
+  }
+
   return (
     <div>
       {selected.length > 0 && (
@@ -209,6 +237,19 @@ export default function EntriesTable({
           <button className="rounded-lg border px-3 py-1.5 text-sm" type="submit">
             Search
           </button>
+          <select
+            className="rounded-lg border px-2 py-1.5 text-sm text-gray-600"
+            title="Group rows by a field"
+            value={groupBy}
+            onChange={(event) => setGroupBy(event.target.value)}
+          >
+            <option value="">No grouping</option>
+            {fields.map((field) => (
+              <option key={field.id} value={field.id}>
+                Group by {field.name}
+              </option>
+            ))}
+          </select>
         </form>
         <button
           className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white"
@@ -256,11 +297,21 @@ export default function EntriesTable({
                 onCancel={() => setAdding(false)}
               />
             )}
-            {(entries.data ?? []).map((entry: Entry) =>
-              editingId === entry.id ? (
+            {orderedEntries.map((entry: Entry) => (
+              <Fragment key={entry.id}>
+                {groupHeaders[entry.id] !== undefined && (
+                  <tr className="bg-gray-100 dark:bg-gray-800">
+                    <td
+                      className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500"
+                      colSpan={colSpan}
+                    >
+                      {groupHeaders[entry.id]}
+                    </td>
+                  </tr>
+                )}
+                {editingId === entry.id ? (
                 <EntryEditorRow
                 context={inputContext}
-                  key={entry.id}
                   fields={fields}
                   initial={entry.data}
                   pending={update.isPending}
@@ -269,7 +320,7 @@ export default function EntriesTable({
                   onCancel={() => setEditingId(null)}
                 />
               ) : (
-                <tr key={entry.id} className="hover:bg-gray-50">
+                <tr className="hover:bg-gray-50">
                   <td className="px-3 py-2">
                     <input
                       type="checkbox"
@@ -315,8 +366,9 @@ export default function EntriesTable({
                     </button>
                   </td>
                 </tr>
-              ),
-            )}
+                )}
+              </Fragment>
+            ))}
             {entries.data?.length === 0 && !adding && (
               <tr>
                 <td className="px-3 py-4 text-gray-400" colSpan={fields.length + 2}>
