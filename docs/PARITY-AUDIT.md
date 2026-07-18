@@ -80,7 +80,7 @@ checklist; MIGRATION.md tracks the shipped rows.
 | Field ACL (visible-to / editable-by) | ✅ SchemaPanel + config.acl | |
 | Required | ✅ | |
 | **Display value (representative fields)** | 🟡 display.ts | verify config UI |
-| **Display color per record/type** | ⬜ | **M53** |
+| **Display color per record/type** | ⬜ | **M53c** |
 | **Object settings: default page size** | ⬜ | **M54** |
 | **Object settings: popup form mode** (extensible / popup-only / fullscreen) | ⬜ | **M54** |
 | **Object settings: read-only-first** (combined / edit-only / read-first) | ⬜ | **M54** |
@@ -122,12 +122,12 @@ checklist; MIGRATION.md tracks the shipped rows.
 | **Data form: About / JSON mode / get-help / QR** | 🟡 EntryPage has About/history | QR/JSON ⬜ **M54** |
 | **Data form: order menu (prev/next by order field)** | ⬜ | **M54** |
 | **Data form: creation menu (same parent / select parent / duplicate ±parent)** | 🟡 | verify variants ⬜ **M54** |
-| **Data form: data-licence indicator** | ⬜ | **M53** |
+| **Data form: data-licence indicator** | ✅ M53a (#56) | LicenceBadge on EntryPage |
 | History drawer + restore | ✅ EntryPage | |
 | Backlinks | ✅ | |
 | Doc templates / transformation | ✅ DocTemplatesPanel | |
 | **Transformation: templates as export format** | 🟡 | verify export-via-template |
-| **Data Licenses (Open/Free/Custom catalogue, ~13, permissions matrix)** | ⬜ | **M53** |
+| **Data Licenses (Open/Free/Custom catalogue, ~13, permissions matrix)** | ✅ M53a (#56) | app default + per-type override + record badge + app-menu link |
 | Conversion (type→type) | ⬜ | backlog |
 
 ## 6. Main views  ✅ (near-complete)

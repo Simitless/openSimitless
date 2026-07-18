@@ -3,6 +3,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, OBJECT_KIND, type Application } from "../api";
 import { clientRegistry } from "../plugins";
+import { getLicence } from "../licences";
+import { LicencePicker } from "./LicenceControls";
 
 /** M44: choose the app's landing view (a pluggable AppView) + its config. */
 function MainViewSection({
@@ -422,6 +424,60 @@ function AppearanceSection({
   );
 }
 
+/** M53: default data licence for the app's records (legacy app/licence). */
+function DataLicenceSection({
+  workspaceId,
+  application,
+}: {
+  workspaceId: string;
+  application: Application;
+}) {
+  const queryClient = useQueryClient();
+  const current = application.config?.licence ?? null;
+  const save = useMutation({
+    mutationFn: (licence: string | null) =>
+      api.updateApplication(workspaceId, application.id, { config: { licence } }),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] }),
+  });
+  const licence = getLicence(current);
+  return (
+    <div className="rounded-lg border p-3">
+      <p className="mb-2 font-medium text-gray-600">Data licence</p>
+      <div className="flex flex-col gap-2">
+        <label className="flex flex-wrap items-center gap-2">
+          Default licence for this app's data
+          <LicencePicker value={current} onChange={(id) => save.mutate(id)} />
+        </label>
+        {licence && (
+          <p className="text-xs text-gray-500">
+            {licence.url ? (
+              <a className="text-blue-600 hover:underline" href={licence.url} target="_blank" rel="noreferrer">
+                Read the full licence ↗
+              </a>
+            ) : (
+              "A Simitless custom authorisation — the creator retains control."
+            )}
+            {" · "}
+            {[
+              licence.permissions.attribution && "attribution",
+              licence.permissions.commercial ? "commercial ok" : "non-commercial",
+              licence.permissions.modifications ? "modifiable" : "no derivatives",
+              licence.permissions.shareAlike && "share-alike",
+            ]
+              .filter(Boolean)
+              .join(", ")}
+          </p>
+        )}
+        <p className="text-xs text-gray-400">
+          Shown on records and public pages. A data type can override this in its schema.
+        </p>
+        {save.isError && <p className="text-red-600">{save.error.message}</p>}
+      </div>
+    </div>
+  );
+}
+
 /** Per-app stylesheet (M27, legacy updateAppCss). */
 function CustomCssSection({
   workspaceId,
@@ -574,6 +630,7 @@ export default function AppSettingsPanel({
 
           <MainViewSection workspaceId={workspaceId} application={application} />
           <AppearanceSection workspaceId={workspaceId} application={application} />
+          <DataLicenceSection workspaceId={workspaceId} application={application} />
           <PublicAccessSection workspaceId={workspaceId} application={application} />
           <RestrictedAccessSection workspaceId={workspaceId} application={application} />
           <CustomCssSection workspaceId={workspaceId} application={application} />

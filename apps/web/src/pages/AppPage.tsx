@@ -12,6 +12,7 @@ import EntriesArea from "../components/EntriesArea";
 import QuickTour from "../components/QuickTour";
 import SchemaPanel from "../components/SchemaPanel";
 import { useT } from "../i18n";
+import { getLicence } from "../licences";
 import { clientRegistry } from "../plugins";
 
 // Lazy so ECharts (used by the `dash` app view) stays out of the main bundle.
@@ -127,6 +128,7 @@ export default function AppPage() {
 
   const navItem =
     "flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800";
+  const appLicence = getLicence(application?.config?.licence);
 
   const navigation = (
     <nav className="flex w-56 shrink-0 flex-col gap-4">
@@ -242,6 +244,19 @@ export default function AppPage() {
               >
                 📜 {t("app.terms")}
               </a>
+            </li>
+          )}
+          {appLicence && (
+            <li>
+              {appLicence.url ? (
+                <a className={navItem} href={appLicence.url} target="_blank" rel="noreferrer">
+                  © {t("app.dataLicence")}
+                </a>
+              ) : (
+                <span className={`${navItem} cursor-default`} title={appLicence.label}>
+                  © {t("app.dataLicence")}
+                </span>
+              )}
             </li>
           )}
         </ul>

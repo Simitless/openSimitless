@@ -185,6 +185,7 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "app.email": "E-bost",
   "app.exportZip": "Allforio (.zip)",
   "app.terms": "Telerau ac Amodau",
+  "app.dataLicence": "Trwydded data",
 
   // App main views (M44)
   "app.home": "Cartref",

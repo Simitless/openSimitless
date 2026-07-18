@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, type TypeNode } from "../api";
 import { clientRegistry } from "../plugins";
 import AiSchemaTools from "./AiSchemaTools";
+import { LicencePicker } from "./LicenceControls";
 
 /**
  * Schema designer for one table: its fields and its nested sub-tables.
@@ -65,6 +66,15 @@ export default function SchemaPanel({
       setConfig({});
       void queryClient.invalidateQueries({ queryKey: ["types", workspaceId, appId] });
     },
+  });
+
+  // M53: per-type data-licence override (empty = inherit the app default).
+  const setLicence = useMutation({
+    mutationFn: (licence: string | null) =>
+      api.updateType(workspaceId, appId, table.id, {
+        config: { ...table.config, ...(licence ? { licence } : { licence: undefined }) },
+      }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["types", workspaceId, appId] }),
   });
 
   const addSubTable = useMutation({
@@ -213,6 +223,24 @@ export default function SchemaPanel({
             Add sub-table
           </button>
         </form>
+      </div>
+
+      <div className="mt-4 border-t pt-3">
+        <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+          Data licence
+        </h4>
+        <label className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
+          Override for this table
+          <LicencePicker
+            value={(table.config.licence as string | undefined) ?? null}
+            onChange={(id) => setLicence.mutate(id)}
+            allowInherit
+            inheritLabel="— inherit app default —"
+          />
+        </label>
+        {setLicence.isError && (
+          <p className="mt-1 text-sm text-red-600">{setLicence.error.message}</p>
+        )}
       </div>
 
       <AiSchemaTools workspaceId={workspaceId} appId={appId} table={table} />

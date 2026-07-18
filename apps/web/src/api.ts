@@ -43,6 +43,8 @@ export interface AppConfig {
   welcomeMessage?: string | null;
   collectUserData?: { name?: CollectField; email?: CollectField; phone?: CollectField };
   passphraseSensitive?: boolean;
+  /** M53: default data-licence id (see src/licences.ts). */
+  licence?: string | null;
 }
 
 export interface TypeNode {
@@ -522,6 +524,16 @@ export const api = {
       config?: Record<string, unknown>;
     },
   ) => request<TypeNode>(`/api/workspaces/${workspaceId}/applications/${appId}/types`, json(input)),
+  updateType: (
+    workspaceId: string,
+    appId: string,
+    typeId: string,
+    input: { name?: string; config?: Record<string, unknown>; sortOrder?: number },
+  ) =>
+    request<TypeNode>(`/api/workspaces/${workspaceId}/applications/${appId}/types/${typeId}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
 
   entries: (
     workspaceId: string,

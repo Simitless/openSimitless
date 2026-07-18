@@ -182,6 +182,7 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "app.email": "Sähköposti",
   "app.exportZip": "Vie (.zip)",
   "app.terms": "Käyttöehdot",
+  "app.dataLicence": "Datalisenssi",
 
   // App main views (M44)
   "app.home": "Etusivu",
