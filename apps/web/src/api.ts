@@ -799,6 +799,7 @@ export const api = {
     request<{
       appName: string;
       appConfig: AppConfig;
+      verified: boolean;
       tables: { id: string; name: string; fields: TypeNode[] }[];
     }>(`/api/portal/${workspaceId}/${appId}/me`),
   portalEntries: (workspaceId: string, appId: string, typeId: string) =>

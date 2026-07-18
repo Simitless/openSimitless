@@ -104,6 +104,8 @@ function PortalTable({
   const queryClient = useQueryClient();
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState<Record<string, unknown>>({});
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<Record<string, unknown>>({});
   const context = buildInputContext(workspaceId, appId);
 
   const entries = useQuery({
@@ -120,6 +122,45 @@ function PortalTable({
       void invalidate();
     },
   });
+  const update = useMutation({
+    mutationFn: () => api.portalUpdateEntry(workspaceId, appId, editingId as string, editDraft),
+    onSuccess: () => {
+      setEditingId(null);
+      void invalidate();
+    },
+  });
+
+  const fieldInputs = (
+    values: Record<string, unknown>,
+    setValues: (updater: (previous: Record<string, unknown>) => Record<string, unknown>) => void,
+  ) =>
+    table.fields.map((field) => {
+      const Input = clientRegistry.getFieldType(field.kind)?.Input;
+      return (
+        <label key={field.id} className="text-sm">
+          <span className="text-gray-500">{field.name}</span>
+          <div className="mt-1">
+            {Input ? (
+              <Input
+                value={values[field.id]}
+                config={field.config}
+                context={context}
+                onChange={(value) =>
+                  setValues((previous) => {
+                    const next = { ...previous };
+                    if (value === null || value === undefined) delete next[field.id];
+                    else next[field.id] = value;
+                    return next;
+                  })
+                }
+              />
+            ) : (
+              <span className="text-gray-400">{field.kind}</span>
+            )}
+          </div>
+        </label>
+      );
+    });
 
   return (
     <section className="mb-8">
@@ -136,33 +177,7 @@ function PortalTable({
 
       {adding && (
         <div className="mb-3 grid gap-2 rounded-lg border bg-blue-50/40 p-3 sm:grid-cols-2">
-          {table.fields.map((field) => {
-            const Input = clientRegistry.getFieldType(field.kind)?.Input;
-            return (
-              <label key={field.id} className="text-sm">
-                <span className="text-gray-500">{field.name}</span>
-                <div className="mt-1">
-                  {Input ? (
-                    <Input
-                      value={draft[field.id]}
-                      config={field.config}
-                      context={context}
-                      onChange={(value) =>
-                        setDraft((previous) => {
-                          const next = { ...previous };
-                          if (value === null || value === undefined) delete next[field.id];
-                          else next[field.id] = value;
-                          return next;
-                        })
-                      }
-                    />
-                  ) : (
-                    <span className="text-gray-400">{field.kind}</span>
-                  )}
-                </div>
-              </label>
-            );
-          })}
+          {fieldInputs(draft, setDraft)}
           <div className="sm:col-span-2">
             <button
               className="rounded-lg bg-green-600 px-3 py-1.5 text-sm text-white disabled:opacity-50"
@@ -186,24 +201,82 @@ function PortalTable({
                   {field.name}
                 </th>
               ))}
+              <th className="w-24 px-3 py-2" />
             </tr>
           </thead>
           <tbody className="divide-y">
-            {(entries.data ?? []).map((entry: Entry) => (
-              <tr key={entry.id}>
-                {table.fields.map((field) => {
-                  const Cell = clientRegistry.getFieldType(field.kind)?.Cell;
-                  return (
-                    <td key={field.id} className="px-3 py-2">
-                      {Cell ? <Cell value={entry.data[field.id]} config={field.config} /> : null}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
+            {(entries.data ?? []).map((entry: Entry) =>
+              editingId === entry.id ? (
+                <tr key={entry.id} className="bg-blue-50/40 align-top">
+                  {table.fields.map((field) => {
+                    const Input = clientRegistry.getFieldType(field.kind)?.Input;
+                    return (
+                      <td key={field.id} className="px-3 py-2">
+                        {Input ? (
+                          <Input
+                            value={editDraft[field.id]}
+                            config={field.config}
+                            context={context}
+                            onChange={(value) =>
+                              setEditDraft((previous) => {
+                                const next = { ...previous };
+                                if (value === null || value === undefined) delete next[field.id];
+                                else next[field.id] = value;
+                                return next;
+                              })
+                            }
+                          />
+                        ) : null}
+                      </td>
+                    );
+                  })}
+                  <td className="whitespace-nowrap px-3 py-2">
+                    <button
+                      className="mr-2 rounded bg-green-600 px-2 py-1 text-xs text-white disabled:opacity-50"
+                      type="button"
+                      disabled={update.isPending}
+                      onClick={() => update.mutate()}
+                    >
+                      Save
+                    </button>
+                    <button
+                      className="text-xs text-gray-500 hover:underline"
+                      type="button"
+                      onClick={() => setEditingId(null)}
+                    >
+                      Cancel
+                    </button>
+                    {update.isError && <p className="mt-1 text-xs text-red-600">{update.error.message}</p>}
+                  </td>
+                </tr>
+              ) : (
+                <tr key={entry.id}>
+                  {table.fields.map((field) => {
+                    const Cell = clientRegistry.getFieldType(field.kind)?.Cell;
+                    return (
+                      <td key={field.id} className="px-3 py-2">
+                        {Cell ? <Cell value={entry.data[field.id]} config={field.config} /> : null}
+                      </td>
+                    );
+                  })}
+                  <td className="whitespace-nowrap px-3 py-2 text-right">
+                    <button
+                      className="text-xs text-blue-600 hover:underline"
+                      type="button"
+                      onClick={() => {
+                        setEditDraft(entry.data);
+                        setEditingId(entry.id);
+                      }}
+                    >
+                      Edit
+                    </button>
+                  </td>
+                </tr>
+              ),
+            )}
             {(entries.data ?? []).length === 0 && (
               <tr>
-                <td className="px-3 py-4 text-gray-400" colSpan={table.fields.length || 1}>
+                <td className="px-3 py-4 text-gray-400" colSpan={table.fields.length + 1}>
                   You haven't added anything yet.
                 </td>
               </tr>
@@ -258,7 +331,15 @@ export default function PortalPage() {
       {me.data.appConfig?.welcomeMessage && (
         <p className="mb-6 whitespace-pre-line text-gray-600">{me.data.appConfig.welcomeMessage}</p>
       )}
-      {me.data.tables.length === 0 ? (
+      {!me.data.verified ? (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800">
+          <p className="font-medium">Please verify your email address.</p>
+          <p className="mt-1">
+            We've sent a verification link to your inbox. Once you confirm it, your records will
+            appear here.
+          </p>
+        </div>
+      ) : me.data.tables.length === 0 ? (
         <p className="text-gray-400">This portal has no tables yet.</p>
       ) : (
         me.data.tables.map((table) => (
