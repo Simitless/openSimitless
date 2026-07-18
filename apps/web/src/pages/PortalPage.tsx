@@ -1,0 +1,270 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useParams } from "@tanstack/react-router";
+import { useState } from "react";
+import { api, type Entry, type TypeNode } from "../api";
+import { authClient, useSession } from "../auth-client";
+import { buildInputContext } from "../fieldContext";
+import { clientRegistry } from "../plugins";
+
+/** Sign-up / log-in card for external portal users. */
+function PortalAuth({ workspaceId, appId }: { workspaceId: string; appId: string }) {
+  const [mode, setMode] = useState<"signup" | "login">("signup");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    setPending(true);
+    try {
+      if (mode === "signup") {
+        await api.portalSignup(workspaceId, appId, { name, email, password });
+      } else {
+        const result = await authClient.signIn.email({ email, password });
+        if (result.error) throw new Error(result.error.message ?? "sign-in failed");
+      }
+      // The session cookie is now set; reload so the portal loads as this user.
+      window.location.reload();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+      setPending(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto mt-16 max-w-sm rounded-lg border p-6">
+      <div className="mb-4 flex gap-4 text-sm font-medium">
+        <button
+          type="button"
+          className={mode === "signup" ? "text-blue-600" : "text-gray-400"}
+          onClick={() => setMode("signup")}
+        >
+          Create account
+        </button>
+        <button
+          type="button"
+          className={mode === "login" ? "text-blue-600" : "text-gray-400"}
+          onClick={() => setMode("login")}
+        >
+          Log in
+        </button>
+      </div>
+      <form className="flex flex-col gap-2" onSubmit={submit}>
+        {mode === "signup" && (
+          <input
+            className="rounded-lg border px-3 py-1.5 text-sm"
+            placeholder="Your name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            required
+          />
+        )}
+        <input
+          className="rounded-lg border px-3 py-1.5 text-sm"
+          type="email"
+          placeholder="Email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          required
+        />
+        <input
+          className="rounded-lg border px-3 py-1.5 text-sm"
+          type="password"
+          placeholder="Password (8+ characters)"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          required
+        />
+        <button
+          className="mt-1 rounded-lg bg-blue-600 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+          type="submit"
+          disabled={pending}
+        >
+          {mode === "signup" ? "Create account" : "Log in"}
+        </button>
+        {error && <p className="text-sm text-red-600">{error}</p>}
+      </form>
+    </div>
+  );
+}
+
+/** A portal table: the user's own records + an add form. */
+function PortalTable({
+  workspaceId,
+  appId,
+  table,
+}: {
+  workspaceId: string;
+  appId: string;
+  table: { id: string; name: string; fields: TypeNode[] };
+}) {
+  const queryClient = useQueryClient();
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState<Record<string, unknown>>({});
+  const context = buildInputContext(workspaceId, appId);
+
+  const entries = useQuery({
+    queryKey: ["portal", workspaceId, appId, "entries", table.id],
+    queryFn: () => api.portalEntries(workspaceId, appId, table.id),
+  });
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: ["portal", workspaceId, appId, "entries", table.id] });
+  const create = useMutation({
+    mutationFn: () => api.portalCreateEntry(workspaceId, appId, { typeId: table.id, data: draft }),
+    onSuccess: () => {
+      setAdding(false);
+      setDraft({});
+      void invalidate();
+    },
+  });
+
+  return (
+    <section className="mb-8">
+      <div className="mb-2 flex items-center justify-between">
+        <h2 className="text-lg font-semibold">{table.name}</h2>
+        <button
+          className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm text-white"
+          type="button"
+          onClick={() => setAdding((previous) => !previous)}
+        >
+          {adding ? "Cancel" : "Add"}
+        </button>
+      </div>
+
+      {adding && (
+        <div className="mb-3 grid gap-2 rounded-lg border bg-blue-50/40 p-3 sm:grid-cols-2">
+          {table.fields.map((field) => {
+            const Input = clientRegistry.getFieldType(field.kind)?.Input;
+            return (
+              <label key={field.id} className="text-sm">
+                <span className="text-gray-500">{field.name}</span>
+                <div className="mt-1">
+                  {Input ? (
+                    <Input
+                      value={draft[field.id]}
+                      config={field.config}
+                      context={context}
+                      onChange={(value) =>
+                        setDraft((previous) => {
+                          const next = { ...previous };
+                          if (value === null || value === undefined) delete next[field.id];
+                          else next[field.id] = value;
+                          return next;
+                        })
+                      }
+                    />
+                  ) : (
+                    <span className="text-gray-400">{field.kind}</span>
+                  )}
+                </div>
+              </label>
+            );
+          })}
+          <div className="sm:col-span-2">
+            <button
+              className="rounded-lg bg-green-600 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+              type="button"
+              disabled={create.isPending}
+              onClick={() => create.mutate()}
+            >
+              Submit
+            </button>
+            {create.isError && <span className="ml-2 text-sm text-red-600">{create.error.message}</span>}
+          </div>
+        </div>
+      )}
+
+      <div className="overflow-x-auto rounded-lg border">
+        <table className="w-full text-sm">
+          <thead className="bg-gray-50 text-left">
+            <tr>
+              {table.fields.map((field) => (
+                <th key={field.id} className="px-3 py-2 font-medium">
+                  {field.name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {(entries.data ?? []).map((entry: Entry) => (
+              <tr key={entry.id}>
+                {table.fields.map((field) => {
+                  const Cell = clientRegistry.getFieldType(field.kind)?.Cell;
+                  return (
+                    <td key={field.id} className="px-3 py-2">
+                      {Cell ? <Cell value={entry.data[field.id]} config={field.config} /> : null}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+            {(entries.data ?? []).length === 0 && (
+              <tr>
+                <td className="px-3 py-4 text-gray-400" colSpan={table.fields.length || 1}>
+                  You haven't added anything yet.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+/** Public external-user portal for one app (M48). */
+export default function PortalPage() {
+  const { workspaceId, appId } = useParams({ from: "/portal/$workspaceId/$appId" });
+  const session = useSession();
+
+  const me = useQuery({
+    queryKey: ["portal", workspaceId, appId, "me"],
+    queryFn: () => api.portalMe(workspaceId, appId),
+    enabled: Boolean(session.data),
+    retry: false,
+  });
+
+  if (session.isPending) return <p className="p-8 text-gray-400">Loading…</p>;
+
+  // Not signed in, or signed in but without portal access → show the auth card.
+  if (!session.data || me.isError) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-8 font-sans">
+        <PortalAuth workspaceId={workspaceId} appId={appId} />
+      </div>
+    );
+  }
+  if (!me.data) return <p className="p-8 text-gray-400">Loading…</p>;
+
+  const brand = me.data.appConfig?.brandColor ?? null;
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-8 font-sans">
+      {brand && <div className="mb-3 h-1 rounded" style={{ backgroundColor: brand }} />}
+      <div className="mb-6 flex items-center justify-between">
+        <h1 className="text-2xl font-bold" style={brand ? { color: brand } : undefined}>
+          {me.data.appName}
+        </h1>
+        <button
+          className="text-sm text-blue-600 hover:underline"
+          type="button"
+          onClick={() => void authClient.signOut().then(() => window.location.reload())}
+        >
+          Log out
+        </button>
+      </div>
+      {me.data.appConfig?.welcomeMessage && (
+        <p className="mb-6 whitespace-pre-line text-gray-600">{me.data.appConfig.welcomeMessage}</p>
+      )}
+      {me.data.tables.length === 0 ? (
+        <p className="text-gray-400">This portal has no tables yet.</p>
+      ) : (
+        me.data.tables.map((table) => (
+          <PortalTable key={table.id} workspaceId={workspaceId} appId={appId} table={table} />
+        ))
+      )}
+    </div>
+  );
+}

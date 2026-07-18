@@ -119,18 +119,28 @@ export default async function portalRoutes(app: FastifyInstance) {
     portal.addHook("preHandler", requireUser);
     portal.addHook("preHandler", requirePortalAccess);
 
-    /** Who am I + what this portal app exposes to me. */
+    /** Who am I + what this portal app exposes to me (tables + their fields). */
     portal.get("/portal/:workspaceId/:appId/me", async (request) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const { db, app: application } = await loadApp(workspaceId, appId);
       const rows = await db
-        .select({ id: types.id, name: types.name, config: types.config })
+        .select({ id: types.id, parentId: types.parentId, kind: types.kind, name: types.name, config: types.config })
         .from(types)
         .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId)));
       const tables = rows
-        .filter((row) => (row.config as { portal?: boolean }).portal === true)
-        .map((row) => ({ id: row.id, name: row.name }));
-      return { appName: application?.name ?? "App", tables };
+        .filter((row) => row.parentId === null && (row.config as { portal?: boolean }).portal === true)
+        .map((table) => ({
+          id: table.id,
+          name: table.name,
+          fields: rows
+            .filter((field) => field.parentId === table.id && field.kind !== "object")
+            .map((field) => ({ id: field.id, kind: field.kind, name: field.name, config: field.config })),
+        }));
+      return {
+        appName: application?.name ?? "App",
+        appConfig: (application?.config as Record<string, unknown> | null) ?? {},
+        tables,
+      };
     });
 
     /** My own records in a portal table (row-level security: created_by = me). */
