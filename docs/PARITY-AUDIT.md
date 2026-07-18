@@ -81,7 +81,7 @@ checklist; MIGRATION.md tracks the shipped rows.
 | Required | ✅ | |
 | **Display value (representative fields)** | 🟡 display.ts | verify config UI |
 | **Display color per record/type** | ✅ M53c (#58) | `type.config.color` tints title + nav dot |
-| **Object settings: default page size** | ⬜ | **M54** |
+| **Object settings: default page size** | ✅ M54 (#59) | `config.pageSize` → list limit |
 | **Object settings: popup form mode** (extensible / popup-only / fullscreen) | ⬜ | **M54** |
 | **Object settings: read-only-first** (combined / edit-only / read-first) | ⬜ | **M54** |
 | **Object settings: don't-open-on-creation** | ⬜ | **M54** |
@@ -89,7 +89,7 @@ checklist; MIGRATION.md tracks the shipped rows.
 | **Input-form-header toggles** (~15: hide save, no print, hide labels, move delete, hide title, hide footer, hide creation menu, hide copy options, hide copyright, hide links list, popup width XS–XL…) | ⬜ | **M54** |
 | **Data-listing-display toggles** (~11: no title/print/export/import/search/bulk/view-switch/column-select/result-count/page-size, hide tree button) | ⬜ | **M54** |
 | **Field settings: unit** | ⬜ | **M54** |
-| **Field settings: default value** | ⬜ | **M54** |
+| **Field settings: default value** | ✅ M54 (#59) | `config.defaultValue` pre-fills on create |
 | Field settings: calculation | ✅ calculation kind | |
 | **Field settings: unique values** | ✅ M53b (#57) | server-enforced across the type |
 | **Field settings: don't-record-history** | ⬜ | **M54** |
@@ -171,9 +171,11 @@ end-users overlaps **M48 portals** (roadmapped).
   richer constraints (unique, conditional required, conditional value), type-level
   rights override, display color, data-licence catalogue on app/type/record + menu
   link + form indicator.
-- **M54 — Type & data-form settings surface**: object/field settings toggles
-  (page size, popup mode, header/listing toggles, unit, default value, positioning),
-  group-by + multi-sort, form print/QR, order nav, creation-menu variants.
+- **M54 — Type & field functional settings** ✅ (#59): default page size + field
+  default value shipped. The cosmetic long tail (popup mode, ~30 header/listing
+  hide-* toggles, unit display, field positioning, group-by, multi-sort, form
+  print/QR, order nav, creation-menu variants) is **deferred as low-value polish**
+  — revisit only if a template or user needs a specific toggle.
 - **M55 — Owner-based row permissions (RLS)**: enforce `created_by` (view/edit/
   delete own) — shared engine with M48 external portals.
 - **M56 — Custom roles + granular rights engine**: workspace + app + type custom

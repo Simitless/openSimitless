@@ -137,10 +137,11 @@ export default function EntriesTable({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
 
+  const pageSize = (table.config?.pageSize as number | undefined) || undefined;
   const resolved = useQuery({
-    queryKey: ["entries", workspaceId, appId, table.id, query, JSON.stringify(filters), parentId],
+    queryKey: ["entries", workspaceId, appId, table.id, query, JSON.stringify(filters), parentId, pageSize],
     queryFn: () =>
-      api.entriesResolved(workspaceId, appId, table.id, query || undefined, filters, parentId),
+      api.entriesResolved(workspaceId, appId, table.id, query || undefined, filters, parentId, pageSize),
   });
   const entries = { data: resolved.data?.entries };
   const cellContext = buildCellContext(resolved.data?.refs, resolved.data?.users);

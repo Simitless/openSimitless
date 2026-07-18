@@ -542,11 +542,13 @@ export const api = {
     q?: string,
     filters?: EntryFilter[],
     parentId?: string,
+    limit?: number,
   ) => {
     const params = new URLSearchParams({ typeId });
     if (q) params.set("q", q);
     if (filters && filters.length > 0) params.set("filters", JSON.stringify(filters));
     if (parentId) params.set("parentId", parentId);
+    if (limit) params.set("limit", String(limit));
     return request<Entry[]>(
       `/api/workspaces/${workspaceId}/applications/${appId}/entries?${params}`,
     );
@@ -558,11 +560,13 @@ export const api = {
     q?: string,
     filters?: EntryFilter[],
     parentId?: string,
+    limit?: number,
   ) => {
     const params = new URLSearchParams({ typeId, resolve: "refs" });
     if (q) params.set("q", q);
     if (filters && filters.length > 0) params.set("filters", JSON.stringify(filters));
     if (parentId) params.set("parentId", parentId);
+    if (limit) params.set("limit", String(limit));
     return request<ResolvedEntries>(
       `/api/workspaces/${workspaceId}/applications/${appId}/entries?${params}`,
     );
