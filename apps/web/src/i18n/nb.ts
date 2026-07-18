@@ -168,4 +168,11 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "search.placeholder": "Søk i apper, tabeller og poster…",
   "search.noResults": "Ingen treff.",
   "search.hint": "Skriv minst 2 tegn.",
+
+  // UX shell (M43)
+  "app.tables": "Tabeller",
+  "app.appMenu": "App",
+  "app.documents": "Dokumenter",
+  "app.email": "E-post",
+  "app.exportZip": "Eksporter (.zip)",
 };

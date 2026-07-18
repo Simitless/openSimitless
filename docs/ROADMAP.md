@@ -191,6 +191,33 @@ sketch (2026-07-17):
 | R3 | AI cost control | BYO key externalizes it for self-host; hosted metered credits need billing integration | 🔒 pro repo |
 | R4 | Synthetic-data bias (M37) | Real telemetry weighted above synthetic in training; eval against the M21 real-app corpus only | ⬜ (with M37) |
 
+## M43 — UX parity shell — ✅ first pass shipped (#46), follow-ups open
+
+The legacy IA (mapped 2026-07-18 from `layout.html`, `header*`,
+`breadCrumbs`, `editDrawer`/`editApp`, `appType`) layers everything over
+the data screen: left global nav drawer, breadcrumbs + per-app [⋮]
+shortcut menu, right slide-in edit panels driven by `?edit=` query
+params, record detail as a centered modal (`?type=&data=`).
+
+Shipped in the first pass: explicit light theme base (bug fix),
+breadcrumbs, left drawer (tables + app menu), right edit drawers for
+schema/documents/email/settings.
+
+**UX follow-ups** (in legacy-fidelity order):
+1. Record detail as a centered modal over the table (deep-linkable query
+   param) in addition to the full page.
+2. Deep-linkable drawers (`?edit=schema|settings|…` via router search
+   params) — legacy behaviour, shareable/bookmarkable.
+3. Breadcrumb [⋮] shortcut menu (app hub) + type-level crumb.
+4. Workspace settings as an edit drawer over the workspace page.
+5. Per-app colors (legacy `appColors` dynamic CSS) — the customCss
+   mechanism already exists; add a color picker preset.
+6. Configurable app main views (legacy `AppViewsConfig`: lists, sun,
+   mobile, dash, puzzle, tab, accordion, buttons) — the app's landing
+   arrangement, distinct from per-table views.
+7. Global left drawer for account/workspace nav (legacy headerContent)
+   if the header row gets crowded.
+
 ## Component-audit backlog (2026-07-17 audit)
 
 Suggestions from a full pass over the platform; unnumbered until promoted.

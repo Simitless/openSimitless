@@ -11,6 +11,7 @@ import AuthForm from "./AuthForm";
 import { signOut, useSession } from "./auth-client";
 import { isLanguage, LOCALES, useI18n } from "./i18n";
 import { useTheme } from "./theme";
+import Breadcrumbs from "./components/Breadcrumbs";
 import NotificationBell from "./components/NotificationBell";
 import SearchPalette from "./components/SearchPalette";
 import AccountPage from "./pages/AccountPage";
@@ -112,6 +113,7 @@ function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => voi
           </div>
         </div>
       </header>
+      <Breadcrumbs />
       <main className="px-4 pb-16 sm:px-6">
         <Outlet />
       </main>

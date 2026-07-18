@@ -171,4 +171,11 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "search.placeholder": "Lorg aplacaidean, clàran is clàraidhean…",
   "search.noResults": "Gun toradh.",
   "search.hint": "Sgrìobh 2 charactar air a' char as lugha.",
+
+  // UX shell (M43)
+  "app.tables": "Clàran",
+  "app.appMenu": "Aplacaid",
+  "app.documents": "Sgrìobhainnean",
+  "app.email": "Post-d",
+  "app.exportZip": "Às-phortaich (.zip)",
 };

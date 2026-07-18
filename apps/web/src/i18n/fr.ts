@@ -181,4 +181,11 @@ export const fr: Record<TranslationKey, string> = {
   "search.placeholder": "Rechercher applications, tables et fiches…",
   "search.noResults": "Aucun résultat.",
   "search.hint": "Saisissez au moins 2 caractères.",
+
+  // UX shell (M43)
+  "app.tables": "Tables",
+  "app.appMenu": "Application",
+  "app.documents": "Documents",
+  "app.email": "E-mail",
+  "app.exportZip": "Exporter (.zip)",
 };

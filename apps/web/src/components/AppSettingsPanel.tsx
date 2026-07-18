@@ -283,13 +283,15 @@ function CustomCssSection({
 export default function AppSettingsPanel({
   workspaceId,
   application,
+  defaultOpen = false,
 }: {
   workspaceId: string;
   application: Application;
+  defaultOpen?: boolean;
 }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [name, setName] = useState<string | null>(null);
   const [icon, setIcon] = useState<string | null>(null);
 

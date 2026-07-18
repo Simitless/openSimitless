@@ -9,12 +9,14 @@ import { api } from "../api";
 export default function AppSmtpPanel({
   workspaceId,
   appId,
+  defaultOpen = false,
 }: {
   workspaceId: string;
   appId: string;
+  defaultOpen?: boolean;
 }) {
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const settings = useQuery({
     queryKey: ["applications", workspaceId, appId, "smtp"],
     queryFn: () => api.appSmtp(workspaceId, appId),
