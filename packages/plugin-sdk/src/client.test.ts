@@ -1,5 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { expandSpanOccurrences } from "./client";
+import {
+  ClientPluginRegistry,
+  expandSpanOccurrences,
+  type AppViewPlugin,
+} from "./client";
+
+const noopView = (() => null) as unknown as AppViewPlugin["View"];
+
+describe("ClientPluginRegistry app views (M44)", () => {
+  it("registers, gets and lists app views by kind", () => {
+    const registry = new ClientPluginRegistry();
+    registry.register({
+      name: "test-app-views",
+      appViews: [
+        { kind: "lists", name: "Lists", View: noopView },
+        { kind: "sun", name: "Sun", View: noopView },
+      ],
+    });
+    expect(registry.getAppView("sun")?.name).toBe("Sun");
+    expect(registry.getAppView("missing")).toBeUndefined();
+    expect(registry.listAppViews().map((view) => view.kind).sort()).toEqual(["lists", "sun"]);
+  });
+
+  it("rejects a duplicate app-view kind", () => {
+    const registry = new ClientPluginRegistry();
+    registry.register({ name: "a", appViews: [{ kind: "lists", name: "L", View: noopView }] });
+    expect(() =>
+      registry.register({ name: "b", appViews: [{ kind: "lists", name: "L2", View: noopView }] }),
+    ).toThrow(/already registered/);
+  });
+});
 
 const range = (from: string, to: string) => [new Date(from), new Date(to)] as const;
 

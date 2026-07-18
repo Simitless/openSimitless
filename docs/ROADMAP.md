@@ -249,9 +249,11 @@ core-hardcoded. Target extension points, phased by value:
 - `EmailTransportPlugin` — SMTP as default; SES/Mailgun/Postmark later.
 
 **Phase 3:**
-- `AppViewPlugin` — legacy `AppViewsConfig` parity (lists, sun, mobile,
-  dash, puzzle, tab, accordion, buttons): the app's landing arrangement
-  as plugins (M43 follow-up 6 folds in here).
+- ✅ **`AppViewPlugin` shipped (#48)** — legacy `AppViewsConfig` parity:
+  all 10 kinds (lists, sun, mobile, data, type, dash, puzzle, tab,
+  accordion, buttons) in `@simitless/app-views`, keyed by kind so third
+  parties can add/replace. `applications.main_view` stores the choice;
+  the app landing renders the configured view. (M43 follow-up 6 done.)
 - `ImporterPlugin` (CSV today; Airtable/Notion/Excel) + `ConnectorPlugin`
   (M39) on the same registry.
 

@@ -184,6 +184,9 @@ export const en = {
   "app.documents": "Documents",
   "app.email": "Email",
   "app.exportZip": "Export (.zip)",
+
+  // App main views (M44)
+  "app.home": "Home",
 } as const;
 
 export type TranslationKey = keyof typeof en;

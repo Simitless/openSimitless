@@ -38,6 +38,7 @@
     "@simitless/field-user": "workspace:*",
     "@simitless/field-votes": "workspace:*",
     "@simitless/field-web": "workspace:*",
+    "@simitless/app-views": "workspace:*",
     "@simitless/plugin-sdk": "workspace:*",
     "@simitless/view-agenda": "workspace:*",
     "@simitless/view-calendar": "workspace:*",

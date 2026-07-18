@@ -1,7 +1,92 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { api, type Application } from "../api";
+import { api, OBJECT_KIND, type Application } from "../api";
+import { clientRegistry } from "../plugins";
+
+/** M44: choose the app's landing view (a pluggable AppView) + its config. */
+function MainViewSection({
+  workspaceId,
+  application,
+}: {
+  workspaceId: string;
+  application: Application;
+}) {
+  const queryClient = useQueryClient();
+  const appViews = clientRegistry.listAppViews();
+  const [kind, setKind] = useState(application.mainView?.kind ?? "lists");
+  const [config, setConfig] = useState<Record<string, unknown>>(
+    application.mainView?.config ?? {},
+  );
+
+  const types = useQuery({
+    queryKey: ["types", workspaceId, application.id],
+    queryFn: () => api.types(workspaceId, application.id),
+  });
+  const dashboards = useQuery({
+    queryKey: ["dashboards", workspaceId, application.id],
+    queryFn: () => api.dashboards(workspaceId, application.id),
+  });
+  const tables = (types.data ?? [])
+    .filter((node) => node.kind === OBJECT_KIND && node.parentId === null)
+    .map((node) => ({ id: node.id, name: node.name, icon: null }));
+  const dashboardSummaries = (dashboards.data ?? []).map((d) => ({ id: d.id, name: d.name }));
+
+  const save = useMutation({
+    mutationFn: () =>
+      api.updateApplication(workspaceId, application.id, { mainView: { kind, config } }),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] }),
+  });
+
+  const ConfigEditor = clientRegistry.getAppView(kind)?.ConfigEditor;
+
+  return (
+    <div className="rounded-lg border p-3">
+      <p className="mb-2 font-medium text-gray-600">Home view</p>
+      <div className="flex flex-col gap-2 text-sm">
+        <label className="flex items-center gap-2">
+          Layout
+          <select
+            className="rounded-lg border px-2 py-1"
+            value={kind}
+            onChange={(event) => {
+              setKind(event.target.value);
+              setConfig({});
+            }}
+          >
+            {appViews.map((view) => (
+              <option key={view.kind} value={view.kind}>
+                {view.icon ? `${view.icon} ` : ""}
+                {view.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {ConfigEditor && (
+          <ConfigEditor
+            config={config}
+            onChange={setConfig}
+            tables={tables}
+            dashboards={dashboardSummaries}
+          />
+        )}
+        <span>
+          <button
+            className="rounded-lg bg-blue-600 px-3 py-1.5 text-white disabled:opacity-50"
+            type="button"
+            disabled={save.isPending}
+            onClick={() => save.mutate()}
+          >
+            Save home view
+          </button>
+          {save.isSuccess && <span className="ml-2 text-green-700">Saved.</span>}
+          {save.isError && <span className="ml-2 text-red-600">{save.error.message}</span>}
+        </span>
+      </div>
+    </div>
+  );
+}
 
 /** M41: lock the configuration, show the attestation, export the bundle. */
 function CertificationSection({
@@ -366,6 +451,7 @@ export default function AppSettingsPanel({
             </span>
           </p>
 
+          <MainViewSection workspaceId={workspaceId} application={application} />
           <PublicAccessSection workspaceId={workspaceId} application={application} />
           <RestrictedAccessSection workspaceId={workspaceId} application={application} />
           <CustomCssSection workspaceId={workspaceId} application={application} />

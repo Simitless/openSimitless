@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
-import { useState } from "react";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { lazy, Suspense, useState } from "react";
+import type { AppViewContext } from "@simitless/plugin-sdk/client";
 import { api, OBJECT_KIND } from "../api";
 import AppSettingsPanel from "../components/AppSettingsPanel";
 import AppSmtpPanel from "../components/AppSmtpPanel";
@@ -11,18 +12,24 @@ import EntriesArea from "../components/EntriesArea";
 import QuickTour from "../components/QuickTour";
 import SchemaPanel from "../components/SchemaPanel";
 import { useT } from "../i18n";
+import { clientRegistry } from "../plugins";
+
+// Lazy so ECharts (used by the `dash` app view) stays out of the main bundle.
+const DashboardInline = lazy(() => import("../components/dashboardRender"));
 
 type DrawerSurface = "schema" | "documents" | "email" | "settings";
 
 /**
- * M43 layout (legacy parity): the data screen IS the page. Tables and app
- * navigation live in a left drawer; every configuration surface (schema,
- * documents, email, settings) opens in a right slide-over — like the
- * legacy editDrawer — instead of stacking under the table.
+ * M43/M44 layout: entering an app shows its configured **main view** (a
+ * pluggable AppView — legacy AppViewsConfig: lists, sun, puzzle, …).
+ * Selecting a table switches to that table's data screen. Tables and the
+ * app menu live in the left drawer; configuration surfaces open in right
+ * slide-overs.
  */
 export default function AppPage() {
   const { workspaceId, appId } = useParams({ from: "/w/$workspaceId/a/$appId" });
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const t = useT();
 
   const applications = useQuery({
@@ -35,18 +42,25 @@ export default function AppPage() {
     queryKey: ["types", workspaceId, appId],
     queryFn: () => api.types(workspaceId, appId),
   });
+  const dashboards = useQuery({
+    queryKey: ["dashboards", workspaceId, appId],
+    queryFn: () => api.dashboards(workspaceId, appId),
+  });
 
-  const tables = (types.data ?? []).filter(
-    (node) => node.kind === OBJECT_KIND && node.parentId === null,
-  );
+  const allTypes = types.data ?? [];
+  const tables = allTypes.filter((node) => node.kind === OBJECT_KIND && node.parentId === null);
+  // null = show the app main view (the landing); otherwise the table's data.
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
-  const selectedTable = tables.find((table) => table.id === selectedTableId) ?? tables[0];
-  const fields = (types.data ?? []).filter(
-    (node) => selectedTable && node.parentId === selectedTable.id && node.kind !== OBJECT_KIND,
-  );
-  const subTables = (types.data ?? []).filter(
-    (node) => selectedTable && node.parentId === selectedTable.id && node.kind === OBJECT_KIND,
-  );
+  const selectedTable = selectedTableId
+    ? tables.find((table) => table.id === selectedTableId)
+    : undefined;
+  const fieldsOf = (typeId: string) =>
+    allTypes.filter((node) => node.parentId === typeId && node.kind !== OBJECT_KIND);
+  const subTablesOf = (typeId: string) =>
+    allTypes.filter((node) => node.parentId === typeId && node.kind === OBJECT_KIND);
+
+  // The table whose config the drawers act on (falls back to the first table).
+  const drawerTable = selectedTable ?? tables[0];
 
   const [newTableName, setNewTableName] = useState("");
   const createTable = useMutation({
@@ -62,11 +76,76 @@ export default function AppPage() {
   const [drawer, setDrawer] = useState<DrawerSurface | null>(null);
   const [navOpen, setNavOpen] = useState(false);
 
+  // Context handed to the app main view plugin.
+  const renderTableArea = (typeId: string) => {
+    const node = allTypes.find((entry) => entry.id === typeId && entry.kind === OBJECT_KIND);
+    if (!node) return null;
+    return (
+      <EntriesArea
+        workspaceId={workspaceId}
+        appId={appId}
+        table={node}
+        fields={fieldsOf(typeId)}
+        subTables={subTablesOf(typeId)}
+      />
+    );
+  };
+  const appViewContext: AppViewContext = {
+    workspaceId,
+    appId,
+    appName: application?.name ?? "App",
+    appIcon: application?.icon ?? null,
+    tables: tables.map((table) => ({
+      id: table.id,
+      name: table.name,
+      icon: (table.config?.icon as string | undefined) ?? null,
+    })),
+    dashboards: (dashboards.data ?? []).map((dashboard) => ({
+      id: dashboard.id,
+      name: dashboard.name,
+    })),
+    openTable: (typeId) => {
+      setSelectedTableId(typeId);
+      setNavOpen(false);
+    },
+    openDashboards: () =>
+      void navigate({ to: "/w/$workspaceId/a/$appId/dashboards", params: { workspaceId, appId } }),
+    openWorkflows: () =>
+      void navigate({ to: "/w/$workspaceId/a/$appId/workflows", params: { workspaceId, appId } }),
+    renderTable: renderTableArea,
+    renderDashboard: (dashboardId) => (
+      <Suspense fallback={<p className="text-gray-400">{t("shell.loading")}</p>}>
+        <DashboardInline workspaceId={workspaceId} appId={appId} dashboardId={dashboardId} />
+      </Suspense>
+    ),
+  };
+
+  const mainViewKind = application?.mainView?.kind ?? "lists";
+  const mainViewPlugin =
+    clientRegistry.getAppView(mainViewKind) ?? clientRegistry.getAppView("lists");
+  const MainView = mainViewPlugin?.View;
+
   const navItem =
     "flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800";
 
   const navigation = (
     <nav className="flex w-56 shrink-0 flex-col gap-4">
+      <div>
+        <ul className="flex flex-col gap-0.5">
+          <li>
+            <button
+              type="button"
+              className={`${navItem} ${selectedTable ? "" : "bg-gray-800 text-white hover:bg-gray-800 dark:bg-gray-700"}`}
+              onClick={() => {
+                setSelectedTableId(null);
+                setNavOpen(false);
+              }}
+            >
+              🏠 <span className="truncate">{t("app.home")}</span>
+            </button>
+          </li>
+        </ul>
+      </div>
       <div>
         <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-gray-400">
           {t("app.tables")}
@@ -129,12 +208,12 @@ export default function AppPage() {
             </Link>
           </li>
           <li>
-            <button className={navItem} type="button" onClick={() => setDrawer("schema")}>
+            <button className={navItem} type="button" onClick={() => setDrawer("schema")} disabled={!drawerTable}>
               🛠 {t("app.schema")}
             </button>
           </li>
           <li>
-            <button className={navItem} type="button" onClick={() => setDrawer("documents")}>
+            <button className={navItem} type="button" onClick={() => setDrawer("documents")} disabled={!drawerTable}>
               📄 {t("app.documents")}
             </button>
           </li>
@@ -189,40 +268,40 @@ export default function AppPage() {
                 workspaceId={workspaceId}
                 appId={appId}
                 table={selectedTable}
-                fields={fields}
-                subTables={subTables}
+                fields={fieldsOf(selectedTable.id)}
+                subTables={subTablesOf(selectedTable.id)}
               />
               <AskAiPanel workspaceId={workspaceId} appId={appId} table={selectedTable} />
             </div>
+          ) : tables.length === 0 && !types.isLoading ? (
+            <p className="text-gray-400">{t("app.noTables")}</p>
+          ) : MainView ? (
+            <MainView config={application?.mainView?.config ?? {}} context={appViewContext} />
           ) : (
-            <p className="text-gray-400">
-              {types.isLoading ? t("shell.loading") : t("app.noTables")}
-            </p>
+            <p className="text-gray-400">{t("shell.loading")}</p>
           )}
         </div>
       </div>
 
-      {drawer === "schema" && selectedTable && (
-        <EditDrawer title={`${t("app.schema")} — ${selectedTable.name}`} wide onClose={() => setDrawer(null)}>
+      {drawer === "schema" && drawerTable && (
+        <EditDrawer title={`${t("app.schema")} — ${drawerTable.name}`} wide onClose={() => setDrawer(null)}>
           <SchemaPanel
             workspaceId={workspaceId}
             appId={appId}
-            table={selectedTable}
-            fields={fields}
-            subTables={subTables}
-            allTables={(types.data ?? [])
-              .filter((node) => node.kind === OBJECT_KIND)
-              .map((node) => ({ id: node.id, name: node.name }))}
+            table={drawerTable}
+            fields={fieldsOf(drawerTable.id)}
+            subTables={subTablesOf(drawerTable.id)}
+            allTables={tables.map((node) => ({ id: node.id, name: node.name }))}
           />
         </EditDrawer>
       )}
-      {drawer === "documents" && selectedTable && (
+      {drawer === "documents" && drawerTable && (
         <EditDrawer title={t("app.documents")} wide onClose={() => setDrawer(null)}>
           <DocTemplatesPanel
             workspaceId={workspaceId}
             appId={appId}
-            table={selectedTable}
-            fields={fields}
+            table={drawerTable}
+            fields={fieldsOf(drawerTable.id)}
             defaultOpen
           />
         </EditDrawer>

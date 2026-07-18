@@ -43,6 +43,7 @@ import viewMap from "@simitless/view-map/client";
 import viewMedia from "@simitless/view-media/client";
 import viewTableh from "@simitless/view-tableh/client";
 import viewTree from "@simitless/view-tree/client";
+import appViews from "@simitless/app-views/client";
 
 export const clientRegistry = new ClientPluginRegistry();
 
@@ -58,6 +59,7 @@ clientRegistry.register(viewTree);
 clientRegistry.register(viewMap);
 clientRegistry.register(viewDiscussion);
 clientRegistry.register(viewGantt);
+clientRegistry.register(appViews);
 
 for (const plugin of [
   fieldText,

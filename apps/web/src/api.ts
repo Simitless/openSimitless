@@ -18,6 +18,8 @@ export interface Application {
   hasOpenPassphrase?: boolean;
   restrictedTo?: string[] | null;
   customCss?: string | null;
+  /** M44 app main view: {kind, config}; null = default "lists". */
+  mainView?: { kind: string; config: Record<string, unknown> } | null;
   createdAt: string;
 }
 
@@ -345,6 +347,7 @@ export const api = {
       openSubmit?: boolean;
       restrictedTo?: string[] | null;
       customCss?: string | null;
+      mainView?: { kind: string; config: Record<string, unknown> } | null;
     },
   ) =>
     request<Application>(`/api/workspaces/${workspaceId}/applications/${appId}`, {
