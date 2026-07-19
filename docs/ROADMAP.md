@@ -22,7 +22,7 @@ Rules of maintenance:
 | M36 | AI in the builder (NL→formula, import mapping, schema autocomplete) | ✅ #41 | [AI.md](AI.md) Phase 2 |
 | M37 | **The learning system** (NN/Bayesian app builder) | ⬜ | section below — the long-term gem |
 | M38 | Agents as users (AI workflow step, scoped tokens) | ✅ #43 | [AI.md](AI.md) Phase 4 |
-| M39 | External data connectors (pull/sync for aggregation & analysis) | ⬜ | section below |
+| M39 | External data connectors (pull/sync for aggregation & analysis) | ✅ P1 | section below — http-json shipped; scheduled sync backlog |
 | M40 | Charting engine upgrade (Apache ECharts) | ✅ #42 | section below |
 | M41 | App locking, auditability & certification path | ✅ #44 | section below |
 | R1–R4 | AI risk workstreams (scoped tokens, injection, metering, bias) | ⬜ | section below |
@@ -97,6 +97,27 @@ drift — retrain on a schedule, version the model artifact like a migration.
 
 Bring outside data into normal Simitless tables so everything already built
 (formulas, dashboards, views, workflows, ask-your-data AI) applies to it.
+
+**Shipped (P1, this milestone):**
+- `ConnectorPlugin` SDK extension point (`kind`, `label`, `fetchRows(config)`)
+  on the same `PluginRegistry` as field types / views / exporters.
+- `@simitless/connector-http` — the **http-json** connector: fetches a JSON
+  array (optional `arrayPath` dot-selector), SSRF-guarded (blocks localhost,
+  loopback, private, link-local and `.internal`/`.local` hosts), 15 s timeout.
+- `connectors` data-plane table + migration `0015_connectors.sql`; routes
+  under `/workspaces/:w/applications/:a/connectors` (list / create / delete /
+  `:id/sync`), admin-gated, app-access enforced.
+- **Sync**: source keys → field ids by case-insensitive **name** match, then
+  the normal `prepareEntryData` + `validateEntryData` path; appends as new
+  records (MAX 2000/sync), returns `{fetched, inserted, failed, errors}`.
+- UI: a **Data connectors** section in the type schema drawer (kind picker,
+  URL + array-path inputs, connector list with *Sync now* + delete).
+
+**Backlog (P2+):** scheduled sync via the croner scheduler; upsert-by-key &
+mirror modes; CSV-by-URL / RSS / iCal / read-only SQL connectors; write-only
+credential secrets; synced-table read-only flagging; M36 auto-mapping.
+
+_Original design notes:_
 
 - **Pull connectors v1**: generic REST/JSON (URL + JSONPath-style record
   selector), CSV-by-URL, RSS/Atom, iCal. v2: read-only SQL (Postgres/MySQL),

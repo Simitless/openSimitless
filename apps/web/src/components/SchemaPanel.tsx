@@ -5,6 +5,140 @@ import { clientRegistry } from "../plugins";
 import AiSchemaTools from "./AiSchemaTools";
 import { LicencePicker } from "./LicenceControls";
 
+/** M39: external data connectors that pull rows into this table on demand. */
+function ConnectorsSection({
+  workspaceId,
+  appId,
+  table,
+}: {
+  workspaceId: string;
+  appId: string;
+  table: TypeNode;
+}) {
+  const queryClient = useQueryClient();
+  const [kind, setKind] = useState("http-json");
+  const [url, setUrl] = useState("");
+  const [arrayPath, setArrayPath] = useState("");
+  const [syncResult, setSyncResult] = useState<string | null>(null);
+
+  const kinds = useQuery({ queryKey: ["connector-kinds"], queryFn: api.connectorKinds });
+  const list = useQuery({
+    queryKey: ["connectors", workspaceId, appId, table.id],
+    queryFn: () => api.connectors(workspaceId, appId, table.id),
+  });
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: ["connectors", workspaceId, appId, table.id] });
+
+  const add = useMutation({
+    mutationFn: () =>
+      api.createConnector(workspaceId, appId, {
+        typeId: table.id,
+        kind,
+        config: { url: url.trim(), ...(arrayPath.trim() ? { arrayPath: arrayPath.trim() } : {}) },
+      }),
+    onSuccess: () => {
+      setUrl("");
+      setArrayPath("");
+      void invalidate();
+    },
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => api.deleteConnector(workspaceId, appId, id),
+    onSuccess: () => void invalidate(),
+  });
+  const sync = useMutation({
+    mutationFn: (id: string) => api.syncConnector(workspaceId, appId, id),
+    onSuccess: (result) => {
+      setSyncResult(
+        `Fetched ${result.fetched}, added ${result.inserted}${result.failed ? `, ${result.failed} skipped` : ""}.`,
+      );
+      void invalidate();
+      void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] });
+    },
+    onError: (error) => setSyncResult(error.message),
+  });
+
+  return (
+    <div className="mt-4 border-t pt-3">
+      <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+        Data connectors
+      </h4>
+      <p className="mb-2 text-xs text-gray-400">
+        Pull rows from an external source into this table. Source columns map to fields by name.
+      </p>
+      <ul className="mb-2 flex flex-col gap-1 text-sm">
+        {(list.data ?? []).map((connector) => (
+          <li key={connector.id} className="flex flex-wrap items-center gap-2 rounded-lg border px-2 py-1">
+            <span className="font-medium">{connector.kind}</span>
+            <span className="truncate text-gray-500">{String(connector.config.url ?? "")}</span>
+            {connector.lastSyncAt && (
+              <span className="text-xs text-gray-400">
+                synced {new Date(connector.lastSyncAt).toLocaleString()}
+              </span>
+            )}
+            <button
+              className="rounded border px-2 py-0.5 text-xs text-blue-600 hover:bg-blue-50 disabled:opacity-50"
+              type="button"
+              disabled={sync.isPending}
+              onClick={() => sync.mutate(connector.id)}
+            >
+              Sync now
+            </button>
+            <button
+              className="text-xs text-red-500 hover:underline"
+              type="button"
+              onClick={() => remove.mutate(connector.id)}
+            >
+              Delete
+            </button>
+          </li>
+        ))}
+      </ul>
+      {syncResult && <p className="mb-2 text-xs text-gray-600">{syncResult}</p>}
+      <form
+        className="flex flex-wrap items-center gap-2 text-sm"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (url.trim()) add.mutate();
+        }}
+      >
+        <select
+          className="rounded-lg border px-2 py-1.5"
+          value={kind}
+          onChange={(event) => setKind(event.target.value)}
+        >
+          {(kinds.data ?? [{ kind: "http-json", label: "HTTP JSON API" }]).map((option) => (
+            <option key={option.kind} value={option.kind}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <input
+          className="min-w-56 flex-1 rounded-lg border px-3 py-1.5"
+          type="url"
+          placeholder="https://api.example.com/data.json"
+          value={url}
+          onChange={(event) => setUrl(event.target.value)}
+        />
+        <input
+          className="w-40 rounded-lg border px-3 py-1.5"
+          placeholder="array path (e.g. data.items)"
+          value={arrayPath}
+          onChange={(event) => setArrayPath(event.target.value)}
+        />
+        <button
+          className="rounded-lg border px-3 py-1.5 disabled:opacity-50"
+          type="submit"
+          disabled={add.isPending}
+        >
+          Add connector
+        </button>
+      </form>
+      {add.isError && <p className="mt-1 text-xs text-red-600">{add.error.message}</p>}
+    </div>
+  );
+}
+
 /**
  * Schema designer for one table: its fields and its nested sub-tables.
  * Relation ConfigEditors receive the available tables through a transient
@@ -585,6 +719,8 @@ export default function SchemaPanel({
           <p className="mt-1 text-sm text-red-600">{setLicence.error?.message}</p>
         )}
       </div>
+
+      <ConnectorsSection workspaceId={workspaceId} appId={appId} table={table} />
 
       <AiSchemaTools workspaceId={workspaceId} appId={appId} table={table} />
     </div>

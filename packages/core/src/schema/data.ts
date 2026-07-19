@@ -166,6 +166,20 @@ export const workflows = pgTable("workflows", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** M39 external data connectors: pull rows from an external source into a type. */
+export const connectors = pgTable("connectors", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  appId: uuid("app_id").notNull(),
+  typeId: uuid("type_id").notNull(),
+  /** ConnectorPlugin kind, e.g. "http-json". */
+  kind: text("kind").notNull(),
+  /** Source config (url, arrayPath, …) — interpreted by the plugin. */
+  config: jsonb("config").notNull().default({}),
+  lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Dashboards: a list of widgets (stat cards and graphs) stored as JSONB. */
 export const dashboards = pgTable("dashboards", {
   id: uuid("id").primaryKey().defaultRandom(),

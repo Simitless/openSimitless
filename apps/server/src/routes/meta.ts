@@ -35,4 +35,12 @@ export default async function metaRoutes(app: FastifyInstance) {
       app: typeof exporter.exportApp === "function",
     }));
   });
+
+  /** Available data connectors (M39). */
+  app.get("/meta/connectors", async () => {
+    return registry.listConnectors().map((connector) => ({
+      kind: connector.kind,
+      label: connector.label,
+    }));
+  });
 }
