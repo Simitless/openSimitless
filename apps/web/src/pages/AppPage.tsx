@@ -88,6 +88,10 @@ export default function AppPage() {
         table={node}
         fields={fieldsOf(typeId)}
         subTables={subTablesOf(typeId)}
+        onEditSchema={() => {
+          setSelectedTableId(typeId);
+          setDrawer("schema");
+        }}
       />
     );
   };
@@ -313,6 +317,7 @@ export default function AppPage() {
                 table={selectedTable}
                 fields={fieldsOf(selectedTable.id)}
                 subTables={subTablesOf(selectedTable.id)}
+                onEditSchema={() => setDrawer("schema")}
               />
               <AskAiPanel workspaceId={workspaceId} appId={appId} table={selectedTable} />
             </div>

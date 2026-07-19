@@ -113,6 +113,7 @@ export default function EntriesArea({
   table,
   fields,
   subTables = [],
+  onEditSchema,
 }: {
   workspaceId: string;
   appId: string;
@@ -120,6 +121,8 @@ export default function EntriesArea({
   fields: TypeNode[];
   /** Nested sub-tables of this table (for hierarchy views). */
   subTables?: TypeNode[];
+  /** Opens this table's fields & settings drawer (legacy type-edit wrench). */
+  onEditSchema?: () => void;
 }) {
   const queryClient = useQueryClient();
   const [viewKind, setViewKind] = useState("table");
@@ -301,6 +304,16 @@ export default function EntriesArea({
       <div className="mb-3 flex flex-wrap items-center gap-4">
         <FilterBuilder fields={fields} filters={filters} onChange={setFilters} />
         <span className="flex gap-2 text-sm">
+          {onEditSchema && (
+            <button
+              className="rounded-lg border px-2 py-1 text-gray-600 hover:bg-gray-50"
+              type="button"
+              title="Edit this table's fields, settings & access rights"
+              onClick={onEditSchema}
+            >
+              🛠 Fields &amp; settings
+            </button>
+          )}
           <button
             className={`rounded-lg border px-2 py-1 ${statsOpen ? "bg-gray-800 text-white" : "text-gray-600 hover:bg-gray-50"}`}
             type="button"

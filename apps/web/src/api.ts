@@ -536,6 +536,10 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(input),
     }),
+  deleteType: (workspaceId: string, appId: string, typeId: string) =>
+    request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/types/${typeId}`, {
+      method: "DELETE",
+    }),
 
   entries: (
     workspaceId: string,
