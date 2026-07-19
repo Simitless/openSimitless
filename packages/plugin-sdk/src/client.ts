@@ -22,6 +22,11 @@ export interface FieldCellProps {
   config: FieldConfig;
 }
 
+export interface FieldConfigEditorProps {
+  config: FieldConfig;
+  onChange: (config: FieldConfig) => void;
+}
+
 export interface FieldTypeClientPlugin {
   /** Must match the server half's kind. */
   kind: string;
@@ -29,6 +34,12 @@ export interface FieldTypeClientPlugin {
   Input: ComponentType<FieldInputProps>;
   /** Read-only renderer used in table cells and detail views. */
   Cell: ComponentType<FieldCellProps>;
+  /**
+   * Optional editor for the field's config (options list, min/max, currency…)
+   * shown in the schema designer when creating a field of this kind.
+   * The `required` flag is handled by the designer itself.
+   */
+  ConfigEditor?: ComponentType<FieldConfigEditorProps>;
 }
 
 export interface ClientPluginManifest {

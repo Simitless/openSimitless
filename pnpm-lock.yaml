@@ -26,12 +26,45 @@ importers:
       '@simitless/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@simitless/field-boolean':
+        specifier: workspace:*
+        version: link:../../plugins/field-boolean
+      '@simitless/field-color':
+        specifier: workspace:*
+        version: link:../../plugins/field-color
+      '@simitless/field-datetime':
+        specifier: workspace:*
+        version: link:../../plugins/field-datetime
+      '@simitless/field-duration':
+        specifier: workspace:*
+        version: link:../../plugins/field-duration
+      '@simitless/field-email':
+        specifier: workspace:*
+        version: link:../../plugins/field-email
+      '@simitless/field-money':
+        specifier: workspace:*
+        version: link:../../plugins/field-money
       '@simitless/field-number':
         specifier: workspace:*
         version: link:../../plugins/field-number
+      '@simitless/field-rating':
+        specifier: workspace:*
+        version: link:../../plugins/field-rating
+      '@simitless/field-select':
+        specifier: workspace:*
+        version: link:../../plugins/field-select
+      '@simitless/field-tags':
+        specifier: workspace:*
+        version: link:../../plugins/field-tags
       '@simitless/field-text':
         specifier: workspace:*
         version: link:../../plugins/field-text
+      '@simitless/field-textblock':
+        specifier: workspace:*
+        version: link:../../plugins/field-textblock
+      '@simitless/field-url':
+        specifier: workspace:*
+        version: link:../../plugins/field-url
       '@simitless/plugin-sdk':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk
@@ -66,12 +99,45 @@ importers:
 
   apps/web:
     dependencies:
+      '@simitless/field-boolean':
+        specifier: workspace:*
+        version: link:../../plugins/field-boolean
+      '@simitless/field-color':
+        specifier: workspace:*
+        version: link:../../plugins/field-color
+      '@simitless/field-datetime':
+        specifier: workspace:*
+        version: link:../../plugins/field-datetime
+      '@simitless/field-duration':
+        specifier: workspace:*
+        version: link:../../plugins/field-duration
+      '@simitless/field-email':
+        specifier: workspace:*
+        version: link:../../plugins/field-email
+      '@simitless/field-money':
+        specifier: workspace:*
+        version: link:../../plugins/field-money
       '@simitless/field-number':
         specifier: workspace:*
         version: link:../../plugins/field-number
+      '@simitless/field-rating':
+        specifier: workspace:*
+        version: link:../../plugins/field-rating
+      '@simitless/field-select':
+        specifier: workspace:*
+        version: link:../../plugins/field-select
+      '@simitless/field-tags':
+        specifier: workspace:*
+        version: link:../../plugins/field-tags
       '@simitless/field-text':
         specifier: workspace:*
         version: link:../../plugins/field-text
+      '@simitless/field-textblock':
+        specifier: workspace:*
+        version: link:../../plugins/field-textblock
+      '@simitless/field-url':
+        specifier: workspace:*
+        version: link:../../plugins/field-url
       '@simitless/plugin-sdk':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk
@@ -142,6 +208,102 @@ importers:
         specifier: ^3.1.0
         version: 3.2.7(@types/node@22.20.0)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.23.0)
 
+  plugins/field-boolean:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
+  plugins/field-color:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
+  plugins/field-datetime:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
+  plugins/field-duration:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
+  plugins/field-email:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
+  plugins/field-money:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
   plugins/field-number:
     dependencies:
       '@simitless/plugin-sdk':
@@ -158,7 +320,87 @@ importers:
         specifier: ^5.8.3
         version: 5.9.3
 
+  plugins/field-rating:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
+  plugins/field-select:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
+  plugins/field-tags:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
   plugins/field-text:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
+  plugins/field-textblock:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
+  plugins/field-url:
     dependencies:
       '@simitless/plugin-sdk':
         specifier: workspace:*
