@@ -618,11 +618,15 @@ export const api = {
     parentId?: string,
     limit?: number,
     match?: "all" | "any",
+    sort?: { fieldId: string; dir: 1 | -1 }[],
+    offset?: number,
   ) => {
     const params = new URLSearchParams({ typeId, resolve: "refs" });
     if (q) params.set("q", q);
     if (filters && filters.length > 0) params.set("filters", JSON.stringify(filters));
     if (match === "any") params.set("match", "any");
+    if (sort && sort.length > 0) params.set("sort", JSON.stringify(sort));
+    if (offset) params.set("offset", String(offset));
     if (parentId) params.set("parentId", parentId);
     if (limit) params.set("limit", String(limit));
     return request<ResolvedEntries>(

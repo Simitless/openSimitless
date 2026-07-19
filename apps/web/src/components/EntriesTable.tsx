@@ -301,13 +301,30 @@ export default function EntriesTable({
       return dir ? [...without, { fieldId, dir }] : without;
     });
 
-  const pageSize = pageSizeOverride ?? ((table.config?.pageSize as number | undefined) || undefined);
+  const pageSize =
+    pageSizeOverride ?? ((table.config?.pageSize as number | undefined) || 50);
+  const [page, setPage] = useState(0);
+  // Reset to the first page whenever the query shape changes.
+  useEffect(() => {
+    setPage(0);
+  }, [query, JSON.stringify(filters), filterMatch, JSON.stringify(sort), pageSize]);
+  const offset = page * pageSize;
   const resolved = useQuery({
-    queryKey: ["entries", workspaceId, appId, table.id, query, JSON.stringify(filters), filterMatch, parentId, pageSize],
+    // Fetch one extra row to know whether a next page exists (avoids a COUNT).
+    queryKey: [
+      "entries", workspaceId, appId, table.id, query, JSON.stringify(filters),
+      filterMatch, JSON.stringify(sort), pageSize, offset, parentId,
+    ],
     queryFn: () =>
-      api.entriesResolved(workspaceId, appId, table.id, query || undefined, filters, parentId, pageSize, filterMatch),
+      api.entriesResolved(
+        workspaceId, appId, table.id, query || undefined, filters, parentId,
+        pageSize + 1, filterMatch, sort, offset,
+      ),
   });
-  const entries = { data: resolved.data?.entries };
+  const allRows = resolved.data?.entries ?? [];
+  const hasMore = allRows.length > pageSize;
+  const pageRows = allRows.slice(0, pageSize);
+  const entries = { data: pageRows };
   const cellContext = buildCellContext(resolved.data?.refs, resolved.data?.users);
 
   const invalidate = () =>
@@ -352,31 +369,9 @@ export default function EntriesTable({
     const label = resolved.data?.refs?.[String(raw)] ?? resolved.data?.users?.[String(raw)];
     return label ?? String(raw);
   };
-  // A comparable value for sorting a column (relation/user refs → their label).
-  const sortValueOf = (entry: Entry, fieldId: string): string | number => {
-    const raw = entry.data[fieldId];
-    if (raw == null || raw === "") return "";
-    if (Array.isArray(raw)) return raw.map((v) => String(v)).join(", ");
-    if (typeof raw === "number") return raw;
-    const label = resolved.data?.refs?.[String(raw)] ?? resolved.data?.users?.[String(raw)];
-    return label ?? String(raw);
-  };
+  // Rows arrive pre-sorted from the server (see the `sort` query param). Group
+  // is applied client-side over the page — a stable sort keeps the server order.
   const orderedEntries = [...(entries.data ?? [])];
-  if (sort.length > 0) {
-    orderedEntries.sort((a, b) => {
-      for (const key of sort) {
-        const av = sortValueOf(a, key.fieldId);
-        const bv = sortValueOf(b, key.fieldId);
-        const c =
-          typeof av === "number" && typeof bv === "number"
-            ? av - bv
-            : String(av).localeCompare(String(bv), undefined, { numeric: true });
-        if (c !== 0) return c * key.dir;
-      }
-      return 0;
-    });
-  }
-  // Group after sorting — JS sort is stable, so rows stay sorted within a group.
   if (groupBy) orderedEntries.sort((a, b) => groupKeyOf(a).localeCompare(groupKeyOf(b)));
   const colSpan = visibleFields.length + 2;
   // Entry ids that start a new group → the header label to show above them.
@@ -450,12 +445,9 @@ export default function EntriesTable({
             Show
             <select
               className="rounded-lg border px-2 py-1.5 text-sm"
-              value={pageSize ?? 0}
-              onChange={(event) =>
-                setPageSizeOverride(Number(event.target.value) || undefined)
-              }
+              value={pageSize}
+              onChange={(event) => setPageSizeOverride(Number(event.target.value))}
             >
-              <option value={0}>all</option>
               {[10, 25, 50, 100, 150].map((size) => (
                 <option key={size} value={size}>
                   {size}
@@ -661,6 +653,31 @@ export default function EntriesTable({
           </tbody>
         </table>
       </div>
+
+      {(page > 0 || hasMore) && (
+        <div className="mt-3 flex items-center justify-end gap-3 text-sm text-gray-500">
+          <button
+            type="button"
+            className="rounded-lg border px-3 py-1 disabled:opacity-40"
+            disabled={page === 0}
+            onClick={() => setPage((previous) => Math.max(previous - 1, 0))}
+          >
+            ← Prev
+          </button>
+          <span>
+            Page {page + 1}
+            {pageRows.length > 0 && ` · rows ${offset + 1}–${offset + pageRows.length}`}
+          </span>
+          <button
+            type="button"
+            className="rounded-lg border px-3 py-1 disabled:opacity-40"
+            disabled={!hasMore}
+            onClick={() => setPage((previous) => previous + 1)}
+          >
+            Next →
+          </button>
+        </div>
+      )}
     </div>
   );
 }

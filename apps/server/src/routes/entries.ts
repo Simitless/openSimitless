@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { and, desc, eq, or, sql } from "drizzle-orm";
+import { and, desc, eq, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { createEntrySchema, dataSchema, filterSchema, updateEntrySchema } from "@simitless/core";
 import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
@@ -26,6 +26,18 @@ import { controlSchema } from "@simitless/core";
 import { inArray } from "drizzle-orm";
 
 const filterListSchema = z.array(filterSchema);
+
+/** Field kinds whose JSONB value should sort numerically, not lexically. */
+const NUMERIC_SORT_KINDS = new Set([
+  "number",
+  "money",
+  "rating",
+  "slider",
+  "duration",
+  "voting",
+  "cumulvote",
+  "order",
+]);
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 import { appLockGuard } from "../modules/appLock";
@@ -103,6 +115,10 @@ export default async function entryRoutes(app: FastifyInstance) {
       filters?: string;
       /** How filter conditions combine: "all" (AND, default) or "any" (OR). */
       match?: string;
+      /** Server-side sort: JSON array of { fieldId, dir: 1 | -1 }. */
+      sort?: string;
+      /** Server-side pagination offset (rows to skip). */
+      offset?: string;
       parentId?: string;
       resolve?: string;
     };
@@ -144,14 +160,38 @@ export default async function entryRoutes(app: FastifyInstance) {
         query.match === "any" ? or(...filterConditions) : and(...filterConditions);
       if (combined) conditions.push(combined);
     }
+    // Server-side sort (legacy dataSort): ORDER BY the JSONB field values.
+    // Numeric-typed fields sort numerically; everything else case-insensitive.
+    const orderBys: SQL[] = [];
+    if (query.sort) {
+      let sortKeys: { fieldId: string; dir: number }[] = [];
+      try {
+        sortKeys = JSON.parse(query.sort);
+      } catch {
+        return reply.code(400).send({ error: "sort must be a JSON array of {fieldId, dir}" });
+      }
+      const fieldsById = new Map(fields.map((field) => [field.id, field]));
+      for (const key of sortKeys) {
+        const field = fieldsById.get(key.fieldId);
+        if (!field) continue;
+        const expr = NUMERIC_SORT_KINDS.has(field.kind)
+          ? sql`(data->>${key.fieldId})::numeric`
+          : sql`lower(data->>${key.fieldId})`;
+        orderBys.push(key.dir === -1 ? sql`${expr} DESC NULLS LAST` : sql`${expr} ASC NULLS LAST`);
+      }
+    }
+    orderBys.push(desc(entries.updatedAt)); // stable tiebreaker
+    const offset = Math.max(Number(query.offset) || 0, 0);
+
     const role = currentRole(request);
     const rows = (
       await db
         .select()
         .from(entries)
         .where(and(...conditions))
-        .orderBy(desc(entries.updatedAt))
+        .orderBy(...orderBys)
         .limit(limit)
+        .offset(offset)
     ).map((row) => ({
       ...row,
       data: scrubEntryData(fields, row.data as Record<string, unknown>, role),
