@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "name": "Quotes Collection",
+  "icon": "📚",
+  "types": [
+    {
+      "id": "MshAF8HoszJSds5Dd",
+      "parentId": null,
+      "kind": "object",
+      "name": "Quote",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "Bpmmrj8zWDqdXFPLM",
+      "parentId": "MshAF8HoszJSds5Dd",
+      "kind": "textblock",
+      "name": "Quote Text",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "3foFFuLedrxjNu4SC",
+      "parentId": "MshAF8HoszJSds5Dd",
+      "kind": "text",
+      "name": "Author",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "Zskoq9Bbbt6rGk89f",
+      "parentId": "MshAF8HoszJSds5Dd",
+      "kind": "valueselect",
+      "name": "Topic",
+      "config": {
+        "options": [
+          "Nature",
+          "Self",
+          "Love",
+          "Life",
+          "Philosophy",
+          "Art",
+          "Time",
+          "Strategy"
+        ]
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "veHS8yEi8C8zM2yhh",
+      "parentId": "MshAF8HoszJSds5Dd",
+      "kind": "tags",
+      "name": "Tag",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "MDQq4d3i7LvEE98Lh",
+      "parentId": "MshAF8HoszJSds5Dd",
+      "kind": "text",
+      "name": "Book",
+      "config": {},
+      "sortOrder": 4
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "sun",
+    "config": {}
+  },
+  "config": {
+    "description": "An app to keep, search and retrieve quotes."
+  }
+}

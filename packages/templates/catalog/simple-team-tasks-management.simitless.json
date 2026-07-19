@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "name": "Simple Team Tasks Management",
+  "icon": "📋",
+  "types": [
+    {
+      "id": "hRiv2mkhqmc2CEiyZ",
+      "parentId": null,
+      "kind": "object",
+      "name": "Tasks",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "kwcAQ9qDcezzRSgwX",
+      "parentId": "hRiv2mkhqmc2CEiyZ",
+      "kind": "userselect",
+      "name": "Who?",
+      "config": {
+        "required": true,
+        "options": [
+          "Tom",
+          "Jane",
+          "John"
+        ]
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "zjvTNrsPPzmGJGu3b",
+      "parentId": "hRiv2mkhqmc2CEiyZ",
+      "kind": "text",
+      "name": "Does What?",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "sEjwrTkpupyxrork5",
+      "parentId": "hRiv2mkhqmc2CEiyZ",
+      "kind": "date",
+      "name": "By When?",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "7KAjYtbNHnWNatzAb",
+      "parentId": "hRiv2mkhqmc2CEiyZ",
+      "kind": "checkbox",
+      "name": "Complete",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 3
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "This simple business management app let's you answer simple questions: Who? does What? by When? This is  and track when things are done. Who should be a specific person. What should be precise (what is the deliverable). By When should be a specific date."
+  }
+}

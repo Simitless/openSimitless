@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "name": "Shop locations",
+  "icon": "👥",
+  "types": [
+    {
+      "id": "AoEoGngPSCZTEedCt",
+      "parentId": null,
+      "kind": "object",
+      "name": "Shops",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "iys9rW4jbKtD6J2F9",
+      "parentId": "AoEoGngPSCZTEedCt",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "5qm27rgrDpZRCB3Ym",
+      "parentId": "AoEoGngPSCZTEedCt",
+      "kind": "latlng",
+      "name": "Address",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "HTjdLYXajKjhdQctc",
+      "parentId": "AoEoGngPSCZTEedCt",
+      "kind": "url",
+      "name": "Website address",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "FL74uigRh54SPDw3d",
+      "parentId": "AoEoGngPSCZTEedCt",
+      "kind": "textblock",
+      "name": "Details",
+      "config": {},
+      "sortOrder": 3
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "A map of shops for your reseller network proposing a local service to customers."
+  }
+}

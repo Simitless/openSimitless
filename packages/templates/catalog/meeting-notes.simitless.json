@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "name": "Meeting Notes",
+  "icon": "💰",
+  "types": [
+    {
+      "id": "kHaADNxKe2Stov4fy",
+      "parentId": null,
+      "kind": "object",
+      "name": "Meeting",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "QZtyxuMvbCpZGEJyG",
+      "parentId": "kHaADNxKe2Stov4fy",
+      "kind": "text",
+      "name": "Topic",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "yD58sNQ4ukvAoPbGq",
+      "parentId": "kHaADNxKe2Stov4fy",
+      "kind": "datetime",
+      "name": "Date and time",
+      "config": {
+        "defaultValue": "today"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "XBp48TxifkdErRNN3",
+      "parentId": "kHaADNxKe2Stov4fy",
+      "kind": "richtext",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "ETXH7xkbS3T6a26FD",
+      "parentId": "kHaADNxKe2Stov4fy",
+      "kind": "object",
+      "name": "Action item",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "EG6DpKWwcNaBwfyph",
+      "parentId": "ETXH7xkbS3T6a26FD",
+      "kind": "text",
+      "name": "Task",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "mL8n5LtBoYv3t4Y9q",
+      "parentId": "ETXH7xkbS3T6a26FD",
+      "kind": "userselect",
+      "name": "Responsible",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "cS8HxMyeCYMmjjBjp",
+      "parentId": "ETXH7xkbS3T6a26FD",
+      "kind": "datetime",
+      "name": "Deadline",
+      "config": {},
+      "sortOrder": 2
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "Centralize the note-taking during your meetings. Share them securely within your company. Write down key actions and decisions and hold the responsible person accountable."
+  }
+}

@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "name": "Order fulfillment Tracker",
+  "icon": "👥",
+  "types": [
+    {
+      "id": "QkCDEeM399zP2sG8Q",
+      "parentId": null,
+      "kind": "object",
+      "name": "Order",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "WLpw7nQm6LgvCCn7L",
+      "parentId": "QkCDEeM399zP2sG8Q",
+      "kind": "text",
+      "name": "Item description",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "SuYjuDDtE9m7HBict",
+      "parentId": "QkCDEeM399zP2sG8Q",
+      "kind": "textblock",
+      "name": "Order customization",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "GCJpXtwc7PvEheTLC",
+      "parentId": "QkCDEeM399zP2sG8Q",
+      "kind": "text",
+      "name": "Customer name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "o2c7K4PS9WCYyRgo4",
+      "parentId": "QkCDEeM399zP2sG8Q",
+      "kind": "text",
+      "name": "Platform Identifier",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "NszpWFsLNzLRJ4YL2",
+      "parentId": "QkCDEeM399zP2sG8Q",
+      "kind": "checkbox",
+      "name": "Payment status",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "MkPwyJC4wkBYvA4Sw",
+      "parentId": "QkCDEeM399zP2sG8Q",
+      "kind": "date",
+      "name": "Order received date",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "z822oNAfxhNbQSbrz",
+      "parentId": "QkCDEeM399zP2sG8Q",
+      "kind": "date",
+      "name": "Shipped date",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "htbzKzg66MzxMnb2A",
+      "parentId": "QkCDEeM399zP2sG8Q",
+      "kind": "object",
+      "name": "Image",
+      "config": {},
+      "sortOrder": 7
+    },
+    {
+      "id": "qYWJYbKppxh8Npcjj",
+      "parentId": "htbzKzg66MzxMnb2A",
+      "kind": "text",
+      "name": "Description",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "iBjYvZK6Q4snyxzvC",
+      "parentId": "htbzKzg66MzxMnb2A",
+      "kind": "image",
+      "name": "Image",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "indLnjRutvyyj5aHp",
+      "parentId": "QkCDEeM399zP2sG8Q",
+      "kind": "textblock",
+      "name": "Shipping Address",
+      "config": {},
+      "sortOrder": 8
+    },
+    {
+      "id": "v42dN7aeQCuoEHrKC",
+      "parentId": "QkCDEeM399zP2sG8Q",
+      "kind": "textblock",
+      "name": "Billing Address",
+      "config": {},
+      "sortOrder": 9
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "Track information about your orders, like order customization, payment status, customer's name, delivery, etc."
+  }
+}

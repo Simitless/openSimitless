@@ -1,0 +1,202 @@
+{
+  "version": 1,
+  "name": "Grant applicant tracker",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "MdmLK2cFSHdFstn73",
+      "parentId": null,
+      "kind": "object",
+      "name": "Grant",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "s5bPBTfhLfLx96TWd",
+      "parentId": "MdmLK2cFSHdFstn73",
+      "kind": "text",
+      "name": "Title",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "YQ9k9QrSXDPQPtbTc",
+      "parentId": "MdmLK2cFSHdFstn73",
+      "kind": "textblock",
+      "name": "Objectives",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "Lv3rkFyBbb8DDxatB",
+      "parentId": "MdmLK2cFSHdFstn73",
+      "kind": "textblock",
+      "name": "Criterias",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "k9LLGkaQRH3vheTab",
+      "parentId": "MdmLK2cFSHdFstn73",
+      "kind": "money",
+      "name": "Amount",
+      "config": {
+        "unit": "€"
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "hYNPXKB2D5MMzv9BL",
+      "parentId": "MdmLK2cFSHdFstn73",
+      "kind": "textblock",
+      "name": "Benefits",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "PSBvCGH8gzuwgntmJ",
+      "parentId": "MdmLK2cFSHdFstn73",
+      "kind": "textblock",
+      "name": "Requirements",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "FdkeQADAGNTBaqXf7",
+      "parentId": null,
+      "kind": "object",
+      "name": "Applicant",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "8wnfcWmCXRZLgryrF",
+      "parentId": "FdkeQADAGNTBaqXf7",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "yvLbByeynzbop6d3r",
+      "parentId": "FdkeQADAGNTBaqXf7",
+      "kind": "email",
+      "name": "Email",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "Xp7CKBs5yT7ANqjhY",
+      "parentId": "FdkeQADAGNTBaqXf7",
+      "kind": "text",
+      "name": "Phone",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "gEY8EzHmnuCoMmNqh",
+      "parentId": "FdkeQADAGNTBaqXf7",
+      "kind": "object",
+      "name": "Application",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "FLs8ioCAauTzepaXN",
+      "parentId": "gEY8EzHmnuCoMmNqh",
+      "kind": "date",
+      "name": "Application date",
+      "config": {
+        "required": true,
+        "defaultValue": "today"
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "QXd7ooXELqrHQgzzq",
+      "parentId": "gEY8EzHmnuCoMmNqh",
+      "kind": "objectselect",
+      "name": "Grant",
+      "config": {
+        "required": true,
+        "targetTypeId": "MdmLK2cFSHdFstn73"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "us6y33N8vpjnvjxvd",
+      "parentId": "gEY8EzHmnuCoMmNqh",
+      "kind": "object",
+      "name": "Supporting evidence",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "Lnxa5hzhqhbwWDGvx",
+      "parentId": "us6y33N8vpjnvjxvd",
+      "kind": "text",
+      "name": "Description",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "Kz4KhFMJ34eDdJYS5",
+      "parentId": "us6y33N8vpjnvjxvd",
+      "kind": "file",
+      "name": "Document",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "EFYaPhcMvkFxhZBEC",
+      "parentId": "gEY8EzHmnuCoMmNqh",
+      "kind": "richtext",
+      "name": "Introduction",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "nBTTatio3chWa7R5T",
+      "parentId": "gEY8EzHmnuCoMmNqh",
+      "kind": "date",
+      "name": "Interview Date",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "oKY7QxNbWpbrfkg8d",
+      "parentId": "gEY8EzHmnuCoMmNqh",
+      "kind": "dropdownselect",
+      "name": "Application Status",
+      "config": {
+        "options": [
+          "new",
+          "qualified",
+          "interviewable",
+          "interviewed",
+          "eliminate",
+          "selected"
+        ]
+      },
+      "sortOrder": 5
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "puzzle",
+    "config": {}
+  },
+  "config": {
+    "description": "Track grant applicants and applications details in a simple app."
+  }
+}

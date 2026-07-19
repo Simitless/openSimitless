@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "name": "Company Visitor Log",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "bPjKe7zR7AodFsv7J",
+      "parentId": null,
+      "kind": "object",
+      "name": "Employee",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "ZedSNPL4pEtCuAqvg",
+      "parentId": "bPjKe7zR7AodFsv7J",
+      "kind": "text",
+      "name": "Full Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "c85HbgrtYb78Ajcbj",
+      "parentId": "bPjKe7zR7AodFsv7J",
+      "kind": "text",
+      "name": "Location",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "if2aTkyvxNsS7LXKW",
+      "parentId": "bPjKe7zR7AodFsv7J",
+      "kind": "email",
+      "name": "Email address",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "MRiwwcb6jSEFecF3k",
+      "parentId": "bPjKe7zR7AodFsv7J",
+      "kind": "text",
+      "name": "Phone Number",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "EieRDABgG9QLAxNgt",
+      "parentId": "bPjKe7zR7AodFsv7J",
+      "kind": "object",
+      "name": "Visitor",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "8DwxTvSHnmDbYgDXD",
+      "parentId": "EieRDABgG9QLAxNgt",
+      "kind": "text",
+      "name": "Full Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "s47cpvAH6CBZT4Tip",
+      "parentId": "EieRDABgG9QLAxNgt",
+      "kind": "text",
+      "name": "Company",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "yK5SxNf2XzY7848GJ",
+      "parentId": "EieRDABgG9QLAxNgt",
+      "kind": "dropdownselect",
+      "name": "Reason",
+      "config": {
+        "required": true,
+        "options": [
+          "provider",
+          "customer",
+          "personal"
+        ]
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "FcCaPT9QuHMsmEc5f",
+      "parentId": "EieRDABgG9QLAxNgt",
+      "kind": "datetime",
+      "name": "Arrival",
+      "config": {
+        "defaultValue": "today"
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "bCTDv852F4ufGHpGr",
+      "parentId": "EieRDABgG9QLAxNgt",
+      "kind": "datetime",
+      "name": "Departure time",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "QzKx8MSgppGnk2Ami",
+      "parentId": "EieRDABgG9QLAxNgt",
+      "kind": "checkbox",
+      "name": "Left",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 5
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "A visitor log to know keep trace of who is visiting your company offices, for fire safety, people safety or company safety in general."
+  }
+}

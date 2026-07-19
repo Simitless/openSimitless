@@ -1,0 +1,298 @@
+{
+  "version": 1,
+  "name": "Wedding Plan",
+  "icon": "📋",
+  "types": [
+    {
+      "id": "b2LNPkqiRdAtvBnB7",
+      "parentId": null,
+      "kind": "object",
+      "name": "Venue",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "aKCfEFvNWXnAqh8AS",
+      "parentId": "b2LNPkqiRdAtvBnB7",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "6GbgTqih4zSuYX4wv",
+      "parentId": "b2LNPkqiRdAtvBnB7",
+      "kind": "latlngmap",
+      "name": "Location",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "PHrCrxSgXLYd2EmAu",
+      "parentId": "b2LNPkqiRdAtvBnB7",
+      "kind": "object",
+      "name": "Photo",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "75rb7mcBHQoqAJN4d",
+      "parentId": "PHrCrxSgXLYd2EmAu",
+      "kind": "text",
+      "name": "Description",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "jNvXeFAwAsMvxEjQh",
+      "parentId": "PHrCrxSgXLYd2EmAu",
+      "kind": "image",
+      "name": "Image",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "um7Js8EJ3MoJYJAS8",
+      "parentId": "b2LNPkqiRdAtvBnB7",
+      "kind": "money",
+      "name": "Cost",
+      "config": {
+        "unit": "€"
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "GsLhDHQiajqxB6mZv",
+      "parentId": "b2LNPkqiRdAtvBnB7",
+      "kind": "toggle",
+      "name": "Booked",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "eGRF2hmbQQo46gT3H",
+      "parentId": "b2LNPkqiRdAtvBnB7",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "taqkngD8au9x5qryJ",
+      "parentId": null,
+      "kind": "object",
+      "name": "Guest",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "FwLSZSDoHPihYyhvm",
+      "parentId": "taqkngD8au9x5qryJ",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "vbPh9eTmqtBPwSegg",
+      "parentId": "taqkngD8au9x5qryJ",
+      "kind": "textblock",
+      "name": "Address",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "aq8gqjhqifyBFzFrm",
+      "parentId": "taqkngD8au9x5qryJ",
+      "kind": "toggle",
+      "name": "Invited",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "vNQ3b92ZmHy53MhHY",
+      "parentId": "taqkngD8au9x5qryJ",
+      "kind": "toggle",
+      "name": "Confirmation",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "beW3wKs7CT53PxHTs",
+      "parentId": "taqkngD8au9x5qryJ",
+      "kind": "dropdownselect",
+      "name": "Table",
+      "config": {
+        "options": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F",
+          "G"
+        ]
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "PWwPqAbyTJ77BBdGm",
+      "parentId": "taqkngD8au9x5qryJ",
+      "kind": "toggle",
+      "name": "Room Booked",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 5
+    },
+    {
+      "id": "CA3hE4nnz9fNMHcuF",
+      "parentId": null,
+      "kind": "object",
+      "name": "Supplier",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "edNwmhDzovEJZnNYD",
+      "parentId": "CA3hE4nnz9fNMHcuF",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "bozcmqwRk9BgNqsYf",
+      "parentId": "CA3hE4nnz9fNMHcuF",
+      "kind": "text",
+      "name": "Products",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "GfBABXXZXr4XjwR3C",
+      "parentId": "CA3hE4nnz9fNMHcuF",
+      "kind": "object",
+      "name": "Order",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "AuXBTn7Wjz9CS6NH9",
+      "parentId": "GfBABXXZXr4XjwR3C",
+      "kind": "text",
+      "name": "Designation",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "m9akeLJ73hSGCm5HL",
+      "parentId": "GfBABXXZXr4XjwR3C",
+      "kind": "money",
+      "name": "Cost",
+      "config": {
+        "unit": "€"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "xEzdjQF3AoNTs32PK",
+      "parentId": "GfBABXXZXr4XjwR3C",
+      "kind": "date",
+      "name": "Date ordered",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "ypR7HMTabF2HSXHX3",
+      "parentId": "GfBABXXZXr4XjwR3C",
+      "kind": "date",
+      "name": "Delivery date",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "ZMKyNYFwnahFQXRTf",
+      "parentId": "GfBABXXZXr4XjwR3C",
+      "kind": "toggle",
+      "name": "Delivered",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "kJCEEuvN4Qh9hhFzX",
+      "parentId": "GfBABXXZXr4XjwR3C",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "aDiwp44kvXH2Rgu5h",
+      "parentId": "CA3hE4nnz9fNMHcuF",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "uQa4SvizWXJZs3DHF",
+      "parentId": null,
+      "kind": "object",
+      "name": "Schedule",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "7LGGRwQKXARYnC44e",
+      "parentId": "uQa4SvizWXJZs3DHF",
+      "kind": "text",
+      "name": "Title",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "HiW3tkfFFuvqRJdpt",
+      "parentId": "uQa4SvizWXJZs3DHF",
+      "kind": "startend",
+      "name": "Date",
+      "config": {
+        "required": true,
+        "defaultValue": "today"
+      },
+      "sortOrder": 1
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "puzzle",
+    "config": {}
+  },
+  "config": {
+    "description": "Weddings can be one of the most difficult project to organize for non-professionals. With this app, we help you centralize all the information on guests, places, suppliers and schedule."
+  }
+}

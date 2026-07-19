@@ -1,0 +1,682 @@
+[
+  {
+    "slug": "sub-contractor-management",
+    "name": "(Sub)Contractor Management",
+    "description": "This application lets you set up a centralized hub for all your subcontractor agreements in order to better manage the work of your consultants and your relationship with them.",
+    "icon": "🗂️",
+    "tables": 3,
+    "fields": 17,
+    "view": "puzzle",
+    "english": true
+  },
+  {
+    "slug": "agents-tracking",
+    "name": "Agents Tracking",
+    "description": "This app builds a simple tracking system. An agent opens his record and activates the tracking option. While the app remains active, the position is recorded on the map every few minutes.",
+    "icon": "🗂️",
+    "tables": 1,
+    "fields": 2,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "blog-articles",
+    "name": "Blog Articles",
+    "description": "This app enables you to organize and structure the writing process of the articles for your blog the way that suits your writing method and style. It lets you manage the publication order, the title, insert illustrations, add a notepad to jot down ideas, etc. The app comes with a rich text editor for when you are ready to move from the structuring and organizing phase to proper writing.",
+    "icon": "📚",
+    "tables": 2,
+    "fields": 9,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "book-collection",
+    "name": "Book collection",
+    "description": "Collect data about your books, anything from Title to ISBN, etc.",
+    "icon": "📚",
+    "tables": 1,
+    "fields": 5,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "branding-media-directory",
+    "name": "Branding Media Directory",
+    "description": "Centralize your branding information so that everybody in your organization has access to the same high-quality materials.",
+    "icon": "🗂️",
+    "tables": 5,
+    "fields": 15,
+    "view": "puzzle",
+    "english": true
+  },
+  {
+    "slug": "cattle-manager",
+    "name": "Cattle Management",
+    "description": "An simple app for tracking and managing your livestock and pastures.",
+    "icon": "📦",
+    "tables": 2,
+    "fields": 11,
+    "view": "sun",
+    "english": true
+  },
+  {
+    "slug": "client-project-tracker",
+    "name": "Client Project Tracker",
+    "description": "This application lets you organize your basic customer projects tracking. Build a central repository of the basic project progress information to communicate more effectively",
+    "icon": "👥",
+    "tables": 2,
+    "fields": 10,
+    "view": "puzzle",
+    "english": true
+  },
+  {
+    "slug": "club-membership",
+    "name": "Club Membership",
+    "description": "This application helps you manage the list of members of your club. In addition to keeping central the information about the members of your group, it also helps you track the membership dues and responsibilities of each person.",
+    "icon": "🗂️",
+    "tables": 3,
+    "fields": 12,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "company-organization-chart",
+    "name": "Company Organization Chart",
+    "description": "Organize the display of your organization chart in your organization. Share the structure of your hierarchy. Collaborate more effectively by knowing who is doing what. Organize the display of your organization chart in your business. Share the structure of your hierarchy. Collaborate more effectively by knowing who is doing what.",
+    "icon": "🗂️",
+    "tables": 1,
+    "fields": 4,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "company-visitor-log",
+    "name": "Company Visitor Log",
+    "description": "A visitor log to know keep trace of who is visiting your company offices, for fire safety, people safety or company safety in general.",
+    "icon": "🗂️",
+    "tables": 2,
+    "fields": 10,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "competitor-tracking",
+    "name": "Competitor Tracking",
+    "description": "Stay aware of your competitors, organize information about their features, employee counts, financing.",
+    "icon": "🧑‍💼",
+    "tables": 3,
+    "fields": 15,
+    "view": "puzzle",
+    "english": true
+  },
+  {
+    "slug": "conference-planner",
+    "name": "Conference Planner",
+    "description": "Gives you a central space to organize your conference. Manage Sessions schedule, Suppliers, Staff, Attendees and Speakers information while collaborating efficiently.",
+    "icon": "📅",
+    "tables": 7,
+    "fields": 30,
+    "view": "puzzle",
+    "english": true
+  },
+  {
+    "slug": "contacts-directory",
+    "name": "Contacts Directory",
+    "description": "This contacts directory template enables you to collect, group, filter and search contacts by organisation/company.",
+    "icon": "👥",
+    "tables": 2,
+    "fields": 12,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "contractor-project-tracker",
+    "name": "Contractor Project Tracker",
+    "description": "Collect and track the project data of all your contractors. This works as well for employees and freelancers.",
+    "icon": "📋",
+    "tables": 3,
+    "fields": 12,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "customer-service-tracker",
+    "name": "Customer Service Tracker",
+    "description": "Track Customer issues and resolution. Create an issue, collect details, associate or create a customer record, and assign the issue to an agent for resolution.",
+    "icon": "👥",
+    "tables": 2,
+    "fields": 9,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "donations-management",
+    "name": "Donations Management",
+    "description": "This Donations Management Template enables you to organize your donation campaign and collect and track data regarding the donators, the efficiency of the campaign, the sum of all donations, etc.",
+    "icon": "🗂️",
+    "tables": 3,
+    "fields": 23,
+    "view": "sun",
+    "english": true
+  },
+  {
+    "slug": "employee-directory",
+    "name": "Employee Directory",
+    "description": "The employee directory lists the names and contact information of the company's employees.",
+    "icon": "👥",
+    "tables": 2,
+    "fields": 13,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "equipment-inventory",
+    "name": "Equipment Inventory",
+    "description": "Track your equipment inventory. Know what you have when you have it.",
+    "icon": "📦",
+    "tables": 1,
+    "fields": 5,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "event-volunteer-manager",
+    "name": "Event Volunteer Manager",
+    "description": "Manage the volunteers in your event, assign them to responsibilities",
+    "icon": "📅",
+    "tables": 2,
+    "fields": 13,
+    "view": "sun",
+    "english": true
+  },
+  {
+    "slug": "expense-tracker",
+    "name": "Expenses Tracker",
+    "description": "A simple app for tracking and managing expenses within an organisation/company.",
+    "icon": "💰",
+    "tables": 1,
+    "fields": 8,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "fabrication-time-tracker",
+    "name": "Fabrication time tracker",
+    "description": "This application enables you to create and edit fabrication orders with a barcode and then, with the help of a workshop station, measure the time spent on each fabrication order by scanning the barcode on the paper form that circulates with the physical order, through the workshop.",
+    "icon": "🧑‍💼",
+    "tables": 2,
+    "fields": 8,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "family-address-book",
+    "name": "Family Address Book",
+    "description": "An app for tracking your personal contacts.",
+    "icon": "👥",
+    "tables": 2,
+    "fields": 10,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "food-menu",
+    "name": "Food Menu",
+    "description": "Manage the list of your dishes, define a printing template and update your menu seamlessly in a few minutes.",
+    "icon": "🍽️",
+    "tables": 1,
+    "fields": 6,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "gift-ideas-planner",
+    "name": "Gift Ideas Planner",
+    "description": "Find meaningful gift ideas and plan your gifts so that you always have the right idea for the right person.",
+    "icon": "🗂️",
+    "tables": 3,
+    "fields": 12,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "grant-applicant-tracker",
+    "name": "Grant applicant tracker",
+    "description": "Track grant applicants and applications details in a simple app.",
+    "icon": "🗂️",
+    "tables": 4,
+    "fields": 16,
+    "view": "puzzle",
+    "english": true
+  },
+  {
+    "slug": "hardware-tracker",
+    "name": "Hardware tracker",
+    "description": "Collect and track information about your hardware, its overall state, its location, etc.",
+    "icon": "🗂️",
+    "tables": 2,
+    "fields": 13,
+    "view": "lists",
+    "english": true
+  },
+  {
+    "slug": "home-hunting",
+    "name": "Home Hunting",
+    "description": "Share your observations with your living friends, organize your visits, keep your appointments and avoid communication errors for a better home hunting.",
+    "icon": "🗂️",
+    "tables": 2,
+    "fields": 13,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "idea-polling",
+    "name": "Idea Polling",
+    "description": "Presents Ideas and let users vote on them by clicking on a thumb up or thumb down icon. Votes are anonymous. Each user can vote once per page access. If they reload the page, they can vote more.",
+    "icon": "🗂️",
+    "tables": 1,
+    "fields": 3,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "intellectual-property-tracker",
+    "name": "Intellectual Property Tracker",
+    "description": "Keep track of all the licenses and trademarks that you are using in your projects.",
+    "icon": "📋",
+    "tables": 4,
+    "fields": 18,
+    "view": "puzzle",
+    "english": true
+  },
+  {
+    "slug": "intervention-tracking",
+    "name": "Intervention Tracking",
+    "description": "Plan and track the intervention of your technicians on customer sites.",
+    "icon": "👥",
+    "tables": 2,
+    "fields": 15,
+    "view": "lists",
+    "english": true
+  },
+  {
+    "slug": "interview-log",
+    "name": "Interview Log",
+    "description": "Prepare your interviews, keep track of them, write down your interview key information and next action.",
+    "icon": "🗂️",
+    "tables": 1,
+    "fields": 9,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "issue-tracker",
+    "name": "Issue Tracker",
+    "description": "The issue tracker app lets you and your users input issues. You can then update the progress and communicate the resolution of it in a central place.",
+    "icon": "📋",
+    "tables": 3,
+    "fields": 10,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "job-listings",
+    "name": "Job Listings",
+    "description": "This job tracking app enables you to keep track of positions that you are applying to.",
+    "icon": "🗂️",
+    "tables": 1,
+    "fields": 9,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "job-search",
+    "name": "Job Search",
+    "description": "A small application to help your job research by keeping a record of your applications and offers",
+    "icon": "🗂️",
+    "tables": 2,
+    "fields": 16,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "kanban-work-management",
+    "name": "Kanban work management",
+    "description": "A work task management app organized around a Kanban board. A Kanban board is a board containing columns (boxes) representing categories, with items that can be moved from one column to another to change the category of the item.",
+    "icon": "📋",
+    "tables": 1,
+    "fields": 5,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "lead-focused-crm",
+    "name": "Lead-focused CRM",
+    "description": "A CRM that focuses on a leads as a company, with representatives.",
+    "icon": "👥",
+    "tables": 2,
+    "fields": 18,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "meeting-notes",
+    "name": "Meeting Notes",
+    "description": "Centralize the note-taking during your meetings. Share them securely within your company. Write down key actions and decisions and hold the responsible person accountable.",
+    "icon": "💰",
+    "tables": 2,
+    "fields": 6,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "nonprofit-grant-application-tr",
+    "name": "Nonprofit Grant Application Tracker",
+    "description": "Manage your funding by effectively monitoring your grant applications.",
+    "icon": "🗂️",
+    "tables": 5,
+    "fields": 18,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "online-user-accounts",
+    "name": "Online User Accounts",
+    "description": "Gather and track information about online user accounts, passwords, web address, username. Manage your shared identifiers.",
+    "icon": "💰",
+    "tables": 1,
+    "fields": 6,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "order-fulfillment-tracker",
+    "name": "Order fulfillment Tracker",
+    "description": "Track information about your orders, like order customization, payment status, customer's name, delivery, etc.",
+    "icon": "👥",
+    "tables": 2,
+    "fields": 11,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "personal-coach-crm",
+    "name": "Personal Coach CRM",
+    "description": "A contact list and minimalist CRM for trainer, coach or personal support professional.",
+    "icon": "👥",
+    "tables": 1,
+    "fields": 7,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "personal-relationship-manageme",
+    "name": "Personal Relationship Management",
+    "description": "Keep information about your friends, relatives or colleagues in one place",
+    "icon": "🗂️",
+    "tables": 3,
+    "fields": 18,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "pr-contacts",
+    "name": "PR Contacts",
+    "description": "Collect and track the information about journalists, bloggers, journals and other kinds of publications that cover your industry. Gather data on how to contact your journalist of choice and their current and most relevant articles.",
+    "icon": "👥",
+    "tables": 5,
+    "fields": 26,
+    "view": "sun",
+    "english": true
+  },
+  {
+    "slug": "product-catalogue",
+    "name": "Product Catalogue",
+    "description": "This app enables you to collect all the data regarding the products you are selling, from color, description, to pictures, etc.",
+    "icon": "📦",
+    "tables": 2,
+    "fields": 9,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "product-inventory-manager",
+    "name": "Product Inventory Manager",
+    "description": "This application lets you start building a product inventory system. It stores information about Products,  Purchases, Suppliers, Orders and Customers. It contains formulas to calculate stock based on orders and purchases, and it also calculates simple costs.",
+    "icon": "👥",
+    "tables": 7,
+    "fields": 21,
+    "view": "lists",
+    "english": true
+  },
+  {
+    "slug": "projects-tracker",
+    "name": "Projects Tracker",
+    "description": "This application lets you track project status at a global level.",
+    "icon": "📋",
+    "tables": 1,
+    "fields": 13,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "property-rental-management",
+    "name": "Property Rental Management",
+    "description": "The property rental management app lets you manage rental properties, including the maintenance operation logs, insurance proofs, tenant applications, tenant contract and payment tracking.",
+    "icon": "🏠",
+    "tables": 7,
+    "fields": 26,
+    "view": "puzzle",
+    "english": true
+  },
+  {
+    "slug": "purchase-tracker",
+    "name": "Purchase Tracker",
+    "description": "This Purchase Orders Template enables you to collect data on the products you order, who you order them from, track the orders and your expenses, etc.",
+    "icon": "📦",
+    "tables": 3,
+    "fields": 20,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "quotes-collection",
+    "name": "Quotes Collection",
+    "description": "An app to keep, search and retrieve quotes.",
+    "icon": "📚",
+    "tables": 1,
+    "fields": 5,
+    "view": "sun",
+    "english": true
+  },
+  {
+    "slug": "recruitment-manager",
+    "name": "Recruitment Manager",
+    "description": "This app is a very simple Applicant Tracking System (ATS), to keep track of positions and applicants to jobs in your company.",
+    "icon": "🧑‍💼",
+    "tables": 7,
+    "fields": 28,
+    "view": "lists",
+    "english": true
+  },
+  {
+    "slug": "room-booking",
+    "name": "Room Booking",
+    "description": "This tool lets you manage room booking through a simple calendar for each room you manage.",
+    "icon": "📅",
+    "tables": 2,
+    "fields": 6,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "segmented-mailing-list",
+    "name": "Segmented Mailing List",
+    "description": "Segmenting your customer list lets you reach them more effectively by addressing them tailored content. Group customers by categories, set up a SMTP server and send bulk individual emails directly from your Simitless app.",
+    "icon": "👥",
+    "tables": 1,
+    "fields": 4,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "shop-locations",
+    "name": "Shop locations",
+    "description": "A map of shops for your reseller network proposing a local service to customers.",
+    "icon": "👥",
+    "tables": 1,
+    "fields": 4,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "releves-de-prix-magasins",
+    "name": "Shops Price Tracker",
+    "description": "Track the prices of your everyday shopping. Compare the prices you find from shop to shop and save by selecting the best offers around for your day-to-day needs.",
+    "icon": "🗂️",
+    "tables": 2,
+    "fields": 6,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "simple-sales-pipeline",
+    "name": "Simple Sales Pipeline",
+    "description": "Enables you to manage a simple sales pipeline. You can modify the app to define your own steps and statuses. This lets you systemize your team approach to following up on deals.",
+    "icon": "🗂️",
+    "tables": 1,
+    "fields": 10,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "simple-team-tasks-management",
+    "name": "Simple Team Tasks Management",
+    "description": "This simple business management app let's you answer simple questions: Who? does What? by When? This is  and track when things are done. Who should be a specific person. What should be precise (what is the deliverable). By When should be a specific date.",
+    "icon": "📋",
+    "tables": 1,
+    "fields": 4,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "simple-todo-list",
+    "name": "Simple Todo List",
+    "description": "A simple todo list with a Title and Note fields. Nothing else, nothing more. No weird features, no extra things that you don't need. Just the things that are to do.",
+    "icon": "📋",
+    "tables": 1,
+    "fields": 4,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "gestionnaire-de-bibliotheque",
+    "name": "Small Library Manager",
+    "description": "Library management application. List the books, the members, authors and editors and record borrowing and returns.",
+    "icon": "📚",
+    "tables": 5,
+    "fields": 27,
+    "view": "puzzle",
+    "english": true
+  },
+  {
+    "slug": "story-planning",
+    "name": "Story Planning",
+    "description": "Plan your story, define your characters, document your locations and organize your scenes. Everything to make that novel stand out !",
+    "icon": "🗂️",
+    "tables": 5,
+    "fields": 19,
+    "view": "sun",
+    "english": true
+  },
+  {
+    "slug": "technical-articles-monitoring",
+    "name": "Technical Articles Monitoring",
+    "description": "An app that makes article and writer tracking easier for all your scientific or technical research. Why not use it for technical article monitoring, legal articles monitoring, reviews tracking, or any other subject that involves articles.",
+    "icon": "🗂️",
+    "tables": 3,
+    "fields": 30,
+    "view": "sun",
+    "english": true
+  },
+  {
+    "slug": "training-catalogue",
+    "name": "Training Catalogue",
+    "description": "A training catalog helps you organize and communicate the information about the training you sell.",
+    "icon": "📚",
+    "tables": 1,
+    "fields": 13,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "trip-planner",
+    "name": "Trip Planner",
+    "description": "Create a map of the point of interest for your next trip, so you can get there. Build a packing list so you don't forget anything.",
+    "icon": "✈️",
+    "tables": 2,
+    "fields": 9,
+    "view": "puzzle",
+    "english": true
+  },
+  {
+    "slug": "websites-manager",
+    "name": "Websites Manager",
+    "description": "An app to collect all your data regarding the websites you manage, from website owner over hosting and domain expiration date tp website specific information and to-do lists.",
+    "icon": "🗂️",
+    "tables": 5,
+    "fields": 18,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "wedding-plan",
+    "name": "Wedding Plan",
+    "description": "Weddings can be one of the most difficult project to organize for non-professionals. With this app, we help you centralize all the information on guests, places, suppliers and schedule.",
+    "icon": "📋",
+    "tables": 6,
+    "fields": 24,
+    "view": "puzzle",
+    "english": true
+  },
+  {
+    "slug": "weekly-update",
+    "name": "Weekly update",
+    "description": "A weekly update system to collect updates from each team member and organize the team progress and follow-ups as well as optimize internal team communication",
+    "icon": "🗂️",
+    "tables": 1,
+    "fields": 6,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "words-database",
+    "name": "Words Database",
+    "description": "An app that enables to collect, store, organize and search data on words.",
+    "icon": "🗂️",
+    "tables": 2,
+    "fields": 7,
+    "view": "puzzle",
+    "english": true
+  },
+  {
+    "slug": "workforce-manager",
+    "name": "Workforce Manager",
+    "description": "A workforce management tool that lets you define positions and departments in your company. You can then assign jobs to employees and record information in order to manage their employment information and your company's workforce as a whole.",
+    "icon": "🧑‍💼",
+    "tables": 3,
+    "fields": 28,
+    "view": "type",
+    "english": true
+  },
+  {
+    "slug": "workshop-planner",
+    "name": "Workshop planner",
+    "description": "This collaborative seminar and workshop management application allows you to organize and manage workshops. It includes Schedule Items for each session, resource listing, prerequisites for attendees, and location",
+    "icon": "📅",
+    "tables": 4,
+    "fields": 13,
+    "view": "type",
+    "english": true
+  }
+]

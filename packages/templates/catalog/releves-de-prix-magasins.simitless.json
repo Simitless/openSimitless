@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "name": "Shops Price Tracker",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "gLDaZptk4oMNjiNLS",
+      "parentId": null,
+      "kind": "object",
+      "name": "Product",
+      "config": {
+        "pageSize": 50
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "JSTa5ugADxgn9QQDk",
+      "parentId": "gLDaZptk4oMNjiNLS",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "SimjdsqLurGvhaiWw",
+      "parentId": "gLDaZptk4oMNjiNLS",
+      "kind": "object",
+      "name": "Price",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "XmHhJAhqbEyzTNLAk",
+      "parentId": "SimjdsqLurGvhaiWw",
+      "kind": "valueselect",
+      "name": "Shop",
+      "config": {
+        "required": true,
+        "options": [
+          "Intermarché",
+          "Lidl",
+          "Netto",
+          "Aldi",
+          "Carrefour",
+          "Morin Fruits",
+          "Action",
+          "Leclerc"
+        ]
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "9Hzm6H6un6bqcfhvT",
+      "parentId": "SimjdsqLurGvhaiWw",
+      "kind": "money",
+      "name": "Price",
+      "config": {
+        "unit": "€"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "MgmYgNuhoXCMezSKZ",
+      "parentId": "SimjdsqLurGvhaiWw",
+      "kind": "text",
+      "name": "Quantity",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "BNRB8N2wTz9mXg4Nb",
+      "parentId": "SimjdsqLurGvhaiWw",
+      "kind": "checkbox",
+      "name": "Special Offer",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "HGjhYSHSojCgD3d5c",
+      "parentId": "gLDaZptk4oMNjiNLS",
+      "kind": "money",
+      "name": "Min Price",
+      "config": {
+        "unit": "€"
+      },
+      "sortOrder": 2
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "Track the prices of your everyday shopping. Compare the prices you find from shop to shop and save by selecting the best offers around for your day-to-day needs."
+  }
+}

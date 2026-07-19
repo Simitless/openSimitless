@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "name": "Words Database",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "D5B7LGMvW2tYzS958",
+      "parentId": null,
+      "kind": "object",
+      "name": "Word",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "Ke8hXCaiMxnTDYpH9",
+      "parentId": "D5B7LGMvW2tYzS958",
+      "kind": "text",
+      "name": "Word",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "yoAYggyFSZrPsk7s8",
+      "parentId": "D5B7LGMvW2tYzS958",
+      "kind": "tags",
+      "name": "Tags",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "7yj4yKzFYckPm3QPq",
+      "parentId": "D5B7LGMvW2tYzS958",
+      "kind": "textblock",
+      "name": "Meaning",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "h6BKdywkrRQbMxsHo",
+      "parentId": "D5B7LGMvW2tYzS958",
+      "kind": "number",
+      "name": "Character Length",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "X5E37cDkaRxAAgHwC",
+      "parentId": "D5B7LGMvW2tYzS958",
+      "kind": "multiselect",
+      "name": "Category",
+      "config": {
+        "targetTypeId": "6esQdz8BXuNaKL76L"
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "6esQdz8BXuNaKL76L",
+      "parentId": null,
+      "kind": "object",
+      "name": "Category",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "f7rfuBCgKZ9zanuAE",
+      "parentId": "6esQdz8BXuNaKL76L",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "ADGo4jLP8xjp4DZQf",
+      "parentId": "6esQdz8BXuNaKL76L",
+      "kind": "tags",
+      "name": "Tags",
+      "config": {},
+      "sortOrder": 1
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "puzzle",
+    "config": {}
+  },
+  "config": {
+    "description": "An app that enables to collect, store, organize and search data on words."
+  }
+}

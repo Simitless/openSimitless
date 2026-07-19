@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "name": "Book collection",
+  "icon": "📚",
+  "types": [
+    {
+      "id": "m2m3Nt9CLz4yfktpu",
+      "parentId": null,
+      "kind": "object",
+      "name": "Books",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "2ZajfJWTFbECahJBt",
+      "parentId": "m2m3Nt9CLz4yfktpu",
+      "kind": "text",
+      "name": "Title",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "5mofd8rWWicQG6WCd",
+      "parentId": "m2m3Nt9CLz4yfktpu",
+      "kind": "date",
+      "name": "Publish date",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "HBrBDPEoaoHTvfEd7",
+      "parentId": "m2m3Nt9CLz4yfktpu",
+      "kind": "text",
+      "name": "Author",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "3EXpqjs78MrHoyQ9j",
+      "parentId": "m2m3Nt9CLz4yfktpu",
+      "kind": "identitext",
+      "name": "ISBN",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "QpFndELBEfqFeik6x",
+      "parentId": "m2m3Nt9CLz4yfktpu",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 4
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "Collect data about your books, anything from Title to ISBN, etc."
+  }
+}

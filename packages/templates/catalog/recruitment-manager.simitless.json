@@ -1,0 +1,381 @@
+{
+  "version": 1,
+  "name": "Recruitment Manager",
+  "icon": "🧑‍💼",
+  "types": [
+    {
+      "id": "9JtvuecbXstQt2FLZ",
+      "parentId": null,
+      "kind": "object",
+      "name": "Job",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "9wdNAi8d8zfTH33GL",
+      "parentId": "9JtvuecbXstQt2FLZ",
+      "kind": "text",
+      "name": "Title",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "fJWkraWTh5QQDgwS4",
+      "parentId": "9JtvuecbXstQt2FLZ",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "umxgzXHhnjTJLmJC9",
+      "parentId": "9JtvuecbXstQt2FLZ",
+      "kind": "text",
+      "name": "Location",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "xkndfQLk8NGnRfJEX",
+      "parentId": "9JtvuecbXstQt2FLZ",
+      "kind": "date",
+      "name": "Creation Date",
+      "config": {
+        "defaultValue": "today"
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "dino3xy9nTMHDRe7S",
+      "parentId": "9JtvuecbXstQt2FLZ",
+      "kind": "date",
+      "name": "Start Date",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "puChk6Roe4jYD249W",
+      "parentId": "9JtvuecbXstQt2FLZ",
+      "kind": "namedselect",
+      "name": "Full time",
+      "config": {
+        "defaultValue": "full",
+        "options": [
+          "full",
+          "part"
+        ]
+      },
+      "sortOrder": 5
+    },
+    {
+      "id": "pCTy84xvsJqGBBiBH",
+      "parentId": "9JtvuecbXstQt2FLZ",
+      "kind": "namedselect",
+      "name": "Remote",
+      "config": {
+        "options": [
+          "remote",
+          "onsite",
+          "mixed"
+        ]
+      },
+      "sortOrder": 6
+    },
+    {
+      "id": "FnHyyZ342fPP6BXWn",
+      "parentId": "9JtvuecbXstQt2FLZ",
+      "kind": "namedselect",
+      "name": "Category",
+      "config": {
+        "options": [
+          "management",
+          "it",
+          "finance",
+          "education",
+          "administration"
+        ]
+      },
+      "sortOrder": 7
+    },
+    {
+      "id": "5JjRXZEuYSZ6CtEf5",
+      "parentId": "9JtvuecbXstQt2FLZ",
+      "kind": "object",
+      "name": "Publication",
+      "config": {},
+      "sortOrder": 8
+    },
+    {
+      "id": "2Penx9A3crHRQnwTv",
+      "parentId": "5JjRXZEuYSZ6CtEf5",
+      "kind": "datetime",
+      "name": "Date de publication",
+      "config": {
+        "required": true,
+        "defaultValue": "today"
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "hyR5JzfemLqSZLw5M",
+      "parentId": "5JjRXZEuYSZ6CtEf5",
+      "kind": "valueselect",
+      "name": "Plateforme",
+      "config": {
+        "options": [
+          "Linkedin",
+          "Facebook",
+          "Monster",
+          "Indeed",
+          "Jora",
+          "Handshake",
+          "Ladders",
+          "AngelList",
+          "Startupers",
+          "Scouted",
+          "Techfetch",
+          "JobInventory",
+          "Jobisite",
+          "Find jobs near your",
+          "ReliefWeb"
+        ]
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "CHuugKAQurqmyGKps",
+      "parentId": "5JjRXZEuYSZ6CtEf5",
+      "kind": "url",
+      "name": "Link",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "2WeRZeJSkCkJSzGPA",
+      "parentId": "9JtvuecbXstQt2FLZ",
+      "kind": "richtext",
+      "name": "Interview questions",
+      "config": {},
+      "sortOrder": 9
+    },
+    {
+      "id": "XAZJ2Q8fHrtL22crs",
+      "parentId": null,
+      "kind": "object",
+      "name": "Candidate",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "psPMicnE3vMAbDeD4",
+      "parentId": "XAZJ2Q8fHrtL22crs",
+      "kind": "text",
+      "name": "First Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "YHjQzTFx3kPdQqga5",
+      "parentId": "XAZJ2Q8fHrtL22crs",
+      "kind": "email",
+      "name": "E-mail",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "KWnmLDvmoCDJDcZAE",
+      "parentId": "XAZJ2Q8fHrtL22crs",
+      "kind": "text",
+      "name": "Last Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "PbAKJ5ghs7aHxu5Fd",
+      "parentId": "XAZJ2Q8fHrtL22crs",
+      "kind": "text",
+      "name": "Phone",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "Rzyf7zBsrShcAEqe2",
+      "parentId": "XAZJ2Q8fHrtL22crs",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "N2BhMbaJWP2NskSGo",
+      "parentId": "XAZJ2Q8fHrtL22crs",
+      "kind": "object",
+      "name": "Application",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "XM5oK5e2nncJC6mhS",
+      "parentId": "N2BhMbaJWP2NskSGo",
+      "kind": "date",
+      "name": "Date",
+      "config": {
+        "required": true,
+        "defaultValue": "today"
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "L5QhXYgEwtPmAHY3o",
+      "parentId": "N2BhMbaJWP2NskSGo",
+      "kind": "object",
+      "name": "Document",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "4u2YZdZRhyrGwGyDH",
+      "parentId": "L5QhXYgEwtPmAHY3o",
+      "kind": "text",
+      "name": "Title",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "EHzRyt4F5XJJZXsKZ",
+      "parentId": "L5QhXYgEwtPmAHY3o",
+      "kind": "namedselect",
+      "name": "Type",
+      "config": {
+        "required": true,
+        "options": [
+          "cv",
+          "cover",
+          "ref",
+          "other"
+        ]
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "eZxcHWC8tv828GaRo",
+      "parentId": "L5QhXYgEwtPmAHY3o",
+      "kind": "file",
+      "name": "File",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "iCg8gcKw56w5dKsLv",
+      "parentId": "N2BhMbaJWP2NskSGo",
+      "kind": "object",
+      "name": "Interview",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "o4yurFGHsCpbF4EkR",
+      "parentId": "iCg8gcKw56w5dKsLv",
+      "kind": "text",
+      "name": "Title",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "NZZAX9YbGDK3BSucJ",
+      "parentId": "iCg8gcKw56w5dKsLv",
+      "kind": "startend",
+      "name": "Date",
+      "config": {
+        "required": true,
+        "defaultValue": "today"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "t3Dhn8YD29tJ8Cud3",
+      "parentId": "iCg8gcKw56w5dKsLv",
+      "kind": "userstags",
+      "name": "Interviewers",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "9xZ7wXF9ZvZQLYS6s",
+      "parentId": "iCg8gcKw56w5dKsLv",
+      "kind": "object",
+      "name": "Results",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "9hCP7WNAgiR3svsXw",
+      "parentId": "9xZ7wXF9ZvZQLYS6s",
+      "kind": "userselect",
+      "name": "Interviewer",
+      "config": {
+        "required": true,
+        "defaultValue": "current"
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "gaFkARTRZ844aF4cZ",
+      "parentId": "9xZ7wXF9ZvZQLYS6s",
+      "kind": "richtext",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "n6KPaQ9DJLqqbLGnx",
+      "parentId": "N2BhMbaJWP2NskSGo",
+      "kind": "dropdownselect",
+      "name": "Status",
+      "config": {
+        "required": true,
+        "defaultValue": "received",
+        "options": [
+          "received",
+          "reviewing",
+          "invited",
+          "deliberation",
+          "accepted",
+          "redirected",
+          "rejected"
+        ]
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "mAFnvZeXEEPy3QuPD",
+      "parentId": "N2BhMbaJWP2NskSGo",
+      "kind": "objectselect",
+      "name": "Poste",
+      "config": {
+        "targetTypeId": "9JtvuecbXstQt2FLZ"
+      },
+      "sortOrder": 4
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "lists",
+    "config": {}
+  },
+  "config": {
+    "description": "This app is a very simple Applicant Tracking System (ATS), to keep track of positions and applicants to jobs in your company."
+  }
+}

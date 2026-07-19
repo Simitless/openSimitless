@@ -1,0 +1,245 @@
+{
+  "version": 1,
+  "name": "Donations Management",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "xSvcLNqqhXzxjtrda",
+      "parentId": null,
+      "kind": "object",
+      "name": "Donor",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "N3ajiskYSCi2ee4Lx",
+      "parentId": "xSvcLNqqhXzxjtrda",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "jLZzpP6L78d3Zfyow",
+      "parentId": "xSvcLNqqhXzxjtrda",
+      "kind": "date",
+      "name": "Date of birth",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "yPKPCJohXHKs96jpj",
+      "parentId": "xSvcLNqqhXzxjtrda",
+      "kind": "textblock",
+      "name": "Address",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "Niienhy7KtkTZLLzJ",
+      "parentId": "xSvcLNqqhXzxjtrda",
+      "kind": "email",
+      "name": "Email address",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "EvDYFz6YZc5MNNwJZ",
+      "parentId": "xSvcLNqqhXzxjtrda",
+      "kind": "text",
+      "name": "Phone",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "9rkNfsbX88RwPstx7",
+      "parentId": "xSvcLNqqhXzxjtrda",
+      "kind": "url",
+      "name": "Website",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "EtQzGxLvTQFB6zX2T",
+      "parentId": "xSvcLNqqhXzxjtrda",
+      "kind": "money",
+      "name": "Total Donation",
+      "config": {
+        "unit": "$"
+      },
+      "sortOrder": 6
+    },
+    {
+      "id": "DkH3RQujeQZWHKYY9",
+      "parentId": "xSvcLNqqhXzxjtrda",
+      "kind": "object",
+      "name": "Donation",
+      "config": {},
+      "sortOrder": 7
+    },
+    {
+      "id": "dh2poPbFXihEX2yMD",
+      "parentId": "DkH3RQujeQZWHKYY9",
+      "kind": "date",
+      "name": "Date",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "zpRC8FjZmzpK4FtYj",
+      "parentId": "DkH3RQujeQZWHKYY9",
+      "kind": "money",
+      "name": "Amount",
+      "config": {
+        "unit": "€"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "8QzMDec9EeFpLwCfE",
+      "parentId": "DkH3RQujeQZWHKYY9",
+      "kind": "objectselect",
+      "name": "Campaign",
+      "config": {
+        "targetTypeId": "vgYfiNGPMJ4PXMwaa"
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "vqZc5xaiTRfFRuH6k",
+      "parentId": "DkH3RQujeQZWHKYY9",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "vgYfiNGPMJ4PXMwaa",
+      "parentId": null,
+      "kind": "object",
+      "name": "Campaign",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "9ouFnBe8kZx9ctmT2",
+      "parentId": "vgYfiNGPMJ4PXMwaa",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "PEF6QBvNDqcYJNEzY",
+      "parentId": "vgYfiNGPMJ4PXMwaa",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "pbSSAs6d8hWvKoDsC",
+      "parentId": "vgYfiNGPMJ4PXMwaa",
+      "kind": "url",
+      "name": "Promotional URL",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "ghs9JXh6WCy6wKqmP",
+      "parentId": "vgYfiNGPMJ4PXMwaa",
+      "kind": "number",
+      "name": "Goal",
+      "config": {
+        "unit": "$"
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "6X9S6BGaxwfNfCHYR",
+      "parentId": "vgYfiNGPMJ4PXMwaa",
+      "kind": "toggle",
+      "name": "Active",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "k7TdWzokcdoi5yqpn",
+      "parentId": "vgYfiNGPMJ4PXMwaa",
+      "kind": "slider",
+      "name": "Success Rate",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "8K9bCh3PWXmmWbr9m",
+      "parentId": "vgYfiNGPMJ4PXMwaa",
+      "kind": "rating",
+      "name": "Priority",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "XBsMaYJgNFjNc34tn",
+      "parentId": "vgYfiNGPMJ4PXMwaa",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 7
+    },
+    {
+      "id": "Z9ZrbueJFMhjbdRw3",
+      "parentId": "vgYfiNGPMJ4PXMwaa",
+      "kind": "date",
+      "name": "Start Date",
+      "config": {},
+      "sortOrder": 8
+    },
+    {
+      "id": "3gM56k9w4PyJJ2XL7",
+      "parentId": "vgYfiNGPMJ4PXMwaa",
+      "kind": "number",
+      "name": "Donation Count",
+      "config": {},
+      "sortOrder": 9
+    },
+    {
+      "id": "3LarmfJBhfNxHJ5E3",
+      "parentId": "vgYfiNGPMJ4PXMwaa",
+      "kind": "number",
+      "name": "Total Donations",
+      "config": {
+        "unit": "$"
+      },
+      "sortOrder": 10
+    },
+    {
+      "id": "gZsovLQv6LzSmA2Wo",
+      "parentId": "vgYfiNGPMJ4PXMwaa",
+      "kind": "number",
+      "name": "Average Donation",
+      "config": {
+        "unit": "$"
+      },
+      "sortOrder": 11
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "sun",
+    "config": {}
+  },
+  "config": {
+    "description": "This Donations Management Template enables you to organize your donation campaign and collect and track data regarding the donators, the efficiency of the campaign, the sum of all donations, etc."
+  }
+}

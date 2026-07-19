@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "name": "Training Catalogue",
+  "icon": "📚",
+  "types": [
+    {
+      "id": "WY2YP5325v2NdLo9K",
+      "parentId": null,
+      "kind": "object",
+      "name": "Training course",
+      "config": {
+        "pageSize": 12
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "cC3pu5b24d7A267nD",
+      "parentId": "WY2YP5325v2NdLo9K",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "MBoctgMmysRmGxZZL",
+      "parentId": "WY2YP5325v2NdLo9K",
+      "kind": "richtext",
+      "name": "Objectives",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "C8knkfDSKqrvAGE8s",
+      "parentId": "WY2YP5325v2NdLo9K",
+      "kind": "richtext",
+      "name": "Target audience",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "FY4qQN7Xwb3KhYhYi",
+      "parentId": "WY2YP5325v2NdLo9K",
+      "kind": "richtext",
+      "name": "Requirements",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "kBbvdzwHFjHGDqYos",
+      "parentId": "WY2YP5325v2NdLo9K",
+      "kind": "richtext",
+      "name": "Educational content (summary)",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "xmnLNCySMQgwRd4xH",
+      "parentId": "WY2YP5325v2NdLo9K",
+      "kind": "richtext",
+      "name": "Teaching method",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "idXijtQB2qHvvMMJ4",
+      "parentId": "WY2YP5325v2NdLo9K",
+      "kind": "richtext",
+      "name": "Assessment method",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "g3nFLesmQjHHMdZWZ",
+      "parentId": "WY2YP5325v2NdLo9K",
+      "kind": "money",
+      "name": "Price",
+      "config": {},
+      "sortOrder": 7
+    },
+    {
+      "id": "ZXYCkZsGzFgmyAk4c",
+      "parentId": "WY2YP5325v2NdLo9K",
+      "kind": "text",
+      "name": "Place",
+      "config": {},
+      "sortOrder": 8
+    },
+    {
+      "id": "rzL2LebznM4Zoa992",
+      "parentId": "WY2YP5325v2NdLo9K",
+      "kind": "duration",
+      "name": "Duration",
+      "config": {},
+      "sortOrder": 9
+    },
+    {
+      "id": "wFp4sEkMpJndRJ3Zp",
+      "parentId": "WY2YP5325v2NdLo9K",
+      "kind": "text",
+      "name": "Trainer",
+      "config": {},
+      "sortOrder": 10
+    },
+    {
+      "id": "fsJSmtqxcfuPtYft6",
+      "parentId": "WY2YP5325v2NdLo9K",
+      "kind": "textblock",
+      "name": "Contact Information",
+      "config": {},
+      "sortOrder": 11
+    },
+    {
+      "id": "fjcyHqJWByqYGYasQ",
+      "parentId": "WY2YP5325v2NdLo9K",
+      "kind": "image",
+      "name": "Illustration",
+      "config": {},
+      "sortOrder": 12
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "A training catalog helps you organize and communicate the information about the training you sell."
+  }
+}

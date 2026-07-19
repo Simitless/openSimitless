@@ -1,0 +1,201 @@
+{
+  "version": 1,
+  "name": "(Sub)Contractor Management",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "6C5Fy96Gxhf8nJggz",
+      "parentId": null,
+      "kind": "object",
+      "name": "Contractor",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "6EWPhnpSm97WupjqQ",
+      "parentId": "6C5Fy96Gxhf8nJggz",
+      "kind": "text",
+      "name": "First Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "r2uyS22W8WzcxTDwt",
+      "parentId": "6C5Fy96Gxhf8nJggz",
+      "kind": "text",
+      "name": "Last Name",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "ddo3vaSPQoA5uLXqL",
+      "parentId": "6C5Fy96Gxhf8nJggz",
+      "kind": "categoriestags",
+      "name": "Expertise",
+      "config": {
+        "options": [
+          "Code",
+          "Design",
+          "Marketing",
+          "Management",
+          "Finance",
+          "Engineering"
+        ]
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "Jm2ejWrCmxQCtfYsP",
+      "parentId": "6C5Fy96Gxhf8nJggz",
+      "kind": "text",
+      "name": "Job title",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "pYnRvduHaRJ8HMHWy",
+      "parentId": "6C5Fy96Gxhf8nJggz",
+      "kind": "url",
+      "name": "Website",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "vWw8n9w36HAy3rHkB",
+      "parentId": "6C5Fy96Gxhf8nJggz",
+      "kind": "email",
+      "name": "Email",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "aFkCnSY9TZNFPqZuM",
+      "parentId": "6C5Fy96Gxhf8nJggz",
+      "kind": "object",
+      "name": "Contracts",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "yPvvmpC5GdXvhmzFh",
+      "parentId": "aFkCnSY9TZNFPqZuM",
+      "kind": "file",
+      "name": "Contract",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "59o4Q7CnCZNX4aH3q",
+      "parentId": "aFkCnSY9TZNFPqZuM",
+      "kind": "objectselect",
+      "name": "Project",
+      "config": {
+        "targetTypeId": "wC7uyErPtQqnfEdpK"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "CSWfuFzMx2joDnaKt",
+      "parentId": "aFkCnSY9TZNFPqZuM",
+      "kind": "textblock",
+      "name": "Assignment",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "wWSXwMX4GGGTkDHpk",
+      "parentId": "aFkCnSY9TZNFPqZuM",
+      "kind": "date",
+      "name": "Start Date",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "fXXuGwHAAxZo2yviu",
+      "parentId": "aFkCnSY9TZNFPqZuM",
+      "kind": "date",
+      "name": "End Date",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "5Eq7M55aSkL2aqJnL",
+      "parentId": "aFkCnSY9TZNFPqZuM",
+      "kind": "file",
+      "name": "Receipt",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "M7BpoLsWfDwib4BQz",
+      "parentId": "aFkCnSY9TZNFPqZuM",
+      "kind": "rating",
+      "name": "Rating",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "wC7uyErPtQqnfEdpK",
+      "parentId": null,
+      "kind": "object",
+      "name": "Project",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "Z7LoAgdGPdZqqg8j4",
+      "parentId": "wC7uyErPtQqnfEdpK",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "HgRnJjLcRoAR57STq",
+      "parentId": "wC7uyErPtQqnfEdpK",
+      "kind": "userselect",
+      "name": "Lead",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "o3MJJQ5BosefDKkyc",
+      "parentId": "wC7uyErPtQqnfEdpK",
+      "kind": "valueselect",
+      "name": "Category",
+      "config": {
+        "options": [
+          "Website",
+          "Social Media",
+          "Local Community",
+          "Marketing",
+          "Backoffice",
+          "Product Development"
+        ]
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "c5iP5adZiJRF5QSYM",
+      "parentId": "wC7uyErPtQqnfEdpK",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 3
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "puzzle",
+    "config": {}
+  },
+  "config": {
+    "description": "This application lets you set up a centralized hub for all your subcontractor agreements in order to better manage the work of your consultants and your relationship with them."
+  }
+}

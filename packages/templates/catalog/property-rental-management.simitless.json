@@ -1,0 +1,309 @@
+{
+  "version": 1,
+  "name": "Property Rental Management",
+  "icon": "🏠",
+  "types": [
+    {
+      "id": "Xxzk2AQqzjY9fNiAy",
+      "parentId": null,
+      "kind": "object",
+      "name": "Property",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "beKwsybQ9rZsZQ6Po",
+      "parentId": "Xxzk2AQqzjY9fNiAy",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "DzYqBwrtnoxpbrLkg",
+      "parentId": "Xxzk2AQqzjY9fNiAy",
+      "kind": "textblock",
+      "name": "Address",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "685kaecwEwGuWD99N",
+      "parentId": "Xxzk2AQqzjY9fNiAy",
+      "kind": "object",
+      "name": "Maintenance",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "pwSvkwZrXKzXSvchp",
+      "parentId": "685kaecwEwGuWD99N",
+      "kind": "date",
+      "name": "Date",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "ecEXweqRFAD2rR5S6",
+      "parentId": "685kaecwEwGuWD99N",
+      "kind": "text",
+      "name": "Operation",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "PNyjW7AreoWnfF4Wh",
+      "parentId": "685kaecwEwGuWD99N",
+      "kind": "file",
+      "name": "Proof",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "PtmmeLXp7NYzm8fsv",
+      "parentId": "Xxzk2AQqzjY9fNiAy",
+      "kind": "object",
+      "name": "Insurance",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "Xbr8568FsZZ263xSa",
+      "parentId": "PtmmeLXp7NYzm8fsv",
+      "kind": "date",
+      "name": "Start date",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "rCCov6eZTXvau5wnA",
+      "parentId": "PtmmeLXp7NYzm8fsv",
+      "kind": "file",
+      "name": "Proof",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "tydkiR3zMNFS9dY3D",
+      "parentId": "PtmmeLXp7NYzm8fsv",
+      "kind": "date",
+      "name": "End date",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "YXDBxRGwWuJKxpYs2",
+      "parentId": "Xxzk2AQqzjY9fNiAy",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "Ti8DXpeaLrTkF43Mr",
+      "parentId": null,
+      "kind": "object",
+      "name": "Tenant",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "BJsCfSjBBh9gsDanW",
+      "parentId": "Ti8DXpeaLrTkF43Mr",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "E8P6rv2krnxbMELSq",
+      "parentId": "Ti8DXpeaLrTkF43Mr",
+      "kind": "textblock",
+      "name": "Contact details",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "PNEZe4HF4ZkNEFuTM",
+      "parentId": "Ti8DXpeaLrTkF43Mr",
+      "kind": "object",
+      "name": "Tenancy",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "LLv84noTm52KqxvTR",
+      "parentId": "PNEZe4HF4ZkNEFuTM",
+      "kind": "date",
+      "name": "Start Date",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "tsCsX3Hz7TdgZLoY4",
+      "parentId": "PNEZe4HF4ZkNEFuTM",
+      "kind": "date",
+      "name": "End Date",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "WoEsPzMZDumMek99E",
+      "parentId": "PNEZe4HF4ZkNEFuTM",
+      "kind": "file",
+      "name": "Contract",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "tRd7yZNw8iW9FiXXL",
+      "parentId": "PNEZe4HF4ZkNEFuTM",
+      "kind": "objectselect",
+      "name": "Property",
+      "config": {
+        "targetTypeId": "Xxzk2AQqzjY9fNiAy"
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "gFp9HXHtpACbnAzEu",
+      "parentId": "PNEZe4HF4ZkNEFuTM",
+      "kind": "object",
+      "name": "Payment",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "djMCNbfR3Zdfovein",
+      "parentId": "gFp9HXHtpACbnAzEu",
+      "kind": "date",
+      "name": "Date",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "6TBwatFy4J8WjwykJ",
+      "parentId": "gFp9HXHtpACbnAzEu",
+      "kind": "namedselect",
+      "name": "Reason",
+      "config": {
+        "options": [
+          "deposit",
+          "rent",
+          "fee"
+        ]
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "gZw9JLS3RSQLTWJfN",
+      "parentId": "gFp9HXHtpACbnAzEu",
+      "kind": "money",
+      "name": "Amount",
+      "config": {
+        "unit": "€"
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "5xjaMbR9P2DwiomQm",
+      "parentId": "Ti8DXpeaLrTkF43Mr",
+      "kind": "object",
+      "name": "Application",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "9Jbdo3XeHStNvEBxq",
+      "parentId": "5xjaMbR9P2DwiomQm",
+      "kind": "date",
+      "name": "Submission date",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "gAFGCS8iN2T5mJDnk",
+      "parentId": "5xjaMbR9P2DwiomQm",
+      "kind": "objectselect",
+      "name": "Property",
+      "config": {
+        "targetTypeId": "Xxzk2AQqzjY9fNiAy"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "zw8AygsSzriHgoDzb",
+      "parentId": "5xjaMbR9P2DwiomQm",
+      "kind": "money",
+      "name": "Income",
+      "config": {
+        "unit": "€"
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "5AJ7fMs6iALwXYHCx",
+      "parentId": "5xjaMbR9P2DwiomQm",
+      "kind": "text",
+      "name": "Occupants",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "t8yWe2QiAH8EtqKnq",
+      "parentId": "5xjaMbR9P2DwiomQm",
+      "kind": "textblock",
+      "name": "Current landlord details",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "wLWQBcqHxERm4dT7Q",
+      "parentId": "5xjaMbR9P2DwiomQm",
+      "kind": "textblock",
+      "name": "Guarantor details",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "Y8XCQKkye9wwXH7Rz",
+      "parentId": "5xjaMbR9P2DwiomQm",
+      "kind": "textblock",
+      "name": "Employment détails",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "db7n5FHfu4eBzc2Qv",
+      "parentId": "5xjaMbR9P2DwiomQm",
+      "kind": "textblock",
+      "name": "Other informations",
+      "config": {},
+      "sortOrder": 7
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "puzzle",
+    "config": {}
+  },
+  "config": {
+    "description": "The property rental management app lets you manage rental properties, including the maintenance operation logs, insurance proofs, tenant applications, tenant contract and payment tracking."
+  }
+}

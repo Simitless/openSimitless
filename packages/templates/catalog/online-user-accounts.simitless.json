@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "name": "Online User Accounts",
+  "icon": "💰",
+  "types": [
+    {
+      "id": "4BFxfxNeaqCL2Jza7",
+      "parentId": null,
+      "kind": "object",
+      "name": "Login",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "XR2YoEZ9dr9wqWYmP",
+      "parentId": "4BFxfxNeaqCL2Jza7",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "FsirDTAe59LQaLLD9",
+      "parentId": "4BFxfxNeaqCL2Jza7",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "KtqvwfmYcN4msAXhG",
+      "parentId": "4BFxfxNeaqCL2Jza7",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "yDkfX7pruWnBX4Bqc",
+      "parentId": "4BFxfxNeaqCL2Jza7",
+      "kind": "url",
+      "name": "Website URL",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "tZbRof7JE8dDJ5hbH",
+      "parentId": "4BFxfxNeaqCL2Jza7",
+      "kind": "text",
+      "name": "Login name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "3yBBq8KHBhWJJMQwx",
+      "parentId": "4BFxfxNeaqCL2Jza7",
+      "kind": "text",
+      "name": "Password",
+      "config": {},
+      "sortOrder": 5
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "Gather and track information about online user accounts, passwords, web address, username. Manage your shared identifiers."
+  }
+}

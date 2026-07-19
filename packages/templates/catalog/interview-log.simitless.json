@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "name": "Interview Log",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "QLmmnwP7NSjRcKMBP",
+      "parentId": null,
+      "kind": "object",
+      "name": "Interview",
+      "config": {
+        "pageSize": 15
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "m4qLfiWokvg7SJvv3",
+      "parentId": "QLmmnwP7NSjRcKMBP",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "zFMzPd4pH9eEFWag6",
+      "parentId": "QLmmnwP7NSjRcKMBP",
+      "kind": "email",
+      "name": "E-mail",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "RbskgCau9HHyqPeHi",
+      "parentId": "QLmmnwP7NSjRcKMBP",
+      "kind": "text",
+      "name": "Phone",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "eEw7iPwxchTzL5DRv",
+      "parentId": "QLmmnwP7NSjRcKMBP",
+      "kind": "datetime",
+      "name": "Date",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "SjwiaWrGxyDyf67sY",
+      "parentId": "QLmmnwP7NSjRcKMBP",
+      "kind": "text",
+      "name": "Topic",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "QtHFcLdGhPsfAfBvm",
+      "parentId": "QLmmnwP7NSjRcKMBP",
+      "kind": "textblock",
+      "name": "Preparation Notes",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "JoNYQRPdiXLb87puz",
+      "parentId": "QLmmnwP7NSjRcKMBP",
+      "kind": "textblock",
+      "name": "Summary",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "pyJu28Z6CtvhaGTeQ",
+      "parentId": "QLmmnwP7NSjRcKMBP",
+      "kind": "textblock",
+      "name": "Key takeaways",
+      "config": {},
+      "sortOrder": 7
+    },
+    {
+      "id": "hBSqEBJpaKnxCKAjK",
+      "parentId": "QLmmnwP7NSjRcKMBP",
+      "kind": "textblock",
+      "name": "Follow-up action",
+      "config": {},
+      "sortOrder": 8
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "Prepare your interviews, keep track of them, write down your interview key information and next action."
+  }
+}

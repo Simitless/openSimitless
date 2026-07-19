@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "name": "Job Search",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "dZPDBQWHXtEXwuSbS",
+      "parentId": null,
+      "kind": "object",
+      "name": "Application",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "Lue64Cnu3h2ExwAJb",
+      "parentId": "dZPDBQWHXtEXwuSbS",
+      "kind": "text",
+      "name": "Position",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "m3hAbbXBytQ5uGHyK",
+      "parentId": "dZPDBQWHXtEXwuSbS",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "Rb3ahxTPbaTW4rTFN",
+      "parentId": "dZPDBQWHXtEXwuSbS",
+      "kind": "email",
+      "name": "Email",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "czLYGL4ahc9H2Wyum",
+      "parentId": "dZPDBQWHXtEXwuSbS",
+      "kind": "url",
+      "name": "Profile",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "RtaxFWCS63irGta4T",
+      "parentId": "dZPDBQWHXtEXwuSbS",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "rumSN27EcsgHTpvDu",
+      "parentId": "dZPDBQWHXtEXwuSbS",
+      "kind": "text",
+      "name": "Phone number",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "m7uYeEpqHdvaoqimx",
+      "parentId": "dZPDBQWHXtEXwuSbS",
+      "kind": "date",
+      "name": "Date applied",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "iYew9vZFjnvvyWxbA",
+      "parentId": "dZPDBQWHXtEXwuSbS",
+      "kind": "url",
+      "name": "Job ad link",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "7ss8SDr9mcHuKaQgx",
+      "parentId": "dZPDBQWHXtEXwuSbS",
+      "kind": "object",
+      "name": "Document",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "jeehWnFRMTQcNorti",
+      "parentId": "7ss8SDr9mcHuKaQgx",
+      "kind": "text",
+      "name": "Nom",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "99hBFRB8irfmqyWg9",
+      "parentId": "7ss8SDr9mcHuKaQgx",
+      "kind": "namedselect",
+      "name": "Type",
+      "config": {
+        "options": [
+          "cv",
+          "cover",
+          "ref",
+          "other"
+        ]
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "Lk2bFecC6pyW4x65e",
+      "parentId": "7ss8SDr9mcHuKaQgx",
+      "kind": "file",
+      "name": "Document",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "SXCy7H2zF7jKxrh7e",
+      "parentId": "dZPDBQWHXtEXwuSbS",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "TKhFeXokBMYpP78CD",
+      "parentId": "dZPDBQWHXtEXwuSbS",
+      "kind": "text",
+      "name": "Company",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "pdb94aqgHiM89Bto3",
+      "parentId": "dZPDBQWHXtEXwuSbS",
+      "kind": "datetime",
+      "name": "Interview Date",
+      "config": {},
+      "sortOrder": 7
+    },
+    {
+      "id": "4EXEaWQu2H93LnuG2",
+      "parentId": "dZPDBQWHXtEXwuSbS",
+      "kind": "date",
+      "name": "Follow-up date",
+      "config": {},
+      "sortOrder": 8
+    },
+    {
+      "id": "RQt4MrYzv4WMgvwui",
+      "parentId": "dZPDBQWHXtEXwuSbS",
+      "kind": "dropdownselect",
+      "name": "Status",
+      "config": {
+        "required": true,
+        "defaultValue": "Not applied",
+        "options": [
+          "notapplied",
+          "applied",
+          "awaiting",
+          "rejected",
+          "accepted"
+        ]
+      },
+      "sortOrder": 9
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "A small application to help your job research by keeping a record of your applications and offers"
+  }
+}

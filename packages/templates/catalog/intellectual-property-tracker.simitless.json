@@ -1,0 +1,225 @@
+{
+  "version": 1,
+  "name": "Intellectual Property Tracker",
+  "icon": "📋",
+  "types": [
+    {
+      "id": "gKArfCKf5DPGZrQKJ",
+      "parentId": null,
+      "kind": "object",
+      "name": "Item",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "fx5vSJ2A9uo4sZR2g",
+      "parentId": "gKArfCKf5DPGZrQKJ",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "cbHCmgMNqWmW2DRm3",
+      "parentId": "gKArfCKf5DPGZrQKJ",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "cmSxdwzeN4JJDKGnd",
+      "parentId": "gKArfCKf5DPGZrQKJ",
+      "kind": "valueselect",
+      "name": "License Type",
+      "config": {
+        "options": [
+          "CC0",
+          "BY",
+          "BY-SA",
+          "BY-NC",
+          "BY-ND",
+          "BY-NC-SA",
+          "BY-NC-ND",
+          "Copyright",
+          "MIT"
+        ]
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "Si4aq7TghHxCisYpj",
+      "parentId": "gKArfCKf5DPGZrQKJ",
+      "kind": "multiselect",
+      "name": "Used in",
+      "config": {
+        "targetTypeId": "SxgMwJFyw3FehDb9L"
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "HCTdNbXT9Tuqrd4SC",
+      "parentId": "gKArfCKf5DPGZrQKJ",
+      "kind": "tags",
+      "name": "Label",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "Sv5pSJEHDfyFr8GAj",
+      "parentId": "gKArfCKf5DPGZrQKJ",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "BNcTCcJ5MP5gsbLBM",
+      "parentId": "gKArfCKf5DPGZrQKJ",
+      "kind": "url",
+      "name": "Link to the source",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "fARessAWob4xHm37Z",
+      "parentId": "gKArfCKf5DPGZrQKJ",
+      "kind": "file",
+      "name": "Preview",
+      "config": {},
+      "sortOrder": 7
+    },
+    {
+      "id": "SxgMwJFyw3FehDb9L",
+      "parentId": null,
+      "kind": "object",
+      "name": "Project",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "X7n6MyyJz65pvgcg8",
+      "parentId": "SxgMwJFyw3FehDb9L",
+      "kind": "text",
+      "name": "Title",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "YLmXWwiG8Eo4HzWur",
+      "parentId": "SxgMwJFyw3FehDb9L",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "mFmSBPXcnTTmNRLiB",
+      "parentId": "SxgMwJFyw3FehDb9L",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "Yr6nQpMqyGSdPtamc",
+      "parentId": null,
+      "kind": "object",
+      "name": "Trade Mark",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "jcvhiTRextPBDmgxa",
+      "parentId": "Yr6nQpMqyGSdPtamc",
+      "kind": "objectselect",
+      "name": "Item",
+      "config": {
+        "required": true,
+        "targetTypeId": "gKArfCKf5DPGZrQKJ"
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "t5sCAuaJFpgMB5dd6",
+      "parentId": "Yr6nQpMqyGSdPtamc",
+      "kind": "date",
+      "name": "Date of application",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "Zp8B25PGsXbMmQyqq",
+      "parentId": "Yr6nQpMqyGSdPtamc",
+      "kind": "namedselect",
+      "name": "Status",
+      "config": {
+        "options": [
+          "research",
+          "drafted",
+          "submitted",
+          "lawyer",
+          "review",
+          "approved"
+        ]
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "DErhCpnavhpuNCovP",
+      "parentId": "Yr6nQpMqyGSdPtamc",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "RaHZ4RNPYzTkDXhaf",
+      "parentId": "Yr6nQpMqyGSdPtamc",
+      "kind": "text",
+      "name": "Registrar",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "iq248BCkQL2bXZquh",
+      "parentId": "Yr6nQpMqyGSdPtamc",
+      "kind": "object",
+      "name": "List of provided documents",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "RWoXkk5384ERF4XEe",
+      "parentId": "iq248BCkQL2bXZquh",
+      "kind": "text",
+      "name": "Document",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "GZ3BfqmGNj4gDiKe3",
+      "parentId": "Yr6nQpMqyGSdPtamc",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 6
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "puzzle",
+    "config": {}
+  },
+  "config": {
+    "description": "Keep track of all the licenses and trademarks that you are using in your projects."
+  }
+}

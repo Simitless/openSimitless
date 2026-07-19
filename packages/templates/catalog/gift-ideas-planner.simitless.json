@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "name": "Gift Ideas Planner",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "BT7qtcFhSHJhigZ6v",
+      "parentId": null,
+      "kind": "object",
+      "name": "Person",
+      "config": {
+        "pageSize": 12
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "ZQ2fqpmy2XCEmWvqf",
+      "parentId": "BT7qtcFhSHJhigZ6v",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "7sDKP87nPFfQqzByG",
+      "parentId": "BT7qtcFhSHJhigZ6v",
+      "kind": "date",
+      "name": "Birthday",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "2xmh8J3StXgjh4jpr",
+      "parentId": "BT7qtcFhSHJhigZ6v",
+      "kind": "object",
+      "name": "Clothing size",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "rXzZsEkHdrLvnzt2j",
+      "parentId": "2xmh8J3StXgjh4jpr",
+      "kind": "namedselect",
+      "name": "Item type",
+      "config": {
+        "required": true,
+        "options": [
+          "dress",
+          "top",
+          "pants",
+          "shoe",
+          "shirt",
+          "jacket"
+        ]
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "WApk8Hoi6iAqdTYc5",
+      "parentId": "2xmh8J3StXgjh4jpr",
+      "kind": "text",
+      "name": "Size",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "d56CfZobFxrQon32q",
+      "parentId": "BT7qtcFhSHJhigZ6v",
+      "kind": "textblock",
+      "name": "Favorite colors",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "3Bj7NSBRfevvnH3ts",
+      "parentId": "BT7qtcFhSHJhigZ6v",
+      "kind": "textblock",
+      "name": "Interests",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "5r5d5zCeSW6qsxz9M",
+      "parentId": "BT7qtcFhSHJhigZ6v",
+      "kind": "object",
+      "name": "Gift Idea",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "TvTk53nCyN5HEiMr6",
+      "parentId": "5r5d5zCeSW6qsxz9M",
+      "kind": "text",
+      "name": "Idea",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "4BPFsmxyYsRN3otKJ",
+      "parentId": "5r5d5zCeSW6qsxz9M",
+      "kind": "text",
+      "name": "Shop name",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "sbH8xqtWCg92E6BzT",
+      "parentId": "5r5d5zCeSW6qsxz9M",
+      "kind": "money",
+      "name": "Cost",
+      "config": {
+        "unit": "€"
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "rDTi3x2RBEse6d4v4",
+      "parentId": "5r5d5zCeSW6qsxz9M",
+      "kind": "url",
+      "name": "Web Link",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "rStxXvkgeyB3AxZwG",
+      "parentId": "5r5d5zCeSW6qsxz9M",
+      "kind": "checkbox",
+      "name": "Acheté",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "Bdpc5gd7XDxYLE4aB",
+      "parentId": "5r5d5zCeSW6qsxz9M",
+      "kind": "date",
+      "name": "Offert",
+      "config": {},
+      "sortOrder": 5
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "Find meaningful gift ideas and plan your gifts so that you always have the right idea for the right person."
+  }
+}

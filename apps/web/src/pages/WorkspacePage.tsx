@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, slugify } from "../api";
 import { useSession } from "../auth-client";
 import BuildWithAiPanel from "../components/BuildWithAiPanel";
 import MembersPanel from "../components/MembersPanel";
+import TemplateGallery from "../components/TemplateGallery";
 import { useT } from "../i18n";
 
 export default function WorkspacePage() {
@@ -29,6 +30,7 @@ export default function WorkspacePage() {
       void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] });
     },
   });
+  const navigate = useNavigate();
   const importApp = useMutation({
     mutationFn: (definition: unknown) => api.importApplication(workspaceId, definition),
     onSuccess: () =>
@@ -116,6 +118,17 @@ export default function WorkspacePage() {
       </form>
       {create.isError && <p className="mt-2 text-sm text-red-600">{create.error.message}</p>}
       {importApp.isError && <p className="mt-2 text-sm text-red-600">{importApp.error.message}</p>}
+
+      <TemplateGallery
+        workspaceId={workspaceId}
+        onCreated={(application) => {
+          void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] });
+          void navigate({
+            to: "/w/$workspaceId/a/$appId",
+            params: { workspaceId, appId: application.id },
+          });
+        }}
+      />
 
       <BuildWithAiPanel
         workspaceId={workspaceId}

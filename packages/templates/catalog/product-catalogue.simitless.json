@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "name": "Product Catalogue",
+  "icon": "📦",
+  "types": [
+    {
+      "id": "QMrWiq92ahB7rWZD3",
+      "parentId": null,
+      "kind": "object",
+      "name": "Product",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "svR6dwXvtWxye9h3G",
+      "parentId": "QMrWiq92ahB7rWZD3",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "QWWKC7d8aKzvccQEM",
+      "parentId": "QMrWiq92ahB7rWZD3",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "fB7cJ78H2rGwHNHcm",
+      "parentId": "QMrWiq92ahB7rWZD3",
+      "kind": "number",
+      "name": "Price",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "cTZxQo3tC4TJZ7Mk7",
+      "parentId": "QMrWiq92ahB7rWZD3",
+      "kind": "text",
+      "name": "Size",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "ywypZgPoqLieQEjtD",
+      "parentId": "QMrWiq92ahB7rWZD3",
+      "kind": "multiselect",
+      "name": "Compatible with",
+      "config": {
+        "targetTypeId": "QMrWiq92ahB7rWZD3"
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "PPzcjkvFcpE7K4w99",
+      "parentId": "QMrWiq92ahB7rWZD3",
+      "kind": "color",
+      "name": "Color",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "Go9m2ecQkSYby9tW5",
+      "parentId": "QMrWiq92ahB7rWZD3",
+      "kind": "tags",
+      "name": "Tag",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "LYcAoL7ehMcghrSea",
+      "parentId": "QMrWiq92ahB7rWZD3",
+      "kind": "object",
+      "name": "Photos",
+      "config": {},
+      "sortOrder": 7
+    },
+    {
+      "id": "RBcqYRwJfE8bAjKv2",
+      "parentId": "LYcAoL7ehMcghrSea",
+      "kind": "text",
+      "name": "Description",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "3FMYDSq8WaWYiNf35",
+      "parentId": "LYcAoL7ehMcghrSea",
+      "kind": "image",
+      "name": "Photo",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 1
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "This app enables you to collect all the data regarding the products you are selling, from color, description, to pictures, etc."
+  }
+}

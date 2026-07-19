@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "name": "Company Organization Chart",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "pty9nxcjp2P2zECmN",
+      "parentId": null,
+      "kind": "object",
+      "name": "Employee",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "bH9wMTrvvxkTvLpT7",
+      "parentId": "pty9nxcjp2P2zECmN",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "ht8RezEKQnLtTfuDo",
+      "parentId": "pty9nxcjp2P2zECmN",
+      "kind": "objectselect",
+      "name": "Manager",
+      "config": {
+        "targetTypeId": "pty9nxcjp2P2zECmN"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "Dxt5WF9Yi7huwYzMm",
+      "parentId": "pty9nxcjp2P2zECmN",
+      "kind": "text",
+      "name": "Title",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "eWy3ntrH285LNqGE3",
+      "parentId": "pty9nxcjp2P2zECmN",
+      "kind": "dropdownselect",
+      "name": "Department",
+      "config": {
+        "options": [
+          "Administration",
+          "Sales",
+          "Marketing",
+          "IT",
+          "Support"
+        ]
+      },
+      "sortOrder": 3
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "Organize the display of your organization chart in your organization. Share the structure of your hierarchy. Collaborate more effectively by knowing who is doing what. Organize the display of your organization chart in your business. Share the structure of your hierarchy. Collaborate more effectively by knowing who is doing what."
+  }
+}

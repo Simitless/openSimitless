@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "name": "Equipment Inventory",
+  "icon": "📦",
+  "types": [
+    {
+      "id": "qoQcrHQPvnS2zaJqz",
+      "parentId": null,
+      "kind": "object",
+      "name": "Equipment",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "SPT9HxHgTKjKBsQRv",
+      "parentId": "qoQcrHQPvnS2zaJqz",
+      "kind": "identitext",
+      "name": "Identifier",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "8shE9M9AHiksNHoNT",
+      "parentId": "qoQcrHQPvnS2zaJqz",
+      "kind": "text",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "4mtZzheDehk3orHxs",
+      "parentId": "qoQcrHQPvnS2zaJqz",
+      "kind": "textblock",
+      "name": "Details",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "6Xz2HzwMjqhY8cELc",
+      "parentId": "qoQcrHQPvnS2zaJqz",
+      "kind": "money",
+      "name": "Purchase Price",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "3xCEsHpXgJQ4M2Snr",
+      "parentId": "qoQcrHQPvnS2zaJqz",
+      "kind": "number",
+      "name": "Quantity in Stock",
+      "config": {},
+      "sortOrder": 4
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "Track your equipment inventory. Know what you have when you have it."
+  }
+}

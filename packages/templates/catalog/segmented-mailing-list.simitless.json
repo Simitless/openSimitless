@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "name": "Segmented Mailing List",
+  "icon": "👥",
+  "types": [
+    {
+      "id": "eMLT9Y4uTGzY7vGgj",
+      "parentId": null,
+      "kind": "object",
+      "name": "Contact",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "jaYPSFEBhZseq7NAT",
+      "parentId": "eMLT9Y4uTGzY7vGgj",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "DveodWoFkh6HvEBtK",
+      "parentId": "eMLT9Y4uTGzY7vGgj",
+      "kind": "email",
+      "name": "Email Address",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "YfHssEgfnBx4Ao6xv",
+      "parentId": "eMLT9Y4uTGzY7vGgj",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "uvk7eRvXNfr2hfebd",
+      "parentId": "eMLT9Y4uTGzY7vGgj",
+      "kind": "multinamedselect",
+      "name": "Category",
+      "config": {
+        "options": [
+          "event",
+          "board",
+          "general",
+          "specific",
+          "volunteer"
+        ]
+      },
+      "sortOrder": 3
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "Segmenting your customer list lets you reach them more effectively by addressing them tailored content. Group customers by categories, set up a SMTP server and send bulk individual emails directly from your Simitless app."
+  }
+}

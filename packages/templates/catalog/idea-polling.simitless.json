@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "name": "Idea Polling",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "D6khMJvQegef82WPD",
+      "parentId": null,
+      "kind": "object",
+      "name": "Idea",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "Q3yudCom8hvFDsL9M",
+      "parentId": "D6khMJvQegef82WPD",
+      "kind": "text",
+      "name": "Title",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "NvunBqzJTYD2MR74s",
+      "parentId": "D6khMJvQegef82WPD",
+      "kind": "textblock",
+      "name": "Detail",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "7xiA6DHfMaLAvdRSi",
+      "parentId": "D6khMJvQegef82WPD",
+      "kind": "cumulvote",
+      "name": "Score",
+      "config": {
+        "defaultValue": 0
+      },
+      "sortOrder": 2
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "Presents Ideas and let users vote on them by clicking on a thumb up or thumb down icon. Votes are anonymous. Each user can vote once per page access. If they reload the page, they can vote more."
+  }
+}

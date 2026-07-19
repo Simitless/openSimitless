@@ -1,0 +1,230 @@
+{
+  "version": 1,
+  "name": "Websites Manager",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "CK7HBeinjZTF6eycc",
+      "parentId": null,
+      "kind": "object",
+      "name": "Website",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "GN5AQj2q4LZC9ZyuZ",
+      "parentId": "CK7HBeinjZTF6eycc",
+      "kind": "url",
+      "name": "URL",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "ZguXCQ9JN8hMsx9g4",
+      "parentId": "CK7HBeinjZTF6eycc",
+      "kind": "text",
+      "name": "Username",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "9uaR547ADXsDdWiMe",
+      "parentId": "CK7HBeinjZTF6eycc",
+      "kind": "text",
+      "name": "Password",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "pRyMW6cWBu8cqdJba",
+      "parentId": "CK7HBeinjZTF6eycc",
+      "kind": "text",
+      "name": "Hosting",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "ZSdP5pKspznYtSzeE",
+      "parentId": "CK7HBeinjZTF6eycc",
+      "kind": "date",
+      "name": "Domain expiration date",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "xoDYqupWSeuj93b5b",
+      "parentId": "CK7HBeinjZTF6eycc",
+      "kind": "object",
+      "name": "SEO problems",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "aod3pWj8EuMCJpvfg",
+      "parentId": "xoDYqupWSeuj93b5b",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "Q8ZfiKJTSBwRTwuQM",
+      "parentId": "xoDYqupWSeuj93b5b",
+      "kind": "valueselect",
+      "name": "Progress",
+      "config": {
+        "options": [
+          "Identification",
+          "Work in Progress",
+          "Done"
+        ]
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "WExih6J7mAPgkEJzv",
+      "parentId": "xoDYqupWSeuj93b5b",
+      "kind": "textblock",
+      "name": "Solution",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "K33eyGrRRusRTeH6b",
+      "parentId": "CK7HBeinjZTF6eycc",
+      "kind": "object",
+      "name": "Social Media",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "LQ6BuzJrDxvhWXjEZ",
+      "parentId": "K33eyGrRRusRTeH6b",
+      "kind": "valueselect",
+      "name": "Type",
+      "config": {
+        "required": true,
+        "options": [
+          "Facebook",
+          "Twitter",
+          "Instagram",
+          "LinkedIn",
+          "Google+"
+        ]
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "bZNxoetrHkgCqSkBt",
+      "parentId": "K33eyGrRRusRTeH6b",
+      "kind": "url",
+      "name": "URL",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "nR6SbXQfHfYysCdRj",
+      "parentId": "CK7HBeinjZTF6eycc",
+      "kind": "object",
+      "name": "Plugins",
+      "config": {},
+      "sortOrder": 7
+    },
+    {
+      "id": "KFFeBRz4sqCvKBYZQ",
+      "parentId": "nR6SbXQfHfYysCdRj",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "2kyQKcYoTrct48pZd",
+      "parentId": "nR6SbXQfHfYysCdRj",
+      "kind": "url",
+      "name": "URL",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "k6NenYRsimawNi7m7",
+      "parentId": "CK7HBeinjZTF6eycc",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 8
+    },
+    {
+      "id": "kxF7DzXiL6n43KE5w",
+      "parentId": "CK7HBeinjZTF6eycc",
+      "kind": "object",
+      "name": "To do",
+      "config": {},
+      "sortOrder": 9
+    },
+    {
+      "id": "8EWrk57WNhLxRR5sC",
+      "parentId": "kxF7DzXiL6n43KE5w",
+      "kind": "order",
+      "name": "Order",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "4mrdPh6fo7JEiZCyx",
+      "parentId": "kxF7DzXiL6n43KE5w",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "5CDJMg5QwDCfG5NQc",
+      "parentId": "kxF7DzXiL6n43KE5w",
+      "kind": "toggle",
+      "name": "Status",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "sdcKYkP3G5HamhPyN",
+      "parentId": "CK7HBeinjZTF6eycc",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 10
+    },
+    {
+      "id": "Jahu2cK9TNWZpuCKj",
+      "parentId": "CK7HBeinjZTF6eycc",
+      "kind": "email",
+      "name": "Email address",
+      "config": {},
+      "sortOrder": 11
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "An app to collect all your data regarding the websites you manage, from website owner over hosting and domain expiration date tp website specific information and to-do lists."
+  }
+}
