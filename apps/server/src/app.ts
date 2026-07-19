@@ -7,8 +7,10 @@ import { auth } from "./auth/auth";
 import { env } from "./config";
 import { bus, loadWorkspaceIds } from "./realtime";
 import applicationRoutes from "./routes/applications";
+import dashboardRoutes from "./routes/dashboards";
 import entryRoutes from "./routes/entries";
 import metaRoutes from "./routes/meta";
+import perspectiveRoutes from "./routes/perspectives";
 import typeRoutes from "./routes/types";
 import workspaceRoutes from "./routes/workspaces";
 
@@ -68,6 +70,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(applicationRoutes, { prefix: "/api" });
   await app.register(typeRoutes, { prefix: "/api" });
   await app.register(entryRoutes, { prefix: "/api" });
+  await app.register(perspectiveRoutes, { prefix: "/api" });
+  await app.register(dashboardRoutes, { prefix: "/api" });
 
   return app;
 }

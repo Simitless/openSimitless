@@ -6,7 +6,7 @@
  *  - server half (src/index.ts): validate/deserialize/toText/operators
  *  - client half (src/client.tsx): Input + Cell React components
  */
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import type { FieldConfig, FieldValue } from "./index";
 
 export interface FieldInputProps {
@@ -42,10 +42,57 @@ export interface FieldTypeClientPlugin {
   ConfigEditor?: ComponentType<FieldConfigEditorProps>;
 }
 
+// ---------------------------------------------------------------------------
+// Views — pluggable renderings of a set of entries (legacy display variants:
+// cards, kanban, calendar, gallery, …). Structural types keep the SDK free
+// of platform dependencies.
+// ---------------------------------------------------------------------------
+
+export interface EntryLike {
+  id: string;
+  data: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FieldLike {
+  id: string;
+  kind: string;
+  name: string;
+  config: FieldConfig;
+}
+
+export interface ViewProps {
+  entries: EntryLike[];
+  fields: FieldLike[];
+  /** Perspective config: visibleFieldIds, groupByFieldId, dateFieldId, … */
+  config: Record<string, unknown>;
+  /** Render a value with the field's registered Cell component. */
+  renderCell: (field: FieldLike, value: unknown) => ReactNode;
+  onEdit: (entryId: string) => void;
+  onDelete: (entryId: string) => void;
+}
+
+export interface ViewConfigEditorProps {
+  config: Record<string, unknown>;
+  onChange: (config: Record<string, unknown>) => void;
+  fields: FieldLike[];
+}
+
+export interface ViewPlugin {
+  /** Unique view kind, e.g. "cards", "kanban", "calendar". */
+  kind: string;
+  name: string;
+  View: ComponentType<ViewProps>;
+  /** Optional editor for view-specific config (group-by field, date field…). */
+  ConfigEditor?: ComponentType<ViewConfigEditorProps>;
+}
+
 export interface ClientPluginManifest {
   name: string;
   fieldTypes?: FieldTypeClientPlugin[];
-  // Future: views, dashboard widgets, workflow step editors.
+  views?: ViewPlugin[];
+  // Future: dashboard widgets, workflow step editors.
 }
 
 export function defineClientPlugin(manifest: ClientPluginManifest): ClientPluginManifest {
@@ -54,6 +101,7 @@ export function defineClientPlugin(manifest: ClientPluginManifest): ClientPlugin
 
 export class ClientPluginRegistry {
   private fieldTypes = new Map<string, FieldTypeClientPlugin>();
+  private views = new Map<string, ViewPlugin>();
 
   register(manifest: ClientPluginManifest): void {
     for (const fieldType of manifest.fieldTypes ?? []) {
@@ -64,9 +112,25 @@ export class ClientPluginRegistry {
       }
       this.fieldTypes.set(fieldType.kind, fieldType);
     }
+    for (const view of manifest.views ?? []) {
+      if (this.views.has(view.kind)) {
+        throw new Error(
+          `View kind "${view.kind}" is already registered (while loading ${manifest.name})`,
+        );
+      }
+      this.views.set(view.kind, view);
+    }
   }
 
   getFieldType(kind: string): FieldTypeClientPlugin | undefined {
     return this.fieldTypes.get(kind);
+  }
+
+  getView(kind: string): ViewPlugin | undefined {
+    return this.views.get(kind);
+  }
+
+  listViews(): ViewPlugin[] {
+    return [...this.views.values()];
   }
 }

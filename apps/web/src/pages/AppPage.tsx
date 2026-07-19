@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, OBJECT_KIND } from "../api";
-import EntriesTable from "../components/EntriesTable";
+import EntriesArea from "../components/EntriesArea";
 import SchemaPanel from "../components/SchemaPanel";
 
 export default function AppPage() {
@@ -42,7 +42,16 @@ export default function AppPage() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <h2 className="mb-4 text-lg font-semibold">{application?.name ?? "App"}</h2>
+      <div className="mb-4 flex items-baseline justify-between">
+        <h2 className="text-lg font-semibold">{application?.name ?? "App"}</h2>
+        <Link
+          className="text-sm text-blue-600 hover:underline"
+          to="/w/$workspaceId/a/$appId/dashboards"
+          params={{ workspaceId, appId }}
+        >
+          Dashboards →
+        </Link>
+      </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {tables.map((table) => (
@@ -89,7 +98,7 @@ export default function AppPage() {
             table={selectedTable}
             fields={fields}
           />
-          <EntriesTable
+          <EntriesArea
             workspaceId={workspaceId}
             appId={appId}
             table={selectedTable}

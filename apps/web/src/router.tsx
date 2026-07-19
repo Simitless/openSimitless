@@ -9,6 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import AuthForm from "./AuthForm";
 import { signOut, useSession } from "./auth-client";
 import AppPage from "./pages/AppPage";
+import DashboardsPage from "./pages/DashboardsPage";
 import WorkspacePage from "./pages/WorkspacePage";
 import WorkspacesPage from "./pages/WorkspacesPage";
 import { useRealtimeInvalidation } from "./useRealtime";
@@ -72,7 +73,13 @@ const appRoute = createRoute({
   component: AppPage,
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, workspaceRoute, appRoute]);
+const dashboardsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/w/$workspaceId/a/$appId/dashboards",
+  component: DashboardsPage,
+});
+
+const routeTree = rootRoute.addChildren([indexRoute, workspaceRoute, appRoute, dashboardsRoute]);
 
 export const router = createRouter({ routeTree });
 

@@ -18,7 +18,7 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 3 | Field-type batch 1: 15 new kinds + ConfigEditor contract | ✅ | #5 (landed on main via #6) |
 | 3b | Field-type batch 2: 11 more kinds (28 total) + normalize/generateDefault SDK hooks | ✅ | #7 |
 | 3c | Field types needing infra: relations (`objectselect`…), `userselect`/`userstags` (SDK data context), files, `latlngmap` | ⬜ | with M9/later |
-| 4 | Perspectives (views), dashboards, graphs | ⬜ | |
+| 4 | Perspectives (views), dashboards, graphs: ViewPlugin SDK contract, cards/kanban/calendar plugins, filter builder → SQL, stats endpoint, recharts widgets | ✅ | #8 |
 | 5 | Import/export + workflows | ⬜ | |
 | 6 | ~~Mongo → Postgres ETL for legacy production data~~ | 🚫 fresh start — no legacy data carried over (decision 2026-07-06) | |
 | 7 | Notifications, emails, invitations | ⬜ | |
@@ -91,10 +91,12 @@ uploads): `file` · `image` · `audio` · `video`
 `objectselect` · `multiselect` · `objectsuggest` · `namedlink`
 
 **Containers / display variants of object nodes** — these are *views over
-children*, port as part of M2/M4 view system — ⬜:
-`table` · `tableh` · `calendar` · `agenda` (FullCalendar) · `cards` ·
-`cardssm` · `tree` · `kanbanlist` · `kanban` · `indexlist` · `checklist` ·
-`bulletlist` · `orderlist` · `map` · `panel` · `gallery` · `cardgallery` ·
+children*; the SDK ViewPlugin contract landed in M4 with `table` ✅
+(built-in) · `cards` ✅ · `kanban` ✅ (group-by ConfigEditor) ·
+`calendar` ✅ (month grid, date-field ConfigEditor) — remaining ⬜ (each is
+now a small view plugin): `tableh` · `agenda` · `cardssm` · `tree` ·
+`kanbanlist` · `indexlist` · `checklist` · `bulletlist` · `orderlist` ·
+`map` (M9, Leaflet) · `panel` · `gallery` · `cardgallery` ·
 `minicardgallery` · `folder` · `audiolist` · `videolist` · `fullcontent` ·
 `discussion` · `gant`
 
@@ -106,14 +108,14 @@ date, duration, timeDistrib, file, array
 
 | Legacy | Detail | Status |
 |---|---|---|
-| `data/perspective/` | Saved views: filters + display config per type, sharing, publications | ⬜ M4 |
-| `data/dash/` | Dashboards (dashEdit/dashList/dashView), widget grid | ⬜ M4 |
-| `data/graph/` | 6 d3 graph types: lineNumbers, lineDate, discreteBar, multiBarNumbers, multiBarDate, pie | ⬜ M4 |
+| `data/perspective/` | Saved views: filters + display config per type, sharing, publications | ✅ M4 (perspectives table + save/apply UI); sharing/publications ⬜ |
+| `data/dash/` | Dashboards (dashEdit/dashList/dashView), widget grid | ✅ M4 (dashboards table, stat + graph widgets, `/stats` aggregation endpoint) |
+| `data/graph/` | 6 d3 graph types: lineNumbers, lineDate, discreteBar, multiBarNumbers, multiBarDate, pie | 🚧 M4 — bar/line/pie via recharts; graph configs live in dashboard widgets (no separate graphs collection) |
 | `data/calculation/` | Formula engine: **215 functions**, 12 categories (data, static, filters, logics, text, dates, geodata, numbers, money, boolean, array, object), calcHistory collection | ⬜ M8 |
 | `data/transform/` + `transformmodels` | Data transformation models, tag matching | ⬜ M8 |
 | `data/import/` | CSV import wizard: format→params→typeId→joint mapping steps (papaparse) | ⬜ M5 |
 | `data/export/` (dataOut) | CSV/JSON export, jsPDF, jszip | ⬜ M5 |
-| `data/input/filterTools.js` | Filter builder (per-field-type operators → queries) | ⬜ M2 (basics) / M4 (full) |
+| `data/input/filterTools.js` | Filter builder (per-field-type operators → queries) | ✅ M4 — plugin-declared operators → parameterized SQL over JSONB (`filters.ts`) + builder UI |
 | `workflows/` | Engine: triggers (manual live; datatrigger/datacheck/pagecheck/filecheck were planned), steps `create`/`edit` with typed in/out variable wiring, step editor UI | ⬜ M5 |
 | `tools/dataManager` | Legacy dynamic collection accessor | 🚫 replaced by entries table |
 | `tools/barcode` (+ zxing, jsbarcode, qrcode) | Barcode scan/generate | ⬜ M9 |

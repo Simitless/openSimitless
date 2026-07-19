@@ -1,0 +1,303 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { api, type EntryFilter, type TypeNode } from "../api";
+import { clientRegistry } from "../plugins";
+import EntriesTable from "./EntriesTable";
+import EntryFormPanel from "./EntryFormPanel";
+
+function FieldCellRenderer({ field, value }: { field: TypeNode; value: unknown }) {
+  const fieldType = clientRegistry.getFieldType(field.kind);
+  if (!fieldType) return <span className="text-gray-400">({field.kind})</span>;
+  const Cell = fieldType.Cell;
+  return <Cell value={value} config={field.config} />;
+}
+
+function FilterBuilder({
+  fields,
+  filters,
+  onChange,
+}: {
+  fields: TypeNode[];
+  filters: EntryFilter[];
+  onChange: (filters: EntryFilter[]) => void;
+}) {
+  const fieldTypes = useQuery({ queryKey: ["field-types"], queryFn: api.fieldTypes });
+  const operatorsFor = (fieldId: string): string[] => {
+    const field = fields.find((candidate) => candidate.id === fieldId);
+    return fieldTypes.data?.find((meta) => meta.kind === field?.kind)?.operators ?? [];
+  };
+  const update = (index: number, patch: Partial<EntryFilter>) =>
+    onChange(filters.map((filter, i) => (i === index ? { ...filter, ...patch } : filter)));
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      {filters.map((filter, index) => (
+        <span key={index} className="flex items-center gap-1 rounded-lg border px-2 py-1">
+          <select
+            className="rounded border px-1 py-0.5"
+            value={filter.fieldId}
+            onChange={(event) => {
+              const fieldId = event.target.value;
+              update(index, { fieldId, op: operatorsFor(fieldId)[0] ?? "eq" });
+            }}
+          >
+            {fields.map((field) => (
+              <option key={field.id} value={field.id}>
+                {field.name}
+              </option>
+            ))}
+          </select>
+          <select
+            className="rounded border px-1 py-0.5"
+            value={filter.op}
+            onChange={(event) => update(index, { op: event.target.value })}
+          >
+            {operatorsFor(filter.fieldId).map((op) => (
+              <option key={op} value={op}>
+                {op}
+              </option>
+            ))}
+          </select>
+          {!["empty", "notEmpty"].includes(filter.op) && (
+            <input
+              className="w-28 rounded border px-1 py-0.5"
+              placeholder="value"
+              value={filter.value === undefined ? "" : String(filter.value)}
+              onChange={(event) => {
+                const raw = event.target.value;
+                const asNumber = Number(raw);
+                update(index, {
+                  value: raw !== "" && Number.isFinite(asNumber) && raw.trim() !== "" ? asNumber : raw,
+                });
+              }}
+            />
+          )}
+          <button
+            className="text-gray-400 hover:text-red-500"
+            type="button"
+            onClick={() => onChange(filters.filter((_, i) => i !== index))}
+          >
+            ×
+          </button>
+        </span>
+      ))}
+      <button
+        className="rounded-lg border px-2 py-1 text-gray-500 hover:bg-gray-50"
+        type="button"
+        onClick={() => {
+          const first = fields[0];
+          if (first) onChange([...filters, { fieldId: first.id, op: "eq", value: "" }]);
+        }}
+      >
+        + filter
+      </button>
+    </div>
+  );
+}
+
+export default function EntriesArea({
+  workspaceId,
+  appId,
+  table,
+  fields,
+}: {
+  workspaceId: string;
+  appId: string;
+  table: TypeNode;
+  fields: TypeNode[];
+}) {
+  const queryClient = useQueryClient();
+  const [viewKind, setViewKind] = useState("table");
+  const [viewConfig, setViewConfig] = useState<Record<string, unknown>>({});
+  const [filters, setFilters] = useState<EntryFilter[]>([]);
+  const [activePerspectiveId, setActivePerspectiveId] = useState<string | null>(null);
+  const [perspectiveName, setPerspectiveName] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  const views = clientRegistry.listViews();
+  const activeView = clientRegistry.getView(viewKind);
+
+  const perspectives = useQuery({
+    queryKey: ["perspectives", workspaceId, appId, table.id],
+    queryFn: () => api.perspectives(workspaceId, appId, table.id),
+  });
+
+  const entries = useQuery({
+    queryKey: ["entries", workspaceId, appId, table.id, "", JSON.stringify(filters)],
+    queryFn: () => api.entries(workspaceId, appId, table.id, undefined, filters),
+    enabled: viewKind !== "table",
+  });
+
+  const savePerspective = useMutation({
+    mutationFn: () =>
+      api.createPerspective(workspaceId, appId, {
+        typeId: table.id,
+        name: perspectiveName.trim() || `${table.name} ${viewKind}`,
+        viewKind,
+        config: { ...viewConfig, filters },
+      }),
+    onSuccess: (created) => {
+      setPerspectiveName("");
+      setActivePerspectiveId(created.id);
+      void queryClient.invalidateQueries({ queryKey: ["perspectives", workspaceId, appId] });
+    },
+  });
+
+  const createEntry = useMutation({
+    mutationFn: (data: Record<string, unknown>) =>
+      api.createEntry(workspaceId, appId, { typeId: table.id, data }),
+    onSuccess: () => {
+      setAdding(false);
+      void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] });
+    },
+  });
+  const updateEntry = useMutation({
+    mutationFn: ({ entryId, data }: { entryId: string; data: Record<string, unknown> }) =>
+      api.updateEntry(workspaceId, appId, entryId, data),
+    onSuccess: () => {
+      setEditingId(null);
+      void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] });
+    },
+  });
+  const deleteEntry = useMutation({
+    mutationFn: (entryId: string) => api.deleteEntry(workspaceId, appId, entryId),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] }),
+  });
+
+  const applyPerspective = (perspectiveId: string) => {
+    const perspective = perspectives.data?.find((candidate) => candidate.id === perspectiveId);
+    if (!perspective) return;
+    setActivePerspectiveId(perspectiveId);
+    setViewKind(perspective.viewKind);
+    const { filters: savedFilters, ...rest } = perspective.config;
+    setViewConfig(rest);
+    setFilters(savedFilters ?? []);
+  };
+
+  const editingEntry = useMemo(
+    () => entries.data?.find((entry) => entry.id === editingId),
+    [entries.data, editingId],
+  );
+
+  const ViewComponent = activeView?.View;
+  const ViewConfigEditor = activeView?.ConfigEditor;
+
+  return (
+    <div>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        {["table", ...views.map((view) => view.kind)].map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            className={`rounded-lg px-3 py-1 text-sm capitalize ${
+              viewKind === kind ? "bg-gray-800 text-white" : "border hover:bg-gray-50"
+            }`}
+            onClick={() => {
+              setViewKind(kind);
+              setEditingId(null);
+              setAdding(false);
+            }}
+          >
+            {kind === "table" ? "Table" : clientRegistry.getView(kind)?.name}
+          </button>
+        ))}
+        <span className="mx-2 h-5 w-px bg-gray-200" />
+        {(perspectives.data ?? []).map((perspective) => (
+          <button
+            key={perspective.id}
+            type="button"
+            className={`rounded-full px-3 py-1 text-sm ${
+              activePerspectiveId === perspective.id
+                ? "bg-blue-600 text-white"
+                : "border hover:bg-gray-50"
+            }`}
+            onClick={() => applyPerspective(perspective.id)}
+          >
+            {perspective.name}
+          </button>
+        ))}
+        <input
+          className="w-36 rounded-lg border px-2 py-1 text-sm"
+          placeholder="Save view as…"
+          value={perspectiveName}
+          onChange={(event) => setPerspectiveName(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") savePerspective.mutate();
+          }}
+        />
+      </div>
+
+      <div className="mb-3 flex flex-wrap items-center gap-4">
+        <FilterBuilder fields={fields} filters={filters} onChange={setFilters} />
+        {ViewConfigEditor && (
+          <ViewConfigEditor config={viewConfig} onChange={setViewConfig} fields={fields} />
+        )}
+        {viewKind !== "table" && (
+          <button
+            className="ml-auto rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white"
+            type="button"
+            onClick={() => {
+              createEntry.reset();
+              setAdding(true);
+              setEditingId(null);
+            }}
+          >
+            New entry
+          </button>
+        )}
+      </div>
+
+      {viewKind === "table" ? (
+        <EntriesTable
+          workspaceId={workspaceId}
+          appId={appId}
+          table={table}
+          fields={fields}
+          filters={filters}
+        />
+      ) : (
+        <>
+          {adding && (
+            <EntryFormPanel
+              fields={fields}
+              initial={{}}
+              pending={createEntry.isPending}
+              error={createEntry.error}
+              onSave={(data) => createEntry.mutate(data)}
+              onCancel={() => setAdding(false)}
+            />
+          )}
+          {editingEntry && (
+            <EntryFormPanel
+              key={editingEntry.id}
+              fields={fields}
+              initial={editingEntry.data}
+              pending={updateEntry.isPending}
+              error={updateEntry.error}
+              onSave={(data) => updateEntry.mutate({ entryId: editingEntry.id, data })}
+              onCancel={() => setEditingId(null)}
+            />
+          )}
+          {ViewComponent && (
+            <ViewComponent
+              entries={entries.data ?? []}
+              fields={fields}
+              config={viewConfig}
+              renderCell={(field, value) => (
+                <FieldCellRenderer field={field as TypeNode} value={value} />
+              )}
+              onEdit={(entryId) => {
+                updateEntry.reset();
+                setEditingId(entryId);
+                setAdding(false);
+              }}
+              onDelete={(entryId) => deleteEntry.mutate(entryId)}
+            />
+          )}
+        </>
+      )}
+    </div>
+  );
+}
