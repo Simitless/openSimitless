@@ -55,6 +55,8 @@ export const perspectiveConfigSchema = z
     groupByFieldId: z.uuid().optional(),
     dateFieldId: z.uuid().optional(),
     filters: z.array(filterSchema).optional(),
+    /** How the filters combine: "all" (AND, default) or "any" (OR). */
+    filterMatch: z.enum(["all", "any"]).optional(),
   })
   .loose();
 

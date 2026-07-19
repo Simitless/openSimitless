@@ -617,10 +617,12 @@ export const api = {
     filters?: EntryFilter[],
     parentId?: string,
     limit?: number,
+    match?: "all" | "any",
   ) => {
     const params = new URLSearchParams({ typeId, resolve: "refs" });
     if (q) params.set("q", q);
     if (filters && filters.length > 0) params.set("filters", JSON.stringify(filters));
+    if (match === "any") params.set("match", "any");
     if (parentId) params.set("parentId", parentId);
     if (limit) params.set("limit", String(limit));
     return request<ResolvedEntries>(

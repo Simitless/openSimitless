@@ -128,6 +128,7 @@ export default function EntriesArea({
   const [viewKind, setViewKind] = useState("table");
   const [viewConfig, setViewConfig] = useState<Record<string, unknown>>({});
   const [filters, setFilters] = useState<EntryFilter[]>([]);
+  const [filterMatch, setFilterMatch] = useState<"all" | "any">("all");
   const [activePerspectiveId, setActivePerspectiveId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -145,8 +146,9 @@ export default function EntriesArea({
 
   const pageSize = (table.config?.pageSize as number | undefined) || undefined;
   const resolved = useQuery({
-    queryKey: ["entries", workspaceId, appId, table.id, "resolved", JSON.stringify(filters), pageSize],
-    queryFn: () => api.entriesResolved(workspaceId, appId, table.id, undefined, filters, undefined, pageSize),
+    queryKey: ["entries", workspaceId, appId, table.id, "resolved", JSON.stringify(filters), filterMatch, pageSize],
+    queryFn: () =>
+      api.entriesResolved(workspaceId, appId, table.id, undefined, filters, undefined, pageSize, filterMatch),
     enabled: viewKind !== "table" || statsOpen,
   });
   const entries = { data: resolved.data?.entries };
@@ -166,7 +168,7 @@ export default function EntriesArea({
         typeId: table.id,
         name: name.trim() || `${table.name} ${viewKind}`,
         viewKind,
-        config: { ...viewConfig, filters },
+        config: { ...viewConfig, filters, filterMatch },
       }),
     onSuccess: (created) => {
       setActivePerspectiveId(created.id);
@@ -210,9 +212,10 @@ export default function EntriesArea({
     if (!perspective) return;
     setActivePerspectiveId(perspectiveId);
     setViewKind(perspective.viewKind);
-    const { filters: savedFilters, ...rest } = perspective.config;
+    const { filters: savedFilters, filterMatch: savedMatch, ...rest } = perspective.config;
     setViewConfig(rest);
-    setFilters(savedFilters ?? []);
+    setFilters((savedFilters as EntryFilter[] | undefined) ?? []);
+    setFilterMatch(savedMatch === "any" ? "any" : "all");
   };
 
   // Open the table's default perspective on first load (legacy defaultPerspective).
@@ -376,6 +379,19 @@ export default function EntriesArea({
 
       <div className="mb-3 flex flex-wrap items-center gap-4">
         <FilterBuilder fields={fields} filters={filters} onChange={setFilters} />
+        {filters.length >= 2 && (
+          <label className="flex items-center gap-1 text-sm text-gray-500" title="Combine the filters">
+            Match
+            <select
+              className="rounded-lg border px-2 py-1 text-sm"
+              value={filterMatch}
+              onChange={(event) => setFilterMatch(event.target.value === "any" ? "any" : "all")}
+            >
+              <option value="all">all (AND)</option>
+              <option value="any">any (OR)</option>
+            </select>
+          </label>
+        )}
         <span className="flex gap-2 text-sm">
           {onEditSchema && (
             <button
@@ -522,6 +538,7 @@ export default function EntriesArea({
           table={table}
           fields={fields}
           filters={filters}
+          filterMatch={filterMatch}
           onEditSchema={onEditSchema}
         />
       ) : (

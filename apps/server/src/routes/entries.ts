@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { createEntrySchema, dataSchema, filterSchema, updateEntrySchema } from "@simitless/core";
 import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
@@ -101,6 +101,8 @@ export default async function entryRoutes(app: FastifyInstance) {
       q?: string;
       limit?: string;
       filters?: string;
+      /** How filter conditions combine: "all" (AND, default) or "any" (OR). */
+      match?: string;
       parentId?: string;
       resolve?: string;
     };
@@ -137,7 +139,10 @@ export default async function entryRoutes(app: FastifyInstance) {
       }
       const { conditions: filterConditions, errors } = translateFilters(fields, parsed, registry);
       if (errors.length > 0) return reply.code(400).send({ error: errors.join("; ") });
-      conditions.push(...filterConditions);
+      // Combine the filter conditions by the requested boolean: ANY = OR, else AND.
+      const combined =
+        query.match === "any" ? or(...filterConditions) : and(...filterConditions);
+      if (combined) conditions.push(combined);
     }
     const role = currentRole(request);
     const rows = (

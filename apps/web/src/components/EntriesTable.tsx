@@ -264,6 +264,7 @@ export default function EntriesTable({
   table,
   fields,
   filters = [],
+  filterMatch = "all",
   parentId,
   onEditSchema,
 }: {
@@ -272,6 +273,8 @@ export default function EntriesTable({
   table: TypeNode;
   fields: TypeNode[];
   filters?: EntryFilter[];
+  /** How filters combine: "all" (AND) or "any" (OR). */
+  filterMatch?: "all" | "any";
   /** Scope to children of this entry (sub-table mode). */
   parentId?: string;
   /** Open the table's schema drawer (for the column menu's "Edit field"). */
@@ -300,9 +303,9 @@ export default function EntriesTable({
 
   const pageSize = pageSizeOverride ?? ((table.config?.pageSize as number | undefined) || undefined);
   const resolved = useQuery({
-    queryKey: ["entries", workspaceId, appId, table.id, query, JSON.stringify(filters), parentId, pageSize],
+    queryKey: ["entries", workspaceId, appId, table.id, query, JSON.stringify(filters), filterMatch, parentId, pageSize],
     queryFn: () =>
-      api.entriesResolved(workspaceId, appId, table.id, query || undefined, filters, parentId, pageSize),
+      api.entriesResolved(workspaceId, appId, table.id, query || undefined, filters, parentId, pageSize, filterMatch),
   });
   const entries = { data: resolved.data?.entries };
   const cellContext = buildCellContext(resolved.data?.refs, resolved.data?.users);
