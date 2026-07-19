@@ -21,10 +21,20 @@ template never collides with existing apps.
 ## Provenance & licensing
 
 Migrated from the legacy Simitless model catalogue (the `model:true`
-applications in the production database). They are schema definitions — generic
-business/personal app structures — and ship under the platform's **AGPL-3.0**
-licence. They contain no customer data and no brand assets (the registered logo
-lives only in the closed commercial layer).
+applications in the production database). They are generic business/personal app
+structures — no customer data, and no trademark (the registered logo lives only
+in the closed commercial layer).
+
+Two licences apply:
+
+- **`catalog/` content** — the definitions (`*.simitless.json`), the manifest
+  and the branded icons (`icons/*.webp`) — is **CC-BY-4.0** (© Simitless). Reuse
+  and adapt freely, including commercially, with attribution. See
+  [`catalog/LICENSE`](catalog/LICENSE).
+- **package code** (`src/`, `scripts/`) is **AGPL-3.0-only**, like the platform.
+
+The icons are the original per-app icons from the legacy platform, downscaled to
+160×160 webp.
 
 ## Regenerating the catalogue
 

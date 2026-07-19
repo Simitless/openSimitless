@@ -85,7 +85,26 @@ export default function TemplateGallery({
             title={template.description}
           >
             <span className="flex items-center gap-2 font-medium">
-              <span className="text-lg">{template.icon}</span>
+              {template.image ? (
+                <img
+                  src={`/api/templates/${template.slug}/icon`}
+                  alt=""
+                  className="size-8 shrink-0 rounded object-cover"
+                  onError={(event) => {
+                    // Fall back to the emoji if the image fails to load.
+                    const img = event.currentTarget;
+                    const emoji = img.nextElementSibling as HTMLElement | null;
+                    img.style.display = "none";
+                    if (emoji) emoji.style.display = "inline";
+                  }}
+                />
+              ) : null}
+              <span
+                className="text-lg"
+                style={template.image ? { display: "none" } : undefined}
+              >
+                {template.icon}
+              </span>
               {template.name}
             </span>
             <span className="mt-1 line-clamp-2 text-xs text-gray-500 dark:text-gray-400">

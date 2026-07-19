@@ -223,6 +223,8 @@ export interface TemplateSummary {
   name: string;
   description: string;
   icon: string;
+  /** True when a branded icon image exists at /api/templates/:slug/icon. */
+  image: boolean;
   tables: number;
   fields: number;
   view: string;

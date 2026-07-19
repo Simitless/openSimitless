@@ -1,0 +1,18 @@
+Simitless template catalogue — content licence
+==============================================
+
+The CONTENT in this directory — the application definitions
+(`*.simitless.json`), the manifest (`index.json`) and the branded icons
+(`icons/*.webp`) — is licensed under
+
+    Creative Commons Attribution 4.0 International (CC-BY-4.0)
+    https://creativecommons.org/licenses/by/4.0/
+
+Copyright © Simitless.
+
+You are free to use, share and adapt these templates and icons, including
+commercially, provided you give appropriate credit to Simitless.
+
+Note: this content licence applies only to the files in this `catalog/`
+directory. The surrounding package code (the loader in `src/` and the ETL in
+`scripts/`) is licensed under AGPL-3.0-only like the rest of the platform.

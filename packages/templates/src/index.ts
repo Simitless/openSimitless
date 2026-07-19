@@ -9,17 +9,21 @@
  * The definitions carry SCHEMA only (tables + fields) — no records, no S3
  * icons, no computed-field formulas. See scripts/build-catalog.mjs for the ETL.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const catalogDir = join(dirname(fileURLToPath(import.meta.url)), "..", "catalog");
+const iconsDir = join(catalogDir, "icons");
 
 export interface TemplateSummary {
   slug: string;
   name: string;
   description: string;
+  /** Emoji fallback (used when there is no branded image). */
   icon: string;
+  /** True when a branded icon image exists (served at /api/templates/:slug/icon). */
+  image: boolean;
   tables: number;
   fields: number;
   view: string;
@@ -31,9 +35,19 @@ let cachedIndex: TemplateSummary[] | null = null;
 /** The catalog manifest (metadata for every template), sorted by name. */
 export function listTemplates(): TemplateSummary[] {
   if (!cachedIndex) {
-    cachedIndex = JSON.parse(readFileSync(join(catalogDir, "index.json"), "utf8"));
+    const raw: Omit<TemplateSummary, "image">[] = JSON.parse(
+      readFileSync(join(catalogDir, "index.json"), "utf8"),
+    );
+    cachedIndex = raw.map((t) => ({ ...t, image: existsSync(join(iconsDir, `${t.slug}.webp`)) }));
   }
-  return cachedIndex!;
+  return cachedIndex;
+}
+
+/** Absolute path to a template's branded icon (webp), or null if none/unsafe. */
+export function getTemplateIconPath(slug: string): string | null {
+  if (!isSafeSlug(slug)) return null;
+  const path = join(iconsDir, `${slug}.webp`);
+  return existsSync(path) ? path : null;
 }
 
 /** A slug is safe if it only holds the characters the ETL emits. */
