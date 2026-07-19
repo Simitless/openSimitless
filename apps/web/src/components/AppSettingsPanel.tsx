@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, OBJECT_KIND, type Application } from "../api";
 import { clientRegistry } from "../plugins";
-import { IconPicker } from "../icons";
+import { IconPicker, type IconValue } from "../icons";
 import { getLicence } from "../licences";
 import { LicencePicker } from "./LicenceControls";
 
@@ -699,8 +699,12 @@ export default function AppSettingsPanel({
   const navigate = useNavigate();
   const [open, setOpen] = useState(defaultOpen);
   const [name, setName] = useState<string | null>(null);
-  const [icon, setIcon] = useState<string | null>(null);
+  const [iconVal, setIconVal] = useState<IconValue | null>(null);
   const [description, setDescription] = useState<string | null>(null);
+  const effectiveIcon: IconValue = iconVal ?? {
+    icon: application.icon ?? null,
+    imageUrl: application.config?.iconUrl ?? null,
+  };
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] });
@@ -708,9 +712,10 @@ export default function AppSettingsPanel({
     mutationFn: () =>
       api.updateApplication(workspaceId, application.id, {
         name: (name ?? application.name).trim(),
-        icon: (icon ?? application.icon ?? "").trim() || null,
+        icon: (effectiveIcon.icon ?? "").trim() || null,
         config: {
           description: (description ?? application.config?.description ?? "").trim() || null,
+          iconUrl: effectiveIcon.imageUrl,
         },
       }),
     onSuccess: () => void invalidate(),
@@ -743,8 +748,9 @@ export default function AppSettingsPanel({
           >
             <IconPicker
               category="app"
-              value={icon ?? application.icon ?? null}
-              onChange={(next) => setIcon(next ?? "")}
+              workspaceId={workspaceId}
+              value={effectiveIcon}
+              onChange={setIconVal}
             />
             <div className="flex flex-wrap items-center gap-2">
               <input

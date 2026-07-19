@@ -34,7 +34,7 @@ export default function Breadcrumbs() {
         to="/w/$workspaceId"
         params={{ workspaceId: params.workspaceId }}
       >
-        <EntityIcon icon={workspace?.settings?.icon} size={16} className="mr-1" />
+        <EntityIcon icon={workspace?.settings?.icon} imageUrl={workspace?.settings?.iconUrl} size={16} className="mr-1" />
         {workspace?.name ?? "…"}
       </Link>
       {params.appId && (
@@ -45,7 +45,7 @@ export default function Breadcrumbs() {
             to="/w/$workspaceId/a/$appId"
             params={{ workspaceId: params.workspaceId, appId: params.appId }}
           >
-            <EntityIcon icon={application?.icon} size={16} className="mr-1" />
+            <EntityIcon icon={application?.icon} imageUrl={application?.config?.iconUrl} size={16} className="mr-1" />
             {application?.name ?? "…"}
           </Link>
         </>

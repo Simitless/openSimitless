@@ -78,7 +78,7 @@ export default function WorkspacePage() {
               params={{ workspaceId, appId: application.id }}
             >
               <span className="flex items-center gap-2 font-medium">
-                <EntityIcon icon={application.icon} size={22} />
+                <EntityIcon icon={application.icon} imageUrl={application.config?.iconUrl} size={22} />
                 {application.name}
               </span>
               <span className="text-sm text-gray-400">/{application.slug}</span>

@@ -34,6 +34,8 @@ const appConfigPatchSchema = z
   .object({
     description: z.string().max(2000).nullable(),
     brandColor: z.string().max(32).nullable(),
+    /** Uploaded custom app-icon image URL (overrides the emoji/placeholder). */
+    iconUrl: z.string().max(500).nullable(),
     hideBreadcrumbs: z.boolean(),
     hideFooter: z.boolean(),
     useAppIcon: z.boolean(),

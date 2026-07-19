@@ -23,8 +23,10 @@ const updateWorkspaceSchema = z.object({
     .max(100)
     .regex(/^[a-z0-9-]+$/)
     .optional(),
-  /** Emoji shown next to the workspace name (stored in settings). */
+  /** Emoji or `img:` placeholder ref shown next to the workspace name. */
   icon: z.string().max(16).nullable().optional(),
+  /** Uploaded custom icon image URL (overrides `icon` when set). */
+  iconUrl: z.string().max(500).nullable().optional(),
   /** Legacy workspace profile fields (all stored in `settings`). */
   postalAddress: z.string().max(500).nullable().optional(),
   website: z.string().max(300).nullable().optional(),
@@ -35,6 +37,7 @@ const updateWorkspaceSchema = z.object({
 /** Keys merged into the workspace `settings` JSONB rather than table columns. */
 const SETTINGS_KEYS = [
   "icon",
+  "iconUrl",
   "postalAddress",
   "website",
   "supportContact",

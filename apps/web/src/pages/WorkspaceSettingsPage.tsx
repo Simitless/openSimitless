@@ -6,7 +6,7 @@ import { useSession } from "../auth-client";
 import AiProviderSection from "../components/AiProviderSection";
 import MembersPanel from "../components/MembersPanel";
 import RolesPanel from "../components/RolesPanel";
-import { IconPicker } from "../icons";
+import { IconPicker, type IconValue } from "../icons";
 import { LOCALES, useT } from "../i18n";
 
 /** Pending join requests with approve/reject (M26, legacy requestJoinWorkspace). */
@@ -75,12 +75,17 @@ export default function WorkspaceSettingsPage() {
   const isAdmin = myRole === "admin" || myRole === "owner";
 
   const [name, setName] = useState<string | null>(null);
-  const [icon, setIcon] = useState<string | null>(null);
+  const [iconVal, setIconVal] = useState<IconValue | null>(null);
+  const effectiveIcon: IconValue = iconVal ?? {
+    icon: workspace?.settings?.icon ?? null,
+    imageUrl: workspace?.settings?.iconUrl ?? null,
+  };
   const rename = useMutation({
     mutationFn: () =>
       api.updateWorkspace(workspaceId, {
         name: (name ?? "").trim() || undefined,
-        icon: (icon ?? workspace?.settings?.icon ?? "").trim() || null,
+        icon: (effectiveIcon.icon ?? "").trim() || null,
+        iconUrl: effectiveIcon.imageUrl,
       }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["workspaces"] }),
   });
@@ -140,9 +145,10 @@ export default function WorkspaceSettingsPage() {
         >
           <IconPicker
             category="workspace"
-            value={icon ?? workspace.settings?.icon ?? null}
+            workspaceId={workspaceId}
+            value={effectiveIcon}
             disabled={!isAdmin}
-            onChange={(next) => setIcon(next ?? "")}
+            onChange={setIconVal}
           />
           <div className="flex flex-wrap items-center gap-2">
             <input

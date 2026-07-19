@@ -4,6 +4,7 @@ export interface Workspace {
   name: string;
   settings?: {
     icon?: string;
+    iconUrl?: string | null;
     postalAddress?: string;
     website?: string;
     supportContact?: string;
@@ -36,6 +37,8 @@ export type CollectField = "off" | "optional" | "required";
 export interface AppConfig {
   description?: string | null;
   brandColor?: string | null;
+  /** Uploaded custom app-icon image URL (overrides the emoji/placeholder). */
+  iconUrl?: string | null;
   hideBreadcrumbs?: boolean;
   hideFooter?: boolean;
   useAppIcon?: boolean;
@@ -321,6 +324,7 @@ export const api = {
       name?: string;
       slug?: string;
       icon?: string | null;
+      iconUrl?: string | null;
       postalAddress?: string | null;
       website?: string | null;
       supportContact?: string | null;

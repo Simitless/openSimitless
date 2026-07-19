@@ -295,7 +295,7 @@ export default function AppPage() {
           </button>
           <span>
             <h2 className="flex items-center gap-2 text-lg font-semibold" style={brandColor ? { color: brandColor } : undefined}>
-              <EntityIcon icon={application?.icon} size={24} />
+              <EntityIcon icon={application?.icon} imageUrl={application?.config?.iconUrl} size={24} />
               {application?.name ?? "App"}
               {selectedTable && <span className="ml-1 text-gray-400">· {selectedTable.name}</span>}
             </h2>
