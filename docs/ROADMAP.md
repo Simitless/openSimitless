@@ -352,6 +352,36 @@ used (per-capability grants) without destabilising the model that M18/M26/M53c/M
 already layer on. Decide the scope (which capabilities to expose first) before
 building.
 
+## M49 — Custom domains — ✅ shipped P1
+
+Serve an application (its portal / open page) from a customer's own hostname —
+the natural pairing with M48 external portals and the resale story.
+
+**Shipped:**
+- `custom_domains` control table (migration `0014`) + `modules/domains.ts`:
+  hostname normalise/validate (strips scheme/port/path, rejects
+  internal/loopback names), a challenge token, and **ownership verification**
+  by either a **DNS TXT** record (`_simitless-challenge.<domain>`) or an
+  **HTTP well-known** file (`/.well-known/simitless-domain-challenge`),
+  SSRF-guarded against private/loopback hosts.
+- App-scoped routes (claim / list / verify / delete; claim + verify gated by the
+  M56 `app.edit` capability) + a **public** `GET /api/public/domain` that
+  resolves the request `Host` (or `?host=` / `?domain=`) to `{workspaceId,
+  appId}` for **verified** domains only, **404** otherwise.
+- App-settings **Custom domains** UI (add → both challenge methods shown →
+  Verify → verified/pending badge → remove).
+- 7 unit tests (incl. the HTTP happy path against a local server).
+
+**Deployment (not app code):** TLS termination + Host-preserving reverse proxy.
+Because the public resolver 404s unknown hosts, it doubles as a proxy on-demand-
+TLS `ask` endpoint (Caddy `on_demand_tls` recipe in
+[OPERATIONS.md](OPERATIONS.md)) so certificates are only issued for verified
+custom domains.
+
+**Backlog (P2+):** periodic re-verification + auto-expiry of stale domains;
+apex/CNAME guidance; workspace-wide (multi-app) domains; a one-click DNS check
+in the UI (currently the owner clicks Verify).
+
 ## M50 — Permissions / constraints / licences parity audit (2026-07-18 findings)
 
 Cross-referenced the legacy rights model + `appType*Constraints` + `app/licence`

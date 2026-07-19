@@ -218,6 +218,20 @@ export interface CapabilityDef {
   description: string;
 }
 
+export interface CustomDomain {
+  id: string;
+  workspaceId: string;
+  appId: string;
+  domain: string;
+  verificationToken: string;
+  verifiedAt: string | null;
+}
+
+export interface DomainInstructions {
+  http: { url: string; body: string; hint: string };
+  dns: { record: string; type: string; value: string; hint: string };
+}
+
 export interface Invitation {
   id: string;
   email: string;
@@ -717,6 +731,25 @@ export const api = {
     `/api/workspaces/${workspaceId}/applications/${appId}/export-app?format=${format}`,
   exporters: () =>
     request<{ kind: string; label: string; app: boolean }[]>(`/api/meta/exporters`),
+
+  // M49 custom domains.
+  domains: (workspaceId: string, appId: string) =>
+    request<CustomDomain[]>(`/api/workspaces/${workspaceId}/applications/${appId}/domains`),
+  claimDomain: (workspaceId: string, appId: string, domain: string) =>
+    request<CustomDomain & { instructions: DomainInstructions }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/domains`,
+      json({ domain }),
+    ),
+  verifyDomain: (workspaceId: string, appId: string, domainId: string) =>
+    request<{ verified: boolean; method?: string; detail?: string }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/domains/${domainId}/verify`,
+      json({}),
+    ),
+  deleteDomain: (workspaceId: string, appId: string, domainId: string) =>
+    request<void>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/domains/${domainId}`,
+      { method: "DELETE" },
+    ),
 
   // M39 external data connectors.
   connectorKinds: () => request<{ kind: string; label: string }[]>(`/api/meta/connectors`),

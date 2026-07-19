@@ -256,3 +256,24 @@ export const workspaceDatabases = pgTable("workspace_databases", {
   note: text("note"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * M49 — custom domains: a hostname that resolves to one application (typically
+ * its public portal / open page), so a customer can serve their app from their
+ * own domain. Ownership is proven before activation via a challenge token (a
+ * DNS TXT record or an HTTP well-known file). TLS/proxy is a deployment concern
+ * (reverse proxy with on-demand certificates) — see docs/OPERATIONS.md.
+ */
+export const customDomains = pgTable("custom_domains", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id")
+    .notNull()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  appId: uuid("app_id").notNull(),
+  /** The hostname, lower-cased, no scheme or path (e.g. app.acme.com). */
+  domain: text("domain").notNull().unique(),
+  /** Random challenge proving control of the domain. */
+  verificationToken: text("verification_token").notNull(),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

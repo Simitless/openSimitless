@@ -83,3 +83,40 @@ platform totals (users, workspaces, apps, entries, emails), effective ops
 configuration (storage/locks/monitoring drivers, quota) and the recent
 `user_actions` feed. The API endpoints are `GET /api/admin/stats`,
 `/api/admin/activity`, `/api/admin/emails`.
+
+## Custom domains (M49)
+
+A workspace admin can point one of their own hostnames at an application (its
+portal / open page) from **App settings → Custom domains**:
+
+1. **Claim** the domain — the platform issues a challenge token.
+2. **Prove control** either way:
+   - DNS: a `TXT` record at `_simitless-challenge.<domain>` holding the token, or
+   - HTTP: serve the token as plain text at
+     `http://<domain>/.well-known/simitless-domain-challenge`.
+3. **Verify** — the server checks both methods and marks the domain live.
+
+Once verified, `GET /api/public/domain` resolves the request `Host` (or a
+`?host=` query) to `{ workspaceId, appId }`; the portal / open page uses this to
+render the right application. Only **verified** domains resolve.
+
+**TLS & routing are a deployment concern.** Terminate HTTPS at your reverse
+proxy and forward the original `Host` header to the app. A proxy with on-demand
+certificate issuance (e.g. Caddy `on_demand_tls`, or a wildcard/managed cert)
+lets customer domains obtain certificates automatically:
+
+```caddy
+# Caddyfile — issue certs on demand for verified custom domains.
+{
+  on_demand_tls {
+    ask http://127.0.0.1:3001/api/public/domain   # 200 ⇒ allowed to issue
+  }
+}
+https:// {
+  tls { on_demand }
+  reverse_proxy 127.0.0.1:3001
+}
+```
+
+The `ask` endpoint returns `{"matched":true,…}` only for verified domains, so
+certificates are never issued for unclaimed hosts.
