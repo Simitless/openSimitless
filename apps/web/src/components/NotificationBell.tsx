@@ -1,0 +1,82 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { api } from "../api";
+
+export default function NotificationBell() {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+
+  const notifications = useQuery({
+    queryKey: ["notifications"],
+    queryFn: api.notifications,
+  });
+  const unread = (notifications.data ?? []).filter((n) => !n.readAt).length;
+
+  const markAll = useMutation({
+    mutationFn: api.markAllNotificationsRead,
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+  });
+  const markOne = useMutation({
+    mutationFn: (notificationId: string) => api.markNotificationRead(notificationId),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+  });
+
+  return (
+    <span className="relative">
+      <button
+        className="relative text-lg"
+        type="button"
+        title="Notifications"
+        onClick={() => setOpen((previous) => !previous)}
+      >
+        🔔
+        {unread > 0 && (
+          <span className="absolute -right-1.5 -top-1 rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
+            {unread}
+          </span>
+        )}
+      </button>
+      {open && (
+        <div className="absolute right-0 top-8 z-20 w-80 rounded-lg border bg-white shadow-lg">
+          <div className="flex items-center justify-between border-b px-3 py-2 text-sm">
+            <span className="font-semibold">Notifications</span>
+            <button
+              className="text-xs text-blue-600 hover:underline"
+              type="button"
+              onClick={() => markAll.mutate()}
+            >
+              Mark all read
+            </button>
+          </div>
+          <ul className="max-h-80 divide-y overflow-y-auto text-sm">
+            {(notifications.data ?? []).map((notification) => (
+              <li key={notification.id}>
+                <button
+                  type="button"
+                  className={`block w-full px-3 py-2 text-left hover:bg-gray-50 ${
+                    notification.readAt ? "text-gray-400" : ""
+                  }`}
+                  onClick={() => {
+                    markOne.mutate(notification.id);
+                    setOpen(false);
+                    if (notification.link) void navigate({ to: notification.link });
+                  }}
+                >
+                  {notification.title}
+                  <span className="mt-0.5 block text-xs text-gray-400">
+                    {new Date(notification.createdAt).toLocaleString()}
+                  </span>
+                </button>
+              </li>
+            ))}
+            {notifications.data?.length === 0 && (
+              <li className="px-3 py-4 text-gray-400">Nothing yet.</li>
+            )}
+          </ul>
+        </div>
+      )}
+    </span>
+  );
+}

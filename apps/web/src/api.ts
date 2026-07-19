@@ -96,6 +96,31 @@ export interface ImportResult {
   errors: { row: number; messages: string[] }[];
 }
 
+export interface Member {
+  userId: string;
+  role: string;
+  name: string;
+  email: string;
+}
+
+export interface Invitation {
+  id: string;
+  email: string;
+  role: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface Notification {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  link: string | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
 export class ApiError extends Error {
   status: number;
   fieldErrors: FieldError[];
@@ -279,6 +304,27 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/workflows/${workflowId}/run`,
       json(entryId ? { entryId } : {}),
     ),
+
+  members: (workspaceId: string) =>
+    request<Member[]>(`/api/workspaces/${workspaceId}/members`),
+  invitations: (workspaceId: string) =>
+    request<Invitation[]>(`/api/workspaces/${workspaceId}/invitations`),
+  invite: (workspaceId: string, input: { email: string; role?: string }) =>
+    request<Invitation>(`/api/workspaces/${workspaceId}/invitations`, json(input)),
+  revokeInvitation: (workspaceId: string, invitationId: string) =>
+    request<void>(`/api/workspaces/${workspaceId}/invitations/${invitationId}`, {
+      method: "DELETE",
+    }),
+  invitationInfo: (token: string) =>
+    request<{ workspaceName: string; role: string }>(`/api/invitations/${token}`),
+  acceptInvitation: (token: string) =>
+    request<{ workspaceId: string }>(`/api/invitations/${token}/accept`, json({})),
+
+  notifications: () => request<Notification[]>("/api/notifications"),
+  markNotificationRead: (notificationId: string) =>
+    request<{ ok: boolean }>(`/api/notifications/${notificationId}/read`, json({})),
+  markAllNotificationsRead: () =>
+    request<{ ok: boolean }>("/api/notifications/read-all", json({})),
 
   deleteEntry: (workspaceId: string, appId: string, entryId: string) =>
     request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}`, {

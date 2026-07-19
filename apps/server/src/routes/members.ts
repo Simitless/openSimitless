@@ -1,0 +1,227 @@
+import type { FastifyInstance } from "fastify";
+import { and, desc, eq, isNull } from "drizzle-orm";
+import { z } from "zod";
+import { controlSchema } from "@simitless/core";
+import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import { env } from "../config";
+import { controlDb } from "../db/control";
+import { invitationEmail, sendMail } from "../modules/email";
+import { notifyUser } from "../modules/notify";
+import { bus } from "../realtime";
+
+const { invitations, notifications, users, workspaceMembers, workspaces } = controlSchema;
+
+const inviteSchema = z.object({
+  email: z.email(),
+  role: z.enum(["member", "owner"]).default("member"),
+});
+
+const INVITATION_TTL_DAYS = 14;
+
+export default async function memberRoutes(app: FastifyInstance) {
+  // ---- workspace-scoped: members & invitations ---------------------------
+  await app.register(async (scoped) => {
+    scoped.addHook("preHandler", requireUser);
+    scoped.addHook("preHandler", requireWorkspaceMember);
+
+    scoped.get("/workspaces/:workspaceId/members", async (request) => {
+      const { workspaceId } = request.params as { workspaceId: string };
+      return controlDb
+        .select({
+          userId: workspaceMembers.userId,
+          role: workspaceMembers.role,
+          name: users.name,
+          email: users.email,
+        })
+        .from(workspaceMembers)
+        .innerJoin(users, eq(users.id, workspaceMembers.userId))
+        .where(eq(workspaceMembers.workspaceId, workspaceId));
+    });
+
+    scoped.get("/workspaces/:workspaceId/invitations", async (request) => {
+      const { workspaceId } = request.params as { workspaceId: string };
+      return controlDb
+        .select({
+          id: invitations.id,
+          email: invitations.email,
+          role: invitations.role,
+          createdAt: invitations.createdAt,
+          expiresAt: invitations.expiresAt,
+        })
+        .from(invitations)
+        .where(and(eq(invitations.workspaceId, workspaceId), isNull(invitations.acceptedAt)))
+        .orderBy(desc(invitations.createdAt));
+    });
+
+    scoped.post("/workspaces/:workspaceId/invitations", async (request, reply) => {
+      const { workspaceId } = request.params as { workspaceId: string };
+      const body = inviteSchema.parse(request.body);
+      const inviterId = currentUserId(request);
+
+      const [workspace] = await controlDb
+        .select({ name: workspaces.name })
+        .from(workspaces)
+        .where(eq(workspaces.id, workspaceId))
+        .limit(1);
+      const [inviter] = await controlDb
+        .select({ name: users.name, email: users.email })
+        .from(users)
+        .where(eq(users.id, inviterId))
+        .limit(1);
+
+      const token = crypto.randomUUID();
+      const expiresAt = new Date(Date.now() + INVITATION_TTL_DAYS * 24 * 3600 * 1000);
+      const [invitation] = await controlDb
+        .insert(invitations)
+        .values({
+          workspaceId,
+          email: body.email.toLowerCase(),
+          role: body.role,
+          token,
+          invitedBy: inviterId,
+          expiresAt,
+        })
+        .returning();
+
+      const acceptUrl = `${env.WEB_URL}/invite/${token}`;
+      await sendMail(
+        invitationEmail({
+          to: body.email,
+          workspaceName: workspace?.name ?? "a workspace",
+          inviterName: inviter?.name || inviter?.email || "Someone",
+          acceptUrl,
+        }),
+      );
+
+      // In-app notification if the invitee already has an account.
+      const [invitee] = await controlDb
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, body.email.toLowerCase()))
+        .limit(1);
+      if (invitee) {
+        await notifyUser({
+          userId: invitee.id,
+          kind: "invitation",
+          title: `You were invited to "${workspace?.name ?? "a workspace"}"`,
+          link: `/invite/${token}`,
+        });
+      }
+
+      return reply.code(201).send({ id: invitation?.id, email: body.email, role: body.role });
+    });
+
+    scoped.delete(
+      "/workspaces/:workspaceId/invitations/:invitationId",
+      async (request, reply) => {
+        const { workspaceId, invitationId } = request.params as {
+          workspaceId: string;
+          invitationId: string;
+        };
+        const deleted = await controlDb
+          .delete(invitations)
+          .where(and(eq(invitations.workspaceId, workspaceId), eq(invitations.id, invitationId)))
+          .returning({ id: invitations.id });
+        if (deleted.length === 0) return reply.code(404).send({ error: "invitation not found" });
+        return reply.code(204).send();
+      },
+    );
+  });
+
+  // ---- user-scoped: accept invitations, notifications --------------------
+  await app.register(async (scoped) => {
+    scoped.addHook("preHandler", requireUser);
+
+    scoped.get("/invitations/:token", async (request, reply) => {
+      const { token } = request.params as { token: string };
+      const [invitation] = await controlDb
+        .select({
+          workspaceId: invitations.workspaceId,
+          role: invitations.role,
+          acceptedAt: invitations.acceptedAt,
+          expiresAt: invitations.expiresAt,
+          workspaceName: workspaces.name,
+        })
+        .from(invitations)
+        .innerJoin(workspaces, eq(workspaces.id, invitations.workspaceId))
+        .where(eq(invitations.token, token))
+        .limit(1);
+      if (!invitation) return reply.code(404).send({ error: "invitation not found" });
+      if (invitation.acceptedAt) return reply.code(410).send({ error: "already accepted" });
+      if (invitation.expiresAt < new Date()) return reply.code(410).send({ error: "expired" });
+      return { workspaceName: invitation.workspaceName, role: invitation.role };
+    });
+
+    scoped.post("/invitations/:token/accept", async (request, reply) => {
+      const { token } = request.params as { token: string };
+      const userId = currentUserId(request);
+      const [invitation] = await controlDb
+        .select()
+        .from(invitations)
+        .where(eq(invitations.token, token))
+        .limit(1);
+      if (!invitation) return reply.code(404).send({ error: "invitation not found" });
+      if (invitation.acceptedAt) return reply.code(410).send({ error: "already accepted" });
+      if (invitation.expiresAt < new Date()) return reply.code(410).send({ error: "expired" });
+
+      await controlDb
+        .insert(workspaceMembers)
+        .values({ workspaceId: invitation.workspaceId, userId, role: invitation.role })
+        .onConflictDoNothing();
+      await controlDb
+        .update(invitations)
+        .set({ acceptedAt: new Date(), acceptedBy: userId })
+        .where(eq(invitations.id, invitation.id));
+
+      bus.publish({
+        scope: "workspaces",
+        action: "updated",
+        workspaceId: invitation.workspaceId,
+      });
+      if (invitation.invitedBy) {
+        const [accepter] = await controlDb
+          .select({ name: users.name, email: users.email })
+          .from(users)
+          .where(eq(users.id, userId))
+          .limit(1);
+        await notifyUser({
+          userId: invitation.invitedBy,
+          kind: "invitation-accepted",
+          title: `${accepter?.name || accepter?.email || "Someone"} joined your workspace`,
+        });
+      }
+      return { workspaceId: invitation.workspaceId };
+    });
+
+    scoped.get("/notifications", async (request) => {
+      const userId = currentUserId(request);
+      return controlDb
+        .select()
+        .from(notifications)
+        .where(eq(notifications.userId, userId))
+        .orderBy(desc(notifications.createdAt))
+        .limit(50);
+    });
+
+    scoped.post("/notifications/:notificationId/read", async (request, reply) => {
+      const { notificationId } = request.params as { notificationId: string };
+      const userId = currentUserId(request);
+      const updated = await controlDb
+        .update(notifications)
+        .set({ readAt: new Date() })
+        .where(and(eq(notifications.id, notificationId), eq(notifications.userId, userId)))
+        .returning({ id: notifications.id });
+      if (updated.length === 0) return reply.code(404).send({ error: "notification not found" });
+      return { ok: true };
+    });
+
+    scoped.post("/notifications/read-all", async (request) => {
+      const userId = currentUserId(request);
+      await controlDb
+        .update(notifications)
+        .set({ readAt: new Date() })
+        .where(and(eq(notifications.userId, userId), isNull(notifications.readAt)));
+      return { ok: true };
+    });
+  });
+}

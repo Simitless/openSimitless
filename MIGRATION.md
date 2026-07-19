@@ -21,7 +21,7 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 4 | Perspectives (views), dashboards, graphs: ViewPlugin SDK contract, cards/kanban/calendar plugins, filter builder → SQL, stats endpoint, recharts widgets | ✅ | #8 |
 | 5 | Import/export (CSV via plugin toText/deserialize) + workflow engine (triggers, createEntry/updateEntry/webhook actions, {{fieldId}} templates) | ✅ | #9 |
 | 6 | ~~Mongo → Postgres ETL for legacy production data~~ | 🚫 fresh start — no legacy data carried over (decision 2026-07-06) | |
-| 7 | Notifications, emails, invitations | ⬜ | |
+| 7 | Notifications (in-app + realtime bell), emails (nodemailer, log fallback), invitations (token links, accept page) | ✅ | #10 |
 | 8 | Calculations engine | ⬜ | |
 | 9 | Files/uploads, maps, barcode | ⬜ | |
 
@@ -34,7 +34,7 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | DataManager dynamic per-type collections | Per-type Mongo collections | Single partitioned `entries` table | ✅ |
 | `security/accounts` (accounts-password) | Login, register, password reset | Better Auth email/password + sessions (fresh start — no legacy hash compat) | ✅ M1 |
 | `security/` roles & per-field permissions (`tools/fieldLocker`) | Authorization | Membership enforced on all workspace routes (owner/member recorded); granular roles + field ACL later | 🚧 M1 |
-| `invitations/` | Invite users to workspace/app | control-plane invitations table + email | ⬜ M7 |
+| `invitations/` | Invite users to workspace/app | control-plane table, 14-day tokens, email + in-app notification, accept page, revoke; members panel UI | ✅ M7 |
 | `workspace/` (main, drawer, billing, sliders) | Workspace mgmt UI + billing | `routes/workspaces.ts` + list/create UI (M2); settings UI ⬜, billing 🔒 | 🚧 |
 | `database/collections/applications.js` | Apps registry | `routes/applications.ts` + list/create UI (M2) | ✅ |
 | `database/collections/types.js` + `tools/systemfields.js` | User schema tree + field registry | `types` table + plugin registry + minimal schema designer UI (M2; flat fields — nesting later) | 🚧 |
@@ -127,8 +127,8 @@ date, duration, timeDistrib, file, array
 
 | Legacy | Detail | Status |
 |---|---|---|
-| `notifications/` | In-app notifications | ⬜ M7 |
-| `emails/server` + nodemailer + emailhistory/emailsent | Transactional email, templates | ⬜ M7 |
+| `notifications/` | In-app notifications | ✅ M7 — control-plane table, user-targeted WS delivery, bell UI with unread count/mark-read |
+| `emails/server` + nodemailer + emailhistory/emailsent | Transactional email, templates | 🚧 M7 — nodemailer via SMTP_URL (log transport fallback), invitation template; send-history persistence ⬜ |
 | `data/input/client/actions/editEmailSend` | Email from entries (bulk) | ⬜ after M7 |
 | `webhookslogs` | Outbound webhooks | ⬜ (fits plugin SDK) |
 
