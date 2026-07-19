@@ -6,6 +6,7 @@ import { useSession } from "../auth-client";
 import AiProviderSection from "../components/AiProviderSection";
 import MembersPanel from "../components/MembersPanel";
 import RolesPanel from "../components/RolesPanel";
+import { IconPicker } from "../icons";
 import { LOCALES, useT } from "../i18n";
 
 /** Pending join requests with approve/reject (M26, legacy requestJoinWorkspace). */
@@ -131,35 +132,35 @@ export default function WorkspaceSettingsPage() {
           {t("wsSettings.general")}
         </h3>
         <form
-          className="flex flex-wrap items-center gap-2"
+          className="flex flex-col gap-3"
           onSubmit={(event) => {
             event.preventDefault();
             rename.mutate();
           }}
         >
-          <input
-            className="w-14 rounded-lg border px-2 py-1.5 text-center text-sm disabled:bg-gray-50"
-            placeholder="🏢"
-            title="icon (emoji)"
+          <IconPicker
+            category="workspace"
+            value={icon ?? workspace.settings?.icon ?? null}
             disabled={!isAdmin}
-            value={icon ?? workspace.settings?.icon ?? ""}
-            onChange={(event) => setIcon(event.target.value)}
+            onChange={(next) => setIcon(next ?? "")}
           />
-          <input
-            className="rounded-lg border px-3 py-1.5 text-sm disabled:bg-gray-50"
-            value={name ?? workspace.name}
-            disabled={!isAdmin}
-            onChange={(event) => setName(event.target.value)}
-          />
-          <button
-            className="rounded-lg bg-gray-800 px-3 py-1.5 text-sm text-white disabled:opacity-50"
-            disabled={!isAdmin || rename.isPending}
-            type="submit"
-          >
-            {t("wsSettings.rename")}
-          </button>
-          {rename.isSuccess && <span className="text-sm text-gray-500">{t("wsSettings.saved")}</span>}
-          {rename.isError && <span className="text-sm text-red-600">{rename.error.message}</span>}
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              className="rounded-lg border px-3 py-1.5 text-sm disabled:bg-gray-50"
+              value={name ?? workspace.name}
+              disabled={!isAdmin}
+              onChange={(event) => setName(event.target.value)}
+            />
+            <button
+              className="rounded-lg bg-gray-800 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+              disabled={!isAdmin || rename.isPending}
+              type="submit"
+            >
+              {t("wsSettings.rename")}
+            </button>
+            {rename.isSuccess && <span className="text-sm text-gray-500">{t("wsSettings.saved")}</span>}
+            {rename.isError && <span className="text-sm text-red-600">{rename.error.message}</span>}
+          </div>
         </form>
         <p className="mt-2 text-xs text-gray-400">
           {t("wsSettings.yourRole")} <span className="font-medium">{myRole}</span>

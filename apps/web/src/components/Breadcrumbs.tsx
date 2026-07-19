@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { api } from "../api";
+import { EntityIcon } from "../icons";
 
 /**
  * M43 (legacy pageBreadcrumbs): workspace / app trail under the header.
@@ -33,7 +34,7 @@ export default function Breadcrumbs() {
         to="/w/$workspaceId"
         params={{ workspaceId: params.workspaceId }}
       >
-        {workspace?.settings?.icon && <span className="mr-1">{workspace.settings.icon}</span>}
+        <EntityIcon icon={workspace?.settings?.icon} size={16} className="mr-1" />
         {workspace?.name ?? "…"}
       </Link>
       {params.appId && (
@@ -44,7 +45,7 @@ export default function Breadcrumbs() {
             to="/w/$workspaceId/a/$appId"
             params={{ workspaceId: params.workspaceId, appId: params.appId }}
           >
-            {application?.icon && <span className="mr-1">{application.icon}</span>}
+            <EntityIcon icon={application?.icon} size={16} className="mr-1" />
             {application?.name ?? "…"}
           </Link>
         </>

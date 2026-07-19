@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, OBJECT_KIND, type Application } from "../api";
 import { clientRegistry } from "../plugins";
+import { IconPicker } from "../icons";
 import { getLicence } from "../licences";
 import { LicencePicker } from "./LicenceControls";
 
@@ -734,31 +735,31 @@ export default function AppSettingsPanel({
       {open && (
         <div className="mt-3 space-y-3 text-sm">
           <form
-            className="flex flex-wrap items-center gap-2"
+            className="flex flex-col gap-3"
             onSubmit={(event) => {
               event.preventDefault();
               if ((name ?? application.name).trim()) save.mutate();
             }}
           >
-            <input
-              className="w-14 rounded-lg border px-2 py-1.5 text-center"
-              placeholder="🗂️"
-              title="icon (emoji)"
-              value={icon ?? application.icon ?? ""}
-              onChange={(event) => setIcon(event.target.value)}
+            <IconPicker
+              category="app"
+              value={icon ?? application.icon ?? null}
+              onChange={(next) => setIcon(next ?? "")}
             />
-            <input
-              className="rounded-lg border px-3 py-1.5"
-              value={name ?? application.name}
-              onChange={(event) => setName(event.target.value)}
-            />
-            <button
-              className="rounded-lg bg-gray-800 px-3 py-1.5 text-white disabled:opacity-50"
-              disabled={save.isPending}
-              type="submit"
-            >
-              Save
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                className="rounded-lg border px-3 py-1.5"
+                value={name ?? application.name}
+                onChange={(event) => setName(event.target.value)}
+              />
+              <button
+                className="rounded-lg bg-gray-800 px-3 py-1.5 text-white disabled:opacity-50"
+                disabled={save.isPending}
+                type="submit"
+              >
+                Save
+              </button>
+            </div>
             {save.isSuccess && <span className="text-green-700">Saved.</span>}
             {save.isError && <span className="text-red-600">{save.error.message}</span>}
           </form>

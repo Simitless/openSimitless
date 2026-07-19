@@ -11,6 +11,7 @@ import EditDrawer from "../components/EditDrawer";
 import EntriesArea from "../components/EntriesArea";
 import QuickTour from "../components/QuickTour";
 import SchemaPanel from "../components/SchemaPanel";
+import { EntityIcon } from "../icons";
 import { useT } from "../i18n";
 import { getLicence } from "../licences";
 import { clientRegistry } from "../plugins";
@@ -293,10 +294,10 @@ export default function AppPage() {
             ☰
           </button>
           <span>
-            <h2 className="text-lg font-semibold" style={brandColor ? { color: brandColor } : undefined}>
-              {application?.icon && <span className="mr-1">{application.icon}</span>}
+            <h2 className="flex items-center gap-2 text-lg font-semibold" style={brandColor ? { color: brandColor } : undefined}>
+              <EntityIcon icon={application?.icon} size={24} />
               {application?.name ?? "App"}
-              {selectedTable && <span className="ml-2 text-gray-400">· {selectedTable.name}</span>}
+              {selectedTable && <span className="ml-1 text-gray-400">· {selectedTable.name}</span>}
             </h2>
             {!selectedTable && application?.config?.description && (
               <p className="text-sm text-gray-500">{application.config.description}</p>
