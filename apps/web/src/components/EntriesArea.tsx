@@ -129,7 +129,6 @@ export default function EntriesArea({
   const [viewConfig, setViewConfig] = useState<Record<string, unknown>>({});
   const [filters, setFilters] = useState<EntryFilter[]>([]);
   const [activePerspectiveId, setActivePerspectiveId] = useState<string | null>(null);
-  const [perspectiveName, setPerspectiveName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -154,21 +153,32 @@ export default function EntriesArea({
   const cellContext = buildCellContext(resolved.data?.refs, resolved.data?.users);
 
   const share = useMutation({
-    mutationFn: () => api.sharePerspective(workspaceId, appId, activePerspectiveId!),
-    onSuccess: ({ token }) => setShareUrl(`${location.origin}/p/${token}`),
+    mutationFn: (perspectiveId: string) => api.sharePerspective(workspaceId, appId, perspectiveId),
+    onSuccess: ({ token }, perspectiveId) => {
+      setActivePerspectiveId(perspectiveId);
+      setShareUrl(`${location.origin}/p/${token}`);
+    },
   });
 
   const savePerspective = useMutation({
-    mutationFn: () =>
+    mutationFn: (name: string) =>
       api.createPerspective(workspaceId, appId, {
         typeId: table.id,
-        name: perspectiveName.trim() || `${table.name} ${viewKind}`,
+        name: name.trim() || `${table.name} ${viewKind}`,
         viewKind,
         config: { ...viewConfig, filters },
       }),
     onSuccess: (created) => {
-      setPerspectiveName("");
       setActivePerspectiveId(created.id);
+      void queryClient.invalidateQueries({ queryKey: ["perspectives", workspaceId, appId] });
+    },
+  });
+
+  const deletePerspective = useMutation({
+    mutationFn: (perspectiveId: string) =>
+      api.deletePerspective(workspaceId, appId, perspectiveId),
+    onSuccess: (_result, perspectiveId) => {
+      if (activePerspectiveId === perspectiveId) setActivePerspectiveId(null);
       void queryClient.invalidateQueries({ queryKey: ["perspectives", workspaceId, appId] });
     },
   });
@@ -275,44 +285,93 @@ export default function EntriesArea({
           </select>
         </label>
         <span className="mx-2 h-5 w-px bg-gray-200" />
-        <span className="text-sm font-medium text-gray-500">Saved views:</span>
-        {(perspectives.data ?? []).length === 0 && (
-          <span className="text-sm text-gray-400">none yet — set up the view, then save it →</span>
-        )}
-        {(perspectives.data ?? []).map((perspective) => (
-          <button
-            key={perspective.id}
-            title={perspective.isDefault ? "default view" : "saved view"}
-            type="button"
-            className={`rounded-full px-3 py-1 text-sm ${
-              activePerspectiveId === perspective.id
-                ? "bg-blue-600 text-white"
-                : "border hover:bg-gray-50"
-            }`}
-            onClick={() => applyPerspective(perspective.id)}
-          >
-            {perspective.isDefault && "★ "}
-            {perspective.name}
-          </button>
-        ))}
-        <input
-          className="w-40 rounded-lg border px-2 py-1 text-sm"
-          placeholder="Save current view as…"
-          value={perspectiveName}
-          onChange={(event) => setPerspectiveName(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") savePerspective.mutate();
-          }}
-        />
-        {perspectiveName.trim() && (
-          <button
-            type="button"
-            className="rounded-lg bg-blue-600 px-3 py-1 text-sm text-white hover:bg-blue-700"
-            onClick={() => savePerspective.mutate()}
-          >
-            Save
-          </button>
-        )}
+        <Dropdown
+          label={
+            <>
+              🔭{" "}
+              {activePerspectiveId
+                ? (perspectives.data?.find((candidate) => candidate.id === activePerspectiveId)?.name ??
+                  "Views")
+                : "Views"}
+            </>
+          }
+        >
+          <div className="min-w-56">
+            <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+              Saved views
+            </div>
+            {(perspectives.data ?? []).length === 0 && (
+              <div className="px-2 py-1 text-sm text-gray-400">None yet — save the current view below.</div>
+            )}
+            {(perspectives.data ?? []).map((perspective) => (
+              <div
+                key={perspective.id}
+                className={`flex items-center gap-1 rounded px-1 ${
+                  activePerspectiveId === perspective.id
+                    ? "bg-blue-50 dark:bg-blue-950/40"
+                    : "hover:bg-gray-100 dark:hover:bg-gray-800"
+                }`}
+              >
+                <button
+                  type="button"
+                  className="min-w-0 flex-1 truncate px-1 py-1 text-left"
+                  title="Load this view"
+                  onClick={() => applyPerspective(perspective.id)}
+                >
+                  {perspective.name}
+                </button>
+                <button
+                  type="button"
+                  className="px-1 text-gray-400 hover:text-amber-500"
+                  title={perspective.isDefault ? "Default view" : "Make default"}
+                  onClick={() => setDefault.mutate(perspective.id)}
+                >
+                  {perspective.isDefault ? "★" : "☆"}
+                </button>
+                <button
+                  type="button"
+                  className="px-1 text-gray-400 hover:text-blue-500"
+                  title="Share (public link)"
+                  onClick={() => share.mutate(perspective.id)}
+                >
+                  🔗
+                </button>
+                <button
+                  type="button"
+                  className="px-1 text-gray-400 hover:text-red-500"
+                  title="Delete view"
+                  onClick={() => {
+                    if (window.confirm(`Delete the view “${perspective.name}”?`))
+                      deletePerspective.mutate(perspective.id);
+                  }}
+                >
+                  🗑
+                </button>
+              </div>
+            ))}
+            <hr className="my-1 border-gray-100 dark:border-gray-800" />
+            <button
+              type="button"
+              className={dropdownItem}
+              onClick={() => {
+                const name = window.prompt("Name this view:", `${table.name} ${viewKind}`);
+                if (name !== null) savePerspective.mutate(name);
+              }}
+            >
+              💾 Save current view…
+            </button>
+            <button
+              type="button"
+              className={dropdownItem}
+              onClick={() => {
+                setFilters([]);
+                setActivePerspectiveId(null);
+              }}
+            >
+              ↺ Clear filters
+            </button>
+          </div>
+        </Dropdown>
       </div>
 
       <div className="mb-3 flex flex-wrap items-center gap-4">
@@ -335,28 +394,6 @@ export default function EntriesArea({
           >
             Σ Stats
           </button>
-          {activePerspectiveId && (
-            <>
-              <button
-                className="rounded-lg border px-2 py-1 text-gray-600 hover:bg-gray-50"
-                type="button"
-                onClick={() => share.mutate()}
-              >
-                Share
-              </button>
-              <button
-                className="rounded-lg border px-2 py-1 text-gray-600 hover:bg-gray-50"
-                type="button"
-                title="Open this view by default"
-                onClick={() => setDefault.mutate(activePerspectiveId)}
-              >
-                {perspectives.data?.find((candidate) => candidate.id === activePerspectiveId)
-                  ?.isDefault
-                  ? "★ Default"
-                  : "☆ Make default"}
-              </button>
-            </>
-          )}
           <Dropdown label="⇅ Data">
             {(exporters.data ?? [{ kind: "csv", label: "CSV", app: false }]).map((exporter) => (
               <a

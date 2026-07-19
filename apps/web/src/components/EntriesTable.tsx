@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { FieldCellContext, FieldInputContext } from "@simitless/plugin-sdk/client";
 import { api, ApiError, type Entry, type EntryFilter, type TypeNode } from "../api";
 import { buildCellContext, buildInputContext } from "../fieldContext";
@@ -163,28 +164,50 @@ function ColumnMenu({
   onEdit?: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // Position a FIXED, portaled menu at the trigger — so the table's
+  // `overflow-x-auto` container can't clip it (legacy used Popper's
+  // data-boundary="window" for the same reason).
+  const openAt = () => {
+    const rect = btnRef.current?.getBoundingClientRect();
+    if (rect) {
+      setPos({ top: rect.bottom + 4, left: Math.min(rect.left, window.innerWidth - 208) });
+    }
+    setOpen(true);
+  };
+
   useEffect(() => {
     if (!open) return;
     const onDown = (event: MouseEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (!menuRef.current?.contains(target) && !btnRef.current?.contains(target)) setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    const close = () => setOpen(false);
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
+    // Capture phase so scrolling the table container (not just the window) closes it.
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
     return () => {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
     };
   }, [open]);
 
   const item = "block w-full rounded px-2 py-1 text-left hover:bg-gray-100 dark:hover:bg-gray-800";
   return (
-    <div className="relative inline-block" ref={ref}>
+    <>
       <button
+        ref={btnRef}
         className="flex items-center gap-1 font-medium hover:text-blue-600"
         type="button"
-        onClick={() => setOpen((previous) => !previous)}
+        onClick={() => (open ? setOpen(false) : openAt())}
         title="Column options"
       >
         {field.name}
@@ -193,40 +216,45 @@ function ColumnMenu({
           {sortDir === 1 ? "↑" : sortDir === -1 ? "↓" : "▾"}
         </span>
       </button>
-      {open && (
-        <div
-          className="absolute left-0 z-30 mt-1 min-w-48 rounded-lg border bg-white p-1 text-sm font-normal normal-case shadow-lg dark:bg-gray-900"
-          onClick={() => setOpen(false)}
-        >
-          <button className={item} type="button" onClick={() => onSort(1)}>
-            ↑ Sort ascending
-          </button>
-          <button className={item} type="button" onClick={() => onSort(-1)}>
-            ↓ Sort descending
-          </button>
-          {sortDir !== null && (
-            <button className={item} type="button" onClick={() => onSort(null)}>
-              ✕ Clear sort
+      {open &&
+        pos &&
+        createPortal(
+          <div
+            ref={menuRef}
+            style={{ position: "fixed", top: pos.top, left: pos.left }}
+            className="z-50 min-w-48 rounded-lg border bg-white p-1 text-sm font-normal normal-case shadow-lg dark:bg-gray-900"
+            onClick={() => setOpen(false)}
+          >
+            <button className={item} type="button" onClick={() => onSort(1)}>
+              ↑ Sort ascending
             </button>
-          )}
-          <hr className="my-1 border-gray-100 dark:border-gray-800" />
-          <button className={item} type="button" onClick={() => onGroup(!grouped)}>
-            {grouped ? "▦ Ungroup" : "▦ Group by this field"}
-          </button>
-          <button className={item} type="button" onClick={onHide}>
-            🙈 Hide column
-          </button>
-          {onEdit && (
-            <>
-              <hr className="my-1 border-gray-100 dark:border-gray-800" />
-              <button className={item} type="button" onClick={onEdit}>
-                🛠 Edit field
+            <button className={item} type="button" onClick={() => onSort(-1)}>
+              ↓ Sort descending
+            </button>
+            {sortDir !== null && (
+              <button className={item} type="button" onClick={() => onSort(null)}>
+                ✕ Clear sort
               </button>
-            </>
-          )}
-        </div>
-      )}
-    </div>
+            )}
+            <hr className="my-1 border-gray-100 dark:border-gray-800" />
+            <button className={item} type="button" onClick={() => onGroup(!grouped)}>
+              {grouped ? "▦ Ungroup" : "▦ Group by this field"}
+            </button>
+            <button className={item} type="button" onClick={onHide}>
+              🙈 Hide column
+            </button>
+            {onEdit && (
+              <>
+                <hr className="my-1 border-gray-100 dark:border-gray-800" />
+                <button className={item} type="button" onClick={onEdit}>
+                  🛠 Edit field
+                </button>
+              </>
+            )}
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }
 
