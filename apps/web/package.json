@@ -10,12 +10,14 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@simitless/field-barcode": "workspace:*",
     "@simitless/field-boolean": "workspace:*",
     "@simitless/field-calculation": "workspace:*",
     "@simitless/field-color": "workspace:*",
     "@simitless/field-datetime": "workspace:*",
     "@simitless/field-duration": "workspace:*",
     "@simitless/field-email": "workspace:*",
+    "@simitless/field-files": "workspace:*",
     "@simitless/field-geo": "workspace:*",
     "@simitless/field-identifier": "workspace:*",
     "@simitless/field-money": "workspace:*",

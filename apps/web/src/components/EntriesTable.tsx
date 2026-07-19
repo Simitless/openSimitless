@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import type { FieldInputContext } from "@simitless/plugin-sdk/client";
 import { api, ApiError, type Entry, type EntryFilter, type TypeNode } from "../api";
 import { clientRegistry } from "../plugins";
 
@@ -15,16 +16,26 @@ function FieldInput({
   value,
   onChange,
   autoFocus,
+  context,
 }: {
   field: TypeNode;
   value: unknown;
   onChange: (value: unknown) => void;
   autoFocus?: boolean;
+  context?: FieldInputContext;
 }) {
   const fieldType = clientRegistry.getFieldType(field.kind);
   if (!fieldType) return <span className="text-gray-400">unsupported: {field.kind}</span>;
   const Input = fieldType.Input;
-  return <Input value={value} onChange={onChange} config={field.config} autoFocus={autoFocus} />;
+  return (
+    <Input
+      value={value}
+      onChange={onChange}
+      config={field.config}
+      autoFocus={autoFocus}
+      context={context}
+    />
+  );
 }
 
 function EntryEditorRow({
@@ -34,6 +45,7 @@ function EntryEditorRow({
   error,
   onSave,
   onCancel,
+  context,
 }: {
   fields: TypeNode[];
   initial: Record<string, unknown>;
@@ -41,6 +53,7 @@ function EntryEditorRow({
   error: Error | null;
   onSave: (data: Record<string, unknown>) => void;
   onCancel: () => void;
+  context?: FieldInputContext;
 }) {
   const [data, setData] = useState<Record<string, unknown>>(initial);
   const fieldErrors = error instanceof ApiError ? error.fieldErrors : [];
@@ -55,6 +68,7 @@ function EntryEditorRow({
               field={field}
               value={data[field.id]}
               autoFocus={index === 0}
+              context={context}
               onChange={(value) =>
                 setData((previous) => {
                   const next = { ...previous };
@@ -114,6 +128,12 @@ export default function EntriesTable({
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] });
+
+  const inputContext: FieldInputContext = {
+    workspaceId,
+    appId,
+    uploadFile: (file) => api.uploadFile(workspaceId, file),
+  };
 
   const create = useMutation({
     mutationFn: (data: Record<string, unknown>) =>
@@ -190,6 +210,7 @@ export default function EntriesTable({
           <tbody className="divide-y">
             {adding && (
               <EntryEditorRow
+                context={inputContext}
                 fields={fields}
                 initial={{}}
                 pending={create.isPending}
@@ -201,6 +222,7 @@ export default function EntriesTable({
             {(entries.data ?? []).map((entry: Entry) =>
               editingId === entry.id ? (
                 <EntryEditorRow
+                context={inputContext}
                   key={entry.id}
                   fields={fields}
                   initial={entry.data}

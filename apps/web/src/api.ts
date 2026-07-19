@@ -270,6 +270,17 @@ export const api = {
     );
   },
 
+  uploadFile: async (workspaceId: string, file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    const response = await fetch(`/api/workspaces/${workspaceId}/files`, {
+      method: "POST",
+      body,
+    });
+    if (!response.ok) throw new ApiError(response.status, `upload failed (${response.status})`);
+    return response.json() as Promise<{ url: string; name: string; size: number; mime: string }>;
+  },
+
   exportUrl: (workspaceId: string, appId: string, typeId: string) =>
     `/api/workspaces/${workspaceId}/applications/${appId}/export?typeId=${typeId}`,
   importRows: (

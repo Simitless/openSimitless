@@ -9,6 +9,10 @@
 		reverse_proxy server:3001
 	}
 
+	handle /files/* {
+		reverse_proxy server:3001
+	}
+
 	handle {
 		reverse_proxy web:80
 	}

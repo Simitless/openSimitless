@@ -40,6 +40,9 @@ services:
       WEB_URL: https://${DOMAIN}
       SMTP_URL: ${SMTP_URL:-}
       EMAIL_FROM: ${EMAIL_FROM:-Simitless <no-reply@${DOMAIN}>}
+      UPLOADS_DIR: /data/uploads
+    volumes:
+      - uploads:/data/uploads
     depends_on:
       postgres:
         condition: service_healthy
@@ -70,3 +73,4 @@ volumes:
   pgdata:
   caddy_data:
   caddy_config:
+  uploads:

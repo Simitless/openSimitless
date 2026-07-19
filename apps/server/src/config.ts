@@ -25,6 +25,8 @@ const envSchema = z.object({
   /** smtp://user:pass@host:587 — unset means emails are logged, not sent. */
   SMTP_URL: z.string().optional(),
   EMAIL_FROM: z.string().default("Simitless <no-reply@localhost>"),
+  /** Local storage driver root (S3 driver later). */
+  UPLOADS_DIR: z.string().default("./uploads"),
 });
 
 export const env = envSchema.parse(process.env);

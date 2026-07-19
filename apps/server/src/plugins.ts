@@ -5,7 +5,9 @@
  * later phase.
  */
 import { PluginRegistry } from "@simitless/plugin-sdk";
+import fieldBarcode from "@simitless/field-barcode";
 import fieldBoolean from "@simitless/field-boolean";
+import fieldFiles from "@simitless/field-files";
 import fieldGeo from "@simitless/field-geo";
 import fieldIdentifier from "@simitless/field-identifier";
 import fieldOrder from "@simitless/field-order";
@@ -46,6 +48,8 @@ for (const plugin of [
   fieldColor,
   fieldCalculation,
   fieldGeo,
+  fieldFiles,
+  fieldBarcode,
   fieldIdentifier,
   fieldOrder,
   fieldPostal,

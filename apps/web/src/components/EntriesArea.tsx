@@ -294,6 +294,7 @@ export default function EntriesArea({
         <>
           {adding && (
             <EntryFormPanel
+              context={{ workspaceId, appId, uploadFile: (file) => api.uploadFile(workspaceId, file) }}
               fields={fields}
               initial={{}}
               pending={createEntry.isPending}
@@ -304,6 +305,7 @@ export default function EntriesArea({
           )}
           {editingEntry && (
             <EntryFormPanel
+              context={{ workspaceId, appId, uploadFile: (file) => api.uploadFile(workspaceId, file) }}
               key={editingEntry.id}
               fields={fields}
               initial={editingEntry.data}
