@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+/*
+ * Pro build only: also scan the sibling commercial packages so Tailwind emits
+ * the utilities their components (branded landing, tariff simulator) use. This
+ * is a build-time content glob, not a code import — it no-ops in the open build
+ * where the Commercial repo isn't checked out beside the Platform.
+ */
+@source "../../../../Commercial/packages/*/src/**/*.{ts,tsx}";
+
 /* Class-strategy dark mode: `dark:` utilities activate under html.dark. */
 @custom-variant dark (&:where(.dark, .dark *));
 
