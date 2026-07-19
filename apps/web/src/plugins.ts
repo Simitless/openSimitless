@@ -13,6 +13,7 @@ import fieldRichtext from "@simitless/field-richtext/client";
 import fieldSlider from "@simitless/field-slider/client";
 import fieldTimezone from "@simitless/field-timezone/client";
 import fieldVotes from "@simitless/field-votes/client";
+import fieldCalculation from "@simitless/field-calculation/client";
 import fieldColor from "@simitless/field-color/client";
 import fieldDatetime from "@simitless/field-datetime/client";
 import fieldDuration from "@simitless/field-duration/client";
@@ -49,6 +50,7 @@ for (const plugin of [
   fieldRating,
   fieldMoney,
   fieldColor,
+  fieldCalculation,
   fieldGeo,
   fieldIdentifier,
   fieldOrder,

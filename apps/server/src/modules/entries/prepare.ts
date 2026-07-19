@@ -29,5 +29,14 @@ export function prepareEntryData(
     if (value === undefined || value === null) delete prepared[field.id];
     else prepared[field.id] = value;
   }
+
+  // Second pass: computed fields see their siblings' final values.
+  for (const field of fields) {
+    const plugin = registry.getFieldType(field.kind);
+    if (!plugin?.compute) continue;
+    const computed = plugin.compute(prepared, (field.config ?? {}) as FieldConfig);
+    if (computed === undefined || computed === null) delete prepared[field.id];
+    else prepared[field.id] = computed;
+  }
   return prepared;
 }

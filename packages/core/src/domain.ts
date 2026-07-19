@@ -24,6 +24,12 @@ export const createTypeSchema = z.object({
   sortOrder: z.number().int().default(0),
 });
 
+export const updateTypeSchema = z.object({
+  name: z.string().min(1).max(200).optional(),
+  config: z.record(z.string(), z.unknown()).optional(),
+  sortOrder: z.number().int().optional(),
+});
+
 export const entryDataSchema = z.record(z.string(), z.unknown());
 
 export const createEntrySchema = z.object({
