@@ -284,12 +284,21 @@ export default function EntriesTable({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [groupBy, setGroupBy] = useState("");
-  // Client-side column controls (legacy column menu): sort + hidden columns.
-  const [sort, setSort] = useState<{ fieldId: string; dir: 1 | -1 } | null>(null);
+  // Client-side view controls (legacy dataSort / dataColumns / dataPaginate):
+  // multi-field sort, hidden columns, page size.
+  const [sort, setSort] = useState<{ fieldId: string; dir: 1 | -1 }[]>([]);
   const [hidden, setHidden] = useState<string[]>([]);
+  const [pageSizeOverride, setPageSizeOverride] = useState<number | undefined>(undefined);
   const visibleFields = fields.filter((field) => !hidden.includes(field.id));
 
-  const pageSize = (table.config?.pageSize as number | undefined) || undefined;
+  /** Add/replace/remove a field in the multi-field sort. */
+  const setFieldSort = (fieldId: string, dir: 1 | -1 | null) =>
+    setSort((previous) => {
+      const without = previous.filter((entry) => entry.fieldId !== fieldId);
+      return dir ? [...without, { fieldId, dir }] : without;
+    });
+
+  const pageSize = pageSizeOverride ?? ((table.config?.pageSize as number | undefined) || undefined);
   const resolved = useQuery({
     queryKey: ["entries", workspaceId, appId, table.id, query, JSON.stringify(filters), parentId, pageSize],
     queryFn: () =>
@@ -349,16 +358,19 @@ export default function EntriesTable({
     const label = resolved.data?.refs?.[String(raw)] ?? resolved.data?.users?.[String(raw)];
     return label ?? String(raw);
   };
-  let orderedEntries = [...(entries.data ?? [])];
-  if (sort) {
+  const orderedEntries = [...(entries.data ?? [])];
+  if (sort.length > 0) {
     orderedEntries.sort((a, b) => {
-      const av = sortValueOf(a, sort.fieldId);
-      const bv = sortValueOf(b, sort.fieldId);
-      const c =
-        typeof av === "number" && typeof bv === "number"
-          ? av - bv
-          : String(av).localeCompare(String(bv), undefined, { numeric: true });
-      return c * sort.dir;
+      for (const key of sort) {
+        const av = sortValueOf(a, key.fieldId);
+        const bv = sortValueOf(b, key.fieldId);
+        const c =
+          typeof av === "number" && typeof bv === "number"
+            ? av - bv
+            : String(av).localeCompare(String(bv), undefined, { numeric: true });
+        if (c !== 0) return c * key.dir;
+      }
+      return 0;
     });
   }
   // Group after sorting — JS sort is stable, so rows stay sorted within a group.
@@ -431,6 +443,24 @@ export default function EntriesTable({
               👁 {hidden.length} hidden
             </button>
           )}
+          <label className="flex items-center gap-1 text-sm text-gray-500" title="Rows per page">
+            Show
+            <select
+              className="rounded-lg border px-2 py-1.5 text-sm"
+              value={pageSize ?? 0}
+              onChange={(event) =>
+                setPageSizeOverride(Number(event.target.value) || undefined)
+              }
+            >
+              <option value={0}>all</option>
+              {[10, 25, 50, 100, 150].map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+            per page
+          </label>
         </form>
         <button
           className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white"
@@ -443,6 +473,66 @@ export default function EntriesTable({
           New entry
         </button>
       </div>
+
+      {sort.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-gray-500">Sort by:</span>
+          {sort.map((key) => {
+            const field = fields.find((candidate) => candidate.id === key.fieldId);
+            return (
+              <span
+                key={key.fieldId}
+                className="inline-flex items-center overflow-hidden rounded-full border"
+              >
+                <button
+                  type="button"
+                  className="px-2 py-0.5 hover:bg-gray-50 dark:hover:bg-gray-800"
+                  title="Toggle direction"
+                  onClick={() =>
+                    setFieldSort(key.fieldId, key.dir === 1 ? -1 : 1)
+                  }
+                >
+                  {field?.name ?? key.fieldId} {key.dir === 1 ? "↑" : "↓"}
+                </button>
+                <button
+                  type="button"
+                  className="border-l px-1.5 py-0.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
+                  title="Remove"
+                  onClick={() => setFieldSort(key.fieldId, null)}
+                >
+                  ✕
+                </button>
+              </span>
+            );
+          })}
+          <select
+            className="rounded-lg border px-2 py-0.5 text-gray-500"
+            value=""
+            title="Add a sort field"
+            onChange={(event) => {
+              if (event.target.value) setFieldSort(event.target.value, 1);
+            }}
+          >
+            <option value="">＋ add sort…</option>
+            {fields
+              .filter((field) => !sort.some((key) => key.fieldId === field.id))
+              .map((field) => (
+                <option key={field.id} value={field.id}>
+                  {field.name}
+                </option>
+              ))}
+          </select>
+          {sort.length > 1 && (
+            <button
+              type="button"
+              className="text-gray-400 hover:underline"
+              onClick={() => setSort([])}
+            >
+              clear
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full text-sm">
@@ -461,9 +551,9 @@ export default function EntriesTable({
                 <th key={field.id} className="px-3 py-2">
                   <ColumnMenu
                     field={field}
-                    sortDir={sort?.fieldId === field.id ? sort.dir : null}
+                    sortDir={sort.find((entry) => entry.fieldId === field.id)?.dir ?? null}
                     grouped={groupBy === field.id}
-                    onSort={(dir) => setSort(dir ? { fieldId: field.id, dir } : null)}
+                    onSort={(dir) => setFieldSort(field.id, dir)}
                     onGroup={(on) => setGroupBy(on ? field.id : "")}
                     onHide={() => setHidden((previous) => [...previous, field.id])}
                     onEdit={onEditSchema}
