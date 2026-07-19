@@ -7,6 +7,7 @@ import { api, ApiError, type Entry, type EntryFilter, type TypeNode } from "../a
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { clientRegistry } from "../plugins";
 import BulkBar from "./BulkBar";
+import Dropdown, { dropdownItem } from "./Dropdown";
 import LockableField from "./LockableField";
 import { useEntryFieldLocks } from "../useEntryFieldLocks";
 
@@ -61,6 +62,7 @@ function EntryEditorRow({
   onCancel,
   context,
   lockScope,
+  trailingEmptyCols = 0,
 }: {
   fields: TypeNode[];
   initial: Record<string, unknown>;
@@ -71,6 +73,8 @@ function EntryEditorRow({
   context?: FieldInputContext;
   /** Editing an existing row → per-field locks (legacy fieldLocker). */
   lockScope?: { workspaceId: string; appId: string; entryId: string };
+  /** Empty padding cells to keep the row aligned with shown metadata columns. */
+  trailingEmptyCols?: number;
 }) {
   const [data, setData] = useState<Record<string, unknown>>(initial);
   const fieldErrors = error instanceof ApiError ? error.fieldErrors : [];
@@ -121,6 +125,9 @@ function EntryEditorRow({
           </td>
         );
       })}
+      {Array.from({ length: trailingEmptyCols }, (_, index) => (
+        <td key={`pad-${index}`} className="px-3 py-2" />
+      ))}
       <td className="whitespace-nowrap px-3 py-2">
         <button
           className="mr-2 rounded bg-blue-600 px-3 py-1 text-sm text-white disabled:opacity-50"
@@ -140,6 +147,17 @@ function EntryEditorRow({
     </tr>
   );
 }
+
+/**
+ * System / metadata columns (legacy dataColumns "on / by / mod / id"): derived
+ * from the entry envelope rather than the JSONB `data`. Toggled independently
+ * of the data fields in the Columns dropdown.
+ */
+const META_COLUMNS: { key: string; label: string; render: (entry: Entry) => string }[] = [
+  { key: "created", label: "Created", render: (entry) => new Date(entry.createdAt).toLocaleString() },
+  { key: "modified", label: "Modified", render: (entry) => new Date(entry.updatedAt).toLocaleString() },
+  { key: "id", label: "ID", render: (entry) => entry.id },
+];
 
 /**
  * Per-column header menu (legacy `columnLabel` parity): the field name doubles
@@ -412,8 +430,14 @@ export default function EntriesTable({
   // multi-field sort, hidden columns, page size.
   const [sort, setSort] = useState<{ fieldId: string; dir: 1 | -1 }[]>([]);
   const [hidden, setHidden] = useState<string[]>([]);
+  const [metaCols, setMetaCols] = useState<string[]>([]);
   const [pageSizeOverride, setPageSizeOverride] = useState<number | undefined>(undefined);
   const visibleFields = fields.filter((field) => !hidden.includes(field.id));
+  const shownMeta = META_COLUMNS.filter((meta) => metaCols.includes(meta.key));
+  const toggleMeta = (key: string) =>
+    setMetaCols((previous) =>
+      previous.includes(key) ? previous.filter((k) => k !== key) : [...previous, key],
+    );
 
   /** Add/replace/remove a field in the multi-field sort. */
   const setFieldSort = (fieldId: string, dir: 1 | -1 | null) =>
@@ -493,7 +517,7 @@ export default function EntriesTable({
   // is applied client-side over the page — a stable sort keeps the server order.
   const orderedEntries = [...(entries.data ?? [])];
   if (groupBy) orderedEntries.sort((a, b) => groupKeyOf(a).localeCompare(groupKeyOf(b)));
-  const colSpan = visibleFields.length + 2;
+  const colSpan = visibleFields.length + shownMeta.length + 2;
   // Entry ids that start a new group → the header label to show above them.
   const groupHeaders: Record<string, string> = {};
   if (groupBy) {
@@ -551,16 +575,68 @@ export default function EntriesTable({
               </option>
             ))}
           </select>
-          {hidden.length > 0 && (
-            <button
-              type="button"
-              className="rounded-lg border border-dashed px-2 py-1.5 text-sm text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800"
-              title={`Show ${hidden.length} hidden column${hidden.length > 1 ? "s" : ""}`}
-              onClick={() => setHidden([])}
-            >
-              👁 {hidden.length} hidden
-            </button>
-          )}
+          <Dropdown
+            label={
+              <span title="Show / hide columns">
+                ▦ Columns{hidden.length > 0 ? ` · ${hidden.length} hidden` : ""}
+              </span>
+            }
+          >
+            {/* Stop propagation so ticking a box doesn't close the menu. */}
+            <div className="min-w-56" onClick={(event) => event.stopPropagation()}>
+              <div className="flex items-center justify-between px-2 py-1">
+                <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  Data
+                </span>
+                <span className="flex gap-2 text-xs">
+                  <button
+                    type="button"
+                    className="text-blue-600 hover:underline"
+                    onClick={() => setHidden([])}
+                  >
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    className="text-blue-600 hover:underline"
+                    onClick={() => setHidden(fields.map((field) => field.id))}
+                  >
+                    None
+                  </button>
+                </span>
+              </div>
+              {fields.map((field) => (
+                <label key={field.id} className={dropdownItem}>
+                  <input
+                    type="checkbox"
+                    checked={!hidden.includes(field.id)}
+                    onChange={() =>
+                      setHidden((previous) =>
+                        previous.includes(field.id)
+                          ? previous.filter((id) => id !== field.id)
+                          : [...previous, field.id],
+                      )
+                    }
+                  />
+                  <span className="truncate">{field.name}</span>
+                </label>
+              ))}
+              <hr className="my-1 border-gray-100 dark:border-gray-800" />
+              <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                Metadata
+              </div>
+              {META_COLUMNS.map((meta) => (
+                <label key={meta.key} className={dropdownItem}>
+                  <input
+                    type="checkbox"
+                    checked={metaCols.includes(meta.key)}
+                    onChange={() => toggleMeta(meta.key)}
+                  />
+                  <span className="truncate">{meta.label}</span>
+                </label>
+              ))}
+            </div>
+          </Dropdown>
           <label className="flex items-center gap-1 text-sm text-gray-500" title="Rows per page">
             Show
             <select
@@ -686,6 +762,15 @@ export default function EntriesTable({
                   />
                 </th>
               ))}
+              {shownMeta.map((meta) => (
+                <th
+                  key={meta.key}
+                  className="px-3 py-2 font-medium text-gray-400"
+                  title="System column"
+                >
+                  {meta.label}
+                </th>
+              ))}
               <th className="w-40 px-3 py-2" />
             </tr>
           </thead>
@@ -699,6 +784,7 @@ export default function EntriesTable({
                 error={create.error}
                 onSave={(data) => create.mutate(data)}
                 onCancel={() => setAdding(false)}
+                trailingEmptyCols={shownMeta.length}
               />
             )}
             {orderedEntries.map((entry: Entry) => (
@@ -723,6 +809,7 @@ export default function EntriesTable({
                   onSave={(data) => update.mutate({ entryId: entry.id, data })}
                   onCancel={() => setEditingId(null)}
                   lockScope={{ workspaceId, appId, entryId: entry.id }}
+                  trailingEmptyCols={shownMeta.length}
                 />
               ) : (
                 <tr className="hover:bg-gray-50">
@@ -742,6 +829,14 @@ export default function EntriesTable({
                   {visibleFields.map((field) => (
                     <td key={field.id} className="px-3 py-2">
                       <FieldCell field={field} value={entry.data[field.id]} context={cellContext} />
+                    </td>
+                  ))}
+                  {shownMeta.map((meta) => (
+                    <td
+                      key={meta.key}
+                      className="whitespace-nowrap px-3 py-2 text-xs text-gray-400"
+                    >
+                      {meta.render(entry)}
                     </td>
                   ))}
                   <td className="whitespace-nowrap px-3 py-2 text-right">
