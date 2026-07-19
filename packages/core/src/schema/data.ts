@@ -94,6 +94,10 @@ export const perspectives = pgTable("perspectives", {
   config: jsonb("config").notNull().default({}),
   /** Opens by default for its table (legacy defaultPerspective). */
   isDefault: boolean("is_default").notNull().default(false),
+  /** Owner (legacy `by`); NULL for pre-ownership perspectives (visible to all). */
+  createdBy: uuid("created_by"),
+  /** Shared to every workspace member (legacy `public`), not just the owner. */
+  isShared: boolean("is_shared").notNull().default(false),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

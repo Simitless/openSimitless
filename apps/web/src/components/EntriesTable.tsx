@@ -627,8 +627,26 @@ export default function EntriesTable({
                 </label>
               ))}
               <hr className="my-1 border-gray-100 dark:border-gray-800" />
-              <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
-                Metadata
+              <div className="flex items-center justify-between px-2 py-1">
+                <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  Metadata
+                </span>
+                <span className="flex gap-2 text-xs">
+                  <button
+                    type="button"
+                    className="text-blue-600 hover:underline"
+                    onClick={() => setMetaCols(META_COLUMNS.map((meta) => meta.key))}
+                  >
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    className="text-blue-600 hover:underline"
+                    onClick={() => setMetaCols([])}
+                  >
+                    None
+                  </button>
+                </span>
               </div>
               {META_COLUMNS.map((meta) => (
                 <label key={meta.key} className={dropdownItem}>

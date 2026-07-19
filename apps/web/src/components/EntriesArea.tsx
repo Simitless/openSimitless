@@ -283,6 +283,9 @@ export default function EntriesArea({
   const [viewConfig, setViewConfig] = useState<Record<string, unknown>>({});
   const [filterTree, setFilterTree] = useState<FilterTree>(EMPTY_TREE);
   const [filterOpen, setFilterOpen] = useState(false);
+  // Inline perspective rename (legacy perspectiveEdit) — id being renamed + draft.
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
   const [activePerspectiveId, setActivePerspectiveId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -328,6 +331,14 @@ export default function EntriesArea({
     },
   });
 
+  // Toggle workspace sharing (legacy `public` — visible to all members).
+  const setShared = useMutation({
+    mutationFn: ({ perspectiveId, shared }: { perspectiveId: string; shared: boolean }) =>
+      api.setPerspectiveShared(workspaceId, appId, perspectiveId, shared),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["perspectives", workspaceId, appId] }),
+  });
+
   const savePerspective = useMutation({
     mutationFn: (name: string) =>
       api.createPerspective(workspaceId, appId, {
@@ -362,15 +373,18 @@ export default function EntriesArea({
       }),
     onSuccess: (_result, { perspectiveId }) => {
       setActivePerspectiveId(perspectiveId);
+      setRenamingId(null);
       void queryClient.invalidateQueries({ queryKey: ["perspectives", workspaceId, appId] });
     },
   });
-  const renamePerspective = (perspectiveId: string, currentName: string) => {
-    const name = window.prompt(
-      "Rename this perspective (saves the current filters, sort & display):",
-      currentName,
-    );
-    if (name !== null && name.trim()) updatePerspectiveMut.mutate({ perspectiveId, name: name.trim() });
+  const startRename = (perspectiveId: string, currentName: string) => {
+    setRenamingId(perspectiveId);
+    setRenameDraft(currentName);
+  };
+  const commitRename = (perspectiveId: string) => {
+    const name = renameDraft.trim();
+    if (name) updatePerspectiveMut.mutate({ perspectiveId, name });
+    else setRenamingId(null);
   };
 
   const createEntry = useMutation({
@@ -458,6 +472,118 @@ export default function EntriesArea({
     enabled: viewKind !== "table",
   });
   const exporters = useQuery({ queryKey: ["exporters"], queryFn: api.exporters });
+
+  // Split perspectives into the owner's own vs. those shared by others (legacy
+  // private / public sections of the telescope dropdown).
+  const allPerspectives = perspectives.data ?? [];
+  const myPerspectives = allPerspectives.filter((perspective) => perspective.isMine);
+  const sharedPerspectives = allPerspectives.filter(
+    (perspective) => !perspective.isMine && perspective.isShared,
+  );
+  /** One perspective row with load + owner-gated default/edit/share/link/delete. */
+  const perspectiveRow = (perspective: (typeof allPerspectives)[number]) => (
+    <div
+      key={perspective.id}
+      className={`flex items-center gap-0.5 rounded px-1 ${
+        activePerspectiveId === perspective.id
+          ? "bg-blue-50 dark:bg-blue-950/40"
+          : "hover:bg-gray-100 dark:hover:bg-gray-800"
+      }`}
+    >
+      {renamingId === perspective.id ? (
+        <input
+          autoFocus
+          className="min-w-0 flex-1 rounded border px-1 py-0.5 text-sm"
+          value={renameDraft}
+          onClick={(event) => event.stopPropagation()}
+          onChange={(event) => setRenameDraft(event.target.value)}
+          onKeyDown={(event) => {
+            event.stopPropagation();
+            if (event.key === "Enter") commitRename(perspective.id);
+            if (event.key === "Escape") setRenamingId(null);
+          }}
+          onBlur={() => commitRename(perspective.id)}
+        />
+      ) : (
+        <button
+          type="button"
+          className="min-w-0 flex-1 truncate px-1 py-1 text-left"
+          title="Load this perspective"
+          onClick={() => applyPerspective(perspective.id)}
+        >
+          {perspective.name}
+        </button>
+      )}
+      {/* Action buttons stopPropagation so the menu stays open for more edits;
+          only loading (above) closes it. */}
+      <button
+        type="button"
+        className="px-1 text-gray-400 hover:text-amber-500"
+        title={perspective.isDefault ? "Default perspective" : "Make default for everyone"}
+        onClick={(event) => {
+          event.stopPropagation();
+          setDefault.mutate(perspective.id);
+        }}
+      >
+        {perspective.isDefault ? "★" : "☆"}
+      </button>
+      {perspective.isMine && (
+        <>
+          <button
+            type="button"
+            className="px-1 text-gray-400 hover:text-emerald-600"
+            title="Rename & save the current filters/sort/display into this perspective"
+            onClick={(event) => {
+              event.stopPropagation();
+              if (renamingId === perspective.id) commitRename(perspective.id);
+              else startRename(perspective.id, perspective.name);
+            }}
+          >
+            {renamingId === perspective.id ? "✓" : "✏️"}
+          </button>
+          <button
+            type="button"
+            className={`px-1 ${perspective.isShared ? "text-emerald-600" : "text-gray-400 hover:text-emerald-600"}`}
+            title={
+              perspective.isShared
+                ? "Shared with the workspace — click to make private"
+                : "Share with everyone in the workspace"
+            }
+            onClick={(event) => {
+              event.stopPropagation();
+              setShared.mutate({ perspectiveId: perspective.id, shared: !perspective.isShared });
+            }}
+          >
+            {perspective.isShared ? "👥" : "🔒"}
+          </button>
+          <button
+            type="button"
+            className="px-1 text-gray-400 hover:text-blue-500"
+            title="Public read-only link (anyone with the link)"
+            onClick={(event) => {
+              event.stopPropagation();
+              share.mutate(perspective.id);
+            }}
+          >
+            🔗
+          </button>
+          <button
+            type="button"
+            className="px-1 text-gray-400 hover:text-red-500"
+            title="Delete perspective"
+            onClick={(event) => {
+              event.stopPropagation();
+              if (window.confirm(`Delete the perspective “${perspective.name}”?`))
+                deletePerspective.mutate(perspective.id);
+            }}
+          >
+            🗑
+          </button>
+        </>
+      )}
+    </div>
+  );
+
   const viewContext = {
     subTables: subTables.map((subTable) => ({ id: subTable.id, name: subTable.name })),
     listChildren: (typeId: string, parentEntryId: string) =>
@@ -477,7 +603,7 @@ export default function EntriesArea({
         {/* Display type — icon picker (legacy per-view glyphs). */}
         <Dropdown
           label={
-            <span className="flex items-center gap-1.5" title="Display as">
+            <span className="inline-flex items-center gap-1.5" title="Display as">
               <span className="text-base leading-none">{viewIcon(viewKind)}</span>
               <span>{viewKind === "table" ? "Table" : (activeView?.name ?? viewKind)}</span>
             </span>
@@ -515,80 +641,36 @@ export default function EntriesArea({
         {/* Perspectives — saved filter/sort/view combos (legacy telescope). */}
         <Dropdown
           label={
-            <span className="flex items-center gap-1.5" title="Perspectives — saved views of this data">
+            <span className="inline-flex items-center gap-1.5" title="Perspectives — saved views of this data">
               🔭
               <span>
                 {activePerspectiveId
-                  ? (perspectives.data?.find((candidate) => candidate.id === activePerspectiveId)
+                  ? (allPerspectives.find((candidate) => candidate.id === activePerspectiveId)
                       ?.name ?? "Perspective")
                   : "Perspective"}
               </span>
             </span>
           }
         >
-          <div className="min-w-56">
+          <div className="min-w-64">
             <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
-              Saved perspectives
+              Your perspectives
             </div>
-            {(perspectives.data ?? []).length === 0 && (
+            {myPerspectives.length === 0 && (
               <div className="px-2 py-1 text-sm text-gray-400">
                 None yet — save the current view below.
               </div>
             )}
-            {(perspectives.data ?? []).map((perspective) => (
-              <div
-                key={perspective.id}
-                className={`flex items-center gap-1 rounded px-1 ${
-                  activePerspectiveId === perspective.id
-                    ? "bg-blue-50 dark:bg-blue-950/40"
-                    : "hover:bg-gray-100 dark:hover:bg-gray-800"
-                }`}
-              >
-                <button
-                  type="button"
-                  className="min-w-0 flex-1 truncate px-1 py-1 text-left"
-                  title="Load this perspective"
-                  onClick={() => applyPerspective(perspective.id)}
-                >
-                  {perspective.name}
-                </button>
-                <button
-                  type="button"
-                  className="px-1 text-gray-400 hover:text-amber-500"
-                  title={perspective.isDefault ? "Default perspective" : "Make default"}
-                  onClick={() => setDefault.mutate(perspective.id)}
-                >
-                  {perspective.isDefault ? "★" : "☆"}
-                </button>
-                <button
-                  type="button"
-                  className="px-1 text-gray-400 hover:text-emerald-500"
-                  title="Rename / overwrite with the current view"
-                  onClick={() => renamePerspective(perspective.id, perspective.name)}
-                >
-                  ✏️
-                </button>
-                <button
-                  type="button"
-                  className="px-1 text-gray-400 hover:text-blue-500"
-                  title="Share (public link)"
-                  onClick={() => share.mutate(perspective.id)}
-                >
-                  🔗
-                </button>
-                <button
-                  type="button"
-                  className="px-1 text-gray-400 hover:text-red-500"
-                  title="Delete perspective"
-                  onClick={() => {
-                    if (window.confirm(`Delete the perspective “${perspective.name}”?`))
-                      deletePerspective.mutate(perspective.id);
-                  }}
-                >
-                  🗑
-                </button>
-              </div>
-            ))}
+            {myPerspectives.map(perspectiveRow)}
+            {sharedPerspectives.length > 0 && (
+              <>
+                <hr className="my-1 border-gray-100 dark:border-gray-800" />
+                <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  Shared with the workspace
+                </div>
+                {sharedPerspectives.map(perspectiveRow)}
+              </>
+            )}
             <hr className="my-1 border-gray-100 dark:border-gray-800" />
             <button
               type="button"
@@ -618,7 +700,7 @@ export default function EntriesArea({
         {/* Filter toggle — opens the recursive AND/OR builder panel below. */}
         <button
           type="button"
-          className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-sm ${
+          className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2 text-sm ${
             filterCount > 0
               ? "border-blue-300 bg-blue-50 text-blue-700 dark:bg-blue-950/40"
               : "text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800"
@@ -649,7 +731,7 @@ export default function EntriesArea({
           )}
           {onEditSchema && (
             <button
-              className="rounded-lg border px-2 py-1 text-base text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800"
+              className="inline-flex h-8 items-center rounded-lg border px-2.5 text-base text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800"
               type="button"
               title="Fields, settings & access rights"
               onClick={onEditSchema}
@@ -658,7 +740,7 @@ export default function EntriesArea({
             </button>
           )}
           <button
-            className={`rounded-lg border px-2 py-1 text-base ${statsOpen ? "bg-gray-800 text-white" : "text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800"}`}
+            className={`inline-flex h-8 items-center rounded-lg border px-2.5 text-base ${statsOpen ? "bg-gray-800 text-white" : "text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800"}`}
             type="button"
             title="Statistics panels"
             onClick={() => setStatsOpen((previous) => !previous)}

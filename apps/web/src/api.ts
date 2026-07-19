@@ -151,6 +151,11 @@ export interface Perspective {
   name: string;
   viewKind: string;
   isDefault?: boolean;
+  /** Shared to every workspace member (legacy `public`). */
+  isShared?: boolean;
+  /** Owned by the current user (or legacy owner-less) → may edit/share/delete. */
+  isMine?: boolean;
+  createdBy?: string | null;
   config: Record<string, unknown> & { filters?: EntryFilter[] };
 }
 
@@ -704,6 +709,17 @@ export const api = {
     request<Perspective>(
       `/api/workspaces/${workspaceId}/applications/${appId}/perspectives/${perspectiveId}`,
       { method: "PATCH", body: JSON.stringify(input) },
+    ),
+  /** Toggle workspace sharing (legacy `public` flag). */
+  setPerspectiveShared: (
+    workspaceId: string,
+    appId: string,
+    perspectiveId: string,
+    shared: boolean,
+  ) =>
+    request<{ id: string; isShared: boolean }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/perspectives/${perspectiveId}/shared`,
+      json({ shared }),
     ),
   sharePerspective: (workspaceId: string, appId: string, perspectiveId: string) =>
     request<{ token: string }>(
