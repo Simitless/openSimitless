@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { FieldCellContext, FieldInputContext } from "@simitless/plugin-sdk/client";
 import { api, ApiError, type Entry, type EntryFilter, type TypeNode } from "../api";
 import { buildCellContext, buildInputContext } from "../fieldContext";
@@ -140,6 +140,96 @@ function EntryEditorRow({
   );
 }
 
+/**
+ * Per-column header menu (legacy `columnLabel` parity): the field name doubles
+ * as a dropdown trigger for sort / group / hide, and shows the active sort
+ * arrow. Reused across the data views via this shared component.
+ */
+function ColumnMenu({
+  field,
+  sortDir,
+  grouped,
+  onSort,
+  onGroup,
+  onHide,
+  onEdit,
+}: {
+  field: TypeNode;
+  sortDir: 1 | -1 | null;
+  grouped: boolean;
+  onSort: (dir: 1 | -1 | null) => void;
+  onGroup: (on: boolean) => void;
+  onHide: () => void;
+  onEdit?: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (event: MouseEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const item = "block w-full rounded px-2 py-1 text-left hover:bg-gray-100 dark:hover:bg-gray-800";
+  return (
+    <div className="relative inline-block" ref={ref}>
+      <button
+        className="flex items-center gap-1 font-medium hover:text-blue-600"
+        type="button"
+        onClick={() => setOpen((previous) => !previous)}
+        title="Column options"
+      >
+        {field.name}
+        {field.config.required === true && <span className="text-red-500">*</span>}
+        <span className="text-xs text-gray-400">
+          {sortDir === 1 ? "↑" : sortDir === -1 ? "↓" : "▾"}
+        </span>
+      </button>
+      {open && (
+        <div
+          className="absolute left-0 z-30 mt-1 min-w-48 rounded-lg border bg-white p-1 text-sm font-normal normal-case shadow-lg dark:bg-gray-900"
+          onClick={() => setOpen(false)}
+        >
+          <button className={item} type="button" onClick={() => onSort(1)}>
+            ↑ Sort ascending
+          </button>
+          <button className={item} type="button" onClick={() => onSort(-1)}>
+            ↓ Sort descending
+          </button>
+          {sortDir !== null && (
+            <button className={item} type="button" onClick={() => onSort(null)}>
+              ✕ Clear sort
+            </button>
+          )}
+          <hr className="my-1 border-gray-100 dark:border-gray-800" />
+          <button className={item} type="button" onClick={() => onGroup(!grouped)}>
+            {grouped ? "▦ Ungroup" : "▦ Group by this field"}
+          </button>
+          <button className={item} type="button" onClick={onHide}>
+            🙈 Hide column
+          </button>
+          {onEdit && (
+            <>
+              <hr className="my-1 border-gray-100 dark:border-gray-800" />
+              <button className={item} type="button" onClick={onEdit}>
+                🛠 Edit field
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function EntriesTable({
   workspaceId,
   appId,
@@ -147,6 +237,7 @@ export default function EntriesTable({
   fields,
   filters = [],
   parentId,
+  onEditSchema,
 }: {
   workspaceId: string;
   appId: string;
@@ -155,6 +246,8 @@ export default function EntriesTable({
   filters?: EntryFilter[];
   /** Scope to children of this entry (sub-table mode). */
   parentId?: string;
+  /** Open the table's schema drawer (for the column menu's "Edit field"). */
+  onEditSchema?: () => void;
 }) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
@@ -163,6 +256,10 @@ export default function EntriesTable({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [groupBy, setGroupBy] = useState("");
+  // Client-side column controls (legacy column menu): sort + hidden columns.
+  const [sort, setSort] = useState<{ fieldId: string; dir: 1 | -1 } | null>(null);
+  const [hidden, setHidden] = useState<string[]>([]);
+  const visibleFields = fields.filter((field) => !hidden.includes(field.id));
 
   const pageSize = (table.config?.pageSize as number | undefined) || undefined;
   const resolved = useQuery({
@@ -215,10 +312,30 @@ export default function EntriesTable({
     const label = resolved.data?.refs?.[String(raw)] ?? resolved.data?.users?.[String(raw)];
     return label ?? String(raw);
   };
-  const orderedEntries = groupBy
-    ? [...(entries.data ?? [])].sort((a, b) => groupKeyOf(a).localeCompare(groupKeyOf(b)))
-    : (entries.data ?? []);
-  const colSpan = fields.length + 2;
+  // A comparable value for sorting a column (relation/user refs → their label).
+  const sortValueOf = (entry: Entry, fieldId: string): string | number => {
+    const raw = entry.data[fieldId];
+    if (raw == null || raw === "") return "";
+    if (Array.isArray(raw)) return raw.map((v) => String(v)).join(", ");
+    if (typeof raw === "number") return raw;
+    const label = resolved.data?.refs?.[String(raw)] ?? resolved.data?.users?.[String(raw)];
+    return label ?? String(raw);
+  };
+  let orderedEntries = [...(entries.data ?? [])];
+  if (sort) {
+    orderedEntries.sort((a, b) => {
+      const av = sortValueOf(a, sort.fieldId);
+      const bv = sortValueOf(b, sort.fieldId);
+      const c =
+        typeof av === "number" && typeof bv === "number"
+          ? av - bv
+          : String(av).localeCompare(String(bv), undefined, { numeric: true });
+      return c * sort.dir;
+    });
+  }
+  // Group after sorting — JS sort is stable, so rows stay sorted within a group.
+  if (groupBy) orderedEntries.sort((a, b) => groupKeyOf(a).localeCompare(groupKeyOf(b)));
+  const colSpan = visibleFields.length + 2;
   // Entry ids that start a new group → the header label to show above them.
   const groupHeaders: Record<string, string> = {};
   if (groupBy) {
@@ -276,6 +393,16 @@ export default function EntriesTable({
               </option>
             ))}
           </select>
+          {hidden.length > 0 && (
+            <button
+              type="button"
+              className="rounded-lg border border-dashed px-2 py-1.5 text-sm text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800"
+              title={`Show ${hidden.length} hidden column${hidden.length > 1 ? "s" : ""}`}
+              onClick={() => setHidden([])}
+            >
+              👁 {hidden.length} hidden
+            </button>
+          )}
         </form>
         <button
           className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white"
@@ -302,10 +429,17 @@ export default function EntriesTable({
                   }
                 />
               </th>
-              {fields.map((field) => (
-                <th key={field.id} className="px-3 py-2 font-medium">
-                  {field.name}
-                  {field.config.required === true && <span className="text-red-500">*</span>}
+              {visibleFields.map((field) => (
+                <th key={field.id} className="px-3 py-2">
+                  <ColumnMenu
+                    field={field}
+                    sortDir={sort?.fieldId === field.id ? sort.dir : null}
+                    grouped={groupBy === field.id}
+                    onSort={(dir) => setSort(dir ? { fieldId: field.id, dir } : null)}
+                    onGroup={(on) => setGroupBy(on ? field.id : "")}
+                    onHide={() => setHidden((previous) => [...previous, field.id])}
+                    onEdit={onEditSchema}
+                  />
                 </th>
               ))}
               <th className="w-40 px-3 py-2" />
@@ -361,7 +495,7 @@ export default function EntriesTable({
                       }
                     />
                   </td>
-                  {fields.map((field) => (
+                  {visibleFields.map((field) => (
                     <td key={field.id} className="px-3 py-2">
                       <FieldCell field={field} value={entry.data[field.id]} context={cellContext} />
                     </td>
@@ -398,7 +532,7 @@ export default function EntriesTable({
             ))}
             {entries.data?.length === 0 && !adding && (
               <tr>
-                <td className="px-3 py-4 text-gray-400" colSpan={fields.length + 2}>
+                <td className="px-3 py-4 text-gray-400" colSpan={colSpan}>
                   {query ? `No results for “${query}”.` : "No entries yet."}
                 </td>
               </tr>

@@ -275,10 +275,14 @@ export default function EntriesArea({
           </select>
         </label>
         <span className="mx-2 h-5 w-px bg-gray-200" />
+        <span className="text-sm font-medium text-gray-500">Saved views:</span>
+        {(perspectives.data ?? []).length === 0 && (
+          <span className="text-sm text-gray-400">none yet — set up the view, then save it →</span>
+        )}
         {(perspectives.data ?? []).map((perspective) => (
           <button
             key={perspective.id}
-            title={perspective.isDefault ? "default view" : undefined}
+            title={perspective.isDefault ? "default view" : "saved view"}
             type="button"
             className={`rounded-full px-3 py-1 text-sm ${
               activePerspectiveId === perspective.id
@@ -287,18 +291,28 @@ export default function EntriesArea({
             }`}
             onClick={() => applyPerspective(perspective.id)}
           >
+            {perspective.isDefault && "★ "}
             {perspective.name}
           </button>
         ))}
         <input
-          className="w-36 rounded-lg border px-2 py-1 text-sm"
-          placeholder="Save view as…"
+          className="w-40 rounded-lg border px-2 py-1 text-sm"
+          placeholder="Save current view as…"
           value={perspectiveName}
           onChange={(event) => setPerspectiveName(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter") savePerspective.mutate();
           }}
         />
+        {perspectiveName.trim() && (
+          <button
+            type="button"
+            className="rounded-lg bg-blue-600 px-3 py-1 text-sm text-white hover:bg-blue-700"
+            onClick={() => savePerspective.mutate()}
+          >
+            Save
+          </button>
+        )}
       </div>
 
       <div className="mb-3 flex flex-wrap items-center gap-4">
@@ -471,6 +485,7 @@ export default function EntriesArea({
           table={table}
           fields={fields}
           filters={filters}
+          onEditSchema={onEditSchema}
         />
       ) : (
         <>
