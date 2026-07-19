@@ -9,8 +9,10 @@ import { bus, loadWorkspaceIds } from "./realtime";
 import applicationRoutes from "./routes/applications";
 import dashboardRoutes from "./routes/dashboards";
 import entryRoutes from "./routes/entries";
+import ioRoutes from "./routes/io";
 import metaRoutes from "./routes/meta";
 import perspectiveRoutes from "./routes/perspectives";
+import workflowRoutes from "./routes/workflows";
 import typeRoutes from "./routes/types";
 import workspaceRoutes from "./routes/workspaces";
 
@@ -72,6 +74,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(entryRoutes, { prefix: "/api" });
   await app.register(perspectiveRoutes, { prefix: "/api" });
   await app.register(dashboardRoutes, { prefix: "/api" });
+  await app.register(ioRoutes, { prefix: "/api" });
+  await app.register(workflowRoutes, { prefix: "/api" });
 
   return app;
 }

@@ -4,6 +4,7 @@ import { api, type EntryFilter, type TypeNode } from "../api";
 import { clientRegistry } from "../plugins";
 import EntriesTable from "./EntriesTable";
 import EntryFormPanel from "./EntryFormPanel";
+import ImportPanel from "./ImportPanel";
 
 function FieldCellRenderer({ field, value }: { field: TypeNode; value: unknown }) {
   const fieldType = clientRegistry.getFieldType(field.kind);
@@ -114,6 +115,7 @@ export default function EntriesArea({
   const [perspectiveName, setPerspectiveName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const views = clientRegistry.listViews();
   const activeView = clientRegistry.getView(viewKind);
@@ -231,6 +233,22 @@ export default function EntriesArea({
 
       <div className="mb-3 flex flex-wrap items-center gap-4">
         <FilterBuilder fields={fields} filters={filters} onChange={setFilters} />
+        <span className="flex gap-2 text-sm">
+          <a
+            className="rounded-lg border px-2 py-1 text-gray-600 hover:bg-gray-50"
+            href={api.exportUrl(workspaceId, appId, table.id)}
+            download
+          >
+            Export CSV
+          </a>
+          <button
+            className="rounded-lg border px-2 py-1 text-gray-600 hover:bg-gray-50"
+            type="button"
+            onClick={() => setImporting((previous) => !previous)}
+          >
+            Import CSV
+          </button>
+        </span>
         {ViewConfigEditor && (
           <ViewConfigEditor config={viewConfig} onChange={setViewConfig} fields={fields} />
         )}
@@ -248,6 +266,21 @@ export default function EntriesArea({
           </button>
         )}
       </div>
+
+      {importing && (
+        <ImportPanel
+          workspaceId={workspaceId}
+          appId={appId}
+          table={table}
+          fields={fields}
+          onDone={() => {
+            setImporting(false);
+            void queryClient.invalidateQueries({
+              queryKey: ["entries", workspaceId, appId, table.id],
+            });
+          }}
+        />
+      )}
 
       {viewKind === "table" ? (
         <EntriesTable

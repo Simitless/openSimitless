@@ -79,6 +79,23 @@ export interface Dashboard {
   widgets: DashboardWidget[];
 }
 
+export interface Workflow {
+  id: string;
+  name: string;
+  enabled: boolean;
+  trigger: { kind: "manual" | "entryCreated" | "entryUpdated"; typeId?: string };
+  actions: {
+    kind: "createEntry" | "updateEntry" | "webhook";
+    config: Record<string, unknown>;
+  }[];
+}
+
+export interface ImportResult {
+  imported: number;
+  failed: number;
+  errors: { row: number; messages: string[] }[];
+}
+
 export class ApiError extends Error {
   status: number;
   fieldErrors: FieldError[];
@@ -227,6 +244,41 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/stats?${search}`,
     );
   },
+
+  exportUrl: (workspaceId: string, appId: string, typeId: string) =>
+    `/api/workspaces/${workspaceId}/applications/${appId}/export?typeId=${typeId}`,
+  importRows: (
+    workspaceId: string,
+    appId: string,
+    input: { typeId: string; columns: (string | null)[]; rows: string[][] },
+  ) =>
+    request<ImportResult>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/import`,
+      json(input),
+    ),
+
+  workflows: (workspaceId: string, appId: string) =>
+    request<Workflow[]>(`/api/workspaces/${workspaceId}/applications/${appId}/workflows`),
+  createWorkflow: (
+    workspaceId: string,
+    appId: string,
+    input: Omit<Workflow, "id" | "enabled"> & { enabled?: boolean },
+  ) =>
+    request<Workflow>(`/api/workspaces/${workspaceId}/applications/${appId}/workflows`, json(input)),
+  updateWorkflow: (workspaceId: string, appId: string, workflowId: string, input: Partial<Workflow>) =>
+    request<Workflow>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/workflows/${workflowId}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    ),
+  deleteWorkflow: (workspaceId: string, appId: string, workflowId: string) =>
+    request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/workflows/${workflowId}`, {
+      method: "DELETE",
+    }),
+  runWorkflow: (workspaceId: string, appId: string, workflowId: string, entryId?: string) =>
+    request<{ ran: boolean }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/workflows/${workflowId}/run`,
+      json(entryId ? { entryId } : {}),
+    ),
 
   deleteEntry: (workspaceId: string, appId: string, entryId: string) =>
     request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}`, {

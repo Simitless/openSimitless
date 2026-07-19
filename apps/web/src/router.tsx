@@ -10,6 +10,7 @@ import AuthForm from "./AuthForm";
 import { signOut, useSession } from "./auth-client";
 import AppPage from "./pages/AppPage";
 import DashboardsPage from "./pages/DashboardsPage";
+import WorkflowsPage from "./pages/WorkflowsPage";
 import WorkspacePage from "./pages/WorkspacePage";
 import WorkspacesPage from "./pages/WorkspacesPage";
 import { useRealtimeInvalidation } from "./useRealtime";
@@ -79,7 +80,19 @@ const dashboardsRoute = createRoute({
   component: DashboardsPage,
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, workspaceRoute, appRoute, dashboardsRoute]);
+const workflowsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/w/$workspaceId/a/$appId/workflows",
+  component: WorkflowsPage,
+});
+
+const routeTree = rootRoute.addChildren([
+  indexRoute,
+  workspaceRoute,
+  appRoute,
+  dashboardsRoute,
+  workflowsRoute,
+]);
 
 export const router = createRouter({ routeTree });
 
