@@ -9,6 +9,37 @@ import EntriesTable from "./EntriesTable";
 import EntryFormPanel from "./EntryFormPanel";
 import ImportPanel from "./ImportPanel";
 
+/**
+ * Representative glyph per display type (legacy each view carried its own
+ * icon in the display picker). Keyed by view `kind`; falls back to a neutral
+ * dot so new plugins still render.
+ */
+const VIEW_ICONS: Record<string, string> = {
+  table: "▦",
+  tableh: "▤",
+  cards: "🗂",
+  cardssm: "▫",
+  cardgallery: "🖼",
+  minicardgallery: "🔲",
+  gallery: "🖼",
+  kanban: "📋",
+  kanbanlist: "🗒",
+  calendar: "📅",
+  agenda: "🗓",
+  bulletlist: "•",
+  indexlist: "🔢",
+  orderlist: "①",
+  checklist: "☑",
+  audiolist: "🎵",
+  videolist: "🎬",
+  tree: "🌳",
+  folder: "📁",
+  map: "🗺",
+  discussion: "💬",
+  gant: "📊",
+};
+const viewIcon = (kind: string): string => VIEW_ICONS[kind] ?? "▦";
+
 function FieldCellRenderer({
   field,
   value,
@@ -185,6 +216,28 @@ export default function EntriesArea({
     },
   });
 
+  // Edit an existing perspective (legacy wrench): rename it and overwrite its
+  // saved view (kind + config + filters) with whatever is on screen now.
+  const updatePerspectiveMut = useMutation({
+    mutationFn: ({ perspectiveId, name }: { perspectiveId: string; name: string }) =>
+      api.updatePerspective(workspaceId, appId, perspectiveId, {
+        name,
+        viewKind,
+        config: { ...viewConfig, filters, filterMatch },
+      }),
+    onSuccess: (_result, { perspectiveId }) => {
+      setActivePerspectiveId(perspectiveId);
+      void queryClient.invalidateQueries({ queryKey: ["perspectives", workspaceId, appId] });
+    },
+  });
+  const renamePerspective = (perspectiveId: string, currentName: string) => {
+    const name = window.prompt(
+      "Rename this perspective (saves the current filters, sort & display):",
+      currentName,
+    );
+    if (name !== null && name.trim()) updatePerspectiveMut.mutate({ perspectiveId, name: name.trim() });
+  };
+
   const createEntry = useMutation({
     mutationFn: (data: Record<string, unknown>) =>
       api.createEntry(workspaceId, appId, { typeId: table.id, data }),
@@ -266,45 +319,70 @@ export default function EntriesArea({
 
   return (
     <div>
+      {/* Unified toolbar (legacy searchedData bar): one icon-led row — display
+          type · perspective · filters · utilities · new-entry. The data is the
+          star; controls stay compact icons with tooltips. */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-1.5 text-sm text-gray-500">
-          👁
-          <select
-            className="rounded-lg border px-2 py-1 text-sm"
-            title="Display as"
-            value={viewKind}
-            onChange={(event) => {
-              setViewKind(event.target.value);
-              setEditingId(null);
-              setAdding(false);
-            }}
-          >
-            <option value="table">Table</option>
-            {views.map((view) => (
-              <option key={view.kind} value={view.kind}>
-                {view.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <span className="mx-2 h-5 w-px bg-gray-200" />
+        {/* Display type — icon picker (legacy per-view glyphs). */}
         <Dropdown
           label={
-            <>
-              🔭{" "}
-              {activePerspectiveId
-                ? (perspectives.data?.find((candidate) => candidate.id === activePerspectiveId)?.name ??
-                  "Views")
-                : "Views"}
-            </>
+            <span className="flex items-center gap-1.5" title="Display as">
+              <span className="text-base leading-none">{viewIcon(viewKind)}</span>
+              <span>{viewKind === "table" ? "Table" : (activeView?.name ?? viewKind)}</span>
+            </span>
+          }
+        >
+          <div className="max-h-80 min-w-48 overflow-y-auto">
+            <button
+              type="button"
+              className={`${dropdownItem} ${viewKind === "table" ? "bg-blue-50 dark:bg-blue-950/40" : ""}`}
+              onClick={() => {
+                setViewKind("table");
+                setEditingId(null);
+                setAdding(false);
+              }}
+            >
+              <span className="w-5 text-center text-base">{viewIcon("table")}</span> Table
+            </button>
+            {views.map((view) => (
+              <button
+                key={view.kind}
+                type="button"
+                className={`${dropdownItem} ${viewKind === view.kind ? "bg-blue-50 dark:bg-blue-950/40" : ""}`}
+                onClick={() => {
+                  setViewKind(view.kind);
+                  setEditingId(null);
+                  setAdding(false);
+                }}
+              >
+                <span className="w-5 text-center text-base">{viewIcon(view.kind)}</span> {view.name}
+              </button>
+            ))}
+          </div>
+        </Dropdown>
+
+        {/* Perspectives — saved filter/sort/view combos (legacy telescope). */}
+        <Dropdown
+          label={
+            <span className="flex items-center gap-1.5" title="Perspectives — saved views of this data">
+              🔭
+              <span>
+                {activePerspectiveId
+                  ? (perspectives.data?.find((candidate) => candidate.id === activePerspectiveId)
+                      ?.name ?? "Perspective")
+                  : "Perspective"}
+              </span>
+            </span>
           }
         >
           <div className="min-w-56">
             <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
-              Saved views
+              Saved perspectives
             </div>
             {(perspectives.data ?? []).length === 0 && (
-              <div className="px-2 py-1 text-sm text-gray-400">None yet — save the current view below.</div>
+              <div className="px-2 py-1 text-sm text-gray-400">
+                None yet — save the current view below.
+              </div>
             )}
             {(perspectives.data ?? []).map((perspective) => (
               <div
@@ -318,7 +396,7 @@ export default function EntriesArea({
                 <button
                   type="button"
                   className="min-w-0 flex-1 truncate px-1 py-1 text-left"
-                  title="Load this view"
+                  title="Load this perspective"
                   onClick={() => applyPerspective(perspective.id)}
                 >
                   {perspective.name}
@@ -326,10 +404,18 @@ export default function EntriesArea({
                 <button
                   type="button"
                   className="px-1 text-gray-400 hover:text-amber-500"
-                  title={perspective.isDefault ? "Default view" : "Make default"}
+                  title={perspective.isDefault ? "Default perspective" : "Make default"}
                   onClick={() => setDefault.mutate(perspective.id)}
                 >
                   {perspective.isDefault ? "★" : "☆"}
+                </button>
+                <button
+                  type="button"
+                  className="px-1 text-gray-400 hover:text-emerald-500"
+                  title="Rename / overwrite with the current view"
+                  onClick={() => renamePerspective(perspective.id, perspective.name)}
+                >
+                  ✏️
                 </button>
                 <button
                   type="button"
@@ -342,9 +428,9 @@ export default function EntriesArea({
                 <button
                   type="button"
                   className="px-1 text-gray-400 hover:text-red-500"
-                  title="Delete view"
+                  title="Delete perspective"
                   onClick={() => {
-                    if (window.confirm(`Delete the view “${perspective.name}”?`))
+                    if (window.confirm(`Delete the perspective “${perspective.name}”?`))
                       deletePerspective.mutate(perspective.id);
                   }}
                 >
@@ -357,11 +443,11 @@ export default function EntriesArea({
               type="button"
               className={dropdownItem}
               onClick={() => {
-                const name = window.prompt("Name this view:", `${table.name} ${viewKind}`);
-                if (name !== null) savePerspective.mutate(name);
+                const name = window.prompt("Name this perspective:", `${table.name} ${viewKind}`);
+                if (name !== null && name.trim()) savePerspective.mutate(name.trim());
               }}
             >
-              💾 Save current view…
+              💾 Save current as perspective…
             </button>
             <button
               type="button"
@@ -375,42 +461,51 @@ export default function EntriesArea({
             </button>
           </div>
         </Dropdown>
-      </div>
 
-      <div className="mb-3 flex flex-wrap items-center gap-4">
+        <span className="mx-1 h-5 w-px bg-gray-200 dark:bg-gray-700" />
+
+        {/* Filters inline + AND/OR combiner. */}
         <FilterBuilder fields={fields} filters={filters} onChange={setFilters} />
         {filters.length >= 2 && (
-          <label className="flex items-center gap-1 text-sm text-gray-500" title="Combine the filters">
-            Match
+          <label
+            className="flex items-center gap-1 text-sm text-gray-500"
+            title="Combine the filters"
+          >
             <select
               className="rounded-lg border px-2 py-1 text-sm"
               value={filterMatch}
               onChange={(event) => setFilterMatch(event.target.value === "any" ? "any" : "all")}
             >
-              <option value="all">all (AND)</option>
-              <option value="any">any (OR)</option>
+              <option value="all">match all (AND)</option>
+              <option value="any">match any (OR)</option>
             </select>
           </label>
         )}
-        <span className="flex gap-2 text-sm">
+
+        {/* Utilities — icon-only with tooltips (lean, per "more icons"). */}
+        <span className="ml-auto flex items-center gap-1.5">
+          {ViewConfigEditor && (
+            <ViewConfigEditor config={viewConfig} onChange={setViewConfig} fields={fields} />
+          )}
           {onEditSchema && (
             <button
-              className="rounded-lg border px-2 py-1 text-gray-600 hover:bg-gray-50"
+              className="rounded-lg border px-2 py-1 text-base text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800"
               type="button"
-              title="Edit this table's fields, settings & access rights"
+              title="Fields, settings & access rights"
               onClick={onEditSchema}
             >
-              🛠 Fields &amp; settings
+              🛠
             </button>
           )}
           <button
-            className={`rounded-lg border px-2 py-1 ${statsOpen ? "bg-gray-800 text-white" : "text-gray-600 hover:bg-gray-50"}`}
+            className={`rounded-lg border px-2 py-1 text-base ${statsOpen ? "bg-gray-800 text-white" : "text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800"}`}
             type="button"
+            title="Statistics panels"
             onClick={() => setStatsOpen((previous) => !previous)}
           >
-            Σ Stats
+            Σ
           </button>
-          <Dropdown label="⇅ Data">
+          <Dropdown label={<span title="Import / export data">⇅</span>} align="right">
             {(exporters.data ?? [{ kind: "csv", label: "CSV", app: false }]).map((exporter) => (
               <a
                 key={exporter.kind}
@@ -445,9 +540,6 @@ export default function EntriesArea({
             )}
           </Dropdown>
         </span>
-        {ViewConfigEditor && (
-          <ViewConfigEditor config={viewConfig} onChange={setViewConfig} fields={fields} />
-        )}
         {viewKind !== "table" && (
           <button
             className="ml-auto rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white"
