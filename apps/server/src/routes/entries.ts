@@ -204,11 +204,16 @@ export default async function entryRoutes(app: FastifyInstance) {
       fields,
       rows as { data: Record<string, unknown> }[],
     );
-    const [refs, users] = await Promise.all([
+    // Full record count for the paginator (respects the same filters/search).
+    const [refs, users, countRow] = await Promise.all([
       labelEntries(db, workspaceId, entryIds),
       labelUsers(userIds),
+      db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(entries)
+        .where(and(...conditions)),
     ]);
-    return { entries: rows, refs, users };
+    return { entries: rows, refs, users, total: countRow[0]?.count ?? rows.length };
   });
 
   /** Lightweight lookup for relation pickers: [{id, label}]. */

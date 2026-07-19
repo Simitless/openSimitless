@@ -79,6 +79,8 @@ export interface ResolvedEntries {
   entries: Entry[];
   refs: Record<string, string>;
   users: Record<string, string>;
+  /** Full count of matching records (respects filters/search) for the paginator. */
+  total?: number;
 }
 
 export interface BacklinkGroup {

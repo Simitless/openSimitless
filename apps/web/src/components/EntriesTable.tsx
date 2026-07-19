@@ -258,6 +258,127 @@ function ColumnMenu({
   );
 }
 
+/**
+ * Record-count + page navigator (legacy `dataNavigation` / `dataPaginate`
+ * parity): shows the full match count, chevron prev/next, and a FREE
+ * page-number text field so the user can jump to any page. Rendered at both
+ * the top and bottom of the table.
+ */
+function Pagination({
+  total,
+  page,
+  pageSize,
+  filtered,
+  loading,
+  onPage,
+}: {
+  total: number;
+  page: number;
+  pageSize: number;
+  /** Label as "results" (filtered/searched) vs "records" (full set). */
+  filtered: boolean;
+  loading?: boolean;
+  onPage: (page: number) => void;
+}) {
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const [draft, setDraft] = useState(String(page + 1));
+  // Keep the input in sync when the page changes elsewhere (prev/next, reset).
+  useEffect(() => setDraft(String(page + 1)), [page]);
+
+  const clamp = (value: number) => Math.min(Math.max(value, 0), totalPages - 1);
+  const commit = () => {
+    const parsed = Number.parseInt(draft, 10);
+    if (Number.isNaN(parsed)) setDraft(String(page + 1));
+    else onPage(clamp(parsed - 1));
+  };
+
+  const firstRow = total === 0 ? 0 : page * pageSize + 1;
+  const lastRow = Math.min((page + 1) * pageSize, total);
+  const btn =
+    "rounded-lg border px-2 py-1 leading-none disabled:opacity-40 hover:bg-gray-50 dark:hover:bg-gray-800";
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-gray-500">
+      <span>
+        {loading ? (
+          "Loading…"
+        ) : (
+          <>
+            <span className="font-medium text-gray-700 dark:text-gray-300">
+              {total.toLocaleString()}
+            </span>{" "}
+            {filtered ? (total === 1 ? "result" : "results") : total === 1 ? "record" : "records"}
+            {total > 0 && (
+              <span className="text-gray-400">
+                {" · "}
+                {firstRow.toLocaleString()}–{lastRow.toLocaleString()}
+              </span>
+            )}
+          </>
+        )}
+      </span>
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          className={btn}
+          title="First page"
+          disabled={page === 0}
+          onClick={() => onPage(0)}
+        >
+          «
+        </button>
+        <button
+          type="button"
+          className={btn}
+          title="Previous page"
+          disabled={page === 0}
+          onClick={() => onPage(clamp(page - 1))}
+        >
+          ‹
+        </button>
+        <span className="flex items-center gap-1">
+          Page
+          <input
+            type="text"
+            inputMode="numeric"
+            className="w-12 rounded-lg border px-2 py-1 text-center"
+            value={draft}
+            aria-label="Page number"
+            onChange={(event) => setDraft(event.target.value.replace(/[^0-9]/g, ""))}
+            onFocus={(event) => event.target.select()}
+            onBlur={commit}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                commit();
+              }
+            }}
+          />
+          of {totalPages.toLocaleString()}
+        </span>
+        <button
+          type="button"
+          className={btn}
+          title="Next page"
+          disabled={page >= totalPages - 1}
+          onClick={() => onPage(clamp(page + 1))}
+        >
+          ›
+        </button>
+        <button
+          type="button"
+          className={btn}
+          title="Last page"
+          disabled={page >= totalPages - 1}
+          onClick={() => onPage(totalPages - 1)}
+        >
+          »
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function EntriesTable({
   workspaceId,
   appId,
@@ -310,7 +431,6 @@ export default function EntriesTable({
   }, [query, JSON.stringify(filters), filterMatch, JSON.stringify(sort), pageSize]);
   const offset = page * pageSize;
   const resolved = useQuery({
-    // Fetch one extra row to know whether a next page exists (avoids a COUNT).
     queryKey: [
       "entries", workspaceId, appId, table.id, query, JSON.stringify(filters),
       filterMatch, JSON.stringify(sort), pageSize, offset, parentId,
@@ -318,12 +438,12 @@ export default function EntriesTable({
     queryFn: () =>
       api.entriesResolved(
         workspaceId, appId, table.id, query || undefined, filters, parentId,
-        pageSize + 1, filterMatch, sort, offset,
+        pageSize, filterMatch, sort, offset,
       ),
   });
-  const allRows = resolved.data?.entries ?? [];
-  const hasMore = allRows.length > pageSize;
-  const pageRows = allRows.slice(0, pageSize);
+  const pageRows = resolved.data?.entries ?? [];
+  const total = resolved.data?.total ?? pageRows.length;
+  const filtered = filters.length > 0 || query.length > 0;
   const entries = { data: pageRows };
   const cellContext = buildCellContext(resolved.data?.refs, resolved.data?.users);
 
@@ -529,6 +649,17 @@ export default function EntriesTable({
         </div>
       )}
 
+      <div className="mb-2">
+        <Pagination
+          total={total}
+          page={page}
+          pageSize={pageSize}
+          filtered={filtered}
+          loading={resolved.isLoading}
+          onPage={setPage}
+        />
+      </div>
+
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left">
@@ -654,28 +785,16 @@ export default function EntriesTable({
         </table>
       </div>
 
-      {(page > 0 || hasMore) && (
-        <div className="mt-3 flex items-center justify-end gap-3 text-sm text-gray-500">
-          <button
-            type="button"
-            className="rounded-lg border px-3 py-1 disabled:opacity-40"
-            disabled={page === 0}
-            onClick={() => setPage((previous) => Math.max(previous - 1, 0))}
-          >
-            ← Prev
-          </button>
-          <span>
-            Page {page + 1}
-            {pageRows.length > 0 && ` · rows ${offset + 1}–${offset + pageRows.length}`}
-          </span>
-          <button
-            type="button"
-            className="rounded-lg border px-3 py-1 disabled:opacity-40"
-            disabled={!hasMore}
-            onClick={() => setPage((previous) => previous + 1)}
-          >
-            Next →
-          </button>
+      {total > pageSize && (
+        <div className="mt-3">
+          <Pagination
+            total={total}
+            page={page}
+            pageSize={pageSize}
+            filtered={filtered}
+            loading={resolved.isLoading}
+            onPage={setPage}
+          />
         </div>
       )}
     </div>
