@@ -1,7 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FieldCellContext } from "@simitless/plugin-sdk/client";
-import { api, type EntryFilter, type TypeNode } from "../api";
+import {
+  api,
+  isFilterGroup,
+  type EntryFilter,
+  type FilterGroup,
+  type FilterNode,
+  type FilterTree,
+  type TypeNode,
+} from "../api";
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { clientRegistry } from "../plugins";
 import Dropdown, { dropdownItem } from "./Dropdown";
@@ -55,87 +63,202 @@ function FieldCellRenderer({
   return <Cell value={value} config={field.config} context={context} />;
 }
 
-function FilterBuilder({
+/** The empty root of a filter tree (AND of nothing = match everything). */
+export const EMPTY_TREE: FilterTree = { match: "all", conditions: [] };
+
+/** One leaf condition row: field · operator · value · remove. */
+function ConditionRow({
   fields,
-  filters,
+  condition,
+  operatorsFor,
   onChange,
+  onRemove,
 }: {
   fields: TypeNode[];
-  filters: EntryFilter[];
-  onChange: (filters: EntryFilter[]) => void;
+  condition: EntryFilter;
+  operatorsFor: (fieldId: string) => string[];
+  onChange: (patch: Partial<EntryFilter>) => void;
+  onRemove: () => void;
 }) {
-  const fieldTypes = useQuery({ queryKey: ["field-types"], queryFn: api.fieldTypes });
-  const operatorsFor = (fieldId: string): string[] => {
-    const field = fields.find((candidate) => candidate.id === fieldId);
-    return fieldTypes.data?.find((meta) => meta.kind === field?.kind)?.operators ?? [];
-  };
-  const update = (index: number, patch: Partial<EntryFilter>) =>
-    onChange(filters.map((filter, i) => (i === index ? { ...filter, ...patch } : filter)));
-
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
-      {filters.map((filter, index) => (
-        <span key={index} className="flex items-center gap-1 rounded-lg border px-2 py-1">
-          <select
-            className="rounded border px-1 py-0.5"
-            value={filter.fieldId}
-            onChange={(event) => {
-              const fieldId = event.target.value;
-              update(index, { fieldId, op: operatorsFor(fieldId)[0] ?? "eq" });
-            }}
-          >
-            {fields.map((field) => (
-              <option key={field.id} value={field.id}>
-                {field.name}
-              </option>
-            ))}
-          </select>
-          <select
-            className="rounded border px-1 py-0.5"
-            value={filter.op}
-            onChange={(event) => update(index, { op: event.target.value })}
-          >
-            {operatorsFor(filter.fieldId).map((op) => (
-              <option key={op} value={op}>
-                {op}
-              </option>
-            ))}
-          </select>
-          {!["empty", "notEmpty"].includes(filter.op) && (
-            <input
-              className="w-28 rounded border px-1 py-0.5"
-              placeholder="value"
-              value={filter.value === undefined ? "" : String(filter.value)}
-              onChange={(event) => {
-                const raw = event.target.value;
-                const asNumber = Number(raw);
-                update(index, {
-                  value: raw !== "" && Number.isFinite(asNumber) && raw.trim() !== "" ? asNumber : raw,
-                });
-              }}
-            />
-          )}
-          <button
-            className="text-gray-400 hover:text-red-500"
-            type="button"
-            onClick={() => onChange(filters.filter((_, i) => i !== index))}
-          >
-            ×
-          </button>
-        </span>
-      ))}
-      <button
-        className="rounded-lg border px-2 py-1 text-gray-500 hover:bg-gray-50"
-        type="button"
-        onClick={() => {
-          const first = fields[0];
-          if (first) onChange([...filters, { fieldId: first.id, op: "eq", value: "" }]);
+    <span className="flex items-center gap-1 rounded-lg border bg-white px-2 py-1 dark:bg-gray-900">
+      <select
+        className="rounded border px-1 py-0.5"
+        value={condition.fieldId}
+        onChange={(event) => {
+          const fieldId = event.target.value;
+          onChange({ fieldId, op: operatorsFor(fieldId)[0] ?? "eq" });
         }}
       >
-        + filter
+        {fields.map((field) => (
+          <option key={field.id} value={field.id}>
+            {field.name}
+          </option>
+        ))}
+      </select>
+      <select
+        className="rounded border px-1 py-0.5"
+        value={condition.op}
+        onChange={(event) => onChange({ op: event.target.value })}
+      >
+        {operatorsFor(condition.fieldId).map((op) => (
+          <option key={op} value={op}>
+            {op}
+          </option>
+        ))}
+      </select>
+      {!["empty", "notEmpty"].includes(condition.op) && (
+        <input
+          className="w-28 rounded border px-1 py-0.5"
+          placeholder="value"
+          value={condition.value === undefined ? "" : String(condition.value)}
+          onChange={(event) => {
+            const raw = event.target.value;
+            const asNumber = Number(raw);
+            onChange({
+              value: raw !== "" && Number.isFinite(asNumber) && raw.trim() !== "" ? asNumber : raw,
+            });
+          }}
+        />
+      )}
+      <button
+        className="text-gray-400 hover:text-red-500"
+        type="button"
+        title="Remove condition"
+        onClick={onRemove}
+      >
+        ×
       </button>
+    </span>
+  );
+}
+
+/**
+ * Recursive AND/OR filter builder (legacy nested dataFilter): a group has a
+ * match combiner (all/any) and a list of children, each a condition or a
+ * nested group. This lets users express `(A AND B) OR (C AND (D OR E))`.
+ */
+function FilterGroupBuilder({
+  fields,
+  group,
+  operatorsFor,
+  onChange,
+  onRemove,
+  depth = 0,
+}: {
+  fields: TypeNode[];
+  group: FilterGroup;
+  operatorsFor: (fieldId: string) => string[];
+  onChange: (group: FilterGroup) => void;
+  onRemove?: () => void;
+  depth?: number;
+}) {
+  const setChild = (index: number, node: FilterNode) =>
+    onChange({ ...group, conditions: group.conditions.map((c, i) => (i === index ? node : c)) });
+  const removeChild = (index: number) =>
+    onChange({ ...group, conditions: group.conditions.filter((_, i) => i !== index) });
+  const addCondition = () => {
+    const first = fields[0];
+    if (first)
+      onChange({
+        ...group,
+        conditions: [
+          ...group.conditions,
+          { fieldId: first.id, op: operatorsFor(first.id)[0] ?? "eq", value: "" },
+        ],
+      });
+  };
+  const addGroup = () =>
+    onChange({ ...group, conditions: [...group.conditions, { match: "all", conditions: [] }] });
+
+  const joinWord = group.match === "any" ? "or" : "and";
+  return (
+    <div
+      className={`flex flex-col gap-1.5 rounded-lg text-sm ${
+        depth > 0 ? "border border-l-4 border-l-blue-300 bg-gray-50/60 p-2 dark:bg-gray-800/40" : ""
+      }`}
+    >
+      <div className="flex items-center gap-2 text-gray-500">
+        <span>Match</span>
+        <select
+          className="rounded-lg border px-1.5 py-0.5"
+          value={group.match}
+          onChange={(event) =>
+            onChange({ ...group, match: event.target.value === "any" ? "any" : "all" })
+          }
+        >
+          <option value="all">all (AND)</option>
+          <option value="any">any (OR)</option>
+        </select>
+        <span>of:</span>
+        {onRemove && (
+          <button
+            type="button"
+            className="ml-auto text-gray-400 hover:text-red-500"
+            title="Remove this group"
+            onClick={onRemove}
+          >
+            🗑
+          </button>
+        )}
+      </div>
+      {group.conditions.map((node, index) => (
+        <div key={index} className="flex items-start gap-2">
+          <span className="w-8 shrink-0 pt-1.5 text-right text-xs uppercase text-gray-400">
+            {index === 0 ? "" : joinWord}
+          </span>
+          {isFilterGroup(node) ? (
+            <div className="min-w-0 flex-1">
+              <FilterGroupBuilder
+                fields={fields}
+                group={node}
+                operatorsFor={operatorsFor}
+                onChange={(next) => setChild(index, next)}
+                onRemove={() => removeChild(index)}
+                depth={depth + 1}
+              />
+            </div>
+          ) : (
+            <ConditionRow
+              fields={fields}
+              condition={node}
+              operatorsFor={operatorsFor}
+              onChange={(patch) => setChild(index, { ...node, ...patch })}
+              onRemove={() => removeChild(index)}
+            />
+          )}
+        </div>
+      ))}
+      <div className="flex gap-2 pl-10">
+        <button
+          className="rounded-lg border px-2 py-0.5 text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800"
+          type="button"
+          onClick={addCondition}
+        >
+          + condition
+        </button>
+        <button
+          className="rounded-lg border border-dashed px-2 py-0.5 text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800"
+          type="button"
+          onClick={addGroup}
+        >
+          + group
+        </button>
+      </div>
     </div>
   );
+}
+
+/** Count the leaf conditions in a tree (for the "N filters" summary chip). */
+function countConditions(node: FilterNode): number {
+  return isFilterGroup(node)
+    ? node.conditions.reduce((sum, child) => sum + countConditions(child), 0)
+    : 1;
+}
+/** Flatten a single-level all/any group back to the legacy flat filters shape. */
+function flattenTree(tree: FilterTree): { filters: EntryFilter[]; filterMatch: "all" | "any" } | null {
+  if (tree.conditions.some((node) => isFilterGroup(node))) return null;
+  return { filters: tree.conditions as EntryFilter[], filterMatch: tree.match };
 }
 
 export default function EntriesArea({
@@ -158,17 +281,26 @@ export default function EntriesArea({
   const queryClient = useQueryClient();
   const [viewKind, setViewKind] = useState("table");
   const [viewConfig, setViewConfig] = useState<Record<string, unknown>>({});
-  const [filters, setFilters] = useState<EntryFilter[]>([]);
-  const [filterMatch, setFilterMatch] = useState<"all" | "any">("all");
+  const [filterTree, setFilterTree] = useState<FilterTree>(EMPTY_TREE);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [activePerspectiveId, setActivePerspectiveId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const filterCount = filterTree.conditions.reduce((sum, node) => sum + countConditions(node), 0);
 
   const views = clientRegistry.listViews();
   const activeView = clientRegistry.getView(viewKind);
+
+  // Operators per field (legacy operator whitelist) — shared by every row of
+  // the recursive filter builder.
+  const fieldTypes = useQuery({ queryKey: ["field-types"], queryFn: api.fieldTypes });
+  const operatorsFor = (fieldId: string): string[] => {
+    const field = fields.find((candidate) => candidate.id === fieldId);
+    return fieldTypes.data?.find((meta) => meta.kind === field?.kind)?.operators ?? [];
+  };
 
   const perspectives = useQuery({
     queryKey: ["perspectives", workspaceId, appId, table.id],
@@ -177,9 +309,12 @@ export default function EntriesArea({
 
   const pageSize = (table.config?.pageSize as number | undefined) || undefined;
   const resolved = useQuery({
-    queryKey: ["entries", workspaceId, appId, table.id, "resolved", JSON.stringify(filters), filterMatch, pageSize],
+    queryKey: ["entries", workspaceId, appId, table.id, "resolved", JSON.stringify(filterTree), pageSize],
     queryFn: () =>
-      api.entriesResolved(workspaceId, appId, table.id, undefined, filters, undefined, pageSize, filterMatch),
+      api.entriesResolved(
+        workspaceId, appId, table.id, undefined, undefined, undefined, pageSize, undefined,
+        undefined, undefined, filterTree,
+      ),
     enabled: viewKind !== "table" || statsOpen,
   });
   const entries = { data: resolved.data?.entries };
@@ -199,7 +334,7 @@ export default function EntriesArea({
         typeId: table.id,
         name: name.trim() || `${table.name} ${viewKind}`,
         viewKind,
-        config: { ...viewConfig, filters, filterMatch },
+        config: { ...viewConfig, filterTree, ...(flattenTree(filterTree) ?? {}) },
       }),
     onSuccess: (created) => {
       setActivePerspectiveId(created.id);
@@ -223,7 +358,7 @@ export default function EntriesArea({
       api.updatePerspective(workspaceId, appId, perspectiveId, {
         name,
         viewKind,
-        config: { ...viewConfig, filters, filterMatch },
+        config: { ...viewConfig, filterTree, ...(flattenTree(filterTree) ?? {}) },
       }),
     onSuccess: (_result, { perspectiveId }) => {
       setActivePerspectiveId(perspectiveId);
@@ -265,10 +400,26 @@ export default function EntriesArea({
     if (!perspective) return;
     setActivePerspectiveId(perspectiveId);
     setViewKind(perspective.viewKind);
-    const { filters: savedFilters, filterMatch: savedMatch, ...rest } = perspective.config;
+    const {
+      filters: savedFilters,
+      filterMatch: savedMatch,
+      filterTree: savedTree,
+      ...rest
+    } = perspective.config as {
+      filters?: EntryFilter[];
+      filterMatch?: "all" | "any";
+      filterTree?: FilterTree;
+    } & Record<string, unknown>;
     setViewConfig(rest);
-    setFilters((savedFilters as EntryFilter[] | undefined) ?? []);
-    setFilterMatch(savedMatch === "any" ? "any" : "all");
+    // Prefer the nested tree; otherwise migrate the legacy flat filters into one.
+    if (savedTree && Array.isArray(savedTree.conditions)) {
+      setFilterTree(savedTree);
+    } else {
+      setFilterTree({
+        match: savedMatch === "any" ? "any" : "all",
+        conditions: savedFilters ?? [],
+      });
+    }
   };
 
   // Open the table's default perspective on first load (legacy defaultPerspective).
@@ -453,7 +604,7 @@ export default function EntriesArea({
               type="button"
               className={dropdownItem}
               onClick={() => {
-                setFilters([]);
+                setFilterTree(EMPTY_TREE);
                 setActivePerspectiveId(null);
               }}
             >
@@ -464,22 +615,31 @@ export default function EntriesArea({
 
         <span className="mx-1 h-5 w-px bg-gray-200 dark:bg-gray-700" />
 
-        {/* Filters inline + AND/OR combiner. */}
-        <FilterBuilder fields={fields} filters={filters} onChange={setFilters} />
-        {filters.length >= 2 && (
-          <label
-            className="flex items-center gap-1 text-sm text-gray-500"
-            title="Combine the filters"
+        {/* Filter toggle — opens the recursive AND/OR builder panel below. */}
+        <button
+          type="button"
+          className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-sm ${
+            filterCount > 0
+              ? "border-blue-300 bg-blue-50 text-blue-700 dark:bg-blue-950/40"
+              : "text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800"
+          }`}
+          title="Filter — nested AND/OR conditions"
+          onClick={() => setFilterOpen((previous) => !previous)}
+        >
+          🔎 Filter{filterCount > 0 ? ` · ${filterCount}` : ""}
+        </button>
+        {filterCount > 0 && (
+          <button
+            type="button"
+            className="text-sm text-gray-400 hover:text-red-500"
+            title="Clear all filters"
+            onClick={() => {
+              setFilterTree(EMPTY_TREE);
+              setActivePerspectiveId(null);
+            }}
           >
-            <select
-              className="rounded-lg border px-2 py-1 text-sm"
-              value={filterMatch}
-              onChange={(event) => setFilterMatch(event.target.value === "any" ? "any" : "all")}
-            >
-              <option value="all">match all (AND)</option>
-              <option value="any">match any (OR)</option>
-            </select>
-          </label>
+            ✕
+          </button>
         )}
 
         {/* Utilities — icon-only with tooltips (lean, per "more icons"). */}
@@ -555,6 +715,21 @@ export default function EntriesArea({
         )}
       </div>
 
+      {/* Recursive AND/OR filter builder (legacy nested dataFilter). */}
+      {filterOpen && (
+        <div className="mb-3 rounded-lg border bg-gray-50/60 p-3 dark:bg-gray-900/40">
+          <FilterGroupBuilder
+            fields={fields}
+            group={filterTree}
+            operatorsFor={operatorsFor}
+            onChange={(next) => {
+              setFilterTree(next);
+              setActivePerspectiveId(null);
+            }}
+          />
+        </div>
+      )}
+
       {shareUrl && (
         <p className="mb-3 rounded-lg border bg-green-50 px-3 py-2 text-sm">
           Public link:{" "}
@@ -629,8 +804,7 @@ export default function EntriesArea({
           appId={appId}
           table={table}
           fields={fields}
-          filters={filters}
-          filterMatch={filterMatch}
+          filterTree={filterTree}
           onEditSchema={onEditSchema}
         />
       ) : (

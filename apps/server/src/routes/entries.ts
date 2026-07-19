@@ -1,7 +1,13 @@
 import type { FastifyInstance } from "fastify";
 import { and, desc, eq, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { createEntrySchema, dataSchema, filterSchema, updateEntrySchema } from "@simitless/core";
+import {
+  createEntrySchema,
+  dataSchema,
+  filterSchema,
+  filterTreeSchema,
+  updateEntrySchema,
+} from "@simitless/core";
 import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
@@ -15,7 +21,7 @@ import {
 import { entryQuotaError } from "../modules/quota";
 import { needsComputeContext, resolveComputeContext } from "../modules/entries/computeContext";
 import { collectRefIds, displayValueOf, RELATION_KINDS } from "../modules/entries/display";
-import { translateFilters } from "../modules/entries/filters";
+import { translateFilters, translateFilterTree } from "../modules/entries/filters";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { scheduleRecompute } from "../modules/entries/recompute";
 import { triggerWorkflows } from "../modules/workflows/engine";
@@ -115,6 +121,8 @@ export default async function entryRoutes(app: FastifyInstance) {
       filters?: string;
       /** How filter conditions combine: "all" (AND, default) or "any" (OR). */
       match?: string;
+      /** Nested filter tree (JSON); supersedes `filters` + `match` when present. */
+      filterTree?: string;
       /** Server-side sort: JSON array of { fieldId, dir: 1 | -1 }. */
       sort?: string;
       /** Server-side pagination offset (rows to skip). */
@@ -146,7 +154,21 @@ export default async function entryRoutes(app: FastifyInstance) {
       // Full-text search over the generated tsvector column.
       conditions.push(sql`search @@ websearch_to_tsquery('simple', ${query.q})`);
     }
-    if (query.filters) {
+    // Nested filter tree (legacy dataFilter groups) takes precedence; otherwise
+    // fall back to the flat filters + match combiner.
+    if (query.filterTree) {
+      let tree;
+      try {
+        tree = filterTreeSchema.parse(JSON.parse(query.filterTree));
+      } catch {
+        return reply
+          .code(400)
+          .send({ error: "filterTree must be a JSON {match, conditions[]} group" });
+      }
+      const { condition, errors } = translateFilterTree(fields, tree, registry);
+      if (errors.length > 0) return reply.code(400).send({ error: errors.join("; ") });
+      if (condition) conditions.push(condition);
+    } else if (query.filters) {
       let parsed;
       try {
         parsed = filterListSchema.parse(JSON.parse(query.filters));

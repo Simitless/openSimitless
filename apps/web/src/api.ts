@@ -134,6 +134,17 @@ export interface EntryFilter {
   value?: unknown;
 }
 
+/** A nested filter node: either a leaf condition or an AND/OR group. */
+export type FilterNode = EntryFilter | FilterGroup;
+export interface FilterGroup {
+  match: "all" | "any";
+  conditions: FilterNode[];
+}
+export type FilterTree = FilterGroup;
+/** True when a node is a group rather than a leaf condition. */
+export const isFilterGroup = (node: FilterNode): node is FilterGroup =>
+  "conditions" in node;
+
 export interface Perspective {
   id: string;
   typeId: string;
@@ -622,11 +633,17 @@ export const api = {
     match?: "all" | "any",
     sort?: { fieldId: string; dir: 1 | -1 }[],
     offset?: number,
+    filterTree?: FilterTree,
   ) => {
     const params = new URLSearchParams({ typeId, resolve: "refs" });
     if (q) params.set("q", q);
-    if (filters && filters.length > 0) params.set("filters", JSON.stringify(filters));
-    if (match === "any") params.set("match", "any");
+    // A non-empty nested tree supersedes the flat filters + match.
+    if (filterTree && filterTree.conditions.length > 0) {
+      params.set("filterTree", JSON.stringify(filterTree));
+    } else {
+      if (filters && filters.length > 0) params.set("filters", JSON.stringify(filters));
+      if (match === "any") params.set("match", "any");
+    }
     if (sort && sort.length > 0) params.set("sort", JSON.stringify(sort));
     if (offset) params.set("offset", String(offset));
     if (parentId) params.set("parentId", parentId);

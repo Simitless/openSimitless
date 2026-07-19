@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { FieldCellContext, FieldInputContext } from "@simitless/plugin-sdk/client";
-import { api, ApiError, type Entry, type EntryFilter, type TypeNode } from "../api";
+import { api, ApiError, type Entry, type EntryFilter, type FilterTree, type TypeNode } from "../api";
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { clientRegistry } from "../plugins";
 import BulkBar from "./BulkBar";
@@ -404,6 +404,7 @@ export default function EntriesTable({
   fields,
   filters = [],
   filterMatch = "all",
+  filterTree,
   parentId,
   onEditSchema,
 }: {
@@ -414,6 +415,8 @@ export default function EntriesTable({
   filters?: EntryFilter[];
   /** How filters combine: "all" (AND) or "any" (OR). */
   filterMatch?: "all" | "any";
+  /** Nested filter tree; when present it supersedes `filters` + `filterMatch`. */
+  filterTree?: FilterTree;
   /** Scope to children of this entry (sub-table mode). */
   parentId?: string;
   /** Open the table's schema drawer (for the column menu's "Edit field"). */
@@ -449,25 +452,27 @@ export default function EntriesTable({
   const pageSize =
     pageSizeOverride ?? ((table.config?.pageSize as number | undefined) || 50);
   const [page, setPage] = useState(0);
+  const treeKey = JSON.stringify(filterTree ?? null);
+  const hasTree = Boolean(filterTree && filterTree.conditions.length > 0);
   // Reset to the first page whenever the query shape changes.
   useEffect(() => {
     setPage(0);
-  }, [query, JSON.stringify(filters), filterMatch, JSON.stringify(sort), pageSize]);
+  }, [query, JSON.stringify(filters), filterMatch, treeKey, JSON.stringify(sort), pageSize]);
   const offset = page * pageSize;
   const resolved = useQuery({
     queryKey: [
       "entries", workspaceId, appId, table.id, query, JSON.stringify(filters),
-      filterMatch, JSON.stringify(sort), pageSize, offset, parentId,
+      filterMatch, treeKey, JSON.stringify(sort), pageSize, offset, parentId,
     ],
     queryFn: () =>
       api.entriesResolved(
         workspaceId, appId, table.id, query || undefined, filters, parentId,
-        pageSize, filterMatch, sort, offset,
+        pageSize, filterMatch, sort, offset, filterTree,
       ),
   });
   const pageRows = resolved.data?.entries ?? [];
   const total = resolved.data?.total ?? pageRows.length;
-  const filtered = filters.length > 0 || query.length > 0;
+  const filtered = filters.length > 0 || hasTree || query.length > 0;
   const entries = { data: pageRows };
   const cellContext = buildCellContext(resolved.data?.refs, resolved.data?.users);
 
