@@ -25,5 +25,5 @@ function checkboxKind(kind: string): FieldTypeClientPlugin {
 
 export default defineClientPlugin({
   name: "@simitless/field-boolean",
-  fieldTypes: [checkboxKind("checkbox"), checkboxKind("toggle")],
+  fieldTypes: [checkboxKind("checkbox"), checkboxKind("toggle"), checkboxKind("checkicon")],
 });

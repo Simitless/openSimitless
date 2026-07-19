@@ -3,6 +3,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { createEntrySchema, dataSchema, updateEntrySchema } from "@simitless/core";
 import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
+import { prepareEntryData } from "../modules/entries/prepare";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
@@ -54,7 +55,8 @@ export default async function entryRoutes(app: FastifyInstance) {
     const { db } = await dataDbForWorkspace(workspaceId);
 
     const fields = await fieldsOfType(db, workspaceId, body.typeId);
-    const errors = validateEntryData(fields, body.data, registry);
+    const data = prepareEntryData(fields, body.data, registry, { isCreate: true });
+    const errors = validateEntryData(fields, data, registry);
     if (errors.length > 0) return reply.code(422).send({ errors });
 
     const [entry] = await db
@@ -63,7 +65,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         workspaceId,
         appId,
         typeId: body.typeId,
-        data: body.data,
+        data,
         createdBy: currentUserId(request),
       })
       .returning();
@@ -98,8 +100,13 @@ export default async function entryRoutes(app: FastifyInstance) {
         .limit(1);
       if (!existing) return reply.code(404).send({ error: "entry not found" });
 
-      const merged = { ...(existing.data as Record<string, unknown>), ...body.data };
       const fields = await fieldsOfType(db, workspaceId, existing.typeId);
+      const merged = prepareEntryData(
+        fields,
+        { ...(existing.data as Record<string, unknown>), ...body.data },
+        registry,
+        { isCreate: false },
+      );
       const errors = validateEntryData(fields, merged, registry);
       if (errors.length > 0) return reply.code(422).send({ errors });
 

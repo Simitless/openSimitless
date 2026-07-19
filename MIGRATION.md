@@ -15,8 +15,9 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 0 | Scaffold: monorepo, plugin SDK, DB planes, Docker | ✅ | #1 |
 | 1 | Auth: Better Auth (email/password + sessions), membership enforcement, login UI, tests + CI | ✅ | #2 |
 | 2 | Field-type client contract + schema designer + entries table UI | ✅ | #4 (recreated #3) |
-| 3 | Field-type batch 1: 15 new kinds + ConfigEditor contract | ✅ | #5 |
-| 3b | Field-type batch 2: geo, relations, users, identifiers, richtext, slider, timezone, votes | ⬜ | |
+| 3 | Field-type batch 1: 15 new kinds + ConfigEditor contract | ✅ | #5 (landed on main via #6) |
+| 3b | Field-type batch 2: 11 more kinds (28 total) + normalize/generateDefault SDK hooks | ✅ | #7 |
+| 3c | Field types needing infra: relations (`objectselect`…), `userselect`/`userstags` (SDK data context), files, `latlngmap` | ⬜ | with M9/later |
 | 4 | Perspectives (views), dashboards, graphs | ⬜ | |
 | 5 | Import/export + workflows | ⬜ | |
 | 6 | ~~Mongo → Postgres ETL for legacy production data~~ | 🚫 fresh start — no legacy data carried over (decision 2026-07-06) | |
@@ -60,25 +61,28 @@ importability, bulk-editability, init settings.
 
 **Scalar inputs**:
 `text` ✅ · `number` ✅ · `email` ✅ · `url` ✅ · `textblock` ✅ ·
-`checkbox` ✅ · `toggle` ✅ · `color` ✅ ·
-`money` ✅ (currency config; `VATRates` later) — remaining ⬜:
-`richtext` (TinyMCE → TipTap) · `webcontent` · `button` · `checkicon` ·
-`slider` · `order` · `identicode` · `identitext` · `postal`
+`checkbox` ✅ · `toggle` ✅ · `checkicon` ✅ · `color` ✅ ·
+`money` ✅ (currency config; `VATRates` later) · `richtext` ✅ (TipTap,
+server-side sanitize-html via `normalize`) · `slider` ✅ · `order` ✅ ·
+`postal` ✅ · `identicode` ✅ · `identitext` ✅ (auto-generated via
+`generateDefault`, prefix config) — remaining ⬜: `webcontent` · `button`
 
 **Date & time**:
-`date` ✅ · `datetime` ✅ · `time` ✅ · `duration` ✅ — remaining ⬜:
-`startend` (event) · `timezone` · recurrence (`tools/recurrenceConfig`)
+`date` ✅ · `datetime` ✅ · `time` ✅ · `duration` ✅ · `timezone` ✅ —
+remaining ⬜: `startend` (event) · recurrence (`tools/recurrenceConfig`)
 
-**Geo** — ⬜: `latlng` · `latlngmap` (Leaflet)
+**Geo**: `latlng` ✅ (numeric inputs) — ⬜ `latlngmap` (Leaflet, M9)
 
 **Selects**: `valueselect` ✅ · `dropdownselect` ✅ (options via ConfigEditor)
-— remaining ⬜: `userselect` · `carouselselect` · `namedselect` ·
-`indexselect` · `buttonselect` · `multinamedselect` · `valuesuggest`
+— remaining ⬜: `userselect` (needs SDK data context) · `carouselselect` ·
+`namedselect` · `indexselect` · `buttonselect` · `multinamedselect` ·
+`valuesuggest`
 
 **Tags**: `tags` ✅ — remaining ⬜: `userstags` · `categoriestags`
 
-**Votes/ratings**: `rating` ✅ (max via ConfigEditor) — remaining ⬜:
-`voting` · `cumulvote`
+**Votes/ratings**: `rating` ✅ (max via ConfigEditor) · `voting` ✅ ·
+`cumulvote` ✅ (aggregate only — per-user vote tracking returns with
+presence/user-state work)
 
 **Files** — ⬜ (needs S3/local storage layer, legacy Slingshot → presigned
 uploads): `file` · `image` · `audio` · `video`

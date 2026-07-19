@@ -35,5 +35,9 @@ function booleanKind(kind: string, name: string): FieldTypePlugin {
 export default definePlugin({
   name: "@simitless/field-boolean",
   version: "0.1.0",
-  fieldTypes: [booleanKind("checkbox", "Checkbox"), booleanKind("toggle", "Toggle")],
+  fieldTypes: [
+    booleanKind("checkbox", "Checkbox"),
+    booleanKind("toggle", "Toggle"),
+    booleanKind("checkicon", "Check icon"),
+  ],
 });
