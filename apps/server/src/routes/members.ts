@@ -6,7 +6,7 @@ import { roleAtLeast } from "../auth/roles";
 import {
   currentRole,
   currentUserId,
-  requireRole,
+  requireCapability,
   requireUser,
   requireWorkspaceMember,
 } from "../auth/session";
@@ -41,6 +41,7 @@ export default async function memberRoutes(app: FastifyInstance) {
         .select({
           userId: workspaceMembers.userId,
           role: workspaceMembers.role,
+          customRoleId: workspaceMembers.customRoleId,
           name: users.name,
           email: users.email,
         })
@@ -66,7 +67,7 @@ export default async function memberRoutes(app: FastifyInstance) {
 
     scoped.post(
       "/workspaces/:workspaceId/invitations",
-      { preHandler: requireRole("admin") },
+      { preHandler: requireCapability("workspace.manageMembers") },
       async (request, reply) => {
       const { workspaceId } = request.params as { workspaceId: string };
       const body = inviteSchema.parse(request.body);
@@ -131,7 +132,7 @@ export default async function memberRoutes(app: FastifyInstance) {
 
     scoped.delete(
       "/workspaces/:workspaceId/invitations/:invitationId",
-      { preHandler: requireRole("admin") },
+      { preHandler: requireCapability("workspace.manageMembers") },
       async (request, reply) => {
         const { workspaceId, invitationId } = request.params as {
           workspaceId: string;
@@ -149,7 +150,7 @@ export default async function memberRoutes(app: FastifyInstance) {
     /** Change a member's role. Owner grants/demotions require the owner role. */
     scoped.patch(
       "/workspaces/:workspaceId/members/:userId",
-      { preHandler: requireRole("admin") },
+      { preHandler: requireCapability("workspace.manageMembers") },
       async (request, reply) => {
         const { workspaceId, userId } = request.params as {
           workspaceId: string;

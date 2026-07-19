@@ -285,10 +285,41 @@ core-hardcoded. Target extension points, phased by value:
 Loading stays build-time (self-hosters add packages to the workspace);
 runtime/marketplace loading of untrusted plugins remains backlog #11.
 
-## M56 — Custom roles + granular rights engine (DESIGN — needs a decision)
+## M56 — Custom roles + granular rights engine — ✅ shipped P1 (Option A)
 
-The last item of the [PARITY-AUDIT](PARITY-AUDIT.md) fill. **Not built yet** — it
-reshapes the core role model, so it wants an explicit decision rather than an
+**Shipped:** the additive capability-grants model (Option A below).
+- Shared capability registry in `@simitless/core` (`CAPABILITIES`, per-role
+  floors `ROLE_CAPABILITIES`, `effectiveCapabilities(role, grants)`); 18
+  capabilities across workspace / app / data scopes, 2 of them commercial
+  (billing, selling — declared but hidden in the open UI and never enforced by
+  an open guard).
+- `custom_roles` table + `workspace_members.custom_role_id`
+  (control migration `0013_custom_roles.sql`). A custom role = a named set of
+  extra capabilities on top of a chosen **base role**; effective set is always
+  a superset of the base role's (additive — never a reduction).
+- `requireWorkspaceMember` resolves `request.capabilities`; new
+  `requireCapability(key)` guard factory. Representative guards migrated from
+  bare-role to capability checks (member management → `workspace.manageMembers`,
+  workspace edit/delete → `workspace.edit`/`workspace.delete`, app edit/delete
+  → `app.edit`/`app.delete`) — behaviour-preserving for members without a
+  custom role.
+- Roles CRUD routes + member assignment; `/meta/capabilities`; a **Custom
+  roles** admin panel in workspace settings (capability grid by scope) + a
+  per-member custom-role dropdown. 6 resolver unit tests.
+- Verified live: a plain member is denied `app.edit`; granting an "App Manager"
+  custom role (base member + `app.edit`) lets them edit the app, while
+  `app.delete` stays denied — granular, additive, exactly as legacy `rightsPanel`.
+
+**Backlog (P2+):** per-type / per-app scoped capability overrides (legacy had
+per-type rights panels); wire the remaining `requireRole` guards that would
+benefit from finer control (schema/dashboard/workflow edit are member-level
+today); a capability audit view. Billing/selling capabilities activate with the
+commercial layer.
+
+_Original design note:_
+
+The last item of the [PARITY-AUDIT](PARITY-AUDIT.md) fill. It
+reshapes the core role model, so it wanted an explicit decision rather than an
 autonomous refactor. After M51–M55 the platform already has a deep,
 multi-layer permission model: 4 workspace roles (viewer<member<admin<owner),
 per-app allow-list (`restrictedTo`), field ACL, **type-level ACL** (M53c),

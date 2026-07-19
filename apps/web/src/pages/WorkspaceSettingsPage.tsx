@@ -5,6 +5,7 @@ import { api } from "../api";
 import { useSession } from "../auth-client";
 import AiProviderSection from "../components/AiProviderSection";
 import MembersPanel from "../components/MembersPanel";
+import RolesPanel from "../components/RolesPanel";
 import { LOCALES, useT } from "../i18n";
 
 /** Pending join requests with approve/reject (M26, legacy requestJoinWorkspace). */
@@ -252,6 +253,8 @@ export default function WorkspaceSettingsPage() {
       {isAdmin && <AiProviderSection workspaceId={workspaceId} />}
 
       {isAdmin && <JoinRequestsPanel workspaceId={workspaceId} />}
+
+      {isAdmin && <RolesPanel workspaceId={workspaceId} />}
 
       <MembersPanel
         workspaceId={workspaceId}

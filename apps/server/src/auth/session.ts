@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { fromNodeHeaders } from "better-auth/node";
-import { controlSchema } from "@simitless/core";
+import { controlSchema, effectiveCapabilities, type CapabilityKey } from "@simitless/core";
 import { controlDb } from "../db/control";
 import { auth } from "./auth";
 import { roleAtLeast, type Role } from "./roles";
@@ -11,6 +11,9 @@ declare module "fastify" {
   interface FastifyRequest {
     userId?: string;
     memberRole?: string;
+    /** M56: effective capability set in the route's workspace (role floor +
+     * any custom-role grants). Populated by requireWorkspaceMember. */
+    capabilities?: Set<string>;
     /** True when authenticated with an API token instead of a session. */
     viaApiToken?: boolean;
     /** M38 token scope: set only when viaApiToken. */
@@ -98,8 +101,16 @@ export async function requireWorkspaceMember(request: FastifyRequest, reply: Fas
   }
 
   const rows = await controlDb
-    .select({ role: controlSchema.workspaceMembers.role })
+    .select({
+      role: controlSchema.workspaceMembers.role,
+      customBaseRole: controlSchema.customRoles.baseRole,
+      customCapabilities: controlSchema.customRoles.capabilities,
+    })
     .from(controlSchema.workspaceMembers)
+    .leftJoin(
+      controlSchema.customRoles,
+      eq(controlSchema.workspaceMembers.customRoleId, controlSchema.customRoles.id),
+    )
     .where(
       and(
         eq(controlSchema.workspaceMembers.workspaceId, workspaceId),
@@ -111,6 +122,18 @@ export async function requireWorkspaceMember(request: FastifyRequest, reply: Fas
     return reply.code(403).send({ error: "not a member of this workspace" });
   }
   request.memberRole = rows[0]?.role;
+  // M56: effective capabilities = built-in role floor + custom-role grants.
+  // A custom role can only ADD to its base role, so we take the higher of the
+  // member's role and the custom role's base role as the floor.
+  const custom = rows[0];
+  const grants = Array.isArray(custom?.customCapabilities)
+    ? (custom.customCapabilities as string[])
+    : [];
+  const floorRole =
+    custom?.customBaseRole && roleAtLeast(custom.customBaseRole, request.memberRole as Role)
+      ? custom.customBaseRole
+      : request.memberRole;
+  request.capabilities = effectiveCapabilities(floorRole, grants);
   // Viewers are read-only across the whole workspace surface — except
   // removing their own membership (leaving the workspace).
   const params = (request.params ?? {}) as { userId?: string };
@@ -138,6 +161,25 @@ export function requireRole(minimum: Role) {
       return reply.code(403).send({ error: `requires the ${minimum} role` });
     }
   };
+}
+
+/**
+ * Route-level preHandler factory (after requireWorkspaceMember): 403 unless the
+ * member's effective capabilities include `capability`. For members without a
+ * custom role this is identical to the built-in role's floor, so it is a safe
+ * drop-in for requireRole where finer, capability-level control is wanted.
+ */
+export function requireCapability(capability: CapabilityKey) {
+  return async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!request.capabilities?.has(capability)) {
+      return reply.code(403).send({ error: `requires the "${capability}" capability` });
+    }
+  };
+}
+
+/** Whether the member has a capability in the route's workspace (post-member). */
+export function hasCapability(request: FastifyRequest, capability: CapabilityKey): boolean {
+  return request.capabilities?.has(capability) ?? false;
 }
 
 /** The member's role in the route's workspace; only after requireWorkspaceMember ran. */

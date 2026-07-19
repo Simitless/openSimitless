@@ -8,6 +8,7 @@ import { roleAtLeast } from "../auth/roles";
 import {
   currentRole,
   currentUserId,
+  requireCapability,
   requireRole,
   requireUser,
   requireWorkspaceMember,
@@ -167,7 +168,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
   /** Rename / re-slug / icon (legacy updateAppName/updateAppIcon). Admin+. */
   app.patch(
     "/workspaces/:workspaceId/applications/:appId",
-    { preHandler: requireRole("admin") },
+    { preHandler: requireCapability("app.edit") },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = updateApplicationSchema.parse(request.body);
@@ -210,7 +211,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
   /** Delete the app and ALL of its data (legacy deleteApplication). Admin+. */
   app.delete(
     "/workspaces/:workspaceId/applications/:appId",
-    { preHandler: requireRole("admin") },
+    { preHandler: requireCapability("app.delete") },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const { db } = await dataDbForWorkspace(workspaceId);

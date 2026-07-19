@@ -90,6 +90,24 @@ export const workspaces = pgTable("workspaces", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * M56 — named custom roles: a workspace-defined set of extra capabilities that
+ * add on top of a chosen built-in base role. Effective capability = the base
+ * role's floor OR any capability listed here (additive; never a reduction).
+ */
+export const customRoles = pgTable("custom_roles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id")
+    .notNull()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  /** The built-in role this custom role extends (viewer|member|admin|owner). */
+  baseRole: text("base_role").notNull().default("member"),
+  /** Extra capability keys granted on top of the base role (string[]). */
+  capabilities: jsonb("capabilities").notNull().default([]),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const workspaceMembers = pgTable(
   "workspace_members",
   {
@@ -100,6 +118,10 @@ export const workspaceMembers = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     role: text("role").notNull().default("member"),
+    // M56: optional named custom role that grants extra capabilities.
+    customRoleId: uuid("custom_role_id").references(() => customRoles.id, {
+      onDelete: "set null",
+    }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [primaryKey({ columns: [table.workspaceId, table.userId] })],

@@ -25,6 +25,12 @@ export default function MembersPanel({
     queryKey: ["workspaces", workspaceId, "members"],
     queryFn: () => api.members(workspaceId),
   });
+  // M56: custom roles available to assign (only when the workspace defines any).
+  const customRoles = useQuery({
+    queryKey: ["workspaces", workspaceId, "roles"],
+    queryFn: () => api.customRoles(workspaceId),
+    enabled: isAdmin,
+  });
   const invitations = useQuery({
     queryKey: ["workspaces", workspaceId, "invitations"],
     queryFn: () => api.invitations(workspaceId),
@@ -59,6 +65,11 @@ export default function MembersPanel({
   });
   const removeMember = useMutation({
     mutationFn: (userId: string) => api.removeMember(workspaceId, userId),
+    onSuccess: () => void invalidate(),
+  });
+  const setCustomRole = useMutation({
+    mutationFn: ({ userId, customRoleId }: { userId: string; customRoleId: string | null }) =>
+      api.setMemberCustomRole(workspaceId, userId, customRoleId),
     onSuccess: () => void invalidate(),
   });
 
@@ -103,6 +114,26 @@ export default function MembersPanel({
                   </select>
                 ) : (
                   <span className="text-gray-400">{member.role}</span>
+                )}
+                {canManage && (customRoles.data ?? []).length > 0 && (
+                  <select
+                    className="rounded-lg border px-2 py-1 text-sm"
+                    title="Custom role (extra capabilities)"
+                    value={member.customRoleId ?? ""}
+                    onChange={(event) =>
+                      setCustomRole.mutate({
+                        userId: member.userId,
+                        customRoleId: event.target.value || null,
+                      })
+                    }
+                  >
+                    <option value="">— no custom role —</option>
+                    {(customRoles.data ?? []).map((role) => (
+                      <option key={role.id} value={role.id}>
+                        {role.name}
+                      </option>
+                    ))}
+                  </select>
                 )}
                 {(canManage || self) && (
                   <button

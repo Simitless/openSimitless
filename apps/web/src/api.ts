@@ -198,8 +198,24 @@ export interface DocTemplate {
 export interface Member {
   userId: string;
   role: string;
+  customRoleId?: string | null;
   name: string;
   email: string;
+}
+
+export interface CustomRole {
+  id: string;
+  workspaceId: string;
+  name: string;
+  baseRole: string;
+  capabilities: string[];
+}
+
+export interface CapabilityDef {
+  key: string;
+  scope: "workspace" | "app" | "data" | "self";
+  label: string;
+  description: string;
 }
 
 export interface Invitation {
@@ -769,6 +785,31 @@ export const api = {
     ),
   removeMember: (workspaceId: string, userId: string) =>
     request<void>(`/api/workspaces/${workspaceId}/members/${userId}`, { method: "DELETE" }),
+
+  // M56 custom roles + capabilities.
+  capabilities: () => request<CapabilityDef[]>(`/api/meta/capabilities`),
+  customRoles: (workspaceId: string) =>
+    request<CustomRole[]>(`/api/workspaces/${workspaceId}/roles`),
+  createCustomRole: (
+    workspaceId: string,
+    input: { name: string; baseRole: string; capabilities: string[] },
+  ) => request<CustomRole>(`/api/workspaces/${workspaceId}/roles`, json(input)),
+  updateCustomRole: (
+    workspaceId: string,
+    roleId: string,
+    input: Partial<{ name: string; baseRole: string; capabilities: string[] }>,
+  ) =>
+    request<CustomRole>(`/api/workspaces/${workspaceId}/roles/${roleId}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
+  deleteCustomRole: (workspaceId: string, roleId: string) =>
+    request<void>(`/api/workspaces/${workspaceId}/roles/${roleId}`, { method: "DELETE" }),
+  setMemberCustomRole: (workspaceId: string, userId: string, customRoleId: string | null) =>
+    request<void>(`/api/workspaces/${workspaceId}/members/${userId}/custom-role`, {
+      method: "PATCH",
+      body: JSON.stringify({ customRoleId }),
+    }),
   revokeInvitation: (workspaceId: string, invitationId: string) =>
     request<void>(`/api/workspaces/${workspaceId}/invitations/${invitationId}`, {
       method: "DELETE",
