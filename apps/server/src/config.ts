@@ -14,10 +14,10 @@ const envSchema = z.object({
   CORS_ORIGIN: z.string().default("http://localhost:5173"),
   CONTROL_DATABASE_URL: z
     .string()
-    .default("postgres://simitless:simitless@localhost:5432/simitless_control"),
+    .default("postgres://simitless:simitless@localhost:5433/simitless_control"),
   DATA_DATABASE_URL: z
     .string()
-    .default("postgres://simitless:simitless@localhost:5432/simitless_data"),
+    .default("postgres://simitless:simitless@localhost:5433/simitless_data"),
   BETTER_AUTH_URL: z.string().default("http://localhost:3001"),
   BETTER_AUTH_SECRET: z.string().default("dev-only-secret-change-me"),
   /** Public URL of the web app, used in email links. */

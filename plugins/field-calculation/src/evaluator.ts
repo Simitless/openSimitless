@@ -270,23 +270,337 @@ export const FUNCTIONS: Record<string, (...args: Value[]) => Value> = {
   last: (value) => arr(value).at(-1) ?? null,
   contains: (value, needle) => arr(value).map(str).includes(str(needle)),
   unique: (value) => [...new Set(arr(value).map(str))],
+
+  // ---- text long tail (underscore.string ports, legacy calc names) ----
+  decapitalize: (value) => {
+    const text = str(value);
+    return text.charAt(0).toLowerCase() + text.slice(1);
+  },
+  swapcase: (value) =>
+    [...str(value)]
+      .map((char) => (char === char.toUpperCase() ? char.toLowerCase() : char.toUpperCase()))
+      .join(""),
+  chars: (value) => [...str(value)],
+  countchar: (value, needle) =>
+    str(needle) === "" ? 0 : str(value).split(str(needle)).length - 1,
+  escapehtml: (value) =>
+    str(value)
+      .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;").replaceAll("'", "&#39;"),
+  unescapehtml: (value) =>
+    str(value)
+      .replaceAll("&amp;", "&").replaceAll("&lt;", "<").replaceAll("&gt;", ">")
+      .replaceAll("&quot;", '"').replaceAll("&#39;", "'"),
+  insertinstring: (value, index, insert) => {
+    const text = str(value);
+    const at = Math.max(0, Math.min(text.length, num(index)));
+    return text.slice(0, at) + str(insert) + text.slice(at);
+  },
+  splicetext: (value, index, howMany, insert) => {
+    const text = str(value);
+    const at = Math.max(0, Math.min(text.length, num(index)));
+    return text.slice(0, at) + str(insert ?? "") + text.slice(at + Math.max(0, num(howMany)));
+  },
+  isblank: (value) => str(value).trim() === "",
+  splitlines: (value) => str(value).split(/\r?\n/),
+  chop: (value, size) => {
+    const chunk = Math.max(1, num(size));
+    const text = str(value);
+    const pieces: string[] = [];
+    for (let i = 0; i < text.length; i += chunk) pieces.push(text.slice(i, i + chunk));
+    return pieces;
+  },
+  clean: (value) => str(value).trim().replaceAll(/\s+/g, " "),
+  pad: (value, length, padding) => {
+    const text = str(value);
+    const target = num(length);
+    const fill = str(padding ?? " ") || " ";
+    if (text.length >= target) return text;
+    const total = target - text.length;
+    const left = Math.floor(total / 2);
+    return fill.repeat(left).slice(0, left) + text + fill.repeat(total - left).slice(0, total - left);
+  },
+  lpad: (value, length, padding) => str(value).padStart(num(length), str(padding ?? " ") || " "),
+  rpad: (value, length, padding) => str(value).padEnd(num(length), str(padding ?? " ") || " "),
+  repeat: (value, times) => str(value).repeat(Math.max(0, num(times))),
+  ltrim: (value, characters) => {
+    const chars = str(characters ?? "");
+    if (!chars) return str(value).replace(/^\s+/, "");
+    let text = str(value);
+    while (text.length > 0 && chars.includes(text[0]!)) text = text.slice(1);
+    return text;
+  },
+  rtrim: (value, characters) => {
+    const chars = str(characters ?? "");
+    if (!chars) return str(value).replace(/\s+$/, "");
+    let text = str(value);
+    while (text.length > 0 && chars.includes(text.at(-1)!)) text = text.slice(0, -1);
+    return text;
+  },
+  surround: (value, wrapper) => str(wrapper) + str(value) + str(wrapper),
+  quote: (value) => `"${str(value)}"`,
+  unquote: (value) => str(value).replace(/^["']|["']$/g, ""),
+  striptags: (value) => str(value).replaceAll(/<[^>]*>/g, ""),
+  words: (value, delimiter) =>
+    str(value).trim() === ""
+      ? []
+      : str(value).trim().split(delimiter === undefined ? /\s+/ : str(delimiter)),
+  initials: (value) =>
+    str(value)
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((word) => word[0]!.toUpperCase())
+      .join(""),
+  titleize: (value) =>
+    str(value).replaceAll(/(?:^|\s)\S/g, (char) => char.toUpperCase()),
+  camelize: (value) =>
+    str(value).replaceAll(/[-_\s]+(.)?/g, (_, char: string | undefined) =>
+      char ? char.toUpperCase() : "",
+    ),
+  underscored: (value) =>
+    str(value)
+      .replaceAll(/([a-z\d])([A-Z]+)/g, "$1_$2")
+      .replaceAll(/[-\s]+/g, "_")
+      .toLowerCase(),
+  dasherize: (value) =>
+    str(value)
+      .replaceAll(/([a-z\d])([A-Z]+)/g, "$1-$2")
+      .replaceAll(/[_\s]+/g, "-")
+      .toLowerCase(),
+  classify: (value) => {
+    const camel = str(value).replaceAll(/[-_\s]+(.)?/g, (_, char: string | undefined) =>
+      char ? char.toUpperCase() : "",
+    );
+    return camel.charAt(0).toUpperCase() + camel.slice(1);
+  },
+  humanize: (value) => {
+    const text = str(value)
+      .replaceAll(/([a-z\d])([A-Z]+)/g, "$1 $2")
+      .replaceAll(/[-_]+/g, " ")
+      .trim()
+      .toLowerCase();
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  },
+  predecessor: (value) => {
+    const text = str(value);
+    return text === "" ? "" : text.slice(0, -1) + String.fromCharCode(text.charCodeAt(text.length - 1) - 1);
+  },
+  successor: (value) => {
+    const text = str(value);
+    return text === "" ? "" : text.slice(0, -1) + String.fromCharCode(text.charCodeAt(text.length - 1) + 1);
+  },
+  levenshtein: (a, b) => {
+    const s = str(a), t = str(b);
+    const previous = Array.from({ length: t.length + 1 }, (_, i) => i);
+    for (let i = 0; i < s.length; i++) {
+      let diagonal = previous[0]!;
+      previous[0] = i + 1;
+      for (let j = 0; j < t.length; j++) {
+        const above = previous[j + 1]!;
+        previous[j + 1] = Math.min(above + 1, previous[j]! + 1, diagonal + (s[i] === t[j] ? 0 : 1));
+        diagonal = above;
+      }
+    }
+    return previous[t.length]!;
+  },
+
+  // ---- numbers long tail ----
+  sign: (value) => Math.sign(num(value)),
+  exp: (value) => Math.exp(num(value)),
+  log: (value) => Math.log(num(value)),
+  log10: (value) => Math.log10(num(value)),
+  log2: (value) => Math.log2(num(value)),
+  trunc: (value) => Math.trunc(num(value)),
+  clamp: (value, low, high) => Math.min(num(high), Math.max(num(low), num(value))),
+  mod: (a, b) => (num(b) === 0 ? null : num(a) % num(b)),
+  iseven: (value) => num(value) % 2 === 0,
+  isodd: (value) => Math.abs(num(value) % 2) === 1,
+  tonumber: (value) => {
+    const parsed = Number(str(value).replace(",", "."));
+    return Number.isFinite(parsed) ? parsed : null;
+  },
+  hypot: (...args) => Math.hypot(...args.map(num)),
+  cbrt: (value) => Math.cbrt(num(value)),
+  square: (value) => num(value) ** 2,
+  cube: (value) => num(value) ** 3,
+  ceilto: (value, step) => (num(step) === 0 ? num(value) : Math.ceil(num(value) / num(step)) * num(step)),
+  floorto: (value, step) => (num(step) === 0 ? num(value) : Math.floor(num(value) / num(step)) * num(step)),
+
+  // ---- logic / type checks ----
+  xor: (a, b) => bool(a) !== bool(b),
+  isnumber: (value) => typeof value === "number" && Number.isFinite(value),
+  istext: (value) => typeof value === "string",
+  isarray: (value) => Array.isArray(value),
+  isbool: (value) => typeof value === "boolean",
+  switch: (...args) => {
+    const [subject, ...rest] = args;
+    const pairs = rest.length % 2 === 0 ? rest : rest.slice(0, -1);
+    for (let i = 0; i < pairs.length; i += 2) {
+      if (str(subject) === str(pairs[i])) return pairs[i + 1] ?? null;
+    }
+    return rest.length % 2 === 1 ? rest.at(-1)! : null;
+  },
+
+  // ---- dates long tail ----
+  hour: (value) => date(value).getHours(),
+  minute: (value) => date(value).getMinutes(),
+  second: (value) => date(value).getSeconds(),
+  quarter: (value) => Math.floor(date(value).getMonth() / 3) + 1,
+  weeknumber: (value) => {
+    const d = date(value);
+    const jan1 = new Date(d.getFullYear(), 0, 1);
+    return Math.ceil(((d.getTime() - jan1.getTime()) / 86_400_000 + jan1.getDay() + 1) / 7);
+  },
+  daysinmonth: (value) => {
+    const d = date(value);
+    return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  },
+  isweekend: (value) => [0, 6].includes(date(value).getDay()),
+  startofmonth: (value) => {
+    const d = date(value);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
+  },
+  endofmonth: (value) => {
+    const d = date(value);
+    const last = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+    return `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, "0")}-${String(last.getDate()).padStart(2, "0")}`;
+  },
+  timestamp: (value) => Math.floor(date(value).getTime() / 1000),
+  fromtimestamp: (value) => new Date(num(value) * 1000).toISOString().slice(0, 16),
+  formatdate: (value, style) => {
+    const d = date(value);
+    if (Number.isNaN(d.getTime())) return "";
+    return new Intl.DateTimeFormat("en", {
+      dateStyle: (["short", "medium", "long", "full"].includes(str(style)) ? str(style) : "medium") as
+        | "short" | "medium" | "long" | "full",
+    }).format(d);
+  },
+  age: (value) => {
+    const born = date(value);
+    const now = new Date();
+    let years = now.getFullYear() - born.getFullYear();
+    if (
+      now.getMonth() < born.getMonth() ||
+      (now.getMonth() === born.getMonth() && now.getDate() < born.getDate())
+    )
+      years--;
+    return years;
+  },
+
+  // ---- arrays long tail ----
+  sortasc: (value) => {
+    const list = arr(value);
+    return list.every((item) => typeof item === "number")
+      ? [...(list as number[])].sort((a, b) => a - b)
+      : list.map(str).sort();
+  },
+  sortdesc: (value) => {
+    const list = arr(value);
+    return list.every((item) => typeof item === "number")
+      ? [...(list as number[])].sort((a, b) => b - a)
+      : list.map(str).sort().reverse();
+  },
+  reversearray: (value) => [...arr(value)].reverse(),
+  slicearray: (value, start, end) =>
+    arr(value).slice(num(start), end === undefined ? undefined : num(end)),
+  nth: (value, index) => arr(value)[num(index)] ?? null,
+  indexin: (value, needle) => arr(value).map(str).indexOf(str(needle)),
+  without: (value, ...exclude) => {
+    const excluded = new Set(exclude.map(str));
+    return arr(value).filter((item) => !excluded.has(str(item)));
+  },
+  union: (...args) => [...new Set(args.flatMap(arr).map(str))],
+  intersection: (a, b) => {
+    const other = new Set(arr(b).map(str));
+    return [...new Set(arr(a).map(str))].filter((item) => other.has(item));
+  },
+  flatten: (value) => arr(value).flatMap((item) => (Array.isArray(item) ? item : [item])),
+  compact: (value) =>
+    arr(value).filter((item) => item !== null && item !== undefined && str(item) !== ""),
+
+  // ---- geodata (values are {lat,lng} objects from field-geo) ----
+  distance: (a, b) => {
+    const pointOf = (value: Value) => {
+      const candidate = value as { lat?: unknown; lng?: unknown } | null;
+      return candidate && typeof candidate.lat === "number" && typeof candidate.lng === "number"
+        ? { lat: candidate.lat, lng: candidate.lng }
+        : null;
+    };
+    const p1 = pointOf(a), p2 = pointOf(b);
+    if (!p1 || !p2) return null;
+    const rad = (deg: number) => (deg * Math.PI) / 180;
+    const dLat = rad(p2.lat - p1.lat), dLng = rad(p2.lng - p1.lng);
+    const h =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(rad(p1.lat)) * Math.cos(rad(p2.lat)) * Math.sin(dLng / 2) ** 2;
+    return Math.round(2 * 6371 * Math.asin(Math.sqrt(h)) * 1000) / 1000; // km
+  },
+  latof: (value) => {
+    const candidate = value as { lat?: unknown } | null;
+    return candidate && typeof candidate.lat === "number" ? candidate.lat : null;
+  },
+  lngof: (value) => {
+    const candidate = value as { lng?: unknown } | null;
+    return candidate && typeof candidate.lng === "number" ? candidate.lng : null;
+  },
+
+  // ---- money ----
+  vat: (amount, rate) => Math.round(num(amount) * num(rate)) / 100,
+  withvat: (amount, rate) => Math.round(num(amount) * (100 + num(rate))) / 100,
+  withoutvat: (amount, rate) =>
+    num(rate) === -100 ? null : Math.round((num(amount) / (100 + num(rate))) * 100 * 100) / 10000,
+  roundmoney: (value) => Math.round(num(value) * 100) / 100,
+  formatmoney: (amount, code) => {
+    try {
+      return new Intl.NumberFormat("en", {
+        style: "currency",
+        currency: str(code || "EUR"),
+      }).format(num(amount));
+    } catch {
+      return `${num(amount).toFixed(2)} ${str(code)}`;
+    }
+  },
+
+  // ---- objects ----
+  getfield: (value, key) => {
+    const candidate = value as Record<string, Value> | null;
+    return candidate && typeof candidate === "object" && !Array.isArray(candidate)
+      ? (candidate[str(key)] ?? null)
+      : null;
+  },
+  haskey: (value, key) =>
+    typeof value === "object" && value !== null && !Array.isArray(value) && str(key) in value,
+  keys: (value) =>
+    typeof value === "object" && value !== null && !Array.isArray(value) ? Object.keys(value) : [],
 };
 
 // ---------------------------------------------------------------------------
 // Evaluation
 // ---------------------------------------------------------------------------
 
-function evaluateNode(node: Node, data: Record<string, Value>): Value {
+/** Cross-entry data resolved by the host before evaluation. */
+export interface EvalContext {
+  parent?: Record<string, Value>;
+  refs?: Record<string, Record<string, Value> | Record<string, Value>[]>;
+}
+
+interface EvalEnv {
+  data: Record<string, Value>;
+  ctx?: EvalContext;
+}
+
+function evaluateNode(node: Node, env: EvalEnv): Value {
+  const { data } = env;
   switch (node.kind) {
     case "literal":
       return node.value;
     case "field":
       return data[node.id] ?? null;
     case "unary":
-      return -num(evaluateNode(node.operand, data));
+      return -num(evaluateNode(node.operand, env));
     case "binary": {
-      const left = evaluateNode(node.left, data);
-      const right = evaluateNode(node.right, data);
+      const left = evaluateNode(node.left, env);
+      const right = evaluateNode(node.right, env);
       switch (node.op) {
         case "+":
           return typeof left === "string" || typeof right === "string"
@@ -306,9 +620,27 @@ function evaluateNode(node: Node, data: Record<string, Value>): Value {
       }
     }
     case "call": {
+      // Cross-entry functions read the resolved context, not the registry.
+      // Field ids are passed as strings: parent("fid"), ref("relFid","fid"),
+      // refs("relFid","fid") — refs returns an array for aggregation.
+      if (node.name === "parent") {
+        const fieldId = str(evaluateNode(node.args[0]!, env));
+        return env.ctx?.parent?.[fieldId] ?? null;
+      }
+      if (node.name === "ref" || node.name === "refs") {
+        const relationFieldId = str(evaluateNode(node.args[0]!, env));
+        const targetFieldId = str(evaluateNode(node.args[1]!, env));
+        const resolved = env.ctx?.refs?.[relationFieldId];
+        if (node.name === "ref") {
+          if (!resolved || Array.isArray(resolved)) return null;
+          return resolved[targetFieldId] ?? null;
+        }
+        const list = Array.isArray(resolved) ? resolved : resolved ? [resolved] : [];
+        return list.map((record) => record[targetFieldId] ?? null);
+      }
       const fn = FUNCTIONS[node.name];
       if (!fn) throw new Error(`unknown function "${node.name}"`);
-      return fn(...node.args.map((arg) => evaluateNode(arg, data)));
+      return fn(...node.args.map((arg) => evaluateNode(arg, env)));
     }
   }
 }
@@ -316,7 +648,11 @@ function evaluateNode(node: Node, data: Record<string, Value>): Value {
 const astCache = new Map<string, Node>();
 
 /** Evaluate a formula against entry data. Errors return an error string. */
-export function evaluateFormula(formula: string, data: Record<string, Value>): Value {
+export function evaluateFormula(
+  formula: string,
+  data: Record<string, Value>,
+  ctx?: EvalContext,
+): Value {
   try {
     let ast = astCache.get(formula);
     if (!ast) {
@@ -324,8 +660,13 @@ export function evaluateFormula(formula: string, data: Record<string, Value>): V
       if (astCache.size > 1000) astCache.clear();
       astCache.set(formula, ast);
     }
-    return evaluateNode(ast, data);
+    return evaluateNode(ast, { data, ctx });
   } catch (error) {
     return `#ERR: ${error instanceof Error ? error.message : String(error)}`;
   }
+}
+
+/** True when a formula uses cross-entry functions (needs a resolved context). */
+export function usesCrossEntryData(formula: string): boolean {
+  return /\b(parent|refs?)\s*\(/.test(formula);
 }

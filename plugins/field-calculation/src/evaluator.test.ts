@@ -50,6 +50,59 @@ describe("evaluateFormula", () => {
   });
 
   it("ships a meaningful function library", () => {
-    expect(Object.keys(FUNCTIONS).length).toBeGreaterThanOrEqual(40);
+    expect(Object.keys(FUNCTIONS).length).toBeGreaterThanOrEqual(130);
+  });
+
+  it("covers the long-tail text/number/array functions", () => {
+    expect(evaluateFormula('titleize("hello world")', data)).toBe("Hello World");
+    expect(evaluateFormula('camelize("hello-world_foo")', data)).toBe("helloWorldFoo");
+    expect(evaluateFormula('levenshtein("kitten", "sitting")', data)).toBe(3);
+    expect(evaluateFormula('initials("François Fournier")', data)).toBe("FF");
+    expect(evaluateFormula('lpad(7, 3, "0")', data)).toBe("007");
+    expect(evaluateFormula("clamp(150, 0, 100)", data)).toBe(100);
+    expect(evaluateFormula("switch({{f-name}}, \"drill\", \"tool\", \"other\")", data)).toBe("tool");
+    expect(evaluateFormula("sortdesc({{f-tags}})", data)).toEqual(["b", "a"]);
+    expect(evaluateFormula('quarter("2026-07-07")', data)).toBe(3);
+    expect(evaluateFormula("withvat(100, 20)", data)).toBe(120);
+    expect(evaluateFormula('striptags("<b>hi</b> there")', data)).toBe("hi there");
+  });
+
+  it("computes geodata distances", () => {
+    const geo = { "f-a": { lat: 48.8566, lng: 2.3522 }, "f-b": { lat: 45.764, lng: 4.8357 } };
+    const km = evaluateFormula("distance({{f-a}}, {{f-b}})", geo) as number;
+    expect(km).toBeGreaterThan(390);
+    expect(km).toBeLessThan(400);
+    expect(evaluateFormula("latof({{f-a}})", geo)).toBe(48.8566);
+  });
+});
+
+describe("cross-entry functions", () => {
+  const ctx = {
+    parent: { "p-name": "Parent order", "p-discount": 10 },
+    refs: {
+      "rel-single": { "t-price": 100, "t-name": "Widget" },
+      "rel-multi": [{ "t-price": 10 }, { "t-price": 20 }, { "t-price": 30 }],
+    },
+  };
+
+  it("reads parent fields", () => {
+    expect(evaluateFormula('parent("p-name")', data, ctx)).toBe("Parent order");
+    expect(evaluateFormula('{{f-price}} * (100 - parent("p-discount")) / 100', data, ctx)).toBe(90);
+  });
+
+  it("reads referenced records via ref()", () => {
+    expect(evaluateFormula('ref("rel-single", "t-name")', data, ctx)).toBe("Widget");
+    expect(evaluateFormula('ref("rel-single", "t-price") * {{f-qty}}', data, ctx)).toBe(300);
+  });
+
+  it("aggregates over refs()", () => {
+    expect(evaluateFormula('sum(refs("rel-multi", "t-price"))', data, ctx)).toBe(60);
+    expect(evaluateFormula('count(refs("rel-multi", "t-price"))', data, ctx)).toBe(3);
+    expect(evaluateFormula('max(refs("rel-multi", "t-price"))', data, ctx)).toBe(30);
+  });
+
+  it("degrades to null/empty without a context", () => {
+    expect(evaluateFormula('parent("p-name")', data)).toBeNull();
+    expect(evaluateFormula('sum(refs("rel-multi", "t-price"))', data)).toBe(0);
   });
 });

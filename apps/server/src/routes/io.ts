@@ -70,6 +70,9 @@ export default async function ioRoutes(app: FastifyInstance) {
     const rowErrors: { row: number; messages: string[] }[] = [];
     const validPayloads: Record<string, unknown>[] = [];
 
+    // Bulk imports skip cross-entry compute context (a per-row resolve on up
+    // to 5000 rows is prohibitive) — formulas using parent()/ref()/refs()
+    // evaluate to null here and settle on the next edit or recompute pass.
     payloads.forEach((payload, index) => {
       const data = prepareEntryData(fields, payload, registry, { isCreate: true });
       const errors = validateEntryData(fields, data, registry);
