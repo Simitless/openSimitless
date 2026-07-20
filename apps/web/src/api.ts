@@ -286,6 +286,27 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/perspectives/${perspectiveId}`,
       { method: "PATCH", body: JSON.stringify(input) },
     ),
+  sharePerspective: (workspaceId: string, appId: string, perspectiveId: string) =>
+    request<{ token: string }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/perspectives/${perspectiveId}/share`,
+      json({}),
+    ),
+  revokePerspectiveShare: (workspaceId: string, appId: string, perspectiveId: string) =>
+    request<void>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/perspectives/${perspectiveId}/share`,
+      { method: "DELETE" },
+    ),
+  publicPerspective: (token: string) =>
+    request<{
+      name: string;
+      tableName: string;
+      viewKind: string;
+      config: Record<string, unknown> & { filters?: EntryFilter[] };
+      fields: TypeNode[];
+      entries: Entry[];
+      refs: Record<string, string>;
+      users: Record<string, string>;
+    }>(`/api/public/p/${token}`),
   deletePerspective: (workspaceId: string, appId: string, perspectiveId: string) =>
     request<void>(
       `/api/workspaces/${workspaceId}/applications/${appId}/perspectives/${perspectiveId}`,

@@ -30,7 +30,7 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 13 | **Views batch 2**: `tree` + `folder` (SDK ViewContext: sub-tables + child fetching), interactive Leaflet `map` (CircleMarkers + popups), `discussion` (createdBy attribution via members), `gant` (any start/end date-field pair; `startend` feeds it in M14) — **21 views, all 24 legacy display variants now covered** | ✅ | #17 |
 | 14 | **Field types completion**: `startend` (event pair), select variants (`carouselselect`, `namedselect`, `indexselect`, `buttonselect`, `multinamedselect`, `valuesuggest`), `webcontent`, `button`, `namedlink`, barcode camera scanning (zxing, lazy-loaded) + QR/EAN-13 formats — **51 kinds; every legacy field code covered**. Recurrence rules deferred → M14b | ✅ | #18 |
 | 14b | Recurrence rules (`recurrenceConfig` — rrule-style repeat on `startend`, calendar expansion) | ⬜ | |
-| 15 | **Stats panels** as an SDK extension point (14 legacy types: text, html, average, range, deviation, distrib, domainDistrib, gps, color, date, duration, timeDistrib, file, array); perspective **sharing & publications** | ⬜ | |
+| 15 | **Stats panels** — SDK `Stats` extension point + panels for text (fill/top values), numbers (avg/range/σ/histogram), selects & booleans (distrib), email (domainDistrib), date/datetime (timeDistrib), rating; **perspective sharing** — control-plane capability tokens, unauthenticated read-only endpoint + `/p/:token` page. Remaining stats kinds (gps/color/duration/file/array/html) additive per-plugin | ✅ | #19 |
 | 16 | **Collaboration**: edit locks, user presence/status (`keepactive`, `userStatus`, `userconnections`), per-user vote tracking (voting/cumulvote), bulk edit operations, email-from-entries (`editEmailSend`) | ⬜ | |
 | 17 | **History & audit**: `entries_history` audit trail, `usersActions`/`usershistory`, undo; `webhookslogs` + email send-history persistence, `errorlogs` | ⬜ | |
 | 18 | **Security & settings**: granular roles, per-field permissions (`fieldLocker`), password reset + email verification flows, workspace/profile settings screens | ⬜ | |
@@ -134,15 +134,18 @@ children*; the SDK ViewPlugin contract landed in M4 with `table` ✅
 `panel` ✅ · `fullcontent` ✅ (M10 — entry detail view with sub-records
 and backlinks)
 
-**Stats panels** (`data/input/client/actions/stats/`, 14 types) — ⬜ M15:
-text, html, average, range, deviation, distrib, domainDistrib, gps, color,
-date, duration, timeDistrib, file, array
+**Stats panels** (`data/input/client/actions/stats/`, 14 types) — 🚧 M15:
+SDK `Stats` component per kind, rendered in the entries stats strip over
+the current result set. ✅ text · average/range/deviation (numbers) ·
+distrib (selects, booleans, tags-style) · domainDistrib (email) ·
+date/timeDistrib (datetime) · rating — ⬜ additive: gps, color, duration,
+file, array, html. Server-side aggregation for large tables → M20
 
 ## 3. Data features
 
 | Legacy | Detail | Status |
 |---|---|---|
-| `data/perspective/` | Saved views: filters + display config per type, sharing, publications | ✅ M4 (perspectives table + save/apply UI); sharing/publications → M15 |
+| `data/perspective/` | Saved views: filters + display config per type, sharing, publications | ✅ M4 + M15 — public share tokens (control plane), read-only `/p/:token` page applying the perspective's own filters, rotate/revoke |
 | `data/dash/` | Dashboards (dashEdit/dashList/dashView), widget grid | ✅ M4 (dashboards table, stat + graph widgets, `/stats` aggregation endpoint) |
 | `data/graph/` | 6 d3 graph types: lineNumbers, lineDate, discreteBar, multiBarNumbers, multiBarDate, pie | 🚧 M4 — bar/line/pie via recharts; graph configs live in dashboard widgets (no separate graphs collection) |
 | `data/calculation/` | Formula engine: **215 functions**, 12 categories (data, static, filters, logics, text, dates, geodata, numbers, money, boolean, array, object), calcHistory collection | 🚧 M8+M11 — safe evaluator, `calculation` kind via SDK `compute` hook; **~135 of 215 functions** incl. geodata (haversine), money/VAT, objects; cross-entry `parent()`/`ref()`/`refs()` with dependency recompute (one hop, 200-row cap). Remaining → M11b: sentiment, `backlinks()` in formulas, transitive chains |

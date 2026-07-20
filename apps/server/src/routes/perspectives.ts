@@ -1,15 +1,18 @@
 import type { FastifyInstance } from "fastify";
 import { and, asc, eq } from "drizzle-orm";
 import {
+  controlSchema,
   createPerspectiveSchema,
   dataSchema,
   updatePerspectiveSchema,
 } from "@simitless/core";
-import { requireUser, requireWorkspaceMember } from "../auth/session";
+import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { bus } from "../realtime";
 
 const { perspectives } = dataSchema;
+const { perspectiveShares } = controlSchema;
 
 export default async function perspectiveRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
@@ -62,6 +65,47 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
       if (!updated) return reply.code(404).send({ error: "perspective not found" });
       bus.publish({ scope: "perspectives", action: "updated", workspaceId, appId });
       return updated;
+    },
+  );
+
+  /** Create/rotate a public share token (legacy publications). */
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/perspectives/:perspectiveId/share",
+    async (request, reply) => {
+      const { workspaceId, perspectiveId } = request.params as {
+        workspaceId: string;
+        perspectiveId: string;
+      };
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [perspective] = await db
+        .select({ id: perspectives.id })
+        .from(perspectives)
+        .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.id, perspectiveId)))
+        .limit(1);
+      if (!perspective) return reply.code(404).send({ error: "perspective not found" });
+
+      await controlDb
+        .delete(perspectiveShares)
+        .where(eq(perspectiveShares.perspectiveId, perspectiveId));
+      const token = crypto.randomUUID();
+      await controlDb.insert(perspectiveShares).values({
+        token,
+        workspaceId,
+        perspectiveId,
+        createdBy: currentUserId(request),
+      });
+      return reply.code(201).send({ token });
+    },
+  );
+
+  app.delete(
+    "/workspaces/:workspaceId/applications/:appId/perspectives/:perspectiveId/share",
+    async (request, reply) => {
+      const { perspectiveId } = request.params as { perspectiveId: string };
+      await controlDb
+        .delete(perspectiveShares)
+        .where(eq(perspectiveShares.perspectiveId, perspectiveId));
+      return reply.code(204).send();
     },
   );
 

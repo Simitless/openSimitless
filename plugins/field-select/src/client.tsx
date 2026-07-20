@@ -31,10 +31,41 @@ function OptionsEditor({ config, onChange }: FieldConfigEditorProps) {
   );
 }
 
+/** Legacy distrib stats: count per value with proportional bars. */
+export function DistributionStats({ values, total }: { values: unknown[]; total: number }) {
+  const counts = new Map<string, number>();
+  for (const value of values) {
+    for (const item of Array.isArray(value) ? value : [value]) {
+      const key = String(item ?? "");
+      if (key !== "") counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+  }
+  const rows = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  if (rows.length === 0) return <span className="text-xs text-gray-400">no values</span>;
+  const peak = rows[0]![1];
+  return (
+    <div className="space-y-0.5 text-xs">
+      <p className="text-gray-400">
+        {values.length}/{total} filled
+      </p>
+      {rows.map(([label, count]) => (
+        <div key={label} className="flex items-center gap-1">
+          <span className="w-20 truncate" title={label}>
+            {label}
+          </span>
+          <span className="h-2 rounded bg-blue-400" style={{ width: `${(count / peak) * 80}px` }} />
+          <span className="tabular-nums text-gray-500">{count}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function dropdown(kind: string): FieldTypeClientPlugin {
   return {
     kind,
     ConfigEditor: OptionsEditor,
+    Stats: DistributionStats,
     Input: ({ value, onChange, config, autoFocus }) => (
       <select
         className="rounded border px-2 py-1"
@@ -58,6 +89,7 @@ function buttons(kind: string): FieldTypeClientPlugin {
   return {
     kind,
     ConfigEditor: OptionsEditor,
+    Stats: DistributionStats,
     Input: ({ value, onChange, config }) => (
       <span className="flex flex-wrap gap-1">
         {optionsOf(config).map((option) => (

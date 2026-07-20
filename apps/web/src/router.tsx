@@ -4,6 +4,7 @@ import {
   createRouter,
   Link,
   Outlet,
+  useRouterState,
 } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import AuthForm from "./AuthForm";
@@ -13,6 +14,7 @@ import AppPage from "./pages/AppPage";
 import DashboardsPage from "./pages/DashboardsPage";
 import EntryPage from "./pages/EntryPage";
 import InvitePage from "./pages/InvitePage";
+import PublicPerspectivePage from "./pages/PublicPerspectivePage";
 import WorkflowsPage from "./pages/WorkflowsPage";
 import WorkspacePage from "./pages/WorkspacePage";
 import WorkspacesPage from "./pages/WorkspacesPage";
@@ -21,6 +23,12 @@ import { useRealtimeInvalidation } from "./useRealtime";
 function AuthedShell() {
   const session = useSession();
   const queryClient = useQueryClient();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+
+  // Public share pages render without a session or the app chrome.
+  if (pathname.startsWith("/p/")) {
+    return <Outlet />;
+  }
 
   if (session.isPending) {
     return <div className="p-8 text-gray-400">Loading…</div>;
@@ -102,6 +110,12 @@ const entryRoute = createRoute({
   component: EntryPage,
 });
 
+const publicPerspectiveRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/p/$token",
+  component: PublicPerspectivePage,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   workspaceRoute,
@@ -110,6 +124,7 @@ const routeTree = rootRoute.addChildren([
   workflowsRoute,
   inviteRoute,
   entryRoute,
+  publicPerspectiveRoute,
 ]);
 
 export const router = createRouter({ routeTree });

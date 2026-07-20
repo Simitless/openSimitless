@@ -129,6 +129,8 @@ export default function EntriesArea({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
 
   const views = clientRegistry.listViews();
   const activeView = clientRegistry.getView(viewKind);
@@ -141,10 +143,15 @@ export default function EntriesArea({
   const resolved = useQuery({
     queryKey: ["entries", workspaceId, appId, table.id, "resolved", JSON.stringify(filters)],
     queryFn: () => api.entriesResolved(workspaceId, appId, table.id, undefined, filters),
-    enabled: viewKind !== "table",
+    enabled: viewKind !== "table" || statsOpen,
   });
   const entries = { data: resolved.data?.entries };
   const cellContext = buildCellContext(resolved.data?.refs, resolved.data?.users);
+
+  const share = useMutation({
+    mutationFn: () => api.sharePerspective(workspaceId, appId, activePerspectiveId!),
+    onSuccess: ({ token }) => setShareUrl(`${location.origin}/p/${token}`),
+  });
 
   const savePerspective = useMutation({
     mutationFn: () =>
@@ -264,6 +271,22 @@ export default function EntriesArea({
       <div className="mb-3 flex flex-wrap items-center gap-4">
         <FilterBuilder fields={fields} filters={filters} onChange={setFilters} />
         <span className="flex gap-2 text-sm">
+          <button
+            className={`rounded-lg border px-2 py-1 ${statsOpen ? "bg-gray-800 text-white" : "text-gray-600 hover:bg-gray-50"}`}
+            type="button"
+            onClick={() => setStatsOpen((previous) => !previous)}
+          >
+            Σ Stats
+          </button>
+          {activePerspectiveId && (
+            <button
+              className="rounded-lg border px-2 py-1 text-gray-600 hover:bg-gray-50"
+              type="button"
+              onClick={() => share.mutate()}
+            >
+              Share
+            </button>
+          )}
           <a
             className="rounded-lg border px-2 py-1 text-gray-600 hover:bg-gray-50"
             href={api.exportUrl(workspaceId, appId, table.id)}
@@ -296,6 +319,59 @@ export default function EntriesArea({
           </button>
         )}
       </div>
+
+      {shareUrl && (
+        <p className="mb-3 rounded-lg border bg-green-50 px-3 py-2 text-sm">
+          Public link:{" "}
+          <a className="text-blue-600 underline" href={shareUrl} target="_blank" rel="noreferrer">
+            {shareUrl}
+          </a>{" "}
+          <button
+            className="ml-2 text-gray-500 hover:underline"
+            type="button"
+            onClick={() => void navigator.clipboard?.writeText(shareUrl)}
+          >
+            Copy
+          </button>
+          <button
+            className="ml-2 text-red-500 hover:underline"
+            type="button"
+            onClick={() => {
+              void api.revokePerspectiveShare(workspaceId, appId, activePerspectiveId!);
+              setShareUrl(null);
+            }}
+          >
+            Revoke
+          </button>
+        </p>
+      )}
+
+      {statsOpen && (
+        <div className="mb-3 flex flex-wrap gap-4 rounded-lg border bg-gray-50/50 p-3">
+          {fields
+            .map((field) => ({ field, Stats: clientRegistry.getFieldType(field.kind)?.Stats }))
+            .filter((item): item is typeof item & { Stats: NonNullable<typeof item.Stats> } =>
+              Boolean(item.Stats),
+            )
+            .map(({ field, Stats }) => (
+              <div key={field.id} className="min-w-40">
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  {field.name}
+                </p>
+                <Stats
+                  values={(entries.data ?? [])
+                    .map((entry) => entry.data[field.id])
+                    .filter((value) => value !== undefined && value !== null)}
+                  total={entries.data?.length ?? 0}
+                  config={field.config}
+                />
+              </div>
+            ))}
+          {fields.every((field) => !clientRegistry.getFieldType(field.kind)?.Stats) && (
+            <p className="text-sm text-gray-400">No fields with statistics on this table.</p>
+          )}
+        </div>
+      )}
 
       {importing && (
         <ImportPanel
