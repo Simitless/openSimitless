@@ -44,6 +44,7 @@
     "@simitless/field-url": "workspace:*",
     "@simitless/field-user": "workspace:*",
     "@simitless/field-votes": "workspace:*",
+    "@simitless/field-web": "workspace:*",
     "@simitless/plugin-sdk": "workspace:*",
     "drizzle-orm": "^0.45.2",
     "fastify": "^5.3.2",

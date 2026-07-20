@@ -18,6 +18,7 @@ import fieldSlider from "@simitless/field-slider";
 import fieldTimezone from "@simitless/field-timezone";
 import fieldUser from "@simitless/field-user";
 import fieldVotes from "@simitless/field-votes";
+import fieldWeb from "@simitless/field-web";
 import fieldCalculation from "@simitless/field-calculation";
 import fieldColor from "@simitless/field-color";
 import fieldDatetime from "@simitless/field-datetime";
@@ -61,6 +62,7 @@ for (const plugin of [
   fieldSlider,
   fieldTimezone,
   fieldVotes,
+  fieldWeb,
 ]) {
   registry.register(plugin);
 }

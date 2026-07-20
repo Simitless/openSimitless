@@ -36,7 +36,51 @@ function temporalKind(kind: string): FieldTypeClientPlugin {
   };
 }
 
+const startend: FieldTypeClientPlugin = {
+  kind: "startend",
+  Input: ({ value, onChange, autoFocus }) => {
+    const span = (value ?? null) as { start?: string; end?: string } | null;
+    const set = (part: "start" | "end") => (event: React.ChangeEvent<HTMLInputElement>) => {
+      const next = { start: span?.start ?? "", end: span?.end ?? "", [part]: event.target.value };
+      onChange(next.start === "" && next.end === "" ? null : next);
+    };
+    return (
+      <span className="flex flex-wrap items-center gap-1 text-sm">
+        <input
+          className="rounded border px-2 py-1"
+          type="datetime-local"
+          autoFocus={autoFocus}
+          value={span?.start ?? ""}
+          onChange={set("start")}
+        />
+        →
+        <input
+          className="rounded border px-2 py-1"
+          type="datetime-local"
+          value={span?.end ?? ""}
+          onChange={set("end")}
+        />
+      </span>
+    );
+  },
+  Cell: ({ value }) => {
+    const span = (value ?? null) as { start?: string; end?: string } | null;
+    if (!span?.start) return <span />;
+    const fmt = (iso: string) => {
+      const parsed = new Date(iso);
+      return Number.isNaN(parsed.getTime())
+        ? iso
+        : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(parsed);
+    };
+    return (
+      <span className="tabular-nums text-sm">
+        {fmt(span.start)} → {span.end ? fmt(span.end) : "?"}
+      </span>
+    );
+  },
+};
+
 export default defineClientPlugin({
   name: "@simitless/field-datetime",
-  fieldTypes: [temporalKind("date"), temporalKind("datetime"), temporalKind("time")],
+  fieldTypes: [temporalKind("date"), temporalKind("datetime"), temporalKind("time"), startend],
 });

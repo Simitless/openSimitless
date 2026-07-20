@@ -8,19 +8,29 @@ const validate = (kind: string, value: unknown, config: Record<string, unknown> 
 };
 
 describe("field-type registry", () => {
-  it("registers all 41 built-in kinds", () => {
+  it("registers all 51 built-in kinds", () => {
     expect(registry.listFieldTypes().map((f) => f.kind).sort()).toEqual(
       [
         "audio",
         "barcode",
+        "button",
+        "buttonselect",
         "calculation",
+        "carouselselect",
         "categoriestags",
         "checkbox",
+        "indexselect",
+        "multinamedselect",
         "multiselect",
+        "namedlink",
+        "namedselect",
         "objectselect",
         "objectsuggest",
+        "startend",
         "userselect",
         "userstags",
+        "valuesuggest",
+        "webcontent",
         "checkicon",
         "color",
         "cumulvote",
@@ -96,6 +106,18 @@ describe("validators", () => {
     ["richtext", "<p>ok</p>", {}, true],
     ["identicode", "INV-ABC123", {}, true],
     ["identicode", "", {}, false],
+    ["startend", { start: "2026-07-01T09:00", end: "2026-07-01T10:00" }, {}, true],
+    ["startend", { start: "2026-07-01T10:00", end: "2026-07-01T09:00" }, {}, false],
+    ["namedselect", "a", { options: ["a | Label A", "b | Label B"] }, true],
+    ["namedselect", "c", { options: ["a | Label A"] }, false],
+    ["multinamedselect", ["a", "b"], { options: ["a | A", "b | B"] }, true],
+    ["indexselect", 1, { options: ["x", "y"] }, true],
+    ["indexselect", 2, { options: ["x", "y"] }, false],
+    ["valuesuggest", "anything", {}, true],
+    ["webcontent", "https://example.com", {}, true],
+    ["webcontent", "javascript:alert(1)", {}, false],
+    ["namedlink", { url: "https://a.co", name: "A" }, {}, true],
+    ["namedlink", { url: "ftp://a.co", name: "A" }, {}, false],
   ])("%s(%j) valid=%j", (kind, value, config, expected) => {
     expect(validate(kind as string, value, config as Record<string, unknown>).ok).toBe(expected);
   });
