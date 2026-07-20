@@ -459,6 +459,7 @@ export const api = {
     appId: string,
     input: {
       name?: string;
+      slug?: string;
       icon?: string | null;
       open?: boolean;
       openPassphrase?: string | null;

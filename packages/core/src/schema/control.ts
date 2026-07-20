@@ -86,6 +86,8 @@ export const verifications = pgTable("verifications", {
 export const workspaces = pgTable("workspaces", {
   id: uuid("id").primaryKey().defaultRandom(),
   slug: text("slug").notNull().unique(),
+  /** Prior slugs kept for redirects when the slug is changed (legacy `pastid`). */
+  pastSlugs: jsonb("past_slugs").notNull().default([]),
   name: text("name").notNull(),
   settings: jsonb("settings").notNull().default({}),
   createdBy: uuid("created_by").references(() => users.id),

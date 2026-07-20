@@ -22,6 +22,8 @@ export const applications = pgTable("applications", {
   id: uuid("id").primaryKey().defaultRandom(),
   workspaceId: uuid("workspace_id").notNull(),
   slug: text("slug").notNull(),
+  /** Prior slugs kept for redirects when the slug is changed (legacy `pastid`). */
+  pastSlugs: jsonb("past_slugs").notNull().default([]),
   name: text("name").notNull(),
   icon: jsonb("icon"),
   /** Per-app SMTP {host, port, user, pass} — emails from records sent as the user (M22). */

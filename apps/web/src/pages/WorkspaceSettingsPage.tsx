@@ -75,6 +75,7 @@ export default function WorkspaceSettingsPage() {
   const isAdmin = myRole === "admin" || myRole === "owner";
 
   const [name, setName] = useState<string | null>(null);
+  const [slug, setSlug] = useState<string | null>(null);
   const [iconVal, setIconVal] = useState<IconValue | null>(null);
   const effectiveIcon: IconValue = iconVal ?? {
     icon: workspace?.settings?.icon ?? null,
@@ -84,10 +85,15 @@ export default function WorkspaceSettingsPage() {
     mutationFn: () =>
       api.updateWorkspace(workspaceId, {
         name: (name ?? "").trim() || undefined,
+        // Only send the slug when the user actually edited it.
+        slug: slug !== null ? slug.trim() : undefined,
         icon: (effectiveIcon.icon ?? "").trim() || null,
         iconUrl: effectiveIcon.imageUrl,
       }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["workspaces"] }),
+    onSuccess: () => {
+      setSlug(null);
+      void queryClient.invalidateQueries({ queryKey: ["workspaces"] });
+    },
   });
   const remove = useMutation({
     mutationFn: () => api.deleteWorkspace(workspaceId),
@@ -167,6 +173,20 @@ export default function WorkspaceSettingsPage() {
             {rename.isSuccess && <span className="text-sm text-gray-500">{t("wsSettings.saved")}</span>}
             {rename.isError && <span className="text-sm text-red-600">{rename.error.message}</span>}
           </div>
+          {/* Editable slug (legacy urlid): old slugs keep resolving via past_slugs. */}
+          <label className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
+            <span className="text-gray-400">/</span>
+            <input
+              className="rounded-lg border px-3 py-1.5 text-sm lowercase disabled:bg-gray-50"
+              value={slug ?? workspace.slug}
+              disabled={!isAdmin}
+              spellCheck={false}
+              onChange={(event) =>
+                setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))
+              }
+            />
+            <span className="text-xs text-gray-400">URL name — lowercase, letters, numbers, dashes</span>
+          </label>
         </form>
         <p className="mt-2 text-xs text-gray-400">
           {t("wsSettings.yourRole")} <span className="font-medium">{myRole}</span>

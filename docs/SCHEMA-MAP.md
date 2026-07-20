@@ -291,9 +291,12 @@ renaming existing columns.
 2. **Schema/label i18n (`types.i18n`, `applications.i18n`)** — legacy stored
    per-language field/app labels. New schemas are single-language. Feature-sized
    (its own milestone), not a lone column.
-3. ⏸ **`pastid` (old-slug redirects)** — deferred: slugs are not editable after
-   creation (no rename path), so there are no old slugs to redirect yet. Add
-   `past_slugs jsonb` + redirect lookup *when* slug-editing is introduced.
+3. ✅ **`pastid` (old-slug redirects)** — **DONE**: slugs are now editable on
+   workspaces (control migration 0016) and applications (data migration 0019),
+   with uniqueness enforced against other current AND past slugs (clean 409) and
+   the prior slug retained in `past_slugs`. Edit UI in workspace + app settings.
+   Slug→id *routing* redirects plug in when/if slugs enter URLs (today the SPA
+   addresses everything by UUID, so a slug change breaks nothing).
 4. ✅ **Extended user profile** — `phone`, `bio`, `employer`, `position`
    (`users.profile.*`). **DONE**: `users.profile jsonb` (control migration
    0015), edited via `/me/prefs` and the account page.
