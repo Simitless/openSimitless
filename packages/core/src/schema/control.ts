@@ -127,6 +127,26 @@ export const notifications = pgTable("notifications", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Activity log (legacy usersActions/usershistory). */
+export const userActions = pgTable("user_actions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  workspaceId: uuid("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  detail: jsonb("detail").notNull().default({}),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Email send history (legacy emailhistory/emailsent). */
+export const emailLog = pgTable("email_log", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  recipient: text("recipient").notNull(),
+  subject: text("subject").notNull(),
+  status: text("status").notNull(),
+  error: text("error"),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Public perspective shares: capability tokens resolvable without auth. */
 export const perspectiveShares = pgTable("perspective_shares", {
   token: text("token").primaryKey(),

@@ -24,11 +24,28 @@ export interface Mail {
 
 export async function sendMail(mail: Mail): Promise<void> {
   const transport = getTransporter();
+  const record = (status: string, error?: string) => {
+    void import("../db/control").then(({ controlDb }) =>
+      import("@simitless/core").then(({ controlSchema }) =>
+        controlDb
+          .insert(controlSchema.emailLog)
+          .values({ recipient: mail.to, subject: mail.subject, status, error })
+          .catch(() => {}),
+      ),
+    );
+  };
   if (!transport) {
     console.log(`[email:log-only] to=${mail.to} subject="${mail.subject}"\n${mail.text}`);
+    record("logged");
     return;
   }
-  await transport.sendMail({ from: env.EMAIL_FROM, ...mail });
+  try {
+    await transport.sendMail({ from: env.EMAIL_FROM, ...mail });
+    record("sent");
+  } catch (error) {
+    record("failed", error instanceof Error ? error.message : String(error));
+    throw error;
+  }
 }
 
 export function invitationEmail(input: {

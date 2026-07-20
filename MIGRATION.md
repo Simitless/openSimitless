@@ -32,7 +32,7 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 14b | Recurrence rules (`recurrenceConfig` — rrule-style repeat on `startend`, calendar expansion) | ⬜ | |
 | 15 | **Stats panels** — SDK `Stats` extension point + panels for text (fill/top values), numbers (avg/range/σ/histogram), selects & booleans (distrib), email (domainDistrib), date/datetime (timeDistrib), rating; **perspective sharing** — control-plane capability tokens, unauthenticated read-only endpoint + `/p/:token` page. Remaining stats kinds (gps/color/duration/file/array/html) additive per-plugin | ✅ | #19 |
 | 16 | **Collaboration**: soft edit locks (TTL 30s, in-memory — Redis for multi-node → M20), presence (online members via WS sockets, dots in members panel), per-user votes (`entry_votes` table, aggregate stored on the entry, vote buttons on detail page), bulk select + update/delete, bulk templated email (`editEmailSend`) | ✅ | #20 |
-| 17 | **History & audit**: `entries_history` audit trail, `usersActions`/`usershistory`, undo; `webhookslogs` + email send-history persistence, `errorlogs` | ⬜ | |
+| 17 | **History & audit**: `entries_history` pre-change snapshots on every write path (single, bulk, cascade) with restore-any-version on the detail page; `user_actions` activity log; `webhooks_log` + `email_log` persistence. `errorlogs` → server logs + Sentry (M20) | ✅ | #21 |
 | 18 | **Security & settings**: granular roles, per-field permissions (`fieldLocker`), password reset + email verification flows, workspace/profile settings screens | ⬜ | |
 | 19 | **Polish & reach**: i18n EN/FR (reuse legacy JSON keys), onboarding (`modelWelcomeIntro`, tours), dark theme, mobile-responsive pass | ⬜ | |
 | 20 | **Ops & scale**: S3 storage driver + signed URLs, PDF/zip exports (jsPDF/jszip), scheduled workflow triggers (cron), monitoring (OTel + Sentry), platform stats, admin panel, quota hooks (enforcement 🔒), Playwright e2e, backup docs | ⬜ | |
@@ -63,7 +63,7 @@ deployment asset is an open product decision.
 | `database/collections/applications.js` | Apps registry | `routes/applications.ts` + list/create UI (M2) | ✅ |
 | `database/collections/types.js` + `tools/systemfields.js` | User schema tree + field registry | `types` table + plugin registry + schema designer with nested sub-tables (M10) | ✅ |
 | `data/input/` (data.js, methodsData, updateDataFunctions) | Entry CRUD, bulk edit | `routes/entries.ts` + table UI (M2), detail view + nesting + refs (M10), bulk select/update/delete (M16) | ✅ |
-| `tools/history` + `*_history` collections | Audit trail | `entries_history` (or temporal tables) | ⬜ M17 |
+| `tools/history` + `*_history` collections | Audit trail | ✅ M17 — `entries_history` snapshots (created/updated/deleted/restored), restore endpoint + detail-page History section |
 | `editlocks` collection | Concurrent-edit locks | ✅ M16 — advisory TTL locks (acquire/renew/release endpoints, edit-page banner); in-memory single-node, Redis store → M20 |
 | `tools/quotas` | Plan limits | quota hooks M20; plan enforcement 🔒 | ⬜ M20 |
 | `tools/searchsource` | Custom search | Generated tsvector + GIN (better) | ✅ |
@@ -166,9 +166,9 @@ file, array, html. Server-side aggregation for large tables → M20
 | Legacy | Detail | Status |
 |---|---|---|
 | `notifications/` | In-app notifications | ✅ M7 — control-plane table, user-targeted WS delivery, bell UI with unread count/mark-read |
-| `emails/server` + nodemailer + emailhistory/emailsent | Transactional email, templates | 🚧 M7 — nodemailer via SMTP_URL (log transport fallback), invitation template; send-history persistence → M17 |
+| `emails/server` + nodemailer + emailhistory/emailsent | Transactional email, templates | ✅ M7+M17 — nodemailer via SMTP_URL (log fallback); every send recorded in `email_log` (sent/logged/failed) |
 | `data/input/client/actions/editEmailSend` | Email from entries (bulk) | ✅ M16 — bulk bar Email action, {{fieldId}} templated subject/body, per-entry send to its email field (cap 100) |
-| `webhookslogs` | Outbound webhook logs | ⬜ M17 (webhook action ✅ M5) |
+| `webhookslogs` | Outbound webhook logs | ✅ M17 — `webhooks_log` records status/error per workflow webhook call |
 
 ## 5. Business / closed-source (kept out of this repo)
 
@@ -192,7 +192,7 @@ tied to plans — all 🔒. The open core must run fully without them.
 | workflows | data: `workflows` — M5 |
 | calcHistory, transformmodels | data — M11 |
 | editlocks, userconnections | data/control — M16 |
-| usersActions, usershistory | control — M17 |
+| usersActions, usershistory | ✅ control `user_actions` — M17 |
 | notifications, emailhistory, emailsent | control — M7 ✅ / send history M17 |
 | errorlogs, platformstats, globalValues | control/observability — M17/M20 |
 | invoices, products, landings, prospects | 🔒 closed-source repo |

@@ -407,6 +407,21 @@ export const api = {
   markAllNotificationsRead: () =>
     request<{ ok: boolean }>("/api/notifications/read-all", json({})),
 
+  entryHistory: (workspaceId: string, appId: string, entryId: string) =>
+    request<
+      {
+        id: string;
+        action: string;
+        changedAt: string;
+        changedByLabel: string;
+        data: Record<string, unknown>;
+      }[]
+    >(`/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/history`),
+  restoreEntry: (workspaceId: string, appId: string, entryId: string, historyId: string) =>
+    request<Entry>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/restore/${historyId}`,
+      json({}),
+    ),
   presence: (workspaceId: string) =>
     request<{ online: string[] }>(`/api/workspaces/${workspaceId}/presence`),
   acquireLock: (workspaceId: string, appId: string, entryId: string) =>

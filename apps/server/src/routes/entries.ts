@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createEntrySchema, dataSchema, filterSchema, updateEntrySchema } from "@simitless/core";
 import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
+import { logAction, recordEntryHistory } from "../modules/audit";
 import { needsComputeContext, resolveComputeContext } from "../modules/entries/computeContext";
 import { collectRefIds, displayValueOf, RELATION_KINDS } from "../modules/entries/display";
 import { translateFilters } from "../modules/entries/filters";
@@ -176,6 +177,96 @@ export default async function entryRoutes(app: FastifyInstance) {
     },
   );
 
+  /** Audit trail of an entry (legacy *_history), newest first. */
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/entries/:entryId/history",
+    async (request) => {
+      const { workspaceId, entryId } = request.params as { workspaceId: string; entryId: string };
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const rows = await db
+        .select()
+        .from(dataSchema.entriesHistory)
+        .where(
+          and(
+            eq(dataSchema.entriesHistory.workspaceId, workspaceId),
+            eq(dataSchema.entriesHistory.entryId, entryId),
+          ),
+        )
+        .orderBy(desc(dataSchema.entriesHistory.changedAt))
+        .limit(50);
+      const users = await labelUsers([
+        ...new Set(rows.map((row) => row.changedBy).filter((id): id is string => id !== null)),
+      ]);
+      return rows.map((row) => ({
+        id: row.id,
+        action: row.action,
+        changedAt: row.changedAt,
+        changedByLabel: row.changedBy ? (users[row.changedBy] ?? "?") : "system",
+        data: row.data,
+      }));
+    },
+  );
+
+  /** Restore a snapshot: writes the historic data through the normal update path. */
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/entries/:entryId/restore/:historyId",
+    async (request, reply) => {
+      const { workspaceId, appId, entryId, historyId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        entryId: string;
+        historyId: string;
+      };
+      const connection = await dataDbForWorkspace(workspaceId);
+      const { db } = connection;
+      const [snapshot] = await db
+        .select()
+        .from(dataSchema.entriesHistory)
+        .where(
+          and(
+            eq(dataSchema.entriesHistory.workspaceId, workspaceId),
+            eq(dataSchema.entriesHistory.id, historyId),
+            eq(dataSchema.entriesHistory.entryId, entryId),
+          ),
+        )
+        .limit(1);
+      if (!snapshot) return reply.code(404).send({ error: "snapshot not found" });
+      const [existing] = await db
+        .select()
+        .from(entries)
+        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+        .limit(1);
+      if (!existing) return reply.code(404).send({ error: "entry no longer exists" });
+
+      const fields = await fieldsOfType(db, workspaceId, existing.typeId);
+      const restored = prepareEntryData(fields, snapshot.data as Record<string, unknown>, registry, {
+        isCreate: false,
+      });
+      recordEntryHistory(db, {
+        workspaceId,
+        entryId,
+        typeId: existing.typeId,
+        action: "restored",
+        data: existing.data as Record<string, unknown>,
+        changedBy: currentUserId(request),
+      });
+      const [updated] = await db
+        .update(entries)
+        .set({ data: restored, updatedAt: new Date() })
+        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+        .returning();
+      bus.publish({
+        scope: "entries",
+        action: "updated",
+        workspaceId,
+        appId,
+        typeId: existing.typeId,
+        id: entryId,
+      });
+      return updated;
+    },
+  );
+
   /** Entries elsewhere that reference this one, grouped by referencing field. */
   app.get(
     "/workspaces/:workspaceId/applications/:appId/entries/:entryId/backlinks",
@@ -323,6 +414,20 @@ export default async function entryRoutes(app: FastifyInstance) {
       typeId: body.typeId,
       entryId: entry.id,
     });
+    recordEntryHistory(db, {
+      workspaceId,
+      entryId: entry.id,
+      typeId: body.typeId,
+      action: "created",
+      data,
+      changedBy: currentUserId(request),
+    });
+    logAction({
+      userId: currentUserId(request),
+      workspaceId,
+      kind: "entry.created",
+      detail: { appId, typeId: body.typeId, entryId: entry.id },
+    });
     return reply.code(201).send(entry);
   });
 
@@ -382,6 +487,14 @@ export default async function entryRoutes(app: FastifyInstance) {
         typeId: existing.typeId,
         entryId,
       });
+      recordEntryHistory(db, {
+        workspaceId,
+        entryId,
+        typeId: existing.typeId,
+        action: "updated",
+        data: existing.data as Record<string, unknown>, // snapshot BEFORE the change
+        changedBy: currentUserId(request),
+      });
       return updated;
     },
   );
@@ -409,8 +522,24 @@ export default async function entryRoutes(app: FastifyInstance) {
       const deleted = await db
         .delete(entries)
         .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.id, toDelete)))
-        .returning({ id: entries.id, typeId: entries.typeId });
+        .returning({ id: entries.id, typeId: entries.typeId, data: entries.data });
       if (deleted.length === 0) return reply.code(404).send({ error: "entry not found" });
+      for (const gone of deleted) {
+        recordEntryHistory(db, {
+          workspaceId,
+          entryId: gone.id,
+          typeId: gone.typeId,
+          action: "deleted",
+          data: gone.data as Record<string, unknown>,
+          changedBy: currentUserId(request),
+        });
+      }
+      logAction({
+        userId: currentUserId(request),
+        workspaceId,
+        kind: "entry.deleted",
+        detail: { appId, entryId, cascaded: deleted.length - 1 },
+      });
 
       bus.publish({
         scope: "entries",

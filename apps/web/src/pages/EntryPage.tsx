@@ -10,6 +10,68 @@ import { useEntryLock } from "../useEntryLock";
 
 const VOTE_KINDS = new Set(["voting", "cumulvote"]);
 
+/** Audit trail with one-click restore of any snapshot. */
+function HistorySection({
+  workspaceId,
+  appId,
+  entryId,
+}: {
+  workspaceId: string;
+  appId: string;
+  entryId: string;
+}) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const history = useQuery({
+    queryKey: ["entries", workspaceId, appId, "history", entryId],
+    queryFn: () => api.entryHistory(workspaceId, appId, entryId),
+    enabled: open,
+  });
+  const restore = useMutation({
+    mutationFn: (historyId: string) => api.restoreEntry(workspaceId, appId, entryId, historyId),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId] }),
+  });
+
+  return (
+    <section className="mb-6">
+      <button
+        className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500 hover:text-gray-700"
+        type="button"
+        onClick={() => setOpen((previous) => !previous)}
+      >
+        {open ? "▾" : "▸"} History
+      </button>
+      {open && (
+        <ul className="divide-y rounded-lg border text-sm">
+          {(history.data ?? []).map((event) => (
+            <li key={event.id} className="flex items-center justify-between px-3 py-2">
+              <span>
+                <span className="font-medium">{event.action}</span>
+                <span className="ml-2 text-gray-400">
+                  {new Date(event.changedAt).toLocaleString()} · {event.changedByLabel}
+                </span>
+              </span>
+              {["updated", "restored"].includes(event.action) && (
+                <button
+                  className="text-blue-600 hover:underline"
+                  type="button"
+                  onClick={() => restore.mutate(event.id)}
+                >
+                  Restore this version
+                </button>
+              )}
+            </li>
+          ))}
+          {history.data?.length === 0 && (
+            <li className="px-3 py-2 text-gray-400">No recorded changes.</li>
+          )}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /** Entry detail view (legacy panel/fullcontent): fields, sub-records, backlinks. */
 export default function EntryPage() {
   const { workspaceId, appId, entryId } = useParams({
@@ -185,6 +247,8 @@ export default function EntryPage() {
           </section>
         );
       })}
+
+      <HistorySection workspaceId={workspaceId} appId={appId} entryId={entryId} />
 
       {(backlinks.data ?? []).length > 0 && (
         <section className="mb-6">

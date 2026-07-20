@@ -53,6 +53,7 @@ async function runAction(
   action: WorkflowRow["actions"][number],
   context: WorkflowContext,
   connection: DataConnection,
+  workflowNameForLog: string,
 ): Promise<void> {
   const { db } = connection;
   switch (action.kind) {
@@ -104,20 +105,36 @@ async function runAction(
     case "webhook": {
       const url = typeof action.config.url === "string" ? action.config.url : null;
       if (!url || !/^https?:\/\//.test(url)) return;
-      // Fire-and-forget with a timeout; failures are logged, not fatal.
-      // TODO: persist results (legacy webhookslogs).
-      await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          workspaceId: context.workspaceId,
-          appId: context.appId,
-          typeId: context.typeId,
-          entryId: context.entryId,
-          data: context.data,
-        }),
-        signal: AbortSignal.timeout(10_000),
-      });
+      const log = (status: number | null, error?: string) =>
+        void db
+          .insert(dataSchema.webhooksLog)
+          .values({
+            workspaceId: context.workspaceId,
+            appId: context.appId,
+            workflowName: workflowNameForLog,
+            url,
+            status,
+            error,
+          })
+          .catch(() => {});
+      try {
+        const response = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            workspaceId: context.workspaceId,
+            appId: context.appId,
+            typeId: context.typeId,
+            entryId: context.entryId,
+            data: context.data,
+          }),
+          signal: AbortSignal.timeout(10_000),
+        });
+        log(response.status);
+      } catch (error) {
+        log(null, error instanceof Error ? error.message : String(error));
+        throw error;
+      }
       break;
     }
     default:
@@ -132,7 +149,7 @@ export async function runWorkflow(
 ): Promise<void> {
   for (const action of workflow.actions) {
     try {
-      await runAction(action, context, connection);
+      await runAction(action, context, connection, workflow.name);
     } catch (error) {
       console.error(`[workflows] "${workflow.name}" action ${action.kind} failed:`, error);
     }
