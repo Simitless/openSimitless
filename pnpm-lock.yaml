@@ -231,15 +231,30 @@ importers:
       '@simitless/plugin-sdk':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk
+      '@simitless/view-agenda':
+        specifier: workspace:*
+        version: link:../../plugins/view-agenda
       '@simitless/view-calendar':
         specifier: workspace:*
         version: link:../../plugins/view-calendar
       '@simitless/view-cards':
         specifier: workspace:*
         version: link:../../plugins/view-cards
+      '@simitless/view-gallery':
+        specifier: workspace:*
+        version: link:../../plugins/view-gallery
       '@simitless/view-kanban':
         specifier: workspace:*
         version: link:../../plugins/view-kanban
+      '@simitless/view-lists':
+        specifier: workspace:*
+        version: link:../../plugins/view-lists
+      '@simitless/view-media':
+        specifier: workspace:*
+        version: link:../../plugins/view-media
+      '@simitless/view-tableh':
+        specifier: workspace:*
+        version: link:../../plugins/view-tableh
       '@tanstack/react-query':
         specifier: ^5.75.0
         version: 5.101.2(react@19.2.7)
@@ -753,6 +768,22 @@ importers:
         specifier: ^5.8.3
         version: 5.9.3
 
+  plugins/view-agenda:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
   plugins/view-calendar:
     dependencies:
       '@simitless/plugin-sdk':
@@ -785,7 +816,71 @@ importers:
         specifier: ^5.8.3
         version: 5.9.3
 
+  plugins/view-gallery:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
   plugins/view-kanban:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
+  plugins/view-lists:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
+  plugins/view-media:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
+  plugins/view-tableh:
     dependencies:
       '@simitless/plugin-sdk':
         specifier: workspace:*

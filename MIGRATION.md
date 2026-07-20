@@ -26,7 +26,7 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 10 | **Data model depth** — nested sub-tables (entries.parent_id, designer, cascade delete), relations with backlinks (`objectselect`, `objectsuggest`, `multiselect`; `namedlink` → M14), SDK data context (entry/member lookup + Cell resolvers), `userselect`/`userstags`/`categoriestags`, entry detail view with sub-records & backlinks | ✅ | #14 |
 | 11 | **Cross-entry calculations** — `parent()`/`ref()`/`refs()` over a host-resolved ComputeContext, dependency recompute on referenced-entry/parent change (one hop, capped — calcHistory equivalent), function library grown to ~135 (text/numbers/logic/dates/arrays/geodata/money/objects) | ✅ | #15 |
 | 11b | Calc remainder: sentiment functions (needs lib), `backlinks()` aggregation in formulas, transforms (`transformmodels`, `tagsMatch`), transitive recompute chains | ⬜ | |
-| 12 | **Views batch 1** (no new infra): list family (`indexlist`, `checklist`, `bulletlist`, `orderlist`), gallery family (`gallery`, `cardgallery`, `minicardgallery`, `cardssm`), `tableh`, `agenda`, `kanbanlist`, `audiolist`, `videolist` | ⬜ | |
+| 12 | **Views batch 1**: list family (`indexlist`, `checklist`, `bulletlist`, `orderlist`), gallery family (`gallery`, `cardgallery`, `minicardgallery`, `cardssm`), `tableh`, `agenda`, `kanbanlist`, `audiolist`, `videolist` — 16 views total | ✅ | #16 |
 | 13 | **Views batch 2** (infra-dependent): `tree` + `folder` (need M10 nesting), `gant` (needs M14 `startend`), `map` view (interactive Leaflet + leaflet-draw), `discussion` (threaded comments w/ user attribution) | ⬜ | |
 | 14 | **Field types completion**: `startend` (event) + recurrence (`recurrenceConfig`), select variants (`carouselselect`, `namedselect`, `indexselect`, `buttonselect`, `multinamedselect`, `valuesuggest`), `webcontent`, `button`, barcode **camera scanning** (zxing) + QR | ⬜ | |
 | 15 | **Stats panels** as an SDK extension point (14 legacy types: text, html, average, range, deviation, distrib, domainDistrib, gps, color, date, duration, timeDistrib, file, array); perspective **sharing & publications** | ⬜ | |
@@ -117,11 +117,11 @@ resolved server-side, backlinks endpoint) — `namedlink` ⬜ M14
 **Containers / display variants of object nodes** — these are *views over
 children*; the SDK ViewPlugin contract landed in M4 with `table` ✅
 (built-in) · `cards` ✅ · `kanban` ✅ (group-by ConfigEditor) ·
-`calendar` ✅ (month grid, date-field ConfigEditor) — remaining (each is
-now a small view plugin):
-⬜ M12: `tableh` · `agenda` · `cardssm` · `kanbanlist` · `indexlist` ·
-`checklist` · `bulletlist` · `orderlist` · `gallery` · `cardgallery` ·
-`minicardgallery` · `audiolist` · `videolist` —
+`calendar` ✅ (month grid, date-field ConfigEditor) ·
+✅ M12: `tableh` · `agenda` · `cardssm` · `kanbanlist` · `indexlist` ·
+`checklist` (check-field ConfigEditor) · `bulletlist` · `orderlist` ·
+`gallery` · `cardgallery` · `minicardgallery` (image-field ConfigEditor) ·
+`audiolist` · `videolist` (media-field ConfigEditor) —
 ⬜ M13: `tree` · `folder` (need M10 nesting) · `map` (interactive Leaflet) ·
 `discussion` · `gant` (needs M14 `startend`) —
 `panel` ✅ · `fullcontent` ✅ (M10 — entry detail view with sub-records

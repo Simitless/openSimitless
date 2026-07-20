@@ -30,15 +30,25 @@ import fieldTags from "@simitless/field-tags/client";
 import fieldText from "@simitless/field-text/client";
 import fieldTextblock from "@simitless/field-textblock/client";
 import fieldUrl from "@simitless/field-url/client";
+import viewAgenda from "@simitless/view-agenda/client";
 import viewCalendar from "@simitless/view-calendar/client";
 import viewCards from "@simitless/view-cards/client";
+import viewGallery from "@simitless/view-gallery/client";
 import viewKanban from "@simitless/view-kanban/client";
+import viewLists from "@simitless/view-lists/client";
+import viewMedia from "@simitless/view-media/client";
+import viewTableh from "@simitless/view-tableh/client";
 
 export const clientRegistry = new ClientPluginRegistry();
 
 clientRegistry.register(viewCards);
 clientRegistry.register(viewKanban);
 clientRegistry.register(viewCalendar);
+clientRegistry.register(viewAgenda);
+clientRegistry.register(viewLists);
+clientRegistry.register(viewGallery);
+clientRegistry.register(viewTableh);
+clientRegistry.register(viewMedia);
 
 for (const plugin of [
   fieldText,
