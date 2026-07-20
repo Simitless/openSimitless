@@ -329,7 +329,7 @@ export default function SchemaPanel({
           if ((renameValue ?? table.name).trim()) renameType.mutate();
         }}
       >
-        <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">Table</span>
+        <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">Data type</span>
         <input
           className="rounded-lg border px-3 py-1.5 text-sm font-medium"
           value={renameValue ?? table.name}
@@ -576,7 +576,7 @@ export default function SchemaPanel({
 
       <div className="mt-4 border-t pt-3">
         <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
-          Sub-tables
+          Sub-types
         </h4>
         <ul className="mb-2 flex flex-wrap gap-2">
           {subTables.map((subTable) => (
@@ -585,7 +585,7 @@ export default function SchemaPanel({
             </li>
           ))}
           {subTables.length === 0 && (
-            <li className="text-sm text-gray-400">None — records of a sub-table live inside a parent record.</li>
+            <li className="text-sm text-gray-400">None — records of a sub-type live inside a parent record.</li>
           )}
         </ul>
         <form
@@ -597,12 +597,12 @@ export default function SchemaPanel({
         >
           <input
             className="rounded-lg border px-3 py-1.5 text-sm"
-            placeholder="New sub-table name"
+            placeholder="New sub-type name"
             value={subTableName}
             onChange={(event) => setSubTableName(event.target.value)}
           />
           <button className="rounded-lg border px-3 py-1.5 text-sm" type="submit">
-            Add sub-table
+            Add sub-type
           </button>
         </form>
       </div>

@@ -30,7 +30,7 @@ function TemplateShowcase() {
             <span className="min-w-0">
               <span className="block truncate text-sm font-medium">{template.name}</span>
               <span className="block text-xs text-gray-400">
-                {template.tables} table{template.tables > 1 ? "s" : ""}
+                {template.tables} data type{template.tables > 1 ? "s" : ""}
               </span>
             </span>
           </div>
@@ -106,7 +106,7 @@ const FIELD_TYPE_COUNT = clientRegistry.listFieldTypes().length;
 const VIEW_COUNT = clientRegistry.listViews().length + 1;
 
 const CONCEPTS: { icon: string; title: string; text: string }[] = [
-  { icon: "🗂", title: "Tables", text: "Model anything as tables — nest sub-tables, link records across them." },
+  { icon: "🗂", title: "Data types", text: "Model anything as a data type — nest sub-types, link records across them." },
   { icon: "🔤", title: `${FIELD_TYPE_COUNT} field types`, text: "Text, money, dates, ratings, files, maps, barcodes, formulas and more." },
   { icon: "👁", title: `${VIEW_COUNT} views`, text: "See the same data as a table, cards, kanban, calendar, map, gallery…" },
   { icon: "📊", title: "Dashboards", text: "Charts and stats over your data, built from the same fields." },

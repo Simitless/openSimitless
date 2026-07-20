@@ -90,9 +90,9 @@ export const fi: Partial<Record<TranslationKey, string>> = {
 
   "app.dashboards": "Koontinäytöt",
   "app.workflows": "Automaatiot",
-  "app.newTablePlaceholder": "Uuden taulun nimi",
-  "app.addTable": "Lisää taulu",
-  "app.noTables": "Ei vielä tauluja — lisää yksi määrittääksesi tietosi.",
+  "app.newTablePlaceholder": "Uuden tietotyypin nimi",
+  "app.addTable": "Lisää tietotyyppi",
+  "app.noTables": "Ei vielä tietotyyppejä — lisää yksi määrittääksesi tietosi.",
   "app.schema": "Rakenne",
   "app.import": "Tuo",
   "app.export": "Vie CSV",
@@ -176,7 +176,7 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "search.hint": "Kirjoita vähintään 2 merkkiä.",
 
   // UX shell (M43)
-  "app.tables": "Taulut",
+  "app.tables": "Tietotyypit",
   "app.appMenu": "Sovellus",
   "app.documents": "Asiakirjat",
   "app.email": "Sähköposti",

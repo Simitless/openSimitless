@@ -93,9 +93,9 @@ export const gd: Partial<Record<TranslationKey, string>> = {
 
   "app.dashboards": "Deas-bhùird",
   "app.workflows": "Fèin-obrachaidhean",
-  "app.newTablePlaceholder": "Ainm a' chlàir ùir",
-  "app.addTable": "Cuir clàr ris",
-  "app.noTables": "Chan eil clàr ann fhathast — cuir fear ris gus an dàta agad a mhìneachadh.",
+  "app.newTablePlaceholder": "Ainm an t-seòrsa dàta ùir",
+  "app.addTable": "Cuir seòrsa dàta ris",
+  "app.noTables": "Chan eil seòrsa dàta ann fhathast — cuir fear ris gus an dàta agad a mhìneachadh.",
   "app.schema": "Sgeama",
   "app.import": "Ion-phortaich",
   "app.export": "Às-phortaich CSV",
@@ -179,7 +179,7 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "search.hint": "Sgrìobh 2 charactar air a' char as lugha.",
 
   // UX shell (M43)
-  "app.tables": "Clàran",
+  "app.tables": "Seòrsaichean dàta",
   "app.appMenu": "Aplacaid",
   "app.documents": "Sgrìobhainnean",
   "app.email": "Post-d",

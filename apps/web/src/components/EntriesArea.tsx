@@ -770,7 +770,7 @@ export default function EntriesArea({
                 className={dropdownItem}
                 type="button"
                 disabled={recalculate.isPending}
-                title="Re-evaluate all computed fields of this table"
+                title="Re-evaluate all computed fields of this data type"
                 onClick={() => recalculate.mutate()}
               >
                 {recalculate.isPending
@@ -860,7 +860,7 @@ export default function EntriesArea({
               </div>
             ))}
           {fields.every((field) => !clientRegistry.getFieldType(field.kind)?.Stats) && (
-            <p className="text-sm text-gray-400">No fields with statistics on this table.</p>
+            <p className="text-sm text-gray-400">No fields with statistics on this data type.</p>
           )}
         </div>
       )}

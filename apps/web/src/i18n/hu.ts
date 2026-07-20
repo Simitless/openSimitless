@@ -90,9 +90,9 @@ export const hu: Partial<Record<TranslationKey, string>> = {
 
   "app.dashboards": "Irányítópultok",
   "app.workflows": "Automatizálások",
-  "app.newTablePlaceholder": "Új tábla neve",
-  "app.addTable": "Tábla hozzáadása",
-  "app.noTables": "Még nincs tábla — adjon hozzá egyet az adatai meghatározásához.",
+  "app.newTablePlaceholder": "Új adattípus neve",
+  "app.addTable": "Adattípus hozzáadása",
+  "app.noTables": "Még nincs adattípus — adjon hozzá egyet az adatai meghatározásához.",
   "app.schema": "Séma",
   "app.import": "Importálás",
   "app.export": "CSV exportálása",
@@ -176,7 +176,7 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "search.hint": "Írjon be legalább 2 karaktert.",
 
   // UX shell (M43)
-  "app.tables": "Táblák",
+  "app.tables": "Adattípusok",
   "app.appMenu": "Alkalmazás",
   "app.documents": "Dokumentumok",
   "app.email": "E-mail",

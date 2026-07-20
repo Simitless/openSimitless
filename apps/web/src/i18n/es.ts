@@ -90,9 +90,9 @@ export const es: Partial<Record<TranslationKey, string>> = {
 
   "app.dashboards": "Paneles",
   "app.workflows": "Automatizaciones",
-  "app.newTablePlaceholder": "Nombre de la nueva tabla",
-  "app.addTable": "Añadir tabla",
-  "app.noTables": "Aún no hay tablas — añade una para definir tus datos.",
+  "app.newTablePlaceholder": "Nombre del nuevo tipo de datos",
+  "app.addTable": "Añadir tipo de datos",
+  "app.noTables": "Aún no hay tipos de datos — añade uno para definir tus datos.",
   "app.schema": "Esquema",
   "app.import": "Importar",
   "app.export": "Exportar CSV",
@@ -176,7 +176,7 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "search.hint": "Escribe al menos 2 caracteres.",
 
   // UX shell (M43)
-  "app.tables": "Tablas",
+  "app.tables": "Tipos de datos",
   "app.appMenu": "Aplicación",
   "app.documents": "Documentos",
   "app.email": "Correo",

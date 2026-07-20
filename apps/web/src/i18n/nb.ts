@@ -90,9 +90,9 @@ export const nb: Partial<Record<TranslationKey, string>> = {
 
   "app.dashboards": "Dashbord",
   "app.workflows": "Automatiseringer",
-  "app.newTablePlaceholder": "Navn på ny tabell",
-  "app.addTable": "Legg til tabell",
-  "app.noTables": "Ingen tabeller ennå — legg til en for å definere dataene dine.",
+  "app.newTablePlaceholder": "Navn på ny datatype",
+  "app.addTable": "Legg til datatype",
+  "app.noTables": "Ingen datatyper ennå — legg til en for å definere dataene dine.",
   "app.schema": "Skjema",
   "app.import": "Importer",
   "app.export": "Eksporter CSV",
@@ -176,7 +176,7 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "search.hint": "Skriv minst 2 tegn.",
 
   // UX shell (M43)
-  "app.tables": "Tabeller",
+  "app.tables": "Datatyper",
   "app.appMenu": "App",
   "app.documents": "Dokumenter",
   "app.email": "E-post",

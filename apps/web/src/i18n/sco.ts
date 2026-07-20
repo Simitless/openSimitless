@@ -93,9 +93,9 @@ export const sco: Partial<Record<TranslationKey, string>> = {
 
   "app.dashboards": "Dashboards",
   "app.workflows": "Workflows",
-  "app.newTablePlaceholder": "New table name",
-  "app.addTable": "Add table",
-  "app.noTables": "Nae tables yet — add ane tae define yer data.",
+  "app.newTablePlaceholder": "New data type name",
+  "app.addTable": "Add data type",
+  "app.noTables": "Nae data types yet — add ane tae define yer data.",
   "app.schema": "Schema",
   "app.import": "Import",
   "app.export": "Export CSV",
@@ -179,7 +179,7 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "search.hint": "Type at least 2 characters.",
 
   // UX shell (M43)
-  "app.tables": "Tables",
+  "app.tables": "Data types",
   "app.appMenu": "App",
   "app.documents": "Documents",
   "app.email": "Email",

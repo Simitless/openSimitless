@@ -32,7 +32,7 @@ function actionSummary(action: WorkflowAction, tables: { id: string; name: strin
   switch (action.kind) {
     case "createEntry": {
       const table = tables.find((t) => t.id === config.typeId)?.name;
-      return table ? `in ${table}` : "(pick a table)";
+      return table ? `in ${table}` : "(pick a data type)";
     }
     case "webhook":
       return typeof config.url === "string" && config.url ? config.url : "(set a URL)";
@@ -82,7 +82,7 @@ function ActionEditor({
           value={typeof action.config.typeId === "string" ? action.config.typeId : ""}
           onChange={(event) => setConfig({ typeId: event.target.value || undefined })}
         >
-          <option value="">target table…</option>
+          <option value="">target data type…</option>
           {tables.map((table) => (
             <option key={table.id} value={table.id}>
               {table.name}
