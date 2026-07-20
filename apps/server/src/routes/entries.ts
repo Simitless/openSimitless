@@ -381,7 +381,7 @@ export default async function entryRoutes(app: FastifyInstance) {
       });
       const [updated] = await db
         .update(entries)
-        .set({ data: restored, updatedAt: new Date() })
+        .set({ data: restored, updatedBy: currentUserId(request), updatedAt: new Date() })
         .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
         .returning();
       bus.publish({
@@ -681,7 +681,7 @@ export default async function entryRoutes(app: FastifyInstance) {
 
       const [updated] = await db
         .update(entries)
-        .set({ data: merged, updatedAt: new Date() })
+        .set({ data: merged, updatedBy: currentUserId(request), updatedAt: new Date() })
         .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
         .returning();
 

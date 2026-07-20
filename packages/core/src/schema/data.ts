@@ -79,6 +79,8 @@ export const entries = pgTable("entries", {
   parentId: uuid("parent_id"),
   data: jsonb("data").notNull().default({}),
   createdBy: uuid("created_by"),
+  /** Who last modified the row (legacy `modby`); NULL until first update. */
+  updatedBy: uuid("updated_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
