@@ -38,5 +38,30 @@ export default definePlugin({
         return Array.isArray(value) ? value.join(", ") : "";
       },
     },
+    {
+      // Tags constrained to a configured category list (legacy categoriestags).
+      kind: "categoriestags",
+      name: "Categories",
+      operators: ["contains", "empty", "notEmpty"],
+      validate(value: FieldValue, config: TagsConfig & { options?: string[] }) {
+        if (!Array.isArray(value)) return invalid("expected an array of categories");
+        const options = Array.isArray(config.options) ? config.options : [];
+        if (!value.every((tag) => typeof tag === "string" && options.includes(tag)))
+          return invalid(
+            options.length > 0 ? "every item must be a configured category" : "no categories configured",
+          );
+        return valid;
+      },
+      deserialize(raw, config: TagsConfig & { options?: string[] }) {
+        const options = Array.isArray(config.options) ? config.options : [];
+        return String(raw ?? "")
+          .split(/[,;]/)
+          .map((tag) => tag.trim())
+          .filter((tag) => options.includes(tag));
+      },
+      toText(value) {
+        return Array.isArray(value) ? value.join(", ") : "";
+      },
+    },
   ],
 });

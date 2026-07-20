@@ -34,6 +34,7 @@ export const entryDataSchema = z.record(z.string(), z.unknown());
 
 export const createEntrySchema = z.object({
   typeId: z.uuid(),
+  parentId: z.uuid().optional(),
   data: entryDataSchema,
 });
 

@@ -106,6 +106,12 @@ export default function AppPage() {
             appId={appId}
             table={selectedTable}
             fields={fields}
+            subTables={(types.data ?? []).filter(
+              (node) => node.parentId === selectedTable.id && node.kind === OBJECT_KIND,
+            )}
+            allTables={(types.data ?? [])
+              .filter((node) => node.kind === OBJECT_KIND)
+              .map((node) => ({ id: node.id, name: node.name }))}
           />
           <EntriesArea
             workspaceId={workspaceId}

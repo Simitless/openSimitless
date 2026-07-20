@@ -77,6 +77,9 @@ importers:
       '@simitless/field-rating':
         specifier: workspace:*
         version: link:../../plugins/field-rating
+      '@simitless/field-relation':
+        specifier: workspace:*
+        version: link:../../plugins/field-relation
       '@simitless/field-richtext':
         specifier: workspace:*
         version: link:../../plugins/field-richtext
@@ -101,6 +104,9 @@ importers:
       '@simitless/field-url':
         specifier: workspace:*
         version: link:../../plugins/field-url
+      '@simitless/field-user':
+        specifier: workspace:*
+        version: link:../../plugins/field-user
       '@simitless/field-votes':
         specifier: workspace:*
         version: link:../../plugins/field-votes
@@ -189,6 +195,9 @@ importers:
       '@simitless/field-rating':
         specifier: workspace:*
         version: link:../../plugins/field-rating
+      '@simitless/field-relation':
+        specifier: workspace:*
+        version: link:../../plugins/field-relation
       '@simitless/field-richtext':
         specifier: workspace:*
         version: link:../../plugins/field-richtext
@@ -213,6 +222,9 @@ importers:
       '@simitless/field-url':
         specifier: workspace:*
         version: link:../../plugins/field-url
+      '@simitless/field-user':
+        specifier: workspace:*
+        version: link:../../plugins/field-user
       '@simitless/field-votes':
         specifier: workspace:*
         version: link:../../plugins/field-votes
@@ -553,6 +565,22 @@ importers:
         specifier: ^5.8.3
         version: 5.9.3
 
+  plugins/field-relation:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
   plugins/field-richtext:
     dependencies:
       '@simitless/plugin-sdk':
@@ -678,6 +706,22 @@ importers:
         version: 5.9.3
 
   plugins/field-url:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
+  plugins/field-user:
     dependencies:
       '@simitless/plugin-sdk':
         specifier: workspace:*

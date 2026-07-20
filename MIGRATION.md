@@ -23,7 +23,7 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 7 | Notifications (in-app + realtime bell), emails (nodemailer, log fallback), invitations (token links, accept page) | ✅ | #10 |
 | 8 | Calculations engine: `calculation` field kind, formula parser/evaluator, 44-function library, SDK `compute` hook; types PATCH/DELETE | ✅ | #11 |
 | 9 | Files/uploads (local storage driver, file/image/audio/video kinds), map location (OSM embed), barcode (CODE128) | ✅ | #12 |
-| 10 | **Data model depth** — nested type trees (sub-objects, legacy tree structure + `appModelPanel` designer), relations with backlinks (`objectselect`, `multiselect`, `objectsuggest`, `namedlink`), SDK **data context** (entry & member lookup for Inputs) → `userselect`, `userstags`, `categoriestags`; entry **detail view** (`panel`, `fullcontent`) | ⬜ | |
+| 10 | **Data model depth** — nested sub-tables (entries.parent_id, designer, cascade delete), relations with backlinks (`objectselect`, `objectsuggest`, `multiselect`; `namedlink` → M14), SDK data context (entry/member lookup + Cell resolvers), `userselect`/`userstags`/`categoriestags`, entry detail view with sub-records & backlinks | ✅ | #14 |
 | 11 | **Cross-entry calculations** — async data functions (`objects`, `object`, `field`, `internalfield`, `metafield`, `backlinks`, `parent`), dependency tracking + recompute on referenced-entry change (calcHistory), remaining function long tail (~150: text, geodata, money, sentiment, boolean/array/object); transforms (`transformmodels`, `tagsMatch`) | ⬜ | |
 | 12 | **Views batch 1** (no new infra): list family (`indexlist`, `checklist`, `bulletlist`, `orderlist`), gallery family (`gallery`, `cardgallery`, `minicardgallery`, `cardssm`), `tableh`, `agenda`, `kanbanlist`, `audiolist`, `videolist` | ⬜ | |
 | 13 | **Views batch 2** (infra-dependent): `tree` + `folder` (need M10 nesting), `gant` (needs M14 `startend`), `map` view (interactive Leaflet + leaflet-draw), `discussion` (threaded comments w/ user attribution) | ⬜ | |
@@ -59,8 +59,8 @@ deployment asset is an open product decision.
 | `invitations/` | Invite users to workspace/app | control-plane table, 14-day tokens, email + in-app notification, accept page, revoke; members panel UI | ✅ M7 |
 | `workspace/` (main, drawer, billing, sliders) | Workspace mgmt UI + billing | `routes/workspaces.ts` + list/create UI (M2); settings UI → M18, billing 🔒 | 🚧 |
 | `database/collections/applications.js` | Apps registry | `routes/applications.ts` + list/create UI (M2) | ✅ |
-| `database/collections/types.js` + `tools/systemfields.js` | User schema tree + field registry | `types` table + plugin registry + minimal schema designer UI (M2; flat fields — nesting → M10) | 🚧 |
-| `data/input/` (data.js, methodsData, updateDataFunctions) | Entry CRUD, bulk edit | `routes/entries.ts` + table UI with inline edit via plugin Input/Cell (M2); detail view → M10, bulk ops → M16 | 🚧 |
+| `database/collections/types.js` + `tools/systemfields.js` | User schema tree + field registry | `types` table + plugin registry + schema designer with nested sub-tables (M10) | ✅ |
+| `data/input/` (data.js, methodsData, updateDataFunctions) | Entry CRUD, bulk edit | `routes/entries.ts` + table UI (M2), detail view + nesting + refs resolution (M10); bulk ops → M16 | 🚧 |
 | `tools/history` + `*_history` collections | Audit trail | `entries_history` (or temporal tables) | ⬜ M17 |
 | `editlocks` collection | Concurrent-edit locks | WS-based presence/locks | ⬜ M16 |
 | `tools/quotas` | Plan limits | quota hooks M20; plan enforcement 🔒 | ⬜ M20 |
@@ -97,11 +97,10 @@ remaining ⬜ M14: `startend` (event) · recurrence (`tools/recurrenceConfig`)
 preview cell; interactive Leaflet editing → M13)
 
 **Selects**: `valueselect` ✅ · `dropdownselect` ✅ (options via ConfigEditor)
-— remaining: `userselect` ⬜ M10 (needs SDK data context) · ⬜ M14:
-`carouselselect` · `namedselect` · `indexselect` · `buttonselect` ·
-`multinamedselect` · `valuesuggest`
+· `userselect` ✅ M10 — remaining ⬜ M14: `carouselselect` · `namedselect` ·
+`indexselect` · `buttonselect` · `multinamedselect` · `valuesuggest`
 
-**Tags**: `tags` ✅ — remaining ⬜ M10: `userstags` · `categoriestags`
+**Tags**: `tags` ✅ · `userstags` ✅ M10 · `categoriestags` ✅ M10
 
 **Votes/ratings**: `rating` ✅ (max via ConfigEditor) · `voting` ✅ ·
 `cumulvote` ✅ (aggregate only — per-user vote tracking → M16)
@@ -110,8 +109,9 @@ preview cell; interactive Leaflet editing → M13)
 storage driver + @fastify/multipart upload, 20MB limit; SDK Input context
 provides uploadFile; S3 driver & signed URLs → M20)
 
-**Relations** — ⬜ M10 (link semantics + backlinks in JSONB):
-`objectselect` · `multiselect` · `objectsuggest` · `namedlink`
+**Relations**: `objectselect` ✅ · `objectsuggest` ✅ · `multiselect` ✅
+(M10 — config.targetTypeId, search picker via SDK data context, labels
+resolved server-side, backlinks endpoint) — `namedlink` ⬜ M14
 
 **Containers / display variants of object nodes** — these are *views over
 children*; the SDK ViewPlugin contract landed in M4 with `table` ✅
@@ -123,7 +123,8 @@ now a small view plugin):
 `minicardgallery` · `audiolist` · `videolist` —
 ⬜ M13: `tree` · `folder` (need M10 nesting) · `map` (interactive Leaflet) ·
 `discussion` · `gant` (needs M14 `startend`) —
-⬜ M10: `panel` · `fullcontent` (entry detail view)
+`panel` ✅ · `fullcontent` ✅ (M10 — entry detail view with sub-records
+and backlinks)
 
 **Stats panels** (`data/input/client/actions/stats/`, 14 types) — ⬜ M15:
 text, html, average, range, deviation, distrib, domainDistrib, gps, color,

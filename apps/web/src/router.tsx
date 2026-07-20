@@ -11,6 +11,7 @@ import { signOut, useSession } from "./auth-client";
 import NotificationBell from "./components/NotificationBell";
 import AppPage from "./pages/AppPage";
 import DashboardsPage from "./pages/DashboardsPage";
+import EntryPage from "./pages/EntryPage";
 import InvitePage from "./pages/InvitePage";
 import WorkflowsPage from "./pages/WorkflowsPage";
 import WorkspacePage from "./pages/WorkspacePage";
@@ -95,6 +96,12 @@ const inviteRoute = createRoute({
   component: InvitePage,
 });
 
+const entryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/w/$workspaceId/a/$appId/e/$entryId",
+  component: EntryPage,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   workspaceRoute,
@@ -102,6 +109,7 @@ const routeTree = rootRoute.addChildren([
   dashboardsRoute,
   workflowsRoute,
   inviteRoute,
+  entryRoute,
 ]);
 
 export const router = createRouter({ routeTree });

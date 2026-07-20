@@ -1,16 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import type { FieldCellContext } from "@simitless/plugin-sdk/client";
 import { api, type EntryFilter, type TypeNode } from "../api";
+import { buildCellContext, buildInputContext } from "../fieldContext";
 import { clientRegistry } from "../plugins";
 import EntriesTable from "./EntriesTable";
 import EntryFormPanel from "./EntryFormPanel";
 import ImportPanel from "./ImportPanel";
 
-function FieldCellRenderer({ field, value }: { field: TypeNode; value: unknown }) {
+function FieldCellRenderer({
+  field,
+  value,
+  context,
+}: {
+  field: TypeNode;
+  value: unknown;
+  context?: FieldCellContext;
+}) {
   const fieldType = clientRegistry.getFieldType(field.kind);
   if (!fieldType) return <span className="text-gray-400">({field.kind})</span>;
   const Cell = fieldType.Cell;
-  return <Cell value={value} config={field.config} />;
+  return <Cell value={value} config={field.config} context={context} />;
 }
 
 function FilterBuilder({
@@ -125,11 +135,13 @@ export default function EntriesArea({
     queryFn: () => api.perspectives(workspaceId, appId, table.id),
   });
 
-  const entries = useQuery({
-    queryKey: ["entries", workspaceId, appId, table.id, "", JSON.stringify(filters)],
-    queryFn: () => api.entries(workspaceId, appId, table.id, undefined, filters),
+  const resolved = useQuery({
+    queryKey: ["entries", workspaceId, appId, table.id, "resolved", JSON.stringify(filters)],
+    queryFn: () => api.entriesResolved(workspaceId, appId, table.id, undefined, filters),
     enabled: viewKind !== "table",
   });
+  const entries = { data: resolved.data?.entries };
+  const cellContext = buildCellContext(resolved.data?.refs, resolved.data?.users);
 
   const savePerspective = useMutation({
     mutationFn: () =>
@@ -294,7 +306,7 @@ export default function EntriesArea({
         <>
           {adding && (
             <EntryFormPanel
-              context={{ workspaceId, appId, uploadFile: (file) => api.uploadFile(workspaceId, file) }}
+              context={buildInputContext(workspaceId, appId)}
               fields={fields}
               initial={{}}
               pending={createEntry.isPending}
@@ -305,7 +317,7 @@ export default function EntriesArea({
           )}
           {editingEntry && (
             <EntryFormPanel
-              context={{ workspaceId, appId, uploadFile: (file) => api.uploadFile(workspaceId, file) }}
+              context={buildInputContext(workspaceId, appId)}
               key={editingEntry.id}
               fields={fields}
               initial={editingEntry.data}
@@ -321,7 +333,7 @@ export default function EntriesArea({
               fields={fields}
               config={viewConfig}
               renderCell={(field, value) => (
-                <FieldCellRenderer field={field as TypeNode} value={value} />
+                <FieldCellRenderer field={field as TypeNode} value={value} context={cellContext} />
               )}
               onEdit={(entryId) => {
                 updateEntry.reset();

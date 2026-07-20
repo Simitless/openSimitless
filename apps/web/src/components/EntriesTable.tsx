@@ -1,14 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import type { FieldInputContext } from "@simitless/plugin-sdk/client";
+import type { FieldCellContext, FieldInputContext } from "@simitless/plugin-sdk/client";
 import { api, ApiError, type Entry, type EntryFilter, type TypeNode } from "../api";
+import { buildCellContext, buildInputContext } from "../fieldContext";
 import { clientRegistry } from "../plugins";
 
-function FieldCell({ field, value }: { field: TypeNode; value: unknown }) {
+function FieldCell({
+  field,
+  value,
+  context,
+}: {
+  field: TypeNode;
+  value: unknown;
+  context?: FieldCellContext;
+}) {
   const fieldType = clientRegistry.getFieldType(field.kind);
   if (!fieldType) return <span className="text-gray-400">({field.kind})</span>;
   const Cell = fieldType.Cell;
-  return <Cell value={value} config={field.config} />;
+  return <Cell value={value} config={field.config} context={context} />;
 }
 
 function FieldInput({
@@ -108,12 +118,15 @@ export default function EntriesTable({
   table,
   fields,
   filters = [],
+  parentId,
 }: {
   workspaceId: string;
   appId: string;
   table: TypeNode;
   fields: TypeNode[];
   filters?: EntryFilter[];
+  /** Scope to children of this entry (sub-table mode). */
+  parentId?: string;
 }) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
@@ -121,23 +134,22 @@ export default function EntriesTable({
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
-  const entries = useQuery({
-    queryKey: ["entries", workspaceId, appId, table.id, query, JSON.stringify(filters)],
-    queryFn: () => api.entries(workspaceId, appId, table.id, query || undefined, filters),
+  const resolved = useQuery({
+    queryKey: ["entries", workspaceId, appId, table.id, query, JSON.stringify(filters), parentId],
+    queryFn: () =>
+      api.entriesResolved(workspaceId, appId, table.id, query || undefined, filters, parentId),
   });
+  const entries = { data: resolved.data?.entries };
+  const cellContext = buildCellContext(resolved.data?.refs, resolved.data?.users);
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] });
 
-  const inputContext: FieldInputContext = {
-    workspaceId,
-    appId,
-    uploadFile: (file) => api.uploadFile(workspaceId, file),
-  };
+  const inputContext: FieldInputContext = buildInputContext(workspaceId, appId);
 
   const create = useMutation({
     mutationFn: (data: Record<string, unknown>) =>
-      api.createEntry(workspaceId, appId, { typeId: table.id, data }),
+      api.createEntry(workspaceId, appId, { typeId: table.id, parentId, data }),
     onSuccess: () => {
       setAdding(false);
       void invalidate();
@@ -235,10 +247,17 @@ export default function EntriesTable({
                 <tr key={entry.id} className="hover:bg-gray-50">
                   {fields.map((field) => (
                     <td key={field.id} className="px-3 py-2">
-                      <FieldCell field={field} value={entry.data[field.id]} />
+                      <FieldCell field={field} value={entry.data[field.id]} context={cellContext} />
                     </td>
                   ))}
                   <td className="whitespace-nowrap px-3 py-2 text-right">
+                    <Link
+                      className="mr-3 text-sm text-blue-600 hover:underline"
+                      to="/w/$workspaceId/a/$appId/e/$entryId"
+                      params={{ workspaceId, appId, entryId: entry.id }}
+                    >
+                      Open
+                    </Link>
                     <button
                       className="mr-3 text-sm text-blue-600 hover:underline"
                       type="button"
