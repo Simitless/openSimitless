@@ -38,6 +38,9 @@ export default function AuthForm() {
 
   return (
     <div className="mx-auto mt-24 max-w-sm rounded-xl border p-8 font-sans">
+      <a className="mb-4 inline-block text-sm text-gray-400 hover:text-blue-600" href="/welcome">
+        ← About Simitless
+      </a>
       <h1 className="mb-1 text-2xl font-bold">Simitless</h1>
       <p className="mb-6 text-sm text-gray-500">
         {mode === "signin" && t("auth.signInTitle")}

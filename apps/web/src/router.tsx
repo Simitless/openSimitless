@@ -27,6 +27,7 @@ import WorkflowsPage from "./pages/WorkflowsPage";
 import WorkspacePage from "./pages/WorkspacePage";
 import WorkspacesPage from "./pages/WorkspacesPage";
 import WorkspaceSettingsPage from "./pages/WorkspaceSettingsPage";
+import WelcomePage from "./pages/WelcomePage";
 import { useRealtimeInvalidation } from "./useRealtime";
 
 function AuthedShell() {
@@ -39,6 +40,7 @@ function AuthedShell() {
   // Public share, open-app and password-reset pages render without a session
   // or the app chrome.
   if (
+    pathname.startsWith("/welcome") ||
     pathname.startsWith("/p/") ||
     pathname.startsWith("/open/") ||
     pathname.startsWith("/reset-password")
@@ -184,6 +186,12 @@ const resetPasswordRoute = createRoute({
   component: ResetPasswordPage,
 });
 
+const welcomeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/welcome",
+  component: WelcomePage,
+});
+
 const accountRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/account",
@@ -213,6 +221,7 @@ const routeTree = rootRoute.addChildren([
   publicPerspectiveRoute,
   openAppRoute,
   resetPasswordRoute,
+  welcomeRoute,
   accountRoute,
   adminRoute,
   workspaceSettingsRoute,
