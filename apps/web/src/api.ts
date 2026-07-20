@@ -407,6 +407,43 @@ export const api = {
   markAllNotificationsRead: () =>
     request<{ ok: boolean }>("/api/notifications/read-all", json({})),
 
+  presence: (workspaceId: string) =>
+    request<{ online: string[] }>(`/api/workspaces/${workspaceId}/presence`),
+  acquireLock: (workspaceId: string, appId: string, entryId: string) =>
+    request<{ holderId: string; acquired: boolean }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/lock`,
+      json({}),
+    ),
+  releaseLock: (workspaceId: string, appId: string, entryId: string) =>
+    request<void>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/lock`,
+      { method: "DELETE" },
+    ),
+  castVote: (workspaceId: string, appId: string, entryId: string, fieldId: string, value: number) =>
+    request<{ total: number; myVote: number }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/votes/${fieldId}`,
+      { method: "PUT", body: JSON.stringify({ value }) },
+    ),
+  bulkUpdate: (workspaceId: string, appId: string, ids: string[], data: Record<string, unknown>) =>
+    request<{ updated: number; failed: number; errors: { id: string; messages: string[] }[] }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/bulk-update`,
+      json({ ids, data }),
+    ),
+  bulkDelete: (workspaceId: string, appId: string, ids: string[]) =>
+    request<{ deleted: number }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/bulk-delete`,
+      json({ ids }),
+    ),
+  emailEntries: (
+    workspaceId: string,
+    appId: string,
+    input: { ids: string[]; emailFieldId: string; subject: string; body: string },
+  ) =>
+    request<{ sent: number; skipped: number }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/email`,
+      json(input),
+    ),
+
   deleteEntry: (workspaceId: string, appId: string, entryId: string) =>
     request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}`, {
       method: "DELETE",

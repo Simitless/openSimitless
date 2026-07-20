@@ -1,0 +1,186 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import type { FieldInputContext } from "@simitless/plugin-sdk/client";
+import { api, type TypeNode } from "../api";
+import { clientRegistry } from "../plugins";
+
+/** Bulk actions over selected rows (legacy bulk edit + editEmailSend). */
+export default function BulkBar({
+  workspaceId,
+  appId,
+  tableId,
+  fields,
+  selected,
+  onDone,
+  inputContext,
+}: {
+  workspaceId: string;
+  appId: string;
+  tableId: string;
+  fields: TypeNode[];
+  selected: string[];
+  onDone: () => void;
+  inputContext: FieldInputContext;
+}) {
+  const queryClient = useQueryClient();
+  const [mode, setMode] = useState<"idle" | "set" | "email">("idle");
+  const [fieldId, setFieldId] = useState("");
+  const [value, setValue] = useState<unknown>(undefined);
+  const [emailFieldId, setEmailFieldId] = useState("");
+  const [subject, setSubject] = useState("");
+  const [body, setBody] = useState("");
+  const [result, setResult] = useState<string | null>(null);
+
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, tableId] });
+
+  const bulkDelete = useMutation({
+    mutationFn: () => api.bulkDelete(workspaceId, appId, selected),
+    onSuccess: ({ deleted }) => {
+      setResult(`${deleted} deleted`);
+      void invalidate();
+      onDone();
+    },
+  });
+  const bulkSet = useMutation({
+    mutationFn: () => api.bulkUpdate(workspaceId, appId, selected, { [fieldId]: value ?? null }),
+    onSuccess: ({ updated, failed }) => {
+      setResult(`${updated} updated${failed > 0 ? `, ${failed} failed validation` : ""}`);
+      setMode("idle");
+      void invalidate();
+    },
+  });
+  const bulkEmail = useMutation({
+    mutationFn: () =>
+      api.emailEntries(workspaceId, appId, { ids: selected, emailFieldId, subject, body }),
+    onSuccess: ({ sent, skipped }) => {
+      setResult(`${sent} sent${skipped > 0 ? `, ${skipped} skipped (no address)` : ""}`);
+      setMode("idle");
+    },
+  });
+
+  const setField = fields.find((field) => field.id === fieldId);
+  const SetInput = setField ? clientRegistry.getFieldType(setField.kind)?.Input : undefined;
+  const emailFields = fields.filter((field) => field.kind === "email");
+
+  return (
+    <div className="mb-3 rounded-lg border bg-indigo-50/50 px-3 py-2 text-sm">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="font-medium">{selected.length} selected</span>
+        <button
+          className="text-red-600 hover:underline"
+          type="button"
+          onClick={() => bulkDelete.mutate()}
+        >
+          Delete
+        </button>
+        <button
+          className="text-blue-600 hover:underline"
+          type="button"
+          onClick={() => setMode(mode === "set" ? "idle" : "set")}
+        >
+          Set field…
+        </button>
+        {emailFields.length > 0 && (
+          <button
+            className="text-blue-600 hover:underline"
+            type="button"
+            onClick={() => {
+              setEmailFieldId(emailFields[0]!.id);
+              setMode(mode === "email" ? "idle" : "email");
+            }}
+          >
+            Email…
+          </button>
+        )}
+        <button className="ml-auto text-gray-500 hover:underline" type="button" onClick={onDone}>
+          Clear selection
+        </button>
+      </div>
+
+      {mode === "set" && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <select
+            className="rounded border px-2 py-1"
+            value={fieldId}
+            onChange={(event) => {
+              setFieldId(event.target.value);
+              setValue(undefined);
+            }}
+          >
+            <option value="">field…</option>
+            {fields
+              .filter((field) => field.kind !== "calculation")
+              .map((field) => (
+                <option key={field.id} value={field.id}>
+                  {field.name}
+                </option>
+              ))}
+          </select>
+          {setField && SetInput && (
+            <SetInput
+              value={value}
+              onChange={setValue}
+              config={setField.config}
+              context={inputContext}
+            />
+          )}
+          <button
+            className="rounded bg-blue-600 px-3 py-1 text-white disabled:opacity-50"
+            disabled={!fieldId || bulkSet.isPending}
+            type="button"
+            onClick={() => bulkSet.mutate()}
+          >
+            Apply to {selected.length}
+          </button>
+        </div>
+      )}
+
+      {mode === "email" && (
+        <div className="mt-2 space-y-2">
+          <div className="flex flex-wrap gap-2">
+            <select
+              className="rounded border px-2 py-1"
+              value={emailFieldId}
+              onChange={(event) => setEmailFieldId(event.target.value)}
+            >
+              {emailFields.map((field) => (
+                <option key={field.id} value={field.id}>
+                  to: {field.name}
+                </option>
+              ))}
+            </select>
+            <input
+              className="flex-1 rounded border px-2 py-1"
+              placeholder="Subject — {{fieldId}} placeholders allowed"
+              value={subject}
+              onChange={(event) => setSubject(event.target.value)}
+            />
+          </div>
+          <textarea
+            className="w-full rounded border px-2 py-1"
+            rows={3}
+            placeholder="Body"
+            value={body}
+            onChange={(event) => setBody(event.target.value)}
+          />
+          <button
+            className="rounded bg-blue-600 px-3 py-1 text-white disabled:opacity-50"
+            disabled={!subject.trim() || !body.trim() || bulkEmail.isPending}
+            type="button"
+            onClick={() => bulkEmail.mutate()}
+          >
+            Send to {selected.length}
+          </button>
+        </div>
+      )}
+
+      {result && <p className="mt-1 text-green-700">{result}</p>}
+      {(bulkDelete.error ?? bulkSet.error ?? bulkEmail.error) && (
+        <p className="mt-1 text-red-600">
+          {(bulkDelete.error ?? bulkSet.error ?? bulkEmail.error)?.message}
+        </p>
+      )}
+    </div>
+  );
+}

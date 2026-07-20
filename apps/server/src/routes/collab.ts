@@ -1,0 +1,241 @@
+import type { FastifyInstance } from "fastify";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { z } from "zod";
+import { dataSchema, entryDataSchema } from "@simitless/core";
+import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import { dataDbForWorkspace } from "../db/routing";
+import { sendMail } from "../modules/email";
+import { acquireLock, lockHolder, releaseLock } from "../modules/entries/locks";
+import { prepareEntryData } from "../modules/entries/prepare";
+import { validateEntryData, type FieldRow } from "../modules/entries/validate";
+import { registry } from "../plugins";
+import { bus } from "../realtime";
+
+const { entries, entryVotes, types } = dataSchema;
+
+const VOTE_KINDS = new Set(["voting", "cumulvote"]);
+const MAX_BULK = 500;
+
+const bulkUpdateSchema = z.object({
+  ids: z.array(z.uuid()).min(1).max(MAX_BULK),
+  data: entryDataSchema,
+});
+const bulkDeleteSchema = z.object({ ids: z.array(z.uuid()).min(1).max(MAX_BULK) });
+const voteSchema = z.object({ value: z.number().int().min(-1).max(1) });
+const emailSchema = z.object({
+  ids: z.array(z.uuid()).min(1).max(100),
+  emailFieldId: z.uuid(),
+  subject: z.string().min(1).max(500),
+  body: z.string().min(1).max(20_000),
+});
+
+async function fieldsOfType(
+  db: Awaited<ReturnType<typeof dataDbForWorkspace>>["db"],
+  workspaceId: string,
+  typeId: string,
+): Promise<FieldRow[]> {
+  return db
+    .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+    .from(types)
+    .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)));
+}
+
+/** Replace {{fieldId}} in email templates with the entry's plain-text values. */
+function fillTemplate(template: string, fields: FieldRow[], data: Record<string, unknown>): string {
+  return template.replaceAll(/\{\{([^}]+)\}\}/g, (_, rawId: string) => {
+    const field = fields.find((candidate) => candidate.id === rawId.trim());
+    if (!field) return "";
+    const value = data[field.id];
+    if (value === undefined || value === null) return "";
+    const plugin = registry.getFieldType(field.kind);
+    return plugin?.toText?.(value, (field.config ?? {}) as never) ?? String(value);
+  });
+}
+
+export default async function collabRoutes(app: FastifyInstance) {
+  app.addHook("preHandler", requireUser);
+  app.addHook("preHandler", requireWorkspaceMember);
+
+  /** Online members (connected sockets). */
+  app.get("/workspaces/:workspaceId/presence", async (request) => {
+    const { workspaceId } = request.params as { workspaceId: string };
+    return { online: bus.onlineUserIds(workspaceId) };
+  });
+
+  // ---- soft edit locks -----------------------------------------------------
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/entries/:entryId/lock",
+    async (request) => {
+      const { entryId } = request.params as { entryId: string };
+      return acquireLock(entryId, currentUserId(request));
+    },
+  );
+  app.delete(
+    "/workspaces/:workspaceId/applications/:appId/entries/:entryId/lock",
+    async (request, reply) => {
+      const { entryId } = request.params as { entryId: string };
+      releaseLock(entryId, currentUserId(request));
+      return reply.code(204).send();
+    },
+  );
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/entries/:entryId/lock",
+    async (request) => {
+      const { entryId } = request.params as { entryId: string };
+      return { holderId: lockHolder(entryId) };
+    },
+  );
+
+  // ---- per-user votes (aggregate stored on the entry) -----------------------
+  app.put(
+    "/workspaces/:workspaceId/applications/:appId/entries/:entryId/votes/:fieldId",
+    async (request, reply) => {
+      const { workspaceId, appId, entryId, fieldId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        entryId: string;
+        fieldId: string;
+      };
+      const { value } = voteSchema.parse(request.body);
+      const userId = currentUserId(request);
+      const { db } = await dataDbForWorkspace(workspaceId);
+
+      const [field] = await db
+        .select({ kind: types.kind })
+        .from(types)
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.id, fieldId)))
+        .limit(1);
+      if (!field || !VOTE_KINDS.has(field.kind))
+        return reply.code(400).send({ error: "not a vote field" });
+      const [entry] = await db
+        .select({ typeId: entries.typeId, data: entries.data })
+        .from(entries)
+        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+        .limit(1);
+      if (!entry) return reply.code(404).send({ error: "entry not found" });
+
+      await db
+        .insert(entryVotes)
+        .values({ workspaceId, entryId, fieldId, userId, value })
+        .onConflictDoUpdate({
+          target: [entryVotes.workspaceId, entryVotes.entryId, entryVotes.fieldId, entryVotes.userId],
+          set: { value, updatedAt: new Date() },
+        });
+
+      const [aggregate] = await db
+        .select({ total: sql<number>`coalesce(sum(value), 0)::int` })
+        .from(entryVotes)
+        .where(
+          and(
+            eq(entryVotes.workspaceId, workspaceId),
+            eq(entryVotes.entryId, entryId),
+            eq(entryVotes.fieldId, fieldId),
+          ),
+        );
+      const total = aggregate?.total ?? 0;
+      const data = { ...(entry.data as Record<string, unknown>), [fieldId]: total };
+      await db
+        .update(entries)
+        .set({ data, updatedAt: new Date() })
+        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)));
+      bus.publish({ scope: "entries", action: "updated", workspaceId, appId, typeId: entry.typeId, id: entryId });
+      return { total, myVote: value };
+    },
+  );
+
+  // ---- bulk operations -------------------------------------------------------
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/entries/bulk-update",
+    async (request, reply) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const body = bulkUpdateSchema.parse(request.body);
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const rows = await db
+        .select()
+        .from(entries)
+        .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.id, body.ids)));
+
+      const fieldsByType = new Map<string, FieldRow[]>();
+      let updated = 0;
+      const errors: { id: string; messages: string[] }[] = [];
+      for (const row of rows) {
+        let fields = fieldsByType.get(row.typeId);
+        if (!fields) {
+          fields = await fieldsOfType(db, workspaceId, row.typeId);
+          fieldsByType.set(row.typeId, fields);
+        }
+        const merged = prepareEntryData(
+          fields,
+          { ...(row.data as Record<string, unknown>), ...body.data },
+          registry,
+          { isCreate: false },
+        );
+        const validation = validateEntryData(fields, merged, registry);
+        if (validation.length > 0) {
+          errors.push({ id: row.id, messages: validation.map((error) => error.message) });
+          continue;
+        }
+        await db
+          .update(entries)
+          .set({ data: merged, updatedAt: new Date() })
+          .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, row.id)));
+        updated++;
+      }
+      bus.publish({ scope: "entries", action: "updated", workspaceId, appId });
+      return reply.send({ updated, failed: errors.length, errors: errors.slice(0, 20) });
+    },
+  );
+
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/entries/bulk-delete",
+    async (request) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const body = bulkDeleteSchema.parse(request.body);
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const deleted = await db
+        .delete(entries)
+        .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.id, body.ids)))
+        .returning({ id: entries.id });
+      bus.publish({ scope: "entries", action: "deleted", workspaceId, appId });
+      return { deleted: deleted.length };
+    },
+  );
+
+  /** Bulk email (legacy editEmailSend): templated per entry, sent to its email field. */
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/entries/email",
+    async (request) => {
+      const { workspaceId } = request.params as { workspaceId: string };
+      const body = emailSchema.parse(request.body);
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const rows = await db
+        .select()
+        .from(entries)
+        .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.id, body.ids)));
+
+      const fieldsByType = new Map<string, FieldRow[]>();
+      let sent = 0;
+      let skipped = 0;
+      for (const row of rows) {
+        let fields = fieldsByType.get(row.typeId);
+        if (!fields) {
+          fields = await fieldsOfType(db, workspaceId, row.typeId);
+          fieldsByType.set(row.typeId, fields);
+        }
+        const data = row.data as Record<string, unknown>;
+        const to = data[body.emailFieldId];
+        if (typeof to !== "string" || !to.includes("@")) {
+          skipped++;
+          continue;
+        }
+        await sendMail({
+          to,
+          subject: fillTemplate(body.subject, fields, data),
+          text: fillTemplate(body.body, fields, data),
+        });
+        sent++;
+      }
+      return { sent, skipped };
+    },
+  );
+}

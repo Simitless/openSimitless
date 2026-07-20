@@ -21,7 +21,8 @@ export interface PlatformEvent {
     | "perspectives"
     | "dashboards"
     | "workflows"
-    | "notifications";
+    | "notifications"
+    | "presence";
   action: "created" | "updated" | "deleted";
   /** Workspace-scoped events: delivered to that workspace's members. */
   workspaceId?: string;
@@ -58,7 +59,26 @@ class EventBus {
 
   add(socket: SocketLike, meta: SocketMeta): void {
     this.sockets.set(socket, meta);
-    socket.on("close", () => this.sockets.delete(socket));
+    this.announcePresence(meta);
+    socket.on("close", () => {
+      this.sockets.delete(socket);
+      this.announcePresence(meta);
+    });
+  }
+
+  /** Online user ids among a workspace's members (connected sockets). */
+  onlineUserIds(workspaceId: string): string[] {
+    const online = new Set<string>();
+    for (const meta of this.sockets.values()) {
+      if (meta.workspaceIds.has(workspaceId)) online.add(meta.userId);
+    }
+    return [...online];
+  }
+
+  private announcePresence(meta: SocketMeta): void {
+    for (const workspaceId of meta.workspaceIds) {
+      this.publish({ scope: "presence", action: "updated", workspaceId });
+    }
   }
 
   publish(event: PlatformEvent): void {
