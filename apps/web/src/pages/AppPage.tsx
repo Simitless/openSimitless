@@ -63,6 +63,12 @@ export default function AppPage() {
           >
             {t("app.workflows")} →
           </Link>
+          <a
+            className="text-sm text-blue-600 hover:underline"
+            href={`/api/workspaces/${workspaceId}/applications/${appId}/export.zip`}
+          >
+            .zip ↓
+          </a>
         </span>
       </div>
 

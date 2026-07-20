@@ -25,8 +25,25 @@ const envSchema = z.object({
   /** smtp://user:pass@host:587 — unset means emails are logged, not sent. */
   SMTP_URL: z.string().optional(),
   EMAIL_FROM: z.string().default("Simitless <no-reply@localhost>"),
-  /** Local storage driver root (S3 driver later). */
+  /** Local storage driver root (used when S3 is not configured). */
   UPLOADS_DIR: z.string().default("./uploads"),
+  /** S3-compatible storage: setting S3_BUCKET switches the file driver to S3. */
+  S3_BUCKET: z.string().optional(),
+  S3_REGION: z.string().default("auto"),
+  /** e.g. https://s3.amazonaws.com or a MinIO/R2 endpoint. */
+  S3_ENDPOINT: z.string().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
+  /** Lifetime of presigned S3 GET urls, seconds. */
+  S3_SIGNED_URL_TTL: z.coerce.number().default(3600),
+  /** Redis for shared edit locks across server instances; unset = in-memory. */
+  REDIS_URL: z.string().optional(),
+  /** Sentry error monitoring; unset = disabled. */
+  SENTRY_DSN: z.string().optional(),
+  /** Per-workspace entry cap; 0 = unlimited. */
+  MAX_ENTRIES_PER_WORKSPACE: z.coerce.number().default(0),
+  /** Comma-separated emails with access to /api/admin. */
+  ADMIN_EMAILS: z.string().default(""),
 });
 
 export const env = envSchema.parse(process.env);

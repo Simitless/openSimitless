@@ -35,7 +35,8 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 17 | **History & audit**: `entries_history` pre-change snapshots on every write path (single, bulk, cascade) with restore-any-version on the detail page; `user_actions` activity log; `webhooks_log` + `email_log` persistence. `errorlogs` → server logs + Sentry (M20) | ✅ | #21 |
 | 18 | **Security & settings**: role hierarchy viewer<member<admin<owner (viewers read-only; admin manages members/settings; owner deletes/grants owner, last-owner protected); per-field ACL `config.acl.read/write` (fieldLocker) enforced on every read+write path; password reset + email verification via Better Auth; account + workspace settings screens (rename, member roles, leave/remove, delete workspace incl. data purge) | ✅ | #22 |
 | 19 | **Polish & reach**: i18n EN/FR (context provider, browser-detected, persisted, header switcher; ~110 keys across shell/auth/settings/members/entry/app chrome — FR vocabulary aligned with legacy files), onboarding (workspaces welcome card + dismissible app quick tour), dark theme (class strategy, light/dark/system toggle, token remap for legacy surfaces), mobile pass (wrapping header/toolbars, no horizontal overflow at 375px) | ✅ | #23 |
-| 20 | **Ops & scale**: S3 storage driver + signed URLs, PDF/zip exports (jsPDF/jszip), scheduled workflow triggers (cron), monitoring (OTel + Sentry), platform stats, admin panel, quota hooks (enforcement 🔒), Playwright e2e, backup docs | ⬜ | |
+| 20 | **Ops & scale**: S3-compatible storage driver (aws4fetch) with presign-redirect URLs, zip export (per-table CSVs) + PDF entry sheet (pdfkit), scheduled workflow trigger (cron, croner, minute scanner), Sentry via SENTRY_DSN, Redis lock store via REDIS_URL, entry quota (MAX_ENTRIES_PER_WORKSPACE), platform admin (`/admin` UI + stats/activity/emails endpoints gated by ADMIN_EMAILS), `docs/OPERATIONS.md` (env, backups, scaling). OTel + Playwright e2e → M20b | ✅ | #24 |
+| 20b | **Ops follow-ups**: OpenTelemetry traces, Playwright e2e suite, multi-instance scheduler dedup | ⬜ | |
 | 21 | **App-model catalog migration + template gallery** — (a) *template feature*: instantiate an app from a template definition (app + full type tree + perspectives/dashboards/workflows + optional sample rows), template gallery UI for onboarding (legacy `modelSearchWizard`/`appModelTile`); (b) *ETL*: convert the **~100 legacy app models** from the production Mongo dump into template definitions — legacy `code` field kinds → new plugin kinds (mapping table), container display variants → view/perspective configs, nested trees → M10 nesting. Best fidelity after M10 (nesting/relations) + M14 (remaining kinds); can land in passes (models using only shipped kinds first). **Prerequisite: a mongodump/export of the legacy model collections** | ⬜ | |
 
 **Feature-complete v1.0 = M0–M21 done** (minus 🚫 obsolete and 🔒
@@ -64,16 +65,16 @@ deployment asset is an open product decision.
 | `database/collections/types.js` + `tools/systemfields.js` | User schema tree + field registry | `types` table + plugin registry + schema designer with nested sub-tables (M10) | ✅ |
 | `data/input/` (data.js, methodsData, updateDataFunctions) | Entry CRUD, bulk edit | `routes/entries.ts` + table UI (M2), detail view + nesting + refs (M10), bulk select/update/delete (M16) | ✅ |
 | `tools/history` + `*_history` collections | Audit trail | ✅ M17 — `entries_history` snapshots (created/updated/deleted/restored), restore endpoint + detail-page History section |
-| `editlocks` collection | Concurrent-edit locks | ✅ M16 — advisory TTL locks (acquire/renew/release endpoints, edit-page banner); in-memory single-node, Redis store → M20 |
-| `tools/quotas` | Plan limits | quota hooks M20; plan enforcement 🔒 | ⬜ M20 |
+| `editlocks` collection | Concurrent-edit locks | ✅ M16/M20 — advisory TTL locks (acquire/renew/release endpoints, edit-page banner); in-memory by default, Redis store via REDIS_URL for multi-node |
+| `tools/quotas` | Plan limits | ✅ M20 — per-workspace entry quota enforced on create/import (env); plan/billing enforcement 🔒 |
 | `tools/searchsource` | Custom search | Generated tsvector + GIN (better) | ✅ |
 | `keepactive`, `tools/userStatus`, `userconnections` | Presence | ✅ M16 — online members from authenticated WS sockets, presence events, members-panel dots |
 | `tools/timesync`, `tools/deployDate`, `reload` | Meteor-isms | not needed | 🚫 |
 | `router/` (flow-router + SSR) | Routing | TanStack Router (code-based routes) | ✅ M2 |
 | `locales/i18n` + per-module `*.i18n.json` (EN/FR) | i18n | ✅ M19 — lightweight React context i18n (typed keys, EN/FR, params, auto-detect + switcher); plugin-internal strings still EN (follow-up sweep) |
-| `montiapm`, `raven` | Monitoring | OpenTelemetry + Sentry | ⬜ M20 |
-| `tools/serverstats`, `platformstats` | Platform metrics | control-plane stats | ⬜ M20 |
-| `admin/` | Admin panel | separate admin routes/UI | ⬜ M20 |
+| `montiapm`, `raven` | Monitoring | 🚧 M20 — Sentry via SENTRY_DSN + structured Fastify logs; OTel traces → M20b |
+| `tools/serverstats`, `platformstats` | Platform metrics | ✅ M20 — `/api/admin/stats` aggregates users/workspaces/apps/entries/emails across data planes |
+| `admin/` | Admin panel | ✅ M20 — `/admin` page (stats cards + activity feed), ADMIN_EMAILS-gated endpoints |
 | `tools/geoip`, `infoCollectionBot` | Visitor analytics | reassess (privacy) | 🚫 for now |
 
 ## 2. Field & display types (74 codes in `tools/systemfields.js`)
@@ -152,13 +153,13 @@ file, array, html. Server-side aggregation for large tables → M20
 | `data/calculation/` | Formula engine: **215 functions**, 12 categories (data, static, filters, logics, text, dates, geodata, numbers, money, boolean, array, object), calcHistory collection | 🚧 M8+M11 — safe evaluator, `calculation` kind via SDK `compute` hook; **~135 of 215 functions** incl. geodata (haversine), money/VAT, objects; cross-entry `parent()`/`ref()`/`refs()` with dependency recompute (one hop, 200-row cap). Remaining → M11b: sentiment, `backlinks()` in formulas, transitive chains |
 | `data/transform/` + `transformmodels` | Data transformation models, tag matching | ⬜ M11b |
 | `data/import/` | CSV import wizard: format→params→typeId→joint mapping steps (papaparse) | ✅ M5 — browser parse + column→field mapping UI, plugin deserialize server-side, per-row errors (max 5000 rows) |
-| `data/export/` (dataOut) | CSV/JSON export, jsPDF, jszip | 🚧 M5 — CSV via plugin toText; PDF/zip exports → M20 |
+| `data/export/` (dataOut) | CSV/JSON export, jsPDF, jszip | ✅ M5/M20 — CSV via plugin toText; app zip export (per-table CSVs, fflate) + entry PDF sheet (pdfkit, field-ACL aware) |
 | `data/input/filterTools.js` | Filter builder (per-field-type operators → queries) | ✅ M4 — plugin-declared operators → parameterized SQL over JSONB (`filters.ts`) + builder UI |
 | `workflows/` | Engine: triggers (manual live; datatrigger/datacheck/pagecheck/filecheck were planned), steps `create`/`edit` with typed in/out variable wiring, step editor UI | ✅ M5 — triggers manual/entryCreated/entryUpdated, actions createEntry/updateEntry/webhook with `{{fieldId}}` templates, one-level cascade guard, editor UI. Legacy typed step-wiring UI simplified to action list; bulk import does not fire triggers |
 | `tools/dataManager` | Legacy dynamic collection accessor | 🚫 replaced by entries table |
 | `tools/barcode` (+ zxing, jsbarcode, qrcode) | Barcode scan/generate | ✅ M9+M14 — CODE128/EAN-13 (jsbarcode) + QR (qrcode) via format ConfigEditor; camera scanning (zxing, lazy-loaded) in the Input |
 | `tools/maps` | Leaflet + leaflet-draw | 🚧 M9/M13 — OSM embed cell + interactive Leaflet map view; leaflet-draw shapes ⬜ |
-| `tools/uploadZone` + Slingshot + aws-sdk | Uploads | ✅ M9 — local-disk driver, multipart endpoint, static serving, prod volume; S3 driver → M20 |
+| `tools/uploadZone` + Slingshot + aws-sdk | Uploads | ✅ M9/M20 — storage driver interface: local disk or S3-compatible (S3_BUCKET switches; presign-redirect route keeps stored URLs permanent + membership-checked) |
 | `tools/math`, `fraction-calculator` | Math helpers | 🚧 M8; long tail → M11 |
 
 ## 4. Communication
@@ -224,6 +225,6 @@ tours) ✅ M19 (welcome card + quick tour), i18n EN/FR ✅ M19, dark theme
 |---|---|
 | Dev & prod Docker environments | ✅ |
 | Mongo → Postgres ETL (incl. users & password hashes) | 🚫 fresh start |
-| Tests (legacy: mocha; new: Vitest + Playwright) | 🚧 ~90 Vitest unit tests; Playwright e2e → M20 |
+| Tests (legacy: mocha; new: Vitest + Playwright) | 🚧 ~90 Vitest unit tests; Playwright e2e → M20b |
 | CI (typecheck, tests, builds) | ✅ GitHub Actions (M1) |
-| Backups, monitoring docs | ⬜ M20 |
+| Backups, monitoring docs | ✅ M20 — `docs/OPERATIONS.md` (env reference, storage, scheduler, monitoring, scaling, backups, admin) |

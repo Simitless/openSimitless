@@ -1,0 +1,85 @@
+# Operations guide
+
+How to run Simitless Platform in production: configuration, storage, monitoring,
+backups and scaling. Development setup lives in the root README.
+
+## Environment variables
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `NODE_ENV` | `development` | Set `production` in prod (enforces a real auth secret). |
+| `PORT` | `3001` | API port. |
+| `CORS_ORIGIN` | `http://localhost:5173` | Comma-separated allowed origins. |
+| `CONTROL_DATABASE_URL` | dev localhost | Control-plane Postgres (users, workspaces, routing). |
+| `DATA_DATABASE_URL` | dev localhost | Default shared data-plane Postgres. |
+| `BETTER_AUTH_URL` / `BETTER_AUTH_SECRET` | — | Auth base URL + signing secret (**required** in prod). |
+| `WEB_URL` | `http://localhost:5173` | Public web app URL used in email links. |
+| `SMTP_URL` | unset | `smtp://user:pass@host:587`; unset = emails logged only. Every send is recorded in `email_log`. |
+| `EMAIL_FROM` | `Simitless <no-reply@localhost>` | From header. |
+| `UPLOADS_DIR` | `./uploads` | Local file-storage root (when S3 is off). |
+| `S3_BUCKET` | unset | Setting this switches file storage to S3. |
+| `S3_ENDPOINT` | AWS | S3-compatible endpoint (MinIO, R2, Scaleway…). |
+| `S3_REGION` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | — | S3 credentials. |
+| `S3_SIGNED_URL_TTL` | `3600` | Presigned GET lifetime (seconds). |
+| `REDIS_URL` | unset | Shared edit-lock store for multi-instance deployments. |
+| `SENTRY_DSN` | unset | Enables Sentry error monitoring. |
+| `MAX_ENTRIES_PER_WORKSPACE` | `0` | Per-workspace entry quota; `0` = unlimited. |
+| `ADMIN_EMAILS` | empty | Comma-separated emails allowed on `/api/admin` + `/admin`. |
+
+## File storage
+
+- **Local (default):** bytes under `UPLOADS_DIR/<workspaceId>/…`, served at `/files/…`.
+  Back this directory up together with the databases.
+- **S3:** set `S3_BUCKET` (+ endpoint/credentials). Uploads `PUT` directly to the
+  bucket; clients receive a stable `/api/workspaces/:id/files/:name` URL that
+  302-redirects to a fresh presigned GET on every request, so stored links never
+  expire and workspace membership is enforced. Works with any S3-compatible store.
+
+## Scheduled workflows
+
+Workflows with trigger kind `schedule` and a `cron` expression are evaluated
+every minute in-process (croner). Single-instance semantics: when running
+multiple API instances, pin the scheduler to one instance (e.g. only set it up
+where a `SCHEDULER=1` role applies) or accept duplicate fires — deduplication
+across instances is not built in.
+
+## Monitoring
+
+- Fastify logs JSON to stdout — ship with your platform's log collector.
+- `SENTRY_DSN` enables Sentry capture of unhandled errors.
+- Delivery/audit trails inside the product: `email_log`, `webhooks_log`,
+  `user_actions`, `entries_history`.
+
+## Scaling
+
+- **Multiple API instances:** set `REDIS_URL` so soft edit locks are shared.
+  WS presence remains per-instance (best-effort). Postgres does the rest.
+- **Data-plane growth:** any workspace can move to its own Postgres — insert its
+  URL in `workspace_databases.database_url`, run migrations against the new DB
+  (automatic at boot), copy the workspace's rows across (`entries`, `types`,
+  `applications`, `perspectives`, `dashboards`, `workflows`, `entry_votes`,
+  `entries_history`, `webhooks_log`).
+- **Quotas:** `MAX_ENTRIES_PER_WORKSPACE` guards runaway workspaces on shared
+  infrastructure.
+
+## Backups
+
+Two Postgres databases (plus any dedicated data-plane DBs) and the uploads:
+
+```bash
+pg_dump "$CONTROL_DATABASE_URL" | gzip > control-$(date +%F).sql.gz
+pg_dump "$DATA_DATABASE_URL"    | gzip > data-$(date +%F).sql.gz
+# local driver only:
+tar czf uploads-$(date +%F).tar.gz "$UPLOADS_DIR"
+```
+
+Restore order: control DB → data DB(s) → uploads. Migrations are idempotent and
+run at boot (`schema_migrations` table per database).
+
+## Admin
+
+Add your account's email to `ADMIN_EMAILS` and open `/admin` in the web app:
+platform totals (users, workspaces, apps, entries, emails), effective ops
+configuration (storage/locks/monitoring drivers, quota) and the recent
+`user_actions` feed. The API endpoints are `GET /api/admin/stats`,
+`/api/admin/activity`, `/api/admin/emails`.

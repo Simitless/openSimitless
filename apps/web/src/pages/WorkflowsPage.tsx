@@ -7,6 +7,7 @@ const TRIGGER_LABELS: Record<string, string> = {
   manual: "Manual",
   entryCreated: "When an entry is created",
   entryUpdated: "When an entry is updated",
+  schedule: "On a schedule (cron)",
 };
 
 function ActionEditor({
@@ -111,13 +112,18 @@ export default function WorkflowsPage() {
   const [name, setName] = useState("");
   const [triggerKind, setTriggerKind] = useState<Workflow["trigger"]["kind"]>("entryCreated");
   const [triggerTypeId, setTriggerTypeId] = useState("");
+  const [triggerCron, setTriggerCron] = useState("0 9 * * *");
   const [actions, setActions] = useState<Workflow["actions"]>([]);
 
   const create = useMutation({
     mutationFn: () =>
       api.createWorkflow(workspaceId, appId, {
         name: name.trim(),
-        trigger: { kind: triggerKind, typeId: triggerTypeId || undefined },
+        trigger: {
+          kind: triggerKind,
+          typeId: triggerTypeId || undefined,
+          ...(triggerKind === "schedule" ? { cron: triggerCron } : {}),
+        },
         actions,
       }),
     onSuccess: () => {
@@ -217,7 +223,7 @@ export default function WorkflowsPage() {
               </option>
             ))}
           </select>
-          {triggerKind !== "manual" && (
+          {triggerKind !== "manual" && triggerKind !== "schedule" && (
             <select
               className="rounded-lg border px-2 py-1.5"
               value={triggerTypeId}
@@ -230,6 +236,15 @@ export default function WorkflowsPage() {
                 </option>
               ))}
             </select>
+          )}
+          {triggerKind === "schedule" && (
+            <input
+              className="rounded-lg border px-3 py-1.5 font-mono"
+              title="cron expression (min hour day month weekday)"
+              placeholder="0 9 * * *"
+              value={triggerCron}
+              onChange={(event) => setTriggerCron(event.target.value)}
+            />
           )}
         </div>
 

@@ -1,0 +1,76 @@
+import { Cron } from "croner";
+import { eq } from "drizzle-orm";
+import { dataSchema } from "@simitless/core";
+import { allDataDatabaseUrls, dataConnectionFor } from "../../db/routing";
+import { runWorkflow } from "./engine";
+
+const { workflows } = dataSchema;
+
+const SCAN_INTERVAL_MS = 60_000;
+
+interface ScheduledRow {
+  id: string;
+  workspaceId: string;
+  appId: string;
+  name: string;
+  enabled: boolean;
+  trigger: { kind: string; typeId?: string; cron?: string };
+  actions: { kind: string; config: Record<string, unknown> }[];
+}
+
+/** Last fire time per workflow id, so a scan never double-fires a minute. */
+const lastFired = new Map<string, number>();
+
+function isDue(cronExpression: string, since: number, now: number): boolean {
+  try {
+    const cron = new Cron(cronExpression);
+    const next = cron.nextRun(new Date(since));
+    return next !== null && next.getTime() <= now;
+  } catch {
+    return false; // invalid expression — never fires
+  }
+}
+
+async function scan(): Promise<void> {
+  const now = Date.now();
+  for (const url of await allDataDatabaseUrls()) {
+    const connection = dataConnectionFor(url);
+    const rows = (await connection.db
+      .select()
+      .from(workflows)
+      .where(eq(workflows.enabled, true))) as unknown as ScheduledRow[];
+    for (const workflow of rows) {
+      if (workflow.trigger.kind !== "schedule" || !workflow.trigger.cron) continue;
+      const since = lastFired.get(workflow.id) ?? now - SCAN_INTERVAL_MS;
+      if (!isDue(workflow.trigger.cron, since, now)) continue;
+      lastFired.set(workflow.id, now);
+      await runWorkflow(
+        workflow,
+        {
+          workspaceId: workflow.workspaceId,
+          appId: workflow.appId,
+          typeId: workflow.trigger.typeId ?? "",
+          data: { now: new Date(now).toISOString() },
+          depth: 1, // scheduled runs never cascade into event workflows
+        },
+        connection,
+      ).catch((error) =>
+        console.error(`[workflows] scheduled "${workflow.name}" failed:`, error),
+      );
+    }
+  }
+}
+
+let timer: NodeJS.Timeout | null = null;
+
+/** Start the cron scanner (legacy scheduled workflows). Call once at boot. */
+export function startWorkflowScheduler(): void {
+  if (timer) return;
+  timer = setInterval(() => void scan().catch(() => {}), SCAN_INTERVAL_MS);
+  timer.unref(); // never keep the process alive just for the scheduler
+}
+
+export function stopWorkflowScheduler(): void {
+  if (timer) clearInterval(timer);
+  timer = null;
+}
