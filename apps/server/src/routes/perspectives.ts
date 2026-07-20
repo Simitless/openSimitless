@@ -73,7 +73,7 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
       const { db } = await dataDbForWorkspace(workspaceId);
       const [updated] = await db
         .update(perspectives)
-        .set({ ...body, updatedAt: new Date() })
+        .set({ ...body, updatedBy: currentUserId(request), updatedAt: new Date() })
         .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.id, perspectiveId)))
         .returning();
       if (!updated) return reply.code(404).send({ error: "perspective not found" });

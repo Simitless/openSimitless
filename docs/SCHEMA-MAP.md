@@ -284,17 +284,19 @@ never in the open platform schema:
 Ranked; each is a genuine legacy field/concept with no current home. None require
 renaming existing columns.
 
-1. **`updated_by` (legacy `modby`)** — modifier tracking. New tables have
-   `updated_at` but not *who* last modified. Cleanest systemic add: `updated_by`
-   on `entries` (populate in the update route), then optionally `types`,
-   `applications`, `dashboards`, `perspectives`, `workflows`.
+1. ✅ **`updated_by` (legacy `modby`)** — modifier tracking. **DONE**: added to
+   `entries` (migration 0017) and `types`/`applications`/`dashboards`/
+   `perspectives`/`workflows`/`doc_templates` (0018), populated in each update
+   route (bulk recompute stays a system write). Completes on/by/mod/modby.
 2. **Schema/label i18n (`types.i18n`, `applications.i18n`)** — legacy stored
    per-language field/app labels. New schemas are single-language. Feature-sized
    (its own milestone), not a lone column.
-3. **`pastid` (old-slug redirects)** — workspaces & applications kept prior
-   slugs so old URLs keep working. Add `past_slugs jsonb` + redirect lookup.
-4. **Extended user profile** — `phone`, `bio`, `employer`, `position`
-   (`users.profile.*`). Add to `users` or a `settings`/profile JSONB.
+3. ⏸ **`pastid` (old-slug redirects)** — deferred: slugs are not editable after
+   creation (no rename path), so there are no old slugs to redirect yet. Add
+   `past_slugs jsonb` + redirect lookup *when* slug-editing is introduced.
+4. ✅ **Extended user profile** — `phone`, `bio`, `employer`, `position`
+   (`users.profile.*`). **DONE**: `users.profile jsonb` (control migration
+   0015), edited via `/me/prefs` and the account page.
 5. **`username` + `emailKey`** — legacy usernames and per-user unsubscribe token.
    Lower priority (new keys on email; unsubscribe via prefs).
 6. **`workflow_run` execution log** — persisted workflow run history. Add a

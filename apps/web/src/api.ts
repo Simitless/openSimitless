@@ -128,6 +128,14 @@ export interface FieldError {
   message: string;
 }
 
+/** Extended user profile (legacy `profile.*`). */
+export interface UserProfile {
+  phone?: string;
+  bio?: string;
+  employer?: string;
+  position?: string;
+}
+
 export interface EntryFilter {
   fieldId: string;
   op: string;
@@ -402,12 +410,15 @@ export const api = {
       json(role ? { role } : {}),
     ),
   mePrefs: () =>
-    request<{ locale: string; emailPrefs: { notifications?: boolean; product?: boolean } }>(
-      "/api/me/prefs",
-    ),
+    request<{
+      locale: string;
+      emailPrefs: { notifications?: boolean; product?: boolean };
+      profile: UserProfile;
+    }>("/api/me/prefs"),
   setMePrefs: (input: {
     locale?: string;
     emailPrefs?: { notifications?: boolean; product?: boolean };
+    profile?: UserProfile;
   }) => request<{ ok: boolean }>("/api/me/prefs", json(input)),
   docTemplates: (workspaceId: string, appId: string, typeId?: string) =>
     request<DocTemplate[]>(

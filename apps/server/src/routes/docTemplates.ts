@@ -93,6 +93,7 @@ export default async function docTemplateRoutes(app: FastifyInstance) {
         .set({
           ...(body.name !== undefined ? { name: body.name } : {}),
           ...(body.body !== undefined ? { body: sanitizeTemplateBody(body.body) } : {}),
+          updatedBy: currentUserId(request),
           updatedAt: new Date(),
         })
         .where(and(eq(docTemplates.workspaceId, workspaceId), eq(docTemplates.id, templateId)))

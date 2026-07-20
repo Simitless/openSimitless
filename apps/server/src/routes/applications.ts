@@ -197,7 +197,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
       }
       const [updated] = await db
         .update(applications)
-        .set({ ...columns, ...configSet, updatedAt: new Date() })
+        .set({ ...columns, ...configSet, updatedBy: currentUserId(request), updatedAt: new Date() })
         .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
         .returning();
       if (!updated) return reply.code(404).send({ error: "application not found" });

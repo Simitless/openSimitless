@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { createDashboardSchema, dataSchema, updateDashboardSchema } from "@simitless/core";
-import { requireUser, requireWorkspaceMember } from "../auth/session";
+import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { bus } from "../realtime";
@@ -52,7 +52,7 @@ export default async function dashboardRoutes(app: FastifyInstance) {
       const { db } = await dataDbForWorkspace(workspaceId);
       const [updated] = await db
         .update(dashboards)
-        .set({ ...body, updatedAt: new Date() })
+        .set({ ...body, updatedBy: currentUserId(request), updatedAt: new Date() })
         .where(and(eq(dashboards.workspaceId, workspaceId), eq(dashboards.id, dashboardId)))
         .returning();
       if (!updated) return reply.code(404).send({ error: "dashboard not found" });

@@ -33,6 +33,8 @@ export const users = pgTable("users", {
   locale: text("locale").notNull().default("en"),
   /** Per-category delivery opt-outs: { notifications?: false, product?: false }. */
   emailPrefs: jsonb("email_prefs").notNull().default({}),
+  /** Extended profile (legacy `profile.*`): { phone?, bio?, employer?, position? }. */
+  profile: jsonb("profile").notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
