@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -40,11 +41,15 @@
     "@simitless/view-agenda": "workspace:*",
     "@simitless/view-calendar": "workspace:*",
     "@simitless/view-cards": "workspace:*",
+    "@simitless/view-discussion": "workspace:*",
     "@simitless/view-gallery": "workspace:*",
+    "@simitless/view-gantt": "workspace:*",
     "@simitless/view-kanban": "workspace:*",
     "@simitless/view-lists": "workspace:*",
+    "@simitless/view-map": "workspace:*",
     "@simitless/view-media": "workspace:*",
     "@simitless/view-tableh": "workspace:*",
+    "@simitless/view-tree": "workspace:*",
     "@tanstack/react-query": "^5.75.0",
     "@tanstack/react-router": "^1.120.0",
     "better-auth": "^1.2.0",
@@ -61,6 +66,8 @@
     "@vitejs/plugin-react": "^4.4.1",
     "tailwindcss": "^4.1.5",
     "typescript": "^5.8.3",
-    "vite": "^6.3.5"
+    "vite": "^6.3.5",
+    "vitest": "^3.1.0",
+    "happy-dom": "^17.4.0"
   }
 }

@@ -90,6 +90,8 @@ export interface EntryLike {
   data: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
+  createdBy?: string | null;
+  parentId?: string | null;
 }
 
 export interface FieldLike {
@@ -97,6 +99,16 @@ export interface FieldLike {
   kind: string;
   name: string;
   config: FieldConfig;
+}
+
+/** Host-app services available to views that need data beyond the page. */
+export interface ViewContext {
+  /** Nested sub-tables of the current table. */
+  subTables?: { id: string; name: string }[];
+  /** Fetch child records of an entry for a given sub-table. */
+  listChildren?: (typeId: string, parentEntryId: string) => Promise<EntryLike[]>;
+  /** Workspace members (id → label), for attribution. */
+  members?: EntryRef[];
 }
 
 export interface ViewProps {
@@ -108,6 +120,8 @@ export interface ViewProps {
   renderCell: (field: FieldLike, value: unknown) => ReactNode;
   onEdit: (entryId: string) => void;
   onDelete: (entryId: string) => void;
+  /** Provided by the host app; absent in isolated previews. */
+  context?: ViewContext;
 }
 
 export interface ViewConfigEditorProps {

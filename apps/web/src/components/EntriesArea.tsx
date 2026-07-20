@@ -111,11 +111,14 @@ export default function EntriesArea({
   appId,
   table,
   fields,
+  subTables = [],
 }: {
   workspaceId: string;
   appId: string;
   table: TypeNode;
   fields: TypeNode[];
+  /** Nested sub-tables of this table (for hierarchy views). */
+  subTables?: TypeNode[];
 }) {
   const queryClient = useQueryClient();
   const [viewKind, setViewKind] = useState("table");
@@ -197,6 +200,21 @@ export default function EntriesArea({
 
   const ViewComponent = activeView?.View;
   const ViewConfigEditor = activeView?.ConfigEditor;
+
+  const members = useQuery({
+    queryKey: ["workspaces", workspaceId, "members"],
+    queryFn: () => api.members(workspaceId),
+    enabled: viewKind !== "table",
+  });
+  const viewContext = {
+    subTables: subTables.map((subTable) => ({ id: subTable.id, name: subTable.name })),
+    listChildren: (typeId: string, parentEntryId: string) =>
+      api.entries(workspaceId, appId, typeId, undefined, undefined, parentEntryId),
+    members: (members.data ?? []).map((member) => ({
+      id: member.userId,
+      label: member.name || member.email,
+    })),
+  };
 
   return (
     <div>
@@ -332,6 +350,7 @@ export default function EntriesArea({
               entries={entries.data ?? []}
               fields={fields}
               config={viewConfig}
+              context={viewContext}
               renderCell={(field, value) => (
                 <FieldCellRenderer field={field as TypeNode} value={value} context={cellContext} />
               )}

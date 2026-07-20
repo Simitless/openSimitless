@@ -118,6 +118,9 @@ export default function AppPage() {
             appId={appId}
             table={selectedTable}
             fields={fields}
+            subTables={(types.data ?? []).filter(
+              (node) => node.parentId === selectedTable.id && node.kind === OBJECT_KIND,
+            )}
           />
         </div>
       ) : (
