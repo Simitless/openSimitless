@@ -5,10 +5,12 @@ import {
   updateUser,
   useSession,
 } from "../auth-client";
+import { useT } from "../i18n";
 
 /** Profile settings: display name, password change, email verification. */
 export default function AccountPage() {
   const session = useSession();
+  const t = useT();
   const user = session.data?.user;
 
   const [name, setName] = useState<string | null>(null);
@@ -20,14 +22,14 @@ export default function AccountPage() {
   const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  if (!user) return <p className="text-gray-400">Loading…</p>;
+  if (!user) return <p className="text-gray-400">{t("shell.loading")}</p>;
 
   async function saveName(event: React.FormEvent) {
     event.preventDefault();
     setPending(true);
     const result = await updateUser({ name: (name ?? user?.name ?? "").trim() });
     setPending(false);
-    setNameNotice(result.error ? (result.error.message ?? "update failed") : "Name updated.");
+    setNameNotice(result.error ? (result.error.message ?? "update failed") : t("account.nameSaved"));
   }
 
   async function savePassword(event: React.FormEvent) {
@@ -43,7 +45,7 @@ export default function AccountPage() {
     setPending(false);
     if (result.error) setPasswordError(result.error.message ?? "change failed");
     else {
-      setPasswordNotice("Password changed. Other sessions were signed out.");
+      setPasswordNotice(t("account.passwordChanged"));
       setCurrentPassword("");
       setNewPassword("");
     }
@@ -55,17 +57,17 @@ export default function AccountPage() {
     const result = await sendVerificationEmail({ email: user.email });
     setPending(false);
     setVerifyNotice(
-      result.error ? (result.error.message ?? "send failed") : "Verification email sent.",
+      result.error ? (result.error.message ?? "send failed") : t("account.verificationSent"),
     );
   }
 
   return (
     <div className="mx-auto max-w-2xl">
-      <h2 className="mb-6 text-xl font-semibold">Account settings</h2>
+      <h2 className="mb-6 text-xl font-semibold">{t("account.title")}</h2>
 
       <section className="mb-6 rounded-lg border p-4">
         <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
-          Profile
+          {t("account.profile")}
         </h3>
         <form className="flex flex-wrap items-center gap-2" onSubmit={saveName}>
           <input
@@ -78,7 +80,7 @@ export default function AccountPage() {
             disabled={pending}
             type="submit"
           >
-            Save name
+            {t("account.saveName")}
           </button>
           {nameNotice && <span className="text-sm text-gray-500">{nameNotice}</span>}
         </form>
@@ -86,18 +88,18 @@ export default function AccountPage() {
 
       <section className="mb-6 rounded-lg border p-4">
         <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
-          Email
+          {t("account.email")}
         </h3>
         <p className="text-sm">
           {user.email}{" "}
           {user.emailVerified ? (
             <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-700">
-              verified
+              {t("account.verified")}
             </span>
           ) : (
             <>
               <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-700">
-                not verified
+                {t("account.notVerified")}
               </span>
               <button
                 className="ml-2 text-blue-600 hover:underline"
@@ -105,7 +107,7 @@ export default function AccountPage() {
                 disabled={pending}
                 onClick={() => void resendVerification()}
               >
-                Resend verification email
+                {t("account.resendVerification")}
               </button>
             </>
           )}
@@ -115,14 +117,14 @@ export default function AccountPage() {
 
       <section className="rounded-lg border p-4">
         <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
-          Change password
+          {t("account.changePassword")}
         </h3>
         <form className="flex max-w-sm flex-col gap-2" onSubmit={savePassword}>
           <input
             className="rounded-lg border px-3 py-1.5 text-sm"
             type="password"
             required
-            placeholder="Current password"
+            placeholder={t("account.currentPassword")}
             value={currentPassword}
             onChange={(event) => setCurrentPassword(event.target.value)}
           />
@@ -131,7 +133,7 @@ export default function AccountPage() {
             type="password"
             required
             minLength={8}
-            placeholder="New password (min. 8 characters)"
+            placeholder={t("auth.newPassword")}
             value={newPassword}
             onChange={(event) => setNewPassword(event.target.value)}
           />
@@ -140,7 +142,7 @@ export default function AccountPage() {
             disabled={pending}
             type="submit"
           >
-            Change password
+            {t("account.changePassword")}
           </button>
           {passwordError && <p className="text-sm text-red-600">{passwordError}</p>}
           {passwordNotice && <p className="text-sm text-green-700">{passwordNotice}</p>}

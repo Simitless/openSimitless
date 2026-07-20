@@ -34,7 +34,7 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 16 | **Collaboration**: soft edit locks (TTL 30s, in-memory — Redis for multi-node → M20), presence (online members via WS sockets, dots in members panel), per-user votes (`entry_votes` table, aggregate stored on the entry, vote buttons on detail page), bulk select + update/delete, bulk templated email (`editEmailSend`) | ✅ | #20 |
 | 17 | **History & audit**: `entries_history` pre-change snapshots on every write path (single, bulk, cascade) with restore-any-version on the detail page; `user_actions` activity log; `webhooks_log` + `email_log` persistence. `errorlogs` → server logs + Sentry (M20) | ✅ | #21 |
 | 18 | **Security & settings**: role hierarchy viewer<member<admin<owner (viewers read-only; admin manages members/settings; owner deletes/grants owner, last-owner protected); per-field ACL `config.acl.read/write` (fieldLocker) enforced on every read+write path; password reset + email verification via Better Auth; account + workspace settings screens (rename, member roles, leave/remove, delete workspace incl. data purge) | ✅ | #22 |
-| 19 | **Polish & reach**: i18n EN/FR (reuse legacy JSON keys), onboarding (`modelWelcomeIntro`, tours), dark theme, mobile-responsive pass | ⬜ | |
+| 19 | **Polish & reach**: i18n EN/FR (context provider, browser-detected, persisted, header switcher; ~110 keys across shell/auth/settings/members/entry/app chrome — FR vocabulary aligned with legacy files), onboarding (workspaces welcome card + dismissible app quick tour), dark theme (class strategy, light/dark/system toggle, token remap for legacy surfaces), mobile pass (wrapping header/toolbars, no horizontal overflow at 375px) | ✅ | #23 |
 | 20 | **Ops & scale**: S3 storage driver + signed URLs, PDF/zip exports (jsPDF/jszip), scheduled workflow triggers (cron), monitoring (OTel + Sentry), platform stats, admin panel, quota hooks (enforcement 🔒), Playwright e2e, backup docs | ⬜ | |
 | 21 | **App-model catalog migration + template gallery** — (a) *template feature*: instantiate an app from a template definition (app + full type tree + perspectives/dashboards/workflows + optional sample rows), template gallery UI for onboarding (legacy `modelSearchWizard`/`appModelTile`); (b) *ETL*: convert the **~100 legacy app models** from the production Mongo dump into template definitions — legacy `code` field kinds → new plugin kinds (mapping table), container display variants → view/perspective configs, nested trees → M10 nesting. Best fidelity after M10 (nesting/relations) + M14 (remaining kinds); can land in passes (models using only shipped kinds first). **Prerequisite: a mongodump/export of the legacy model collections** | ⬜ | |
 
@@ -70,7 +70,7 @@ deployment asset is an open product decision.
 | `keepactive`, `tools/userStatus`, `userconnections` | Presence | ✅ M16 — online members from authenticated WS sockets, presence events, members-panel dots |
 | `tools/timesync`, `tools/deployDate`, `reload` | Meteor-isms | not needed | 🚫 |
 | `router/` (flow-router + SSR) | Routing | TanStack Router (code-based routes) | ✅ M2 |
-| `locales/i18n` + per-module `*.i18n.json` (EN/FR) | i18n | i18next (or equivalent), reuse JSON keys | ⬜ M19 |
+| `locales/i18n` + per-module `*.i18n.json` (EN/FR) | i18n | ✅ M19 — lightweight React context i18n (typed keys, EN/FR, params, auto-detect + switcher); plugin-internal strings still EN (follow-up sweep) |
 | `montiapm`, `raven` | Monitoring | OpenTelemetry + Sentry | ⬜ M20 |
 | `tools/serverstats`, `platformstats` | Platform metrics | control-plane stats | ⬜ M20 |
 | `admin/` | Admin panel | separate admin routes/UI | ⬜ M20 |
@@ -215,8 +215,8 @@ invite accept page, notification bell (M7).
 Still ⬜: nested type trees designer (legacy `appModelPanel`,
 `modelSearchWizard`) → M10, entry detail view → M10, settings screens
 (workspace/profile) ✅ M18 (billing 🔒), onboarding (`modelWelcomeIntro`,
-tours) → M19, i18n EN/FR → M19, dark theme → M19, mobile (legacy had
-Cordova; responsive web first) → M19.
+tours) ✅ M19 (welcome card + quick tour), i18n EN/FR ✅ M19, dark theme
+✅ M19, mobile (legacy had Cordova; responsive web first) ✅ M19.
 
 ## 8. Ops
 
