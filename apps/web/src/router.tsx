@@ -10,14 +10,17 @@ import { useQueryClient } from "@tanstack/react-query";
 import AuthForm from "./AuthForm";
 import { signOut, useSession } from "./auth-client";
 import NotificationBell from "./components/NotificationBell";
+import AccountPage from "./pages/AccountPage";
 import AppPage from "./pages/AppPage";
 import DashboardsPage from "./pages/DashboardsPage";
 import EntryPage from "./pages/EntryPage";
 import InvitePage from "./pages/InvitePage";
 import PublicPerspectivePage from "./pages/PublicPerspectivePage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
 import WorkflowsPage from "./pages/WorkflowsPage";
 import WorkspacePage from "./pages/WorkspacePage";
 import WorkspacesPage from "./pages/WorkspacesPage";
+import WorkspaceSettingsPage from "./pages/WorkspaceSettingsPage";
 import { useRealtimeInvalidation } from "./useRealtime";
 
 function AuthedShell() {
@@ -25,8 +28,8 @@ function AuthedShell() {
   const queryClient = useQueryClient();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
 
-  // Public share pages render without a session or the app chrome.
-  if (pathname.startsWith("/p/")) {
+  // Public share and password-reset pages render without a session or the app chrome.
+  if (pathname.startsWith("/p/") || pathname.startsWith("/reset-password")) {
     return <Outlet />;
   }
 
@@ -52,7 +55,9 @@ function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => voi
           </Link>
           <div className="flex items-baseline gap-3 text-sm">
             <NotificationBell />
-            <span className="text-gray-500">{userName}</span>
+            <Link to="/account" className="text-gray-500 hover:underline">
+              {userName}
+            </Link>
             <button className="text-blue-600 hover:underline" type="button" onClick={onSignOut}>
               Sign out
             </button>
@@ -116,6 +121,24 @@ const publicPerspectiveRoute = createRoute({
   component: PublicPerspectivePage,
 });
 
+const resetPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/reset-password",
+  component: ResetPasswordPage,
+});
+
+const accountRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/account",
+  component: AccountPage,
+});
+
+const workspaceSettingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/w/$workspaceId/settings",
+  component: WorkspaceSettingsPage,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   workspaceRoute,
@@ -125,6 +148,9 @@ const routeTree = rootRoute.addChildren([
   inviteRoute,
   entryRoute,
   publicPerspectiveRoute,
+  resetPasswordRoute,
+  accountRoute,
+  workspaceSettingsRoute,
 ]);
 
 export const router = createRouter({ routeTree });

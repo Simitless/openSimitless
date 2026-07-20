@@ -2,8 +2,23 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api";
 
-export default function MembersPanel({ workspaceId }: { workspaceId: string }) {
+const ASSIGNABLE_ROLES = ["viewer", "member", "admin", "owner"] as const;
+
+export default function MembersPanel({
+  workspaceId,
+  myRole = "member",
+  myUserId,
+}: {
+  workspaceId: string;
+  /** Current user's role; drives which management controls render. */
+  myRole?: string;
+  myUserId?: string;
+}) {
   const queryClient = useQueryClient();
+  const isAdmin = myRole === "admin" || myRole === "owner";
+  const isOwner = myRole === "owner";
+  const roleOptions = ASSIGNABLE_ROLES.filter((role) => role !== "owner" || isOwner);
+
   const members = useQuery({
     queryKey: ["workspaces", workspaceId, "members"],
     queryFn: () => api.members(workspaceId),
@@ -35,25 +50,81 @@ export default function MembersPanel({ workspaceId }: { workspaceId: string }) {
     mutationFn: (invitationId: string) => api.revokeInvitation(workspaceId, invitationId),
     onSuccess: () => void invalidate(),
   });
+  const setMemberRole = useMutation({
+    mutationFn: ({ userId, role: nextRole }: { userId: string; role: string }) =>
+      api.setMemberRole(workspaceId, userId, nextRole),
+    onSuccess: () => void invalidate(),
+  });
+  const removeMember = useMutation({
+    mutationFn: (userId: string) => api.removeMember(workspaceId, userId),
+    onSuccess: () => void invalidate(),
+  });
 
   return (
     <div className="mt-8 rounded-lg border p-4">
       <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">Members</h3>
       <ul className="mb-4 divide-y text-sm">
-        {(members.data ?? []).map((member) => (
-          <li key={member.userId} className="flex justify-between py-2">
-            <span className="flex items-center gap-2">
-              <span
-                className={`size-2 rounded-full ${online.has(member.userId) ? "bg-green-500" : "bg-gray-200"}`}
-                title={online.has(member.userId) ? "online" : "offline"}
-              />
-              {member.name || member.email}
-              <span className="text-gray-400">{member.email}</span>
-            </span>
-            <span className="text-gray-400">{member.role}</span>
-          </li>
-        ))}
+        {(members.data ?? []).map((member) => {
+          const self = member.userId === myUserId;
+          // Admins manage non-owners; owners manage everyone.
+          const canManage = isAdmin && !self && (member.role !== "owner" || isOwner);
+          return (
+            <li key={member.userId} className="flex items-center justify-between py-2">
+              <span className="flex items-center gap-2">
+                <span
+                  className={`size-2 rounded-full ${online.has(member.userId) ? "bg-green-500" : "bg-gray-200"}`}
+                  title={online.has(member.userId) ? "online" : "offline"}
+                />
+                {member.name || member.email}
+                {self && <span className="text-xs text-gray-400">(you)</span>}
+                <span className="text-gray-400">{member.email}</span>
+              </span>
+              <span className="flex items-center gap-2">
+                {canManage ? (
+                  <select
+                    className="rounded-lg border px-2 py-1 text-sm"
+                    value={member.role}
+                    onChange={(event) =>
+                      setMemberRole.mutate({ userId: member.userId, role: event.target.value })
+                    }
+                  >
+                    {roleOptions.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                    {!roleOptions.includes(member.role as (typeof roleOptions)[number]) && (
+                      <option value={member.role}>{member.role}</option>
+                    )}
+                  </select>
+                ) : (
+                  <span className="text-gray-400">{member.role}</span>
+                )}
+                {(canManage || self) && (
+                  <button
+                    className="text-red-500 hover:underline"
+                    type="button"
+                    onClick={() => {
+                      const label = self
+                        ? "Leave this workspace?"
+                        : `Remove ${member.name || member.email} from the workspace?`;
+                      if (window.confirm(label)) removeMember.mutate(member.userId);
+                    }}
+                  >
+                    {self ? "Leave" : "Remove"}
+                  </button>
+                )}
+              </span>
+            </li>
+          );
+        })}
       </ul>
+      {setMemberRole.isError && (
+        <p className="mb-2 text-sm text-red-600">{setMemberRole.error.message}</p>
+      )}
+      {removeMember.isError && (
+        <p className="mb-2 text-sm text-red-600">{removeMember.error.message}</p>
+      )}
 
       {(invitations.data ?? []).length > 0 && (
         <>
@@ -67,49 +138,56 @@ export default function MembersPanel({ workspaceId }: { workspaceId: string }) {
                   {invitation.email}
                   <span className="ml-2 text-gray-400">{invitation.role}</span>
                 </span>
-                <button
-                  className="text-red-500 hover:underline"
-                  type="button"
-                  onClick={() => revoke.mutate(invitation.id)}
-                >
-                  Revoke
-                </button>
+                {isAdmin && (
+                  <button
+                    className="text-red-500 hover:underline"
+                    type="button"
+                    onClick={() => revoke.mutate(invitation.id)}
+                  >
+                    Revoke
+                  </button>
+                )}
               </li>
             ))}
           </ul>
         </>
       )}
 
-      <form
-        className="flex flex-wrap gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (email.trim()) invite.mutate();
-        }}
-      >
-        <input
-          className="flex-1 rounded-lg border px-3 py-1.5 text-sm"
-          type="email"
-          placeholder="email@example.com"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-        <select
-          className="rounded-lg border px-2 py-1.5 text-sm"
-          value={role}
-          onChange={(event) => setRole(event.target.value)}
+      {isAdmin && (
+        <form
+          className="flex flex-wrap gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (email.trim()) invite.mutate();
+          }}
         >
-          <option value="member">member</option>
-          <option value="owner">owner</option>
-        </select>
-        <button
-          className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white disabled:opacity-50"
-          disabled={invite.isPending}
-          type="submit"
-        >
-          Invite
-        </button>
-      </form>
+          <input
+            className="flex-1 rounded-lg border px-3 py-1.5 text-sm"
+            type="email"
+            placeholder="email@example.com"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+          <select
+            className="rounded-lg border px-2 py-1.5 text-sm"
+            value={role}
+            onChange={(event) => setRole(event.target.value)}
+          >
+            {roleOptions.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+          <button
+            className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white disabled:opacity-50"
+            disabled={invite.isPending}
+            type="submit"
+          >
+            Invite
+          </button>
+        </form>
+      )}
       {invite.isError && <p className="mt-2 text-sm text-red-600">{invite.error.message}</p>}
     </div>
   );

@@ -182,6 +182,13 @@ export const api = {
   workspaces: () => request<Workspace[]>("/api/workspaces"),
   createWorkspace: (input: { name: string; slug: string }) =>
     request<Workspace>("/api/workspaces", json(input)),
+  updateWorkspace: (workspaceId: string, input: { name?: string; slug?: string }) =>
+    request<Workspace>(`/api/workspaces/${workspaceId}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
+  deleteWorkspace: (workspaceId: string) =>
+    request<void>(`/api/workspaces/${workspaceId}`, { method: "DELETE" }),
 
   applications: (workspaceId: string) =>
     request<Application[]>(`/api/workspaces/${workspaceId}/applications`),
@@ -392,6 +399,13 @@ export const api = {
     request<Invitation[]>(`/api/workspaces/${workspaceId}/invitations`),
   invite: (workspaceId: string, input: { email: string; role?: string }) =>
     request<Invitation>(`/api/workspaces/${workspaceId}/invitations`, json(input)),
+  setMemberRole: (workspaceId: string, userId: string, role: string) =>
+    request<{ userId: string; role: string }>(
+      `/api/workspaces/${workspaceId}/members/${userId}`,
+      { method: "PATCH", body: JSON.stringify({ role }) },
+    ),
+  removeMember: (workspaceId: string, userId: string) =>
+    request<void>(`/api/workspaces/${workspaceId}/members/${userId}`, { method: "DELETE" }),
   revokeInvitation: (workspaceId: string, invitationId: string) =>
     request<void>(`/api/workspaces/${workspaceId}/invitations/${invitationId}`, {
       method: "DELETE",
