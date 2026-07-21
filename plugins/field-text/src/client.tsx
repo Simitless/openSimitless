@@ -15,6 +15,25 @@ export default defineClientPlugin({
         />
       ),
       Cell: ({ value }) => <span>{typeof value === "string" ? value : ""}</span>,
+      ConfigEditor: ({ config, onChange }) => (
+        <label className="flex items-center gap-2 text-sm text-gray-500">
+          transform on save
+          <select
+            className="rounded border px-2 py-1"
+            value={typeof config.transform === "string" ? config.transform : ""}
+            onChange={(event) =>
+              onChange({ ...config, transform: event.target.value || undefined })
+            }
+          >
+            <option value="">none</option>
+            <option value="trim">trim</option>
+            <option value="uppercase">UPPERCASE</option>
+            <option value="lowercase">lowercase</option>
+            <option value="capitalize">Capitalize</option>
+            <option value="slug">slug-case</option>
+          </select>
+        </label>
+      ),
       // Legacy text stats: fill rate + most frequent values.
       Stats: ({ values, total }) => {
         const texts = values.filter((value): value is string => typeof value === "string" && value !== "");

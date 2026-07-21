@@ -77,8 +77,47 @@ function MapCell({ value }: { value: unknown }) {
   );
 }
 
-const latlng: FieldTypeClientPlugin = { kind: "latlng", Input: CoordsInput, Cell: TextCell };
-const latlngmap: FieldTypeClientPlugin = { kind: "latlngmap", Input: CoordsInput, Cell: MapCell };
+// Legacy gps stats: fill rate + bounding box + centroid.
+function GeoStats({ values, total }: { values: unknown[]; total: number }) {
+  const coords = values
+    .map((value) => (value ?? null) as { lat?: unknown; lng?: unknown } | null)
+    .filter(
+      (candidate): candidate is { lat: number; lng: number } =>
+        candidate !== null &&
+        typeof candidate.lat === "number" &&
+        typeof candidate.lng === "number",
+    );
+  if (coords.length === 0) return <span className="text-xs text-gray-400">no locations</span>;
+  const lats = coords.map((c) => c.lat);
+  const lngs = coords.map((c) => c.lng);
+  const round = (n: number) => Math.round(n * 10_000) / 10_000;
+  const centerLat = round(lats.reduce((a, b) => a + b, 0) / coords.length);
+  const centerLng = round(lngs.reduce((a, b) => a + b, 0) / coords.length);
+  return (
+    <div className="text-xs">
+      <p className="tabular-nums text-gray-600">
+        {coords.length}/{total} located · center {centerLat}, {centerLng}
+      </p>
+      <p className="tabular-nums text-gray-500">
+        lat {round(Math.min(...lats))} … {round(Math.max(...lats))} · lng{" "}
+        {round(Math.min(...lngs))} … {round(Math.max(...lngs))}
+      </p>
+    </div>
+  );
+}
+
+const latlng: FieldTypeClientPlugin = {
+  kind: "latlng",
+  Input: CoordsInput,
+  Cell: TextCell,
+  Stats: GeoStats,
+};
+const latlngmap: FieldTypeClientPlugin = {
+  kind: "latlngmap",
+  Input: CoordsInput,
+  Cell: MapCell,
+  Stats: GeoStats,
+};
 
 export default defineClientPlugin({
   name: "@simitless/field-geo",

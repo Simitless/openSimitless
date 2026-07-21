@@ -9,6 +9,30 @@ import {
 interface TextConfig extends FieldConfig {
   minLength?: number;
   maxLength?: number;
+  /** Value transform applied on save (legacy transforms). */
+  transform?: "uppercase" | "lowercase" | "capitalize" | "trim" | "slug";
+}
+
+function applyTransform(value: string, transform: TextConfig["transform"]): string {
+  switch (transform) {
+    case "uppercase":
+      return value.toUpperCase();
+    case "lowercase":
+      return value.toLowerCase();
+    case "capitalize":
+      return value.charAt(0).toUpperCase() + value.slice(1);
+    case "trim":
+      return value.trim();
+    case "slug":
+      return value
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[̀-ͯ]/g, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+    default:
+      return value;
+  }
 }
 
 export default definePlugin({
@@ -29,6 +53,9 @@ export default definePlugin({
       },
       deserialize(raw) {
         return raw == null ? "" : String(raw);
+      },
+      normalize(value: FieldValue, config: TextConfig) {
+        return typeof value === "string" ? applyTransform(value, config.transform) : value;
       },
       toText(value) {
         return typeof value === "string" ? value : "";

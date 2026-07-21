@@ -85,11 +85,25 @@ const ACCEPT: Record<string, string | undefined> = {
   video: "video/*",
 };
 
+// Legacy file stats: count + cumulative size.
+function FileStats({ values, total }: { values: unknown[]; total: number }) {
+  const files = values
+    .map((value) => asFileMeta((value ?? null) as never))
+    .filter((meta): meta is NonNullable<typeof meta> => meta !== null);
+  const bytes = files.reduce((sum, meta) => sum + (meta.size ?? 0), 0);
+  return (
+    <p className="text-xs tabular-nums text-gray-600">
+      {files.length}/{total} with a file · {formatSize(bytes)} total
+    </p>
+  );
+}
+
 function fileKind(kind: string): FieldTypeClientPlugin {
   return {
     kind,
     Input: (props) => <FileInput {...props} accept={ACCEPT[kind]} />,
     Cell: fileCell(kind),
+    Stats: FileStats,
   };
 }
 

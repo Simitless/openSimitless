@@ -57,6 +57,21 @@ export default defineClientPlugin({
           dangerouslySetInnerHTML={{ __html: typeof value === "string" ? value : "" }}
         />
       ),
+      // Legacy html stats: fill rate + average text length (tags stripped).
+      Stats: ({ values, total }) => {
+        const texts = values
+          .filter((value): value is string => typeof value === "string" && value !== "")
+          .map((html) => html.replaceAll(/<[^>]*>/g, ""));
+        const avg =
+          texts.length === 0
+            ? 0
+            : Math.round(texts.reduce((sum, text) => sum + text.length, 0) / texts.length);
+        return (
+          <p className="text-xs tabular-nums text-gray-600">
+            {texts.length}/{total} filled · avg {avg} characters
+          </p>
+        );
+      },
     },
   ],
 });

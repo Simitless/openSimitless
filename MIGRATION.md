@@ -25,11 +25,11 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 9 | Files/uploads (local storage driver, file/image/audio/video kinds), map location (OSM embed), barcode (CODE128) | ✅ | #12 |
 | 10 | **Data model depth** — nested sub-tables (entries.parent_id, designer, cascade delete), relations with backlinks (`objectselect`, `objectsuggest`, `multiselect`; `namedlink` → M14), SDK data context (entry/member lookup + Cell resolvers), `userselect`/`userstags`/`categoriestags`, entry detail view with sub-records & backlinks | ✅ | #14 |
 | 11 | **Cross-entry calculations** — `parent()`/`ref()`/`refs()` over a host-resolved ComputeContext, dependency recompute on referenced-entry/parent change (one hop, capped — calcHistory equivalent), function library grown to ~135 (text/numbers/logic/dates/arrays/geodata/money/objects) | ✅ | #15 |
-| 11b | Calc remainder: sentiment functions (needs lib), `backlinks()` aggregation in formulas, transforms (`transformmodels`, `tagsMatch`), transitive recompute chains | ⬜ | |
+| 11b | Calc remainder: `sentiment()`/`sentimentlabel()` (EN+FR lexicon, negators), `backlinks()` reverse-reference aggregation in formulas (host resolve + recompute of referenced targets), save-time transforms on text (uppercase/lowercase/capitalize/trim/slug) and number (round/floor/ceil/abs) fields, transitive recompute (3 hops, cycle-safe); + stats for color/duration/gps/file/tags/html kinds, threaded discussion replies (self-relation reply field) | ✅ | #25 |
 | 12 | **Views batch 1**: list family (`indexlist`, `checklist`, `bulletlist`, `orderlist`), gallery family (`gallery`, `cardgallery`, `minicardgallery`, `cardssm`), `tableh`, `agenda`, `kanbanlist`, `audiolist`, `videolist` — 16 views total | ✅ | #16 |
 | 13 | **Views batch 2**: `tree` + `folder` (SDK ViewContext: sub-tables + child fetching), interactive Leaflet `map` (CircleMarkers + popups), `discussion` (createdBy attribution via members), `gant` (any start/end date-field pair; `startend` feeds it in M14) — **21 views, all 24 legacy display variants now covered** | ✅ | #17 |
 | 14 | **Field types completion**: `startend` (event pair), select variants (`carouselselect`, `namedselect`, `indexselect`, `buttonselect`, `multinamedselect`, `valuesuggest`), `webcontent`, `button`, `namedlink`, barcode camera scanning (zxing, lazy-loaded) + QR/EAN-13 formats — **51 kinds; every legacy field code covered**. Recurrence rules deferred → M14b | ✅ | #18 |
-| 14b | Recurrence rules (`recurrenceConfig` — rrule-style repeat on `startend`, calendar expansion) | ⬜ | |
+| 14b | Recurrence rules (`recurrenceConfig`): `startend` values carry `{freq daily/weekly/monthly/yearly, interval, until}`; recurrence editor in the input, ↻ badge in cells; SDK `expandSpanOccurrences` expands occurrences in calendar (startend now selectable) + agenda (next 90 days) | ✅ | #25 |
 | 15 | **Stats panels** — SDK `Stats` extension point + panels for text (fill/top values), numbers (avg/range/σ/histogram), selects & booleans (distrib), email (domainDistrib), date/datetime (timeDistrib), rating; **perspective sharing** — control-plane capability tokens, unauthenticated read-only endpoint + `/p/:token` page. Remaining stats kinds (gps/color/duration/file/array/html) additive per-plugin | ✅ | #19 |
 | 16 | **Collaboration**: soft edit locks (TTL 30s, in-memory — Redis for multi-node → M20), presence (online members via WS sockets, dots in members panel), per-user votes (`entry_votes` table, aggregate stored on the entry, vote buttons on detail page), bulk select + update/delete, bulk templated email (`editEmailSend`) | ✅ | #20 |
 | 17 | **History & audit**: `entries_history` pre-change snapshots on every write path (single, bulk, cascade) with restore-any-version on the detail page; `user_actions` activity log; `webhooks_log` + `email_log` persistence. `errorlogs` → server logs + Sentry (M20) | ✅ | #21 |
@@ -96,7 +96,7 @@ cell) · `button` ✅ M14 (config-driven label + URL template)
 **Date & time**:
 `date` ✅ · `datetime` ✅ · `time` ✅ · `duration` ✅ · `timezone` ✅ ·
 `startend` ✅ M14 ({start,end} pair, feeds gantt/calendar) — recurrence
-(`tools/recurrenceConfig`) ⬜ M14b
+(`tools/recurrenceConfig`) ✅ M14b
 
 **Geo**: `latlng` ✅ (numeric inputs) · `latlngmap` ✅ (M9 — OSM embed
 preview cell; interactive Leaflet editing → M13)
@@ -151,7 +151,7 @@ file, array, html. Server-side aggregation for large tables → M20
 | `data/dash/` | Dashboards (dashEdit/dashList/dashView), widget grid | ✅ M4 (dashboards table, stat + graph widgets, `/stats` aggregation endpoint) |
 | `data/graph/` | 6 d3 graph types: lineNumbers, lineDate, discreteBar, multiBarNumbers, multiBarDate, pie | 🚧 M4 — bar/line/pie via recharts; graph configs live in dashboard widgets (no separate graphs collection) |
 | `data/calculation/` | Formula engine: **215 functions**, 12 categories (data, static, filters, logics, text, dates, geodata, numbers, money, boolean, array, object), calcHistory collection | 🚧 M8+M11 — safe evaluator, `calculation` kind via SDK `compute` hook; **~135 of 215 functions** incl. geodata (haversine), money/VAT, objects; cross-entry `parent()`/`ref()`/`refs()` with dependency recompute (one hop, 200-row cap). Remaining → M11b: sentiment, `backlinks()` in formulas, transitive chains |
-| `data/transform/` + `transformmodels` | Data transformation models, tag matching | ⬜ M11b |
+| `data/transform/` + `transformmodels` | Data transformation models, tag matching | ✅ M11b — save-time transforms in field config (text case/trim/slug, number rounding) via SDK normalize hook |
 | `data/import/` | CSV import wizard: format→params→typeId→joint mapping steps (papaparse) | ✅ M5 — browser parse + column→field mapping UI, plugin deserialize server-side, per-row errors (max 5000 rows) |
 | `data/export/` (dataOut) | CSV/JSON export, jsPDF, jszip | ✅ M5/M20 — CSV via plugin toText; app zip export (per-table CSVs, fflate) + entry PDF sheet (pdfkit, field-ACL aware) |
 | `data/input/filterTools.js` | Filter builder (per-field-type operators → queries) | ✅ M4 — plugin-declared operators → parameterized SQL over JSONB (`filters.ts`) + builder UI |

@@ -1,5 +1,6 @@
 import {
   defineClientPlugin,
+  expandSpanOccurrences,
   type ViewConfigEditorProps,
   type ViewProps,
 } from "@simitless/plugin-sdk/client";
@@ -7,7 +8,9 @@ import {
 /** Agenda (legacy agenda): chronological list grouped by day. */
 
 function DateFieldEditor({ config, onChange, fields }: ViewConfigEditorProps) {
-  const dateFields = fields.filter((field) => ["date", "datetime"].includes(field.kind));
+  const dateFields = fields.filter((field) =>
+    ["date", "datetime", "startend"].includes(field.kind),
+  );
   return (
     <label className="flex items-center gap-2 text-sm">
       <span className="text-gray-500">Date field</span>
@@ -34,10 +37,32 @@ function AgendaView({ entries, fields, config, renderCell, onEdit }: ViewProps) 
   }
   const titleField = fields.find((field) => field.id !== dateField.id);
 
-  const dated = entries
-    .map((entry) => ({ entry, raw: entry.data[dateField.id] }))
-    .filter((item): item is { entry: typeof item.entry; raw: string } => typeof item.raw === "string")
-    .sort((a, b) => a.raw.localeCompare(b.raw));
+  const dated =
+    dateField.kind === "startend"
+      ? // Event spans: expand recurrences into the next 90 days.
+        (() => {
+          const rangeStart = new Date();
+          rangeStart.setDate(rangeStart.getDate() - 7);
+          const rangeEnd = new Date();
+          rangeEnd.setDate(rangeEnd.getDate() + 90);
+          return entries
+            .flatMap((entry) =>
+              expandSpanOccurrences(entry.data[dateField.id], rangeStart, rangeEnd, 30).map(
+                (occurrence) => ({
+                  entry,
+                  raw: `${occurrence.start.getFullYear()}-${String(occurrence.start.getMonth() + 1).padStart(2, "0")}-${String(occurrence.start.getDate()).padStart(2, "0")}T${String(occurrence.start.getHours()).padStart(2, "0")}:${String(occurrence.start.getMinutes()).padStart(2, "0")}`,
+                }),
+              ),
+            )
+            .sort((a, b) => a.raw.localeCompare(b.raw));
+        })()
+      : entries
+          .map((entry) => ({ entry, raw: entry.data[dateField.id] }))
+          .filter(
+            (item): item is { entry: typeof item.entry; raw: string } =>
+              typeof item.raw === "string",
+          )
+          .sort((a, b) => a.raw.localeCompare(b.raw));
 
   const byDay = new Map<string, typeof dated>();
   for (const item of dated) {
