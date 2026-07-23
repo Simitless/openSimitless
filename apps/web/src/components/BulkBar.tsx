@@ -53,8 +53,13 @@ export default function BulkBar({
   const bulkEmail = useMutation({
     mutationFn: () =>
       api.emailEntries(workspaceId, appId, { ids: selected, emailFieldId, subject, body }),
-    onSuccess: ({ sent, skipped }) => {
-      setResult(`${sent} sent${skipped > 0 ? `, ${skipped} skipped (no address)` : ""}`);
+    onSuccess: ({ sent, skipped, failed, via }) => {
+      const parts = [
+        `${sent} sent${via === "app-smtp" ? " as you (app SMTP, incl. your copy)" : ""}`,
+      ];
+      if (skipped > 0) parts.push(`${skipped} skipped (no address)`);
+      if (failed && failed > 0) parts.push(`${failed} failed`);
+      setResult(parts.join(", "));
       setMode("idle");
     },
   });
