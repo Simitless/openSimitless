@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api, OBJECT_KIND } from "../api";
 import AppSettingsPanel from "../components/AppSettingsPanel";
 import AppSmtpPanel from "../components/AppSmtpPanel";
+import DocTemplatesPanel from "../components/DocTemplatesPanel";
 import EntriesArea from "../components/EntriesArea";
 import QuickTour from "../components/QuickTour";
 import SchemaPanel from "../components/SchemaPanel";
@@ -136,6 +137,12 @@ export default function AppPage() {
             subTables={(types.data ?? []).filter(
               (node) => node.parentId === selectedTable.id && node.kind === OBJECT_KIND,
             )}
+          />
+          <DocTemplatesPanel
+            workspaceId={workspaceId}
+            appId={appId}
+            table={selectedTable}
+            fields={fields}
           />
           <AppSmtpPanel workspaceId={workspaceId} appId={appId} />
           {application && (

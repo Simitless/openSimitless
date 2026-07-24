@@ -118,6 +118,13 @@ export interface ImportResult {
   errors: { row: number; messages: string[] }[];
 }
 
+export interface DocTemplate {
+  id: string;
+  typeId: string;
+  name: string;
+  body: string;
+}
+
 export interface Member {
   userId: string;
   role: string;
@@ -200,6 +207,40 @@ export const api = {
     request<Application[]>(`/api/workspaces/${workspaceId}/applications`),
   createApplication: (workspaceId: string, input: { name: string; slug: string }) =>
     request<Application>(`/api/workspaces/${workspaceId}/applications`, json(input)),
+  docTemplates: (workspaceId: string, appId: string, typeId?: string) =>
+    request<DocTemplate[]>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/doc-templates${typeId ? `?typeId=${typeId}` : ""}`,
+    ),
+  createDocTemplate: (
+    workspaceId: string,
+    appId: string,
+    input: { typeId: string; name: string; body: string },
+  ) =>
+    request<DocTemplate>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/doc-templates`,
+      json(input),
+    ),
+  updateDocTemplate: (
+    workspaceId: string,
+    appId: string,
+    templateId: string,
+    input: { name?: string; body?: string },
+  ) =>
+    request<DocTemplate>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/doc-templates/${templateId}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    ),
+  deleteDocTemplate: (workspaceId: string, appId: string, templateId: string) =>
+    request<void>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/doc-templates/${templateId}`,
+      { method: "DELETE" },
+    ),
+  docTemplateContainers: (workspaceId: string, appId: string, typeId: string) =>
+    request<{ id: string; name: string; kind: string }[]>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/doc-templates/containers?typeId=${typeId}`,
+    ),
+  documentUrl: (workspaceId: string, appId: string, entryId: string, templateId: string) =>
+    `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/document/${templateId}`,
   updateApplication: (
     workspaceId: string,
     appId: string,

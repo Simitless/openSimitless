@@ -99,6 +99,12 @@ export default function EntryPage() {
 
   const lock = useEntryLock(workspaceId, appId, editing ? entryId : null);
 
+  const docTemplates = useQuery({
+    queryKey: ["doc-templates", workspaceId, appId, detail.data?.entry.typeId],
+    queryFn: () => api.docTemplates(workspaceId, appId, detail.data!.entry.typeId),
+    enabled: Boolean(detail.data?.entry.typeId),
+  });
+
   const vote = useMutation({
     mutationFn: ({ fieldId, value }: { fieldId: string; value: number }) =>
       api.castVote(workspaceId, appId, entryId, fieldId, value),
@@ -157,6 +163,18 @@ export default function EntryPage() {
           <h2 className="text-xl font-semibold">{title}</h2>
         </div>
         <div className="flex gap-3 text-sm">
+          {(docTemplates.data ?? []).map((template) => (
+            <a
+              key={template.id}
+              className="text-blue-600 hover:underline"
+              href={api.documentUrl(workspaceId, appId, entryId, template.id)}
+              target="_blank"
+              rel="noreferrer"
+              title="open as printable document"
+            >
+              📄 {template.name}
+            </a>
+          ))}
           <a
             className="text-blue-600 hover:underline"
             href={`/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/export.pdf`}

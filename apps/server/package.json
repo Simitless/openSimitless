@@ -55,6 +55,7 @@
     "nodemailer": "^6.10.0",
     "pdfkit": "^0.19.1",
     "postgres": "^3.4.5",
+    "sanitize-html": "^2.17.5",
     "tsx": "^4.19.4",
     "zod": "^4.0.0"
   },
@@ -62,6 +63,7 @@
     "@types/node": "^22.15.0",
     "@types/nodemailer": "^6.4.17",
     "@types/pdfkit": "^0.17.6",
+    "@types/sanitize-html": "^2.16.1",
     "typescript": "^5.8.3",
     "vitest": "^3.1.0"
   }

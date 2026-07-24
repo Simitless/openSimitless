@@ -1,0 +1,209 @@
+import { and, eq, sql } from "drizzle-orm";
+import sanitizeHtml from "sanitize-html";
+import { dataSchema, OBJECT_KIND } from "@simitless/core";
+import type { PluginRegistry } from "@simitless/plugin-sdk";
+import type { DataDb } from "../db/routing";
+import { RELATION_KINDS } from "./entries/display";
+import type { FieldRow } from "./entries/validate";
+
+const { docTemplates, entries, types } = dataSchema;
+
+/**
+ * Document templates (legacy transformmodels/renderModel): user-authored HTML
+ * with placeholder tags, rendered per record — invoices, labels, letters.
+ *
+ * Tags:
+ *   {{fieldId}}                 — the field's value (HTML-aware per kind)
+ *   {{#each:containerId:templateId}}
+ *                               — render templateId for every related record:
+ *                                 containerId is a sub-table (child records)
+ *                                 or a relation field (referenced records)
+ *
+ * Bodies are sanitized on save (layout tags + inline styles allowed, no
+ * scripts); field values are escaped unless the kind emits trusted HTML.
+ */
+
+const TEMPLATE_SANITIZE: sanitizeHtml.IOptions = {
+  allowedTags: sanitizeHtml.defaults.allowedTags.concat([
+    "img", "h1", "h2", "style", "section", "header", "footer", "figure", "figcaption",
+  ]),
+  allowedAttributes: {
+    "*": ["style", "class", "width", "height", "align"],
+    a: ["href", "name", "target"],
+    img: ["src", "alt", "width", "height"],
+    td: ["colspan", "rowspan", "style", "class"],
+    th: ["colspan", "rowspan", "style", "class"],
+  },
+  allowedSchemes: ["http", "https", "data"],
+};
+
+export function sanitizeTemplateBody(body: string): string {
+  return sanitizeHtml(body, TEMPLATE_SANITIZE);
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+/** HTML for one field value; escaped unless the kind produces trusted markup. */
+function valueHtml(field: FieldRow, value: unknown, registry: PluginRegistry): string {
+  if (value === undefined || value === null) return "";
+  switch (field.kind) {
+    case "richtext":
+      // Sanitized on write by the field plugin.
+      return typeof value === "string" ? value : "";
+    case "color":
+      return typeof value === "string"
+        ? `<span style="display:inline-block;width:14px;height:14px;border:1px solid #ccc;background:${escapeHtml(value)}"></span> ${escapeHtml(value)}`
+        : "";
+    case "image": {
+      const meta = value as { url?: string; name?: string };
+      return typeof meta.url === "string"
+        ? `<img src="${escapeHtml(meta.url)}" alt="${escapeHtml(meta.name ?? "")}" style="max-width:100%">`
+        : "";
+    }
+    case "file":
+    case "audio":
+    case "video": {
+      const meta = value as { url?: string; name?: string };
+      return typeof meta.url === "string"
+        ? `<a href="${escapeHtml(meta.url)}">${escapeHtml(meta.name ?? meta.url)}</a>`
+        : "";
+    }
+    case "url":
+      return typeof value === "string"
+        ? `<a href="${escapeHtml(value)}">${escapeHtml(value)}</a>`
+        : "";
+    case "checkbox":
+    case "toggle":
+    case "checkicon":
+      return value === true ? "☑" : "☐";
+    default: {
+      const plugin = registry.getFieldType(field.kind);
+      const text = plugin?.toText?.(value, (field.config ?? {}) as never) ?? String(value);
+      return escapeHtml(text);
+    }
+  }
+}
+
+const MAX_DEPTH = 3;
+const MAX_CHILD_ROWS = 200;
+
+export interface DocTemplateRow {
+  id: string;
+  typeId: string;
+  name: string;
+  body: string;
+}
+
+/** Render one template against one entry, resolving nested {{#each}} blocks. */
+export async function renderDocTemplate(
+  db: DataDb,
+  registry: PluginRegistry,
+  workspaceId: string,
+  template: DocTemplateRow,
+  entryId: string,
+  depth = 0,
+): Promise<string> {
+  if (depth > MAX_DEPTH) return "<!-- max template depth -->";
+  const [entry] = await db
+    .select()
+    .from(entries)
+    .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+    .limit(1);
+  if (!entry) return "<!-- record not found -->";
+  const fields = (await db
+    .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+    .from(types)
+    .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, entry.typeId)))) as FieldRow[];
+  const data = entry.data as Record<string, unknown>;
+
+  // Nested blocks first (their bodies may themselves contain field tags).
+  let html = template.body;
+  const eachTags = [...html.matchAll(/\{\{#each:([0-9a-f-]{36}):([0-9a-f-]{36})\}\}/g)];
+  for (const match of eachTags) {
+    const [tag, containerId, subTemplateId] = match as unknown as [string, string, string];
+    const [subTemplate] = await db
+      .select({ id: docTemplates.id, typeId: docTemplates.typeId, name: docTemplates.name, body: docTemplates.body })
+      .from(docTemplates)
+      .where(and(eq(docTemplates.workspaceId, workspaceId), eq(docTemplates.id, subTemplateId)))
+      .limit(1);
+    if (!subTemplate) {
+      html = html.replaceAll(tag, "<!-- template not found -->");
+      continue;
+    }
+    // Container: a nested sub-table (children) or a relation field (refs).
+    const relationField = fields.find(
+      (field) => field.id === containerId && RELATION_KINDS.has(field.kind),
+    );
+    let relatedIds: string[] = [];
+    if (relationField) {
+      const value = data[relationField.id];
+      relatedIds = (Array.isArray(value) ? value : [value]).filter(
+        (id): id is string => typeof id === "string",
+      );
+    } else {
+      const children = await db
+        .select({ id: entries.id })
+        .from(entries)
+        .where(
+          and(
+            eq(entries.workspaceId, workspaceId),
+            eq(entries.typeId, containerId),
+            eq(entries.parentId, entryId),
+          ),
+        )
+        .orderBy(sql`created_at`)
+        .limit(MAX_CHILD_ROWS);
+      relatedIds = children.map((child) => child.id);
+    }
+    const parts: string[] = [];
+    for (const relatedId of relatedIds.slice(0, MAX_CHILD_ROWS)) {
+      parts.push(
+        await renderDocTemplate(db, registry, workspaceId, subTemplate, relatedId, depth + 1),
+      );
+    }
+    html = html.replaceAll(tag, parts.join(""));
+  }
+
+  // Field tags.
+  html = html.replaceAll(/\{\{([0-9a-f-]{36})\}\}/g, (tag, fieldId: string) => {
+    const field = fields.find((candidate) => candidate.id === fieldId);
+    return field ? valueHtml(field, data[field.id], registry) : tag;
+  });
+  return html;
+}
+
+/** Resolve which containers a template's table offers (for the editor UI). */
+export async function templateContainers(
+  db: DataDb,
+  workspaceId: string,
+  typeId: string,
+): Promise<{ id: string; name: string; kind: string }[]> {
+  const nodes = await db
+    .select({ id: types.id, name: types.name, kind: types.kind, parentId: types.parentId })
+    .from(types)
+    .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)));
+  return nodes
+    .filter((node) => node.kind === OBJECT_KIND || RELATION_KINDS.has(node.kind))
+    .map(({ id, name, kind }) => ({ id, name, kind }));
+}
+
+/** Labels for template pickers. */
+export async function docTemplatesOf(
+  db: DataDb,
+  workspaceId: string,
+  appId: string,
+  typeId?: string,
+): Promise<DocTemplateRow[]> {
+  const conditions = [eq(docTemplates.workspaceId, workspaceId), eq(docTemplates.appId, appId)];
+  if (typeId) conditions.push(eq(docTemplates.typeId, typeId));
+  return db
+    .select({ id: docTemplates.id, typeId: docTemplates.typeId, name: docTemplates.name, body: docTemplates.body })
+    .from(docTemplates)
+    .where(and(...conditions));
+}
