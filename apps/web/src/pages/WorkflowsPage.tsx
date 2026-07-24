@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, OBJECT_KIND, type Workflow } from "../api";
+import WorkflowFlowchart, { TRIGGER_LABELS } from "../components/WorkflowFlowchart";
 import { useT } from "../i18n";
 
 /** M36: NL → workflow. Drafts are created DISABLED for human review. */
@@ -65,120 +66,6 @@ function AiWorkflowDraftPanel({
   );
 }
 
-const TRIGGER_LABELS: Record<string, string> = {
-  manual: "Manual",
-  entryCreated: "When an entry is created",
-  entryUpdated: "When an entry is updated",
-  schedule: "On a schedule (cron)",
-};
-
-function ActionEditor({
-  action,
-  tables,
-  fields,
-  onChange,
-  onRemove,
-}: {
-  action: Workflow["actions"][number];
-  tables: { id: string; name: string }[];
-  /** Every field of the app, labelled with its table (AI-step target). */
-  fields: { id: string; name: string; tableName: string }[];
-  onChange: (action: Workflow["actions"][number]) => void;
-  onRemove: () => void;
-}) {
-  const [dataText, setDataText] = useState(JSON.stringify(action.config.data ?? {}, null, 0));
-  const [dataError, setDataError] = useState(false);
-
-  const setConfig = (patch: Record<string, unknown>) =>
-    onChange({ ...action, config: { ...action.config, ...patch } });
-
-  return (
-    <div className="flex flex-wrap items-center gap-2 rounded-lg border p-2 text-sm">
-      <select
-        className="rounded border px-2 py-1"
-        value={action.kind}
-        onChange={(event) =>
-          onChange({ kind: event.target.value as Workflow["actions"][number]["kind"], config: {} })
-        }
-      >
-        <option value="createEntry">Create entry</option>
-        <option value="updateEntry">Update triggering entry</option>
-        <option value="webhook">Webhook</option>
-        <option value="ai">AI (workspace provider)</option>
-      </select>
-
-      {action.kind === "createEntry" && (
-        <select
-          className="rounded border px-2 py-1"
-          value={typeof action.config.typeId === "string" ? action.config.typeId : ""}
-          onChange={(event) => setConfig({ typeId: event.target.value || undefined })}
-        >
-          <option value="">target table…</option>
-          {tables.map((table) => (
-            <option key={table.id} value={table.id}>
-              {table.name}
-            </option>
-          ))}
-        </select>
-      )}
-
-      {(action.kind === "createEntry" || action.kind === "updateEntry") && (
-        <input
-          className={`w-72 rounded border px-2 py-1 font-mono text-xs ${dataError ? "border-red-400" : ""}`}
-          placeholder='{"fieldId": "value or {{fieldId}}"}'
-          value={dataText}
-          onChange={(event) => {
-            setDataText(event.target.value);
-            try {
-              setConfig({ data: JSON.parse(event.target.value) });
-              setDataError(false);
-            } catch {
-              setDataError(true);
-            }
-          }}
-        />
-      )}
-
-      {action.kind === "webhook" && (
-        <input
-          className="w-72 rounded border px-2 py-1"
-          type="url"
-          placeholder="https://example.com/hook"
-          value={typeof action.config.url === "string" ? action.config.url : ""}
-          onChange={(event) => setConfig({ url: event.target.value })}
-        />
-      )}
-
-      {action.kind === "ai" && (
-        <>
-          <input
-            className="w-80 rounded border px-2 py-1"
-            placeholder='prompt, e.g. Classify the mood of: {{fieldId}}'
-            value={typeof action.config.prompt === "string" ? action.config.prompt : ""}
-            onChange={(event) => setConfig({ prompt: event.target.value })}
-          />
-          <select
-            className="rounded border px-2 py-1"
-            value={typeof action.config.targetFieldId === "string" ? action.config.targetFieldId : ""}
-            onChange={(event) => setConfig({ targetFieldId: event.target.value || undefined })}
-          >
-            <option value="">answer field…</option>
-            {fields.map((field) => (
-              <option key={field.id} value={field.id}>
-                {field.tableName} · {field.name}
-              </option>
-            ))}
-          </select>
-        </>
-      )}
-
-      <button className="text-gray-400 hover:text-red-500" type="button" onClick={onRemove}>
-        ×
-      </button>
-    </div>
-  );
-}
-
 export default function WorkflowsPage() {
   const { workspaceId, appId } = useParams({ from: "/w/$workspaceId/a/$appId/workflows" });
   const queryClient = useQueryClient();
@@ -198,15 +85,46 @@ export default function WorkflowsPage() {
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["workflows", workspaceId, appId] });
 
+  // Editor draft state — shared by "new" and "edit existing". editingId
+  // null = creating; a workflow id = editing that workflow.
+  const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [triggerKind, setTriggerKind] = useState<Workflow["trigger"]["kind"]>("entryCreated");
   const [triggerTypeId, setTriggerTypeId] = useState("");
   const [triggerCron, setTriggerCron] = useState("0 9 * * *");
   const [actions, setActions] = useState<Workflow["actions"]>([]);
 
-  const create = useMutation({
-    mutationFn: () =>
-      api.createWorkflow(workspaceId, appId, {
+  const appFields = (types.data ?? [])
+    .filter((node) => node.kind !== OBJECT_KIND)
+    .map((node) => ({
+      id: node.id,
+      name: node.name,
+      tableName: (types.data ?? []).find((table) => table.id === node.parentId)?.name ?? "",
+    }));
+
+  const openNew = () => {
+    setEditingId(null);
+    setName("");
+    setTriggerKind("entryCreated");
+    setTriggerTypeId("");
+    setTriggerCron("0 9 * * *");
+    setActions([]);
+    setOpen(true);
+  };
+  const openEdit = (workflow: Workflow) => {
+    setEditingId(workflow.id);
+    setName(workflow.name);
+    setTriggerKind(workflow.trigger.kind);
+    setTriggerTypeId(workflow.trigger.typeId ?? "");
+    setTriggerCron(workflow.trigger.cron ?? "0 9 * * *");
+    setActions(workflow.actions);
+    setOpen(true);
+  };
+
+  const save = useMutation({
+    mutationFn: () => {
+      const payload = {
         name: name.trim(),
         trigger: {
           kind: triggerKind,
@@ -214,10 +132,13 @@ export default function WorkflowsPage() {
           ...(triggerKind === "schedule" ? { cron: triggerCron } : {}),
         },
         actions,
-      }),
+      };
+      return editingId
+        ? api.updateWorkflow(workspaceId, appId, editingId, payload)
+        : api.createWorkflow(workspaceId, appId, payload);
+    },
     onSuccess: () => {
-      setName("");
-      setActions([]);
+      setOpen(false);
       void invalidate();
     },
   });
@@ -234,6 +155,45 @@ export default function WorkflowsPage() {
     mutationFn: (workflowId: string) => api.runWorkflow(workspaceId, appId, workflowId),
   });
 
+  const triggerControls = (
+    <span className="inline-flex flex-wrap items-center gap-1 text-sm">
+      <select
+        className="rounded border px-2 py-1"
+        value={triggerKind}
+        onChange={(event) => setTriggerKind(event.target.value as Workflow["trigger"]["kind"])}
+      >
+        {Object.entries(TRIGGER_LABELS).map(([kind, label]) => (
+          <option key={kind} value={kind}>
+            {label}
+          </option>
+        ))}
+      </select>
+      {triggerKind !== "manual" && triggerKind !== "schedule" && (
+        <select
+          className="rounded border px-2 py-1"
+          value={triggerTypeId}
+          onChange={(event) => setTriggerTypeId(event.target.value)}
+        >
+          <option value="">any table</option>
+          {tables.map((table) => (
+            <option key={table.id} value={table.id}>
+              {table.name}
+            </option>
+          ))}
+        </select>
+      )}
+      {triggerKind === "schedule" && (
+        <input
+          className="rounded border px-2 py-1 font-mono"
+          title="cron expression (min hour day month weekday)"
+          placeholder="0 9 * * *"
+          value={triggerCron}
+          onChange={(event) => setTriggerCron(event.target.value)}
+        />
+      )}
+    </span>
+  );
+
   return (
     <div className="mx-auto max-w-4xl">
       <div className="mb-4 flex items-baseline justify-between">
@@ -247,7 +207,7 @@ export default function WorkflowsPage() {
         </Link>
       </div>
 
-      <ul className="mb-6 divide-y rounded-lg border">
+      <ul className="mb-4 divide-y rounded-lg border">
         {(workflows.data ?? []).map((workflow) => (
           <li key={workflow.id} className="flex items-center justify-between px-4 py-3">
             <div>
@@ -255,19 +215,22 @@ export default function WorkflowsPage() {
                 {workflow.name}
               </span>
               <span className="ml-2 text-sm text-gray-400">
-                {TRIGGER_LABELS[workflow.trigger.kind]} · {workflow.actions.length} action(s)
+                {TRIGGER_LABELS[workflow.trigger.kind]} · {workflow.actions.length} step(s)
               </span>
             </div>
             <div className="flex items-center gap-3 text-sm">
               {workflow.trigger.kind === "manual" && (
                 <button
-                  className="rounded border px-2 py-1 hover:bg-gray-50"
+                  className="rounded border px-2 py-1 hover:bg-gray-50 dark:hover:bg-gray-800"
                   type="button"
                   onClick={() => run.mutate(workflow.id)}
                 >
                   Run
                 </button>
               )}
+              <button className="text-blue-600 hover:underline" type="button" onClick={() => openEdit(workflow)}>
+                Edit
+              </button>
               <button
                 className="text-blue-600 hover:underline"
                 type="button"
@@ -290,100 +253,61 @@ export default function WorkflowsPage() {
         )}
       </ul>
 
+      {!open && (
+        <div className="mb-6 flex gap-2">
+          <button
+            className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white"
+            type="button"
+            onClick={openNew}
+          >
+            + New workflow
+          </button>
+        </div>
+      )}
+
       <AiWorkflowDraftPanel
         workspaceId={workspaceId}
         appId={appId}
         onCreated={() => void invalidate()}
       />
 
-      <div className="rounded-lg border p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
-          New workflow
-        </h3>
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-          <input
-            className="rounded-lg border px-3 py-1.5"
-            placeholder="Workflow name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-          <select
-            className="rounded-lg border px-2 py-1.5"
-            value={triggerKind}
-            onChange={(event) => setTriggerKind(event.target.value as Workflow["trigger"]["kind"])}
-          >
-            {Object.entries(TRIGGER_LABELS).map(([kind, label]) => (
-              <option key={kind} value={kind}>
-                {label}
-              </option>
-            ))}
-          </select>
-          {triggerKind !== "manual" && triggerKind !== "schedule" && (
-            <select
-              className="rounded-lg border px-2 py-1.5"
-              value={triggerTypeId}
-              onChange={(event) => setTriggerTypeId(event.target.value)}
-            >
-              <option value="">any table</option>
-              {tables.map((table) => (
-                <option key={table.id} value={table.id}>
-                  {table.name}
-                </option>
-              ))}
-            </select>
-          )}
-          {triggerKind === "schedule" && (
+      {open && (
+        <div className="rounded-lg border p-4">
+          <div className="mb-3 flex items-center justify-between">
             <input
-              className="rounded-lg border px-3 py-1.5 font-mono"
-              title="cron expression (min hour day month weekday)"
-              placeholder="0 9 * * *"
-              value={triggerCron}
-              onChange={(event) => setTriggerCron(event.target.value)}
+              className="rounded-lg border px-3 py-1.5 text-sm"
+              placeholder="Workflow name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
             />
-          )}
-        </div>
+            <button
+              className="text-sm text-gray-400 hover:text-gray-600"
+              type="button"
+              onClick={() => setOpen(false)}
+            >
+              Cancel
+            </button>
+          </div>
 
-        <div className="mb-3 space-y-2">
-          {actions.map((action, index) => (
-            <ActionEditor
-              key={index}
-              action={action}
-              tables={tables}
-              fields={(types.data ?? [])
-                .filter((node) => node.kind !== OBJECT_KIND)
-                .map((node) => ({
-                  id: node.id,
-                  name: node.name,
-                  tableName:
-                    (types.data ?? []).find((table) => table.id === node.parentId)?.name ?? "",
-                }))}
-              onChange={(updated) =>
-                setActions((previous) => previous.map((a, i) => (i === index ? updated : a)))
-              }
-              onRemove={() => setActions((previous) => previous.filter((_, i) => i !== index))}
-            />
-          ))}
+          <WorkflowFlowchart
+            triggerNode={triggerControls}
+            actions={actions}
+            tables={tables}
+            fields={appFields}
+            onActionsChange={setActions}
+          />
+
           <button
-            className="rounded-lg border px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50"
+            className="mt-3 rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white disabled:opacity-50"
+            disabled={save.isPending || !name.trim() || actions.length === 0}
             type="button"
-            onClick={() =>
-              setActions((previous) => [...previous, { kind: "webhook", config: {} }])
-            }
+            onClick={() => save.mutate()}
           >
-            + action
+            {editingId ? "Save workflow" : "Create workflow"}
           </button>
+          {save.isError && <p className="mt-2 text-sm text-red-600">{save.error.message}</p>}
         </div>
-
-        <button
-          className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white disabled:opacity-50"
-          disabled={create.isPending || !name.trim() || actions.length === 0}
-          type="button"
-          onClick={() => create.mutate()}
-        >
-          Create workflow
-        </button>
-        {create.isError && <p className="mt-2 text-sm text-red-600">{create.error.message}</p>}
-      </div>
+      )}
     </div>
   );
 }
