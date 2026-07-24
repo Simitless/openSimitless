@@ -26,7 +26,7 @@ import { prepareEntryData } from "../modules/entries/prepare";
 import { scheduleRecompute } from "../modules/entries/recompute";
 import { triggerWorkflows } from "../modules/workflows/engine";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
-import { uniqueConstraintErrors } from "../modules/entries/unique";
+import { enforceUniqueInTx } from "../modules/entries/unique";
 import { controlDb } from "../db/control";
 import { controlSchema } from "@simitless/core";
 import { inArray } from "drizzle-orm";
@@ -571,21 +571,30 @@ export default async function entryRoutes(app: FastifyInstance) {
     const data = prepareEntryData(fields, body.data, registry, { isCreate: true, computeContext });
     const errors = validateEntryData(fields, data, registry);
     if (errors.length > 0) return reply.code(422).send({ errors });
-    const uniqueErrors = await uniqueConstraintErrors(db, workspaceId, body.typeId, fields, data);
-    if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
 
-    const [entry] = await db
-      .insert(entries)
-      .values({
-        workspaceId,
-        appId,
-        typeId: body.typeId,
-        parentId: body.parentId ?? null,
-        data,
-        createdBy: currentUserId(request),
-      })
-      .returning();
-    if (!entry) throw new Error("insert returned no row");
+    // Atomic unique check + insert: the advisory lock inside the transaction
+    // serialises concurrent creates of the same value (plain check-then-insert
+    // would let both pass).
+    const created = await db.transaction(async (tx) => {
+      const uniqueErrors = await enforceUniqueInTx(tx, workspaceId, body.typeId, fields, data);
+      if (uniqueErrors.length > 0) return { uniqueErrors };
+      const [row] = await tx
+        .insert(entries)
+        .values({
+          workspaceId,
+          appId,
+          typeId: body.typeId,
+          parentId: body.parentId ?? null,
+          data,
+          createdBy: currentUserId(request),
+        })
+        .returning();
+      if (!row) throw new Error("insert returned no row");
+      return { entry: row };
+    });
+    if ("uniqueErrors" in created)
+      return reply.code(422).send({ errors: created.uniqueErrors });
+    const entry = created.entry;
 
     bus.publish({
       scope: "entries",
@@ -669,21 +678,29 @@ export default async function entryRoutes(app: FastifyInstance) {
       });
       const errors = validateEntryData(fields, merged, registry);
       if (errors.length > 0) return reply.code(422).send({ errors });
-      const uniqueErrors = await uniqueConstraintErrors(
-        db,
-        workspaceId,
-        existing.typeId,
-        fields,
-        merged,
-        entryId,
-      );
-      if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
 
-      const [updated] = await db
-        .update(entries)
-        .set({ data: merged, updatedBy: currentUserId(request), updatedAt: new Date() })
-        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
-        .returning();
+      // Atomic unique check + update (advisory lock serialises concurrent
+      // writers of the same value); the row itself is excluded from the check.
+      const result = await db.transaction(async (tx) => {
+        const uniqueErrors = await enforceUniqueInTx(
+          tx,
+          workspaceId,
+          existing.typeId,
+          fields,
+          merged,
+          entryId,
+        );
+        if (uniqueErrors.length > 0) return { uniqueErrors };
+        const [row] = await tx
+          .update(entries)
+          .set({ data: merged, updatedBy: currentUserId(request), updatedAt: new Date() })
+          .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+          .returning();
+        return { updated: row };
+      });
+      if ("uniqueErrors" in result)
+        return reply.code(422).send({ errors: result.uniqueErrors });
+      const updated = result.updated;
 
       bus.publish({
         scope: "entries",
