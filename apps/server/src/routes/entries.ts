@@ -6,6 +6,7 @@ import {
   dataSchema,
   filterSchema,
   filterTreeSchema,
+  roleAtLeast,
   updateEntrySchema,
 } from "@simitless/core";
 import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
@@ -759,14 +760,38 @@ export default async function entryRoutes(app: FastifyInstance) {
         return reply.code(403).send({ error: "you can only delete records you created" });
       // Cascade: nested child records go with their parent (BFS, capped).
       const toDelete = [entryId];
+      const descendants: { id: string; typeId: string; createdBy: string | null }[] = [];
       let frontier = [entryId];
       while (frontier.length > 0 && toDelete.length < 5000) {
         const children = await db
-          .select({ id: entries.id })
+          .select({ id: entries.id, typeId: entries.typeId, createdBy: entries.createdBy })
           .from(entries)
           .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.parentId, frontier)));
         frontier = children.map((child) => child.id);
+        descendants.push(...children);
         toDelete.push(...frontier);
+      }
+      // Row-level security applies to the cascade too: a member must not delete
+      // child records created by someone else. Check each descendant against its
+      // own type's rowLevel config (cached), and refuse the whole delete rather
+      // than partially delete, if any is owned by another user.
+      if (!roleAtLeast(currentRole(request), "admin")) {
+        const configCache = new Map<string, unknown>();
+        for (const child of descendants) {
+          let config = configCache.get(child.typeId);
+          if (config === undefined) {
+            config = await typeConfigOf(db, workspaceId, child.typeId);
+            configCache.set(child.typeId, config);
+          }
+          if (
+            ownRowsOnly(config, currentRole(request), "write") &&
+            child.createdBy !== currentUserId(request)
+          ) {
+            return reply
+              .code(403)
+              .send({ error: "this record has child records created by another user" });
+          }
+        }
       }
       const deleted = await db
         .delete(entries)

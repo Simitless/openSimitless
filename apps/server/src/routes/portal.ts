@@ -131,10 +131,14 @@ export default async function portalRoutes(app: FastifyInstance) {
       asResponse: true,
     });
     if (!response.ok) {
-      const detail = await response.json().catch(() => ({}));
-      return reply
-        .code(response.status === 422 ? 409 : response.status)
-        .send({ error: (detail as { message?: string }).message ?? "sign-up failed" });
+      // Do NOT echo Better Auth's reason ("user already exists" vs other): on an
+      // unauthenticated endpoint that turns sign-up into an account-existence
+      // oracle. Return one generic message regardless. (Fully closing the oracle
+      // — status/Set-Cookie also differ between new and existing emails — needs
+      // the out-of-band "check your email" flow + a shared rate-limit store;
+      // tracked separately.)
+      await response.json().catch(() => ({}));
+      return reply.code(400).send({ error: "could not complete sign-up" });
     }
     const result = (await response.json()) as { user?: { id?: string } };
     const userId = result.user?.id;
