@@ -6,6 +6,8 @@ import EntriesTable from "../components/EntriesTable";
 import EntryFormPanel from "../components/EntryFormPanel";
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { useT } from "../i18n";
+import { effectiveLicenceId } from "../licences";
+import { LicenceBadge } from "../components/LicenceControls";
 import { clientRegistry } from "../plugins";
 import { useEntryLock } from "../useEntryLock";
 
@@ -96,6 +98,10 @@ export default function EntryPage() {
     queryKey: ["entries", workspaceId, appId, "backlinks", entryId],
     queryFn: () => api.backlinks(workspaceId, appId, entryId),
   });
+  const applications = useQuery({
+    queryKey: ["applications", workspaceId],
+    queryFn: () => api.applications(workspaceId),
+  });
 
   const lock = useEntryLock(workspaceId, appId, editing ? entryId : null);
 
@@ -148,6 +154,12 @@ export default function EntryPage() {
     (titleField && typeof entry.data[titleField.id] === "string"
       ? (entry.data[titleField.id] as string)
       : null) ?? `#${entry.id.slice(0, 8)}`;
+
+  const appConfig = applications.data?.find((candidate) => candidate.id === appId)?.config;
+  const licenceId = effectiveLicenceId(
+    appConfig?.licence,
+    table.config.licence as string | undefined,
+  );
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -274,6 +286,12 @@ export default function EntryPage() {
           </section>
         );
       })}
+
+      {licenceId && (
+        <p className="mb-4 text-right">
+          <LicenceBadge id={licenceId} />
+        </p>
+      )}
 
       <HistorySection workspaceId={workspaceId} appId={appId} entryId={entryId} />
 

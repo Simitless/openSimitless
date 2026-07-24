@@ -182,6 +182,7 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "app.email": "E-mail",
   "app.exportZip": "Exportálás (.zip)",
   "app.terms": "Általános feltételek",
+  "app.dataLicence": "Adatlicenc",
 
   // App main views (M44)
   "app.home": "Kezdőlap",

@@ -44,6 +44,8 @@ const appConfigPatchSchema = z
       phone: collectFieldSchema,
     }),
     passphraseSensitive: z.boolean(),
+    /** M53: default data-licence id (see the web-side licence catalogue). */
+    licence: z.string().max(64).nullable(),
   })
   .partial()
   .strict();
