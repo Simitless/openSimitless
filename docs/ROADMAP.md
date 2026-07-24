@@ -217,6 +217,72 @@ schema/documents/email/settings.
    arrangement, distinct from per-table views.
 7. Global left drawer for account/workspace nav (legacy headerContent)
    if the header row gets crowded.
+8. **UI fidelity pass** (user directive 2026-07-18): reproduce legacy
+   control choices — dropdowns where legacy used dropdowns, the
+   display-options selector for types, button order/grouping in
+   toolbars and menus. The legacy UI was deliberately crafted to keep
+   cognitive load low; treat its layouts as the spec (see
+   docs/ARCHITECTURE.md correspondence map). Started in M43b: view
+   picker strip → dropdown, data actions grouped under one menu.
+
+## M44 — Everything-is-a-plugin (SDK extension-point completion)
+
+Direction set 2026-07-18 by the user: *most elements should be plugins —
+app main views, dashboards, workflows, documents, emails, even export —
+swappable and expandable through open source.* Today only field kinds
+(52), table views (21) and stats panels ride the plugin SDK; the rest is
+core-hardcoded. Target extension points, phased by value:
+
+**Phase 1 (unblocks the workflow story + export variety):**
+- `WorkflowActionPlugin` / `WorkflowTriggerPlugin` — the engine's action
+  switch becomes a registry; built-ins (createEntry, updateEntry,
+  webhook, ai) ship as plugins; each plugin brings its config editor for
+  the workflow UI. Opens: email-action, Slack/Matrix, connector-sync…
+- `ExporterPlugin` — `{kind, label, contentType, exportTable/exportApp}`;
+  CSV, zip and PDF become plugins. Opens: XLSX, JSON feeds, pushes to
+  other platforms (the user's "multiple export systems").
+
+**Phase 2:**
+- `WidgetPlugin` (dashboards) — stat/graph as built-ins; custom widget
+  kinds (markdown, iframe, pivot) become possible.
+- `DocumentRendererPlugin` — the {{fieldId}} template engine as default.
+- `EmailTransportPlugin` — SMTP as default; SES/Mailgun/Postmark later.
+
+**Phase 3:**
+- `AppViewPlugin` — legacy `AppViewsConfig` parity (lists, sun, mobile,
+  dash, puzzle, tab, accordion, buttons): the app's landing arrangement
+  as plugins (M43 follow-up 6 folds in here).
+- `ImporterPlugin` (CSV today; Airtable/Notion/Excel) + `ConnectorPlugin`
+  (M39) on the same registry.
+
+Loading stays build-time (self-hosters add packages to the workspace);
+runtime/marketplace loading of untrusted plugins remains backlog #11.
+
+## M45 — Workflows: visual editor + the n8n question
+
+Decision (2026-07-18 analysis): **keep the native engine, make it
+pluggable (M44 P1), build the visual editor, and BRIDGE to n8n rather
+than embed it.**
+
+- Embedding n8n is off the table for an open-source platform: n8n is
+  fair-code (Sustainable Use License, not OSI), embedding/white-labeling
+  requires a paid agreement, and multi-tenant hosting of it is an
+  enterprise feature. A hard dependency would compromise both the AGPL
+  story and self-hosting simplicity (per-workspace n8n containers).
+- Node-RED (Apache-2.0) is embeddable but brings a foreign runtime and
+  IoT-shaped UX; Windmill/Activepieces have similar licensing or
+  operational caveats. None integrates with entry-level triggers,
+  {{fieldId}} templates, field ACL, quotas and audit the way the native
+  engine already does.
+- **Bridge instead**: the outbound `webhook` action + inbound webhooks
+  (promoted from backlog #4 into this milestone) + REST/MCP make n8n a
+  first-class *optional sidecar*: Simitless trigger → n8n webhook → any
+  of n8n's 400 nodes → writes back via inbound webhook or REST token.
+  Power users get n8n; the platform stays self-contained.
+- **Visual editor** (legacy parity — the legacy steps editor was itself
+  unfinished): a canvas/steps UI over trigger → action chains, likely
+  react-flow (MIT), rendering each step's plugin config editor; the M36
+  NL→workflow drafter plugs in as "draft, then refine visually".
 
 ## Component-audit backlog (2026-07-17 audit)
 
