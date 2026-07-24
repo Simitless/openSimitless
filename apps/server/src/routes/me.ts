@@ -54,6 +54,33 @@ export default async function meRoutes(app: FastifyInstance) {
         .where(eq(users.id, userId));
       return { ok: true };
     });
+
+    /** Address → coordinates via OSM Nominatim (legacy tools/maps geocoder). */
+    scoped.get("/geocode", async (request, reply) => {
+      const { q } = request.query as { q?: string };
+      if (!q || q.trim().length < 3)
+        return reply.code(400).send({ error: "q must be at least 3 characters" });
+      try {
+        const response = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(q.trim())}`,
+          {
+            headers: { "User-Agent": "Simitless-Platform/1.0 (self-hosted)" },
+            signal: AbortSignal.timeout(8000),
+          },
+        );
+        if (!response.ok) return reply.code(502).send({ error: `geocoder returned ${response.status}` });
+        const results = (await response.json()) as { lat: string; lon: string; display_name: string }[];
+        return results.map((result) => ({
+          lat: Number(result.lat),
+          lng: Number(result.lon),
+          label: result.display_name,
+        }));
+      } catch (error) {
+        return reply
+          .code(502)
+          .send({ error: error instanceof Error ? error.message : String(error) });
+      }
+    });
   });
 
   /** One-click unsubscribe from email footers (signed link, no session). */

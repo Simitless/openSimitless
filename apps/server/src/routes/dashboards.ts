@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { createDashboardSchema, dataSchema, updateDashboardSchema } from "@simitless/core";
 import { requireUser, requireWorkspaceMember } from "../auth/session";
+import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { bus } from "../realtime";
 
@@ -12,6 +13,7 @@ const AGGREGATES = new Set(["count", "sum", "avg", "min", "max"]);
 export default async function dashboardRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
+  app.addHook("preHandler", requireAppAccess);
 
   app.get("/workspaces/:workspaceId/applications/:appId/dashboards", async (request) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };

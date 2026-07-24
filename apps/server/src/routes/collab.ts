@@ -4,6 +4,7 @@ import { z } from "zod";
 import { dataSchema, entryDataSchema } from "@simitless/core";
 import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { controlDb } from "../db/control";
+import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { asAppSmtp, sendViaAppSmtp, type AppMail } from "../modules/appSmtp";
 import { sanitizeTemplateBody } from "../modules/docTemplates";
@@ -53,6 +54,7 @@ async function fieldsOfType(
 export default async function collabRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
+  app.addHook("preHandler", requireAppAccess);
 
   /** Online members (connected sockets). */
   app.get("/workspaces/:workspaceId/presence", async (request) => {

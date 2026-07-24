@@ -14,6 +14,7 @@ export function buildInputContext(workspaceId: string, appId: string): FieldInpu
         id: member.userId,
         label: member.name || member.email,
       })),
+    geocode: (query) => api.geocode(query),
   };
 }
 

@@ -18,6 +18,7 @@ import AppPage from "./pages/AppPage";
 import DashboardsPage from "./pages/DashboardsPage";
 import EntryPage from "./pages/EntryPage";
 import InvitePage from "./pages/InvitePage";
+import OpenAppPage from "./pages/OpenAppPage";
 import PublicPerspectivePage from "./pages/PublicPerspectivePage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import WorkflowsPage from "./pages/WorkflowsPage";
@@ -33,8 +34,13 @@ function AuthedShell() {
   useTheme(); // applies the stored/system preference on every page, signed-in or not
   const pathname = useRouterState({ select: (state) => state.location.pathname });
 
-  // Public share and password-reset pages render without a session or the app chrome.
-  if (pathname.startsWith("/p/") || pathname.startsWith("/reset-password")) {
+  // Public share, open-app and password-reset pages render without a session
+  // or the app chrome.
+  if (
+    pathname.startsWith("/p/") ||
+    pathname.startsWith("/open/") ||
+    pathname.startsWith("/reset-password")
+  ) {
     return <Outlet />;
   }
 
@@ -155,6 +161,12 @@ const publicPerspectiveRoute = createRoute({
   component: PublicPerspectivePage,
 });
 
+const openAppRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/open/$workspaceId/$appId",
+  component: OpenAppPage,
+});
+
 const resetPasswordRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/reset-password",
@@ -188,6 +200,7 @@ const routeTree = rootRoute.addChildren([
   inviteRoute,
   entryRoute,
   publicPerspectiveRoute,
+  openAppRoute,
   resetPasswordRoute,
   accountRoute,
   adminRoute,

@@ -2,7 +2,10 @@ import type { FastifyInstance } from "fastify";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { controlSchema, createApplicationSchema, dataSchema } from "@simitless/core";
+import { invalidateAppAccessCache } from "../auth/appAccess";
+import { roleAtLeast } from "../auth/roles";
 import {
+  currentRole,
   currentUserId,
   requireRole,
   requireUser,
@@ -27,6 +30,12 @@ const updateApplicationSchema = z.object({
     .optional(),
   /** Emoji or short label shown next to the app name. */
   icon: z.string().max(16).nullable().optional(),
+  /** Public app flags (M26). */
+  open: z.boolean().optional(),
+  openPassphrase: z.string().max(300).nullable().optional(),
+  openSubmit: z.boolean().optional(),
+  /** NULL = every member; array of user ids = only they (+ admins). */
+  restrictedTo: z.array(z.uuid()).max(500).nullable().optional(),
 });
 
 /** Portable app definition (M24 export/import; the M21 template mechanic). */
@@ -66,11 +75,25 @@ export default async function applicationRoutes(app: FastifyInstance) {
   app.get("/workspaces/:workspaceId/applications", async (request) => {
     const { workspaceId } = request.params as { workspaceId: string };
     const { db } = await dataDbForWorkspace(workspaceId);
-    return db
+    const rows = await db
       .select()
       .from(applications)
       .where(eq(applications.workspaceId, workspaceId))
       .orderBy(desc(applications.createdAt));
+    // Restricted apps are invisible to members outside their allow-list.
+    const isAdmin = roleAtLeast(currentRole(request), "admin");
+    const userId = currentUserId(request);
+    return rows
+      .filter(
+        (row) =>
+          isAdmin ||
+          !Array.isArray(row.restrictedTo) ||
+          (row.restrictedTo as string[]).includes(userId),
+      )
+      .map(({ smtp: _smtp, openPassphrase, ...rest }) => ({
+        ...rest,
+        hasOpenPassphrase: typeof openPassphrase === "string" && openPassphrase !== "",
+      }));
   });
 
   app.post("/workspaces/:workspaceId/applications", async (request, reply) => {
@@ -104,9 +127,12 @@ export default async function applicationRoutes(app: FastifyInstance) {
         .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
         .returning();
       if (!updated) return reply.code(404).send({ error: "application not found" });
-      logAction({ userId: currentUserId(request), workspaceId, kind: "app.updated", detail: { appId, ...body } });
+      invalidateAppAccessCache(appId);
+      const { openPassphrase: _pass, ...detail } = body;
+      logAction({ userId: currentUserId(request), workspaceId, kind: "app.updated", detail: { appId, ...detail } });
       bus.publish({ scope: "applications", action: "updated", workspaceId, id: appId });
-      return updated;
+      const { smtp: _smtp, openPassphrase, ...rest } = updated;
+      return { ...rest, hasOpenPassphrase: typeof openPassphrase === "string" && openPassphrase !== "" };
     },
   );
 

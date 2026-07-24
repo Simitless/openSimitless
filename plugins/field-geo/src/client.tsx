@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   defineClientPlugin,
   type FieldInputProps,
@@ -5,8 +6,11 @@ import {
 } from "@simitless/plugin-sdk/client";
 import { asLatLng } from "./index";
 
-function CoordsInput({ value, onChange, autoFocus }: FieldInputProps) {
+function CoordsInput({ value, onChange, autoFocus, context }: FieldInputProps) {
   const coords = asLatLng(value ?? null);
+  const [query, setQuery] = useState("");
+  const [candidates, setCandidates] = useState<{ lat: number; lng: number; label: string }[]>([]);
+  const [searching, setSearching] = useState(false);
   const set = (part: "lat" | "lng") => (event: React.ChangeEvent<HTMLInputElement>) => {
     const parsed = event.target.valueAsNumber;
     onChange({
@@ -15,26 +19,81 @@ function CoordsInput({ value, onChange, autoFocus }: FieldInputProps) {
       [part]: Number.isFinite(parsed) ? parsed : 0,
     });
   };
+  const search = () => {
+    if (!context?.geocode || query.trim().length < 3) return;
+    setSearching(true);
+    void context
+      .geocode(query.trim())
+      .then(setCandidates)
+      .catch(() => setCandidates([]))
+      .finally(() => setSearching(false));
+  };
   return (
-    <span className="flex items-center gap-1 text-sm">
-      <input
-        className="w-24 rounded border px-2 py-1 text-right"
-        type="number"
-        step="any"
-        placeholder="lat"
-        autoFocus={autoFocus}
-        value={coords?.lat ?? ""}
-        onChange={set("lat")}
-      />
-      ,
-      <input
-        className="w-24 rounded border px-2 py-1 text-right"
-        type="number"
-        step="any"
-        placeholder="lng"
-        value={coords?.lng ?? ""}
-        onChange={set("lng")}
-      />
+    <span className="text-sm">
+      <span className="flex items-center gap-1">
+        <input
+          className="w-24 rounded border px-2 py-1 text-right"
+          type="number"
+          step="any"
+          placeholder="lat"
+          autoFocus={autoFocus}
+          value={coords?.lat ?? ""}
+          onChange={set("lat")}
+        />
+        ,
+        <input
+          className="w-24 rounded border px-2 py-1 text-right"
+          type="number"
+          step="any"
+          placeholder="lng"
+          value={coords?.lng ?? ""}
+          onChange={set("lng")}
+        />
+        {context?.geocode && (
+          <>
+            <input
+              className="w-36 rounded border px-2 py-1"
+              placeholder="address…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  search();
+                }
+              }}
+            />
+            <button
+              className="rounded border px-2 py-1 disabled:opacity-50"
+              type="button"
+              disabled={searching}
+              title="find coordinates for this address"
+              onClick={search}
+            >
+              {searching ? "…" : "🔍"}
+            </button>
+          </>
+        )}
+      </span>
+      {candidates.length > 0 && (
+        <ul className="mt-1 max-w-md rounded border bg-white text-xs shadow">
+          {candidates.map((candidate) => (
+            <li key={`${candidate.lat},${candidate.lng}`}>
+              <button
+                className="block w-full truncate px-2 py-1 text-left hover:bg-gray-50"
+                type="button"
+                onClick={() => {
+                  onChange({ lat: candidate.lat, lng: candidate.lng });
+                  setCandidates([]);
+                  setQuery("");
+                }}
+              >
+                {candidate.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </span>
   );
 }

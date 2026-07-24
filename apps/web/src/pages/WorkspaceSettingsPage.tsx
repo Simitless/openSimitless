@@ -6,6 +6,58 @@ import { useSession } from "../auth-client";
 import MembersPanel from "../components/MembersPanel";
 import { useT } from "../i18n";
 
+/** Pending join requests with approve/reject (M26, legacy requestJoinWorkspace). */
+function JoinRequestsPanel({ workspaceId }: { workspaceId: string }) {
+  const queryClient = useQueryClient();
+  const requests = useQuery({
+    queryKey: ["workspaces", workspaceId, "join-requests"],
+    queryFn: () => api.joinRequests(workspaceId),
+  });
+  const decide = useMutation({
+    mutationFn: ({ id, decision }: { id: string; decision: "approve" | "reject" }) =>
+      api.decideJoinRequest(workspaceId, id, decision),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["workspaces", workspaceId] }),
+  });
+  if (!requests.data || requests.data.length === 0) return null;
+  return (
+    <section className="mt-6 rounded-lg border border-amber-200 p-4">
+      <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-amber-600">
+        Join requests
+      </h3>
+      <ul className="divide-y text-sm">
+        {requests.data.map((joinRequest) => (
+          <li key={joinRequest.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span>
+              {joinRequest.name || joinRequest.email}
+              <span className="ml-2 text-gray-400">{joinRequest.email}</span>
+              {joinRequest.message && (
+                <span className="ml-2 text-gray-500">— “{joinRequest.message}”</span>
+              )}
+            </span>
+            <span className="flex gap-2">
+              <button
+                className="rounded-lg bg-green-600 px-3 py-1 text-white"
+                type="button"
+                onClick={() => decide.mutate({ id: joinRequest.id, decision: "approve" })}
+              >
+                Approve
+              </button>
+              <button
+                className="rounded-lg border px-3 py-1 text-red-600"
+                type="button"
+                onClick={() => decide.mutate({ id: joinRequest.id, decision: "reject" })}
+              >
+                Reject
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** Workspace settings: rename (admin+), member roles, danger zone (owner). */
 export default function WorkspaceSettingsPage() {
   const { workspaceId } = useParams({ from: "/w/$workspaceId/settings" });
@@ -77,6 +129,8 @@ export default function WorkspaceSettingsPage() {
           {t("wsSettings.yourRole")} <span className="font-medium">{myRole}</span>
         </p>
       </section>
+
+      {isAdmin && <JoinRequestsPanel workspaceId={workspaceId} />}
 
       <MembersPanel
         workspaceId={workspaceId}

@@ -12,6 +12,10 @@ export interface Application {
   slug: string;
   name: string;
   icon?: string | null;
+  open?: boolean;
+  openSubmit?: boolean;
+  hasOpenPassphrase?: boolean;
+  restrictedTo?: string[] | null;
   createdAt: string;
 }
 
@@ -207,6 +211,47 @@ export const api = {
     request<Application[]>(`/api/workspaces/${workspaceId}/applications`),
   createApplication: (workspaceId: string, input: { name: string; slug: string }) =>
     request<Application>(`/api/workspaces/${workspaceId}/applications`, json(input)),
+  geocode: (query: string) =>
+    request<{ lat: number; lng: number; label: string }[]>(
+      `/api/geocode?q=${encodeURIComponent(query)}`,
+    ),
+  openApp: (workspaceId: string, appId: string, passphrase?: string) =>
+    request<{
+      name: string;
+      icon?: string | null;
+      openSubmit: boolean;
+      tables: { id: string; name: string; fields: TypeNode[] }[];
+    }>(
+      `/api/open/${workspaceId}/${appId}${passphrase ? `?passphrase=${encodeURIComponent(passphrase)}` : ""}`,
+    ),
+  openEntries: (workspaceId: string, appId: string, typeId: string, passphrase?: string) =>
+    request<{ entries: { id: string; data: Record<string, unknown> }[]; refs: Record<string, string> }>(
+      `/api/open/${workspaceId}/${appId}/entries?typeId=${typeId}${passphrase ? `&passphrase=${encodeURIComponent(passphrase)}` : ""}`,
+    ),
+  openSubmit: (
+    workspaceId: string,
+    appId: string,
+    input: { typeId: string; data: Record<string, unknown>; passphrase?: string },
+  ) => request<{ id: string; ok: boolean }>(`/api/open/${workspaceId}/${appId}/entries`, json(input)),
+  requestJoin: (workspaceId: string, message?: string) =>
+    request<{ id: string; status: string }>(
+      `/api/workspaces/${workspaceId}/join-requests`,
+      json({ message: message ?? "" }),
+    ),
+  joinRequests: (workspaceId: string) =>
+    request<
+      { id: string; userId: string; message: string; createdAt: string; name: string; email: string }[]
+    >(`/api/workspaces/${workspaceId}/join-requests`),
+  decideJoinRequest: (
+    workspaceId: string,
+    requestId: string,
+    decision: "approve" | "reject",
+    role?: string,
+  ) =>
+    request<{ ok: boolean }>(
+      `/api/workspaces/${workspaceId}/join-requests/${requestId}/${decision}`,
+      json(role ? { role } : {}),
+    ),
   mePrefs: () =>
     request<{ locale: string; emailPrefs: { notifications?: boolean; product?: boolean } }>(
       "/api/me/prefs",
@@ -252,7 +297,14 @@ export const api = {
   updateApplication: (
     workspaceId: string,
     appId: string,
-    input: { name?: string; icon?: string | null },
+    input: {
+      name?: string;
+      icon?: string | null;
+      open?: boolean;
+      openPassphrase?: string | null;
+      openSubmit?: boolean;
+      restrictedTo?: string[] | null;
+    },
   ) =>
     request<Application>(`/api/workspaces/${workspaceId}/applications/${appId}`, {
       method: "PATCH",

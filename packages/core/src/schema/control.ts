@@ -141,6 +141,22 @@ export const userActions = pgTable("user_actions", {
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Join requests (legacy requestJoinWorkspace): ask to become a member. */
+export const joinRequests = pgTable("join_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id")
+    .notNull()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  message: text("message").notNull().default(""),
+  status: text("status").notNull().default("pending"),
+  decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Email send history (legacy emailhistory/emailsent). */
 export const emailLog = pgTable("email_log", {
   id: uuid("id").primaryKey().defaultRandom(),
