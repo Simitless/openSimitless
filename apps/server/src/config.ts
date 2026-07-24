@@ -42,6 +42,8 @@ const envSchema = z.object({
   SENTRY_DSN: z.string().optional(),
   /** Per-workspace entry cap; 0 = unlimited. */
   MAX_ENTRIES_PER_WORKSPACE: z.coerce.number().default(0),
+  /** Per-workspace upload cap in MB (local driver); 0 = unlimited. */
+  MAX_STORAGE_MB_PER_WORKSPACE: z.coerce.number().default(0),
   /** Comma-separated emails with access to /api/admin. */
   ADMIN_EMAILS: z.string().default(""),
 });

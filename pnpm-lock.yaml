@@ -119,6 +119,9 @@ importers:
       '@simitless/plugin-sdk':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk
+      '@xmldom/xmldom':
+        specifier: ^0.9.10
+        version: 0.9.10
       aws4fetch:
         specifier: ^1.0.20
         version: 1.0.20
@@ -140,6 +143,9 @@ importers:
       ioredis:
         specifier: ^5.11.1
         version: 5.11.1
+      jsbarcode:
+        specifier: ^3.12.3
+        version: 3.12.3
       nodemailer:
         specifier: ^6.10.0
         version: 6.10.1
@@ -533,9 +539,15 @@ importers:
       '@simitless/plugin-sdk':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk
+      leaflet:
+        specifier: ^1.9.4
+        version: 1.9.4
       react:
         specifier: ^19.0.0
         version: 19.2.7
+      react-leaflet:
+        specifier: ^5.0.0
+        version: 5.0.0(leaflet@1.9.4)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
     devDependencies:
       '@types/react':
         specifier: ^19.1.0
@@ -2287,6 +2299,10 @@ packages:
 
   '@vitest/utils@3.2.7':
     resolution: {integrity: sha512-x6BDOd7dyo3PFLY3I9/HJ25X/6OurhGXk2/B9gOZNPF7XDVjeBK4k01lQE5uvDpbuheErh91qYuE1E2OEjK3Rw==}
+
+  '@xmldom/xmldom@0.9.10':
+    resolution: {integrity: sha512-A9gOqLdi6cV4ibazAjcQufGj0B1y/vDqYrcuP6d/6x8P27gRS8643Dj9o1dEKtB6O7fwxb2FgBmJS2mX7gpvdw==}
+    engines: {node: '>=14.6'}
 
   '@zxing/browser@0.1.5':
     resolution: {integrity: sha512-4Lmrn/il4+UNb87Gk8h1iWnhj39TASEHpd91CwwSJtY5u+wa0iH9qS0wNLAWbNVYXR66WmT5uiMhZ7oVTrKfxw==}
@@ -4820,6 +4836,8 @@ snapshots:
       '@vitest/pretty-format': 3.2.7
       loupe: 3.2.1
       tinyrainbow: 2.0.0
+
+  '@xmldom/xmldom@0.9.10': {}
 
   '@zxing/browser@0.1.5(@zxing/library@0.21.3)':
     dependencies:

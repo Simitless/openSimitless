@@ -2,6 +2,7 @@ export interface Workspace {
   id: string;
   slug: string;
   name: string;
+  settings?: { icon?: string };
   createdAt: string;
   role?: string;
 }
@@ -16,6 +17,7 @@ export interface Application {
   openSubmit?: boolean;
   hasOpenPassphrase?: boolean;
   restrictedTo?: string[] | null;
+  customCss?: string | null;
   createdAt: string;
 }
 
@@ -199,7 +201,9 @@ export const api = {
   workspaces: () => request<Workspace[]>("/api/workspaces"),
   createWorkspace: (input: { name: string; slug: string }) =>
     request<Workspace>("/api/workspaces", json(input)),
-  updateWorkspace: (workspaceId: string, input: { name?: string; slug?: string }) =>
+  clearWebhookLogs: () =>
+    request<{ deleted: number }>("/api/admin/webhook-logs", { method: "DELETE" }),
+  updateWorkspace: (workspaceId: string, input: { name?: string; slug?: string; icon?: string | null }) =>
     request<Workspace>(`/api/workspaces/${workspaceId}`, {
       method: "PATCH",
       body: JSON.stringify(input),
@@ -304,6 +308,7 @@ export const api = {
       openPassphrase?: string | null;
       openSubmit?: boolean;
       restrictedTo?: string[] | null;
+      customCss?: string | null;
     },
   ) =>
     request<Application>(`/api/workspaces/${workspaceId}/applications/${appId}`, {

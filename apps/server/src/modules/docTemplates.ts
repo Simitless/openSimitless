@@ -1,4 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
+import { DOMImplementation, XMLSerializer } from "@xmldom/xmldom";
+import JsBarcode from "jsbarcode";
 import sanitizeHtml from "sanitize-html";
 import { dataSchema, OBJECT_KIND } from "@simitless/core";
 import type { PluginRegistry } from "@simitless/plugin-sdk";
@@ -41,6 +43,28 @@ export function sanitizeTemplateBody(body: string): string {
   return sanitizeHtml(body, TEMPLATE_SANITIZE);
 }
 
+/** CODE128 barcode as inline SVG (legacy genBarcodeImage), or null on failure. */
+export function barcodeSvg(value: string): string | null {
+  try {
+    const document = new DOMImplementation().createDocument(
+      "http://www.w3.org/1999/xhtml",
+      "html",
+      null,
+    );
+    const svgNode = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    JsBarcode(svgNode as never, value, {
+      xmlDocument: document,
+      format: "CODE128",
+      displayValue: true,
+      height: 40,
+      margin: 4,
+    } as never);
+    return new XMLSerializer().serializeToString(svgNode as never);
+  } catch {
+    return null;
+  }
+}
+
 function escapeHtml(text: string): string {
   return text
     .replaceAll("&", "&amp;")
@@ -53,6 +77,12 @@ function escapeHtml(text: string): string {
 function valueHtml(field: FieldRow, value: unknown, registry: PluginRegistry): string {
   if (value === undefined || value === null) return "";
   switch (field.kind) {
+    case "barcode":
+    case "identicode": {
+      // Legacy renderModel embedded a scannable barcode for these kinds.
+      const text = typeof value === "string" ? value : String(value);
+      return barcodeSvg(text) ?? escapeHtml(text);
+    }
     case "richtext":
       // Sanitized on write by the field plugin.
       return typeof value === "string" ? value : "";

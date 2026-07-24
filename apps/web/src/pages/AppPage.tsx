@@ -48,6 +48,7 @@ export default function AppPage() {
 
   return (
     <div className="mx-auto max-w-5xl">
+      {application?.customCss && <style>{application.customCss}</style>}
       <QuickTour />
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-y-1">
         <h2 className="text-lg font-semibold">

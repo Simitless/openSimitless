@@ -10,6 +10,7 @@ import { validateEntryData, type FieldRow } from "../modules/entries/validate";
 import { entryQuotaError } from "../modules/quota";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
+import { hashPassphrase } from "./applications";
 
 const { applications, entries, types } = dataSchema;
 
@@ -26,6 +27,7 @@ interface OpenApp {
   open: boolean;
   openPassphrase: string | null;
   openSubmit: boolean;
+  customCss: string | null;
 }
 
 /**
@@ -50,6 +52,7 @@ export default async function openRoutes(app: FastifyInstance) {
         open: applications.open,
         openPassphrase: applications.openPassphrase,
         openSubmit: applications.openSubmit,
+        customCss: applications.customCss,
       })
       .from(applications)
       .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
@@ -58,9 +61,16 @@ export default async function openRoutes(app: FastifyInstance) {
       void reply.code(404).send({ error: "app not found or not public" });
       return null;
     }
-    if (application.openPassphrase && application.openPassphrase !== (passphrase ?? "")) {
-      void reply.code(401).send({ error: "passphrase required", needsPassphrase: true });
-      return null;
+    if (application.openPassphrase) {
+      const provided = passphrase ?? "";
+      // Hashed going forward; plaintext comparison covers pre-M27 rows.
+      const matches =
+        application.openPassphrase === hashPassphrase(provided) ||
+        application.openPassphrase === provided;
+      if (!matches) {
+        void reply.code(401).send({ error: "passphrase required", needsPassphrase: true });
+        return null;
+      }
     }
     return application;
   }
@@ -88,6 +98,7 @@ export default async function openRoutes(app: FastifyInstance) {
       name: application.name,
       icon: application.icon,
       openSubmit: application.openSubmit,
+      customCss: application.customCss,
       tables: rootTables.map((table) => ({
         id: table.id,
         name: table.name,

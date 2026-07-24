@@ -72,8 +72,13 @@ export default function WorkspaceSettingsPage() {
   const isAdmin = myRole === "admin" || myRole === "owner";
 
   const [name, setName] = useState<string | null>(null);
+  const [icon, setIcon] = useState<string | null>(null);
   const rename = useMutation({
-    mutationFn: () => api.updateWorkspace(workspaceId, { name: (name ?? "").trim() }),
+    mutationFn: () =>
+      api.updateWorkspace(workspaceId, {
+        name: (name ?? "").trim() || undefined,
+        icon: (icon ?? workspace?.settings?.icon ?? "").trim() || null,
+      }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["workspaces"] }),
   });
   const remove = useMutation({
@@ -106,9 +111,17 @@ export default function WorkspaceSettingsPage() {
           className="flex flex-wrap items-center gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            if ((name ?? "").trim()) rename.mutate();
+            rename.mutate();
           }}
         >
+          <input
+            className="w-14 rounded-lg border px-2 py-1.5 text-center text-sm disabled:bg-gray-50"
+            placeholder="🏢"
+            title="icon (emoji)"
+            disabled={!isAdmin}
+            value={icon ?? workspace.settings?.icon ?? ""}
+            onChange={(event) => setIcon(event.target.value)}
+          />
           <input
             className="rounded-lg border px-3 py-1.5 text-sm disabled:bg-gray-50"
             value={name ?? workspace.name}

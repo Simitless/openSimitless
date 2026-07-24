@@ -74,6 +74,22 @@ export default function AdminPage() {
         ))}
       </div>
 
+      <div className="mb-8">
+        <button
+          className="rounded-lg border px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50"
+          type="button"
+          onClick={() => {
+            void fetch("/api/admin/webhook-logs", { method: "DELETE" })
+              .then((response) => response.json())
+              .then((result: { deleted: number }) =>
+                window.alert(`${result.deleted} webhook log rows deleted`),
+              );
+          }}
+        >
+          Clear webhook logs
+        </button>
+      </div>
+
       <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">
         Recent activity
       </h3>

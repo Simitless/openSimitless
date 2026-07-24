@@ -47,7 +47,7 @@ export default async function adminRoutes(app: FastifyInstance) {
       applicationsTotal += appCount?.total ?? 0;
     }
 
-    return {
+    const stats = {
       users: users?.total ?? 0,
       workspaces: workspaces?.total ?? 0,
       applications: applicationsTotal,
@@ -58,6 +58,36 @@ export default async function adminRoutes(app: FastifyInstance) {
       locks: env.REDIS_URL ? "redis" : "memory",
       monitoring: env.SENTRY_DSN ? "sentry" : "logs",
     };
+    // Lazy daily snapshot (legacy computeStatsForDay/platformstats).
+    const day = new Date().toISOString().slice(0, 10);
+    void controlDb
+      .insert(controlSchema.platformStats)
+      .values({ day, stats })
+      .onConflictDoNothing()
+      .catch(() => {});
+    return stats;
+  });
+
+  /** Daily stats history for trends (legacy platformstats). */
+  app.get("/admin/stats/history", async () => {
+    return controlDb
+      .select()
+      .from(controlSchema.platformStats)
+      .orderBy(desc(controlSchema.platformStats.day))
+      .limit(90);
+  });
+
+  /** Truncate webhook logs across every data plane (legacy deleteAllWebhookCalls). */
+  app.delete("/admin/webhook-logs", async () => {
+    let deleted = 0;
+    for (const url of await allDataDatabaseUrls()) {
+      const { db } = dataConnectionFor(url);
+      const gone = await db
+        .delete(dataSchema.webhooksLog)
+        .returning({ id: dataSchema.webhooksLog.id });
+      deleted += gone.length;
+    }
+    return { deleted };
   });
 
   app.get("/admin/activity", async () => {

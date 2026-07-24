@@ -33,6 +33,8 @@ export const applications = pgTable("applications", {
   openSubmit: boolean("open_submit").notNull().default(false),
   /** NULL = all members; array of user ids = only they (+ admins). */
   restrictedTo: jsonb("restricted_to"),
+  /** Per-app stylesheet injected into the app + public pages (M27). */
+  customCss: text("custom_css"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

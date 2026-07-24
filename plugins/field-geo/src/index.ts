@@ -51,8 +51,71 @@ function geoKind(kind: string, name: string): FieldTypePlugin {
   };
 }
 
+/** GeoJSON-style shape: polygon or line drawn on a map (legacy leaflet-draw). */
+export interface GeoShape {
+  type: "Polygon" | "LineString";
+  /** LineString: [lng,lat][] — Polygon: single ring [lng,lat][][]. */
+  coordinates: number[][] | number[][][];
+}
+
+export function asGeoShape(value: FieldValue): GeoShape | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const candidate = value as Record<string, unknown>;
+  if (candidate.type !== "Polygon" && candidate.type !== "LineString") return null;
+  if (!Array.isArray(candidate.coordinates)) return null;
+  return { type: candidate.type, coordinates: candidate.coordinates as never };
+}
+
+/** [lng, lat] pairs of the shape's (outer) ring or line. */
+export function shapePoints(shape: GeoShape): number[][] {
+  const ring = shape.type === "Polygon" ? shape.coordinates[0] : shape.coordinates;
+  return Array.isArray(ring) ? (ring as number[][]) : [];
+}
+
+function validPoint(point: unknown): boolean {
+  return (
+    Array.isArray(point) &&
+    point.length === 2 &&
+    typeof point[0] === "number" &&
+    point[0] >= -180 &&
+    point[0] <= 180 &&
+    typeof point[1] === "number" &&
+    point[1] >= -90 &&
+    point[1] <= 90
+  );
+}
+
+const geoshape: FieldTypePlugin = {
+  kind: "geoshape",
+  name: "Map shape",
+  operators: ["empty", "notEmpty"],
+  validate(value: FieldValue) {
+    const shape = asGeoShape(value);
+    if (!shape) return invalid("expected a GeoJSON Polygon or LineString");
+    const points = shapePoints(shape);
+    const minimum = shape.type === "Polygon" ? 3 : 2;
+    if (points.length < minimum)
+      return invalid(`a ${shape.type} needs at least ${minimum} points`);
+    if (points.length > 2000) return invalid("too many points (max 2000)");
+    if (!points.every(validPoint)) return invalid("points must be [lng, lat] pairs in range");
+    return valid;
+  },
+  deserialize(raw) {
+    try {
+      const shape = asGeoShape(JSON.parse(String(raw ?? "")) as FieldValue);
+      return shape as FieldValue;
+    } catch {
+      return null;
+    }
+  },
+  toText(value) {
+    const shape = asGeoShape(value);
+    return shape ? `${shape.type} (${shapePoints(shape).length} pts)` : "";
+  },
+};
+
 export default definePlugin({
   name: "@simitless/field-geo",
   version: "0.1.0",
-  fieldTypes: [geoKind("latlng", "Coordinates"), geoKind("latlngmap", "Map location")],
+  fieldTypes: [geoKind("latlng", "Coordinates"), geoKind("latlngmap", "Map location"), geoshape],
 });

@@ -85,6 +85,9 @@ export default function OpenAppPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 font-sans">
+      {(app.data as { customCss?: string | null }).customCss && (
+        <style>{(app.data as { customCss?: string }).customCss}</style>
+      )}
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-2xl font-bold">
           {app.data.icon && <span className="mr-1">{String(app.data.icon)}</span>}
