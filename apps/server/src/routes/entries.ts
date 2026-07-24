@@ -6,6 +6,7 @@ import {
   dataSchema,
   filterSchema,
   filterTreeSchema,
+  OBJECT_KIND,
   roleAtLeast,
   updateEntrySchema,
 } from "@simitless/core";
@@ -14,6 +15,7 @@ import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction, recordEntryHistory } from "../modules/audit";
 import {
+  canReadField,
   lockedFieldErrors,
   ownRowsOnly,
   scrubEntryData,
@@ -79,6 +81,8 @@ async function labelEntries(
   db: DataDb,
   workspaceId: string,
   ids: string[],
+  role: string,
+  userId: string,
 ): Promise<Record<string, string>> {
   if (ids.length === 0) return {};
   const rows = await db
@@ -86,6 +90,7 @@ async function labelEntries(
     .from(entries)
     .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.id, ids)));
   const fieldsByType = new Map<string, FieldRow[]>();
+  const configByType = new Map<string, unknown>();
   const labels: Record<string, string> = {};
   for (const row of rows) {
     let fields = fieldsByType.get(row.typeId);
@@ -93,7 +98,20 @@ async function labelEntries(
       fields = await fieldsOfType(db, workspaceId, row.typeId);
       fieldsByType.set(row.typeId, fields);
     }
-    labels[row.id] = displayValueOf(fields, row.data as Record<string, unknown>, registry, row.id);
+    // The referenced record is subject to the same read controls as a direct
+    // read: skip its label entirely if the role can't see the type or (under
+    // row-level security) the row, and scrub field-ACL-hidden values before
+    // deriving the display label. Otherwise a relation field leaks the labels
+    // of admin-only types or other users' rows.
+    let config = configByType.get(row.typeId);
+    if (config === undefined) {
+      config = await typeConfigOf(db, workspaceId, row.typeId);
+      configByType.set(row.typeId, config);
+    }
+    if (typeAccessDenied(config, role, "read")) continue;
+    if (ownRowsOnly(config, role, "read") && row.createdBy !== userId) continue;
+    const visible = scrubEntryData(fields, row.data as Record<string, unknown>, role);
+    labels[row.id] = displayValueOf(fields, visible, registry, row.id);
   }
   return labels;
 }
@@ -152,8 +170,25 @@ export default async function entryRoutes(app: FastifyInstance) {
       conditions.push(eq(entries.parentId, query.parentId));
     }
     if (query.q) {
-      // Full-text search over the generated tsvector column.
-      conditions.push(sql`search @@ websearch_to_tsquery('simple', ${query.q})`);
+      const role = currentRole(request);
+      const dataFields = fields.filter((f) => f.kind !== OBJECT_KIND);
+      const readable = dataFields.filter((f) => canReadField(f, role));
+      if (readable.length === dataFields.length) {
+        // No hidden fields for this role: use the indexed generated tsvector.
+        conditions.push(sql`search @@ websearch_to_tsquery('simple', ${query.q})`);
+      } else if (readable.length === 0) {
+        // Every field is hidden from this role: search can match nothing.
+        conditions.push(sql`false`);
+      } else {
+        // The role has hidden fields. Matching the full-row tsvector would let a
+        // search confirm a value in a field the role can't read (an oracle), so
+        // build the match over only the readable fields at query time.
+        const parts = readable.map((f) => sql`coalesce(data->>${f.id}, '')`);
+        const doc = sql.join(parts, sql`, `);
+        conditions.push(
+          sql`to_tsvector('simple', concat_ws(' ', ${doc})) @@ websearch_to_tsquery('simple', ${query.q})`,
+        );
+      }
     }
     // Nested filter tree (legacy dataFilter groups) takes precedence; otherwise
     // fall back to the flat filters + match combiner.
@@ -233,7 +268,7 @@ export default async function entryRoutes(app: FastifyInstance) {
     );
     // Full record count for the paginator (respects the same filters/search).
     const [refs, users, countRow] = await Promise.all([
-      labelEntries(db, workspaceId, entryIds),
+      labelEntries(db, workspaceId, entryIds, role, currentUserId(request)),
       labelUsers(userIds),
       db
         .select({ count: sql<number>`count(*)::int` })
@@ -249,11 +284,18 @@ export default async function entryRoutes(app: FastifyInstance) {
     const query = request.query as { typeId?: string; q?: string };
     if (!query.typeId) return reply.code(400).send({ error: "typeId is required" });
     const { db } = await dataDbForWorkspace(workspaceId);
+    // The relation picker is a read of the target type — apply its read ACL and
+    // row-level security so it can't enumerate labels the role can't see.
+    const lookupConfig = await typeConfigOf(db, workspaceId, query.typeId);
+    if (typeAccessDenied(lookupConfig, currentRole(request), "read"))
+      return reply.code(403).send({ error: "you don't have access to this data type" });
     const conditions = [
       eq(entries.workspaceId, workspaceId),
       eq(entries.appId, appId),
       eq(entries.typeId, query.typeId),
     ];
+    if (ownRowsOnly(lookupConfig, currentRole(request), "read"))
+      conditions.push(eq(entries.createdBy, currentUserId(request)));
     if (query.q) conditions.push(sql`search @@ websearch_to_tsquery('simple', ${query.q + ":*"})`);
     const rows = await db
       .select()
@@ -262,9 +304,15 @@ export default async function entryRoutes(app: FastifyInstance) {
       .orderBy(desc(entries.updatedAt))
       .limit(20);
     const fields = await fieldsOfType(db, workspaceId, query.typeId);
+    const role = currentRole(request);
     return rows.map((row) => ({
       id: row.id,
-      label: displayValueOf(fields, row.data as Record<string, unknown>, registry, row.id),
+      label: displayValueOf(
+        fields,
+        scrubEntryData(fields, row.data as Record<string, unknown>, role),
+        registry,
+        row.id,
+      ),
     }));
   });
 
@@ -294,7 +342,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         scrubbed as { data: Record<string, unknown> },
       ]);
       const [refs, users] = await Promise.all([
-        labelEntries(db, workspaceId, entryIds),
+        labelEntries(db, workspaceId, entryIds, currentRole(request), currentUserId(request)),
         labelUsers(userIds),
       ]);
       return { entry: scrubbed, refs, users };
