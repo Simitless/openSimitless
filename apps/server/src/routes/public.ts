@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, or } from "drizzle-orm";
 import { controlSchema, dataSchema, filterSchema, filterTreeSchema } from "@simitless/core";
 import { z } from "zod";
 import { controlDb } from "../db/control";
@@ -59,29 +59,47 @@ export default async function publicRoutes(app: FastifyInstance) {
       eq(entries.workspaceId, share.workspaceId),
       eq(entries.typeId, perspective.typeId),
     ];
-    const config = perspective.config as { filters?: unknown; filterTree?: unknown };
+    const config = perspective.config as {
+      filters?: unknown;
+      filterTree?: unknown;
+      filterMatch?: unknown;
+    };
+    // The perspective's filter IS the authorization boundary for a public
+    // share, so if any leaf fails to translate (e.g. it references a field that
+    // was since removed or recreated) we fail CLOSED — serve no rows — rather
+    // than silently dropping the filter and exposing the whole table.
+    let filterBroken = false;
     // Prefer the nested tree (legacy dataFilter groups); fall back to flat filters.
     const parsedTree = filterTreeSchema.safeParse(config.filterTree);
     if (parsedTree.success && parsedTree.data.conditions.length > 0) {
-      const { condition } = translateFilterTree(fields, parsedTree.data, registry);
-      if (condition) conditions.push(condition);
+      const { condition, errors } = translateFilterTree(fields, parsedTree.data, registry);
+      if (errors.length > 0) filterBroken = true;
+      else if (condition) conditions.push(condition);
     } else {
       const parsedFilters = filterListSchema.safeParse(config.filters ?? []);
       if (parsedFilters.success && parsedFilters.data.length > 0) {
-        const { conditions: filterConditions } = translateFilters(
+        const { conditions: filterConditions, errors } = translateFilters(
           fields,
           parsedFilters.data,
           registry,
         );
-        conditions.push(...filterConditions);
+        if (errors.length > 0) filterBroken = true;
+        else {
+          // Honour the saved combiner: "any" = OR, otherwise AND (was always AND).
+          const combined =
+            config.filterMatch === "any" ? or(...filterConditions) : and(...filterConditions);
+          if (combined) conditions.push(combined);
+        }
       }
     }
-    const rows = await db
-      .select()
-      .from(entries)
-      .where(and(...conditions))
-      .orderBy(desc(entries.updatedAt))
-      .limit(200);
+    const rows = filterBroken
+      ? []
+      : await db
+          .select()
+          .from(entries)
+          .where(and(...conditions))
+          .orderBy(desc(entries.updatedAt))
+          .limit(200);
 
     const { entryIds, userIds } = collectRefIds(fields, rows as { data: Record<string, unknown> }[]);
     const refs: Record<string, string> = {};
