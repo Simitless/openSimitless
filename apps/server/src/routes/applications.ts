@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { and, desc, eq, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { controlSchema, createApplicationSchema, dataSchema } from "@simitless/core";
-import { invalidateAppAccessCache } from "../auth/appAccess";
+import { invalidateAppAccessCache, requireAppAccess } from "../auth/appAccess";
 import { roleAtLeast } from "../auth/roles";
 import {
   currentRole,
@@ -192,7 +192,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
   /** Rename / re-slug / icon (legacy updateAppName/updateAppIcon). Admin+. */
   app.patch(
     "/workspaces/:workspaceId/applications/:appId",
-    { preHandler: requireCapability("app.edit") },
+    { preHandler: [requireAppAccess, requireCapability("app.edit")] },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = updateApplicationSchema.parse(request.body);
@@ -269,7 +269,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
   /** Delete the app and ALL of its data (legacy deleteApplication). Admin+. */
   app.delete(
     "/workspaces/:workspaceId/applications/:appId",
-    { preHandler: requireCapability("app.delete") },
+    { preHandler: [requireAppAccess, requireCapability("app.delete")] },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const { db } = await dataDbForWorkspace(workspaceId);
