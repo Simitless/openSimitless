@@ -88,8 +88,18 @@ export default function OpenAppPage() {
       {(app.data as { customCss?: string | null }).customCss && (
         <style>{(app.data as { customCss?: string }).customCss}</style>
       )}
+      {(() => {
+        const brand = (app.data as { config?: { brandColor?: string | null } }).config?.brandColor;
+        return brand ? <div className="mb-3 h-1 rounded" style={{ backgroundColor: brand }} /> : null;
+      })()}
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-2xl font-bold">
+        <h1
+          className="text-2xl font-bold"
+          style={(() => {
+            const brand = (app.data as { config?: { brandColor?: string | null } }).config?.brandColor;
+            return brand ? { color: brand } : undefined;
+          })()}
+        >
           {app.data.icon && <span className="mr-1">{String(app.data.icon)}</span>}
           {app.data.name}
         </h1>
@@ -111,6 +121,16 @@ export default function OpenAppPage() {
           </a>
         )}
       </div>
+
+      {(() => {
+        const config = (app.data as {
+          config?: { welcomeMessage?: string | null; description?: string | null };
+        }).config;
+        const message = config?.welcomeMessage || config?.description;
+        return message ? (
+          <p className="mb-4 whitespace-pre-line text-gray-600 dark:text-gray-300">{message}</p>
+        ) : null;
+      })()}
 
       <div className="mb-4 flex flex-wrap gap-2">
         {app.data.tables.map((candidate) => (

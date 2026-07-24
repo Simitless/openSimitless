@@ -25,6 +25,29 @@ import { bus } from "../realtime";
 
 const { applications, dashboards, perspectives, types, workflows } = dataSchema;
 
+/** How much identity data an open app collects from guests. */
+const collectFieldSchema = z.enum(["off", "optional", "required"]);
+
+/** M52: the app-edition options bag. A PATCH merges these into `config`. */
+const appConfigPatchSchema = z
+  .object({
+    description: z.string().max(2000).nullable(),
+    brandColor: z.string().max(32).nullable(),
+    hideBreadcrumbs: z.boolean(),
+    hideFooter: z.boolean(),
+    useAppIcon: z.boolean(),
+    termsUrl: z.string().max(500).nullable(),
+    welcomeMessage: z.string().max(2000).nullable(),
+    collectUserData: z.object({
+      name: collectFieldSchema,
+      email: collectFieldSchema,
+      phone: collectFieldSchema,
+    }),
+    passphraseSensitive: z.boolean(),
+  })
+  .partial()
+  .strict();
+
 const updateApplicationSchema = z.object({
   name: z.string().min(1).max(200).optional(),
   slug: z
@@ -48,6 +71,8 @@ const updateApplicationSchema = z.object({
     .object({ kind: z.string().max(50), config: z.record(z.string(), z.unknown()).default({}) })
     .nullable()
     .optional(),
+  /** M52 app-edition options (legacy App Edition screen); merged into `config`. */
+  config: appConfigPatchSchema.optional(),
 });
 
 /** Open-app passphrases are stored hashed (sha256:…), never plaintext. */
@@ -80,6 +105,8 @@ export const definitionSchema = z.object({
     .object({ kind: z.string().max(50), config: z.record(z.string(), z.unknown()).default({}) })
     .nullable()
     .default(null),
+  /** M52 app-edition options bag (description, branding, landing). */
+  config: appConfigPatchSchema.nullable().default(null),
 });
 
 const smtpSchema = z.object({
@@ -149,9 +176,21 @@ export default async function applicationRoutes(app: FastifyInstance) {
       const { db } = await dataDbForWorkspace(workspaceId);
       if (lockBlocks(await appLockOf(db, workspaceId, appId), "config"))
         return reply.code(423).send({ error: "this app is locked — unlock it first" });
+      // `config` is an options bag: merge the patch into the stored value so a
+      // partial update never clears the other keys.
+      const { config: configPatch, ...columns } = body;
+      let configSet: Record<string, unknown> = {};
+      if (configPatch) {
+        const [current] = await db
+          .select({ config: applications.config })
+          .from(applications)
+          .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
+          .limit(1);
+        configSet = { config: { ...((current?.config ?? {}) as Record<string, unknown>), ...configPatch } };
+      }
       const [updated] = await db
         .update(applications)
-        .set({ ...body, updatedAt: new Date() })
+        .set({ ...columns, ...configSet, updatedAt: new Date() })
         .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
         .returning();
       if (!updated) return reply.code(404).send({ error: "application not found" });
@@ -218,6 +257,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
       dashboards: dashboardRows.map(strip),
       workflows: workflowRows.map(strip),
       mainView: (application.mainView as { kind: string; config: Record<string, unknown> } | null) ?? null,
+      config: (application.config as Record<string, unknown> | null) ?? null,
     };
     return { application, definition };
   };
@@ -409,6 +449,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
           slug,
           icon: remapped.icon ?? null,
           mainView: remapped.mainView ?? null,
+          config: remapped.config ?? null,
         })
         .returning();
       if (!created) throw new Error("insert returned no row");

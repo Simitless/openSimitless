@@ -53,23 +53,23 @@ checklist; MIGRATION.md tracks the shipped rows.
 | Legacy (docs `/applications/menu/`, `/edition/`) | New | Gap |
 |---|---|---|
 | Rename + icon | ✅ AppSettingsPanel | icon = emoji (legacy image ≤2MB) |
-| **Description** | ⬜ | **M52** |
-| **Default language + translations toggle** | ⬜ | **M52** (per-app i18n) |
+| **Description** | ✅ M52 (#55) | `config.description`, shown on app + public landing |
+| **Default language + translations toggle** | ⬜ | deferred (per-app i18n; ROADMAP) |
 | Main app screen picker (7+ layouts) | ✅ MainViewSection (11 app-views) | |
 | Public/open access + passphrase | ✅ PublicAccessSection | |
-| **Open: welcome message** | ⬜ | **M52** |
-| **Open: collect user data (Name/Email/Phone req/opt)** | ⬜ | **M52** (feeds M48 portals) |
-| **Open: passphrase case/space sensitivity** | ⬜ | **M52** |
+| **Open: welcome message** | ✅ M52 (#55) | `config.welcomeMessage` on OpenAppPage |
+| **Open: collect user data (Name/Email/Phone req/opt)** | 🟡 M52 (#55) config field | enforcement → M55/M48 portals |
+| **Open: passphrase case/space sensitivity** | 🟡 M52 config field | wiring deferred |
 | Open: marketplace publication | 🔒 commercial | |
 | Restrict to members | ✅ RestrictedAccessSection | |
 | Custom CSS | ✅ CustomCssSection | |
 | SMTP (advanced) | ✅ AppSmtpPanel | |
-| **App visual toggles** (hide breadcrumbs, hide footer, use app icon vs ws icon, branding color, greyscale breadcrumb) | ⬜ | **M52** |
+| **App visual toggles** (hide breadcrumbs, hide footer, use app icon vs ws icon, branding color, greyscale breadcrumb) | ✅ M52 (#55) | brandColor + hide-footer + use-app-icon live; shell-level hide-breadcrumbs deferred |
 | "Get tips/suggestions" AI toggle | 🟡 AI tools exist elsewhere | low priority |
-| Export .zip / import / clone | ✅ | |
+| Export .zip / import / clone | ✅ (config carried) | |
 | Delete app (name-confirm) | ✅ | |
-| **App menu: View QR code** | ⬜ | **M52** |
-| **App menu: Terms & Conditions link** | ⬜ | **M52** |
+| **App menu: View QR code** | ⬜ | deferred (needs `qrcode` in web bundle; ROADMAP) |
+| **App menu: Terms & Conditions link** | ✅ M52 (#55) | `config.termsUrl` |
 | **App menu: App Data Licence link** | ⬜ | **M53** (licences) |
 
 ## 4. Types / Data Structure  🟡 → ⬜ (largest gap; owner's core concern)

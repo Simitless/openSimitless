@@ -39,6 +39,9 @@ export const applications = pgTable("applications", {
   lockState: jsonb("lock_state"),
   /** M44 app main view: {kind, config} — the landing arrangement; NULL = "lists". */
   mainView: jsonb("main_view"),
+  /** M52 app-edition options bag: description, brandColor, hide* toggles,
+   * termsUrl, welcomeMessage, collectUserData, passphraseSensitive. NULL = defaults. */
+  config: jsonb("config"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

@@ -28,6 +28,7 @@ interface OpenApp {
   openPassphrase: string | null;
   openSubmit: boolean;
   customCss: string | null;
+  config: unknown;
 }
 
 /**
@@ -53,6 +54,7 @@ export default async function openRoutes(app: FastifyInstance) {
         openPassphrase: applications.openPassphrase,
         openSubmit: applications.openSubmit,
         customCss: applications.customCss,
+        config: applications.config,
       })
       .from(applications)
       .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
@@ -99,6 +101,7 @@ export default async function openRoutes(app: FastifyInstance) {
       icon: application.icon,
       openSubmit: application.openSubmit,
       customCss: application.customCss,
+      config: application.config,
       tables: rootTables.map((table) => ({
         id: table.id,
         name: table.name,

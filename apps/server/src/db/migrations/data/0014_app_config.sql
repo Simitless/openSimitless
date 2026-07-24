@@ -1,0 +1,14 @@
+-- M52: app-edition parity (legacy App Edition screen).
+-- config: a single JSONB bag for the app's presentation + open-access options
+-- so new toggles never need a column each. Keys (all optional):
+--   description        text shown on the app + public landing
+--   brandColor         accent colour (hex) for the app chrome
+--   hideBreadcrumbs    hide the breadcrumb trail inside the app
+--   hideFooter         hide the app footer
+--   useAppIcon         use the app icon instead of the workspace icon
+--   termsUrl           Terms & Conditions link surfaced in the app menu
+--   welcomeMessage     greeting shown on the public/open landing
+--   collectUserData    { name|email|phone: "off"|"optional"|"required" }
+--   passphraseSensitive whether the open passphrase is case/space sensitive
+-- NULL = all defaults.
+ALTER TABLE applications ADD COLUMN IF NOT EXISTS config jsonb;
