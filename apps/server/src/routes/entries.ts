@@ -6,7 +6,12 @@ import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from 
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction, recordEntryHistory } from "../modules/audit";
-import { lockedFieldErrors, scrubEntryData, typeAccessDenied } from "../modules/entries/acl";
+import {
+  lockedFieldErrors,
+  ownRowsOnly,
+  scrubEntryData,
+  typeAccessDenied,
+} from "../modules/entries/acl";
 import { entryQuotaError } from "../modules/quota";
 import { needsComputeContext, resolveComputeContext } from "../modules/entries/computeContext";
 import { collectRefIds, displayValueOf, RELATION_KINDS } from "../modules/entries/display";
@@ -103,7 +108,8 @@ export default async function entryRoutes(app: FastifyInstance) {
     const limit = Math.min(Number(query.limit) || 50, 200);
 
     const { db } = await dataDbForWorkspace(workspaceId);
-    if (typeAccessDenied(await typeConfigOf(db, workspaceId, query.typeId), currentRole(request), "read"))
+    const typeConfig = await typeConfigOf(db, workspaceId, query.typeId);
+    if (typeAccessDenied(typeConfig, currentRole(request), "read"))
       return reply.code(403).send({ error: "you don't have access to this data type" });
     const fields = await fieldsOfType(db, workspaceId, query.typeId);
     const conditions = [
@@ -111,6 +117,10 @@ export default async function entryRoutes(app: FastifyInstance) {
       eq(entries.appId, appId),
       eq(entries.typeId, query.typeId),
     ];
+    // Owner-based row permissions: members see only their own records.
+    if (ownRowsOnly(typeConfig, currentRole(request), "read")) {
+      conditions.push(eq(entries.createdBy, currentUserId(request)));
+    }
     if (query.parentId) {
       conditions.push(eq(entries.parentId, query.parentId));
     }
@@ -193,8 +203,11 @@ export default async function entryRoutes(app: FastifyInstance) {
         .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
         .limit(1);
       if (!entry) return reply.code(404).send({ error: "entry not found" });
-      if (typeAccessDenied(await typeConfigOf(db, workspaceId, entry.typeId), currentRole(request), "read"))
+      const detailConfig = await typeConfigOf(db, workspaceId, entry.typeId);
+      if (typeAccessDenied(detailConfig, currentRole(request), "read"))
         return reply.code(403).send({ error: "you don't have access to this data type" });
+      if (ownRowsOnly(detailConfig, currentRole(request), "read") && entry.createdBy !== currentUserId(request))
+        return reply.code(403).send({ error: "you can only view records you created" });
       const fields = await fieldsOfType(db, workspaceId, entry.typeId);
       const scrubbed = {
         ...entry,
@@ -556,8 +569,11 @@ export default async function entryRoutes(app: FastifyInstance) {
         .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
         .limit(1);
       if (!existing) return reply.code(404).send({ error: "entry not found" });
-      if (typeAccessDenied(await typeConfigOf(db, workspaceId, existing.typeId), currentRole(request), "write"))
+      const editConfig = await typeConfigOf(db, workspaceId, existing.typeId);
+      if (typeAccessDenied(editConfig, currentRole(request), "write"))
         return reply.code(403).send({ error: "you don't have permission to edit this data type" });
+      if (ownRowsOnly(editConfig, currentRole(request), "write") && existing.createdBy !== currentUserId(request))
+        return reply.code(403).send({ error: "you can only edit records you created" });
 
       const fields = await fieldsOfType(db, workspaceId, existing.typeId);
       const aclErrors = lockedFieldErrors(
@@ -638,13 +654,16 @@ export default async function entryRoutes(app: FastifyInstance) {
       };
       const { db } = await dataDbForWorkspace(workspaceId);
       const [target] = await db
-        .select({ typeId: entries.typeId })
+        .select({ typeId: entries.typeId, createdBy: entries.createdBy })
         .from(entries)
         .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
         .limit(1);
       if (!target) return reply.code(404).send({ error: "entry not found" });
-      if (typeAccessDenied(await typeConfigOf(db, workspaceId, target.typeId), currentRole(request), "write"))
+      const deleteConfig = await typeConfigOf(db, workspaceId, target.typeId);
+      if (typeAccessDenied(deleteConfig, currentRole(request), "write"))
         return reply.code(403).send({ error: "you don't have permission to delete from this data type" });
+      if (ownRowsOnly(deleteConfig, currentRole(request), "write") && target.createdBy !== currentUserId(request))
+        return reply.code(403).send({ error: "you can only delete records you created" });
       // Cascade: nested child records go with their parent (BFS, capped).
       const toDelete = [entryId];
       let frontier = [entryId];
