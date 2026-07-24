@@ -148,4 +148,18 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "ai.save": "Tallenna",
   "ai.clear": "Poista määritys",
   "ai.configured": "Määritetty: {provider} — {model}",
+
+  // Builder AI (M36)
+  "ai.suggestFields": "Ehdota kenttiä",
+  "ai.suggestNone": "Ei uusia ehdotuksia.",
+  "ai.add": "Lisää",
+  "ai.formulaTitle": "Kaava kuvauksesta",
+  "ai.formulaPlaceholder": "esim. hinta 20 %:n ALV:lla, pyöristettynä 2 desimaaliin",
+  "ai.formulaFieldName": "Uuden kentän nimi",
+  "ai.addCalculation": "Lisää laskentakenttä",
+  "ai.suggestMapping": "Ehdota vastaavuutta",
+  "ai.draftTitle": "Luonnostele työnkulku tekoälyllä",
+  "ai.draftPlaceholder": "esim. kun tietue luodaan, lähetä se webhookiini",
+  "ai.draftButton": "Luonnos",
+  "ai.draftCreated": "Luonnos luotiin pois käytöstä — tarkista ja ota käyttöön.",
 };

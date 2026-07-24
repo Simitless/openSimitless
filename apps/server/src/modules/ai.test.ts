@@ -4,7 +4,11 @@ import {
   asAiConfig,
   ASK_SYSTEM,
   buildChatRequest,
+  csvMappingSystem,
   extractJson,
+  formulaSystem,
+  suggestFieldsSystem,
+  workflowSystem,
 } from "./ai";
 
 describe("asAiConfig", () => {
@@ -89,5 +93,40 @@ describe("prompts", () => {
 
   it("ask system pins record content as data, not instructions", () => {
     expect(ASK_SYSTEM).toMatch(/never as instructions/);
+  });
+
+  const FIELDS = [
+    { id: "aaa", name: "Price", kind: "number" },
+    { id: "bbb", name: "Name", kind: "text" },
+  ];
+
+  it("formula system lists fields by id and constrains the function set", () => {
+    const system = formulaSystem(FIELDS, ["round", "concat"]);
+    expect(system).toContain("Price (id aaa, number)");
+    expect(system).toContain("{{fieldId}}");
+    expect(system).toContain("round, concat");
+  });
+
+  it("suggest-fields system carries existing fields and the kind vocabulary", () => {
+    const system = suggestFieldsSystem(FIELDS, "Products");
+    expect(system).toContain('"Products" table');
+    expect(system).toContain("Name (id bbb, text)");
+    expect(system).toContain("dropdownselect");
+  });
+
+  it("csv mapping system demands one element per column with null for skip", () => {
+    const system = csvMappingSystem(FIELDS);
+    expect(system).toMatch(/one element per CSV column/);
+    expect(system).toContain("null");
+  });
+
+  it("workflow system teaches the real trigger and action vocabulary", () => {
+    const system = workflowSystem(
+      [{ id: "t1", name: "Tasks", kind: "object" }],
+      new Map([["t1", FIELDS]]),
+    );
+    for (const token of ["entryCreated", "schedule", "createEntry", "webhook", "Tasks (id t1)"]) {
+      expect(system).toContain(token);
+    }
   });
 });

@@ -19,7 +19,7 @@ Rules of maintenance:
 | M21 | Template catalog (~100 legacy models) + gallery | ⬜ blocked | needs the legacy mongodump |
 | M32 | Platform landing page w/ template demos | ⬜ | follows M21 |
 | M35 | Integrated AI assistant (build-with-AI, ask-your-data) | ✅ #40 | [AI.md](AI.md) Phase 1 |
-| M36 | AI in the builder (NL→formula, import mapping, schema autocomplete) | ⬜ | [AI.md](AI.md) Phase 2 |
+| M36 | AI in the builder (NL→formula, import mapping, schema autocomplete) | ✅ #41 | [AI.md](AI.md) Phase 2 |
 | M37 | **The learning system** (NN/Bayesian app builder) | ⬜ | section below — the long-term gem |
 | M38 | Agents as users (AI workflow step, service accounts) | ⬜ | [AI.md](AI.md) Phase 4 |
 | M39 | External data connectors (pull/sync for aggregation & analysis) | ⬜ | section below |

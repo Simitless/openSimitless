@@ -395,6 +395,32 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/ai/ask`,
       json({ typeId, question }),
     ),
+  aiFormula: (workspaceId: string, appId: string, typeId: string, description: string) =>
+    request<{ formula: string; preview: unknown }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/ai/formula`,
+      json({ typeId, description }),
+    ),
+  aiSuggestFields: (workspaceId: string, appId: string, typeId: string) =>
+    request<{ fields: { name: string; kind: string; config: Record<string, unknown> }[] }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/ai/suggest-fields`,
+      json({ typeId }),
+    ),
+  aiCsvMapping: (
+    workspaceId: string,
+    appId: string,
+    typeId: string,
+    header: string[],
+    sample: string[][],
+  ) =>
+    request<{ columns: (string | null)[] }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/ai/csv-mapping`,
+      json({ typeId, header, sample }),
+    ),
+  aiWorkflowDraft: (workspaceId: string, appId: string, description: string) =>
+    request<{ workflow: Omit<Workflow, "id" | "enabled"> }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/ai/workflow`,
+      json({ description }),
+    ),
 
   types: (workspaceId: string, appId: string) =>
     request<TypeNode[]>(`/api/workspaces/${workspaceId}/applications/${appId}/types`),

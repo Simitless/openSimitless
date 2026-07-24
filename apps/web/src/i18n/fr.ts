@@ -161,4 +161,18 @@ export const fr: Record<TranslationKey, string> = {
   "ai.save": "Enregistrer",
   "ai.clear": "Supprimer la configuration",
   "ai.configured": "Configuré : {provider} — {model}",
+
+  // Builder AI (M36)
+  "ai.suggestFields": "Suggérer des champs",
+  "ai.suggestNone": "Aucune nouvelle suggestion.",
+  "ai.add": "Ajouter",
+  "ai.formulaTitle": "Formule à partir d'une description",
+  "ai.formulaPlaceholder": "p. ex. prix avec TVA à 20 %, arrondi à 2 décimales",
+  "ai.formulaFieldName": "Nom du nouveau champ",
+  "ai.addCalculation": "Ajouter le champ calculé",
+  "ai.suggestMapping": "Suggérer la correspondance",
+  "ai.draftTitle": "Rédiger un workflow avec l'IA",
+  "ai.draftPlaceholder": "p. ex. quand une fiche est créée, l'envoyer à mon webhook",
+  "ai.draftButton": "Rédiger",
+  "ai.draftCreated": "Brouillon créé désactivé — relisez-le, puis activez-le.",
 };
