@@ -359,6 +359,42 @@ core-hardcoded. Target extension points, phased by value:
 Loading stays build-time (self-hosters add packages to the workspace);
 runtime/marketplace loading of untrusted plugins remains backlog #11.
 
+## M56 — Custom roles + granular rights engine (DESIGN — needs a decision)
+
+The last item of the [PARITY-AUDIT](PARITY-AUDIT.md) fill. **Not built yet** — it
+reshapes the core role model, so it wants an explicit decision rather than an
+autonomous refactor. After M51–M55 the platform already has a deep,
+multi-layer permission model: 4 workspace roles (viewer<member<admin<owner),
+per-app allow-list (`restrictedTo`), field ACL, **type-level ACL** (M53c),
+**owner-based RLS** (M55) and data licences. Legacy additionally had **named
+custom roles** that bundle **granular capability toggles** (view/edit workspace,
+manage rights, create apps, edit billing/selling, delete…) at workspace and app
+scope.
+
+Two ways to close the gap:
+
+- **Option A — Capability grants, additive (recommended).** Keep the 4 built-in
+  roles as the floor and add an optional `roles` table (control plane) +
+  `member.customRoleId`. A custom role is a named set of boolean capabilities;
+  the effective capability = built-in-role floor OR any granted capability.
+  Enforcement reads capabilities instead of bare role rank at each guard
+  (`requireCapability("app.create")` etc.). Non-breaking: existing rows keep
+  working (no custom role = today's behaviour). Billing/selling capabilities are
+  🔒 commercial and only appear when the commercial layer is present.
+  Effort: medium — one migration, a capability registry, a roles admin UI, and a
+  sweep replacing `requireRole` with `requireCapability` where finer control
+  matters.
+
+- **Option B — Full RBAC replacement.** Replace the 4 fixed roles with fully
+  user-defined roles everywhere. Maximum fidelity, but a breaking change to the
+  model, the seed data, every guard and the members UI. Higher risk, larger blast
+  radius, and most real workspaces never needed more than the 4 roles + ACLs.
+
+**Recommendation:** Option A. It captures the legacy granularity people actually
+used (per-capability grants) without destabilising the model that M18/M26/M53c/M55
+already layer on. Decide the scope (which capabilities to expose first) before
+building.
+
 ## M50 — Permissions / constraints / licences parity audit (2026-07-18 findings)
 
 Cross-referenced the legacy rights model + `appType*Constraints` + `app/licence`
