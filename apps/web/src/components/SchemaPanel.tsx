@@ -40,6 +40,17 @@ export default function SchemaPanel({
   const [aclRead, setAclRead] = useState("");
   const [config, setConfig] = useState<Record<string, unknown>>({});
   const [subTableName, setSubTableName] = useState("");
+  const [renameValue, setRenameValue] = useState<string | null>(null);
+  // Editing an existing field: its id + a working copy of its editable settings.
+  const [editingFieldId, setEditingFieldId] = useState<string | null>(null);
+  const [ef, setEf] = useState({
+    name: "",
+    required: false,
+    unique: false,
+    pattern: "",
+    aclRead: "",
+    aclWrite: "",
+  });
 
   // Per-field permissions (legacy fieldLocker): minimum role, empty = everyone.
   const acl = {
@@ -104,6 +115,64 @@ export default function SchemaPanel({
     patchTypeConfig.mutate({ rowLevel: Object.keys(next).length > 0 ? next : undefined });
   };
 
+  const invalidateTypes = () =>
+    queryClient.invalidateQueries({ queryKey: ["types", workspaceId, appId] });
+
+  // Rename the table itself (legacy type_edit_name).
+  const renameType = useMutation({
+    mutationFn: () =>
+      api.updateType(workspaceId, appId, table.id, {
+        name: (renameValue ?? table.name).trim() || table.name,
+      }),
+    onSuccess: () => void invalidateTypes(),
+  });
+
+  // Edit an existing field's settings/rights (legacy editAppTypeItem).
+  const startEditField = (field: TypeNode) => {
+    const acl = (field.config.acl ?? {}) as { read?: string; write?: string };
+    setEf({
+      name: field.name,
+      required: field.config.required === true,
+      unique: field.config.unique === true,
+      pattern: typeof field.config.pattern === "string" ? field.config.pattern : "",
+      aclRead: acl.read ?? "",
+      aclWrite: acl.write ?? "",
+    });
+    setEditingFieldId(field.id);
+  };
+  const saveField = useMutation({
+    mutationFn: (field: TypeNode) => {
+      const nextConfig = { ...field.config } as Record<string, unknown>;
+      if (ef.required) nextConfig.required = true;
+      else delete nextConfig.required;
+      if (ef.unique) nextConfig.unique = true;
+      else delete nextConfig.unique;
+      if (ef.pattern.trim()) nextConfig.pattern = ef.pattern.trim();
+      else delete nextConfig.pattern;
+      const acl = {
+        ...(ef.aclWrite ? { write: ef.aclWrite } : {}),
+        ...(ef.aclRead ? { read: ef.aclRead } : {}),
+      };
+      if (Object.keys(acl).length > 0) nextConfig.acl = acl;
+      else delete nextConfig.acl;
+      return api.updateType(workspaceId, appId, field.id, {
+        name: ef.name.trim() || field.name,
+        config: nextConfig,
+      });
+    },
+    onSuccess: () => {
+      setEditingFieldId(null);
+      void invalidateTypes();
+    },
+  });
+  const deleteField = useMutation({
+    mutationFn: (fieldId: string) => api.deleteType(workspaceId, appId, fieldId),
+    onSuccess: () => {
+      setEditingFieldId(null);
+      void invalidateTypes();
+    },
+  });
+
   const addSubTable = useMutation({
     mutationFn: () =>
       api.createType(workspaceId, appId, {
@@ -119,34 +188,154 @@ export default function SchemaPanel({
 
   return (
     <div className="rounded-lg border p-4">
-      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
-        Fields of {table.name}
-      </h3>
-      <ul className="mb-4 flex flex-wrap gap-2">
+      <form
+        className="mb-3 flex items-center gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if ((renameValue ?? table.name).trim()) renameType.mutate();
+        }}
+      >
+        <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">Table</span>
+        <input
+          className="rounded-lg border px-3 py-1.5 text-sm font-medium"
+          value={renameValue ?? table.name}
+          onChange={(event) => setRenameValue(event.target.value)}
+        />
+        <button className="rounded-lg border px-2 py-1 text-sm" type="submit">
+          Rename
+        </button>
+        {renameType.isSuccess && <span className="text-xs text-green-700">Saved.</span>}
+      </form>
+
+      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">Fields</h3>
+      <ul className="mb-3 flex flex-wrap gap-2">
         {fields.map((field) => (
-          <li key={field.id} className="rounded-full bg-gray-100 px-3 py-1 text-sm">
-            {field.name}
-            <span className="ml-1 text-gray-400">({field.kind})</span>
-            {field.config.required === true && <span className="ml-1 text-red-500">*</span>}
-            {field.config.unique === true && (
-              <span className="ml-1 text-blue-500" title="unique values">
-                ⭑
-              </span>
-            )}
-            {typeof field.config.pattern === "string" && field.config.pattern !== "" && (
-              <span className="ml-1 text-gray-400" title={`pattern: ${String(field.config.pattern)}`}>
-                ⁓
-              </span>
-            )}
-            {Boolean(field.config.acl) && (
-              <span className="ml-1" title="role-restricted field">
-                🔒
-              </span>
-            )}
+          <li key={field.id}>
+            <button
+              type="button"
+              title="Edit this field's settings & access"
+              className={`rounded-full px-3 py-1 text-sm hover:ring-2 hover:ring-blue-300 ${
+                editingFieldId === field.id ? "bg-blue-100 ring-2 ring-blue-400" : "bg-gray-100"
+              }`}
+              onClick={() => startEditField(field)}
+            >
+              {field.name}
+              <span className="ml-1 text-gray-400">({field.kind})</span>
+              {field.config.required === true && <span className="ml-1 text-red-500">*</span>}
+              {field.config.unique === true && (
+                <span className="ml-1 text-blue-500" title="unique values">
+                  ⭑
+                </span>
+              )}
+              {typeof field.config.pattern === "string" && field.config.pattern !== "" && (
+                <span className="ml-1 text-gray-400" title={`pattern: ${String(field.config.pattern)}`}>
+                  ⁓
+                </span>
+              )}
+              {Boolean(field.config.acl) && (
+                <span className="ml-1" title="role-restricted field">
+                  🔒
+                </span>
+              )}
+            </button>
           </li>
         ))}
         {fields.length === 0 && <li className="text-sm text-gray-400">No fields yet.</li>}
       </ul>
+
+      {editingFieldId &&
+        (() => {
+          const field = fields.find((candidate) => candidate.id === editingFieldId);
+          if (!field) return null;
+          return (
+            <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50/40 p-3">
+              <p className="mb-2 text-sm font-medium text-gray-600">
+                Edit field <span className="font-semibold">{field.name}</span>{" "}
+                <span className="text-gray-400">({field.kind})</span>
+              </p>
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <input
+                  className="rounded-lg border px-3 py-1.5"
+                  placeholder="Field name"
+                  value={ef.name}
+                  onChange={(event) => setEf((previous) => ({ ...previous, name: event.target.value }))}
+                />
+                <label className="flex items-center gap-1">
+                  <input
+                    type="checkbox"
+                    checked={ef.required}
+                    onChange={(event) => setEf((previous) => ({ ...previous, required: event.target.checked }))}
+                  />
+                  required
+                </label>
+                <label className="flex items-center gap-1">
+                  <input
+                    type="checkbox"
+                    checked={ef.unique}
+                    onChange={(event) => setEf((previous) => ({ ...previous, unique: event.target.checked }))}
+                  />
+                  unique
+                </label>
+                <input
+                  className="w-32 rounded-lg border px-2 py-1.5"
+                  placeholder="pattern (regex)"
+                  value={ef.pattern}
+                  onChange={(event) => setEf((previous) => ({ ...previous, pattern: event.target.value }))}
+                />
+                <label className="flex items-center gap-1 text-gray-500">
+                  editable by
+                  <select
+                    className="rounded-lg border px-2 py-1.5"
+                    value={ef.aclWrite}
+                    onChange={(event) => setEf((previous) => ({ ...previous, aclWrite: event.target.value }))}
+                  >
+                    <option value="">everyone</option>
+                    <option value="admin">admins</option>
+                    <option value="owner">owners</option>
+                  </select>
+                </label>
+                <label className="flex items-center gap-1 text-gray-500">
+                  visible to
+                  <select
+                    className="rounded-lg border px-2 py-1.5"
+                    value={ef.aclRead}
+                    onChange={(event) => setEf((previous) => ({ ...previous, aclRead: event.target.value }))}
+                  >
+                    <option value="">everyone</option>
+                    <option value="admin">admins</option>
+                    <option value="owner">owners</option>
+                  </select>
+                </label>
+                <button
+                  className="rounded-lg bg-blue-600 px-3 py-1.5 text-white disabled:opacity-50"
+                  type="button"
+                  disabled={saveField.isPending}
+                  onClick={() => saveField.mutate(field)}
+                >
+                  Save
+                </button>
+                <button
+                  className="text-gray-500 hover:underline"
+                  type="button"
+                  onClick={() => setEditingFieldId(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="text-red-500 hover:underline"
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm(`Delete the field "${field.name}"? Existing values are kept but hidden.`))
+                      deleteField.mutate(field.id);
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
+              {saveField.isError && <p className="mt-1 text-xs text-red-600">{saveField.error.message}</p>}
+            </div>
+          );
+        })()}
 
       <form
         className="flex flex-wrap items-center gap-2"
