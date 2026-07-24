@@ -12,8 +12,37 @@ import { scrubEntryData } from "../modules/entries/acl";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
-const { appGrants } = controlSchema;
+const { appGrants, users } = controlSchema;
 const { applications, entries, types } = dataSchema;
+
+/**
+ * Simple per-IP sign-up rate limit (public endpoint abuse guard). Set high
+ * enough that a classroom behind one school NAT can all sign up at once.
+ */
+const SIGNUP_WINDOW_MS = 60 * 60 * 1000;
+const SIGNUP_MAX = 50;
+const signupHits = new Map<string, number[]>();
+function signupRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const recent = (signupHits.get(ip) ?? []).filter((at) => now - at < SIGNUP_WINDOW_MS);
+  if (recent.length >= SIGNUP_MAX) {
+    signupHits.set(ip, recent);
+    return true;
+  }
+  recent.push(now);
+  signupHits.set(ip, recent);
+  return false;
+}
+
+/** Whether the (portal) user has verified their email. */
+async function isEmailVerified(userId: string): Promise<boolean> {
+  const [row] = await controlDb
+    .select({ verified: users.emailVerified })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return row?.verified === true;
+}
 
 const signupSchema = z.object({
   name: z.string().min(1).max(200),
@@ -87,6 +116,8 @@ export default async function portalRoutes(app: FastifyInstance) {
    */
   app.post("/portal/:workspaceId/:appId/signup", async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+    if (signupRateLimited(request.ip))
+      return reply.code(429).send({ error: "too many sign-ups — please try again later" });
     const body = signupSchema.parse(request.body);
     const { app: application } = await loadApp(workspaceId, appId);
     const config = (application?.config ?? {}) as { portalSignup?: boolean };
@@ -119,6 +150,12 @@ export default async function portalRoutes(app: FastifyInstance) {
     portal.addHook("preHandler", requireUser);
     portal.addHook("preHandler", requirePortalAccess);
 
+    /** Data routes additionally require a verified email (not /me). */
+    const requireVerified = async (request: FastifyRequest, reply: FastifyReply) => {
+      if (!(await isEmailVerified(currentUserId(request))))
+        return reply.code(403).send({ error: "please verify your email first", needsVerification: true });
+    };
+
     /** Who am I + what this portal app exposes to me (tables + their fields). */
     portal.get("/portal/:workspaceId/:appId/me", async (request) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
@@ -139,12 +176,15 @@ export default async function portalRoutes(app: FastifyInstance) {
       return {
         appName: application?.name ?? "App",
         appConfig: (application?.config as Record<string, unknown> | null) ?? {},
+        // Portal data access requires a verified email; the page shows a notice
+        // and hides the tables until then.
+        verified: await isEmailVerified(currentUserId(request)),
         tables,
       };
     });
 
     /** My own records in a portal table (row-level security: created_by = me). */
-    portal.get("/portal/:workspaceId/:appId/entries", async (request, reply) => {
+    portal.get("/portal/:workspaceId/:appId/entries", { preHandler: requireVerified }, async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const { typeId } = request.query as { typeId?: string };
       if (!typeId) return reply.code(400).send({ error: "typeId is required" });
@@ -171,7 +211,7 @@ export default async function portalRoutes(app: FastifyInstance) {
     });
 
     /** Submit one of my records to a portal table. */
-    portal.post("/portal/:workspaceId/:appId/entries", async (request, reply) => {
+    portal.post("/portal/:workspaceId/:appId/entries", { preHandler: requireVerified }, async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = entrySchema.parse(request.body);
       const { db } = await loadApp(workspaceId, appId);
@@ -191,7 +231,7 @@ export default async function portalRoutes(app: FastifyInstance) {
     });
 
     /** Update one of my own records. */
-    portal.patch("/portal/:workspaceId/:appId/entries/:entryId", async (request, reply) => {
+    portal.patch("/portal/:workspaceId/:appId/entries/:entryId", { preHandler: requireVerified }, async (request, reply) => {
       const { workspaceId, appId, entryId } = request.params as {
         workspaceId: string;
         appId: string;
