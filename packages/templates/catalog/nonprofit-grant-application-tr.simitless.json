@@ -1,0 +1,228 @@
+{
+  "version": 1,
+  "name": "Nonprofit Grant Application Tracker",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "e7i2np82RFKGEoyBn",
+      "parentId": null,
+      "kind": "object",
+      "name": "Funder",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "vDDNDWhdeCkanXmKN",
+      "parentId": "e7i2np82RFKGEoyBn",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "AC6B9xbTgzeCcZ95C",
+      "parentId": "e7i2np82RFKGEoyBn",
+      "kind": "url",
+      "name": "Website",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "tWbNdeYWQhmmkWTYg",
+      "parentId": "e7i2np82RFKGEoyBn",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "DQdjaEsuuJM887648",
+      "parentId": "e7i2np82RFKGEoyBn",
+      "kind": "object",
+      "name": "Contact",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "QYCQydbC8q2qjEsN4",
+      "parentId": "DQdjaEsuuJM887648",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "BgRuabtZzrSpxcyqp",
+      "parentId": "DQdjaEsuuJM887648",
+      "kind": "text",
+      "name": "Phone number",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "mnrALujssiuRza82M",
+      "parentId": "DQdjaEsuuJM887648",
+      "kind": "email",
+      "name": "Email address",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "rbxwzur4rP4i27S23",
+      "parentId": "DQdjaEsuuJM887648",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "QevNBKWF3vxD3JMha",
+      "parentId": "e7i2np82RFKGEoyBn",
+      "kind": "object",
+      "name": "Program",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "dc9zzRD3CJNkjLqX3",
+      "parentId": "QevNBKWF3vxD3JMha",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "pk8Ag5pwyu9BkCL83",
+      "parentId": "QevNBKWF3vxD3JMha",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "GFRhnC5LuQmHeHrjx",
+      "parentId": "QevNBKWF3vxD3JMha",
+      "kind": "object",
+      "name": "Application",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "fMNtPZb5jfn9QJmKk",
+      "parentId": "GFRhnC5LuQmHeHrjx",
+      "kind": "dropdownselect",
+      "name": "Status",
+      "config": {
+        "required": true,
+        "options": [
+          "wip",
+          "add",
+          "submit",
+          "fund",
+          "deny"
+        ]
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "gzCyDBPBeeGf38DyS",
+      "parentId": "GFRhnC5LuQmHeHrjx",
+      "kind": "date",
+      "name": "Deadline",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "F8kbLvFknWNHNwQur",
+      "parentId": "GFRhnC5LuQmHeHrjx",
+      "kind": "date",
+      "name": "Date of submission",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "D8MP7M57FG9WHZc5F",
+      "parentId": "GFRhnC5LuQmHeHrjx",
+      "kind": "money",
+      "name": "Amount requested",
+      "config": {
+        "unit": "€"
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "AEbF4pzzdN6KSwHzT",
+      "parentId": "GFRhnC5LuQmHeHrjx",
+      "kind": "money",
+      "name": "Amount received",
+      "config": {
+        "unit": "€"
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "H5YkfcFEg6SySQAd2",
+      "parentId": "GFRhnC5LuQmHeHrjx",
+      "kind": "namedselect",
+      "name": "Type",
+      "config": {
+        "options": [
+          "report",
+          "rfp",
+          "concept"
+        ]
+      },
+      "sortOrder": 5
+    },
+    {
+      "id": "zt79gpPZGkNgYxod7",
+      "parentId": "GFRhnC5LuQmHeHrjx",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "JeiMXh2qeN3oWCaG2",
+      "parentId": "GFRhnC5LuQmHeHrjx",
+      "kind": "text",
+      "name": "Next step",
+      "config": {},
+      "sortOrder": 7
+    },
+    {
+      "id": "89rwKr6hJ2h6nonue",
+      "parentId": "GFRhnC5LuQmHeHrjx",
+      "kind": "object",
+      "name": "Dossier",
+      "config": {},
+      "sortOrder": 8
+    },
+    {
+      "id": "7hebzqTm8CSrXfxPr",
+      "parentId": "89rwKr6hJ2h6nonue",
+      "kind": "file",
+      "name": "Fichier",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "Manage your funding by effectively monitoring your grant applications."
+  }
+}

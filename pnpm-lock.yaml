@@ -134,6 +134,9 @@ importers:
       '@simitless/plugin-sdk':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk
+      '@simitless/templates':
+        specifier: workspace:*
+        version: link:../../packages/templates
       '@xmldom/xmldom':
         specifier: ^0.9.10
         version: 0.9.10
@@ -430,6 +433,15 @@ importers:
       vitest:
         specifier: ^3.1.0
         version: 3.2.7(@types/node@22.20.0)(happy-dom@17.6.3)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.23.0)(yaml@2.9.0)
+
+  packages/templates:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.0
+        version: 22.20.0
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
 
   plugins/app-views:
     dependencies:

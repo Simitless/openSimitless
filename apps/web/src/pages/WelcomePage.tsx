@@ -1,8 +1,47 @@
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { api } from "../api";
 import { authClient, useSession } from "../auth-client";
 import Wordmark from "../components/Wordmark";
 import { clientRegistry } from "../plugins";
+
+/** Real starter templates (M21) with their branded icons — public catalogue. */
+function TemplateShowcase() {
+  const templates = useQuery({ queryKey: ["templates"], queryFn: api.templates });
+  const list = templates.data ?? [];
+  if (list.length === 0) return null;
+  const featured = list.filter((t) => t.image).slice(0, 12);
+  return (
+    <div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        {featured.map((template) => (
+          <div
+            key={template.slug}
+            className="flex items-center gap-3 rounded-xl border p-3"
+            title={template.description}
+          >
+            <img
+              src={`/api/templates/${template.slug}/icon`}
+              alt=""
+              loading="lazy"
+              className="size-10 shrink-0 rounded-lg object-cover"
+            />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-medium">{template.name}</span>
+              <span className="block text-xs text-gray-400">
+                {template.tables} table{template.tables > 1 ? "s" : ""}
+              </span>
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-4 text-center text-sm text-gray-400">
+        …and {list.length - featured.length} more ready-to-use templates.
+      </p>
+    </div>
+  );
+}
 
 /**
  * Open-source platform welcome page (M32). A generic, self-host-friendly
@@ -11,8 +50,8 @@ import { clientRegistry } from "../plugins";
  * commercial layer and overrides this — so a self-hoster keeps a working
  * front page they can replace with their own.
  *
- * The demo "models" below are illustrative; once the M21 template catalog
- * loads they can be sourced from the real gallery.
+ * The concept carousel is illustrative; the "Ready-made templates" section
+ * below shows the real M21 catalogue (branded icons served from the API).
  */
 
 interface DemoModel {
@@ -212,6 +251,13 @@ export default function WelcomePage() {
             What you can build
           </h2>
           <Carousel />
+        </section>
+
+        <section className="py-8">
+          <h2 className="mb-6 text-center text-sm font-semibold uppercase tracking-wide text-gray-400">
+            Ready-made templates
+          </h2>
+          <TemplateShowcase />
         </section>
 
         <section className="py-12">

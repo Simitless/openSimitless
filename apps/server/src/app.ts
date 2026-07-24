@@ -26,6 +26,7 @@ import portalRoutes from "./routes/portal";
 import connectorRoutes from "./routes/connectors";
 import roleRoutes from "./routes/roles";
 import domainRoutes from "./routes/domains";
+import templateRoutes from "./routes/templates";
 import memberRoutes from "./routes/members";
 import metaRoutes from "./routes/meta";
 import perspectiveRoutes from "./routes/perspectives";
@@ -146,6 +147,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(connectorRoutes, { prefix: "/api" });
   await app.register(roleRoutes, { prefix: "/api" });
   await app.register(domainRoutes, { prefix: "/api" });
+  await app.register(templateRoutes, { prefix: "/api" });
   await app.register(joinRequestRoutes, { prefix: "/api" });
   await app.register(aiRoutes, { prefix: "/api" });
   await app.register(aiAppRoutes, { prefix: "/api" });

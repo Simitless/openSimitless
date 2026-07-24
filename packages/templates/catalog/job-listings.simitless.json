@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "name": "Job Listings",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "Jk8krYSWFCxx9YFaZ",
+      "parentId": null,
+      "kind": "object",
+      "name": "Job",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "QinBsyyEpRwnhfqWP",
+      "parentId": "Jk8krYSWFCxx9YFaZ",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "89dDYQizoZgX4ibBv",
+      "parentId": "Jk8krYSWFCxx9YFaZ",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "oPErEPyte2yGiQS4t",
+      "parentId": "Jk8krYSWFCxx9YFaZ",
+      "kind": "text",
+      "name": "Location",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "6uZbgYKF7iJucN26S",
+      "parentId": "Jk8krYSWFCxx9YFaZ",
+      "kind": "date",
+      "name": "Date Posted",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "Zjf4EyFj9JNB7tRzL",
+      "parentId": "Jk8krYSWFCxx9YFaZ",
+      "kind": "money",
+      "name": "Yearly Pay Rate",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "hRB34v3xin8KAzQGc",
+      "parentId": "Jk8krYSWFCxx9YFaZ",
+      "kind": "dropdownselect",
+      "name": "Full time",
+      "config": {
+        "defaultValue": false,
+        "options": [
+          "full",
+          "part"
+        ]
+      },
+      "sortOrder": 5
+    },
+    {
+      "id": "DtxkDmsLYwjb9KRWA",
+      "parentId": "Jk8krYSWFCxx9YFaZ",
+      "kind": "date",
+      "name": "Apply by",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "zBqCAfg7GezcbLivy",
+      "parentId": "Jk8krYSWFCxx9YFaZ",
+      "kind": "dropdownselect",
+      "name": "Remote",
+      "config": {
+        "options": [
+          "remote",
+          "onsite",
+          "mixed"
+        ]
+      },
+      "sortOrder": 7
+    },
+    {
+      "id": "JqMpAEjtnP4XSKXfE",
+      "parentId": "Jk8krYSWFCxx9YFaZ",
+      "kind": "money",
+      "name": "Monthly pay",
+      "config": {
+        "unit": "€"
+      },
+      "sortOrder": 8
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "This job tracking app enables you to keep track of positions that you are applying to."
+  }
+}

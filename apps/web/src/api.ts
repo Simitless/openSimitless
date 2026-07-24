@@ -218,6 +218,19 @@ export interface CapabilityDef {
   description: string;
 }
 
+export interface TemplateSummary {
+  slug: string;
+  name: string;
+  description: string;
+  icon: string;
+  /** True when a branded icon image exists at /api/templates/:slug/icon. */
+  image: boolean;
+  tables: number;
+  fields: number;
+  view: string;
+  english: boolean;
+}
+
 export interface CustomDomain {
   id: string;
   workspaceId: string;
@@ -431,6 +444,9 @@ export const api = {
     request<void>(`/api/workspaces/${workspaceId}/applications/${appId}`, { method: "DELETE" }),
   importApplication: (workspaceId: string, definition: unknown) =>
     request<Application>(`/api/workspaces/${workspaceId}/applications/import`, json(definition)),
+  // M21 template catalog.
+  templates: () => request<TemplateSummary[]>(`/api/templates`),
+  templateDefinition: (slug: string) => request<unknown>(`/api/templates/${slug}`),
   setDefaultPerspective: (workspaceId: string, appId: string, perspectiveId: string) =>
     request<{ id: string; isDefault: boolean }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/perspectives/${perspectiveId}/default`,

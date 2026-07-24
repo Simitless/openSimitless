@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "name": "Club Membership",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "6dv3ijRwnhjHGvZxk",
+      "parentId": null,
+      "kind": "object",
+      "name": "Member",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "eR7hzfeQ8oF8EuCcD",
+      "parentId": "6dv3ijRwnhjHGvZxk",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "7XkHJqFwvrKj87A7G",
+      "parentId": "6dv3ijRwnhjHGvZxk",
+      "kind": "text",
+      "name": "Phone number",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "uEmEvMmCKqzmHFGxK",
+      "parentId": "6dv3ijRwnhjHGvZxk",
+      "kind": "email",
+      "name": "E-mail address",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "vHWpZh5J69kZr77md",
+      "parentId": "6dv3ijRwnhjHGvZxk",
+      "kind": "object",
+      "name": "Payment",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "YQg6GuQfAEQohREpL",
+      "parentId": "vHWpZh5J69kZr77md",
+      "kind": "date",
+      "name": "Date",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "T8774SDdgPytKpfhN",
+      "parentId": "vHWpZh5J69kZr77md",
+      "kind": "money",
+      "name": "Amount",
+      "config": {
+        "unit": "€"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "FwyuEXcquWKoe9tgP",
+      "parentId": "vHWpZh5J69kZr77md",
+      "kind": "namedselect",
+      "name": "Reason",
+      "config": {
+        "options": [
+          "membership",
+          "donation"
+        ]
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "fT89WkNRQwGoYStNr",
+      "parentId": "6dv3ijRwnhjHGvZxk",
+      "kind": "namedselect",
+      "name": "Status",
+      "config": {
+        "options": [
+          "directorate",
+          "donor",
+          "member",
+          "employee"
+        ]
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "WB9yE8RPQPLPoS4uv",
+      "parentId": "6dv3ijRwnhjHGvZxk",
+      "kind": "object",
+      "name": "Responsability",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "epauNm434AkDwTfNJ",
+      "parentId": "WB9yE8RPQPLPoS4uv",
+      "kind": "text",
+      "name": "Title",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "8tQCQ4427hwqfHGt4",
+      "parentId": "WB9yE8RPQPLPoS4uv",
+      "kind": "date",
+      "name": "Start date",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "BLsAuJJDK2hCgNvzp",
+      "parentId": "WB9yE8RPQPLPoS4uv",
+      "kind": "date",
+      "name": "End date",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "6kEqnYwBafCyikSKJ",
+      "parentId": "6dv3ijRwnhjHGvZxk",
+      "kind": "date",
+      "name": "Date of birth",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "wbNfz6WLqvbSPwsAy",
+      "parentId": "6dv3ijRwnhjHGvZxk",
+      "kind": "date",
+      "name": "Dernier paiement",
+      "config": {},
+      "sortOrder": 7
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "This application helps you manage the list of members of your club. In addition to keeping central the information about the members of your group, it also helps you track the membership dues and responsibilities of each person."
+  }
+}

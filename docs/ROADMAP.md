@@ -16,7 +16,7 @@ Rules of maintenance:
 
 | # | Feature | Status | Notes |
 |---|---|---|---|
-| M21 | Template catalog (~100 legacy models) + gallery | ⬜ blocked | needs the legacy mongodump |
+| M21 | Template catalog (68 legacy models) + gallery | ✅ | `@simitless/templates` (open) + workspace gallery |
 | M32 | Platform landing page w/ template demos | ⬜ | follows M21 |
 | M35 | Integrated AI assistant (build-with-AI, ask-your-data) | ✅ #40 | [AI.md](AI.md) Phase 1 |
 | M36 | AI in the builder (NL→formula, import mapping, schema autocomplete) | ✅ #41 | [AI.md](AI.md) Phase 2 |

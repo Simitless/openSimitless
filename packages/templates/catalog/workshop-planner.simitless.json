@@ -1,0 +1,172 @@
+{
+  "version": 1,
+  "name": "Workshop planner",
+  "icon": "📅",
+  "types": [
+    {
+      "id": "H72xgZCvWEX9gHG3Q",
+      "parentId": null,
+      "kind": "object",
+      "name": "Workshop",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "9DHtfsrcJwrAkNav9",
+      "parentId": "H72xgZCvWEX9gHG3Q",
+      "kind": "text",
+      "name": "Title",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "mE5ddynvSaPFqZ7zD",
+      "parentId": "H72xgZCvWEX9gHG3Q",
+      "kind": "object",
+      "name": "Schedule Items",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "PCBsu9eDcA6XRMiNy",
+      "parentId": "mE5ddynvSaPFqZ7zD",
+      "kind": "text",
+      "name": "Title",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "jqoLdbBet3ooYeS42",
+      "parentId": "mE5ddynvSaPFqZ7zD",
+      "kind": "startend",
+      "name": "Date and Time",
+      "config": {
+        "required": true,
+        "defaultValue": "today"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "S9QwgmukyTEy8z5RH",
+      "parentId": "mE5ddynvSaPFqZ7zD",
+      "kind": "textblock",
+      "name": "Content",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "r7hB4aJQ7xaAgzfS8",
+      "parentId": "H72xgZCvWEX9gHG3Q",
+      "kind": "textblock",
+      "name": "Summary",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "AcYgxuM49YbhHLt9E",
+      "parentId": "H72xgZCvWEX9gHG3Q",
+      "kind": "textblock",
+      "name": "Goals",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "AFcjoLuLvmFE9pYRB",
+      "parentId": "H72xgZCvWEX9gHG3Q",
+      "kind": "text",
+      "name": "Facilitator",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "ZaypNQMDjYapLbL3n",
+      "parentId": "H72xgZCvWEX9gHG3Q",
+      "kind": "object",
+      "name": "Resource",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "zErNotjBmDDdvNiWq",
+      "parentId": "ZaypNQMDjYapLbL3n",
+      "kind": "text",
+      "name": "Title",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "46YXmG9QGXu86XZiv",
+      "parentId": "ZaypNQMDjYapLbL3n",
+      "kind": "file",
+      "name": "Document",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "8HtKZypqku8WLwAW8",
+      "parentId": "H72xgZCvWEX9gHG3Q",
+      "kind": "object",
+      "name": "Prerequisite",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "uYvKEpRaSZWBrk6mJ",
+      "parentId": "8HtKZypqku8WLwAW8",
+      "kind": "text",
+      "name": "Requirement",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "wMj5DYg3NwJeQXQ7e",
+      "parentId": "8HtKZypqku8WLwAW8",
+      "kind": "order",
+      "name": "Ordre",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "m2hbqrxGr9873BbRe",
+      "parentId": "H72xgZCvWEX9gHG3Q",
+      "kind": "dropdownselect",
+      "name": "Location",
+      "config": {
+        "options": [
+          "1",
+          "2",
+          "3"
+        ]
+      },
+      "sortOrder": 7
+    },
+    {
+      "id": "9x6xHZGckqvbXpNBE",
+      "parentId": "H72xgZCvWEX9gHG3Q",
+      "kind": "datetime",
+      "name": "Date",
+      "config": {},
+      "sortOrder": 8
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "This collaborative seminar and workshop management application allows you to organize and manage workshops. It includes Schedule Items for each session, resource listing, prerequisites for attendees, and location"
+  }
+}

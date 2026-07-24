@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "name": "Competitor Tracking",
+  "icon": "🧑‍💼",
+  "types": [
+    {
+      "id": "FT2fd5En9QpLpFY5Q",
+      "parentId": null,
+      "kind": "object",
+      "name": "Company",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "BEgh8nPTwhakzWrM6",
+      "parentId": "FT2fd5En9QpLpFY5Q",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "NX3jvyf6zQ3fxWs6e",
+      "parentId": "FT2fd5En9QpLpFY5Q",
+      "kind": "text",
+      "name": "State/Country",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "ykfN4CpZvcdg5XYKa",
+      "parentId": "FT2fd5En9QpLpFY5Q",
+      "kind": "number",
+      "name": "Number of employees",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "FCCHzPTw8QSeFHkK8",
+      "parentId": "FT2fd5En9QpLpFY5Q",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "dN2Fnpv6LJhWPEwTW",
+      "parentId": "FT2fd5En9QpLpFY5Q",
+      "kind": "date",
+      "name": "Founded",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "aeGDxGNKFdgorTSdG",
+      "parentId": "FT2fd5En9QpLpFY5Q",
+      "kind": "valueselect",
+      "name": "Active",
+      "config": {
+        "options": [
+          "Active",
+          "Inactive"
+        ]
+      },
+      "sortOrder": 5
+    },
+    {
+      "id": "RtCCZCsNSpKbYsDfM",
+      "parentId": "FT2fd5En9QpLpFY5Q",
+      "kind": "money",
+      "name": "Money Raised",
+      "config": {
+        "unit": "million $"
+      },
+      "sortOrder": 6
+    },
+    {
+      "id": "mQwke6xf3nNAwX9kT",
+      "parentId": "FT2fd5En9QpLpFY5Q",
+      "kind": "textblock",
+      "name": "Plan Details",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 7
+    },
+    {
+      "id": "Bt3Ma7QZ5tG5E39u3",
+      "parentId": "FT2fd5En9QpLpFY5Q",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 8
+    },
+    {
+      "id": "c2PQALZ68bqmEaKAR",
+      "parentId": "FT2fd5En9QpLpFY5Q",
+      "kind": "url",
+      "name": "Website Address",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 8
+    },
+    {
+      "id": "Jxt6dhkHzTkdWagbi",
+      "parentId": "FT2fd5En9QpLpFY5Q",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 9
+    },
+    {
+      "id": "wCxtCiuhBjFXfL26h",
+      "parentId": "FT2fd5En9QpLpFY5Q",
+      "kind": "object",
+      "name": "Features",
+      "config": {},
+      "sortOrder": 9
+    },
+    {
+      "id": "9QtixMa9C7awCSiNK",
+      "parentId": "wCxtCiuhBjFXfL26h",
+      "kind": "objectselect",
+      "name": "Feature",
+      "config": {
+        "required": true,
+        "targetTypeId": "Fk2y4xNB4KPPk7Bfd"
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "nfMJCzfXTtsdWQMLD",
+      "parentId": "wCxtCiuhBjFXfL26h",
+      "kind": "rating",
+      "name": "Quality of execution",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "Fk2y4xNB4KPPk7Bfd",
+      "parentId": null,
+      "kind": "object",
+      "name": "Feature",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "qY96cMkje7xBrtzqu",
+      "parentId": "Fk2y4xNB4KPPk7Bfd",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "yTBCvKTD9Ssg5jQBH",
+      "parentId": "Fk2y4xNB4KPPk7Bfd",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 1
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "puzzle",
+    "config": {}
+  },
+  "config": {
+    "description": "Stay aware of your competitors, organize information about their features, employee counts, financing."
+  }
+}

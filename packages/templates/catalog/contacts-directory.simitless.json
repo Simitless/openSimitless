@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "name": "Contacts Directory",
+  "icon": "👥",
+  "types": [
+    {
+      "id": "Dzvqfc9KwNEgS2Tvz",
+      "parentId": null,
+      "kind": "object",
+      "name": "Organisations",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "xcevmPXHg2sGExLfS",
+      "parentId": "Dzvqfc9KwNEgS2Tvz",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "YXaatMQKTk8htEDEA",
+      "parentId": "Dzvqfc9KwNEgS2Tvz",
+      "kind": "textblock",
+      "name": "Address",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "uTp9jXJBb6KDwkBz2",
+      "parentId": "Dzvqfc9KwNEgS2Tvz",
+      "kind": "url",
+      "name": "URL",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "rvWHnZeGz4dYq2ur3",
+      "parentId": "Dzvqfc9KwNEgS2Tvz",
+      "kind": "tags",
+      "name": "Industry",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "dXHM7Gy7BPYZKtmmw",
+      "parentId": "Dzvqfc9KwNEgS2Tvz",
+      "kind": "objectselect",
+      "name": "Person to Contact",
+      "config": {
+        "targetTypeId": "Jqy7ZiGQsr7oNxLRZ"
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "Jqy7ZiGQsr7oNxLRZ",
+      "parentId": null,
+      "kind": "object",
+      "name": "People",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "Tw5qmaPeAjbyRB7Xn",
+      "parentId": "Jqy7ZiGQsr7oNxLRZ",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "9TNmHbuNg2YGQPvDz",
+      "parentId": "Jqy7ZiGQsr7oNxLRZ",
+      "kind": "email",
+      "name": "Email address",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "NBeMtYB4gptYD6tt5",
+      "parentId": "Jqy7ZiGQsr7oNxLRZ",
+      "kind": "objectselect",
+      "name": "Company",
+      "config": {
+        "targetTypeId": "Dzvqfc9KwNEgS2Tvz"
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "RfEEGTJGdA4KRGsHf",
+      "parentId": "Jqy7ZiGQsr7oNxLRZ",
+      "kind": "text",
+      "name": "Phone",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "aDfkPfXaaBbqy3zJ2",
+      "parentId": "Jqy7ZiGQsr7oNxLRZ",
+      "kind": "tags",
+      "name": "Occupation",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "PjYkrwMXM45oytKBz",
+      "parentId": "Jqy7ZiGQsr7oNxLRZ",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "WTkAsAMZaTpKXGsCA",
+      "parentId": "Jqy7ZiGQsr7oNxLRZ",
+      "kind": "tags",
+      "name": "Tags",
+      "config": {},
+      "sortOrder": 6
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "This contacts directory template enables you to collect, group, filter and search contacts by organisation/company."
+  }
+}

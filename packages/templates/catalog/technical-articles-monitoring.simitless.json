@@ -1,0 +1,318 @@
+{
+  "version": 1,
+  "name": "Technical Articles Monitoring",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "yw7ZBFohFT8p6M7ph",
+      "parentId": null,
+      "kind": "object",
+      "name": "Article",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "cikG8YBjhCTAiqp7F",
+      "parentId": "yw7ZBFohFT8p6M7ph",
+      "kind": "text",
+      "name": "Title",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "QP4oJQcD68XLdbCmK",
+      "parentId": "yw7ZBFohFT8p6M7ph",
+      "kind": "date",
+      "name": "Date of first publication",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "2xT7cqssJBbbGRnvq",
+      "parentId": "yw7ZBFohFT8p6M7ph",
+      "kind": "url",
+      "name": "Direct link",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "6QMcBpsgsCwp8dmgr",
+      "parentId": "yw7ZBFohFT8p6M7ph",
+      "kind": "tags",
+      "name": "Themes",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "KdJeBkSuBYAQPQs4t",
+      "parentId": "yw7ZBFohFT8p6M7ph",
+      "kind": "rating",
+      "name": "General review",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "C95sF63mqkiSvn9qY",
+      "parentId": "yw7ZBFohFT8p6M7ph",
+      "kind": "rating",
+      "name": "Quality of sources",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "si2kHdBhWKroaEi7S",
+      "parentId": "yw7ZBFohFT8p6M7ph",
+      "kind": "rating",
+      "name": "Relevance",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "KyXfkWMvCwsjSYbZk",
+      "parentId": "yw7ZBFohFT8p6M7ph",
+      "kind": "rating",
+      "name": "Interest for my work",
+      "config": {},
+      "sortOrder": 7
+    },
+    {
+      "id": "End9LzvMtAs8K33GE",
+      "parentId": "yw7ZBFohFT8p6M7ph",
+      "kind": "textblock",
+      "name": "Resume",
+      "config": {},
+      "sortOrder": 8
+    },
+    {
+      "id": "2AXmGPZwD7jpcTjf7",
+      "parentId": "yw7ZBFohFT8p6M7ph",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 9
+    },
+    {
+      "id": "9diKWgmcqXaPoZYE7",
+      "parentId": "yw7ZBFohFT8p6M7ph",
+      "kind": "text",
+      "name": "Bibliographical reference",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "qfX3Wyy8k7tw4TFaD",
+      "parentId": "yw7ZBFohFT8p6M7ph",
+      "kind": "multiselect",
+      "name": "Writers",
+      "config": {
+        "targetTypeId": "Jikk3nEhSgjat6Eh2"
+      },
+      "sortOrder": 6
+    },
+    {
+      "id": "532JEkTLMH7Q7N8jZ",
+      "parentId": "yw7ZBFohFT8p6M7ph",
+      "kind": "objectselect",
+      "name": "Where it's been published",
+      "config": {
+        "targetTypeId": "eXWZm5tNfHeFg79s8"
+      },
+      "sortOrder": 7
+    },
+    {
+      "id": "eXWZm5tNfHeFg79s8",
+      "parentId": null,
+      "kind": "object",
+      "name": "Publication Outlets",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "eeCADN2xiEmFumk2o",
+      "parentId": "eXWZm5tNfHeFg79s8",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "Qi2AT8qX24yGmyJQc",
+      "parentId": "eXWZm5tNfHeFg79s8",
+      "kind": "valueselect",
+      "name": "Type",
+      "config": {
+        "options": [
+          "Blog",
+          "Generalist website",
+          "Specialised website",
+          "Scientific journal",
+          "Newspaper",
+          "Thesis"
+        ]
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "9fngijwWEuRh6tLP6",
+      "parentId": "eXWZm5tNfHeFg79s8",
+      "kind": "checkbox",
+      "name": "Peer-reviewed",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "heqwZbDKXARuoddpw",
+      "parentId": "eXWZm5tNfHeFg79s8",
+      "kind": "tags",
+      "name": "Themes",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "osn8mpugfWDCeMpik",
+      "parentId": "eXWZm5tNfHeFg79s8",
+      "kind": "url",
+      "name": "Website",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "ixf3JKrsfKjNQDHb9",
+      "parentId": "eXWZm5tNfHeFg79s8",
+      "kind": "text",
+      "name": "Editor",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 5
+    },
+    {
+      "id": "ScnHw3qBurXT2cq2s",
+      "parentId": "eXWZm5tNfHeFg79s8",
+      "kind": "email",
+      "name": "Email address",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "wKbgniQQLNTF9Xuzp",
+      "parentId": "eXWZm5tNfHeFg79s8",
+      "kind": "url",
+      "name": "Twitter",
+      "config": {},
+      "sortOrder": 7
+    },
+    {
+      "id": "Jikk3nEhSgjat6Eh2",
+      "parentId": null,
+      "kind": "object",
+      "name": "Writers",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "tRoTBRER2NacC6QZ7",
+      "parentId": "Jikk3nEhSgjat6Eh2",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "apLQmzPEoqzYNgy37",
+      "parentId": "Jikk3nEhSgjat6Eh2",
+      "kind": "valueselect",
+      "name": "Category",
+      "config": {
+        "options": [
+          "Dr.",
+          "Pr.",
+          "Team"
+        ]
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "7nRQXqhW4CoS4ED3Q",
+      "parentId": "Jikk3nEhSgjat6Eh2",
+      "kind": "tags",
+      "name": "General domains of expertise",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "wZ3nvC2FttKtoSJ8d",
+      "parentId": "Jikk3nEhSgjat6Eh2",
+      "kind": "text",
+      "name": "University/school/organization",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "wT5xf3CBnasQRPpkc",
+      "parentId": "Jikk3nEhSgjat6Eh2",
+      "kind": "rating",
+      "name": "Reliability",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "WJpeKCkcu5qFFJwYh",
+      "parentId": "Jikk3nEhSgjat6Eh2",
+      "kind": "textblock",
+      "name": "Experience",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "sPBpW3954MKyvuWQS",
+      "parentId": "Jikk3nEhSgjat6Eh2",
+      "kind": "textblock",
+      "name": "Known conflicts of interest",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "6ABP9PLZRsK6jcPqt",
+      "parentId": "Jikk3nEhSgjat6Eh2",
+      "kind": "multiselect",
+      "name": "Previous collaborations",
+      "config": {
+        "targetTypeId": "Jikk3nEhSgjat6Eh2"
+      },
+      "sortOrder": 6
+    },
+    {
+      "id": "3TyPbQEP8WEGApmCo",
+      "parentId": "Jikk3nEhSgjat6Eh2",
+      "kind": "multiselect",
+      "name": "Preferred outlets",
+      "config": {
+        "targetTypeId": "eXWZm5tNfHeFg79s8"
+      },
+      "sortOrder": 7
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "sun",
+    "config": {}
+  },
+  "config": {
+    "description": "An app that makes article and writer tracking easier for all your scientific or technical research. Why not use it for technical article monitoring, legal articles monitoring, reviews tracking, or any other subject that involves articles."
+  }
+}

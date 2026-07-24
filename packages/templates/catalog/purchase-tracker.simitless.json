@@ -1,0 +1,235 @@
+{
+  "version": 1,
+  "name": "Purchase Tracker",
+  "icon": "📦",
+  "types": [
+    {
+      "id": "GN6qCqJh5rH9CuGBr",
+      "parentId": null,
+      "kind": "object",
+      "name": "Seller",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "8nAGBsmzmMxeahM8b",
+      "parentId": "GN6qCqJh5rH9CuGBr",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "e9KnfTmWZmeyWtgYR",
+      "parentId": "GN6qCqJh5rH9CuGBr",
+      "kind": "url",
+      "name": "Website",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "p96HpmNEDz6iXkyNc",
+      "parentId": "GN6qCqJh5rH9CuGBr",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "hRM8j6BTe65Fvtcaq",
+      "parentId": "GN6qCqJh5rH9CuGBr",
+      "kind": "email",
+      "name": "Contact Email",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "nYbY3uSbKQeg9FDNt",
+      "parentId": "GN6qCqJh5rH9CuGBr",
+      "kind": "text",
+      "name": "Contact Phone Number",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "bkjp2dM8nbHAi6P7s",
+      "parentId": "GN6qCqJh5rH9CuGBr",
+      "kind": "text",
+      "name": "Main Contact",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "5R6KjmMCtS3KjX5Xo",
+      "parentId": "GN6qCqJh5rH9CuGBr",
+      "kind": "money",
+      "name": "Total Orders",
+      "config": {
+        "unit": "$"
+      },
+      "sortOrder": 6
+    },
+    {
+      "id": "oSvctSaBFWBcHCSfD",
+      "parentId": "GN6qCqJh5rH9CuGBr",
+      "kind": "object",
+      "name": "Product",
+      "config": {},
+      "sortOrder": 7
+    },
+    {
+      "id": "EbjzgBxTKswtD8JYj",
+      "parentId": "oSvctSaBFWBcHCSfD",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "iyWC9ndZiFhYLu8Q9",
+      "parentId": "oSvctSaBFWBcHCSfD",
+      "kind": "text",
+      "name": "Part ID Number",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "3dtrWjtqpfqfegLsf",
+      "parentId": "oSvctSaBFWBcHCSfD",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "hpaN3mduXXG24jNKG",
+      "parentId": "oSvctSaBFWBcHCSfD",
+      "kind": "valueselect",
+      "name": "Manufacturer/Brand",
+      "config": {
+        "options": [
+          "Samsung",
+          "Mac",
+          "Bosch",
+          "Whirlpool",
+          "Medion",
+          "Acer",
+          "Asus",
+          "Nokia",
+          "No name"
+        ]
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "WXwTfwTFyvjsaLh7r",
+      "parentId": "oSvctSaBFWBcHCSfD",
+      "kind": "url",
+      "name": "Link to website",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "f9uPZ3JEoFrXL5cD8",
+      "parentId": "oSvctSaBFWBcHCSfD",
+      "kind": "money",
+      "name": "Price",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "ToLaJeo4eWBRfi2A4",
+      "parentId": "oSvctSaBFWBcHCSfD",
+      "kind": "namedselect",
+      "name": "Availability",
+      "config": {
+        "options": [
+          "instock",
+          "reordered",
+          "notavailable"
+        ]
+      },
+      "sortOrder": 6
+    },
+    {
+      "id": "d9G2ckwqtY4hiufXM",
+      "parentId": "oSvctSaBFWBcHCSfD",
+      "kind": "object",
+      "name": "Purchase",
+      "config": {},
+      "sortOrder": 7
+    },
+    {
+      "id": "bGn7JR4CTmrAHML8S",
+      "parentId": "d9G2ckwqtY4hiufXM",
+      "kind": "identitext",
+      "name": "Purchase Number",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "sJNi55LaiNAFDGheB",
+      "parentId": "d9G2ckwqtY4hiufXM",
+      "kind": "date",
+      "name": "Order Date",
+      "config": {
+        "defaultValue": "today"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "GF83Qg2Fyo4HT8KBr",
+      "parentId": "d9G2ckwqtY4hiufXM",
+      "kind": "text",
+      "name": "Ordered By",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "uM7Hj3tAu3qtgM9v3",
+      "parentId": "d9G2ckwqtY4hiufXM",
+      "kind": "number",
+      "name": "Quantity",
+      "config": {
+        "defaultValue": 1
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "tDnr6WtnhgytWSCix",
+      "parentId": "d9G2ckwqtY4hiufXM",
+      "kind": "money",
+      "name": "Sum Total",
+      "config": {
+        "unit": "€"
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "kxEEf4hoY5XRrKpTQ",
+      "parentId": "d9G2ckwqtY4hiufXM",
+      "kind": "checkbox",
+      "name": "Received",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 5
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "This Purchase Orders Template enables you to collect data on the products you order, who you order them from, track the orders and your expenses, etc."
+  }
+}

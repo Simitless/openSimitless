@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "name": "Fabrication time tracker",
+  "icon": "🧑‍💼",
+  "types": [
+    {
+      "id": "vt7NzgE8ukNcGwSer",
+      "parentId": null,
+      "kind": "object",
+      "name": "Fabrication order",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "vmRQwuG6LTJfbv57u",
+      "parentId": "vt7NzgE8ukNcGwSer",
+      "kind": "identitext",
+      "name": "Identifier",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "62Ak8viDbadZ7rADr",
+      "parentId": "vt7NzgE8ukNcGwSer",
+      "kind": "text",
+      "name": "Customer",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "c9jcSA9Jyj6XEvA9y",
+      "parentId": "vt7NzgE8ukNcGwSer",
+      "kind": "textblock",
+      "name": "Informations",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "pWrSF2rvQKbTyuues",
+      "parentId": "vt7NzgE8ukNcGwSer",
+      "kind": "object",
+      "name": "Time spent",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "98BffEMap77DG6evi",
+      "parentId": "pWrSF2rvQKbTyuues",
+      "kind": "valueselect",
+      "name": "Operator",
+      "config": {
+        "required": true,
+        "options": [
+          "Justin",
+          "Julie",
+          "Maeva",
+          "Thomas"
+        ]
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "NTBwnwhWERGyR2AGj",
+      "parentId": "pWrSF2rvQKbTyuues",
+      "kind": "checkbox",
+      "name": "In progress",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "iqkW9vjmJZyd6pr5K",
+      "parentId": "pWrSF2rvQKbTyuues",
+      "kind": "datetime",
+      "name": "Start",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "tEGD9JCF4raycayG7",
+      "parentId": "pWrSF2rvQKbTyuues",
+      "kind": "number",
+      "name": "Duration",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "Z25h7gZypriuHhHwK",
+      "parentId": "vt7NzgE8ukNcGwSer",
+      "kind": "number",
+      "name": "Total Duration",
+      "config": {},
+      "sortOrder": 4
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "This application enables you to create and edit fabrication orders with a barcode and then, with the help of a workshop station, measure the time spent on each fabrication order by scanning the barcode on the paper form that circulates with the physical order, through the workshop."
+  }
+}

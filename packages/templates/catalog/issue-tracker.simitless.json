@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "name": "Issue Tracker",
+  "icon": "📋",
+  "types": [
+    {
+      "id": "QK6bxtCm9iRQuThBg",
+      "parentId": null,
+      "kind": "object",
+      "name": "Issue",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "5K8Zjxuid39EKjvjo",
+      "parentId": "QK6bxtCm9iRQuThBg",
+      "kind": "text",
+      "name": "Short summary",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "a84jmNbcqjje5vLkB",
+      "parentId": "QK6bxtCm9iRQuThBg",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "tdGqx2kq7uC8sjsQG",
+      "parentId": "QK6bxtCm9iRQuThBg",
+      "kind": "dropdownselect",
+      "name": "Status",
+      "config": {
+        "options": [
+          "new",
+          "ongoing",
+          "fixed",
+          "nofix"
+        ]
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "QZfh76CBaWa4a8xe2",
+      "parentId": "QK6bxtCm9iRQuThBg",
+      "kind": "rating",
+      "name": "Severity",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "Ci9ZYjSme3WSSeJ4E",
+      "parentId": "QK6bxtCm9iRQuThBg",
+      "kind": "object",
+      "name": "Action",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "yTSPJkeWeWXfLQEba",
+      "parentId": "Ci9ZYjSme3WSSeJ4E",
+      "kind": "datetime",
+      "name": "When",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "4TGPYHvaDL3wHX3CY",
+      "parentId": "Ci9ZYjSme3WSSeJ4E",
+      "kind": "text",
+      "name": "What",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "JhtzXi8Cx572ca8QK",
+      "parentId": "QK6bxtCm9iRQuThBg",
+      "kind": "object",
+      "name": "Linked issue",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "KtLzCGhzAEZduYvEx",
+      "parentId": "JhtzXi8Cx572ca8QK",
+      "kind": "objectselect",
+      "name": "Issue",
+      "config": {
+        "required": true,
+        "targetTypeId": "QK6bxtCm9iRQuThBg"
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "R3Y8h2PkMnauhR8p9",
+      "parentId": "JhtzXi8Cx572ca8QK",
+      "kind": "textblock",
+      "name": "Comment",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "uHifdg9sG44YyMuqr",
+      "parentId": "QK6bxtCm9iRQuThBg",
+      "kind": "textblock",
+      "name": "Additional notes",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "qx869bcjvaHZK7qsS",
+      "parentId": "QK6bxtCm9iRQuThBg",
+      "kind": "order",
+      "name": "Ordre",
+      "config": {},
+      "sortOrder": 7
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "The issue tracker app lets you and your users input issues. You can then update the progress and communicate the resolution of it in a central place."
+  }
+}

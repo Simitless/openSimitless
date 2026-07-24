@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "name": "Trip Planner",
+  "icon": "✈️",
+  "types": [
+    {
+      "id": "KaX4ixjcxW9BzzRAn",
+      "parentId": null,
+      "kind": "object",
+      "name": "Step",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "h23TXLxqprg4ZSRE3",
+      "parentId": "KaX4ixjcxW9BzzRAn",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "hEBaAyGehMZ52iCyp",
+      "parentId": "KaX4ixjcxW9BzzRAn",
+      "kind": "order",
+      "name": "Order",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "7kafqGNnLoJm9S76M",
+      "parentId": "KaX4ixjcxW9BzzRAn",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "8pMpQRsqdCNHhBrPh",
+      "parentId": "KaX4ixjcxW9BzzRAn",
+      "kind": "dropdownselect",
+      "name": "Type",
+      "config": {
+        "options": [
+          "sleep",
+          "food",
+          "poi",
+          "shop",
+          "personal"
+        ]
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "CjtBujZzz2QZqmDbZ",
+      "parentId": "KaX4ixjcxW9BzzRAn",
+      "kind": "url",
+      "name": "Link",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "d5G7kkq6S8iaKzerH",
+      "parentId": "KaX4ixjcxW9BzzRAn",
+      "kind": "latlng",
+      "name": "Position",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 5
+    },
+    {
+      "id": "BAC8Ew8uYJLbtEux3",
+      "parentId": null,
+      "kind": "object",
+      "name": "Element de Bagage",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "dsQjTmoWkDhyxdppt",
+      "parentId": "BAC8Ew8uYJLbtEux3",
+      "kind": "text",
+      "name": "Object",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "P3JdJ5dH6qXEvSggG",
+      "parentId": "BAC8Ew8uYJLbtEux3",
+      "kind": "order",
+      "name": "Ordre",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "FH3kbe3RJQEDEEThs",
+      "parentId": "BAC8Ew8uYJLbtEux3",
+      "kind": "checkbox",
+      "name": "Packed",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 2
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "puzzle",
+    "config": {}
+  },
+  "config": {
+    "description": "Create a map of the point of interest for your next trip, so you can get there. Build a packing list so you don't forget anything."
+  }
+}

@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "name": "Employee Directory",
+  "icon": "👥",
+  "types": [
+    {
+      "id": "vb2tttMTH64JPjRdj",
+      "parentId": null,
+      "kind": "object",
+      "name": "Employee",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "KHzkKwgnHzEBd26Fs",
+      "parentId": "vb2tttMTH64JPjRdj",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "QvqiJSLcGQARgQzNC",
+      "parentId": "vb2tttMTH64JPjRdj",
+      "kind": "email",
+      "name": "Email address",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "fYesTLm8fkNMWKJtR",
+      "parentId": "vb2tttMTH64JPjRdj",
+      "kind": "text",
+      "name": "Phone Number",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "8yg2oDwMBuLHoA6aX",
+      "parentId": "vb2tttMTH64JPjRdj",
+      "kind": "text",
+      "name": "Location",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "K7eJT692F37Cc7wRH",
+      "parentId": "vb2tttMTH64JPjRdj",
+      "kind": "image",
+      "name": "Photo",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "mqdo8WykeF4QNPG6P",
+      "parentId": "vb2tttMTH64JPjRdj",
+      "kind": "text",
+      "name": "Title",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 5
+    },
+    {
+      "id": "hzvjyFu2C23yoMSas",
+      "parentId": "vb2tttMTH64JPjRdj",
+      "kind": "dropdownselect",
+      "name": "Status",
+      "config": {
+        "required": true,
+        "options": [
+          "employed",
+          "suspended",
+          "left"
+        ]
+      },
+      "sortOrder": 6
+    },
+    {
+      "id": "rEuGRNsyu6xzQdqq3",
+      "parentId": "vb2tttMTH64JPjRdj",
+      "kind": "date",
+      "name": "Start date",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 7
+    },
+    {
+      "id": "vY5qFKscd2cH7ozMf",
+      "parentId": "vb2tttMTH64JPjRdj",
+      "kind": "date",
+      "name": "End date",
+      "config": {},
+      "sortOrder": 8
+    },
+    {
+      "id": "giFQGWxgPaJH2YnXY",
+      "parentId": "vb2tttMTH64JPjRdj",
+      "kind": "objectselect",
+      "name": "Departement",
+      "config": {
+        "required": true,
+        "targetTypeId": "Ak7w9aXZSo3sG8nYp"
+      },
+      "sortOrder": 9
+    },
+    {
+      "id": "4hijqfAwWSLpbFJpb",
+      "parentId": "vb2tttMTH64JPjRdj",
+      "kind": "objectselect",
+      "name": "Reports to",
+      "config": {
+        "targetTypeId": "vb2tttMTH64JPjRdj"
+      },
+      "sortOrder": 10
+    },
+    {
+      "id": "Ak7w9aXZSo3sG8nYp",
+      "parentId": null,
+      "kind": "object",
+      "name": "Department",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "vsitXpmosg8vx3JoG",
+      "parentId": "Ak7w9aXZSo3sG8nYp",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "ps46EexwM5tXHLoFJ",
+      "parentId": "Ak7w9aXZSo3sG8nYp",
+      "kind": "objectselect",
+      "name": "Head",
+      "config": {
+        "targetTypeId": "vb2tttMTH64JPjRdj"
+      },
+      "sortOrder": 1
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "The employee directory lists the names and contact information of the company's employees."
+  }
+}

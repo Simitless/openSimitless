@@ -1,0 +1,265 @@
+{
+  "version": 1,
+  "name": "Product Inventory Manager",
+  "icon": "👥",
+  "types": [
+    {
+      "id": "GYsqm6KLBgoSCNnSN",
+      "parentId": null,
+      "kind": "object",
+      "name": "Products",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "zQChppg8kQB4d6zfo",
+      "parentId": "GYsqm6KLBgoSCNnSN",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "KaJRFE9Xp2nAZqiHj",
+      "parentId": "GYsqm6KLBgoSCNnSN",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "eJFm95eQMA7DdmWPT",
+      "parentId": "GYsqm6KLBgoSCNnSN",
+      "kind": "money",
+      "name": "Price",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "EynC2WjEujdaq9jEs",
+      "parentId": "GYsqm6KLBgoSCNnSN",
+      "kind": "identitext",
+      "name": "Reference",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "FfBFupQu83gBZArpK",
+      "parentId": "GYsqm6KLBgoSCNnSN",
+      "kind": "number",
+      "name": "Stock",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "o4qxNhwPudyET3NW8",
+      "parentId": null,
+      "kind": "object",
+      "name": "Purchase",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "7pCfXjYbyn3GCceRa",
+      "parentId": "o4qxNhwPudyET3NW8",
+      "kind": "date",
+      "name": "Date",
+      "config": {
+        "required": true,
+        "defaultValue": "today"
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "H4chFzF3bjThMSQEZ",
+      "parentId": "o4qxNhwPudyET3NW8",
+      "kind": "objectselect",
+      "name": "Supplier",
+      "config": {
+        "targetTypeId": "e9X845GumipLZgaRB"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "2Js6PK4QDXfRvxhFL",
+      "parentId": "o4qxNhwPudyET3NW8",
+      "kind": "object",
+      "name": "Item",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "sbsaKdieyzJW6k49w",
+      "parentId": "2Js6PK4QDXfRvxhFL",
+      "kind": "objectselect",
+      "name": "Product",
+      "config": {
+        "required": true,
+        "targetTypeId": "GYsqm6KLBgoSCNnSN"
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "Yj8iBArxfLffzuAvK",
+      "parentId": "2Js6PK4QDXfRvxhFL",
+      "kind": "number",
+      "name": "Quantity",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "e9X845GumipLZgaRB",
+      "parentId": null,
+      "kind": "object",
+      "name": "Supplier",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "YSZfhEEWJrPCiuGEZ",
+      "parentId": "e9X845GumipLZgaRB",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "TLzwYcxoj5YFq4E4J",
+      "parentId": "e9X845GumipLZgaRB",
+      "kind": "email",
+      "name": "Contact",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "Q4RYdk9oABpdhmzgu",
+      "parentId": null,
+      "kind": "object",
+      "name": "Order",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "FL69bPbmZmqL5ynFK",
+      "parentId": "Q4RYdk9oABpdhmzgu",
+      "kind": "date",
+      "name": "Date",
+      "config": {
+        "required": true,
+        "defaultValue": "today"
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "rjZosqoJNgFTMWus3",
+      "parentId": "Q4RYdk9oABpdhmzgu",
+      "kind": "objectselect",
+      "name": "Customer",
+      "config": {
+        "targetTypeId": "PZ3tzPjXAHwzSY9Em"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "LeLWiRQbEsQPMxFoc",
+      "parentId": "Q4RYdk9oABpdhmzgu",
+      "kind": "object",
+      "name": "Item",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "fKzsasj58SuzDcwgq",
+      "parentId": "LeLWiRQbEsQPMxFoc",
+      "kind": "objectselect",
+      "name": "Product",
+      "config": {
+        "required": true,
+        "targetTypeId": "GYsqm6KLBgoSCNnSN"
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "Au8pp686z7dmWjxJB",
+      "parentId": "LeLWiRQbEsQPMxFoc",
+      "kind": "number",
+      "name": "Quantity",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "DRkkdXDXcprgscyZ3",
+      "parentId": "LeLWiRQbEsQPMxFoc",
+      "kind": "money",
+      "name": "Price",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "LpMZGhYvrGReFaqf8",
+      "parentId": "Q4RYdk9oABpdhmzgu",
+      "kind": "money",
+      "name": "Prix Total",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "PZ3tzPjXAHwzSY9Em",
+      "parentId": null,
+      "kind": "object",
+      "name": "Customer",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "3yEycW57ivWEAW6db",
+      "parentId": "PZ3tzPjXAHwzSY9Em",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "H6fsqWJvm5BG3jiTv",
+      "parentId": "PZ3tzPjXAHwzSY9Em",
+      "kind": "textblock",
+      "name": "Address",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "XT9fqRMq7Dtq8psDA",
+      "parentId": "PZ3tzPjXAHwzSY9Em",
+      "kind": "email",
+      "name": "Email address",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "r6fb79xyYTozKijWC",
+      "parentId": "PZ3tzPjXAHwzSY9Em",
+      "kind": "text",
+      "name": "Phone Number",
+      "config": {},
+      "sortOrder": 3
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "lists",
+    "config": {}
+  },
+  "config": {
+    "description": "This application lets you start building a product inventory system. It stores information about Products,  Purchases, Suppliers, Orders and Customers. It contains formulas to calculate stock based on orders and purchases, and it also calculates simple costs."
+  }
+}

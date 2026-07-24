@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "name": "Food Menu",
+  "icon": "🍽️",
+  "types": [
+    {
+      "id": "P7YdMT7hJwbXeujqE",
+      "parentId": null,
+      "kind": "object",
+      "name": "Dish",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "PCtWANqbWEadXBhvP",
+      "parentId": "P7YdMT7hJwbXeujqE",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "pEuMCox2r9TcHLPhR",
+      "parentId": "P7YdMT7hJwbXeujqE",
+      "kind": "namedselect",
+      "name": "Type",
+      "config": {
+        "options": [
+          "pack",
+          "taster",
+          "starter",
+          "main",
+          "dessert",
+          "colddrink",
+          "hotdrink",
+          "alcooldrink",
+          "after"
+        ]
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "MnWvrfPLMdKyeNsn7",
+      "parentId": "P7YdMT7hJwbXeujqE",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "iBkzJpewWf6TZs9sc",
+      "parentId": "P7YdMT7hJwbXeujqE",
+      "kind": "money",
+      "name": "Price",
+      "config": {
+        "unit": "€"
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "7qsDrTTYaby9ifphp",
+      "parentId": "P7YdMT7hJwbXeujqE",
+      "kind": "multiselect",
+      "name": "Associated products",
+      "config": {
+        "targetTypeId": "P7YdMT7hJwbXeujqE"
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "eKM6zQmLYTQoLJrTz",
+      "parentId": "P7YdMT7hJwbXeujqE",
+      "kind": "image",
+      "name": "Image",
+      "config": {},
+      "sortOrder": 5
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "Manage the list of your dishes, define a printing template and update your menu seamlessly in a few minutes."
+  }
+}

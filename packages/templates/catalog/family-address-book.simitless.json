@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "name": "Family Address Book",
+  "icon": "👥",
+  "types": [
+    {
+      "id": "fsN8yNzjuyoPxJ9jn",
+      "parentId": null,
+      "kind": "object",
+      "name": "Person",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "SMXs8vKbYFg49hJGp",
+      "parentId": "fsN8yNzjuyoPxJ9jn",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "DcFquhSvxDw3vDpyg",
+      "parentId": "fsN8yNzjuyoPxJ9jn",
+      "kind": "date",
+      "name": "Date of birth",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "3W9rzkWo24ycL2N9S",
+      "parentId": "fsN8yNzjuyoPxJ9jn",
+      "kind": "textblock",
+      "name": "Address",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "54LsqRKvawKhWhpXY",
+      "parentId": "fsN8yNzjuyoPxJ9jn",
+      "kind": "email",
+      "name": "Email address",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "PbRtbynYCEjLJhYRh",
+      "parentId": "fsN8yNzjuyoPxJ9jn",
+      "kind": "text",
+      "name": "Phone",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "LXNTQwZ8h55m9PBe4",
+      "parentId": "fsN8yNzjuyoPxJ9jn",
+      "kind": "checkbox",
+      "name": "On the Christmas card list?",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 5
+    },
+    {
+      "id": "D35RZzKFgiB5xyv8s",
+      "parentId": "fsN8yNzjuyoPxJ9jn",
+      "kind": "valueselect",
+      "name": "Family side",
+      "config": {
+        "options": [
+          "Husband's family",
+          "Wife's family",
+          "Jake's family",
+          "Neighbor",
+          "Friend"
+        ]
+      },
+      "sortOrder": 6
+    },
+    {
+      "id": "qpuvi6EXfthBX4pmu",
+      "parentId": "fsN8yNzjuyoPxJ9jn",
+      "kind": "tags",
+      "name": "How are they related to us",
+      "config": {},
+      "sortOrder": 7
+    },
+    {
+      "id": "NYHca3kQTdwY4y9ap",
+      "parentId": "fsN8yNzjuyoPxJ9jn",
+      "kind": "object",
+      "name": "Related contact",
+      "config": {},
+      "sortOrder": 8
+    },
+    {
+      "id": "EmjRxSSraB3o9x42h",
+      "parentId": "NYHca3kQTdwY4y9ap",
+      "kind": "valueselect",
+      "name": "Relations",
+      "config": {
+        "options": [
+          "Husband",
+          "Wife",
+          "Daughter",
+          "Son"
+        ]
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "ASbi6Rijnvp4T7sEx",
+      "parentId": "NYHca3kQTdwY4y9ap",
+      "kind": "objectselect",
+      "name": "Person",
+      "config": {
+        "targetTypeId": "fsN8yNzjuyoPxJ9jn"
+      },
+      "sortOrder": 1
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "An app for tracking your personal contacts."
+  }
+}

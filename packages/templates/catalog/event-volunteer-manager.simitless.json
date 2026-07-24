@@ -1,0 +1,166 @@
+{
+  "version": 1,
+  "name": "Event Volunteer Manager",
+  "icon": "📅",
+  "types": [
+    {
+      "id": "bgeTL3dT8WkErWGfg",
+      "parentId": null,
+      "kind": "object",
+      "name": "Event",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "wHE62pifoRJZdQTRb",
+      "parentId": "bgeTL3dT8WkErWGfg",
+      "kind": "text",
+      "name": "Title",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "N53Q76igqw3GXcSm2",
+      "parentId": "bgeTL3dT8WkErWGfg",
+      "kind": "startend",
+      "name": "Date",
+      "config": {
+        "required": true,
+        "defaultValue": "today"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "N6PmuZWwizxwHGnA5",
+      "parentId": "bgeTL3dT8WkErWGfg",
+      "kind": "text",
+      "name": "Location",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "GBJtACnYWJN7rhmmD",
+      "parentId": "bgeTL3dT8WkErWGfg",
+      "kind": "objectselect",
+      "name": "Head Volunteer",
+      "config": {
+        "targetTypeId": "98kvTpNWuSFwiWuby"
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "SFD49zNExHLjX6uLk",
+      "parentId": "bgeTL3dT8WkErWGfg",
+      "kind": "multiselect",
+      "name": "Volunteers",
+      "config": {
+        "targetTypeId": "98kvTpNWuSFwiWuby"
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "dFDkKu5RF7QAH6Jt8",
+      "parentId": "bgeTL3dT8WkErWGfg",
+      "kind": "dropdownselect",
+      "name": "Category",
+      "config": {
+        "options": [
+          "concert",
+          "ball",
+          "class",
+          "market",
+          "sport"
+        ]
+      },
+      "sortOrder": 5
+    },
+    {
+      "id": "vZPbpkmcRZzB3gPyH",
+      "parentId": "bgeTL3dT8WkErWGfg",
+      "kind": "date",
+      "name": "Display date",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "98kvTpNWuSFwiWuby",
+      "parentId": null,
+      "kind": "object",
+      "name": "Volunteer",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "3PTqPuyDdTMC8h5bg",
+      "parentId": "98kvTpNWuSFwiWuby",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "aRWBAzRuShfmEChH8",
+      "parentId": "98kvTpNWuSFwiWuby",
+      "kind": "text",
+      "name": "Phone Number",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "Lkxs7KjpZpT59ibHT",
+      "parentId": "98kvTpNWuSFwiWuby",
+      "kind": "email",
+      "name": "E-mail address",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "sffbZe2cukCw9m4Y5",
+      "parentId": "98kvTpNWuSFwiWuby",
+      "kind": "textblock",
+      "name": "Address",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "ZYwYZq5cXqCKMbsyM",
+      "parentId": "98kvTpNWuSFwiWuby",
+      "kind": "date",
+      "name": "Date applied",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "EXFj5Azs7jcNysS78",
+      "parentId": "98kvTpNWuSFwiWuby",
+      "kind": "namedselect",
+      "name": "Skills",
+      "config": {
+        "options": [
+          "firstaid",
+          "writing",
+          "teaching",
+          "emt",
+          "md",
+          "security",
+          "orientation"
+        ]
+      },
+      "sortOrder": 5
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "sun",
+    "config": {}
+  },
+  "config": {
+    "description": "Manage the volunteers in your event, assign them to responsibilities"
+  }
+}

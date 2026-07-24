@@ -1,0 +1,364 @@
+{
+  "version": 1,
+  "name": "Conference Planner",
+  "icon": "📅",
+  "types": [
+    {
+      "id": "Gi5E49st4DvMqSGZq",
+      "parentId": null,
+      "kind": "object",
+      "name": "Session",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "GoJ5GkfGdEKjfYFos",
+      "parentId": "Gi5E49st4DvMqSGZq",
+      "kind": "text",
+      "name": "Title",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "8vnz787mtfAWQarG9",
+      "parentId": "Gi5E49st4DvMqSGZq",
+      "kind": "startend",
+      "name": "Date",
+      "config": {
+        "required": true,
+        "defaultValue": "today"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "Gsk95SsjxvDeF2hpS",
+      "parentId": "Gi5E49st4DvMqSGZq",
+      "kind": "multiselect",
+      "name": "Staff",
+      "config": {
+        "targetTypeId": "QwiLAbit34LWeKqG8"
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "FTEWKmC7C4vbA5csd",
+      "parentId": "Gi5E49st4DvMqSGZq",
+      "kind": "dropdownselect",
+      "name": "Room",
+      "config": {
+        "required": true,
+        "options": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "ZC9WYyZkJjsLdx465",
+      "parentId": "Gi5E49st4DvMqSGZq",
+      "kind": "multiselect",
+      "name": "Speaker",
+      "config": {
+        "targetTypeId": "H4yCtHNH5E7JH2RKB"
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "QQN9G5h2jLMuNqHTQ",
+      "parentId": "Gi5E49st4DvMqSGZq",
+      "kind": "multiselect",
+      "name": "Attendees",
+      "config": {
+        "targetTypeId": "DnTmbZyo47g3KaJZL"
+      },
+      "sortOrder": 5
+    },
+    {
+      "id": "qkx9EbHD4gxGWc7Dn",
+      "parentId": null,
+      "kind": "object",
+      "name": "Supplier",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "qBNR4QzGSd83dykEx",
+      "parentId": "qkx9EbHD4gxGWc7Dn",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "x2qLpRW86WPpk7MbL",
+      "parentId": "qkx9EbHD4gxGWc7Dn",
+      "kind": "text",
+      "name": "Contact Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "vv8ieprtAwEa6uveX",
+      "parentId": "qkx9EbHD4gxGWc7Dn",
+      "kind": "email",
+      "name": "E-mail",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "gjnWuZHZdq3WL5W5i",
+      "parentId": "qkx9EbHD4gxGWc7Dn",
+      "kind": "object",
+      "name": "Purchase",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "wgx5deMNJgpHoSj6M",
+      "parentId": "gjnWuZHZdq3WL5W5i",
+      "kind": "text",
+      "name": "Description",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "5RFA5LoG8bsmMj58q",
+      "parentId": "gjnWuZHZdq3WL5W5i",
+      "kind": "namedselect",
+      "name": "Category",
+      "config": {
+        "options": [
+          "Multimedia",
+          "Design",
+          "Location",
+          "Production",
+          "Catering"
+        ]
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "ebZe38iRirkcjEJ3q",
+      "parentId": "gjnWuZHZdq3WL5W5i",
+      "kind": "money",
+      "name": "Cost",
+      "config": {
+        "unit": "€"
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "R5ivEKfvxeTpreDZW",
+      "parentId": "gjnWuZHZdq3WL5W5i",
+      "kind": "object",
+      "name": "Document",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "B6sH4DYLyiR2bQkkM",
+      "parentId": "R5ivEKfvxeTpreDZW",
+      "kind": "text",
+      "name": "Description",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "b7RGvGmCnDS42mMfQ",
+      "parentId": "R5ivEKfvxeTpreDZW",
+      "kind": "file",
+      "name": "File",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "jWuRrMgRNM4wocxGW",
+      "parentId": "gjnWuZHZdq3WL5W5i",
+      "kind": "multiselect",
+      "name": "Sessions",
+      "config": {
+        "targetTypeId": "Gi5E49st4DvMqSGZq"
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "QwiLAbit34LWeKqG8",
+      "parentId": null,
+      "kind": "object",
+      "name": "Staff",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "9DKjCFCd6vZzNSD42",
+      "parentId": "QwiLAbit34LWeKqG8",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "KduRJENvT4QaGKgrB",
+      "parentId": "QwiLAbit34LWeKqG8",
+      "kind": "email",
+      "name": "E-mail Adress",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "sqxne87PhTrzJ7Eih",
+      "parentId": "QwiLAbit34LWeKqG8",
+      "kind": "text",
+      "name": "Phone Number",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "DnTmbZyo47g3KaJZL",
+      "parentId": null,
+      "kind": "object",
+      "name": "Attendees",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "QG7obuLvYTTvF3Wyw",
+      "parentId": "DnTmbZyo47g3KaJZL",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "YbXdEgHMipFAEyCiq",
+      "parentId": "DnTmbZyo47g3KaJZL",
+      "kind": "email",
+      "name": "E-mail Adress",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "AWscisTmJD5ovPr7Z",
+      "parentId": "DnTmbZyo47g3KaJZL",
+      "kind": "text",
+      "name": "Phone Number",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "vgFkH7H8mRKJjDDyj",
+      "parentId": "DnTmbZyo47g3KaJZL",
+      "kind": "toggle",
+      "name": "VIP pass",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "H4yCtHNH5E7JH2RKB",
+      "parentId": null,
+      "kind": "object",
+      "name": "Speaker",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "kANLEqv5tELGNZ6nn",
+      "parentId": "H4yCtHNH5E7JH2RKB",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "tttD3hoNRsXscDAN7",
+      "parentId": "H4yCtHNH5E7JH2RKB",
+      "kind": "email",
+      "name": "E-mail Adress",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "wgy4QSzo6qQffHmeB",
+      "parentId": "H4yCtHNH5E7JH2RKB",
+      "kind": "text",
+      "name": "Phone Number",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "Gn3SFaDifrkkua2zd",
+      "parentId": "H4yCtHNH5E7JH2RKB",
+      "kind": "textblock",
+      "name": "Topics",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "KDM2TBa8zvfZ2wruL",
+      "parentId": "H4yCtHNH5E7JH2RKB",
+      "kind": "textblock",
+      "name": "Requirements",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "uyLjiLqKEZ6SsPheZ",
+      "parentId": "H4yCtHNH5E7JH2RKB",
+      "kind": "textblock",
+      "name": "Availability",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "qZZ4DWWNY5B4hWBhv",
+      "parentId": "H4yCtHNH5E7JH2RKB",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "SADeHRDxz8tGhRSXY",
+      "parentId": "H4yCtHNH5E7JH2RKB",
+      "kind": "text",
+      "name": "Expertise",
+      "config": {},
+      "sortOrder": 7
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "puzzle",
+    "config": {}
+  },
+  "config": {
+    "description": "Gives you a central space to organize your conference. Manage Sessions schedule, Suppliers, Staff, Attendees and Speakers information while collaborating efficiently."
+  }
+}

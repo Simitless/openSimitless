@@ -1,0 +1,283 @@
+{
+  "version": 1,
+  "name": "Story Planning",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "A4Q37iMrFas34dSRB",
+      "parentId": null,
+      "kind": "object",
+      "name": "Scene",
+      "config": {
+        "pageSize": 100
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "s5eyeGZ4smCzyXppg",
+      "parentId": "A4Q37iMrFas34dSRB",
+      "kind": "text",
+      "name": "Title",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "c8bqbeoRQzL9yBFYx",
+      "parentId": "A4Q37iMrFas34dSRB",
+      "kind": "namedselect",
+      "name": "Stage in the journey",
+      "config": {
+        "options": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12"
+        ]
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "JqZRsTXZEtkmLPpoS",
+      "parentId": "A4Q37iMrFas34dSRB",
+      "kind": "multiselect",
+      "name": "Characters",
+      "config": {
+        "targetTypeId": "K4AQddhQ6gYYyX8E8"
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "ap3DDKStwca7naCRy",
+      "parentId": "A4Q37iMrFas34dSRB",
+      "kind": "objectselect",
+      "name": "Locations",
+      "config": {
+        "targetTypeId": "aLg9QzMsKPZYdbeK6"
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "NaGnANxSxR3ze2Pev",
+      "parentId": "A4Q37iMrFas34dSRB",
+      "kind": "textblock",
+      "name": "What happens",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "GshxjS7bFiPfDmnaY",
+      "parentId": "A4Q37iMrFas34dSRB",
+      "kind": "textblock",
+      "name": "Side-notes",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "K4AQddhQ6gYYyX8E8",
+      "parentId": null,
+      "kind": "object",
+      "name": "Character",
+      "config": {
+        "pageSize": 20
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "MGcPTMFn2hT6Gvq3r",
+      "parentId": "K4AQddhQ6gYYyX8E8",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "ZegzX7qKnF79WCaSt",
+      "parentId": "K4AQddhQ6gYYyX8E8",
+      "kind": "namedselect",
+      "name": "Role",
+      "config": {
+        "options": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ]
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "RR87bEoFvSwafZcyD",
+      "parentId": "K4AQddhQ6gYYyX8E8",
+      "kind": "namedselect",
+      "name": "Type",
+      "config": {
+        "options": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "oeKtge8awJinXPpKM",
+      "parentId": "K4AQddhQ6gYYyX8E8",
+      "kind": "namedselect",
+      "name": "Archetype",
+      "config": {
+        "options": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12"
+        ]
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "ouXGZW8bz4evm5k7v",
+      "parentId": "K4AQddhQ6gYYyX8E8",
+      "kind": "objectselect",
+      "name": "Origin",
+      "config": {
+        "targetTypeId": "aLg9QzMsKPZYdbeK6"
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "WERZkEvTno4KX7dLN",
+      "parentId": "K4AQddhQ6gYYyX8E8",
+      "kind": "categoriestags",
+      "name": "Values",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "FDANjeYkpNcRZiiRb",
+      "parentId": "K4AQddhQ6gYYyX8E8",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "LaXM6C2dpic7LBEar",
+      "parentId": "K4AQddhQ6gYYyX8E8",
+      "kind": "object",
+      "name": "Image",
+      "config": {},
+      "sortOrder": 7
+    },
+    {
+      "id": "79KM8ghrj2ZGkvEnT",
+      "parentId": "LaXM6C2dpic7LBEar",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "gYL4WJLweJtC6k8di",
+      "parentId": "LaXM6C2dpic7LBEar",
+      "kind": "image",
+      "name": "Image",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "aLg9QzMsKPZYdbeK6",
+      "parentId": null,
+      "kind": "object",
+      "name": "Location",
+      "config": {
+        "pageSize": 20
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "Y4k8qEfF68Jmw4E3K",
+      "parentId": "aLg9QzMsKPZYdbeK6",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "SsfdY7ErRnHPLeMYw",
+      "parentId": "aLg9QzMsKPZYdbeK6",
+      "kind": "object",
+      "name": "Visualisation",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "s55iwq8oLExXGvRk9",
+      "parentId": "SsfdY7ErRnHPLeMYw",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "EpFe83LNR4xq6Rxyp",
+      "parentId": "SsfdY7ErRnHPLeMYw",
+      "kind": "image",
+      "name": "Image",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "MoEeyXuH5mmr3YhSN",
+      "parentId": "aLg9QzMsKPZYdbeK6",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 2
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "sun",
+    "config": {}
+  },
+  "config": {
+    "description": "Plan your story, define your characters, document your locations and organize your scenes. Everything to make that novel stand out !"
+  }
+}
