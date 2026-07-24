@@ -27,7 +27,7 @@ as core) · ⬜ not ported yet · 🔒 stays closed-source (pro repo) ·
 | `data/perspective/` | Saved searches ("perspectives") + drawer | Perspectives + sharing (M4/M15) | ⚙️ (views inside are plugins) |
 | `data/calculation/` (editor, inventory, calcHistory, server process) | Computed fields | `field-calculation` plugin, ~140 functions, transitive recompute ➕ | ✅ |
 | `data/import/` (CSV wizard) | Data import | `ImportPanel` + `importRows` + AI mapping (M36) | 🧩 M44 P3 `ImporterPlugin` |
-| `data/export/` (CSV only) + `exportAppDataToFile` | Data export | CSV + zip + PDF endpoints ➕ | 🧩 M44 P1 `ExporterPlugin` |
+| `data/export/` (CSV only) + `exportAppDataToFile` | Data export | `@simitless/exporters` (CSV + JSON) on the `ExporterPlugin` SDK; `?format=` routes + `/meta/exporters` (M44 P1a, #49) ➕ | ✅ |
 | `data/transform/` (transform models: `pdfable/printable/basicable`, tag engine, barcodes) | Document templates | `doc_templates` + `renderDocTemplate` + CODE128 (M25) | 🧩 M44 P2 `DocumentRendererPlugin` |
 | `data/input/client/actions/stats/*` (16 stat kinds) | Per-column statistics | Stats panels SDK extension point (M15) | ✅ |
 | `data/input/client/actions/*` (bulk select/email/copy) | Bulk record actions | Bulk update/delete/email (M16) | ⚙️ (pluggable bulk actions = nice-to-have) |
@@ -42,6 +42,7 @@ as core) · ⬜ not ported yet · 🔒 stays closed-source (pro repo) ·
 | `workspace/models/` (template marketplace: publish/search/use app models) | App template catalog | ⬜ M21 (mechanic ready; waits on the mongodump) | ⬜ |
 | `user/` profile/preferences/security | Account | Account page (M18/M23/M31) | ⚙️ |
 | `user/billing/`, `payments/` (Stripe), `sell/` (landing, marketplace, pricing, product, prospects, stripeOAuth), `invoices` | Monetization | Excluded from this repo by decision | 🔒 |
+| _(platform marketing/landing)_ | The commercial front page | Open repo ships a generic `/welcome` (M32, #50) with a **neutral mark**; the branded Simitless landing (registered logo, pricing, marketing carousel) lives in the 🔒 commercial repo and overrides it | ✅ open / 🔒 branded |
 | `admin/` | Platform admin console | `/admin` UI + stats/activity/emails (M20) | ⚙️ |
 | `app/legal/`, `app/licence/` | Per-app T&C and content licence texts | ⬜ small backlog item | ⬜ |
 | `tools/barcode/`, `tools/maps/` (opencage), `tools/uploadZone/` (S3), `tools/tinymce/`, `colorPicker` | Utilities | `field-barcode` ✅, geo plugin + Nominatim ⚙️, local/S3 storage driver ⚙️, tiptap `field-richtext` ✅, `field-color` ✅ | mixed |
@@ -121,7 +122,7 @@ dropdowns; grouped button clusters in the same order; primary action
 Legacy already isolated these behind registries — the new SDK should
 expose each as an extension point: field editors ✅ · view renderers ✅ ·
 stats panels ✅ · app main views (`AppViewsConfig`) ✅ · chart kinds
-(`GraphConfig.graphTypes`) 🧩 · dashboard widget kinds 🧩 · exporters 🧩 ·
+(`GraphConfig.graphTypes`) 🧩 · dashboard widget kinds 🧩 · exporters ✅ ·
 document renderers (`transformmodels`) 🧩 · email transports + template
 registry 🧩 · workflow triggers (`WorkflowConfig.triggers`) 🧩 · workflow
 step/action types (`WorkflowConfig.stepTypes`, with in/out variable

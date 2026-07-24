@@ -238,9 +238,13 @@ core-hardcoded. Target extension points, phased by value:
   switch becomes a registry; built-ins (createEntry, updateEntry,
   webhook, ai) ship as plugins; each plugin brings its config editor for
   the workflow UI. Opens: email-action, Slack/Matrix, connector-sync…
-- `ExporterPlugin` — `{kind, label, contentType, exportTable/exportApp}`;
-  CSV, zip and PDF become plugins. Opens: XLSX, JSON feeds, pushes to
-  other platforms (the user's "multiple export systems").
+- ✅ **`ExporterPlugin` shipped (#49)** — server contract + registry;
+  `@simitless/exporters` ships CSV + JSON (table & app scope, platform
+  zips per-table when no `exportApp`); routes take `?format=`; the Data
+  menu lists formats from `/meta/exporters`. A new format (XLSX, a feed,
+  a push to another platform) is now a standalone package — the "multiple
+  export systems" the user asked for. (PDF stays entry-scoped via doc
+  templates; an entry-scope exporter hook is a later add.)
 
 **Phase 2:**
 - `WidgetPlugin` (dashboards) — stat/graph as built-ins; custom widget

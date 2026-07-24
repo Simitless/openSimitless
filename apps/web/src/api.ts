@@ -634,8 +634,12 @@ export const api = {
     return response.json() as Promise<{ url: string; name: string; size: number; mime: string }>;
   },
 
-  exportUrl: (workspaceId: string, appId: string, typeId: string) =>
-    `/api/workspaces/${workspaceId}/applications/${appId}/export?typeId=${typeId}`,
+  exportUrl: (workspaceId: string, appId: string, typeId: string, format = "csv") =>
+    `/api/workspaces/${workspaceId}/applications/${appId}/export?typeId=${typeId}&format=${format}`,
+  exportAppUrl: (workspaceId: string, appId: string, format = "csv") =>
+    `/api/workspaces/${workspaceId}/applications/${appId}/export-app?format=${format}`,
+  exporters: () =>
+    request<{ kind: string; label: string; app: boolean }[]>(`/api/meta/exporters`),
   importRows: (
     workspaceId: string,
     appId: string,
