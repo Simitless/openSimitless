@@ -7,6 +7,7 @@ import { currentUserId, requireUser } from "../auth/session";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { prepareEntryData } from "../modules/entries/prepare";
+import { uniqueConstraintErrors } from "../modules/entries/unique";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
 import { scrubEntryData } from "../modules/entries/acl";
 import { registry } from "../plugins";
@@ -221,6 +222,8 @@ export default async function portalRoutes(app: FastifyInstance) {
       const data = prepareEntryData(fields, body.data, registry, { isCreate: true });
       const errors = validateEntryData(fields, data, registry);
       if (errors.length > 0) return reply.code(422).send({ errors });
+      const uniqueErrors = await uniqueConstraintErrors(db, workspaceId, body.typeId, fields, data);
+      if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
       const [entry] = await db
         .insert(entries)
         .values({ workspaceId, appId, typeId: body.typeId, data, createdBy: currentUserId(request) })
@@ -258,6 +261,15 @@ export default async function portalRoutes(app: FastifyInstance) {
       );
       const errors = validateEntryData(fields, merged, registry);
       if (errors.length > 0) return reply.code(422).send({ errors });
+      const uniqueErrors = await uniqueConstraintErrors(
+        db,
+        workspaceId,
+        existing.typeId,
+        fields,
+        merged,
+        entryId,
+      );
+      if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
       const [updated] = await db
         .update(entries)
         .set({ data: merged, updatedAt: new Date() })

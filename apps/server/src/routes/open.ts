@@ -6,6 +6,7 @@ import { dataDbForWorkspace, type DataDb } from "../db/routing";
 import { scrubEntryData } from "../modules/entries/acl";
 import { collectRefIds, displayValueOf } from "../modules/entries/display";
 import { prepareEntryData } from "../modules/entries/prepare";
+import { uniqueConstraintErrors } from "../modules/entries/unique";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
 import { entryQuotaError } from "../modules/quota";
 import { registry } from "../plugins";
@@ -200,6 +201,9 @@ export default async function openRoutes(app: FastifyInstance) {
     const data = prepareEntryData(fields, body.data, registry, { isCreate: true });
     const errors = validateEntryData(fields, data, registry);
     if (errors.length > 0) return reply.code(422).send({ errors });
+    // Unique constraints apply to anonymous guest submissions too.
+    const uniqueErrors = await uniqueConstraintErrors(db, workspaceId, body.typeId, fields, data);
+    if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
 
     const [entry] = await db
       .insert(entries)

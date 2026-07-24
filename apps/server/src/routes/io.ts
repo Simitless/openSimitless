@@ -16,6 +16,7 @@ import { ownRowsOnly } from "../modules/entries/acl";
 import { entryReadAccess } from "../modules/entries/read";
 import { rowsToEntryData } from "../modules/entries/csv";
 import { prepareEntryData } from "../modules/entries/prepare";
+import { uniqueConstraintErrors } from "../modules/entries/unique";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
 import { entryQuotaError } from "../modules/quota";
 import { registry } from "../plugins";
@@ -303,18 +304,44 @@ export default async function ioRoutes(app: FastifyInstance) {
     const rowErrors: { row: number; messages: string[] }[] = [];
     const validPayloads: Record<string, unknown>[] = [];
 
+    // Unique fields must be enforced on import too (it was skipped entirely):
+    // both against existing rows (uniqueConstraintErrors) and against earlier
+    // rows in this same batch (tracked here, since they aren't in the DB yet).
+    const uniqueFields = fields.filter(
+      (field) => ((field.config ?? {}) as { unique?: boolean }).unique === true,
+    );
+    const seenInBatch = new Map<string, Set<string>>();
+
     // Bulk imports skip cross-entry compute context (a per-row resolve on up
     // to 5000 rows is prohibitive) — formulas using parent()/ref()/refs()
     // evaluate to null here and settle on the next edit or recompute pass.
-    payloads.forEach((payload, index) => {
+    for (const [index, payload] of payloads.entries()) {
       const data = prepareEntryData(fields, payload, registry, { isCreate: true });
-      const errors = validateEntryData(fields, data, registry);
-      if (errors.length > 0) {
-        rowErrors.push({ row: index + 1, messages: errors.map((error) => error.message) });
-      } else {
-        validPayloads.push(data);
+      const messages = validateEntryData(fields, data, registry).map((error) => error.message);
+
+      // Within-batch duplicate detection for unique fields.
+      for (const field of uniqueFields) {
+        const value = data[field.id];
+        if (value === undefined || value === null || value === "" || typeof value === "object")
+          continue;
+        const key = String(value);
+        let seen = seenInBatch.get(field.id);
+        if (!seen) seenInBatch.set(field.id, (seen = new Set()));
+        if (seen.has(key)) {
+          messages.push(`"${field.name}" must be unique — duplicated within the import`);
+        } else {
+          seen.add(key);
+        }
       }
-    });
+
+      if (messages.length === 0 && uniqueFields.length > 0) {
+        const clashes = await uniqueConstraintErrors(db, workspaceId, body.typeId, fields, data);
+        messages.push(...clashes.map((error) => error.message));
+      }
+
+      if (messages.length > 0) rowErrors.push({ row: index + 1, messages });
+      else validPayloads.push(data);
+    }
 
     let imported = 0;
     if (validPayloads.length > 0) {
