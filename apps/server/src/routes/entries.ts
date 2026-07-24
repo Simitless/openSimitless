@@ -24,6 +24,7 @@ import {
 import { entryQuotaError } from "../modules/quota";
 import { needsComputeContext, resolveComputeContext } from "../modules/entries/computeContext";
 import { collectRefIds, displayValueOf, RELATION_KINDS } from "../modules/entries/display";
+import { prefixTsquery } from "../modules/entries/tsquery";
 import { translateFilters, translateFilterTree } from "../modules/entries/filters";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { scheduleRecompute } from "../modules/entries/recompute";
@@ -298,7 +299,8 @@ export default async function entryRoutes(app: FastifyInstance) {
     ];
     if (ownRowsOnly(lookupConfig, currentRole(request), "read"))
       conditions.push(eq(entries.createdBy, currentUserId(request)));
-    if (query.q) conditions.push(sql`search @@ websearch_to_tsquery('simple', ${query.q + ":*"})`);
+    const lookupQuery = query.q ? prefixTsquery(query.q) : null;
+    if (lookupQuery) conditions.push(sql`search @@ to_tsquery('simple', ${lookupQuery})`);
     const rows = await db
       .select()
       .from(entries)

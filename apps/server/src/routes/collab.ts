@@ -148,7 +148,7 @@ export default async function collabRoutes(app: FastifyInstance) {
       };
       if (!(await entryInApp(workspaceId, appId, entryId)))
         return reply.code(404).send({ error: "entry not found" });
-      return { locks: fieldLocksForEntry(entryId) };
+      return { locks: await fieldLocksForEntry(entryId) };
     },
   );
   app.post(
@@ -166,7 +166,7 @@ export default async function collabRoutes(app: FastifyInstance) {
         return reply.code(403).send({ error: "viewers cannot lock fields" });
       if (!(await entryInApp(workspaceId, appId, entryId)))
         return reply.code(404).send({ error: "entry not found" });
-      const result = acquireFieldLock(entryId, fieldId, currentUserId(request));
+      const result = await acquireFieldLock(entryId, fieldId, currentUserId(request));
       if (result.acquired) {
         bus.publish({
           scope: "locks",
@@ -192,7 +192,7 @@ export default async function collabRoutes(app: FastifyInstance) {
       };
       if (!(await entryInApp(workspaceId, appId, entryId)))
         return reply.code(404).send({ error: "entry not found" });
-      releaseFieldLock(entryId, fieldId, currentUserId(request));
+      await releaseFieldLock(entryId, fieldId, currentUserId(request));
       bus.publish({ scope: "locks", action: "deleted", workspaceId, appId, entryId, fieldId });
       return reply.code(204).send();
     },

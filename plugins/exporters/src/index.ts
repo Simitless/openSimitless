@@ -32,11 +32,22 @@ function tableToCsv(input: ExportTableInput): string {
 
 /** Rows as objects keyed by field NAME, values as plain text. */
 function tableToJsonRows(input: ExportTableInput): Record<string, string>[] {
+  // Two fields can share a name; disambiguate so a JSON key isn't silently
+  // overwritten (which would drop a whole column of data). The first keeps the
+  // bare name; later collisions get a " (2)", " (3)"… suffix.
+  const keyByFieldId = new Map<string, string>();
+  const used = new Map<string, number>();
+  for (const field of input.fields) {
+    const count = (used.get(field.name) ?? 0) + 1;
+    used.set(field.name, count);
+    keyByFieldId.set(field.id, count === 1 ? field.name : `${field.name} (${count})`);
+  }
   return input.rows.map((row) => {
     const record: Record<string, string> = {};
     for (const field of input.fields) {
       const value = row.data[field.id];
-      record[field.name] = value === undefined || value === null ? "" : input.toText(field, value);
+      record[keyByFieldId.get(field.id) as string] =
+        value === undefined || value === null ? "" : input.toText(field, value);
     }
     return record;
   });

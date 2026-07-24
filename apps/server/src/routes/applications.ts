@@ -2,7 +2,8 @@ import { createHmac } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { and, desc, eq, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { controlSchema, createApplicationSchema, dataSchema } from "@simitless/core";
+import { controlSchema, createApplicationSchema, dataSchema, OBJECT_KIND } from "@simitless/core";
+import { registry } from "../plugins";
 import { invalidateAppAccessCache, requireAppAccess } from "../auth/appAccess";
 import { roleAtLeast } from "../auth/roles";
 import {
@@ -208,16 +209,15 @@ export default async function applicationRoutes(app: FastifyInstance) {
       if (lockBlocks(await appLockOf(db, workspaceId, appId), "config"))
         return reply.code(423).send({ error: "this app is locked — unlock it first" });
       // `config` is an options bag: merge the patch into the stored value so a
-      // partial update never clears the other keys.
+      // partial update never clears the other keys. Done atomically in the DB
+      // (jsonb `||`) so two concurrent PATCHes can't lose each other's update
+      // (the UI fires one PATCH per toggle).
       const { config: configPatch, ...columns } = body;
       let configSet: Record<string, unknown> = {};
       if (configPatch) {
-        const [current] = await db
-          .select({ config: applications.config })
-          .from(applications)
-          .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
-          .limit(1);
-        configSet = { config: { ...((current?.config ?? {}) as Record<string, unknown>), ...configPatch } };
+        configSet = {
+          config: sql`coalesce(${applications.config}, '{}'::jsonb) || ${JSON.stringify(configPatch)}::jsonb`,
+        };
       }
       // Slug change (legacy re-urlid): unique within the workspace against other
       // apps' current AND past slugs; retain the old slug for redirects.
@@ -483,6 +483,29 @@ export default async function applicationRoutes(app: FastifyInstance) {
   app.post("/workspaces/:workspaceId/applications/import", async (request, reply) => {
     const { workspaceId } = request.params as { workspaceId: string };
     const definition = definitionSchema.parse(request.body);
+
+    // Validate the type graph before doing anything: a hand-crafted (non-export)
+    // definition could carry unknown field kinds or a cyclic/self parent chain
+    // that the schema designer/renderer then chokes on.
+    const nodeById = new Map(definition.types.map((node) => [node.id, node]));
+    for (const node of definition.types) {
+      if (node.kind !== OBJECT_KIND && !registry.getFieldType(node.kind))
+        return reply.code(400).send({ error: `unknown field kind "${node.kind}"` });
+      if (node.parentId !== null && !nodeById.has(node.parentId))
+        return reply.code(400).send({ error: `type "${node.name}" references a missing parent` });
+    }
+    // Walk each node's parent chain; a cycle (or self-parent) is rejected.
+    for (const start of definition.types) {
+      const seen = new Set<string>();
+      let cursor: string | null = start.id;
+      while (cursor !== null) {
+        if (seen.has(cursor))
+          return reply.code(400).send({ error: "the type hierarchy contains a cycle" });
+        seen.add(cursor);
+        cursor = nodeById.get(cursor)?.parentId ?? null;
+      }
+    }
+
     const { db } = await dataDbForWorkspace(workspaceId);
 
     // One string-level pass remaps every occurrence of the old ids, covering

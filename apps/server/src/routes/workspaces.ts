@@ -141,18 +141,12 @@ export default async function workspaceRoutes(app: FastifyInstance) {
           columns.pastSlugs = nextPastSlugs(current.slug, current.pastSlugs, body.slug);
         }
       }
-      let settingsPatch = {};
+      // Merge into the settings JSONB atomically (jsonb `||`) so concurrent
+      // profile/icon PATCHes can't drop one another's update.
+      let settingsPatch: Record<string, unknown> = {};
       if (Object.keys(settingsUpdates).length > 0) {
-        const [current] = await controlDb
-          .select({ settings: workspaces.settings })
-          .from(workspaces)
-          .where(eq(workspaces.id, workspaceId))
-          .limit(1);
         settingsPatch = {
-          settings: {
-            ...((current?.settings ?? {}) as Record<string, unknown>),
-            ...settingsUpdates,
-          },
+          settings: sql`coalesce(${workspaces.settings}, '{}'::jsonb) || ${JSON.stringify(settingsUpdates)}::jsonb`,
         };
       }
       const [updated] = await controlDb

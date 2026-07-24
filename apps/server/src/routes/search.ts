@@ -7,6 +7,7 @@ import { currentUserId, requireUser } from "../auth/session";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { ownRowsOnly, scrubEntryData, typeAccessDenied } from "../modules/entries/acl";
+import { prefixTsquery } from "../modules/entries/tsquery";
 import { displayValueOf } from "../modules/entries/display";
 import type { FieldRow } from "../modules/entries/validate";
 import { registry } from "../plugins";
@@ -42,6 +43,8 @@ export default async function searchRoutes(app: FastifyInstance) {
   app.get("/search", async (request) => {
     const { q, limit } = querySchema.parse(request.query);
     const userId = currentUserId(request);
+    // Real prefix matching (websearch_to_tsquery drops the trailing :*).
+    const entryTsq = prefixTsquery(q);
 
     let memberships = await controlDb
       .select({ workspaceId: workspaces.id, name: workspaces.name, role: workspaceMembers.role })
@@ -116,7 +119,7 @@ export default async function searchRoutes(app: FastifyInstance) {
           and(
             eq(entries.workspaceId, membership.workspaceId),
             inArray(entries.appId, visibleIds),
-            sql`search @@ websearch_to_tsquery('simple', ${q + ":*"})`,
+            entryTsq ? sql`search @@ to_tsquery('simple', ${entryTsq})` : sql`false`,
           ),
         )
         .limit(Math.min(10, limit - hits.length > 0 ? limit - hits.length : 0) || 0);
@@ -124,7 +127,7 @@ export default async function searchRoutes(app: FastifyInstance) {
       // Labels: field lists fetched once per table, data ACL-scrubbed.
       const fieldsByType = new Map<string, FieldRow[]>();
       const configByType = new Map<string, unknown>();
-      const qLower = q.toLowerCase();
+      const qTokens = q.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
       for (const row of entryRows) {
         let fields = fieldsByType.get(row.typeId);
         if (!fields) {
@@ -155,7 +158,9 @@ export default async function searchRoutes(app: FastifyInstance) {
           .map((v) => (typeof v === "object" ? JSON.stringify(v) : String(v ?? "")))
           .join(" ")
           .toLowerCase();
-        if (!readableText.includes(qLower)) continue;
+        // Every query token must appear in the readable text (prefix-friendly
+        // substring match); otherwise the tsvector hit was on a hidden field.
+        if (!qTokens.every((token) => readableText.includes(token))) continue;
         const [table] = await db
           .select({ name: types.name })
           .from(types)
