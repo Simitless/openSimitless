@@ -9,7 +9,12 @@ import { unsubscribeSignature } from "../modules/emailTemplates";
 
 const { apiTokens, users } = controlSchema;
 
-const createTokenSchema = z.object({ name: z.string().min(1).max(100) });
+const createTokenSchema = z.object({
+  name: z.string().min(1).max(100),
+  /** M38 scopes: omit workspaceId for all-workspace access. */
+  workspaceId: z.uuid().nullable().optional(),
+  readOnly: z.boolean().default(false),
+});
 
 const prefsSchema = z.object({
   locale: z
@@ -66,6 +71,8 @@ export default async function meRoutes(app: FastifyInstance) {
         .select({
           id: apiTokens.id,
           name: apiTokens.name,
+          workspaceId: apiTokens.workspaceId,
+          readOnly: apiTokens.readOnly,
           createdAt: apiTokens.createdAt,
           lastUsedAt: apiTokens.lastUsedAt,
         })
@@ -76,15 +83,41 @@ export default async function meRoutes(app: FastifyInstance) {
 
     /** The clear-text token appears exactly once, in this response. */
     scoped.post("/me/tokens", async (request, reply) => {
-      const { name } = createTokenSchema.parse(request.body);
+      const { name, workspaceId, readOnly } = createTokenSchema.parse(request.body);
       // Sessions only: a token must not be able to mint more tokens.
       if (request.viaApiToken)
         return reply.code(403).send({ error: "tokens cannot create tokens — use the web app" });
+      if (workspaceId) {
+        const member = await controlDb
+          .select({ userId: controlSchema.workspaceMembers.userId })
+          .from(controlSchema.workspaceMembers)
+          .where(
+            and(
+              eq(controlSchema.workspaceMembers.workspaceId, workspaceId),
+              eq(controlSchema.workspaceMembers.userId, currentUserId(request)),
+            ),
+          )
+          .limit(1);
+        if (member.length === 0)
+          return reply.code(403).send({ error: "not a member of that workspace" });
+      }
       const token = `sim_${randomBytes(24).toString("hex")}`;
       const [created] = await controlDb
         .insert(apiTokens)
-        .values({ userId: currentUserId(request), name, tokenHash: hashApiToken(token) })
-        .returning({ id: apiTokens.id, name: apiTokens.name, createdAt: apiTokens.createdAt });
+        .values({
+          userId: currentUserId(request),
+          name,
+          tokenHash: hashApiToken(token),
+          workspaceId: workspaceId ?? null,
+          readOnly,
+        })
+        .returning({
+          id: apiTokens.id,
+          name: apiTokens.name,
+          workspaceId: apiTokens.workspaceId,
+          readOnly: apiTokens.readOnly,
+          createdAt: apiTokens.createdAt,
+        });
       return reply.code(201).send({ ...created, token });
     });
 

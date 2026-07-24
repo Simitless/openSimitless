@@ -120,11 +120,13 @@ Concrete, buildable models — all cheap, offline, self-host friendly:
   student absorbs more of the traffic; cost per generated app trends
   towards zero.
 
-### Phase 4 — agents as users (M38)
-Workflows gain an "AI step" (classify/extract/summarize a record through
-the configured provider); agent service-accounts with scoped tokens
-(read-only, per-workspace) once scoping lands; webhooks already let external
-agents react to data changes.
+### Phase 4 — agents as users (✅ M38)
+Shipped: workflows gained an **AI action** (prompt template over the
+triggering record → the answer lands in a chosen field, via the workspace
+provider, injection-framed); **scoped tokens** (per-workspace and/or
+read-only) enforced across the entire surface — the R1 risk below is
+addressed. Webhooks already let external agents react to data changes;
+dedicated service-account *users* remain a possible refinement.
 
 > Roadmap phases below are tracked as milestones in
 > [ROADMAP.md](ROADMAP.md) (the living future-features document); the risks
@@ -132,9 +134,10 @@ agents react to data changes.
 > items ship or risks are addressed.
 
 ## 4. Honest risks
-- **Token scoping**: v1 tokens carry the user's full access. Fine for a
-  personal instance; scoped tokens (workspace/read-only) should precede any
-  hosted "connect your agent" marketing (small M35 sub-task).
+- **Token scoping** — ✅ addressed in M38: tokens can be scoped to one
+  workspace and/or read-only, enforced across the whole surface (including
+  workspace listing/creation). Unscoped tokens still carry full access —
+  the account page makes the scope choice explicit at creation.
 - **Prompt-injection via data**: an assistant that reads records must treat
   record content as data, never instructions; the tool surface (no raw SQL,
   no arbitrary HTTP) keeps the blast radius bounded.

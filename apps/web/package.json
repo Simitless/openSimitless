@@ -56,7 +56,7 @@
     "better-auth": "^1.2.0",
     "react": "^19.1.0",
     "papaparse": "^5.5.0",
-    "recharts": "^2.15.0",
+    "echarts": "^5.6.0",
     "react-dom": "^19.1.0"
   },
   "devDependencies": {

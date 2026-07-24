@@ -75,11 +75,14 @@ const TRIGGER_LABELS: Record<string, string> = {
 function ActionEditor({
   action,
   tables,
+  fields,
   onChange,
   onRemove,
 }: {
   action: Workflow["actions"][number];
   tables: { id: string; name: string }[];
+  /** Every field of the app, labelled with its table (AI-step target). */
+  fields: { id: string; name: string; tableName: string }[];
   onChange: (action: Workflow["actions"][number]) => void;
   onRemove: () => void;
 }) {
@@ -101,6 +104,7 @@ function ActionEditor({
         <option value="createEntry">Create entry</option>
         <option value="updateEntry">Update triggering entry</option>
         <option value="webhook">Webhook</option>
+        <option value="ai">AI (workspace provider)</option>
       </select>
 
       {action.kind === "createEntry" && (
@@ -143,6 +147,29 @@ function ActionEditor({
           value={typeof action.config.url === "string" ? action.config.url : ""}
           onChange={(event) => setConfig({ url: event.target.value })}
         />
+      )}
+
+      {action.kind === "ai" && (
+        <>
+          <input
+            className="w-80 rounded border px-2 py-1"
+            placeholder='prompt, e.g. Classify the mood of: {{fieldId}}'
+            value={typeof action.config.prompt === "string" ? action.config.prompt : ""}
+            onChange={(event) => setConfig({ prompt: event.target.value })}
+          />
+          <select
+            className="rounded border px-2 py-1"
+            value={typeof action.config.targetFieldId === "string" ? action.config.targetFieldId : ""}
+            onChange={(event) => setConfig({ targetFieldId: event.target.value || undefined })}
+          >
+            <option value="">answer field…</option>
+            {fields.map((field) => (
+              <option key={field.id} value={field.id}>
+                {field.tableName} · {field.name}
+              </option>
+            ))}
+          </select>
+        </>
       )}
 
       <button className="text-gray-400 hover:text-red-500" type="button" onClick={onRemove}>
@@ -322,6 +349,14 @@ export default function WorkflowsPage() {
               key={index}
               action={action}
               tables={tables}
+              fields={(types.data ?? [])
+                .filter((node) => node.kind !== OBJECT_KIND)
+                .map((node) => ({
+                  id: node.id,
+                  name: node.name,
+                  tableName:
+                    (types.data ?? []).find((table) => table.id === node.parentId)?.name ?? "",
+                }))}
               onChange={(updated) =>
                 setActions((previous) => previous.map((a, i) => (i === index ? updated : a)))
               }
