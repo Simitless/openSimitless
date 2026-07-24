@@ -61,6 +61,12 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "wsSettings.general": "Allmänt",
   "wsSettings.rename": "Byt namn",
   "wsSettings.saved": "Sparat.",
+  "wsSettings.profile": "Profil",
+  "wsSettings.postalAddress": "Huvudsaklig postadress",
+  "wsSettings.website": "Webbplatsadress",
+  "wsSettings.supportContact": "Supportkontakt",
+  "wsSettings.defaultLanguage": "Standardspråk",
+  "wsSettings.saveProfile": "Spara profil",
   "wsSettings.yourRole": "Din roll:",
   "wsSettings.danger": "Farozon",
   "wsSettings.dangerBody":

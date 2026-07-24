@@ -320,6 +320,10 @@ export class ClientPluginRegistry {
     return this.fieldTypes.get(kind);
   }
 
+  listFieldTypes(): FieldTypeClientPlugin[] {
+    return [...this.fieldTypes.values()];
+  }
+
   getView(kind: string): ViewPlugin | undefined {
     return this.views.get(kind);
   }

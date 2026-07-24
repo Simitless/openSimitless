@@ -2,7 +2,13 @@ export interface Workspace {
   id: string;
   slug: string;
   name: string;
-  settings?: { icon?: string };
+  settings?: {
+    icon?: string;
+    postalAddress?: string;
+    website?: string;
+    supportContact?: string;
+    defaultLanguage?: string;
+  };
   createdAt: string;
   role?: string;
 }
@@ -246,7 +252,18 @@ export const api = {
     request<Workspace>("/api/workspaces", json(input)),
   clearWebhookLogs: () =>
     request<{ deleted: number }>("/api/admin/webhook-logs", { method: "DELETE" }),
-  updateWorkspace: (workspaceId: string, input: { name?: string; slug?: string; icon?: string | null }) =>
+  updateWorkspace: (
+    workspaceId: string,
+    input: {
+      name?: string;
+      slug?: string;
+      icon?: string | null;
+      postalAddress?: string | null;
+      website?: string | null;
+      supportContact?: string | null;
+      defaultLanguage?: string | null;
+    },
+  ) =>
     request<Workspace>(`/api/workspaces/${workspaceId}`, {
       method: "PATCH",
       body: JSON.stringify(input),

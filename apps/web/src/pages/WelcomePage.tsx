@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { authClient, useSession } from "../auth-client";
 import Wordmark from "../components/Wordmark";
+import { clientRegistry } from "../plugins";
 
 /**
  * Open-source platform welcome page (M32). A generic, self-host-friendly
@@ -60,10 +61,15 @@ const DEMO_MODELS: DemoModel[] = [
   },
 ];
 
+// Counts derived from the live plugin registry so the copy never drifts from
+// what the build actually ships (+1 view for the built-in table).
+const FIELD_TYPE_COUNT = clientRegistry.listFieldTypes().length;
+const VIEW_COUNT = clientRegistry.listViews().length + 1;
+
 const CONCEPTS: { icon: string; title: string; text: string }[] = [
   { icon: "🗂", title: "Tables", text: "Model anything as tables — nest sub-tables, link records across them." },
-  { icon: "🔤", title: "52 field types", text: "Text, money, dates, ratings, files, maps, barcodes, formulas and more." },
-  { icon: "👁", title: "21 views", text: "See the same data as a table, cards, kanban, calendar, map, gallery…" },
+  { icon: "🔤", title: `${FIELD_TYPE_COUNT} field types`, text: "Text, money, dates, ratings, files, maps, barcodes, formulas and more." },
+  { icon: "👁", title: `${VIEW_COUNT} views`, text: "See the same data as a table, cards, kanban, calendar, map, gallery…" },
   { icon: "📊", title: "Dashboards", text: "Charts and stats over your data, built from the same fields." },
   { icon: "⚡", title: "Automations", text: "Workflows that create, update, call webhooks — or run an AI step." },
   { icon: "✨", title: "AI", text: "Describe an app and generate it, or ask questions about your data." },

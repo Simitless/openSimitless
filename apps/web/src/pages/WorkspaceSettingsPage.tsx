@@ -5,7 +5,7 @@ import { api } from "../api";
 import { useSession } from "../auth-client";
 import AiProviderSection from "../components/AiProviderSection";
 import MembersPanel from "../components/MembersPanel";
-import { useT } from "../i18n";
+import { LOCALES, useT } from "../i18n";
 
 /** Pending join requests with approve/reject (M26, legacy requestJoinWorkspace). */
 function JoinRequestsPanel({ workspaceId }: { workspaceId: string }) {
@@ -90,6 +90,27 @@ export default function WorkspaceSettingsPage() {
     },
   });
 
+  // Workspace profile (legacy: address, website, support contact, default language).
+  const [profile, setProfile] = useState<{
+    postalAddress?: string;
+    website?: string;
+    supportContact?: string;
+    defaultLanguage?: string;
+  } | null>(null);
+  const settings = workspace?.settings ?? {};
+  const profileValue = <K extends keyof NonNullable<typeof profile>>(key: K): string =>
+    profile?.[key] ?? (settings as Record<string, string | undefined>)[key] ?? "";
+  const saveProfile = useMutation({
+    mutationFn: () =>
+      api.updateWorkspace(workspaceId, {
+        postalAddress: profileValue("postalAddress").trim() || null,
+        website: profileValue("website").trim() || null,
+        supportContact: profileValue("supportContact").trim() || null,
+        defaultLanguage: profileValue("defaultLanguage").trim() || null,
+      }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["workspaces"] }),
+  });
+
   if (workspaces.isLoading) return <p className="text-gray-400">{t("shell.loading")}</p>;
   if (!workspace) return <p className="text-red-600">{t("wsSettings.notFound")}</p>;
 
@@ -142,6 +163,90 @@ export default function WorkspaceSettingsPage() {
         <p className="mt-2 text-xs text-gray-400">
           {t("wsSettings.yourRole")} <span className="font-medium">{myRole}</span>
         </p>
+      </section>
+
+      <section className="mb-6 rounded-lg border p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+          {t("wsSettings.profile")}
+        </h3>
+        <form
+          className="grid gap-3 sm:grid-cols-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            saveProfile.mutate();
+          }}
+        >
+          <label className="flex flex-col gap-1 text-sm sm:col-span-2">
+            <span className="text-gray-500">{t("wsSettings.postalAddress")}</span>
+            <textarea
+              className="rounded-lg border px-3 py-1.5 text-sm disabled:bg-gray-50"
+              rows={2}
+              disabled={!isAdmin}
+              value={profileValue("postalAddress")}
+              onChange={(event) =>
+                setProfile((prev) => ({ ...prev, postalAddress: event.target.value }))
+              }
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="text-gray-500">{t("wsSettings.website")}</span>
+            <input
+              className="rounded-lg border px-3 py-1.5 text-sm disabled:bg-gray-50"
+              type="url"
+              placeholder="https://…"
+              disabled={!isAdmin}
+              value={profileValue("website")}
+              onChange={(event) =>
+                setProfile((prev) => ({ ...prev, website: event.target.value }))
+              }
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="text-gray-500">{t("wsSettings.supportContact")}</span>
+            <input
+              className="rounded-lg border px-3 py-1.5 text-sm disabled:bg-gray-50"
+              placeholder="support@…"
+              disabled={!isAdmin}
+              value={profileValue("supportContact")}
+              onChange={(event) =>
+                setProfile((prev) => ({ ...prev, supportContact: event.target.value }))
+              }
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="text-gray-500">{t("wsSettings.defaultLanguage")}</span>
+            <select
+              className="rounded-lg border px-3 py-1.5 text-sm disabled:bg-gray-50"
+              disabled={!isAdmin}
+              value={profileValue("defaultLanguage")}
+              onChange={(event) =>
+                setProfile((prev) => ({ ...prev, defaultLanguage: event.target.value }))
+              }
+            >
+              <option value="">—</option>
+              {Object.entries(LOCALES).map(([code, label]) => (
+                <option key={code} value={code}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="flex items-center gap-2 sm:col-span-2">
+            <button
+              className="rounded-lg bg-gray-800 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+              disabled={!isAdmin || saveProfile.isPending}
+              type="submit"
+            >
+              {t("wsSettings.saveProfile")}
+            </button>
+            {saveProfile.isSuccess && (
+              <span className="text-sm text-gray-500">{t("wsSettings.saved")}</span>
+            )}
+            {saveProfile.isError && (
+              <span className="text-sm text-red-600">{saveProfile.error.message}</span>
+            )}
+          </div>
+        </form>
       </section>
 
       {isAdmin && <AiProviderSection workspaceId={workspaceId} />}

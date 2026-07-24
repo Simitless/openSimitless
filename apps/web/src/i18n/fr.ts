@@ -67,6 +67,12 @@ export const fr: Record<TranslationKey, string> = {
   "wsSettings.general": "Général",
   "wsSettings.rename": "Renommer",
   "wsSettings.saved": "Enregistré.",
+  "wsSettings.profile": "Profil",
+  "wsSettings.postalAddress": "Adresse postale principale",
+  "wsSettings.website": "Adresse du site web",
+  "wsSettings.supportContact": "Contact support",
+  "wsSettings.defaultLanguage": "Langue par défaut",
+  "wsSettings.saveProfile": "Enregistrer le profil",
   "wsSettings.yourRole": "Votre rôle :",
   "wsSettings.danger": "Zone de danger",
   "wsSettings.dangerBody":

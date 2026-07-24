@@ -25,7 +25,21 @@ const updateWorkspaceSchema = z.object({
     .optional(),
   /** Emoji shown next to the workspace name (stored in settings). */
   icon: z.string().max(16).nullable().optional(),
+  /** Legacy workspace profile fields (all stored in `settings`). */
+  postalAddress: z.string().max(500).nullable().optional(),
+  website: z.string().max(300).nullable().optional(),
+  supportContact: z.string().max(300).nullable().optional(),
+  defaultLanguage: z.string().max(16).nullable().optional(),
 });
+
+/** Keys merged into the workspace `settings` JSONB rather than table columns. */
+const SETTINGS_KEYS = [
+  "icon",
+  "postalAddress",
+  "website",
+  "supportContact",
+  "defaultLanguage",
+] as const;
 
 export default async function workspaceRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
@@ -88,16 +102,24 @@ export default async function workspaceRoutes(app: FastifyInstance) {
       const body = updateWorkspaceSchema.parse(request.body);
       if (Object.keys(body).length === 0)
         return reply.code(400).send({ error: "nothing to update" });
-      const { icon, ...columns } = body;
+      const columns: Record<string, unknown> = {};
+      const settingsUpdates: Record<string, unknown> = {};
+      for (const [key, value] of Object.entries(body)) {
+        if ((SETTINGS_KEYS as readonly string[]).includes(key)) settingsUpdates[key] = value;
+        else columns[key] = value;
+      }
       let settingsPatch = {};
-      if (icon !== undefined) {
+      if (Object.keys(settingsUpdates).length > 0) {
         const [current] = await controlDb
           .select({ settings: workspaces.settings })
           .from(workspaces)
           .where(eq(workspaces.id, workspaceId))
           .limit(1);
         settingsPatch = {
-          settings: { ...((current?.settings ?? {}) as Record<string, unknown>), icon },
+          settings: {
+            ...((current?.settings ?? {}) as Record<string, unknown>),
+            ...settingsUpdates,
+          },
         };
       }
       const [updated] = await controlDb
