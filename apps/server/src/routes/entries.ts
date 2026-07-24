@@ -29,7 +29,7 @@ import { prepareEntryData } from "../modules/entries/prepare";
 import { scheduleRecompute } from "../modules/entries/recompute";
 import { triggerWorkflows } from "../modules/workflows/engine";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
-import { enforceUniqueInTx } from "../modules/entries/unique";
+import { enforceUniqueInTx, uniqueConstraintErrors } from "../modules/entries/unique";
 import { controlDb } from "../db/control";
 import { controlSchema } from "@simitless/core";
 import { inArray } from "drizzle-orm";
@@ -224,7 +224,9 @@ export default async function entryRoutes(app: FastifyInstance) {
     if (query.sort) {
       let sortKeys: { fieldId: string; dir: number }[] = [];
       try {
-        sortKeys = JSON.parse(query.sort);
+        const parsed = JSON.parse(query.sort);
+        if (!Array.isArray(parsed)) throw new Error("not an array");
+        sortKeys = parsed;
       } catch {
         return reply.code(400).send({ error: "sort must be a JSON array of {fieldId, dir}" });
       }
@@ -424,6 +426,19 @@ export default async function entryRoutes(app: FastifyInstance) {
       const restored = prepareEntryData(fields, snapshot.data as Record<string, unknown>, registry, {
         isCreate: false,
       });
+      // Re-validate: constraints (required/pattern/unique) may have been added
+      // since the snapshot, so a historic value could now be invalid.
+      const restoreErrors = validateEntryData(fields, restored, registry);
+      if (restoreErrors.length > 0) return reply.code(422).send({ errors: restoreErrors });
+      const restoreUnique = await uniqueConstraintErrors(
+        db,
+        workspaceId,
+        existing.typeId,
+        fields,
+        restored,
+        entryId,
+      );
+      if (restoreUnique.length > 0) return reply.code(422).send({ errors: restoreUnique });
       recordEntryHistory(db, {
         workspaceId,
         entryId,

@@ -35,7 +35,12 @@ export default async function connectorRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAppAccess);
 
   /** List the connectors configured on a type. */
-  app.get("/workspaces/:workspaceId/applications/:appId/connectors", async (request, reply) => {
+  // Admin-only: connector config holds source URLs that may embed API
+  // keys/credentials — not for every member with app access to read.
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/connectors",
+    { preHandler: requireRole("admin") },
+    async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
     const { typeId } = request.query as { typeId?: string };
     if (!typeId) return reply.code(400).send({ error: "typeId is required" });

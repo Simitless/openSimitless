@@ -75,7 +75,9 @@ const appConfigPatchSchema = z
     portalSignup: z.boolean(),
   })
   .partial()
-  .strict();
+  // strip (not strict): an app exported by a NEWER build carrying an extra
+  // config key must import/clone by dropping the unknown key, not failing whole.
+  .strip();
 
 const updateApplicationSchema = z.object({
   name: z.string().min(1).max(200).optional(),
