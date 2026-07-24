@@ -18,6 +18,24 @@ const { types, entries } = dataSchema;
 /** Schema mutation (create/edit/remove tables & fields) is an admin capability. */
 const requireSchemaEdit = { preHandler: requireCapability("schema.edit") };
 
+/**
+ * Validate a field's configured `defaultValue` against its own kind at
+ * save time. Otherwise a wrong-typed default (e.g. "Unknown" on a number
+ * field) is stored happily and then makes EVERY create that omits the field
+ * fail validation. Returns an error message when the default is invalid, or
+ * null when it's absent/valid.
+ */
+function invalidDefaultValue(kind: string, config: unknown): string | null {
+  const cfg = (config ?? {}) as { defaultValue?: unknown };
+  if (cfg.defaultValue === undefined || cfg.defaultValue === null) return null;
+  const plugin = registry.getFieldType(kind);
+  if (!plugin) return null; // object/container nodes have no default semantics
+  const raw: unknown = cfg.defaultValue;
+  const normalized: unknown = plugin.normalize ? plugin.normalize(raw as never, cfg as never) : raw;
+  const result = plugin.validate(normalized as never, cfg as never);
+  return result.ok ? null : (result.message ?? "invalid default value");
+}
+
 export default async function typeRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
@@ -44,6 +62,8 @@ export default async function typeRoutes(app: FastifyInstance) {
         knownKinds: [OBJECT_KIND, ...registry.listFieldTypes().map((f) => f.kind)],
       });
     }
+    const badDefault = invalidDefaultValue(body.kind, body.config);
+    if (badDefault) return reply.code(400).send({ error: `default value: ${badDefault}` });
 
     const { db } = await dataDbForWorkspace(workspaceId);
     const [type] = await db
@@ -75,6 +95,18 @@ export default async function typeRoutes(app: FastifyInstance) {
       };
       const body = updateTypeSchema.parse(request.body);
       const { db } = await dataDbForWorkspace(workspaceId);
+      // Validate a changed default value against the field's kind.
+      if (body.config !== undefined) {
+        const [node] = await db
+          .select({ kind: types.kind })
+          .from(types)
+          .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
+          .limit(1);
+        if (node) {
+          const badDefault = invalidDefaultValue(node.kind, body.config);
+          if (badDefault) return reply.code(400).send({ error: `default value: ${badDefault}` });
+        }
+      }
       const [updated] = await db
         .update(types)
         .set({ ...body, updatedBy: currentUserId(request), updatedAt: new Date() })
