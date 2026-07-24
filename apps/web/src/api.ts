@@ -783,6 +783,21 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/lock`,
       { method: "DELETE" },
     ),
+  // Field-level edit locks (legacy fieldLocker).
+  entryFieldLocks: (workspaceId: string, appId: string, entryId: string) =>
+    request<{ locks: Record<string, string> }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/field-locks`,
+    ),
+  acquireFieldLock: (workspaceId: string, appId: string, entryId: string, fieldId: string) =>
+    request<{ holderId: string; acquired: boolean }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/fields/${fieldId}/lock`,
+      json({}),
+    ),
+  releaseFieldLock: (workspaceId: string, appId: string, entryId: string, fieldId: string) =>
+    request<void>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/fields/${fieldId}/lock`,
+      { method: "DELETE" },
+    ),
   castVote: (workspaceId: string, appId: string, entryId: string, fieldId: string, value: number) =>
     request<{ total: number; myVote: number }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/votes/${fieldId}`,

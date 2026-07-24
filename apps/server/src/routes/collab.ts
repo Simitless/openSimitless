@@ -14,6 +14,12 @@ import { recordEntryHistory } from "../modules/audit";
 import { sendMail } from "../modules/email";
 import { controlSchema } from "@simitless/core";
 import { acquireLock, lockHolder, releaseLock } from "../modules/entries/locks";
+import {
+  acquireFieldLock,
+  fieldLocksForEntry,
+  releaseFieldLock,
+} from "../modules/entries/fieldLocks";
+import { roleAtLeast } from "../auth/roles";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
 import { registry } from "../plugins";
@@ -85,6 +91,59 @@ export default async function collabRoutes(app: FastifyInstance) {
     async (request) => {
       const { entryId } = request.params as { entryId: string };
       return { holderId: await lockHolder(entryId) };
+    },
+  );
+
+  // ---- field-level edit locks (legacy fieldLocker) -------------------------
+  // Ephemeral per (entry × field) presence. Broadcast over the realtime bus so
+  // peers see holders live; the actual write stays ACL/validation-enforced.
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/entries/:entryId/field-locks",
+    async (request) => {
+      const { entryId } = request.params as { entryId: string };
+      return { locks: fieldLocksForEntry(entryId) };
+    },
+  );
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/entries/:entryId/fields/:fieldId/lock",
+    async (request, reply) => {
+      const { workspaceId, appId, entryId, fieldId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        entryId: string;
+        fieldId: string;
+      };
+      // Viewers never hold edit locks (they can't write anyway); this also stops
+      // a read-only visitor from blocking editors.
+      if (!roleAtLeast(currentRole(request), "member"))
+        return reply.code(403).send({ error: "viewers cannot lock fields" });
+      const result = acquireFieldLock(entryId, fieldId, currentUserId(request));
+      if (result.acquired) {
+        bus.publish({
+          scope: "locks",
+          action: "updated",
+          workspaceId,
+          appId,
+          entryId,
+          fieldId,
+          holderId: result.holderId,
+        });
+      }
+      return result;
+    },
+  );
+  app.delete(
+    "/workspaces/:workspaceId/applications/:appId/entries/:entryId/fields/:fieldId/lock",
+    async (request, reply) => {
+      const { workspaceId, appId, entryId, fieldId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        entryId: string;
+        fieldId: string;
+      };
+      releaseFieldLock(entryId, fieldId, currentUserId(request));
+      bus.publish({ scope: "locks", action: "deleted", workspaceId, appId, entryId, fieldId });
+      return reply.code(204).send();
     },
   );
 
