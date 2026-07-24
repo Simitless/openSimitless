@@ -175,4 +175,10 @@ export const fr: Record<TranslationKey, string> = {
   "ai.draftPlaceholder": "p. ex. quand une fiche est créée, l'envoyer à mon webhook",
   "ai.draftButton": "Rédiger",
   "ai.draftCreated": "Brouillon créé désactivé — relisez-le, puis activez-le.",
+
+  // Global search (M42)
+  "search.title": "Rechercher",
+  "search.placeholder": "Rechercher applications, tables et fiches…",
+  "search.noResults": "Aucun résultat.",
+  "search.hint": "Saisissez au moins 2 caractères.",
 };

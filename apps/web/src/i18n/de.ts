@@ -162,4 +162,10 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "ai.draftPlaceholder": "z. B. wenn ein Eintrag erstellt wird, an meinen Webhook senden",
   "ai.draftButton": "Entwerfen",
   "ai.draftCreated": "Entwurf deaktiviert angelegt — prüfen, dann aktivieren.",
+
+  // Global search (M42)
+  "search.title": "Suchen",
+  "search.placeholder": "Apps, Tabellen und Einträge durchsuchen…",
+  "search.noResults": "Keine Treffer.",
+  "search.hint": "Mindestens 2 Zeichen eingeben.",
 };

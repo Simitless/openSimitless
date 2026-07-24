@@ -171,6 +171,12 @@ export const en = {
   "ai.draftPlaceholder": "e.g. when a record is created, POST it to my webhook",
   "ai.draftButton": "Draft",
   "ai.draftCreated": "Draft created disabled — review it, then enable.",
+
+  // Global search (M42)
+  "search.title": "Search",
+  "search.placeholder": "Search apps, tables and records…",
+  "search.noResults": "No results.",
+  "search.hint": "Type at least 2 characters.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

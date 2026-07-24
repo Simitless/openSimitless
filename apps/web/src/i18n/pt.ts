@@ -162,4 +162,10 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "ai.draftPlaceholder": "p. ex. quando um registo é criado, enviá-lo ao meu webhook",
   "ai.draftButton": "Rascunhar",
   "ai.draftCreated": "Rascunho criado desativado — reveja-o e ative-o.",
+
+  // Global search (M42)
+  "search.title": "Pesquisar",
+  "search.placeholder": "Pesquisar aplicações, tabelas e registos…",
+  "search.noResults": "Sem resultados.",
+  "search.hint": "Escreva pelo menos 2 caracteres.",
 };

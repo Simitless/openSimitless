@@ -162,4 +162,10 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "ai.draftPlaceholder": "t.ex. när en post skapas, skicka den till min webhook",
   "ai.draftButton": "Utkast",
   "ai.draftCreated": "Utkastet skapades inaktiverat — granska och aktivera det.",
+
+  // Global search (M42)
+  "search.title": "Sök",
+  "search.placeholder": "Sök appar, tabeller och poster…",
+  "search.noResults": "Inga resultat.",
+  "search.hint": "Skriv minst 2 tecken.",
 };

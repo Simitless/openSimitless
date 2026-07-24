@@ -12,6 +12,7 @@ import { signOut, useSession } from "./auth-client";
 import { isLanguage, LOCALES, useI18n } from "./i18n";
 import { useTheme } from "./theme";
 import NotificationBell from "./components/NotificationBell";
+import SearchPalette from "./components/SearchPalette";
 import AccountPage from "./pages/AccountPage";
 import AdminPage from "./pages/AdminPage";
 import AppPage from "./pages/AppPage";
@@ -99,6 +100,7 @@ function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => voi
             Simitless
           </Link>
           <div className="flex flex-wrap items-baseline gap-3 text-sm">
+            <SearchPalette />
             <ThemeAndLanguage />
             <NotificationBell />
             <Link to="/account" className="max-w-40 truncate text-gray-500 hover:underline">

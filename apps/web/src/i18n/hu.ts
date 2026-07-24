@@ -162,4 +162,10 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "ai.draftPlaceholder": "pl. rekord létrejöttekor küldje el a webhookomra",
   "ai.draftButton": "Vázlat",
   "ai.draftCreated": "A vázlat kikapcsolva jött létre — nézze át, majd kapcsolja be.",
+
+  // Global search (M42)
+  "search.title": "Keresés",
+  "search.placeholder": "Alkalmazások, táblák és rekordok keresése…",
+  "search.noResults": "Nincs találat.",
+  "search.hint": "Írjon be legalább 2 karaktert.",
 };

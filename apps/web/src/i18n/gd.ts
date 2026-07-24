@@ -165,4 +165,10 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "ai.draftPlaceholder": "m.e. nuair a thèid clàr a chruthachadh, cuir gu mo webhook e",
   "ai.draftButton": "Dreachd",
   "ai.draftCreated": "Chaidh an dreachd a chruthachadh à comas — thoir sùil air, an uairsin cuir an comas e.",
+
+  // Global search (M42)
+  "search.title": "Lorg",
+  "search.placeholder": "Lorg aplacaidean, clàran is clàraidhean…",
+  "search.noResults": "Gun toradh.",
+  "search.hint": "Sgrìobh 2 charactar air a' char as lugha.",
 };
