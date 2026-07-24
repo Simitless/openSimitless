@@ -26,6 +26,13 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   const setLanguage = useCallback((next: Language) => {
     localStorage.setItem(STORAGE_KEY, next);
     setLanguageState(next);
+    // Mirror the choice server-side so emails use the same language
+    // (no-op with a 401 when signed out).
+    void fetch("/api/me/prefs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ locale: next }),
+    }).catch(() => {});
   }, []);
 
   const t = useCallback(

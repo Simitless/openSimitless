@@ -1,5 +1,6 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { api } from "../api";
 import {
   changePassword,
   deleteUser,
@@ -17,6 +18,13 @@ export default function AccountPage() {
   const user = session.data?.user;
   const [deletePassword, setDeletePassword] = useState("");
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const prefs = useQuery({ queryKey: ["me", "prefs"], queryFn: api.mePrefs });
+  const setPrefs = useMutation({
+    mutationFn: (emailPrefs: { notifications?: boolean; product?: boolean }) =>
+      api.setMePrefs({ emailPrefs }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["me", "prefs"] }),
+  });
 
   const [name, setName] = useState<string | null>(null);
   const [nameNotice, setNameNotice] = useState<string | null>(null);
@@ -152,6 +160,33 @@ export default function AccountPage() {
           {passwordError && <p className="text-sm text-red-600">{passwordError}</p>}
           {passwordNotice && <p className="text-sm text-green-700">{passwordNotice}</p>}
         </form>
+      </section>
+
+      <section className="mt-6 rounded-lg border p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+          Email preferences
+        </h3>
+        <div className="flex flex-col gap-2 text-sm">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={prefs.data?.emailPrefs.notifications !== false}
+              onChange={(event) => setPrefs.mutate({ notifications: event.target.checked })}
+            />
+            Notification emails (mentions, invitations accepted, activity)
+          </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={prefs.data?.emailPrefs.product !== false}
+              onChange={(event) => setPrefs.mutate({ product: event.target.checked })}
+            />
+            Product news & announcements
+          </label>
+          <p className="text-xs text-gray-400">
+            Security emails (password reset, verification) are always delivered.
+          </p>
+        </div>
       </section>
 
       <section className="mt-6 rounded-lg border border-red-200 p-4">

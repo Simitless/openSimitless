@@ -4,8 +4,10 @@ import { z } from "zod";
 import { dataSchema, entryDataSchema } from "@simitless/core";
 import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { controlDb } from "../db/control";
+import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { asAppSmtp, sendViaAppSmtp, type AppMail } from "../modules/appSmtp";
+import { sanitizeTemplateBody } from "../modules/docTemplates";
 import { lockedFieldErrors } from "../modules/entries/acl";
 import { fillTemplate } from "../modules/entries/emailTemplate";
 import { recordEntryHistory } from "../modules/audit";
@@ -32,7 +34,9 @@ const emailSchema = z.object({
   ids: z.array(z.uuid()).min(1).max(100),
   emailFieldId: z.uuid(),
   subject: z.string().min(1).max(500),
-  body: z.string().min(1).max(20_000),
+  body: z.string().min(1).max(50_000),
+  /** Treat the body as rich HTML (sanitized; plain-text fallback derived). */
+  html: z.boolean().default(false),
 });
 
 async function fieldsOfType(
@@ -50,6 +54,7 @@ async function fieldsOfType(
 export default async function collabRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
+  app.addHook("preHandler", requireAppAccess);
 
   /** Online members (connected sockets). */
   app.get("/workspaces/:workspaceId/presence", async (request) => {
@@ -257,10 +262,12 @@ export default async function collabRoutes(app: FastifyInstance) {
           skipped++;
           continue;
         }
+        const filledBody = fillTemplate(body.body, fields, data, registry);
         mails.push({
           to,
           subject: fillTemplate(body.subject, fields, data, registry),
-          text: fillTemplate(body.body, fields, data, registry),
+          text: body.html ? filledBody.replaceAll(/<[^>]+>/g, "") : filledBody,
+          ...(body.html ? { html: sanitizeTemplateBody(filledBody) } : {}),
         });
       }
 

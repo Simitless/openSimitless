@@ -13,7 +13,7 @@ import {
 import { env } from "../config";
 import { logAction } from "../modules/audit";
 import { controlDb } from "../db/control";
-import { invitationEmail, sendMail } from "../modules/email";
+import { sendTemplated } from "../modules/emailTemplates";
 import { notifyUser } from "../modules/notify";
 import { bus } from "../realtime";
 
@@ -101,21 +101,21 @@ export default async function memberRoutes(app: FastifyInstance) {
         .returning();
 
       const acceptUrl = `${env.WEB_URL}/invite/${token}`;
-      await sendMail(
-        invitationEmail({
-          to: body.email,
-          workspaceName: workspace?.name ?? "a workspace",
-          inviterName: inviter?.name || inviter?.email || "Someone",
-          acceptUrl,
-        }),
-      );
-
-      // In-app notification if the invitee already has an account.
+      // Localized template; invitees with an account get their own language.
       const [invitee] = await controlDb
-        .select({ id: users.id })
+        .select({ id: users.id, locale: users.locale })
         .from(users)
         .where(eq(users.email, body.email.toLowerCase()))
         .limit(1);
+      await sendTemplated(
+        "invitation",
+        { id: invitee?.id, email: body.email, locale: invitee?.locale ?? "en" },
+        {
+          workspaceName: workspace?.name ?? "a workspace",
+          inviterName: inviter?.name || inviter?.email || "Someone",
+          acceptUrl,
+        },
+      );
       if (invitee) {
         await notifyUser({
           userId: invitee.id,

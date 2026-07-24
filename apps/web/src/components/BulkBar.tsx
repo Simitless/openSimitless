@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { FieldInputContext } from "@simitless/plugin-sdk/client";
-import { api, type TypeNode } from "../api";
+import { api, type Entry, type TypeNode } from "../api";
 import { clientRegistry } from "../plugins";
 
 /** Bulk actions over selected rows (legacy bulk edit + editEmailSend). */
@@ -11,6 +11,7 @@ export default function BulkBar({
   tableId,
   fields,
   selected,
+  rows = [],
   onDone,
   inputContext,
 }: {
@@ -19,6 +20,8 @@ export default function BulkBar({
   tableId: string;
   fields: TypeNode[];
   selected: string[];
+  /** The selected entries' data (for mailto/copy address helpers). */
+  rows?: Entry[];
   onDone: () => void;
   inputContext: FieldInputContext;
 }) {
@@ -29,7 +32,12 @@ export default function BulkBar({
   const [emailFieldId, setEmailFieldId] = useState("");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
+  const [asHtml, setAsHtml] = useState(false);
   const [result, setResult] = useState<string | null>(null);
+
+  const selectedAddresses = rows
+    .map((row) => row.data[emailFieldId])
+    .filter((address): address is string => typeof address === "string" && address.includes("@"));
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, tableId] });
@@ -52,7 +60,13 @@ export default function BulkBar({
   });
   const bulkEmail = useMutation({
     mutationFn: () =>
-      api.emailEntries(workspaceId, appId, { ids: selected, emailFieldId, subject, body }),
+      api.emailEntries(workspaceId, appId, {
+        ids: selected,
+        emailFieldId,
+        subject,
+        body,
+        html: asHtml,
+      }),
     onSuccess: ({ sent, skipped, failed, via }) => {
       const parts = [
         `${sent} sent${via === "app-smtp" ? " as you (app SMTP, incl. your copy)" : ""}`,
@@ -163,20 +177,52 @@ export default function BulkBar({
             />
           </div>
           <textarea
-            className="w-full rounded border px-2 py-1"
-            rows={3}
-            placeholder="Body"
+            className="w-full rounded border px-2 py-1 font-mono"
+            rows={4}
+            placeholder={asHtml ? "<p>Rich <strong>HTML</strong> body…</p>" : "Body"}
             value={body}
             onChange={(event) => setBody(event.target.value)}
           />
-          <button
-            className="rounded bg-blue-600 px-3 py-1 text-white disabled:opacity-50"
-            disabled={!subject.trim() || !body.trim() || bulkEmail.isPending}
-            type="button"
-            onClick={() => bulkEmail.mutate()}
-          >
-            Send to {selected.length}
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              className="rounded bg-blue-600 px-3 py-1 text-white disabled:opacity-50"
+              disabled={!subject.trim() || !body.trim() || bulkEmail.isPending}
+              type="button"
+              onClick={() => bulkEmail.mutate()}
+            >
+              Send to {selected.length}
+            </button>
+            <label className="flex items-center gap-1 text-xs text-gray-500">
+              <input
+                type="checkbox"
+                checked={asHtml}
+                onChange={(event) => setAsHtml(event.target.checked)}
+              />
+              HTML body
+            </label>
+            {/* Legacy fallbacks for users without SMTP: own mail app / clipboard. */}
+            {selectedAddresses.length > 0 && (
+              <>
+                <a
+                  className="text-blue-600 hover:underline"
+                  href={`mailto:?bcc=${encodeURIComponent(selectedAddresses.join(","))}&subject=${encodeURIComponent(subject)}`}
+                >
+                  Open in mail app
+                </a>
+                <button
+                  className="text-blue-600 hover:underline"
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard
+                      .writeText(selectedAddresses.join("; "))
+                      .then(() => setResult(`${selectedAddresses.length} addresses copied`));
+                  }}
+                >
+                  Copy addresses
+                </button>
+              </>
+            )}
+          </div>
         </div>
       )}
 

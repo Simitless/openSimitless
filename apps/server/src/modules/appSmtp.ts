@@ -57,6 +57,7 @@ export interface AppMail {
   to: string;
   subject: string;
   text: string;
+  html?: string;
 }
 
 const RATE_DELAY_MS = 50;

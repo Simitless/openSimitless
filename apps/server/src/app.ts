@@ -17,6 +17,9 @@ import docTemplateRoutes from "./routes/docTemplates";
 import entryRoutes from "./routes/entries";
 import fileRoutes, { uploadsRoot } from "./routes/files";
 import ioRoutes from "./routes/io";
+import joinRequestRoutes from "./routes/joinRequests";
+import meRoutes from "./routes/me";
+import openRoutes from "./routes/open";
 import memberRoutes from "./routes/members";
 import metaRoutes from "./routes/meta";
 import perspectiveRoutes from "./routes/perspectives";
@@ -103,6 +106,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(collabRoutes, { prefix: "/api" });
   await app.register(adminRoutes, { prefix: "/api" });
   await app.register(docTemplateRoutes, { prefix: "/api" });
+  await app.register(meRoutes, { prefix: "/api" });
+  await app.register(openRoutes, { prefix: "/api" });
+  await app.register(joinRequestRoutes, { prefix: "/api" });
 
   return app;
 }

@@ -1,0 +1,192 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useParams } from "@tanstack/react-router";
+import { useState } from "react";
+import { api, OBJECT_KIND, type TypeNode } from "../api";
+import EntryFormPanel from "../components/EntryFormPanel";
+import { useSession } from "../auth-client";
+import { clientRegistry } from "../plugins";
+import { buildCellContext } from "../fieldContext";
+
+/**
+ * Public app page (legacy open apps): read-only tables behind an optional
+ * passphrase, guest submissions when enabled, and a request-to-join button
+ * for signed-in visitors.
+ */
+export default function OpenAppPage() {
+  const { workspaceId, appId } = useParams({ from: "/open/$workspaceId/$appId" });
+  const queryClient = useQueryClient();
+  const session = useSession();
+  const [passphrase, setPassphrase] = useState("");
+  const [unlocked, setUnlocked] = useState<string | undefined>(undefined);
+  const [tableId, setTableId] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [joinNote, setJoinNote] = useState<string | null>(null);
+
+  const app = useQuery({
+    queryKey: ["open", workspaceId, appId, unlocked],
+    queryFn: () => api.openApp(workspaceId, appId, unlocked),
+    retry: false,
+  });
+  const table = app.data?.tables.find((candidate) => candidate.id === tableId) ?? app.data?.tables[0];
+  const rows = useQuery({
+    queryKey: ["open", workspaceId, appId, "entries", table?.id, unlocked],
+    queryFn: () => api.openEntries(workspaceId, appId, table!.id, unlocked),
+    enabled: Boolean(table),
+    retry: false,
+  });
+  const submit = useMutation({
+    mutationFn: (data: Record<string, unknown>) =>
+      api.openSubmit(workspaceId, appId, { typeId: table!.id, data, passphrase: unlocked }),
+    onSuccess: () => {
+      setSubmitting(false);
+      void queryClient.invalidateQueries({ queryKey: ["open", workspaceId, appId] });
+    },
+  });
+  const join = useMutation({
+    mutationFn: () => api.requestJoin(workspaceId, "via public app page"),
+    onSuccess: () => setJoinNote("Request sent — an admin will review it."),
+  });
+
+  const needsPassphrase =
+    app.isError && (app.error as { status?: number } | undefined)?.status === 401;
+
+  if (needsPassphrase || (app.isError && unlocked === undefined && app.error.message.includes("passphrase"))) {
+    return (
+      <div className="mx-auto mt-24 max-w-sm rounded-xl border p-8 font-sans">
+        <h1 className="mb-3 text-xl font-bold">This app is protected</h1>
+        <form
+          className="flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setUnlocked(passphrase);
+          }}
+        >
+          <input
+            className="flex-1 rounded-lg border px-3 py-2"
+            type="password"
+            placeholder="Passphrase"
+            value={passphrase}
+            onChange={(event) => setPassphrase(event.target.value)}
+          />
+          <button className="rounded-lg bg-blue-600 px-4 py-2 text-white" type="submit">
+            Open
+          </button>
+        </form>
+      </div>
+    );
+  }
+  if (app.isError)
+    return <p className="mx-auto mt-24 max-w-md text-center text-red-600">{app.error.message}</p>;
+  if (!app.data) return <p className="mx-auto mt-24 max-w-md text-center text-gray-400">Loading…</p>;
+
+  const fields = (table?.fields ?? []) as TypeNode[];
+  const visibleFields = fields.filter((field) => field.kind !== OBJECT_KIND).slice(0, 6);
+  const cellContext = buildCellContext(rows.data?.refs, undefined);
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-8 font-sans">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="text-2xl font-bold">
+          {app.data.icon && <span className="mr-1">{String(app.data.icon)}</span>}
+          {app.data.name}
+        </h1>
+        {session.data ? (
+          <span className="text-sm">
+            {joinNote ?? (
+              <button
+                className="text-blue-600 hover:underline"
+                type="button"
+                onClick={() => join.mutate()}
+              >
+                Request to join this workspace
+              </button>
+            )}
+          </span>
+        ) : (
+          <a className="text-sm text-blue-600 hover:underline" href="/">
+            Sign in to request access
+          </a>
+        )}
+      </div>
+
+      <div className="mb-4 flex flex-wrap gap-2">
+        {app.data.tables.map((candidate) => (
+          <button
+            key={candidate.id}
+            type="button"
+            className={`rounded-lg px-3 py-1.5 text-sm ${
+              table?.id === candidate.id ? "bg-gray-800 text-white" : "border hover:bg-gray-50"
+            }`}
+            onClick={() => setTableId(candidate.id)}
+          >
+            {candidate.name}
+          </button>
+        ))}
+      </div>
+
+      {app.data.openSubmit && table && (
+        <div className="mb-4">
+          {submitting ? (
+            <EntryFormPanel
+              fields={fields}
+              initial={{}}
+              pending={submit.isPending}
+              error={submit.error}
+              onSave={(data) => submit.mutate(data)}
+              onCancel={() => setSubmitting(false)}
+            />
+          ) : (
+            <button
+              className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white"
+              type="button"
+              onClick={() => setSubmitting(true)}
+            >
+              + Submit an entry
+            </button>
+          )}
+          {submit.isSuccess && !submitting && (
+            <span className="ml-3 text-sm text-green-700">Thanks — your entry was recorded.</span>
+          )}
+        </div>
+      )}
+
+      <div className="overflow-x-auto rounded-lg border">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-400">
+              {visibleFields.map((field) => (
+                <th key={field.id} className="px-3 py-2">
+                  {field.name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {(rows.data?.entries ?? []).map((entry) => (
+              <tr key={entry.id}>
+                {visibleFields.map((field) => {
+                  const Cell = clientRegistry.getFieldType(field.kind)?.Cell;
+                  return (
+                    <td key={field.id} className="px-3 py-2">
+                      {Cell ? (
+                        <Cell value={entry.data[field.id]} config={field.config} context={cellContext} />
+                      ) : null}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+            {rows.data?.entries.length === 0 && (
+              <tr>
+                <td className="px-3 py-3 text-gray-400" colSpan={visibleFields.length || 1}>
+                  No records yet.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 text-xs text-gray-400">Public read-only view · powered by Simitless</p>
+    </div>
+  );
+}

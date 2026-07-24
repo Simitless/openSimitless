@@ -27,6 +27,10 @@ export const users = pgTable("users", {
   name: text("name").notNull().default(""),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
+  /** Preferred language for emails (mirrors the web i18n choice). */
+  locale: text("locale").notNull().default("en"),
+  /** Per-category delivery opt-outs: { notifications?: false, product?: false }. */
+  emailPrefs: jsonb("email_prefs").notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -135,6 +139,22 @@ export const userActions = pgTable("user_actions", {
   kind: text("kind").notNull(),
   detail: jsonb("detail").notNull().default({}),
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Join requests (legacy requestJoinWorkspace): ask to become a member. */
+export const joinRequests = pgTable("join_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id")
+    .notNull()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  message: text("message").notNull().default(""),
+  status: text("status").notNull().default("pending"),
+  decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 /** Email send history (legacy emailhistory/emailsent). */

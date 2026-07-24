@@ -3,6 +3,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { createEntrySchema, dataSchema, filterSchema, updateEntrySchema } from "@simitless/core";
 import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction, recordEntryHistory } from "../modules/audit";
 import { lockedFieldErrors, scrubEntryData } from "../modules/entries/acl";
@@ -69,6 +70,7 @@ async function labelUsers(userIds: string[]): Promise<Record<string, string>> {
 export default async function entryRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
+  app.addHook("preHandler", requireAppAccess);
 
   app.get("/workspaces/:workspaceId/applications/:appId/entries", async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };

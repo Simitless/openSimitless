@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { and, asc, eq } from "drizzle-orm";
 import { createWorkflowSchema, dataSchema, updateWorkflowSchema } from "@simitless/core";
 import { requireUser, requireWorkspaceMember } from "../auth/session";
+import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { runWorkflow } from "../modules/workflows/engine";
 import { bus } from "../realtime";
@@ -11,6 +12,7 @@ const { entries, workflows } = dataSchema;
 export default async function workflowRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
+  app.addHook("preHandler", requireAppAccess);
 
   app.get("/workspaces/:workspaceId/applications/:appId/workflows", async (request) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };

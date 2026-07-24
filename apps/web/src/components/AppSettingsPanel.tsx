@@ -1,7 +1,137 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, type Application } from "../api";
+
+/** Public/open access controls (M26, legacy open apps + passphrase). */
+function PublicAccessSection({
+  workspaceId,
+  application,
+}: {
+  workspaceId: string;
+  application: Application;
+}) {
+  const queryClient = useQueryClient();
+  const [passphrase, setPassphrase] = useState("");
+  const save = useMutation({
+    mutationFn: (input: { open?: boolean; openSubmit?: boolean; openPassphrase?: string | null }) =>
+      api.updateApplication(workspaceId, application.id, input),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] }),
+  });
+  const publicUrl = `${window.location.origin}/open/${workspaceId}/${application.id}`;
+
+  return (
+    <div className="rounded-lg border p-3">
+      <p className="mb-2 font-medium text-gray-600">Public access</p>
+      <div className="flex flex-col gap-2">
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={application.open === true}
+            onChange={(event) => save.mutate({ open: event.target.checked })}
+          />
+          Publicly viewable (read-only) at{" "}
+          <a className="text-blue-600 hover:underline" href={publicUrl} target="_blank" rel="noreferrer">
+            {publicUrl}
+          </a>
+        </label>
+        {application.open && (
+          <>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={application.openSubmit === true}
+                onChange={(event) => save.mutate({ openSubmit: event.target.checked })}
+              />
+              Allow public submissions (guests can add records)
+            </label>
+            <span className="flex items-center gap-2">
+              <input
+                className="rounded-lg border px-3 py-1.5"
+                type="password"
+                autoComplete="new-password"
+                placeholder={application.hasOpenPassphrase ? "passphrase set — type to replace" : "optional passphrase"}
+                value={passphrase}
+                onChange={(event) => setPassphrase(event.target.value)}
+              />
+              <button
+                className="rounded-lg border px-3 py-1.5"
+                type="button"
+                onClick={() => {
+                  save.mutate({ openPassphrase: passphrase || null });
+                  setPassphrase("");
+                }}
+              >
+                {passphrase ? "Set passphrase" : "Clear passphrase"}
+              </button>
+            </span>
+          </>
+        )}
+        {save.isError && <p className="text-red-600">{save.error.message}</p>}
+      </div>
+    </div>
+  );
+}
+
+/** Member allow-list (M26, legacy per-app role groups simplified). */
+function RestrictedAccessSection({
+  workspaceId,
+  application,
+}: {
+  workspaceId: string;
+  application: Application;
+}) {
+  const queryClient = useQueryClient();
+  const members = useQuery({
+    queryKey: ["workspaces", workspaceId, "members"],
+    queryFn: () => api.members(workspaceId),
+  });
+  const save = useMutation({
+    mutationFn: (restrictedTo: string[] | null) =>
+      api.updateApplication(workspaceId, application.id, { restrictedTo }),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] }),
+  });
+  const allowList = Array.isArray(application.restrictedTo) ? application.restrictedTo : null;
+
+  return (
+    <div className="rounded-lg border p-3">
+      <p className="mb-2 font-medium text-gray-600">Member access</p>
+      <label className="mb-2 flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={allowList !== null}
+          onChange={(event) => save.mutate(event.target.checked ? [] : null)}
+        />
+        Restrict to selected members (admins always have access)
+      </label>
+      {allowList !== null && (
+        <div className="flex flex-wrap gap-3">
+          {(members.data ?? [])
+            .filter((member) => member.role !== "admin" && member.role !== "owner")
+            .map((member) => (
+              <label key={member.userId} className="flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  checked={allowList.includes(member.userId)}
+                  onChange={(event) =>
+                    save.mutate(
+                      event.target.checked
+                        ? [...allowList, member.userId]
+                        : allowList.filter((id) => id !== member.userId),
+                    )
+                  }
+                />
+                {member.name || member.email}
+              </label>
+            ))}
+        </div>
+      )}
+      {save.isError && <p className="text-red-600">{save.error.message}</p>}
+    </div>
+  );
+}
 
 /** App settings (M24): rename, icon, export definition, danger-zone delete. */
 export default function AppSettingsPanel({
@@ -87,6 +217,9 @@ export default function AppSettingsPanel({
               schema, views, dashboards and workflows — no records
             </span>
           </p>
+
+          <PublicAccessSection workspaceId={workspaceId} application={application} />
+          <RestrictedAccessSection workspaceId={workspaceId} application={application} />
 
           <div className="rounded-lg border border-red-200 p-3">
             <p className="mb-2 text-gray-500">

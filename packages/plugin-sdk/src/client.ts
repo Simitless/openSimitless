@@ -32,6 +32,8 @@ export interface FieldInputContext {
   searchEntries?: (targetTypeId: string, query: string) => Promise<EntryRef[]>;
   /** Workspace members for user fields. */
   listMembers?: () => Promise<EntryRef[]>;
+  /** Address → coordinate candidates for geo fields (M26). */
+  geocode?: (query: string) => Promise<{ lat: number; lng: number; label: string }[]>;
 }
 
 /** Host-app resolvers available to Cell components (label lookups). */

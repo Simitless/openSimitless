@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { count, desc, eq } from "drizzle-orm";
+import { z } from "zod";
 import { controlSchema, dataSchema } from "@simitless/core";
 import { requireUser } from "../auth/session";
 import { env } from "../config";
@@ -75,4 +76,37 @@ export default async function adminRoutes(app: FastifyInstance) {
       .orderBy(desc(controlSchema.emailLog.at))
       .limit(100);
   });
+
+  /** Broadcast to every user, honoring the "product" opt-out (legacy adminSendBulk). */
+  app.post("/admin/broadcast", async (request) => {
+    const { subject, body } = broadcastSchema.parse(request.body);
+    const { sendTemplated } = await import("../modules/emailTemplates");
+    const allUsers = await controlDb
+      .select({
+        id: controlSchema.users.id,
+        email: controlSchema.users.email,
+        name: controlSchema.users.name,
+        locale: controlSchema.users.locale,
+        emailPrefs: controlSchema.users.emailPrefs,
+      })
+      .from(controlSchema.users);
+    let sent = 0;
+    let skipped = 0;
+    for (const user of allUsers) {
+      const delivered = await sendTemplated(
+        "broadcast",
+        { ...user, emailPrefs: (user.emailPrefs ?? {}) as Record<string, unknown> },
+        { subject, body },
+      );
+      if (delivered) sent++;
+      else skipped++;
+    }
+    return { sent, skipped };
+  });
 }
+
+const broadcastSchema = z.object({
+  subject: z.string().min(1).max(300),
+  /** HTML fragment; template layout wraps it. */
+  body: z.string().min(1).max(50_000),
+});
