@@ -9,3 +9,4 @@ export const resetPassword = authClient.resetPassword;
 export const changePassword = authClient.changePassword;
 export const updateUser = authClient.updateUser;
 export const sendVerificationEmail = authClient.sendVerificationEmail;
+export const deleteUser = authClient.deleteUser;

@@ -68,6 +68,38 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
     },
   );
 
+  /** Mark as the table's default view (legacy defaultPerspective). */
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/perspectives/:perspectiveId/default",
+    async (request, reply) => {
+      const { workspaceId, appId, perspectiveId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        perspectiveId: string;
+      };
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [target] = await db
+        .select({ typeId: perspectives.typeId, isDefault: perspectives.isDefault })
+        .from(perspectives)
+        .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.id, perspectiveId)))
+        .limit(1);
+      if (!target) return reply.code(404).send({ error: "perspective not found" });
+      // Toggle off when already default; otherwise move the flag.
+      await db
+        .update(perspectives)
+        .set({ isDefault: false })
+        .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.typeId, target.typeId)));
+      if (!target.isDefault) {
+        await db
+          .update(perspectives)
+          .set({ isDefault: true, updatedAt: new Date() })
+          .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.id, perspectiveId)));
+      }
+      bus.publish({ scope: "perspectives", action: "updated", workspaceId, appId });
+      return { id: perspectiveId, isDefault: !target.isDefault };
+    },
+  );
+
   /** Create/rotate a public share token (legacy publications). */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/perspectives/:perspectiveId/share",

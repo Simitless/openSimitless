@@ -2,7 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, OBJECT_KIND } from "../api";
+import AppSettingsPanel from "../components/AppSettingsPanel";
 import AppSmtpPanel from "../components/AppSmtpPanel";
+import DocTemplatesPanel from "../components/DocTemplatesPanel";
 import EntriesArea from "../components/EntriesArea";
 import QuickTour from "../components/QuickTour";
 import SchemaPanel from "../components/SchemaPanel";
@@ -48,7 +50,10 @@ export default function AppPage() {
     <div className="mx-auto max-w-5xl">
       <QuickTour />
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-y-1">
-        <h2 className="text-lg font-semibold">{application?.name ?? "App"}</h2>
+        <h2 className="text-lg font-semibold">
+          {application?.icon && <span className="mr-1">{application.icon}</span>}
+          {application?.name ?? "App"}
+        </h2>
         <span className="flex flex-wrap gap-4">
           <Link
             className="text-sm text-blue-600 hover:underline"
@@ -133,7 +138,16 @@ export default function AppPage() {
               (node) => node.parentId === selectedTable.id && node.kind === OBJECT_KIND,
             )}
           />
+          <DocTemplatesPanel
+            workspaceId={workspaceId}
+            appId={appId}
+            table={selectedTable}
+            fields={fields}
+          />
           <AppSmtpPanel workspaceId={workspaceId} appId={appId} />
+          {application && (
+            <AppSettingsPanel workspaceId={workspaceId} application={application} />
+          )}
         </div>
       ) : (
         <p className="text-gray-400">{types.isLoading ? t("shell.loading") : t("app.noTables")}</p>

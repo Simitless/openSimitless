@@ -28,6 +28,28 @@ export default function WorkspacePage() {
       void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] });
     },
   });
+  const importApp = useMutation({
+    mutationFn: (definition: unknown) => api.importApplication(workspaceId, definition),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] }),
+  });
+  const pickDefinitionFile = () => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "application/json,.json";
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      void file.text().then((text) => {
+        try {
+          importApp.mutate(JSON.parse(text));
+        } catch {
+          window.alert("That file is not valid JSON.");
+        }
+      });
+    };
+    input.click();
+  };
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -81,8 +103,18 @@ export default function WorkspacePage() {
         >
           {t("workspace.create")}
         </button>
+        <button
+          className="rounded-lg border px-4 py-2 disabled:opacity-50"
+          disabled={importApp.isPending}
+          type="button"
+          title="Create an app from an exported .simitless.json definition"
+          onClick={pickDefinitionFile}
+        >
+          Import .json
+        </button>
       </form>
       {create.isError && <p className="mt-2 text-sm text-red-600">{create.error.message}</p>}
+      {importApp.isError && <p className="mt-2 text-sm text-red-600">{importApp.error.message}</p>}
 
       <MembersPanel
         workspaceId={workspaceId}

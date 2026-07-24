@@ -13,6 +13,7 @@ import adminRoutes from "./routes/admin";
 import applicationRoutes from "./routes/applications";
 import collabRoutes from "./routes/collab";
 import dashboardRoutes from "./routes/dashboards";
+import docTemplateRoutes from "./routes/docTemplates";
 import entryRoutes from "./routes/entries";
 import fileRoutes, { uploadsRoot } from "./routes/files";
 import ioRoutes from "./routes/io";
@@ -43,6 +44,11 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof ZodError) {
       return reply.code(400).send({ error: "validation failed", issues: error.issues });
+    }
+    // Client errors (bad JSON body, payload too large, …) keep their status.
+    const status = (error as { statusCode?: unknown }).statusCode;
+    if (typeof status === "number" && status >= 400 && status < 500) {
+      return reply.code(status).send({ error: (error as Error).message });
     }
     app.log.error(error);
     return reply.code(500).send({ error: "internal error" });
@@ -96,6 +102,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(publicRoutes, { prefix: "/api" });
   await app.register(collabRoutes, { prefix: "/api" });
   await app.register(adminRoutes, { prefix: "/api" });
+  await app.register(docTemplateRoutes, { prefix: "/api" });
 
   return app;
 }

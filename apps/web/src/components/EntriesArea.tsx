@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FieldCellContext } from "@simitless/plugin-sdk/client";
 import { api, type EntryFilter, type TypeNode } from "../api";
 import { buildCellContext, buildInputContext } from "../fieldContext";
@@ -200,6 +200,28 @@ export default function EntriesArea({
     setFilters(savedFilters ?? []);
   };
 
+  // Open the table's default perspective on first load (legacy defaultPerspective).
+  const appliedDefault = useRef(false);
+  useEffect(() => {
+    if (appliedDefault.current || !perspectives.data) return;
+    appliedDefault.current = true;
+    const fallback = perspectives.data.find((candidate) => candidate.isDefault);
+    if (fallback) applyPerspective(fallback.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once when loaded
+  }, [perspectives.data]);
+
+  const setDefault = useMutation({
+    mutationFn: (perspectiveId: string) =>
+      api.setDefaultPerspective(workspaceId, appId, perspectiveId),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["perspectives", workspaceId, appId] }),
+  });
+  const recalculate = useMutation({
+    mutationFn: () => api.recalculateType(workspaceId, appId, table.id),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] }),
+  });
+
   const editingEntry = useMemo(
     () => entries.data?.find((entry) => entry.id === editingId),
     [entries.data, editingId],
@@ -246,6 +268,7 @@ export default function EntriesArea({
         {(perspectives.data ?? []).map((perspective) => (
           <button
             key={perspective.id}
+            title={perspective.isDefault ? "default view" : undefined}
             type="button"
             className={`rounded-full px-3 py-1 text-sm ${
               activePerspectiveId === perspective.id
@@ -279,12 +302,40 @@ export default function EntriesArea({
             Σ Stats
           </button>
           {activePerspectiveId && (
+            <>
+              <button
+                className="rounded-lg border px-2 py-1 text-gray-600 hover:bg-gray-50"
+                type="button"
+                onClick={() => share.mutate()}
+              >
+                Share
+              </button>
+              <button
+                className="rounded-lg border px-2 py-1 text-gray-600 hover:bg-gray-50"
+                type="button"
+                title="Open this view by default"
+                onClick={() => setDefault.mutate(activePerspectiveId)}
+              >
+                {perspectives.data?.find((candidate) => candidate.id === activePerspectiveId)
+                  ?.isDefault
+                  ? "★ Default"
+                  : "☆ Make default"}
+              </button>
+            </>
+          )}
+          {fields.some((field) => field.kind === "calculation") && (
             <button
-              className="rounded-lg border px-2 py-1 text-gray-600 hover:bg-gray-50"
+              className="rounded-lg border px-2 py-1 text-gray-600 hover:bg-gray-50 disabled:opacity-50"
               type="button"
-              onClick={() => share.mutate()}
+              disabled={recalculate.isPending}
+              title="Re-evaluate all computed fields of this table"
+              onClick={() => recalculate.mutate()}
             >
-              Share
+              {recalculate.isPending
+                ? "Recalculating…"
+                : recalculate.data
+                  ? `↻ ${recalculate.data.updated}/${recalculate.data.scanned} updated`
+                  : "↻ Recalculate"}
             </button>
           )}
           <a

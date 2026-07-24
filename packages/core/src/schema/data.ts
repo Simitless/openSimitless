@@ -76,7 +76,21 @@ export const perspectives = pgTable("perspectives", {
   name: text("name").notNull(),
   viewKind: text("view_kind").notNull().default("table"),
   config: jsonb("config").notNull().default({}),
+  /** Opens by default for its table (legacy defaultPerspective). */
+  isDefault: boolean("is_default").notNull().default(false),
   sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Document templates (legacy transformmodels): HTML rendered per record. */
+export const docTemplates = pgTable("doc_templates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  appId: uuid("app_id").notNull(),
+  typeId: uuid("type_id").notNull(),
+  name: text("name").notNull(),
+  body: text("body").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

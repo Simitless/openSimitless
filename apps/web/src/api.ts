@@ -11,6 +11,7 @@ export interface Application {
   workspaceId: string;
   slug: string;
   name: string;
+  icon?: string | null;
   createdAt: string;
 }
 
@@ -73,6 +74,7 @@ export interface Perspective {
   typeId: string;
   name: string;
   viewKind: string;
+  isDefault?: boolean;
   config: Record<string, unknown> & { filters?: EntryFilter[] };
 }
 
@@ -114,6 +116,13 @@ export interface ImportResult {
   imported: number;
   failed: number;
   errors: { row: number; messages: string[] }[];
+}
+
+export interface DocTemplate {
+  id: string;
+  typeId: string;
+  name: string;
+  body: string;
 }
 
 export interface Member {
@@ -198,6 +207,63 @@ export const api = {
     request<Application[]>(`/api/workspaces/${workspaceId}/applications`),
   createApplication: (workspaceId: string, input: { name: string; slug: string }) =>
     request<Application>(`/api/workspaces/${workspaceId}/applications`, json(input)),
+  docTemplates: (workspaceId: string, appId: string, typeId?: string) =>
+    request<DocTemplate[]>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/doc-templates${typeId ? `?typeId=${typeId}` : ""}`,
+    ),
+  createDocTemplate: (
+    workspaceId: string,
+    appId: string,
+    input: { typeId: string; name: string; body: string },
+  ) =>
+    request<DocTemplate>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/doc-templates`,
+      json(input),
+    ),
+  updateDocTemplate: (
+    workspaceId: string,
+    appId: string,
+    templateId: string,
+    input: { name?: string; body?: string },
+  ) =>
+    request<DocTemplate>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/doc-templates/${templateId}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    ),
+  deleteDocTemplate: (workspaceId: string, appId: string, templateId: string) =>
+    request<void>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/doc-templates/${templateId}`,
+      { method: "DELETE" },
+    ),
+  docTemplateContainers: (workspaceId: string, appId: string, typeId: string) =>
+    request<{ id: string; name: string; kind: string }[]>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/doc-templates/containers?typeId=${typeId}`,
+    ),
+  documentUrl: (workspaceId: string, appId: string, entryId: string, templateId: string) =>
+    `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/document/${templateId}`,
+  updateApplication: (
+    workspaceId: string,
+    appId: string,
+    input: { name?: string; icon?: string | null },
+  ) =>
+    request<Application>(`/api/workspaces/${workspaceId}/applications/${appId}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
+  deleteApplication: (workspaceId: string, appId: string) =>
+    request<void>(`/api/workspaces/${workspaceId}/applications/${appId}`, { method: "DELETE" }),
+  importApplication: (workspaceId: string, definition: unknown) =>
+    request<Application>(`/api/workspaces/${workspaceId}/applications/import`, json(definition)),
+  setDefaultPerspective: (workspaceId: string, appId: string, perspectiveId: string) =>
+    request<{ id: string; isDefault: boolean }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/perspectives/${perspectiveId}/default`,
+      json({}),
+    ),
+  recalculateType: (workspaceId: string, appId: string, typeId: string) =>
+    request<{ scanned: number; updated: number }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/types/${typeId}/recalculate`,
+      json({}),
+    ),
   appSmtp: (workspaceId: string, appId: string) =>
     request<{ configured: boolean; host?: string; port?: number; user?: string; hasPassword?: boolean }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/smtp`,
