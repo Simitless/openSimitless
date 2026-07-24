@@ -108,7 +108,7 @@ export const workflowTriggerSchema = z.object({
 });
 
 export const workflowActionSchema = z.object({
-  kind: z.enum(["createEntry", "updateEntry", "webhook"]),
+  kind: z.enum(["createEntry", "updateEntry", "webhook", "ai"]),
   config: z
     .object({
       /** createEntry: target type; data template values may use {{fieldId}} placeholders. */
@@ -116,6 +116,9 @@ export const workflowActionSchema = z.object({
       data: z.record(z.string(), z.unknown()).optional(),
       /** webhook: POST target. */
       url: z.string().optional(),
+      /** ai (M38): prompt template ({{fieldId}} substituted) → answer written to targetFieldId. */
+      prompt: z.string().max(4000).optional(),
+      targetFieldId: z.uuid().optional(),
     })
     .loose()
     .default({}),

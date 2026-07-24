@@ -149,7 +149,7 @@ export interface Workflow {
     cron?: string;
   };
   actions: {
-    kind: "createEntry" | "updateEntry" | "webhook";
+    kind: "createEntry" | "updateEntry" | "webhook" | "ai";
     config: Record<string, unknown>;
   }[];
 }

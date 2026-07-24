@@ -39,7 +39,11 @@ export default async function workspaceRoutes(app: FastifyInstance) {
       .innerJoin(workspaceMembers, eq(workspaceMembers.workspaceId, workspaces.id))
       .where(eq(workspaceMembers.userId, currentUserId(request)))
       .orderBy(desc(workspaces.createdAt));
-    return rows.map((row) => ({ ...row.workspace, role: row.role }));
+    // M38: a workspace-scoped token only ever sees its own workspace.
+    const scope = request.tokenScope?.workspaceId;
+    return rows
+      .filter((row) => !scope || row.workspace.id === scope)
+      .map((row) => ({ ...row.workspace, role: row.role }));
   });
 
   app.get("/workspaces/:workspaceId", async (request, reply) => {
@@ -54,6 +58,9 @@ export default async function workspaceRoutes(app: FastifyInstance) {
   });
 
   app.post("/workspaces", async (request, reply) => {
+    // M38: a workspace-scoped token stays inside its workspace.
+    if (request.tokenScope?.workspaceId)
+      return reply.code(403).send({ error: "this token is scoped to one workspace" });
     const body = createWorkspaceSchema.parse(request.body);
     const userId = currentUserId(request);
 

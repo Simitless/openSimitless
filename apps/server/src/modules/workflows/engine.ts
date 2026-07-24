@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { dataSchema } from "@simitless/core";
 import type { DataConnection } from "../../db/routing";
 import { bus } from "../../realtime";
+import { aiConfigOf, AI_STEP_SYSTEM, chatComplete } from "../ai";
 
 const { entries, workflows } = dataSchema;
 
@@ -22,6 +23,17 @@ interface WorkflowRow {
   enabled: boolean;
   trigger: { kind: string; typeId?: string };
   actions: { kind: string; config: Record<string, unknown> }[];
+}
+
+/** {{fieldId}} substitution for a single string template. */
+export function resolveTemplateString(
+  template: string,
+  source: Record<string, unknown>,
+): string {
+  return template.replaceAll(/\{\{([^}]+)\}\}/g, (_, fieldId: string) => {
+    const replacement = source[fieldId.trim()];
+    return replacement === undefined || replacement === null ? "" : String(replacement);
+  });
 }
 
 /** Replace {{fieldId}} placeholders with values from the triggering entry. */
@@ -135,6 +147,41 @@ async function runAction(
         log(null, error instanceof Error ? error.message : String(error));
         throw error;
       }
+      break;
+    }
+    case "ai": {
+      // M38: classify/extract/summarize the triggering record through the
+      // workspace AI provider; the answer lands in targetFieldId.
+      if (!context.entryId) return;
+      const prompt = typeof action.config.prompt === "string" ? action.config.prompt : null;
+      const targetFieldId =
+        typeof action.config.targetFieldId === "string" ? action.config.targetFieldId : null;
+      if (!prompt || !targetFieldId) return;
+      const aiConfig = await aiConfigOf(context.workspaceId);
+      if (!aiConfig) {
+        console.warn(`[workflows] "${workflowNameForLog}": AI step skipped — no provider configured`);
+        return;
+      }
+      const answer = await chatComplete(aiConfig, {
+        system: AI_STEP_SYSTEM,
+        user: resolveTemplateString(prompt, context.data),
+        maxTokens: 1024,
+      });
+      const merged = { ...context.data, [targetFieldId]: answer.trim() };
+      await db
+        .update(entries)
+        .set({ data: merged, updatedAt: new Date() })
+        .where(and(eq(entries.workspaceId, context.workspaceId), eq(entries.id, context.entryId)));
+      // Later actions in this workflow see the AI output too.
+      context.data = merged;
+      bus.publish({
+        scope: "entries",
+        action: "updated",
+        workspaceId: context.workspaceId,
+        appId: context.appId,
+        typeId: context.typeId,
+        id: context.entryId,
+      });
       break;
     }
     default:
