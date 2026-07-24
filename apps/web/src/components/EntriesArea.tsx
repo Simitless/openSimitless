@@ -141,9 +141,10 @@ export default function EntriesArea({
     queryFn: () => api.perspectives(workspaceId, appId, table.id),
   });
 
+  const pageSize = (table.config?.pageSize as number | undefined) || undefined;
   const resolved = useQuery({
-    queryKey: ["entries", workspaceId, appId, table.id, "resolved", JSON.stringify(filters)],
-    queryFn: () => api.entriesResolved(workspaceId, appId, table.id, undefined, filters),
+    queryKey: ["entries", workspaceId, appId, table.id, "resolved", JSON.stringify(filters), pageSize],
+    queryFn: () => api.entriesResolved(workspaceId, appId, table.id, undefined, filters, undefined, pageSize),
     enabled: viewKind !== "table" || statsOpen,
   });
   const entries = { data: resolved.data?.entries };

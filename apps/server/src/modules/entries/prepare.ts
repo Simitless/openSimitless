@@ -24,6 +24,17 @@ export function prepareEntryData(
     if (value !== undefined && value !== null && plugin.normalize) {
       value = plugin.normalize(value, config);
     }
+    // A configured default value (legacy field default) fills absent values on
+    // create, ahead of any plugin-generated default (e.g. auto identifiers).
+    if (
+      (value === undefined || value === null) &&
+      isCreate &&
+      config.defaultValue !== undefined &&
+      config.defaultValue !== null
+    ) {
+      value = config.defaultValue;
+      if (plugin.normalize) value = plugin.normalize(value, config);
+    }
     if ((value === undefined || value === null) && isCreate && plugin.generateDefault) {
       value = plugin.generateDefault(config);
     }

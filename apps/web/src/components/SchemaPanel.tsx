@@ -35,6 +35,7 @@ export default function SchemaPanel({
   const [required, setRequired] = useState(false);
   const [unique, setUnique] = useState(false);
   const [pattern, setPattern] = useState("");
+  const [defaultValue, setDefaultValue] = useState("");
   const [aclWrite, setAclWrite] = useState("");
   const [aclRead, setAclRead] = useState("");
   const [config, setConfig] = useState<Record<string, unknown>>({});
@@ -59,6 +60,7 @@ export default function SchemaPanel({
           ...(required ? { required: true } : {}),
           ...(unique ? { unique: true } : {}),
           ...(pattern.trim() ? { pattern: pattern.trim() } : {}),
+          ...(defaultValue.trim() ? { defaultValue: defaultValue.trim() } : {}),
           ...(Object.keys(acl).length > 0 ? { acl } : {}),
         },
       }),
@@ -67,6 +69,7 @@ export default function SchemaPanel({
       setRequired(false);
       setUnique(false);
       setPattern("");
+      setDefaultValue("");
       setAclWrite("");
       setAclRead("");
       setConfig({});
@@ -188,6 +191,13 @@ export default function SchemaPanel({
           title="Values must match this regular expression"
           value={pattern}
           onChange={(event) => setPattern(event.target.value)}
+        />
+        <input
+          className="w-28 rounded-lg border px-2 py-1.5 text-sm"
+          placeholder="default"
+          title="Pre-fills new records"
+          value={defaultValue}
+          onChange={(event) => setDefaultValue(event.target.value)}
         />
         <label className="flex items-center gap-1 text-sm text-gray-500">
           editable by
@@ -314,6 +324,21 @@ export default function SchemaPanel({
                 reset
               </button>
             )}
+          </label>
+          <label className="flex items-center gap-1">
+            page size
+            <input
+              type="number"
+              min={1}
+              max={200}
+              className="w-20 rounded-lg border px-2 py-1.5"
+              placeholder="50"
+              defaultValue={(table.config.pageSize as number | undefined) ?? ""}
+              onBlur={(event) => {
+                const n = Number(event.target.value);
+                patchTypeConfig.mutate({ pageSize: n >= 1 && n <= 200 ? n : undefined });
+              }}
+            />
           </label>
         </div>
         <p className="mt-1 text-xs text-gray-400">
