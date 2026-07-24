@@ -11,6 +11,114 @@ import {
 } from "../auth-client";
 import { useT } from "../i18n";
 
+interface ApiToken {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  token?: string;
+}
+
+/** Personal API tokens (M33): machine access for agents, MCP, integrations. */
+function ApiTokensSection() {
+  const queryClient = useQueryClient();
+  const [name, setName] = useState("");
+  const [freshToken, setFreshToken] = useState<string | null>(null);
+  const tokens = useQuery({
+    queryKey: ["me", "tokens"],
+    queryFn: async () => {
+      const response = await fetch("/api/me/tokens");
+      if (!response.ok) throw new Error(`${response.status}`);
+      return (await response.json()) as ApiToken[];
+    },
+  });
+  const create = useMutation({
+    mutationFn: async () => {
+      const response = await fetch("/api/me/tokens", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim() || "token" }),
+      });
+      if (!response.ok) throw new Error(((await response.json()) as { error?: string }).error ?? "failed");
+      return (await response.json()) as ApiToken;
+    },
+    onSuccess: (created) => {
+      setName("");
+      setFreshToken(created.token ?? null);
+      void queryClient.invalidateQueries({ queryKey: ["me", "tokens"] });
+    },
+  });
+  const revoke = useMutation({
+    mutationFn: (tokenId: string) => fetch(`/api/me/tokens/${tokenId}`, { method: "DELETE" }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["me", "tokens"] }),
+  });
+
+  return (
+    <section className="mt-6 rounded-lg border p-4">
+      <h3 className="mb-1 text-sm font-semibold uppercase tracking-wide text-gray-500">
+        API tokens
+      </h3>
+      <p className="mb-3 text-sm text-gray-500">
+        Full-access tokens for scripts, integrations and the Simitless MCP server. Send them as{" "}
+        <code className="rounded bg-gray-100 px-1">Authorization: Bearer sim_…</code>
+      </p>
+      {freshToken && (
+        <p className="mb-3 rounded-lg border border-green-300 bg-green-50 px-3 py-2 font-mono text-xs">
+          {freshToken}
+          <span className="ml-2 font-sans text-green-700">
+            — copy it now, it will not be shown again
+          </span>
+        </p>
+      )}
+      <ul className="mb-3 divide-y text-sm">
+        {(tokens.data ?? []).map((token) => (
+          <li key={token.id} className="flex items-center justify-between py-2">
+            <span>
+              {token.name}
+              <span className="ml-2 text-xs text-gray-400">
+                created {new Date(token.createdAt).toLocaleDateString()}
+                {token.lastUsedAt
+                  ? ` · last used ${new Date(token.lastUsedAt).toLocaleString()}`
+                  : " · never used"}
+              </span>
+            </span>
+            <button
+              className="text-red-500 hover:underline"
+              type="button"
+              onClick={() => revoke.mutate(token.id)}
+            >
+              Revoke
+            </button>
+          </li>
+        ))}
+        {tokens.data?.length === 0 && <li className="py-2 text-gray-400">No tokens yet.</li>}
+      </ul>
+      <form
+        className="flex flex-wrap gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          create.mutate();
+        }}
+      >
+        <input
+          className="rounded-lg border px-3 py-1.5 text-sm"
+          placeholder="Token name (e.g. mcp-laptop)"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <button
+          className="rounded-lg bg-gray-800 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+          disabled={create.isPending}
+          type="submit"
+        >
+          Create token
+        </button>
+        {create.isError && <span className="text-sm text-red-600">{create.error.message}</span>}
+      </form>
+    </section>
+  );
+}
+
 /** Guest → real account upgrade (M31): signing up links via the anonymous plugin. */
 function ClaimAccountSection() {
   const t = useT();
@@ -223,6 +331,8 @@ export default function AccountPage() {
           {passwordNotice && <p className="text-sm text-green-700">{passwordNotice}</p>}
         </form>
       </section>
+
+      <ApiTokensSection />
 
       <section className="mt-6 rounded-lg border p-4">
         <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
