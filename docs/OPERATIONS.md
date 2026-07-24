@@ -52,8 +52,10 @@ across instances is not built in.
 
 ## Scaling
 
-- **Multiple API instances:** set `REDIS_URL` so soft edit locks are shared.
-  WS presence remains per-instance (best-effort). Postgres does the rest.
+- **Multiple API instances:** set `REDIS_URL` so soft edit locks **and
+  field-level edit locks** are shared across instances. WS presence and the Yjs
+  collaboration rooms remain per-instance (best-effort) — pin collaborative
+  editing to one instance, or accept per-instance rooms. Postgres does the rest.
 - **Data-plane growth:** any workspace can move to its own Postgres — insert its
   URL in `workspace_databases.database_url`, run migrations against the new DB
   (automatic at boot), copy the workspace's rows across (`entries`, `types`,
@@ -61,6 +63,52 @@ across instances is not built in.
   `entries_history`, `webhooks_log`).
 - **Quotas:** `MAX_ENTRIES_PER_WORKSPACE` guards runaway workspaces on shared
   infrastructure.
+
+## Self-hosted AI (data sovereignty)
+
+The AI features (M35–M38: build-with-AI, ask-your-data, NL→formula, workflow AI
+steps) call whatever provider a workspace configures — there is no platform-wide
+key and no call home. Two provider kinds exist, set per workspace in the
+workspace settings (admin+), stored under `workspaces.settings.ai`:
+
+| Field | Meaning |
+| --- | --- |
+| `provider` | `anthropic` or `openai-compatible` |
+| `baseUrl` | for `openai-compatible`: the base URL **up to and including `/v1`** |
+| `model` | the model name the endpoint expects |
+| `apiKey` | write-only, never echoed back; **optional** — omit it for a local server that needs no auth |
+
+**For full sovereignty, point `openai-compatible` at a model you host.** Nothing
+then leaves the instance: the records sent as context, the prompts and the
+completions all stay inside your network. Open-weight **Mistral** models are a
+natural fit here (EU-origin, Apache-2.0 for the open-weight line).
+
+```
+# Ollama — simplest; good for dev and small deployments
+ollama pull mistral
+ollama serve                     # exposes an OpenAI-compatible API
+
+# workspace AI settings:
+#   provider = openai-compatible
+#   baseUrl  = http://localhost:11434/v1     (or http://ollama:11434/v1 in compose)
+#   model    = mistral
+#   apiKey   = (leave empty)
+```
+
+For production, prefer **vLLM** (or HF TGI) on a GPU host — same
+`openai-compatible` settings, just a different `baseUrl`. Notes:
+
+- **Size the model to the hardware.** A 7B-class model runs on a modest GPU (or
+  CPU, slowly); the large mixture-of-experts models want serious VRAM.
+- **Check the licence of the specific model.** The open-weight Apache-2.0
+  Mistral line is free to self-host in production; some newer flagship or
+  specialised models are research-licensed or API-only. Verify before shipping.
+- **Reachability:** the server makes the outbound call, so `baseUrl` must be
+  reachable from the API container — use the compose service name, not
+  `localhost`, when the model runs in a sibling container.
+- **Hosted EU alternative:** using Mistral's own hosted API keeps data in the EU
+  (helpful for GDPR/residency) but is *not* the same as never leaving your
+  infrastructure. Self-host the weights when strict sovereignty is the goal.
 
 ## Backups
 

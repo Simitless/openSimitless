@@ -80,6 +80,11 @@ field-ACL-scrubbed, framed as data-not-instructions). As designed:
   leaves the instance unless the operator configures it. Keys stored like
   app-SMTP credentials (never echoed). Hosted-pro can resell metered
   credits (🔒 billing side stays private).
+  **Sovereign deployments** point the `openai-compatible` provider at
+  self-hosted open-weight models (the Apache-2.0 **Mistral** line is a natural
+  EU-origin fit) — prompts, record context and completions all stay inside the
+  instance. Setup recipe in
+  [OPERATIONS.md § Self-hosted AI](OPERATIONS.md#self-hosted-ai-data-sovereignty).
 
 ### Phase 2 — AI woven into the builder (✅ M36)
 Shipped: NL→formula in the schema designer (constrained to the live
