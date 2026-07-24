@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { controlSchema, createApplicationSchema, dataSchema } from "@simitless/core";
 import { invalidateAppAccessCache } from "../auth/appAccess";
@@ -21,6 +21,7 @@ import { asAppSmtp, sendViaAppSmtp, verifyAppSmtp } from "../modules/appSmtp";
 import { appLockOf, appLockSchema, asAppLock, lockBlocks } from "../modules/appLock";
 import { canonicalDigest } from "../modules/certify";
 import { purgeApp } from "../modules/purge";
+import { nextPastSlugs } from "../modules/slugs";
 import { remapIdsInJson } from "../modules/remapIds";
 import { bus } from "../realtime";
 
@@ -195,9 +196,43 @@ export default async function applicationRoutes(app: FastifyInstance) {
           .limit(1);
         configSet = { config: { ...((current?.config ?? {}) as Record<string, unknown>), ...configPatch } };
       }
+      // Slug change (legacy re-urlid): unique within the workspace against other
+      // apps' current AND past slugs; retain the old slug for redirects.
+      if (columns.slug !== undefined) {
+        const [current] = await db
+          .select({ slug: applications.slug, pastSlugs: applications.pastSlugs })
+          .from(applications)
+          .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
+          .limit(1);
+        if (!current) return reply.code(404).send({ error: "application not found" });
+        if (columns.slug === current.slug) {
+          delete columns.slug; // no-op change
+        } else {
+          const [taken] = await db
+            .select({ id: applications.id })
+            .from(applications)
+            .where(
+              and(
+                eq(applications.workspaceId, workspaceId),
+                ne(applications.id, appId),
+                or(
+                  eq(applications.slug, columns.slug as string),
+                  sql`${applications.pastSlugs} @> ${JSON.stringify([columns.slug])}::jsonb`,
+                ),
+              ),
+            )
+            .limit(1);
+          if (taken) return reply.code(409).send({ error: "that slug is already taken in this workspace" });
+          (columns as Record<string, unknown>).pastSlugs = nextPastSlugs(
+            current.slug,
+            current.pastSlugs,
+            columns.slug as string,
+          );
+        }
+      }
       const [updated] = await db
         .update(applications)
-        .set({ ...columns, ...configSet, updatedAt: new Date() })
+        .set({ ...columns, ...configSet, updatedBy: currentUserId(request), updatedAt: new Date() })
         .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
         .returning();
       if (!updated) return reply.code(404).send({ error: "application not found" });

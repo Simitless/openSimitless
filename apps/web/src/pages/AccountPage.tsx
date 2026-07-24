@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { api } from "../api";
+import { api, type UserProfile } from "../api";
 import {
   changePassword,
   deleteUser,
@@ -236,6 +236,18 @@ export default function AccountPage() {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["me", "prefs"] }),
   });
 
+  // Extended profile (legacy `profile.*`): edited locally, saved via setMePrefs.
+  const [profileDraft, setProfileDraft] = useState<UserProfile | null>(null);
+  const [profileNotice, setProfileNotice] = useState<string | null>(null);
+  const profile = profileDraft ?? prefs.data?.profile ?? {};
+  const saveProfile = useMutation({
+    mutationFn: () => api.setMePrefs({ profile }),
+    onSuccess: () => {
+      setProfileNotice("Saved");
+      void queryClient.invalidateQueries({ queryKey: ["me", "prefs"] });
+    },
+  });
+
   const [name, setName] = useState<string | null>(null);
   const [nameNotice, setNameNotice] = useState<string | null>(null);
   const [currentPassword, setCurrentPassword] = useState("");
@@ -309,6 +321,54 @@ export default function AccountPage() {
             {t("account.saveName")}
           </button>
           {nameNotice && <span className="text-sm text-gray-500">{nameNotice}</span>}
+        </form>
+
+        {/* Extended profile (legacy profile.*): phone, position, employer, bio. */}
+        <form
+          className="mt-4 grid max-w-lg grid-cols-1 gap-2 sm:grid-cols-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            saveProfile.mutate();
+          }}
+        >
+          {(
+            [
+              ["position", "Position"],
+              ["employer", "Employer"],
+              ["phone", "Phone"],
+            ] as const
+          ).map(([key, label]) => (
+            <input
+              key={key}
+              className="rounded-lg border px-3 py-1.5 text-sm"
+              placeholder={label}
+              value={profile[key] ?? ""}
+              onChange={(event) => {
+                setProfileNotice(null);
+                setProfileDraft({ ...profile, [key]: event.target.value });
+              }}
+            />
+          ))}
+          <textarea
+            className="rounded-lg border px-3 py-1.5 text-sm sm:col-span-2"
+            placeholder="Bio"
+            rows={2}
+            value={profile.bio ?? ""}
+            onChange={(event) => {
+              setProfileNotice(null);
+              setProfileDraft({ ...profile, bio: event.target.value });
+            }}
+          />
+          <div className="flex items-center gap-2 sm:col-span-2">
+            <button
+              className="rounded-lg border px-3 py-1.5 text-sm disabled:opacity-50"
+              disabled={saveProfile.isPending || profileDraft === null}
+              type="submit"
+            >
+              Save details
+            </button>
+            {profileNotice && <span className="text-sm text-gray-500">{profileNotice}</span>}
+          </div>
         </form>
       </section>
 

@@ -49,12 +49,45 @@ export const filterSchema = z.object({
 });
 export type EntryFilter = z.infer<typeof filterSchema>;
 
+/**
+ * Recursive filter tree (legacy nested dataFilter): a node is either a leaf
+ * condition (fieldId/op/value) or a GROUP that combines its children with
+ * all (AND) or any (OR). Groups may nest arbitrarily, enabling expressions
+ * like `(A AND B) OR (C AND (D OR E))`.
+ */
+export type FilterNode =
+  | EntryFilter
+  | { match: "all" | "any"; conditions: FilterNode[] };
+export const filterNodeSchema: z.ZodType<FilterNode> = z.lazy(() =>
+  z.union([
+    filterSchema,
+    z.object({
+      match: z.enum(["all", "any"]),
+      conditions: z.array(filterNodeSchema).max(200),
+    }),
+  ]),
+);
+export const filterTreeSchema = z.object({
+  match: z.enum(["all", "any"]),
+  conditions: z.array(filterNodeSchema).max(200),
+});
+export type FilterTree = z.infer<typeof filterTreeSchema>;
+/** Narrow a node to a group (vs a leaf condition). */
+export const isFilterGroup = (
+  node: FilterNode,
+): node is { match: "all" | "any"; conditions: FilterNode[] } =>
+  typeof node === "object" && node !== null && "conditions" in node;
+
 export const perspectiveConfigSchema = z
   .object({
     visibleFieldIds: z.array(z.uuid()).optional(),
     groupByFieldId: z.uuid().optional(),
     dateFieldId: z.uuid().optional(),
     filters: z.array(filterSchema).optional(),
+    /** How the filters combine: "all" (AND, default) or "any" (OR). */
+    filterMatch: z.enum(["all", "any"]).optional(),
+    /** Nested filter tree; when present it supersedes the flat `filters`. */
+    filterTree: filterTreeSchema.optional(),
   })
   .loose();
 

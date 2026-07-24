@@ -340,7 +340,7 @@ export default function PortalPage() {
           </p>
         </div>
       ) : me.data.tables.length === 0 ? (
-        <p className="text-gray-400">This portal has no tables yet.</p>
+        <p className="text-gray-400">This portal has no data types yet.</p>
       ) : (
         me.data.tables.map((table) => (
           <PortalTable key={table.id} workspaceId={workspaceId} appId={appId} table={table} />

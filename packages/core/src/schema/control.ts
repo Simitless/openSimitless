@@ -33,6 +33,8 @@ export const users = pgTable("users", {
   locale: text("locale").notNull().default("en"),
   /** Per-category delivery opt-outs: { notifications?: false, product?: false }. */
   emailPrefs: jsonb("email_prefs").notNull().default({}),
+  /** Extended profile (legacy `profile.*`): { phone?, bio?, employer?, position? }. */
+  profile: jsonb("profile").notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -84,6 +86,8 @@ export const verifications = pgTable("verifications", {
 export const workspaces = pgTable("workspaces", {
   id: uuid("id").primaryKey().defaultRandom(),
   slug: text("slug").notNull().unique(),
+  /** Prior slugs kept for redirects when the slug is changed (legacy `pastid`). */
+  pastSlugs: jsonb("past_slugs").notNull().default([]),
   name: text("name").notNull(),
   settings: jsonb("settings").notNull().default({}),
   createdBy: uuid("created_by").references(() => users.id),

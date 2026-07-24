@@ -33,11 +33,12 @@ export default function Dropdown({
   return (
     <div className="relative inline-block" ref={ref}>
       <button
-        className={`rounded-lg border px-2 py-1 text-sm text-gray-600 hover:bg-gray-50 ${open ? "bg-gray-100 dark:bg-gray-800" : ""}`}
+        className={`inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border px-2 text-sm text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800 ${open ? "bg-gray-100 dark:bg-gray-800" : ""}`}
         type="button"
         onClick={() => setOpen((previous) => !previous)}
       >
-        {label} ▾
+        <span className="inline-flex items-center gap-1.5">{label}</span>
+        <span className="text-xs text-gray-400">▾</span>
       </button>
       {open && (
         <div

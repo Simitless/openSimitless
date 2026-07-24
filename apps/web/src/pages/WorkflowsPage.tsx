@@ -174,7 +174,7 @@ export default function WorkflowsPage() {
           value={triggerTypeId}
           onChange={(event) => setTriggerTypeId(event.target.value)}
         >
-          <option value="">any table</option>
+          <option value="">any data type</option>
           {tables.map((table) => (
             <option key={table.id} value={table.id}>
               {table.name}

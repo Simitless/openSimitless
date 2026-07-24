@@ -699,6 +699,7 @@ export default function AppSettingsPanel({
   const navigate = useNavigate();
   const [open, setOpen] = useState(defaultOpen);
   const [name, setName] = useState<string | null>(null);
+  const [slug, setSlug] = useState<string | null>(null);
   const [iconVal, setIconVal] = useState<IconValue | null>(null);
   const [description, setDescription] = useState<string | null>(null);
   const effectiveIcon: IconValue = iconVal ?? {
@@ -712,13 +713,18 @@ export default function AppSettingsPanel({
     mutationFn: () =>
       api.updateApplication(workspaceId, application.id, {
         name: (name ?? application.name).trim(),
+        // Only send the slug when the user actually edited it.
+        slug: slug !== null ? slug.trim() : undefined,
         icon: (effectiveIcon.icon ?? "").trim() || null,
         config: {
           description: (description ?? application.config?.description ?? "").trim() || null,
           iconUrl: effectiveIcon.imageUrl,
         },
       }),
-    onSuccess: () => void invalidate(),
+    onSuccess: () => {
+      setSlug(null);
+      void invalidate();
+    },
   });
   const remove = useMutation({
     mutationFn: () => api.deleteApplication(workspaceId, application.id),
@@ -766,6 +772,19 @@ export default function AppSettingsPanel({
                 Save
               </button>
             </div>
+            {/* Editable slug (legacy urlid): old slugs keep resolving via past_slugs. */}
+            <label className="flex flex-wrap items-center gap-2 text-gray-500">
+              <span className="text-gray-400">/</span>
+              <input
+                className="rounded-lg border px-3 py-1.5 lowercase"
+                value={slug ?? application.slug}
+                spellCheck={false}
+                onChange={(event) =>
+                  setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))
+                }
+              />
+              <span className="text-xs text-gray-400">URL name — lowercase, letters, numbers, dashes</span>
+            </label>
             {save.isSuccess && <span className="text-green-700">Saved.</span>}
             {save.isError && <span className="text-red-600">{save.error.message}</span>}
           </form>

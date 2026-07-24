@@ -79,6 +79,8 @@ export interface ResolvedEntries {
   entries: Entry[];
   refs: Record<string, string>;
   users: Record<string, string>;
+  /** Full count of matching records (respects filters/search) for the paginator. */
+  total?: number;
 }
 
 export interface BacklinkGroup {
@@ -126,11 +128,30 @@ export interface FieldError {
   message: string;
 }
 
+/** Extended user profile (legacy `profile.*`). */
+export interface UserProfile {
+  phone?: string;
+  bio?: string;
+  employer?: string;
+  position?: string;
+}
+
 export interface EntryFilter {
   fieldId: string;
   op: string;
   value?: unknown;
 }
+
+/** A nested filter node: either a leaf condition or an AND/OR group. */
+export type FilterNode = EntryFilter | FilterGroup;
+export interface FilterGroup {
+  match: "all" | "any";
+  conditions: FilterNode[];
+}
+export type FilterTree = FilterGroup;
+/** True when a node is a group rather than a leaf condition. */
+export const isFilterGroup = (node: FilterNode): node is FilterGroup =>
+  "conditions" in node;
 
 export interface Perspective {
   id: string;
@@ -138,6 +159,11 @@ export interface Perspective {
   name: string;
   viewKind: string;
   isDefault?: boolean;
+  /** Shared to every workspace member (legacy `public`). */
+  isShared?: boolean;
+  /** Owned by the current user (or legacy owner-less) → may edit/share/delete. */
+  isMine?: boolean;
+  createdBy?: string | null;
   config: Record<string, unknown> & { filters?: EntryFilter[] };
 }
 
@@ -384,12 +410,15 @@ export const api = {
       json(role ? { role } : {}),
     ),
   mePrefs: () =>
-    request<{ locale: string; emailPrefs: { notifications?: boolean; product?: boolean } }>(
-      "/api/me/prefs",
-    ),
+    request<{
+      locale: string;
+      emailPrefs: { notifications?: boolean; product?: boolean };
+      profile: UserProfile;
+    }>("/api/me/prefs"),
   setMePrefs: (input: {
     locale?: string;
     emailPrefs?: { notifications?: boolean; product?: boolean };
+    profile?: UserProfile;
   }) => request<{ ok: boolean }>("/api/me/prefs", json(input)),
   docTemplates: (workspaceId: string, appId: string, typeId?: string) =>
     request<DocTemplate[]>(
@@ -430,6 +459,7 @@ export const api = {
     appId: string,
     input: {
       name?: string;
+      slug?: string;
       icon?: string | null;
       open?: boolean;
       openPassphrase?: string | null;
@@ -617,10 +647,22 @@ export const api = {
     filters?: EntryFilter[],
     parentId?: string,
     limit?: number,
+    match?: "all" | "any",
+    sort?: { fieldId: string; dir: 1 | -1 }[],
+    offset?: number,
+    filterTree?: FilterTree,
   ) => {
     const params = new URLSearchParams({ typeId, resolve: "refs" });
     if (q) params.set("q", q);
-    if (filters && filters.length > 0) params.set("filters", JSON.stringify(filters));
+    // A non-empty nested tree supersedes the flat filters + match.
+    if (filterTree && filterTree.conditions.length > 0) {
+      params.set("filterTree", JSON.stringify(filterTree));
+    } else {
+      if (filters && filters.length > 0) params.set("filters", JSON.stringify(filters));
+      if (match === "any") params.set("match", "any");
+    }
+    if (sort && sort.length > 0) params.set("sort", JSON.stringify(sort));
+    if (offset) params.set("offset", String(offset));
     if (parentId) params.set("parentId", parentId);
     if (limit) params.set("limit", String(limit));
     return request<ResolvedEntries>(
@@ -679,6 +721,17 @@ export const api = {
     request<Perspective>(
       `/api/workspaces/${workspaceId}/applications/${appId}/perspectives/${perspectiveId}`,
       { method: "PATCH", body: JSON.stringify(input) },
+    ),
+  /** Toggle workspace sharing (legacy `public` flag). */
+  setPerspectiveShared: (
+    workspaceId: string,
+    appId: string,
+    perspectiveId: string,
+    shared: boolean,
+  ) =>
+    request<{ id: string; isShared: boolean }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/perspectives/${perspectiveId}/shared`,
+      json({ shared }),
     ),
   sharePerspective: (workspaceId: string, appId: string, perspectiveId: string) =>
     request<{ token: string }>(

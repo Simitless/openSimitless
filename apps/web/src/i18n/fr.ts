@@ -99,9 +99,9 @@ export const fr: Record<TranslationKey, string> = {
   // App page chrome
   "app.dashboards": "Tableaux de bord",
   "app.workflows": "Automatisations",
-  "app.newTablePlaceholder": "Nom de la nouvelle table",
-  "app.addTable": "Ajouter une table",
-  "app.noTables": "Aucune table — ajoutez-en une pour définir vos données.",
+  "app.newTablePlaceholder": "Nom du nouveau type de données",
+  "app.addTable": "Ajouter un type de données",
+  "app.noTables": "Aucun type de données — ajoutez-en un pour définir vos données.",
   "app.schema": "Schéma",
   "app.import": "Importer",
   "app.export": "Exporter en CSV",
@@ -123,7 +123,7 @@ export const fr: Record<TranslationKey, string> = {
 
   // Onboarding tour
   "tour.title": "Visite rapide",
-  "tour.step1": "Les tables et les champs vivent dans le panneau Schéma — concevez-y vos données.",
+  "tour.step1": "Les types de données et les champs vivent dans le panneau Schéma — concevez-y vos données.",
   "tour.step2": "Les fiches s'affichent au centre : ajoutez, cherchez, filtrez et changez de vue.",
   "tour.step3": "Les tableaux de bord visualisent vos données ; les automatisations les font vivre.",
   "tour.step4":
@@ -145,7 +145,7 @@ export const fr: Record<TranslationKey, string> = {
 
   // AI assistant (M35)
   "ai.buildTitle": "Construire avec l'IA",
-  "ai.promptPlaceholder": "Décrivez l'application qu'il vous faut — tables, champs, relations…",
+  "ai.promptPlaceholder": "Décrivez l'application qu'il vous faut — types de données, champs, relations…",
   "ai.generate": "Générer",
   "ai.generating": "Réflexion…",
   "ai.previewTitle": "Application proposée",
@@ -155,7 +155,7 @@ export const fr: Record<TranslationKey, string> = {
   "ai.notConfigured": "L'IA n'est pas configurée pour cet espace de travail.",
   "ai.configureLink": "Configurez un fournisseur dans les réglages de l'espace.",
   "ai.askTitle": "Demander à l'IA",
-  "ai.askPlaceholder": "Posez une question sur les fiches de cette table…",
+  "ai.askPlaceholder": "Posez une question sur les fiches de ce type de données…",
   "ai.askButton": "Demander",
   "ai.askRecords": "D'après les {count} fiches les plus récentes.",
   "ai.fields": "champs",
@@ -184,12 +184,12 @@ export const fr: Record<TranslationKey, string> = {
 
   // Global search (M42)
   "search.title": "Rechercher",
-  "search.placeholder": "Rechercher applications, tables et fiches…",
+  "search.placeholder": "Rechercher applications, types de données et fiches…",
   "search.noResults": "Aucun résultat.",
   "search.hint": "Saisissez au moins 2 caractères.",
 
   // UX shell (M43)
-  "app.tables": "Tables",
+  "app.tables": "Types de données",
   "app.appMenu": "Application",
   "app.documents": "Documents",
   "app.email": "E-mail",

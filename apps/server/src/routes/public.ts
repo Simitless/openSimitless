@@ -1,11 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import { and, desc, eq } from "drizzle-orm";
-import { controlSchema, dataSchema, filterSchema } from "@simitless/core";
+import { controlSchema, dataSchema, filterSchema, filterTreeSchema } from "@simitless/core";
 import { z } from "zod";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { collectRefIds, displayValueOf } from "../modules/entries/display";
-import { translateFilters } from "../modules/entries/filters";
+import { translateFilters, translateFilterTree } from "../modules/entries/filters";
 import type { FieldRow } from "../modules/entries/validate";
 import { registry } from "../plugins";
 
@@ -59,15 +59,22 @@ export default async function publicRoutes(app: FastifyInstance) {
       eq(entries.workspaceId, share.workspaceId),
       eq(entries.typeId, perspective.typeId),
     ];
-    const config = perspective.config as { filters?: unknown };
-    const parsedFilters = filterListSchema.safeParse(config.filters ?? []);
-    if (parsedFilters.success && parsedFilters.data.length > 0) {
-      const { conditions: filterConditions } = translateFilters(
-        fields,
-        parsedFilters.data,
-        registry,
-      );
-      conditions.push(...filterConditions);
+    const config = perspective.config as { filters?: unknown; filterTree?: unknown };
+    // Prefer the nested tree (legacy dataFilter groups); fall back to flat filters.
+    const parsedTree = filterTreeSchema.safeParse(config.filterTree);
+    if (parsedTree.success && parsedTree.data.conditions.length > 0) {
+      const { condition } = translateFilterTree(fields, parsedTree.data, registry);
+      if (condition) conditions.push(condition);
+    } else {
+      const parsedFilters = filterListSchema.safeParse(config.filters ?? []);
+      if (parsedFilters.success && parsedFilters.data.length > 0) {
+        const { conditions: filterConditions } = translateFilters(
+          fields,
+          parsedFilters.data,
+          registry,
+        );
+        conditions.push(...filterConditions);
+      }
     }
     const rows = await db
       .select()

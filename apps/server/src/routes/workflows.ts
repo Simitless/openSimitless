@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { and, asc, eq } from "drizzle-orm";
 import { createWorkflowSchema, dataSchema, updateWorkflowSchema } from "@simitless/core";
-import { requireUser, requireWorkspaceMember } from "../auth/session";
+import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { runWorkflow } from "../modules/workflows/engine";
@@ -51,7 +51,7 @@ export default async function workflowRoutes(app: FastifyInstance) {
       const { db } = await dataDbForWorkspace(workspaceId);
       const [updated] = await db
         .update(workflows)
-        .set({ ...body, updatedAt: new Date() })
+        .set({ ...body, updatedBy: currentUserId(request), updatedAt: new Date() })
         .where(and(eq(workflows.workspaceId, workspaceId), eq(workflows.id, workflowId)))
         .returning();
       if (!updated) return reply.code(404).send({ error: "workflow not found" });

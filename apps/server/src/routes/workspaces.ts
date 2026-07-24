@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { controlSchema, createWorkspaceSchema } from "@simitless/core";
 import {
@@ -11,6 +11,7 @@ import {
 import { controlDb } from "../db/control";
 import { logAction } from "../modules/audit";
 import { purgeWorkspace } from "../modules/purge";
+import { nextPastSlugs } from "../modules/slugs";
 import { bus } from "../realtime";
 
 const { workspaces, workspaceMembers, workspaceDatabases } = controlSchema;
@@ -110,6 +111,35 @@ export default async function workspaceRoutes(app: FastifyInstance) {
       for (const [key, value] of Object.entries(body)) {
         if ((SETTINGS_KEYS as readonly string[]).includes(key)) settingsUpdates[key] = value;
         else columns[key] = value;
+      }
+      // Slug change (legacy re-urlid): enforce uniqueness against every other
+      // workspace's current AND past slugs, and retain the old slug for redirects.
+      if (body.slug !== undefined) {
+        const [current] = await controlDb
+          .select({ slug: workspaces.slug, pastSlugs: workspaces.pastSlugs })
+          .from(workspaces)
+          .where(eq(workspaces.id, workspaceId))
+          .limit(1);
+        if (!current) return reply.code(404).send({ error: "workspace not found" });
+        if (body.slug === current.slug) {
+          delete columns.slug; // no-op change
+        } else {
+          const [taken] = await controlDb
+            .select({ id: workspaces.id })
+            .from(workspaces)
+            .where(
+              and(
+                ne(workspaces.id, workspaceId),
+                or(
+                  eq(workspaces.slug, body.slug),
+                  sql`${workspaces.pastSlugs} @> ${JSON.stringify([body.slug])}::jsonb`,
+                ),
+              ),
+            )
+            .limit(1);
+          if (taken) return reply.code(409).send({ error: "that slug is already taken" });
+          columns.pastSlugs = nextPastSlugs(current.slug, current.pastSlugs, body.slug);
+        }
       }
       let settingsPatch = {};
       if (Object.keys(settingsUpdates).length > 0) {

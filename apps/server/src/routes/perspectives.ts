@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull, or } from "drizzle-orm";
 import {
   controlSchema,
   createPerspectiveSchema,
@@ -26,13 +26,23 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
     const { typeId } = request.query as { typeId?: string };
     const { db } = await dataDbForWorkspace(workspaceId);
+    const me = currentUserId(request);
     const conditions = [eq(perspectives.workspaceId, workspaceId), eq(perspectives.appId, appId)];
     if (typeId) conditions.push(eq(perspectives.typeId, typeId));
-    return db
+    // Visible: my own + shared + legacy owner-less (created before ownership).
+    const visible = or(
+      eq(perspectives.createdBy, me),
+      eq(perspectives.isShared, true),
+      isNull(perspectives.createdBy),
+    );
+    if (visible) conditions.push(visible);
+    const rows = await db
       .select()
       .from(perspectives)
       .where(and(...conditions))
       .orderBy(asc(perspectives.sortOrder), asc(perspectives.createdAt));
+    // Flag ownership so the client can gate edit/share/delete (legacy `by`).
+    return rows.map((row) => ({ ...row, isMine: row.createdBy === null || row.createdBy === me }));
   });
 
   app.post(
@@ -43,7 +53,7 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
       const { db } = await dataDbForWorkspace(workspaceId);
       const [perspective] = await db
         .insert(perspectives)
-        .values({ workspaceId, appId, ...body })
+        .values({ workspaceId, appId, createdBy: currentUserId(request), ...body })
         .returning();
       if (!perspective) throw new Error("insert returned no row");
       bus.publish({ scope: "perspectives", action: "created", workspaceId, appId });
@@ -63,7 +73,7 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
       const { db } = await dataDbForWorkspace(workspaceId);
       const [updated] = await db
         .update(perspectives)
-        .set({ ...body, updatedAt: new Date() })
+        .set({ ...body, updatedBy: currentUserId(request), updatedAt: new Date() })
         .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.id, perspectiveId)))
         .returning();
       if (!updated) return reply.code(404).send({ error: "perspective not found" });
@@ -101,6 +111,41 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
       }
       bus.publish({ scope: "perspectives", action: "updated", workspaceId, appId });
       return { id: perspectiveId, isDefault: !target.isDefault };
+    },
+  );
+
+  /**
+   * Toggle workspace sharing (legacy sharePerspective — the `public` flag):
+   * a shared perspective appears in every member's telescope dropdown.
+   * Sharing clears the default flag (legacy sets `default: false`).
+   */
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/perspectives/:perspectiveId/shared",
+    async (request, reply) => {
+      const { workspaceId, appId, perspectiveId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        perspectiveId: string;
+      };
+      const { shared } = (request.body ?? {}) as { shared?: boolean };
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [target] = await db
+        .select({ createdBy: perspectives.createdBy })
+        .from(perspectives)
+        .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.id, perspectiveId)))
+        .limit(1);
+      if (!target) return reply.code(404).send({ error: "perspective not found" });
+      // Only the owner (or legacy owner-less) may change sharing here.
+      if (target.createdBy && target.createdBy !== currentUserId(request))
+        return reply.code(403).send({ error: "only the owner can share this perspective" });
+      const nextShared = shared !== false;
+      const [updated] = await db
+        .update(perspectives)
+        .set({ isShared: nextShared, isDefault: false, updatedAt: new Date() })
+        .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.id, perspectiveId)))
+        .returning({ id: perspectives.id, isShared: perspectives.isShared });
+      bus.publish({ scope: "perspectives", action: "updated", workspaceId, appId });
+      return updated;
     },
   );
 

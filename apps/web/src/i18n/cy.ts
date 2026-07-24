@@ -93,9 +93,9 @@ export const cy: Partial<Record<TranslationKey, string>> = {
 
   "app.dashboards": "Dangosfyrddau",
   "app.workflows": "Awtomatiaethau",
-  "app.newTablePlaceholder": "Enw'r tabl newydd",
-  "app.addTable": "Ychwanegu tabl",
-  "app.noTables": "Dim tablau eto — ychwanegwch un i ddiffinio'ch data.",
+  "app.newTablePlaceholder": "Enw'r math data newydd",
+  "app.addTable": "Ychwanegu math data",
+  "app.noTables": "Dim mathau data eto — ychwanegwch un i ddiffinio'ch data.",
   "app.schema": "Sgema",
   "app.import": "Mewnforio",
   "app.export": "Allforio CSV",
@@ -179,7 +179,7 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "search.hint": "Teipiwch o leiaf 2 nod.",
 
   // UX shell (M43)
-  "app.tables": "Tablau",
+  "app.tables": "Mathau data",
   "app.appMenu": "Ap",
   "app.documents": "Dogfennau",
   "app.email": "E-bost",

@@ -26,6 +26,15 @@ const prefsSchema = z.object({
       product: z.boolean().optional(),
     })
     .optional(),
+  /** Extended profile (legacy `profile.*`). */
+  profile: z
+    .object({
+      phone: z.string().max(64).optional(),
+      bio: z.string().max(2000).optional(),
+      employer: z.string().max(200).optional(),
+      position: z.string().max(200).optional(),
+    })
+    .optional(),
 });
 
 /** Per-user delivery preferences + the public unsubscribe landing. */
@@ -35,18 +44,22 @@ export default async function meRoutes(app: FastifyInstance) {
 
     scoped.get("/me/prefs", async (request) => {
       const [user] = await controlDb
-        .select({ locale: users.locale, emailPrefs: users.emailPrefs })
+        .select({ locale: users.locale, emailPrefs: users.emailPrefs, profile: users.profile })
         .from(users)
         .where(eq(users.id, currentUserId(request)))
         .limit(1);
-      return { locale: user?.locale ?? "en", emailPrefs: user?.emailPrefs ?? {} };
+      return {
+        locale: user?.locale ?? "en",
+        emailPrefs: user?.emailPrefs ?? {},
+        profile: user?.profile ?? {},
+      };
     });
 
     scoped.post("/me/prefs", async (request) => {
       const body = prefsSchema.parse(request.body);
       const userId = currentUserId(request);
       const [current] = await controlDb
-        .select({ emailPrefs: users.emailPrefs })
+        .select({ emailPrefs: users.emailPrefs, profile: users.profile })
         .from(users)
         .where(eq(users.id, userId))
         .limit(1);
@@ -54,11 +67,17 @@ export default async function meRoutes(app: FastifyInstance) {
         ...((current?.emailPrefs ?? {}) as Record<string, unknown>),
         ...(body.emailPrefs ?? {}),
       };
+      // Merge profile so a partial update doesn't clear other fields.
+      const mergedProfile = {
+        ...((current?.profile ?? {}) as Record<string, unknown>),
+        ...(body.profile ?? {}),
+      };
       await controlDb
         .update(users)
         .set({
           ...(body.locale ? { locale: body.locale } : {}),
           ...(body.emailPrefs ? { emailPrefs: merged } : {}),
+          ...(body.profile ? { profile: mergedProfile } : {}),
           updatedAt: new Date(),
         })
         .where(eq(users.id, userId));

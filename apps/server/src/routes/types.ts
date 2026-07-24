@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { and, asc, eq } from "drizzle-orm";
 import { createTypeSchema, dataSchema, OBJECT_KIND, updateTypeSchema } from "@simitless/core";
-import { requireUser, requireWorkspaceMember } from "../auth/session";
+import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { registry } from "../plugins";
@@ -68,7 +68,7 @@ export default async function typeRoutes(app: FastifyInstance) {
       const { db } = await dataDbForWorkspace(workspaceId);
       const [updated] = await db
         .update(types)
-        .set({ ...body, updatedAt: new Date() })
+        .set({ ...body, updatedBy: currentUserId(request), updatedAt: new Date() })
         .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
         .returning();
       if (!updated) return reply.code(404).send({ error: "type not found" });

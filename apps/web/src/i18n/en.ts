@@ -96,9 +96,9 @@ export const en = {
   // App page chrome
   "app.dashboards": "Dashboards",
   "app.workflows": "Workflows",
-  "app.newTablePlaceholder": "New table name",
-  "app.addTable": "Add table",
-  "app.noTables": "No tables yet — add one to define your data.",
+  "app.newTablePlaceholder": "New data type name",
+  "app.addTable": "Add data type",
+  "app.noTables": "No data types yet — add one to define your data.",
   "app.schema": "Schema",
   "app.import": "Import",
   "app.export": "Export CSV",
@@ -120,7 +120,7 @@ export const en = {
 
   // Onboarding tour
   "tour.title": "Quick tour",
-  "tour.step1": "Tables and fields live in the Schema panel — design your data there.",
+  "tour.step1": "Data types and fields live in the Schema panel — design your data there.",
   "tour.step2": "Records appear in the middle: add, search, filter and switch views.",
   "tour.step3": "Dashboards chart your data; Workflows automate it.",
   "tour.step4": "Invite teammates from the workspace page — roles control what they can do.",
@@ -141,7 +141,7 @@ export const en = {
 
   // AI assistant (M35)
   "ai.buildTitle": "Build with AI",
-  "ai.promptPlaceholder": "Describe the app you need — tables, fields, relations…",
+  "ai.promptPlaceholder": "Describe the app you need — data types, fields, relations…",
   "ai.generate": "Generate",
   "ai.generating": "Thinking…",
   "ai.previewTitle": "Proposed app",
@@ -151,7 +151,7 @@ export const en = {
   "ai.notConfigured": "AI is not configured for this workspace.",
   "ai.configureLink": "Configure a provider in the workspace settings.",
   "ai.askTitle": "Ask AI",
-  "ai.askPlaceholder": "Ask a question about this table's records…",
+  "ai.askPlaceholder": "Ask a question about this data type's records…",
   "ai.askButton": "Ask",
   "ai.askRecords": "Based on the {count} most recent records.",
   "ai.fields": "fields",
@@ -180,12 +180,12 @@ export const en = {
 
   // Global search (M42)
   "search.title": "Search",
-  "search.placeholder": "Search apps, tables and records…",
+  "search.placeholder": "Search apps, data types and records…",
   "search.noResults": "No results.",
   "search.hint": "Type at least 2 characters.",
 
   // UX shell (M43)
-  "app.tables": "Tables",
+  "app.tables": "Data types",
   "app.appMenu": "App",
   "app.documents": "Documents",
   "app.email": "Email",

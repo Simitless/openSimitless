@@ -1,13 +1,52 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FieldCellContext } from "@simitless/plugin-sdk/client";
-import { api, type EntryFilter, type TypeNode } from "../api";
+import {
+  api,
+  isFilterGroup,
+  type EntryFilter,
+  type FilterGroup,
+  type FilterNode,
+  type FilterTree,
+  type TypeNode,
+} from "../api";
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { clientRegistry } from "../plugins";
 import Dropdown, { dropdownItem } from "./Dropdown";
 import EntriesTable from "./EntriesTable";
 import EntryFormPanel from "./EntryFormPanel";
 import ImportPanel from "./ImportPanel";
+
+/**
+ * Representative glyph per display type (legacy each view carried its own
+ * icon in the display picker). Keyed by view `kind`; falls back to a neutral
+ * dot so new plugins still render.
+ */
+const VIEW_ICONS: Record<string, string> = {
+  table: "▦",
+  tableh: "▤",
+  cards: "🗂",
+  cardssm: "▫",
+  cardgallery: "🖼",
+  minicardgallery: "🔲",
+  gallery: "🖼",
+  kanban: "📋",
+  kanbanlist: "🗒",
+  calendar: "📅",
+  agenda: "🗓",
+  bulletlist: "•",
+  indexlist: "🔢",
+  orderlist: "①",
+  checklist: "☑",
+  audiolist: "🎵",
+  videolist: "🎬",
+  tree: "🌳",
+  folder: "📁",
+  map: "🗺",
+  discussion: "💬",
+  gant: "📊",
+};
+const viewIcon = (kind: string): string => VIEW_ICONS[kind] ?? "▦";
 
 function FieldCellRenderer({
   field,
@@ -24,87 +63,202 @@ function FieldCellRenderer({
   return <Cell value={value} config={field.config} context={context} />;
 }
 
-function FilterBuilder({
+/** The empty root of a filter tree (AND of nothing = match everything). */
+export const EMPTY_TREE: FilterTree = { match: "all", conditions: [] };
+
+/** One leaf condition row: field · operator · value · remove. */
+function ConditionRow({
   fields,
-  filters,
+  condition,
+  operatorsFor,
   onChange,
+  onRemove,
 }: {
   fields: TypeNode[];
-  filters: EntryFilter[];
-  onChange: (filters: EntryFilter[]) => void;
+  condition: EntryFilter;
+  operatorsFor: (fieldId: string) => string[];
+  onChange: (patch: Partial<EntryFilter>) => void;
+  onRemove: () => void;
 }) {
-  const fieldTypes = useQuery({ queryKey: ["field-types"], queryFn: api.fieldTypes });
-  const operatorsFor = (fieldId: string): string[] => {
-    const field = fields.find((candidate) => candidate.id === fieldId);
-    return fieldTypes.data?.find((meta) => meta.kind === field?.kind)?.operators ?? [];
-  };
-  const update = (index: number, patch: Partial<EntryFilter>) =>
-    onChange(filters.map((filter, i) => (i === index ? { ...filter, ...patch } : filter)));
-
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
-      {filters.map((filter, index) => (
-        <span key={index} className="flex items-center gap-1 rounded-lg border px-2 py-1">
-          <select
-            className="rounded border px-1 py-0.5"
-            value={filter.fieldId}
-            onChange={(event) => {
-              const fieldId = event.target.value;
-              update(index, { fieldId, op: operatorsFor(fieldId)[0] ?? "eq" });
-            }}
-          >
-            {fields.map((field) => (
-              <option key={field.id} value={field.id}>
-                {field.name}
-              </option>
-            ))}
-          </select>
-          <select
-            className="rounded border px-1 py-0.5"
-            value={filter.op}
-            onChange={(event) => update(index, { op: event.target.value })}
-          >
-            {operatorsFor(filter.fieldId).map((op) => (
-              <option key={op} value={op}>
-                {op}
-              </option>
-            ))}
-          </select>
-          {!["empty", "notEmpty"].includes(filter.op) && (
-            <input
-              className="w-28 rounded border px-1 py-0.5"
-              placeholder="value"
-              value={filter.value === undefined ? "" : String(filter.value)}
-              onChange={(event) => {
-                const raw = event.target.value;
-                const asNumber = Number(raw);
-                update(index, {
-                  value: raw !== "" && Number.isFinite(asNumber) && raw.trim() !== "" ? asNumber : raw,
-                });
-              }}
-            />
-          )}
-          <button
-            className="text-gray-400 hover:text-red-500"
-            type="button"
-            onClick={() => onChange(filters.filter((_, i) => i !== index))}
-          >
-            ×
-          </button>
-        </span>
-      ))}
-      <button
-        className="rounded-lg border px-2 py-1 text-gray-500 hover:bg-gray-50"
-        type="button"
-        onClick={() => {
-          const first = fields[0];
-          if (first) onChange([...filters, { fieldId: first.id, op: "eq", value: "" }]);
+    <span className="flex items-center gap-1 rounded-lg border bg-white px-2 py-1 dark:bg-gray-900">
+      <select
+        className="rounded border px-1 py-0.5"
+        value={condition.fieldId}
+        onChange={(event) => {
+          const fieldId = event.target.value;
+          onChange({ fieldId, op: operatorsFor(fieldId)[0] ?? "eq" });
         }}
       >
-        + filter
+        {fields.map((field) => (
+          <option key={field.id} value={field.id}>
+            {field.name}
+          </option>
+        ))}
+      </select>
+      <select
+        className="rounded border px-1 py-0.5"
+        value={condition.op}
+        onChange={(event) => onChange({ op: event.target.value })}
+      >
+        {operatorsFor(condition.fieldId).map((op) => (
+          <option key={op} value={op}>
+            {op}
+          </option>
+        ))}
+      </select>
+      {!["empty", "notEmpty"].includes(condition.op) && (
+        <input
+          className="w-28 rounded border px-1 py-0.5"
+          placeholder="value"
+          value={condition.value === undefined ? "" : String(condition.value)}
+          onChange={(event) => {
+            const raw = event.target.value;
+            const asNumber = Number(raw);
+            onChange({
+              value: raw !== "" && Number.isFinite(asNumber) && raw.trim() !== "" ? asNumber : raw,
+            });
+          }}
+        />
+      )}
+      <button
+        className="text-gray-400 hover:text-red-500"
+        type="button"
+        title="Remove condition"
+        onClick={onRemove}
+      >
+        ×
       </button>
+    </span>
+  );
+}
+
+/**
+ * Recursive AND/OR filter builder (legacy nested dataFilter): a group has a
+ * match combiner (all/any) and a list of children, each a condition or a
+ * nested group. This lets users express `(A AND B) OR (C AND (D OR E))`.
+ */
+function FilterGroupBuilder({
+  fields,
+  group,
+  operatorsFor,
+  onChange,
+  onRemove,
+  depth = 0,
+}: {
+  fields: TypeNode[];
+  group: FilterGroup;
+  operatorsFor: (fieldId: string) => string[];
+  onChange: (group: FilterGroup) => void;
+  onRemove?: () => void;
+  depth?: number;
+}) {
+  const setChild = (index: number, node: FilterNode) =>
+    onChange({ ...group, conditions: group.conditions.map((c, i) => (i === index ? node : c)) });
+  const removeChild = (index: number) =>
+    onChange({ ...group, conditions: group.conditions.filter((_, i) => i !== index) });
+  const addCondition = () => {
+    const first = fields[0];
+    if (first)
+      onChange({
+        ...group,
+        conditions: [
+          ...group.conditions,
+          { fieldId: first.id, op: operatorsFor(first.id)[0] ?? "eq", value: "" },
+        ],
+      });
+  };
+  const addGroup = () =>
+    onChange({ ...group, conditions: [...group.conditions, { match: "all", conditions: [] }] });
+
+  const joinWord = group.match === "any" ? "or" : "and";
+  return (
+    <div
+      className={`flex flex-col gap-1.5 rounded-lg text-sm ${
+        depth > 0 ? "border border-l-4 border-l-blue-300 bg-gray-50/60 p-2 dark:bg-gray-800/40" : ""
+      }`}
+    >
+      <div className="flex items-center gap-2 text-gray-500">
+        <span>Match</span>
+        <select
+          className="rounded-lg border px-1.5 py-0.5"
+          value={group.match}
+          onChange={(event) =>
+            onChange({ ...group, match: event.target.value === "any" ? "any" : "all" })
+          }
+        >
+          <option value="all">all (AND)</option>
+          <option value="any">any (OR)</option>
+        </select>
+        <span>of:</span>
+        {onRemove && (
+          <button
+            type="button"
+            className="ml-auto text-gray-400 hover:text-red-500"
+            title="Remove this group"
+            onClick={onRemove}
+          >
+            🗑
+          </button>
+        )}
+      </div>
+      {group.conditions.map((node, index) => (
+        <div key={index} className="flex items-start gap-2">
+          <span className="w-8 shrink-0 pt-1.5 text-right text-xs uppercase text-gray-400">
+            {index === 0 ? "" : joinWord}
+          </span>
+          {isFilterGroup(node) ? (
+            <div className="min-w-0 flex-1">
+              <FilterGroupBuilder
+                fields={fields}
+                group={node}
+                operatorsFor={operatorsFor}
+                onChange={(next) => setChild(index, next)}
+                onRemove={() => removeChild(index)}
+                depth={depth + 1}
+              />
+            </div>
+          ) : (
+            <ConditionRow
+              fields={fields}
+              condition={node}
+              operatorsFor={operatorsFor}
+              onChange={(patch) => setChild(index, { ...node, ...patch })}
+              onRemove={() => removeChild(index)}
+            />
+          )}
+        </div>
+      ))}
+      <div className="flex gap-2 pl-10">
+        <button
+          className="rounded-lg border px-2 py-0.5 text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800"
+          type="button"
+          onClick={addCondition}
+        >
+          + condition
+        </button>
+        <button
+          className="rounded-lg border border-dashed px-2 py-0.5 text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800"
+          type="button"
+          onClick={addGroup}
+        >
+          + group
+        </button>
+      </div>
     </div>
   );
+}
+
+/** Count the leaf conditions in a tree (for the "N filters" summary chip). */
+function countConditions(node: FilterNode): number {
+  return isFilterGroup(node)
+    ? node.conditions.reduce((sum, child) => sum + countConditions(child), 0)
+    : 1;
+}
+/** Flatten a single-level all/any group back to the legacy flat filters shape. */
+function flattenTree(tree: FilterTree): { filters: EntryFilter[]; filterMatch: "all" | "any" } | null {
+  if (tree.conditions.some((node) => isFilterGroup(node))) return null;
+  return { filters: tree.conditions as EntryFilter[], filterMatch: tree.match };
 }
 
 export default function EntriesArea({
@@ -127,17 +281,29 @@ export default function EntriesArea({
   const queryClient = useQueryClient();
   const [viewKind, setViewKind] = useState("table");
   const [viewConfig, setViewConfig] = useState<Record<string, unknown>>({});
-  const [filters, setFilters] = useState<EntryFilter[]>([]);
+  const [filterTree, setFilterTree] = useState<FilterTree>(EMPTY_TREE);
+  const [filterOpen, setFilterOpen] = useState(false);
+  // Inline perspective rename (legacy perspectiveEdit) — id being renamed + draft.
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
   const [activePerspectiveId, setActivePerspectiveId] = useState<string | null>(null);
-  const [perspectiveName, setPerspectiveName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const filterCount = filterTree.conditions.reduce((sum, node) => sum + countConditions(node), 0);
 
   const views = clientRegistry.listViews();
   const activeView = clientRegistry.getView(viewKind);
+
+  // Operators per field (legacy operator whitelist) — shared by every row of
+  // the recursive filter builder.
+  const fieldTypes = useQuery({ queryKey: ["field-types"], queryFn: api.fieldTypes });
+  const operatorsFor = (fieldId: string): string[] => {
+    const field = fields.find((candidate) => candidate.id === fieldId);
+    return fieldTypes.data?.find((meta) => meta.kind === field?.kind)?.operators ?? [];
+  };
 
   const perspectives = useQuery({
     queryKey: ["perspectives", workspaceId, appId, table.id],
@@ -146,32 +312,80 @@ export default function EntriesArea({
 
   const pageSize = (table.config?.pageSize as number | undefined) || undefined;
   const resolved = useQuery({
-    queryKey: ["entries", workspaceId, appId, table.id, "resolved", JSON.stringify(filters), pageSize],
-    queryFn: () => api.entriesResolved(workspaceId, appId, table.id, undefined, filters, undefined, pageSize),
+    queryKey: ["entries", workspaceId, appId, table.id, "resolved", JSON.stringify(filterTree), pageSize],
+    queryFn: () =>
+      api.entriesResolved(
+        workspaceId, appId, table.id, undefined, undefined, undefined, pageSize, undefined,
+        undefined, undefined, filterTree,
+      ),
     enabled: viewKind !== "table" || statsOpen,
   });
   const entries = { data: resolved.data?.entries };
   const cellContext = buildCellContext(resolved.data?.refs, resolved.data?.users);
 
   const share = useMutation({
-    mutationFn: () => api.sharePerspective(workspaceId, appId, activePerspectiveId!),
-    onSuccess: ({ token }) => setShareUrl(`${location.origin}/p/${token}`),
+    mutationFn: (perspectiveId: string) => api.sharePerspective(workspaceId, appId, perspectiveId),
+    onSuccess: ({ token }, perspectiveId) => {
+      setActivePerspectiveId(perspectiveId);
+      setShareUrl(`${location.origin}/p/${token}`);
+    },
+  });
+
+  // Toggle workspace sharing (legacy `public` — visible to all members).
+  const setShared = useMutation({
+    mutationFn: ({ perspectiveId, shared }: { perspectiveId: string; shared: boolean }) =>
+      api.setPerspectiveShared(workspaceId, appId, perspectiveId, shared),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["perspectives", workspaceId, appId] }),
   });
 
   const savePerspective = useMutation({
-    mutationFn: () =>
+    mutationFn: (name: string) =>
       api.createPerspective(workspaceId, appId, {
         typeId: table.id,
-        name: perspectiveName.trim() || `${table.name} ${viewKind}`,
+        name: name.trim() || `${table.name} ${viewKind}`,
         viewKind,
-        config: { ...viewConfig, filters },
+        config: { ...viewConfig, filterTree, ...(flattenTree(filterTree) ?? {}) },
       }),
     onSuccess: (created) => {
-      setPerspectiveName("");
       setActivePerspectiveId(created.id);
       void queryClient.invalidateQueries({ queryKey: ["perspectives", workspaceId, appId] });
     },
   });
+
+  const deletePerspective = useMutation({
+    mutationFn: (perspectiveId: string) =>
+      api.deletePerspective(workspaceId, appId, perspectiveId),
+    onSuccess: (_result, perspectiveId) => {
+      if (activePerspectiveId === perspectiveId) setActivePerspectiveId(null);
+      void queryClient.invalidateQueries({ queryKey: ["perspectives", workspaceId, appId] });
+    },
+  });
+
+  // Edit an existing perspective (legacy wrench): rename it and overwrite its
+  // saved view (kind + config + filters) with whatever is on screen now.
+  const updatePerspectiveMut = useMutation({
+    mutationFn: ({ perspectiveId, name }: { perspectiveId: string; name: string }) =>
+      api.updatePerspective(workspaceId, appId, perspectiveId, {
+        name,
+        viewKind,
+        config: { ...viewConfig, filterTree, ...(flattenTree(filterTree) ?? {}) },
+      }),
+    onSuccess: (_result, { perspectiveId }) => {
+      setActivePerspectiveId(perspectiveId);
+      setRenamingId(null);
+      void queryClient.invalidateQueries({ queryKey: ["perspectives", workspaceId, appId] });
+    },
+  });
+  const startRename = (perspectiveId: string, currentName: string) => {
+    setRenamingId(perspectiveId);
+    setRenameDraft(currentName);
+  };
+  const commitRename = (perspectiveId: string) => {
+    const name = renameDraft.trim();
+    if (name) updatePerspectiveMut.mutate({ perspectiveId, name });
+    else setRenamingId(null);
+  };
 
   const createEntry = useMutation({
     mutationFn: (data: Record<string, unknown>) =>
@@ -200,9 +414,26 @@ export default function EntriesArea({
     if (!perspective) return;
     setActivePerspectiveId(perspectiveId);
     setViewKind(perspective.viewKind);
-    const { filters: savedFilters, ...rest } = perspective.config;
+    const {
+      filters: savedFilters,
+      filterMatch: savedMatch,
+      filterTree: savedTree,
+      ...rest
+    } = perspective.config as {
+      filters?: EntryFilter[];
+      filterMatch?: "all" | "any";
+      filterTree?: FilterTree;
+    } & Record<string, unknown>;
     setViewConfig(rest);
-    setFilters(savedFilters ?? []);
+    // Prefer the nested tree; otherwise migrate the legacy flat filters into one.
+    if (savedTree && Array.isArray(savedTree.conditions)) {
+      setFilterTree(savedTree);
+    } else {
+      setFilterTree({
+        match: savedMatch === "any" ? "any" : "all",
+        conditions: savedFilters ?? [],
+      });
+    }
   };
 
   // Open the table's default perspective on first load (legacy defaultPerspective).
@@ -241,6 +472,118 @@ export default function EntriesArea({
     enabled: viewKind !== "table",
   });
   const exporters = useQuery({ queryKey: ["exporters"], queryFn: api.exporters });
+
+  // Split perspectives into the owner's own vs. those shared by others (legacy
+  // private / public sections of the telescope dropdown).
+  const allPerspectives = perspectives.data ?? [];
+  const myPerspectives = allPerspectives.filter((perspective) => perspective.isMine);
+  const sharedPerspectives = allPerspectives.filter(
+    (perspective) => !perspective.isMine && perspective.isShared,
+  );
+  /** One perspective row with load + owner-gated default/edit/share/link/delete. */
+  const perspectiveRow = (perspective: (typeof allPerspectives)[number]) => (
+    <div
+      key={perspective.id}
+      className={`flex items-center gap-0.5 rounded px-1 ${
+        activePerspectiveId === perspective.id
+          ? "bg-blue-50 dark:bg-blue-950/40"
+          : "hover:bg-gray-100 dark:hover:bg-gray-800"
+      }`}
+    >
+      {renamingId === perspective.id ? (
+        <input
+          autoFocus
+          className="min-w-0 flex-1 rounded border px-1 py-0.5 text-sm"
+          value={renameDraft}
+          onClick={(event) => event.stopPropagation()}
+          onChange={(event) => setRenameDraft(event.target.value)}
+          onKeyDown={(event) => {
+            event.stopPropagation();
+            if (event.key === "Enter") commitRename(perspective.id);
+            if (event.key === "Escape") setRenamingId(null);
+          }}
+          onBlur={() => commitRename(perspective.id)}
+        />
+      ) : (
+        <button
+          type="button"
+          className="min-w-0 flex-1 truncate px-1 py-1 text-left"
+          title="Load this perspective"
+          onClick={() => applyPerspective(perspective.id)}
+        >
+          {perspective.name}
+        </button>
+      )}
+      {/* Action buttons stopPropagation so the menu stays open for more edits;
+          only loading (above) closes it. */}
+      <button
+        type="button"
+        className="px-1 text-gray-400 hover:text-amber-500"
+        title={perspective.isDefault ? "Default perspective" : "Make default for everyone"}
+        onClick={(event) => {
+          event.stopPropagation();
+          setDefault.mutate(perspective.id);
+        }}
+      >
+        {perspective.isDefault ? "★" : "☆"}
+      </button>
+      {perspective.isMine && (
+        <>
+          <button
+            type="button"
+            className="px-1 text-gray-400 hover:text-emerald-600"
+            title="Rename & save the current filters/sort/display into this perspective"
+            onClick={(event) => {
+              event.stopPropagation();
+              if (renamingId === perspective.id) commitRename(perspective.id);
+              else startRename(perspective.id, perspective.name);
+            }}
+          >
+            {renamingId === perspective.id ? "✓" : "✏️"}
+          </button>
+          <button
+            type="button"
+            className={`px-1 ${perspective.isShared ? "text-emerald-600" : "text-gray-400 hover:text-emerald-600"}`}
+            title={
+              perspective.isShared
+                ? "Shared with the workspace — click to make private"
+                : "Share with everyone in the workspace"
+            }
+            onClick={(event) => {
+              event.stopPropagation();
+              setShared.mutate({ perspectiveId: perspective.id, shared: !perspective.isShared });
+            }}
+          >
+            {perspective.isShared ? "👥" : "🔒"}
+          </button>
+          <button
+            type="button"
+            className="px-1 text-gray-400 hover:text-blue-500"
+            title="Public read-only link (anyone with the link)"
+            onClick={(event) => {
+              event.stopPropagation();
+              share.mutate(perspective.id);
+            }}
+          >
+            🔗
+          </button>
+          <button
+            type="button"
+            className="px-1 text-gray-400 hover:text-red-500"
+            title="Delete perspective"
+            onClick={(event) => {
+              event.stopPropagation();
+              if (window.confirm(`Delete the perspective “${perspective.name}”?`))
+                deletePerspective.mutate(perspective.id);
+            }}
+          >
+            🗑
+          </button>
+        </>
+      )}
+    </div>
+  );
+
   const viewContext = {
     subTables: subTables.map((subTable) => ({ id: subTable.id, name: subTable.name })),
     listChildren: (typeId: string, parentEntryId: string) =>
@@ -253,97 +596,158 @@ export default function EntriesArea({
 
   return (
     <div>
+      {/* Unified toolbar (legacy searchedData bar): one icon-led row — display
+          type · perspective · filters · utilities · new-entry. The data is the
+          star; controls stay compact icons with tooltips. */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-1.5 text-sm text-gray-500">
-          👁
-          <select
-            className="rounded-lg border px-2 py-1 text-sm"
-            title="Display as"
-            value={viewKind}
-            onChange={(event) => {
-              setViewKind(event.target.value);
-              setEditingId(null);
-              setAdding(false);
+        {/* Display type — icon picker (legacy per-view glyphs). */}
+        <Dropdown
+          label={
+            <span className="inline-flex items-center gap-1.5" title="Display as">
+              <span className="text-base leading-none">{viewIcon(viewKind)}</span>
+              <span>{viewKind === "table" ? "Table" : (activeView?.name ?? viewKind)}</span>
+            </span>
+          }
+        >
+          <div className="max-h-80 min-w-48 overflow-y-auto">
+            <button
+              type="button"
+              className={`${dropdownItem} ${viewKind === "table" ? "bg-blue-50 dark:bg-blue-950/40" : ""}`}
+              onClick={() => {
+                setViewKind("table");
+                setEditingId(null);
+                setAdding(false);
+              }}
+            >
+              <span className="w-5 text-center text-base">{viewIcon("table")}</span> Table
+            </button>
+            {views.map((view) => (
+              <button
+                key={view.kind}
+                type="button"
+                className={`${dropdownItem} ${viewKind === view.kind ? "bg-blue-50 dark:bg-blue-950/40" : ""}`}
+                onClick={() => {
+                  setViewKind(view.kind);
+                  setEditingId(null);
+                  setAdding(false);
+                }}
+              >
+                <span className="w-5 text-center text-base">{viewIcon(view.kind)}</span> {view.name}
+              </button>
+            ))}
+          </div>
+        </Dropdown>
+
+        {/* Perspectives — saved filter/sort/view combos (legacy telescope). */}
+        <Dropdown
+          label={
+            <span className="inline-flex items-center gap-1.5" title="Perspectives — saved views of this data">
+              🔭
+              <span>
+                {activePerspectiveId
+                  ? (allPerspectives.find((candidate) => candidate.id === activePerspectiveId)
+                      ?.name ?? "Perspective")
+                  : "Perspective"}
+              </span>
+            </span>
+          }
+        >
+          <div className="min-w-64">
+            <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+              Your perspectives
+            </div>
+            {myPerspectives.length === 0 && (
+              <div className="px-2 py-1 text-sm text-gray-400">
+                None yet — save the current view below.
+              </div>
+            )}
+            {myPerspectives.map(perspectiveRow)}
+            {sharedPerspectives.length > 0 && (
+              <>
+                <hr className="my-1 border-gray-100 dark:border-gray-800" />
+                <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  Shared with the workspace
+                </div>
+                {sharedPerspectives.map(perspectiveRow)}
+              </>
+            )}
+            <hr className="my-1 border-gray-100 dark:border-gray-800" />
+            <button
+              type="button"
+              className={dropdownItem}
+              onClick={() => {
+                const name = window.prompt("Name this perspective:", `${table.name} ${viewKind}`);
+                if (name !== null && name.trim()) savePerspective.mutate(name.trim());
+              }}
+            >
+              💾 Save current as perspective…
+            </button>
+            <button
+              type="button"
+              className={dropdownItem}
+              onClick={() => {
+                setFilterTree(EMPTY_TREE);
+                setActivePerspectiveId(null);
+              }}
+            >
+              ↺ Clear filters
+            </button>
+          </div>
+        </Dropdown>
+
+        <span className="mx-1 h-5 w-px bg-gray-200 dark:bg-gray-700" />
+
+        {/* Filter toggle — opens the recursive AND/OR builder panel below. */}
+        <button
+          type="button"
+          className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2 text-sm ${
+            filterCount > 0
+              ? "border-blue-300 bg-blue-50 text-blue-700 dark:bg-blue-950/40"
+              : "text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800"
+          }`}
+          title="Filter — nested AND/OR conditions"
+          onClick={() => setFilterOpen((previous) => !previous)}
+        >
+          🔎 Filter{filterCount > 0 ? ` · ${filterCount}` : ""}
+        </button>
+        {filterCount > 0 && (
+          <button
+            type="button"
+            className="text-sm text-gray-400 hover:text-red-500"
+            title="Clear all filters"
+            onClick={() => {
+              setFilterTree(EMPTY_TREE);
+              setActivePerspectiveId(null);
             }}
           >
-            <option value="table">Table</option>
-            {views.map((view) => (
-              <option key={view.kind} value={view.kind}>
-                {view.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <span className="mx-2 h-5 w-px bg-gray-200" />
-        {(perspectives.data ?? []).map((perspective) => (
-          <button
-            key={perspective.id}
-            title={perspective.isDefault ? "default view" : undefined}
-            type="button"
-            className={`rounded-full px-3 py-1 text-sm ${
-              activePerspectiveId === perspective.id
-                ? "bg-blue-600 text-white"
-                : "border hover:bg-gray-50"
-            }`}
-            onClick={() => applyPerspective(perspective.id)}
-          >
-            {perspective.name}
+            ✕
           </button>
-        ))}
-        <input
-          className="w-36 rounded-lg border px-2 py-1 text-sm"
-          placeholder="Save view as…"
-          value={perspectiveName}
-          onChange={(event) => setPerspectiveName(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") savePerspective.mutate();
-          }}
-        />
-      </div>
+        )}
 
-      <div className="mb-3 flex flex-wrap items-center gap-4">
-        <FilterBuilder fields={fields} filters={filters} onChange={setFilters} />
-        <span className="flex gap-2 text-sm">
+        {/* Utilities — icon-only with tooltips (lean, per "more icons"). */}
+        <span className="ml-auto flex items-center gap-1.5">
+          {ViewConfigEditor && (
+            <ViewConfigEditor config={viewConfig} onChange={setViewConfig} fields={fields} />
+          )}
           {onEditSchema && (
             <button
-              className="rounded-lg border px-2 py-1 text-gray-600 hover:bg-gray-50"
+              className="inline-flex h-8 items-center rounded-lg border px-2.5 text-base text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800"
               type="button"
-              title="Edit this table's fields, settings & access rights"
+              title="Fields, settings & access rights"
               onClick={onEditSchema}
             >
-              🛠 Fields &amp; settings
+              🛠
             </button>
           )}
           <button
-            className={`rounded-lg border px-2 py-1 ${statsOpen ? "bg-gray-800 text-white" : "text-gray-600 hover:bg-gray-50"}`}
+            className={`inline-flex h-8 items-center rounded-lg border px-2.5 text-base ${statsOpen ? "bg-gray-800 text-white" : "text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800"}`}
             type="button"
+            title="Statistics panels"
             onClick={() => setStatsOpen((previous) => !previous)}
           >
-            Σ Stats
+            Σ
           </button>
-          {activePerspectiveId && (
-            <>
-              <button
-                className="rounded-lg border px-2 py-1 text-gray-600 hover:bg-gray-50"
-                type="button"
-                onClick={() => share.mutate()}
-              >
-                Share
-              </button>
-              <button
-                className="rounded-lg border px-2 py-1 text-gray-600 hover:bg-gray-50"
-                type="button"
-                title="Open this view by default"
-                onClick={() => setDefault.mutate(activePerspectiveId)}
-              >
-                {perspectives.data?.find((candidate) => candidate.id === activePerspectiveId)
-                  ?.isDefault
-                  ? "★ Default"
-                  : "☆ Make default"}
-              </button>
-            </>
-          )}
-          <Dropdown label="⇅ Data">
+          <Dropdown label={<span title="Import / export data">⇅</span>} align="right">
             {(exporters.data ?? [{ kind: "csv", label: "CSV", app: false }]).map((exporter) => (
               <a
                 key={exporter.kind}
@@ -366,7 +770,7 @@ export default function EntriesArea({
                 className={dropdownItem}
                 type="button"
                 disabled={recalculate.isPending}
-                title="Re-evaluate all computed fields of this table"
+                title="Re-evaluate all computed fields of this data type"
                 onClick={() => recalculate.mutate()}
               >
                 {recalculate.isPending
@@ -378,9 +782,6 @@ export default function EntriesArea({
             )}
           </Dropdown>
         </span>
-        {ViewConfigEditor && (
-          <ViewConfigEditor config={viewConfig} onChange={setViewConfig} fields={fields} />
-        )}
         {viewKind !== "table" && (
           <button
             className="ml-auto rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white"
@@ -395,6 +796,21 @@ export default function EntriesArea({
           </button>
         )}
       </div>
+
+      {/* Recursive AND/OR filter builder (legacy nested dataFilter). */}
+      {filterOpen && (
+        <div className="mb-3 rounded-lg border bg-gray-50/60 p-3 dark:bg-gray-900/40">
+          <FilterGroupBuilder
+            fields={fields}
+            group={filterTree}
+            operatorsFor={operatorsFor}
+            onChange={(next) => {
+              setFilterTree(next);
+              setActivePerspectiveId(null);
+            }}
+          />
+        </div>
+      )}
 
       {shareUrl && (
         <p className="mb-3 rounded-lg border bg-green-50 px-3 py-2 text-sm">
@@ -444,7 +860,7 @@ export default function EntriesArea({
               </div>
             ))}
           {fields.every((field) => !clientRegistry.getFieldType(field.kind)?.Stats) && (
-            <p className="text-sm text-gray-400">No fields with statistics on this table.</p>
+            <p className="text-sm text-gray-400">No fields with statistics on this data type.</p>
           )}
         </div>
       )}
@@ -470,7 +886,8 @@ export default function EntriesArea({
           appId={appId}
           table={table}
           fields={fields}
-          filters={filters}
+          filterTree={filterTree}
+          onEditSchema={onEditSchema}
         />
       ) : (
         <>

@@ -22,6 +22,8 @@ export const applications = pgTable("applications", {
   id: uuid("id").primaryKey().defaultRandom(),
   workspaceId: uuid("workspace_id").notNull(),
   slug: text("slug").notNull(),
+  /** Prior slugs kept for redirects when the slug is changed (legacy `pastid`). */
+  pastSlugs: jsonb("past_slugs").notNull().default([]),
   name: text("name").notNull(),
   icon: jsonb("icon"),
   /** Per-app SMTP {host, port, user, pass} — emails from records sent as the user (M22). */
@@ -42,6 +44,8 @@ export const applications = pgTable("applications", {
   /** M52 app-edition options bag: description, brandColor, hide* toggles,
    * termsUrl, welcomeMessage, collectUserData, passphraseSensitive. NULL = defaults. */
   config: jsonb("config"),
+  /** Who last modified the app (legacy `modby`). */
+  updatedBy: uuid("updated_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -60,6 +64,8 @@ export const types = pgTable("types", {
   name: text("name").notNull(),
   config: jsonb("config").notNull().default({}),
   sortOrder: integer("sort_order").notNull().default(0),
+  /** Who last modified this type/field (legacy `modby`). */
+  updatedBy: uuid("updated_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -79,6 +85,8 @@ export const entries = pgTable("entries", {
   parentId: uuid("parent_id"),
   data: jsonb("data").notNull().default({}),
   createdBy: uuid("created_by"),
+  /** Who last modified the row (legacy `modby`); NULL until first update. */
+  updatedBy: uuid("updated_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -94,6 +102,12 @@ export const perspectives = pgTable("perspectives", {
   config: jsonb("config").notNull().default({}),
   /** Opens by default for its table (legacy defaultPerspective). */
   isDefault: boolean("is_default").notNull().default(false),
+  /** Owner (legacy `by`); NULL for pre-ownership perspectives (visible to all). */
+  createdBy: uuid("created_by"),
+  /** Shared to every workspace member (legacy `public`), not just the owner. */
+  isShared: boolean("is_shared").notNull().default(false),
+  /** Who last modified the perspective (legacy `modby`). */
+  updatedBy: uuid("updated_by"),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -107,6 +121,8 @@ export const docTemplates = pgTable("doc_templates", {
   typeId: uuid("type_id").notNull(),
   name: text("name").notNull(),
   body: text("body").notNull().default(""),
+  /** Who last modified the template (legacy `modby`). */
+  updatedBy: uuid("updated_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -162,6 +178,8 @@ export const workflows = pgTable("workflows", {
   enabled: boolean("enabled").notNull().default(true),
   trigger: jsonb("trigger").notNull().default({ kind: "manual" }),
   actions: jsonb("actions").notNull().default([]),
+  /** Who last modified the workflow (legacy `modby`). */
+  updatedBy: uuid("updated_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -187,6 +205,8 @@ export const dashboards = pgTable("dashboards", {
   appId: uuid("app_id").notNull(),
   name: text("name").notNull(),
   widgets: jsonb("widgets").notNull().default([]),
+  /** Who last modified the dashboard (legacy `modby`). */
+  updatedBy: uuid("updated_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

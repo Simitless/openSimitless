@@ -1,7 +1,13 @@
 import type { FastifyInstance } from "fastify";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { createEntrySchema, dataSchema, filterSchema, updateEntrySchema } from "@simitless/core";
+import {
+  createEntrySchema,
+  dataSchema,
+  filterSchema,
+  filterTreeSchema,
+  updateEntrySchema,
+} from "@simitless/core";
 import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
@@ -15,7 +21,7 @@ import {
 import { entryQuotaError } from "../modules/quota";
 import { needsComputeContext, resolveComputeContext } from "../modules/entries/computeContext";
 import { collectRefIds, displayValueOf, RELATION_KINDS } from "../modules/entries/display";
-import { translateFilters } from "../modules/entries/filters";
+import { translateFilters, translateFilterTree } from "../modules/entries/filters";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { scheduleRecompute } from "../modules/entries/recompute";
 import { triggerWorkflows } from "../modules/workflows/engine";
@@ -26,6 +32,18 @@ import { controlSchema } from "@simitless/core";
 import { inArray } from "drizzle-orm";
 
 const filterListSchema = z.array(filterSchema);
+
+/** Field kinds whose JSONB value should sort numerically, not lexically. */
+const NUMERIC_SORT_KINDS = new Set([
+  "number",
+  "money",
+  "rating",
+  "slider",
+  "duration",
+  "voting",
+  "cumulvote",
+  "order",
+]);
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 import { appLockGuard } from "../modules/appLock";
@@ -101,6 +119,14 @@ export default async function entryRoutes(app: FastifyInstance) {
       q?: string;
       limit?: string;
       filters?: string;
+      /** How filter conditions combine: "all" (AND, default) or "any" (OR). */
+      match?: string;
+      /** Nested filter tree (JSON); supersedes `filters` + `match` when present. */
+      filterTree?: string;
+      /** Server-side sort: JSON array of { fieldId, dir: 1 | -1 }. */
+      sort?: string;
+      /** Server-side pagination offset (rows to skip). */
+      offset?: string;
       parentId?: string;
       resolve?: string;
     };
@@ -128,7 +154,21 @@ export default async function entryRoutes(app: FastifyInstance) {
       // Full-text search over the generated tsvector column.
       conditions.push(sql`search @@ websearch_to_tsquery('simple', ${query.q})`);
     }
-    if (query.filters) {
+    // Nested filter tree (legacy dataFilter groups) takes precedence; otherwise
+    // fall back to the flat filters + match combiner.
+    if (query.filterTree) {
+      let tree;
+      try {
+        tree = filterTreeSchema.parse(JSON.parse(query.filterTree));
+      } catch {
+        return reply
+          .code(400)
+          .send({ error: "filterTree must be a JSON {match, conditions[]} group" });
+      }
+      const { condition, errors } = translateFilterTree(fields, tree, registry);
+      if (errors.length > 0) return reply.code(400).send({ error: errors.join("; ") });
+      if (condition) conditions.push(condition);
+    } else if (query.filters) {
       let parsed;
       try {
         parsed = filterListSchema.parse(JSON.parse(query.filters));
@@ -137,16 +177,43 @@ export default async function entryRoutes(app: FastifyInstance) {
       }
       const { conditions: filterConditions, errors } = translateFilters(fields, parsed, registry);
       if (errors.length > 0) return reply.code(400).send({ error: errors.join("; ") });
-      conditions.push(...filterConditions);
+      // Combine the filter conditions by the requested boolean: ANY = OR, else AND.
+      const combined =
+        query.match === "any" ? or(...filterConditions) : and(...filterConditions);
+      if (combined) conditions.push(combined);
     }
+    // Server-side sort (legacy dataSort): ORDER BY the JSONB field values.
+    // Numeric-typed fields sort numerically; everything else case-insensitive.
+    const orderBys: SQL[] = [];
+    if (query.sort) {
+      let sortKeys: { fieldId: string; dir: number }[] = [];
+      try {
+        sortKeys = JSON.parse(query.sort);
+      } catch {
+        return reply.code(400).send({ error: "sort must be a JSON array of {fieldId, dir}" });
+      }
+      const fieldsById = new Map(fields.map((field) => [field.id, field]));
+      for (const key of sortKeys) {
+        const field = fieldsById.get(key.fieldId);
+        if (!field) continue;
+        const expr = NUMERIC_SORT_KINDS.has(field.kind)
+          ? sql`(data->>${key.fieldId})::numeric`
+          : sql`lower(data->>${key.fieldId})`;
+        orderBys.push(key.dir === -1 ? sql`${expr} DESC NULLS LAST` : sql`${expr} ASC NULLS LAST`);
+      }
+    }
+    orderBys.push(desc(entries.updatedAt)); // stable tiebreaker
+    const offset = Math.max(Number(query.offset) || 0, 0);
+
     const role = currentRole(request);
     const rows = (
       await db
         .select()
         .from(entries)
         .where(and(...conditions))
-        .orderBy(desc(entries.updatedAt))
+        .orderBy(...orderBys)
         .limit(limit)
+        .offset(offset)
     ).map((row) => ({
       ...row,
       data: scrubEntryData(fields, row.data as Record<string, unknown>, role),
@@ -159,11 +226,16 @@ export default async function entryRoutes(app: FastifyInstance) {
       fields,
       rows as { data: Record<string, unknown> }[],
     );
-    const [refs, users] = await Promise.all([
+    // Full record count for the paginator (respects the same filters/search).
+    const [refs, users, countRow] = await Promise.all([
       labelEntries(db, workspaceId, entryIds),
       labelUsers(userIds),
+      db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(entries)
+        .where(and(...conditions)),
     ]);
-    return { entries: rows, refs, users };
+    return { entries: rows, refs, users, total: countRow[0]?.count ?? rows.length };
   });
 
   /** Lightweight lookup for relation pickers: [{id, label}]. */
@@ -309,7 +381,7 @@ export default async function entryRoutes(app: FastifyInstance) {
       });
       const [updated] = await db
         .update(entries)
-        .set({ data: restored, updatedAt: new Date() })
+        .set({ data: restored, updatedBy: currentUserId(request), updatedAt: new Date() })
         .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
         .returning();
       bus.publish({
@@ -609,7 +681,7 @@ export default async function entryRoutes(app: FastifyInstance) {
 
       const [updated] = await db
         .update(entries)
-        .set({ data: merged, updatedAt: new Date() })
+        .set({ data: merged, updatedBy: currentUserId(request), updatedAt: new Date() })
         .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
         .returning();
 
