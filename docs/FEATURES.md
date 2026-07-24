@@ -154,27 +154,28 @@ ViewPlugin, `expandSpanOccurrences`. Unit `index.test.ts`, `client.test.ts`.
 
 ---
 
-## Audit findings — legacy features NOT yet in the new platform
+## Audit findings — status after the follow-up milestones
 
-Tracked as milestone rows in MIGRATION.md:
+Everything the 2026-07 audit surfaced has since shipped (each ✅ = merged PR,
+live-verified), except the two items that depend on the legacy model dump:
 
-| Gap | Legacy source | Milestone |
+| Gap found by the audit | Milestone | Status |
 | --- | --- | --- |
-| Application rename / icon / **delete** (+ content purge) | `updateAppName/Icon`, `deleteApplication` | M24 |
-| App definition **export/import (JSON)** — also the mechanic M21 templates need | `exportApplication`, `importApplication` | M24 |
-| Default perspective per table | `defaultPerspective` | M24 |
-| Manual "recalculate all" action | `forceRecalculateData` | M24 |
-| **Account deletion** (GDPR) | `deleteUser` | M24 |
-| **Document templates / mail-merge** — user-authored templates with `{#field#}` tags, nested sub-templates, barcode/color/image rendering, per-record output (invoices, labels) | `transformmodels`, `renderModel`, `getRenderedModel` | M25 |
-| Public/open apps: passphrase access, guests, guest→member upgrade | `setOpenPassphrase`, `guestsGainAccess` | M26 |
-| Join requests (workspace & app) w/ approve/reject | `requestJoinWorkspace/Application`… | M26 |
-| Per-app rights & role groups | `addRight/addRole`, `defRights`, `roleGroups` | M26 |
-| Geocoding (address → coordinates) for map fields | `tools/maps/geocoder` | M26 |
-| Minor backlog: per-app custom CSS, workspace/app icons UI, multiple emails per account, workflow run state + cancel, storage quota, webhook-log cleanup, daily platform-stats history, version endpoint | various | M27 |
-| Platform email parity (template registry i18n, notification emails, preferences/unsubscribe, quota alerts, admin bulk, rich-text bodies) | `Mailer`, `emails.i18n.json` | M23 |
-| Legacy app-model catalog (~100 models) + template gallery | `workspace/models` | M21 (needs mongodump) |
+| Platform email parity (i18n templates, notification emails, prefs/unsubscribe, quota alerts, broadcast) | M23 | ✅ #30 |
+| App rename/icon/delete, JSON export/import, default perspective, recalculate, account deletion | M24 | ✅ #28 |
+| Document templates / mail-merge (invoices, labels; barcode/color/image aware) | M25 | ✅ #29 (+ barcodes #32) |
+| Public/open apps, join requests, per-app access, geocoding | M26 | ✅ #31 |
+| Minor backlog (custom CSS, icons, storage quota, stats history, …) | M27 | ✅ #32 |
+| Map shapes (leaflet-draw equivalent, `geoshape` kind) | M28 | ✅ #33 |
+| Ops follow-ups (Playwright e2e, OTel, scheduler dedup) | M20b | ✅ #34 |
+| 12 UI locales (en/fr/de/es/pt/sco/gd/cy/hu/sv/nb/fi) | M29 | ✅ #36 |
+| Self-hosted management (users, workspaces, per-workspace quotas in /admin) | M30 | ✅ #37 |
+| Anonymous guest accounts with claim-by-sign-up | M31 | ✅ #37 |
+| Legacy app-model catalog (~100 models) + template gallery | M21 | ⬜ needs mongodump |
+| Platform landing page with live template demos | M32 | ⬜ follows M21 |
 
-Intentionally out of scope: payments/Stripe, products/subscriptions, landing
-pages, prospects CRM, billing-user flows (🔒 private per licensing decision);
+Intentionally out of scope: payments/Stripe, products/subscriptions,
+invoicing/billing, product landing pages, prospects CRM, billing-user flows
+(🔒 private per licensing decision — none of it exists in any repo yet);
 Meteor-era plumbing (tracking sessions, keepactive, runAdminCode, geoip,
 accounts-templates artifacts) marked 🚫 obsolete.

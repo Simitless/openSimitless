@@ -9,7 +9,9 @@ import { unsubscribeSignature } from "../modules/emailTemplates";
 const { users } = controlSchema;
 
 const prefsSchema = z.object({
-  locale: z.enum(["en", "fr"]).optional(),
+  locale: z
+    .enum(["en", "fr", "de", "es", "pt", "sco", "gd", "cy", "hu", "sv", "nb", "fi"])
+    .optional(),
   emailPrefs: z
     .object({
       notifications: z.boolean().optional(),

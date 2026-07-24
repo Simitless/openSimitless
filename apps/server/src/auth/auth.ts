@@ -1,10 +1,36 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { anonymous } from "better-auth/plugins";
+import { eq } from "drizzle-orm";
 import { controlSchema } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
 
 export const auth = betterAuth({
+  plugins: [
+    // Legacy auto-created guest accounts: visitors can start working
+    // immediately and claim the account later by signing up — their
+    // workspaces move with them.
+    anonymous({
+      onLinkAccount: async ({ anonymousUser, newUser }) => {
+        const { workspaceMembers, workspaces } = controlSchema;
+        const memberships = await controlDb
+          .select()
+          .from(workspaceMembers)
+          .where(eq(workspaceMembers.userId, anonymousUser.user.id));
+        for (const membership of memberships) {
+          await controlDb
+            .insert(workspaceMembers)
+            .values({ ...membership, userId: newUser.user.id })
+            .onConflictDoNothing();
+        }
+        await controlDb
+          .update(workspaces)
+          .set({ createdBy: newUser.user.id })
+          .where(eq(workspaces.createdBy, anonymousUser.user.id));
+      },
+    }),
+  ],
   baseURL: env.BETTER_AUTH_URL,
   basePath: "/api/auth",
   secret: env.BETTER_AUTH_SECRET,
@@ -24,48 +50,15 @@ export const auth = betterAuth({
       // purged with the account; being the last owner of a shared workspace
       // blocks deletion until ownership is transferred.
       beforeDelete: async (user) => {
-        const { and, eq } = await import("drizzle-orm");
         const { APIError } = await import("better-auth");
-        const { controlSchema } = await import("@simitless/core");
-        const { purgeWorkspace } = await import("../modules/purge");
-        const { workspaceMembers } = controlSchema;
-
-        const memberships = await controlDb
-          .select({ workspaceId: workspaceMembers.workspaceId, role: workspaceMembers.role })
-          .from(workspaceMembers)
-          .where(eq(workspaceMembers.userId, user.id));
-        for (const membership of memberships) {
-          const members = await controlDb
-            .select({ userId: workspaceMembers.userId, role: workspaceMembers.role })
-            .from(workspaceMembers)
-            .where(eq(workspaceMembers.workspaceId, membership.workspaceId));
-          if (members.length === 1) {
-            await purgeWorkspace(membership.workspaceId);
-            continue;
-          }
-          const otherOwners = members.filter(
-            (member) => member.role === "owner" && member.userId !== user.id,
-          );
-          if (membership.role === "owner" && otherOwners.length === 0) {
-            throw new APIError("BAD_REQUEST", {
-              message:
-                "You are the last owner of a shared workspace — transfer ownership or delete it first.",
-            });
-          }
-          await controlDb
-            .delete(workspaceMembers)
-            .where(
-              and(
-                eq(workspaceMembers.workspaceId, membership.workspaceId),
-                eq(workspaceMembers.userId, user.id),
-              ),
-            );
+        const { releaseUserOwnerships } = await import("../modules/accounts");
+        try {
+          await releaseUserOwnerships(user.id);
+        } catch (error) {
+          throw new APIError("BAD_REQUEST", {
+            message: error instanceof Error ? error.message : String(error),
+          });
         }
-        // Detach authored workspaces that survive (user left them earlier).
-        await controlDb
-          .update(controlSchema.workspaces)
-          .set({ createdBy: null })
-          .where(eq(controlSchema.workspaces.createdBy, user.id));
       },
     },
   },
