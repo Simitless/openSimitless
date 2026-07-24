@@ -117,4 +117,10 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "theme.dark": "Tumma",
   "theme.system": "Järjestelmä",
   "lang.label": "Kieli",
+
+  // Anonymous accounts (M31)
+  "auth.tryAnonymous": "Kokeile ilman tiliä",
+  "account.claimTitle": "Lunasta tilisi",
+  "account.claimBody": "Käytät vierastiliä. Lisää sähköposti ja salasana säilyttääksesi tietosi ja kirjautuaksesi mistä tahansa.",
+  "account.claim": "Luo tilini",
 };

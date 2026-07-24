@@ -107,6 +107,123 @@ export default async function adminRoutes(app: FastifyInstance) {
       .limit(100);
   });
 
+  // ---- self-hosted management (M30): users, workspaces, quotas -------------
+
+  /** Every account with its workspace count. */
+  app.get("/admin/users", async () => {
+    const rows = await controlDb
+      .select({
+        id: controlSchema.users.id,
+        name: controlSchema.users.name,
+        email: controlSchema.users.email,
+        emailVerified: controlSchema.users.emailVerified,
+        locale: controlSchema.users.locale,
+        createdAt: controlSchema.users.createdAt,
+        workspaceCount: count(controlSchema.workspaceMembers.workspaceId),
+      })
+      .from(controlSchema.users)
+      .leftJoin(
+        controlSchema.workspaceMembers,
+        eq(controlSchema.workspaceMembers.userId, controlSchema.users.id),
+      )
+      .groupBy(controlSchema.users.id)
+      .orderBy(desc(controlSchema.users.createdAt))
+      .limit(500);
+    return rows;
+  });
+
+  /** Force-delete an account (same ownership rules as self-deletion). */
+  app.delete("/admin/users/:userId", async (request, reply) => {
+    const { userId } = request.params as { userId: string };
+    if (userId === request.userId)
+      return reply.code(400).send({ error: "delete your own account from the account page" });
+    const { deleteUserAccount } = await import("../modules/accounts");
+    try {
+      await deleteUserAccount(userId);
+      return { ok: true };
+    } catch (error) {
+      return reply
+        .code(400)
+        .send({ error: error instanceof Error ? error.message : String(error) });
+    }
+  });
+
+  /** Every workspace with members, entry usage and quota override. */
+  app.get("/admin/workspaces", async () => {
+    const rows = await controlDb
+      .select({
+        id: controlSchema.workspaces.id,
+        name: controlSchema.workspaces.name,
+        slug: controlSchema.workspaces.slug,
+        settings: controlSchema.workspaces.settings,
+        createdAt: controlSchema.workspaces.createdAt,
+        memberCount: count(controlSchema.workspaceMembers.userId),
+      })
+      .from(controlSchema.workspaces)
+      .leftJoin(
+        controlSchema.workspaceMembers,
+        eq(controlSchema.workspaceMembers.workspaceId, controlSchema.workspaces.id),
+      )
+      .groupBy(controlSchema.workspaces.id)
+      .orderBy(desc(controlSchema.workspaces.createdAt))
+      .limit(500);
+    // Entry usage per workspace, per data plane.
+    const usage = new Map<string, number>();
+    for (const url of await allDataDatabaseUrls()) {
+      const { db } = dataConnectionFor(url);
+      const counts = await db
+        .select({ workspaceId: dataSchema.entries.workspaceId, total: count() })
+        .from(dataSchema.entries)
+        .groupBy(dataSchema.entries.workspaceId);
+      for (const row of counts) usage.set(row.workspaceId, row.total);
+    }
+    return rows.map((row) => ({
+      ...row,
+      entryCount: usage.get(row.id) ?? 0,
+      quotaEntries:
+        typeof (row.settings as { quotaEntries?: unknown })?.quotaEntries === "number"
+          ? ((row.settings as { quotaEntries: number }).quotaEntries)
+          : null,
+      settings: undefined,
+    }));
+  });
+
+  /** Set or clear a per-workspace entry quota override. */
+  app.patch("/admin/workspaces/:workspaceId/quota", async (request, reply) => {
+    const { workspaceId } = request.params as { workspaceId: string };
+    const { quotaEntries } = quotaSchema.parse(request.body);
+    const [workspace] = await controlDb
+      .select({ settings: controlSchema.workspaces.settings })
+      .from(controlSchema.workspaces)
+      .where(eq(controlSchema.workspaces.id, workspaceId))
+      .limit(1);
+    if (!workspace) return reply.code(404).send({ error: "workspace not found" });
+    const settings = { ...((workspace.settings ?? {}) as Record<string, unknown>) };
+    if (quotaEntries === null) delete settings.quotaEntries;
+    else settings.quotaEntries = quotaEntries;
+    await controlDb
+      .update(controlSchema.workspaces)
+      .set({ settings })
+      .where(eq(controlSchema.workspaces.id, workspaceId));
+    const { invalidateQuotaCache } = await import("../modules/quota");
+    invalidateQuotaCache(workspaceId);
+    return { ok: true, quotaEntries };
+  });
+
+  /** Force-delete a workspace (full purge). */
+  app.delete("/admin/workspaces/:workspaceId", async (request, reply) => {
+    const { workspaceId } = request.params as { workspaceId: string };
+    const [workspace] = await controlDb
+      .select({ id: controlSchema.workspaces.id })
+      .from(controlSchema.workspaces)
+      .where(eq(controlSchema.workspaces.id, workspaceId))
+      .limit(1);
+    if (!workspace) return reply.code(404).send({ error: "workspace not found" });
+    const { purgeWorkspace } = await import("../modules/purge");
+    await purgeWorkspace(workspaceId);
+    return { ok: true };
+  });
+
   /** Broadcast to every user, honoring the "product" opt-out (legacy adminSendBulk). */
   app.post("/admin/broadcast", async (request) => {
     const { subject, body } = broadcastSchema.parse(request.body);
@@ -139,4 +256,9 @@ const broadcastSchema = z.object({
   subject: z.string().min(1).max(300),
   /** HTML fragment; template layout wraps it. */
   body: z.string().min(1).max(50_000),
+});
+
+const quotaSchema = z.object({
+  /** Entries allowed in the workspace; null clears the override. */
+  quotaEntries: z.number().int().min(0).nullable(),
 });

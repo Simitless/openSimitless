@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { requestPasswordReset, signIn, signUp } from "./auth-client";
+import { authClient, requestPasswordReset, signIn, signUp } from "./auth-client";
 import { useT } from "./i18n";
 
 export default function AuthForm() {
@@ -104,6 +104,20 @@ export default function AuthForm() {
             {t("auth.forgotLink")}
           </button>
         )}
+        <button
+          className="text-left text-gray-500 hover:underline"
+          type="button"
+          onClick={() => {
+            setError(null);
+            setPending(true);
+            void authClient.signIn.anonymous().then((result) => {
+              setPending(false);
+              if (result.error) setError(result.error.message ?? "could not start a guest session");
+            });
+          }}
+        >
+          {t("auth.tryAnonymous")}
+        </button>
       </div>
     </div>
   );

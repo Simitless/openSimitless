@@ -130,4 +130,10 @@ export const fr: Record<TranslationKey, string> = {
   "theme.dark": "Sombre",
   "theme.system": "Système",
   "lang.label": "Langue",
+
+  // Anonymous accounts (M31)
+  "auth.tryAnonymous": "Essayer sans compte",
+  "account.claimTitle": "Enregistrer votre compte",
+  "account.claimBody": "Vous utilisez un compte invité. Ajoutez un e-mail et un mot de passe pour conserver vos données et vous connecter de partout.",
+  "account.claim": "Créer mon compte",
 };

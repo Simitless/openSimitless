@@ -120,4 +120,10 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "theme.dark": "Tywyll",
   "theme.system": "System",
   "lang.label": "Iaith",
+
+  // Anonymous accounts (M31)
+  "auth.tryAnonymous": "Rhowch gynnig arni — dim angen cyfrif",
+  "account.claimTitle": "Hawlio eich cyfrif",
+  "account.claimBody": "Rydych yn defnyddio cyfrif gwadd. Ychwanegwch e-bost a chyfrinair i gadw eich data a mewngofnodi o unrhyw le.",
+  "account.claim": "Creu fy nghyfrif",
 };

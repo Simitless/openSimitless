@@ -117,4 +117,10 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "theme.dark": "Sötét",
   "theme.system": "Rendszer",
   "lang.label": "Nyelv",
+
+  // Anonymous accounts (M31)
+  "auth.tryAnonymous": "Próbálja ki fiók nélkül",
+  "account.claimTitle": "Fiók megtartása",
+  "account.claimBody": "Vendégfiókot használ. Adjon meg e-mailt és jelszót, hogy megőrizze adatait és bárhonnan bejelentkezhessen.",
+  "account.claim": "Fiókom létrehozása",
 };

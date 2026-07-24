@@ -120,4 +120,10 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "theme.dark": "Dorcha",
   "theme.system": "Siostam",
   "lang.label": "Cànan",
+
+  // Anonymous accounts (M31)
+  "auth.tryAnonymous": "Feuch e — gun chunntas idir",
+  "account.claimTitle": "Gabh an cunntas agad",
+  "account.claimBody": "Tha thu a' cleachdadh cunntas aoigh. Cuir post-d is facal-faire ris gus an dàta agad a ghlèidheadh 's clàradh a-steach o àite sam bith.",
+  "account.claim": "Cruthaich an cunntas agam",
 };
