@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * Wraps a field input with legacy-style field locking: focusing acquires the
@@ -26,6 +26,8 @@ export default function LockableField({
   const [focused, setFocused] = useState(false);
 
   // Renew the lock every 20s while the field is focused (TTL is 30s server-side).
+  // `acquire` has a stable identity, so this effect runs on focus changes only,
+  // not on every render.
   useEffect(() => {
     if (!focused || heldByOther) return;
     acquire(fieldId);
@@ -34,12 +36,19 @@ export default function LockableField({
   }, [focused, heldByOther, fieldId, acquire]);
 
   // Release on unmount if we still hold focus (blur may not fire on teardown).
+  // Track `focused` through a ref so the cleanup sees the latest value — an
+  // empty-dep cleanup would close over the first render's `focused` (always
+  // false), making release-on-unmount a no-op and leaving the lock held the
+  // full TTL after a save/cancel.
+  const focusedRef = useRef(false);
+  useEffect(() => {
+    focusedRef.current = focused;
+  }, [focused]);
   useEffect(() => {
     return () => {
-      if (focused) release(fieldId);
+      if (focusedRef.current) release(fieldId);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [fieldId, release]);
 
   return (
     <div

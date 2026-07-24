@@ -45,17 +45,24 @@ export function useEntryFieldLocks(
     onSettled: () => void invalidate(),
   });
 
+  // Depend on the referentially-stable `.mutate` (not the mutation object,
+  // which is a new identity every render) so `acquire`/`release` keep a stable
+  // identity. An unstable identity here makes the consumer's renewal effect
+  // re-run every render → acquire → invalidate → refetch → re-render → a
+  // self-amplifying request storm broadcast to every connected client.
+  const acquireFn = acquireMut.mutate;
+  const releaseFn = releaseMut.mutate;
   const acquire = useCallback(
     (fieldId: string) => {
-      if (entryId) acquireMut.mutate(fieldId);
+      if (entryId) acquireFn(fieldId);
     },
-    [entryId, acquireMut],
+    [entryId, acquireFn],
   );
   const release = useCallback(
     (fieldId: string) => {
-      if (entryId) releaseMut.mutate(fieldId);
+      if (entryId) releaseFn(fieldId);
     },
-    [entryId, releaseMut],
+    [entryId, releaseFn],
   );
 
   const nameOf = useCallback(
