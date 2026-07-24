@@ -1,6 +1,8 @@
 import { Cron } from "croner";
 import { eq } from "drizzle-orm";
+import { Redis } from "ioredis";
 import { dataSchema } from "@simitless/core";
+import { env } from "../../config";
 import { allDataDatabaseUrls, dataConnectionFor } from "../../db/routing";
 import { runWorkflow } from "./engine";
 
@@ -32,8 +34,32 @@ export function isDue(cronExpression: string, since: number, now: number): boole
   }
 }
 
+/**
+ * Multi-instance dedup (M20b): with Redis configured, only the instance that
+ * wins the per-minute lock scans — others skip, so scheduled workflows fire
+ * exactly once across a fleet. Without Redis (single instance), always scan.
+ */
+let dedupRedis: Redis | null | undefined;
+async function acquireScanSlot(now: number): Promise<boolean> {
+  if (!env.REDIS_URL) return true;
+  if (dedupRedis === undefined) {
+    dedupRedis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2 });
+    dedupRedis.on("error", (error) =>
+      console.error("[workflows] scheduler redis error:", error.message),
+    );
+  }
+  try {
+    const minute = Math.floor(now / SCAN_INTERVAL_MS);
+    const granted = await dedupRedis!.set(`simitless:sched:${minute}`, "1", "EX", 90, "NX");
+    return granted === "OK";
+  } catch {
+    return true; // Redis down — better to double-fire than never fire
+  }
+}
+
 async function scan(): Promise<void> {
   const now = Date.now();
+  if (!(await acquireScanSlot(now))) return;
   for (const url of await allDataDatabaseUrls()) {
     const connection = dataConnectionFor(url);
     const rows = (await connection.db

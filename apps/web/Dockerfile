@@ -1,13 +1,15 @@
 FROM node:22-alpine AS build
+ENV CI=true
 RUN corepack enable
 WORKDIR /repo
 
-COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
-COPY apps/web/package.json apps/web/
-RUN pnpm install --frozen-lockfile --filter "@simitless/web..."
+# pnpm fetch needs only the lockfile — dependency download stays cached
+# across source changes, and the workspace install below runs offline.
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm fetch
 
-COPY tsconfig.base.json ./
-COPY apps/web apps/web
+COPY . .
+RUN pnpm install --frozen-lockfile --prefer-offline --filter "@simitless/web..."
 RUN pnpm --filter @simitless/web build
 
 FROM nginx:alpine
