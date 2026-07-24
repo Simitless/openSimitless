@@ -6,7 +6,7 @@ import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from 
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction, recordEntryHistory } from "../modules/audit";
-import { lockedFieldErrors, scrubEntryData } from "../modules/entries/acl";
+import { lockedFieldErrors, scrubEntryData, typeAccessDenied } from "../modules/entries/acl";
 import { entryQuotaError } from "../modules/quota";
 import { needsComputeContext, resolveComputeContext } from "../modules/entries/computeContext";
 import { collectRefIds, displayValueOf, RELATION_KINDS } from "../modules/entries/display";
@@ -34,6 +34,20 @@ async function fieldsOfType(db: DataDb, workspaceId: string, typeId: string): Pr
     .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
     .from(types)
     .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)));
+}
+
+/** The object type's own config (for type-level ACL, display colour, …). */
+async function typeConfigOf(
+  db: DataDb,
+  workspaceId: string,
+  typeId: string,
+): Promise<Record<string, unknown>> {
+  const [row] = await db
+    .select({ config: types.config })
+    .from(types)
+    .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
+    .limit(1);
+  return (row?.config ?? {}) as Record<string, unknown>;
 }
 
 /** Labels for a set of entries (grouped by type to reuse field lists). */
@@ -89,6 +103,8 @@ export default async function entryRoutes(app: FastifyInstance) {
     const limit = Math.min(Number(query.limit) || 50, 200);
 
     const { db } = await dataDbForWorkspace(workspaceId);
+    if (typeAccessDenied(await typeConfigOf(db, workspaceId, query.typeId), currentRole(request), "read"))
+      return reply.code(403).send({ error: "you don't have access to this data type" });
     const fields = await fieldsOfType(db, workspaceId, query.typeId);
     const conditions = [
       eq(entries.workspaceId, workspaceId),
@@ -177,6 +193,8 @@ export default async function entryRoutes(app: FastifyInstance) {
         .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
         .limit(1);
       if (!entry) return reply.code(404).send({ error: "entry not found" });
+      if (typeAccessDenied(await typeConfigOf(db, workspaceId, entry.typeId), currentRole(request), "read"))
+        return reply.code(403).send({ error: "you don't have access to this data type" });
       const fields = await fieldsOfType(db, workspaceId, entry.typeId);
       const scrubbed = {
         ...entry,
@@ -434,11 +452,13 @@ export default async function entryRoutes(app: FastifyInstance) {
     // Nesting rules: entries of a nested table require a parent entry of
     // the enclosing table; root-table entries must not carry one.
     const [typeNode] = await db
-      .select({ parentId: types.parentId })
+      .select({ parentId: types.parentId, config: types.config })
       .from(types)
       .where(and(eq(types.workspaceId, workspaceId), eq(types.id, body.typeId)))
       .limit(1);
     if (!typeNode) return reply.code(404).send({ error: "type not found" });
+    if (typeAccessDenied(typeNode.config, currentRole(request), "write"))
+      return reply.code(403).send({ error: "you don't have permission to add to this data type" });
     if (typeNode.parentId === null && body.parentId)
       return reply.code(400).send({ error: "root-table entries cannot have a parent" });
     if (typeNode.parentId !== null) {
@@ -536,6 +556,8 @@ export default async function entryRoutes(app: FastifyInstance) {
         .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
         .limit(1);
       if (!existing) return reply.code(404).send({ error: "entry not found" });
+      if (typeAccessDenied(await typeConfigOf(db, workspaceId, existing.typeId), currentRole(request), "write"))
+        return reply.code(403).send({ error: "you don't have permission to edit this data type" });
 
       const fields = await fieldsOfType(db, workspaceId, existing.typeId);
       const aclErrors = lockedFieldErrors(
@@ -615,6 +637,14 @@ export default async function entryRoutes(app: FastifyInstance) {
         entryId: string;
       };
       const { db } = await dataDbForWorkspace(workspaceId);
+      const [target] = await db
+        .select({ typeId: entries.typeId })
+        .from(entries)
+        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+        .limit(1);
+      if (!target) return reply.code(404).send({ error: "entry not found" });
+      if (typeAccessDenied(await typeConfigOf(db, workspaceId, target.typeId), currentRole(request), "write"))
+        return reply.code(403).send({ error: "you don't have permission to delete from this data type" });
       // Cascade: nested child records go with their parent (BFS, capped).
       const toDelete = [entryId];
       let frontier = [entryId];

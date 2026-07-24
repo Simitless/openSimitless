@@ -16,6 +16,26 @@ function aclOf(field: FieldRow): FieldAcl {
   return config.acl ?? {};
 }
 
+/**
+ * Type-level access override (legacy per-type user rights): the object type's
+ * own `config.acl.read/write` is the minimum role to view / mutate its records.
+ * Distinct from field ACL, which gates individual columns. Absent = inherit the
+ * app-level access (every member).
+ */
+export function typeAccessDenied(
+  typeConfig: unknown,
+  role: string | undefined,
+  mode: "read" | "write",
+): boolean {
+  const acl = ((typeConfig ?? {}) as { acl?: FieldAcl }).acl;
+  if (!acl) return false;
+  // Writing also requires read (you can't edit what you can't see).
+  const readOk = !acl.read || roleAtLeast(role, acl.read);
+  if (mode === "read") return !readOk;
+  const writeMin = acl.write ?? acl.read;
+  return !(readOk && (!writeMin || roleAtLeast(role, writeMin)));
+}
+
 export function canReadField(field: FieldRow, role: string | undefined): boolean {
   const minimum = aclOf(field).read;
   return !minimum || roleAtLeast(role, minimum);
