@@ -4,7 +4,7 @@ import { z } from "zod";
 import { controlSchema, createWorkspaceSchema } from "@simitless/core";
 import {
   currentUserId,
-  requireRole,
+  requireCapability,
   requireUser,
   requireWorkspaceMember,
 } from "../auth/session";
@@ -96,7 +96,7 @@ export default async function workspaceRoutes(app: FastifyInstance) {
 
   app.patch(
     "/workspaces/:workspaceId",
-    { preHandler: requireRole("admin") },
+    { preHandler: requireCapability("workspace.edit") },
     async (request, reply) => {
       const { workspaceId } = request.params as { workspaceId: string };
       const body = updateWorkspaceSchema.parse(request.body);
@@ -142,7 +142,7 @@ export default async function workspaceRoutes(app: FastifyInstance) {
   /** Owner-only. Purges the workspace's data-plane rows, then the control rows (cascade). */
   app.delete(
     "/workspaces/:workspaceId",
-    { preHandler: requireRole("owner") },
+    { preHandler: requireCapability("workspace.delete") },
     async (request, reply) => {
       const { workspaceId } = request.params as { workspaceId: string };
       const [existing] = await controlDb

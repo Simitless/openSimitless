@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { OPEN_CAPABILITIES } from "@simitless/core";
 import { registry } from "../plugins";
 
 export default async function metaRoutes(app: FastifyInstance) {
@@ -43,4 +44,7 @@ export default async function metaRoutes(app: FastifyInstance) {
       label: connector.label,
     }));
   });
+
+  /** Grantable capabilities for custom roles (M56); commercial ones excluded. */
+  app.get("/meta/capabilities", async () => OPEN_CAPABILITIES);
 }
