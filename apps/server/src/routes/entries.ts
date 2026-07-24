@@ -196,13 +196,17 @@ export default async function entryRoutes(app: FastifyInstance) {
       for (const key of sortKeys) {
         const field = fieldsById.get(key.fieldId);
         if (!field) continue;
+        // Cast to numeric only when the stored text is actually a number —
+        // JSONB is schemaless, so one legacy/empty value would otherwise make
+        // the whole `::numeric` sort throw and 500 the request.
         const expr = NUMERIC_SORT_KINDS.has(field.kind)
-          ? sql`(data->>${key.fieldId})::numeric`
+          ? sql`CASE WHEN (data->>${key.fieldId}) ~ '^-?[0-9]*\.?[0-9]+([eE][+-]?[0-9]+)?$' THEN (data->>${key.fieldId})::numeric ELSE NULL END`
           : sql`lower(data->>${key.fieldId})`;
         orderBys.push(key.dir === -1 ? sql`${expr} DESC NULLS LAST` : sql`${expr} ASC NULLS LAST`);
       }
     }
-    orderBys.push(desc(entries.updatedAt)); // stable tiebreaker
+    orderBys.push(desc(entries.updatedAt)); // recency tiebreaker
+    orderBys.push(desc(entries.id)); // unique final key so paging can't drop/dupe equal-timestamp rows
     const offset = Math.max(Number(query.offset) || 0, 0);
 
     const role = currentRole(request);

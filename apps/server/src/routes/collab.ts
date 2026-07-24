@@ -57,6 +57,24 @@ async function fieldsOfType(
     .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)));
 }
 
+/**
+ * Whether an entry actually lives in this workspace + app. Edit locks are keyed
+ * globally by bare entryId, so without this a member could lock/enumerate locks
+ * on another workspace's entry by passing its id — blocking its editors and
+ * leaking holder ids. Every lock route binds entryId to the access-checked URL.
+ */
+async function entryInApp(workspaceId: string, appId: string, entryId: string): Promise<boolean> {
+  const { db } = await dataDbForWorkspace(workspaceId);
+  const [row] = await db
+    .select({ id: entries.id })
+    .from(entries)
+    .where(
+      and(eq(entries.workspaceId, workspaceId), eq(entries.appId, appId), eq(entries.id, entryId)),
+    )
+    .limit(1);
+  return Boolean(row);
+}
+
 
 export default async function collabRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
@@ -73,23 +91,41 @@ export default async function collabRoutes(app: FastifyInstance) {
   // ---- soft edit locks -----------------------------------------------------
   app.post(
     "/workspaces/:workspaceId/applications/:appId/entries/:entryId/lock",
-    async (request) => {
-      const { entryId } = request.params as { entryId: string };
+    async (request, reply) => {
+      const { workspaceId, appId, entryId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        entryId: string;
+      };
+      if (!(await entryInApp(workspaceId, appId, entryId)))
+        return reply.code(404).send({ error: "entry not found" });
       return acquireLock(entryId, currentUserId(request));
     },
   );
   app.delete(
     "/workspaces/:workspaceId/applications/:appId/entries/:entryId/lock",
     async (request, reply) => {
-      const { entryId } = request.params as { entryId: string };
+      const { workspaceId, appId, entryId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        entryId: string;
+      };
+      if (!(await entryInApp(workspaceId, appId, entryId)))
+        return reply.code(404).send({ error: "entry not found" });
       await releaseLock(entryId, currentUserId(request));
       return reply.code(204).send();
     },
   );
   app.get(
     "/workspaces/:workspaceId/applications/:appId/entries/:entryId/lock",
-    async (request) => {
-      const { entryId } = request.params as { entryId: string };
+    async (request, reply) => {
+      const { workspaceId, appId, entryId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        entryId: string;
+      };
+      if (!(await entryInApp(workspaceId, appId, entryId)))
+        return reply.code(404).send({ error: "entry not found" });
       return { holderId: await lockHolder(entryId) };
     },
   );
@@ -99,8 +135,14 @@ export default async function collabRoutes(app: FastifyInstance) {
   // peers see holders live; the actual write stays ACL/validation-enforced.
   app.get(
     "/workspaces/:workspaceId/applications/:appId/entries/:entryId/field-locks",
-    async (request) => {
-      const { entryId } = request.params as { entryId: string };
+    async (request, reply) => {
+      const { workspaceId, appId, entryId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        entryId: string;
+      };
+      if (!(await entryInApp(workspaceId, appId, entryId)))
+        return reply.code(404).send({ error: "entry not found" });
       return { locks: fieldLocksForEntry(entryId) };
     },
   );
@@ -117,6 +159,8 @@ export default async function collabRoutes(app: FastifyInstance) {
       // a read-only visitor from blocking editors.
       if (!roleAtLeast(currentRole(request), "member"))
         return reply.code(403).send({ error: "viewers cannot lock fields" });
+      if (!(await entryInApp(workspaceId, appId, entryId)))
+        return reply.code(404).send({ error: "entry not found" });
       const result = acquireFieldLock(entryId, fieldId, currentUserId(request));
       if (result.acquired) {
         bus.publish({
@@ -141,6 +185,8 @@ export default async function collabRoutes(app: FastifyInstance) {
         entryId: string;
         fieldId: string;
       };
+      if (!(await entryInApp(workspaceId, appId, entryId)))
+        return reply.code(404).send({ error: "entry not found" });
       releaseFieldLock(entryId, fieldId, currentUserId(request));
       bus.publish({ scope: "locks", action: "deleted", workspaceId, appId, entryId, fieldId });
       return reply.code(204).send();

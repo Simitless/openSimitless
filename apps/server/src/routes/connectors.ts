@@ -62,6 +62,20 @@ export default async function connectorRoutes(app: FastifyInstance) {
       if (!registry.getConnector(body.kind))
         return reply.code(400).send({ error: `unknown connector kind "${body.kind}"` });
       const { db } = await dataDbForWorkspace(workspaceId);
+      // The target type must be a table of THIS app — otherwise a connector
+      // created under app A's access-checked URL could sync into app B's type.
+      const [table] = await db
+        .select({ id: types.id })
+        .from(types)
+        .where(
+          and(
+            eq(types.workspaceId, workspaceId),
+            eq(types.appId, appId),
+            eq(types.id, body.typeId),
+          ),
+        )
+        .limit(1);
+      if (!table) return reply.code(400).send({ error: "type not found in this app" });
       const [created] = await db
         .insert(connectors)
         .values({ workspaceId, appId, typeId: body.typeId, kind: body.kind, config: body.config })

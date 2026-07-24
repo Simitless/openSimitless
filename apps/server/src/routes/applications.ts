@@ -30,17 +30,38 @@ const { applications, dashboards, perspectives, types, workflows } = dataSchema;
 /** How much identity data an open app collects from guests. */
 const collectFieldSchema = z.enum(["off", "optional", "required"]);
 
+/**
+ * A user-supplied URL that the UI will render as a link or image source. Only
+ * http(s) or same-origin relative URLs are allowed — this blocks stored XSS via
+ * `javascript:`/`data:` schemes (termsUrl becomes an <a href>, iconUrl an <img
+ * src>). Empty/absent is fine.
+ */
+const safeUrl = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .nullable()
+    .refine((v) => v === null || v === "" || /^https?:\/\//i.test(v) || v.startsWith("/"), {
+      message: "must be an http(s) or relative URL",
+    });
+
 /** M52: the app-edition options bag. A PATCH merges these into `config`. */
 const appConfigPatchSchema = z
   .object({
     description: z.string().max(2000).nullable(),
-    brandColor: z.string().max(32).nullable(),
+    // Rendered into a colour swatch / inline style — keep to a safe charset so
+    // it can't break out of the style context.
+    brandColor: z
+      .string()
+      .max(32)
+      .regex(/^[#a-zA-Z0-9(),.%\s-]*$/, "invalid colour")
+      .nullable(),
     /** Uploaded custom app-icon image URL (overrides the emoji/placeholder). */
-    iconUrl: z.string().max(500).nullable(),
+    iconUrl: safeUrl(500),
     hideBreadcrumbs: z.boolean(),
     hideFooter: z.boolean(),
     useAppIcon: z.boolean(),
-    termsUrl: z.string().max(500).nullable(),
+    termsUrl: safeUrl(500),
     welcomeMessage: z.string().max(2000).nullable(),
     collectUserData: z.object({
       name: collectFieldSchema,

@@ -1,5 +1,6 @@
 import type { FieldConfig, PluginRegistry } from "@simitless/plugin-sdk";
 import { OBJECT_KIND } from "@simitless/core";
+import { safePatternTest } from "./safeRegex";
 
 export interface FieldRow {
   id: string;
@@ -100,17 +101,13 @@ export function validateEntryData(
       continue;
     }
 
-    // Regex/pattern constraint (legacy "basic filter" validation).
+    // Regex/pattern constraint (legacy "basic filter" validation). Evaluated
+    // through the ReDoS-safe wrapper: the pattern runs on every write incl. the
+    // unauthenticated guest path, so a catastrophic pattern must not hang the
+    // event loop.
     const pattern = config.pattern as string | undefined;
     if (typeof pattern === "string" && pattern !== "" && typeof value === "string") {
-      let matches = true;
-      try {
-        matches = new RegExp(pattern).test(value);
-      } catch {
-        // An invalid stored pattern must not block saves — treat as satisfied.
-        matches = true;
-      }
-      if (!matches) {
+      if (!safePatternTest(pattern, value)) {
         errors.push({ fieldId: field.id, message: `"${field.name}" does not match the required format` });
       }
     }
