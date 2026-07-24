@@ -171,4 +171,11 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "search.placeholder": "Chwilio apiau, tablau a chofnodion…",
   "search.noResults": "Dim canlyniadau.",
   "search.hint": "Teipiwch o leiaf 2 nod.",
+
+  // UX shell (M43)
+  "app.tables": "Tablau",
+  "app.appMenu": "Ap",
+  "app.documents": "Dogfennau",
+  "app.email": "E-bost",
+  "app.exportZip": "Allforio (.zip)",
 };

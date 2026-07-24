@@ -168,4 +168,11 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "search.placeholder": "Alkalmazások, táblák és rekordok keresése…",
   "search.noResults": "Nincs találat.",
   "search.hint": "Írjon be legalább 2 karaktert.",
+
+  // UX shell (M43)
+  "app.tables": "Táblák",
+  "app.appMenu": "Alkalmazás",
+  "app.documents": "Dokumentumok",
+  "app.email": "E-mail",
+  "app.exportZip": "Exportálás (.zip)",
 };

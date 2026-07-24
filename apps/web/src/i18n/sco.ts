@@ -171,4 +171,11 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "search.placeholder": "Seek apps, tables an records…",
   "search.noResults": "Nae results.",
   "search.hint": "Type at least 2 characters.",
+
+  // UX shell (M43)
+  "app.tables": "Tables",
+  "app.appMenu": "App",
+  "app.documents": "Documents",
+  "app.email": "Email",
+  "app.exportZip": "Export (.zip)",
 };

@@ -3,14 +3,23 @@ import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, OBJECT_KIND } from "../api";
 import AppSettingsPanel from "../components/AppSettingsPanel";
-import AskAiPanel from "../components/AskAiPanel";
 import AppSmtpPanel from "../components/AppSmtpPanel";
+import AskAiPanel from "../components/AskAiPanel";
 import DocTemplatesPanel from "../components/DocTemplatesPanel";
+import EditDrawer from "../components/EditDrawer";
 import EntriesArea from "../components/EntriesArea";
 import QuickTour from "../components/QuickTour";
 import SchemaPanel from "../components/SchemaPanel";
 import { useT } from "../i18n";
 
+type DrawerSurface = "schema" | "documents" | "email" | "settings";
+
+/**
+ * M43 layout (legacy parity): the data screen IS the page. Tables and app
+ * navigation live in a left drawer; every configuration surface (schema,
+ * documents, email, settings) opens in a right slide-over — like the
+ * legacy editDrawer — instead of stacking under the table.
+ */
 export default function AppPage() {
   const { workspaceId, appId } = useParams({ from: "/w/$workspaceId/a/$appId" });
   const queryClient = useQueryClient();
@@ -35,6 +44,9 @@ export default function AppPage() {
   const fields = (types.data ?? []).filter(
     (node) => selectedTable && node.parentId === selectedTable.id && node.kind !== OBJECT_KIND,
   );
+  const subTables = (types.data ?? []).filter(
+    (node) => selectedTable && node.parentId === selectedTable.id && node.kind === OBJECT_KIND,
+  );
 
   const [newTableName, setNewTableName] = useState("");
   const createTable = useMutation({
@@ -47,113 +59,183 @@ export default function AppPage() {
     },
   });
 
-  return (
-    <div className="mx-auto max-w-5xl">
-      {application?.customCss && <style>{application.customCss}</style>}
-      <QuickTour />
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-y-1">
-        <h2 className="text-lg font-semibold">
-          {application?.icon && <span className="mr-1">{application.icon}</span>}
-          {application?.name ?? "App"}
-        </h2>
-        <span className="flex flex-wrap gap-4">
-          <Link
-            className="text-sm text-blue-600 hover:underline"
-            to="/w/$workspaceId/a/$appId/dashboards"
-            params={{ workspaceId, appId }}
-          >
-            {t("app.dashboards")} →
-          </Link>
-          <Link
-            className="text-sm text-blue-600 hover:underline"
-            to="/w/$workspaceId/a/$appId/workflows"
-            params={{ workspaceId, appId }}
-          >
-            {t("app.workflows")} →
-          </Link>
-          <a
-            className="text-sm text-blue-600 hover:underline"
-            href={`/api/workspaces/${workspaceId}/applications/${appId}/export.zip`}
-          >
-            .zip ↓
-          </a>
-        </span>
-      </div>
+  const [drawer, setDrawer] = useState<DrawerSurface | null>(null);
+  const [navOpen, setNavOpen] = useState(false);
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        {tables.map((table) => (
-          <button
-            key={table.id}
-            type="button"
-            className={`rounded-lg px-3 py-1.5 text-sm ${
-              selectedTable?.id === table.id
-                ? "bg-gray-800 text-white"
-                : "border hover:bg-gray-50"
-            }`}
-            onClick={() => setSelectedTableId(table.id)}
-          >
-            {table.name}
-          </button>
-        ))}
+  const navItem =
+    "flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800";
+
+  const navigation = (
+    <nav className="flex w-56 shrink-0 flex-col gap-4">
+      <div>
+        <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-gray-400">
+          {t("app.tables")}
+        </p>
+        <ul className="flex flex-col gap-0.5">
+          {tables.map((table) => (
+            <li key={table.id}>
+              <button
+                type="button"
+                className={`${navItem} ${
+                  selectedTable?.id === table.id
+                    ? "bg-gray-800 text-white hover:bg-gray-800 dark:bg-gray-700"
+                    : ""
+                }`}
+                onClick={() => {
+                  setSelectedTableId(table.id);
+                  setNavOpen(false);
+                }}
+              >
+                🗂 <span className="truncate">{table.name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
         <form
-          className="flex gap-2"
+          className="mt-2 flex gap-1 px-1"
           onSubmit={(event) => {
             event.preventDefault();
             if (newTableName.trim()) createTable.mutate();
           }}
         >
           <input
-            className="rounded-lg border px-3 py-1.5 text-sm"
+            className="min-w-0 flex-1 rounded-lg border px-2 py-1 text-sm"
             placeholder={t("app.newTablePlaceholder")}
             value={newTableName}
             onChange={(event) => setNewTableName(event.target.value)}
           />
-          <button className="rounded-lg border px-3 py-1.5 text-sm" type="submit">
-            {t("app.addTable")}
+          <button className="rounded-lg border px-2 py-1 text-sm" type="submit" title={t("app.addTable")}>
+            +
           </button>
         </form>
+        {createTable.isError && (
+          <p className="mt-1 px-3 text-xs text-red-600">{createTable.error.message}</p>
+        )}
       </div>
-      {createTable.isError && (
-        <p className="mb-3 text-sm text-red-600">{createTable.error.message}</p>
-      )}
 
-      {selectedTable ? (
-        <div className="flex flex-col gap-4">
+      <div>
+        <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-gray-400">
+          {t("app.appMenu")}
+        </p>
+        <ul className="flex flex-col gap-0.5">
+          <li>
+            <Link className={navItem} to="/w/$workspaceId/a/$appId/dashboards" params={{ workspaceId, appId }}>
+              📊 {t("app.dashboards")}
+            </Link>
+          </li>
+          <li>
+            <Link className={navItem} to="/w/$workspaceId/a/$appId/workflows" params={{ workspaceId, appId }}>
+              ⚡ {t("app.workflows")}
+            </Link>
+          </li>
+          <li>
+            <button className={navItem} type="button" onClick={() => setDrawer("schema")}>
+              🛠 {t("app.schema")}
+            </button>
+          </li>
+          <li>
+            <button className={navItem} type="button" onClick={() => setDrawer("documents")}>
+              📄 {t("app.documents")}
+            </button>
+          </li>
+          <li>
+            <button className={navItem} type="button" onClick={() => setDrawer("email")}>
+              ✉️ {t("app.email")}
+            </button>
+          </li>
+          <li>
+            <button className={navItem} type="button" onClick={() => setDrawer("settings")}>
+              ⚙️ {t("workspace.settings")}
+            </button>
+          </li>
+          <li>
+            <a className={navItem} href={`/api/workspaces/${workspaceId}/applications/${appId}/export.zip`}>
+              🗜 {t("app.exportZip")}
+            </a>
+          </li>
+        </ul>
+      </div>
+    </nav>
+  );
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      {application?.customCss && <style>{application.customCss}</style>}
+      <QuickTour />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-y-1">
+        <span className="flex items-center gap-2">
+          <button
+            className="rounded-lg border px-2 py-1 text-sm lg:hidden"
+            type="button"
+            onClick={() => setNavOpen((previous) => !previous)}
+          >
+            ☰
+          </button>
+          <h2 className="text-lg font-semibold">
+            {application?.icon && <span className="mr-1">{application.icon}</span>}
+            {application?.name ?? "App"}
+            {selectedTable && <span className="ml-2 text-gray-400">· {selectedTable.name}</span>}
+          </h2>
+        </span>
+      </div>
+
+      <div className="flex gap-6">
+        <div className={`${navOpen ? "block" : "hidden"} lg:block`}>{navigation}</div>
+
+        <div className="min-w-0 flex-1">
+          {selectedTable ? (
+            <div className="flex flex-col gap-4">
+              <EntriesArea
+                workspaceId={workspaceId}
+                appId={appId}
+                table={selectedTable}
+                fields={fields}
+                subTables={subTables}
+              />
+              <AskAiPanel workspaceId={workspaceId} appId={appId} table={selectedTable} />
+            </div>
+          ) : (
+            <p className="text-gray-400">
+              {types.isLoading ? t("shell.loading") : t("app.noTables")}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {drawer === "schema" && selectedTable && (
+        <EditDrawer title={`${t("app.schema")} — ${selectedTable.name}`} wide onClose={() => setDrawer(null)}>
           <SchemaPanel
             workspaceId={workspaceId}
             appId={appId}
             table={selectedTable}
             fields={fields}
-            subTables={(types.data ?? []).filter(
-              (node) => node.parentId === selectedTable.id && node.kind === OBJECT_KIND,
-            )}
+            subTables={subTables}
             allTables={(types.data ?? [])
               .filter((node) => node.kind === OBJECT_KIND)
               .map((node) => ({ id: node.id, name: node.name }))}
           />
-          <EntriesArea
-            workspaceId={workspaceId}
-            appId={appId}
-            table={selectedTable}
-            fields={fields}
-            subTables={(types.data ?? []).filter(
-              (node) => node.parentId === selectedTable.id && node.kind === OBJECT_KIND,
-            )}
-          />
-          <AskAiPanel workspaceId={workspaceId} appId={appId} table={selectedTable} />
+        </EditDrawer>
+      )}
+      {drawer === "documents" && selectedTable && (
+        <EditDrawer title={t("app.documents")} wide onClose={() => setDrawer(null)}>
           <DocTemplatesPanel
             workspaceId={workspaceId}
             appId={appId}
             table={selectedTable}
             fields={fields}
+            defaultOpen
           />
-          <AppSmtpPanel workspaceId={workspaceId} appId={appId} />
-          {application && (
-            <AppSettingsPanel workspaceId={workspaceId} application={application} />
-          )}
-        </div>
-      ) : (
-        <p className="text-gray-400">{types.isLoading ? t("shell.loading") : t("app.noTables")}</p>
+        </EditDrawer>
+      )}
+      {drawer === "email" && (
+        <EditDrawer title={t("app.email")} onClose={() => setDrawer(null)}>
+          <AppSmtpPanel workspaceId={workspaceId} appId={appId} defaultOpen />
+        </EditDrawer>
+      )}
+      {drawer === "settings" && application && (
+        <EditDrawer title={t("workspace.settings")} wide onClose={() => setDrawer(null)}>
+          <AppSettingsPanel workspaceId={workspaceId} application={application} defaultOpen />
+        </EditDrawer>
       )}
     </div>
   );

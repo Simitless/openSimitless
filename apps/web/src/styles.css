@@ -4,6 +4,19 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
+ * Explicit light base. Without it the body is transparent and the page
+ * inherits the browser's default canvas — which is BLACK when the OS
+ * prefers dark, so "light" mode used to render as a broken dark theme.
+ */
+:root {
+  color-scheme: light;
+}
+body {
+  background-color: #ffffff;
+  color: #111827; /* gray-900 */
+}
+
+/*
  * Dark theme pass (M19). The app predates dark mode and uses light-palette
  * utilities everywhere; rather than touching every component, we remap the
  * handful of light tokens actually in use. New components should prefer

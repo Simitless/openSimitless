@@ -177,6 +177,13 @@ export const en = {
   "search.placeholder": "Search apps, tables and records…",
   "search.noResults": "No results.",
   "search.hint": "Type at least 2 characters.",
+
+  // UX shell (M43)
+  "app.tables": "Tables",
+  "app.appMenu": "App",
+  "app.documents": "Documents",
+  "app.email": "Email",
+  "app.exportZip": "Export (.zip)",
 } as const;
 
 export type TranslationKey = keyof typeof en;

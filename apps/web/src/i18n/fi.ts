@@ -168,4 +168,11 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "search.placeholder": "Hae sovelluksia, tauluja ja tietueita…",
   "search.noResults": "Ei tuloksia.",
   "search.hint": "Kirjoita vähintään 2 merkkiä.",
+
+  // UX shell (M43)
+  "app.tables": "Taulut",
+  "app.appMenu": "Sovellus",
+  "app.documents": "Asiakirjat",
+  "app.email": "Sähköposti",
+  "app.exportZip": "Vie (.zip)",
 };
