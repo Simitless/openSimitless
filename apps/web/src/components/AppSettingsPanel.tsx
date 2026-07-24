@@ -478,6 +478,49 @@ function DataLicenceSection({
   );
 }
 
+/** M48: external end-user portal — allow public sign-up + show the portal URL. */
+function PortalSection({
+  workspaceId,
+  application,
+}: {
+  workspaceId: string;
+  application: Application;
+}) {
+  const queryClient = useQueryClient();
+  const on = application.config?.portalSignup === true;
+  const save = useMutation({
+    mutationFn: (portalSignup: boolean) =>
+      api.updateApplication(workspaceId, application.id, { config: { portalSignup } }),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] }),
+  });
+  const portalUrl = `${window.location.origin}/portal/${workspaceId}/${application.id}`;
+  return (
+    <div className="rounded-lg border p-3">
+      <p className="mb-2 font-medium text-gray-600">External user portal</p>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={(event) => save.mutate(event.target.checked)}
+        />
+        Let external users sign up and manage their own records
+      </label>
+      {on && (
+        <p className="mt-2 text-xs text-gray-500">
+          Portal at{" "}
+          <a className="text-blue-600 hover:underline" href={portalUrl} target="_blank" rel="noreferrer">
+            {portalUrl}
+          </a>
+          . External users only see records they create, in tables you mark as{" "}
+          <span className="font-medium">portal-visible</span> (in the schema editor).
+        </p>
+      )}
+      {save.isError && <p className="text-red-600">{save.error.message}</p>}
+    </div>
+  );
+}
+
 /** Per-app stylesheet (M27, legacy updateAppCss). */
 function CustomCssSection({
   workspaceId,
@@ -631,6 +674,7 @@ export default function AppSettingsPanel({
           <MainViewSection workspaceId={workspaceId} application={application} />
           <AppearanceSection workspaceId={workspaceId} application={application} />
           <DataLicenceSection workspaceId={workspaceId} application={application} />
+          <PortalSection workspaceId={workspaceId} application={application} />
           <PublicAccessSection workspaceId={workspaceId} application={application} />
           <RestrictedAccessSection workspaceId={workspaceId} application={application} />
           <CustomCssSection workspaceId={workspaceId} application={application} />

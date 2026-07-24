@@ -46,6 +46,8 @@ const appConfigPatchSchema = z
     passphraseSensitive: z.boolean(),
     /** M53: default data-licence id (see the web-side licence catalogue). */
     licence: z.string().max(64).nullable(),
+    /** M48: allow external end-users to sign up for a portal to this app. */
+    portalSignup: z.boolean(),
   })
   .partial()
   .strict();

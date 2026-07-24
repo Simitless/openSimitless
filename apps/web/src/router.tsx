@@ -21,6 +21,7 @@ import { lazyRouteComponent } from "@tanstack/react-router";
 import EntryPage from "./pages/EntryPage";
 import InvitePage from "./pages/InvitePage";
 import OpenAppPage from "./pages/OpenAppPage";
+import PortalPage from "./pages/PortalPage";
 import PublicPerspectivePage from "./pages/PublicPerspectivePage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import WorkflowsPage from "./pages/WorkflowsPage";
@@ -47,6 +48,7 @@ function AuthedShell() {
     pathname.startsWith("/welcome") ||
     pathname.startsWith("/p/") ||
     pathname.startsWith("/open/") ||
+    pathname.startsWith("/portal/") ||
     pathname.startsWith("/reset-password")
   ) {
     return <Outlet />;
@@ -184,6 +186,12 @@ const openAppRoute = createRoute({
   component: OpenAppPage,
 });
 
+const portalRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/portal/$workspaceId/$appId",
+  component: PortalPage,
+});
+
 const resetPasswordRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/reset-password",
@@ -224,6 +232,7 @@ const routeTree = rootRoute.addChildren([
   entryRoute,
   publicPerspectiveRoute,
   openAppRoute,
+  portalRoute,
   resetPasswordRoute,
   welcomeRoute,
   accountRoute,

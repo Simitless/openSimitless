@@ -45,6 +45,8 @@ export interface AppConfig {
   passphraseSensitive?: boolean;
   /** M53: default data-licence id (see src/licences.ts). */
   licence?: string | null;
+  /** M48: allow external end-users to sign up for a portal to this app. */
+  portalSignup?: boolean;
 }
 
 export interface TypeNode {
@@ -783,6 +785,40 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/lock`,
       { method: "DELETE" },
     ),
+  // M48 external end-user portals.
+  portalSignup: (
+    workspaceId: string,
+    appId: string,
+    input: { name: string; email: string; password: string },
+  ) =>
+    request<{ ok: boolean; name: string }>(
+      `/api/portal/${workspaceId}/${appId}/signup`,
+      json(input),
+    ),
+  portalMe: (workspaceId: string, appId: string) =>
+    request<{
+      appName: string;
+      appConfig: AppConfig;
+      tables: { id: string; name: string; fields: TypeNode[] }[];
+    }>(`/api/portal/${workspaceId}/${appId}/me`),
+  portalEntries: (workspaceId: string, appId: string, typeId: string) =>
+    request<Entry[]>(`/api/portal/${workspaceId}/${appId}/entries?typeId=${typeId}`),
+  portalCreateEntry: (
+    workspaceId: string,
+    appId: string,
+    input: { typeId: string; data: Record<string, unknown> },
+  ) => request<Entry>(`/api/portal/${workspaceId}/${appId}/entries`, json(input)),
+  portalUpdateEntry: (
+    workspaceId: string,
+    appId: string,
+    entryId: string,
+    data: Record<string, unknown>,
+  ) =>
+    request<Entry>(`/api/portal/${workspaceId}/${appId}/entries/${entryId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ data }),
+    }),
+
   // Field-level edit locks (legacy fieldLocker).
   entryFieldLocks: (workspaceId: string, appId: string, entryId: string) =>
     request<{ locks: Record<string, string> }>(
