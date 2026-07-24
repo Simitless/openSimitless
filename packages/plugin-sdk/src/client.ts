@@ -154,10 +154,74 @@ export interface ViewPlugin {
   ConfigEditor?: ComponentType<ViewConfigEditorProps>;
 }
 
+// ---------------------------------------------------------------------------
+// App main views — pluggable renderings of an APP's landing screen (legacy
+// AppViewsConfig: lists, sun, mobile, data, type, dash, puzzle, tab,
+// accordion, buttons). Distinct from ViewPlugin, which renders the records
+// of a single table; an AppViewPlugin arranges the whole app (its tables,
+// dashboards and navigation) into a home page.
+// ---------------------------------------------------------------------------
+
+export interface AppTableSummary {
+  id: string;
+  name: string;
+  icon?: string | null;
+}
+
+export interface AppDashboardSummary {
+  id: string;
+  name: string;
+}
+
+/** Host-app services available to an app main view. */
+export interface AppViewContext {
+  workspaceId: string;
+  appId: string;
+  appName: string;
+  appIcon?: string | null;
+  /** Top-level tables of the app. */
+  tables: AppTableSummary[];
+  /** Dashboards of the app. */
+  dashboards: AppDashboardSummary[];
+  /** Navigate to a table's data screen. */
+  openTable: (typeId: string) => void;
+  openDashboards: () => void;
+  openWorkflows: () => void;
+  /** Render a table's data area inline (data / composite views). */
+  renderTable: (typeId: string) => ReactNode;
+  /** Render a dashboard inline (dash view). */
+  renderDashboard: (dashboardId: string) => ReactNode;
+}
+
+export interface AppViewProps {
+  /** app.mainView.config: {typeId?, dashboardId?, panels?: {typeId}[]} etc. */
+  config: Record<string, unknown>;
+  context: AppViewContext;
+}
+
+export interface AppViewConfigEditorProps {
+  config: Record<string, unknown>;
+  onChange: (config: Record<string, unknown>) => void;
+  tables: AppTableSummary[];
+  dashboards: AppDashboardSummary[];
+}
+
+export interface AppViewPlugin {
+  /** Unique app-view kind, e.g. "lists", "sun", "puzzle". */
+  kind: string;
+  name: string;
+  /** Emoji/glyph shown in the main-view picker. */
+  icon?: string;
+  View: ComponentType<AppViewProps>;
+  /** Optional editor for choosing the embedded type/dashboard/panels. */
+  ConfigEditor?: ComponentType<AppViewConfigEditorProps>;
+}
+
 export interface ClientPluginManifest {
   name: string;
   fieldTypes?: FieldTypeClientPlugin[];
   views?: ViewPlugin[];
+  appViews?: AppViewPlugin[];
   // Future: dashboard widgets, workflow step editors.
 }
 
@@ -223,6 +287,7 @@ export function defineClientPlugin(manifest: ClientPluginManifest): ClientPlugin
 export class ClientPluginRegistry {
   private fieldTypes = new Map<string, FieldTypeClientPlugin>();
   private views = new Map<string, ViewPlugin>();
+  private appViews = new Map<string, AppViewPlugin>();
 
   register(manifest: ClientPluginManifest): void {
     for (const fieldType of manifest.fieldTypes ?? []) {
@@ -241,6 +306,14 @@ export class ClientPluginRegistry {
       }
       this.views.set(view.kind, view);
     }
+    for (const appView of manifest.appViews ?? []) {
+      if (this.appViews.has(appView.kind)) {
+        throw new Error(
+          `App view kind "${appView.kind}" is already registered (while loading ${manifest.name})`,
+        );
+      }
+      this.appViews.set(appView.kind, appView);
+    }
   }
 
   getFieldType(kind: string): FieldTypeClientPlugin | undefined {
@@ -253,5 +326,13 @@ export class ClientPluginRegistry {
 
   listViews(): ViewPlugin[] {
     return [...this.views.values()];
+  }
+
+  getAppView(kind: string): AppViewPlugin | undefined {
+    return this.appViews.get(kind);
+  }
+
+  listAppViews(): AppViewPlugin[] {
+    return [...this.appViews.values()];
   }
 }

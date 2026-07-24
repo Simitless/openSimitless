@@ -175,4 +175,7 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "app.documents": "Dokumentumok",
   "app.email": "E-mail",
   "app.exportZip": "Exportálás (.zip)",
+
+  // App main views (M44)
+  "app.home": "Kezdőlap",
 };

@@ -22,7 +22,7 @@ as core) · ⬜ not ported yet · 🔒 stays closed-source (pro repo) ·
 | `data/input/client/objects/inputs/fields/*` (~60 editors) registered in `tools/systemfields.js` | Scalar field editors | `plugins/field-*` — 52 kinds on the FieldType SDK contract | ✅ |
 | `data/input/client/objects/*` (24 display renderers, `canBeMain` gated) | Table/cards/kanban/map/tree/… views | 21 ViewPlugins + built-in table | ✅ |
 | `titledData` → `overrideTypeSettings` dropdown | Per-type display switcher (transient override, eligibility-gated) | View dropdown in `EntriesArea` (M43b) | ⚙️ — gaps: `eligibleDisplayAs` gating, per-type default `as`, `noViewSwitch` flag |
-| `app/client/views/*` + `viewsSettings.js` (10 app main views: lists, sun, mobile, data, type, dash, puzzle, tab, accordion, buttons) | The app's landing arrangement | ⬜ none — app page is always the data screen | 🧩 M44 P3 `AppViewPlugin` |
+| `app/client/views/*` + `viewsSettings.js` (10 app main views: lists, sun, mobile, data, type, dash, puzzle, tab, accordion, buttons) | The app's landing arrangement | `@simitless/app-views` — all 10 kinds on the `AppViewPlugin` SDK; `applications.main_view` stores the choice (M44 P3, #48) | ✅ |
 | `data/graph/` (6 d3 chart kinds, wizard editor) + `data/dash/` (grid of graphs) | Graphs & dashboards | Dashboards + stat/graph widgets on ECharts, 10 graph types (M40) ➕ types, ➖ wizard | 🧩 M44 P2 `WidgetPlugin` |
 | `data/perspective/` | Saved searches ("perspectives") + drawer | Perspectives + sharing (M4/M15) | ⚙️ (views inside are plugins) |
 | `data/calculation/` (editor, inventory, calcHistory, server process) | Computed fields | `field-calculation` plugin, ~140 functions, transitive recompute ➕ | ✅ |
@@ -120,7 +120,7 @@ dropdowns; grouped button clusters in the same order; primary action
 
 Legacy already isolated these behind registries — the new SDK should
 expose each as an extension point: field editors ✅ · view renderers ✅ ·
-stats panels ✅ · app main views (`AppViewsConfig`) 🧩 · chart kinds
+stats panels ✅ · app main views (`AppViewsConfig`) ✅ · chart kinds
 (`GraphConfig.graphTypes`) 🧩 · dashboard widget kinds 🧩 · exporters 🧩 ·
 document renderers (`transformmodels`) 🧩 · email transports + template
 registry 🧩 · workflow triggers (`WorkflowConfig.triggers`) 🧩 · workflow

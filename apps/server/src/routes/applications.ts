@@ -43,6 +43,11 @@ const updateApplicationSchema = z.object({
   restrictedTo: z.array(z.uuid()).max(500).nullable().optional(),
   /** Per-app stylesheet (legacy updateAppCss); "<" is stripped on save. */
   customCss: z.string().max(50_000).nullable().optional(),
+  /** M44 app main view (legacy AppViewsConfig): {kind, config}; NULL = "lists". */
+  mainView: z
+    .object({ kind: z.string().max(50), config: z.record(z.string(), z.unknown()).default({}) })
+    .nullable()
+    .optional(),
 });
 
 /** Open-app passphrases are stored hashed (sha256:…), never plaintext. */
@@ -70,6 +75,11 @@ export const definitionSchema = z.object({
   perspectives: z.array(z.record(z.string(), z.unknown())).max(500).default([]),
   dashboards: z.array(z.record(z.string(), z.unknown())).max(200).default([]),
   workflows: z.array(z.record(z.string(), z.unknown())).max(200).default([]),
+  /** M44 app main view; any typeId/dashboardId inside is id-remapped on import. */
+  mainView: z
+    .object({ kind: z.string().max(50), config: z.record(z.string(), z.unknown()).default({}) })
+    .nullable()
+    .default(null),
 });
 
 const smtpSchema = z.object({
@@ -207,6 +217,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
       perspectives: perspectiveRows.map(strip),
       dashboards: dashboardRows.map(strip),
       workflows: workflowRows.map(strip),
+      mainView: (application.mainView as { kind: string; config: Record<string, unknown> } | null) ?? null,
     };
     return { application, definition };
   };
@@ -392,7 +403,13 @@ export default async function applicationRoutes(app: FastifyInstance) {
     const application = await db.transaction(async (tx) => {
       const [created] = await tx
         .insert(applications)
-        .values({ workspaceId, name: remapped.name, slug, icon: remapped.icon ?? null })
+        .values({
+          workspaceId,
+          name: remapped.name,
+          slug,
+          icon: remapped.icon ?? null,
+          mainView: remapped.mainView ?? null,
+        })
         .returning();
       if (!created) throw new Error("insert returned no row");
 

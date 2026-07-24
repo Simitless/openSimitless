@@ -37,6 +37,8 @@ export const applications = pgTable("applications", {
   customCss: text("custom_css"),
   /** M41 lock attestation: {level, digest, lockedBy, lockedAt, platformVersion, sha}. */
   lockState: jsonb("lock_state"),
+  /** M44 app main view: {kind, config} — the landing arrangement; NULL = "lists". */
+  mainView: jsonb("main_view"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
