@@ -27,7 +27,102 @@ Rules of maintenance:
 | M41 | App locking, auditability & certification path | ✅ #44 | section below |
 | R1–R4 | AI risk workstreams (scoped tokens, injection, metering, bias) | ⬜ | section below |
 | M42 | Global search (⌘K palette + cross-workspace endpoint) | ✅ #45 | promoted from the backlog |
+| M48 | **External end-user accounts (app portals)** | ⬜ | section below — the market-expanding gem |
+| M49 | Custom domains (portals at app.customer.com) | ⬜ | section below — pairs with M48 |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
+
+---
+
+## M48 — External end-user accounts (app portals)
+
+_Added 2026-07-18. The gap that lost real prospects: they didn't want internal
+tools, they wanted to build apps for **their own external users** who sign up
+and see only their own data. This moves Simitless from "internal-tools builder"
+(Airtable-like) into the **customer-portal / membership-app** market (Softr,
+Glide, Stacker, Bubble) — a strategic expansion, likely a premium/commercial
+capability._
+
+### The core new concept: a second class of identity
+
+Today all identities are **makers** (platform `users` → workspace `members`,
+counted as seats, with maker roles viewer<member<admin<owner). An app portal
+needs **end-users**: customers of the app the maker built, who are NOT workspace
+members, don't count as seats, never see the admin surface, and only touch their
+own rows.
+
+- New `app_users` (end-user) identity, scoped to a workspace/app, with its own
+  auth — **separate namespace and token audience from maker sessions and from
+  M38 API tokens** (an end-user token must grant zero platform access).
+- Do **not** reuse the member role system (seat/permission confusion). Extends
+  the M26 "open apps" primitive (public read + open submit) from anonymous into
+  **authenticated, personalized** public apps.
+
+### Row-level security (the hard part)
+
+End-users must see/edit only their own data. Postgres-native RLS is impractical
+for the shared JSONB multi-tenant model, so enforce at the **query layer**:
+
+- Mark a type "user-owned"; pick its **owner field**. On end-user create, stamp
+  `owner = current end-user`. On read/update/delete, inject
+  `WHERE data->>ownerField = :endUserId` server-side (never trust client
+  filters — classic IDOR risk, re-check ownership on every access).
+- Beyond ownership: **relationship visibility** ("rows where customer = me"),
+  **org/team scoping** (end-users belong to an org, see the org's rows), and
+  maker-defined **visibility rules** (a filter expression evaluated per
+  end-user — reuses the existing filter→SQL engine). Field ACL already lets the
+  maker hide internal fields from end-users.
+
+### Auth methods & sign-up modes
+
+- Email/password + **email verification**, **magic link / passwordless**
+  (low-friction consumer apps), **OAuth** social (Google/Apple…), later
+  **OIDC/SSO** federation (BYO auth for B2B portals).
+- Sign-up modes the maker picks per app: **open self-signup** (with captcha +
+  rate limiting against bots), **invite-only**, or **approval/moderated**.
+
+### Maker experience (no-code)
+
+Per-app: enable end-user accounts → choose auth methods + sign-up mode → mark
+user-owned types + owner fields + visibility rules → pick the **portal view**
+end-users see (ties into the M44 AppViewPlugin work — a "portal" app view) →
+an end-user management screen (list/invite/suspend/export).
+
+### Security & compliance
+
+Token isolation (end-user ≠ maker ≠ API token); server-side row enforcement on
+every path; captcha + rate limit on public signup; email verification;
+per-end-user **field ACL**; and **GDPR for end-users as data subjects** —
+self-service data export/delete, consent, since the maker is now a data
+controller over their customers.
+
+### Pricing implication
+
+End-users are **not seats** — they're app consumers. Price by **MAU** (monthly
+active end-users) like Softr/Glide/Memberstack: a generous included MAU
+allowance per paid tier, metered beyond. Feeds the tariff model (a new axis) and
+is a natural Business/commercial gate.
+
+### Phasing
+
+1. **MVP portal:** end-user table + email/password + magic link; user-owned
+   type + owner field + ownership filter; a basic portal view (login → my rows);
+   open/invite/approval signup with captcha + email verify + rate limit. Unlocks
+   the "customer portal" use case alone.
+2. **Richer access:** OAuth social login; org/team scoping; maker visibility
+   rules; end-user roles; GDPR self-service export/delete.
+3. **Enterprise/white-label:** OIDC/SSO federation; **custom domains (M49)**;
+   per-portal branding (commercial); webhooks on end-user events.
+
+## M49 — Custom domains (portals at app.customer.com)
+
+_Discussed but never built; do after the base is solid, pairs with M48._ A
+portal really wants to live at the maker's own domain, not `simitless.com/open/…`.
+
+- Per-app/workspace custom domain mapping; automated TLS (Caddy already fronts
+  the prod stack — extend its on-demand TLS), domain-verification (CNAME/TXT).
+- Implications to handle: **cookie/session scoping** per domain (end-user auth
+  from M48), CSP, and the per-app SMTP sender domain (M22) aligning with the
+  custom domain (SPF/DKIM). White-label branding pairs here (commercial).
 
 ---
 
