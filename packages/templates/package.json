@@ -9,10 +9,12 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "build:catalog": "node scripts/build-catalog.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.0"
   }
 }
