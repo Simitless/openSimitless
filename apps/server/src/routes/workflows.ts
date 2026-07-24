@@ -6,6 +6,7 @@ import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { runWorkflow } from "../modules/workflows/engine";
 import { bus } from "../realtime";
+import { appLockGuard } from "../modules/appLock";
 
 const { entries, workflows } = dataSchema;
 
@@ -13,6 +14,7 @@ export default async function workflowRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
   app.addHook("preHandler", requireAppAccess);
+  app.addHook("preHandler", appLockGuard("config", { except: ["/run"] }));
 
   app.get("/workspaces/:workspaceId/applications/:appId/workflows", async (request) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };

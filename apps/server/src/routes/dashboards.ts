@@ -5,6 +5,7 @@ import { requireUser, requireWorkspaceMember } from "../auth/session";
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { bus } from "../realtime";
+import { appLockGuard } from "../modules/appLock";
 
 const { dashboards, entries } = dataSchema;
 
@@ -14,6 +15,7 @@ export default async function dashboardRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
   app.addHook("preHandler", requireAppAccess);
+  app.addHook("preHandler", appLockGuard("config"));
 
   app.get("/workspaces/:workspaceId/applications/:appId/dashboards", async (request) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };

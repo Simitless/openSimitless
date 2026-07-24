@@ -426,6 +426,28 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/ai/csv-mapping`,
       json({ typeId, header, sample }),
     ),
+  appCertification: (workspaceId: string, appId: string) =>
+    request<{
+      locked: boolean;
+      lock: {
+        level: "schema" | "full";
+        digest: string;
+        lockedBy: string;
+        lockedAt: string;
+        platformVersion: string | null;
+      } | null;
+      currentDigest: string;
+      intact: boolean | null;
+    }>(`/api/workspaces/${workspaceId}/applications/${appId}/certification`),
+  lockApp: (workspaceId: string, appId: string, level: "schema" | "full") =>
+    request<{ level: string; digest: string }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/lock`,
+      json({ level }),
+    ),
+  unlockApp: (workspaceId: string, appId: string) =>
+    request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/lock`, {
+      method: "DELETE",
+    }),
   aiWorkflowDraft: (workspaceId: string, appId: string, description: string) =>
     request<{ workflow: Omit<Workflow, "id" | "enabled"> }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/ai/workflow`,

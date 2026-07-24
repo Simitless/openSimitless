@@ -6,6 +6,7 @@ import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
+import { appLockGuard } from "../modules/appLock";
 
 const { types } = dataSchema;
 
@@ -13,6 +14,7 @@ export default async function typeRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
   app.addHook("preHandler", requireAppAccess);
+  app.addHook("preHandler", appLockGuard("schema"));
 
   app.get("/workspaces/:workspaceId/applications/:appId/types", async (request) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };

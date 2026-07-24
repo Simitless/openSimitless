@@ -11,6 +11,7 @@ import { controlDb } from "../db/control";
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { bus } from "../realtime";
+import { appLockGuard } from "../modules/appLock";
 
 const { perspectives } = dataSchema;
 const { perspectiveShares } = controlSchema;
@@ -19,6 +20,7 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
   app.addHook("preHandler", requireAppAccess);
+  app.addHook("preHandler", appLockGuard("config"));
 
   app.get("/workspaces/:workspaceId/applications/:appId/perspectives", async (request) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };

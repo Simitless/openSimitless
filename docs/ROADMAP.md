@@ -24,7 +24,7 @@ Rules of maintenance:
 | M38 | Agents as users (AI workflow step, scoped tokens) | ✅ #43 | [AI.md](AI.md) Phase 4 |
 | M39 | External data connectors (pull/sync for aggregation & analysis) | ⬜ | section below |
 | M40 | Charting engine upgrade (Apache ECharts) | ✅ #42 | section below |
-| M41 | App locking, auditability & certification path | ⬜ | section below |
+| M41 | App locking, auditability & certification path | ✅ #44 | section below |
 | R1–R4 | AI risk workstreams (scoped tokens, injection, metering, bias) | ⬜ | section below |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 
@@ -145,7 +145,14 @@ Plan: wrapper component + port the three existing types 1:1, then add
 stacked bar, area, scatter, heatmap, gauge as new `graphType` values; add
 per-widget size presets; dark-theme sync with the existing theme toggle.
 
-## M41 — App locking, auditability & certification path
+## M41 — App locking, auditability & certification path — ✅ shipped (#44)
+
+Shipped as designed (differences from the sketch: the history chain is
+per-workspace, since history rows don't carry an app id — still
+tamper-evident, noted in the bundle; Ed25519 signing of attestations and
+the no-hard-delete *retention* toggle independent of full-lock remain
+open follow-ups, as does the per-jurisdiction certification process
+itself — 🔒 pro). Original design kept below.
 
 For regulated domains (accounting, medical, quality management) an app must
 be **provably unchanged** and its data **provably untampered**. Design

@@ -13,6 +13,7 @@ import {
   templateContainers,
 } from "../modules/docTemplates";
 import { registry } from "../plugins";
+import { appLockGuard } from "../modules/appLock";
 
 const { docTemplates } = dataSchema;
 
@@ -31,6 +32,7 @@ export default async function docTemplateRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
   app.addHook("preHandler", requireAppAccess);
+  app.addHook("preHandler", appLockGuard("config"));
 
   app.get("/workspaces/:workspaceId/applications/:appId/doc-templates", async (request) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
