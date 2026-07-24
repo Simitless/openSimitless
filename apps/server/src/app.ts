@@ -93,6 +93,34 @@ export async function buildApp(): Promise<FastifyInstance> {
     });
   });
 
+  // Rich-text collaborative editing (Mβ): a Yjs sync server over the same WS.
+  // The room = `${workspaceId}:${appId}:${entryId}:${fieldId}`. The doc is
+  // schema-agnostic CRDT state kept in memory (y-websocket utils); the field
+  // value is still persisted as HTML by the client on save. Access is gated by
+  // workspace membership; the write itself stays ACL-enforced on the PATCH.
+  const { setupWSConnection } = await import("y-websocket/bin/utils");
+  app.get("/ws/collab/:room", { websocket: true }, async (socket, request) => {
+    const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
+    if (!session) {
+      socket.close(1008, "authentication required");
+      return;
+    }
+    const { room } = request.params as { room: string };
+    // room = `${workspaceId}.${digest}` — the workspace prefix gates access.
+    const workspaceId = decodeURIComponent(room).split(".")[0];
+    const memberOf = await loadWorkspaceIds(session.user.id);
+    if (!workspaceId || !memberOf.has(workspaceId)) {
+      socket.close(1008, "forbidden");
+      return;
+    }
+    try {
+      setupWSConnection(socket, request.raw, { docName: room, gc: true });
+    } catch (error) {
+      request.log.error({ err: error }, "collab setupWSConnection failed");
+      socket.close(1011, "collab init failed");
+    }
+  });
+
   await app.register(metaRoutes, { prefix: "/api" });
   await app.register(workspaceRoutes, { prefix: "/api" });
   await app.register(applicationRoutes, { prefix: "/api" });
