@@ -49,6 +49,16 @@ export async function buildApp(): Promise<FastifyInstance> {
     root: uploadsRoot,
     prefix: "/files/",
     decorateReply: false,
+    // Uploads are user-controlled bytes served same-origin. An uploaded SVG or
+    // HTML file would otherwise execute script in our origin when opened
+    // directly (stored XSS). Force download on direct navigation, forbid MIME
+    // sniffing, and sandbox — none of which affects <img>/<video> embedding,
+    // so icons and image fields still render inline.
+    setHeaders: (res) => {
+      res.setHeader("Content-Disposition", "attachment");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+    },
   });
 
   app.setErrorHandler((error, _request, reply) => {

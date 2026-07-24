@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { resolveTxt } from "node:dns/promises";
+import { assertPublicHost } from "@simitless/connector-http";
 
 /** The well-known path a domain owner serves to prove control over HTTP. */
 export const CHALLENGE_PATH = "/.well-known/simitless-domain-challenge";
@@ -32,17 +33,6 @@ export function newVerificationToken(): string {
   return `simitless-verify-${randomBytes(16).toString("hex")}`;
 }
 
-/** Block the HTTP verifier from reaching private / loopback address literals. */
-function isBlockedHost(host: string): boolean {
-  if (host === "localhost" || host.endsWith(".localhost")) return true;
-  if (/^127\./.test(host) || host === "::1" || host === "0.0.0.0") return true;
-  if (/^10\./.test(host) || /^192\.168\./.test(host)) return true;
-  if (/^172\.(1[6-9]|2\d|3[01])\./.test(host)) return true;
-  if (/^169\.254\./.test(host)) return true;
-  if (host.endsWith(".internal") || host.endsWith(".local")) return true;
-  return false;
-}
-
 export type VerifyResult =
   | { ok: true; method: "http" | "dns" }
   | { ok: false; method: null; detail: string };
@@ -60,8 +50,22 @@ export async function verifyDomainOwnership(
 ): Promise<VerifyResult> {
   const errors: string[] = [];
 
-  // HTTP well-known file.
-  if (opts.allowLocal || !isBlockedHost(domain)) {
+  // HTTP well-known file. Resolve the host first and refuse private/loopback
+  // targets (incl. a public name that resolves to a private IP) so the verifier
+  // can't be turned into an internal probe; `redirect: "error"` additionally
+  // blocks redirect-based SSRF.
+  let httpAllowed = opts.allowLocal === true;
+  if (!httpAllowed) {
+    try {
+      await assertPublicHost(domain);
+      httpAllowed = true;
+    } catch (error) {
+      errors.push(
+        `HTTP challenge skipped: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+  if (httpAllowed) {
     try {
       const response = await fetch(`http://${domain}${CHALLENGE_PATH}`, {
         redirect: "error",
