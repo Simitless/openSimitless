@@ -70,6 +70,14 @@ export default function EntryFormPanel({
           room: `${lockScope.workspaceId}.${hash64(`${lockScope.entryId}:${field.id}`)}`,
           wsUrl,
           user: { name: me.name || me.email || "Someone", color: colorFor(me.id) },
+          // The server authorises the join against these ids and derives the doc
+          // room from them (it never trusts the room path above).
+          params: {
+            workspaceId: lockScope.workspaceId,
+            appId: lockScope.appId,
+            entryId: lockScope.entryId,
+            fieldId: field.id,
+          },
         },
       };
     }

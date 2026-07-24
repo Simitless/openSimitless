@@ -9,6 +9,7 @@ import { ZodError } from "zod";
 import { auth } from "./auth/auth";
 import { env } from "./config";
 import { bus, loadWorkspaceIds } from "./realtime";
+import { authorizeCollabJoin } from "./modules/collabAuth";
 import adminRoutes from "./routes/admin";
 import aiRoutes, { aiAppRoutes } from "./routes/ai";
 import applicationRoutes from "./routes/applications";
@@ -109,10 +110,16 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   // Rich-text collaborative editing (Mβ): a Yjs sync server over the same WS.
-  // The room = `${workspaceId}:${appId}:${entryId}:${fieldId}`. The doc is
-  // schema-agnostic CRDT state kept in memory (y-websocket utils); the field
-  // value is still persisted as HTML by the client on save. Access is gated by
-  // workspace membership; the write itself stays ACL-enforced on the PATCH.
+  // The Yjs doc is schema-agnostic CRDT state kept in memory (y-websocket
+  // utils); the field value is still persisted as HTML by the client on save.
+  //
+  // Collaborative editing is a WRITE, so the join is authorised with the same
+  // controls as editing the field via REST — app access, field write-ACL, type
+  // write-access and row-level ownership — not merely workspace membership
+  // (which leaked ACL-hidden field content to any member). The client sends the
+  // ids as query params; the server RE-DERIVES the doc room from the authorised
+  // ids, so a client can never join a field it isn't cleared for by crafting
+  // the URL. See modules/collabAuth.ts.
   const { setupWSConnection } = await import("y-websocket/bin/utils");
   app.get("/ws/collab/:room", { websocket: true }, async (socket, request) => {
     const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
@@ -120,16 +127,29 @@ export async function buildApp(): Promise<FastifyInstance> {
       socket.close(1008, "authentication required");
       return;
     }
-    const { room } = request.params as { room: string };
-    // room = `${workspaceId}.${digest}` — the workspace prefix gates access.
-    const workspaceId = decodeURIComponent(room).split(".")[0];
-    const memberOf = await loadWorkspaceIds(session.user.id);
-    if (!workspaceId || !memberOf.has(workspaceId)) {
+    const { workspaceId, appId, entryId, fieldId } = (request.query ?? {}) as {
+      workspaceId?: string;
+      appId?: string;
+      entryId?: string;
+      fieldId?: string;
+    };
+    if (!workspaceId || !appId || !entryId || !fieldId) {
+      socket.close(1008, "missing collab target");
+      return;
+    }
+    const docName = await authorizeCollabJoin({
+      userId: session.user.id,
+      workspaceId,
+      appId,
+      entryId,
+      fieldId,
+    });
+    if (!docName) {
       socket.close(1008, "forbidden");
       return;
     }
     try {
-      setupWSConnection(socket, request.raw, { docName: room, gc: true });
+      setupWSConnection(socket, request.raw, { docName, gc: true });
     } catch (error) {
       request.log.error({ err: error }, "collab setupWSConnection failed");
       socket.close(1011, "collab init failed");

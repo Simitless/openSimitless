@@ -45,6 +45,13 @@ export interface FieldInputContext {
     /** Base WS URL for the Yjs sync server, e.g. "wss://host/ws/collab". */
     wsUrl: string;
     user: { name: string; color: string };
+    /**
+     * Connection query params identifying the field being edited
+     * (workspaceId/appId/entryId/fieldId). The server authorises the join
+     * against these (field write-ACL, type & row access) and derives the doc
+     * room from them, so the room string above is never trusted for identity.
+     */
+    params?: Record<string, string>;
   };
 }
 
