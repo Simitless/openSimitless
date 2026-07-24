@@ -1,0 +1,91 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { env } from "../config";
+
+/**
+ * Signed, expiring URLs for uploaded files (local driver).
+ *
+ * Uploads are served from `/files/:workspaceId/:fileName`. That path is
+ * authorised two ways (see app.ts): a logged-in member of the workspace (their
+ * session cookie), OR a valid signed token — so public/portal/share pages can
+ * expose an image to logged-out viewers for a bounded time without opening the
+ * whole uploads directory to the world. The signature is over
+ * `${workspaceId}/${fileName}:${exp}`, HMAC-SHA256 with the auth secret.
+ */
+const DEFAULT_TTL_SECONDS = 10 * 60; // 10 minutes — enough to render a page
+
+function sign(workspaceId: string, fileName: string, exp: number): string {
+  return createHmac("sha256", env.BETTER_AUTH_SECRET)
+    .update(`${workspaceId}/${fileName}:${exp}`)
+    .digest("base64url");
+}
+
+/**
+ * A signed `/files/...` URL valid for `ttlSeconds`. `nowSeconds` is injected so
+ * callers stamp the time (kept testable / deterministic).
+ */
+export function signFileUrl(
+  workspaceId: string,
+  fileName: string,
+  nowSeconds: number,
+  ttlSeconds: number = DEFAULT_TTL_SECONDS,
+): string {
+  const exp = Math.floor(nowSeconds) + ttlSeconds;
+  const sig = sign(workspaceId, fileName, exp);
+  return `/files/${workspaceId}/${encodeURIComponent(fileName)}?exp=${exp}&sig=${sig}`;
+}
+
+/** Verify a signed file request: signature matches and not expired. */
+export function verifyFileSig(
+  workspaceId: string,
+  fileName: string,
+  exp: string | undefined,
+  sig: string | undefined,
+  nowSeconds: number,
+): boolean {
+  if (!exp || !sig) return false;
+  const expNum = Number(exp);
+  if (!Number.isFinite(expNum) || expNum < Math.floor(nowSeconds)) return false;
+  const expected = sign(workspaceId, fileName, expNum);
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/**
+ * Rewrite the `url` of any file-shaped field value (`{ url, name, ... }` whose
+ * url is a local `/files/...` path) to a signed URL, so a logged-out
+ * public/portal/share viewer can load it. Non-file values pass through
+ * untouched. Mutates a shallow copy of each row's data.
+ */
+export function signFileUrlsInRows<T extends { data: Record<string, unknown> }>(
+  rows: T[],
+  nowSeconds: number,
+  ttlSeconds?: number,
+): T[] {
+  return rows.map((row) => {
+    let changed = false;
+    const data = { ...row.data };
+    for (const [key, value] of Object.entries(data)) {
+      const signed = signIfLocalFile(value, nowSeconds, ttlSeconds);
+      if (signed !== value) {
+        data[key] = signed;
+        changed = true;
+      }
+    }
+    return changed ? { ...row, data } : row;
+  });
+}
+
+function signIfLocalFile(value: unknown, nowSeconds: number, ttlSeconds?: number): unknown {
+  if (!value || typeof value !== "object") return value;
+  const meta = value as Record<string, unknown>;
+  const url = meta.url;
+  if (typeof url !== "string" || !url.startsWith("/files/")) return value;
+  // /files/<workspaceId>/<fileName> (fileName may itself contain no slash).
+  const rest = url.slice("/files/".length).split("?")[0] ?? "";
+  const slash = rest.indexOf("/");
+  if (slash <= 0) return value;
+  const workspaceId = rest.slice(0, slash);
+  const fileName = decodeURIComponent(rest.slice(slash + 1));
+  return { ...meta, url: signFileUrl(workspaceId, fileName, nowSeconds, ttlSeconds) };
+}

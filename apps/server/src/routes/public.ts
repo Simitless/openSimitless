@@ -8,6 +8,7 @@ import { collectRefIds, displayValueOf } from "../modules/entries/display";
 import { translateFilters, translateFilterTree } from "../modules/entries/filters";
 import type { FieldRow } from "../modules/entries/validate";
 import { registry } from "../plugins";
+import { signFileUrlsInRows } from "../modules/fileUrls";
 
 const { perspectiveShares, users } = controlSchema;
 const { entries, perspectives, types } = dataSchema;
@@ -142,7 +143,8 @@ export default async function publicRoutes(app: FastifyInstance) {
       viewKind: perspective.viewKind,
       config: perspective.config,
       fields,
-      entries: rows,
+      // Public viewers have no session, so sign any /files image URLs.
+      entries: signFileUrlsInRows(rows as { data: Record<string, unknown> }[], Date.now() / 1000),
       refs,
       users: userLabels,
     };

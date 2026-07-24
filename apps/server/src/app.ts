@@ -10,6 +10,7 @@ import { auth } from "./auth/auth";
 import { env } from "./config";
 import { bus, loadWorkspaceIds } from "./realtime";
 import { authorizeCollabJoin } from "./modules/collabAuth";
+import { verifyFileSig } from "./modules/fileUrls";
 import adminRoutes from "./routes/admin";
 import aiRoutes, { aiAppRoutes } from "./routes/ai";
 import applicationRoutes from "./routes/applications";
@@ -60,6 +61,42 @@ export async function buildApp(): Promise<FastifyInstance> {
       res.setHeader("X-Content-Type-Options", "nosniff");
       res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
     },
+  });
+
+  // Authorise every /files request: a random leaked URL must not be world
+  // readable. Access is granted to (a) a signed, expiring URL — how public /
+  // portal / share pages expose an image to logged-out viewers — OR (b) a
+  // logged-in member of the file's workspace (their session cookie). Anything
+  // else is 403. The path is /files/<workspaceId>/<fileName>.
+  app.addHook("onRequest", async (request, reply) => {
+    if (!request.url.startsWith("/files/")) return;
+    const parts = request.url.slice("/files/".length).split("?");
+    const path = decodeURIComponent(parts[0] ?? "");
+    const rawQuery = parts[1] ?? "";
+    const slash = path.indexOf("/");
+    if (slash <= 0) return reply.code(404).send({ error: "not found" });
+    const workspaceId = path.slice(0, slash);
+    const fileName = path.slice(slash + 1);
+    // Parse from the raw URL — request.query isn't guaranteed populated at onRequest.
+    const query = new URLSearchParams(rawQuery);
+
+    if (
+      verifyFileSig(
+        workspaceId,
+        fileName,
+        query.get("exp") ?? undefined,
+        query.get("sig") ?? undefined,
+        Date.now() / 1000,
+      )
+    )
+      return;
+
+    const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
+    if (session) {
+      const memberOf = await loadWorkspaceIds(session.user.id);
+      if (memberOf.has(workspaceId)) return;
+    }
+    return reply.code(403).send({ error: "forbidden" });
   });
 
   app.setErrorHandler((error, _request, reply) => {

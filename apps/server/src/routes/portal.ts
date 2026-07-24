@@ -8,6 +8,7 @@ import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
+import { signFileUrlsInRows } from "../modules/fileUrls";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
 import { scrubEntryData } from "../modules/entries/acl";
 import { registry } from "../plugins";
@@ -208,11 +209,13 @@ export default async function portalRoutes(app: FastifyInstance) {
             eq(entries.createdBy, currentUserId(request)),
           ),
         );
-      // Portal users see the data as a viewer (field ACL applies).
-      return rows.map((row) => ({
+      // Portal users see the data as a viewer (field ACL applies). They are not
+      // workspace members, so sign any /files image URLs so they can load them.
+      const scrubbed = rows.map((row) => ({
         ...row,
         data: scrubEntryData(fields, row.data as Record<string, unknown>, "viewer"),
       }));
+      return signFileUrlsInRows(scrubbed, Date.now() / 1000);
     });
 
     /** Submit one of my records to a portal table. */

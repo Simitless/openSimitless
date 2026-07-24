@@ -7,6 +7,7 @@ import { scrubEntryData } from "../modules/entries/acl";
 import { collectRefIds, displayValueOf } from "../modules/entries/display";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
+import { signFileUrlsInRows } from "../modules/fileUrls";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
 import { entryQuotaError } from "../modules/quota";
 import { registry } from "../plugins";
@@ -170,7 +171,8 @@ export default async function openRoutes(app: FastifyInstance) {
         );
       }
     }
-    return { entries: rows, refs };
+    // Guests have no session, so sign any /files image URLs for display.
+    return { entries: signFileUrlsInRows(rows, Date.now() / 1000), refs };
   });
 
   /** Guest submission (legacy public data collection). */
