@@ -6,6 +6,7 @@ import { useSession } from "../auth-client";
 import BuildWithAiPanel from "../components/BuildWithAiPanel";
 import MembersPanel from "../components/MembersPanel";
 import TemplateGallery from "../components/TemplateGallery";
+import { EntityIcon } from "../icons";
 import { useT } from "../i18n";
 
 export default function WorkspacePage() {
@@ -76,7 +77,10 @@ export default function WorkspacePage() {
               to="/w/$workspaceId/a/$appId"
               params={{ workspaceId, appId: application.id }}
             >
-              <span className="font-medium">{application.name}</span>
+              <span className="flex items-center gap-2 font-medium">
+                <EntityIcon icon={application.icon} imageUrl={application.config?.iconUrl} size={22} />
+                {application.name}
+              </span>
               <span className="text-sm text-gray-400">/{application.slug}</span>
             </Link>
           </li>
