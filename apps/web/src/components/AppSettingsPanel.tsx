@@ -564,6 +564,126 @@ function CustomCssSection({
   );
 }
 
+/** M49: serve this app from a customer's own domain (claim → verify → live). */
+function CustomDomainsSection({
+  workspaceId,
+  application,
+}: {
+  workspaceId: string;
+  application: Application;
+}) {
+  const queryClient = useQueryClient();
+  const [domain, setDomain] = useState("");
+  const [detail, setDetail] = useState<string | null>(null);
+
+  const list = useQuery({
+    queryKey: ["domains", workspaceId, application.id],
+    queryFn: () => api.domains(workspaceId, application.id),
+  });
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: ["domains", workspaceId, application.id] });
+
+  const claim = useMutation({
+    mutationFn: () => api.claimDomain(workspaceId, application.id, domain.trim()),
+    onSuccess: () => {
+      setDomain("");
+      void invalidate();
+    },
+  });
+  const verify = useMutation({
+    mutationFn: (domainId: string) => api.verifyDomain(workspaceId, application.id, domainId),
+    onSuccess: (result) => {
+      setDetail(result.verified ? null : (result.detail ?? "Verification failed"));
+      void invalidate();
+    },
+    onError: (error) => setDetail(error.message),
+  });
+  const remove = useMutation({
+    mutationFn: (domainId: string) => api.deleteDomain(workspaceId, application.id, domainId),
+    onSuccess: () => void invalidate(),
+  });
+
+  return (
+    <div className="rounded-lg border p-3">
+      <p className="mb-1 font-medium">Custom domains</p>
+      <p className="mb-2 text-xs text-gray-400">
+        Serve this app from your own hostname. Add a domain, prove you control it (a DNS TXT
+        record or a well-known HTTP file), then point it at this platform. TLS is handled by your
+        reverse proxy — see the operations guide.
+      </p>
+      <ul className="mb-2 flex flex-col gap-2 text-sm">
+        {(list.data ?? []).map((entry) => (
+          <li key={entry.id} className="rounded-lg border px-2 py-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium">{entry.domain}</span>
+              {entry.verifiedAt ? (
+                <span className="rounded bg-green-100 px-1.5 py-0.5 text-xs text-green-700">
+                  ✓ verified
+                </span>
+              ) : (
+                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-700">
+                  pending
+                </span>
+              )}
+              {!entry.verifiedAt && (
+                <button
+                  className="rounded border px-2 py-0.5 text-xs text-blue-600 hover:bg-blue-50 disabled:opacity-50"
+                  type="button"
+                  disabled={verify.isPending}
+                  onClick={() => verify.mutate(entry.id)}
+                >
+                  Verify
+                </button>
+              )}
+              <button
+                className="text-xs text-red-500 hover:underline"
+                type="button"
+                onClick={() => remove.mutate(entry.id)}
+              >
+                Remove
+              </button>
+            </div>
+            {!entry.verifiedAt && (
+              <div className="mt-1 text-xs text-gray-500">
+                <div>
+                  DNS TXT <code>_simitless-challenge.{entry.domain}</code> ={" "}
+                  <code className="break-all">{entry.verificationToken}</code>
+                </div>
+                <div>
+                  or HTTP <code>/.well-known/simitless-domain-challenge</code> returning that token
+                </div>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {detail && <p className="mb-2 text-xs text-red-600">{detail}</p>}
+      <form
+        className="flex flex-wrap items-center gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (domain.trim()) claim.mutate();
+        }}
+      >
+        <input
+          className="min-w-56 flex-1 rounded-lg border px-3 py-1.5 text-sm"
+          placeholder="app.yourdomain.com"
+          value={domain}
+          onChange={(event) => setDomain(event.target.value)}
+        />
+        <button
+          className="rounded-lg border px-3 py-1.5 text-sm disabled:opacity-50"
+          type="submit"
+          disabled={claim.isPending}
+        >
+          Add domain
+        </button>
+      </form>
+      {claim.isError && <p className="mt-1 text-xs text-red-600">{claim.error.message}</p>}
+    </div>
+  );
+}
+
 /** App settings (M24): rename, icon, export definition, danger-zone delete. */
 export default function AppSettingsPanel({
   workspaceId,
@@ -675,6 +795,7 @@ export default function AppSettingsPanel({
           <AppearanceSection workspaceId={workspaceId} application={application} />
           <DataLicenceSection workspaceId={workspaceId} application={application} />
           <PortalSection workspaceId={workspaceId} application={application} />
+          <CustomDomainsSection workspaceId={workspaceId} application={application} />
           <PublicAccessSection workspaceId={workspaceId} application={application} />
           <RestrictedAccessSection workspaceId={workspaceId} application={application} />
           <CustomCssSection workspaceId={workspaceId} application={application} />

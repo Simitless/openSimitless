@@ -1,0 +1,159 @@
+import type { FastifyInstance } from "fastify";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { controlSchema } from "@simitless/core";
+import { requireAppAccess } from "../auth/appAccess";
+import { requireCapability, requireUser, requireWorkspaceMember } from "../auth/session";
+import { controlDb } from "../db/control";
+import {
+  CHALLENGE_PATH,
+  CHALLENGE_TXT_PREFIX,
+  newVerificationToken,
+  normaliseDomain,
+  verifyDomainOwnership,
+} from "../modules/domains";
+
+const { customDomains } = controlSchema;
+
+/** How the owner should prove control — returned with a claimed domain. */
+function instructionsFor(domain: string, token: string) {
+  return {
+    http: {
+      url: `http://${domain}${CHALLENGE_PATH}`,
+      body: token,
+      hint: `Serve a plain-text file at ${CHALLENGE_PATH} containing exactly the token.`,
+    },
+    dns: {
+      record: `${CHALLENGE_TXT_PREFIX}.${domain}`,
+      type: "TXT",
+      value: token,
+      hint: "Add a TXT record with this name and value, then verify.",
+    },
+  };
+}
+
+export default async function domainRoutes(app: FastifyInstance) {
+  // Public: resolve the request Host (or ?host=) to a verified app mapping.
+  // Unauthenticated — the portal/open page uses it to self-resolve.
+  // Unmatched hosts get a 404 so this doubles as a reverse-proxy on-demand-TLS
+  // `ask` endpoint (2xx = allowed to issue a certificate). See OPERATIONS.md.
+  app.get("/public/domain", async (request, reply) => {
+    // `host`/`domain` query params (the latter is what Caddy's on-demand-TLS
+    // `ask` sends); fall back to the request Host header.
+    const query = request.query as { host?: string; domain?: string };
+    const raw = query.host ?? query.domain ?? request.headers.host ?? "";
+    const domain = normaliseDomain(raw);
+    if (!domain) return reply.code(404).send({ matched: false });
+    const [row] = await controlDb
+      .select({
+        workspaceId: customDomains.workspaceId,
+        appId: customDomains.appId,
+        verifiedAt: customDomains.verifiedAt,
+      })
+      .from(customDomains)
+      .where(eq(customDomains.domain, domain))
+      .limit(1);
+    if (!row || !row.verifiedAt) return reply.code(404).send({ matched: false });
+    return { matched: true, workspaceId: row.workspaceId, appId: row.appId };
+  });
+
+  // Authenticated management, scoped to an app.
+  await app.register(async (scoped) => {
+    scoped.addHook("preHandler", requireUser);
+    scoped.addHook("preHandler", requireWorkspaceMember);
+    scoped.addHook("preHandler", requireAppAccess);
+
+    scoped.get(
+      "/workspaces/:workspaceId/applications/:appId/domains",
+      async (request) => {
+        const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+        return controlDb
+          .select()
+          .from(customDomains)
+          .where(
+            and(eq(customDomains.workspaceId, workspaceId), eq(customDomains.appId, appId)),
+          );
+      },
+    );
+
+    scoped.post(
+      "/workspaces/:workspaceId/applications/:appId/domains",
+      { preHandler: requireCapability("app.edit") },
+      async (request, reply) => {
+        const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+        const { domain: rawDomain } = z.object({ domain: z.string().min(1) }).parse(request.body);
+        const domain = normaliseDomain(rawDomain);
+        if (!domain) return reply.code(400).send({ error: "invalid domain name" });
+
+        const [existing] = await controlDb
+          .select({ id: customDomains.id })
+          .from(customDomains)
+          .where(eq(customDomains.domain, domain))
+          .limit(1);
+        if (existing) return reply.code(409).send({ error: "domain already claimed" });
+
+        const verificationToken = newVerificationToken();
+        const [created] = await controlDb
+          .insert(customDomains)
+          .values({ workspaceId, appId, domain, verificationToken })
+          .returning();
+        return reply.code(201).send({ ...created, instructions: instructionsFor(domain, verificationToken) });
+      },
+    );
+
+    scoped.post(
+      "/workspaces/:workspaceId/applications/:appId/domains/:domainId/verify",
+      { preHandler: requireCapability("app.edit") },
+      async (request, reply) => {
+        const { workspaceId, appId, domainId } = request.params as {
+          workspaceId: string;
+          appId: string;
+          domainId: string;
+        };
+        const [row] = await controlDb
+          .select()
+          .from(customDomains)
+          .where(
+            and(
+              eq(customDomains.workspaceId, workspaceId),
+              eq(customDomains.appId, appId),
+              eq(customDomains.id, domainId),
+            ),
+          )
+          .limit(1);
+        if (!row) return reply.code(404).send({ error: "domain not found" });
+        if (row.verifiedAt) return { verified: true, method: "already" };
+
+        const result = await verifyDomainOwnership(row.domain, row.verificationToken);
+        if (!result.ok) return reply.code(400).send({ verified: false, detail: result.detail });
+        await controlDb
+          .update(customDomains)
+          .set({ verifiedAt: new Date() })
+          .where(eq(customDomains.id, domainId));
+        return { verified: true, method: result.method };
+      },
+    );
+
+    scoped.delete(
+      "/workspaces/:workspaceId/applications/:appId/domains/:domainId",
+      { preHandler: requireCapability("app.edit") },
+      async (request, reply) => {
+        const { workspaceId, appId, domainId } = request.params as {
+          workspaceId: string;
+          appId: string;
+          domainId: string;
+        };
+        await controlDb
+          .delete(customDomains)
+          .where(
+            and(
+              eq(customDomains.workspaceId, workspaceId),
+              eq(customDomains.appId, appId),
+              eq(customDomains.id, domainId),
+            ),
+          );
+        return reply.code(204).send();
+      },
+    );
+  });
+}
