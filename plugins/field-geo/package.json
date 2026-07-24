@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@simitless/plugin-sdk": "workspace:*"
+    "@simitless/plugin-sdk": "workspace:*",
+    "leaflet": "^1.9.4",
+    "react-leaflet": "^5.0.0"
   },
   "peerDependencies": {
     "react": "^19.0.0"
