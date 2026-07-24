@@ -13,7 +13,7 @@ import {
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { clientRegistry } from "../plugins";
 import Dropdown, { dropdownItem } from "./Dropdown";
-import EntriesTable from "./EntriesTable";
+import EntriesTable, { type TableViewState } from "./EntriesTable";
 import EntryFormPanel from "./EntryFormPanel";
 import ImportPanel from "./ImportPanel";
 
@@ -281,6 +281,12 @@ export default function EntriesArea({
   const queryClient = useQueryClient();
   const [viewKind, setViewKind] = useState("table");
   const [viewConfig, setViewConfig] = useState<Record<string, unknown>>({});
+  // Live table view state (sort / hidden columns / group / page size) reported
+  // up from EntriesTable, so "Save as perspective" can persist it. A ref (not
+  // state) — it must not re-render EntriesArea on every table interaction.
+  const tableViewRef = useRef<TableViewState>({});
+  // The view state to seed EntriesTable with; set when a perspective is applied.
+  const [initialTableView, setInitialTableView] = useState<TableViewState>({});
   const [filterTree, setFilterTree] = useState<FilterTree>(EMPTY_TREE);
   const [filterOpen, setFilterOpen] = useState(false);
   // Inline perspective rename (legacy perspectiveEdit) — id being renamed + draft.
@@ -345,7 +351,7 @@ export default function EntriesArea({
         typeId: table.id,
         name: name.trim() || `${table.name} ${viewKind}`,
         viewKind,
-        config: { ...viewConfig, filterTree, ...(flattenTree(filterTree) ?? {}) },
+        config: { ...viewConfig, filterTree, ...(flattenTree(filterTree) ?? {}), table: tableViewRef.current },
       }),
     onSuccess: (created) => {
       setActivePerspectiveId(created.id);
@@ -369,7 +375,7 @@ export default function EntriesArea({
       api.updatePerspective(workspaceId, appId, perspectiveId, {
         name,
         viewKind,
-        config: { ...viewConfig, filterTree, ...(flattenTree(filterTree) ?? {}) },
+        config: { ...viewConfig, filterTree, ...(flattenTree(filterTree) ?? {}), table: tableViewRef.current },
       }),
     onSuccess: (_result, { perspectiveId }) => {
       setActivePerspectiveId(perspectiveId);
@@ -418,13 +424,19 @@ export default function EntriesArea({
       filters: savedFilters,
       filterMatch: savedMatch,
       filterTree: savedTree,
+      table: savedTable,
       ...rest
     } = perspective.config as {
       filters?: EntryFilter[];
       filterMatch?: "all" | "any";
       filterTree?: FilterTree;
+      table?: TableViewState;
     } & Record<string, unknown>;
     setViewConfig(rest);
+    // Restore the table's sort / hidden columns / group / page size.
+    const nextTableView = savedTable ?? {};
+    tableViewRef.current = nextTableView;
+    setInitialTableView(nextTableView);
     // Prefer the nested tree; otherwise migrate the legacy flat filters into one.
     if (savedTree && Array.isArray(savedTree.conditions)) {
       setFilterTree(savedTree);
@@ -882,12 +894,19 @@ export default function EntriesArea({
 
       {viewKind === "table" ? (
         <EntriesTable
+          // Re-mount when a perspective is applied so the saved view state
+          // (sort / columns / group / page size) re-seeds the table.
+          key={activePerspectiveId ?? "none"}
           workspaceId={workspaceId}
           appId={appId}
           table={table}
           fields={fields}
           filterTree={filterTree}
           onEditSchema={onEditSchema}
+          initialView={initialTableView}
+          onViewChange={(view) => {
+            tableViewRef.current = view;
+          }}
         />
       ) : (
         <>
