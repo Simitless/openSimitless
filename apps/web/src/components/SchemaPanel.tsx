@@ -33,6 +33,8 @@ export default function SchemaPanel({
   const [name, setName] = useState("");
   const [kind, setKind] = useState("text");
   const [required, setRequired] = useState(false);
+  const [unique, setUnique] = useState(false);
+  const [pattern, setPattern] = useState("");
   const [aclWrite, setAclWrite] = useState("");
   const [aclRead, setAclRead] = useState("");
   const [config, setConfig] = useState<Record<string, unknown>>({});
@@ -55,12 +57,16 @@ export default function SchemaPanel({
         config: {
           ...config,
           ...(required ? { required: true } : {}),
+          ...(unique ? { unique: true } : {}),
+          ...(pattern.trim() ? { pattern: pattern.trim() } : {}),
           ...(Object.keys(acl).length > 0 ? { acl } : {}),
         },
       }),
     onSuccess: () => {
       setName("");
       setRequired(false);
+      setUnique(false);
+      setPattern("");
       setAclWrite("");
       setAclRead("");
       setConfig({});
@@ -101,6 +107,16 @@ export default function SchemaPanel({
             {field.name}
             <span className="ml-1 text-gray-400">({field.kind})</span>
             {field.config.required === true && <span className="ml-1 text-red-500">*</span>}
+            {field.config.unique === true && (
+              <span className="ml-1 text-blue-500" title="unique values">
+                ⭑
+              </span>
+            )}
+            {typeof field.config.pattern === "string" && field.config.pattern !== "" && (
+              <span className="ml-1 text-gray-400" title={`pattern: ${String(field.config.pattern)}`}>
+                ⁓
+              </span>
+            )}
             {Boolean(field.config.acl) && (
               <span className="ml-1" title="role-restricted field">
                 🔒
@@ -146,6 +162,21 @@ export default function SchemaPanel({
           />
           required
         </label>
+        <label className="flex items-center gap-1 text-sm">
+          <input
+            type="checkbox"
+            checked={unique}
+            onChange={(event) => setUnique(event.target.checked)}
+          />
+          unique
+        </label>
+        <input
+          className="w-32 rounded-lg border px-2 py-1.5 text-sm"
+          placeholder="pattern (regex)"
+          title="Values must match this regular expression"
+          value={pattern}
+          onChange={(event) => setPattern(event.target.value)}
+        />
         <label className="flex items-center gap-1 text-sm text-gray-500">
           editable by
           <select
