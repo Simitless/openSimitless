@@ -51,14 +51,21 @@ workspace routes require a session and workspace membership.
 ## Production
 
 ```sh
-cp .env.example .env    # set POSTGRES_PASSWORD and DOMAIN
+cp .env.example .env    # set POSTGRES_PASSWORD, DOMAIN and BETTER_AUTH_SECRET
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
 Caddy terminates TLS for `DOMAIN` (automatic certificates for public
-domains), serves the static web build, and proxies `/api` and `/ws` to the
-server. The server applies pending migrations on boot — to the control
-database, the shared data database, and every dedicated workspace database.
+domains), serves the static web build, and proxies `/api`, `/ws` and
+`/files` to the server. The server applies pending migrations on boot — to
+the control database, the shared data database, and every dedicated
+workspace database.
+
+To try the prod stack on your own machine, set `DOMAIN=localhost` and open
+https://localhost (accept the self-signed certificate). Optional features —
+SMTP, S3 storage, Redis, Sentry/OTel, quotas, `/admin` access — are all
+plain environment variables; see `.env.example` and
+[docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Writing an addon
 
