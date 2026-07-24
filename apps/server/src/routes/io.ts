@@ -12,7 +12,8 @@ import { dataSchema, importRowsSchema, OBJECT_KIND } from "@simitless/core";
 import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
-import { scrubEntryData } from "../modules/entries/acl";
+import { ownRowsOnly } from "../modules/entries/acl";
+import { entryReadAccess } from "../modules/entries/read";
 import { rowsToEntryData } from "../modules/entries/csv";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
@@ -38,10 +39,22 @@ const asExportFields = (rows: FieldRow[]): ExportField[] =>
     config: (row.config ?? {}) as FieldConfig,
   }));
 
+/**
+ * Sanitise a value destined for a `filename="..."` Content-Disposition
+ * parameter: a raw `"` or CR/LF corrupts (or crashes) the header. Keeps the
+ * ASCII-safe subset already used for zip member names.
+ */
+function safeFilename(name: string): string {
+  return name.replaceAll(/[^\w\- ]/g, "_").trim() || "export";
+}
+
 /** Send an ExportResult as a download. */
 function sendExport(reply: FastifyReply, result: ExportResult, filename: string) {
   reply.header("Content-Type", result.contentType);
-  reply.header("Content-Disposition", `attachment; filename="${filename}.${result.extension}"`);
+  reply.header(
+    "Content-Disposition",
+    `attachment; filename="${safeFilename(filename)}.${result.extension}"`,
+  );
   return reply.send(typeof result.content === "string" ? result.content : Buffer.from(result.content));
 }
 
@@ -59,15 +72,31 @@ export default async function ioRoutes(app: FastifyInstance) {
     if (!exporter) return reply.code(400).send({ error: `unknown export format "${format}"` });
 
     const { db } = await dataDbForWorkspace(workspaceId);
+    // Bind the type to the URL's app (a member of app A must not export app B's
+    // table by passing its typeId under app A's access-checked URL).
     const [table] = await db
-      .select({ name: types.name })
+      .select({ name: types.name, config: types.config })
       .from(types)
-      .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
+      .where(
+        and(eq(types.workspaceId, workspaceId), eq(types.appId, appId), eq(types.id, typeId)),
+      )
       .limit(1);
+    if (!table) return reply.code(404).send({ error: "type not found in this app" });
     const fields = (await db
       .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
       .from(types)
       .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)))) as FieldRow[];
+
+    // Same read controls as the entries list: type ACL (403), row-level
+    // security (created_by filter) and field-ACL scrubbing.
+    const access = entryReadAccess(
+      table.config,
+      fields,
+      currentRole(request),
+      currentUserId(request),
+    );
+    if (access.denied) return reply.code(403).send({ error: "you don't have access to this data type" });
+
     const rows = await db
       .select({ data: entries.data })
       .from(entries)
@@ -76,18 +105,19 @@ export default async function ioRoutes(app: FastifyInstance) {
           eq(entries.workspaceId, workspaceId),
           eq(entries.appId, appId),
           eq(entries.typeId, typeId),
+          ...access.rowConditions,
         ),
       )
       .orderBy(desc(entries.updatedAt))
       .limit(10_000);
 
     const result = await exporter.exportTable({
-      tableName: table?.name ?? typeId,
+      tableName: table.name,
       fields: asExportFields(fields),
-      rows: rows as { data: Record<string, unknown> }[],
+      rows: rows.map((row) => ({ data: access.scrub(row.data as Record<string, unknown>) })),
       toText,
     });
-    return sendExport(reply, result, `export-${table?.name ?? typeId}`);
+    return sendExport(reply, result, `export-${table.name}`);
   });
 
   /**
@@ -110,11 +140,17 @@ export default async function ioRoutes(app: FastifyInstance) {
       .limit(1);
     const tableNodes = allNodes.filter((node) => node.kind === OBJECT_KIND);
 
+    const role = currentRole(r.request);
+    const userId = currentUserId(r.request);
     const tableInputs: ExportTableInput[] = [];
     for (const table of tableNodes) {
       const fields = allNodes.filter(
         (node) => node.parentId === table.id && node.kind !== OBJECT_KIND,
       ) as FieldRow[];
+      // Per-table read controls; a type the role may not read is skipped
+      // (you export what you can see) rather than failing the whole app export.
+      const access = entryReadAccess(table.config, fields, role, userId);
+      if (access.denied) continue;
       const rows = await db
         .select({ data: entries.data })
         .from(entries)
@@ -123,6 +159,7 @@ export default async function ioRoutes(app: FastifyInstance) {
             eq(entries.workspaceId, workspaceId),
             eq(entries.appId, appId),
             eq(entries.typeId, table.id),
+            ...access.rowConditions,
           ),
         )
         .orderBy(desc(entries.updatedAt))
@@ -130,7 +167,7 @@ export default async function ioRoutes(app: FastifyInstance) {
       tableInputs.push({
         tableName: table.name,
         fields: asExportFields(fields),
-        rows: rows as { data: Record<string, unknown> }[],
+        rows: rows.map((row) => ({ data: access.scrub(row.data as Record<string, unknown>) })),
         toText,
       });
     }
@@ -182,7 +219,7 @@ export default async function ioRoutes(app: FastifyInstance) {
         .limit(1);
       if (!entry) return reply.code(404).send({ error: "entry not found" });
       const [table] = await db
-        .select({ name: types.name })
+        .select({ name: types.name, config: types.config })
         .from(types)
         .where(eq(types.id, entry.typeId))
         .limit(1);
@@ -192,11 +229,21 @@ export default async function ioRoutes(app: FastifyInstance) {
         .where(
           and(eq(types.workspaceId, workspaceId), eq(types.parentId, entry.typeId)),
         )) as FieldRow[];
-      const data = scrubEntryData(
+      // Same read controls as list/detail: type ACL, and row-level security
+      // (a restricted member must not print another user's record as PDF).
+      const access = entryReadAccess(
+        table?.config,
         fields,
-        entry.data as Record<string, unknown>,
         currentRole(request),
+        currentUserId(request),
       );
+      if (access.denied) return reply.code(403).send({ error: "you don't have access to this data type" });
+      if (
+        ownRowsOnly(table?.config, currentRole(request), "read") &&
+        entry.createdBy !== currentUserId(request)
+      )
+        return reply.code(403).send({ error: "you don't have access to this record" });
+      const data = access.scrub(entry.data as Record<string, unknown>);
 
       const document = new PDFDocument({ margin: 50 });
       const chunks: Buffer[] = [];
