@@ -146,12 +146,30 @@ export interface ExporterPlugin {
   exportApp?(input: ExportAppInput): ExportResult | Promise<ExportResult>;
 }
 
+/**
+ * External data connector (M39): pulls rows from an external source (an HTTP
+ * API, a CSV URL, …) so they can be synced into a table for aggregation and
+ * analysis. Server-side; the host maps returned rows onto the type's fields.
+ */
+export interface ConnectorPlugin {
+  /** Unique source kind, e.g. "http-json", "csv-url". */
+  kind: string;
+  /** Human-readable label shown in the connector picker. */
+  label: string;
+  /**
+   * Fetch the current rows from the source. Each row is a flat object keyed by
+   * source column name; the host maps those onto field ids by name.
+   */
+  fetchRows(config: Record<string, unknown>): Promise<Record<string, unknown>[]>;
+}
+
 export interface PluginManifest {
   /** npm-style unique name, e.g. "@simitless/field-text". */
   name: string;
   version: string;
   fieldTypes?: FieldTypePlugin[];
   exporters?: ExporterPlugin[];
+  connectors?: ConnectorPlugin[];
   // Future extension points, added here as the platform grows:
   // views?: ViewPlugin[];
   // workflowTriggers?: WorkflowTriggerPlugin[];
@@ -168,9 +186,18 @@ export class PluginRegistry {
   private manifests: PluginManifest[] = [];
   private fieldTypes = new Map<string, FieldTypePlugin>();
   private exporters = new Map<string, ExporterPlugin>();
+  private connectors = new Map<string, ConnectorPlugin>();
 
   register(manifest: PluginManifest): void {
     this.manifests.push(manifest);
+    for (const connector of manifest.connectors ?? []) {
+      if (this.connectors.has(connector.kind)) {
+        throw new Error(
+          `Connector kind "${connector.kind}" is already registered (while loading ${manifest.name})`,
+        );
+      }
+      this.connectors.set(connector.kind, connector);
+    }
     for (const fieldType of manifest.fieldTypes ?? []) {
       if (this.fieldTypes.has(fieldType.kind)) {
         throw new Error(
@@ -203,6 +230,14 @@ export class PluginRegistry {
 
   listExporters(): ExporterPlugin[] {
     return [...this.exporters.values()];
+  }
+
+  getConnector(kind: string): ConnectorPlugin | undefined {
+    return this.connectors.get(kind);
+  }
+
+  listConnectors(): ConnectorPlugin[] {
+    return [...this.connectors.values()];
   }
 
   listPlugins(): PluginManifest[] {

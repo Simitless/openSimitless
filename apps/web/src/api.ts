@@ -701,6 +701,28 @@ export const api = {
     `/api/workspaces/${workspaceId}/applications/${appId}/export-app?format=${format}`,
   exporters: () =>
     request<{ kind: string; label: string; app: boolean }[]>(`/api/meta/exporters`),
+
+  // M39 external data connectors.
+  connectorKinds: () => request<{ kind: string; label: string }[]>(`/api/meta/connectors`),
+  connectors: (workspaceId: string, appId: string, typeId: string) =>
+    request<
+      { id: string; kind: string; config: Record<string, unknown>; lastSyncAt: string | null }[]
+    >(`/api/workspaces/${workspaceId}/applications/${appId}/connectors?typeId=${typeId}`),
+  createConnector: (
+    workspaceId: string,
+    appId: string,
+    input: { typeId: string; kind: string; config: Record<string, unknown> },
+  ) => request(`/api/workspaces/${workspaceId}/applications/${appId}/connectors`, json(input)),
+  deleteConnector: (workspaceId: string, appId: string, connectorId: string) =>
+    request<void>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/connectors/${connectorId}`,
+      { method: "DELETE" },
+    ),
+  syncConnector: (workspaceId: string, appId: string, connectorId: string) =>
+    request<{ fetched: number; inserted: number; failed: number; errors: string[] }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/connectors/${connectorId}/sync`,
+      json({}),
+    ),
   importRows: (
     workspaceId: string,
     appId: string,
