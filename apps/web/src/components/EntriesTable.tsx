@@ -445,8 +445,15 @@ export default function EntriesTable({
   /** Add/replace/remove a field in the multi-field sort. */
   const setFieldSort = (fieldId: string, dir: 1 | -1 | null) =>
     setSort((previous) => {
-      const without = previous.filter((entry) => entry.fieldId !== fieldId);
-      return dir ? [...without, { fieldId, dir }] : without;
+      if (!dir) return previous.filter((entry) => entry.fieldId !== fieldId);
+      const index = previous.findIndex((entry) => entry.fieldId === fieldId);
+      // Flipping direction updates in place — keep its multi-sort priority
+      // rather than demoting it to last (remove-and-append changed which field
+      // sorts first).
+      if (index === -1) return [...previous, { fieldId, dir }];
+      const next = [...previous];
+      next[index] = { fieldId, dir };
+      return next;
     });
 
   const pageSize =
@@ -513,10 +520,11 @@ export default function EntriesTable({
   const groupKeyOf = (entry: Entry): string => {
     const raw = entry.data[groupBy];
     if (raw == null || raw === "") return "—";
-    if (Array.isArray(raw)) return raw.map((v) => String(v)).join(", ") || "—";
     // Resolve relation/user references to their labels when available.
-    const label = resolved.data?.refs?.[String(raw)] ?? resolved.data?.users?.[String(raw)];
-    return label ?? String(raw);
+    const labelOf = (v: unknown): string =>
+      resolved.data?.refs?.[String(v)] ?? resolved.data?.users?.[String(v)] ?? String(v);
+    if (Array.isArray(raw)) return raw.map(labelOf).join(", ") || "—";
+    return labelOf(raw);
   };
   // Rows arrive pre-sorted from the server (see the `sort` query param). Group
   // is applied client-side over the page — a stable sort keeps the server order.

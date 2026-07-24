@@ -213,7 +213,7 @@ export interface AppViewContext {
 }
 
 export interface AppViewProps {
-  /** app.mainView.config: {typeId?, dashboardId?, panels?: {typeId}[]} etc. */
+  /** app.mainView.config: {typeId?: string, dashboardId?: string, panels?: string[] (type ids)} etc. */
   config: Record<string, unknown>;
   context: AppViewContext;
 }
