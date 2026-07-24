@@ -39,9 +39,15 @@ Legend: ✅ ported & verified · 🚧 in progress / partial · ⬜ not started �
 | 20b | **Ops follow-ups**: OpenTelemetry traces, Playwright e2e suite, multi-instance scheduler dedup | ⬜ | |
 | 22 | **Customer emailing (CRM-style)**: per-app SMTP settings (`applications.smtp`, migration 0007; admin-only endpoints, password never echoed, blank keeps stored) with verify + test-send; `entries/email` sends through the app's server **as the acting user** (their name/address + reply-to) with a discreet self-copy, legacy 50ms pacing, per-mail `email_log` records; settings panel on the app page; platform-transport fallback when unconfigured | ✅ | #26 |
 | 23 | **Platform email parity**: template registry with i18n EN/FR subjects/bodies + shared HTML layout (legacy `Mailer.templatesList`/`emails.i18n.json`), notification-to-email delivery, per-user email preferences + unsubscribe links, quota-alert emails, admin bulk send (`simitless-mailing`), mailto/copy-addresses fallbacks, rich-text (HTML) body for record emails | ⬜ | |
+| 24 | **App & account management completion** (2026-07 audit): application rename/icon/**delete** (+ content purge), app definition **export/import as JSON** (also the mechanic M21 templates build on), default perspective per table, manual "recalculate all", **account deletion** (GDPR), workspace icon | ⬜ | |
+| 25 | **Document templates / mail-merge** (legacy `transformmodels` + `renderModel`): user-authored templates with `{#field#}` tags and nested sub-templates, rendered per record (barcode images, color swatches, images), print/PDF output — invoices, labels, letters | ⬜ | |
+| 26 | **Public apps & access flows** (legacy `open`/join): public apps with optional passphrase, guest access + guest→member upgrade, join requests with approve/reject (workspace & app level), per-app rights & role groups (`defRights`/`roleGroups`), geocoding (address → coordinates) for map fields | ⬜ | |
+| 27 | **Minor parity backlog**: per-app custom CSS, workspace/app icon UI, multiple emails per account, workflow run state + cancel, storage quota, webhook-log cleanup endpoints, daily platform-stats history, deploy-version endpoint | ⬜ | |
 | 21 | **App-model catalog migration + template gallery** — (a) *template feature*: instantiate an app from a template definition (app + full type tree + perspectives/dashboards/workflows + optional sample rows), template gallery UI for onboarding (legacy `modelSearchWizard`/`appModelTile`); (b) *ETL*: convert the **~100 legacy app models** from the production Mongo dump into template definitions — legacy `code` field kinds → new plugin kinds (mapping table), container display variants → view/perspective configs, nested trees → M10 nesting. Best fidelity after M10 (nesting/relations) + M14 (remaining kinds); can land in passes (models using only shipped kinds first). **Prerequisite: a mongodump/export of the legacy model collections** | ⬜ | |
 
-**Feature-complete v1.0 = M0–M23 done** (minus 🚫 obsolete and 🔒
+**Feature-complete v1.0 = M0–M23 done; full legacy parity = through M27**
+(see also [docs/FEATURES.md](docs/FEATURES.md), the current-feature inventory
+with test coverage, produced by the 2026-07 method-by-method audit) (minus 🚫 obsolete and 🔒
 closed-source rows). Every ⬜ elsewhere in this file maps to one of the
 milestones above — if something has no milestone number, that's a bug in
 this document.
@@ -153,7 +159,7 @@ file, array, html. Server-side aggregation for large tables → M20
 | `data/dash/` | Dashboards (dashEdit/dashList/dashView), widget grid | ✅ M4 (dashboards table, stat + graph widgets, `/stats` aggregation endpoint) |
 | `data/graph/` | 6 d3 graph types: lineNumbers, lineDate, discreteBar, multiBarNumbers, multiBarDate, pie | 🚧 M4 — bar/line/pie via recharts; graph configs live in dashboard widgets (no separate graphs collection) |
 | `data/calculation/` | Formula engine: **215 functions**, 12 categories (data, static, filters, logics, text, dates, geodata, numbers, money, boolean, array, object), calcHistory collection | 🚧 M8+M11 — safe evaluator, `calculation` kind via SDK `compute` hook; **~135 of 215 functions** incl. geodata (haversine), money/VAT, objects; cross-entry `parent()`/`ref()`/`refs()` with dependency recompute (one hop, 200-row cap). Remaining → M11b: sentiment, `backlinks()` in formulas, transitive chains |
-| `data/transform/` + `transformmodels` | Data transformation models, tag matching | ✅ M11b — save-time transforms in field config (text case/trim/slug, number rounding) via SDK normalize hook |
+| `data/transform/` + `transformmodels` (`renderModel`) | **Document templates / mail-merge**: user-authored templates with `{#field#}` tags, nested sub-templates, per-record rendering (invoices, labels; barcode/color/image aware) | ⬜ M25 — 2026-07 audit: this is document generation, NOT value transforms (those shipped ✅ M11b via the normalize hook) |
 | `data/import/` | CSV import wizard: format→params→typeId→joint mapping steps (papaparse) | ✅ M5 — browser parse + column→field mapping UI, plugin deserialize server-side, per-row errors (max 5000 rows) |
 | `data/export/` (dataOut) | CSV/JSON export, jsPDF, jszip | ✅ M5/M20 — CSV via plugin toText; app zip export (per-table CSVs, fflate) + entry PDF sheet (pdfkit, field-ACL aware) |
 | `data/input/filterTools.js` | Filter builder (per-field-type operators → queries) | ✅ M4 — plugin-declared operators → parameterized SQL over JSONB (`filters.ts`) + builder UI |
@@ -193,7 +199,8 @@ tied to plans — all 🔒. The open core must run fully without them.
 | perspectives | data: `perspectives` — M4 |
 | dashboards, graphs | data: `dashboards`, `graphs` — M4 |
 | workflows | data: `workflows` — M5 |
-| calcHistory, transformmodels | data — M11 |
+| calcHistory | data — ✅ M11/M11b (recompute) |
+| transformmodels | document templates — ⬜ M25 |
 | editlocks, userconnections | data/control — M16 |
 | usersActions, usershistory | ✅ control `user_actions` — M17 |
 | notifications, emailhistory, emailsent | control — M7 ✅ / send history M17 |

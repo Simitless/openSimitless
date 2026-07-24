@@ -7,6 +7,7 @@ import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { asAppSmtp, sendViaAppSmtp, type AppMail } from "../modules/appSmtp";
 import { lockedFieldErrors } from "../modules/entries/acl";
+import { fillTemplate } from "../modules/entries/emailTemplate";
 import { recordEntryHistory } from "../modules/audit";
 import { sendMail } from "../modules/email";
 import { controlSchema } from "@simitless/core";
@@ -45,17 +46,6 @@ async function fieldsOfType(
     .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)));
 }
 
-/** Replace {{fieldId}} in email templates with the entry's plain-text values. */
-function fillTemplate(template: string, fields: FieldRow[], data: Record<string, unknown>): string {
-  return template.replaceAll(/\{\{([^}]+)\}\}/g, (_, rawId: string) => {
-    const field = fields.find((candidate) => candidate.id === rawId.trim());
-    if (!field) return "";
-    const value = data[field.id];
-    if (value === undefined || value === null) return "";
-    const plugin = registry.getFieldType(field.kind);
-    return plugin?.toText?.(value, (field.config ?? {}) as never) ?? String(value);
-  });
-}
 
 export default async function collabRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
@@ -269,8 +259,8 @@ export default async function collabRoutes(app: FastifyInstance) {
         }
         mails.push({
           to,
-          subject: fillTemplate(body.subject, fields, data),
-          text: fillTemplate(body.body, fields, data),
+          subject: fillTemplate(body.subject, fields, data, registry),
+          text: fillTemplate(body.body, fields, data, registry),
         });
       }
 
