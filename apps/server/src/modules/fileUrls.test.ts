@@ -4,7 +4,7 @@ import { signFileUrl, signFileUrlsInRows, verifyFileSig } from "./fileUrls";
 const now = 1_700_000_000;
 
 function parse(url: string): { ws: string; name: string; exp: string; sig: string } {
-  const [path, query] = url.split("?");
+  const [path = "", query = ""] = url.split("?");
   const rest = path.slice("/files/".length);
   const slash = rest.indexOf("/");
   const params = new URLSearchParams(query);
@@ -54,7 +54,7 @@ describe("file URL signing", () => {
         },
       },
     ];
-    const [signed] = signFileUrlsInRows(rows, now);
+    const signed = signFileUrlsInRows(rows, now)[0]!;
     const photo = signed.data.photo as { url: string };
     expect(photo.url.startsWith("/files/ws1/pic.png?exp=")).toBe(true);
     expect(signed.data.website).toBe("https://example.com/x.png");

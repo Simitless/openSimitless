@@ -8,7 +8,12 @@ import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { asAppSmtp, sendViaAppSmtp, type AppMail } from "../modules/appSmtp";
 import { sanitizeTemplateBody } from "../modules/docTemplates";
-import { lockedFieldErrors } from "../modules/entries/acl";
+import {
+  canReadField,
+  lockedFieldErrors,
+  ownRowsOnly,
+  typeAccessDenied,
+} from "../modules/entries/acl";
 import { fillTemplate } from "../modules/entries/emailTemplate";
 import { recordEntryHistory } from "../modules/audit";
 import { sendMail } from "../modules/email";
@@ -205,21 +210,44 @@ export default async function collabRoutes(app: FastifyInstance) {
       };
       const { value } = voteSchema.parse(request.body);
       const userId = currentUserId(request);
+      const role = currentRole(request);
       const { db } = await dataDbForWorkspace(workspaceId);
 
       const [field] = await db
-        .select({ kind: types.kind })
+        .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
         .from(types)
         .where(and(eq(types.workspaceId, workspaceId), eq(types.id, fieldId)))
         .limit(1);
       if (!field || !VOTE_KINDS.has(field.kind))
         return reply.code(400).send({ error: "not a vote field" });
       const [entry] = await db
-        .select({ typeId: entries.typeId, data: entries.data })
+        .select({ typeId: entries.typeId, data: entries.data, createdBy: entries.createdBy })
         .from(entries)
-        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+        .where(
+          and(
+            eq(entries.workspaceId, workspaceId),
+            eq(entries.appId, appId),
+            eq(entries.id, entryId),
+          ),
+        )
         .limit(1);
       if (!entry) return reply.code(404).send({ error: "entry not found" });
+      // Voting is a read-action: you may vote on any record you can SEE. Enforce
+      // type read-access, row-level visibility, and field read-ACL (a hidden
+      // field can't be voted on). Voting across users' rows is intended, so
+      // row-level WRITE is deliberately not applied here.
+      const [typeNode] = await db
+        .select({ config: types.config })
+        .from(types)
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.id, entry.typeId)))
+        .limit(1);
+      const typeCfg = typeNode?.config;
+      if (typeAccessDenied(typeCfg, role, "read"))
+        return reply.code(403).send({ error: "you don't have access to this data type" });
+      if (ownRowsOnly(typeCfg, role, "read") && entry.createdBy !== userId)
+        return reply.code(403).send({ error: "you don't have access to this record" });
+      if (!canReadField(field as FieldRow, role))
+        return reply.code(403).send({ error: "you don't have access to this field" });
 
       await db
         .insert(entryVotes)

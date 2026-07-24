@@ -1,10 +1,25 @@
 import { and, eq } from "drizzle-orm";
 import { dataSchema } from "@simitless/core";
-import type { DataConnection } from "../../db/routing";
+import type { DataConnection, DataDb } from "../../db/routing";
 import { bus } from "../../realtime";
+import { registry } from "../../plugins";
+import { prepareEntryData } from "../entries/prepare";
+import { validateEntryData, type FieldRow } from "../entries/validate";
 import { aiConfigOf, AI_STEP_SYSTEM, chatComplete } from "../ai";
 
-const { entries, workflows } = dataSchema;
+const { entries, types, workflows } = dataSchema;
+
+/** Load a type's field rows (for workflow-write validation). */
+async function fieldsOfType(
+  db: DataDb,
+  workspaceId: string,
+  typeId: string,
+): Promise<FieldRow[]> {
+  return db
+    .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+    .from(types)
+    .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId))) as Promise<FieldRow[]>;
+}
 
 export interface WorkflowContext {
   workspaceId: string;
@@ -73,7 +88,20 @@ async function runAction(
       const targetTypeId = typeof action.config.typeId === "string" ? action.config.typeId : null;
       if (!targetTypeId) return;
       const template = (action.config.data ?? {}) as Record<string, unknown>;
-      const data = resolveTemplate(template, context.data);
+      const resolved = resolveTemplate(template, context.data);
+      // Workflow writes must go through the same normalize + validate pipeline
+      // as API writes — otherwise a workflow can insert data that violates
+      // required/pattern/type constraints straight into a table.
+      const fields = await fieldsOfType(db, context.workspaceId, targetTypeId);
+      const data = prepareEntryData(fields, resolved, registry, { isCreate: true });
+      const errors = validateEntryData(fields, data, registry);
+      if (errors.length > 0) {
+        console.warn(
+          `[workflows] "${workflowNameForLog}" createEntry skipped — invalid data:`,
+          errors.map((e) => e.message).join("; "),
+        );
+        break;
+      }
       const [created] = await db
         .insert(entries)
         .values({
@@ -97,7 +125,19 @@ async function runAction(
       if (!context.entryId) return;
       const template = (action.config.data ?? {}) as Record<string, unknown>;
       const patch = resolveTemplate(template, context.data);
-      const merged = { ...context.data, ...patch };
+      const mergedInput = { ...context.data, ...patch };
+      const fields = context.typeId
+        ? await fieldsOfType(db, context.workspaceId, context.typeId)
+        : [];
+      const merged = prepareEntryData(fields, mergedInput, registry, { isCreate: false });
+      const errors = validateEntryData(fields, merged, registry);
+      if (errors.length > 0) {
+        console.warn(
+          `[workflows] "${workflowNameForLog}" updateEntry skipped — invalid data:`,
+          errors.map((e) => e.message).join("; "),
+        );
+        break;
+      }
       await db
         .update(entries)
         .set({ data: merged, updatedAt: new Date() })
