@@ -3,6 +3,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, OBJECT_KIND } from "../api";
 import AppSettingsPanel from "../components/AppSettingsPanel";
+import AskAiPanel from "../components/AskAiPanel";
 import AppSmtpPanel from "../components/AppSmtpPanel";
 import DocTemplatesPanel from "../components/DocTemplatesPanel";
 import EntriesArea from "../components/EntriesArea";
@@ -139,6 +140,7 @@ export default function AppPage() {
               (node) => node.parentId === selectedTable.id && node.kind === OBJECT_KIND,
             )}
           />
+          <AskAiPanel workspaceId={workspaceId} appId={appId} table={selectedTable} />
           <DocTemplatesPanel
             workspaceId={workspaceId}
             appId={appId}

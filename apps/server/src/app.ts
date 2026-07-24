@@ -10,6 +10,7 @@ import { auth } from "./auth/auth";
 import { env } from "./config";
 import { bus, loadWorkspaceIds } from "./realtime";
 import adminRoutes from "./routes/admin";
+import aiRoutes, { aiAppRoutes } from "./routes/ai";
 import applicationRoutes from "./routes/applications";
 import collabRoutes from "./routes/collab";
 import dashboardRoutes from "./routes/dashboards";
@@ -109,6 +110,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(meRoutes, { prefix: "/api" });
   await app.register(openRoutes, { prefix: "/api" });
   await app.register(joinRequestRoutes, { prefix: "/api" });
+  await app.register(aiRoutes, { prefix: "/api" });
+  await app.register(aiAppRoutes, { prefix: "/api" });
 
   return app;
 }
