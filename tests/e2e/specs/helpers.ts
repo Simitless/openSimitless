@@ -92,6 +92,47 @@ export function entryPath(workspaceId: string, appId: string): string {
   return `/api/workspaces/${workspaceId}/applications/${appId}/entries`;
 }
 
+/**
+ * Add a second, LOW-PRIVILEGE user to `workspaceId` and return their API
+ * context. This is the piece the unit suite cannot provide: almost every
+ * authorization rule (field ACL, row-level security, capability gates) is a
+ * no-op for the owner/admin who creates the fixture, so enforcement can only be
+ * proven with a real member session.
+ *
+ * Uses the invitation flow end-to-end: the invitee already has an account, so
+ * the invite raises an in-app notification whose link carries the accept token.
+ */
+export async function addMember(
+  owner: APIRequestContext,
+  workspaceId: string,
+  role: "viewer" | "member" | "admin" = "member",
+): Promise<AuthedApi> {
+  const invitee = await signUp();
+
+  const invited = await owner.post(`/api/workspaces/${workspaceId}/invitations`, {
+    data: { email: invitee.email, role },
+  });
+  expect(
+    invited.ok(),
+    `invite failed: ${invited.status()} ${await invited.text()}`,
+  ).toBeTruthy();
+
+  // The invitee reads their own notification to recover the accept token.
+  const notifications = await invitee.api.get("/api/notifications");
+  expect(notifications.ok()).toBeTruthy();
+  const rows = (await notifications.json()) as { kind: string; link: string | null }[];
+  const link = rows.find((row) => row.kind === "invitation")?.link ?? "";
+  const token = link.split("/invite/")[1];
+  expect(token, "no invitation token in the invitee's notifications").toBeTruthy();
+
+  const accepted = await invitee.api.post(`/api/invitations/${token}/accept`, { data: {} });
+  expect(
+    accepted.ok(),
+    `accept failed: ${accepted.status()} ${await accepted.text()}`,
+  ).toBeTruthy();
+  return invitee;
+}
+
 /** Convenience: sign up and build a workspace → app → table in one call. */
 export async function freshApp() {
   const { api, email } = await signUp();
