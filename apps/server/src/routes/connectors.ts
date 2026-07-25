@@ -83,7 +83,14 @@ export default async function connectorRoutes(app: FastifyInstance) {
       if (!table) return reply.code(400).send({ error: "type not found in this app" });
       const [created] = await db
         .insert(connectors)
-        .values({ workspaceId, appId, typeId: body.typeId, kind: body.kind, config: body.config })
+        .values({
+          workspaceId,
+          appId,
+          typeId: body.typeId,
+          kind: body.kind,
+          config: body.config,
+          createdBy: currentUserId(request),
+        })
         .returning();
       return reply.code(201).send(created);
     },

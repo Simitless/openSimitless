@@ -76,6 +76,7 @@ export default async function typeRoutes(app: FastifyInstance) {
         name: body.name,
         config: body.config,
         sortOrder: body.sortOrder,
+        createdBy: currentUserId(request),
       })
       .returning();
     if (!type) throw new Error("insert returned no row");

@@ -33,7 +33,7 @@ export default async function dashboardRoutes(app: FastifyInstance) {
     const { db } = await dataDbForWorkspace(workspaceId);
     const [dashboard] = await db
       .insert(dashboards)
-      .values({ workspaceId, appId, ...body })
+      .values({ workspaceId, appId, ...body, createdBy: currentUserId(request) })
       .returning();
     if (!dashboard) throw new Error("insert returned no row");
     bus.publish({ scope: "dashboards", action: "created", workspaceId, appId });

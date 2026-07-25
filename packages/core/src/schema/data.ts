@@ -68,6 +68,8 @@ export const types = pgTable("types", {
   name: text("name").notNull(),
   config: jsonb("config").notNull().default({}),
   sortOrder: integer("sort_order").notNull().default(0),
+  /** Who created this type/field (legacy `by`). */
+  createdBy: uuid("created_by"),
   /** Who last modified this type/field (legacy `modby`). */
   updatedBy: uuid("updated_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -125,6 +127,8 @@ export const docTemplates = pgTable("doc_templates", {
   typeId: uuid("type_id").notNull(),
   name: text("name").notNull(),
   body: text("body").notNull().default(""),
+  /** Who created the template (legacy `by`). */
+  createdBy: uuid("created_by"),
   /** Who last modified the template (legacy `modby`). */
   updatedBy: uuid("updated_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -183,6 +187,8 @@ export const workflows = pgTable("workflows", {
   trigger: jsonb("trigger").notNull().default({ kind: "manual" }),
   actions: jsonb("actions").notNull().default([]),
   /** Who last modified the workflow (legacy `modby`). */
+  /** Who created this (legacy `by`). */
+  createdBy: uuid("created_by"),
   updatedBy: uuid("updated_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -199,7 +205,12 @@ export const connectors = pgTable("connectors", {
   /** Source config (url, arrayPath, …) — interpreted by the plugin. */
   config: jsonb("config").notNull().default({}),
   lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+  /** Who created this (legacy `by`). */
+  createdBy: uuid("created_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Who last changed it (legacy `mod_by`). */
+  updatedBy: uuid("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 /** Dashboards: a list of widgets (stat cards and graphs) stored as JSONB. */
@@ -210,6 +221,8 @@ export const dashboards = pgTable("dashboards", {
   name: text("name").notNull(),
   widgets: jsonb("widgets").notNull().default([]),
   /** Who last modified the dashboard (legacy `modby`). */
+  /** Who created this (legacy `by`). */
+  createdBy: uuid("created_by"),
   updatedBy: uuid("updated_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

@@ -32,7 +32,7 @@ export default async function workflowRoutes(app: FastifyInstance) {
     const { db } = await dataDbForWorkspace(workspaceId);
     const [workflow] = await db
       .insert(workflows)
-      .values({ workspaceId, appId, ...body })
+      .values({ workspaceId, appId, ...body, createdBy: currentUserId(request) })
       .returning();
     if (!workflow) throw new Error("insert returned no row");
     bus.publish({ scope: "workflows", action: "created", workspaceId, appId });
