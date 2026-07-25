@@ -22,9 +22,8 @@
 import type { FormulaFunctionPlugin } from "@simitless/plugin-sdk";
 import {
   fieldsUsed,
-  PRECEDENCE,
+  parseFormula,
   readFormulaAst,
-  RIGHT_ASSOCIATIVE,
   walkFormula,
   type FormulaAst,
   type FormulaNode,
@@ -37,163 +36,9 @@ import { MATH_FUNCTIONS } from "./functions/math";
 import { ROLLUP_FUNCTIONS } from "./functions/rollups";
 import { TEXT_FUNCTIONS } from "./functions/text";
 
-// ---------------------------------------------------------------------------
-// Tokenizer
-// ---------------------------------------------------------------------------
-
-type Token =
-  | { kind: "number"; value: number }
-  | { kind: "string"; value: string }
-  | { kind: "field"; value: string }
-  | { kind: "ident"; value: string }
-  | { kind: "op"; value: string }
-  | { kind: "lparen" }
-  | { kind: "rparen" }
-  | { kind: "comma" };
-
-function tokenize(input: string): Token[] {
-  const tokens: Token[] = [];
-  let index = 0;
-  while (index < input.length) {
-    const char = input[index]!;
-    if (/\s/.test(char)) {
-      index++;
-      continue;
-    }
-    if (input.startsWith("{{", index)) {
-      const end = input.indexOf("}}", index);
-      if (end === -1) throw new Error("unterminated {{field}} reference");
-      tokens.push({ kind: "field", value: input.slice(index + 2, end).trim() });
-      index = end + 2;
-      continue;
-    }
-    if (char === '"' || char === "'") {
-      let text = "";
-      index++;
-      while (index < input.length && input[index] !== char) {
-        text += input[index] === "\\" ? input[++index] : input[index];
-        index++;
-      }
-      if (index >= input.length) throw new Error("unterminated string");
-      index++;
-      tokens.push({ kind: "string", value: text });
-      continue;
-    }
-    if (/[0-9]/.test(char) || (char === "." && /[0-9]/.test(input[index + 1] ?? ""))) {
-      const match = input.slice(index).match(/^\d*\.?\d+/);
-      tokens.push({ kind: "number", value: Number(match![0]) });
-      index += match![0].length;
-      continue;
-    }
-    if (/[a-zA-Z_]/.test(char)) {
-      const match = input.slice(index).match(/^[a-zA-Z_][a-zA-Z0-9_]*/);
-      tokens.push({ kind: "ident", value: match![0] });
-      index += match![0].length;
-      continue;
-    }
-    const two = input.slice(index, index + 2);
-    if (["!=", ">=", "<="].includes(two)) {
-      tokens.push({ kind: "op", value: two });
-      index += 2;
-      continue;
-    }
-    if ("+-*/%=<>^&".includes(char)) {
-      tokens.push({ kind: "op", value: char });
-      index++;
-      continue;
-    }
-    if (char === "(") {
-      tokens.push({ kind: "lparen" });
-      index++;
-      continue;
-    }
-    if (char === ")") {
-      tokens.push({ kind: "rparen" });
-      index++;
-      continue;
-    }
-    if (char === ",") {
-      tokens.push({ kind: "comma" });
-      index++;
-      continue;
-    }
-    throw new Error(`unexpected character "${char}"`);
-  }
-  return tokens;
-}
-
-// ---------------------------------------------------------------------------
-// Parser (Pratt) → AST
-// ---------------------------------------------------------------------------
-
-/** The tree the parser builds is the same shape that gets stored — see ./ast.ts. */
-type Node = FormulaNode;
-
-function parse(tokens: Token[]): Node {
-  let position = 0;
-  const peek = () => tokens[position];
-  const next = () => tokens[position++];
-
-  function parsePrimary(): Node {
-    const token = next();
-    if (!token) throw new Error("unexpected end of formula");
-    if (token.kind === "number" || token.kind === "string")
-      return { kind: "literal", value: token.value };
-    if (token.kind === "field") return { kind: "field", field: token.value };
-    if (token.kind === "op" && token.value === "-")
-      return { kind: "unary", op: "-", operand: parsePrimary() };
-    if (token.kind === "lparen") {
-      const inner = parseExpression(0);
-      if (peek()?.kind !== "rparen") throw new Error("expected )");
-      next();
-      return inner;
-    }
-    if (token.kind === "ident") {
-      const name = token.value;
-      if (name === "true") return { kind: "literal", value: true };
-      if (name === "false") return { kind: "literal", value: false };
-      if (name === "null") return { kind: "literal", value: null };
-      if (peek()?.kind !== "lparen") throw new Error(`unknown identifier "${name}"`);
-      next(); // (
-      const args: Node[] = [];
-      if (peek()?.kind !== "rparen") {
-        for (;;) {
-          args.push(parseExpression(0));
-          const separator = peek();
-          if (separator?.kind === "comma") {
-            next();
-            continue;
-          }
-          break;
-        }
-      }
-      if (peek()?.kind !== "rparen") throw new Error(`expected ) after ${name}(…`);
-      next();
-      return { kind: "call", name: name.toLowerCase(), args };
-    }
-    throw new Error("unexpected token");
-  }
-
-  function parseExpression(minPrecedence: number): Node {
-    let left = parsePrimary();
-    for (;;) {
-      const token = peek();
-      if (token?.kind !== "op") break;
-      const precedence = PRECEDENCE[token.value];
-      if (precedence === undefined || precedence < minPrecedence) break;
-      next();
-      const right = parseExpression(
-        RIGHT_ASSOCIATIVE.has(token.value) ? precedence : precedence + 1,
-      );
-      left = { kind: "binary", op: token.value, left, right };
-    }
-    return left;
-  }
-
-  const root = parseExpression(0);
-  if (position < tokens.length) throw new Error("unexpected trailing tokens");
-  return root;
-}
+// Text ⇄ tree lives in ./ast.ts (zero Node deps, so the browser bundle can use
+// it); re-exported here because callers think of parsing as evaluation's twin.
+export { parseFormula } from "./ast";
 
 // ---------------------------------------------------------------------------
 // Function library
@@ -202,6 +47,9 @@ function parse(tokens: Token[]): Node {
 const UNIT_MS: Record<string, number> = {
   second: 1000, minute: 60_000, hour: 3_600_000, day: 86_400_000, week: 604_800_000,
 };
+
+/** Node alias for evaluation code; the canonical type lives in ./ast.ts. */
+type Node = FormulaNode;
 
 // ---------------------------------------------------------------------------
 // Sentiment (tiny lexicon, EN + FR) — parity with the legacy sentiment fns.
@@ -829,19 +677,6 @@ function evaluateNode(node: Node, env: EvalEnv): Value {
       return fn(...node.args.map((arg) => evaluateNode(arg, env)));
     }
   }
-}
-
-const astCache = new Map<string, Node>();
-
-/** Parse formula text into the tree that gets stored. Throws on a syntax error. */
-export function parseFormula(text: string): FormulaNode {
-  let ast = astCache.get(text);
-  if (!ast) {
-    ast = parse(tokenize(text));
-    if (astCache.size > 1000) astCache.clear();
-    astCache.set(text, ast);
-  }
-  return ast;
 }
 
 /** What a caller may hand to `evaluateFormula`. */

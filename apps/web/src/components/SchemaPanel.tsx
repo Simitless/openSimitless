@@ -185,6 +185,9 @@ export default function SchemaPanel({
     aclRead: "",
     aclWrite: "",
   });
+  // Working copy of the edited field's plugin config (formula, options, …),
+  // so kind-specific editors work on existing fields, not only new ones.
+  const [efConfig, setEfConfig] = useState<Record<string, unknown>>({});
 
   // Per-field permissions (legacy fieldLocker): minimum role, empty = everyone.
   const acl = {
@@ -193,6 +196,21 @@ export default function SchemaPanel({
   };
 
   const ConfigEditor = clientRegistry.getFieldType(kind)?.ConfigEditor;
+  /**
+   * Transient context handed to kind-specific ConfigEditors and stripped
+   * before saving: `_tables` (relation targets) and `_fields` (siblings, for
+   * the formula builder's field picker).
+   */
+  const editorContext = {
+    _tables: allTables,
+    _fields: fields.map((field) => ({ id: field.id, name: field.name, kind: field.kind })),
+  };
+  const stripEditorContext = (next: Record<string, unknown>) => {
+    const { _tables, _fields, ...rest } = next;
+    void _tables;
+    void _fields;
+    return rest;
+  };
 
   const addField = useMutation({
     mutationFn: () =>
@@ -272,11 +290,12 @@ export default function SchemaPanel({
       aclRead: acl.read ?? "",
       aclWrite: acl.write ?? "",
     });
+    setEfConfig({ ...field.config });
     setEditingFieldId(field.id);
   };
   const saveField = useMutation({
     mutationFn: (field: TypeNode) => {
-      const nextConfig = { ...field.config } as Record<string, unknown>;
+      const nextConfig = { ...efConfig } as Record<string, unknown>;
       if (ef.required) nextConfig.required = true;
       else delete nextConfig.required;
       if (ef.unique) nextConfig.unique = true;
@@ -466,6 +485,18 @@ export default function SchemaPanel({
                   Delete
                 </button>
               </div>
+              {(() => {
+                const EditEditor = clientRegistry.getFieldType(field.kind)?.ConfigEditor;
+                if (!EditEditor) return null;
+                return (
+                  <div className="mt-2 max-w-xl">
+                    <EditEditor
+                      config={{ ...efConfig, ...editorContext }}
+                      onChange={(next) => setEfConfig(stripEditorContext(next))}
+                    />
+                  </div>
+                );
+              })()}
               {saveField.isError && <p className="mt-1 text-xs text-red-600">{saveField.error.message}</p>}
             </div>
           );
@@ -563,12 +594,8 @@ export default function SchemaPanel({
       {ConfigEditor && (
         <div className="mt-2 max-w-sm">
           <ConfigEditor
-            config={{ ...config, _tables: allTables }}
-            onChange={(next) => {
-              const { _tables, ...rest } = next;
-              void _tables;
-              setConfig(rest);
-            }}
+            config={{ ...config, ...editorContext }}
+            onChange={(next) => setConfig(stripEditorContext(next))}
           />
         </div>
       )}
