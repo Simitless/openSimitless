@@ -24,6 +24,7 @@ backups and scaling. Development setup lives in the root README.
 | `REDIS_URL` | unset | Shared edit-lock store for multi-instance deployments. |
 | `SENTRY_DSN` | unset | Enables Sentry error monitoring. |
 | `MAX_ENTRIES_PER_WORKSPACE` | `0` | Per-workspace entry quota; `0` = unlimited. |
+| `MAX_APPS_PER_WORKSPACE` | `0` | Per-workspace application quota; `0` = unlimited. |
 | `ADMIN_EMAILS` | empty | Comma-separated emails allowed on `/api/admin` + `/admin`. |
 
 ## File storage
@@ -61,8 +62,12 @@ across instances is not built in.
   (automatic at boot), copy the workspace's rows across (`entries`, `types`,
   `applications`, `perspectives`, `dashboards`, `workflows`, `entry_votes`,
   `entries_history`, `webhooks_log`).
-- **Quotas:** `MAX_ENTRIES_PER_WORKSPACE` guards runaway workspaces on shared
-  infrastructure.
+- **Quotas:** `MAX_ENTRIES_PER_WORKSPACE` and `MAX_APPS_PER_WORKSPACE` guard
+  runaway workspaces on shared infrastructure. Both accept a per-workspace
+  override in `workspaces.settings` (`quotaEntries` / `quotaApps`), so a single
+  customer can be raised without changing the deployment default. Creating apps
+  additionally requires the `workspace.createApp` capability (admin by default;
+  grantable to members through a custom role).
 
 ## Self-hosted AI (data sovereignty)
 

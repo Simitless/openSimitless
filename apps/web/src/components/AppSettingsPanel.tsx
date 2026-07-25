@@ -325,6 +325,90 @@ function RestrictedAccessSection({
 }
 
 /** M52: app-edition presentation + landing options (legacy App Edition screen). */
+/**
+ * Category labels: group a workspace's apps (e.g. "HR", "Client work") so the
+ * workspace list can filter by them once there are many apps.
+ */
+function LabelsSection({
+  workspaceId,
+  application,
+}: {
+  workspaceId: string;
+  application: Application;
+}) {
+  const queryClient = useQueryClient();
+  const labels = application.labels ?? [];
+  const [draft, setDraft] = useState("");
+  const save = useMutation({
+    mutationFn: (next: string[]) =>
+      api.updateApplication(workspaceId, application.id, { labels: next }),
+    onSuccess: () => {
+      setDraft("");
+      void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] });
+    },
+  });
+  const add = () => {
+    const value = draft.trim();
+    if (!value) return;
+    if (labels.some((label) => label.toLowerCase() === value.toLowerCase())) {
+      setDraft("");
+      return;
+    }
+    save.mutate([...labels, value]);
+  };
+  return (
+    <div className="rounded-lg border p-3">
+      <p className="mb-2 font-medium text-gray-600">Labels</p>
+      <div className="mb-2 flex flex-wrap gap-1.5">
+        {labels.map((label) => (
+          <span
+            key={label}
+            className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-200"
+          >
+            {label}
+            <button
+              type="button"
+              title="Remove label"
+              className="text-gray-400 hover:text-red-600"
+              onClick={() => save.mutate(labels.filter((other) => other !== label))}
+            >
+              ✕
+            </button>
+          </span>
+        ))}
+        {labels.length === 0 && <span className="text-xs text-gray-400">No labels yet.</span>}
+      </div>
+      <div className="flex gap-2">
+        <input
+          className="flex-1 rounded border px-2 py-1 text-sm"
+          placeholder="Add a label (e.g. HR)…"
+          value={draft}
+          maxLength={40}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              add();
+            }
+          }}
+        />
+        <button
+          type="button"
+          className="rounded border px-2 py-1 text-sm"
+          disabled={save.isPending}
+          onClick={add}
+        >
+          Add
+        </button>
+      </div>
+      <p className="mt-1 text-xs text-gray-500">
+        Used to group and filter apps in the workspace list.
+      </p>
+      {save.isError && <p className="text-red-600">{save.error.message}</p>}
+    </div>
+  );
+}
+
 function AppearanceSection({
   workspaceId,
   application,
@@ -841,6 +925,7 @@ export default function AppSettingsPanel({
 
           <MainViewSection workspaceId={workspaceId} application={application} />
           <AppearanceSection workspaceId={workspaceId} application={application} />
+          <LabelsSection workspaceId={workspaceId} application={application} />
           <DataLicenceSection workspaceId={workspaceId} application={application} />
           <PortalSection workspaceId={workspaceId} application={application} />
           <CustomDomainsSection workspaceId={workspaceId} application={application} />

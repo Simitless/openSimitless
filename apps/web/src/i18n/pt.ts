@@ -38,6 +38,9 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "workspace.apps": "aplicações",
   "workspace.settings": "Definições",
   "workspace.noApps": "Ainda sem aplicações — crie uma abaixo.",
+  "workspace.searchApps": "Procurar aplicações…",
+  "workspace.allLabels": "Todas",
+  "workspace.noAppsMatch": "Nenhuma aplicação corresponde.",
   "workspace.newAppPlaceholder": "Nome da nova aplicação",
   "workspace.create": "Criar",
 

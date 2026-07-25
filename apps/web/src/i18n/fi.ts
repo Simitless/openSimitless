@@ -38,6 +38,9 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "workspace.apps": "sovellukset",
   "workspace.settings": "Asetukset",
   "workspace.noApps": "Ei vielä sovelluksia — luo yksi alta.",
+  "workspace.searchApps": "Hae sovelluksia…",
+  "workspace.allLabels": "Kaikki",
+  "workspace.noAppsMatch": "Ei osumia.",
   "workspace.newAppPlaceholder": "Uuden sovelluksen nimi",
   "workspace.create": "Luo",
 

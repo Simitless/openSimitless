@@ -44,6 +44,8 @@ export const applications = pgTable("applications", {
   /** M52 app-edition options bag: description, brandColor, hide* toggles,
    * termsUrl, welcomeMessage, collectUserData, passphraseSensitive. NULL = defaults. */
   config: jsonb("config"),
+  /** Category labels for grouping/filtering a workspace's app list (array of strings). */
+  labels: jsonb("labels").notNull().default([]),
   /** Who last modified the app (legacy `modby`). */
   updatedBy: uuid("updated_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

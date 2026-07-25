@@ -42,6 +42,9 @@ export const fr: Record<TranslationKey, string> = {
   "workspace.apps": "applications",
   "workspace.settings": "Paramètres",
   "workspace.noApps": "Aucune application — créez-en une ci-dessous.",
+  "workspace.searchApps": "Rechercher des applications…",
+  "workspace.allLabels": "Toutes",
+  "workspace.noAppsMatch": "Aucune application ne correspond.",
   "workspace.newAppPlaceholder": "Nom de la nouvelle application",
   "workspace.create": "Créer",
 

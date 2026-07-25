@@ -44,6 +44,8 @@ const envSchema = z.object({
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().optional(),
   /** Per-workspace entry cap; 0 = unlimited. */
   MAX_ENTRIES_PER_WORKSPACE: z.coerce.number().default(0),
+  /** Cap on applications per workspace (0 = unlimited); overridable per workspace. */
+  MAX_APPS_PER_WORKSPACE: z.coerce.number().default(0),
   /** Per-workspace upload cap in MB (local driver); 0 = unlimited. */
   MAX_STORAGE_MB_PER_WORKSPACE: z.coerce.number().default(0),
   /** Comma-separated emails with access to /api/admin. */

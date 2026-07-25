@@ -20,6 +20,8 @@ export interface Application {
   slug: string;
   name: string;
   icon?: string | null;
+  /** Category labels for grouping/filtering the workspace app list. */
+  labels?: string[];
   open?: boolean;
   openSubmit?: boolean;
   hasOpenPassphrase?: boolean;
@@ -366,6 +368,9 @@ export const api = {
 
   applications: (workspaceId: string) =>
     request<Application[]>(`/api/workspaces/${workspaceId}/applications`),
+  /** App count vs. the quota in force (quota 0 = unlimited). */
+  appUsage: (workspaceId: string) =>
+    request<{ total: number; quota: number }>(`/api/workspaces/${workspaceId}/app-usage`),
   createApplication: (workspaceId: string, input: { name: string; slug: string }) =>
     request<Application>(`/api/workspaces/${workspaceId}/applications`, json(input)),
   geocode: (query: string) =>
@@ -461,6 +466,7 @@ export const api = {
       name?: string;
       slug?: string;
       icon?: string | null;
+      labels?: string[];
       open?: boolean;
       openPassphrase?: string | null;
       openSubmit?: boolean;

@@ -4,6 +4,7 @@ import { and, desc, eq, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { controlSchema, createApplicationSchema, dataSchema, OBJECT_KIND } from "@simitless/core";
 import { registry } from "../plugins";
+import { appQuotaError, appUsage } from "../modules/quota";
 import { invalidateAppAccessCache, requireAppAccess } from "../auth/appAccess";
 import { roleAtLeast } from "../auth/roles";
 import {
@@ -90,6 +91,23 @@ const updateApplicationSchema = z.object({
     .optional(),
   /** Emoji or short label shown next to the app name. */
   icon: z.string().max(16).nullable().optional(),
+  /** Category labels for grouping/filtering the workspace app list. */
+  labels: z
+    .array(z.string().min(1).max(40))
+    .max(20)
+    .optional()
+    .transform((list) =>
+      list === undefined
+        ? undefined
+        : // Trim, drop blanks, de-duplicate case-insensitively, keep first casing.
+          list
+            .map((label) => label.trim())
+            .filter(
+              (label, index, all) =>
+                label.length > 0 &&
+                all.findIndex((other) => other.toLowerCase() === label.toLowerCase()) === index,
+            ),
+    ),
   /** Public app flags (M26). */
   open: z.boolean().optional(),
   openPassphrase: z.string().max(300).nullable().optional(),
@@ -117,6 +135,8 @@ export const definitionSchema = z.object({
   version: z.literal(1),
   name: z.string().min(1).max(200),
   icon: z.string().max(16).nullable().optional(),
+  /** Category labels travel with the app so a clone/template keeps them. */
+  labels: z.array(z.string().min(1).max(40)).max(20).default([]),
   types: z
     .array(
       z.object({
@@ -153,6 +173,16 @@ export default async function applicationRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
 
+  /**
+   * App-count usage vs. the quota in force, so the UI can warn before creation
+   * starts failing. Any member may read it (it is their own workspace's usage).
+   */
+  app.get("/workspaces/:workspaceId/app-usage", async (request) => {
+    const { workspaceId } = request.params as { workspaceId: string };
+    const { db } = await dataDbForWorkspace(workspaceId);
+    return appUsage(db, workspaceId);
+  });
+
   app.get("/workspaces/:workspaceId/applications", async (request) => {
     const { workspaceId } = request.params as { workspaceId: string };
     const { db } = await dataDbForWorkspace(workspaceId);
@@ -177,10 +207,19 @@ export default async function applicationRoutes(app: FastifyInstance) {
       }));
   });
 
-  app.post("/workspaces/:workspaceId/applications", async (request, reply) => {
+  app.post(
+    "/workspaces/:workspaceId/applications",
+    // Admin floor by default; an admin can grant "Create apps" to a member
+    // through a custom role (M56 additive capabilities), which is the legacy
+    // per-capability rights model.
+    { preHandler: requireCapability("workspace.createApp") },
+    async (request, reply) => {
     const { workspaceId } = request.params as { workspaceId: string };
     const body = createApplicationSchema.parse(request.body);
     const { db } = await dataDbForWorkspace(workspaceId);
+
+    const quotaError = await appQuotaError(db, workspaceId);
+    if (quotaError) return reply.code(403).send({ error: quotaError });
 
     const [application] = await db
       .insert(applications)
@@ -190,7 +229,8 @@ export default async function applicationRoutes(app: FastifyInstance) {
 
     bus.publish({ scope: "applications", action: "created", workspaceId, id: application.id });
     return reply.code(201).send(application);
-  });
+    },
+  );
 
   /** Rename / re-slug / icon (legacy updateAppName/updateAppIcon). Admin+. */
   app.patch(
@@ -317,6 +357,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
       version: 1 as const,
       name: application.name,
       icon: (application.icon as string | null) ?? null,
+      labels: (application.labels as string[] | null) ?? [],
       types: typeRows.map(strip),
       perspectives: perspectiveRows.map(strip),
       dashboards: dashboardRows.map(strip),
@@ -480,7 +521,12 @@ export default async function applicationRoutes(app: FastifyInstance) {
    * Every id in the definition is remapped to a fresh UUID, including ids
    * embedded in configs, filters and formula/template strings.
    */
-  app.post("/workspaces/:workspaceId/applications/import", async (request, reply) => {
+  app.post(
+    "/workspaces/:workspaceId/applications/import",
+    // Importing/instantiating a template creates an app — same gate and quota
+    // as creating one directly (it was open to any member, and uncapped).
+    { preHandler: requireCapability("workspace.createApp") },
+    async (request, reply) => {
     const { workspaceId } = request.params as { workspaceId: string };
     const definition = definitionSchema.parse(request.body);
 
@@ -507,6 +553,9 @@ export default async function applicationRoutes(app: FastifyInstance) {
     }
 
     const { db } = await dataDbForWorkspace(workspaceId);
+
+    const quotaError = await appQuotaError(db, workspaceId);
+    if (quotaError) return reply.code(403).send({ error: quotaError });
 
     // One string-level pass remaps every occurrence of the old ids, covering
     // configs, {{fieldId}} templates and formulas alike.
@@ -536,6 +585,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
           name: remapped.name,
           slug,
           icon: remapped.icon ?? null,
+          labels: remapped.labels ?? [],
           mainView: remapped.mainView ?? null,
           config: remapped.config ?? null,
         })
@@ -579,7 +629,8 @@ export default async function applicationRoutes(app: FastifyInstance) {
     });
     bus.publish({ scope: "applications", action: "created", workspaceId, id: application.id });
     return reply.code(201).send(application);
-  });
+    },
+  );
 
   // ---- per-app SMTP (legacy app.smtp): CRM-style emailing as the user ------
 

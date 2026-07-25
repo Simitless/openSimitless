@@ -41,6 +41,9 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "workspace.apps": "aplacaidean",
   "workspace.settings": "Roghainnean",
   "workspace.noApps": "Chan eil aplacaid ann fhathast — cruthaich tè gu h-ìosal.",
+  "workspace.searchApps": "Lorg aplacaidean…",
+  "workspace.allLabels": "Na h-uile",
+  "workspace.noAppsMatch": "Chan eil aplacaid a' freagairt.",
   "workspace.newAppPlaceholder": "Ainm na h-aplacaid ùir",
   "workspace.create": "Cruthaich",
 

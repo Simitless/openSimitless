@@ -38,6 +38,9 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "workspace.apps": "apper",
   "workspace.settings": "Innstillinger",
   "workspace.noApps": "Ingen apper ennå — opprett en nedenfor.",
+  "workspace.searchApps": "Søk apper…",
+  "workspace.allLabels": "Alle",
+  "workspace.noAppsMatch": "Ingen apper samsvarer.",
   "workspace.newAppPlaceholder": "Navn på ny app",
   "workspace.create": "Opprett",
 

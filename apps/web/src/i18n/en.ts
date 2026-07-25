@@ -40,6 +40,9 @@ export const en = {
   "workspace.apps": "apps",
   "workspace.settings": "Settings",
   "workspace.noApps": "No apps yet — create one below.",
+  "workspace.searchApps": "Search apps…",
+  "workspace.allLabels": "All",
+  "workspace.noAppsMatch": "No apps match.",
   "workspace.newAppPlaceholder": "New app name",
   "workspace.create": "Create",
 
