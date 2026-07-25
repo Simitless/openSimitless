@@ -15,6 +15,7 @@ import adminRoutes from "./routes/admin";
 import aiRoutes, { aiAppRoutes } from "./routes/ai";
 import applicationRoutes from "./routes/applications";
 import collabRoutes from "./routes/collab";
+import configHistoryRoutes from "./routes/configHistory";
 import dashboardRoutes from "./routes/dashboards";
 import docTemplateRoutes from "./routes/docTemplates";
 import entryRoutes from "./routes/entries";
@@ -200,6 +201,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(entryRoutes, { prefix: "/api" });
   await app.register(perspectiveRoutes, { prefix: "/api" });
   await app.register(dashboardRoutes, { prefix: "/api" });
+  await app.register(configHistoryRoutes, { prefix: "/api" });
   await app.register(ioRoutes, { prefix: "/api" });
   await app.register(workflowRoutes, { prefix: "/api" });
   await app.register(memberRoutes, { prefix: "/api" });

@@ -10,6 +10,7 @@ import {
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { registry } from "../plugins";
+import { recordConfigHistory } from "../modules/configHistory";
 import { bus } from "../realtime";
 import { appLockGuard } from "../modules/appLock";
 
@@ -82,6 +83,7 @@ export default async function typeRoutes(app: FastifyInstance) {
     if (!type) throw new Error("insert returned no row");
 
     bus.publish({ scope: "types", action: "created", workspaceId, appId, id: type.id });
+    recordConfigHistory(db, { workspaceId, appId, action: "type.created", changedBy: currentUserId(request) });
     return reply.code(201).send(type);
   });
 
@@ -115,6 +117,7 @@ export default async function typeRoutes(app: FastifyInstance) {
         .returning();
       if (!updated) return reply.code(404).send({ error: "type not found" });
       bus.publish({ scope: "types", action: "updated", workspaceId, appId, id: typeId });
+      recordConfigHistory(db, { workspaceId, appId, action: "type.updated", changedBy: currentUserId(request) });
       return updated;
     },
   );
@@ -167,6 +170,7 @@ export default async function typeRoutes(app: FastifyInstance) {
         .returning({ id: types.id });
       if (deleted.length === 0) return reply.code(404).send({ error: "type not found" });
       bus.publish({ scope: "types", action: "deleted", workspaceId, appId, id: typeId });
+      recordConfigHistory(db, { workspaceId, appId, action: "type.deleted", changedBy: currentUserId(request) });
       return reply.code(204).send();
     },
   );

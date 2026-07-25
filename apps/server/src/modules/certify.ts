@@ -52,3 +52,15 @@ export function chainHashOf(
 ): string {
   return sha256(`${previous ?? "genesis"}|${input.entryId}|${input.action}|${stableStringify(input.data)}`);
 }
+
+/**
+ * Chain link for a configuration version. Separate from the entry chain so the
+ * two trails can never collide, and so changing one scheme cannot silently
+ * alter the other's hashes.
+ */
+export function configChainHashOf(
+  previous: string | null,
+  input: { appId: string; action: string; digest: string },
+): string {
+  return sha256(`${previous ?? "genesis"}|${input.appId}|${input.action}|${input.digest}`);
+}

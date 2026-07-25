@@ -77,6 +77,34 @@ across instances is not built in.
   compromised account: a bot can exhaust a generous *total* in seconds, whereas
   a legitimate user reaches it only over months.
 
+## History & audit trails
+
+Two independent, hash-chained trails, both stored in the data plane:
+
+| Trail | Covers | Restore | Chain scope |
+| --- | --- | --- | --- |
+| `entries_history` | every record write (before-image) | any version, per record | per workspace |
+| `config_history` | every configuration change (after-image snapshot of the app's portable definition) | any version, per app | per app |
+
+Configuration history answers "what did this app look like on 3 March, who
+changed it, and can I roll it back?" — questions the `user_actions` activity log
+alone could not. Each row stores the whole definition plus its canonical digest
+(the same function as the M41 attestation), and is de-duplicated by digest, so a
+write that does not actually change the configuration records no version.
+
+**Restore semantics** (`POST …/config-history/:versionId/restore`, admin):
+ids are preserved rather than remapped — entry data is keyed by field id, so a
+restore that minted new ids would orphan every stored value. Tables added since
+the snapshot are removed; if any of them still holds records the call returns
+**409** with the affected tables, and only `?force=true` proceeds (deleting
+those records with them). Perspectives are deliberately **not** restored: they
+are user-owned saved views, and rolling back a schema should not delete a
+colleague's view. A restore is itself recorded as a new version, so the trail
+stays append-only and a restore can be rolled back in turn.
+
+The M41 audit bundle now carries both chains (`historyChain` and `configChain`),
+so an auditor gets the record trail and the configuration trail together.
+
 ## Self-hosted AI (data sovereignty)
 
 The AI features (M35–M38: build-with-AI, ask-your-data, NL→formula, workflow AI

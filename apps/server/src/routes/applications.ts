@@ -5,6 +5,7 @@ import { z } from "zod";
 import { controlSchema, createApplicationSchema, dataSchema, OBJECT_KIND } from "@simitless/core";
 import { registry } from "../plugins";
 import { appQuotaError, appUsage } from "../modules/quota";
+import { configChainSummary, recordConfigHistory } from "../modules/configHistory";
 import { invalidateAppAccessCache, requireAppAccess } from "../auth/appAccess";
 import { roleAtLeast } from "../auth/roles";
 import {
@@ -228,6 +229,8 @@ export default async function applicationRoutes(app: FastifyInstance) {
     if (!application) throw new Error("insert returned no row");
 
     bus.publish({ scope: "applications", action: "created", workspaceId, id: application.id });
+
+    recordConfigHistory(db, { workspaceId, appId: application.id, action: "app.imported", changedBy: currentUserId(request) });
     return reply.code(201).send(application);
     },
   );
@@ -303,6 +306,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
       const { openPassphrase: _pass, ...detail } = body;
       logAction({ userId: currentUserId(request), workspaceId, kind: "app.updated", detail: { appId, ...detail } });
       bus.publish({ scope: "applications", action: "updated", workspaceId, id: appId });
+      recordConfigHistory(db, { workspaceId, appId, action: "app.updated", changedBy: currentUserId(request) });
       const { smtp: _smtp, openPassphrase, ...rest } = updated;
       return { ...rest, hasOpenPassphrase: typeof openPassphrase === "string" && openPassphrase !== "" };
     },
@@ -510,6 +514,13 @@ export default async function applicationRoutes(app: FastifyInstance) {
           headAt: head?.changedAt ?? null,
           rows: count,
         },
+        // The configuration's own version trail: an auditor can now see how
+        // many times the app was reconfigured and verify that trail's chain,
+        // not just the current fingerprint.
+        configChain: {
+          scope: "app",
+          ...(await configChainSummary(db, workspaceId, appId)),
+        },
         definition: built.definition,
       };
     },
@@ -629,6 +640,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
       detail: { appId: application.id, name: remapped.name, types: remapped.types.length },
     });
     bus.publish({ scope: "applications", action: "created", workspaceId, id: application.id });
+    recordConfigHistory(db, { workspaceId, appId: application.id, action: "app.created", changedBy: currentUserId(request) });
     return reply.code(201).send(application);
     },
   );

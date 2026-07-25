@@ -149,6 +149,26 @@ export const entriesHistory = pgTable("entries_history", {
   changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Configuration version trail: a snapshot of the app's portable definition on
+ * every config write. What entries_history is to record data, this is to the
+ * app's configuration — diff, restore, and (with chain_hash) tamper evidence.
+ */
+export const configHistory = pgTable("config_history", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  appId: uuid("app_id").notNull(),
+  /** What triggered it, e.g. "type.created", "workflow.updated". */
+  action: text("action").notNull(),
+  /** Canonical digest of `definition` (same function as the M41 attestation). */
+  digest: text("digest").notNull(),
+  definition: jsonb("definition").notNull(),
+  changedBy: uuid("changed_by"),
+  /** sha256(previous chain_hash || row), chained per app. */
+  chainHash: text("chain_hash"),
+  changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Outbound webhook results (legacy webhookslogs). */
 export const webhooksLog = pgTable("webhooks_log", {
   id: uuid("id").primaryKey().defaultRandom(),
