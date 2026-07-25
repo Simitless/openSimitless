@@ -25,6 +25,7 @@ import fieldColor from "@simitless/field-color";
 import fieldDatetime from "@simitless/field-datetime";
 import fieldDuration from "@simitless/field-duration";
 import fieldEmail from "@simitless/field-email";
+import fieldEnrichment from "@simitless/field-enrichment";
 import fieldMoney from "@simitless/field-money";
 import fieldNumber from "@simitless/field-number";
 import fieldRating from "@simitless/field-rating";
@@ -46,6 +47,7 @@ for (const plugin of [
   fieldTextblock,
   fieldNumber,
   fieldEmail,
+  fieldEnrichment,
   fieldUrl,
   fieldBoolean,
   fieldDatetime,

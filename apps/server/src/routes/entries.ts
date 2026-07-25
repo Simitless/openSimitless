@@ -28,6 +28,7 @@ import { collectRefIds, displayValueOf, RELATION_KINDS } from "../modules/entrie
 import { prefixTsquery } from "../modules/entries/tsquery";
 import { translateFilters, translateFilterTree } from "../modules/entries/filters";
 import { prepareEntryData } from "../modules/entries/prepare";
+import { scheduleEnrichment } from "../modules/entries/enrich";
 import { scheduleRecompute } from "../modules/entries/recompute";
 import { triggerWorkflows } from "../modules/workflows/engine";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
@@ -560,7 +561,8 @@ export default async function entryRoutes(app: FastifyInstance) {
         appId: string;
         typeId: string;
       };
-      const { db } = await dataDbForWorkspace(workspaceId);
+      const connection = await dataDbForWorkspace(workspaceId);
+      const { db } = connection;
       const fields = await fieldsOfType(db, workspaceId, typeId);
       const rows = await db
         .select()
@@ -597,6 +599,13 @@ export default async function entryRoutes(app: FastifyInstance) {
           .set({ data: recomputed, updatedAt: new Date() })
           .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, row.id)));
         updated++;
+      }
+      // Explicit recalculation also force-refreshes enrichment fields — the
+      // one way to re-fetch external data whose input has NOT changed.
+      if (fields.some((field) => field.kind === "enrichment")) {
+        for (const row of rows) {
+          scheduleEnrichment(connection, { workspaceId, appId, typeId, entryId: row.id }, { force: true });
+        }
       }
       if (updated > 0) bus.publish({ scope: "entries", action: "updated", workspaceId, appId, typeId });
       logAction({
@@ -696,6 +705,7 @@ export default async function entryRoutes(app: FastifyInstance) {
       typeId: body.typeId,
       entryId: entry.id,
     });
+    scheduleEnrichment(connection, { workspaceId, appId, typeId: body.typeId, entryId: entry.id });
     recordEntryHistory(db, {
       workspaceId,
       entryId: entry.id,
@@ -804,6 +814,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         typeId: existing.typeId,
         entryId,
       });
+      scheduleEnrichment(connection, { workspaceId, appId, typeId: existing.typeId, entryId });
       recordEntryHistory(db, {
         workspaceId,
         entryId,

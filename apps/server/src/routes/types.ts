@@ -84,9 +84,19 @@ function invalidDefaultValue(kind: string, config: unknown): string | null {
  * `#ERR:` on every row of the table afterwards.
  */
 function normalizedConfig(kind: string, config: unknown): { config: unknown; error?: string } {
-  if (kind !== "calculation" || config === null || typeof config !== "object") return { config };
+  if (config === null || typeof config !== "object") return { config };
   try {
-    return { config: normalizeCalculationConfig(config as CalculationConfig) };
+    if (kind === "calculation") {
+      return { config: normalizeCalculationConfig(config as CalculationConfig) };
+    }
+    if (kind === "enrichment") {
+      // The enrichment field's INPUT is a formula with the same storage rules.
+      const cfg = config as { input?: CalculationConfig };
+      if (cfg.input && typeof cfg.input === "object") {
+        return { config: { ...cfg, input: normalizeCalculationConfig(cfg.input) } };
+      }
+    }
+    return { config };
   } catch (error) {
     return { config, error: error instanceof Error ? error.message : String(error) };
   }

@@ -81,11 +81,6 @@ export function scrubEntryData(
 }
 
 /**
- * Errors for locked fields the payload tries to change. Only keys present in
- * `incoming` count as writes, and unchanged values pass (a full-row echo,
- * e.g. bulk update or restore, must not trip on locked-but-untouched fields).
- */
-/**
  * Errors for read-only fields the payload tries to change (legacy `ro`).
  *
  * Distinct from the role ACL above: `readOnly` blocks EVERYONE, including
@@ -102,7 +97,10 @@ export function readOnlyFieldErrors(
 ): FieldError[] {
   const errors: FieldError[] = [];
   for (const field of fields) {
-    if ((field.config as { readOnly?: unknown } | null)?.readOnly !== true) continue;
+    // Enrichment values are machine-managed (fetched with provenance by the
+    // server) — implicitly read-only, or the provenance could be forged.
+    const flagged = (field.config as { readOnly?: unknown } | null)?.readOnly === true;
+    if (!flagged && field.kind !== "enrichment") continue;
     if (!(field.id in incoming)) continue;
     if (JSON.stringify(incoming[field.id] ?? null) === JSON.stringify(previous[field.id] ?? null))
       continue;
@@ -111,6 +109,11 @@ export function readOnlyFieldErrors(
   return errors;
 }
 
+/**
+ * Errors for locked fields the payload tries to change. Only keys present in
+ * `incoming` count as writes, and unchanged values pass (a full-row echo,
+ * e.g. bulk update or restore, must not trip on locked-but-untouched fields).
+ */
 export function lockedFieldErrors(
   fields: FieldRow[],
   previous: Record<string, unknown>,

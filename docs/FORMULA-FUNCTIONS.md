@@ -182,6 +182,9 @@ Deliberate omissions, and the reasoning:
 
 Source: `legacy/simitless-pro/src/imports/data/calculation/`.
 
+> **Status:** §8.1's graphical builder, the per-node trace, §8.2's modes and
+> `ro`, and §11's enrichment field are now implemented — see §12.
+
 ### 8.1 The legacy formula was a tree, not text
 
 Legacy stored `type.formula` as a **flat array of nodes** —
@@ -210,18 +213,14 @@ Legacy had four flags on a field (`src/imports/app/client/edition/appType.html`)
 
 | Legacy flag | Meaning | Here |
 | --- | --- | --- |
-| `calc` | Recompute on every write. | The only behaviour we have. |
-| `initcalc` | Compute **once, on create**; the value is then editable by hand. | **Missing.** |
-| `manualcalc` | Compute **only** when a person asks; never on write. | **Missing.** |
-| `ro` | Read-only field. | **Missing** as a general field option. |
+| `calc` | Recompute on every write. | `config.mode: "auto"` (default). |
+| `initcalc` | Compute **once, on create**; the value is then editable by hand. | `config.mode: "init"`. Hand corrections survive ordinary writes, dependency recomputes AND explicit recalculation. |
+| `manualcalc` | Compute **only** when a person asks; never on write. | `config.mode: "manual"` — computed by the recalculate action only. |
+| `ro` | Read-only field. | `config.readOnly` on any field: write-once, enforced server-side for everyone including admins (`readOnlyFieldErrors`). |
 
-`prepareEntryData` calls `plugin.compute()` unconditionally, so every calculated
-field is a `calc` field. `initcalc` in particular has no workaround — "seed this
-from a formula, then let people correct it" is a common need (a quoted price, an
-estimated duration), and today the next write overwrites the correction.
-
-The "recalculate everything" action legacy had *does* exist here
-(`POST …/types/:typeId/recalculate`, wired to a button in `EntriesArea`).
+Implemented through `FieldTypePlugin.shouldCompute(config, phase)` with phases
+`create | write | recalculate` — a generic SDK hook, so any computed field type
+can opt out of phases, not just calculation.
 
 ### 8.3 Function-library parity
 
@@ -370,3 +369,28 @@ Separate **fetching** from **computing**, and let formulas read the result:
 Legacy's 70 `addressInfo*` accessors collapse to one enrichment field plus the
 existing `getfield()` — and gain caching, a per-workspace key, and an audit
 trail they never had.
+
+## 12. Implemented on top of the tree storage
+
+- **Graphical node builder** (`plugins/field-calculation/src/builder.tsx`):
+  Builder/Text toggle in the calculation ConfigEditor; nested clickable nodes,
+  a searchable picker (sibling fields, operators, literals, the full catalogue
+  from `catalog.ts` — locked to the registered library by `catalog.test.ts`).
+  Both views write `config.tree` + `config.formula` together through the one
+  parser/printer. Node addressing is by child-index path.
+- **Per-node trace** (`evaluateFormulaTraced`,
+  `POST …/types/:typeId/formula-trace`): every sub-expression's value keyed by
+  the same paths, evaluated against a real entry (cross-entry context resolved)
+  or sample values; surfaced as "▶ Test formula" with per-node value badges and
+  errors localised to the failing node. Replaces legacy `calculationHistory`
+  with an on-demand debugger instead of a stored last-10.
+- **Calculation modes + read-only** — see §8.2 table above.
+- **Enrichment field** (`@simitless/field-enrichment` +
+  `modules/entries/enrich.ts`): the §11 design as shipped. Input is a formula
+  (tree-canonicalised like any other), the fetch runs out of band after the
+  write through the connector-http SSRF guard, refetches only when
+  `hash(input + source)` drifts (or on explicit recalculate, which forces),
+  failures land on the cell as a visible error instead of failing saves, and
+  the stored value carries `input`/`source`/`fetchedAt` provenance. Enrichment
+  fields are implicitly read-only through the API so provenance cannot be
+  forged. Formulas read the result like any value: `getfield({{f-geo}}, "lat")`.
