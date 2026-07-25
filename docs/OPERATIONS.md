@@ -25,6 +25,8 @@ backups and scaling. Development setup lives in the root README.
 | `SENTRY_DSN` | unset | Enables Sentry error monitoring. |
 | `MAX_ENTRIES_PER_WORKSPACE` | `0` | Per-workspace entry quota; `0` = unlimited. |
 | `MAX_APPS_PER_WORKSPACE` | `0` | Per-workspace application quota; `0` = unlimited. |
+| `MAX_APPS_PER_USER` | `0` | Apps one user may create in a workspace; `0` = unlimited. |
+| `MAX_APPS_PER_USER_PER_HOUR` | `30` | Apps one user may create per hour (anti-runaway); `0` = off. |
 | `ADMIN_EMAILS` | empty | Comma-separated emails allowed on `/api/admin` + `/admin`. |
 
 ## File storage
@@ -68,6 +70,12 @@ across instances is not built in.
   customer can be raised without changing the deployment default. Creating apps
   additionally requires the `workspace.createApp` capability (admin by default;
   grantable to members through a custom role).
+- **App-creation abuse:** three layers guard it — a per-user hourly *rate* limit
+  (`MAX_APPS_PER_USER_PER_HOUR`, on by default) that bounds a stolen session or
+  runaway script, a per-user total in the workspace (`MAX_APPS_PER_USER`), and
+  the workspace total. The rate limit is the one that matters against a
+  compromised account: a bot can exhaust a generous *total* in seconds, whereas
+  a legitimate user reaches it only over months.
 
 ## Self-hosted AI (data sovereignty)
 

@@ -46,6 +46,8 @@ export const applications = pgTable("applications", {
   config: jsonb("config"),
   /** Category labels for grouping/filtering a workspace's app list (array of strings). */
   labels: jsonb("labels").notNull().default([]),
+  /** Who created the app (audit + the per-user app cap). NULL for pre-M-labels rows. */
+  createdBy: uuid("created_by"),
   /** Who last modified the app (legacy `modby`). */
   updatedBy: uuid("updated_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

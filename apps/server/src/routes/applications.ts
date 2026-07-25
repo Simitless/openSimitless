@@ -218,12 +218,12 @@ export default async function applicationRoutes(app: FastifyInstance) {
     const body = createApplicationSchema.parse(request.body);
     const { db } = await dataDbForWorkspace(workspaceId);
 
-    const quotaError = await appQuotaError(db, workspaceId);
+    const quotaError = await appQuotaError(db, workspaceId, currentUserId(request));
     if (quotaError) return reply.code(403).send({ error: quotaError });
 
     const [application] = await db
       .insert(applications)
-      .values({ workspaceId, name: body.name, slug: body.slug })
+      .values({ workspaceId, name: body.name, slug: body.slug, createdBy: currentUserId(request) })
       .returning();
     if (!application) throw new Error("insert returned no row");
 
@@ -554,7 +554,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
 
     const { db } = await dataDbForWorkspace(workspaceId);
 
-    const quotaError = await appQuotaError(db, workspaceId);
+    const quotaError = await appQuotaError(db, workspaceId, currentUserId(request));
     if (quotaError) return reply.code(403).send({ error: quotaError });
 
     // One string-level pass remaps every occurrence of the old ids, covering
@@ -586,6 +586,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
           slug,
           icon: remapped.icon ?? null,
           labels: remapped.labels ?? [],
+          createdBy: currentUserId(request),
           mainView: remapped.mainView ?? null,
           config: remapped.config ?? null,
         })
