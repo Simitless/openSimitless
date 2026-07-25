@@ -13,12 +13,34 @@ export default defineClientPlugin({
        * config key (same pattern as relations' `_tables`).
        */
       ConfigEditor: CalculationConfigEditor,
-      // Computed server-side; the input is read-only.
-      Input: ({ value }) => (
-        <span className="text-gray-500">
-          {value === undefined || value === null ? "(computed on save)" : String(value)}
-        </span>
-      ),
+      /**
+       * Auto mode is computed server-side, so the input is a read-only note.
+       * Init/manual modes are hand-editable by design — init computes once at
+       * creation and then belongs to the user; manual only changes on request.
+       */
+      Input: ({ value, onChange, config }) => {
+        const mode = config.mode === "init" || config.mode === "manual" ? config.mode : "auto";
+        if (mode === "auto") {
+          return (
+            <span className="text-gray-500">
+              {value === undefined || value === null ? "(computed on save)" : String(value)}
+            </span>
+          );
+        }
+        return (
+          <input
+            className="w-full rounded border px-2 py-1"
+            placeholder={mode === "init" ? "(computed at creation)" : "(recalculated on request)"}
+            value={value === undefined || value === null ? "" : String(value)}
+            onChange={(event) => {
+              const text = event.target.value;
+              if (text === "") return onChange(null);
+              const asNumber = Number(text);
+              onChange(Number.isFinite(asNumber) && text.trim() !== "" ? asNumber : text);
+            }}
+          />
+        );
+      },
       Cell: ({ value }) => {
         const text = value === undefined || value === null ? "" : String(value);
         return (

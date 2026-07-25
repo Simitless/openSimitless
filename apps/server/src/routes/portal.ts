@@ -13,7 +13,7 @@ import { prepareEntryData } from "../modules/entries/prepare";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
 import { signConfigFileUrls, signFileUrlsInRows } from "../modules/fileUrls";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
-import { scrubEntryData } from "../modules/entries/acl";
+import { readOnlyFieldErrors, scrubEntryData } from "../modules/entries/acl";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
@@ -327,6 +327,8 @@ export default async function portalRoutes(app: FastifyInstance) {
       if (!(await portalTable(db, workspaceId, appId, existing.typeId)))
         return reply.code(403).send({ error: "not a portal table" });
       const fields = await fieldsOfType(db, workspaceId, existing.typeId);
+      const roErrors = readOnlyFieldErrors(fields, existing.data as Record<string, unknown>, body.data);
+      if (roErrors.length > 0) return reply.code(403).send({ errors: roErrors });
       const merged = prepareEntryData(
         fields,
         { ...(existing.data as Record<string, unknown>), ...body.data },

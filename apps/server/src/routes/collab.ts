@@ -11,6 +11,7 @@ import { sanitizeTemplateBody } from "../modules/docTemplates";
 import {
   canReadField,
   lockedFieldErrors,
+  readOnlyFieldErrors,
   ownRowsOnly,
   typeAccessDenied,
 } from "../modules/entries/acl";
@@ -299,12 +300,15 @@ export default async function collabRoutes(app: FastifyInstance) {
           fields = await fieldsOfType(db, workspaceId, row.typeId);
           fieldsByType.set(row.typeId, fields);
         }
-        const aclErrors = lockedFieldErrors(
-          fields,
-          row.data as Record<string, unknown>,
-          body.data,
-          currentRole(request),
-        );
+        const aclErrors = [
+          ...lockedFieldErrors(
+            fields,
+            row.data as Record<string, unknown>,
+            body.data,
+            currentRole(request),
+          ),
+          ...readOnlyFieldErrors(fields, row.data as Record<string, unknown>, body.data),
+        ];
         if (aclErrors.length > 0) {
           errors.push({ id: row.id, messages: aclErrors.map((error) => error.message) });
           continue;

@@ -10,11 +10,30 @@ import { parseFormula, type Formula } from "./evaluator";
  * a formula as a string, such as an import or the AI generator). When both are
  * present the tree wins — it is what the editors read and write.
  */
+/**
+ * When the formula runs (legacy calc / initcalc / manualcalc):
+ *  - "auto"   — recompute on every write and dependency change (default);
+ *  - "init"   — compute ONCE, on create; afterwards the value is hand-editable
+ *               and nothing overwrites it, not even an explicit recalculation
+ *               (that would destroy exactly the corrections the mode exists
+ *               to allow — a quoted price, an adjusted estimate);
+ *  - "manual" — never computed during writes; only when someone explicitly
+ *               asks for a recalculation.
+ */
+export type CalculationMode = "auto" | "init" | "manual";
+
 export interface CalculationConfig extends FieldConfig {
   /** The canonical stored formula: `{ v: 1, root: … }`. Unknown here because it comes from JSONB. */
   tree?: unknown;
   /** Text spelling. Compatibility fallback, and what the AI generator produces. */
   formula?: string;
+  /** When to compute. Absent means "auto". */
+  mode?: CalculationMode;
+}
+
+/** The configured mode, defaulting unknown values to "auto". */
+export function calculationMode(config: CalculationConfig | null | undefined): CalculationMode {
+  return config?.mode === "init" || config?.mode === "manual" ? config.mode : "auto";
 }
 
 /**

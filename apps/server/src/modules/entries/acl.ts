@@ -85,6 +85,32 @@ export function scrubEntryData(
  * `incoming` count as writes, and unchanged values pass (a full-row echo,
  * e.g. bulk update or restore, must not trip on locked-but-untouched fields).
  */
+/**
+ * Errors for read-only fields the payload tries to change (legacy `ro`).
+ *
+ * Distinct from the role ACL above: `readOnly` blocks EVERYONE, including
+ * admins — it marks machine-managed or write-once data (an imported reference
+ * number, an init-computed quote). Correcting one is deliberate: untick the
+ * flag, fix the value, re-tick. Values may still be set at CREATE (imports,
+ * defaults, init-computes); only later changes are refused, and an unchanged
+ * echo of the current value passes, same as the ACL check.
+ */
+export function readOnlyFieldErrors(
+  fields: FieldRow[],
+  previous: Record<string, unknown>,
+  incoming: Record<string, unknown>,
+): FieldError[] {
+  const errors: FieldError[] = [];
+  for (const field of fields) {
+    if ((field.config as { readOnly?: unknown } | null)?.readOnly !== true) continue;
+    if (!(field.id in incoming)) continue;
+    if (JSON.stringify(incoming[field.id] ?? null) === JSON.stringify(previous[field.id] ?? null))
+      continue;
+    errors.push({ fieldId: field.id, message: `"${field.name}" is read-only` });
+  }
+  return errors;
+}
+
 export function lockedFieldErrors(
   fields: FieldRow[],
   previous: Record<string, unknown>,

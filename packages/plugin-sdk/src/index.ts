@@ -36,6 +36,9 @@ export interface ComputeContext {
   backlinks?: Record<string, Record<string, FieldValue>[]>;
 }
 
+/** Why a compute pass is running — see `FieldTypePlugin.shouldCompute`. */
+export type ComputePhase = "create" | "write" | "recalculate";
+
 export const valid: ValidationResult = { ok: true };
 export function invalid(message: string): ValidationResult {
   return { ok: false, message };
@@ -82,13 +85,24 @@ export interface FieldTypePlugin {
   /**
    * Computed fields: derive this field's value from the whole entry's data
    * on every write (after normalize/generateDefault of sibling fields).
-   * Client-supplied values for computed fields are discarded.
+   * Client-supplied values for computed fields are discarded — unless
+   * `shouldCompute` opts the write out, in which case the incoming value is
+   * kept as-is (that is what makes an init-once computed field hand-editable
+   * afterwards).
    */
   compute?(
     data: Record<string, FieldValue>,
     config: FieldConfig,
     context?: ComputeContext,
   ): FieldValue;
+  /**
+   * When to run `compute` (legacy calc / initcalc / manualcalc):
+   *  - "create" — the entry is being created;
+   *  - "write" — a user edit or an automatic dependency recompute;
+   *  - "recalculate" — someone explicitly asked for a recalculation.
+   * Absent means always (the ordinary always-computed field).
+   */
+  shouldCompute?(config: FieldConfig, phase: ComputePhase): boolean;
   /** Plain-text form of a value, used for exports and full-text search. */
   toText?(value: FieldValue, config: FieldConfig): string;
   /** Filter operators this field type supports. */

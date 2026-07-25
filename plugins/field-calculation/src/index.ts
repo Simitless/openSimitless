@@ -2,9 +2,10 @@ import {
   definePlugin,
   valid,
   type ComputeContext,
+  type ComputePhase,
   type FieldValue,
 } from "@simitless/plugin-sdk";
-import { formulaOf, type CalculationConfig } from "./config";
+import { calculationMode, formulaOf, type CalculationConfig } from "./config";
 import { evaluateFormula } from "./evaluator";
 
 /**
@@ -33,6 +34,13 @@ export default definePlugin({
         if (formula === null) return null;
         return evaluateFormula(formula, data, context);
       },
+      // Calculation modes (legacy calc/initcalc/manualcalc) — see CalculationMode.
+      shouldCompute(config: CalculationConfig, phase: ComputePhase) {
+        const mode = calculationMode(config);
+        if (mode === "auto") return true;
+        if (mode === "init") return phase === "create";
+        return phase === "recalculate"; // manual
+      },
       toText(value) {
         return value === undefined || value === null ? "" : String(value);
       },
@@ -54,10 +62,12 @@ export {
   type FormulaNode,
 } from "./ast";
 export {
+  calculationMode,
   formulaOf,
   formulaText,
   normalizeCalculationConfig,
   type CalculationConfig,
+  type CalculationMode,
 } from "./config";
 export {
   evaluateFormula,

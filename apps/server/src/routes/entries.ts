@@ -17,6 +17,7 @@ import { logAction, recordEntryHistory } from "../modules/audit";
 import {
   canReadField,
   lockedFieldErrors,
+  readOnlyFieldErrors,
   ownRowsOnly,
   scrubEntryData,
   typeAccessDenied,
@@ -585,6 +586,10 @@ export default async function entryRoutes(app: FastifyInstance) {
         const recomputed = prepareEntryData(fields, currentData, registry, {
           isCreate: false,
           computeContext,
+          // The one explicit-recalculation path: manual-mode fields compute
+          // here and only here. Init-mode fields still don't — an explicit
+          // recalculation must not destroy their hand corrections.
+          phase: "recalculate",
         });
         if (JSON.stringify(recomputed) === JSON.stringify(currentData)) continue;
         await db
@@ -740,6 +745,8 @@ export default async function entryRoutes(app: FastifyInstance) {
         currentRole(request),
       );
       if (aclErrors.length > 0) return reply.code(403).send({ errors: aclErrors });
+      const roErrors = readOnlyFieldErrors(fields, existing.data as Record<string, unknown>, body.data);
+      if (roErrors.length > 0) return reply.code(403).send({ errors: roErrors });
       const mergedInput = { ...(existing.data as Record<string, unknown>), ...body.data };
       const computeContext = needsComputeContext(fields)
         ? await resolveComputeContext(db, workspaceId, fields, mergedInput, existing.parentId, {

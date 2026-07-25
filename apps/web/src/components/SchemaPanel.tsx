@@ -168,6 +168,7 @@ export default function SchemaPanel({
   const [kind, setKind] = useState("text");
   const [required, setRequired] = useState(false);
   const [unique, setUnique] = useState(false);
+  const [readOnly, setReadOnly] = useState(false);
   const [pattern, setPattern] = useState("");
   const [defaultValue, setDefaultValue] = useState("");
   const [aclWrite, setAclWrite] = useState("");
@@ -181,6 +182,7 @@ export default function SchemaPanel({
     name: "",
     required: false,
     unique: false,
+    readOnly: false,
     pattern: "",
     aclRead: "",
     aclWrite: "",
@@ -226,6 +228,7 @@ export default function SchemaPanel({
           ...config,
           ...(required ? { required: true } : {}),
           ...(unique ? { unique: true } : {}),
+          ...(readOnly ? { readOnly: true } : {}),
           ...(pattern.trim() ? { pattern: pattern.trim() } : {}),
           ...(defaultValue.trim() ? { defaultValue: defaultValue.trim() } : {}),
           ...(Object.keys(acl).length > 0 ? { acl } : {}),
@@ -290,6 +293,7 @@ export default function SchemaPanel({
       name: field.name,
       required: field.config.required === true,
       unique: field.config.unique === true,
+      readOnly: field.config.readOnly === true,
       pattern: typeof field.config.pattern === "string" ? field.config.pattern : "",
       aclRead: acl.read ?? "",
       aclWrite: acl.write ?? "",
@@ -304,6 +308,8 @@ export default function SchemaPanel({
       else delete nextConfig.required;
       if (ef.unique) nextConfig.unique = true;
       else delete nextConfig.unique;
+      if (ef.readOnly) nextConfig.readOnly = true;
+      else delete nextConfig.readOnly;
       if (ef.pattern.trim()) nextConfig.pattern = ef.pattern.trim();
       else delete nextConfig.pattern;
       const acl = {
@@ -433,6 +439,17 @@ export default function SchemaPanel({
                   />
                   unique
                 </label>
+                <label
+                  className="flex items-center gap-1"
+                  title="Nobody can change values after creation — including admins. For machine-managed or write-once data."
+                >
+                  <input
+                    type="checkbox"
+                    checked={ef.readOnly}
+                    onChange={(event) => setEf((previous) => ({ ...previous, readOnly: event.target.checked }))}
+                  />
+                  read-only
+                </label>
                 <input
                   className="w-32 rounded-lg border px-2 py-1.5"
                   placeholder="pattern (regex)"
@@ -548,6 +565,17 @@ export default function SchemaPanel({
             onChange={(event) => setUnique(event.target.checked)}
           />
           unique
+        </label>
+        <label
+          className="flex items-center gap-1 text-sm"
+          title="Nobody can change values after creation — including admins. For machine-managed or write-once data."
+        >
+          <input
+            type="checkbox"
+            checked={readOnly}
+            onChange={(event) => setReadOnly(event.target.checked)}
+          />
+          read-only
         </label>
         <input
           className="w-32 rounded-lg border px-2 py-1.5 text-sm"

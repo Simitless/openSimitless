@@ -557,6 +557,26 @@ export function CalculationConfigEditor({
         </div>
       )}
 
+      <label className="mt-1.5 flex items-center gap-2 text-xs text-gray-500">
+        Computed
+        <select
+          className="rounded border px-1.5 py-0.5"
+          value={
+            config.mode === "init" || config.mode === "manual" ? (config.mode as string) : "auto"
+          }
+          onChange={(event) => {
+            const mode = event.target.value;
+            const { mode: _previous, ...rest } = config;
+            void _previous;
+            onChange(mode === "auto" ? rest : { ...rest, mode });
+          }}
+        >
+          <option value="auto">automatically, on every change</option>
+          <option value="init">once at creation — hand-editable after</option>
+          <option value="manual">only when someone presses “recalculate”</option>
+        </select>
+      </label>
+
       {traceFn !== null && storedText.trim() !== "" && (
         <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
           <button

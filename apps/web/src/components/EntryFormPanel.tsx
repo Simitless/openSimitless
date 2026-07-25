@@ -98,7 +98,16 @@ export default function EntryFormPanel({
                 {field.config.required === true && <span className="text-red-500">*</span>}
               </span>
               <div className="mt-1">
-                {Input ? (
+                {field.config.readOnly === true && lockScope ? (
+                  // Read-only fields (legacy `ro`) are write-once: settable at
+                  // creation, shown but not editable afterwards. The server
+                  // refuses changes too — this just keeps the form honest.
+                  <span className="text-gray-500" title="This field is read-only after creation">
+                    {data[field.id] === undefined || data[field.id] === null
+                      ? "—"
+                      : String(data[field.id])}
+                  </span>
+                ) : Input ? (
                   (() => {
                     const input = (
                       <Input

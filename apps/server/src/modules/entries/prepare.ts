@@ -1,4 +1,4 @@
-import type { ComputeContext, FieldConfig, PluginRegistry } from "@simitless/plugin-sdk";
+import type { ComputeContext, ComputePhase, FieldConfig, PluginRegistry } from "@simitless/plugin-sdk";
 import type { FieldRow } from "./validate";
 
 /**
@@ -7,13 +7,23 @@ import type { FieldRow } from "./validate";
  *  - generateDefault: fill absent values on create (auto identifiers)
  *  - compute: derive computed fields from the whole entry (+ optional
  *    cross-entry context: parent record and referenced records)
+ *
+ * `phase` tells computed fields WHY this write is happening, so a field can
+ * opt out (calculation modes: compute-on-create-only, compute-on-request-only).
+ * It defaults from `isCreate`; only the explicit recalculation endpoint passes
+ * "recalculate".
  */
 export function prepareEntryData(
   fields: FieldRow[],
   data: Record<string, unknown>,
   registry: PluginRegistry,
-  { isCreate, computeContext }: { isCreate: boolean; computeContext?: ComputeContext },
+  {
+    isCreate,
+    computeContext,
+    phase,
+  }: { isCreate: boolean; computeContext?: ComputeContext; phase?: ComputePhase },
 ): Record<string, unknown> {
+  const computePhase: ComputePhase = phase ?? (isCreate ? "create" : "write");
   const prepared: Record<string, unknown> = { ...data };
   for (const field of fields) {
     const plugin = registry.getFieldType(field.kind);
@@ -48,7 +58,12 @@ export function prepareEntryData(
   for (const field of fields) {
     const plugin = registry.getFieldType(field.kind);
     if (!plugin?.compute) continue;
-    const computed = plugin.compute(prepared, (field.config ?? {}) as FieldConfig, computeContext);
+    const config = (field.config ?? {}) as FieldConfig;
+    // A field that opts out of this phase keeps whatever value the first pass
+    // left in place — for an init-once field on an update, that is the stored
+    // (possibly hand-corrected) value, which is the whole point of the mode.
+    if (plugin.shouldCompute && !plugin.shouldCompute(config, computePhase)) continue;
+    const computed = plugin.compute(prepared, config, computeContext);
     if (computed === undefined || computed === null) delete prepared[field.id];
     else prepared[field.id] = computed;
   }
