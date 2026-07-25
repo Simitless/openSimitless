@@ -57,3 +57,37 @@ test("a non-member with a session cannot fetch another workspace's file", async 
   const res = await stranger.api.get(url);
   expect(res.status()).toBe(403);
 });
+
+/**
+ * Regression: an audience that is NOT a workspace member must still be able to
+ * load the app's branding image. The config bag travels to guests and portal
+ * users, and its iconUrl is a /files path — which is now signature-gated, so it
+ * has to be signed on the way out or every such image 403s.
+ */
+test("a guest on a public app gets a signed, loadable app icon", async () => {
+  const { api, workspaceId, appId } = await freshApp();
+  const url = await uploadImage(api, workspaceId);
+
+  // Brand the app with the uploaded image and make it public.
+  const patched = await api.patch(`/api/workspaces/${workspaceId}/applications/${appId}`, {
+    data: { open: true, config: { iconUrl: url } },
+  });
+  expect(patched.ok(), `branding failed: ${patched.status()} ${await patched.text()}`).toBeTruthy();
+
+  // A brand-new context: no session at all, like a real public visitor.
+  const anon = await pwRequest.newContext({ baseURL: API_BASE });
+  const page = await anon.get(`/api/open/${workspaceId}/${appId}`);
+  expect(page.ok(), `open app fetch failed: ${page.status()}`).toBeTruthy();
+  const body = (await page.json()) as { config?: { iconUrl?: string } };
+  const iconUrl = body.config?.iconUrl ?? "";
+
+  expect(iconUrl, "the icon url must be signed for guests").toContain("sig=");
+  // And the signature must actually work — the whole point.
+  const image = await anon.get(iconUrl);
+  expect(image.status(), "a guest must be able to load the branding image").toBe(200);
+
+  // The unsigned form of the same file stays refused.
+  const unsigned = await anon.get(iconUrl.split("?")[0] ?? "");
+  expect(unsigned.status()).toBe(403);
+  await anon.dispose();
+});

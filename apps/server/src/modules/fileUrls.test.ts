@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { signFileUrl, signFileUrlsInRows, verifyFileSig } from "./fileUrls";
+import {
+  signConfigFileUrls,
+  signFileUrl,
+  signFileUrlsInRows,
+  verifyFileSig,
+} from "./fileUrls";
 
 const now = 1_700_000_000;
 
@@ -61,6 +66,37 @@ describe("file URL signing", () => {
     expect(signed.data.title).toBe("hello");
     // The signed url verifies.
     const { ws, name, exp, sig } = parse(photo.url);
+    expect(verifyFileSig(ws, name, exp, sig, now)).toBe(true);
+  });
+});
+
+describe("app-config icon signing", () => {
+  it("signs a /files iconUrl so non-members can load the branding image", () => {
+    const signed = signConfigFileUrls(
+      { iconUrl: "/files/ws1/logo.png", brandColor: "#fff" },
+      now,
+    ) as { iconUrl: string; brandColor: string };
+    expect(signed.iconUrl.startsWith("/files/ws1/logo.png?exp=")).toBe(true);
+    expect(signed.brandColor, "other config keys pass through").toBe("#fff");
+    const { ws, name, exp, sig } = parse(signed.iconUrl);
+    expect(verifyFileSig(ws, name, exp, sig, now)).toBe(true);
+  });
+
+  it("leaves external and absent icons alone", () => {
+    expect(signConfigFileUrls({ iconUrl: "https://cdn.example/x.png" }, now)).toEqual({
+      iconUrl: "https://cdn.example/x.png",
+    });
+    expect(signConfigFileUrls({ brandColor: "#000" }, now)).toEqual({ brandColor: "#000" });
+    expect(signConfigFileUrls(null, now)).toBeNull();
+  });
+
+  it("re-signs an already-signed url rather than double-encoding it", () => {
+    const once = signConfigFileUrls({ iconUrl: "/files/ws1/logo.png" }, now) as {
+      iconUrl: string;
+    };
+    const twice = signConfigFileUrls({ iconUrl: once.iconUrl }, now) as { iconUrl: string };
+    const { ws, name, exp, sig } = parse(twice.iconUrl);
+    expect(name, "the filename must not accumulate query junk").toBe("logo.png");
     expect(verifyFileSig(ws, name, exp, sig, now)).toBe(true);
   });
 });
