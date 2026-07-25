@@ -177,3 +177,97 @@ Deliberate omissions, and the reasoning:
   ambiguous by locale). Needs a locale argument and a decision on defaults.
 - **Unit conversion** (`convert("5","km","mi")`). A big table, better as an
   addon package now that §6 exists — it is the obvious first customer.
+
+## 8. Parity with the legacy platform
+
+Source: `legacy/simitless-pro/src/imports/data/calculation/`.
+
+### 8.1 The legacy formula was a tree, not text
+
+Legacy stored `type.formula` as a **flat array of nodes** —
+`{id, op, elem:[childIds], root:true, typeId, val, filter}` — and rendered it as
+nested boxes (`calculationEditor.html`). Clicking a box or an empty argument
+slot opened a searchable, category-grouped function picker
+(`newCalculationNode.*`, `newCalculationNodeSearch.*`). **There was no text
+syntax at all**; the graphical builder *was* the formula language.
+
+The new platform is the mirror image: a text formula parsed into an AST. Nothing
+of the graphical builder has been replicated. See §9 for what that costs and the
+options.
+
+Two supporting features went with it and are also absent:
+
+- **`calculationHistory`** — the last 10 evaluations per field were stored with
+  the **value at every node** plus per-step errors, rendered as an indented
+  trace. This is a debugger, and it is the single most useful thing the old
+  editor had. Our `#ERR:` string says *that* a formula failed, never *where*.
+- **`calcExplain`** — an inline icon on computed cells that explained the
+  formula to a reader who is not the app's designer.
+
+### 8.2 Calculation modes are missing
+
+Legacy had four flags on a field (`src/imports/app/client/edition/appType.html`):
+
+| Legacy flag | Meaning | Here |
+| --- | --- | --- |
+| `calc` | Recompute on every write. | The only behaviour we have. |
+| `initcalc` | Compute **once, on create**; the value is then editable by hand. | **Missing.** |
+| `manualcalc` | Compute **only** when a person asks; never on write. | **Missing.** |
+| `ro` | Read-only field. | **Missing** as a general field option. |
+
+`prepareEntryData` calls `plugin.compute()` unconditionally, so every calculated
+field is a `calc` field. `initcalc` in particular has no workaround — "seed this
+from a formula, then let people correct it" is a common need (a quoted price, an
+estimated duration), and today the next write overwrites the correction.
+
+The "recalculate everything" action legacy had *does* exist here
+(`POST …/types/:typeId/recalculate`, wired to a button in `EntriesArea`).
+
+### 8.3 Function-library parity
+
+Legacy's inventory lists **249** entries, but **70 of them are `addressInfo*`** —
+accessors into one reverse-geocoding API response (OpenCage: `annotations`,
+`what3words`, `qibla`, `UNM49`, `roadinfo`, sun times, currency metadata). Those
+are network calls, not functions, and they violate §4 determinism; they belong
+behind a connector or an enrichment field, not in the formula library. Excluding
+them, legacy had roughly **179** functions against our **286**.
+
+Still genuinely missing, in rough order of usefulness:
+
+| Missing | Legacy name(s) | Note |
+| --- | --- | --- |
+| Audit-column access | `metafield` `internalfield` | Cannot read `createdAt`/`createdBy`/`updatedAt`/`updatedBy` from a formula at all — `compute()` only receives the entry's `data`. |
+| Filtering a record set | `search` `fieldTest` | Needs the `records()` accessor from §7. |
+| Range test | `between` `betweenIncluding` | Trivial, and common. |
+| Business arithmetic | `crossMultiply` `progressPercent` `numberFormat` | `crossMultiply` is the rule of three — a genuinely popular one. |
+| Duration/event maths | `getDuration` `durToDecHrs` `makeEvent` `eventTo*` | Legacy had a start+end "event" composite; we have separate `datetime`/`duration` fields. |
+| Sub-day boundaries | `startOf_hour` … `endOf_second` | We stop at `startofday`. |
+| Text long tail | `sprintf` `dedent` `strLeft` `strRight` `strLeftBack` `strRightBack` `toSentence` `toSentenceSerial` `cleanDiacritics` `naturalSort` `split` `slice` | `words()` covers `split`; the rest are real gaps. |
+| Object/array | `setField` `equalObjects` `ensureArray` `size` `sortObject` | `setField` and deep equality are the only substantive ones. |
+
+`rand` / `randInt` exist in legacy and are **deliberately not** ported — see §4.
+
+## 9. Ways to author a formula
+
+Text is the only option today. The realistic choices, and what each costs:
+
+1. **Text editor with real assistance** (autocomplete on `{{`, function
+   signatures, inline evaluation against a sample row, error underlining).
+   Cheapest by far, and it makes the existing 286 functions discoverable —
+   which they currently are not, since the config editor is a bare `<textarea>`.
+2. **Graphical node builder**, as legacy had. Serves the non-technical majority
+   this platform targets. It does **not** need a second formula language: it can
+   read and write the same text formula through the existing parser (the AST is
+   already there — it only needs a serialiser back to text), so both editors
+   stay two views of one artefact and neither can drift.
+3. **Natural language → formula**, which already exists
+   (`POST …/ai/formula`, wired to `AiSchemaTools`) but is a one-shot generator,
+   not an editor.
+4. **Step-by-step trace**, legacy's `calculationHistory`. Independent of which
+   editor is used, and the thing that turns a wrong result into a fixable one.
+
+These are not alternatives to choose between — 1, 3 and 4 compose, and 2 is a
+different *view* of the same formula rather than a different formula system.
+Separate plugins are the wrong unit here: an editor is a UI over the one
+language, and shipping two languages would fragment every app's formulas.
+
