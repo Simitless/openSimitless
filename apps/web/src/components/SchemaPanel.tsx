@@ -204,11 +204,15 @@ export default function SchemaPanel({
   const editorContext = {
     _tables: allTables,
     _fields: fields.map((field) => ({ id: field.id, name: field.name, kind: field.kind })),
+    // Server-side formula trace ("test this formula"), bound to this table.
+    _trace: (body: { formula?: string; tree?: unknown; entryId?: string }) =>
+      api.formulaTrace(workspaceId, appId, table.id, body),
   };
   const stripEditorContext = (next: Record<string, unknown>) => {
-    const { _tables, _fields, ...rest } = next;
+    const { _tables, _fields, _trace, ...rest } = next;
     void _tables;
     void _fields;
+    void _trace;
     return rest;
   };
 

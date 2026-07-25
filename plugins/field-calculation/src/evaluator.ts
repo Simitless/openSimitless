@@ -21,6 +21,7 @@
 
 import type { FormulaFunctionPlugin } from "@simitless/plugin-sdk";
 import {
+  childrenOf,
   fieldsUsed,
   parseFormula,
   readFormulaAst,
@@ -712,6 +713,42 @@ export function evaluateFormula(
   } catch (error) {
     return `#ERR: ${error instanceof Error ? error.message : String(error)}`;
   }
+}
+
+/**
+ * Evaluate a formula AND every one of its sub-expressions — the debugger
+ * behind "explain this value" (legacy `calculationHistory`, done on demand
+ * instead of stored). `steps` maps a node PATH (child indexes joined with ".",
+ * "" for the root) to that subtree's value, the same addressing the graphical
+ * builder uses, so a value badge is guaranteed to describe the node it sits on.
+ *
+ * Each subtree is evaluated independently — sound because every function is
+ * pure (§4 of the docs). One deliberate consequence: a node inside a branch
+ * that `if`/`iferror` never took still shows its value (or its `#ERR:`), which
+ * is exactly what someone debugging a guarded expression wants to see.
+ *
+ * Only for interactive use: the independent re-evaluation makes it
+ * O(nodes × depth), which is nothing for a click and too much for a write path.
+ */
+export function evaluateFormulaTraced(
+  formula: Formula,
+  data: Record<string, Value>,
+  ctx?: EvalContext,
+): { value: Value; steps: Record<string, Value> } {
+  const steps: Record<string, Value> = {};
+  let root: FormulaNode;
+  try {
+    root = nodeOf(formula);
+  } catch (error) {
+    const message = `#ERR: ${error instanceof Error ? error.message : String(error)}`;
+    return { value: message, steps };
+  }
+  const visit = (node: FormulaNode, path: number[]): void => {
+    steps[path.join(".")] = evaluateFormula(node, data, ctx);
+    childrenOf(node).forEach((child, index) => visit(child, [...path, index]));
+  };
+  visit(root, []);
+  return { value: steps[""] ?? null, steps };
 }
 
 /**

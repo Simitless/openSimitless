@@ -526,6 +526,20 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/types/${typeId}/recalculate`,
       json({}),
     ),
+  formulaTrace: (
+    workspaceId: string,
+    appId: string,
+    typeId: string,
+    body: { formula?: string; tree?: unknown; entryId?: string },
+  ) =>
+    request<{
+      value: unknown;
+      steps: Record<string, unknown>;
+      sample: { entryId: string | null; dummy: boolean };
+    }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/types/${typeId}/formula-trace`,
+      json(body),
+    ),
   appSmtp: (workspaceId: string, appId: string) =>
     request<{ configured: boolean; host?: string; port?: number; user?: string; hasPassword?: boolean }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/smtp`,

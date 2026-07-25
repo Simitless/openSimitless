@@ -218,3 +218,43 @@ describe("field config", () => {
     expect(formulaText({})).toBeNull();
   });
 });
+
+describe("traced evaluation", () => {
+  it("records every subtree's value under its path", async () => {
+    const { evaluateFormulaTraced } = await import("./evaluator");
+    const { value, steps } = evaluateFormulaTraced(
+      "round({{f-price}} * {{f-qty}} + 1, 0)",
+      { "f-price": 100, "f-qty": 3 },
+    );
+    expect(value).toBe(301);
+    expect(steps[""]).toBe(301); // root
+    expect(steps["0"]).toBe(301); // the + expression
+    expect(steps["0.0"]).toBe(300); // the * expression
+    expect(steps["0.0.0"]).toBe(100); // {{f-price}}
+    expect(steps["0.0.1"]).toBe(3); // {{f-qty}}
+    expect(steps["1"]).toBe(0); // the digits literal
+  });
+
+  it("localises an error to the node that produced it", async () => {
+    const { evaluateFormulaTraced } = await import("./evaluator");
+    const { value, steps } = evaluateFormulaTraced(
+      "1 + nope({{f-qty}})",
+      { "f-qty": 3 },
+    );
+    expect(String(value)).toContain("#ERR");
+    expect(String(steps["1"]), "the failing call is marked").toContain("#ERR");
+    expect(steps["1.0"], "…but its healthy argument still shows its value").toBe(3);
+    expect(steps["0"]).toBe(1);
+  });
+
+  it("shows both branches of a guarded expression", async () => {
+    const { evaluateFormulaTraced } = await import("./evaluator");
+    const { value, steps } = evaluateFormulaTraced(
+      "iferror(nope(1), 42)",
+      {},
+    );
+    expect(value).toBe(42);
+    expect(String(steps["0"]), "the contained error stays visible").toContain("#ERR");
+    expect(steps["1"]).toBe(42);
+  });
+});

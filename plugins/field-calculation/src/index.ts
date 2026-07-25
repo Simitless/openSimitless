@@ -61,6 +61,7 @@ export {
 } from "./config";
 export {
   evaluateFormula,
+  evaluateFormulaTraced,
   formulaCalls,
   formulaFields,
   functionHelp,

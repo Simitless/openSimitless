@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { createTypeSchema, dataSchema, OBJECT_KIND, updateTypeSchema } from "@simitless/core";
 import {
   currentUserId,
@@ -10,15 +10,46 @@ import {
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import {
+  evaluateFormulaTraced,
   normalizeCalculationConfig,
+  readFormulaAst,
   type CalculationConfig,
 } from "@simitless/field-calculation";
+import { z } from "zod";
+import type { DataDb } from "../db/routing";
+import {
+  needsComputeContext,
+  resolveComputeContext,
+} from "../modules/entries/computeContext";
+import type { FieldRow } from "../modules/entries/validate";
 import { registry } from "../plugins";
 import { recordConfigHistory } from "../modules/configHistory";
 import { bus } from "../realtime";
 import { appLockGuard } from "../modules/appLock";
 
 const { types, entries } = dataSchema;
+
+/** A representative value per field kind, for tracing without a real record. */
+function dummyValueFor(kind: string): unknown {
+  if (["number", "money", "slider", "rating", "duration", "cumulvote", "order"].includes(kind))
+    return 1;
+  if (["checkbox", "toggle", "checkicon", "boolean"].includes(kind)) return true;
+  if (["date", "datetime"].includes(kind)) return "2026-01-01";
+  return "sample";
+}
+
+async function fieldRowsOf(db: DataDb, workspaceId: string, typeId: string): Promise<FieldRow[]> {
+  return db
+    .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+    .from(types)
+    .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId))) as Promise<FieldRow[]>;
+}
+
+const traceBodySchema = z.object({
+  formula: z.string().max(10_000).optional(),
+  tree: z.unknown().optional(),
+  entryId: z.string().optional(),
+});
 
 /** Schema mutation (create/edit/remove tables & fields) is an admin capability. */
 const requireSchemaEdit = { preHandler: requireCapability("schema.edit") };
@@ -203,6 +234,112 @@ export default async function typeRoutes(app: FastifyInstance) {
       bus.publish({ scope: "types", action: "deleted", workspaceId, appId, id: typeId });
       recordConfigHistory(db, { workspaceId, appId, action: "type.deleted", changedBy: currentUserId(request) });
       return reply.code(204).send();
+    },
+  );
+
+  /**
+   * Per-node formula trace — the debugger behind "explain this value".
+   *
+   * Evaluates the posted formula (tree or text) against either a REAL entry of
+   * this table (with the full cross-entry context resolved, so `backlinks()`
+   * traces show the actual related rows) or, without an entryId, one row of
+   * representative dummy values. Returns the value of every sub-expression,
+   * keyed by node path — the same addressing the graphical builder renders.
+   *
+   * Schema-editor gated: it is an authoring tool, and it reads entry data
+   * without the row/field ACL scrubbing of the entries routes, which is
+   * acceptable exactly because schema editors are admins.
+   */
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/types/:typeId/formula-trace",
+    requireSchemaEdit,
+    async (request, reply) => {
+      const { workspaceId, appId, typeId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        typeId: string;
+      };
+      const body = traceBodySchema.parse(request.body);
+
+      const formula =
+        body.tree !== undefined && body.tree !== null
+          ? readFormulaAst(body.tree)
+          : typeof body.formula === "string" && body.formula.trim() !== ""
+            ? body.formula
+            : null;
+      if (formula === null) {
+        return reply.code(400).send({ error: "provide a valid formula (tree or text)" });
+      }
+
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const fields = await fieldRowsOf(db, workspaceId, typeId);
+
+      let data: Record<string, unknown>;
+      let entryId: string | null = null;
+      let parentId: string | null = null;
+      if (body.entryId) {
+        const [row] = await db
+          .select()
+          .from(entries)
+          .where(
+            and(
+              eq(entries.workspaceId, workspaceId),
+              eq(entries.appId, appId),
+              eq(entries.typeId, typeId),
+              eq(entries.id, body.entryId),
+            ),
+          )
+          .limit(1);
+        if (!row) return reply.code(404).send({ error: "entry not found in this table" });
+        data = row.data as Record<string, unknown>;
+        entryId = row.id;
+        parentId = row.parentId;
+      } else {
+        // No entry chosen: latest row if the table has one (a REAL example
+        // beats "sample" strings), else dummy values per kind.
+        const [latest] = await db
+          .select()
+          .from(entries)
+          .where(
+            and(
+              eq(entries.workspaceId, workspaceId),
+              eq(entries.appId, appId),
+              eq(entries.typeId, typeId),
+            ),
+          )
+          .orderBy(desc(entries.updatedAt))
+          .limit(1);
+        if (latest) {
+          data = latest.data as Record<string, unknown>;
+          entryId = latest.id;
+          parentId = latest.parentId;
+        } else {
+          data = Object.fromEntries(fields.map((field) => [field.id, dummyValueFor(field.kind)]));
+        }
+      }
+
+      const context = needsComputeContext([
+        // The posted formula may use cross-entry functions even if no saved
+        // field does yet — resolve the context whenever a real entry anchors it.
+        { id: "draft", kind: "calculation", name: "draft", config: { formula: typeof formula === "string" ? formula : undefined, tree: typeof formula === "string" ? undefined : formula } },
+        ...fields,
+      ])
+        ? await resolveComputeContext(
+            db,
+            workspaceId,
+            fields,
+            data,
+            parentId,
+            entryId ? { entryId, typeId, appId } : undefined,
+          )
+        : undefined;
+
+      const { value, steps } = evaluateFormulaTraced(formula, data as never, context);
+      return {
+        value,
+        steps,
+        sample: { entryId, dummy: entryId === null },
+      };
     },
   );
 }

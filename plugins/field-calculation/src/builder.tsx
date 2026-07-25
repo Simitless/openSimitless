@@ -419,6 +419,13 @@ export function FormulaBuilder({
 // The two-view config editor (graphical ⇄ text)
 // ---------------------------------------------------------------------------
 
+/** Server-side trace hook, passed by the host through the transient `_trace` key. */
+type TraceFn = (body: { formula?: string; tree?: unknown }) => Promise<{
+  value: unknown;
+  steps: Record<string, unknown>;
+  sample: { entryId: string | null; dummy: boolean };
+}>;
+
 export function CalculationConfigEditor({
   config,
   onChange,
@@ -430,6 +437,10 @@ export function CalculationConfigEditor({
     () => (Array.isArray(config._fields) ? (config._fields as BuilderField[]) : []),
     [config._fields],
   );
+  const traceFn = typeof config._trace === "function" ? (config._trace as TraceFn) : null;
+  const [trace, setTrace] = useState<Awaited<ReturnType<TraceFn>> | null>(null);
+  const [traceError, setTraceError] = useState<string | null>(null);
+  const [tracing, setTracing] = useState(false);
   const stored = readFormulaAst(config.tree);
   const storedText =
     stored !== null
@@ -452,6 +463,23 @@ export function CalculationConfigEditor({
     });
     setText(null);
     setTextError(null);
+    setTrace(null); // the formula changed; an old trace would describe the wrong tree
+  };
+
+  const runTrace = async () => {
+    if (!traceFn) return;
+    setTracing(true);
+    setTraceError(null);
+    try {
+      const payload =
+        stored !== null ? { tree: { v: FORMULA_AST_VERSION, root: stored.root } } : { formula: storedText };
+      setTrace(await traceFn(payload));
+    } catch (error) {
+      setTraceError(error instanceof Error ? error.message : String(error));
+      setTrace(null);
+    } finally {
+      setTracing(false);
+    }
   };
 
   const applyText = (value: string) => {
@@ -501,7 +529,12 @@ export function CalculationConfigEditor({
 
       {view === "builder" ? (
         treeForBuilder !== null || storedText.trim() === "" ? (
-          <FormulaBuilder tree={treeForBuilder} fields={fields} onChange={commit} />
+          <FormulaBuilder
+            tree={treeForBuilder}
+            fields={fields}
+            onChange={commit}
+            trace={trace?.steps}
+          />
         ) : (
           <p className="rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">
             This formula has a syntax error, so the builder cannot display it — fix it in the Text
@@ -521,6 +554,38 @@ export function CalculationConfigEditor({
           <p className="mt-0.5 text-[11px] text-gray-400">
             Reference fields as {"{{fieldId}}"}. The builder and this text edit the same formula.
           </p>
+        </div>
+      )}
+
+      {traceFn !== null && storedText.trim() !== "" && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+          <button
+            type="button"
+            className="rounded border px-2 py-0.5 text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+            disabled={tracing}
+            onClick={() => void runTrace()}
+            title="Evaluate against a real record and show every step's value on its node"
+          >
+            {tracing ? "Testing…" : "▶ Test formula"}
+          </button>
+          {trace !== null && (
+            <span className="text-gray-600">
+              result:{" "}
+              <code
+                className={`rounded px-1 ${
+                  String(trace.value).startsWith("#ERR")
+                    ? "bg-red-50 text-red-700"
+                    : "bg-amber-50 text-amber-800"
+                }`}
+              >
+                {typeof trace.value === "string" ? trace.value : JSON.stringify(trace.value)}
+              </code>{" "}
+              <span className="text-gray-400">
+                {trace.sample.dummy ? "(sample values — no records yet)" : "(latest record)"}
+              </span>
+            </span>
+          )}
+          {traceError !== null && <span className="text-red-600">{traceError}</span>}
         </div>
       )}
     </div>
