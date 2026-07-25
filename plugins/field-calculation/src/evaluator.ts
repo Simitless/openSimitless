@@ -20,6 +20,15 @@
  */
 
 import type { FormulaFunctionPlugin } from "@simitless/plugin-sdk";
+import {
+  fieldsUsed,
+  PRECEDENCE,
+  readFormulaAst,
+  RIGHT_ASSOCIATIVE,
+  walkFormula,
+  type FormulaAst,
+  type FormulaNode,
+} from "./ast";
 import { arr, bool, date, num, str, type FormulaFn, type Value } from "./values";
 import { DATE_FUNCTIONS, isoDate, isoDateTime, isoWeek } from "./functions/dates";
 import { ENCODING_FUNCTIONS } from "./functions/encoding";
@@ -117,25 +126,8 @@ function tokenize(input: string): Token[] {
 // Parser (Pratt) → AST
 // ---------------------------------------------------------------------------
 
-type Node =
-  | { kind: "literal"; value: Value }
-  | { kind: "field"; id: string }
-  | { kind: "call"; name: string; args: Node[] }
-  | { kind: "binary"; op: string; left: Node; right: Node }
-  | { kind: "unary"; op: string; operand: Node };
-
-/**
- * Binding power, in Excel's order: `^` beats `*` beats `+` beats `&` beats the
- * comparisons. `&` is string concatenation — the AI formula prompt has always
- * advertised `^` and `&`, and until now the tokenizer rejected both.
- */
-const PRECEDENCE: Record<string, number> = {
-  "=": 1, "!=": 1, ">": 2, ">=": 2, "<": 2, "<=": 2,
-  "&": 3, "+": 4, "-": 4, "*": 5, "/": 5, "%": 5, "^": 6,
-};
-
-/** `^` is right-associative: 2^3^2 is 2^(3^2), as in Excel and maths. */
-const RIGHT_ASSOCIATIVE = new Set(["^"]);
+/** The tree the parser builds is the same shape that gets stored — see ./ast.ts. */
+type Node = FormulaNode;
 
 function parse(tokens: Token[]): Node {
   let position = 0;
@@ -147,7 +139,7 @@ function parse(tokens: Token[]): Node {
     if (!token) throw new Error("unexpected end of formula");
     if (token.kind === "number" || token.kind === "string")
       return { kind: "literal", value: token.value };
-    if (token.kind === "field") return { kind: "field", id: token.value };
+    if (token.kind === "field") return { kind: "field", field: token.value };
     if (token.kind === "op" && token.value === "-")
       return { kind: "unary", op: "-", operand: parsePrimary() };
     if (token.kind === "lparen") {
@@ -160,6 +152,7 @@ function parse(tokens: Token[]): Node {
       const name = token.value;
       if (name === "true") return { kind: "literal", value: true };
       if (name === "false") return { kind: "literal", value: false };
+      if (name === "null") return { kind: "literal", value: null };
       if (peek()?.kind !== "lparen") throw new Error(`unknown identifier "${name}"`);
       next(); // (
       const args: Node[] = [];
@@ -743,7 +736,7 @@ function evaluateNode(node: Node, env: EvalEnv): Value {
     case "literal":
       return node.value;
     case "field":
-      return data[node.id] ?? null;
+      return data[node.field] ?? null;
     case "unary":
       return -num(evaluateNode(node.operand, env));
     case "binary": {
@@ -840,31 +833,92 @@ function evaluateNode(node: Node, env: EvalEnv): Value {
 
 const astCache = new Map<string, Node>();
 
-/** Evaluate a formula against entry data. Errors return an error string. */
+/** Parse formula text into the tree that gets stored. Throws on a syntax error. */
+export function parseFormula(text: string): FormulaNode {
+  let ast = astCache.get(text);
+  if (!ast) {
+    ast = parse(tokenize(text));
+    if (astCache.size > 1000) astCache.clear();
+    astCache.set(text, ast);
+  }
+  return ast;
+}
+
+/** What a caller may hand to `evaluateFormula`. */
+export type Formula = string | FormulaAst | FormulaNode;
+
+/** Resolve any accepted spelling to a node, or throw with a usable message. */
+function nodeOf(formula: Formula): FormulaNode {
+  if (typeof formula === "string") return parseFormula(formula);
+  if ("v" in formula) {
+    // A stored envelope: validate rather than trust. The JSON came from a
+    // database row or an API client, so its shape is not guaranteed by types.
+    const validated = readFormulaAst(formula);
+    if (!validated) throw new Error("stored formula is not a valid formula tree");
+    return validated.root;
+  }
+  return formula;
+}
+
+/**
+ * Evaluate a formula against entry data. Errors return an error string.
+ *
+ * Accepts the stored JSON tree (the canonical form) or formula text, so the
+ * text editor, the node editor and older text-only configs all run through one
+ * evaluator rather than one path per spelling.
+ */
 export function evaluateFormula(
-  formula: string,
+  formula: Formula,
   data: Record<string, Value>,
   ctx?: EvalContext,
 ): Value {
   try {
-    let ast = astCache.get(formula);
-    if (!ast) {
-      ast = parse(tokenize(formula));
-      if (astCache.size > 1000) astCache.clear();
-      astCache.set(formula, ast);
-    }
-    return evaluateNode(ast, { data, ctx });
+    return evaluateNode(nodeOf(formula), { data, ctx });
   } catch (error) {
     return `#ERR: ${error instanceof Error ? error.message : String(error)}`;
   }
 }
 
+/**
+ * Does a formula call any of these functions?
+ *
+ * Walks the tree rather than matching text. A regex over the source used to be
+ * enough when text was the only spelling; now that a formula can be stored as
+ * JSON, a text-only check would report `false` for every graphically-built
+ * formula — so the host would skip resolving the cross-entry context and every
+ * `backlinks()` would silently evaluate to an empty list.
+ *
+ * A formula that will not parse cannot call anything, so it answers false; it
+ * is going to yield `#ERR:` on evaluation anyway.
+ */
+export function formulaCalls(formula: Formula, names: readonly string[]): boolean {
+  const wanted = new Set(names);
+  try {
+    return walkFormula(nodeOf(formula)).some(
+      (node) => node.kind === "call" && wanted.has(node.name),
+    );
+  } catch {
+    return false;
+  }
+}
+
+const CROSS_ENTRY_FUNCTIONS = ["parent", "ref", "refs", "backlinks"] as const;
+
 /** True when a formula uses cross-entry functions (needs a resolved context). */
-export function usesCrossEntryData(formula: string): boolean {
-  return /\b(parent|refs?|backlinks)\s*\(/.test(formula);
+export function usesCrossEntryData(formula: Formula): boolean {
+  return formulaCalls(formula, CROSS_ENTRY_FUNCTIONS);
 }
 
 /** True when a formula uses backlinks() (needs the reverse-reference resolve). */
-export function usesBacklinks(formula: string): boolean {
-  return /\bbacklinks\s*\(/.test(formula);
+export function usesBacklinks(formula: Formula): boolean {
+  return formulaCalls(formula, ["backlinks"]);
+}
+
+/** Field ids a formula reads — its dependency set. */
+export function formulaFields(formula: Formula): string[] {
+  try {
+    return fieldsUsed(nodeOf(formula));
+  } catch {
+    return [];
+  }
 }

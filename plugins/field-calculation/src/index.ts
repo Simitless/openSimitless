@@ -2,21 +2,21 @@ import {
   definePlugin,
   valid,
   type ComputeContext,
-  type FieldConfig,
   type FieldValue,
 } from "@simitless/plugin-sdk";
+import { formulaOf, type CalculationConfig } from "./config";
 import { evaluateFormula } from "./evaluator";
 
-export interface CalculationConfig extends FieldConfig {
-  formula?: string;
-}
-
 /**
- * Computed field (legacy data/calculation). The formula references sibling
- * fields as {{fieldId}} and is re-evaluated server-side on every write via
- * the SDK compute hook; client-supplied values are discarded. Cross-entry
- * functions — parent("fieldId"), ref("relFieldId","fieldId"),
- * refs("relFieldId","fieldId") — read the host-resolved ComputeContext.
+ * Computed field (legacy data/calculation).
+ *
+ * The formula is stored as a JSON tree (`config.tree`) and re-evaluated
+ * server-side on every write via the SDK compute hook; client-supplied values
+ * are discarded. Text (`config.formula`) is the compatibility spelling, and is
+ * what the parser turns into a tree at save time.
+ *
+ * Cross-entry functions — parent("fieldId"), ref("relFieldId","fieldId"),
+ * refs(…), backlinks(…) — read the host-resolved ComputeContext.
  */
 export default definePlugin({
   name: "@simitless/field-calculation",
@@ -29,8 +29,9 @@ export default definePlugin({
       // Values are server-computed; nothing user-supplied to validate.
       validate: () => valid,
       compute(data: Record<string, FieldValue>, config: CalculationConfig, context?: ComputeContext) {
-        if (typeof config.formula !== "string" || config.formula.trim() === "") return null;
-        return evaluateFormula(config.formula, data, context);
+        const formula = formulaOf(config);
+        if (formula === null) return null;
+        return evaluateFormula(formula, data, context);
       },
       toText(value) {
         return value === undefined || value === null ? "" : String(value);
@@ -40,10 +41,34 @@ export default definePlugin({
 });
 
 export {
+  childrenOf,
+  fieldsUsed,
+  printFormula,
+  printFormulaAst,
+  readFormulaAst,
+  validateFormulaAst,
+  walkFormula,
+  FORMULA_AST_VERSION,
+  type FormulaAst,
+  type FormulaLiteral,
+  type FormulaNode,
+} from "./ast";
+export {
+  formulaOf,
+  formulaText,
+  normalizeCalculationConfig,
+  type CalculationConfig,
+} from "./config";
+export {
   evaluateFormula,
+  formulaCalls,
+  formulaFields,
   functionHelp,
   functionNames,
+  parseFormula,
   registerFormulaFunctions,
+  usesBacklinks,
   usesCrossEntryData,
   FUNCTIONS,
+  type Formula,
 } from "./evaluator";

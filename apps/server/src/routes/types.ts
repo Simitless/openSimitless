@@ -9,6 +9,10 @@ import {
 } from "../auth/session";
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
+import {
+  normalizeCalculationConfig,
+  type CalculationConfig,
+} from "@simitless/field-calculation";
 import { registry } from "../plugins";
 import { recordConfigHistory } from "../modules/configHistory";
 import { bus } from "../realtime";
@@ -35,6 +39,26 @@ function invalidDefaultValue(kind: string, config: unknown): string | null {
   const normalized: unknown = plugin.normalize ? plugin.normalize(raw as never, cfg as never) : raw;
   const result = plugin.validate(normalized as never, cfg as never);
   return result.ok ? null : (result.message ?? "invalid default value");
+}
+
+/**
+ * Store a calculation field's formula in its canonical form: the JSON tree.
+ *
+ * A formula authored as text (this editor, an AI suggestion, an import) is
+ * parsed here so that it lands in the same shape as one built graphically.
+ * Without this, which field holds the formula would depend on which editor
+ * wrote it last, and the two would drift.
+ *
+ * Parsing here also means a syntax error is a 400 at save time instead of an
+ * `#ERR:` on every row of the table afterwards.
+ */
+function normalizedConfig(kind: string, config: unknown): { config: unknown; error?: string } {
+  if (kind !== "calculation" || config === null || typeof config !== "object") return { config };
+  try {
+    return { config: normalizeCalculationConfig(config as CalculationConfig) };
+  } catch (error) {
+    return { config, error: error instanceof Error ? error.message : String(error) };
+  }
 }
 
 export default async function typeRoutes(app: FastifyInstance) {
@@ -65,6 +89,8 @@ export default async function typeRoutes(app: FastifyInstance) {
     }
     const badDefault = invalidDefaultValue(body.kind, body.config);
     if (badDefault) return reply.code(400).send({ error: `default value: ${badDefault}` });
+    const normalized = normalizedConfig(body.kind, body.config);
+    if (normalized.error) return reply.code(400).send({ error: `formula: ${normalized.error}` });
 
     const { db } = await dataDbForWorkspace(workspaceId);
     const [type] = await db
@@ -75,7 +101,7 @@ export default async function typeRoutes(app: FastifyInstance) {
         parentId: body.parentId ?? null,
         kind: body.kind,
         name: body.name,
-        config: body.config,
+        config: normalized.config as typeof body.config,
         sortOrder: body.sortOrder,
         createdBy: currentUserId(request),
       })
@@ -98,7 +124,9 @@ export default async function typeRoutes(app: FastifyInstance) {
       };
       const body = updateTypeSchema.parse(request.body);
       const { db } = await dataDbForWorkspace(workspaceId);
-      // Validate a changed default value against the field's kind.
+      // Validate a changed default value, and canonicalise a changed formula,
+      // against the field's OWN kind — which the patch body does not carry.
+      const patch: typeof body = { ...body };
       if (body.config !== undefined) {
         const [node] = await db
           .select({ kind: types.kind })
@@ -108,11 +136,14 @@ export default async function typeRoutes(app: FastifyInstance) {
         if (node) {
           const badDefault = invalidDefaultValue(node.kind, body.config);
           if (badDefault) return reply.code(400).send({ error: `default value: ${badDefault}` });
+          const normalized = normalizedConfig(node.kind, body.config);
+          if (normalized.error) return reply.code(400).send({ error: `formula: ${normalized.error}` });
+          patch.config = normalized.config as typeof body.config;
         }
       }
       const [updated] = await db
         .update(types)
-        .set({ ...body, updatedBy: currentUserId(request), updatedAt: new Date() })
+        .set({ ...patch, updatedBy: currentUserId(request), updatedAt: new Date() })
         .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
         .returning();
       if (!updated) return reply.code(404).send({ error: "type not found" });
