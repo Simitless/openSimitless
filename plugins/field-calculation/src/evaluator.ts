@@ -6,11 +6,27 @@
  *
  * Supports: numbers, "strings", {{fieldId}} references, function calls,
  * infix + - * / %, comparisons (= != > >= < <=), unary -.
- * The function library covers the most-used legacy functions; the rest
- * are additive (registry map below).
+ *
+ * The library is assembled from this file's original set plus the grouped
+ * modules in ./functions, and is open at the edges: an addon package can
+ * contribute its own functions through `PluginManifest.functions`, which the
+ * host hands to `registerFormulaFunctions()` at boot.
+ *
+ * Functions must be PURE and DETERMINISTIC. Computed values are stored and
+ * recomputed when a dependency changes, and the certification digest hashes
+ * the result, so a function that consults the clock or a random source
+ * silently rewrites stored data. (`now`/`today`/`age` predate this rule and
+ * are the documented exceptions.)
  */
 
-type Value = unknown;
+import type { FormulaFunctionPlugin } from "@simitless/plugin-sdk";
+import { arr, bool, date, num, str, type FormulaFn, type Value } from "./values";
+import { DATE_FUNCTIONS, isoDate, isoDateTime, isoWeek } from "./functions/dates";
+import { ENCODING_FUNCTIONS } from "./functions/encoding";
+import { FINANCE_FUNCTIONS } from "./functions/finance";
+import { MATH_FUNCTIONS } from "./functions/math";
+import { ROLLUP_FUNCTIONS } from "./functions/rollups";
+import { TEXT_FUNCTIONS } from "./functions/text";
 
 // ---------------------------------------------------------------------------
 // Tokenizer
@@ -72,7 +88,7 @@ function tokenize(input: string): Token[] {
       index += 2;
       continue;
     }
-    if ("+-*/%=<>".includes(char)) {
+    if ("+-*/%=<>^&".includes(char)) {
       tokens.push({ kind: "op", value: char });
       index++;
       continue;
@@ -108,10 +124,18 @@ type Node =
   | { kind: "binary"; op: string; left: Node; right: Node }
   | { kind: "unary"; op: string; operand: Node };
 
+/**
+ * Binding power, in Excel's order: `^` beats `*` beats `+` beats `&` beats the
+ * comparisons. `&` is string concatenation — the AI formula prompt has always
+ * advertised `^` and `&`, and until now the tokenizer rejected both.
+ */
 const PRECEDENCE: Record<string, number> = {
   "=": 1, "!=": 1, ">": 2, ">=": 2, "<": 2, "<=": 2,
-  "+": 3, "-": 3, "*": 4, "/": 4, "%": 4,
+  "&": 3, "+": 4, "-": 4, "*": 5, "/": 5, "%": 5, "^": 6,
 };
+
+/** `^` is right-associative: 2^3^2 is 2^(3^2), as in Excel and maths. */
+const RIGHT_ASSOCIATIVE = new Set(["^"]);
 
 function parse(tokens: Token[]): Node {
   let position = 0;
@@ -165,7 +189,9 @@ function parse(tokens: Token[]): Node {
       const precedence = PRECEDENCE[token.value];
       if (precedence === undefined || precedence < minPrecedence) break;
       next();
-      const right = parseExpression(precedence + 1);
+      const right = parseExpression(
+        RIGHT_ASSOCIATIVE.has(token.value) ? precedence : precedence + 1,
+      );
       left = { kind: "binary", op: token.value, left, right };
     }
     return left;
@@ -179,19 +205,6 @@ function parse(tokens: Token[]): Node {
 // ---------------------------------------------------------------------------
 // Function library
 // ---------------------------------------------------------------------------
-
-const num = (value: Value): number => {
-  const parsed = typeof value === "number" ? value : Number(value ?? 0);
-  return Number.isFinite(parsed) ? parsed : 0;
-};
-const str = (value: Value): string =>
-  value === undefined || value === null ? "" : Array.isArray(value) ? value.join(", ") : String(value);
-const bool = (value: Value): boolean => Boolean(value) && value !== "" && value !== 0;
-const arr = (value: Value): Value[] => (Array.isArray(value) ? value : value == null ? [] : [value]);
-const date = (value: Value): Date => {
-  const parsed = new Date(typeof value === "string" || typeof value === "number" ? value : NaN);
-  return Number.isNaN(parsed.getTime()) ? new Date(0) : parsed;
-};
 
 const UNIT_MS: Record<string, number> = {
   second: 1000, minute: 60_000, hour: 3_600_000, day: 86_400_000, week: 604_800_000,
@@ -241,7 +254,11 @@ function sentimentScore(text: string): number {
   return hits === 0 ? 0 : Math.max(-1, Math.min(1, score / hits));
 }
 
-export const FUNCTIONS: Record<string, (...args: Value[]) => Value> = {
+/**
+ * The original library. Kept as its own map so the merge below reads as a list
+ * of groups; new functions go in `./functions/*`, not here.
+ */
+const CORE_FUNCTIONS: Record<string, FormulaFn> = {
   // text
   concat: (...args) => args.map(str).join(""),
   join: (separator, ...args) => args.flatMap(arr).map(str).join(str(separator)),
@@ -299,12 +316,16 @@ export const FUNCTIONS: Record<string, (...args: Value[]) => Value> = {
   coalesce: (...args) =>
     args.find((value) => value !== undefined && value !== null && str(value) !== "") ?? null,
   // dates
+  // Dates are read in UTC throughout — see the note in ./functions/dates.ts:
+  // `date()` parses a bare "2026-07-07" as UTC midnight, so a local-time getter
+  // would return the previous day on any host west of Greenwich, and a stored
+  // computed value would differ between deployments.
   now: () => new Date().toISOString().slice(0, 16),
   today: () => new Date().toISOString().slice(0, 10),
-  year: (value) => date(value).getFullYear(),
-  month: (value) => date(value).getMonth() + 1,
-  day: (value) => date(value).getDate(),
-  weekday: (value) => date(value).getDay(),
+  year: (value) => date(value).getUTCFullYear(),
+  month: (value) => date(value).getUTCMonth() + 1,
+  day: (value) => date(value).getUTCDate(),
+  weekday: (value) => date(value).getUTCDay(),
   dateadd: (value, amount, unit) => {
     const ms = UNIT_MS[str(unit || "day")] ?? UNIT_MS.day!;
     const result = new Date(date(value).getTime() + num(amount) * ms);
@@ -492,31 +513,23 @@ export const FUNCTIONS: Record<string, (...args: Value[]) => Value> = {
   },
 
   // ---- dates long tail ----
-  hour: (value) => date(value).getHours(),
-  minute: (value) => date(value).getMinutes(),
-  second: (value) => date(value).getSeconds(),
-  quarter: (value) => Math.floor(date(value).getMonth() / 3) + 1,
-  weeknumber: (value) => {
-    const d = date(value);
-    const jan1 = new Date(d.getFullYear(), 0, 1);
-    return Math.ceil(((d.getTime() - jan1.getTime()) / 86_400_000 + jan1.getDay() + 1) / 7);
-  },
+  hour: (value) => date(value).getUTCHours(),
+  minute: (value) => date(value).getUTCMinutes(),
+  second: (value) => date(value).getUTCSeconds(),
+  quarter: (value) => Math.floor(date(value).getUTCMonth() / 3) + 1,
+  /** Week of the year, ISO 8601 (Monday-start). See also `isoweeknumber`. */
+  weeknumber: (value) => isoWeek(date(value)),
   daysinmonth: (value) => {
     const d = date(value);
-    return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
   },
-  isweekend: (value) => [0, 6].includes(date(value).getDay()),
-  startofmonth: (value) => {
-    const d = date(value);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
-  },
-  endofmonth: (value) => {
-    const d = date(value);
-    const last = new Date(d.getFullYear(), d.getMonth() + 1, 0);
-    return `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, "0")}-${String(last.getDate()).padStart(2, "0")}`;
-  },
+  isweekend: (value) => [0, 6].includes(date(value).getUTCDay()),
+  startofmonth: (value) =>
+    isoDate(new Date(Date.UTC(date(value).getUTCFullYear(), date(value).getUTCMonth(), 1))),
+  endofmonth: (value) =>
+    isoDate(new Date(Date.UTC(date(value).getUTCFullYear(), date(value).getUTCMonth() + 1, 0))),
   timestamp: (value) => Math.floor(date(value).getTime() / 1000),
-  fromtimestamp: (value) => new Date(num(value) * 1000).toISOString().slice(0, 16),
+  fromtimestamp: (value) => isoDateTime(new Date(num(value) * 1000)),
   formatdate: (value, style) => {
     const d = date(value);
     if (Number.isNaN(d.getTime())) return "";
@@ -528,10 +541,10 @@ export const FUNCTIONS: Record<string, (...args: Value[]) => Value> = {
   age: (value) => {
     const born = date(value);
     const now = new Date();
-    let years = now.getFullYear() - born.getFullYear();
+    let years = now.getUTCFullYear() - born.getUTCFullYear();
     if (
-      now.getMonth() < born.getMonth() ||
-      (now.getMonth() === born.getMonth() && now.getDate() < born.getDate())
+      now.getUTCMonth() < born.getUTCMonth() ||
+      (now.getUTCMonth() === born.getUTCMonth() && now.getUTCDate() < born.getUTCDate())
     )
       years--;
     return years;
@@ -624,6 +637,89 @@ export const FUNCTIONS: Record<string, (...args: Value[]) => Value> = {
     typeof value === "object" && value !== null && !Array.isArray(value) ? Object.keys(value) : [],
 };
 
+/**
+ * The whole function library, by name.
+ *
+ * Mutable on purpose: `registerFormulaFunctions()` writes plugin-contributed
+ * functions into this same object, so there is ONE lookup path and one list —
+ * the function picker and the NL→formula prompt (which reads `Object.keys`)
+ * pick up addon functions with no extra wiring.
+ */
+export const FUNCTIONS: Record<string, FormulaFn> = {
+  ...CORE_FUNCTIONS,
+  ...TEXT_FUNCTIONS,
+  ...MATH_FUNCTIONS,
+  ...DATE_FUNCTIONS,
+  ...ROLLUP_FUNCTIONS,
+  ...FINANCE_FUNCTIONS,
+  ...ENCODING_FUNCTIONS,
+};
+
+/** Names the evaluator handles itself; a plugin must not shadow them. */
+const RESERVED_NAMES = new Set([
+  "parent",
+  "ref",
+  "refs",
+  "backlinks",
+  "iferror",
+  "iserror",
+  "ifs",
+]);
+
+/** Help text for plugin-contributed functions, exposed to the AI prompt/UI. */
+const pluginHelp = new Map<string, NonNullable<FormulaFunctionPlugin["help"]>>();
+
+/**
+ * Add functions contributed through `PluginManifest.functions`.
+ *
+ * Called once at boot with `registry.listFunctions()`. Collisions throw rather
+ * than overwrite: silently shadowing `sum` from an addon would change every
+ * existing stored value in an app the addon's author never saw.
+ */
+export function registerFormulaFunctions(functions: FormulaFunctionPlugin[]): void {
+  for (const definition of functions) {
+    const name = definition.name.toLowerCase();
+    if (!/^[a-z][a-z0-9_]*$/.test(name)) {
+      throw new Error(`Formula function "${definition.name}" is not a valid identifier`);
+    }
+    if (RESERVED_NAMES.has(name)) {
+      throw new Error(`Formula function "${name}" is reserved by the evaluator`);
+    }
+    if (name in FUNCTIONS) {
+      throw new Error(`Formula function "${name}" already exists`);
+    }
+    const [min, max] = definition.arity ?? [];
+    FUNCTIONS[name] = (...args) => {
+      if (min !== undefined && args.length < min) {
+        throw new Error(`${name}() needs at least ${min} argument(s)`);
+      }
+      if (max !== undefined && args.length > max) {
+        throw new Error(`${name}() takes at most ${max} argument(s)`);
+      }
+      return definition.fn(...args);
+    };
+    if (definition.help) pluginHelp.set(name, definition.help);
+  }
+}
+
+/**
+ * Every name a formula may call, including the special forms the evaluator
+ * handles itself.
+ *
+ * `Object.keys(FUNCTIONS)` alone is NOT the list: the cross-entry accessors and
+ * the error forms are lazy and never enter the map, so anything driving a
+ * picker or an AI prompt from the map alone would advertise the library as
+ * lacking exactly the features that make it useful on this platform.
+ */
+export function functionNames(): string[] {
+  return [...Object.keys(FUNCTIONS), ...RESERVED_NAMES].sort();
+}
+
+/** Help entry for a function, when one was supplied by a plugin. */
+export function functionHelp(name: string): FormulaFunctionPlugin["help"] {
+  return pluginHelp.get(name.toLowerCase());
+}
+
 // ---------------------------------------------------------------------------
 // Evaluation
 // ---------------------------------------------------------------------------
@@ -658,6 +754,11 @@ function evaluateNode(node: Node, env: EvalEnv): Value {
           return typeof left === "string" || typeof right === "string"
             ? str(left) + str(right)
             : num(left) + num(right);
+        // `&` always concatenates, whatever the operand types — that is the
+        // whole reason it exists next to `+`, which adds when both sides are
+        // numbers.
+        case "&": return str(left) + str(right);
+        case "^": return num(left) ** num(right);
         case "-": return num(left) - num(right);
         case "*": return num(left) * num(right);
         case "/": return num(right) === 0 ? null : num(left) / num(right);
@@ -672,6 +773,38 @@ function evaluateNode(node: Node, env: EvalEnv): Value {
       }
     }
     case "call": {
+      // ---- lazy special forms ----
+      // These CANNOT be ordinary registry entries: arguments are evaluated
+      // eagerly before a function is entered, so `iferror(1/0, 0)` would blow
+      // up on the way in and never reach the handler. They are the only way an
+      // author can contain an error instead of letting "#ERR: …" propagate into
+      // every downstream formula and into exports.
+      if (node.name === "iferror" || node.name === "iserror") {
+        let failed = false;
+        let result: Value = null;
+        try {
+          result = evaluateNode(node.args[0]!, env);
+          // A referenced column may already hold a stored #ERR: value; treat
+          // that as an error too, or errors leak one column at a time.
+          failed = typeof result === "string" && result.startsWith("#ERR:");
+        } catch {
+          failed = true;
+        }
+        if (node.name === "iserror") return failed;
+        if (!failed) return result;
+        return node.args[1] === undefined ? null : evaluateNode(node.args[1], env);
+      }
+      if (node.name === "ifs") {
+        // ifs(cond1, val1, cond2, val2, …, fallback?) — only the branch that
+        // wins is evaluated, so `ifs({{qty}} > 0, {{total}} / {{qty}}, 0)`
+        // does not divide by zero on the way past.
+        for (let i = 0; i + 1 < node.args.length; i += 2) {
+          if (bool(evaluateNode(node.args[i]!, env))) return evaluateNode(node.args[i + 1]!, env);
+        }
+        // An odd trailing argument is the default, as in `switch`.
+        return node.args.length % 2 === 1 ? evaluateNode(node.args.at(-1)!, env) : null;
+      }
+
       // Cross-entry functions read the resolved context, not the registry.
       // Field ids are passed as strings: parent("fid"), ref("relFid","fid"),
       // refs("relFid","fid") — refs returns an array for aggregation.

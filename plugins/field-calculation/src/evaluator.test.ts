@@ -136,3 +136,26 @@ describe("backlinks (M11b)", () => {
     expect(evaluateFormula('sum(backlinks("rel-from-orders", "o-total"))', data)).toBe(0);
   });
 });
+
+describe("Excel operators", () => {
+  /**
+   * The NL→formula prompt has always told the model that `^` and `&` are
+   * available; until they were added, every formula the model produced with
+   * one was rejected by the tokenizer as an "unexpected character".
+   */
+  it("supports ^ for power, right-associatively", () => {
+    expect(evaluateFormula("2 ^ 3", data)).toBe(8);
+    expect(evaluateFormula("2 ^ 3 ^ 2", data)).toBe(512); // 2^(3^2), not (2^3)^2
+    expect(evaluateFormula("2 * 3 ^ 2", data)).toBe(18); // ^ binds tighter than *
+    // Unary minus binds tighter than ^, so this is (-2)^2 — Excel's answer,
+    // which differs from most programming languages.
+    expect(evaluateFormula("-2 ^ 2", data)).toBe(4);
+  });
+
+  it("supports & for concatenation, which never adds", () => {
+    expect(evaluateFormula('{{f-name}} & " x" & {{f-qty}}', data)).toBe("drill x3");
+    expect(evaluateFormula("1 & 2", data)).toBe("12"); // `+` would give 3
+    expect(evaluateFormula("1 + 2 & 3", data)).toBe("33"); // + binds tighter than &
+    expect(evaluateFormula('"a" & "b" = "ab"', data)).toBe(true); // & beats =
+  });
+});

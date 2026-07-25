@@ -39,4 +39,11 @@ export default definePlugin({
   ],
 });
 
-export { evaluateFormula, usesCrossEntryData, FUNCTIONS } from "./evaluator";
+export {
+  evaluateFormula,
+  functionHelp,
+  functionNames,
+  registerFormulaFunctions,
+  usesCrossEntryData,
+  FUNCTIONS,
+} from "./evaluator";

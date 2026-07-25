@@ -5,6 +5,7 @@
  * later phase.
  */
 import { PluginRegistry } from "@simitless/plugin-sdk";
+import { registerFormulaFunctions } from "@simitless/field-calculation";
 import fieldBarcode from "@simitless/field-barcode";
 import fieldBoolean from "@simitless/field-boolean";
 import fieldFiles from "@simitless/field-files";
@@ -71,3 +72,12 @@ for (const plugin of [
 ]) {
   registry.register(plugin);
 }
+
+/**
+ * Formula functions contributed by plugins (`PluginManifest.functions`) are
+ * pushed into the calculation plugin's library once every manifest is loaded,
+ * so an addon can ship domain functions — accounting, GIS, scientific — without
+ * editing core. Registration throws on a name collision, which fails boot
+ * loudly rather than silently changing what `sum()` means in existing apps.
+ */
+registerFormulaFunctions(registry.listFunctions());
