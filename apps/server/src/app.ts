@@ -48,22 +48,12 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(websocket);
   await app.register(multipart, { limits: { fileSize: 20 * 1024 * 1024, files: 1 } });
   await mkdir(uploadsRoot, { recursive: true });
-  await app.register(fastifyStatic, {
-    root: uploadsRoot,
-    prefix: "/files/",
-    decorateReply: false,
-    // Uploads are user-controlled bytes served same-origin. An uploaded SVG or
-    // HTML file would otherwise execute script in our origin when opened
-    // directly (stored XSS). Force download on direct navigation, forbid MIME
-    // sniffing, and sandbox — none of which affects <img>/<video> embedding,
-    // so icons and image fields still render inline.
-    setHeaders: (res) => {
-      res.setHeader("Content-Disposition", "attachment");
-      res.setHeader("X-Content-Type-Options", "nosniff");
-      res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
-    },
-  });
 
+  // Registered BEFORE @fastify/static on purpose: Fastify applies onRequest
+  // hooks that exist when a route is registered, so a hook added afterwards
+  // would never run for the static routes — silently serving every upload
+  // unauthenticated.
+  //
   // Authorise every /files request: a random leaked URL must not be world
   // readable. Access is granted to (a) a signed, expiring URL — how public /
   // portal / share pages expose an image to logged-out viewers — OR (b) a
@@ -98,6 +88,22 @@ export async function buildApp(): Promise<FastifyInstance> {
       if (memberOf.has(workspaceId)) return;
     }
     return reply.code(403).send({ error: "forbidden" });
+  });
+
+  await app.register(fastifyStatic, {
+    root: uploadsRoot,
+    prefix: "/files/",
+    decorateReply: false,
+    // Uploads are user-controlled bytes served same-origin. An uploaded SVG or
+    // HTML file would otherwise execute script in our origin when opened
+    // directly (stored XSS). Force download on direct navigation, forbid MIME
+    // sniffing, and sandbox — none of which affects <img>/<video> embedding,
+    // so icons and image fields still render inline.
+    setHeaders: (res) => {
+      res.setHeader("Content-Disposition", "attachment");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+    },
   });
 
   app.setErrorHandler((error, _request, reply) => {
