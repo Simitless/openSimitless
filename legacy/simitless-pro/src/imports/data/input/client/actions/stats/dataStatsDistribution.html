@@ -1,0 +1,22 @@
+<!-- app type values -->
+<template name="dataStatsDistribution">
+  <dl class="row">
+    <dt class="col-6">{{Locale.translate 'dist_empty'}}</dt> <dd class="col-6">{{instance.empty}}</dd>
+    <dt class="col-6">{{Locale.translate 'dist_filled'}}</dt> <dd class="col-6">{{instance.filled}}</dd>
+    <dt class="col-6">{{Locale.translate 'dist_unique'}}</dt> <dd class="col-6">{{instance.unique}}</dd>
+    <dt class="col-6">{{Locale.translate 'dist_percent_empty'}}</dt> <dd class="col-6">{{instance.percentempty}}%</dd>
+    <dt class="col-6">{{Locale.translate 'dist_percent_filled'}}</dt> <dd class="col-6">{{instance.percentfilled}}%</dd>
+    <dt class="col-6">{{Locale.translate 'dist_percent_unique'}}</dt> <dd class="col-6">{{instance.percentuniques}}%</dd>
+    <dt class="col-6">{{Locale.translate 'dist_mode'}}</dt> <dd class="col-6">{{#each modeValue in instance.modes}}{{#unless equalValue @index 0}}, {{/unless}}{{modeValue}}{{/each}}</dd>
+    <dt class="col-6">{{Locale.translate 'dist_occur_mode'}}</dt> <dd class="col-6">{{instance.maxCount}}</dd>
+    <dt class="col-6">{{Locale.translate 'dist_vals'}}</dt>
+    <dd class="col-6">
+      <ul>{{#each value in instance.uniqueValues}}<li>{{value}} - {{valFrom instance.valuesCounts value}}</li>{{/each}}</ul>
+    </dd>
+    <div class="distribution_historgram col-12"></div>
+    <dt class="col-12">{{Locale.translate 'all_vals'}}</dt>
+    <dd class="col-12">
+      [{{values.join ', '}}]
+    </dd>
+  </dl>
+</template>

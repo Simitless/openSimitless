@@ -1,0 +1,130 @@
+<template name="usermain">
+	<div class="row">
+		<div class="col-12">
+			<div class="row">
+				<div class="col-md-4 offset-md-2">
+					<div class="form-group">
+						<label class="col-form-label" for="userUsername_{{_id}}">{{Locale.translate 'user_username'}}
+							{{> tooltip tip=(Locale.translate 'user_username_tooltip')}}
+						</label>
+						<input id="userUsername_{{_id}}" name="userUsername_{{_id}}"
+							type="text" value="{{username}}"
+							class="form-control event_userNameChanged">
+					</div>
+					<div class="form-group">
+						<label class="col-form-label" for="userName_{{_id}}">{{Locale.translate 'user_name'}}
+							{{> tooltip tip=(Locale.translate 'user_name_tooltip')}}
+						</label>
+						<input id="userName_{{_id}}" name="userName_{{_id}}"
+							type="text" value="{{profile.name}}"
+							class="form-control event_userValueChanged" dbfield="profile.name">
+					</div>
+					<div class="form-group">
+						<label class="col-form-label" for="userPhone_{{_id}}">{{Locale.translate 'user_phone'}}
+							{{> tooltip tip=(Locale.translate 'user_phone_tooltip')}}
+						</label>
+						<input id="userPhone_{{_id}}" name="userPhone_{{_id}}"
+							type="text" value="{{profile.phone}}"
+							class="form-control event_userValueChanged" dbfield="profile.phone">
+					</div>
+					<div class="form-group">
+						<label class="col-form-label" for="userEmail">{{Locale.translate 'user_email'}}</label>
+						<a id="userEmail" name="userEmail" href="{{Router.currentLocale}}/user/security/email" class="btn btn-outline-secondary form-control">{{Locale.translate 'user_manage_email'}}</a>
+					</div>
+				</div>
+
+				<div class="col-md-4">
+					<label class="col-form-label" for="avatarTabs">{{Locale.translate 'user_avatar'}}</label>
+					<div class="card">
+            <div class="tabbable tabs-below">
+              <div id="avatarTabsContent" class="tab-content" style="height: 165px;">
+                <div class="tab-pane fade active in show" id="avatar">
+									{{#if profile.avatarUrl}}
+										<a href="#" class="btn btn-outline-secondary text-danger btn-sm float-right {{#if Router.isConnected}}event_deleteAvatar{{else}}disabled{{/if}}">
+											<i class="fas fa-trash fa-lg"></i> {{Locale.translate 'user_avatar_delete'}}
+										</a>
+									{{/if}}
+									<p class="text-center">
+                  	{{> avatar user=this size="extra-large" class="mx-auto"}}
+									</p>
+                </div>
+                <div class="tab-pane fade" id="change">
+									<label class="col-form-label">{{Locale.translate 'user_upload_avatar'}}</label>
+									{{> uploadZone (uploadArguments this)}}
+									<span class="form-text text-muted small">{{Locale.translate 'user_max_image_size'}}</span>
+                </div>
+                <div class="tab-pane fade" id="gravatar">
+									<label class="col-form-label" for="newAvatarInput">{{{Locale.translate 'user_image_url'}}}</label>
+									<input type="text" class="form-control {{#if Router.isConnected}}event_newAvatarInput{{else}}disabled{{/if}}" />
+									{{#if TypeCheck.isUrl instance.previewUrl.get}}
+										<div class="row">
+											<div class="col-sm-4" style="padding: 5px; min-height:85px;">
+												<img loading="lazy" src="{{instance.previewUrl.get}}" style="width:75px; height:75px;" class="img-fluid mx-auto">
+											</div>
+											<div class="col-sm-8">
+												<a href="#" class="btn btn-success btn-block mt-3 mb-3 {{#if Router.isConnected}}event_setGravatar{{else}}disabled{{/if}}">
+													{{Locale.translate 'user_use_gravatar'}}
+												</a>
+											</div>
+										</div>
+									{{else}}
+										<div class="row" style="min-height: 80px; height: 85px;"></div>
+									{{/if}}
+                </div>
+              </div>
+              <ul id="avatarTabs" class="nav nav-pills nav-justified">
+                <li class="nav-item"><a class="nav-link active" href="#avatar" data-toggle="tab">{{Locale.translate 'user_avatar'}}</a></li>
+                <li class="nav-item"><a class="nav-link" href="#change" data-toggle="tab">{{Locale.translate 'user_change_avatar'}}</a></li>
+								<li class="nav-item"><a class="nav-link" href="#gravatar" data-toggle="tab">Gravatar</a></li>
+              </ul>
+            </div>
+          </div>
+					<span class="form-text text-muted small">{{{Locale.translate 'user_gravatar'}}}</span>
+				</div>
+			</div>
+
+			<div class="row">
+				<div class="col-md-4 offset-md-2">
+					<div class="form-group">
+						<label class="col-form-label" for="userbio">{{#if hasValue profile.name}}{{Locale.translate 'user_who_is' profile_name=profile.name}}{{else}}{{Locale.translate 'user_who_are_you'}}{{/if}}
+							{{> tooltip tip=(Locale.translate 'user_who_tooltip')}}
+						</label>
+						<textarea class="form-control event_userValueChanged" id="userbio" name="userbio" rows="9" dbfield="profile.bio">{{profile.bio}}</textarea>
+					</div>
+				</div>
+
+				<div class="col-md-4">
+					<div class="form-group">
+						<label class="col-form-label" for="useremployer">{{{Locale.translate 'user_employer'}}}
+							{{> tooltip tip=(Locale.translate 'user_employer_tooltip')}}
+						</label>
+						<input id="useremployer" name="useremployer" type="text" value="{{profile.employer}}" class="form-control event_userValueChanged" dbfield="profile.employer">
+					</div>
+					<div class="form-group">
+						<label class="col-form-label" for="userjob">{{{Locale.translate 'user_main_position'}}}
+							{{> tooltip tip=(Locale.translate 'user_main_position_tooltip')}}
+						</label>
+						<input id="userjob" name="userjob" type="text" value="{{profile.position}}" class="form-control event_userValueChanged" dbfield="profile.position">
+					</div>
+
+					<div class="form-group">
+						<label class="col-form-label" for="userreferrercode">{{Locale.translate 'user_referrer_code'}}
+							{{> tooltip tip=(Locale.translate 'user_referrer_code_tooltip')}}
+						</label>
+
+						<div class="input-group">
+							<input id="userreferrercode" name="userreferrercode" type="text" value="{{refcode}}" class="form-control" readonly>
+							<div class="input-group-append">
+								<a href="#" title="{{Locale.translate 'user_referrer_copy'}}"
+										class="btn btn-outline-secondary event_copyRefLink"
+										tabindex="-1" target="_blank" rel="noopener">
+									<i class="far fa-copy"></i>
+								</a>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</template>

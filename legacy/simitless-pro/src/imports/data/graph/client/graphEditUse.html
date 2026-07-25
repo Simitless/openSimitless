@@ -1,0 +1,55 @@
+<!-- Context: app, graph, series -->
+<template name="graphEditUse">
+  <div class="row mb-3">
+    <a class="btn btn-success m-auto" role="button" href="{{Router.currentLocale}}/a/{{app.urlid}}/graph/{{graph._id}}" title="{{Locale.translate 'close_editing_mode'}}">
+      <i class="fas fa-check fa-fw"></i><b>{{Locale.translate 'graph_done_view_graph'}}</b>
+    </a>
+  </div>
+  <div class="row mb-3">
+    <p class="col-12 text-success">{{Locale.translate 'graph_select_dashboards'}}</p>
+    {{#each dashboard in (appDashboards app._id)}}
+      {{> graphEditPinDashboard dashboard=dashboard graph=graph app=app}}
+    {{else}}
+      <div class="col-md-4 text-center">
+        <img loading="lazy" class="img-fluid greyscale" src="//{{Meteor.settings.public.servers.assets}}/img/2/dashboard.png" style="max-width: 50%; margin: 15px auto;">
+        <p>{{{Locale.translate 'graph_no_dash_create_one'}}}</p>
+        <a href="#" class="btn btn-success event_createDashboard" title="{{Locale.translate 'graph_create_dashboard'}}">
+          <i class="fas fa-plus fa-lg"></i>
+        </a>
+      </div>
+    {{/each}}
+  </div>
+  {{#if Landings.appHasPages app._id}}
+    <div class="row mb-3">
+      <p class="col-12 text-info">{{Locale.translate 'graph_pin_graph_landing'}}</p>
+      <div class="col-md-4 text-center">
+        <img loading="lazy" class="img-fluid" src="//{{Meteor.settings.public.servers.assets}}/img/2/landingpage.png" style="max-width: 50%; margin: 15px auto;">
+        <h5><a href="{{Router.currentLocale}}/l/{{app.urlid}}/">{{Locale.field app 'name' app}}</a></h5>
+        {{#if equalValue (landingPageGraph app._id) graph._id}}
+          <a href="#" class="btn btn-outline-secondary event_toggleAddGraphToLanding" title="{{Locale.translate 'graph_unpin_graph'}}">
+            <i class="fas fa-times fa-lg"></i>
+          </a>
+        {{else}}
+          <a href="#" class="btn btn-info event_toggleAddGraphToLanding" title="{{Locale.translate 'graph_pin_graph'}}">
+            <i class="fas fa-thumbtack fa-lg"></i>
+          </a>
+        {{/if}}
+      </div>
+    </div>
+  {{/if}}
+</template>
+
+<!-- Context: app, graph, dashboard -->
+<template name="graphEditPinDashboard">
+  <div class="col-md-4 text-center">
+    <img loading="lazy" class="img-fluid" src="//{{Meteor.settings.public.servers.assets}}/img/2/dashboard.png" style="max-width: 50%; margin: 15px auto;">
+    <h5><a href="{{Router.currentLocale}}/a/{{app.urlid}}/dashboard/{{dashboard._id}}">{{dashboard.name}}</a></h5>
+    {{#if containsValue dashboard.graphs graph._id}}
+      <i class="fas fa-thumbtack fa-lg" title="{{Locale.translate 'graph_already_added'}}"></i>
+    {{else}}
+      <a href="#" class="btn btn-success event_addGraphToDash" title="{{Locale.translate 'graph_pin_to_dash'}}">
+        <i class="fas fa-thumbtack fa-lg"></i>
+      </a>
+    {{/if}}
+  </div>
+</template>

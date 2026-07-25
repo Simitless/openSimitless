@@ -1,0 +1,23 @@
+
+.delay {
+  animation: 0.35s fadeInDelay;
+  animation-fill-mode: forwards !important;
+  visibility: hidden;
+}
+.delay.delay05s {    animation: 0.5s fadeInDelay;  }
+.delay.delay1s {    animation: 1s fadeInDelay;  }
+.delay.delay2s {    animation: 2s fadeInDelay;  }
+.delay.delay3s {    animation: 3s fadeInDelay;  }
+.delay.delay4s {    animation: 4s fadeInDelay;  }
+.delay.delay5s {    animation: 5s fadeInDelay;  }
+.delay.delay10s {   animation: 10s fadeInDelay; }
+.delay.delay20s {   animation: 20s fadeInDelay; }
+
+@keyframes fadeInDelay {
+  98% {
+    visibility: hidden;
+  }
+  100% {
+    visibility: visible;
+  }
+}

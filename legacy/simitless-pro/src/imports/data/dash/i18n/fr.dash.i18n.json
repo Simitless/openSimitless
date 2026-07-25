@@ -1,0 +1,13 @@
+{
+    "dash_close": "Terminé ? Voir le tableau de bord",
+    "dash_add_graph_to_dash": "Ajouter des graphs au tableau de bord",
+    "dash_all_graph_used": "Il n'y a plus de graphique disponible pour cette application",
+    "dash_add_graph_to_dash_short": "Ajouter",
+    "dash_no_dash_for_app": "Aucun tableau de bord n'est défini pour <b>%{app_name}</b>",
+    "dash_no_dash_yet": "Il n'y a pas encore de tableau de bord",
+    "dash_no_graph_added_yet": "Aucun graphique dans ce tableau de bord.",
+    "dash_create_new": "Créer un nouveau tableau de bord",
+    "dash_edit": "Modifier le tableau de bord",
+    "dash_delete_confirm": "Êtes-vous sûr de vouloir supprimer le tableau de bord \"%{name}\" ?",
+    "dash_delete_confirm_title": "Supprimer le tableau de bord"
+}

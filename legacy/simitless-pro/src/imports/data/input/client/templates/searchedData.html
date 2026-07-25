@@ -1,0 +1,118 @@
+<!-- Context: app, type, search, hideFilters(boolean), parent, listItAll, expandColumns  -->
+<template name="searchedData">
+  {{#unless type.noSearch}}
+    {{#let defaultSort=(isDefaultSort search.sort) hasAndIsNotAllReadonly=(checkHasAndIsNotAllReadonly search.filter)}}
+      <div class="filterBlock {{#if either hasAndIsNotAllReadonly (has search.ids) (not defaultSort)}}filterBlock-block{{/if}} {{#if hideFilters}}d-none{{/if}}">
+          <div class="form-inline btn-group clearfix {{#if not (has search.text)}}noprint{{/if}}">
+            {{#if either hasAndIsNotAllReadonly (has search.ids) (not defaultSort)}}
+              <div class="input-group filter-key">{{Locale.translate 'data_search_by'}}</div>
+            {{/if}}
+            <div class="input-group mr-1">
+              <input type="text" class="form-control textSearchField event_textSearch" placeholder="{{Locale.translate 'data_search'}}" value="{{search.text}}">
+              <span class="input-group-append">
+                {{#if search.text}}
+                  <a href="#" class="btn btn-outline-secondary noprint event_clearSearchText">
+                    <i class="fas fa-times text-muted"></i>
+                  </a>
+                {{/if}}
+                <a href="#" class="btn btn-outline-secondary noprint">
+                  <i class="fas fa-search"></i>
+                </a>
+              </span>
+            </div>
+            {{#unless rwindow.screen 'lte' 'small'}}
+              {{#unless instance.initialLoadComplete.get}}
+                <span class="float-right mt-1 mb-1 mr-1 ml-1">
+                  <i class="fas fa-spinner fa-lg fa-pulse text-primary"></i>
+                </span>
+              {{/unless}}
+            {{/unless}}
+            <span class="{{#if rwindow.screen 'lte' 'small'}}mt-1 mb-1 float-left{{/if}} ml-1">
+              {{#unless either hasAndIsNotAllReadonly (has search.ids)}}
+                {{> dataFilter search=search filterStep="start" type=type app=app}}
+              {{/unless}}
+              {{#if defaultSort}}
+                {{> dataSort app=app type=type search=search defaultSort=defaultSort}}
+              {{/if}}
+
+              {{> dataGroup app=app type=type search=search}}
+            </span>
+          </div>
+        {{#if either hasAndIsNotAllReadonly (has search.ids)}}
+          <div class="form-inline clearfix">
+            <div class="input-group filter-key {{#if not hasAndIsNotAllReadonly}}noprint{{/if}}">{{Locale.translate 'data_filter_by'}}</div>
+            {{#if search.ids}}
+              <a href="#" class="btn btn-outline-secondary text-success event_removeFilterInSelected" title="{{Locale.translate 'data_filter_added'}}">
+                <i class="fas fa-times text-danger"></i> <i class="far fa-check-square fa-lg text-success"></i> {{Locale.translate 'data_filter_select'}} ({{search.ids.length}})
+              </a>
+            {{/if}}
+            {{> dataFilter search=search filterStep="start" type=type app=app}}
+          </div>
+        {{/if}}
+        {{#unless defaultSort}}
+          <div class="form-inline clearfix">
+            <div class="input-group filter-key">{{Locale.translate 'data_sort_by'}}</div>
+              {{#each item in search.sort}}
+                {{> dataSortItem sortItem=item search=search type=type defaultSort=defaultSort}}
+              {{/each}}
+            {{> dataSort app=app type=type search=search defaultSort=defaultSort}}
+          </div>
+        {{/unless}}
+      </div>
+      <div class="clearfix w-100"></div>
+    {{/let}}
+  {{/unless}}
+  {{#if hideFilters}}
+    {{#unless instance.initialLoadComplete.get}}
+      <div class="loadingGlowingBar"></div>
+    {{/unless}}
+  {{/if}}
+
+   <div class="dataDisplayNavBlock">
+     {{#let defaultColumns=(genDefaultColumns type parent listItAll) filteredCount=(getCount instance.countId)}}
+        {{> dataNavigation app=app search=search showCount=false filteredCount=filteredCount type=type defaultColumns=defaultColumns}}
+        <div class="clearfix"></div>
+        <div class="dataDisplayBlock">
+          {{#if type.as}}
+            {{#if hasValue search.group}}
+              {{#each currentGroupValue in (getValuesOfGroups type search instance.publicationId)}}
+                <div class="dataGroupedBlock">
+                  {{#let dataContent=(loadDataContent type search instance.publicationId currentGroupValue)}}
+                    {{#if has dataContent}}
+                      <h4>
+                        {{#each groupTypeId in (_.keys currentGroupValue)}}
+                          <div title="{{s.replaceAll (JSON.stringify (valFrom currentGroupValue groupTypeId)) '\"' ''}}">
+                            {{#if SystemFields.isMetaType groupTypeId}}
+                              {{#let metaType=(SystemFields.getMetaType groupTypeId)}}
+                                {{valFrom metaType 'name'}}
+                                <small title="{{groupTypeId}}">
+                                  {{> inlineFieldLoader type=metaType parent=(firstItem dataContent) app=app value=(valFrom currentGroupValue groupTypeId) editable=false short=true}}
+                                </small>
+                              {{/let}}
+                            {{else}}
+                              {{#let filterType=(Types.get groupTypeId)}}
+                                {{Locale.field filterType 'name' app}}
+                                <small>
+                                  {{> inlineFieldLoader type=filterType parent=(firstItem dataContent) app=app value=(valFrom (firstItem dataContent) groupTypeId) editable=false short=true}}
+                                </small>
+                              {{/let}}
+                            {{/if}}
+                          </div>
+                        {{/each}}
+                      </h4>
+                      <div class="clearfix"></div>
+                      {{> templateImport template=(SystemFields.getTemplateName type.as) import=(concat 'object.' (SystemFields.getTemplateName type.as)) data=(makeObject app=app type=type parent=parent listItAll=listItAll search=search dataContent=dataContent hideFilters=hideFilters selectMode=selectMode selected=selected currentSelection=currentSelection selectCallbacks=selectCallbacks editable=(SystemRoles.hasRight 'edit' 'data' type._id Meteor.user 453) inline=false)}}
+                    {{/if}}
+                  {{/let}}
+                </div>
+              {{/each}}
+            {{else}}
+              {{> templateImport template=(SystemFields.getTemplateName type.as) import=(concat 'object.' (SystemFields.getTemplateName type.as)) data=(makeObject app=app type=type parent=parent listItAll=listItAll search=search dataContent=(loadDataContent type search instance.publicationId null) hideFilters=hideFilters selectMode=selectMode selected=selected currentSelection=currentSelection selectCallbacks=selectCallbacks editable=(SystemRoles.hasRight 'edit' 'data' type._id Meteor.user 212) inline=false)}}
+            {{/if}}
+          {{/if}}
+        </div>
+        <div class="clearfix"></div>
+        {{> dataNavigation app=app search=search showCount=true filteredCount=filteredCount type=type defaultColumns=defaultColumns}}
+     {{/let}}
+   </div>
+</template>

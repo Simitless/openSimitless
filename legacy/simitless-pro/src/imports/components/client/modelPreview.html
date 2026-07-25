@@ -1,0 +1,48 @@
+<template name="modelPreview">
+  {{#if instance.previewModel.get}}
+    {{#unless Router.getQueryParam 'noUse'}}
+    <!-- {{#if instance.showBox.get}}
+  		<div class="{{#if rwindow.screen 'gte' 'small'}}previewFrame{{else}}previewFrameTop{{/if}}">
+        {{#if rwindow.screen 'gte' 'small'}}
+          <!- - <a href="{{Router.currentLocale}}/templates" class="btn btn-link"><i class="fas fa-arrow-circle-left"></i> Back to Model Search</a> - ->
+          <a href="{{Router.currentLocale}}/templates{{#if Router.getQueryParam 'tw'}}?tw={{Router.getQueryParam 'tw'}}{{#if Router.getQueryParam 'ta'}}&ta={{Router.getQueryParam 'ta'}}{{/if}}{{/if}}" class="input-group form-group mt-2 mb-2 no-underline">
+            <span class="input-group-prepend"><span class="input-group-text"><i class="fas fa-search fa-lg"></i></span></span>
+            <input readonly="readonly" type="text" class="form-control clickable" placeholder="{{Locale.translate 'template_search_for_app_model'}}" value="{{Session.get 'appModelSearchString'}}">
+            <span class="input-group-append"><span class="input-group-text"><i class="fas fa-arrow-circle-left fa-lg"></i></span></span>
+          </a>
+        {{/if}}
+        <!- - workspace or app or nothing (Then asks to create the missing parts when selecting a model - ->
+        <div class="modelTilePreview">
+  			  {{> appModelPanel workspace=(Workspaces.get (Router.getQueryParam 'tw')) app=(Applications.get (Router.getQueryParam 'ta')) model=Applications.current}} {{!- - <!- - TODO add context of creation through URL - -> - -}}
+        </div>
+        {{#if rwindow.screen 'lt' 'small'}}<a href="{{Router.currentLocale}}/templates" class="btn btn-link"><i class="fas fa-arrow-circle-left"></i> Back to Model Search</a>{{/if}}
+  		</div>
+    {{/if}} -->
+    <!-- {{#if both (not instance.showBox.get) Meteor.isMobile}} -->
+      <div class="card-text text-center sticky-top" style="border-bottom: 1px solid gray; z-index: 3;">
+        <div class="bg-white delay delay3s">
+          {{> modelWelcomeIntro model=Applications.current showButton=instance.showBox.get}}
+          {{> useModelButton workspace=(Workspaces.get (Router.getQueryParam 'tw')) app=(Applications.get (Router.getQueryParam 'ta')) model=Applications.current}}
+        </div>
+      </div>
+    <!-- {{/if}} -->
+
+    <!-- {{#if rwindow.screen 'gte' 'small'}} -->
+    <!-- <div class="{{#if instance.showBox.get}}bg-white{{/if}}">
+      <a href="#" class="btn btn-sm {{#if instance.showBox.get}}btn-outline-secondary{{else}}btn-primary{{/if}} btn-sm event_toggleHideDescription previewFrameToggleButton {{#if instance.showBox.get}}opened{{else}}closed{{/if}}">
+        {{#if instance.showBox.get}}
+          <i class="fas fa-chevron-left text-muted"></i>
+        {{else}}
+          <i class="fas fa-chevron-right chevronPositioning"></i>
+        {{/if}}
+        {{#unless instance.showBox.get}}
+          <div class="previewVertical" title="{{Locale.translate 'app_demo_tooltip'}}">
+            {{Locale.translate 'app_demo'}}
+          </div>
+        {{/unless}}
+      </a>
+    </div> -->
+    <!-- {{/if}} -->
+    {{/unless}}
+	{{/if}}
+</template>

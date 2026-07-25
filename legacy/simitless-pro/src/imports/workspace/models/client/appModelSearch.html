@@ -1,0 +1,202 @@
+<!-- Context: app or nothing (Then asks to create the missing parts when selecting a template or reads workspace from url) -->
+<!-- can use query parameter "preview=urlid" to imediately load preview -->
+<template name="appModelSearch">
+  {{#if either instance.loadingSearch.get instance.loadingTags.get}}
+    <div class="loading-spinner-inscreen text-info">
+      <i class="fas fa-spinner fa-pulse fa-5x"></i>
+    </div>
+  {{/if}}
+
+  {{#let suggestedApps=getSuggestedModelApps metadata=searchMetadata}}
+    <div class="categoriesBox">
+      <!-- {{#unless has suggestedApps}}categoriesBox-full{{/unless}} -->
+      <div class="input-group mb-3 mt-3">
+        <span class="input-group-prepend">
+          <span class="input-group-text">
+            <i class="fas fa-search fa-lg"></i>
+          </span>
+        </span>
+        <input type="text" class="form-control event_searchAppModel target_prefillSearch" value="{{Session.get 'appModelSearchString'}}" placeholder="{{Locale.translate 'template_search_for_app_model'}}" data-hj-whitelist>
+      </div>
+      {{#unless isChatLoaded}}
+        <div class="text-center noprint w-100 mb-3">
+          <a href="#" class="btn btn-outline-success btn-lg event_loadChat" title="{{Locale.translate 'chat_with_us'}}">
+            <i class="fal fa-comments fa-lg"></i> {{Locale.translate 'ask_help'}}
+          </a>
+        </div>
+      {{/unless}}
+      {{#if has instance.categories.get}}
+        {{#unless both instance.hideLabels.get (has instance.selectedCategories.get)}}
+          <ul class="list-group">
+            <li class="list-group-item">
+              <a href="#" class="event_toggleAllCategories font-weight-bold">
+                <span class="float-right ml-2">
+                  {{#if equalValue instance.categories.length instance.selectedCategories.length}}
+                  <i class="far fa-check-square fa-fw"></i>
+                  {{else}}
+                  <i class="far fa-square fa-fw"></i>
+                  {{/if}}
+                </span>
+                {{Locale.translate 'template_search_all_categories'}}
+              </a>
+            </li>
+            {{#each category in instance.categories.get}}
+              <li class="list-group-item">
+                {{#with category}}
+                  <a href="#" class="event_exclusiveCategory">
+                    <span class="float-right event_toggleCategory">
+                      {{#if containsValue instance.selectedCategories.get this}}
+                        <i class="far fa-check-square fa-fw"></i>
+                      {{else}}
+                        <i class="far fa-square fa-fw"></i>
+                      {{/if}}
+                    </span>
+                    {{this}}
+                  </a>
+                {{/with}}
+              </li>
+            {{/each}}
+          </ul>
+        {{/unless}}
+        {{#if has instance.selectedCategories.get}}
+          <div class="text-right mb-5">
+            <a href="#" class="event_hideAllCategoriesLabels text-small">
+              {{#if instance.hideLabels.get}} {{Locale.translate 'template_show_labels'}} ({{lengthOf instance.selectedCategories.get}}/{{lengthOf instance.categories.get}}) <i class="fas fa-caret-down"></i>{{else}}{{Locale.translate 'template_hide_labels'}} ({{lengthOf instance.selectedCategories.get}}/{{lengthOf instance.categories.get}}) <i class="fas fa-caret-up"></i>{{/if}}
+            </a>
+          </div>
+        {{/if}}
+      {{/if}}
+      <!-- <div class="mb-3">
+        {{> appModelNewApp size="small"}}
+      </div>
+      <div class="mb-3">
+        {{> appModelNewAppImport size="small"}}
+      </div>
+      <div class="mb-3">
+        {{> appModelNewAppFromExport size="small"}}
+      </div> -->
+    </div>
+    <div class="modelsResults">
+      <!-- {{#if equalValue (Router.getParam 'wiz') 'on'}} -->
+      {{#unless equalValue (Router.getParam 'wiz') 'off'}}
+        {{> modelSearchWizard selectedCategories=instance.selectedCategories }}
+      {{/unless}}
+      <!-- {{/if}} -->
+      <!-- {{#unless has suggestedApps}}modelsResults-none{{/unless}} -->
+      <div class="tiled-wall">
+        {{#each model in suggestedApps}}
+          {{> appModelTile workspace=getWorkspace app=app model=model selectedTags=instance.selectedCategories.get}}
+        {{else}}
+          <div class="text-center m-auto">
+            {{#if has instance.selectedCategories.get}}
+              <div class="m-2">{{Locale.translate 'template_no_results'}}</div>
+              {{#if hasValue (Session.get 'appModelSearchString')}}
+                <div class="m-2">
+                  <a href="#" class="btn btn-sm btn-outline-success event_clearSearch mt-2">
+                    <i class="far fa-eraser fa-fw fa-lg"></i> {{Locale.translate 'template_clear_search'}}
+                  </a>
+                </div>
+              {{/if}}
+            {{else}}
+              <div class="mt-5">
+                {{Locale.translate 'template_select_category'}}
+              </div>
+            {{/if}}
+          </div>
+        {{/each}}
+      </div>
+      <div class="row mt-3 mb-5 pl-3 pr-3">
+
+        <div class="col-sm-6">
+          {{#if hasPreviousResults}}
+            <a href="#" class="btn btn-link btn-lg w-100 event_previousResults">
+              <i class="far fa-arrow-circle-left fa-lg mt-1 float-left"></i>
+              {{Locale.translate 'template_previous_results'}}
+            </a>
+          {{/if}}
+        </div>
+        <div class="col-sm-6">
+          {{#if hasNextResults metadata.count}}
+            <a href="#" class="btn btn-link btn-lg w-100 event_nextResults">
+              {{Locale.translate 'template_next_results'}}
+              <i class="far fa-arrow-circle-right fa-lg mt-1 float-right"></i>
+            </a>
+          {{/if}}
+        </div>
+        {{#let numPages=(ceil (div metadata.count instance.numResults.get))}}
+          {{#if moreThan numPages 1}}
+            <div class="col-sm-12 text-center text-small">
+               {{sum (mult instance.skip.get instance.numResults.get) 1}} – {{min metadata.count (mult (sum instance.skip.get 1) instance.numResults.get)}} / {{metadata.count}}
+            </div>
+          {{/if}}
+        {{/let}}
+      </div>
+      <hr>
+      <div class="tiled-wall-max-3 mt-5">
+        {{> appModelNewApp}}
+        {{> appModelNewAppImport}}
+        {{> appModelNewAppFromExport}}
+      </div>
+    </div>
+  {{/let}}
+</template>
+
+<template name="appModelNewApp">
+  {{#let small=(equalValue size "small")}}
+    <div class="card text-center">
+      <img loading="lazy" class="card-img-top {{#if small}}card-thumbnail-small{{else}}card-thumbnail{{/if}} sepia {{#unless small}}grayScaleHover fadedHover{{/unless}}" src="//{{Meteor.settings.public.servers.assets}}/img/icons/app3.png">
+      <div class="card-body">
+        {{#unless small}}
+          <h5 class="card-title">{{Locale.translate 'template_make_your_own'}}</h5>
+          <p class="card-text {{#if small}}text-smaller{{else}}text-small{{/if}} text-muted mb-3">{{Locale.translate 'template_make_your_own_desc'}}</p>
+        {{/unless}}
+        <!-- <div style="height: {{#if rwindow.screen 'lte' 'small'}}30px{{else}}{{#if small}}25px{{else}}30px{{/if}}{{/if}}"></div> -->
+        <div class="card-text {{#unless small}}hoverParentOnly{{/unless}}" style="{{#unless small}}position: absolute; top: 50px; left: 0; right: 0;{{/unless}}">
+          <a href="#" class="btn btn-secondary btn-sm mb-3 event_proceedToApp">
+            <i class="fal fa-wrench fa-lg text-warning"></i> {{Locale.translate 'template_blank_app'}}
+          </a>
+        </div>
+      </div>
+    </div>
+  {{/let}}
+</template>
+
+<template name="appModelNewAppImport">
+  {{#let small=(equalValue size "small")}}
+    <div class="card text-center">
+      <img loading="lazy" class="card-img-top {{#if small}}card-thumbnail-small{{else}}card-thumbnail{{/if}} sepia {{#unless small}}grayScaleHover fadedHover{{/unless}}" src="//{{Meteor.settings.public.servers.assets}}/img/icons/app2.png">
+      <div class="card-body">
+        {{#unless small}}
+          <h5 class="card-title">{{Locale.translate 'template_make_your_own_import'}}</h5>
+          <p class="card-text {{#if small}}text-smaller{{else}}text-small{{/if}} text-muted mb-3">{{Locale.translate 'template_make_your_own_import_desc'}}</p>
+        {{/unless}}
+        <!-- <div style="height: {{#if rwindow.screen 'lte' 'small'}}30px{{else}}{{#if small}}25px{{else}}30px{{/if}}{{/if}}"></div> -->
+        <div class="card-text {{#unless small}}hoverParentOnly{{/unless}}" style="{{#unless small}}position: absolute; top: 50px; left: 0; right: 0;{{/unless}}">
+          <a href="#" class="btn btn-secondary btn-sm mb-3 event_proceedToApp">
+            <i class="fas fa-cloud-upload fa-lg text-info"></i> {{Locale.translate 'template_blank_app_import'}}
+          </a>
+        </div>
+      </div>
+    </div>
+  {{/let}}
+</template>
+
+<template name="appModelNewAppFromExport">
+  {{#let small=(equalValue size "small")}}
+    <div class="card text-center">
+      <img loading="lazy" class="card-img-top {{#if small}}card-thumbnail-small{{else}}card-thumbnail{{/if}} sepia {{#unless small}}grayScaleHover fadedHover{{/unless}}" src="//{{Meteor.settings.public.servers.assets}}/img/icons/app4.png">
+      <div class="card-body">
+        {{#unless small}}
+          <h5 class="card-title">{{Locale.translate 'template_make_your_own_from_export'}}</h5>
+          <p class="card-text {{#if small}}text-smaller{{else}}text-small{{/if}} text-muted mb-3">{{Locale.translate 'template_make_your_own_from_export_desc'}}</p>
+        {{/unless}}
+        <!-- <div style="height: {{#if rwindow.screen 'lte' 'small'}}30px{{else}}{{#if small}}25px{{else}}30px{{/if}}{{/if}}"></div> -->
+        <div class="card-text {{#unless small}}hoverParentOnly{{/unless}}" style="{{#unless small}}position: absolute; top: 50px; left: 0; right: 0;{{/unless}}">
+          <a href="#" class="btn btn-secondary btn-sm mb-3 event_proceedToApp">
+            <i class="fal fa-file-import fa-lg text-danger"></i> {{Locale.translate 'template_blank_app_from_export'}}
+          </a>
+        </div>
+      </div>
+    </div>
+  {{/let}}
+</template>

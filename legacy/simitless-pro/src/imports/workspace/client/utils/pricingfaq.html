@@ -1,0 +1,89 @@
+<template name="pricingfaq">
+  <small class="text-primary text-justify mt-5">
+    <div class="mt-5">
+      <a href="#" class="event_toggleShowDetails4 h6 mt-1 text-note">
+        <b>{{Locale.translate 'ws_what_quota'}}  {{#if instance.showDetails4.get}}<i class="fas fa-caret-up"></i>{{else}}<i class="fas fa-caret-down"></i>{{/if}}</b>
+      </a>
+      {{#if instance.showDetails4.get}}
+        <ul>
+          <li>{{Locale.translate 'ws_data_quota_use_expl'}}</li>
+          <li>{{Locale.translate 'ws_file_storage_use_expl'}}</li>
+          <li>{{Locale.translate 'ws_users_sessions_use_expl'}}</li>
+        </ul>
+      {{/if}}
+    </div>
+
+    <div>
+      <a href="#" class="event_toggleShowDetails1 h6 mt-1 text-note">
+        <b>{{Locale.translate 'ws_how_will_proceed'}}  {{#if instance.showDetails1.get}}<i class="fas fa-caret-up"></i>{{else}}<i class="fas fa-caret-down"></i>{{/if}}</b>
+      </a>
+      {{#if instance.showDetails1.get}}
+        <p>{{Locale.translate 'ws_how_will_note'}}</p>
+      {{/if}}
+    </div>
+
+    <div>
+      <a href="#" class="event_toggleShowDetails2 h6 mt-1 text-note">
+        <b>{{Locale.translate 'ws_more_available_title'}} {{#if instance.showDetails2.get}}<i class="fas fa-caret-up"></i>{{else}}<i class="fas fa-caret-down"></i>{{/if}}</b>
+      </a>
+      {{#if instance.showDetails2.get}}
+        <p>
+          {{Locale.translate 'ws_more_available'}}
+          {{#if workspace}}
+            <a href="{{Locale.translate 'website_contact'}}#name={{Meteor.user.profile.name}}&email={{Users.getEmail Meteor.user}}&organization={{either workspace.name workspace.urlid}}&message={{Locale.translate 'ws_need_more_message'}}" target="_blank" rel="noopener">{{Locale.translate 'website_contact'}}</a>.
+          {{else}}
+            <a href="{{Locale.translate 'website_contact'}}#message={{Locale.translate 'ws_need_more_message'}}" target="_blank" rel="noopener">{{Locale.translate 'website_contact'}}</a>.
+          {{/if}}
+        </p>
+      {{/if}}
+    </div>
+
+    <div>
+      <a href="#" class="event_toggleShowDetails3 h6 mt-1 text-note">
+        <b>{{Locale.translate 'ws_details_on_billing'}} {{#if instance.showDetails3.get}}<i class="fas fa-caret-up"></i>{{else}}<i class="fas fa-caret-down"></i>{{/if}}</b>
+      </a>
+      {{#if instance.showDetails3.get}}
+        <p>{{{Locale.translate 'ws_details_how_calculated'}}}</p>
+        {{#each product in Quotas.plans}}
+          <h6>{{Locale.translate product.nameKey}}</h6>
+          <div class="mb-2" style="max-width:100%;overflow:auto;">
+            <table class="table table-striped table-hover table-sm mb-0">
+              <thead>
+                <tr><th>Currency</th><th>Frequency</th><th colspan="{{lengthOf (valFrom (firstItem product.plans) 'tiers')}}">Tiers</th></tr>
+              </thead>
+              <tbody>
+                {{#each plan in product.plans}}
+                  <tr>
+                    <td nowrap>{{CurrenciesConfig.getCurrencySymbol plan.currency}} {{Locale.translate (CurrenciesConfig.getCurrencyName plan.currency)}}</td>
+                    <td nowrap>{{{Locale.translate (concat 'frequency_' plan.frequency)}}}</td>
+                    {{#each tier in plan.tiers}}
+                      <!-- {{#unless equalValue @index 0}}, {{/unless}} -->
+                      <td nowrap>
+                        {{#unless tier.to}}{{Locale.translate 'then'}}{{/unless}}
+                        {{formatPrice plan.currency (div tier.amount 100)}} {{Locale.translate 'per_each'}}
+                        {{#if tier.to}}{{Locale.translate 'until'}} {{tier.to}}{{/if}}
+                      </td>
+                    {{/each}}
+                  </tr>
+                {{/each}}
+              </tbody>
+            </table>
+          </div>
+        {{/each}}
+      {{/if}}
+    </div>
+
+    <div>
+      <a href="#" class="event_toggleShowDetails5 h6 mt-1 text-note">
+        <b>{{Locale.translate 'ws_fair_price'}} {{#if instance.showDetails5.get}}<i class="fas fa-caret-up"></i>{{else}}<i class="fas fa-caret-down"></i>{{/if}}</b>
+      </a>
+      {{#if instance.showDetails5.get}}
+        <p>
+          {{Locale.translate 'ws_fair_price_explain'}}
+        </p>
+        <a href="{{Locale.translate 'ws_fair_price_article_url'}}" target="_blank" rel="noopener" class="text-underline"><i class="fas fa-external-link-alt fa-lg fa-fw"></i> {{Locale.translate 'ws_fair_price_article_text'}}</a>
+      {{/if}}
+    </div>
+  </small>
+
+</template>

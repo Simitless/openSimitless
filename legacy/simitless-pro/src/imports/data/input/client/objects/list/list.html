@@ -1,0 +1,33 @@
+<!-- app type parent listItAll search dataContent hideFilters selectMode selected selectCallbacks -->
+<template name="list">
+  <ul class="list-group offset-md-2 col-md-8 p-0">
+    {{#each data in dataContent}}
+      {{#if SystemRoles.hasRight 'view' 'data' data Meteor.user 93}}
+        {{#if has type.sub}}
+          <li class="list-group-item event_openDataDetailsPopup clickable">
+            <span class="badge" title="{{Locale.translate 'created_on_date_by_user' date=(formatDate data.on 'short') user=(Users.getName data.by)}}">{{Locale.translate 'modified_stamp' stamp=(formatDate data.mod "stamp")}}</span>
+            {{#with data=data}}
+              <a href="{{#if isAllowedFullScreen type}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/data/{{data._id}}{{else}}#{{/if}}" class="event_openDataDetailsPopup">
+                {{#if hasValue data.displ}}
+                  {{{data.displ}}}
+                {{else}}
+                  {{{Locale.translate 'no_display_value'}}}
+                {{/if}}
+              </a>
+            {{/with}}
+          </li>
+        {{else}}
+          <li class="list-group-item" style="{{#if record.displc}}border-left: 5px solid {{record.displc}}{{/if}}">
+            <span class="badge" title="{{Locale.translate 'created_on_date_by_user' date=(formatDate data.on 'short') user=(Users.getName data.by)}}">{{Locale.translate 'modified_stamp' stamp=(formatDate data.mod "stamp")}}</span>
+            <small>
+              <i class="fas fa-exclamation-triangle"></i> {{Locale.translate 'data_obj_list_no_field'}}
+              {{#if SystemRoles.hasRight 'edit' 'type' type._id Meteor.user 94}}
+                <a href="#" class="btn btn-outline-secondary btn-sm event_goToTypeEdit"><i class="fal fa-wrench text-warning"></i> {{Locale.translate 'type_edit_settings'}}</a>
+              {{/if}}
+            </small>
+          </li>
+        {{/if}}
+      {{/if}}
+    {{/each}}
+  </ul>
+</template>

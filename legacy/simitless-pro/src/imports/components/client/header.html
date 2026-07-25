@@ -1,0 +1,67 @@
+<template name="header">
+	{{!-- <!-- http://clineamb.github.io/bootstrap-drawer/ --> --}}
+	<div class="drawer dw-xs-10 dw-sm-6 dw-md-4 fold" id="headerDrawer">
+		<div class="drawer-controls">
+			<span title="{{Locale.translate 'menu'}}">
+				<a href="#headerDrawer" data-toggle="drawer" class="btn btn-secondary headerMenuButton target_popupLanguageMismatch" name="headerMenuButton" id="headerMenuButton">
+					<span class="sr-only">{{Locale.translate 'menu'}}</span>
+					<i class="fal fa-bars"></i><i class="fas fa-minus"></i><i class="fas fa-times"></i>
+					{{#if moreThan (getCount "HeaderNotificationsC") 0}}
+	  				<span class="badge badge-dark float-right" style="margin: -10px -20px -10px -20px;">{{getCount "HeaderNotificationsC"}}</span>
+					{{/if}}
+					{{#if moreThan (getCount "HeaderInvitationC") 0}}
+						<span class="badge badge-dark float-right" style="margin: 20px -20px -40px 0; background-color: darkred;">{{getCount "HeaderInvitationC"}}</span>
+					{{/if}}
+				</a>
+			</span>
+			{{#let userWorkspaces=Workspaces.getForUser}}
+				{{#if Users.isCurrentUnverified}}
+					<a class="btn btn-danger btn-sm vibrateAlways event_prefillEmail mt-2 mb-2 noprint" href="{{Router.currentLocale}}/user/security/email"
+							title="{{Locale.translate 'please_verify_email'}}">
+						<i class="fas fa-exclamation-triangle fa-lg fa-fw vibrateAlwaysY"></i>
+					</a>
+				{{else}}
+					{{#let ws=(either Workspaces.current (firstItem userWorkspaces))}}
+						{{#if ws.newBilling}}
+							<a class="btn btn-success btn-sm vibrateAlways mt-2 mb-2 noprint hoverButtonTextOnly"
+									href="{{Router.currentLocale}}/user/billing"
+									title="{{Locale.translate 'home_bill_purchases'}} - {{Locale.translate 'home_bill_purchases_link'}}">
+								<i class="fas fa-info-square fa-lg fa-fw vibrateAlwaysY"></i>
+								<!-- <span class="hoverButtonText">{{Locale.translate 'home_bill_purchases_link'}}</span> -->
+							</a>
+						{{/if}}
+					{{/let}}
+				{{/if}}
+
+				{{#unless Accounts.isSignedUp}}
+					{{#unless both Applications.current.open (not (equalValue Meteor.userId Applications.current.by))}}
+						{{#if has userWorkspaces}}
+							<a href="#" class="btn btn-info btn-sm event_openSignup mt-2 mb-2" style="width: 38px; padding-left: 8px;"
+									title="{{Locale.translate 'guest_mode_button_tooltip'}}">
+								<i class="far fa-save fa-2x {{#if Meteor.getSavingState}}text-danger{{/if}}"></i>
+								<div class="verticalSaveButton">{{Locale.translate 'guest_mode_button'}}</div>
+								<!-- hideOnPreview -->
+							</a>
+						{{/if}}
+					{{/unless}}
+				{{/unless}}
+			{{/let}}
+			<a href="#" name="alreadySavedPopup" class="hideable {{#unless Meteor.getSavingState}}noshow{{/unless}} event_alreadySavedPopup {{#unless Router.isConnected}}text-danger vibrateNotHover{{/unless}}">
+				<i class="far fa-save fa-lg fa-fw mt-2 mb-2 mr-1 ml-1 fixedGlow"></i>
+			</a>
+			<a href="#" name="editOngoing" class="hideable {{#unless Meteor.getEditingState}}noshow{{/unless}} event_alreadySavedPopup {{#unless Router.isConnected}}text-warning vibrateYNotHover{{/unless}}"
+				title="{{Locale.translate 'locker_is_editing' user_name=(Users.getName Meteor.userId)}}">
+				<i class="far fa-edit fa-lg fa-fw mt-2 mb-2 mr-1 ml-1 fixedGlow"></i>
+			</a>
+
+			<!-- <a href="#" class="btn btn-sm btn-outline-secondary btn-privacy-settings" title="{{Locale.translate 'privacy_settings'}}">
+				<i class="fal fa-sliders-v"></i>
+			</a> -->
+		</div>
+		<div class="drawer-contents navbar-inverse"><!-- style="border-right: 1px solid var(- -simitless-purple);" -->
+			{{#if instance.loadDrawer.get}}
+				{{> templateImport template='headerContent' import='template.headerContent'}}
+			{{/if}}
+		</div>
+	</div>
+</template>

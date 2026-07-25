@@ -1,0 +1,53 @@
+<template name="dashAppListLoader">
+  {{#checkAppAccess}}
+    {{#let app=Applications.current}}
+      {{#if app}}
+        {{> dashAppList app=app}}
+      {{/if}}
+    {{/let}}
+  {{/checkAppAccess}}
+</template>
+
+<!-- Context: app -->
+<template name="dashAppList">
+  <h2>Dashboards</h2>
+  <div class="col-md-6 offset-md-3">
+    {{#if instance.initialLoadComplete.get}}
+      {{#let dashboards=(dashsFromApp app._id)}}
+        {{#if has dashboards}}
+          <ul class="list-group mb-3">
+            {{#each dash in dashboards}}
+              <li class="list-group-item">
+                <a href="{{Router.currentLocale}}/a/{{app.urlid}}/dashboard/{{dash._id}}">{{dash.name}}</a>
+                <span class="float-right">
+                  <a href="{{Router.currentLocale}}/a/{{app.urlid}}/dashboard/{{dash._id}}/edit"><i class="fal fa-wrench text-warning"></i></a>
+                </span>
+              </li>
+            {{else}}
+              <li class="list-group-item text-center">{{Locale.translate 'dash_no_dash_for_app' app_name=(Locale.field app 'name' app)}}</li>
+            {{/each}}
+            {{#if moreThan dashboards.count (sub instance.limit.get 1)}}
+              <li class="list-group-item text-center"><a href="#" class="event_loadMoreDashboards">{{Locale.translate 'show_more'}}</a></li>
+            {{/if}}
+          </ul>
+          <p class="text-center">
+            <a href="#" class="btn btn-outline-secondary {{#if Router.isConnected}}event_createDashboard{{else}}disabled{{/if}}">
+              <i class="fas fa-plus"></i> {{Locale.translate 'dash_create_new'}}
+            </a>
+          </p>
+        {{else}}
+          <div class="noDashText">
+            <p>{{Locale.translate 'dash_no_dash_yet'}}</p>
+            {{#if SystemRoles.hasRight 'create' 'dash' app._id Meteor.user 111}}
+              <a href="#" class="btn btn-primary {{#if Router.isConnected}}event_createDashboard{{else}}disabled{{/if}}">
+                <i class="fas fa-plus"></i> {{Locale.translate 'dash_create_new'}}
+              </a>
+            {{/if}}
+          </div>
+        {{/if}}
+      {{/let}}
+    {{else}}
+      {{> loadingSentence id=9}}
+    {{/if}}
+  </div>
+</template>

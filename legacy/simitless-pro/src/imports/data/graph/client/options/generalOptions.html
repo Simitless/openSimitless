@@ -1,0 +1,97 @@
+﻿<template name="generalGraphOptions">
+  <div class="row">
+    <div class="form-group">
+      <div class="switch d-inline">
+        <input id="showLegend_{{graph._id}}" class="switch switch-sm event_showLegend" type="checkbox" name="showLegend" checked="{{#if graph.generalOptions.showLegend}}checked{{/if}}" />
+        <label for="showLegend_{{graph._id}}">{{Locale.translate 'graph_show_legend'}} {{> tooltip tip=(Locale.translate 'graph_show_legend_tooltip')}}</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="form-group">
+      {{#let fieldId=(concat 'duration_' graph._id)}}
+        <label for="{{fieldId}}">
+          {{Locale.translate 'graph_update_duration'}} {{> tooltip tip=(Locale.translate 'graph_update_duration_tooltip')}}
+        </label>
+        {{> fieldLockerTag fieldId=fieldId}}
+        <input id="{{fieldId}}" name="{{fieldId}}"
+            type="number" class="form-control event_duration" placeholder="250"
+            min="0" max="60000000"
+            readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+            value="{{throttleLockValue fieldId graph.generalOptions.duration}}" />
+      {{/let}}
+    </div>
+  </div>
+
+  <!-- <div class="row">
+    <div class="form-group">
+      <label>Width {{> tooltip tip="Width of the graph."}}</label>
+      <input type="number" min="{{minNum}}" max="{{maxNum}}" class="form-control event_width" placeholder="1140" value="{{graph.generalOptions.width}}" />
+    </div>
+  </div> -->
+
+  <!-- <div class="row">
+    <div class="form-group">
+      <label>Height {{> tooltip tip="Height of the graph."}}</label>
+        <input type="number" min="{{minNum}}" max="{{maxNum}}" class="form-control event_height" placeholder="840" value="{{graph.generalOptions.height}}" />
+    </div>
+  </div> -->
+
+   <div class="row">
+    <div class="form-group">
+      <label>{{Locale.translate 'graph_aspect_ratio'}} {{> tooltip tip=(Locale.translate 'graph_aspect_ratio_tooltip')}}</label>
+      <div class="input-group">
+        <div class="col-5 p-0">
+          {{#let fieldId=(concat 'aspectx_' graph._id)}}
+            {{> fieldLockerTag fieldId=fieldId}}
+            <input id="{{fieldId}}" name="{{fieldId}}"
+                type="number" class="form-control event_aspectX" placeholder="4" min="1" max="100"
+                readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+                value="{{throttleLockValue fieldId graph.generalOptions.aspectX}}" />
+          {{/let}}
+        </div>
+        <div class="col-2 text-center">
+          <i class="fas fa-times" style="margin-top: 10px;"></i>
+        </div>
+        <div class="col-5 p-0">
+          {{#let fieldId=(concat 'aspecty_' graph._id)}}
+            {{> fieldLockerTag fieldId=fieldId}}
+            <input id="{{fieldId}}" name="{{fieldId}}"
+                type="number" class="form-control event_aspectY" placeholder="3" min="1" max="100"
+                readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+                value="{{throttleLockValue fieldId graph.generalOptions.aspectY}}" />
+          {{/let}}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <label>{{Locale.translate 'graph_margins'}} {{> tooltip tip=(Locale.translate 'graph_margins_tooltip')}}</label>
+  </div>
+  <div class="row">
+    <div class="col-12 mb-2">
+      <span>{{Locale.translate 'graph_top'}} {{svgTopMargin}} <a href="#" class="text-info float-right event_setDefaultTopMargin">{{Locale.translate 'graph_default'}} 50</a></span>
+      <div class="noUiSlider event_svgTopMargin"></div>
+    </div>
+  </div>
+  <div class="row">
+    <div class="col-12 mb-2">
+      <span>{{Locale.translate 'graph_left'}} {{svgLeftMargin}} <a href="#" class="text-info float-right event_setDefaultLeftMargin">{{Locale.translate 'graph_default'}} 100</a></span>
+      <div class="noUiSlider event_svgLeftMargin"></div>
+    </div>
+  </div>
+  <div class="row">
+    <div class="col-12 mb-2">
+      <span>{{Locale.translate 'graph_right'}} {{svgRightMargin}} <a href="#" class="text-info float-right event_setDefaultRightMargin">{{Locale.translate 'graph_default'}} 100</a></span>
+      <div class="noUiSlider event_svgRightMargin"></div>
+    </div>
+  </div>
+  <div class="row">
+    <div class="col-12 mb-2">
+      <span>{{Locale.translate 'graph_bottom'}} {{svgBottomMargin}} <a href="#" class="text-info float-right event_setDefaultBottomMargin">{{Locale.translate 'graph_default'}} 90</a></span>
+      <div class="noUiSlider event_svgBottomMargin"></div>
+    </div>
+  </div>
+</template>

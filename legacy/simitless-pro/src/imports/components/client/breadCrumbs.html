@@ -1,0 +1,220 @@
+<!-- builds its own context from router  -->
+<template name="pageBreadcrumbs">
+  {{#let workspace=Workspaces.current app=Applications.current type=Types.current}}
+    {{#if app}}
+      <div class="shortcut-menu dropdown">
+        <a href="#" class="btn btn-secondary tour_newApp_edit" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" data-display="static" title="{{Locale.translate 'shortcuts'}}">
+          <i class="fas fa-ellipsis-v"></i>
+        </a>
+        <!-- {{#if rwindow.screen 'lte' 'small'}}dropdown-scroll{{/if}} -->
+        <div class="dropdown-menu dropdown-menu-right" role="menu">
+          {{#if SystemRoles.hasRight 'view' 'app' app._id Meteor.user 136}}
+            <a href="{{Router.currentLocale}}/a/{{app.urlid}}" class="dropdown-item"><i class="fas fa-th-large fa-lg fa-fw"></i> {{Locale.field app 'name'}} - {{Locale.translate 'application_edit_view'}}</a>
+            <div class="dropdown-divider"></div>
+
+            {{#if has app.datatypes}}
+              <!-- <h6 class="dropdown-header"><i class="fas fa-database fa-lg fa-fw"></i> {{Locale.translate 'app_view_data_types'}} <i class="fas fa-folder-tree"></i></h6> -->
+              {{#each appType in (Types.getAll app.datatypes)}}
+                {{> templateImport template='listType' import='template.listType' data=(makeObject app=app type=appType baseSpace=20)}}
+              {{/each}}
+              <div class="dropdown-divider"></div>
+            {{/if}}
+
+            {{#if SystemRoles.hasRight 'create,import' 'data' app._id Meteor.user 190}}
+              {{#if Router.routeNameStartsWith 'type.import'}}
+                <a href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/" class="dropdown-item"><i class="{{SystemFields.getIconName type.as}} fa-lg fa-fw"></i> {{Locale.field type 'name' app}}</a>
+                <a href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/import" class="dropdown-item"><i class="fas fa-cloud-upload fa-lg fa-fw"></i> {{Locale.translate 'app_view_import_data_in_type' type_name=(Locale.field type 'name' app)}}</a>
+              {{/if}}
+              <a class="dropdown-item {{#if Router.routeNameStartsWith 'app.import'}}active{{/if}}" href="{{Router.currentLocale}}/a/{{app.urlid}}/import"><i class="fas fa-cloud-upload fa-lg fa-fw"></i> {{Locale.translate 'app_view_import_data'}}</a>
+              <div class="dropdown-divider"></div>
+            {{/if}}
+
+            {{#if app.showWf}}
+              {{#if SystemRoles.hasRight 'view' 'workflow' app._id Meteor.user 138}}
+                <a class="dropdown-item {{#if Router.isRouteName 'workflowAppId,workflowId,workflowRunId,workflowIdEdit,workflowIdEditSteps,workflowIdEditStepsId,workflowIdEditSettings,workflowIdEditUse'}}active{{/if}}"
+                   href="{{Router.currentLocale}}/a/{{app.urlid}}/workflow"><i class="fal fa-cogs fa-lg fa-fw"></i> {{Locale.translate 'app_view_workflows'}}</a>
+                <div class="dropdown-divider"></div>
+              {{/if}}
+            {{/if}}
+            {{#if app.showViz}}
+              {{#if SystemRoles.hasRight 'view' 'dash' app._id Meteor.user 139}}
+                <a  class="dropdown-item {{#if Router.isRouteName 'dashAppId,dashId,dashIdEdit'}}active{{/if}}"
+                    href="{{Router.currentLocale}}/a/{{app.urlid}}/dashboard"><i class="fas fa-tachometer-alt fa-lg fa-fw"></i> {{Locale.translate 'app_view_dashboards'}}</a>
+                <a  class="dropdown-item {{#if Router.isRouteName 'graphAppId,graphId,graphIdEdit,graphIdEditContext,graphIdEditSelect,graphIdEditVisual,graphIdEditSeries,graphIdEditSettings,graphIdEditUse'}}active{{/if}}"
+                    href="{{Router.currentLocale}}/a/{{app.urlid}}/graph"><i class="fas fa-chart-line fa-lg fa-fw"></i> {{Locale.translate 'app_view_graphs'}}</a>
+                <div class="dropdown-divider"></div>
+              {{/if}}
+            {{/if}}
+
+            {{#if SystemRoles.hasRight 'edit' 'app' app._id Meteor.user 449}}
+              <a href="#" class="dropdown-item event_goToAppEdit"><i class="fal fa-wrench fa-lg fa-fw text-warning"></i> {{Locale.translate 'app_view_edit'}} ({{Locale.field app 'name' app}})</a>
+              {{#if hasValue type}}
+                {{#if SystemRoles.hasRight 'edit' 'type' type._id Meteor.user 137}}
+                  <a href="#" class="dropdown-item event_goToTypeEdit"><i class="fal fa-wrench fa-lg fa-fw text-warning"></i> {{Locale.translate 'type_edit_settings'}} ({{Locale.field type 'name' app}})</a>
+                {{/if}}
+              {{/if}}
+              <div class="dropdown-divider"></div>
+            {{/if}}
+
+            {{#if app.showSale}}
+              {{#if SystemRoles.hasRight 'edit' 'product,landing' app._id Meteor.user 142}}
+                <h6 class="dropdown-header"><i class="fal fa-money-bill-alt fa-lg fa-fw"></i> {{Locale.translate 'app_view_sell'}}</h6>
+        				{{#if Landings.appHasPages app._id}}
+        					{{#if LandingsPublished.appHasPages app._id}}
+        						<a href="{{Router.currentLocale}}/l/{{app.urlid}}/" target="_blank" rel="noopener" class="dropdown-item"><i class="fas fa-eye fa-lg fa-fw"></i> {{Locale.translate 'app_view_view_landing_page'}} <i class="far fa-external-link-square fa-lg fa-fw"></i></a>
+        					{{/if}}
+        					{{#if SystemRoles.hasRight 'edit' 'landing' app._id Meteor.user 143}}
+        						<a href="{{Router.currentLocale}}/l/{{app.urlid}}/edit" class="dropdown-item"><i class="fas fa-fire-smoke fa-lg fa-fw"></i> {{Locale.translate 'app_view_edit_landing_page'}}</a>
+        					{{/if}}
+                  {{#if SystemRoles.hasRight 'prospects' 'app' app._id Meteor.user 224}}
+        						<a href="{{Router.currentLocale}}/a/{{app.urlid}}/prospects" class="dropdown-item"><i class="fas fa-users fa-lg fa-fw"></i> {{Locale.translate 'app_view_review_prospects'}}</a>
+        					{{/if}}
+        				{{else}}
+        					{{#if SystemRoles.hasRight 'create' 'landing' app._id Meteor.user 144}}
+        						<a href="{{Router.currentLocale}}/l/{{app.urlid}}/edit" class="dropdown-item"><i class="fas fa-fire-smoke fa-lg fa-fw"></i> {{Locale.translate 'app_view_create_app_landing'}}</a>
+        					{{/if}}
+        				{{/if}}
+        				<a href="{{Router.currentLocale}}/a/{{app.urlid}}/product" class="dropdown-item"><i class="far fa-tag fa-lg fa-fw"></i> {{Locale.translate 'app_view_products'}}</a>
+                <div class="dropdown-divider"></div>
+            	{{/if}}
+            {{/if}}
+
+            {{#if app.open}}
+              {{#unless both app.showSale (Landings.appHasPages app._id) (SystemRoles.hasRight 'edit' 'product,landing' app._id Meteor.user 640)}}
+                {{#if either app.optionalEmail app.optionalName app.optionalPhone app.requireEmail app.requireName app.requirePhone}}
+                  {{#if SystemRoles.hasRight 'prospects' 'app' app._id Meteor.user 224}}
+                    <a href="{{Router.currentLocale}}/a/{{app.urlid}}/prospects" class="dropdown-item"><i class="fas fa-users fa-lg fa-fw"></i> {{Locale.translate 'app_view_review_prospects'}}</a>
+                  {{/if}}
+                {{/if}}
+              {{/unless}}
+            {{/if}}
+
+            <a href="{{Router.currentLocale}}/a/{{app.urlid}}/legal/" class="dropdown-item"><i class="far fa-gavel fa-lg fa-fw"></i> {{Locale.translate 'app_view_terms_and_conditions'}}</a>
+            {{#if type.licence}}
+            <a href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/license" class="dropdown-item"><i class="fas fa-copyright fa-lg fa-fw"></i> {{Locale.translate 'app_view_type_licence'}}</a>
+            {{/if}}
+            <a href="{{Router.currentLocale}}/a/{{app.urlid}}/license" class="dropdown-item"><i class="fas fa-copyright fa-lg fa-fw"></i> {{Locale.translate 'app_view_app_licence'}}</a>
+            <div class="dropdown-divider"></div>
+            <a href="#" class="dropdown-item event_popupqr"><i class="fal fa-qrcode fa-lg fa-fw"></i> {{Locale.translate 'data_fields_input_qr'}}</a>
+          {{/if}}
+        </div>
+      </div>
+    {{/if}}
+
+    <!-- {{#unless Router.routeNameStartsWith 'app.create.blank.template'}} -->
+      {{#unless app.nobread}}
+        {{#let appColorFiltered=(either (valFrom (both (not app.greyhead) app) 'color') 'dimgrey')}}
+          <div class="breadcrumbContainer">
+            {{{breadCrumbBaseStyle appColorFiltered}}}
+            <ol class="breadcrumb-arrow">
+              {{#unless Router.isAppIframe}}
+                <li class="noprint">
+                  <a title="{{Locale.translate 'home'}}" href="{{Router.currentLocale}}{{#if both (not (Router.isRouteName 'workspaces')) (has Workspaces.getForUser)}}/w/{{else}}/welcome/{{/if}}">
+                    <i class="fas fa-home fa-lg"></i>{{#if Router.isRouteName 'root'}} {{s.prune Router.getCurrentRouteDisplayName (div rwindow.innerWidth 30) '...'}}{{/if}}
+                  </a>
+                </li>
+              {{/unless}}
+              {{#if both workspace workspace._id}}
+                {{#unless Router.isAppIframe}}
+                  {{#if SystemRoles.hasRight 'view' 'org' workspace._id Meteor.user 145}}
+                    {{{breadCrumbLevelStyle appColorFiltered 1}}}
+                    <li class="light-1 printNoBorder printWithRightArrow">
+                      <a title="{{workspace.name}}" href="{{Router.currentLocale}}/w/{{workspace.urlid}}">
+                        <i class="fas fa-archive fa-lg"></i> {{#if app}}{{#if rwindow.screen 'gt' 'small'}} {{workspace.name}}{{/if}}{{else}} {{workspace.name}}{{/if}}
+                      </a>
+                    </li>
+                  {{/if}}
+                {{/unless}}
+                {{#if both app app._id}}
+                  {{#if SystemRoles.hasRight 'view' 'app' app._id Meteor.user 146}}
+                    {{{breadCrumbLevelStyle appColorFiltered 2}}}
+                    {{#if Router.isRouteName 'app'}}
+                      <li class="light-2 printNoBorder printWithRightArrow">
+                        <a href="#" title="{{Locale.field app 'name' app}}" class="not-active disabled">
+                          <i class="fas fa-th-large fa-lg"></i> {{#if rwindow.screen 'gt' 'small'}}{{s.prune (Locale.field app 'name' app) (div rwindow.innerWidth 30) '...'}}{{/if}}
+                        </a>
+                      </li>
+                    {{else}}
+                      <li class="light-2 printNoBorder printWithRightArrow">
+                        <a title="{{Locale.field app 'name' app}}" href="{{Router.currentLocale}}/a/{{app.urlid}}">
+                          <i class="fas fa-th-large fa-lg"></i> {{#if rwindow.screen 'gt' 'small'}}{{s.prune (Locale.field app 'name' app) (div rwindow.innerWidth 30) '...'}}{{/if}}
+                        </a>
+                      </li>
+                    {{/if}}
+                    {{#if type}}
+                      {{#if type}}
+                        {{#if SystemRoles.hasRight 'view' 'type' type._id Meteor.user 191}}
+                          {{#each parentTypeId in type.prts}}
+                            {{#let parentType=(Types.get parentTypeId)}}
+                              {{{breadCrumbLevelStyle appColorFiltered (sum 3 @index)}}}
+                              <li class="light-{{sum 3 @index}} printNoBorder printWithRightArrow">
+                                <a title="{{Locale.field parentType 'name' app}}" href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{parentType._id}}">
+                                  <i class="{{SystemFields.getIconName parentType.as}} fa-lg"></i> {{#if rwindow.screen 'gt' 'small'}}{{s.prune (Locale.field parentType 'name' app) (div rwindow.innerWidth 30) '...'}}{{/if}}
+                                </a>
+                              </li>
+                            {{/let}}
+                          {{/each}}
+
+                          {{{breadCrumbLevelStyle appColorFiltered (sum 3 type.prts.length)}}}
+                          {{#if both (Router.isRouteName 'data.typeId') (equalValue type._id Types.currentId)}}
+                            <li class="light-{{sum 3 type.prts.length}} printNoBorder printWithRightArrow">
+                              <a href="#" title="{{Locale.field type 'name' app}}" class="not-active">
+                                <i class="{{SystemFields.getIconName type.as}} fa-lg"></i> {{#if rwindow.screen 'gt' 'small'}}{{s.prune (Locale.field type 'name' app) (div rwindow.innerWidth 30) '...'}}{{/if}}
+                              </a>
+                            </li>
+                          {{else}}
+                            <li class="light-{{sum 3 type.prts.length}} printNoBorder printWithRightArrow">
+                              <a title="{{Locale.field type 'name' app}}" href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}">
+                                <i class="{{SystemFields.getIconName type.as}} fa-lg"></i> {{#if rwindow.screen 'gt' 'small'}}{{s.prune (Locale.field type 'name' app) (div rwindow.innerWidth 30) '...'}}{{/if}}
+                              </a>
+                            </li>
+                          {{/if}}
+                        {{/if}}
+                      {{/if}}
+                    {{/if}}
+                  {{else}}
+                    {{#if Router.isRouteName 'productId,productList'}}
+                      {{{breadCrumbLevelStyle appColorFiltered 1}}}
+                      {{{breadCrumbLevelStyle appColorFiltered 2}}}
+                      <li class="light-1 printNoBorder printWithRightArrow">
+                        <a title="{{Locale.translate 'marketplace'}}" href="{{Router.currentLocale}}/market">
+                          <i class="fas fa-shopping-cart fa-lg"></i> {{#if rwindow.screen 'gt' 'small'}} {{Locale.translate 'marketplace'}}{{/if}}
+                        </a>
+                      </li>
+                      <li class="light-2 printNoBorder printWithRightArrow">
+                        <a title="{{Locale.field app 'name' app}}" href="{{Router.currentLocale}}/l/{{app.urlid}}/">
+                          <i class="fas fa-th-large fa-lg"></i> {{s.prune (Locale.field app 'name' app) (div rwindow.innerWidth 30) '...'}}
+                        </a>
+                      </li>
+                    {{/if}}
+                  {{/if}}
+                {{/if}}
+                {{#if rwindow.screen 'gt' 'small'}}
+                  {{#unless Router.isRouteName 'root'}}
+                    <li class="printNoBorder">
+                      <span title="{{Router.getCurrentRouteDisplayName}}">{{Router.getCurrentRouteDisplayName}}</span>
+                    </li>
+                  {{/unless}}
+                {{/if}}
+              {{else}}
+                {{#if Router.routeNameStartsWith "admin."}}
+                  {{{breadCrumbLevelStyle appColorFiltered 1}}}
+                  <li class="light-1 printNoBorder">
+                    <a href="{{Router.currentLocale}}/admin/">
+                      <i class="fas fa-paint-brush fa-lg"></i> {{#if rwindow.screen 'gt' 'small'}} Admin Menu{{/if}}
+                    </a>
+                  </li>
+                {{/if}}
+                {{#unless Router.isRouteName 'root'}}
+                  <li class="printNoBorder">
+                    <span title="{{Router.getCurrentRouteDisplayName}}">{{Router.getCurrentRouteDisplayName}}</span>
+                  </li>
+                {{/unless}}
+              {{/if}}
+            </ol>
+          </div>
+        {{/let}}
+      {{/unless}}
+    <!-- {{/unless}} -->
+  {{/let}}
+</template>

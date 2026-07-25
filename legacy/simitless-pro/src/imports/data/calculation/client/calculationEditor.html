@@ -1,0 +1,74 @@
+<!-- Context: app, type -->
+<template name="calculationEditor">
+  <div class="calcEdit">
+    {{> calculationItem app=app type=type id=(rootItemId type)}}
+  </div>
+  <div class="clearfix"></div>
+  <hr>
+  <div class="text-right">
+    {{> tooltip tip=(Locale.translate 'type_calc_refresh_tooltip')}}
+    <a href="#" class="btn btn-sm btn-secondary-outline {{#if instance.lockRepeatCalc.get}}disabled{{else}}event_recalculateAll{{/if}}" style="position: relative;bottom: 0;">
+      <i class="fal fa-sync-alt"></i> {{Locale.translate 'type_calc_refresh'}}
+    </a>
+  </div>
+  <div class="clearfix"></div>
+  <hr>
+  {{> calculationHistory app=app type=type}}
+</template>
+
+<!-- Context: app, type, id, parentId, argPosition, arg -->
+<template name="calculationItem">
+  {{#if id}}
+    {{#let currFn=(_.findWhere type.formula (makeObject id=id))}}
+      <div class="ce-item {{specialTypeClass currFn}}" data-formula-id="{{id}}" data-formula="{{JSON.stringify currFn}}">
+        <div class="ce-name">
+          {{> calculationEditorTitle app=app currFn=currFn}}
+        </div>
+        {{#each item in (subCalc app type id currFn)}}
+          {{> calculationItem item}}
+        {{/each}}
+      </div>
+    {{/let}}
+  {{else}}
+    <div class="ce-target">{{CalcTools.displayArg arg}}</div>
+  {{/if}}
+</template>
+
+<!-- app currFn omitCalcFnName-->
+<template name="calculationEditorTitle">
+  {{#if equalValue "value" currFn.op}}
+    "{{currFn.val}}"
+  {{else}}
+    {{#if either (equalValue "field" currFn.op) (equalValue "internalfield" currFn.op)}}
+      <b>{{Types.nameFromId app currFn.typeId}}</b>
+    {{else}}
+      {{#if equalValue "metafield" currFn.op}}
+        <b>{{Locale.translate (concat 'metatype_name_' currFn.typeId)}}</b>
+      {{else}}
+        {{#if equalValue "search" currFn.op}}
+          <span title="{{JSON.stringify currFn.filter}}">{{Locale.translate 'calc_function_name_search'}} {{#let type=(Types.get currFn.typeId)}}{{Locale.field type 'name' (Applications.get type.appId)}}{{/let}}</span>
+        {{else}}
+          {{#let currType=(Types.get currFn.typeId)}}
+            {{#if either (equalValue "object" currFn.op) (equalValue "objects" currFn.op) (equalValue "parent" currFn.op)}}
+              {{#if SystemFields.isFieldType currType.as "link"}}
+                <b>{{Types.nameFromId app currFn.typeId}}</b> <small>{{Types.nameFromId app currType.link}}</small>
+              {{else}}
+                <b>{{Types.nameFromId app currFn.typeId}}</b>
+              {{/if}}
+            {{else}}
+              {{#if equalValue "backlinks" currFn.op}}
+                {{#let linkType=(Types.get currFn.typeId)}}
+                  <b>{{Types.fullNameFromId app (valFrom (Types.getParent linkType) '_id')}}</b> <small>{{Locale.field linkType 'name' (Applications.get linkType.appId)}}</small>
+                {{/let}}
+              {{else}}
+                {{#unless omitCalcFnName}}
+                  {{Locale.translate (concat 'calc_function_name_' currFn.op)}}
+                {{/unless}}
+              {{/if}}
+            {{/if}}
+          {{/let}}
+        {{/if}}
+      {{/if}}
+    {{/if}}
+  {{/if}}
+</template>

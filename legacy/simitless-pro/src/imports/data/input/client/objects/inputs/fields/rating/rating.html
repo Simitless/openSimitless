@@ -1,0 +1,113 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_rating">
+  <div class="input-group">
+    {{#unless inline}}<div class="input-group-prepend"><span class="input-group-text">{{value}}</span></div>{{/unless}}
+    <div id="{{fieldId}}" name="{{fieldId}}" class="{{#if inline}}inline-control{{else}}form-control{{/if}} {{#unless editable}}readonly{{/unless}}" style="{{style}}">
+      {{#if editable}}
+        {{#if equalValue type.opts.min 0}}
+          {{> icon_rating icon="close" active=true event=(FilterTools.isValueAvailableEventDisabled parent type 0 "event_dataValue") val=0 kickback=kickback}}
+        {{/if}}
+      {{/if}}
+      {{#each rate in (rateStep value type.opts.min type.opts.max)}}
+        {{#if editable}}
+          {{> icon_rating icon=type.opts.icon active=rate.active event=(FilterTools.isValueAvailableEventDisabled parent type rate.val "event_dataValue") val=rate.val kickback=kickback}}
+        {{else}}
+          {{#if rate.active}}<i class="fas fa-{{type.opts.icon}} mr-1"></i>{{else}}<i class="far fa-{{type.opts.icon}} mr-1"></i>{{/if}}
+        {{/if}}
+      {{/each}}
+    </div>
+  </div>
+</template>
+
+<template name="icon_rating">
+  <button class="btn btn-link btn-not-decorated {{event}}" title="{{val}}">
+    {{#if active}}<i class="fas fa-{{icon}}"></i> {{else}}<i class="far fa-{{icon}} text-muted"></i> {{/if}}
+  </button>
+</template>
+
+<template name="search_rating">
+  <div class="input-group">
+    <div class="input-group-prepend"><span class="input-group-text">{{filterVal}}</span></div>
+    <div class="form-control" style="{{style}}">
+      {{#unless ro}}
+        {{#if equalValue filterType.opts.min 0}}
+          {{> icon_rating icon="close" active=true event="event_searchValue" val=0 search=search filterStep=filterStep}}
+        {{/if}}
+      {{/unless}}
+      {{#each rate in (rateStep filterVal filterType.opts.min filterType.opts.max)}}
+        {{#if ro}}
+          {{> icon_rating icon=filterType.opts.icon active=rate.active event="disabled" val=rate.val search=search filterStep=filterStep}}
+        {{else}}
+          {{> icon_rating icon=filterType.opts.icon active=rate.active event="event_searchValue" val=rate.val search=search filterStep=filterStep}}
+        {{/if}}
+      {{/each}}
+    </div>
+  </div>
+</template>
+
+<template name="edit_rating">
+  <div class="input-group">
+    <div class="input-group-prepend"><a href="#" class="btn btn-outline-secondary event_nullDefaultValue"><i class="fas fa-trash"></i></a></div>
+    <div id="{{fieldId}}" name="{{fieldId}}" class="form-control" style="{{style}}">
+      {{#if equalValue type.opts.min 0}}
+        {{> icon_rating icon="close" active=true event="event_typeDefaultValue" val=0 type=type kickback=kickback}}
+      {{/if}}
+      {{#each rate in (rateStep type.defVal type.opts.min type.opts.max)}}
+        {{> icon_rating icon=type.opts.icon active=rate.active event="event_typeDefaultValue" val=rate.val type=type kickback=kickback}}
+      {{/each}}
+    </div>
+    <div class="input-group-append"><span class="input-group-text">{{type.defVal}}</span></div>
+  </div>
+</template>
+
+<!-- context: type, app -->
+<template name="settings_rating">
+    <div class="input-group">
+      <label>{{Locale.translate 'data_fields_rating_range'}} <i class="far fa-question-circle" style="color: grey;" title="{{Locale.translate 'data_fields_min_max_range'}}"></i></label>
+      <div class="row">
+        <div class="col-md-4">
+          <div class="input-group">
+            <span class="input-group-prepend"><span class="input-group-text">{{Locale.translate 'data_fields_rating_icon'}}</span></span>
+            <select class="form-control event_setIcon">
+              <option value="star" selected="{{equalValue type.opts.icon 'star'}}">{{Locale.translate 'data_fields_rating_star'}}</option>
+              <option value="heart" selected="{{equalValue type.opts.icon 'heart'}}">{{Locale.translate 'data_fields_rating_heart'}}</option>
+              <option value="bell" selected="{{equalValue type.opts.icon 'bell'}}">{{Locale.translate 'data_fields_rating_bell'}}</option>
+              <option value="bookmark" selected="{{equalValue type.opts.icon 'bookmark'}}">{{Locale.translate 'data_fields_rating_bookmark'}}</option>
+              <option value="circle" selected="{{equalValue type.opts.icon 'circle'}}">{{Locale.translate 'data_fields_rating_circle'}}</option>
+              <option value="comment" selected="{{equalValue type.opts.icon 'comment'}}">{{Locale.translate 'data_fields_rating_comment_bubble'}}</option>
+              <option value="comments" selected="{{equalValue type.opts.icon 'comments'}}">{{Locale.translate 'data_fields_rating_comment_bubbles'}}</option>
+              <option value="envelope" selected="{{equalValue type.opts.icon 'envelope'}}">{{Locale.translate 'data_fields_rating_envelope'}}</option>
+              <option value="map" selected="{{equalValue type.opts.icon 'map'}}">{{Locale.translate 'data_fields_rating_map'}}</option>
+              <option value="paper-plane" selected="{{equalValue type.opts.icon 'paper-plane'}}">{{Locale.translate 'data_fields_rating_paper_plane'}}</option>
+            </select>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="input-group">
+            {{#let fieldId=(concat 'setMin_' type._id)}}
+              {{> fieldLockerTag fieldId=fieldId}}
+              <span class="input-group-prepend" for="setMin_{{type._id}}"><span class="input-group-text">{{Locale.translate 'data_fields_rating_min'}}</span></span>
+              <input id="{{fieldId}}" name="{{fieldId}}"
+                type="number" class="form-control event_setMin"
+                min="1" max="{{min 100 type.opts.min}}"
+                readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+                value="{{throttleLockValue fieldId type.opts.min}}">
+            {{/let}}
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="input-group">
+            {{#let fieldId=(concat 'setMax_' type._id)}}
+              {{> fieldLockerTag fieldId=fieldId}}
+              <span class="input-group-prepend"><span class="input-group-text">{{Locale.translate 'data_fields_rating_max'}}</span></span>
+              <input id="{{fieldId}}" name="{{fieldId}}"
+                type="number" class="form-control event_setMax"
+                min="{{max 1 type.opts.min}}" max="100"
+                readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+                value="{{throttleLockValue fieldId type.opts.max}}">
+            {{/let}}
+          </div>
+        </div>
+      </div>
+    </div>
+</template>

@@ -1,0 +1,132 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_indexselect">
+  {{#if editable}}
+    <select id="{{fieldId}}" name="{{fieldId}}" class="{{#if inline}}inline-control{{else}}form-control{{/if}} event_dataValue">
+      <option value="" selected="{{#if equalValue '' value}}selected{{/if}}"  disabled="{{both (not (_.isEmpty value)) (not (FilterTools.isValueAvailable parent type ""))}}"></option>
+      {{#let labelsObject=(makeObject i18n=type.labels)}}
+        {{#each val in (genSpread type)}}
+          <option value="{{val}}" selected="{{#if equalValue val value}}selected{{/if}}" disabled="{{not (FilterTools.isValueAvailable parent type val)}}">
+            <b>{{val}}. </b> {{Locale.field labelsObject val app}}
+            {{#unless type.opts.hideDefault}}{{#if equalValue val type.defVal}}<small> ({{Locale.translate 'defaultWord'}})</small>{{/if}}{{/unless}}
+          </option>
+        {{/each}}
+      {{/let}}
+    </select>
+  {{else}}
+    <input type="text" class="{{#if inline}}inline-control{{else}}form-control{{/if}} readonly" value="{{either (Locale.field labelsObject value app) value ''}}" title="{{value}}" readonly style="box-shadow: none; text-shadow: inherit; cursor: text; {{#if both inline (hasValue value)}}min-width: min(50vw, {{mult (lengthOf value) 10}}px);{{/if}}">
+  {{/if}}
+</template>
+
+<template name="search_indexselect">
+  <select class="form-control {{#unless ro}}event_searchValue{{/unless}}" readonly="{{#if ro}}readonly{{/if}}">
+    <option value="" selected="{{#if exists filterVal}}{{#if equalValue '' filterVal}}selected{{/if}}{{else}}selected{{/if}}"></option>
+    {{#let labelsObject=(makeObject i18n=type.labels)}}
+      {{#each val in (genSpread filterType)}}
+        <option value="{{val}}" selected="{{#if equalValuei filterVal}}selected{{/if}}">
+          <b>{{val}}. </b> {{Locale.field labelsObject val app}}
+        </option>
+      {{/each}}
+    {{/let}}
+  </select>
+</template>
+
+<template name="edit_indexselect">
+  <select id="{{fieldId}}" name="{{fieldId}}" class="form-control event_typeDefaultValue" title="Select the default value here" style="min-width: 197px;">
+    <option value="" selected="{{#if equalValue '' type.defVal}}selected{{/if}}">
+      {{Locale.translate 'novalue'}} {{#if equalValue '' type.defVal}}<small> ({{Locale.translate 'defaultWord'}})</small>{{/if}}
+    </option>
+    {{#let labelsObject=(makeObject i18n=type.labels)}}
+      {{#each val in (genSpread type)}}
+        <option value="{{val}}" selected="{{#if equalValue val type.defVal}}selected{{/if}}">
+          {{val}}. {{Locale.field labelsObject val app}} {{#if equalValue val type.defVal}}<small> ({{Locale.translate 'defaultWord'}})</small>{{/if}}
+        </option>
+      {{/each}}
+    {{/let}}
+  </select>
+</template>
+
+<!-- context: type, app -->
+<template name="settings_indexselect">
+  <div class="mb-1">
+    <label>{{Locale.translate 'data_fields_rating_range'}} <i class="far fa-question-circle" style="color: grey;" title="{{Locale.translate 'data_fields_min_max_range'}}"></i></label>
+    <div class="row">
+      <div class="col-6">
+        <div class="input-group">
+          {{#let fieldId=(concat 'setMin_' type._id)}}
+            {{> fieldLockerTag fieldId=fieldId}}
+            <span class="input-group-prepend" for="setMin_{{type._id}}"><span class="input-group-text">{{Locale.translate 'data_fields_rating_min'}}</span></span>
+            <input id="{{fieldId}}" name="{{fieldId}}"
+              type="number" class="form-control event_setMin"
+              min="{{sub type.opts.max maxVals}}" max="{{sub type.opts.type.opts.max 1}}"
+              readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+              value="{{throttleLockValue fieldId type.opts.min}}">
+          {{/let}}
+        </div>
+      </div>
+      <div class="col-6">
+        <div class="input-group">
+          {{#let fieldId=(concat 'setMax_' type._id)}}
+            {{> fieldLockerTag fieldId=fieldId}}
+            <span class="input-group-prepend"><span class="input-group-text">{{Locale.translate 'data_fields_rating_max'}}</span></span>
+            <input id="{{fieldId}}" name="{{fieldId}}"
+              type="number" class="form-control event_setMax"
+              min="{{sum type.opts.min 1}}" max="{{sum type.opts.type.opts.min maxVals}}"
+              readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+              value="{{throttleLockValue fieldId type.opts.max}}">
+          {{/let}}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <label>{{Locale.translate 'data_fields_vs_manage_labels'}}</label>
+  <div class="float-right">
+    <a href="#" class="btn btn-outline-secondary btn-sm mr-2 mb-1 mt-1 {{#if Router.isConnected}}event_exportValues{{else}}disabled{{/if}}">
+      <i class="fas fa-copy fa-fw"></i>
+    </a>
+    <a href="#" class="btn btn-outline-secondary btn-sm mb-1 mt-1 {{#if Router.isConnected}}event_importValues{{else}}disabled{{/if}}">
+      <i class="fas fa-upload fa-fw"></i> {{Locale.translate 'data_fields_vs_bulk_import'}}
+    </a>
+  </div>
+  <div class="clearfix"></div>
+  <ul class="list-group sortableValues mb-1" id="{{type._id}}-values" style="border: 1px #ccc; overflow: auto;">
+    {{#if instance.forceRedraw.get}}
+      {{#let labelsObject=(makeObject i18n=type.labels)}}
+        {{#each val in (genSpread type)}}
+          {{#with app=app type=type val=val fieldId=(concat app._id "-" type._id "-" val) languageFilled=(languageFilledStatus app type val) label=(Locale.field labelsObject val app (Locale.currentEditLanguage app))}}
+            <li value="{{val}}" class="list-group-item sortableValue">
+              <b class="mr-1">{{val}}</b>
+              <a href="#" class="{{#if Router.isConnected}}event_deleteSelectedValue{{else}}disabled{{/if}} float-right text-danger"><i class="fas fa-trash fa-fw"></i></a>
+              <a href="#" class="hoveronly handle_moveValue text-muted movable" title="{{Locale.translate 'data_fields_vs_change_value_order'}}"><i class="fas fa-arrows fa-fw"></i></a>
+
+              {{#with app=app type=type fieldId=fieldId value=val label=label languageFilled=languageFilled}}
+                {{> translationSwitch object=labelsObject field=val app=app small=true muted=true}} {{! <!-- object=type field="name"  --> }}
+                <input id="{{fieldId}}" name="{{fieldId}}" type="text" style="{{languageFilled}}"
+                  value="{{throttleLockValue fieldId label}}" class="form-control w-50 d-inline ml-2 mr-2 event_valueNamechanged"
+                  readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}">
+              {{/with}}
+              {{#if equalValue val ../type.defVal}}<span class="badge">{{Locale.translate 'defaultWord'}}</span>{{/if}}
+            </li>
+          {{/with}}
+        {{/each}}
+      {{/let}}
+    {{/if}}
+  </ul>
+  <form class="form-inline event_newValue float-right">
+    <div class="form-group">
+      <button type="submit" class="btn btn-outline-secondary w-100" title="{{Locale.translate 'data_fields_vs_add_one'}}">
+        <i class="fas fa-plus fa-fw"></i>
+      </button>
+    </div>
+  </form>
+  <div class="clearfix"></div>
+
+  <div class="form-group mt-2">
+    <i class="far fa-star fa-lg fa-fw mr-2 {{#if type.opts.hideDefault}}text-success{{else}}text-muted{{/if}}"></i>
+    <div class="switch d-inline">
+      <input id="hideDefault_{{type._id}}" class="switch switch-sm event_setHideDefault" type="checkbox" checked="{{type.opts.hideDefault}}">
+      <label for="hideDefault_{{type._id}}" class="{{#unless type.opts.hideDefault}}text-muted{{/unless}}">{{Locale.translate 'type_edit_hideDefault'}}</label>
+      {{> tooltip tip=(Locale.translate 'type_edit_hideDefault_tooltip')}}
+    </div>
+  </div>
+</template>

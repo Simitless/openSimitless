@@ -1,1 +1,5 @@
 * text=auto eol=lf
+
+# The archived legacy platform is reference material, not code we build.
+legacy/simitless-pro/** linguist-vendored
+legacy/simitless-pro/** -diff

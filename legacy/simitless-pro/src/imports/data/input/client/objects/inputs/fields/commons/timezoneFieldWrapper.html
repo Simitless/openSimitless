@@ -1,0 +1,15 @@
+<!--  app, type, value, new, parent, inline, editable, callbacks -->
+<template name="timezoneFieldWrapper">
+  <div class="tagPopover glowBox primary">
+    <form class="tagEmbeddedField event_preventRedirect">
+      <div class="float-right ml-1">
+        <a href="#" class="btn btn-outline-secondary event_dismissEditPopover">
+          <i class="fas fa-times"></i>
+        </a>
+      </div>
+      <div style="max-width: calc(100% - 50px);">
+        {{> data_timezone app=app type=type value=value parent=parent inline=inline editable=editable kickback=callbacks}}
+      </div>
+    </form>
+  </div>
+</template>

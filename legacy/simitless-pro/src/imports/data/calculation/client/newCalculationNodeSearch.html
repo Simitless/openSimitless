@@ -1,0 +1,59 @@
+<!-- app type id parentId argPosition arg availFunct objectParent currFn -->
+<template name="newCalculationNodeSearch">
+  {{#if objectParent}}
+    <li class="list-group-item {{#if equalValue currFn.op availFunct.key}}active{{/if}} select_valueForm" name="{{availFunct.key}}">
+      <h6>{{{availFunct.name}}}</h6>
+      <p class="text-small">{{{availFunct.desc}}}</p>
+      {{#if equalValue "search" availFunct.key}}
+        {{#unless hasValue instance.currFilters.get}}
+          <div class="btn-group">
+            <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false">
+              {{#if hasValue instance.currTypeId.get}}
+                {{Locale.field (Types.get instance.currTypeId.get) 'name' app}}
+              {{else}}
+                Main Type
+              {{/if}}
+            </button>
+            <div class="dropdown-menu" role="menu" style="max-height: 30vh; overflow-y: auto;">
+              {{#each appType in (Types.getAll app.datatypes)}}
+                {{> searchMainTypeLister app=app type=appType currentSearch=currFn currTypeId=instance.currTypeId currFilters=instance.currFilters}}
+              {{/each}}
+            </div>
+          </div>
+        {{else}}
+          {{Locale.field (Types.get instance.currTypeId.get) 'name' app}}
+        {{/unless}}
+
+          {{#if hasValue instance.currTypeId.get}}
+            {{> dataFilter search=(updateFilterSearch instance.currFilters) filterStep="start" type=(Types.get instance.currTypeId.get) noMeta=false directStart=false app=app}}
+          {{/if}}
+      <!-- {{else}} -->
+        <!-- {{#if equalValue "fieldTest" availFunct.key}}
+          {{> dataFilter search=(updateFilterSearch instance.currFilters) filterStep="start" type=parentType onlyTypes=(makeArray type._id) noMeta=true directStart=true app=app}}
+        {{/if}} -->
+      {{/if}}
+        <!-- {{> dataFilter search=search filterStep="start" type=type app=app}} -->
+      <div class="float-right">
+        <a href="#" class="btn btn-outline-secondary event_saveFilters" title="{{Locale.translate 'data_calc_validate_selection'}}">
+          <i class="far fa-check-circle fa-fw fa-lg"></i>
+        </a>
+      </div>
+    </li>
+  {{/if}}
+</template>
+
+
+<!-- Context: app type currentSearch level baseSpace currTypeId currFilters-->
+<template name="searchMainTypeLister">
+  {{#if SystemRoles.hasRight 'view' 'type' type._id Meteor.user 460}}
+    {{#if SystemRoles.hasRight 'view' 'data' type._id Meteor.user 461}}
+      <a  class="dropdown-item {{#if equalValue currTypeId.get type._id}}active{{/if}} event_selectSearchType"
+          href="#" style="padding-left: {{sum (either baseSpace 0) (mult (either level 0) 20)}}px;">
+        <i class="{{SystemFields.getIconName type.as}} fa-fw"></i> {{Locale.field type 'name' app}}
+      </a>
+      {{#each subType in (Types.getSubObjects type)}}
+        {{> searchMainTypeLister app=app type=subType level=(sum (either level 0) 1) baseSpace=(either baseSpace 0) currTypeId=currTypeId currFilters=currFilters}}
+      {{/each}}
+    {{/if}}
+  {{/if}}
+</template>

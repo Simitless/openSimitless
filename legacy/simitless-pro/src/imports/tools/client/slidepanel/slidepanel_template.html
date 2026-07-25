@@ -1,0 +1,9 @@
+<template name="slidePanel">
+  <div class="slide-panel {{#if dynamicTemp}}show-panel{{/if}}">
+    <div class="close-panel">&times;</div>
+    {{> UI.dynamic template=dynamicTemp data=dynamicData}}
+  </div>
+  {{#if overlay}}
+    <div class="slide-panel-overlay"></div>
+  {{/if}}
+</template>

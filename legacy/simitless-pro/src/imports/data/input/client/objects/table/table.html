@@ -1,0 +1,283 @@
+<!-- app type parent listItAll inline search dataContent hideFilters selectMode selected selectCallbacks, inline, labelOnly -->
+<template name="table">
+  {{#if inline}}
+    {{#if labelOnly}}
+      {{lengthOf value}}
+    {{else}}
+      <a href="{{#if isAllowedFullScreen (Types.get parent.typeId)}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{parent.typeId}}/data/{{parent._id}}?pos=dataitem_{{parent._id}}_{{type._id}}{{else}}#{{/if}}"
+        class="inline-control event_openDataDetailsPopup"
+        title="{{Locale.translate 'data_fields_obj_table_tooltip' smart_count=(either (lengthOf value) 0)}}">
+        <i class="fal fa-table fa-lg"></i>
+        <span class="font-weight-bold" style="margin-left: 5px; margin-top: -5px;">{{lengthOf value}}</span>
+      </a>
+    {{/if}}
+  {{else}}
+    <div class="form-group target_containerSizeObservable mt-0 mb-0">
+      {{#unless selectMode}}
+        {{> bulkSelectControls objectInstance=instance context=this}}
+      {{/unless}}
+      {{#if has type.sub}}
+        {{#let parentTypes=(getParentTypes type instance.colHidden) columns=(Types.getAll type.sub) canDeleteDataType=(SystemRoles.hasRight 'delete' 'data' type._id Meteor.user 102)}}
+          <div class="table-responsive"> <!-- table-scrollTop -->
+            <table class="table table-striped table-hover table-sm table-data table-nowrap m-0">
+              <thead class="thead-light">
+                <tr>
+                  <th scope="col" class="btnColumn text-left">
+                    {{#if both (has dataContent) (not selectMode)}}
+                      {{> tableBulkSelectHeader app=app type=type bulkSelectMode=instance.bulkSelectMode bulkSelected=instance.bulkSelected search=search}}
+                    {{/if}}
+                  </th>
+                  {{#each parentType in parentTypes}}<th class="">{{> columnLabel column=parentType app=app dataContent=dataContent search=search uniqueSort=instance.colOnlyOneSort selectMode=selectMode sortOrder=(valFrom instance.colSortOrder parentType._id) sortExplicit=(valFrom instance.colSortExplicit parentType._id) sortDirection=(valFrom instance.colSortDirection parentType._id)}}</th>{{/each}}
+                  {{#if instance.colHidden.displ.get}}<th class="">{{> columnLabel column=(SystemFields.getMetaType 'displ') meta=true app=app dataContent=dataContent search=search uniqueSort=instance.colOnlyOneSort selectMode=selectMode sortOrder=(valFrom instance.colSortOrder 'displ') sortExplicit=(valFrom instance.colSortExplicit 'displ') sortDirection=(valFrom instance.colSortDirection 'displ')}}</th>{{/if}}
+
+                  {{#each column in columns}}
+                    {{#if isVisibleColumn column._id}}
+                      <th class="">{{> columnLabel app=app column=column app=app dataContent=dataContent search=search uniqueSort=instance.colOnlyOneSort selectMode=selectMode sortOrder=(valFrom instance.colSortOrder column._id) sortExplicit=(valFrom instance.colSortExplicit column._id) sortDirection=(valFrom instance.colSortDirection column._id) bulkEditable=(both (SystemRoles.hasRight 'edit' 'data' column._id Meteor.user 198) instance.bulkSelectMode.get (lengthOf instance.bulkSelected.get) instance.bulkSelected.get)}}</th>
+                    {{/if}}
+                  {{/each}}
+
+                  {{#if instance.colHidden.on.get}}<th class="">{{> columnLabel column=(SystemFields.getMetaType 'on') meta=true app=app dataContent=dataContent search=search uniqueSort=instance.colOnlyOneSort selectMode=selectMode sortOrder=instance.colSortOrder.on sortExplicit=instance.colSortExplicit.on sortDirection=instance.colSortDirection.on}}</th>{{/if}}
+                  {{#if instance.colHidden.by.get}}<th class="">{{> columnLabel column=(SystemFields.getMetaType 'by') meta=true app=app dataContent=dataContent search=search uniqueSort=instance.colOnlyOneSort selectMode=selectMode sortOrder=instance.colSortOrder.by sortExplicit=instance.colSortExplicit.by sortDirection=instance.colSortDirection.by}}</th>{{/if}}
+                  {{#if instance.colHidden.mod.get}}<th class="">{{> columnLabel column=(SystemFields.getMetaType 'mod') meta=true app=app dataContent=dataContent search=search uniqueSort=instance.colOnlyOneSort selectMode=selectMode sortOrder=instance.colSortOrder.mod sortExplicit=instance.colSortExplicit.mod sortDirection=instance.colSortDirection.mod}}</th>{{/if}}
+                  {{#if instance.colHidden.modby.get}}<th class="">{{> columnLabel column=(SystemFields.getMetaType 'modby') meta=true app=app dataContent=dataContent search=search uniqueSort=instance.colOnlyOneSort selectMode=selectMode sortOrder=instance.colSortOrder.modby sortExplicit=instance.colSortExplicit.modby sortDirection=instance.colSortDirection.modby}}</th>{{/if}}
+                  {{#unless selectMode}}
+                    {{#if canDeleteDataType}}
+                      <th scope="col" class="btnColumn "></th>
+                    {{/if}}
+                  {{/unless}}
+                </tr>
+              </thead>
+              <tbody>
+                {{#each record in dataContent}}
+                  <tr class="record-row {{#if either (equalValue instance.selected.get record._id) (containsValue instance.selected.get record._id) (equalValue instance.bulkSelected.get record._id) (containsValue instance.bulkSelected.get record._id)}}table-active{{/if}}">
+                    <th scope="row" class="btnColumn text-left">
+                      {{#if record.displc}}
+                        <span class="record-row-color-display-left" style="background-color: {{record.displc}}"></span>
+                      {{/if}}
+                      {{#if selectMode}}
+                        {{> tableCellSelect dataItem=record selectMode=instance.selectMode selected=instance.selected currentSelection=currentSelection selectCallbacks=instance.data.selectCallbacks}}
+                      {{else}}
+                        {{#if SystemRoles.hasRight 'view,edit' 'data' record Meteor.user 197}}
+                          {{> tableCellEdit dataItem=record type=type bulkSelectMode=instance.bulkSelectMode bulkSelected=instance.bulkSelected app=app}}
+                        {{/if}}
+                      {{/if}}
+                    </th>
+                    {{#each parentType in parentTypes}}<td>{{> tableCellParent app=app parentType=parentType dataItem=record}}</td>{{/each}}
+                    {{#if instance.colHidden.displ.get}}<td class="mr-1 ml-1">{{{record.displ}}}</td>{{/if}}
+
+                    {{#each column in columns}}
+                      {{#if isVisibleColumn column._id}}
+                        <td>{{> inlineFieldLoader type=column parent=record app=app value=(valFrom record column._id)}}</td>
+                      {{/if}}
+                    {{/each}}
+                    {{#if instance.colHidden.on.get}}<td class="mr-1 ml-1">{{formatDate record.on 'lll'}}</td>{{/if}}
+                    {{#if instance.colHidden.by.get}}<td class="mr-1 ml-1">{{> userProfileLink userId=record.by}}</td>{{/if}}
+                    {{#if instance.colHidden.mod.get}}<td class="mr-1 ml-1">{{formatDate record.mod 'lll'}}</td>{{/if}}
+                    {{#if instance.colHidden.modby.get}}<td class="mr-1 ml-1">{{> userProfileLink userId=record.modby}}</td>{{/if}}
+                    {{#unless selectMode}}
+                      {{#if canDeleteDataType}}
+                        <th scope="row" class="btnColumn text-right">
+                          {{#if SystemRoles.hasRight 'delete' 'data' record Meteor.user 102}}
+                            {{#with record}}
+                              <a href="#" class="btn btn-sm btn-outline-secondary {{#if Router.isConnected}}event_deleteTableData{{else}}disabled{{/if}}" title="{{#if displ}}{{Locale.translate 'data_delete_item' value=(parseOutHTML displ)}}{{else}}{{Locale.translate 'data_delete_item_no_value'}}{{/if}}">
+                                <i class="fas fa-trash fa-lg fa-fw"></i>
+                              </a>
+                            {{/with}}
+                          {{/if}}
+                        </th>
+                      {{/if}}
+                    {{/unless}}
+                  </tr>
+                {{else}}
+                  <tr class="text-center delay delay2s">
+                    <td colspan="{{sum 1 (lengthOf parentTypes) (lengthOf columns) (ifThenValue instance.colHidden.displ.get 1 0) (ifThenValue instance.colHidden.on.get 1 0) (ifThenValue instance.colHidden.by.get 1 0) (ifThenValue instance.colHidden.mod.get 1 0) (ifThenValue instance.colHidden.modby.get 1 0) (ifThenValue (both (not selectMode) canDeleteDataType) 1 0)}}">
+                      {{Locale.translate 'no_data_yet'}}
+                      {{#if lessThan (either type.quotaUse 0) 1}}
+                        <br>{{> createDataButton app=app type=type parent=parent buttonStyle=(ifThenValue (hasValue parent) "btn-outline-primary" "btn-primary") textStyle="name" id="CD19"}}
+                      {{/if}}
+                    </td>
+                  </tr>
+                {{/each}}
+              </tbody>
+            </table>
+          </div>
+        {{/let}}
+      {{else}}
+        <p class="text-center">
+          <br><i class="fas fa-database fa-3x"></i><br>
+          {{Locale.translate 'type_no_columns_defined_yet'}}<br>
+          {{#if SystemRoles.hasRight "edit" "app" type.appId Meteor.user 95}}
+            <a href="#" class="btn btn-sm btn-primary event_goToTypeEdit"><i class="fal fa-wrench text-warning"></i> {{Locale.translate 'type_edit_settings'}}</a>
+          {{/if}}
+        </p>
+      {{/if}}
+    </div>
+  {{/if}}
+</template>
+
+
+<!-- app dataItem type bulkSelectMode bulkSelected afterSelect moreClass bulkClass notAButton notABulkButton-->
+<template name="tableCellEdit">
+  {{#unless afterSelect}}
+    {{#if bulkSelectMode.get}}
+      {{#if SystemRoles.hasRight 'view,edit' 'data' dataItem Meteor.user 98}}
+        <a href="#" class="{{#unless notABulkButton}}btn btn-sm btn-link{{/unless}} {{#if hasValue bulkClass}}{{bulkClass}}{{/if}} event_addToBulkSelect" title="{{#if dataItem.displ}}{{Locale.translate 'data_select_item' value=(parseOutHTML dataItem.displ)}}{{else}}{{Locale.translate 'data_select_item_no_value'}}{{/if}}">
+          {{#if containsValue bulkSelected.get dataItem._id}}
+            <i class="far fa-check-square fa-lg fa-fw text-success"></i>{{#if displayButtontext}} {{Locale.translate 'unselect'}}{{/if}}
+          {{else}}
+            <i class="far fa-square fa-lg fa-fw"></i>{{#if displayButtontext}} {{Locale.translate 'select'}}{{/if}}
+          {{/if}}
+        </a>
+      {{/if}}
+    {{/if}}
+  {{/unless}}
+
+  {{#let dataItemType=(Types.get dataItem.typeId)}}
+    {{#if SystemRoles.hasRight 'edit' 'data' dataItem Meteor.user 99}}
+      {{#if equalValue dataItemType.openScreen 'full'}}
+        <a class="{{#unless notAButton}}btn btn-sm btn-outline-secondary{{/unless}} {{#if hasValue moreClass}}{{moreClass}}{{/if}}"
+          href="{{#if isAllowedFullScreen dataItemType}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{dataItem.typeId}}/data/{{dataItem._id}}{{else}}#{{/if}}"
+          title="{{#if dataItem.displ}}{{Locale.translate 'data_view_item' value=(parseOutHTML dataItem.displ)}}{{else}}{{Locale.translate 'data_edit_item_no_value'}}{{/if}}" >
+          <i class="far fa-pencil-alt fa-lg fa-fw text-info"></i> {{#if displayButtontext}}{{#if dataItem.displ}}{{Locale.translate 'data_view_item' value=(parseOutHTML dataItem.displ)}}{{else}}{{Locale.translate 'data_edit_item_no_value'}}{{/if}}{{/if}}
+        </a> <!-- event_openDataPopup -->
+      {{else}}
+        {{#if equalValue type.popMode 'edit'}}
+          <a class="{{#unless notAButton}}btn btn-sm btn-outline-secondary{{/unless}} {{#if hasValue moreClass}}{{moreClass}}{{/if}} event_openDataPopup"
+            href="{{#if isAllowedFullScreen dataItemType}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{dataItem.typeId}}/data/{{dataItem._id}}{{else}}#{{/if}}"
+            title="{{#if dataItem.displ}}{{Locale.translate 'data_view_item' value=(parseOutHTML dataItem.displ)}}{{else}}{{Locale.translate 'data_edit_item_no_value'}}{{/if}}" >
+            <i class="fas fa-pencil-alt fa-lg fa-fw text-info"></i> {{#if displayButtontext}}{{#if dataItem.displ}}{{Locale.translate 'data_view_item' value=(parseOutHTML dataItem.displ)}}{{else}}{{Locale.translate 'data_edit_item_no_value'}}{{/if}}{{/if}}
+          </a>
+        {{else}}
+          {{#if equalValue type.popMode 'view'}}
+            <a class="{{#unless notAButton}}btn btn-sm btn-outline-secondary{{/unless}} {{#if hasValue moreClass}}{{moreClass}}{{/if}} event_openDataPopup"
+              href="{{#if isAllowedFullScreen dataItemType}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{dataItem.typeId}}/data/{{dataItem._id}}{{else}}#{{/if}}"
+              title="{{#if dataItem.displ}}{{Locale.translate 'data_view_item' value=(parseOutHTML dataItem.displ)}}{{else}}{{Locale.translate 'data_view_item_no_value'}}{{/if}}" >
+              <i class="fas fa-eye fa-lg fa-fw text-success"></i> {{#if displayButtontext}}{{#if dataItem.displ}}{{Locale.translate 'data_view_item' value=(parseOutHTML dataItem.displ)}}{{else}}{{Locale.translate 'data_view_item_no_value'}}{{/if}}{{/if}}
+            </a>
+          {{else}}
+            <a class="{{#unless notAButton}}btn btn-sm btn-outline-secondary{{/unless}} {{#if hasValue moreClass}}{{moreClass}}{{/if}} btn-splitEditButton event_openDataPopup"
+              href="{{#if isAllowedFullScreen dataItemType}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{dataItem.typeId}}/data/{{dataItem._id}}{{else}}#{{/if}}"
+              title="{{#if dataItem.displ}}{{Locale.translate 'data_edit_item' value=(parseOutHTML dataItem.displ)}}{{else}}{{Locale.translate 'data_edit_item_no_value'}}{{/if}}" >
+              <i class="fas fa-eye fa-lg fa-fw text-success btn-first-icon"></i>
+              <i class="far fa-pencil-alt fa-lg fa-fw text-info btn-second-icon"></i>
+              {{#if displayButtontext}}{{#if dataItem.displ}}{{Locale.translate 'data_edit_item' value=(parseOutHTML dataItem.displ)}}{{else}}{{Locale.translate 'data_edit_item_no_value'}}{{/if}}{{/if}}
+            </a>
+          {{/if}}
+        {{/if}}
+      {{/if}}
+    {{else}}
+      {{#if SystemRoles.hasRight 'view' 'data' dataItem Meteor.user 100}}
+        <a class="{{#unless notAButton}}btn btn-sm btn-outline-secondary{{/unless}} {{#if hasValue moreClass}}{{moreClass}}{{/if}} event_openDataPopup"
+          href="{{#if isAllowedFullScreen dataItemType}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{dataItem.typeId}}/data/{{dataItem._id}}{{else}}#{{/if}}"
+          title="{{#if dataItem.displ}}{{Locale.translate 'data_view_item' value=(parseOutHTML dataItem.displ)}}{{else}}{{Locale.translate 'data_view_item_no_value'}}{{/if}}" >
+          <i class="fas fa-eye fa-lg fa-fw text-success"></i> {{#if displayButtontext}}{{#if dataItem.displ}}{{Locale.translate 'data_view_item' value=(parseOutHTML dataItem.displ)}}{{else}}{{Locale.translate 'data_view_item_no_value'}}{{/if}}{{/if}}
+        </a>
+      {{/if}}
+    {{/if}}
+  {{/let}}
+
+  {{#if afterSelect}}
+    {{#if bulkSelectMode.get}}
+      {{#if SystemRoles.hasRight 'view,edit' 'data' dataItem Meteor.user 98}}
+        <a href="#" class="{{#unless notABulkButton}}btn btn-sm btn-link{{/unless}} {{#if hasValue bulkClass}}{{bulkClass}}{{/if}} event_addToBulkSelect" title="{{#if dataItem.displ}}{{Locale.translate 'data_select_item' value=(parseOutHTML dataItem.displ)}}{{else}}{{Locale.translate 'data_select_item_no_value'}}{{/if}}" >
+          {{#if containsValue bulkSelected.get dataItem._id}}
+            <i class="far fa-check-square fa-lg fa-fw text-success"></i>{{#if displayButtontext}} {{Locale.translate 'unselect'}}{{/if}}
+          {{else}}
+            <i class="far fa-square fa-lg fa-fw"></i>{{#if displayButtontext}} {{Locale.translate 'select'}}{{/if}}
+          {{/if}}
+        </a>
+      {{/if}}
+    {{/if}}
+  {{/if}}
+</template>
+
+<template name="tableCellSelect">
+  <a href="#" class="btn btn-sm btn-link {{#if Router.isConnected}}event_toggleSelectTableData{{else}}disabled{{/if}}" title="{{#if displ}}{{Locale.translate 'data_select_item' value=(parseOutHTML displ)}}{{else}}{{Locale.translate 'data_select_item_no_value'}}{{/if}}">
+    {{#if either (equalValue selected.get dataItem._id) (containsValue selected.get dataItem._id)}}
+      <i class="far fa-check-square fa-lg fa-fw text-success"></i>
+    {{else}}
+      <i class="far fa-square fa-lg fa-fw"></i>
+    {{/if}}
+  </a>
+</template>
+
+<!-- app, parentType, dataItem -->
+<template name="tableCellParent">
+  {{#if instance.subscription.ready}}
+    {{#with (makeObject data=(loadData dataItem parentType) app=app parentType=parentType dataItem=dataItem)}}
+      <a href="{{#if isAllowedFullScreen (Types.get data.typeId)}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{data.typeId}}/data/{{data._id}}{{else}}#{{/if}}" class="event_openDataDetailsPopup p-1">
+        {{#if hasValue data.displ}}
+          {{{data.displ}}}
+        {{else}}
+          {{{Locale.translate 'no_display_value'}}}
+        {{/if}}
+        <i class="fal fa-external-link-square-alt"></i>
+      </a>
+    {{/with}}
+  {{else}}
+    <i class="fas fal fa-spinner fa-pulse"></i>
+  {{/if}}
+</template>
+
+<template name="tableBulkSelectHeader">
+  {{#unless type.noBulk}}
+    <a href="#" class="btn btn-sm btn-outline-secondary event_enableBulkSelect {{#if bulkSelectMode.get}}active{{/if}}"
+        title="{{Locale.translate 'data_activate_bulk'}}">
+      <i class="fas fa-th-list fa-lg fa-fw"></i>
+    </a>
+  {{/unless}}
+</template>
+
+
+<!-- context: type, app -->
+<template name="settings_table">
+  {{> openHistory collectionId='type' objectId=(type._id)	fieldIds='opts' class="float-right mr-2 ml-2 historyLink"}}
+  <label>
+    {{Locale.translate 'data_obj_table_settings_title'}}
+    {{> tooltip tip=(Locale.translate 'data_obj_table_settings_title_tooltip')}}
+  </label>
+  <div class="row">
+    <div class="col-sm-5">
+      {{#if has type.prts}}
+        <div class="input-group">
+          <div class="switch d-inline">
+            <input id="toggleOptionParent_{{type._id}}" class="switch switch-sm event_toggleOption" type="checkbox" checked="{{containsValue type.opts.columns 'parent'}}" value="parent">
+            <label for="toggleOptionParent_{{type._id}}">{{Locale.translate 'default_column_parent'}}</label>
+          </div>
+        </div>
+      {{/if}}
+      <div class="input-group">
+        <div class="switch d-inline">
+          <input id="toggleOptionOn_{{type._id}}" class="switch switch-sm event_toggleOption" type="checkbox" checked="{{containsValue type.opts.columns 'on'}}" value="on">
+          <label for="toggleOptionOn_{{type._id}}">{{Locale.translate 'default_column_on'}}</label>
+        </div>
+      </div>
+      <div class="input-group">
+        <div class="switch d-inline">
+          <input id="toggleOptionBy_{{type._id}}" class="switch switch-sm event_toggleOption" type="checkbox" checked="{{containsValue type.opts.columns 'by'}}" value="by">
+          <label for="toggleOptionBy_{{type._id}}">{{Locale.translate 'default_column_by'}}</label>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-7">
+      <div class="input-group">
+        <div class="switch d-inline">
+          <input id="toggleOptionDispl_{{type._id}}" class="switch switch-sm event_toggleOption" type="checkbox" checked="{{containsValue type.opts.columns 'displ'}}" value="displ">
+          <label for="toggleOptionDispl_{{type._id}}">{{Locale.translate 'default_column_displ'}}</label>
+        </div>
+      </div>
+      <div class="input-group">
+        <div class="switch d-inline">
+          <input id="toggleOptionMod_{{type._id}}" class="switch switch-sm event_toggleOption" type="checkbox" checked="{{containsValue type.opts.columns 'mod'}}" value="mod">
+          <label for="toggleOptionMod_{{type._id}}">{{Locale.translate 'default_column_mod'}}</label>
+        </div>
+      </div>
+      <div class="input-group">
+        <div class="switch d-inline">
+          <input id="toggleOptionModBy_{{type._id}}" class="switch switch-sm event_toggleOption" type="checkbox" checked="{{containsValue type.opts.columns 'modby'}}" value="modby">
+          <label for="toggleOptionModBy_{{type._id}}">{{Locale.translate 'default_column_modby'}}</label>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>

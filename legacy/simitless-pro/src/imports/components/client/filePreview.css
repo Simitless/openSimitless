@@ -1,0 +1,210 @@
+
+.previewImageBox .previewImagePopup-backdrop {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background-color: rgba(0,0,0,0.8);
+}
+
+.previewImageBox .modal-dialog { margin: 0; }
+.previewImageBox .modal-dialog .modal-content  { padding: 0; }
+.previewImageBox .modal-dialog .modal-content .modal-body {
+  padding: 0;
+  max-height: initial;
+  max-width: initial;
+  overflow: initial;
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+}
+
+.previewImageBox .modal-dialog .modal-content .modal-body .bootbox-body,
+.previewImageBox .previewImagePopup {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 20px;
+}
+
+.previewImageBox .modal-dialog .modal-content .modal-body .bootbox-close-button.close {
+  margin-right: 28px;
+  margin-top: 15px;
+  z-index: 10;
+  position: relative;
+}
+
+
+/* .previewImageBox .previewImagePopup {
+  position: relative;
+  margin: 20px;
+} */
+
+.previewImageBox .previewImagePopup .previousImagePopup{
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 50px;
+  color: white;
+}
+
+.previewImageBox .previewImagePopup .nextImagePopup{
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 50px;
+  color: white;
+}
+
+.previewImageBox .previewImagePopup .previousImagePopup:hover{
+  background: linear-gradient(to left, rgba(0,0,0,0), rgba(0,0,0,0.5));
+  transition-duration: 1s;
+}
+
+.previewImageBox .previewImagePopup .nextImagePopup:hover{
+  background: linear-gradient(to right, rgba(0,0,0,0), rgba(0,0,0,0.5));
+  transition-duration: 1s;
+}
+
+.previewImageBox .previewImagePopup .previousImagePopup .fas,
+.previewImageBox .previewImagePopup .nextImagePopup .fas{
+  position: absolute;
+  top: calc(50% - 21px);
+  left: 0;
+  right: 0;
+  opacity: 0.7;
+  z-index: 8;
+  text-shadow: 2px 2px darkgrey;
+}
+
+.previewImageBox .previewImagePopup .previousImagePopup:hover .fas,
+.previewImageBox .previewImagePopup .nextImagePopup:hover .fas{
+  opacity: 1;
+}
+
+.previewImageBox .previewImagePopup .imagePreview {
+  position: absolute;
+  margin: 20px;
+  max-width: calc(100% - 40px);
+  max-height: calc(100% - 40px);
+  top: calc(50% - 20px);
+  left: calc(50% - 20px);
+  transform: translate(-50%, -50%);
+  z-index: 4;
+}
+
+.previewImageBox .imageDownload {
+  position: absolute;
+  bottom: 15px;
+  left: 25px;
+  z-index: 10;
+  padding: 0rem 0.4rem 0.5rem;
+  font-size: 2.5rem;
+  line-height: 0.8;
+  order: 8;
+  display: inline-block;
+  font-weight: 900;
+  text-align: center;
+  vertical-align: middle;
+  user-select: none;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.25rem;
+  transition: color 0.15s ease-in-out, background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+  text-transform: none;
+  margin: -5px 0 15px 0;
+  color: #6c757d;
+  border-color: #6c757d;
+}
+
+.previewImageBox .imageSummary {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translate(-50%, 0);
+}
+
+.previewImageBox .imageLegend {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, 0);
+}
+
+
+.previewImageBox .autoImagePreview {
+  position: absolute;
+  z-index: 10;
+  bottom: 15px;
+  right: 25px;
+}
+
+.previewImageBox .autoImagePreview .timeLeft {
+  display: inline-block;
+  position: relative;
+  top: -12px;
+}
+
+
+.previewImageBox .autoImagePreview button,
+.previewImageBox .autoImageType div.stackButtons button {
+  margin-bottom: 20px;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.75rem;
+  display: inline-block;
+  text-align: center;
+  vertical-align: middle;
+  background-color: transparent;
+  border: 1px solid #6c757d;
+  border-radius: 0.25rem;
+  transition: color 0.15s ease-in-out, background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+  text-transform: none;
+  margin: -5px 0 15px 0;
+  color: #6c757d;
+}
+
+.previewImageBox .autoImagePreview div.stackButtons {
+  display: inline-block;
+}
+
+.previewImageBox .autoImagePreview div.stackButtons button {
+  font-size: 0.4rem;
+  padding: 2px 8px;
+  display: block;
+}
+.previewImageBox .autoImagePreview div.stackButtons button.slowerImagePopup {
+  position: relative;
+  bottom: -14px
+}
+.previewImageBox .autoImagePreview div.stackButtons button.fasterImagePopup {
+  position: relative;
+  bottom: -7px;
+}
+
+.previewImageBox .autoImagePreview button.active {
+  color: white;
+}
+
+
+/* inline display */
+
+a.imagePreview {
+  display: inline-block;
+}
+
+a.imagePreview > img {
+  max-height: 30px;
+  max-width: 70px;
+  margin: 0 2px;
+}
+
+.card a.imagePreview > img {
+  width: auto;
+}

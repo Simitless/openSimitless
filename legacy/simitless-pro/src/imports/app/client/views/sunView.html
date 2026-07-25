@@ -1,0 +1,313 @@
+<!-- context: app, dashboards, workflows, types, viewSettings -->
+<template name="sunView">
+  {{#if rwindow.screen 'lte' 'small'}}
+    {{> templateImport template='mobileView' import='view.mobileView' data=(makeObject app=app dashboards=dashboards workflows=workflows types=types)}}
+  {{else}}
+    <div class="sun-view">
+      {{#transition wrap="true" in="zoomIn" out="bounceOut"}}
+        {{#if SystemRoles.hasRight 'view' 'type' app._id Meteor.user 55}}
+          {{> sunViewCardPiles app=app types=types}}
+        {{/if}}
+      {{/transition}}
+
+      <div class="appBookCentral wrapText noprint" id="appCentral_{{app._id}}">
+        <h1 style="font-size: 1.5em;">{{Locale.field app 'name' app}}</h1>
+        {{#if SystemRoles.hasRight 'edit' 'app' app._id Meteor.user 56}}
+          <a href="#" class="sun-icon-book-spaced sun-icon-bottom-left event_goToAppEdit"><i class="fal fa-wrench fa-lg tour_newApp_edit text-warning"></i></a>
+        {{/if}}
+        {{#if SystemRoles.hasRight 'create,import' 'data' app._id Meteor.user 189}}
+          <a href="{{Router.currentLocale}}/a/{{app.urlid}}/import" class="sun-icon-book-spaced sun-icon-top-right"><i class="fas fa-cloud-upload fa-lg text-info"></i></a>
+        {{/if}}
+        <span class="sun-icon-book-spaced sun-icon-bottom-right">
+          <a href="{{Router.currentLocale}}/a/{{app.urlid}}/legal" class="text-danger"><i class="far fa-gavel fa-lg"></i></a>
+          <a href="{{Router.currentLocale}}/a/{{app.urlid}}/license" class="text-danger"><i class="fas fa-copyright fa-lg"></i></a>
+        </span>
+      </div>
+
+      <div class="appBookSeparator noprint">
+        <div class="appBookSky">
+          {{#if either app.showWf app.showViz app.showSale}}
+            <span class="legend col-3 col-sm-4 col-md-5 text-left">
+              <i class="fas fa-database"></i> {{Locale.translate 'app_view_sun_structure_space'}}
+            </span>
+          {{/if}}
+        </div>
+
+        <div class="appBookLand">
+          {{#unless both (either (not app.showWf) (both (not (has workflows)) (not (SystemRoles.hasRight 'create' 'workflow' app._id Meteor.user 183)))) (either (not app.showViz) (both (not (has dashboards)) (not (SystemRoles.hasRight 'create' 'dash' app._id Meteor.user 184)))) (either (not app.showSale) (both (not (Landings.appHasPages app._id)) (not (SystemRoles.hasRight 'create' 'landing' app._id Meteor.user 187)) (not (SystemRoles.hasRight 'prospects' 'app' app._id Meteor.user 220)) (not (SystemRoles.hasRight 'create' 'product' app._id Meteor.user 188))))}}
+            <span class="legend col-3 col-sm-4 col-md-5 text-right">
+              {{Locale.translate 'app_view_sun_analysis_space'}} <i class="fal fa-cogs"></i>
+            </span>
+          {{/unless}}
+        </div>
+      </div>
+
+      {{#if app.showWf}}
+        {{#if SystemRoles.hasRight 'view' 'workflow' app._id Meteor.user 57}}
+          {{#if either (has workflows) (SystemRoles.hasRight 'create' 'workflow' app._id Meteor.user 171)}}
+            <a class="btn-sun-icon btn-sun-icon-left noprint" href="{{Router.currentLocale}}/a/{{app.urlid}}/workflow/">
+              {{#if has workflows}}
+                <div class="btn-more dropdown">
+                  <a href="#" class="btn btn-link float-right" style="margin-right: -50px;" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false">
+                    <i class="fas fa-list fa-lg"></i>
+                  </a>
+                  <div class="dropdown-menu" role="menu">
+                    <h6 class="dropdown-header">{{Locale.translate 'app_view_recent_workflows'}}</h6>
+                    {{#each workflow in workflows}}
+                      {{#if SystemRoles.hasRight 'view' 'workflow' workflow._id Meteor.user 58}}
+                        <a href="{{Router.currentLocale}}/a/{{app.urlid}}/workflow/{{workflow._id}}" class="dropdown-item">{{workflow.name}}</a>
+                      {{/if}}
+                    {{/each}}
+                  </div>
+                </div>
+              {{/if}}
+              <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/workflow.png" class="{{#unless has workflows}}greyscale{{/unless}}">
+              <h4>{{Locale.translate 'app_view_workflows'}}</h4>
+              <span class="arrow"></span>
+            </a>
+          {{/if}}
+        {{/if}}
+      {{/if}}
+
+      {{#if app.showViz}}
+        {{#if SystemRoles.hasRight 'view' 'dash' app._id Meteor.user 59}}
+          {{#if either (has dashboards) (SystemRoles.hasRight 'create' 'dash' app._id Meteor.user 172)}}
+            <a class="btn-sun-icon btn-sun-icon-right noprint" href="{{Router.currentLocale}}/a/{{app.urlid}}/dashboard/">
+              <div class="btn-more dropdown">
+                <a href="#" class="btn btn-link float-right" style="margin-right: -50px;" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false">
+                  <i class="fas fa-list fa-lg"></i>
+                </a>
+                <div class="dropdown-menu" role="menu">
+                  <a href="{{Router.currentLocale}}/a/{{app.urlid}}/graph/" class="dropdown-item"><i class="fas fa-chart-line"></i> {{Locale.translate 'app_view_all_graphs'}}</a>
+                  {{#if has dashboards}}
+                    <div class="dropdown-divider"></div>
+                    <h6 class="dropdown-header">{{Locale.translate 'app_view_recent_dashboards'}}</h6>
+                    {{#each dash in dashboards}}
+                      {{#if SystemRoles.hasRight 'view' 'dash' dash._id Meteor.user 60}}
+                        <a href="{{Router.currentLocale}}/a/{{app.urlid}}/dashboard/{{dash._id}}" class="dropdown-item">
+                          <i class="fas fa-tachometer-alt float-left"></i> {{dash.name}}
+                        </a>
+                      {{/if}}
+                    {{/each}}
+                  {{/if}}
+                </div>
+              </div>
+              <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/dashboard.png" class="{{#unless has dashboards}}greyscale{{/unless}}">
+              <h4>{{Locale.translate 'app_view_dashboards'}}</h4>
+              <span class="arrow"></span>
+            </a>
+          {{/if}}
+        {{/if}}
+      {{/if}}
+
+      {{#if app.showSale}}
+        {{#if either (Landings.appHasPages app._id) (SystemRoles.hasRight 'create' 'landing' app._id Meteor.user 173) (SystemRoles.hasRight 'prospects' 'app' app._id Meteor.user 221) (SystemRoles.hasRight 'create' 'product' app._id Meteor.user 174)}}
+          <div class="noprint" style="width: 100%; text-align: center; margin: 300px -50px -10px -25px;">
+            {{#if SystemRoles.hasRight 'edit' 'product,landing' app._id Meteor.user 61}}
+              <a href="#" class="btn-sun-icon btn-sun-icon-small btn-sun-icon-center event_toggleSell" style="margin-right:-50px; margin-left: 50px;">
+                <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/banknote.png">
+                <h4>{{Locale.translate 'app_view_sell'}} {{#if showSell}}<i class="fas fa-caret-up"></i>{{else}}<i class="fas fa-caret-down"></i>{{/if}}</h4>
+                <span class="arrow"></span>
+              </a>
+
+              <div class="clearfix"></div>
+
+              {{#if showSell}}
+                {{#if Landings.appHasPages app._id}}
+                  {{#if LandingsPublished.appHasPages app._id}}
+                    <a href="{{Router.currentLocale}}/l/{{app.urlid}}/" target="_blank" rel="noopener" class="btn-sun-icon btn-sun-icon-small btn-sun-icon-left btn-wrap text-center" style="{{#unless SystemRoles.hasRight 'edit' 'landing' app._idMeteor.user 203}}float: none; margin-left: 360px;{{/unless}}">
+                      <div class="btn-more" style="top: 35px; left: 70px; margin-top: -25px;">
+                        <i class="fas fa-check fa-4x" style="color: #A0D468;"></i>
+                      </div>
+                      <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/landingpage.png">
+                      <h5>{{Locale.translate 'app_view_view_landing_page'}} <i class="far fa-external-link-square fa-fw"></i></h5>
+                      <span class="arrow small" style="{{#if SystemRoles.hasRight 'edit' 'landing' app._id Meteor.user 62}}top: 40px; transform: rotateZ(275deg); right: -115px;{{/if}}"></span>
+                    </a>
+                  {{/if}}
+                  {{#if SystemRoles.hasRight 'edit' 'landing' app._id Meteor.user 63}}
+                    <a href="{{Router.currentLocale}}/l/{{app.urlid}}/edit" class="btn-sun-icon btn-sun-icon-small btn-sun-icon-left btn-wrap text-center" style="{{#unless LandingsPublished.appHasPages app._id}}float: none; margin-left: 360px;{{/unless}}">
+                      <div class="btn-more" style="top: 35px; left: 70px; margin-top: -25px;">
+                        <i class="fal fa-wrench fa-4x" style="color: #FFCE54;"></i>
+                      </div>
+                      <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/landingpage.png">
+                      <h5>{{Locale.translate 'app_view_edit_landing_page'}}</h5>
+                      <span class="arrow small"></span>
+                    </a>
+                  {{/if}}
+                {{else}}
+                  {{#if SystemRoles.hasRight 'create' 'landing' app._id Meteor.user 64}}
+                    <a href="{{Router.currentLocale}}/l/{{app.urlid}}/edit" class="btn-sun-icon btn-sun-icon-small btn-sun-icon-left btn-wrap text-center" style="float: none; margin-left: 360px;">
+                      <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/landingpage.png">
+                      <h5>{{Locale.translate 'app_view_create_app_landing'}}</h5>
+                      <span class="arrow small"></span>
+                    </a>
+                  {{/if}}
+                {{/if}}
+
+
+                {{#if SystemRoles.hasRight 'edit' 'product' app._id Meteor.user 54}}
+                  <a href="{{Router.currentLocale}}/a/{{app.urlid}}/product" class="btn-sun-icon btn-sun-icon-small btn-sun-icon-right btn-wrap text-center" style="margin-right: 150px;">
+                    {{#if SystemRoles.hasRight 'prospects' 'app' app._id Meteor.user 222}}
+                      <div class="btn-more" style="margin-top: -50px; top: 50px; left: 30px;">
+                        <a href="{{Router.currentLocale}}/a/{{app.urlid}}/prospects" class="btn btn-round float-right sun-btn sun-btn-prospects btn-wrap text-center" style="margin-right: -50px; margin-top: -50px;">
+                          <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/prospects.png" style="margin-top: -15px;">
+                          <small>{{Locale.translate 'app_view_review_prospects'}}</small>
+                        </a>
+                      </div>
+                    {{/if}}
+                    <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/products.png">
+                    <h5>{{Locale.translate 'app_view_products'}}</h5>
+                    <span class="arrow small"></span>
+                  </a>
+                {{else}}
+                  {{#if SystemRoles.hasRight 'prospects' 'app' app._id Meteor.user 223}}
+                    <a href="{{Router.currentLocale}}/a/{{app.urlid}}/prospects" class="btn-sun-icon btn-sun-icon-small btn-sun-icon-right btn-round-lg sun-btn sun-btn-prospects btn-wrap text-center" style="margin-right: 150px;">
+                      <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/prospects.png" style="width: 110px; margin-top: 15px;">
+                      <h5>{{Locale.translate 'app_view_review_prospects'}}</h5>
+                      <span class="arrow small"></span>
+                    </a>
+                  {{/if}}
+                {{/if}}
+              {{/if}}
+              <div class="clearfix target_sellScroll"></div>
+            {{/if}}
+          </div>
+        {{/if}}
+      {{/if}}
+    </div>
+  {{/if}}
+</template>
+
+
+<!-- context: app, types -->
+<template name="sunViewCardPiles">
+  {{#let typesExtended=getTypeExtendedSub}}
+    {{#if has typesExtended}}
+      {{> sunViewCardPiles app=app types=typesExtended}}
+    {{/if}}
+  {{/let}}
+  <div class="sunCardPiles">
+    {{#each type in types}}
+      {{#if SystemRoles.hasRight 'view' 'type' type._id Meteor.user 66}}
+        {{#if between @index (typeIndex -1) (typeIndex 3)}}
+          {{#if typeExtended}}
+            {{#if equalValue typeExtended type._id}}
+              {{> sunViewCardStack app=app type=type positionClass="sunCardStack-index-0 sunCardStack-cap-1 cardStack-selected" extend=extendCallback}}
+            {{/if}}
+          {{else}}
+            {{> sunViewCardStack app=app type=type positionClass=(position @index types.length) extend=extendCallback}}
+          {{/if}}
+        {{else}}  {{!-- <!-- more than index 3 --> --}}
+          {{#unless typeExtended}}
+            {{#if equalValue @index (typeIndex -1)}}
+              <a href="#" class="sun-nav event_previousTypes text-center" style="position: absolute; top: 360px; left: 210px; z-index: 5; width: 100px;">
+                <i class="fas fa-ellipsis-h" style="color: #ea5455; font-size: 75px;"></i>
+                <small style="display: block; margin-top: -30px;">{{Locale.translate 'app_view_previous_types'}}</small>
+              </a>
+            {{/if}}
+            {{#if equalValue @index (typeIndex 3)}}
+              <a href="#" class="sun-nav event_nextTypes text-center" style="position: absolute; top: 360px; right: 210px; z-index: 5; width: 100px;">
+                <i class="fas fa-ellipsis-h" style="color: #ea5455; font-size: 75px;"></i>
+                <small style="display: block; margin-top: -30px;">{{Locale.translate 'app_view_next_types'}}</small>
+              </a>
+            {{/if}}
+          {{/unless}}
+        {{/if}}
+      {{/if}}
+    {{else}}
+      <div class="text-center" style="font-size: large;margin: 80px auto;">
+        {{Locale.translate 'app_view_no_data'}}
+        {{#if SystemRoles.hasRight 'edit' 'app' app._id Meteor.user 415}}
+          <br><br>
+          <a href="{{Router.currentLocale}}/a/{{app.urlid}}/template" class="btn btn-success"><i class="fas fa-rocket fa-lg"></i> {{Locale.translate 'template_select'}}</a>
+          {{#unless hasValue (Router.getQueryParam 'edit')}}
+            <br><br>
+            <a href="#" class="btn btn-outline-secondary noprint event_goToAppEditType"><i class="fal fa-wrench fa-lg text-warning"></i> {{Locale.translate 'app_view_edit'}}</a>
+          {{/unless}}
+        {{/if}}
+      </div>
+    {{/each}}
+  </div>
+</template>
+
+<!-- context: app, type, positionClass -->
+<template name="sunViewCardStack">
+  <div class="sunCardStack {{positionClass}} tour_newApp_data" id="sunCardStack_{{type._id}}">
+    <a id="typelistinglink_{{type._id}}" href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}">
+      <h4><i class="{{SystemFields.getIconName type.as}}"></i> {{Locale.field type 'name' app}}</h4>
+    </a>
+    {{#if SystemRoles.hasRight 'view,create' 'data' type._id Meteor.user 67}}
+      <div class="btn-group">
+        <a class="btn btn-outline-secondary" href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}" title="{{Locale.translate 'app_view_view_data'}}">
+          <i class="fas fa-eye fa-lg"></i>
+        </a>
+        {{#if SystemRoles.hasRight 'create' 'data' type._id Meteor.user 68}}
+          <a href="#" class="btn btn-outline-success {{#if Router.isConnected}}event_createData{{else}}disabled{{/if}}" title="{{Locale.translate 'data_create_new_record' type_name=(Locale.field type 'name' app)}}">
+            <i class="fas fa-plus fa-lg"></i>
+          </a>
+        {{/if}}
+        {{#if SystemRoles.hasRight 'create' 'data' type._id Meteor.user 69}}
+          <span class="btn-group dropdown">
+            <a href="#" class="btn btn-outline-secondary dropdown-toggle no-caret" title="{{Locale.translate 'app_view_more_action'}}" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false">
+              <i class="fas fa-caret-down"></i>
+            </a>
+            <div class="dropdown-menu dropdown-menu-right" role="menu">
+              <a class="dropdown-item" href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}">
+                <i class="fas fa-eye fa-lg fa-fw"></i> {{Locale.translate 'app_view_view_data'}}
+              </a>
+              <a href="#" class="dropdown-item {{#if Router.isConnected}}event_createData{{else}}disabled{{/if}}">
+                <i class="fas fa-plus fa-lg fa-fw"></i> {{Locale.translate 'app_view_new_record'}}
+              </a>
+              {{#unless has type.prts}}
+                {{#if SystemRoles.hasRight 'import' 'data' type._id Meteor.user 70}}
+                  <a href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/import" class="dropdown-item">
+                    <i class="fas fa-cloud-upload fa-lg fa-fw"></i> {{Locale.translate 'app_view_import_data'}}
+                  </a>
+                {{/if}}
+                {{#let dataItems=(getData type)}}
+                  {{#if moreThan dataItems.length 0}}
+                    <div class="dropdown-divider"></div>
+                    <h6 class="dropdown-header">{{Locale.translate 'app_view_recent_data'}}</h6>
+                  {{/if}}
+                  {{#each data in dataItems}}
+                    {{#with type=type data=data}}
+                      <a href="{{#if isAllowedFullScreen type}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/data/{{data._id}}{{else}}#{{/if}}"
+                        class="dropdown-item event_openDataDetailsPopup" title="{{Locale.translate 'last_modified_on_date' date=(formatDate data.mod 'LLLL')}}">
+                        {{#if hasValue data.displ}}{{{data.displ}}}{{else}}{{{Locale.translate 'no_display_value'}}}{{/if}}
+                      </a>
+                    {{/with}}
+                  {{/each}}
+                {{/let}}
+              {{/unless}}
+          </div>
+          </span>
+        {{/if}}
+      </div>
+    {{/if}}
+    {{#let typeDesc=(Locale.field type 'desc' app)}}
+      {{#if typeDesc}}
+        <div class="mt-2 mb-2">{{> tooltip tip=typeDesc}}</div>
+      {{/if}}
+    {{/let}}
+    {{#if type.quotaUse}}
+      <div class="text-center text-muted text-smaller" title="{{Locale.translate 'app_view_datapoint_count' type_data_points=(formatIntLocale (Quotas.typeQuotaUse type._id))}}">
+        {{Locale.translate 'app_view_records_count' type_quota_use=type.quotaUse}}
+      </div>
+    {{/if}}
+    {{#if SystemRoles.hasRight 'edit' 'type' type._id Meteor.user 71}}
+      <a href="#" class="sun-icon-bottom-left event_goToTypeEdit" title="{{Locale.translate 'type_edit_settings'}}"><i class="fal fa-wrench fa-lg text-warning"></i></a>
+    {{/if}}
+    {{#if has (Types.getSubObjects type)}}
+      <a href="#" class="sun-icon-top-right event_extendType text-info" title="{{Locale.translate 'app_view_extend_sub_types'}}">
+        <i class="far fa-external-link-square fa-lg icon-toggle-off"></i>
+        <i class="far fa-external-link-square fa-rotate-180 fa-lg icon-toggle-on"></i>
+      </a>
+    {{/if}}
+    {{#if type.licence}}
+      <a class="sun-icon-bottom-right text-danger" title="{{Locale.translate 'app_view_licence'}}" href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/licence">
+        <i class="fas fa-copyright fa-lg"></i>
+      </a>
+    {{/if}}
+    <span class="arrow"></span>
+  </div>
+</template>

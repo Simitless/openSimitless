@@ -1,0 +1,43 @@
+.licenceFooter {
+  position: absolute;
+  bottom: 70px;
+  right: 70px;
+  z-index: 5;
+  font-size: small;
+  text-align: right;
+  display: inline-block;
+}
+
+.modal-body .licenceFooter {
+  position: unset;
+  float: right;
+}
+
+@media screen and (max-width: 768px) {
+  .licenceFooter {
+    bottom: 0;
+    position: relative;
+  }
+}
+
+
+/*  faded unless hovered */
+.licenceHover:hover img{
+  -webkit-filter: initial;
+  filter: none !important;
+  filter: initial;
+}
+
+.licenceHover:hover img{
+  opacity: 1;
+}
+
+.licenceHover img{
+  -webkit-filter: grayscale(0.9);
+  filter: gray;
+  filter: grayscale(0.9);
+}
+
+.licenceHover img{
+  opacity: 0.4;
+}

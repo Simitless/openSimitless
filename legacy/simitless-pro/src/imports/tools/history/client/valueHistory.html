@@ -1,0 +1,142 @@
+<template name="valueHistory">
+  <!-- <div class="slide-panel-overlay event_dismissHistoryDrawer"></div> -->
+  <div class="slide-panel show-panel app-container history-drawer">
+    <div class="float-right sticky-top"><a href="#" class="btn-dismiss event_dismissHistoryDrawer"><i class="fas fa-times fa-lg"></i></a></div>
+    {{#let collectionId=instance.collectionId.get objectId=instance.objectId.get collection=instance.collection.get historyCollection=instance.historyCollection.get app=Applications.current}}
+      {{#if both collectionId collection historyCollection}}
+        {{#let object=(getObject collection objectId) historyItems=(getHistory historyCollection objectId)}}
+          {{#let editableFields=(getEditableFields collectionId collection Applications.current)}}
+            <h4 class="text-truncate pb-1">
+              <i class="fas fa-history fa-lg"></i>
+              {{#if s.startsWith collectionId 'data'}}
+                {{{Locale.translate 'history_title' display_value=(object.displ)}}}
+              {{else}}
+                {{{Locale.translate 'history_title' display_value=(concat (Locale.translate (concat 'collection_name_' collectionId)) ' ' (Locale.field object 'name' app))}}}
+              {{/if}}
+            </h4>
+            <div class="clearfix m-4"></div>
+            <div class="slide-panel-body">
+              <ul class="list-group">
+                {{#each historyItem in historyItems}}
+                  <li class="list-group-item hoverContainer historypoint-container clearfix">
+                    <span class="historypoint-indicators float-right">
+                      <span {{iconColor historyItem.by}}>
+                        <i class="far fa-user-circle fa-lg fa-fw text-muted" title="{{Locale.translate 'history_changes_by' user_name=(Users.getName historyItem.by)}}"></i>
+                      </span>
+                      {{#if historyItem.action}}
+                        <i class="fas fa-calendar-alt fa-lg fa-fw text-muted" title="{{Locale.translate 'history_changes_on' date=(formatDate (either historyItem.until historyItem.on) 'LLLL') action=(Locale.translate (concat 'history_action_' historyItem.action))}}"></i>
+                      {{else}}
+                        <i class="fas fa-calendar-alt fa-lg fa-fw text-muted" title="{{Locale.translate 'history_changes_until' date=(formatDate (either historyItem.until historyItem.on) 'LLLL')}}"></i>
+                      {{/if}}
+                      <span class="badge">{{formatDate (either historyItem.until historyItem.on) 'stamp'}}</span>
+                    </span>
+                    <span class="float-left text-small" style="margin-left: -15px; margin-right: 10px;">{{sum @index 1}} </span>
+                    <div class="historypoint-body" data-history-values="{{JSON.stringify historyItem}}">
+                      {{#if s.startsWith collectionId 'data'}}
+                        {{#each editableField in editableFields}}
+                          {{#if hasField historyItem editableField._id}}
+                            <div class="historypoint-item">
+                              {{> historyIcon historyItem=historyItem}}
+                              <b class="field-title">{{Locale.field editableField 'name' app}}</b>
+                              {{> restorableDataValue historyItem=historyItem fieldType=editableField data=object value=(valFrom historyItem editableField._id)}}
+                            </div>
+                          {{/if}}
+                        {{/each}}
+                      {{else}}
+                        {{#each editableField in editableFields}}
+                          {{#if dottedFieldsHas historyItem editableField}}
+                            <div class="historypoint-item" data-history-value="{{dottedFieldsGet historyItem editableField}}" data-history-editableField="{{JSON.stringify editableField}}">
+                              {{> historyIcon historyItem=historyItem}}
+                              <b class="field-title">{{{fieldName collectionId editableField}}}</b>
+                              {{> restorableFieldValue collectionId=collectionId historyItem=historyItem editableField=editableField object=object value=(dottedFieldsGet historyItem editableField)}}
+                            </div>
+                          {{/if}}
+                        {{/each}}
+                      {{/if}}
+                    </div>
+                  </li>
+                {{else}}
+                  <li class="list-group-item text-center">{{Locale.translate 'history_no_data'}}</li>
+                {{/each}}
+                <li class="list-group-item text-center {{#if moreThan instance.maxRecords.get (lengthOf historyItems)}}d-none{{/if}}">
+                  <a href="#" class="btn btn-outline-secondary event_loadMore">{{Locale.translate 'show_more'}}</a>
+                </li>
+              </ul>
+            </div>
+          {{/let}}
+        {{/let}}
+      {{/if}}
+    {{/let}}
+  </div>
+</template>
+
+<!-- historyItem -->
+<template name="historyIcon">
+  {{#if equalValue 'add' historyItem.action}}
+    <i class="fas fa-plus fa-fw text-success"></i>
+  {{else}}
+    {{#if equalValue 'del' historyItem.action}}
+      <i class="fas fa-trash fa-fw text-danger"></i>
+    {{else}}
+      <i class="far fa-pencil-alt fa-fw text-info"></i>
+    {{/if}}
+  {{/if}}
+</template>
+
+<!-- historyItem fieldType data value -->
+<template name="restorableDataValue">
+  {{#let valid=instance.isValidValue.get sameValue=(_.isEqual value (valFrom data fieldType._id))}}
+    {{#if fieldType.link}}
+      {{#if sameValue}}
+        {{> displayValueLoader typeId=fieldType.link dataIds=value class="badge badge-pill badge-secondary"}}
+      {{else}}
+        {{> displayValueLoader typeId=fieldType.link dataIds=value class="badge badge-pill badge-primary"}}
+      {{/if}}
+    {{else}}
+      {{#if historyItem.action}}
+        {{#each val in (valFrom historyItem fieldType._id)}}
+          <span class="badge badge-pill {{#if both valid (not sameValue)}}badge-primary{{else}}badge-secondary{{/if}}">{{s.prune val 50 '...'}}</span>
+        {{/each}}
+      {{else}}
+        {{#let val=(valFrom historyItem fieldType._id)}}
+          {{#if both valid (not sameValue)}}
+            {{s.prune val 250 '...'}}
+          {{else}}
+            <span class="text-muted">{{s.prune val 250 '...'}}</span>
+          {{/if}}
+        {{/let}}
+      {{/if}}
+    {{/if}}
+    {{#if valid}}
+      {{#unless sameValue}}
+        <a href="#" class="btn btn-sm btn-info mt-1 mb-1 floatingButton event_restoreDataHistory mr-2 ml-2 hoverOnly">
+          <i class="fas fa-history fa-lg"></i> {{Locale.translate 'history_restore'}}
+        </a>
+      {{/unless}}
+    {{else}}
+      <i class="fas fa-info fa-lg text-danger hoverOnly float-right mr-2 ml-2 fa-fw text-muted" title="{{Locale.translate 'history_not_valid'}}"></i>
+    {{/if}}
+  {{/let}}
+</template>
+
+<!-- collectionId historyItem editableField object value -->
+<template name="restorableFieldValue">
+  {{#let sameValue=(_.isEqual value (dottedFieldsGet object editableField))}}
+    {{#if historyItem.action}}
+      {{#each val in value}}
+        <span class="badge badge-pill {{#unless sameValue}}badge-primary{{else}}badge-secondary{{/unless}}">{{{interpretValue val collectionId editableField}}}</span>
+      {{/each}}
+    {{else}}
+      {{#unless sameValue}}
+        {{{interpretValue value collectionId editableField}}}
+      {{else}}
+        <span class="text-muted">{{{interpretValue value collectionId editableField}}}</span>
+      {{/unless}}
+    {{/if}}
+    {{#unless sameValue}}
+      <a href="#" class="btn btn-sm btn-info mt-1 mb-1 floatingButton event_restoreFieldHistory mr-2 ml-2 hoverOnly">
+        <i class="fas fa-history fa-lg"></i> {{Locale.translate 'history_restore'}}
+      </a>
+    {{/unless}}
+  {{/let}}
+</template>

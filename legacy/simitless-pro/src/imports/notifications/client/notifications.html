@@ -1,0 +1,107 @@
+<template name="notifications">
+	{{#checkloggedNotGuest}}
+		{{#if notification}}
+			<div class="row">
+				{{#each notification}}
+					<div class="col-md-6 offset-md-3">
+						{{> eachNotification}}
+					</div>
+				{{/each}}
+			</div>
+			{{#if moreNotificationsExist}}
+				<div class="row">
+					<div class="col-md-8 offset-md-2 btn btn-outline-secondary event_loadMoreNotifications">
+						{{Locale.translate 'show_more'}}
+					</div>
+				</div>
+			{{/if}}
+		{{else}}
+			<h3>{{Locale.translate 'notif_none'}}</h3>
+			<p>{{Locale.translate 'notif_no_notif_or_filtered'}}</p>
+		{{/if}}
+	{{/checkloggedNotGuest}}
+</template>
+
+<template name="eachNotification">
+	<div class="row glowBox m-2 {{statusColor}}">
+		{{#if either sysMessage received}}
+			<div class="col-sm-3">
+				<div style="{{#unless sysMessage}}cursor:pointer;{{/unless}}text-align:center;">
+					{{#if sysMessage}}
+						<img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/logo/2/satellite.png" class="centerImage" width="80" height="80" />
+					{{else}}
+						{{> avatar userId=from class="centerImage" size="large"}}
+					{{/if}}
+				</div>
+			</div>
+		{{/if}}
+		<div class="col-sm-9">
+			<div>
+				{{#if received}}
+					<div class="float-right">
+						{{#if unread}}
+							<a href="#" title="{{Locale.translate 'notif_mark_notif_read'}}" class="btn btn-outline-secondary btn-sm event_notiMarkAsRead clickable"><i class="fas fa-check"></i></a>
+						{{/if}}
+						{{#unless sysMessage}}
+							<a href="#" title="{{#if received}}{{Locale.translate 'notif_reply_to' username=userFrom}}{{else}}{{Locale.translate 'notif_reply_to' username=userTo}}{{/if}}" class="btn btn-outline-secondary btn-sm event_notiReply clickable"><i class="fas fa-reply"></i></a>
+						{{/unless}}
+					</div>
+					<span title="{{notiData}}">{{sinceWhen}}</span>, <i>{{#if received}}{{userFrom}}{{else}}{{userTo}}{{/if}} {{Locale.translate 'notif_wrote'}}</i>
+				{{else}}
+					{{Locale.translate 'notif_sent'}} <i>{{#if received}}{{userFrom}}{{else}}{{userTo}}{{/if}}</i> <span title="{{notiData}}">{{sinceWhen}}</span>
+				{{/if}}
+			</div>
+			<div class="row">
+				<div class="col-12">
+					<p>{{{message}}}</p>
+				</div>
+			</div>
+		</div>
+
+		{{#unless either sysMessage received}}
+			<div class="col-sm-3">
+				<div style="cursor:pointer; text-align:center;">
+					{{> avatar userId=from class="centerImage" size="large"}}
+				</div>
+			</div>
+		{{/unless}}
+	</div>
+</template>
+
+<template name="notificationReply">
+	<div class="row">
+		<div class="col-12">
+			<h2>{{Locale.translate 'notif_want_to_contact'}}</h2>
+		</div>
+	</div>
+	<div class="row">
+		<div class="form-group col-8">
+			<label class="col-form-label">{{Locale.translate 'notif_recipient_username'}}</label>
+			<input type="text" class="form-control event_notificationUsernameInput" placeholder="{{Locale.translate 'notif_recipient_username_placeholder'}}" required="required" value="{{username}}" />
+		</div>
+		<div class="form-group col-4">
+			<label class="col-form-label">{{Locale.translate 'notif_priority'}}</label>
+			<select class="form-control event_statusSelect">
+				{{#each possibleStatus}}
+					<option value="{{value}}" selected="{{#if selected}}selected{{/if}}">{{capitalValue}}</option>
+				{{/each}}
+			</select>
+		</div>
+	</div>
+	<div class="row">
+		<div class="form-group col-12" style="margin-top:15px;">
+			<label class="col-form-label">{{Locale.translate 'notif_message'}}</label>
+			<textarea class="form-control event_notificationTextInput" rows="3" placeholder="Your message here..." required="required"></textarea>
+			<p class="text-muted">{{Locale.translate 'notif_avail_char_left'}} <span class="text-{{#if charLimitStyle}}success{{else}}danger{{/if}}"> {{currentCharCount}} </span> / {{totalCharCount}}</p>
+		</div>
+	</div>
+	<div class="row">
+		<div class="col-12 text-right" style="margin-top:15px;">
+			<button type="submit" class="btn btn-simitless event_submitNotification" disabled>{{Locale.translate 'send'}}</button>
+		</div>
+	</div>
+</template>
+
+
+<!-- max 356 characters -->
+<!-- max 1500 characters -->

@@ -1,0 +1,405 @@
+
+/*	################################################################
+
+Original Author: Carlos Alvarez
+Author modifications for Simitless: François Fournier
+URL: http://alvarez.is
+
+Project Name: LANDON - Bootstrap 3 Theme
+Version: 1.0
+URL: http://blacktie.co
+
+Modified by Simitless for integration into Meteor-based plateform with acknowledgements 2015
+
+################################################################# */
+
+/* added from http://fonts.googleapis.com/css?family=Pacifico */
+@font-face {
+  font-family: 'Pacifico';
+  font-style: normal;
+  font-weight: 400;
+  src: local('Pacifico Regular'), local('Pacifico-Regular'), url(//fonts.gstatic.com/s/pacifico/v7/Q_Z9mv4hySLTMoMjnk_rCfesZW2xOQ-xsNqO47m55DA.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2212, U+2215, U+E0FF, U+EFFD, U+F000;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Dr Sugiyama';
+  font-style: normal;
+  font-weight: 400;
+  src: local('Dr Sugiyama Regular'), local('DrSugiyama-Regular'), url(//fonts.gstatic.com/s/drsugiyama/v5/rq_8251Ifx6dE1Mq7bUM6SYE0-AqJ3nfInTTiDXDjU4.woff2) format('woff2');
+  unicode-range: U+0100-024F, U+1E00-1EFF, U+20A0-20AB, U+20AD-20CF, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Dr Sugiyama';
+  font-style: normal;
+  font-weight: 400;
+  src: local('Dr Sugiyama Regular'), local('DrSugiyama-Regular'), url(//fonts.gstatic.com/s/drsugiyama/v5/rq_8251Ifx6dE1Mq7bUM6Y4P5ICox8Kq3LLUNMylGO4.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2212, U+2215, U+E0FF, U+EFFD, U+F000;
+}
+/* latin */
+@font-face {
+  font-family: 'Tangerine';
+  font-style: normal;
+  font-weight: 400;
+  src: local('Tangerine'), url(//fonts.gstatic.com/s/tangerine/v6/HGfsyCL5WASpHOFnouG-RFtXRa8TVwTICgirnJhmVJw.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2212, U+2215, U+E0FF, U+EFFD, U+F000;
+}
+/* latin */
+@font-face {
+  font-family: 'Tangerine';
+  font-style: normal;
+  font-weight: 700;
+  src: local('Tangerine Bold'), local('Tangerine-Bold'), url(//fonts.gstatic.com/s/tangerine/v6/UkFsr-RwJB_d2l9fIWsx3ugdm0LZdjqr5-oayXSOefg.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2212, U+2215, U+E0FF, U+EFFD, U+F000;
+}
+
+
+body.landingPage{
+	font-family:'Open Sans',Arial,sans-serif;
+	background:#FFF;
+	font-weight:300;
+	height:100%;
+	margin:0;
+	padding:0;
+	color:#94a3a8;
+
+  input.transparent {
+  	background-color: transparent;
+  	width: 90%;
+  	text-align: center;
+  }
+
+  textarea.transparent {
+  	background-color: transparent;
+  	width: 90%;
+  	text-align: center;
+  }
+
+	strong,b{
+		font-weight:600;
+	}
+
+	h1{font-size:50px;line-height:60px;margin:25px 0;}
+	h2{font-size:40px;font-weight:600;margin:15px 0;}
+	h3{font-size:20px;margin:10px 0;font-weight:600;}
+	h4{font-size:20px;margin:10px 0;}
+	h5{font-size:28px;font-weight:600;margin:15px 0;color:#384047;}
+	h6{font-size:16px;font-weight:600;margin:10px 0;color:#384047;}
+
+	.btn,.btn-lg,.form-control-lg{border-radius:3px;}
+
+	.form-control{
+		border-radius:3px;
+		box-shadow:none;
+    border:0;
+	}
+
+	.form-control-lg{height:55px;}
+
+	// .btn-lg,.btn-group-lg>.btn{
+	// 	padding:10px 28px;
+	// 	height:52px;
+	// }
+
+	.breath{ margin: 50px auto; }
+
+	.highlight{ background: #f4f4f4; margin-top: 40px; }
+
+	.masthead{
+		position: relative;
+		padding: 80px 15px;
+    color: white;
+    text-shadow: rgba(0,0,0,1) 0 0 10px;
+		text-align: center;
+		background-color: grey;
+		//background-image:url("//assets.simitless.net/img/header.png");
+		background-repeat: no-repeat;
+		background-position: center center;
+		background-attachment: fixed;
+		background-size: auto;
+	}
+
+	.masthead .container{
+		animation:fadein 2s;
+	}
+
+	.loading *{
+		animation:none!important;
+	}
+
+	.logo {
+		padding: 45px 0;
+		text-align:center;
+	}
+	.btn-large {
+		font-size:18px;
+		padding:20px 50px;
+		margin:5px 10px;
+	}
+	// .btn-success {
+	// 	background-color: #2ecc71;
+	// 	background-image:none;
+	// 	border: 0;
+	// 	box-shadow: 0 3px 0 rgba(2, 154, 67, 1);
+	// 	line-height: 1.8;
+	// }
+	.subscribe {
+		padding: 45px 0;
+	}
+	.alertMsg {
+		float: left;
+		font-size: 14px;
+		display: block;
+		padding: 5px 17px;
+	}
+
+
+	.scrollto, .scrollto:hover {
+		margin:30px;
+		display:block;
+		color:#FFF;
+		text-decoration:none;
+		width:200px;
+		margin:0 auto;
+	}
+	.scrollto--arrow {
+		padding:10px;
+	}
+	.scrollto--arrow span {
+		animation: landingarrowbounce 1s alternate infinite;
+	}
+
+  .vibrate:hover {
+    animation: none;
+  }
+
+  .vibrate {
+    animation: landingboxvibrate 0.2s alternate infinite;
+  }
+
+
+  @keyframes landingarrowbounce {
+  	from {
+  		transform: translateY(0);
+  	}
+  	to {
+  		transform: translateY(-20px);
+  	}
+  }
+
+  @keyframes landingboxvibrate {
+  	from {
+  		transform: translateX(1px);
+  	}
+  	to {
+  		transform: translateX(-1px);
+  	}
+  }
+
+	/*========== 3. HERO IMAGE ==============*/
+
+	.section-title {
+		text-align:center;
+		margin-top:60px;
+		margin-bottom:30px;
+	}
+	.section-title h2 {
+		color:#384047;
+	}
+	.section-title h4 {
+		color:#94a3a8;
+	}
+	.heroimg img, .clientlogo img {
+		max-width:100%;
+	}
+	/*========== 4. FEATURES ==============*/
+
+	.features {
+		margin:25px 0;
+	}
+	.thumbnail {
+		border:0;
+		text-align:center;
+	}
+	.card .card-body p {
+		color: #94a3a8;
+	}
+	/*Hover Animation*/
+
+	.thumbnail img {
+		transition:all 0.6s ease;
+	}
+	.thumbnail:hover img {
+		transform:scale(1.05);
+		z-index:2;
+	}
+	/*========== 5. TESTIMONIALS ==============*/
+
+	.testblock {
+		width:100%;
+		height:auto;
+		padding:20px;
+		background:#FFF;
+		border-radius:5px;
+		font-family:Georgia, "Times New Roman", Times, serif;
+		font-style:italic;
+		position:relative;
+		line-height:28px;
+		font-size:16px;
+	}
+	.testblock:after {
+		top: 100%;
+		left: 20%;
+		border: solid transparent;
+		content: " ";
+		height: 0;
+		width: 0;
+		position: absolute;
+		pointer-events: none;
+		border-color: rgba(255, 255, 255, 0);
+		border-top-color: #ffffff;
+		border-width: 15px;
+		margin-left: -15px;
+	}
+	.clientblock {
+		margin-top:40px;
+		margin-left:10px;
+	}
+	.clientblock img {
+		float:left;
+		border-radius:100%;
+	}
+	.clientblock p {
+		padding-left:80px;
+		padding-top:13px;
+	}
+	.clientblock p strong {
+		color:#384047;
+		font-size:16px;
+	}
+	/* Animation */
+
+	.testblock {
+		transition:all 0.6s ease;
+	}
+	.testblock:hover {
+		transform:scale(1.05);
+		z-index:2;
+	}
+	/*========== 6. PLANS AND PRICING ==============*/
+
+	.pricing {
+		padding:25px;
+    margin: 5px;
+		color:#FFF;
+		text-align:center;
+		border-radius:5px;
+    cursor: pointer;
+	}
+	.pricing .planname {
+		text-transform:uppercase;
+		font-weight:600;
+	}
+	.pricing .price {
+		font-size:52px;
+		font-weight:300;
+    margin: 10px;
+    display: inline-block;
+	}
+	.pricing .billing {
+		text-transform:uppercase;
+		color:#FFF;
+		opacity:0.7;
+	}
+	.pricing .price .curr {
+		display:inline-block;
+		font-size:20px;
+		vertical-align:super;
+	}
+	.pricing .price .per {
+		display:inline-block;
+		font-size:10px;
+		vertical-align: baseline;
+	}
+
+	/*========== 7. FAQ ==============*/
+
+	.faq p {
+		margin-bottom:25px;
+	}
+
+	/*==========8. FOOTER ==============*/
+
+
+	.footercta {
+		padding: 60px 15px;
+		color: #FFF;
+		text-align: center;
+		text-shadow: rgba(0,0,0,1) 0 0 10px;
+		background-color: grey;
+		// background-image:url("//assets.simitless.net/img/header.png");
+		background-repeat: no-repeat;
+		background-position: center center;
+		background-attachment: fixed;
+		background-size: cover;
+	}
+	.footerlinks {
+		text-align:center;
+	}
+	.footerlinks a {
+		text-align:center;
+		padding:0 13px;
+		display:inline-block;
+		padding-bottom: 15px;
+	}
+
+
+
+	/*==========9. CUSTOM MEDIA QUERIES==============*/
+
+
+	/*MEDIA QUERIES*/
+
+	@media screen and (max-width: 991px) {
+		h1 {
+			font-size: 35px;
+			line-height: 50px;
+			margin: 15px 0;
+		}
+		h2 {
+			font-size: 35px;
+		}
+		.testimonials [class*="col-"]:not(:first-child) {
+			margin-top: 40px;
+		}
+		.planpricing [class*="col-"]:not(:first-child) {
+			margin-top: 30px;
+		}
+		.breath {
+			margin: 30px auto;
+		}
+	}
+	@media screen and (max-width: 767px) {
+		h1 {
+			font-size: 30px;
+			line-height: 40px;
+		}
+		h2 {
+			font-size: 30px;
+			line-height: 40px;
+		}
+		.subscribe [class*="col-"]:not(:first-child) {
+			margin-top: 30px;
+		}
+		.masthead {
+			padding: 40px 15px;
+		}
+	}
+	@media screen and (max-width: 480px) {
+		/*Media Queries for smaller devices*/
+		.masthead {
+			background-attachment: scroll;
+		}
+	}
+}

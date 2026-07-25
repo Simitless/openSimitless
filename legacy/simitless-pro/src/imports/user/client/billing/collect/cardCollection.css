@@ -1,0 +1,18 @@
+.cardCollection .input.StripeElement--focus,
+.cardCollection .input:focus {
+  border-color: #fff;
+}
+.cardCollection .input.StripeElement--invalid {
+  border-color: #ffc7ee;
+}
+
+.cardCollection input:-webkit-autofill,
+.cardCollection select:-webkit-autofill {
+  -webkit-text-fill-color: #fce883;
+  transition: background-color 100000000s;
+  -webkit-animation: 1ms void-animation-out;
+}
+
+.cardCollection .StripeElement--webkit-autofill {
+  background: transparent !important;
+}

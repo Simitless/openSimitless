@@ -1,0 +1,11 @@
+<template name="appLoader">
+	{{#checkAppAccess}}
+		{{#let currApp=Applications.current}}
+			{{#if currApp}}
+				{{> app app=currApp}}
+			{{else}}
+				{{> templateImport template='error404' import='error404' data=(makeObject id=17)}}
+			{{/if}}
+		{{/let}}
+  {{/checkAppAccess}}
+</template>

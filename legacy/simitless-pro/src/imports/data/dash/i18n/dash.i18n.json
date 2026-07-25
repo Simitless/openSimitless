@@ -1,0 +1,13 @@
+{
+  "dash_close": "Done? View your dashboard",
+  "dash_add_graph_to_dash": "Add graphs to the dashboard",
+  "dash_all_graph_used": "No more graph available in this app",
+  "dash_add_graph_to_dash_short": "Add",
+  "dash_no_dash_for_app": "No dashboard defined yet for <b>%{app_name}</b>",
+  "dash_no_dash_yet": "There are no dashboard yet.",
+  "dash_no_graph_added_yet": "No graph added to this dashboard yet.",
+  "dash_create_new": "Create a new Dashboard!",
+  "dash_edit": "Edit the dashboard",
+  "dash_delete_confirm": "Are you sure you want to delete the dashboard \"%{name}\" ?",
+  "dash_delete_confirm_title": "Delete Dashboard"
+}

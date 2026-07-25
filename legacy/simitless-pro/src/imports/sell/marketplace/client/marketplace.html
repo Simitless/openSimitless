@@ -1,0 +1,254 @@
+<template name="marketlayout">
+  <div class="marketplace">
+    {{> Template.dynamic template=main}}
+  </div>
+
+  {{#if Users.currentShowCookie}}
+    <div class="marketplaceCookies">{{> cookieConsent}}</div>
+  {{/if}}
+
+  <!-- {{#if Accounts.isSignedUp}}
+		{{#unless Users.currentHasName}}
+			{{> templateImport template='infoCollectBot' import='template.infoCollectBot'}}
+		{{/unless}}
+	{{/if}} -->
+
+  {{> slidePanel}}
+  <!-- {{> appUpdatePrompt}} -->
+</template>
+
+
+<template name="marketplace">
+  <nav class="navbar navbar-light bg-light fixed-top" role="navigation" style="padding-bottom:5px;">
+    <div class="container-fluid">
+      <div class="navbar-header">
+        <button class="navbar-toggler" data-toggle="collapse" data-target="#marketing-navbar">
+          <i class="fal fa-bars noprint"></i>
+        </button>
+        <a href="#" class="navbar-brand" style="padding: 0 15px 0 15px; margin-bottom: -10px; margin-top: -2px;">
+          <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/logo/2/simitless-logotext-875_256.png" alt="Simitless" title="{{Locale.translate 'powered_by'}}" height="53px" width="180px">
+        </a>
+
+        <div class="collapse navbar-collapse" id="marketing-navbar">
+          <ul class="nav navbar-nav">
+            <!-- <li class="disabled"><a href="#">Link</a></li> -->
+            <!-- <li class="dropdown">
+              <a href="#" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false">Categories <b class="caret"></b></a>
+              <div class="dropdown-menu" role="menu">
+                <h6 class="dropdown-header">Setting</h6>
+                <a href="#" class="dropdown-item">Action</a>
+              </div>
+            </li> -->
+            <li class="nav-item"><a class="nav-link" href="{{Router.currentLocale}}/">{{Locale.translate 'home'}}</a></li>
+            <li class="nav-item"><a class="nav-link" href="{{Locale.translate 'website'}}">{{Locale.translate 'website_label'}}</a></li>
+            <li class="nav-item"><a class="nav-link" href="{{Router.currentLocale}}/templates">{{Locale.translate 'market_build_your_own'}}</a></li>
+            <li class="nav-item"><a class="nav-link" href="{{Locale.translate 'website_contact'}}" target="_blank" rel="noopener">{{Locale.translate 'contact_us'}}</a></li>
+            <li class="nav-item">
+              <a href="#" class="nav-link event_changeLanguage">
+                <i class="fas fa-language fa-fw fa-lg text-muted" title="{{Locale.translate 'locale'}}"></i>
+                {{Locale.languageName}}
+                <img src="{{Locale.languageFlag}}" alt="{{Locale.languageName}}" title="{{Locale.languageName}}" class="languageFlagIcon">
+              </a>
+            </li>
+
+          </ul>
+          <p class="navbar-text ml-auto" style="margin-right: 0;">
+            {{#if Accounts.isSignedUp}}
+              <a href="{{Router.currentLocale}}/user">{{Locale.translate 'logged_in_as' name=(either Meteor.user.username Meteor.user.profile.name)}}</a>
+            {{else}}
+              <a href="#" class="text-info event_openLoginSignIn">{{Locale.translate 'login'}}</a> | <a href="#" class="text-info event_openLoginSignUp">{{Locale.translate 'signup'}}</a>
+            {{/if}}
+          </p>
+        </div>
+      </div>
+    </div>
+  </nav>
+  <div class="container-fluid">
+    <div class="col-md-12 text-center" style="margin: 55px 0 20px; background-image: url('//{{Meteor.settings.public.servers.assets}}/img/marketplaceBanner.jpg'); min-height: 440px; padding: 20px 0;">
+      <h1 style="color: #cacaca;" class="mt-5 mb-5">
+        {{Locale.translate 'market_find_answers'}}
+      </h1>
+      <h5 style="color: var(--simitless-orange);" class="mt-3 mb-3">
+        {{Locale.translate 'market_best_info'}}
+      </h5>
+    </div>
+  </div>
+
+  <div class="container-fluid mb-5">
+    <div class="row">
+      <div class="col-md-9">
+        <div class="row">
+          <div class="badge badge-info ml-4" style="display: block; text-align: left; margin-bottom: 10px; font-size: medium;">
+            {{Locale.translate 'market_find_answers'}}
+          </div>
+        </div>
+        <div class="row">
+          {{#unless instance.landingsSub.ready}}
+            {{> loadingSentence id=40}}
+          {{/unless}}
+          <div class="tiled-wall">
+            {{#each landing in landingPages}}
+              {{#let app=(Application.get landing.appId)}}
+                <a href="{{Router.currentLocale}}/l/{{landing.urlid}}/" class="card p-2">
+                  <img loading="lazy" class="card-img-top card-thumbnail" src="{{Landings.getImage landing}}">
+                  <div class="card-body">
+                    <h3>{{Locale.field landing 'name' app}}</h3>
+                    <p>{{Locale.field landing "title" app}}</p>
+                  </div>
+                </a>
+              {{/let}}
+            {{/each}}
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="badge badge-success ml-4" style="display: block; text-align: left; margin-bottom: 10px; font-size: medium;">
+            {{Locale.translate 'market_data_app_products'}}
+          </div>
+        </div>
+        <div class="row">
+          {{#unless instance.productsSub.ready}}
+            {{> loadingSentence id=46}}
+          {{/unless}}
+          <div class="tiled-wall">
+            {{#each product in products}}
+              {{#let app=(Applications.get product.appId)}}
+                <a href="{{Router.currentLocale}}/a/{{app.urlid}}/product/{{product._id}}" class="card p-2">
+                  <img loading="lazy" class="card-img-top card-thumbnail" src="{{Products.getIcon product}}">
+                  <div class="card-body">
+                    <h5 class="mt-0 mb-0"><small>{{Locale.field app 'name' app}}</small></h5>
+                    <h3>{{Locale.field product 'name' app}}</h3>
+                    <p>{{{Locale.field product 'desc' app}}}</p>
+                  </div>
+                </a>
+              {{/let}}
+            {{/each}}
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="badge badge-danger ml-4" style="display: block; text-align: left; margin-bottom: 10px; font-size: medium;">
+            {{Locale.translate 'market_open_app'}}
+          </div>
+        </div>
+        <div class="row">
+          {{#unless instance.openAppsSub.ready}}
+            {{> loadingSentence id=42}}
+          {{/unless}}
+          <div class="tiled-wall">
+            {{#each app in openApps}}
+              <a href="{{Router.currentLocale}}/a/{{app.urlid}}" class="card p-2">
+                <img loading="lazy" class="card-img-top card-thumbnail" src="{{Applications.appIcon app}}">
+                <div class="card-text">
+                  <h3>{{Locale.field app 'name' app}}</h3>
+                  <p>{{Locale.field app 'desc' app}}</p>
+                </div>
+              </a>
+            {{/each}}
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-3">
+        <div class="card mt-4 p-3" style="position: sticky; top: 50px;">
+          <h4 class="text-center" style="color: var(--simitless-purple);">{{Locale.translate 'market_not_finding'}}</h4>
+          <p class="text-center">
+            {{Locale.translate 'market_why_not_make_it'}}
+          </p>
+          <p class="text-center">
+            <a href="{{Router.currentLocale}}/" class="btn btn-warning">{{Locale.translate 'market_start_here'}}</a>
+          </p>
+          <p class="text-center">{{Locale.translate 'market_is_designed_to'}}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer id="footer">
+  	<style>
+  		#footer { background: #232323; padding: 30px 0 0 0; font-size: 12px; color: #999; }
+  		#footer a { color: #ccc; }
+  		#footer a:hover { color: #fff; }
+  		#footer h3.widget-title { font-size: 15px; font-size: 0.9375rem; text-transform: uppercase; color: #ccc; margin: 0 0 20px; }
+  		#underfooter { background: #191919; padding: 15px 0; color: #777; font-size: 12px; border-bottom: 1px solid black;}
+  		#underfooter a { color: #aaa; }
+  		#underfooter a:hover { color: #fff; }
+  		#underfooter p { margin: 0; }
+  		.follow-me-icons { font-size: 30px; }
+  		.follow-me-icons i { padding: 15px 0; margin: 0 10px 0 0; }
+  		.widget-body .logo_image { max-height: 60px; width: auto; margin-bottom: -45px; filter: drop-shadow(0px 0px 2px rgba(255, 255, 255, 0.8)) drop-shadow(0px 0px 8px rgba(255, 255, 255, 0.8)); }
+  	</style>
+  	<div class="container">
+  		<div class="row">
+  			<div class="col-md-3 widget">
+  					<!-- <h3 class="widget-title">{{Locale.translate 'market_footer_legal'}}</h3>
+            <div class="widget-body">
+              <p>
+                <a href="{{Locale.translate 'website_privacy'}}" target="_blank" rel="noopener">{{Locale.translate 'legal_pp'}}</a><br>
+                <a href="{{Locale.translate 'website_legal'}}" target="_blank" rel="noopener">{{Locale.translate 'legal_tandc'}}</a><br>
+              </p>
+  					</div> -->
+  			</div>
+  			<div class="col-md-3 widget">
+  					<h3 class="widget-title">{{Locale.translate 'market_footer_company'}}</h3>
+  					<div class="widget-body">
+              <p>
+                <a href="{{Locale.translate 'website'}}" target="_blank" rel="noopener">{{Locale.translate 'website_label'}}</a><br>
+                <a href="{{Locale.translate 'website_blog'}}" target="_blank" rel="noopener">{{Locale.translate 'blog'}}</a><br>
+              </p>
+  					</div>
+  			</div>
+  			<div class="col-md-3 widget">
+  				<h3 class="widget-title">{{Locale.translate 'market_footer_user'}}</h3>
+  				<div class="widget-body">
+  					<p>
+  						<a href="{{Router.currentLocale}}/" target="_blank" rel="noopener">{{Locale.translate 'market_user_apps'}}</a><br>
+              {{#if Accounts.isSignedUp}}
+  						  <a href="{{Router.currentLocale}}/user" target="_blank" rel="noopener">{{Locale.translate 'market_user_account'}}</a><br>
+              {{else}}
+                <a href="{{Router.currentLocale}}/sign-in" target="_blank" rel="noopener">{{Locale.translate 'login'}}</a><br>
+              {{/if}}
+            </p>
+  				</div>
+  			</div>
+  			<div class="col-md-3 widget">
+
+  				<h3 class="widget-title">{{Locale.translate 'market_footer_contact'}}</h3>
+  				<div class="widget-body">
+  					<p>
+  						<a href="{{Locale.translate 'website_contact'}}" target="_blank" rel="noopener">{{Locale.translate 'contact_us'}}</a><br>
+  						<a href="https://apply.simitless.com" target="_blank" rel="noopener">Work with us</a><br>
+  					</p>
+  				</div>
+  			</div>
+  		</div>
+  	</div>
+  </footer>
+
+  <footer id="underfooter">
+  	<div class="container">
+  		<div class="row">
+  			<div class="col-md-6 widget">
+  				<div class="widget-body mb-4">
+  					<a href="{{Locale.translate 'website'}}" target="_blank" rel="noopener">
+  						<img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/logo/2/simitless-logotext-875_256.png" alt="Simitless" title="{{Locale.translate 'powered_by'}}" class="logo_image">
+  					</a>
+  				</div>
+  			</div>
+
+  			<div class="col-md-6 widget">
+  				<div class="widget-body">
+  					<p class="text-right">
+              {{{Locale.translate 'market_copyright' currentYear=currentYear}}}<br>
+  						<a href="https://status.simitless.com">{{Locale.translate 'status_site'}}</a>
+  						 |
+  						<a href="{{Locale.translate 'website_privacy'}}" rel="privacy" target="_blank">{{Locale.translate 'legal_pp'}}</a>
+  						 |
+  						<a href="{{Locale.translate 'website_legal'}}" rel="terms" target="_blank">{{Locale.translate 'legal_tandc'}}</a>
+            </p>
+  				</div>
+  			</div>
+  		</div>
+  	</div>
+  </footer>
+</template>

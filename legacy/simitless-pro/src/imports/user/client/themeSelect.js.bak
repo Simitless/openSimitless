@@ -1,0 +1,3 @@
+Template.themeSelect.onRendered(function(){
+    $('.themes').bootswatch();
+});

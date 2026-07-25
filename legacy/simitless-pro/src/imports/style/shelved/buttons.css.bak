@@ -1,0 +1,14 @@
+.btn-material-round {
+    box-shadow: 0 8px 16px 0 rgba(0,0,0,0.2), 0 6px 20px 0 rgba(0,0,0,0.19);
+    z-index: 10;
+    border-radius: 50%;
+    height: 45px;
+    width: 45px;
+    z-index: 1020;
+    position: fixed;
+    right: 12px;
+}
+
+.btn-material-round {
+    box-shadow: 0 12px 16px 0 rgba(0,0,0,0.24), 0 17px 50px 0 rgba(0,0,0,0.19);
+}

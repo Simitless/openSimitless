@@ -1,0 +1,14 @@
+/* .btn.btn-dark, .btn.btn-dark:active, .btn.btn-dark.disabled, .btn.btn-dark[disabled] {
+//   background-color: #434A54;
+//   border-color: #434A54;
+//   color: #CCD1D9;
+// }
+// .btn.btn-dark:hover, .btn.btn-dark:focus, .show .dropdown-toggle.btn.btn-dark, .show .btn.btn-dark {
+//   background-color: #748191;
+//   border-color: #748191;
+//   color: #FFFFFF;
+// } */
+
+.btn.btn-rounded {
+  border-radius: 25px !important;
+}

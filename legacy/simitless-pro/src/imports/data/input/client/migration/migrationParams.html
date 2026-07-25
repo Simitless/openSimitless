@@ -1,0 +1,24 @@
+<!-- app column title update(settings) -->
+<template name="migrationParams">
+  <form class="event_updateFilters">
+    <legend>Settings for {{title}}</legend>
+
+    {{#if containsValue column.converter.args 'format'}}
+      {{> migrationFormat app=app column=column}}
+    {{/if}}
+    {{#if containsValue column.converter.args 'joint'}}
+      {{> migrationJoint app=app column=column}}
+    {{/if}}
+    {{#if containsValue column.converter.args 'typeId'}}
+      {{> migrationTypeId app=app column=column}}
+    {{/if}}
+    {{#if containsValue column.converter.args 'valuesMatchFalse'}}
+      {{> migrationValuesMatchFalse app=app column=column}}
+    {{/if}}
+    {{#if containsValue column.converter.args 'valuesMatchTrue'}}
+      {{> migrationValuesMatchTrue app=app column=column}}
+    {{/if}}
+
+    <button type="submit" class="btn btn-success float-right">Save</button>
+  </form>
+</template>

@@ -1,0 +1,21 @@
+<!-- app column -->
+<template name="migrationFormat">
+  <div class="input-group mb-3">
+    <div class="input-group-prepend">
+      <span class="input-group-text" id="format_title">Format</span>
+    </div>
+    <input type="text" id="format" name="format" class="form-control" placeholder="auto" aria-describedby="format_title" value="{{column.converterOptions.format}}">
+  </div>
+
+  <ul class="text-small">
+    {{#each valFrom typicalFormats column.as}}
+      <li>
+        <a href="#" class="event_setFormat">
+          {{demoDate this}} <span class="text-discreet">({{this}}{{#if equalValue ../column.as}}/PT30M{{/if}})</span>
+        </a>
+      </li>
+    {{/each}}
+    <li><a href="#" class="event_resetFormat">auto</a></li>
+  </ul>
+  <a href="https://momentjs.com/docs/#/parsing/string/" target="_blank" rel="noopener" class="text-smaller">Format Interprété par moment.js - Voir la documentation</a>
+</template>

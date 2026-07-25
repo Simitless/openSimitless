@@ -1,0 +1,37 @@
+<!-- Context: app, workflow, steps -->
+<template name="workflowEditSettings">
+  <div class="form-inline m-5">
+    <div class="form-group m-auto">
+      {{#let fieldId=(concat 'wfname_' workflow._id)}}
+        <label for="{{fieldId}}" class="m-2" title="{{Locale.translate 'created_on_date_by_user' date=(formatDate workflow.on 'lll') user=(Users.getName workflow.by) }}, {{Locale.translate 'last_modified_on_date_by_user' date=(formatDate workflow.mod 'lll') user=(Users.getName workflow.modby) }}">
+          {{Locale.translate 'wf_name_workflow'}}
+        </label>
+        {{> fieldLockerTag fieldId=fieldId}}
+        <input id="{{fieldId}}" name="{{fieldId}}"
+          value="{{throttleLockValue fieldId workflow.name}}"
+          class="form-control pseudoValid event_editWorkflowName" required="required"
+          readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}">
+      {{/let}}
+    </div>
+  </div>
+
+  <div class="m-3 text-center">
+    <a href="#" title="{{Locale.translate 'wf_schema_visible'}}"
+      class="btn btn-outline-secondary event_toggleStructVisible {{#if workflow.structVisible}}active{{/if}}">
+      {{#if workflow.structVisible}}<i class="fas fa-eye-slash fa-fw fa-pull-left"></i>{{else}}<i class="fas fa-eye fa-fw fa-pull-left"></i>{{/if}} {{Locale.translate 'wf_make_visible'}}
+    </a>
+  </div>
+
+  <div class="row">
+    <div class="offset-md-3 col-md-6">
+      {{#if has steps}}
+        {{> workflowRender app=app workflow=workflow steps=steps disabledView=(not workflow.structVisible)}}
+      {{else}}
+        <div class="noSeriesText">
+          <p>{{Locale.translate 'wf_need_steps'}}</p>
+          <a href="{{Router.currentLocale}}/a/{{app.urlid}}/workflow/{{workflow._id}}/?edit=workflow.steps" class="btn btn-primary">{{Locale.translate 'wf_manage_steps'}}</a>
+        </div>
+      {{/if}}
+    </div>
+  </div>
+</template>

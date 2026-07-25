@@ -1,0 +1,162 @@
+<!-- app type parent listItAll search dataContent hideFilters selectMode selected selectCallbacks, inline, labelOnly -->
+<template name="kanbanlist">
+  {{#if inline}}
+    {{#if labelOnly}}
+      {{lengthOf value}}
+    {{else}}
+      <a href="{{#if isAllowedFullScreen (Types.get parent.typeId)}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{parent.typeId}}/data/{{parent._id}}?pos=dataitem_{{parent._id}}_{{type._id}}{{else}}#{{/if}}" class="inline-control event_openDataDetailsPopup"
+        title="{{Locale.translate 'data_fields_obj_table_tooltip' smart_count=(lengthOf value)}}">
+        <i class="fal fa-address-card fa-lg"></i>
+        <span class="font-weight-bold" style="margin-left: 5px; margin-top: -5px;">{{lengthOf value}}</span>
+      </a>
+    {{/if}}
+  {{else}}
+    <div class="form-group">
+      {{#unless type.noBulk}}
+        {{#if has dataContent}}
+          <a href="#" class="btn btn-sm btn-outline-secondary event_enableBulkSelect {{#if instance.bulkSelectMode.get}}active{{/if}}"
+              style="position: relative; top: -5px; left: -5px;"
+              title="{{Locale.translate 'data_activate_bulk'}}">
+            <i class="fas fa-th-list fa-lg fa-fw"></i>
+          </a>
+        {{/if}}
+      {{/unless}}
+      {{#unless selectMode}}
+        {{> bulkSelectControls objectInstance=instance context=this}}
+      {{/unless}}
+      <div class="clearfix"></div>
+      {{#if has type.sub}}
+        <!-- list-group  -->
+        {{#let autoCategoryType=(Types.get type.auto.category) autoTaskType=(Types.get type.auto.task) autoTaskOrder=(Types.get type.auto.order)}}
+          {{#let labelsObject=(makeObject i18n=autoCategoryType.labels)}}
+            <div class="row">
+              {{#each value in autoCategoryType.values}}
+                <div class="col-md-4 col-xl-3 mb-4">
+                  {{#let color=(valFrom autoCategoryType.colors value) autoCategoryTypeValueIndex=@index}}
+                    <div class="card bg-light" style="{{#if hasValue color}}border-left: 5px solid {{color}};{{/if}}">
+                      <div class="card-body">
+                        <h6 class="card-title text-truncate pb-2">{{either (Locale.field labelsObject value app) value ""}}</h6>
+                        <div class="items border border-light">
+                          {{#with app=app type=type parent=parent dataContent=dataContent autoCategoryType=autoCategoryType autoTaskType=autoTaskType autoTaskOrder=autoTaskOrder bulkSelectMode=instance.bulkSelectMode search=search hideFilters=hideFilters selectMode=selectMode selected=selected currentSelection=currentSelection selectCallbacks=selectCallbacks bulkSelected=instance.bulkSelected colOnlyOneSort=instance.colOnlyOneSort selectMode=instance.selectMode colSortOrder=instance.colSortOrder colSortExplicit=instance.colSortExplicit colSortDirection=instance.colSortDirection autoCategoryTypeValue=value autoCategoryTypeColor=color autoCategoryTypeValueIndex=autoCategoryTypeValueIndex}}
+                            <ul class="list-group printable sortableCardsCategory sortable-index sortable-index-{{autoCategoryTypeValueIndex}}">
+                              {{#if instance.refreshDisplay.get}}
+                                {{#each record in dataContent}}
+                                  {{#if equalValue (valFrom record autoCategoryType._id) value}}
+                                    {{> kanbanlistItem app=app type=type parent=parent record=record autoCategoryType=autoCategoryType autoTaskType=autoTaskType autoTaskOrder=autoTaskOrder bulkSelectMode=instance.bulkSelectMode search=search hideFilters=hideFilters selectMode=selectMode selected=selected currentSelection=currentSelection selectCallbacks=selectCallbacks bulkSelected=bulkSelected colOnlyOneSort=colOnlyOneSort selectMode=selectMode colSortOrder=colSortOrder colSortExplicit=colSortExplicit colSortDirection=colSortDirectionn autoCategoryTypeValue=autoCategoryTypeValue autoCategoryTypeColor=autoCategoryTypeColor autoCategoryTypeValueIndex=autoCategoryTypeValueIndex}}
+                                  {{/if}}
+                                {{/each}}
+                              {{/if}}
+                            </ul>
+                          {{/with}}
+                        </div>
+                      </div>
+                    </div>
+                  {{/let}}
+                </div>
+              {{/each}}
+
+              {{#if containsBlankValueWithin dataContent autoCategoryType._id}}
+                <div class="col-md-4 col-xl-3 mb-4">
+                  {{#let color='grey' autoCategoryTypeValueIndex=-1}}
+                    <div class="card bg-light" style="{{#if hasValue color}}border-left: 5px solid {{color}};{{/if}}">
+                      <div class="card-body">
+                        <h6 class="card-title text-truncate pb-2">{{Locale.translate 'novalue'}}</h6>
+                        <div class="items border border-light">
+                          {{#with app=app type=type parent=parent dataContent=dataContent autoCategoryType=autoCategoryType autoTaskType=autoTaskType autoTaskOrder=autoTaskOrder bulkSelectMode=instance.bulkSelectMode search=search hideFilters=hideFilters selectMode=selectMode selected=selected currentSelection=currentSelection selectCallbacks=selectCallbacks bulkSelected=instance.bulkSelected colOnlyOneSort=instance.colOnlyOneSort selectMode=instance.selectMode colSortOrder=instance.colSortOrder colSortExplicit=instance.colSortExplicit colSortDirection=instance.colSortDirection autoCategoryTypeValue=null autoCategoryTypeColor=color autoCategoryTypeValueIndex=autoCategoryTypeValueIndex}}
+                            <ul class="list-group printable sortableCardsCategory sortable-index sortable-index-{{autoCategoryTypeValueIndex}}">
+                              {{#if instance.refreshDisplay.get}}
+                                {{#each record in dataContent}}
+                                  {{#if s.isBlank (valFrom record autoCategoryType._id)}}
+                                    {{> kanbanlistItem app=app type=type parent=parent record=record autoCategoryType=autoCategoryType autoTaskType=autoTaskType autoTaskOrder=autoTaskOrder bulkSelectMode=instance.bulkSelectMode search=search hideFilters=hideFilters selectMode=selectMode selected=selected currentSelection=currentSelection selectCallbacks=selectCallbacks bulkSelected=bulkSelected colOnlyOneSort=colOnlyOneSort selectMode=selectMode colSortOrder=colSortOrder colSortExplicit=colSortExplicit colSortDirection=colSortDirectionn autoCategoryTypeValue=autoCategoryTypeValue autoCategoryTypeColor=autoCategoryTypeColor autoCategoryTypeValueIndex=autoCategoryTypeValueIndex}}
+                                  {{/if}}
+                                {{/each}}
+                              {{/if}}
+                            </ul>
+                          {{/with}}
+                        </div>
+                      </div>
+                    </div>
+                  {{/let}}
+                </div>
+              {{/if}}
+            </div>
+          {{/let}}
+        {{/let}}
+      {{else}}
+        <p class="text-center">
+          <i class="fas fa-database fa-3x"></i><br>
+          {{Locale.translate 'type_no_columns_defined_yet'}}<br>
+          {{#if SystemRoles.hasRight "edit" "app" type.appId Meteor.user 95}}
+            <a href="#" class="event_goToTypeEdit btn btn-primary btn-sm"><i class="fal fa-wrench text-warning"></i> {{Locale.translate 'type_edit_settings'}}</a>
+          {{/if}}
+        </p>
+      {{/if}}
+    </div>
+  {{/if}}
+</template>
+
+<!-- <span class="text-muted">
+  {{#unless instance.bulkSelectMode.get}}
+  {{> newKanbanlistItem app=app type=type parent=parent autoCategoryType=autoCategoryType autoTaskType=autoTaskType bulkSelectMode=instance.bulkSelectMode search=search}}
+  {{/unless}}
+</span> -->
+
+<!-- Context: app type parent record autoCategoryType autoTaskType autoTaskOrder bulkSelectMode search hideFilters selectMode selected selectCallbacks bulkSelected colOnlyOneSort selectMode colSortOrder colSortExplicit colSortDirection autoCategoryTypeValue autoCategoryTypeColor autoCategoryTypeValueIndex-->
+<template name="kanbanlistItem">
+  <li class="list-group-item shadow-sm sortableCard handle_moveTag hand-movable" style="{{#if record.displc}}border-left: 5px solid {{record.displc}}{{/if}}">
+    <!-- {{#unless type.noBulk}}
+      {{#if bulkSelectMode.get}}
+        <div class="float-left pr-3 checkboxSplitterRight mr-3">
+          {{#unless selectMode}}
+            <a href="#" class="event_addToBulkSelect text-dark">
+              <i class="{{#if containsValue bulkSelected.get record._id}}far fa-check-square{{else}}far fa-square{{/if}}"></i>
+            </a>
+          {{/unless}}
+        </div>
+      {{/if}}
+    {{/unless}} -->
+    <!-- <div class=""> -->
+    <div class="float-right ml-2">
+      <!-- <a href="{{#if isAllowedFullScreen type}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/data/{{record._id}}{{else}}#{{/if}}" class="mr-1 ml-1 event_openRecordDetailsPopup"><i class="fas fa-eye text-success"></i></a>
+      {{#if SystemRoles.hasRight 'edit' 'data' record Meteor.user 661}}
+        <a href="{{#if isAllowedFullScreen type}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/data/{{record._id}}{{else}}#{{/if}}" class="mr-1 ml-1 event_openRecordEditDetailsPopup"><i class="far fa-pencil-alt text-info"></i></a>
+      {{/if}} -->
+
+      {{#if SystemRoles.hasRight 'view,edit' 'data' record Meteor.user 662}}
+        {{> tableCellEdit dataItem=record type=type bulkSelectMode=bulkSelectMode bulkSelected=bulkSelected app=app}}
+      {{/if}}
+    </div>
+    <span class="handle_moveCard">
+      {{#if hasValue record.displ}}{{{record.displ}}}{{else}}{{{Locale.translate 'no_display_value'}}}{{/if}}
+    </span>
+  </li>
+</template>
+
+<!-- Context: app type parent autoCategoryType autoTaskType autoTaskOrder search-->
+<!-- record -->
+<template name="newKanbanlistItem">
+  <li class="list-group-item">
+    <form class="event_newRecord">
+      <div class="float-right ml-2">
+        {{#if SystemRoles.hasRight 'create' 'data' type._id Meteor.user 443}}
+          <button type="submit" class="mr-1 ml-1 border-0 bg-transparent target_createRecord"><i class="fas fa-plus text-primary"></i></button>
+        {{/if}}
+      </div>
+      <span class="border" title="{{Locale.field autoTaskType 'name' app}}">
+        <div id="datafield_new" class="datafield datafield-inline" style="color: rgba(20, 175, 100, 0.8);">
+          <input id="input_{{type._id}}_edit_new" name="input_{{type._id}}_edit_new" type="text" class="inline-control pseudoValid mb-2 w-100" placeholder="{{Locale.translate 'app_view_new_record'}}">
+        </div>
+        <!-- {{> inlineFieldLoader type=autoTaskType parent=record app=app value=(valFrom record autoTaskType._id) editable=true}} -->
+      </span>
+      <!-- <span class="float-right mr-5" title="{{Locale.field autoTaskOrder 'name' app}}">
+        #{{valFrom record autoTaskOrder._id}}
+      </span> -->
+    </form>
+  </li>
+</template>
+
+
+<!-- context: type, app -->
+<template name="settings_kanbanlist">
+  {{> settings_cards}}
+</template>

@@ -1,0 +1,32 @@
+.polaroidAvatar {
+  /*position: absolute;*/
+  border: 10px solid #fff;
+  border-bottom: 25px solid #fff;
+  box-shadow: 3px 3px 3px #777;
+  display: flex;
+  width: 99px;
+  margin: auto;
+}
+
+.drawer-heading {
+    border-top: 1px solid #dfdfdf;
+    border-bottom: 0px;
+    color: inherit;
+    padding-bottom: 0;
+}
+
+.drawer-footer {
+    border-top: 1px solid #dfdfdf;
+}
+
+.drawer-footer a{
+  color: grey;
+}
+
+.drawer-footer a:hover{
+  color: lightgrey;
+}
+
+.drawer-nav li a {
+  color: white;
+}

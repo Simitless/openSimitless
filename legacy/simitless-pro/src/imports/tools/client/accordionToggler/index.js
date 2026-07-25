@@ -1,0 +1,1 @@
+import './accordionToggler.js';

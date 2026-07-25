@@ -1,0 +1,282 @@
+<!-- Context: workspace overrideQuotas -->
+<template name="editworkspacebilling">
+  {{#if hasRightOrDoesNotExist workspace}}
+    {{#let billing=(either workspace.billing (Quotas.generateBaseValues (makeObject lang=workspace.lang options=makeObject)))}}
+      {{#let currentPeriodCost=(Quotas.estimatedCost billing) newPeriodCost=(Quotas.estimatedCost instance.newPlan.get)}}
+        {{#if workspace}}
+          <!-- <div class="sticky sticky-top-3" style="background-color: whitesmoke;"> -->
+            <div class="form-row">
+              <div class="form-group col">
+                <label for="orgobjectquotause">
+                  {{Locale.translate 'ws_data_quota_use'}}
+                  {{{percentUse (Quotas.dataQuotas workspace.billing) (Quotas.dataQuotas instance.newPlan.get) workspace.billing.objUsage (not (moreThan currentPeriodCost 0))}}}
+                  {{> tooltip tip=(Locale.translate 'ws_data_quota_use_tooltip')}}
+                   <!-- TODO LINK: Manage your quotas. -->
+                </label>
+                <div class="input-group input-group-addons-equal-half">
+                  <span id="orgobjectquotause" name="orgobjectquotause" class="form-control" type="text" readonly="readonly"  style="cursor: text; white-space: nowrap;">
+                    {{formatIntLocale workspace.billing.objUsage}}
+                  </span>
+                  <span class="input-group-append text-smaller bg-warning">
+                    <span class="input-group-text">
+                      {{Locale.translate 'ws_out_of_quota'}}
+                      {{#if equalValue (Quotas.dataQuotas workspace.billing) (Quotas.dataQuotas instance.newPlan.get)}}
+                        {{formatIntLocale (Quotas.dataQuotas workspace.billing)}}
+                      {{else}}
+                        {{#if moreThan currentPeriodCost 0}}
+                          &nbsp;<strike>{{formatIntLocale (Quotas.dataQuotas workspace.billing)}} </strike>
+                        {{/if}}
+                        &nbsp; {{{formatIntLocale (Quotas.dataQuotas instance.newPlan.get)}}}
+                      {{/if}}
+                    </span>
+                  </span>
+                </div>
+              </div>
+
+              <div class="form-group col">
+                <label for="orgfilequotause">
+                  {{Locale.translate 'ws_file_storage_use'}}
+                  {{{percentUse (Quotas.filesQuotas workspace.billing) (Quotas.filesQuotas instance.newPlan.get) workspace.billing.fileUsage (not (moreThan currentPeriodCost 0))}}}
+                  {{> tooltip tip=(Locale.translate 'ws_file_storage_use_tooltip')}}
+                  <!-- TODO LINK: Manage your quotas. -->
+                </label>
+                <div class="input-group input-group-addons-equal-half">
+                  <span id="orgfilequotause" name="orgfilequotause" class="form-control" type="text" readonly="readonly"  style="cursor: text; white-space: nowrap;">{{FileTools.formatFileSize workspace.billing.fileUsage}}</span>
+                  <span class="input-group-append text-smaller bg-success">
+                    <span class="input-group-text">
+                      {{Locale.translate 'ws_out_of_quota'}}
+                      {{#if equalValue (Quotas.filesQuotas workspace.billing) (Quotas.filesQuotas instance.newPlan.get)}}
+                        {{FileTools.formatFileSize (Quotas.filesQuotas workspace.billing)}}
+                      {{else}}
+                        {{#if moreThan currentPeriodCost 0}}
+                          &nbsp;<strike>{{FileTools.formatFileSize (Quotas.filesQuotas workspace.billing)}}</strike>
+                        {{/if}}
+                        &nbsp;  {{{FileTools.formatFileSize (Quotas.filesQuotas instance.newPlan.get)}}}
+                      {{/if}}
+                    </span>
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group col">
+                <label for="orguserquota">
+                  {{Locale.translate 'ws_users_sessions_use'}}
+                  {{{percentUse (Quotas.sessionsQuotas workspace.billing) (Quotas.sessionsQuotas instance.newPlan.get) workspace.billing.peakUsrs (not (moreThan currentPeriodCost 0))}}}
+                  {{> tooltip tip=(Locale.translate 'ws_users_sessions_use_tooltip')}}
+                  <!-- TODO TOOLTIP MORE LINK: Get some advice on traffic management. -->
+                </label>
+                <div class="input-group input-group-addons-equal-half">
+                  <span id="orguserquota" name="orguserquota" class="form-control" type="text" readonly="readonly" style="cursor: text; white-space: nowrap;">{{formatIntLocale (workspace.billing.peakUsrs)}}</span>
+                  <!-- title="Average usage: {{workspace.billing.avgUsrs}}" -->
+                  <span class="input-group-append text-smaller bg-info">
+                    <span class="input-group-text">
+                      {{Locale.translate 'ws_out_of_quota'}}
+                      {{#if equalValue (Quotas.sessionsQuotas workspace.billing) (Quotas.sessionsQuotas instance.newPlan.get)}}
+                        {{formatIntLocale (Quotas.sessionsQuotas workspace.billing)}}
+                      {{else}}
+                        {{#if moreThan currentPeriodCost 0}}
+                          &nbsp;<strike>{{formatIntLocale (Quotas.sessionsQuotas workspace.billing)}} </strike>
+                        {{/if}}
+                        &nbsp; {{{formatIntLocale(Quotas.sessionsQuotas instance.newPlan.get)}}}
+                      {{/if}}
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div class="form-group col">
+                <label for="orguserprice">
+                  {{Locale.translate (concat 'ws_' (instance.newPlan.getFromObject "frequency") '_monthly_cost')}} <small>{{{Locale.translate 'ws_pretax'}}}</small>
+                  {{> tooltip tip=(Locale.translate 'ws_cost_tooltip')}}
+                </label>
+                <div class="input-group input-group-addons-equal-half">
+                  <span id="orguserprice" name="orguserprice" class="form-control" type="text" readonly="readonly" style="cursor: text; white-space: nowrap;">
+                    {{#if both (equalValue currentPeriodCost newPeriodCost) (equalValue workspace.billing.currency (instance.newPlan.getFromObject "currency"))}}
+                      {{#with (formatPrice workspace.billing.currency currentPeriodCost)}}
+                        <div class="priceStaticNoChange">{{this}}</div>
+                        <!-- {{animateOnChange this}} -->
+                      {{/with}}
+                    {{else}}
+                      {{#if moreThan currentPeriodCost 0}}
+                        &nbsp;<strike class="text-smaller">{{formatPrice workspace.billing.currency currentPeriodCost}}</strike>
+                      {{/if}}
+                      {{#with formatPrice (instance.newPlan.getFromObject "currency") newPeriodCost}}
+                        &nbsp;<div class="priceStaticNoChange">{{this}}</div>
+                        <!-- {{animateOnChange this}} -->
+                      {{/with}}
+                    {{/if}}
+                  </span>
+                  <span class="input-group-append bg-danger">
+                    <span class="input-group-text">
+                      <b>{{Locale.translate (concat 'ws_per_' (instance.newPlan.getFromObject "frequency") '_month_short')}}</b>
+                    </span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <hr style="box-shadow: 0px 5px 20px 5px #ccc;">
+          <!-- </div> -->
+        {{/if}} <!-- end workspace-only header -->
+
+        <div class="clearfix">
+          <div class="text-right float-right {{#unless workspace}}h5{{/unless}}">
+            {{#if moreThan (instance.newPlan.getFromObject "frequency") 1}}
+              <div class="text-small text-muted">
+                &nbsp;&nbsp;<u>{{Locale.translate (concat 'ws_' (instance.newPlan.getFromObject "frequency") '_monthly_cost')}}</u>
+                {{#if both (equalValue currentPeriodCost newPeriodCost) (equalValue workspace.billing.currency (instance.newPlan.getFromObject "currency"))}}
+                  {{formatPrice workspace.billing.currency currentPeriodCost}}
+                {{else}}
+                  {{#if moreThan currentPeriodCost 0}}
+                    &nbsp;<strike>{{formatPrice workspace.billing.currency currentPeriodCost}}</strike>
+                  {{/if}}
+                  &nbsp; <b>{{formatPrice (instance.newPlan.getFromObject "currency") newPeriodCost}}</b>
+                {{/if}}  {{{Locale.translate 'ws_pretax'}}}
+              </div>
+              <div>
+                <span>
+                  &nbsp;&nbsp;
+                  {{Locale.translate (concat 'ws_monthly_equivalent')}}
+                  {{#with (formatPrice (instance.newPlan.getFromObject "currency") (div newPeriodCost (instance.newPlan.getFromObject "frequency")))}}
+                    <div class="text-note text-larger priceStaticNoChange {{animateOnChange this}}">{{this}}</div>
+                  {{/with}}
+                  {{{Locale.translate 'ws_pretax'}}}
+                </span>
+              </div>
+            {{else}}
+              <div>
+                <u>{{Locale.translate (concat 'ws_1_monthly_cost')}}</u>
+                {{#with (formatPrice (instance.newPlan.getFromObject "currency") (div newPeriodCost (instance.newPlan.getFromObject "frequency")))}}
+                  <div class="text-note text-larger priceStaticNoChange {{animateOnChange this}}">{{this}}</div>
+                {{/with}}
+                {{{Locale.translate 'ws_pretax'}}}
+              </div>
+            {{/if}}
+
+
+            <div class="text-small text-muted">
+              {{#if moreThan (instance.newPlan.getFromObject "userquota") 1}}
+                <span class="ml-2">
+                  <b>{{formatPrice (instance.newPlan.getFromObject "currency") (div (div newPeriodCost (instance.newPlan.getFromObject "frequency")) (instance.newPlan.getFromObject "userquota"))}}</b>
+                  {{{Locale.translate 'ws_pretax'}}}
+                  {{Locale.translate (concat 'ws_monthly_seat')}}
+                </span>
+                {{#if moreThan (instance.newPlan.getFromObject "expUsers") 1}}
+                  <span class="ml-2">
+                    <b>{{formatPrice (instance.newPlan.getFromObject "currency") (div (div newPeriodCost (instance.newPlan.getFromObject "frequency")) (instance.newPlan.getFromObject "expUsers"))}}</b>
+                    {{{Locale.translate 'ws_pretax'}}}
+                    {{Locale.translate (concat 'ws_monthly_user')}}
+                  </span>
+                {{/if}}
+              {{/if}}
+            </div>
+            {{#let newPeriodUndiscountedCost=(Quotas.estimatedCost instance.newPlan.get true)}}
+              {{#let savings=(calcSavings newPeriodUndiscountedCost newPeriodCost)}}
+                {{#if moreThan savings 0}}
+                  <div class="text-small text-note" title="{{Locale.translate 'ws_undicounted_price'}} {{formatPrice (instance.newPlan.getFromObject "currency") newPeriodUndiscountedCost}}">
+                    {{{Locale.translate 'ws_bulk_pricing_saved' savings=savings}}}
+                  </div>
+                {{/if}}
+              {{/let}}
+            {{/let}}
+          </div>
+          {{#if workspace}}
+            <h4 class="{{#unless workspace}}event_showPricingSelectors clickable text-underline-hover{{/unless}}">
+              {{Locale.translate 'ws_change_plan'}}
+            </h4>
+          {{/if}}
+        </div>
+
+        <div class="btn-group d-flex m-1 mt-3 mb-3">
+          {{#each currency in CurrenciesConfig.currencies}}
+            {{#with currency=currency}}
+              <a href="#" class="btn btn-outline-secondary col-4 event_changeCurrency {{#if equalValue currency.code (instance.newPlan.getFromObject 'currency')}}active{{/if}}">
+                {{currency.symbol}} {{Locale.translate currency.name}}
+              </a>
+            {{/with}}
+          {{/each}}
+        </div>
+
+        <div class="btn-group d-flex m-1 overflow-auto">
+          {{#each freq in Quotas.frequencies}}
+            {{#with freq=freq}}
+              <a href="#" class="btn btn-outline-primary event_changeFrequency {{#if equalValue freq (instance.newPlan.getFromObject 'frequency')}}active{{/if}}">
+                {{{Locale.translate (concat 'frequency_' freq)}}}
+              </a>
+            {{/with}}
+          {{/each}}
+        </div>
+
+
+        {{> editWorkspaceSliders workspace=workspace newPlan=instance.newPlan planUnits=instance.planUnits}}
+
+        {{#if workspace}}{{> pricingfaq}}{{/if}}
+
+        <p class="text-justify text-smaller mt-2">
+          {{#if workspace}}
+            {{{Locale.translate 'ws_change_plan_notes'}}}
+          {{else}}
+            {{{Locale.translate 'ws_tarifs_notes'}}}
+          {{/if}}
+        </p>
+        {{#if workspace}}
+          <div class="text-center mt-3 mb-3">
+            {{#let currencyChangeNotZeroPrice=(both (moreThan currentPeriodCost 0) (not (equalValue workspace.billing.currency (instance.newPlan.getFromObject "currency"))))}}
+              {{#if currencyChangeNotZeroPrice}}
+                <p class="col-sm-6 offset-sm-3">
+                  <a href="#" class="event_openFeedback text-small">
+                    <i class="fas fa-exclamation-triangle text-warning"></i>
+                    {{Locale.translate 'bill_cannot_change_currency'}}
+                  </a>
+                </p>
+              {{else}}
+                {{#if both (planChanged workspace.billing instance.newPlan.get) (not currencyChangeNotZeroPrice)}}
+                  <button class="btn btn-lg btn-wrap btn-success event_proceedChangePlanOptions">
+                    {{#if Accounts.isGuest}}<i class="far fa-lock"></i>{{/if}}
+                    <i class="fal fa-credit-card"></i>
+                    {{#if equalValue Meteor.userId workspace.billUsr}}
+                      {{Locale.translate 'ws_proceed_with_change'}}
+                    {{else}}
+                      {{Locale.translate 'ws_submit_new_plan'}}
+                    {{/if}}
+                    {{formatPrice (instance.newPlan.getFromObject "currency") newPeriodCost}}
+                  </button>
+                {{else}}
+                  <button class="btn btn-lg btn-outline-secondary btn-wrap text-muted" disabled="disabled">
+                    {{Locale.translate 'ws_no_change_plan'}} <i class="fal fa-credit-card"></i>
+                  </button>
+                {{/if}}
+              {{/if}}
+            {{/let}}
+          </div>
+        {{/if}}
+        {{#if both workspace Accounts.isSignedUp}}
+          <hr>
+          <h4>
+            {{Locale.translate 'ws_billing_account'}} - {{Users.getName workspace.billUsr}}
+            <small>{{Users.getUsername workspace.billUsr}}</small>
+          </h4>
+          <!-- <div class="col-md-8 offset-md-2"> -->
+            <!-- <div class="input-group">
+              <input id="orgbillUsr" name="orgbillUsr" class="form-control" value="{{Users.getName workspace.billUsr}} ({{Users.getUsername workspace.billUsr}})" type="text" readonly="readonly" style="cursor: text; white-space: nowrap;">
+              {{#if SystemRoles.hasRight 'billing' 'org' workspace._id Meteor.user 231}}<span class="input-group-append"><a href="#" class="btn btn-outline-secondary disabled"><i class="fas fa-user"></i> Change </a></span>{{/if}}
+              <!- event_requestChangeBillingUser ->
+            </div> -->
+          <p class="form-text text-muted small mb-1">
+            {{{Locale.translate 'ws_responsible_user_for_workspace' workspace_name=(either workspace.name (Locale.translate 'ws_name_placeholder'))}}} <br>
+          </p><!-- TODO update text based on company practice -->
+          <p class="mb-5 text-right">
+            <a href="{{Router.currentLocale}}/user/billing" ><i class="fal fa-credit-card"></i> {{Locale.translate 'ws_go_to_account_billing'}}</a>
+          </p>
+          <!-- </div> -->
+          
+          <hr>
+          {{> referrerEdition workspace=workspace}}
+        {{/if}}
+
+      {{/let}}
+    {{/let}}
+  {{else}}
+    {{> noaccess section=(Locale.translate 'section_title_billing') rights="org-billing" objectType='workspace' objectId=workspace._id}}
+  {{/if}}
+</template>

@@ -1,0 +1,117 @@
+.noWorkspaceText {
+  background-image: url('//assets.simitless.net/img/icons/workspaceBackground.png');
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  height: 500px;
+  padding-top: 200px;
+  text-align: center;
+  font-family:  monospace, sans-serif;
+  font-size: 2em;
+  font-weight: 700;
+  color: var(--simitless-purple);
+  text-shadow: 2px 8px 8px #777;
+}
+
+.noAppText {
+  background-image: url('//assets.simitless.net/img/icons/appsBackground.png');
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  height: 420px;
+  /*padding-top: 200px;*/
+  text-align: center;
+}
+
+.noAppText p {
+  font-family:  monospace, sans-serif;
+  font-size: 2em;
+  font-weight: 700;
+  color: var(--simitless-purple);
+  text-shadow: 2px 8px 8px #777;
+  margin-top: 140px;
+}
+
+.noAppText a {
+  margin-top: 190px;
+}
+
+@media screen and (max-width: 480px) {
+  .noAppText {
+    height: 300px;
+  }
+
+  .noAppText a {
+    margin-top: 80px;
+  }
+}
+
+
+/*  workspaces tab */
+/*initially inspired from http://bootsnipp.com/snippets/3qNGX but heavily modified / redone*/
+div.workspaces-tab-menu{
+  padding-right: 0;
+  padding-left: 0;
+  padding-bottom: 0;
+  z-index: 10;
+}
+div.workspaces-tab-menu div.list-group{
+  margin-bottom: 0;
+}
+div.workspaces-tab-menu div.list-group>a{
+  margin-bottom: 0;
+}
+div.workspaces-tab-menu div.list-group>a img,
+div.workspaces-tab-menu div.list-group>a .fas,
+div.workspaces-tab-menu div.list-group>a .far,
+div.workspaces-tab-menu div.list-group>a .fal,
+div.workspaces-tab-menu div.list-group>a .fab {
+  color: var(--simitless);
+  max-width: 90%;
+  max-height: 100px;
+  margin: auto;
+  margin-bottom:10px;
+  display: block;
+}
+/*@media screen and (max-width: 480px) {
+  div.workspaces-tab-menu div.list-group>a img,
+  div.workspaces-tab-menu div.list-group>a .fas,
+  div.workspaces-tab-menu div.list-group>a .far,
+  div.workspaces-tab-menu div.list-group>a .fal,
+  div.workspaces-tab-menu div.list-group>a .fab {
+
+    max-width: 50%;
+  }
+}*/
+/*div.workspaces-tab-menu div.list-group>a img,
+div.workspaces-tab-menu div.list-group>a.active img {
+  box-shadow: 5px 15px 50px 0px rgba(0,0,0,0.75);*/
+  /* 0px 0px 10px 5px rgba(70,85,100,0.7) */
+/*}*/
+div.workspaces-tab-menu div.list-group>a:first-child{
+  border-top-right-radius: 0;
+  -moz-border-top-right-radius: 0;
+}
+div.workspaces-tab-menu div.list-group>a:last-child{
+  border-bottom-right-radius: 0;
+  -moz-border-bottom-right-radius: 0;
+}
+div.workspaces-tab-menu div.list-group>a.active,
+div.workspaces-tab-menu div.list-group>a.active img,
+div.workspaces-tab-menu div.list-group>a.active .fa{
+  background-color: var(--simitless);
+  border-color: var(--simitless);
+  color: #ffffff;
+  font-weight: bold;
+}
+div.workspaces-tab-menu div.list-group>a.active:after{
+  content: '';
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  margin-top: -13px;
+  border-left: 0;
+  border-bottom: 13px solid transparent;
+  border-top: 13px solid transparent;
+  border-left: 10px solid var(--simitless);
+}

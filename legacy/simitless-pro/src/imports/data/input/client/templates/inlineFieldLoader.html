@@ -1,0 +1,12 @@
+<!-- context: app type parent value editable short -->
+<template name="inlineFieldLoader">
+  {{#if SystemRoles.hasRight 'view' 'data' parent Meteor.user 96}}
+    {{#if type.as}}
+      {{> templateImport template=(SystemFields.getTemplateName type.as) import=(concat 'object.' (SystemFields.getTemplateName type.as)) data=(makeObject app=app type=type parent=parent value=value inline=true editable=(either (both type.inlineedit (not (equalValue editable false))) (isTruthy editable)) short=short)}}
+    {{/if}}
+  {{else}}
+    <div class="text-center delay delay3s">
+      <i class="far fa-lock" title="{{Locale.translate 'data_not_available_no_rights'}}"></i>
+    </div>
+  {{/if}}
+</template>

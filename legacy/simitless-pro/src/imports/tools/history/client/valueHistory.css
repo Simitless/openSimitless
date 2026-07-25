@@ -1,0 +1,38 @@
+.history-drawer .hoverContainer .hoverOnly {
+  display: none;
+}
+
+.history-drawer .hoverContainer:hover .hoverOnly {
+  display: initial;
+}
+
+.history-drawer .historypoint-body {
+  /* margin-right: 150px; */
+  position: relative;
+  z-index: 1;
+}
+
+.history-drawer .historypoint-body .historypoint-item {
+  margin-top: 2px;
+  margin-bottom: 2px;
+  position: relative;
+}
+
+.history-drawer .historypoint-body .historypoint-item .field-title{
+  margin-right: 20px;
+}
+
+.history-drawer .historypoint-body .historypoint-item .floatingButton {
+  position: absolute;
+  left: 10px;
+  margin-top: -3px;
+}
+
+.history-drawer .historypoint-indicators {
+  position: relative;
+  z-index: 2;
+}
+
+.history-drawer .historypoint-container {
+  position: relative;
+}

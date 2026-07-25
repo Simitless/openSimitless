@@ -1,0 +1,7 @@
+<template name="data_video">
+  {{> data_file app=app type=type value=value parent=parent inline=inline editable=editable kickback=kickback directiveName="data_video" icon="far fa-file-video"}}
+</template>
+
+<template name="search_video">
+  <input type="text" class="form-control {{#unless ro}}event_searchValue{{/unless}}" readonly="{{#if ro}}readonly{{/if}}" value="{{filterVal}}">
+</template>

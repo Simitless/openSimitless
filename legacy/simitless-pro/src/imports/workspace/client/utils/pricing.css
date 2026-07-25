@@ -1,0 +1,21 @@
+div.pricing li.unit.active {
+  z-index: 1000;
+}
+
+.pricing.static .unit {
+    margin: initial !important;
+    position: initial;
+    top: initial;
+}
+
+.pricing .price-dark .price-title {
+  background-color: #434A54;
+  color: #F5F7FA;
+}
+.pricing .price-dark .price-body {
+  background-color: #F5F7FA;
+  color: #434A54;
+}
+.pricing .price-dark .price-body ul {
+  border-top: 1px solid #434A54;
+}

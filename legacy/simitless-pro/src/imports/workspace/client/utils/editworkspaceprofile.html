@@ -1,0 +1,132 @@
+<!-- Context: workspace -->
+<template name="editworkspaceprofile">
+  {{#if SystemRoles.hasRight 'edit' 'org' workspace._id Meteor.user 170}}
+    <div class="mt-2 mb-2">
+
+      <div class="form-group">
+        {{#let fieldId=(concat 'wsName_' workspace._id)}}
+          <label for="{{fieldId}}">{{Locale.translate 'ws_workspace_name'}} {{> tooltip tip=(Locale.translate 'ws_workspace_name_tooltip')}}</label>
+          {{> fieldLockerTag fieldId=fieldId}}
+          <input id="{{fieldId}}" name="{{fieldId}}"
+            type="text" class="form-control event_changeWorkspaceName"
+            value="{{throttleLockValue fieldId workspace.name}}" maxlength="150" readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}">
+        {{/let}}
+      </div>
+
+
+      <div class="form-group">
+        {{#let fieldId=(concat 'wsMainAddress_' workspace._id)}}
+          <label for="{{fieldId}}">{{Locale.translate 'ws_main_address'}} {{> tooltip tip=(Locale.translate 'ws_main_address_tooltip')}}</label>
+          {{> fieldLockerTag fieldId=fieldId}}
+          <textarea class="form-control event_workspaceValueChanged" dbfield="profile.address" id="{{fieldId}}" name="{{fieldId}}"
+            rows="3" readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}">{{throttleLockValue fieldId workspace.profile.address}}</textarea>
+        {{/let}}
+      </div>
+
+
+      <div class="form-group">
+        {{#let fieldId=(concat 'wsWebsite_' workspace._id)}}
+          <label for="{{fieldId}}">{{Locale.translate 'ws_website_address'}} {{> tooltip tip=(Locale.translate 'ws_website_address_tooltip')}}</label>
+          {{> fieldLockerTag fieldId=fieldId}}
+          <div class="input-group">
+            <div class="input-group">
+              <input id="{{fieldId}}" name="{{fieldId}}" type="text"
+                value="{{throttleLockValue fieldId workspace.profile.website}}"
+                class="form-control event_workspaceValueChanged" dbfield="profile.website"
+                readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}">
+              {{#if hasValue workspace.profile.website}}
+                <span class="input-group-append">
+                  <a href="{{websiteProtocol workspace.profile.website}}" target="_blank" rel="noopener" class="btn btn-outline-secondary">{{Locale.translate 'ws_go_to_site'}}</a>
+                </span>
+              {{/if}}
+            </div>
+          </div>
+        {{/let}}
+      </div>
+
+      <div class="form-group">
+        {{#let fieldId=(concat 'wsSupport_' workspace._id)}}
+          <label for="{{fieldId}}">{{Locale.translate 'ws_main_support'}} {{> tooltip tip=(Locale.translate 'ws_main_support_tooltip')}}</label>
+          {{> fieldLockerTag fieldId=fieldId}}
+          <textarea class="form-control event_workspaceValueChanged" dbfield="profile.support" id="{{fieldId}}" name="{{fieldId}}"
+            rows="4" readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}">{{throttleLockValue fieldId workspace.profile.support}}</textarea>
+        {{/let}}
+      </div>
+
+      <div class="form-group">
+        <label for="wsLang_{{workspace._id}}">{{Locale.translate 'ws_lang'}} {{> tooltip tip=(Locale.translate 'ws_lang_tooltip')}}</label>
+        <div class="input-group">
+          <select id="wsLang_{{workspace._id}}" name="wsLang_{{workspace._id}}" type="text"
+            class="form-control event_workspaceValueChanged" dbfield="lang">
+            {{#each langCode in Locale.availableLanguages}}
+              <option value="{{langCode}}" selected="{{#if equalValue workspace.lang langCode}}selected{{/if}}">{{Locale.languageName langCode}}</option>
+            {{/each}}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-row form-group">
+        <div class="col">
+          <label for="orguserprice">{{Locale.translate 'ws_icon'}} {{> tooltip tip=(Locale.translate 'ws_icon_tooltip')}}</label>
+          <div class="form-group text-center">
+            {{#if workspace.icon}}
+              <div class="float-left overlay">
+                <a href="#" class="event_deleteIcon"><i class="fas fa-times fa-lg text-danger"></i></a>
+                {{FileTools.formatFileSize (sum workspace.icon.size) (valFrom (firstItem workspace.icon.tn) size)}}
+              </div>
+            {{/if}}
+            <img loading="lazy" class="img-responsive rounded mb-2 w-auto h-auto mw-100" src="{{Workspaces.getIcon workspace}}" style="max-height:100px;">
+          </div>
+        </div>
+        <div class="col">
+          <div class="input-group mt-3">
+            <div class="switch d-inline">
+              <input id="{{workspace.id}}_wl" class="switch switch-sm event_toggleWhitelabel" type="checkbox" checked="{{workspace.wl}}">
+              <label for="{{workspace.id}}_wl">{{Locale.translate 'ws_activate_White_label'}} {{> tooltip tip=(Locale.translate 'ws_activate_White_label_tooltip')}}</label>
+            </div>
+          </div>
+          {{> uploadZone (uploadArguments workspace)}}
+        </div>
+      </div>
+    </div>
+
+    <hr>
+
+    <div class="mt-2 mb-2">
+      <div class="form-row">
+        <div class="col form-group">
+          <label class="col-form-label" for="orguserprice">{{Locale.translate (concat 'ws_' workspace.billing.frequency '_monthly_cost')}} {{> tooltip tip=(Locale.translate 'ws_cost_tooltip')}}</label>
+          <div class="input-group">
+            <input id="orguserprice" name="orguserprice" class="form-control" value="{{formatPrice workspace.billing.currency (Quotas.estimatedCost workspace.billing)}}" type="text" readonly="readonly" style="cursor: text; font-weight: bold; background-color: lightgrey;">
+            <span class="input-group-append"><span class="input-group-text">{{Locale.translate (concat 'ws_per_' workspace.billing.frequency '_month_short')}}</span></span>
+          </div>
+        </div>
+        <a href="{{Router.currentLocale}}/w/{{workspace.urlid}}/?edit=workspace.plan" class="col mt-5 text-right">
+          <span class="col-md-2 text-smaller p-0"><i class="fal fa-credit-card fa-lg"></i> {{Locale.translate 'ws_go_to_plan_management'}}</span>
+        </a>
+      </div>
+    </div>
+
+    {{#if SystemRoles.hasRight 'delete' 'org' workspace._id Meteor.user 408}}
+      <hr>
+
+      <div class="mt-2 mb-2">
+        <div class="form-group">
+          <label for="deleteorg">{{Locale.translate 'ws_delete_workspace'}} {{> tooltip tip=(Locale.translate 'ws_delete_workspace_tooltip')}}</label>
+          <div class="input-group">
+            {{#if hasValue workspace.name}}
+              <input id="deleteorgconfirm" name="deleteorgconfirm" type="text" class="form-control" placeholder="{{workspace.name}}">
+              <div class="input-group-append">
+                <a href="#" class="btn btn-danger {{#if Router.isConnected}}event_deleteWorkspace{{else}}disabled{{/if}}"><i class="fas fa-trash"></i> {{Locale.translate 'ws_delete_workspace'}}</a>
+              </div>
+            {{else}}
+              <a href="#" class="btn btn-danger {{#if Router.isConnected}}event_deleteWorkspace{{else}}disabled{{/if}}"><i class="fas fa-trash"></i> {{Locale.translate 'ws_delete_workspace'}}</a>
+            {{/if}}
+          </div>
+        </div>
+      </div>
+    {{/if}}
+  {{else}}
+    {{> noaccess section=(Locale.translate 'section_title_workspace_edit') rights="org-edit" objectType='workspace' objectId=workspace._id}}
+  {{/if}}
+</template>

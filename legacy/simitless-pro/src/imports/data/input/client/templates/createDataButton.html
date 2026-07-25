@@ -1,0 +1,94 @@
+
+
+<!-- {{> createDataButton app=app type=type buttonStyle="btn-outline-secondary" textStyle="long" id="CD20"}} -->
+
+<!-- app, type, parent -->
+<!-- options: openRight (true), makeItAMenu= true, buttonStyle ('btn-success', 'btn-primary-lighter'), faStyle = "fa-2x", textStyle= ('short', 'long', 'full', 'name', ''/null), disabled -->
+<!-- selectMode selected selectCallbacks -->
+<template name="createDataButton">
+  {{#if SystemRoles.hasRight 'create' 'data' type._id Meteor.user 23}}
+    {{#let textKey=(getTextKey parent model) noCreate=(SystemFields.getNoDefaultCreateButton type.as)}}
+      {{#wrapCreateDataButtonGroup}}
+        {{#unless noCreate}}
+          <a href="#" class="{{#if menuItemStyle}}{{menuItemStyle}}{{else}}btn {{#if buttonStyle}}{{buttonStyle}}{{else}}btn-primary{{/if}}{{/if}} {{#if both (not disabled) Router.isConnected}}event_createData{{else}}disabled{{/if}}"
+            title="{{#if textKey}}{{Locale.translate textKey type_name=(Locale.field type 'name' app)}}{{/if}}">
+            <i class="{{#if hasValue model}}far fa-clone{{else}}fas fa-plus{{/if}} {{#if faStyle}}{{faStyle}}{{/if}}"></i>
+            <span class="add-button-text">
+              {{#unless either (equalValue textStyle "short") (not (hasValue textStyle))}}
+                {{#if equalValue textStyle "long"}}
+                  {{Locale.translate 'app_view_new_record'}}
+                {{else}}
+                  {{#if equalValue textStyle 'name'}}
+                    {{Locale.field type 'name' app}}
+                  {{else}}
+                    {{#if equalValue textStyle 'full'}}
+                      {{#if textKey}}{{Locale.translate textKey type_name=(Locale.field type 'name' app)}}{{/if}}
+                      {{#if hasValue parent}}<br><div class="text-right"><small>({{{Data.displayValue (Types.getParentId type) parent._id}}})</small></div>{{/if}}
+                    {{/if}}
+                  {{/if}}
+                {{/if}}
+              {{/unless}}
+            </span>
+          </a>
+        {{/unless}}
+        {{#unless model}}
+          {{#unless selectMode}}
+            {{#let bulkTemplates=(SystemFields.getAdditionalCreateTemplates type.as)}}
+              {{#if has bulkTemplates}}
+                {{#if menuItemStyle}}
+                  {{#each templateName in bulkTemplates}}
+                    {{#with app=app type=type parent=parent templateName=templateName}}
+                      <a href="#" class="{{../menuItemStyle}} ml-3 {{#if both (not disabled) Router.isConnected}}event_openAdditionalCreateTemplate{{else}}disabled{{/if}} ml-">
+                        {{{Locale.translate (concat 'template_' templateName)}}}
+                      </a>
+                    {{/with}}
+                  {{/each}}
+                {{else}}
+                  <a href="#" class="btn {{#if buttonStyle}}{{buttonStyle}}{{else}}btn-primary{{/if}} {{#unless both (not disabled) Router.isConnected}}disabled{{/unless}} rounded-right" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false">
+                    {{#if noCreate}}<i class="{{#if hasValue model}}far fa-clone{{else}}fas fa-plus{{/if}} {{#if faStyle}}{{faStyle}}{{/if}}"></i>{{/if}}
+                    <i class="fas fa-caret-down"></i>
+                  </a>
+                  <div class="dropdown-menu {{#if openRight}}dropdown-menu-right{{/if}}">
+                    {{#each templateName in bulkTemplates}}
+                      {{#with app=app type=type parent=parent templateName=templateName}}
+                        <a href="#" class="dropdown-item {{#if both (not disabled) Router.isConnected}}event_openAdditionalCreateTemplate{{else}}disabled{{/if}}">
+                          {{{Locale.translate (concat 'template_' templateName)}}}
+                        </a>
+                      {{/with}}
+                    {{/each}}
+                  </div>
+                {{/if}}
+              {{/if}}
+            {{/let}}
+          {{/unless}}
+        {{/unless}}
+      {{/wrapCreateDataButtonGroup}}
+    {{/let}}
+  {{/if}}
+</template>
+
+
+<template name="wrapCreateDataButtonGroup">
+  {{#if either menuItemStyle ../noCreate}}
+    {{> UI.contentBlock}}
+  {{else}}
+    <div class='btn-group' data-call-id="{{id}}" title="
+      {{#if either (equalValue textStyle 'long') (equalValue textStyle 'name') (equalValue textStyle 'full')}}
+        {{#if textKey}}{{Locale.translate textKey type_name=(Locale.field type 'name' app)}}{{/if}}
+      {{else}}
+        {{Locale.translate 'app_view_new_record'}}
+      {{/if}}">
+      {{> UI.contentBlock}}
+    </div>
+  {{/if}}
+</template>
+
+
+<!-- listInBoxes 2  -->
+<!-- {{#if SystemRoles.hasRight 'create' 'data' type._id Meteor.user 26}}
+  {{#with app=app type=type}}
+    <a href="#" class="btn btn-link {{#if Router.isConnected}}event_createData{{else}}disabled{{/if}}">
+      <i class="fas fa-plus fa-lg"></i> {{Locale.translate 'app_view_new_record'}}
+    </a>
+  {{/with}}
+{{/if}} -->

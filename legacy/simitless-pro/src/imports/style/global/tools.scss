@@ -1,0 +1,398 @@
+
+html {
+  scroll-behavior: smooth;
+}
+
+//////// PREVENT ACCIDENTAL REFRESH /////
+//// https://usefulangle.com/post/278/html-disable-pull-to-refresh-with-css
+body{
+  overscroll-behavior-y: contain !important;
+  max-height: 100vh;
+}
+
+body.devEnvBody {
+  border-right: ridge red 5px;
+  border-left: ridge red 5px;
+}
+
+::selection {
+  color: var(--orange);
+  background: var(--gray);
+}
+
+// ::-webkit-scrollbar-track {
+//   margin-top: 50px;
+//   background-color: blue;
+// }
+
+/////////////////////////////// REBOOT OVERIDE FIX ////////////////////////////////
+
+a {
+  color: inherit;
+}
+
+.btn.btn-outline-secondary:hover {
+  color: white !important;
+}
+
+////////////////////////////////////////////////////// UTILS //////////////////////////////////////////////////////
+
+.centerImage {
+	margin: 0 auto;
+}
+
+.top-navbar > li > a {
+	line-height: 30px !important;
+}
+
+.navbar-brand {
+	height: auto !important;
+}
+
+body.modal-open, body.modal-open .fixed-top {
+  padding-right: 0 !important;
+}
+
+.handle, .clickable{
+  cursor: pointer;
+}
+
+.aliasCursor {
+	cursor: alias;
+}
+
+.not-clickable{
+  cursor: default;
+}
+
+.movable {
+  cursor: move;
+}
+
+.hand-movable {
+  cursor: grab;
+}
+.hand-movable:active {
+  cursor: grabbing;
+}
+
+.collapseWhenEmpty:empty,
+.collapseWhenEmpty:blank { /*That's according to specs but browsers don't support it... Keep as a reminder to look into it at some point*/
+	display: none !important;
+}
+
+.fa-auto-rotate {
+  transition: .3s transform ease-in-out;
+}
+.collapsed .fa-auto-rotate {
+  transform: rotate(-180deg);
+}
+
+.list-group-item.list-group-item-danger {
+  color: white;
+}
+
+.btn.btn-wrap{
+  white-space:normal;
+  word-wrap:break-word;
+  word-break: normal;
+  height: auto;
+}
+
+// .img-glow {
+//   filter: drop-shadow(0px 0px 2px rgba(255, 255, 255, 0.8)) drop-shadow(0px 0px 8px rgba(255, 255, 255, 0.8));
+// }
+
+.max-w-half {
+  max-width: 50%;
+}
+
+// img.img-on-tile {
+// 	max-width: 100%;
+// 	max-height:150px;
+// 	width: auto;
+// 	height: auto;
+// }
+
+img.languageFlagIcon {
+  max-width: 1.5em;
+  max-height: 1.5em;
+  margin: -2px 0 2px;
+  padding: 0;
+}
+
+.no-caret::after {
+  display: none !important;
+}
+
+// add printOnly here and import the rest of print CSS only on demand
+.printOnly {
+	display: none;
+}
+
+
+
+//////////////////////////////////////// table  scrollbar on top ///////////////////////////////////
+//idea from https://stackoverflow.com/questions/3934271/horizontal-scrollbar-on-top-and-bottom-of-table/22298769
+.table-responsive.table-scrollTop {
+  transform: rotateX(180deg);
+  overflow-x: auto;
+}
+.table-responsive.table-scrollTop .table {
+  transform: rotateX(180deg);
+}
+
+
+
+///////////////////////////////////////////////// text and display utilities /////////////////////////////////////////////////
+
+a.no-underline, a.no-underline:hover {
+  text-decoration: none !important;
+}
+
+.text-underline {
+  text-decoration: underline;
+}
+.text-underline-forced {
+  text-decoration: underline !important;
+}
+.text-underline-hover:hover {
+  text-decoration: underline;
+}
+
+.text-bold {
+  font-weight: bold;
+}
+.text-bold-forced {
+  font-weight: bold !important;
+}
+.text-bold-hover:hover {
+  font-weight: bold;
+}
+
+.text-small {
+  font-size: small !important;
+}
+.text-smaller {
+  font-size: smaller !important;
+}
+.text-smallest {
+  font-size: x-small !important;
+}
+.text-large {
+  font-size: large !important;
+}
+.text-larger {
+  font-size: larger !important;
+}
+.text-largest {
+  font-size: x-large !important;
+}
+
+.text-discreet {
+  color: #BBB;
+}
+
+.bg-outline-light {
+  color: #f8f9fa;
+  border-color: #f8f9fa;
+  background-color: transparent;
+}
+
+.bg-transluscent {
+  background-color: #FFFFFF99;
+}
+
+.bg-transparent {
+  background-color: #00000000;
+}
+
+.not-active {
+  cursor: default;
+}
+
+@media screen and (max-width: 767px) {
+  .text-small-screen-smaller {
+    font-size: smaller !important;
+  }
+}
+
+.fa-empty {
+  width: 12px;
+}
+.fa-lg.fa-empty {
+  width: 15px;
+}
+.fa-2x.fa-empty {
+  width: 20px;
+}
+
+.hideable.noshow { //.hide already taken
+  visibility: hidden;
+  // display: none;
+  opacity: 0;
+	transition: .5s all;
+  transition-delay: 1s !important;
+}
+
+.hideable, .hideable.show {
+  visibility: visible;
+	// display: block;
+  opacity: 1;
+	transition: .25s all;
+}
+
+a:hover .fa-hide-hover {
+  display: none;
+}
+a .fa-show-hover {
+  display: none;
+}
+a:hover .fa-show-hover {
+  display: inline-block;
+}
+
+// .btn-success, .btn-warning, .btn-danger {
+// 	color: white !important;
+// }
+
+.form-group { // allow better positioning of locktab element
+  position: relative;
+}
+
+.sticky {
+  position: sticky;
+  z-index: 5;
+}
+
+.sticky.sticky-top {
+  top: 0px;
+}
+.sticky.sticky-top-3 {
+  top: 15px;
+}
+// .sticky.sticky-top-5 {
+//   top: 25px;
+// }
+// .sticky.sticky-top-8 {
+//   top: 40px;
+// }
+
+.sticky.sticky-bottom {
+  bottom: 0px;
+}
+.sticky.sticky-bottom-2 {
+  bottom: 10px;
+}
+.sticky.sticky-bottom-4 {
+  bottom: 20px;
+}
+// .sticky.sticky-bottom-5 {
+//   bottom: -25px;
+// }
+
+
+.table-nowrap tr,
+.table-nowrap thead tr,
+.table-nowrap tbody tr{
+  white-space:nowrap;
+}
+
+.input-group{
+  flex-wrap: nowrap;
+}
+
+///////////////////////////////////////////////////////////// images, cards /////////////////////////////////////////////////////
+
+.card-thumbnail {
+  max-width: 150px;
+  // max-height: 200px;
+  margin: auto;
+  padding: 5px;
+}
+
+.card-thumbnail-small {
+  max-width: 100px;
+  max-height: 100px;
+  margin: auto;
+  padding: 5px;
+}
+
+.card.card-view .card-img-top img {
+    max-width: 100%;
+}
+
+
+
+//////////////////////////////////////////////////////////////// spacers /////////////////////////////////////////////////////////
+.horizontal-scrollable { overflow-x: auto;	white-space: nowrap; }
+@media (max-width: 767px) {	.horizontal-scrollable { width: 100%;	} }
+
+.overlay {
+  position: relative;
+  top: 0;
+  height: 0;
+  color: #333;
+  text-shadow: 1px 1px 2px #EEE, -1px -1px 2px #EEE;
+}
+
+dl.dl-spaced {
+	dt {
+		margin-top: 10px;
+	}
+	dd {
+		margin-top: 5px;
+		margin-bottom: 5px;
+	}
+}
+
+.form-control.disabled, .form-control.readonly, fieldset.disabled .form-control {
+    background-color: #eeeeee;
+    opacity: 1;
+}
+
+.dropdown-menu {
+  max-height: 90vh;
+  overflow: auto;
+}
+
+.wrappable {
+	white-space:normal;
+	word-wrap:break-word;
+	word-break: normal;
+	height: auto;
+}
+
+.dropdown-item.wrappable {
+  max-height: 25vh;
+  overflow: auto;
+}
+
+.noWrap {
+	white-space: nowrap;
+}
+
+.inline {
+  display: inline !important;
+}
+
+.autoHeight, .form-control.autoHeight {
+  min-height: calc(1.5em + 0.75rem + 2px);
+  height: auto;
+}
+
+
+.bootstrap-select>.dropdown-toggle:after {
+  margin-top: -15px !important;
+  margin-left: -5px;
+}
+
+.dropdown-toggle::after {
+  float: right;
+  margin-top: 0.6em;
+}
+
+.dropdown-toggle {
+  text-align: left;
+  min-height: 2.4em;
+}

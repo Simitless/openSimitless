@@ -1,0 +1,41 @@
+<!-- Context: graphId or nothing (loads from url graphId param if nothing) -->
+<template name="graphRenderLoader">
+  {{#if instance.initialLoadComplete.get}}
+    {{#let graph=(graphData graphId)}}
+      {{#if graph}}
+        {{#let app=(Applications.get graph.appId) graphSeries=(seriesFromGraphId graphId)}}
+          {{> graphLicence app=app graph=graph series=graphSeries style="float: right;"}}
+          {{> graphRender app=app graph=graph graphSeries=graphSeries}}
+        {{/let}}
+      {{else}}
+        <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/stockGraph.png" class="img-fluid">
+      {{/if}}
+    {{/let}}
+  {{else}}
+    <p class="text-center"><i class="fas fa-spinner fa-pulse fa-lg"></i> {{Locale.translate 'loading'}}</p>
+  {{/if}}
+</template>
+
+<!-- Context: app, graph, graphSeries -->
+<template name="graphRender">
+	<div class="row">
+		<div class="col-12 graph_width">
+			{{#if instance.initialLoadComplete.get}}
+        {{> drawGraph app=app graph=graph graphSeries=graphSeries publicationId=instance.publicationId}}
+      {{else}}
+        <div class="text-center mt-5 mb-5"><i class="fas fa-spinner fa-pulse fa-lg"></i> {{Locale.translate 'graph_loading_data'}}</div>
+      {{/if}}
+		</div>
+	</div>
+</template>
+
+<!-- Context: app, graph, graphSeries, publicationId -->
+<template name="drawGraph">
+  {{#if instance.loadingGraph.get}}
+    <div class="text-center mt-5 mb-5"><i class="fas fa-spinner fa-pulse fa-lg"></i> {{Locale.translate 'graph_loading_graph'}}</div>
+  {{/if}}
+  <div id="chart_{{graph._id}}" style="height: {{chartHeight graph}}px">
+    GRAPH DISABLED, CONTACT PLATFORM EDITOR TO UPDATE
+    <svg></svg>
+  </div>
+</template>

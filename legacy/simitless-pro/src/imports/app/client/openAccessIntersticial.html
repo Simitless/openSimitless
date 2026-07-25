@@ -1,0 +1,142 @@
+<!-- workspace app -->
+<template name="openAccessIntersticial">
+  {{#if equalValue currentForm instance.formId}}
+    <h2 class="text-center mb-3">{{Locale.field app 'name' app}}</h2>
+
+    {{#if app.passProtect}}
+      <h5 class="text-center mb-3 interstitial-passneeded">{{Locale.translate 'app_open_one_time_pass_needed'}}</h5>
+      {{#if hasValue workspace.name}}<h6 class="text-center mb-3 interstitial-subtitle">{{Locale.translate 'app_open_app_by' ws_name=workspace.name}}</h6>{{/if}}
+    {{else}}
+      {{#if hasValue workspace.name}}<h5 class="text-center mb-3 interstitial-subtitle">{{Locale.translate 'app_open_open_app_by' ws_name=workspace.name}}</h5>{{/if}}
+    {{/if}}
+
+    <div class="row open-access-intersticial-{{app._id}}">
+      <div class="col-md-6 d-sm-none d-md-block text-center">
+        {{#if app.passProtect}}
+          <figure class="figure mb-5">
+            <img loading="lazy" src="//assets.simitless.net/img/platform/passphrase.jpg" class="figure-img img-fluid rounded mb-0" alt="{{Locale.translate 'app_open_passphrase'}} {{Locale.translate 'app_open_required'}}">
+            <figcaption class="figure-caption text-left text-small m-1" style="margin-top: -25px;"> <a href="https://www.pexels.com/fr-fr/photo/acier-cles-deverrouiller-ferme-a-clef-792031/" title="George Becker, Pexels" target="_blank" rel="noopener" class="text-muted text-smaller"><i class="fas fa-info-circle fa-lg fa-fw mt-2" aria-hidden="true"></i></a></figcaption>
+            <!-- A one-time pass phrase is needed to access this application. -->
+          </figure>
+        {{else}}
+          {{#if either app.requireName app.optionalName}}
+            <figure class="figure mb-5">
+              <img loading="lazy" src="//assets.simitless.net/img/platform/name.jpg" class="figure-img img-fluid rounded mb-0" alt="Name {{Locale.translate 'app_open_required'}}">
+              <figcaption class="figure-caption text-left text-small m-1" style="margin-top: -25px;"><a href="https://pixabay.com/photos/mountain-snow-needles-green-dru-3220573/" title="André SAAD, Pixabay" target="_blank" rel="noopener" class="text-muted text-smaller"><i class="fas fa-info-circle fa-lg fa-fw mt-2" aria-hidden="true"></i></a></figcaption>
+            </figure>
+          {{else}}
+            {{#if either app.requireEmail app.optionalEmail}}
+              <figure class="figure mb-5">
+                <img loading="lazy" src="//assets.simitless.net/img/platform/email.jpg" class="figure-img img-fluid rounded mb-0" alt="{{Locale.translate 'app_open_email'}} {{Locale.translate 'app_open_required'}}">
+                <figcaption class="figure-caption text-left text-small m-1" style="margin-top: -25px;"><a href="https://pixabay.com/photos/watch-tower-forest-woods-green-802102/" title="Free-Photos, Pixabay" target="_blank" rel="noopener" class="text-muted text-smaller"><i class="fas fa-info-circle fa-lg fa-fw mt-2" aria-hidden="true"></i></a></figcaption>
+              </figure>
+            {{else}}
+              {{#if either app.requirePhone app.optionalPhone}}
+                <figure class="figure mb-5">
+                  <img loading="lazy" src="//assets.simitless.net/img/platform/phone.jpg" class="figure-img img-fluid rounded mb-0" alt="{{Locale.translate 'app_open_phone'}} {{Locale.translate 'app_open_required'}}">
+                  <figcaption class="figure-caption text-left text-small m-1" style="margin-top: -25px;"><a href="https://pixabay.com/photos/phone-old-year-built-1955-bakelite-3594206/" title="Alexas_Fotos, Pixabay" target="_blank" rel="noopener" class="text-muted text-smaller"><i class="fas fa-info-circle fa-lg fa-fw mt-2" aria-hidden="true"></i></a></figcaption>
+                </figure>
+              {{else}}
+                <figure class="figure mb-5">
+                  <img loading="lazy" src="//assets.simitless.net/img/platform/open.jpg" class="figure-img img-fluid rounded mb-0" alt="{{Locale.translate 'app_open_app'}}">
+                  <figcaption class="figure-caption text-left text-small m-1" style="margin-top: -25px;"><a href="https://www.pexels.com/fr-fr/photo/abandonne-batiment-abandonne-bois-brise-2869565/" title="Harrison Haines, Pexels" target="_blank" rel="noopener" class="text-muted text-smaller"><i class="fas fa-info-circle fa-lg fa-fw mt-2" aria-hidden="true"></i></a></figcaption>
+                </figure>
+              {{/if}}
+            {{/if}}
+          {{/if}}
+        {{/if}}
+      </div>
+
+      <div class="col-md-6 col-sm-12 text-justified">
+        <div class="row text-center">
+          {{#if either (both workspace.wl workspace.icon) app.icon}}
+            {{#let appName=(both app (Locale.field app 'name' app))}}
+              {{#if both workspace.wl workspace.icon}}
+                <figure class="figure m-auto mb-3 col-6">
+                  <img loading="lazy" src="{{Workspaces.getIcon workspace}}"
+                    class="figure-img img-fluid rounded"
+                    alt="{{#if workspace.name}}{{workspace.name}}{{/if}}"
+                    title="{{#if workspace.name}}{{workspace.name}}{{/if}}">
+                  {{#if hasValue workspace.profile.website}}
+                    <a href="{{websiteProtocol workspace.profile.website}}" target="_blank" rel="noopener">
+                      {{workspace.name}}
+                    </a>
+                  {{/if}}
+                </figure>
+              {{/if}}
+
+              {{#if app.icon}}
+                <figure class="figure m-auto mb-3 col-6">
+                  <img loading="lazy" src="{{Applications.appIcon app}}"
+                    class="figure-img img-fluid rounded"
+                    alt="{{appName}}"
+                    title="{{appName}}">
+                    {{#unless both workspace.wl workspace.icon}}
+                      {{#if hasValue workspace.profile.website}}
+        								<a href="{{websiteProtocol workspace.profile.website}}" target="_blank" rel="noopener">
+                          {{appName}}
+                        </a>
+                      {{/if}}
+                    {{/unless}}
+                </figure>
+              {{/if}}
+            {{/let}}
+          {{/if}}
+        </div>
+        {{#let desc=(Locale.field app 'desc' app) hint=(Locale.field app "passHint" app)}}
+          {{#if (hasValue desc)}}<p>{{desc}}</p>{{/if}}
+          {{#if both (hasValue desc) (hasValue hint)}}<hr>{{/if}}
+          {{#if hasValue hint}}<p>{{hint}}</p>{{/if}}
+        {{/let}}
+
+        <form class="event_accessOpenApp mt-3 text-left">
+          {{#if either app.requireName app.optionalName}}
+            <div class="form-group interstitial-passName">
+              <label for="passName"><i class="fas fa-user fa-fw fa-lg"></i> {{Locale.translate 'app_open_name'}} {{#if app.requireName}}<i class="fas fa-asterisk fa-fw text-muted mt-1 ml-1" title="{{Locale.translate 'app_open_required'}}"></i>{{/if}}</label>
+              <input type="text" class="form-control" id="passName" name="passName" placeholder="{{Locale.translate 'app_open_name'}}{{#if app.requireName}} ({{Locale.translate 'app_open_required'}}){{/if}}" required="{{#if app.requireName}}required{{/if}}">
+            </div>
+          {{/if}}
+
+          {{#if either app.requireEmail app.optionalEmail}}
+            <div class="form-group interstitial-passEmail">
+              <label for="passEmail"><i class="fas fa-at fa-fw fa-lg"></i> {{Locale.translate 'app_open_email'}} {{#if app.requireEmail}}<i class="fas fa-asterisk fa-fw text-muted mt-1 ml-1" title="{{Locale.translate 'app_open_required'}}"></i>{{/if}}</label>
+              <input type="text" class="form-control" id="passEmail" name="passEmail" placeholder="{{Locale.translate 'app_open_email'}}{{#if app.requireEmail}} ({{Locale.translate 'app_open_required'}}){{/if}}" required="{{#if app.requireEmail}}required{{/if}}">
+            </div>
+          {{/if}}
+
+          {{#if either app.requirePhone app.optionalPhone}}
+            <div class="form-group interstitial-passPhone">
+              <label for="passPhone"><i class="fas fa-phone fa-fw fa-lg"></i> {{Locale.translate 'app_open_phone'}} {{#if app.requirePhone}}<i class="fas fa-asterisk fa-fw text-muted mt-1 ml-1" title="{{Locale.translate 'app_open_required'}}"></i>{{/if}}</label>
+              <input type="text" class="form-control" id="passPhone" name="passPhone" placeholder="{{Locale.translate 'app_open_phone'}}{{#if app.requirePhone}} ({{Locale.translate 'app_open_required'}}){{/if}}" required="{{#if app.requirePhone}}required{{/if}}">
+            </div>
+          {{/if}}
+
+          {{#if app.passProtect}}
+            <div class="form-group interstitial-passph">
+              <label for="passph"><i class="fas fa-key fa-fw fa-lg"></i> {{Locale.translate 'app_open_passphrase'}} <i class="fas fa-asterisk fa-fw text-muted mt-1 ml-1" title="{{Locale.translate 'app_open_required'}}"></i></label>
+              {{#if (either app.optionalName app.requirePhone app.optionalPhone)}}
+                <input type="password" class="form-control" id="passph" name="passph" required>
+              {{else}}
+                <input type="password" class="form-control" id="passph" name="passph" autofocus required>
+              {{/if}}
+              <!-- placeholder="{{Locale.translate 'app_open_passphrase'}} ({{Locale.translate 'app_open_required'}})" -->
+            </div>
+          {{/if}}
+
+          <div class="form-group text-center">
+            <button type="submit" class="btn btn-primary btn-lg target_submitButton">
+              <i class="fas fa-sign-in fa-fw fa-lg"></i>
+              {{Locale.translate 'app_open_access'}}
+            </button>
+          </div>
+        </form>
+      </div>
+      <div class="col-md-12 text-center mb-5 interstitial-footer">
+        <hr>
+        <small class="text-smaller mb-5">{{{Locale.translate 'guest_account_cleared'}}}</small>
+        <!-- <hr>
+        <small>{{{Locale.translate 'cookie_notice'}}}</small> -->
+      </div>
+    </div>
+  {{/if}}
+</template>

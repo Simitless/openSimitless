@@ -1,0 +1,193 @@
+/* more print settings available here: https://www.smashingmagazine.com/2013/03/tips-and-tricks-for-print-style-sheets/ */
+
+/*  global printOnly style added to global to allow the rest to be imported only on demand
+.printOnly {
+	display: none;
+} */
+
+@media print {
+	body {
+		width: 100%;
+		color: #000;
+		background: #fff;
+	}
+
+  .btn, .input-group-prepend .btn, .input-group-append .btn, .dropdown-toggle, .dropdown, .fa-wrench, .fa-times, .slide-panel, .drawer, .event_uploadFileArea,
+	.noprint, .noprint *, button, .tooltip, ul.dropdown-menu.noprint,
+	.printForceInline .noprint, .upload-area, .footerSection, footer.footerSection, nav.navbar,
+	.visible-lg-block, .visible-md-block, .visible-sm-block, .visible-xs-block, .pager,
+	.nav-link
+	/* ,  .modal, .modal *  */
+	{
+    display: none !important;
+  }
+
+	/* .dropdown-menu, .btn-toolbar,  {
+		display: none !important;
+	} */
+
+	.printable, .btn.printable, .btn.printNoBorder, .btn.printable.printNoBorder, .printable *, .dropdown-toggle.printable, .dropdown.printable,
+	.printOnly, table thead tr th .btn-group
+	/* .form-control, .form-control *, */
+	{
+    display: initial !important;
+  }
+
+	.printNoBorder, .printNoBorder *, .printNoBorder:after, .printNoBorder *:after, .printNoBorder:before, .printNoBorder *:before
+	/*, input, textarea, .filterBox, .input-group-prepend, .input-group-append, .form-control  */
+	{
+		border: none !important;
+		border-style: none !important;
+		box-shadow: none !important;
+		outline: none !important;
+		/* padding: 0 5px !important; */
+		background: none !important;
+		color: black !important;
+	}
+
+	.breadcrumb.breadcrumb-arrow li.printWithRightArrow:after {
+		content: ">";
+	}
+
+	a[href]:after {
+		/* img[src]:after */
+		content: none !important;
+	}
+
+	img {
+  	max-width: 100% !important;
+	}
+
+	.datafield a.imagePreview {
+		display: block !important;
+		margin: 40px 0 10px 0;
+	}
+
+
+	ul, img {
+   page-break-inside: avoid;
+	}
+
+	.printCenter {
+		text-align: center !important;
+		float: none !important;
+		width: 100%;
+	}
+
+	.printForceInline, .printForceInline *, .form-inline .input-group, .filterBox, .filterBox * {
+		display: inline-flex;
+	}
+
+	.filterBox .input-group .form-control {
+		padding: 0;
+	}
+
+	.filterBox {
+		padding: 0;
+		margin: 0;
+	}
+
+	h5.printOnly{
+		margin: 0 15px 0 0;
+	}
+
+	/* .dataItemContainer {
+		margin: 0;
+	} */
+
+	/* .col-form-label {
+		padding: 0;
+	} */
+
+	/* .form-inline {
+		 margin-top: -20px;
+	} */
+
+	/* .filterBox.form-inline {
+		 margin-top: 5px;
+	} */
+
+	/* .input-group.filter-key {
+		margin-top: 30px;
+	} */
+
+	/* .datafield {
+		width: 400px;
+		margin-top: -5px;
+	} */
+
+	/* .input-group-prepend, .input-group-append {
+		margin: 5px;
+	} */
+
+	.modal-dialog {
+		max-width: 100vw;
+	}
+
+	.table-responsive {
+		overflow: visible !important;
+		width: 100% !important;
+	}
+
+	table {
+		page-break-after: auto;
+		page-break-before: auto;
+		page-break-inside: auto;
+	}
+
+	#main-body {
+		width: 100% !important;
+	}
+
+	select{
+		border: 0 !important;  /*Removes border*/
+		appearance: none;
+		text-overflow:'';
+		text-indent: 0.01px; /* Removes default arrow from firefox*/
+		text-overflow: "";  /*Removes default arrow from firefox*/
+	}
+	select::-ms-expand {
+			display: none;
+	}
+	.select-wrapper
+	{
+			padding-left:0px;
+			overflow:hidden;
+	}
+
+	textarea {
+		margin-bottom: 15px;
+	}
+
+	/* .licenceFooter {
+		position: relative;
+    margin-top: 70px;
+	} */
+
+	#main-body {
+		width: 100% !important;
+		margin: 0 !important;
+		min-height: 0 !important;
+	}
+
+	table, table.table, table *, table.table * {
+		font-size: xx-small;
+	}
+
+
+	table input, table input.inline-control,
+	table textarea, table textarea.inline-control,
+	table select, table select.inline-control,
+	table a.inline-control,
+	table input *, table input.inline-control *,
+	table textarea *, table textarea.inline-control *,
+	table select *, table select.inline-control *,
+	table a.inline-control * {
+	  display: initial;
+	}
+
+	.printable-barcode {
+		/* transform: scale(2); */
+	}
+
+}

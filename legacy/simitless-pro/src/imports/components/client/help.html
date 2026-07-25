@@ -1,0 +1,41 @@
+<template name="helpArticles">
+	<p class="text-center"><a href="{{Locale.translate 'website_help'}}" target="_blank" rel="noopener">{{Locale.translate 'help_get_more_help'}} <i class="far fa-external-link-square"></i></a></p>
+	{{#let workspace=Workspaces.current}}
+		{{#if hasValue workspace.profile.support}}
+			<hr>
+			<p>{{workspace.profile.support}}</p>
+		{{/if}}
+	{{/let}}
+	<hr>
+	<h4 class="text-center">{{Router.getCurrentRouteDisplayName}} - {{Locale.translate 'help_contextual_title'}}</h4>
+	{{#if instance.isLoading.get}}
+		<p class="text-center">
+			<i class="fas fa-spinner fa-pulse fa-2x"></i>
+		</p>
+	{{else}}
+		<div id="helpArticlesAccordion">
+			{{#each article in instance.articles.get}}
+			  <div class="card">
+			    <div class="card-header p-1" id="helpArticle{{@index}}">
+			      <h5 class="mb-0">
+			        <button class="btn btn-link collapsed" data-toggle="collapse" data-target="#helpArticleContent{{@index}}" aria-expanded="true" aria-controls="helpArticleContent{{@index}}">
+			          <b>#{{@index}}</b> {{{article.title}}}
+			        </button>
+			      </h5>
+			    </div>
+
+			    <div id="helpArticleContent{{@index}}" class="collapse" aria-labelledby="helpArticle{{@index}}" data-parent="#helpArticlesAccordion">
+			      <div class="card-body">
+			        {{{article.content}}}
+							<p class="text-right">
+								<a href="{{article.link}}" target="_blank" rel="noopener">{{Locale.translate 'help_open_outside'}} <i class="fas fa-external-link fa-lg"></i></a>
+							</p>
+			      </div>
+			    </div>
+			  </div>
+			{{else}}
+				<p class="text-center">No help content yet for this page</p>
+			{{/each}}
+		</div>
+	{{/if}}
+</template>

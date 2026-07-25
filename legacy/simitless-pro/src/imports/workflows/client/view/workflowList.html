@@ -1,0 +1,57 @@
+<template name="workflowAppListLoader">
+  {{#checkAppAccess}}
+    {{#let app=Applications.current}}
+      {{#if app}}
+        {{> workflowAppList app=app}}
+      {{/if}}
+    {{/let}}
+  {{/checkAppAccess}}
+</template>
+
+<!-- Context: app  -->
+<template name="workflowAppList">
+  <h2>{{Locale.translate 'wf_workflows'}}</h2>
+  <div class="col-md-6 offset-md-3">
+    {{#if instance.initialLoadComplete.get}}
+      {{#if has (workflowsFromApp app._id)}}
+        <ul class="list-group">
+          {{#each workflow in (workflowsFromApp app._id)}}
+            <li class="list-group-item">
+              <a href="{{Router.currentLocale}}/a/{{app.urlid}}/workflow/{{workflow._id}}" class="{{#if workflow.active}}text-success{{else}}text-danger{{/if}}">
+                <i class="fas fa-cogs fa-lg fa-fw"></i>
+                {{#if workflow.name}}{{workflow.name}}{{else}}{{Locale.translate 'wf_unnamed_workflow'}}{{/if}}
+                {{#unless workflow.active}}<small>{{Locale.translate 'wf_not_active'}}</small>{{/unless}}
+              </a>
+              {{#if SystemRoles.hasRight 'edit' 'workflow' workflow._id Meteor.user 419}}
+                <a class="float-right" href="{{Router.currentLocale}}/a/{{app.urlid}}/workflow/{{workflow._id}}/?edit=workflow">
+                  <i class="fal fa-wrench fa-lg text-warning"></i>
+                </a>
+              {{/if}}
+            </li>
+          {{/each}}
+          {{#if (hasMoreWorkflows appId)}}
+            <li class="list-group-item text-center"><a href="#" class="event_loadMoreWorkflows">{{Locale.translate 'show_more'}}</a></li>
+          {{/if}}
+        </ul>
+        {{#if SystemRoles.hasRight 'create,edit' 'dash,landing' app._id Meteor.user 126}}
+          <div class="col-md-12 text-center mt-3">
+            <a href="#" class="btn btn-primary event_createWorkflow">
+              <i class="fas fa-plus"></i> {{Locale.translate 'wf_create_workflow'}}
+            </a>
+          </div>
+        {{/if}}
+      {{else}}
+        <div class="noWorkflowText">
+          <p>{{Locale.translate 'wf_no_defined_in_app'}}</p>
+          {{#if SystemRoles.hasRight 'create,edit' 'dash,landing' app._id Meteor.user 127}}
+            <a href="#" class="btn btn-primary event_createWorkflow">
+              <i class="fas fa-plus"></i> {{Locale.translate 'wf_create_workflow'}}
+            </a>
+          {{/if}}
+        </div>
+      {{/if}}
+    {{else}}
+      <li class="list-group-item text-center"><i class="fas fa-spinner fa-pulse fa-lg"></i> {{Locale.translate 'loading'}}</li>
+    {{/if}}
+  </div>
+</template>

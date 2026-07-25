@@ -1,0 +1,50 @@
+{
+  "array_length_stats": "Statistiques longeur tableau",
+  "array_vals_stats": "Statistiques valeurs",
+  "num_records": "Nombre d'enregistrements",
+  "num_vals": "Nombre de valeurs",
+
+  "arith_sum": "Somme",
+  "arith_mean": "Moyenne arithmétique",
+  "arith_median": "Médiane",
+
+  "stdev_sample": "Déviation standard (échantillon)",
+  "stdev_pop": "Déviation standard (population)",
+
+  "dist_unique": "Valeurs uniques",
+  "dist_empty": "Valeurs vides",
+  "dist_filled": "Valeurs indiquées",
+  "dist_percent_unique": "Pourcentage uniques",
+  "dist_percent_empty": "Pourcentage vides",
+  "dist_percent_filled": "Pourcentage indiquées",
+  "dist_mode": "Valeur dominante (mode)",
+  "dist_occur_mode": "Nombre d'occurences du mode",
+  "dist_vals": "Distribution des valeurs",
+  "all_vals": "Valeurs",
+
+  "main_domain_distrib": "Distribution du domaine de plus haut niveau",
+  "protocols_distrib": "Distribution du protocole de connexion",
+
+  "min_val": "Valeur minimale",
+  "max_val": "Valeur maximale",
+  "spread_stat": "Spread",
+
+  "totals_stats": "Statistiques totaux",
+  "average_stats": "Statistiques moyennes",
+
+  "num_chars": "Nombre de caractères",
+  "num_chars_no_space": "Nombre de caractères (sans espaces)",
+  "num_spaces": "Nombre d'espaces",
+  "num_lines": "Nombre de lignes",
+  "num_words": "Nombre de mots",
+  "num_sentences": "Nombre de phrases",
+  "long_word_length": "Longeur du mot le plus long",
+  "short_word_length": "Longeur du mot le plus court",
+  "num_unique_words": "Nombre de mots uniques",
+  "percent_unique_words": "Pourcentage de mots uniques",
+  "avg_word_length": "Moyenne de la longeur des mots",
+  "avg_words_line": "Moyenne de mots par ligne",
+  "avg_words_sentence": "Moyenne de mots par phrase",
+
+  "word_list": "Liste de mots"
+}

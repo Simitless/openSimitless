@@ -1,0 +1,69 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_number">
+  {{#if editable}}
+    <input id="{{fieldId}}" name="{{fieldId}}" type="number"
+      class="{{#if inline}}inline-control{{else}}form-control{{/if}} event_dataValue pseudoValid"
+      style="{{#if inline}}{{#if hasValue value}}min-width: {{mult (lengthOf (concat value)) 7}}px;{{/if}}{{/if}}"
+      placeholder="{{#if both parent._id type.defVal}}{{type.defVal}}{{/if}}" min="{{type.opts.valMin}}" max="{{type.opts.valMax}}" step="{{type.opts.step}}"
+      value="{{throttleLockValue fieldId value}}">
+  {{else}}
+    <input type="number" class="{{#if inline}}inline-control{{else}}form-control{{/if}} readonly pseudoValid" value="{{value}}" title="{{value}}" readonly style="box-shadow: none; text-shadow: inherit; cursor: text; {{#if inline}}{{#if hasValue value}}min-width: min(50vw, {{mult (lengthOf value) 10}}px);{{/if}}{{/if}}">
+  {{/if}}
+</template>
+
+<template name="search_number">
+  <input type="number" class="form-control {{#unless ro}}event_searchValue{{/unless}}" readonly="{{#if ro}}readonly{{/if}}" value="{{filterVal}}" min="{{type.opts.valMin}}" max="{{type.opts.valMax}}" step="{{type.opts.step}}">
+</template>
+
+<template name="edit_number">
+  <input id="{{fieldId}}" name="{{fieldId}}"
+    class="form-control event_typeDefaultValue pseudoValid"
+    type="number" value="{{throttleLockValue fieldId type.defVal}}"
+    min="{{type.opts.valMin}}" max="{{type.opts.valMax}}" step="{{type.opts.step}}">
+</template>
+
+
+<!-- context: type, app -->
+<template name="settings_number">
+    <div class="input-group">
+      <label>{{Locale.translate 'options'}} <i class="far fa-question-circle" style="color: grey;" title="{{Locale.translate 'data_fields_check_options_tooltip'}}"></i></label>
+      <div class="row">
+        <div class="col-md-12">
+          <div class="input-group">
+            {{#let fieldId=(concat 'setStep_' type._id)}}
+              {{> fieldLockerTag fieldId=fieldId}}
+              <span class="input-group-prepend"><span class="input-group-text">{{Locale.translate 'data_fields_number_steps'}}</span></span>
+              <input id="{{fieldId}}" name="{{fieldId}}"
+                type="number" class="form-control event_setStep"
+                readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+                value="{{throttleLockValue fieldId type.opts.step}}">
+            {{/let}}
+          </div>
+        </div>
+        <div class="col-md-12">
+          <div class="input-group">
+            {{#let fieldId=(concat 'setValMax_' type._id)}}
+              {{> fieldLockerTag fieldId=fieldId}}
+              <span class="input-group-prepend"><span class="input-group-text">{{Locale.translate 'data_fields_number_valmax'}}</span></span>
+              <input id="{{fieldId}}" name="{{fieldId}}"
+                type="number" class="form-control event_setValMax {{#unless moreThan type.opts.valMax type.opts.valMin}}validation_error{{/unless}}"
+                readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}" step="{{type.opts.step}}"
+                value="{{throttleLockValue fieldId type.opts.valMax}}">
+            {{/let}}
+          </div>
+        </div>
+        <div class="col-md-12">
+          <div class="input-group">
+            {{#let fieldId=(concat 'setValMin_' type._id)}}
+              {{> fieldLockerTag fieldId=fieldId}}
+              <span class="input-group-prepend"><span class="input-group-text">{{Locale.translate 'data_fields_number_valmin'}}</span></span>
+              <input id="{{fieldId}}" name="{{fieldId}}"
+                type="number" class="form-control event_setValMin {{#unless lessThan type.opts.valMin type.opts.valMax}}validation_error{{/unless}}"
+                readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}" step="{{type.opts.step}}"
+                value="{{throttleLockValue fieldId type.opts.valMin}}">
+            {{/let}}
+          </div>
+        </div>
+      </div>
+    </div>
+</template>

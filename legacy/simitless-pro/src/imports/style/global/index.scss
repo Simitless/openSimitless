@@ -1,0 +1,54 @@
+@import './customBootstrap.scss';
+
+// USING https://github.com/Meteor-Community-Packages/meteor-scss
+// Meteor 1.7 introduced a change in how node_modules are handled, if you want to import sass from a node_module you need to symlink the package in your imports directory (more information below)
+// cd H:\Development\Simitless\simitless-pro\src\imports\tools\npmlink
+// mklink /D bootstrap H:\Development\Simitless\simitless-pro\src\node_modules\bootstrap\
+
+// @import "{}/node_modules/bootstrap/scss/bootstrap.scss';
+@import "{}/imports/tools/npmlink/bootstrap/scss/_functions.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_variables.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_mixins.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_root.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_reboot.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_type.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_images.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_code.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_grid.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_tables.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_forms.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_buttons.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_transitions.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_dropdown.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_button-group.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_input-group.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_custom-forms.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_nav.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_navbar.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_card.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_breadcrumb.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_pagination.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_badge.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_jumbotron.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_alert.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_progress.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_media.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_list-group.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_close.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_modal.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_tooltip.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_popover.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_carousel.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_utilities.scss";
+@import "{}/imports/tools/npmlink/bootstrap/scss/_print.scss";
+
+// @import './ddpprogressbar.scss';
+@import './meteorDefaultRestyling.scss';
+@import './modalCorrection.scss';
+// @import './online-status.scss';
+// @import './slide-panel.scss';
+@import './toggleSwitch.scss';
+// @import './scrollbars.scss';
+// @import './global.scss';
+
+@import './tools.scss';

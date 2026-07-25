@@ -1,0 +1,110 @@
+<!-- Context: app, parent, next -->
+<template name="newType">
+  {{#checklogged}}
+    <h4>{{Locale.translate 'type_new_name_search'}}</h4>
+    {{#if SystemRoles.hasRight 'edit' 'app' app._id Meteor.user 14}}
+      <div class="form-group">
+        <input type="search" class="form-control form-control-lg event_searchTypeModel" autofocus="autofocus" placeholder="{{Locale.translate 'type_new_name_search'}}" data-hj-whitelist>
+      </div>
+      {{#if hasValue instance.searchString.get}}
+        {{#let typeModels=getTypeModels metadata=searchMetadata}}
+          {{#if instance.searchString.get}}
+            <ul class="nav nav-tabs nav-justified">
+              <li class="nav-item">
+                <a href="#" class="nav-link event_manualOff {{#unless instance.manualTypeSelection.get}}active{{/unless}}">
+                  <i class="fas fa-chalkboard fa-fw fa-lg"></i> {{Locale.translate 'type_new_find_model'}}
+                </a>
+              </li>
+              <li class="nav-item">
+                <a href="#" class="nav-link event_manualObject {{#if equalValue instance.manualTypeSelection.get 'object'}}active{{/if}}">
+                  <i class="fas fa-bullseye fa-fw fa-lg"></i> {{Locale.translate 'type_new_build_manually_object'}}
+                </a>
+              </li>
+              <li class="nav-item">
+                <a href="#" class="nav-link event_manualField {{#if equalValue instance.manualTypeSelection.get 'field'}}active{{/if}}">
+                  <i class="fas fa-bullseye-pointer fa-fw fa-lg"></i> {{Locale.translate 'type_new_build_manually_field'}}
+                </a>
+              </li>
+              <li class="nav-item">
+                <a href="#" class="nav-link event_manualLink {{#if equalValue instance.manualTypeSelection.get 'link'}}active{{/if}}">
+                  <i class="fas fa-share-alt fa-rotate-270 fa-fw fa-lg"></i> {{Locale.translate 'type_link_new_type'}}
+                </a>
+              </li>
+            </ul>
+          {{/if}}
+          {{#if instance.manualTypeSelection.get}}
+            {{#unless searchStatus.loading}}
+              {{> selectType app=app parent=parent next=next event="createNew" name=(instance.searchString.get) typeFilter=instance.manualTypeSelection.get container=instance}}
+            {{/unless}}
+          {{else}}
+            <ul class="list-group mt-2">
+              {{#if both Router.isConnected (hasValue instance.searchString.get) searchStatus.loading}}
+                <li class="list-group-item"><i class="fas fa-spinner fa-pulse"></i> {{Locale.translate 'searching'}}</li>
+              {{/if}}
+
+              {{#each typemodel in typeModels}}
+                {{> newTypeAdd model=typemodel app=app parent=parent next=next searchString=instance.searchString.get}}
+              {{/each}}
+              {{#if typeModels}}
+                <li class="list-group-item">
+                  <a href="#" class="btn float-left {{#if hasPreviousResults}}btn-outline-info event_previousResults{{else}}btn-outline-secondary disabled{{/if}} mt-1 mb-1">{{Locale.translate 'type_new_previous'}}</a>
+                  <a href="#" class="btn float-right {{#if hasNextResults metadata}}btn-outline-info event_nextResults{{else}}btn-outline-secondary disabled{{/if}} mt-1 mb-1">{{Locale.translate 'type_new_next'}}</a>
+                  <div class="text-center text-small w-100">
+                    {{#if instance.searchString.get}}
+                      {{{Locale.translate 'type_new_search_results' from=(sum (mult instance.skip.get instance.numResults) 1) to=(min (mult (sum instance.skip.get 1) instance.numResults) metadata.count) total=(metadata.count)}}}
+                    {{else}}
+                      {{{Locale.translate 'type_new_search_defaults' from=(sum (mult instance.skip.get instance.numResults) 1) to=(min (mult (sum instance.skip.get 1) instance.numResults) metadata.count) total=(metadata.count)}}}
+                    {{/if}}
+                  </div>
+                </li>
+              {{else}}
+                <li class="list-group-item">
+                  <a href="#" class="{{#if parent}}event_manualField{{else}}event_manualObject{{/if}}">
+                    {{Locale.translate 'type_new_no_result' search_string=instance.searchString.get}}
+                  </a>
+                </li>
+              {{/if}}
+            </ul>
+          {{/if}}
+        {{/let}}
+      {{/if}}
+    {{else}}
+      {{> noaccess section=(Locale.translate 'section_title_app_edit') rights="app-edit" objectType='application' objectId=app._id}}
+    {{/if}}
+  {{/checklogged}}
+</template>
+
+<!-- context: model app parent next displayOnly searchString  -->
+<template name="newTypeAdd">
+  <li class="list-group-item {{#unless displayOnly}}handle event_selectRecommendedDataModel{{/unless}} clearfix" model-id="{{model._id}}">
+    <div class="float-left pl-3 pr-3 pb-2">
+      <i class="{{SystemFields.getIconName model.as}} fa-3x d-block" title="{{Locale.translate 'type_new_display_as_tooltip' display_as=(SystemFields.getName model.as)}}"></i>
+    </div>
+    <b class="m-0">{{{Locale.field model 'name' model}}}</b><br>
+    {{#let modelDesc=(Locale.field model 'desc' model)}}
+      {{#if modelDesc}}{{{modelDesc}}}{{/if}}
+    {{/let}}
+    {{#if model.sub}}
+      <div>
+        <a href="#" class="float-right event_extendDefinition" style="font-size: smaller; margin-top: 5px;">{{Locale.translate 'more_info'}} <i class="fas fa-caret-down"></i></a>
+        {{#if instance.extend.get}}
+          {{Locale.translate 'type_new_sub_explain_intro'}}
+          <ul class="list-group" style="margin:0;">
+            {{> displaynewTypePreviewLoader subTypeIds=model.sub app=app}}
+          </ul>
+        {{/if}}
+      </div>
+    {{/if}}
+  </li>
+</template>
+
+<!-- Context: subTypeIds, app -->
+<template name="displaynewTypePreviewLoader">
+  {{#if instance.initialLoadComplete.get}}
+    {{#each subType in (Types.getAll subTypeIds)}}
+      {{> newTypeAdd model=subType app=app displayOnly=true}}
+    {{/each}}
+  {{else}}
+    <i class="fas fa-spinner fa-plus fa-lg"></i>
+  {{/if}}
+</template>

@@ -1,0 +1,73 @@
+<!-- Context: workspace or app or nothing (Then asks to create the missing parts when selecting a model), model -->
+<template name="appModelPanel">
+  {{#let modelName=(Locale.field model 'name' model)}}
+    <div class="card">
+      <img loading="lazy" class="card-img-top card-thumbnail event_openInfoPopup clickable" src="{{Applications.appIcon model}}" title="{{Locale.translate 'more_info'}}">
+      <div class="card-body text-center">
+        <p class="card-text text-right text-smaller text-code float-right lang-super-position" title="{{Locale.translate 'template_available_lang'}}{{Locale.languageName model.lang}}{{#each lang in model.langs}}, {{Locale.languageName lang}}{{/each}}">
+          <small>[{{model.lang}}{{#each lang in model.langs}},{{lang}}{{/each}}]</small>
+        </p>
+
+        <h5 class="card-title event_openInfoPopup clickable" title="{{Locale.translate 'more_info'}}">{{{modelName}}}</h5>
+
+        {{> useModelButton workspace=workspace app=app model=model}}
+
+        {{#let appDesc=(Locale.field model 'desc' model)}}
+          {{#if appDesc}}
+            <p class="card-text text-small text-muted mt-5">
+              <i class="fal fa-info-square fa-2x float-left mr-2"></i>
+              {{{appDesc}}}
+            </p>
+          {{/if}}
+        {{/let}}
+
+        {{#if both model.model model.modelQuota}}
+          {{#let modelEstimates=(Quotas.getModelEstimates model)}}
+            {{#if moreThan modelEstimates.price 0}}
+              {{#let estimatedUserCost=(div (div modelEstimates.price modelEstimates.frequency) model.modelQuota.expUsers)}}
+                {{#if both (moreThan model.modelQuota.expUsers 3) (moreThan estimatedUserCost 3)}}
+                  <p class="card-text lead text-info" style="font-weight: 400;">
+                    <!-- event_useModel clickable -->
+                    {{{Locale.translate 'template_estimate_user' typical_user_month_cost=(formatPrice modelEstimates.currency estimatedUserCost)}}}
+                  </p>
+                {{else}}
+                  <p class="card-text lead text-info" style="font-weight: 400;">
+                    <!-- event_useModel clickable -->
+                    {{{Locale.translate 'template_estimate_month' typical_user_month_cost=(formatPrice modelEstimates.currency (div modelEstimates.price modelEstimates.frequency))}}}
+                  </p>
+                {{/if}}
+              {{/let}}
+              <!-- <p class="card-text text-small">
+                <i class="fal fa-money-bill-wave fa-2x float-left mr-1"></i>
+                {{{Locale.translate 'template_estimate_intro' zero_cost=(formatPrice modelEstimates.currency 0) typical_cost=(formatPrice modelEstimates.currency modelEstimates.price) typical_month=(formatPrice modelEstimates.currency (div modelEstimates.price modelEstimates.frequency)) smart_count=(modelEstimates.frequency)}}}
+              </p> -->
+            {{else}}
+              <p class="card-text text-small mt-5">
+                {{Locale.translate 'template_estimate_zero'}}
+              </p>
+            {{/if}}
+            <!-- <p class="card-text text-small">{{modelEstimates.explain}}</p> -->
+          {{/let}}
+        {{/if}}
+
+        {{#let appHowto=(Locale.field model "howto" model)}}
+          {{#if TypeCheck.isUrl appHowto}}
+            <a href="{{appHowto}}" target="_blank" class="card-text text-small text-muted font-weight-bold mt-5">
+              <i class="fal fa-toolbox fa-5x mt-5"></i>
+              <br>
+              {{Locale.translate 'template_howto'}} <i class='far fa-external-link'></i>
+            </a>
+          {{/if}}
+        {{/let}}
+
+        <p data-metainfo="use: {{model.modelUse}}, score: {{model.score}}"
+           class="text-center text-smaller mt-5 mb-5 text-muted">
+          {{#each tag in (Locale.field model "tags" model)}}
+            {{#if equalValue @index 0}}<i class="fal fa-tags fa-lg float-left mr-2"></i>{{/if}}
+            [{{{tag}}}]
+          {{/each}}
+        </p>
+      </div>
+    </div>
+  {{/let}}
+</template>

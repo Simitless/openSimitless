@@ -1,0 +1,197 @@
+<!-- context: app, product -->
+<template name="productEditorSettings">
+  {{#checklogged}}
+    <!-- {{> prodEditApp app=app product=product }} -->
+    <div class="row m-3">
+      <div class="col-md-8 offset-md-2">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              {{Locale.translate 'prod_customer_access_rights'}}
+              {{> tooltip tip=(Locale.translate 'prod_access_rights_will_be_granted')}}
+              {{> userRights object=app objectType="application" groups=(userRightsGroup "application") mode="product" product=product}}
+              <!-- <small class="float-left clickable .event_expandHelp"><i class="fas fa-chevron-down fa-lg"></i> expand</small> -->
+
+              {{#each type in (Types.getAllWithSubTypesContentDeep app.datatypes app)}}
+                {{#if type.override}}
+                  {{{Locale.translate 'user_rights_title' objectName=(Types.fullNameFromId app type._id)}}} {{> tooltip tip=(Locale.translate 'user_rights_title_tooltip')}}
+                  {{> userRights object=type objectType="type" groups=(userRightsGroup "type") mode="product" product=product}}
+                {{/if}}
+              {{/each}}
+              <a href="#" role="button" data-toggle="collapse" data-target=".target_collapsible" class="btn btn-sm btn-link float-right text-center text-small" style="text-decoration: none;">
+                <i class="fas fa-chevron-down fa-lg bouncing"></i>
+                <br>{{{Locale.translate 'rights_toggle_more_default'}}}
+              </a>
+            </div>
+          </div>
+          <div class="collapse target_collapsible">
+            <div class="card-body">
+              <h5 class="text-center"><i class="far fa-lock fa-lg"></i> {{Locale.translate 'rights_global_app_rights'}} <i>{{Locale.field app 'name' app}}</i></h5>
+              {{> detailsRights object=app objectType="application" groups=(userRightsGroup "application") mode="product" product=product}}
+
+              {{#each type in (Types.getAllWithSubTypesContentDeep app.datatypes app)}}
+                {{#if type.override}}
+                  <hr>
+                  <h5 class="text-center"><i class="far fa-lock fa-lg"></i> {{Locale.translate 'rights_overridden_type'}} <i>{{Types.fullNameFromId app type._id}}</i></h5>
+                  {{> detailsRights object=type objectType="type" groups=(userRightsGroup "type") mode="product" product=product}}
+                {{/if}}
+              {{/each}}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- {{#if has (appWorkflows app)}}
+      <h4 class="text-center">{{Locale.translate 'app_view_workflows'}}</h4>
+      {{#each appWorkflows}}
+        {{> prodEditAppWorkflows}}
+      {{/each}}
+    {{/if}}
+
+    {{#if has (appDashboards app)}}
+      <h4 class="text-center">{{Locale.translate 'app_view_dashboards'}}</h4>
+      {{#each appDashboards}}
+        {{> prodEditAppDashboards}}
+      {{/each}}
+    {{/if}}
+
+    {{#if has app.datatypes}}
+      <h4 class="text-center">{{Locale.translate 'prod_types_data'}}</h4>
+      {{#each Types.getAll app.datatypes}}
+        {{> prodEditAppDataTypes}}
+      {{/each}}
+    {{/if}} -->
+  {{/checklogged}}
+</template>
+
+<!-- Context: app product  -->
+<!-- <template name="prodEditApp">
+  <div class="row" style="margin-bottom: 2px;">
+    <div class="form-group">
+      <label class="col-md-3 col-form-label text-right" for="appname">{{Locale.translate 'prod_global_rights'}}</label>
+      <div class="col-md-7">
+        <div class="form-control" style="height: 100%;">
+          <i class="fas fa-th-large" title="Applications default access rights"></i>
+          {{#each right in SystemRoles.getRolesOfType 'app'}}
+            {{#let active=(productItemHasRight product right app._id)}}
+              <a href="#" class="event_toggleRight"><i class="{{right.icon}}" style="{{#if active}}color: purple;{{else}}color: lightgrey;{{/if}}" title="{{#if active}}{{Locale.translate 'role_prefix_can' role_text=right.text}}{{else}}{{Locale.translate 'role_prefix_cannot' role_text=right.text}}{{/if}}"></i></a>
+            {{/let}}
+          {{/each}}
+          <br>
+           <i class="fas fa-fire"  title="Landing page default access rights"></i>
+          {{#each right in SystemRoles.getRolesOfType 'landing'}}
+            {{#let active=(productItemHasRight product right app._id)}}
+              <a href="#" class="event_toggleRight"><i class="{{right.icon}}" style="{{#if active}}color: red;{{else}}color: lightgrey;{{/if}}" title="{{#if active}}{{Locale.translate 'role_prefix_can' role_text=right.text}}{{else}}{{Locale.translate 'role_prefix_cannot' role_text=right.text}}{{/if}}"></i></a>&nbsp;
+            {{/let}}
+          {{/each}}
+          <br>
+          <i class="far fa-tag" title="Products default access rights"></i>
+          {{#each right in SystemRoles.getRolesOfType 'product'}}
+            {{#let active=(productItemHasRight product right app._id)}}
+              <a href="#" class="event_toggleRight"><i class="{{right.icon}}" style="{{#if active}}color: orange;{{else}}color: lightgrey;{{/if}}" title="{{#if active}}{{Locale.translate 'role_prefix_can' role_text=right.text}}{{else}}{{Locale.translate 'role_prefix_cannot' role_text=right.text}}{{/if}}"></i></a>&nbsp;
+            {{/let}}
+          {{/each}}
+          <br>
+          <i class="fas fa-tachometer-alt"  title="Dashboards default access rights"></i>
+          {{#each right in SystemRoles.getRolesOfType 'dash'}}
+            {{#let active=(productItemHasRight product right app._id)}}
+              <a href="#" class="event_toggleRight"><i class="{{right.icon}}" style="{{#if active}}color: green;{{else}}color: lightgrey;{{/if}}" title="{{#if active}}{{Locale.translate 'role_prefix_can' role_text=right.text}}{{else}}{{Locale.translate 'role_prefix_cannot' role_text=right.text}}{{/if}}"></i></a>&nbsp;
+            {{/let}}
+          {{/each}}
+          <br>
+          <i class="fas fa-database" title="Data types default access rights"></i>
+          {{#each right in SystemRoles.getRolesOfType 'type'}}
+            {{#let active=(productItemHasRight product right app._id)}}
+              <a href="#" class="event_toggleRight"><i class="{{right.icon}}" style="{{#if active}}color: darkyellow;{{else}}color: lightgrey;{{/if}}" title="{{#if active}}{{Locale.translate 'role_prefix_can' role_text=right.text}}{{else}}{{Locale.translate 'role_prefix_cannot' role_text=right.text}}{{/if}}"></i></a>&nbsp;
+            {{/let}}
+          {{/each}}
+          <br>
+          <i class="fal fa-table" title="Data records default access rights"></i>
+          {{#each right in SystemRoles.getRolesOfType 'data'}}
+            {{#let active=(productItemHasRight product right app._id)}}
+              <a href="#" class="event_toggleRight"><i class="{{right.icon}}" style="{{#if active}}color: chocolate;{{else}}color: lightgrey;{{/if}}" title="{{#if active}}{{Locale.translate 'role_prefix_can' role_text=right.text}}{{else}}{{Locale.translate 'role_prefix_cannot' role_text=right.text}}{{/if}}"></i></a>&nbsp;
+            {{/let}}
+          {{/each}}
+          <br>
+          <i class="fas fa-th"  title="Data records default access rights for records created by the user itself"></i>&nbsp;
+          {{#each right in SystemRoles.getRolesOfType 'self'}}
+            {{#let active=(productItemHasRight product right app._id)}}
+              <a href="#" class="event_toggleRight"><i class="{{right.icon}}" style="{{#if active}}color: chocolate;{{else}}color: lightgrey;{{/if}}" title="{{#if active}}{{Locale.translate 'role_prefix_can' role_text=right.text}}{{else}}{{Locale.translate 'role_prefix_cannot' role_text=right.text}}{{/if}}"></i></a>&nbsp;
+            {{/let}}
+          {{/each}}
+          <br>
+          <i class="fas fa-cogs" title="Workflows default access rights"></i>
+          {{#each right in SystemRoles.getRolesOfType 'workflow'}}
+            {{#let active=(productItemHasRight product right app._id)}}
+              <a href="#" class="event_toggleRight"><i class="{{right.icon}}" style="{{#if active}}color: blue;{{else}}color: lightgrey;{{/if}}" title="{{#if active}}{{Locale.translate 'role_prefix_can' role_text=right.text}}{{else}}{{Locale.translate 'role_prefix_cannot' role_text=right.text}}{{/if}}"></i></a>&nbsp;
+            {{/let}}
+          {{/each}}
+        </div>
+      </div>
+    </div>
+  </div>
+</template> -->
+
+<!--
+<template name="prodEditAppWorkflows">
+  <div class="row" style="margin-bottom: 2px;">
+    <div class="form-group">
+      <label class="col-md-3 col-form-label text-right" for="appname">{{name}}</label>
+      <div class="col-md-7">
+        <div class="form-control" style="height: 100%;">
+          <span><i class="fas fa-cogs" title="Workflows default access rights"></i>&nbsp;
+            {{#each SystemRoles.getRolesOfType 'workflow'}}
+              <a href="#" class="event_toggleRight"><i class="{{icon}}" style="{{#if productItemHasRight ../.. this ..}}color: blue;{{else}}color: lightgrey;{{/if}}" title="{{#if productItemHasRight ../.. this ..}}Can {{else}}Cannot {{/if}}{{text}}"></i></a>&nbsp;
+            {{/each}}
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+
+<template name="prodEditAppDashboards">
+  <div class="row" style="margin-bottom: 2px;">
+    <div class="form-group">
+      <label class="col-md-3 col-form-label text-right" for="appname">{{name}}</label>
+      <div class="col-md-7">
+        <div class="form-control" style="height: 100%;">
+          <span><i class="fas fa-tachometer-alt"  title="Dashboards default access rights"></i>&nbsp;
+            {{#each SystemRoles.getRolesOfType 'dash'}}
+              <a href="#" class="event_toggleRight"><i class="{{icon}}" style="{{#if productItemHasRight ../.. this ..}}color: green;{{else}}color: lightgrey;{{/if}}" title="{{#if productItemHasRight ../.. this ..}}Can {{else}}Cannot {{/if}}{{text}}"></i></a>&nbsp;
+            {{/each}}
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template name="prodEditAppDataTypes">
+  <div class="row" style="margin-bottom: 2px;">
+    <div class="form-group">
+      <label class="col-md-3 col-form-label text-right" for="appname">{{Locale.field this 'name' app}}</label>
+      <div class="col-md-7">
+        <div class="form-control" style="height: 100%;">
+          <span> <i class="fas fa-database" title="Data types default access rights"></i>&nbsp;
+            {{#each SystemRoles.getRolesOfType 'type'}}
+              <a href="#" class="event_toggleRight"><i class="{{icon}}" style="{{#if productItemHasRight ../.. this ..}}color: darkyellow;{{else}}color: lightgrey;{{/if}}" title="{{#if productItemHasRight ../.. this ..}}Can {{else}}Cannot {{/if}}{{text}}"></i></a>&nbsp;
+            {{/each}}
+          </span>
+          <span>|  <i class="fal fa-table" title="Data records default access rights"></i>&nbsp;
+            {{#each SystemRoles.getRolesOfType 'data'}}
+              <a href="#" class="event_toggleRight"><i class="{{icon}}" style="{{#if productItemHasRight ../.. this ..}}color: chocolate;{{else}}color: lightgrey;{{/if}}" title="{{#if productItemHasRight ../.. this ..}}Can {{else}}Cannot {{/if}}{{text}}"></i></a>&nbsp;
+            {{/each}}
+          </span>
+          <span>|  <i class="fas fa-th"  title="Data records default access rights for records created by the user itself"></i>&nbsp;
+            {{#each SystemRoles.getRolesOfType 'self'}}
+              <a href="#" class="event_toggleRight"><i class="{{icon}}" style="{{#if productItemHasRight ../.. this ..}}color: chocolate;{{else}}color: lightgrey;{{/if}}" title="{{#if productItemHasRight ../.. this ..}}Can {{else}}Cannot {{/if}}{{text}}"></i></a>&nbsp;
+            {{/each}}
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+</template> -->

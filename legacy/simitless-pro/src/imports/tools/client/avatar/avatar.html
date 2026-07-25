@@ -1,0 +1,13 @@
+<!-- user|userId class? shape? size? initials?-->
+<template name="avatar">
+  {{#let aUser=(getUser userId user)}}
+    <div class="avatar {{sizeClass size}} {{shapeClass shape}} {{class}}">
+      {{#let imgUrl=(imageUrl aUser)}}
+        {{#if hasValue imgUrl}}
+          <img loading="lazy" class="avatar-image" src="{{imgUrl}}" alt="avatar" onerror="this.style.display='none'" />
+        {{/if}}
+      {{/let}}
+      <span class="avatar-initials">{{initialsText aUser initials}}</span>
+    </div>
+  {{/let}}
+</template>

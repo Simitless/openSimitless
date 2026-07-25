@@ -1,0 +1,14 @@
+
+<!-- progress, status -->
+<template name="progressPopupContent">
+  <div class="row">
+    <div class="col-12">
+      <div class="progress">
+        <div class="progress-bar {{#if barClass}}{{barClass}}{{else}}progress-bar-striped progress-bar-animated{{/if}}"
+            style="min-width: {{progress}}%" role="progressbar"
+            aria-valuenow="{{progress}}" aria-valuemin="0" aria-valuemax="100">{{progress}} %</div>
+      </div>
+      <div class="w-100 text-small text-center">{{#if status}}{{{status}}}{{/if}}</div>
+    </div>
+  </div>
+</template>

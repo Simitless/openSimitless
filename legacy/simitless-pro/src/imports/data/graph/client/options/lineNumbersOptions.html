@@ -1,0 +1,110 @@
+﻿<template name="lineNumbersOptTmp">
+  <div class="row">
+    <div class="form-group">
+      <div class="switch d-inline">
+        <input id="clipEdge_{{graph._id}}" class="switch switch-sm event_clipEdge" type="checkbox" checked="{{#if graph.specificOptions.clipEdge}}checked{{/if}}" />
+        <label for="clipEdge_{{graph._id}}">{{Locale.translate 'graph_clip_edge'}} {{> tooltip tip=(Locale.translate 'graph_clip_edge_tooltip')}}</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="form-group">
+      <div class="switch d-inline">
+        <input id="interactive_{{graph._id}}" class="switch switch-sm event_interactive" type="checkbox" checked="{{#if graph.specificOptions.interactive}}checked{{/if}}" />
+        <label for="interactive_{{graph._id}}">{{Locale.translate 'graph_interactive'}} {{> tooltip tip=(Locale.translate 'graph_interactive_tooltip')}}</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="form-group">
+      <div class="switch d-inline">
+        <input id="isArea_{{graph._id}}" class="switch switch-sm event_isArea" type="checkbox" checked="{{#if graph.specificOptions.isArea}}checked{{/if}}" />
+        <label for="isArea_{{graph._id}}">{{Locale.translate 'graph_fill_area'}} {{> tooltip tip=(Locale.translate 'graph_fill_area_toooltip')}}</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="form-group">
+      <label>{{Locale.translate 'graph_legend_position'}} {{> tooltip tip=(Locale.translate 'graph_legend_position_tooltip')}}</label>
+      <select class="form-control event_legendPosition">
+        <option value="top" selected="{{#if equalValue 'top' graph.specificOptions.legendPosition}}selected{{/if}}">{{Locale.translate 'graph_legend_top'}}</option>
+        <option value="right" selected="{{#if equalValue 'right' graph.specificOptions.legendPosition}}selected{{/if}}">{{Locale.translate 'graph_legend_right'}}</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="form-group">
+      <div class="switch d-inline">
+        <input id="useVoronoi_{{graph._id}}" class="switch switch-sm event_useVoronoi" type="checkbox" checked="{{#if graph.specificOptions.useVoronoi}}checked{{/if}}" />
+        <label for="useVoronoi_{{graph._id}}">{{Locale.translate 'graph_use_voronoi'}} {{> tooltip tip=(Locale.translate 'graph_use_voronoi_tooltip')}}</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="form-group">
+      {{#let fieldId=(concat 'clipradius_' graph._id)}}
+        <label for="{{fieldId}}">
+          {{Locale.translate 'graph_clip_radius'}} {{> tooltip tip=(Locale.translate 'graph_clip_radius_tooltip')}}
+        </label>
+        {{> fieldLockerTag fieldId=fieldId}}
+        <input id="{{fieldId}}" name="{{fieldId}}"
+          type="number" class="form-control event_clipRadius" placeholder="20" min="0" max="1000"
+          value="{{throttleLockValue fieldId graph.specificOptions.clipRadius}}"
+          readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+          disabled="{{#unless graph.specificOptions.useVoronoi}}disabled{{/unless}}" />
+      {{/let}}
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="form-group">
+      <div class="switch d-inline">
+        <input id="clipVoronoi_{{graph._id}}" class="switch switch-sm event_clipVoronoi" type="checkbox" checked="{{#if graph.specificOptions.clipVoronoi}}checked{{/if}}" disabled="{{#if graph.specificOptions.useVoronoi}}{{else}}disabled{{/if}}" />
+        <label for="clipVoronoi_{{graph._id}}">{{Locale.translate 'graph_clip_voronoi'}} {{> tooltip tip=(Locale.translate 'graph_clip_voronoi_tooltip')}}</label>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="row">
+    <div class="form-group">
+      <div class="switch d-inline">
+        <input id="showVoronoi_{{graph._id}}" class="switch switch-sm event_showVoronoi" type="checkbox" checked="{{#if graph.specificOptions.showVoronoi}}checked{{/if}}" disabled="{{#if graph.specificOptions.useVoronoi}}{{else}}disabled{{/if}}" />
+        <label for="showVoronoi_{{graph._id}}">{{Locale.translate 'graph_show_voronoi'}} {{> tooltip tip=(Locale.translate 'graph_show_voronoi_tooltip')}}</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="form-group">
+      <div class="switch d-inline">
+        <input id="useInterativeGuildeline_{{graph._id}}" class="switch switch-sm event_useInteractiveGuideline" type="checkbox" checked="{{#if graph.specificOptions.useInteractiveGuideline}}checked{{/if}}" />
+        <label for="useInterativeGuildeline_{{graph._id}}">{{Locale.translate 'graph_interactive_guideline'}} {{> tooltip tip=(Locale.translate 'graph_interactive_guideline_tooltip')}}</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="form-group">
+      <div class="switch d-inline">
+        <input id="showXaxis_{{graph._id}}" class="switch switch-sm event_showXAxis" type="checkbox" checked="{{#if graph.specificOptions.showXAxis}}checked{{/if}}" />
+        <label for="showXaxis_{{graph._id}}">{{Locale.translate 'graph_show_x_axis'}} {{> tooltip tip=(Locale.translate 'graph_show_x_axis_tooltip')}}</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="form-group">
+      <div class="switch d-inline">
+        <input id="showYAxis_{{graph._id}}" class="switch switch-sm event_showYAxis" type="checkbox" checked="{{#if graph.specificOptions.showYAxis}}checked{{/if}}" />
+        <label for="showYAxis_{{graph._id}}">{{Locale.translate 'graph_show_y_axis'}} {{> tooltip tip=(Locale.translate 'graph_show_y_axis_tooltip')}}</label>
+      </div>
+    </div>
+  </div>
+
+</template>

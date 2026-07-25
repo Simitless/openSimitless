@@ -1,0 +1,73 @@
+<!-- Context: app, type -->
+<template name="appTypeDataConstraints">
+  {{#let parentType=(Types.get (lastItem type.prts))}}
+    <h5>
+      {{Locale.translate 'constr_title_constaints'}}
+      {{> tooltip tip=(Locale.translate 'data_constraint_tooltip')}}
+    </h5>
+    <form class="form-inline">
+      {{> dataFilter search=(updateConstraint type) filterStep="start" type=parentType onlyTypes=(makeArray type._id) noMeta=true directStart=true app=app}}
+    </form>
+    <!-- today/tomorrow/yesterday/currentYear/nextYear/pastYear/currentMonth/value/field -->
+
+    <hr>
+
+    <h5>
+      {{Locale.translate 'data_constraint_required'}} <b>{{Locale.field type 'name' app}}</b>
+      {{> tooltip tip=(Locale.translate 'data_constraint_required_tooltip')}}
+    </h5>
+    <form class="form-inline">
+      {{> dataFilter search=(updateRequired type) filterStep="start" type=parentType exceptTypes=(makeArray type._id) noMeta=true app=app}}
+    </form>
+
+    <hr>
+
+    <h5>
+      {{Locale.translate 'data_constraint_value_req'}}
+      {{> tooltip tip=(Locale.translate 'data_constraint_value_req_tooltip')}}
+    </h5>
+    <div class="row clearfix">
+      <div class="col-md-12">
+        <!-- table-responsive -->
+  			<table class="table table-bordered">
+          <thead>
+  					<tr>
+              <th class="text-center">{{Locale.translate 'data_constraint_req_context'}}</th>
+  						<th class="text-center">{{Locale.translate 'data_constraint_conditional'}}</th>
+              <th style="width:30px;"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each filterSet in type.valFilt}}
+              {{> appTypeDataConstraintsValueRow app=app type=type parentType=parentType filterSet=filterSet}}
+            {{/each}}
+            <tr>
+              <td class="clearfix" colspan="3">
+                <a href="#" class="btn btn-outline-secondary btn-sm float-right event_addValueFilter">{{Locale.translate 'data_constraint_add_set'}}</a>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+  	</div>
+  {{/let}}
+</template>
+
+<!-- Context: app, type, parentType, filterSet -->
+<template name="appTypeDataConstraintsValueRow">
+  <tr>
+    <td>
+      <form class="form-inline mb-1">
+        {{> dataFilter search=(updateRequired type filterSet) filterStep="start" type=parentType exceptTypes=(makeArray type._id) noMeta=true app=app}}
+      </form>
+    </td>
+    <td>
+      <form class="form-inline mb-1">
+        {{> dataFilter search=(updateConstraint type filterSet) filterStep="start" type=parentType onlyTypes=(makeArray type._id) noMeta=true directStart=true app=app}}
+      </form>
+    </td>
+    <td>
+      <a href="#" class="event_deleteFilter"><i class="fas fa-trash text-danger"></i></a>
+    </td>
+  </tr>
+</template>

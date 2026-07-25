@@ -1,0 +1,19 @@
+<!-- fieldId -->
+<template name="fieldLockerTag">
+  {{#let lock=(EditLocks.getLock fieldId)}}
+    {{#if lock}}
+      {{#let color=(getUniqueColor lock.userId 'editLock')}}
+        <div class="locktab" role="tooltip" style="background-color: {{color}};">
+          <i class="far fa-pencil-alt text-light"></i>
+          <span class="locktab-content">
+            {{#if lock.userName}}
+              {{Locale.translate 'locker_is_editing' (makeObject user_name=lock.userName) }}
+            {{else}}
+              {{Locale.translate 'locker_is_editing' (makeObject user_name=(Locale.translate 'guest_username')) }}
+            {{/if}}
+          </span>
+        </div>
+      {{/let}}
+    {{/if}}
+  {{/let}}
+</template>

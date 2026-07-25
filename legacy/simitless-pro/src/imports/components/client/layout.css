@@ -1,0 +1,60 @@
+
+#main-body{
+	/* margin-bottom: 50px; */
+	padding: 10px 60px 100px;
+	min-height: calc(100vh - 107px); /* full height - padding*/
+	position: relative;
+	top: 0;
+	left: 0;
+}
+
+/* not working as footersection is after main-body */
+/* footer.footerSection ~ #main-body{
+	margin-bottom: 77px;
+	padding-bottom: 100px;
+} */
+
+.previewFrame ~ #main-body { /* select sibling, if previewFrame is sibling of main-body */
+  margin-left: 270px;
+	max-width: calc(100% - 270px);
+}
+
+@media (max-width: 768px) {
+  #main-body {
+    padding: 0 10px 50px;
+		margin-top: 50px;
+  }
+
+	.breadcrumbContainer ~ #main-body {
+		margin-top: 0;
+	}
+
+	/* when in preview mode and mobile view, the breadcrumb bar is not on top, make it take full width */
+	.previewFrameTop ~ .breadcrumbContainer {
+	  padding: 10px;
+	}
+}
+
+
+
+.reloadInvitation {
+	position: fixed;
+	z-index: 10000;
+	left: 70px;
+	right: 70px;
+	top:  0;
+	text-align: center;
+}
+
+.reloadInvitation .reloadPanel {
+	background: white;
+	border-radius: 5px;
+	padding: 2px 4px;
+}
+
+@media (max-width: 768px) {
+	.reloadInvitation {
+		left: 2px;
+		right: 2px;
+	}
+}

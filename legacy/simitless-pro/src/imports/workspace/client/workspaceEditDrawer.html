@@ -1,0 +1,12 @@
+<template name="workspaceEditDrawer">
+  <!-- <div class="slide-panel-overlay event_dismissEditDrawer"></div> -->
+  <div class="slide-panel show-panel app-container">
+    <div class="float-right sticky-top ml-2">
+      {{#unless Meteor.isMobile}}
+        <a href="#" class="btn-dismiss event_expandEditDrawer"><i class="fas fa-arrows-h"></i></a>
+      {{/unless}}
+      <a href="#" class="btn-dismiss event_dismissEditDrawer"><i class="fas fa-times fa-lg"></i></a>
+    </div>
+    {{> editworkspace routeParameters}}
+  </div>
+</template>

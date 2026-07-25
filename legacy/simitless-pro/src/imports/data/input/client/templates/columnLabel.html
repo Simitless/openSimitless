@@ -1,0 +1,118 @@
+<!-- context: column, app, meta, search, uniqueSort, selectMode, sortOrder, sortExplicit, sortDirection, standalone, bulkEditable -->
+<template name="columnLabel">
+  <span class="floatingMenuContainer">
+    {{#if meta}}
+      <div style="margin-right: 20px;">
+        <i class="{{#if equalValue column.as 'objectselect'}}far fa-user-circle{{else}}{{SystemFields.getIconName column.as}}{{/if}} fa-fw"></i>
+        {{column.name}}
+      </div>
+    {{else}}
+      {{#if selectMode}}
+        {{Locale.field column 'name' app}} {{#let colUnit=(Locale.field column 'unit' app)}}{{#if colUnit}} <small>{{colUnit}}</small>{{/if}}{{/let}}
+      {{else}}
+        <div class="btn-group dropdown {{#unless standalone}}floatingMenu{{/unless}}" style="{{#if standalone}}position: inherit; display: inline;{{/if}}">
+          <a href="#" class="event_openMenu target_openMenu_{{column._id}} {{#if standalone}}text-dark{{/if}} dropdown-toggle no-caret printable">
+            {{#unless column.noicon}}<i class="{{SystemFields.getIconName column.as}} fa-fw"></i>{{/unless}}
+            <b>{{Locale.field column 'name' app}} {{#let colUnit=(Locale.field column 'unit' app)}}{{#if colUnit}} <small>{{colUnit}}</small>{{/if}}{{/let}}</b>
+          </a>
+          {{!--<!-- <div class="dropdown-menu">
+            <a href="#" class="dropdown-ite event_changeSort" style="{{#if standalone}}width: 100%;{{/if}}">
+              {{#if sortExplicit.get}}
+                {{#if equalValue sortDirection.get 1}}
+                  <i class="fas fa-sort-down fa-fw"></i>
+                  {{#unless uniqueSort.get}}
+                    <small>{{sum sortOrder.get 1}}</small>
+                  {{/unless}}
+                {{else}}
+                  {{#if equalValue sortDirection.get -1}}
+                    <i class="fas fa-sort-up fa-fw"></i>
+                    {{#unless uniqueSort.get}}
+                      <small>{{sum sortOrder.get 1}}</small>
+                    {{/unless}}
+                  {{/if}}
+                {{/if}}
+              {{else}}
+                <i class="fas fa-sort noprint fa-fw" style="color: lightgrey;"></i>
+              {{/if}}
+              {{#if sortExplicit.get}}
+                {{#if equalValue sortDirection.get 1}}
+                  {{Locale.translate 'data_sort_field_descending'}}
+                {{else}}
+                  {{#if equalValue sortDirection.get -1}}
+                    {{Locale.translate 'data_sort_field_ascending'}}
+                  {{/if}}
+                {{/if}}
+              {{else}}
+                {{Locale.translate 'data_sort_field_none'}}
+              {{/if}}
+            </a>
+          </div> --> --}}
+
+          {{#let typeDesc=(Locale.field column 'desc' app)}}
+            {{#if typeDesc}}
+              {{> tooltip tip=typeDesc}}
+            {{/if}}
+          {{/let}}
+          {{#unless column.noindic}}
+            {{#if column.req}}
+              <i class="fas fa-asterisk fa-fw text-muted mt-1 ml-1" title="{{Locale.translate 'data_fields_input_this_is_required'}}"></i>
+            {{/if}}
+            {{#if column.unique}}
+              <i class="fas fa-fingerprint fa-fw text-muted mt-1 ml-1" title="{{Locale.translate 'data_fields_input_unique'}}"></i>
+            {{/if}}
+            <!-- {{#if column.nodb}}
+              <i class="fas fa-database fa-fw text-muted" title="{{Locale.translate 'data_fields_input_nodb'}}"></i>
+            {{/if}} -->
+            {{#if either column.calc column.initcalc column.manualcalc}}
+              {{> calcExplain type=column}}
+            {{/if}}
+            {{#if either (has column.constFilt) (has column.reqFilt) (has column.valFilt)}}
+              {{> filterExplain type=column}}
+            {{/if}}
+            {{#if column.ro}}
+              <span class="fa-stack fa-fw text-muted fa-stack-label-correction mt-1 ml-1" title="{{Locale.translate 'type_edit_ro'}}">
+                <i class="fas fa-pencil-alt fa-stack-1x"></i>
+                <i class="fas fa-slash fa-stack-1x"></i>
+              </span>
+            {{/if}}
+          {{/unless}}
+        </div>
+      {{/if}}
+    {{/if}}
+
+    {{#unless standalone}}
+      <a href="#" class="event_changeSort floatingSort"
+        title="
+          {{#if sortExplicit.get}}
+            {{#if equalValue sortDirection.get 1}}
+              {{Locale.translate 'data_sort_field_descending'}}
+            {{else}}
+              {{#if equalValue sortDirection.get -1}}
+                {{Locale.translate 'data_sort_field_ascending'}}
+              {{/if}}
+            {{/if}}
+          {{else}}
+            {{Locale.translate 'data_sort_field_none'}}
+          {{/if}}
+        ">
+        {{#if sortExplicit.get}}
+          {{#if equalValue sortDirection.get 1}}
+            <i class="fas fa-sort-down"></i>
+            {{#unless uniqueSort.get}}
+              <small>{{sum sortOrder.get 1}}</small>
+            {{/unless}}
+          {{else}}
+            {{#if equalValue sortDirection.get -1}}
+              <i class="fas fa-sort-up"></i>
+              {{#unless uniqueSort.get}}
+                <small>{{sum sortOrder.get 1}}</small>
+              {{/unless}}
+            {{/if}}
+          {{/if}}
+        {{else}}
+          <i class="fas fa-sort noprint" style="color: lightgrey;"></i>
+        {{/if}}
+      </a>
+    {{/unless}}
+  </span>
+</template>

@@ -1,0 +1,44 @@
+
+<template name="copyEmailBulk">
+  <p>
+    <i class="fas fa-exclamation-circle fa-lg fa-fw text-danger"></i>
+    {{Locale.translate 'data_bulk_morethan_50'}}
+    <span
+      class="float-right text-small clickable"
+      data-content="{{Locale.translate 'data_bulk_details'}}"
+      data-trigger="hover focus"
+      data-toggle="popover"
+      data-placement="bottom">
+      <i class="far fa-info-circle fa-lg fa-fw"></i> {{Locale.translate 'data_bulk_more_info'}}
+    </span>
+  </p>
+  <p>
+    <i class="far fa-arrow-circle-right fa-lg fa-fw text-success"></i>
+    {{Locale.translate 'data_bulk_please_copy'}}
+    <span class="text-small text-muted">{{Locale.translate 'data_bulk_preferably_bcc'}}</span>
+  </p>
+  <textarea id="emailsList" class="form-control" rows="10" readonly>{{_.join emails instance.separator.get}}</textarea>
+  <div class="mt-2 mb-2">
+    {{Locale.translate 'data_bulk_address_listed' num=emails.length}}
+  </div>
+  <div class="float-left">
+    <a href="mailto:{{Users.getCurrentEmail}}?bcc={{_.join emails ','}}" class="btn btn-outline-secondary btn-sm text-danger" target="_blank">
+      <i class="far fa-paper-plane fa-lg"></i> {{Locale.translate 'data_bulk_try_anyway'}}
+    </a>
+  </div>
+  <div class="float-right">
+    <span class="mt-2 mb-2" style="margin-right: 15px;">{{{instance.confirmationMessage.get}}}</span>
+    <a href="#" class="btn btn-outline-secondary mt-1 mb-1 {{#unless instance.copied.get}}text-success{{/unless}} event_copyEmails">
+      <i class="fas fa-copy fa-lg fa-fw"></i> {{Locale.translate 'data_bulk_copy_emails'}}
+    </a>
+    {{#if instance.copied.get}}
+      <a href="mailto:{{Users.getCurrentEmail}}?bcc=" class="btn btn-outline-secondary text-success" target="_blank">
+        <i class="fas fa-paper-plane fa-lg fa-fw"></i> {{Locale.translate 'data_bulk_open_email_client'}}
+      </a>
+    {{/if}}
+
+    {{#if hasValue instance.confirmationMessage.get}}
+      <a href="#" class="btn btn-outline-secondary mt-1 mb-1 event_closePopup"><i class="fas fa-times fa-lg"></i></a>
+    {{/if}}
+  </div>
+</template>

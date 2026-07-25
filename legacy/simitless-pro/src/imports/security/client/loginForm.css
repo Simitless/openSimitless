@@ -1,0 +1,20 @@
+div.notLayoutCookie div#cookie-consent.cookiePopup {
+  position: initial;
+  background-color: rgba(255, 255, 255, 0.8);
+  border-color: transparent;
+  color: var(--grey-800);
+  width: 100%;
+  font-size: smaller;
+  margin: auto;
+}
+
+div.login-background {
+  background: rgb(96, 114, 145); /* url(//assets.simitless.net/img/register/planet.gif) no-repeat center center;*/
+  background-size: contain;
+  /* height: min(80vh, 100%); */
+  max-height: min(80vh, 100%);
+  border-radius: 3rem;
+  overflow: auto;
+  padding: 2rem;
+  margin-bottom: 1rem;
+}

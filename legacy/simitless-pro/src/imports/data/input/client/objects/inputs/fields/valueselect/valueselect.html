@@ -1,0 +1,85 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_valueselect">
+  {{#if editable}}
+    <select id="{{fieldId}}" name="{{fieldId}}" class="{{#if inline}}inline-control{{else}}form-control{{/if}} event_dataValue">
+      <option value="" selected="{{#if equalValue '' value}}selected{{/if}}"  disabled="{{both (not (_.isEmpty value)) (not (FilterTools.isValueAvailable parent type ""))}}"></option>
+      {{#each val in type.values}}
+        <option value="{{val}}" selected="{{#if equalValue val value}}selected{{/if}}" disabled="{{not (FilterTools.isValueAvailable parent type val)}}">
+          {{val}}
+          {{#unless type.opts.hideDefault}}{{#if equalValue val type.defVal}}<small> ({{Locale.translate 'defaultWord'}})</small>{{/if}}{{/unless}}
+        </option>
+      {{/each}}
+    </select>
+  {{else}}
+    <input type="text" class="{{#if inline}}inline-control{{else}}form-control{{/if}} readonly" value="{{value}}" title="{{value}}" readonly style="box-shadow: none; text-shadow: inherit; cursor: text; {{#if both inline (hasValue value)}}min-width: min(50vw, {{mult (lengthOf value) 10}}px);{{/if}}">
+  {{/if}}
+</template>
+
+<template name="search_valueselect">
+  <select class="form-control {{#unless ro}}event_searchValue{{/unless}}" readonly="{{#if ro}}readonly{{/if}}">
+    <option value="" selected="{{#if exists filterVal}}{{#if equalValue '' filterVal}}selected{{/if}}{{else}}selected{{/if}}"></option>
+    {{#each val in filterType.values}}
+      <option value="{{val}}" selected="{{#if equalValue val filterVal}}selected{{/if}}">
+        {{val}}
+      </option>
+    {{/each}}
+  </select>
+</template>
+
+<template name="edit_valueselect">
+  <select id="{{fieldId}}" name="{{fieldId}}" class="form-control event_typeDefaultValue" title="Select the default value here" style="min-width: 197px;">
+    <option value="" selected="{{#if equalValue '' type.defVal}}selected{{/if}}">
+      {{Locale.translate 'novalue'}} {{#if equalValue '' type.defVal}}<small> ({{Locale.translate 'defaultWord'}})</small>{{/if}}
+    </option>
+    {{#each val in type.values}}
+      <option value="{{val}}" selected="{{#if equalValue val type.defVal}}selected{{/if}}">
+        {{val}}{{#if equalValue val type.defVal}}<small> ({{Locale.translate 'defaultWord'}})</small>{{/if}}
+      </option>
+    {{/each}}
+  </select>
+</template>
+
+<!-- context: type, app -->
+<template name="settings_valueselect">
+  <label>{{Locale.translate 'data_fields_vs_manage_values'}}</label>
+  <a href="#" class="btn btn-outline-secondary btn-sm float-right mb-1 mt-1 {{#if Router.isConnected}}event_importValues{{else}}disabled{{/if}}">
+    <i class="fas fa-upload fa-fw"></i> {{Locale.translate 'data_fields_vs_bulk_import'}}
+  </a>
+  {{#if hasValue type.values}}
+    <a href="#" class="btn btn-outline-secondary btn-sm float-right mr-2 mb-1 mt-1 {{#if Router.isConnected}}event_exportValues{{else}}disabled{{/if}}">
+      <i class="fas fa-copy fa-fw"></i>
+    </a>
+  {{/if}}
+  <div class="clearfix"></div>
+  <ul class="list-group sortableValues mb-1" id="{{type._id}}-values" style="border: 1px #ccc; overflow: auto;">
+    {{#each type.values}}
+      <li value="{{this}}" class="list-group-item sortableValue">
+        <a href="#" class="{{#if Router.isConnected}}event_deleteSelectedValue{{else}}disabled{{/if}} float-right text-danger"><i class="fas fa-trash fa-fw"></i></a>
+        <a href="#" class="hoveronly handle_moveValue text-muted movable" title="{{Locale.translate 'data_fields_vs_change_value_order'}}"><i class="fas fa-arrows fa-fw"></i></a>
+        {{this}}
+        {{#if equalValue this ../type.defVal}}<span class="badge">{{Locale.translate 'defaultWord'}}</span>{{/if}}
+      </li>
+    {{/each}}
+  </ul>
+  <form class="form-inline event_newValue">
+    <div class="form-group w-100">
+      <div class="input-group w-100">
+        <input id="newValue" class="form-control" value="" placeholder="{{Locale.translate 'data_fields_vs_add_value'}}">
+        <span class="input-group-append">
+          <button type="submit" class="btn btn-outline-secondary w-100" title="{{Locale.translate 'data_fields_vs_add_one'}}">
+            <i class="fas fa-plus fa-fw"></i>
+          </button>
+        </span>
+      </div>
+    </div>
+  </form>
+
+  <div class="form-group mt-2">
+    <i class="far fa-star fa-lg fa-fw mr-2 {{#if type.opts.hideDefault}}text-success{{else}}text-muted{{/if}}"></i>
+    <div class="switch d-inline">
+      <input id="hideDefault_{{type._id}}" class="switch switch-sm event_setHideDefault" type="checkbox" checked="{{type.opts.hideDefault}}">
+      <label for="hideDefault_{{type._id}}" class="{{#unless type.opts.hideDefault}}text-muted{{/unless}}">{{Locale.translate 'type_edit_hideDefault'}}</label>
+      {{> tooltip tip=(Locale.translate 'type_edit_hideDefault_tooltip')}}
+    </div>
+  </div>
+</template>

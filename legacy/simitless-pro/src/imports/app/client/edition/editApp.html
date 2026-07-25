@@ -1,0 +1,59 @@
+<!-- Context: app, tab, section, type -->
+<template name="editApp">
+	{{#if hasValue app}}
+		{{> editAppTabs app=app tab=tab}}
+		<div class="slide-panel-body-tabs">
+			{{#if equalValue tab 'main'}}
+				{{> appEditMain app=app}}
+			{{else}}{{#if equalValue tab 'users'}}
+				{{#if SystemRoles.hasRight 'edit' 'org' app.orgId Meteor.user 449}}
+					<div class="text-right pr-4 text-muted">
+						<a href="{{Router.currentLocale}}/w/{{app.orgId}}/?edit=workspace.users">
+							<i class="far fa-arrow-circle-right"></i>
+							{{Locale.translate 'app_edit_rights_goto_workspace'}}
+							<i class="fas fa-users"></i>
+							<i class="fas fa-archive"></i>
+						</a>
+					</div>
+				{{/if}}
+				{{> rightsPanel object=app objectType="application"}}
+			{{else}}{{#if equalValue tab 'type'}}
+				{{#if type}}
+	      	{{> appType type=type app=app section=section}}
+				{{else}}
+					{{> appType app=app}}
+				{{/if}}
+			{{else}}
+				{{> appEditMain app=app}}
+			{{/if}}{{/if}}{{/if}}
+		</div>
+	{{/if}}
+</template>
+
+<!-- Context: app, tab -->
+<template name="editAppTabs">
+	<ul class="nav nav-tabs">
+		<li role="presentation"  class="nav-item col-4" style="padding: 0; text-align: center;">
+			<a href="#" class="nav-link event_goToAppEdit {{#if equalValue tab 'main'}}active{{/if}}" title="{{Locale.translate 'app_edit_details'}}">
+				<i class="fas fa-cog fa-fw fa-lg"></i>
+				<span class="d-sm-none d-md-block">{{Locale.translate 'app_edit_details'}}</span>
+			</a>
+		</li>
+		{{#if SystemRoles.hasRight 'edit' 'type' app._id Meteor.user 11}}
+			<li role="presentation" class="nav-item col-4" style="padding: 0; text-align: center;">
+				<a href="#" class="nav-link event_goToTypeEdit {{#if equalValue tab 'type'}}active{{/if}}" title="{{Locale.translate 'app_edit_types'}}">
+					<i class="fas fa-database fa-fw fa-lg"></i>
+					<span class="d-sm-none d-md-block">{{Locale.translate 'app_edit_types'}}</span>
+				</a>
+			</li>
+		{{/if}}
+		{{#if SystemRoles.hasRight 'rights' 'app' app._id Meteor.user 12}}
+			<li role="presentation" class="nav-item col-4" style="padding: 0; text-align: center;">
+				<a href="#" class="nav-link {{#if equalValue tab 'users'}}active{{/if}} {{#if Accounts.isGuest}}event_openLogin{{else}}event_goToUsersEdit{{/if}}" title="{{Locale.translate 'app_edit_userrights'}}">
+					{{#if Accounts.isGuest}}<i class="far fa-lock fa-lg fa-fw" style="color:#3bafda;"></i>{{/if}}<i class="fas fa-users fa-fw fa-lg"></i>
+					<span class="d-sm-none d-md-block">{{Locale.translate 'app_edit_userrights'}}</span>
+				</a>
+			</li>
+		{{/if}}
+	</ul>
+</template>

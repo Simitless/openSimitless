@@ -1,0 +1,65 @@
+.dropdown-menu.customLarge {
+  width: 800%;
+}
+
+.dropdown-menu.customLarge li div.alert.alert-compensate-bottom {
+  margin-bottom: 3px;
+}
+
+.loadMoreNotsButton {
+	background-color: white;
+	color: var(--simitless-purple);
+	border: 1px solid var(--simitless-purple);
+	font-size: 15px;
+}
+
+.loadMoreNotsButton:hover {
+	background-color: var(--simitless);
+	color: white;
+}
+
+/* // .coolCheckbox input[type="checkbox"] {
+// 	display: none;
+// }
+//
+// .coolCheckbox label {
+// 	border: 3px solid rgba(233,233,233,1);
+// 	display: inline-block;
+// 	background-color: rgba(233,233,233,1);
+// 	padding: 10px 20px;
+// 	user-select: none;
+// 	cursor: pointer;
+// 	color: black;
+// }
+//
+// .coolCheckbox input[type="checkbox"]:checked + label {
+// 	border: 3px solid var(--simitless-purple);
+// }
+//
+// .coolCheckbox label:hover {
+// 	border: 3px dotted var(--simitless-purple);
+// }
+//
+// .coolCheckbox-fixed input[type="checkbox"] {
+// 	display: none;
+// }
+//
+// .coolCheckbox-fixed label {
+// 	border: 3px solid rgba(233,233,233,1);
+// 	display: inline-block;
+// 	background-color: rgba(233,233,233,1);
+// 	padding: 10px 20px;
+// 	user-select: none;
+// 	cursor: pointer;
+// 	color: black;
+// 	width: 100px;
+// 	text-align: center;
+// }
+//
+// .coolCheckbox-fixed input[type="checkbox"]:checked + label {
+// 	border: 3px solid var(--simitless-purple);
+// }
+//
+// .coolCheckbox-fixed label:hover {
+// 	border: 3px dotted var(--simitless-purple);
+// } */

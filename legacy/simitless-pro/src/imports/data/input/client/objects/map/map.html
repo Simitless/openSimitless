@@ -1,0 +1,62 @@
+<!-- app type parent listItAll inline search dataContent hideFilters selectMode selected selectCallbacks, inline, labelOnly -->
+<template name="map">
+  {{#if type.displc}}
+    <style>
+      {{#each dataItem in dataContent}}
+        {{#if dataItem.displc}}
+          .dataItem-maker-color-{{type._id}}-{{dataItem._id}}{
+            color: {{dataItem.displc}};
+          }
+        {{/if}}
+      {{/each}}
+    </style>
+  {{/if}}
+
+  {{#if inline}}
+    {{#if labelOnly}}
+      {{lengthOf value}}
+    {{else}}
+      <a href="{{#if isAllowedFullScreen (Types.get parent.typeId)}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{parent.typeId}}/data/{{parent._id}}?pos=dataitem_{{parent._id}}_{{type._id}}{{else}}#{{/if}}"
+        class="inline-control event_openDataDetailsPopup"
+        title="{{Locale.translate 'data_fields_obj_map_tooltip' smart_count=(either (lengthOf value) 0)}}">
+        <i class="fal fa-map fa-lg"></i>
+        <span class="font-weight-bold" style="margin-left: 5px; margin-top: -5px;">{{lengthOf value}}</span>
+      </a>
+    {{/if}}
+  {{else}}
+    <div class="form-group target_containerSizeObservable mt-0 mb-0">
+      {{#unless selectMode}}
+        {{> bulkSelectControls objectInstance=instance context=this}}
+      {{/unless}}
+      {{#if has type.sub}}
+        <div id="map_{{type._id}}{{#if parent}}_{{parent._id}}{{/if}}" class="typeMap"></div>
+      {{else}}
+        <p class="text-center">
+          <br><i class="fas fa-database fa-3x"></i><br>
+          {{Locale.translate 'type_no_columns_defined_yet'}}<br>
+          {{#if SystemRoles.hasRight "edit" "app" type.appId Meteor.user 95}}
+            <a href="#" class="event_goToTypeEdit btn btn-primary btn-sm">
+              <i class="fal fa-wrench text-warning"></i> {{Locale.translate 'type_edit_settings'}}
+            </a>
+          {{/if}}
+        </p>
+      {{/if}}
+    </div>
+  {{/if}}
+</template>
+
+<!-- context: type, app -->
+<!-- // not used yet but commented in
+  data_obj_map_settings_title
+  data_obj_map_settings_title_tooltip
+ -->
+<!-- <template name="settings_map">
+  {{> openHistory collectionId='type' objectId=(type._id)	fieldIds='opts' class="float-right mr-2 ml-2 historyLink"}}
+  <label>
+    {{Locale.translate 'data_obj_map_settings_title'}}
+    {{> tooltip tip=(Locale.translate 'data_obj_map_settings_title_tooltip')}}
+  </label>
+  <div class="row">
+
+  </div>
+</template> -->

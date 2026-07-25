@@ -1,0 +1,32 @@
+<template name="loadingSentence">
+  {{#if equalValue getcurrentLoader instance.loaderId}}
+    {{#let disconnected=isOffline loadersCount=(lengthOf getLoaders)}}
+      {{#if instance.shouldReload.get}}
+        <div class="reloadMessage text-danger" id="{{#if exists id}}reload_{{id}}{{/if}}" loaderId="{{instance.loaderId}}">
+          {{{Locale.translate 'loading_reloadSite'}}}
+          <br>
+          <a href="#" class="btn btn-outline-secondary event_reloadBrowser"><i class="fal fa-sync-alt fa-lg"></i></a>
+          <a href="#" class="btn btn-outline-secondary event_openFeedback"><i class="fas fa-bullhorn fa-lg"></i></a>
+          <a href="mailto:support@simitless.com" target="_blank" class="btn btn-outline-secondary"><i class="far fa-envelope fa-lg"></i></a>
+        </div>
+      {{else}}
+        <div class="loadingSentence {{#if disconnected}}text-danger{{else}}text-info{{/if}}" id="{{#if exists id}}loading_{{id}}{{/if}}" loaderId="{{instance.loaderId}}">
+          {{#if disconnected}}
+            {{Locale.translate 'loading_offline'}}
+          {{else}}
+            {{{randomWaitingMessage}}}
+          {{/if}}
+        </div>
+      {{/if}}
+      {{> spinner disconnected=disconnected title=(Locale.translate 'loading_element' smart_count=loadersCount)}} {{!-- <!-- text=loadersCount --> --}}
+      <div style="position: fixed; bottom: 0px; right: 0px; z-index: 10000; background-color: lightgrey; padding: 2px;">
+        {{Locale.translate 'loading_element' smart_count=loadersCount}}
+      </div>
+    {{/let}}
+    {{#if Meteor.isDevelopment}}
+      <div style="position: fixed; bottom: 0px; left: 0px; z-index: 100000; background-color: lightgrey; padding: 2px; font-size: large;">
+        Loader ID #{{id}}
+      </div>
+    {{/if}}
+  {{/if}}
+</template>

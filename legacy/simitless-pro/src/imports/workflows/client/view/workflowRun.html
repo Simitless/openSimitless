@@ -1,0 +1,136 @@
+<!-- Context: workflowId or nothing (loads from url workflowId param if nothing) -->
+<template name="workflowRunLoader">
+  {{#if both instance.subscription instance.initialLoadComplete.get}}
+    {{#let wfRun=(getWorkflowRun wfRunId)}}
+      {{#if wfRun}}
+        {{#let workflow=(getWorkflowData wfRun.wfId)}}
+          {{#if workflow}}
+            {{#let steps=(stepsData workflow._id)}}
+              {{#checkAppAccess}}
+                {{> workflowRun app=(Applications.get workflow.appId) workflow=workflow steps=steps run=wfRun step=(getCurrentStep steps wfRun workflow)}}
+              {{/checkAppAccess}}
+            {{/let}}
+          {{else}}
+            {{> templateImport template='error404' import='error404' data=(makeObject id=11)}}
+          {{/if}}
+        {{/let}}
+      {{else}}
+        {{> templateImport template='error404' import='error404' data=(makeObject id=12)}}
+      {{/if}}
+    {{/let}}
+  {{else}}
+    {{> loadingSentence id=33}}
+  {{/if}}
+</template>
+
+<!-- Context: app, workflow, steps, run, step -->
+<template name="workflowRun">
+  <h2 class="text-center" title="{{Locale.translate 'created_on_date_by_user' date=(formatDate workflow.on 'lll') user=(Users.getName workflow.by)}}, {{Locale.translate 'last_modified_on_date_by_user' date=(formatDate workflow.mod 'lll') user=(Users.getName workflow.modby)}}">
+    {{workflow.name}}
+  </h2>
+  {{#if workflow.start}}
+    <p class="text-center">{{{workflow.start}}}</p>
+  {{/if}}
+
+  {{#if workflow.active}}
+    {{#if both workflow.structVisible (SystemRoles.hasRight 'view' 'workflow' app._id Meteor.user 217)}}
+      {{#if instance.showWorkflow.get}}
+        <a href="#" class="btn btn-sm btn-outline-secondary event_toggleShowWorkflow active">
+          <i class="fas fa-eye fa-lg"></i>
+          <i class="far fa-sitemap fa-rotate-90 fa-lg"></i>
+        </a>
+      {{else}}
+        <a href="#" class="btn btn-sm btn-outline-secondary event_toggleShowWorkflow">
+          <i class="fas fa-eye-slash fa-lg"></i>
+          <i class="far fa-sitemap fa-rotate-90 fa-lg"></i>
+        </a>
+      {{/if}}
+    {{/if}}
+    <div class="row">
+      {{#if both instance.showWorkflow.get workflow.structVisible}}
+        {{#transition in="flipInY"}}
+          <!-- out="flipOutY" -->
+          <div class="col-md-4">
+            {{#if has steps}}
+              {{#if run.active}}
+                {{> workflowRender app=app workflow=workflow steps=steps currentStepId=step._id}}
+              {{else}}
+                {{> workflowRender app=app workflow=workflow steps=steps currentStepId="end"}}
+              {{/if}}
+            {{else}}
+              <div class="noWorkflowText">
+                {{#if SystemRoles.hasRight 'edit' 'workflow' app._id Meteor.user 128}}
+                  <p>{{Locale.translate 'wf_need_steps'}}</p>
+                  <a href="{{Router.currentLocale}}/a/{{app.urlid}}/workflow/{{workflow._id}}/?edit=workflow" class="btn btn-primary">
+                    <i class="fal fa-wrench text-warning"></i>
+                    {{Locale.translate 'wf_edit'}}
+                  </a>
+                {{else}}
+                  <p class="noLink">{{Locale.translate 'wf_no_steps_defined'}}</p>
+                {{/if}}
+              </div>
+            {{/if}}
+          </div>
+        {{/transition}}
+      {{/if}}
+
+      {{#if run.active}}
+        {{#let stepDef=(WorkflowConfig.getWorkflowStepDefinition step.stepType)}}
+          <div class="{{#if both instance.showWorkflow.get workflow.structVisible}}col-md-8{{else}}col-md-12{{/if}}">
+            <h4>{{Locale.translate stepDef.name}}: {{step.name}}</h4>
+            {{#if stepDef.silent}}
+              {{> loadingSentence id=34}}
+            {{else}}
+              {{#let inVars=(WorkflowConfig.getInVars run step stepDef)}}
+                {{#let disabledNext=(not (stepDef.validate inVars step))}}
+                  {{> Template.dynamic template=stepDef.template data=(makeObject app=app workflow=workflow steps=steps run=run step=step stepDef=stepDef inVars=inVars validator=validateCallback)}}
+                  <a href="#" class=" btn btn-outline-info float-right mt-1 mb-1 {{#if disabledNext}}disabled{{else}}event_goToNext{{/if}}">
+                    {{Locale.translate 'wf_validate_to_next'}} <i class="fas fa-caret-right"></i>
+                  </a>
+                {{/let}}
+              {{/let}}
+            {{/if}}
+          </div>
+        {{/let}}
+      {{else}}
+        {{#if run.currStep}}
+          <p class="text-center text-small"><i class="fas fa-info fa-lg"></i> {{Locale.translate 'wf_cancelled_before_end'}}</p>
+        {{/if}}
+        {{#if workflow.end}}
+          <p class="text-center text-larger">{{{workflow.end}}}</p>
+        {{else}}
+          <p class="text-center text-large">{{Locale.translate 'wf_workflow_run_complete'}}</p>
+        {{/if}}
+      {{/if}}
+      {{#let viewWorkflow=(SystemRoles.hasRight 'view' 'workflow' workflow._id Meteor.user 129) viewApp=(SystemRoles.hasRight 'view' 'app' app._id Meteor.user 130)}}
+        {{#if either viewWorkflow viewApp}}
+          <div class="float-left">
+            <div class="dropdown">
+              <button class="btn btn-secondary dropdown-toggle" type="button" id="dropdownMenuButton" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false">
+                <i class="fas fa-ellipsis"></i>
+              </button>
+              <div class="dropdown-menu" aria-labelledby="dropdownMenuButton">
+                {{#if viewWorkflow}}
+                  <a class="dropdown-item text-info" href="{{Router.currentLocale}}/a/{{app.urlid}}/workflow/{{workflow._id}}">
+                    <i class="fas fa-cogs fa-lg"></i>
+                    {{Locale.translate 'wf_go_back_to_run_list'}}
+                  </a>
+                {{/if}}
+                {{#if viewApp}}
+                  <a class="dropdown-item text-success" href="{{Router.currentLocale}}/a/{{app.urlid}}">
+                    <i class="fas fa-th-large fa-lg"></i>
+                    {{Locale.translate 'wf_go_back_to_main_app'}}
+                  </a>
+                {{/if}}
+              </div>
+            </div>
+          </div>
+        {{/if}}
+      {{/let}}
+    </div>
+  {{else}}
+    <div class="noWorkflowText">
+      <p class="noLink">{{Locale.translate 'wf_workflow_not_active'}}</p>
+    </div>
+  {{/if}}
+</template>

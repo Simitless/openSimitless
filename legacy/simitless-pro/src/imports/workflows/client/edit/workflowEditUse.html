@@ -1,0 +1,15 @@
+<!-- Context: app, workflow, steps -->
+<template name="workflowEditUse">
+  <div class="text-center m-5">
+    {{#if workflow.active}}
+      <div class="text-success m-3"><i class="fas fa-cog fa-spin fa-lg"></i> {{Locale.translate 'wf_is_active'}}</div>
+    {{/if}}
+    <a href="#" class="btn btn-lg {{#if workflow.active}}btn-danger{{else}}btn-success{{/if}} {{#if Router.isConnected}}event_activateWorkflow{{else}}disabled{{/if}}" title="{{Locale.translate 'wf_activate_deactivate'}}">
+      {{#if workflow.active}}
+        {{Locale.translate 'wf_deactivate'}}
+      {{else}}
+        <i class="fas fa-cogs fa-lg"></i> {{Locale.translate 'wf_activate'}}
+      {{/if}}
+    </a>
+  </div>
+</template>

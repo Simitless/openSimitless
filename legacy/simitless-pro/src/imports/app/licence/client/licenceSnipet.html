@@ -1,0 +1,24 @@
+<!-- context: app, type-->
+<template name="licenceSnippet">
+  <div class="{{#unless embedded}}licenceFooter{{/unless}} licenceHover">
+    {{#if type.licence}}
+      <span class="d-none d-sm-inline-block" title="{{parseOutHTML (licenceText type.licence)}}">
+        {{{licenceImage type.licence}}}
+      </span>
+      {{> tooltip tip=(Locale.translate 'licence_snippet_this_page_only')}}
+    {{else}}
+      <span class="d-none d-sm-inline-block" title="{{parseOutHTML (licenceText app.licence)}}">
+        {{{licenceImage app.licence}}}
+      </span>
+    {{/if}}
+    {{#unless embedded}}
+      {{#if type}}
+        {{#if SystemRoles.hasRight 'edit' 'type' type._id Meteor.user 75}}
+          <a href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/license" title="{{Locale.translate 'licence_edit_for_datatype_link'}}" class="noprint no-underline text-muted" tabindex="-1">
+            <i class="far fa-pencil-alt"></i> <i class="fas fa-copyright"></i>
+          </a>
+        {{/if}}
+      {{/if}}
+    {{/unless}}
+  </div>
+</template>

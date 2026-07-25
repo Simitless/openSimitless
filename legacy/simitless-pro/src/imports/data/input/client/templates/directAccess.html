@@ -1,0 +1,21 @@
+<!-- Context: app, type, selectMode, selectCallbacks -->
+<template name="directAccess">
+  <div class="directAccessBlock clearfix noprint">
+    <form class="form-inline btn-group clearfix event_directAccess">
+      <div class="input-group mr-1">
+        <!-- <span class="input-group-prepend">
+          <button class="btn btn-outline-secondary noprint target_submitButtonGoDirect" type="submit">
+            <i class="far fa-barcode-scan"></i> -->
+            <!-- button for scan https://github.com/mebjas/html5-qrcode -->
+          <!-- </button>
+        </span> -->
+        <input name="recordid" type="text" class="form-control accessField" required placeholder="{{Locale.translate 'data_direct_access'}}">
+        <span class="input-group-append">
+          <button class="btn btn-outline-secondary noprint target_submitButtonGoDirect" type="submit">
+            <i class="far fa-bullseye-pointer"></i>
+          </button>
+        </span>
+      </div>
+    </form>
+  </div>
+</template>

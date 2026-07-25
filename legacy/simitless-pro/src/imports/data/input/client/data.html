@@ -1,0 +1,649 @@
+
+<!-- Context: load from url -->
+<!-- Options: embedded, noSpace -->
+<template name="dataListLoaderFromUrl">
+  {{#checkAppAccess}}
+    {{#if instance.initialLoadComplete.get}}
+      {{#if Types.currentId}}
+        {{#let app=Applications.current type=Types.current}}
+          {{> data app=app type=type listItAll=true}}
+        {{/let}}
+      {{else}}
+        {{> templateImport template='error404' import='error404' data=(makeObject id=7)}}
+      {{/if}}
+    {{else}}
+      {{> loadingSentence id=14}}
+    {{/if}}
+  {{/checkAppAccess}}
+</template>
+
+
+<!-- Context: load from url -->
+<!-- Options: embedded, noSpace -->
+<template name="dataLoaderFromUrl">
+  {{#checkAppAccess}}
+    {{#if instance.initialLoadComplete.get}}
+      {{#let currData=Data.current}}
+        {{#if currData}}
+          {{#let app=Applications.current type=Types.current}}
+            {{> data app=app type=type data=currData embedded=embedded noSpace=noSpace}}
+          {{/let}}
+        {{else}}
+          {{> templateImport template='error404' import='error404' data=(makeObject id=8)}}
+        {{/if}}
+      {{/let}}
+    {{else}}
+      {{> loadingSentence id=15}}
+    {{/if}}
+  {{/checkAppAccess}}
+</template>
+
+<!-- Context: app type dataId-->
+<!-- Optional additional: embedded ("workflow", "panel", "tab"), noSpace, inTab, omitFields, noHeader, noFooter, dataFieldsOnly -->
+<template name="dataLoader">
+  {{#checkAppAccess}}
+    {{#let dataItem=(Data.get type._id dataId)}}
+      {{#if dataItem}}
+        {{> data app=app type=type data=dataItem embedded=embedded noSpace=noSpace inTab=inTab omitFields=omitFields noHeader=noHeader noFooter=noFooter dataFieldsOnly=dataFieldsOnly}}
+      {{else}}
+        {{!-- <!-- We may already have the data from another subscription than the one on this template, don't wait for the data if that's the case and try to display it (above) --> --}}
+        {{#if instance.initialLoadComplete.get}}
+          <div style="position: relative; height: calc(100vh - 180px); z-index: 0; margin: 50px -50px 10px;">{{> templateImport template='error404' import='error404' data=(makeObject id=9)}}</div>
+        {{else}}
+          <div class="clearfix mt-5 mb-5">
+            {{> loadingSentence id=16}}
+          </div>
+        {{/if}}
+      {{/if}}
+    {{/let}}
+  {{/checkAppAccess}}
+</template>
+
+<!-- Context: load from url query params -->
+<template name="dataModalLoader">
+  <!-- {{#silentCheckAppAccess}} -->
+    {{#let app=Applications.current type=(Types.get (Router.getQueryParam "type")) dataId=(Router.getQueryParam "data")}}
+      <div class="modal fade modal-show modal-scrollable modal-under-slideDrawer show {{#if type.popupWidth}}{{type.popupWidth}}BootBox{{/if}}" tabindex="-1" style="background-color: rgba(0,0,0,0.6);" role="dialog">
+        <div class="modal-dialog modal-lg modal-data">
+          <div class="modal-content modal-{{type._id}}-{{dataId}}">
+            {{#if both app type dataId}}
+              {{!-- <!-- {{#let useBtns=true}} (both type.textPopBtns (not (rwindow.screen 'lte' 'small'))) --> --}}
+              <div class="modal-body">
+                <div class="float-right sticky sticky-top ml-3" style="z-index: 100">
+                  {{#unless both (equalValue type.popMode 'edit') (equalValue (Router.getQueryParam 'mode') 'edit')}}
+                    {{#if SystemRoles.hasRight 'edit' 'data' type._id Meteor.user 451}}
+                      <a href="#" class="btn btn-outline-secondary event_editDataToggle" title="{{Locale.translate 'toggle_view_edit'}}">
+                        {{#if equalValue (Router.getQueryParam 'mode') 'view'}}
+                          <i class="far fa-pencil-alt fa-lg text-info"></i>{{#unless type.noBtnLabel}} <span class="d-none d-sm-inline-block">{{Locale.translate 'edit'}}</span>{{/unless}}
+                        {{else}}
+                          <i class="fas fa-eye fa-lg text-success"></i>{{#unless type.noBtnLabel}} <span class="d-none d-sm-inline-block">{{Locale.translate 'read'}}</span>{{/unless}}
+                        {{/if}}
+                      </a>
+                    {{/if}}
+                  {{/unless}}
+                  {{#if isAllowedFullScreen type}}
+                    <a href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/data/{{dataId}}?tab={{Router.getQueryParam 'tab'}}" class="btn btn-outline-secondary event_goToFullPage" title="{{Locale.translate 'full_screen'}}">
+                      <i class="far fa-external-link-square fa-lg"></i>{{#unless type.noBtnLabel}} <span class="d-none d-sm-inline-block">{{Locale.translate 'full_screen'}}</span>{{/unless}}
+                    </a>
+                  {{/if}}
+                  <a href="#" class="btn btn-outline-secondary event_closeModalQueryParams" title="{{Locale.translate 'close'}}">
+                    <i class="fas fa-times fa-lg"></i>{{#unless type.noBtnLabel}} <span class="d-none d-sm-inline-block">{{Locale.translate 'close'}}</span>{{/unless}}
+                  </a>
+                </div>
+                {{> dataLoader app=app type=type dataId=dataId }} {{!-- <!--  embedded=false noSpace=false --> --}}
+              </div>
+            {{/if}}
+          </div>
+        </div>
+      </div>
+    {{/let}}
+  <!-- {{/silentCheckAppAccess}} -->
+</template>
+
+<!-- Context: app, type, listItAll, selectMode, selectMessage, selected, selectCallbacks | app, type, data | app, type, parent, value, selectMode, selected, selectCallbacks -->
+<!-- Optional additional: embedded ("workflow", "panel", "tab"), noSpace, inTab, omitFields, noHeader, noFooter, dataFieldsOnly -->
+<template name="data">
+  {{#if type}}
+    {{#unless type.hide}}
+      {{#if SystemRoles.hasRight 'view' 'type' type._id Meteor.user 81}}
+        {{#if listItAll}}
+          <!-- list it all -->
+          {{> titledData app=app type=type listItAll=listItAll search=(buildSearch type selectMode embedded listItAll) selectMode=selectMode selectMessage=selectMessage selected=selected currentSelection=currentSelection selectCallbacks=selectCallbacks}}
+        {{else}}
+          {{#if SystemRoles.hasRight 'view' 'data' (either data type._id) Meteor.user 82}}
+            {{#if data}}
+              <div class="mainData mainData-{{type._id}}-{{data._id}}">
+                {{#let displayColor=data.displc}}
+                  {{#if hasValue displayColor}}
+                    <style>
+                      .modal-{{type._id}}-{{data._id}} {
+                        border: 1px solid {{displayColor}};
+                      }
+                      /* .dataHeader.dataHeader-{{type._id}}-{{data._id}}, .dataFooter.dataFooter-{{type._id}}-{{data._id}}{
+                        box-shadow: 0px 0px 10px 0px {{displayColor}};
+                      } */
+                    </style>
+                  {{/if}}
+                {{/let}}
+                {{#unless either (equalValue embedded "panel") (equalValue embedded "tab")}}
+                  {{#if type.noTitleMenu}}
+                    <div class="clearfix"></div>
+                  {{else}}
+                    {{#unless noHeader}}
+                      <div class="dataHeader dataHeader-{{type._id}}-{{data._id}}">
+                        {{#unless type.noTitleForm}}
+                          <ol class="breadcrumb mb-1">
+                            {{#each pair in (breadcrumbParentsTypeDataPairs type.prts data.prts)}}
+                              {{#let dataParent=(Data.get pair.typeId pair.dataId)}}
+                                {{#let typeParent=(Types.get dataParent.typeId)}}
+                                  <li class="breadcrumb-item">
+                                    {{#if embedded}}
+                                      <span class="mr-1">
+                                        <i class="{{SystemFields.getIconName typeParent.as}}"></i> <strong>{{Locale.field typeParent 'name' app}}</strong>
+                                      </span>
+                                    {{else}}
+                                      <a href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{typeParent._id}}" title="{{Locale.translate 'data_view_data_of_type_tooltip' type_name=(Locale.field typeParent 'name' app)}}" class="mr-1">
+                                        <i class="{{SystemFields.getIconName typeParent.as}}"></i> <strong>{{Locale.field typeParent 'name' app}}</strong>
+                                      </a>
+                                    {{/if}}
+                                    {{#if dataParent.displ}}
+                                      {{#if embedded}}
+                                        <span class="mr-1">
+                                          {{{dataParent.displ}}}
+                                        </span>
+                                      {{else}}
+                                        {{#with app=app typeParent=typeParent dataParent=dataParent}}
+                                          <a href="{{#if isAllowedFullScreen typeParent}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{typeParent._id}}/data/{{dataParent._id}}{{else}}#{{/if}}" class="mr-1 event_openParentsDetailsPopup"
+                                            title="{{Locale.translate 'data_edit_parent_record'}}{{#if hasValue dataParent.displ}} - {{parseOutHTML dataParent.displ}}{{/if}}"
+                                            >{{#if hasValue dataParent.displ}}{{{s.prune dataParent.displ 70 '...'}}}{{else}}{{Locale.translate 'data_edit_parent_without_display_value'}}{{/if}}</a>
+                                        {{/with}}
+                                      {{/if}}
+                                    {{/if}}
+                                  </li>
+                                {{/let}}
+                              {{/let}}
+                            {{/each}}
+                            <li class="breadcrumb-item active">
+                              <strong>
+                                {{#if embedded}}
+                                  <span class="mr-1" title="{{Locale.field type 'name' app}}">
+                                    {{s.prune (Locale.field type 'name' app) 70 '...'}}
+                                  </span>
+                                {{else}}
+                                  <a href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}" title="{{Locale.translate 'data_view_data_of_type_tooltip' type_name=(Locale.field type 'name' app)}}" class="mr-1">
+                                    {{s.prune (Locale.field type 'name' app) 70 '...'}}
+                                  </a>
+                                {{/if}}
+                              </strong>
+                              {{#if hasValue data.displ}}
+                                <span title="{{parseOutHTML data.displ}}">{{{s.prune data.displ 70 '...'}}}</span>
+                              {{else}}
+                                {{{Locale.translate 'no_display_value'}}}
+                              {{/if}}
+                            </li>
+                          </ol>
+                        {{/unless}}
+                        <div class="text-smallest w-100 text-right mt-1">
+                          <span class="float-right" title="{{Locale.translate 'last_saved_on_date_by_user' date=(formatDate data.mod 'LLLL') user=(Users.getUsername data.modby)}}">
+                            <span class="noprint">{{Locale.translate 'last_saved_stamp' stamp=(formatDate data.mod 'stamp')}}</span><span class="printOnly">{{Locale.translate 'last_saved_on_date_by_user' date=(formatDate data.mod 'LLLL') user=(Users.getUsername data.modby)}}</span>
+                          </span>
+                        </div>
+
+                        <div class="btn-toolbar justify-content-between" role="toolbar">
+                          {{!-- <!-- This is the toolbar for the data when in "normal mode", it provides access to the object-wide settings such as history, access rights, etc... --> --}}
+                          <div class="btn-group {{#if embedded}}btn-group-sm{{/if}}" role="group">
+                            {{#unless type.noSaveBtn}}
+                              {{#if either (has (TransformModels.getWithOptions type._id 'pdfable')) (has (TransformModels.getWithOptions type._id 'basicable'))}}
+                                <div class="btn-group dropdown" role="group">
+                                  <button class="btn btn-outline-secondary {{#if embedded}}btn-sm{{/if}} dropdown-toggle" type="button" id="transformModelsMenu_{{type._id}}" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                    <i class="far fa-save fa-fw fa-lg"></i>
+                                  </button>
+                                  <div class="dropdown-menu" aria-labelledby="transformModelsMenu_{{type._id}}">
+                                    {{#unless equalValue (Router.getQueryParam 'mode') 'view'}}
+                                      {{#if SystemRoles.hasRight 'edit' 'data' (either data type._id) Meteor.user 413}}
+                                        <a class="dropdown-item event_dummySave" href="#">
+                                          <i class="far fa-save fa-fw fa-lg"></i> {{Locale.translate 'save'}}
+                                        </a>
+                                        <div class="dropdown-divider"></div>
+                                      {{/if}}
+                                    {{/unless}}
+                                    {{> templateImport template='listPdfModels' import='template.listPdfModels' data=(makeObject app=app type=type data=data class='dropdown-item')}}
+                                    {{> templateImport template='listExportModels' import='template.listExportModels' data=(makeObject app=app type=type data=data class='dropdown-item')}}
+                                  </div>
+                                </div>
+                              {{else}}
+                                {{#unless equalValue (Router.getQueryParam 'mode') 'view'}}
+                                  {{#if SystemRoles.hasRight 'edit' 'data' (either data type._id) Meteor.user 413}}
+                                    <a href="#" role="button" class="btn btn-outline-secondary {{#if embedded}}btn-sm{{/if}} event_dummySave" title="{{Locale.translate 'save'}}">
+                                      <i class="far fa-save fa-fw fa-lg"></i>
+                                    </a>
+                                  {{/if}}
+                                {{/unless}}
+                              {{/if}}
+
+                            {{/unless}}
+
+                            {{#unless type.noPrintBtn}}
+                              {{#if has (TransformModels.getWithOptions type._id 'printable')}}
+                                <div class="btn-group dropdown" role="group">
+                                  <button class="btn btn-outline-secondary {{#if embedded}}btn-sm{{/if}} dropdown-toggle" type="button" id="transformModelsMenu_{{type._id}}" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                    <i class="fas fa-print fa-fw fa-lg"></i>
+                                  </button>
+                                  <div class="dropdown-menu" aria-labelledby="transformModelsMenu_{{type._id}}">
+                                    {{> templateImport template='listPrintModels' import='template.listPrintModels' data=(makeObject app=app type=type data=data class='dropdown-item')}}
+                                    <div class="dropdown-divider"></div>
+                                    <a class="dropdown-item {{#if Router.isConnected}}event_printPage{{else}}disabled{{/if}}" href="#">
+                                      <i class="fas fa-print fa-fw fa-lg"></i> {{Locale.translate 'simple_print'}}
+                                    </a>
+                                  </div>
+                                </div>
+                              {{else}}
+                                <a href="#" role="button" class="btn btn-outline-secondary {{#if embedded}}btn-sm{{/if}} {{#if Router.isConnected}}event_printPage{{else}}disabled{{/if}}" title="{{Locale.translate 'simple_print'}}">
+                                  <i class="fas fa-print fa-fw fa-lg"></i>
+                                </a>
+                              {{/if}}
+                            {{/unless}}
+
+                            {{!-- <!-- {{#if SystemRoles.hasRight 'rights' 'app' ../type.appId Meteor.user 83}} TODO not working yet
+                              <a href="#" role="button" class="btn btn-outline-secondary event_manageRights" title="Access rights for the Type"><i class="far fa-lock fa-fw"></i></a>
+                            {{/if}} -->
+                              <!-- {{#if SystemRoles.hasRight 'create' 'data' typeId Meteor.user 84}}
+                                <a href="#" role="button" class="btn btn-outline-secondary" title="Duplicate the data"><i class="far fa-copy fa-fw"></i></a>
+                              {{/if}} --> --}}
+
+                            {{#unless type.mvDelBtn}}
+                              {{#unless embedded}}
+                                {{#unless equalValue (Router.getQueryParam 'mode') 'view'}}
+                                  {{#if SystemRoles.hasRight 'delete' 'data' data Meteor.user 85}}
+                                    <a href="#" role="button" class="btn btn-outline-secondary {{#if Router.isConnected}}event_deleteMainData{{else}}disabled{{/if}}" title="{{Locale.translate 'delete'}}">
+                                      <i class="fas fa-trash fa-fw fa-lg"></i>
+                                    </a>
+                                  {{/if}}
+                                {{/unless}}
+                              {{/unless}}
+                            {{/unless}}
+                            {{!-- <!-- {{#if SystemRoles.hasRight 'rights' 'app' ../type.appId Meteor.user 225}}
+                              <a href="#" role="button" class="btn btn-outline-secondary" title="Access rights"><i class="fas fa-shield-alt fa-fw"></i></a>
+                            {{/if}} -->
+                            <!-- <a href="#" role="button" class="btn btn-outline-secondary" title="Share"><i class="fas fa-share-alt fa-fw"></i></a> --> --}}
+
+                            <div class="btn-group {{#if embedded}}btn-group-sm{{/if}}" role="group">
+                              <a href="#" role="button" class="btn btn-outline-secondary {{#if embedded}}btn-sm{{/if}} dropdown-toggle no-caret" tabindex="-1" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                <i class="fas fa-ellipsis-h fa-fw"></i>
+                              </a>
+                              <div class="dropdown-menu">
+                                {{#if SystemRoles.hasRight 'edit' 'data' type._id Meteor.user 204}}
+                                  {{#if SystemRoles.hasRight 'edit' 'data' data Meteor.user 205}}
+                                    {{#unless equalValue (Router.getQueryParam 'mode') 'view'}}
+                                      <a href="#" role="button" class="dropdown-item {{#if Router.isConnected}}event_openHistory{{else}}disabled{{/if}}">
+                                        <i class="fas fa-history fa-fw fa-lg"></i> {{Locale.translate 'data_fields_input_open_history'}}
+                                      </a>
+                                    {{/unless}}
+                                  {{/if}}
+                                {{/if}}
+                                <a href="#" role="button" class="dropdown-item event_popupinfo">
+                                  <i class="fas fa-info fa-fw"></i> {{{Locale.translate 'data_fields_input_about' type_name=(Locale.field type 'name' app)}}}
+                                </a>
+
+                                {{#if Locale.field type 'desc' app}}
+                                  <a href="#" role="button" class="dropdown-item event_popuphelp">
+                                    <i class="fas fa-question fa-fw"></i> {{{Locale.translate 'data_fields_input_help' type_name=(Locale.field type 'name' app)}}}
+                                  </a>
+                                {{/if}}
+
+                                {{#if type.mvDelBtn}}
+                                  {{#unless embedded}}
+                                    {{#unless equalValue (Router.getQueryParam 'mode') 'view'}}
+                                      {{#if SystemRoles.hasRight 'delete' 'data' data Meteor.user 423}}
+                                        <a href="#" role="button" class="dropdown-item {{#if Router.isConnected}}event_deleteMainData{{else}}disabled{{/if}}">
+                                          <i class="fas fa-trash fa-fw fa-lg"></i> {{Locale.translate 'delete'}}
+                                        </a>
+                                      {{/if}}
+                                    {{/unless}}
+                                  {{/unless}}
+                                {{/if}}
+
+                                <a href="#" role="button" class="dropdown-item event_popupqr">
+                                  <i class="fal fa-qrcode fa-fw"></i> {{Locale.translate 'data_fields_input_qr'}}
+                                </a>
+
+                                {{#unless embedded}}
+                                  {{#if SystemRoles.hasRight 'edit' 'type' type._id Meteor.user 86}}
+                                    <a href="#" role="button" class="dropdown-item event_goToTypeEdit">
+                                      <i class="fal fa-wrench fa-fw text-warning"></i> {{Locale.translate 'type_edit_settings'}}
+                                    </a>
+                                  {{/if}}
+                                {{/unless}}
+                              </div>
+                            </div>
+                          </div>
+
+                          {{#if type.barcode}}
+                            <div class="float-right mr-3 ml-3">
+                              {{> templateImport template='barcode' import='template.barcode' data=(makeObject text=data._id)}}
+                            </div>
+                          {{/if}}
+
+                          {{!-- <!-- {{#unless embedded}}
+                            {{#if SystemRoles.hasRight 'create' 'data' type._id Meteor.user 87}}
+                              <div class="btn-group data-create-button">
+                                {{#if has data.prts}}
+                                  {{#let available=(FilterTools.isAvailable (Data.get (lastItem type.prts) (lastItem data.prts)) type)}}
+                                    {{#unless available}}{{> filterExplain type=type}}{{/unless}}
+                                    //{{> createDataButton app=app type=type parent=(makeObject _id=(lastItem data.prts) typeId=(lastItem type.prts)) textStyle='name' disabled=(not available) openRight=true id='CD1'}}
+                                  {{/let}}
+                                {{else}}
+                                  //{{> createDataButton app=app type=type textStyle='name' openRight=true id='CD2'}}
+                                {{/if}}
+                              </div>
+                            {{/if}}
+                          {{/unless}} --> --}}
+                        </div>
+                      </div>
+                    {{/unless}}
+                  {{/if}}
+                {{/unless}}
+
+                <div class="clearfix"></div>
+                <div class="dataItemContainer row dataItem_{{data._id}}">
+                  {{#let subTypes=(Types.getAll type.sub)}}
+                    {{#let subTypesTab=(getSubTypesTabs subTypes)}}
+                      {{#let activeTypes=(getTreeBranchActive (Router.getQueryParam 'tab'))}}
+                        {{#let tabType=(getTabType subTypesTab activeTypes)}}
+                          {{#unless dataFieldsOnly}}
+                            {{#if has subTypesTab}}
+                              <ul class="dataTabNavigator nav nav-tabs nav-justified mt-3 w-100" role="tablist">
+                                <li class="nav-item" role="presentation">
+                                  <a href="#" class="nav-link ellipses event_resetTab {{#unless tabType}}active{{/unless}}">
+                                    <!-- <i class="{{SystemFields.getIconName type.as}}"></i> -->
+                                    <i class="fas fa-list-alt"></i>
+                                    {{Locale.field type 'name' app}}
+                                    <!-- {{#if hasValue data.displ}}{{{data.displ}}}{{else}}<b>{{Locale.field type 'name' app}}</b>{{/if}} -->
+                                  </a>
+                                </li>
+                                {{#each subtype in subTypesTab}}
+                                  {{#unless containsValue omitFields subtype._id}}
+                                    {{#if SystemRoles.hasRight 'view' 'type' subtype._id Meteor.user 437}}
+                                      {{#with app=app subtype=subtype data=data}}
+                                        {{#let templateName=(SystemFields.getTemplateName subtype.as)}}
+                                          <li class="nav-item" role="presentation"
+                                              title="{{#if SystemFields.isSingletonObject subtype.as}}{{> templateImport template=templateName import=(concat 'object.' templateName) data=(makeObject app=app parent=data type=subtype value=(valFrom data subtype._id) editable=false inline=true labelOnly=true nohtml=true)}}{{/if}}">
+                                            <a href="#" class="nav-link ellipses event_setTab {{#if containsValue activeTypes subtype._id}}active{{/if}}">
+                                              <i class="{{SystemFields.getIconName subtype.as}}"></i>
+                                              {{Locale.field subtype 'name' app}}
+                                              {{#if subtype.as}}
+                                                {{#unless SystemFields.isSingletonObject subtype.as}}
+                                                  <i>{{> templateImport template=templateName import=(concat 'object.' templateName) data=(makeObject app=app parent=data type=subtype value=(valFrom data subtype._id) editable=false inline=true labelOnly=true)}}</i>
+                                                {{/unless}}
+                                              {{/if}}
+                                              {{!-- <!-- {{#if SystemFields.isSingletonObject subtype.as}}
+                                                TODO panel objects should show their display value / inline display?
+                                              {{/if}} --> --}}
+                                            </a>
+                                          </li>
+                                        {{/let}}
+                                      {{/with}}
+                                    {{/if}}
+                                  {{/unless}}
+                                {{/each}}
+                              </ul>
+                              <div class="clearfix"></div>
+                            {{/if}}
+                          {{/unless}}
+
+                          {{#if tabType}}
+                            {{#if SystemFields.canHaveAValue tabType.as}}
+                              {{> data app=app type=tabType parent=data value=(valFrom data tabType._id) embedded="tab" noSpace=noSpace}}
+                            {{else}}
+                              {{#unless dataFieldsOnly}}
+                                {{> data app=app type=tabType parent=data embedded="tab" noSpace=noSpace}}
+                              {{/unless}}
+                            {{/if}}
+                          {{else}}
+                            {{#each subtype in subTypes}}
+                              {{#unless containsValue omitFields subType._id}}
+                                {{#unless subtype.tab}}
+                                  {{#if SystemFields.canHaveAValue subtype.as}}
+                                    {{> data app=app type=subtype parent=data value=(valFrom data subtype._id) embedded=embedded noSpace=noSpace}}
+                                  {{else}}
+                                    {{#unless dataFieldsOnly}}
+                                      {{> data app=app type=subtype parent=data embedded=embedded noSpace=noSpace}}
+                                    {{/unless}}
+                                  {{/if}}
+                                {{/unless}}
+                              {{/unless}}
+                            {{else}}
+                              <br>
+                              <p class="m-auto pt-5 pb-4">
+                                {{Locale.translate 'data_no_data_fields'}}
+                                {{#unless embedded}}
+                                  {{#if SystemRoles.hasRight 'edit' 'type' type._id Meteor.user 88}}
+                                    <a href="#" class="btn btn-outline-secondary event_goToTypeEdit"><i class="fal fa-wrench fa-lg text-warning"></i> {{Locale.translate 'type_edit_settings'}}</a>
+                                  {{/if}}
+                                {{/unless}}
+                              </p>
+                            {{/each}}
+
+                            <div class="clearfix"></div>
+                            {{#unless type.noBacklinkDisplay}}
+                              {{#if data.link}}
+                                <hr class="mt-3 mb-3">
+                                <div class="m-4 w-100">
+                                  <span class="float-right mr-3">{{> tooltip tip=(Locale.translate 'data_linked_to')}}</span>
+                                  {{#each linkingTypeId in (_.keys data.link)}}
+                                    {{#if SystemRoles.hasRight 'view' 'data' linkingTypeId Meteor.user 417}}
+                                      {{#let parentType=(Types.getParentFromId linkingTypeId)}}
+                                        {{#if has (valFrom data.link linkingTypeId)}}
+                                          <b>{{Types.fullNameFromId app linkingTypeId}}</b>
+                                          {{> templateImport template='displayValueLoader' import='template.displayValueLoader' data=(makeObject app=app typeId=parentType._id dataIds=(valFrom data.link linkingTypeId) class="badge badge-pill badge-light" makeLink=true fullLineage=true)}}
+                                          {{!-- <!-- app typeId dataIds(1|*) noShow noValueShow class style --> --}}
+                                          <br>
+                                        {{/if}}
+                                      {{/let}}
+                                    {{/if}}
+                                  {{/each}}
+                                </div>
+                              {{/if}}
+                            {{/unless}}
+
+                          {{/if}}
+                        {{/let}}
+                      {{/let}}
+                    {{/let}}
+                  {{/let}}
+                </div>
+
+                {{#if embedded}}
+                  {{#unless both (not type.licence) (either (equalValue embedded "panel") (equalValue embedded "tab"))}}
+                    {{> licenceSnippet app=app type=type embedded=embedded}}
+                  {{/unless}}
+                {{else}}
+                  {{#unless either noFooter (both type.noNavFoot type.noCreateFoot type.noFootCopyright)}}
+                    <div class="dataFooter dataFooter-{{type._id}}-{{data._id}} d-flex">
+                      {{#unless type.noNavFoot}}
+                        <div class="dropup noprint d-inline">
+                          <button class="btn btn-link no-caret dropdown-toggle text-muted" type="button" id="navigationLinks" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" title="{{Locale.translate 'data_go_to'}}">
+                            <i class="far fa-external-link fa-lg fa-flip-horizontal"></i> <i class="fas fa-caret-up"></i>
+                          </button>
+                          <div class="dropdown-menu" aria-labelledby="navigationLinks">
+                            <h6 class="dropdown-header"><i class="far fa-external-link fa-lg fa-fw fa-flip-horizontal"></i> {{Locale.translate 'data_go_to'}}</h6>
+                            <!-- <div class="dropdown-divider"></div> -->
+                            <a class="dropdown-item" href="{{Router.currentLocale}}/a/{{app.urlid}}"><i class="fas fa-th-large"></i> {{Locale.translate 'data_go_to_app'}} <b>{{Locale.field app 'name' app}}</b></a>
+                            {{#if has data.prts}}
+                              {{#each dataParentId in data.prts}}
+                                {{#let typeParent=(Types.get (nthItem type.prts @index))}}
+                                  {{#with app=app dataId=dataParentId typeId=typeParent._id type=typeParent index=@index}}
+                                    <a href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}" class="dropdown-item" style="padding-left: {{mult 1.5 (sum index 2)}}rem">
+                                      <i class="{{SystemFields.getIconName type.as}}"></i> {{{Locale.translate 'data_go_to_type_list' type_name=(Locale.field type 'name' app)}}}
+                                    </a>
+                                    <a href="{{#if isAllowedFullScreen type}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/data/{{dataParentId}}{{else}}#{{/if}}" class="dropdown-item event_openParentsFooterDetailsPopup" style="padding-left: {{mult 1.5 (sum index 2)}}rem">
+                                      <i class="far fa-arrow-circle-right"></i> {{{Locale.translate 'data_go_to_parent' type_name=(Locale.field type 'name' app)}}} {{{Data.displayValue type._id dataParentId}}}
+                                    </a>
+                                  {{/with}}
+                                {{/let}}
+                              {{/each}}
+                            {{/if}}
+                            <a class="dropdown-item" href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}" style="padding-left: {{mult 1.5 (sum (lengthOf data.prts) 2)}}rem">
+                              <i class="{{SystemFields.getIconName type.as}}"></i> {{{Locale.translate 'data_go_to_type_list' type_name=(Locale.field type 'name' app)}}}
+                            </a>
+                            {{#let fullAllowed=(isAllowedFullScreen type)}}
+                              <a class="dropdown-item active {{#unless fullAllowed}}event_doNothing text-muted{{/unless}}" href="{{#if fullAllowed}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/data/{{data._id}}{{else}}#{{/if}}" style="padding-left: {{mult 1.5 (sum (lengthOf data.prts) 2)}}rem" disabled="{{#unless fullAllowed}}disabled{{/unless}}">
+                                {{#if fullAllowed}}<i class="far fa-external-link-square"></i>{{else}}<i class="{{SystemFields.getIconName type.as}}"></i>{{/if}} <b>{{Locale.field type 'name' app}}</b> {{{Data.displayValue type._id data._id}}} {{#if fullAllowed}}({{Locale.translate 'full_screen'}}){{/if}}
+                              </a>
+                            {{/let}}
+                          </div>
+                        </div>
+                      {{/unless}}
+
+
+                      <!-- order navigation -->
+                      {{#let orderFields=(getOrders type.sub)}}
+                        {{#if has orderFields}}
+                          <div class="noprint d-flex mx-2">
+                            <!-- <div class="form-inline d-block" style="position: relative;">
+                              {{log 'searchResults' data .}}
+                              {{#let previousData=data.searchResults.previous nextData=data.searchResults.next}}
+                                <span class="text-muted" style="position: absolute; top: -7px; left: 0; right: 0; text-align: center; z-index: 10; font-size: x-small; font-weight: bold;">{{Locale.field type 'name' app}}</span>
+                                <div class="input-group">
+                                  <div class="input-group-prepend">
+                                    <a href="#"
+                                      class="btn btn-link px-2 {{#if previousData}}event_openPreviousPopup{{else}}disabled{{/if}}"
+                                       title="{{#if previousData}}{{concat (Locale.translate 'data_field_previous_record') ' | ' (parseOutHTML previousData.displ)}}{{/if}}">
+                                      <i class="fas fa-chevron-left {{#if previousData}}text-muted{{else}}text-light{{/if}}"></i>
+                                    </a>
+                                  </div>
+                                  <input type="text" class="form-control readonly px-0 event_goToPopup" value="{{value}}"
+                                    title="Change number and type to navigate"
+                                    style="box-shadow: none; text-shadow: inherit; cursor: text; width: 5ch; border: none; text-align: center; background-color: transparent;">
+                                  <div class="input-group-append">
+                                    <a href="#"
+                                      class="btn btn-link px-2 {{#if nextData}}event_openNextPopup{{else}}disabled{{/if}}"
+                                      title="{{#if nextData}}{{concat (Locale.translate 'data_field_next_record') ' | ' (parseOutHTML nextData.displ)}}{{/if}}">
+                                      <i class="fas fa-chevron-right {{#if nextData}}text-muted{{else}}text-light{{/if}}"></i>
+                                    </a>
+                                  </div>
+                                </div>
+                              {{/let}}
+                            </div> -->
+                            {{#let firstOrdertype=(firstItem orderFields)}}
+                              {{> templateImport template='order_navigate' import='inputs.order' data=(makeObject app=app type=firstOrdertype parent=data value=(valFrom data firstOrdertype._id))}}
+                            {{/let}}
+
+                            {{#if has orderFields 1}}
+                              <div class="dropup noprint d-flex">
+                                <button class="btn btn-link mx-0 px-1 no-caret dropdown-toggle  text-muted" type="button" id="orderNavButtons" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" title="{{Locale.translate 'app_view_navigateByOrder'}}">
+                                  <i class="fas fa-caret-up"></i>
+                                </button>
+                                <div class="dropdown-menu dropdown-menu-right" aria-labelledby="orderNavButtons">
+                                  <h6 class="dropdown-header"><i class="far fa-sort fa-rotate-90 fa-lg fa-fw"></i> {{Locale.translate 'app_view_navigateByOrder'}}</h6>
+                                  {{#each ordertype in (reverse orderFields)}}
+                                    <div class="dropdown-header">
+                                      <!-- TODO load only when shown to minimise subscriptions -->
+                                      {{> templateImport template='order_navigate' import='inputs.order' data=(makeObject app=app type=ordertype parent=data value=(valFrom data ordertype._id))}}
+                                    </div>
+                                  {{/each}}
+                                </div>
+                              </div>
+                            {{/if}}
+                          </div>
+                        {{/if}}
+                      {{/let}}
+
+                      {{#unless type.noCreateFoot}}
+                      <!-- (equalValue (Router.getQueryParam 'mode') 'view') -->
+                        {{#if SystemRoles.hasRight 'create' 'data' type._id Meteor.user 463}}
+                          <div class="dropup noprint d-inline">
+                            <button class="btn btn-link no-caret dropdown-toggle  text-muted" type="button" id="creationLinks" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" title="{{Locale.translate 'app_view_new_record'}}">
+                              <i class="far fa-plus-circle fa-lg"></i>  <i class="fas fa-caret-up"></i>
+                            </button>
+                            <div class="dropdown-menu" aria-labelledby="creationLinks">
+                              <h6 class="dropdown-header"><i class="far fa-plus-circle fa-lg fa-fw"></i> {{Locale.translate 'app_view_new_record'}}</h6>
+                              <!-- <div class="dropdown-divider"></div> -->
+                              {{#let parentRecord=(Data.getParent type data)}}
+                                {{#if has parentRecord}}
+                                  {{> createDataButton app=app type=type parent=parentRecord menuItemStyle="dropdown-item" textStyle="full" id="CD15"}}
+                                {{/if}}
+                              {{/let}}
+                              {{> createDataButton app=app type=type menuItemStyle="dropdown-item" textStyle="full" id="CD16"}}
+
+                              {{#unless type.noCopyFoot}}
+                                {{#let parentRecord=(Data.getParent type data)}}
+                                  {{#if has parentRecord}}
+                                    {{> createDataButton app=app type=type parent=parentRecord menuItemStyle="dropdown-item" textStyle="full" model=data id="CD17"}}
+                                  {{/if}}
+                                {{/let}}
+                                {{> createDataButton app=app type=type menuItemStyle="dropdown-item" textStyle="full" model=data id="CD18"}}
+                              {{/unless}}
+
+                              <!-- <a class="dropdown-item" href="{{Router.currentLocale}}/a/{{app.urlid}}"><i class="fas fa-th-large"></i> {{Locale.translate 'data_go_to_app'}} <b>{{Locale.field app 'name' app}}</b></a>
+                              {{#if has data.prts}}
+                                {{#each dataParentId in data.prts}}
+                                  {{#let typeParent=(Types.get (nthItem type.prts @index))}}
+                                    {{#with app=app dataId=dataParentId typeId=typeParent._id type=typeParent index=@index}}
+                                      <a href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}" class="dropdown-item" style="padding-left: {{mult 1.5 (sum index 2)}}rem">
+                                        <i class="{{SystemFields.getIconName type.as}}"></i> {{{Locale.translate 'data_go_to_type_list' type_name=(Locale.field type 'name' app)}}}
+                                      </a>
+                                      <a href="{{#if isAllowedFullScreen type}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/data/{{dataParentId}}{{else}}#{{/if}}" class="dropdown-item event_openParentsFooterDetailsPopup" style="padding-left: {{mult 1.5 (sum index 2)}}rem">
+                                        <i class="far fa-arrow-circle-right"></i> {{{Locale.translate 'data_go_to_parent' type_name=(Locale.field type 'name' app)}}} {{{Data.displayValue type._id dataParentId}}}
+                                      </a>
+                                    {{/with}}
+                                  {{/let}}
+                                {{/each}}
+                              {{/if}}
+                              <a class="dropdown-item" href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}" style="padding-left: {{mult 1.5 (sum (lengthOf data.prts) 2)}}rem">
+                                <i class="{{SystemFields.getIconName type.as}}"></i> {{{Locale.translate 'data_go_to_type_list' type_name=(Locale.field type 'name' app)}}}
+                              </a>
+                              {{#let fullAllowed=(isAllowedFullScreen type)}}
+                                <a class="dropdown-item active {{#unless fullAllowed}}event_doNothing text-muted{{/unless}}" href="{{#if fullAllowed}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/data/{{data._id}}{{else}}#{{/if}}" style="padding-left: {{mult 1.5 (sum (lengthOf data.prts) 2)}}rem" disabled="{{#unless fullAllowed}}disabled{{/unless}}">
+                                  {{#if fullAllowed}}<i class="far fa-external-link-square"></i>{{else}}<i class="{{SystemFields.getIconName type.as}}"></i>{{/if}} <b>{{Locale.field type 'name' app}}</b> {{{Data.displayValue type._id data._id}}}
+                                </a>
+                              {{/let}} -->
+                            </div>
+                          </div>
+                        {{/if}}
+                      {{/unless}}
+
+                      {{#unless type.noFootCopyright}}
+                        <div class="ml-auto">
+                          {{> licenceSnippet app=app type=type}}
+                        </div>
+                      {{/unless}}
+
+                    </div>
+                  {{/unless}}
+                {{/if}}
+              </div>
+            {{else}}
+              {{#if SystemRoles.hasRight 'view' 'type' type._id Meteor.user 421}}
+                {{!-- <!-- now, build this section depending on the display type --> --}}
+                {{!-- <!-- <div id="dataitem_{{parent._id}}_{{type._id}}" class="dataItem mt-1 mb-1">  --> --}}
+                  {{#if SystemFields.canHaveMultipleData type.as}}
+                    {{#wrapInputSpacers}}
+                      {{> titledData app=app type=type parent=parent search=(buildSearch type selectMode embedded) selectMode=selectMode selectMessage=selectMessage selected=selected currentSelection=currentSelection selectCallbacks=selectCallbacks}}
+                    {{/wrapInputSpacers}}
+                  {{else}}
+                    {{!-- <!-- log "context of dynamic template" --> --}}
+                    {{!-- <!--  context: app, parent, type, value, embedded?, noSpace?  --> --}}
+                    {{#if type.as}}
+                      {{#with templateName=(SystemFields.getTemplateName type.as) data=(extend this (makeObject editable=(both (SystemRoles.hasRight 'edit' 'data' parent Meteor.user 418) (not (equalValue (Router.getQueryParam 'mode') 'view'))) inline=false))}}
+                        {{#preventTemplateReuse hash=data.parent._id showPlaceHolderInput=true}}
+                          {{> templateImport template=templateName import=(concat 'object.' templateName) data=data}}
+                        {{/preventTemplateReuse}}
+                      {{/with}}
+                    {{/if}}
+                  {{/if}}
+                {{!-- <!-- </div> --> --}}
+              {{/if}}
+            {{/if}}
+          {{else}}
+            {{> noaccess section=(Locale.translate 'section_title_data') rights="data-view" objectType=(either (both data._id 'data') (both type._id 'type')) objectId=(either data._id type._id)}}
+          {{/if}}
+        {{/if}}
+      {{else}}
+        {{log "noaccess" (makeObject section=(Locale.translate 'section_title_type_listing') rights="type-view" objectType='type' objectId=type._id)}}
+      {{/if}}
+    {{/unless}}
+  {{else}}
+    <!-- TYPE NOT FOUND -->
+  {{/if}}
+</template>

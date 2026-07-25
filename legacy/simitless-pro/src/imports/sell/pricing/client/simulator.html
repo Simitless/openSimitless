@@ -1,0 +1,133 @@
+<template name="simulator">
+  <div class="container-fluid">
+    {{> pricingNav}}
+    <div class="col-sm-10 offset-sm-1">
+      <h4>{{Locale.translate 'pricing_pricing_exemples'}}</h4>
+      <ul class="nav nav-pills nav-justified">
+        <li class="nav-item">
+          <a href="#" class="nav-link btn {{#if instance.showCustomersProfiles.get}}btn-success{{else}}btn-outline-success{{/if}} m-1 event_toggleShowCustomersProfiles">
+            {{#if instance.showCustomersProfiles.get}}<i class="fas fa-caret-up float-left mt-1"></i>{{else}}<i class="fas fa-caret-down float-left mt-1"></i>{{/if}}
+            {{Locale.translate 'pricing_by_org_size'}}
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="#" class="nav-link btn {{#if instance.showTemplatesProfiles.get}}btn-info{{else}}btn-outline-info{{/if}} m-1 event_toggleShowTemplatesProfiles">
+            {{#if instance.showTemplatesProfiles.get}}<i class="fas fa-caret-up float-left mt-1"></i>{{else}}<i class="fas fa-caret-down float-left mt-1"></i>{{/if}}
+            {{Locale.translate 'pricing_by_template'}}
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="#" class="nav-link btn btn-outline-warning m-1 event_generateEstimate" role="button">
+            <i class="fas fa-certificate mt-1 mr-1 float-left"></i> <span class="text-muted">{{Locale.translate 'pricing_custom_estimate'}}</span>
+          </a>
+        </li>
+      </ul>
+
+      {{#if instance.showCustomersProfiles.get}}
+        <a href="#" class="btn float-left m-1 {{#if instance.customersProfilesCanScrollLeft.get}}btn-outline-success event_scrollCustomersLeft{{else}}btn-outline-secondary disabled{{/if}}" style="height: 110px; padding-top: 45px;">
+          <i class="fas fa-lg fa-caret-left"></i>
+        </a>
+        <a href="#" class="btn float-right m-1 {{#if instance.customersProfilesCanScrollRight.get}}btn-outline-success event_scrollCustomersRight{{else}}btn-outline-secondary disabled{{/if}}" style="height: 110px; padding-top: 45px;">
+          <i class="fas fa-lg fa-caret-right"></i>
+        </a>
+        <div id="customersProfiles" style="overflow-x: auto; overflow-y: hidden; white-space: nowrap; margin-left: 20px; margin-right: 20px;">
+          {{#each orgPresets}}
+            <a href="#"
+              class="btn btn-outline-success btn-wrap text-small m-1 event_setPreset"
+              style="width: 110px; height: 110px;" title="{{Locale.translate 'pricing_assuming_sessions' smart_count=expUsers simultaneous=userquota}}">
+              <i class="{{icon}} fa-4x"></i><br>
+              {{Locale.translate (concat 'pricing_preset_' key)}}
+            </a>
+          {{/each}}
+        </div>
+      {{/if}}
+      {{#if instance.showTemplatesProfiles.get}}
+        <a href="#" class="btn float-left m-1 {{#if instance.templatesProfilesCanScrollLeft.get}}btn-outline-info event_scrollTemplatesLeft{{else}}btn-outline-secondary disabled{{/if}}" style="height: 110px; padding-top: 45px;">
+          <i class="fas fa-lg fa-caret-left"></i>
+        </a>
+        <a href="#" class="btn float-right m-1 {{#if instance.templatesProfilesCanScrollRight.get}}btn-outline-info event_scrollTemplatesRight{{else}}btn-outline-secondary disabled{{/if}}" style="height: 110px; padding-top: 45px;">
+          <i class="fas fa-lg fa-caret-right"></i>
+        </a>
+        <div id="templatesProfiles" style="overflow-x: auto; overflow-y: hidden; white-space: nowrap; margin-left: 20px; margin-right: 20px; min-height: 110px;">
+          {{> templateImport template='templateSimulation' import='template.templateSimulation' data=(makeObject instance=instance)}}
+        </div>
+      {{/if}}
+    </div>
+
+    <hr>
+
+    <div id="pricing_view" class="col-sm-10 offset-sm-1">
+      <h6 class="float-left">
+        <a href="#" class="event_showPricingSelectors text-muted">
+          {{Locale.translate 'ws_tarifs'}}
+          {{#if instance.showPricingSelectors.get}}
+            <i class="fas fa-caret-up"></i>
+          {{else}}
+            <i class="fas fa-caret-down"></i>
+          {{/if}}
+        </a>
+      </h6>
+      {{#if instance.showPricingSelectors.get}}
+        {{> editworkspacebilling overrideQuotas=instance.overrideQuotas.get}}
+      {{/if}}
+      <div class="clearfix"></div>
+    </div>
+
+    {{#let template=instance.lastSelectedTemplate.get}}
+      {{#if template}}
+        <div class="w-100 text-center">
+          {{Locale.translate 'pricing_view_model'}}
+          <a href="{{Router.currentLocale}}/a/{{template.urlid}}">
+            {{Locale.field template 'name' template}}
+          </a>
+        </div>
+      {{/if}}
+    {{/let}}
+    <hr>
+
+    {{#unless instance.showPricingSelectors.get}}
+      <div class="col-sm-8 offset-sm-2 text-center mt-5 mb-5">
+        <div class="mb-5">
+          <h1 class="text-primary" title="{{Locale.translate 'pricing_custom_fair_tooltip'}}">
+            {{Locale.translate 'pricing_custom_fair'}}
+          </h1>
+          <h2 class="text-warning">
+            <small>
+              <i class="fas fa-equals fa-sm"></i>
+              {{Locale.translate 'pricing_custom_fair_need'}}
+              <i class="fas fa-equals fa-sm"></i>
+            </small>
+          </h2>
+        </div>
+        <h5 class="text-primary mt-5">{{{Locale.translate 'pricing_select_profile'}}}</h5>
+      </div>
+    {{/unless}}
+
+    <div class="col-sm-10 offset-sm-1">
+      <div class="w-100 text-center mt-5 mb-5">
+        {{#let template=instance.lastSelectedTemplate.get}}
+          {{#if either instance.showPricingSelectors.get template (equalValue template false)}}
+            <a href="{{Router.currentLocale}}{{#if template.urlid}}/a/{{template.urlid}}{{else}}/templates{{/if}}"
+              class="btn btn-primary btn-sq-lg btn-rounded btn-wrap smallBounceYNotHover"
+              style="width: 200px;" title="{{Locale.translate 'give_it_a_try_tooltip'}}">
+              <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/try.png" alt="{{Locale.translate 'give_it_a_try'}}" style="max-width: 100px;max-height: 70px; margin: 15px auto;">
+              <div>{{Locale.translate 'give_it_a_try'}}</div>
+            </a>
+          {{/if}}
+        {{/let}}
+        <!-- <a href="{{Router.currentLocale}}/a/open-consultants"
+          class="btn btn-info btn-sq-lg btn-rounded btn-wrap smallBounceYNotHover delay delay2s"
+          style="width: 200px;" title="{{Locale.translate 'get_consultant_tooltip'}}">
+          <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/icons/03.png" alt="{{Locale.translate 'give_it_a_try'}}" style="max-width: 100px;max-height: 70px; margin: 15px auto;">
+          <div>{{Locale.translate 'get_consultant'}}</div>
+        </a> -->
+      </div>
+    </div>
+
+    <hr class="mt-5">
+
+    <div class="col-sm-10 offset-sm-1 mt-5 mb-5">
+      {{> pricingfaq}}
+    </div>
+  </div>
+</template>

@@ -1,0 +1,34 @@
+
+<template name="checklogged">
+  {{#if Meteor.user}}
+    {{> UI.contentBlock}}
+  {{else}}
+    {{> loginButton id='LB4'}}
+  {{/if}}
+</template>
+
+<template name="checkloggedNotGuest">
+  {{#if Accounts.isSignedUp}}
+    {{> UI.contentBlock}}
+  {{else}}
+    {{#if Meteor.user}}
+      <div class="row mt-5">
+        <div class="col-md-6 d-sm-none d-md-block text-center">
+          <figure class="figure mb-5">
+            <img loading="lazy" src="//assets.simitless.net/img/platform/puppyfarm.jpg" class="figure-img img-fluid rounded mb-0" alt="{{Locale.translate 'app_open_app'}}">
+            <figcaption class="figure-caption text-left text-small m-1" style="margin-top: -25px;"><a href="https://pixabay.com/photos/puppy-countryside-reflect-dog-pet-5269050/" title="Image by Dave Francis from Pixabay" target="_blank" rel="noopener" class="text-muted text-smaller"><i class="fas fa-info-circle fa-lg fa-fw mt-2" aria-hidden="true"></i></a></figcaption>
+          </figure>
+        </div>
+        <div class="col-md-6 col-sm-12 text-justified">
+          <h3 class="text-center">
+            <i class="far fa-person-sign fa-lg"></i> {{Locale.translate 'guest_signup_to_access'}}
+          </h3>
+          <p class="text-center mt-5">{{Locale.translate 'guest_signup_you_need_to_sign_up'}}</p>
+          <p class="text-center mt-5 vibrateAlwaysY">
+            {{> loginButton id='LB5'}}
+          </p>
+        </div>
+      </div>
+    {{/if}}
+  {{/if}}
+</template>

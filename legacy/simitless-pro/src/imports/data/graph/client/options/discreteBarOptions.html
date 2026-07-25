@@ -1,0 +1,62 @@
+﻿<template name="discreteBarOptTmp">
+  <div class="row">
+    <div class="form-group">
+      {{#let fieldId=(concat 'rotateLabels_' graph._id)}}
+        <label for="{{fieldId}}">
+          {{Locale.translate 'graph_rotate_labels'}} {{> tooltip tip=(Locale.translate 'graph_rotate_labels_tooltip')}}
+        </label>
+        {{> fieldLockerTag fieldId=fieldId}}
+        <input id="{{fieldId}}" name="{{fieldId}}"
+          type="number" class="form-control event_rotateLabels" placeholder="0"
+          min="{{minNum -360}}" max="{{maxNum 360}}"
+          readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+          value="{{throttleLockValue fieldId graph.specificOptions.rotateLabels}}" />
+      {{/let}}
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="form-group">
+      <div class="switch d-inline">
+        <input id="showValues_{{graph._id}}" class="switch switch-sm event_showValues" type="checkbox" checked="{{#if graph.specificOptions.showValues}}checked{{/if}}" />
+        <label for="showValues_{{graph._id}}">{{Locale.translate 'graph_show_values'}} {{> tooltip tip=(Locale.translate 'graph_show_values_tooltip')}}</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="form-group">
+      <div class="switch d-inline">
+        <input id="staggerLabels_{{graph._id}}" class="switch switch-sm event_staggerLabels" type="checkbox" checked="{{#if graph.specificOptions.staggerLabels}}checked{{/if}}" />
+        <label for="staggerLabels_{{graph._id}}">{{Locale.translate 'graph_stagger_labels'}} {{> tooltip tip=(Locale.translate 'graph_stagger_label_tooltip')}}</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="form-group">
+      <div class="switch d-inline">
+        <input id="wrapLabels_{{graph._id}}" class="switch switch-sm event_wrapLabels" type="checkbox" checked="{{#if graph.specificOptions.wrapLabels}}checked{{/if}}" />
+        <label for="wrapLabels_{{graph._id}}">{{Locale.translate 'graph_wrap_labels'}} {{> tooltip tip=(Locale.translate 'graph_wrap_labels_tooltip')}}</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="form-group">
+      <div class="switch d-inline">
+        <input id="showXAxis_{{graph._id}}" class="switch switch-sm event_showXAxis" type="checkbox" checked="{{#if graph.specificOptions.showXAxis}}checked{{/if}}" />
+        <label for="showXAxis_{{graph._id}}">{{Locale.translate 'graph_show_x_axis'}} {{> tooltip tip=(Locale.translate 'graph_show_x_axis_tooltip')}}</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="form-group">
+      <div class="switch d-inline">
+        <input id="showYAxis_{{graph._id}}" class="switch switch-sm event_showYAxis" type="checkbox" checked="{{#if graph.specificOptions.showYAxis}}checked{{/if}}" />
+        <label for="showYAxis_{{graph._id}}">{{Locale.translate 'graph_show_y_axis'}} {{> tooltip tip=(Locale.translate 'graph_show_y_axis_tooltip')}}</label>
+      </div>
+    </div>
+  </div>
+</template>

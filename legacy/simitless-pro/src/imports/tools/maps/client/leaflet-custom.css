@@ -1,0 +1,35 @@
+/*///////////////////////////////////////////////////////// map special ////////////////////////////////////////////////*/
+
+.leaflet-control-attribution.leaflet-control {
+  visibility: hidden;
+}
+
+.leaflet-container:hover .leaflet-control-attribution.leaflet-control{
+  visibility: visible;
+}
+
+
+.leaflet-control-ocd-search-form, .leaflet-control-ocd-search-expanded {
+    max-width: 400px;
+}
+.leaflet-touch .leaflet-control-ocd-search-form input
+.leaflet-control-ocd-search-expanded input, .leaflet-control-ocd-search-error {
+    max-width: calc(100% - 40px);
+}
+
+.leaflet-container {
+  z-index: 1;
+}
+
+.leaflet-control-ocd-search.leaflet-control .leaflet-control-ocd-search-icon:before {
+  content: "\f002";
+  font-size: large;
+  font-family: "Font Awesome 5 Pro";
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding-right: 3px;
+  padding-left: 4px;
+  vertical-align: middle;
+  font-weight: 900;
+}

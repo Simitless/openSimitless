@@ -1,0 +1,50 @@
+{
+  "array_length_stats": "Array lengths statistics",
+  "array_vals_stats": "Array values statistics",
+  "num_records": "Number of records",
+  "num_vals": "Number of values",
+
+  "arith_sum": "Sum",
+  "arith_mean": "Arithmetic mean",
+  "arith_median": "Median",
+
+  "stdev_sample": "Standard Deviation (sample)",
+  "stdev_pop": "Standard Deviation (population)",
+
+  "dist_unique": "Unique values",
+  "dist_empty": "Empty values",
+  "dist_filled": "Filled values",
+  "dist_percent_unique": "Percentage unique",
+  "dist_percent_empty": "Percentage empty",
+  "dist_percent_filled": "Percentage filled",
+  "dist_mode": "Mode value(s)",
+  "dist_occur_mode": "Occurrences of mode",
+  "dist_vals": "Values distribution",
+  "all_vals": "Values",
+
+  "main_domain_distrib": "Main domain distribution",
+  "protocols_distrib": "Protocol distribution",
+
+  "min_val": "Minimum Value",
+  "max_val": "Maximum Value",
+  "spread_stat": "Spread",
+
+  "totals_stats": "Totals statistics",
+  "average_stats": "Average statistics (across the records)",
+
+  "num_chars": "Number of characters",
+  "num_chars_no_space": "Number of characters (without spaces)",
+  "num_spaces": "Number of spaces",
+  "num_lines": "Number of lines",
+  "num_words": "Number of words",
+  "num_sentences": "Number of sentences",
+  "long_word_length": "Longest word length",
+  "short_word_length": "Shortest word length",
+  "num_unique_words": "Number of unique words",
+  "percent_unique_words": "Percent of unique words",
+  "avg_word_length": "Average word length",
+  "avg_words_line": "Average words per line",
+  "avg_words_sentence": "Average words per sentence",
+
+  "word_list": "List of words"
+}

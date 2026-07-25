@@ -1,0 +1,14 @@
+
+<!-- Context: workspace or app or nothing (Then asks to create the missing parts when selecting a model), model -->
+<template name="useModelButton">
+  <a href="#" class="btn btn-success {{#unless Meteor.isMobile}}btn-lg{{/unless}} mt-2 mb-2 event_useModel useModelButton"
+    title="
+      {{#if moreThan model.modelUse 1}}
+        {{Locale.translate 'template_model_use' num_builders=model.modelUse}}
+      {{else}}
+        {{Locale.translate 'template_new_template'}}
+      {{/if}}
+    ">
+    <i class="fas fa-rocket fa-lg"></i> {{Locale.translate 'template_use_it'}}
+  </a>
+</template>

@@ -1,0 +1,29 @@
+
+<!-- workspace -->
+<template name="referrerEdition">
+  <div class="text-small mb-3 mt-1">
+    <a href="#" class="event_openRefCodeEdit">
+      <i class="fas fa-user-chart fa-lg fa-fw"></i>
+      {{Locale.translate 'user_ref_update_update_title'}} <b class="ml-2">{{workspace.referrer}}</b>
+    </a>
+  </div>
+</template>
+
+
+<!-- workspace -->
+<template name="referrerChange">
+  <h3>{{Locale.translate 'user_ref_update_update_title'}}</h3>
+  <p>{{Locale.translate 'user_ref_update_info'}}</p>
+  {{#if workspace.name}}
+    <p>{{Locale.translate 'user_ref_update_introname'}} <b>{{workspace.name}}</b></p>
+  {{/if}}
+
+  <div class="w-100 d-flex">
+    <form class="form-inline m-auto event_updateReferrer">
+      <div class="form-group mb-2">
+        <input type="text" class="form-control mr-2" name="referrerCode" id="referrerCode_{{workspace._id}}" value="{{workspace.referrer}}">
+      </div>
+      <button type="submit" class="btn btn-primary mb-2">{{Locale.translate 'save'}}</button>
+    </form>
+  </div>
+</template>

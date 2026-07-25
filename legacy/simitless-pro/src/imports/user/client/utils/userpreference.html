@@ -1,0 +1,105 @@
+<template name="userpreference">
+
+  <div class="row mt-3">
+    <label class="col-md-2 offset-md-2 col-form-label" for="userlang_{{_id}}">{{Locale.translate 'user_main_language'}}
+      {{> tooltip tip=(Locale.translate 'user_main_language_tooltip')}}
+    </label>
+    <div class="col-md-4">
+      <select id="userlang_{{_id}}" name="userlang_{{_id}}" type="text"
+        value="{{profile.lang}}"
+        class="form-control event_userValueChanged" dbfield="profile.lang">
+        {{#each langCode in Locale.availableLanguages}}
+          <option value="{{langCode}}" selected="{{equalValue profile.lang langCode}}">{{Locale.languageName langCode}}</option>
+        {{/each}}
+      </select>
+    </div>
+  </div>
+
+  <div class="row mt-3">
+    <label class="col-md-2 offset-md-2 col-form-label" for="accessibilityoptions">{{Locale.translate 'user_email_options'}}</label>
+    <div class="col-md-6">
+      <div class="form-check">
+        <input type="checkbox" class="form-check-input event_toggleValue" id="profileprefemailinfo" checked="{{profile.pref.email.info}}" dbfield="profile.pref.email.info">
+        <label class="form-check-label" for="profileprefemailinfo">{{Locale.translate 'user_info_tuto'}}</label>
+      </div>
+      <div class="form-check">
+        <input type="checkbox" class="form-check-input event_toggleValue" id="profileprefemailhelp" checked="{{profile.pref.email.help}}" dbfield="profile.pref.email.help">
+        <label class="form-check-label" for="profileprefemailhelp">{{Locale.translate 'user_help_suggest'}}</label>
+      </div>
+      <div class="form-check">
+        <input type="checkbox" class="form-check-input event_toggleValue" id="profileprefemailnotif" checked="{{profile.pref.email.notif}}" dbfield="profile.pref.email.notif">
+        <label class="form-check-label" for="profileprefemailnotif">{{{Locale.translate 'user_notifs'}}}</label>
+      </div>
+      <small>{{{Locale.translate 'user_more_emails_note'}}}</small>
+    </div>
+  </div>
+</template>
+
+
+<!-- Select Basic -->
+<!-- <div class="form-group">
+  <label class="col-md-4 col-form-label" for="favoritelanguage">Favorite Language</label>
+  <div class="col-md-5">
+    <select id="favoritelanguage" name="favoritelanguage" class="form-control event_userValueChanged" dbfield="profile.preference.defaultlang" disabled="disabled">
+      <option value="en">English</option>
+      <option value="fr">Français</option>
+      <option value="de">Deutsch</option>
+    </select>
+  </div>
+</div> -->
+
+<!-- <div class="form-group">
+  <label class="col-md-4 col-form-label" for="favoritelanguage">Favorite Language</label>
+  <div class="col-md-5">
+    <div class="btn-group dropdown">
+      <button class="btn btn-outline-secondary dropdown-toggle no-caret" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false">
+          Themes <i class="fas fa-caret-down"></i>
+      </button>
+      <ul class="dropdown-menu themes" role="menu"></ul>
+    </div>
+    <span class="form-text text-muted small">Makes different colors but somehow messes up a lot of the visual elements... DO NOT USE FOR NOW! If you do anyway, just refresh the app to go back to normal.</span>
+  </div>
+</div> -->
+
+
+<!-- Select Basic -->
+<!-- div class="form-group">
+  <label class="col-md-4 col-form-label" for="dateformat">Favorite Date Format</label>
+  <div class="col-md-5">
+    <select id="dateformat" name="dateformat" class="form-control" dbfield="profile.preference.dateformat">
+      <option value="ddmmyyyyslash">dd/mm/yyyy</option>
+      <option value="yyyymmddslash">yyyy/mm/dd</option>
+      <option value="mmddyyyyslash">mm/dd/yyyy</option>
+      <option value="ddmmyyyyspace">dd mm yyyy</option>
+      <option value="yyyymmddspace">yyyy mm dd</option>
+      <option value="mmddyyyyspace">mm dd yyyy</option>
+    </select>
+  </div>
+</div-->
+
+<!-- Multiple Checkboxes -->
+
+<!-- <div class="form-group">
+  <label class="col-md-2 col-form-label" for="accessibilityoptions">{{Locale.translate 'user_newsletter_sub'}}</label>
+  <div class="col-md-8">
+    <form action="//simitless.us13.list-manage.com/subscribe/post?u=1eb0e30f941345de2d03ff0da&amp;id=b767189b0d" method="post" class="validate" target="_blank" rel="noopener" novalidate>
+      <div class="input-group">
+        <span class="input-group-prepend"><span class="input-group-text">English</span></span>
+        <input type="email" value="{{Users.getEmail this}}" name="EMAIL" class="form-control" id="mce-EMAIL" placeholder="email address" required> -->
+        <!-- real people should not fill this in and expect good things - do not remove this or risk form bot signups-->
+        <!-- <div style="position: absolute; left: -5000px;" aria-hidden="true"><input type="text" name="b_1eb0e30f941345de2d03ff0da_b767189b0d" tabindex="-1" value=""></div>
+        <span class="input-group-append"><input type="submit" value="Subscribe to the Newsletter" name="subscribe" class="btn btn-outline-secondary"></span>
+      </div>
+    </form>
+    <form action="//simitless.us13.list-manage.com/subscribe/post?u=1eb0e30f941345de2d03ff0da&amp;id=c08de2990f" method="post" class="validate" target="_blank" rel="noopener" novalidate>
+      <div class="input-group">
+        <span class="input-group-prepend"><span class="input-group-text">Français</span></span>
+        <input type="email" value="{{Users.getEmail this}}" name="EMAIL" class="form-control" id="mce-EMAIL" placeholder="email address" required> -->
+        <!-- real people should not fill this in and expect good things - do not remove this or risk form bot signups-->
+        <!-- <div style="position: absolute; left: -5000px;" aria-hidden="true"><input type="text" name="b_1eb0e30f941345de2d03ff0da_c08de2990f" tabindex="-1" value=""></div>
+        <span class="input-group-append"><input type="submit" value="S'abonner à la Newsletter" name="subscribe" class="btn btn-outline-secondary"></span>
+      </div>
+    </form>
+    <small>{{Locale.translate 'user_newsletter_sub_note'}}</small>
+  </div>
+</div> -->

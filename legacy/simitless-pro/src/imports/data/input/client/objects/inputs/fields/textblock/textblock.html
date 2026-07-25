@@ -1,0 +1,52 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_textblock">
+  {{#if inline}}
+  <!-- max-width: 250px; width: 250px; -->
+    <div class="inline-control" style="">
+      <a href="{{#if isAllowedFullScreen (Types.get parent.typeId)}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{parent.typeId}}/data/{{parent._id}}?pos=dataitem_{{parent._id}}_{{type._id}}{{else}}#{{/if}}"
+        title="{{value}}"
+        class="ellipses event_openDataDetailsPopup">{{value}}</a>
+    </div>
+    {{!-- <!-- TODO could add an "inline" editing popup here in the future--> --}}
+  {{else}}
+    {{#if editable}}
+      <textarea id="{{fieldId}}" name="{{fieldId}}" rows="{{either type.opts.blockH 4}}"
+        class="form-control event_dataValue tallElement"
+        placeholder="{{#if both parent._id type.defVal}}{{type.defVal}} ({{Locale.translate 'defaultWord'}}){{/if}}">{{throttleLockValue fieldId value}}</textarea>
+        <!-- autogrow -->
+    {{else}}
+      <textarea rows="{{either type.opts.blockH 4}}" class="form-control tallElement readonly" readonly style="box-shadow: none; text-shadow: inherit; cursor: text;">{{value}}</textarea>
+      <!-- autogrow -->
+    {{/if}}
+  {{/if}}
+</template>
+
+<template name="search_textblock">
+  <input type="text" class="form-control {{#unless ro}}event_searchValue{{/unless}}" readonly="{{#if ro}}readonly{{/if}}" value="{{filterVal}}">
+</template>
+
+<template name="edit_textblock">
+  <textarea id="{{fieldId}}" name="{{fieldId}}" rows="{{either type.opts.blockH 4}}"
+    class="form-control event_typeDefaultValue tallElement">{{throttleLockValue fieldId type.defVal}}</textarea>
+    <!-- autogrow -->
+</template>
+
+
+<!-- context: type, app -->
+<template name="settings_textblock">
+  <label>{{Locale.translate 'options'}}</label>
+  <div class="row">
+    <div class="col-md-12">
+      <div class="input-group">
+        {{#let fieldId=(concat 'setBlockH_' type._id)}}
+          {{> fieldLockerTag fieldId=fieldId}}
+          <span class="input-group-prepend"><span class="input-group-text">{{Locale.translate 'data_fields_opts_blockH'}}</span></span>
+          <input id="{{fieldId}}" name="{{fieldId}}"
+            type="number" class="form-control event_setBlockH"
+            readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}" step="1"
+            value="{{throttleLockValue fieldId type.opts.blockH}}">
+        {{/let}}
+      </div>
+    </div>
+  </div>
+</template>

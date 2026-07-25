@@ -1,0 +1,29 @@
+<!-- Context: app, type, parent, search, btnClass, dropClass -->
+<template name="graphDataButton">
+  {{#if SystemRoles.hasRight 'edit' 'landing,dash' type.appId Meteor.user 114}}
+    <div class="btn-group dropdown" role="group">
+      <a href="#" class="btn {{#if btnClass}}{{btnClass}}{{else}}btn-outline-secondary{{/if}} dropdown-toggle no-caret" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false">
+        <i class="fas fa-chart-pie fa-lg"></i> <i class="fas fa-caret-down"></i>
+      </a>
+      <div class="dropdown-menu{{#if dropClass}} {{dropClass}}{{/if}}" style="{{#if dropdownStyle}}{{dropdownStyle}}{{/if}}">
+        {{#each graph in graphsOfType}}
+          {{> graphItem app=app graph=graph}}
+        {{else}}
+          <a href="#" class="dropdown-item">{{Locale.translate 'graph_none_yet'}}</a>
+        {{/each}}
+        <div class="dropdown-divider"></div>
+        <a href="#" class="dropdown-item event_newGraphFromData">
+          <i class="fal fa-chart-pie fa-lg"></i> <i class="fas fa-plus"></i> {{Locale.translate 'graph_build_from_current_search'}}
+        </a>
+      </div>
+     </div>
+  {{/if}}
+</template>
+
+
+
+<template name="graphItem">
+  <a href="{{Router.currentLocale}}/a/{{app.urlid}}/graph/{{graph._id}}" title="{{formatDate graph.on 'lll'}}" class="dropdown-item">
+    {{#if graph.title}}{{graph.title}}{{else}}{{Locale.translate 'graph_no_title'}}{{/if}}
+  </a>
+</template>

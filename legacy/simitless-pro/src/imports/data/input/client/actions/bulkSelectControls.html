@@ -1,0 +1,143 @@
+<!-- objectInstance, context (app type parent listItAll inline search dataContent hideFilters selectMode selected selectCallbacks, inline) -->
+<template name="bulkSelectControls">
+  {{#if objectInstance.bulkSelectMode.get}}
+    <div class="clearfix target_bulkActions glowBox info glow noprint bulkActionsBox">
+      {{#let numSelected=(lengthOf objectInstance.bulkSelected.get)}}
+        <div class="btn-toolbar mt-1 mb-1 float-left" role="toolbar">
+          <div class="btn-group" role="group">
+            <a href="#" class="btn btn-outline-secondary btn-sm event_selectAll" title="{{Locale.translate 'data_select_bulk_all'}}">
+              <i class="far fa-check-square fa-lg fa-fw"></i>
+            </a>
+            <a href="#" class="btn btn-outline-secondary btn-sm {{#if moreThan numSelected 0}}event_unselectAll{{/if}}" title="{{Locale.translate 'data_unselect_bulk_all'}}">
+              <i class="far fa-square fa-lg fa-fw"></i>
+            </a>
+            <a href="#" class="btn btn-outline-secondary btn-sm event_selectEverything" title="{{Locale.translate 'data_select_bulk_everything'}}">
+              <i class="fas fa-check-square fa-lg fa-fw"></i>
+            </a>
+            <a href="#" class="btn btn-outline-secondary btn-sm {{#if moreThan numSelected 0}}event_clearSelect{{/if}}" title="{{Locale.translate 'data_clear_select_bulk_all'}}">
+              <i class="fas fa-square fa-lg fa-fw"></i>
+            </a>
+          </div>
+        </div>
+        <div class="btn-toolbar mt-1 mb-1 ml-1 float-right" role="toolbar">
+          {{#if moreThan numSelected 0}}
+            <a href="#" class="btn btn-outline-secondary btn-sm event_toggleFilterInSelected" title="{{Locale.translate 'data_filter_selection'}}">
+              <i class="far fa-lg fa-filter mt-2 p-absolute"></i>
+            </a>
+
+            {{#if hasEmailField context.type}}
+              <div class="btn-group dropdown ml-1" role="group">
+                <a href="#" class="btn btn-outline-secondary dropdown-toggle no-caret"
+                  data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
+                  title="{{Locale.translate 'data_mailing_bulk'}} ({{numSelected}})">
+                  <i class="far fa-lg fa-paper-plane text-success mr-1"></i><i class="fas fa-caret-down"></i>
+                </a>
+                <div class="dropdown-menu dropdown-menu-right">
+                  <a href="#" class="dropdown-item event_mailLinkBulk">
+                    {{#if moreThan numSelected 50}}<i class="far fa-copy fa-fw"></i>{{else}}<i class="far fa-external-link fa-fw"></i>{{/if}} {{Locale.translate 'data_bulk_default_email'}}
+                  </a>
+                  {{#if context.app.hasSmtp}}
+                    {{#if SystemRoles.hasRight 'email' 'app' context.app._id Meteor.user 412}}
+                      <a href="#" class="dropdown-item event_mailOpenOwnSmtp">
+                        <i class="far fa-mail-bulk fa-fw"></i> {{Locale.translate 'data_bulk_email_send'}}
+                      </a>
+                    <!-- {{else}} if admin, link to setup -->
+                    {{/if}}
+                  {{/if}}
+                </div>
+              </div>
+            {{/if}}
+
+            <div class="btn-group dropdown ml-1" role="group">
+              <a href="#" class="btn btn-outline-secondary dropdown-toggle no-caret"
+                data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
+                title="{{Locale.translate 'data_fields_bulk_stats'}}">
+                <i class="far fa-lg fa-calculator text-success mr-2"></i><i class="fas fa-caret-down"></i>
+              </a>
+              <div class="dropdown-menu dropdown-menu-right">
+                {{#let columns=(Types.getAll context.type.sub) }}
+                  {{#each column in columns}}
+                    {{#if has (SystemFields.isStatsAble column.as)}}
+                      {{#with parent=context.type type=column dataIds=objectInstance.bulkSelected.get app=context.app}}
+                        <a href="#" class="dropdown-item event_viewStatsBulk">
+                          <i class="far fa-calculator fa-fw"></i> ({{numSelected}}) <i class="{{SystemFields.getIconName column.as}} fa-fw"></i>  {{Locale.field column 'name' app}}
+                        </a>
+                      {{/with}}
+                    {{/if}}
+                  {{/each}}
+                {{/let}}
+              </div>
+            </div>
+
+            <div class="btn-group dropdown ml-1" role="group">
+              <a href="#" class="btn btn-outline-secondary dropdown-toggle no-caret"
+                data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
+                title="{{Locale.translate 'data_fields_input_bulk_edit'}}">
+                <i class="far fa-lg fa-pen text-info mr-1"></i><i class="fas fa-caret-down"></i>
+              </a>
+              <div class="dropdown-menu dropdown-menu-right">
+                {{#let columns=(Types.getAll context.type.sub) }}
+                  {{#each column in columns}}
+                    {{#if SystemFields.isBulkEditable column.as}}
+                      {{#with parent=context.type type=column dataIds=objectInstance.bulkSelected.get app=context.app}}
+                        <a href="#" class="dropdown-item event_editFieldBulk">
+                          <i class="far fa-pen fa-fw"></i> ({{numSelected}}) <i class="{{SystemFields.getIconName column.as}} fa-fw"></i>  {{Locale.field column 'name' app}}
+                        </a>
+                      {{/with}}
+                    {{/if}}
+                  {{/each}}
+                {{/let}}
+              </div>
+            </div>
+
+            {{#if has (TransformModels.getWithOptions context.type._id 'printable')}}
+              <div class="btn-group dropdown ml-1" role="group">
+                <a href="#" class="btn btn-outline-secondary dropdown-toggle no-caret"
+                  data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
+                  title="{{Locale.translate 'data_fields_input_bulk_print'}}">
+                  <i class="far fa-lg fa-print mr-1"></i><i class="fas fa-caret-down"></i>
+                </a>
+                <div class="dropdown-menu dropdown-menu-right">
+                  {{> templateImport template='listPrintModels' import='template.listPrintModels' data=(makeObject app=context.app type=context.type dataItemsIds=objectInstance.bulkSelected.get class='dropdown-item')}}
+                </div>
+              </div>
+            {{/if}}
+            {{#if has (TransformModels.getWithOptions context.type._id 'pdfable')}}
+              <div class="btn-group dropdown ml-1" role="group">
+                <a href="#" class="btn btn-outline-secondary dropdown-toggle no-caret"
+                  data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
+                  title="{{Locale.translate 'data_fields_input_bulk_pdf'}}">
+                  <i class="far fa-lg fa-file-pdf mr-1"></i><i class="fas fa-caret-down"></i>
+                </a>
+                <div class="dropdown-menu dropdown-menu-right">
+                  {{> templateImport template='listPdfModels' import='template.listPdfModels' data=(makeObject app=context.app type=context.type dataItemsIds=objectInstance.bulkSelected.get class='dropdown-item')}}
+                </div>
+              </div>
+            {{/if}}
+            {{#if has (TransformModels.getWithOptions context.type._id 'basicable')}}
+              <div class="btn-group dropdown ml-1" role="group">
+                <a href="#" class="btn btn-outline-secondary dropdown-toggle no-caret"
+                  data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
+                  title="{{Locale.translate 'data_fields_input_bulk_transform'}}">
+                  <i class="far fa-lg fa-conveyor-belt-alt mr-1"></i><i class="fas fa-caret-down"></i>
+                </a>
+                <div class="dropdown-menu dropdown-menu-right">
+                  {{> templateImport template='listExportModels' import='template.listExportModels' data=(makeObject app=context.app type=context.type dataItemsIds=objectInstance.bulkSelected.get class='dropdown-item')}}
+                </div>
+              </div>
+            {{/if}}
+
+            <a href="#" class="btn btn-outline-secondary btn-sm ml-1 event_downloadSelectedData" title="{{Locale.translate 'data_bulk_download'}}">
+              <i class="far fa-cloud-download fa-lg mt-2 p-absolute"></i>
+            </a>
+
+            <a href="#" class="btn btn-outline-secondary btn-sm ml-1 {{#if both (SystemRoles.hasRight 'delete' 'data' context.type._id Meteor.user 211) (moreThan numSelected 0)}}{{#if Router.isConnected}}event_deleteBulk{{else}}disabled{{/if}}{{else}}disabled{{/if}}" title="{{Locale.translate 'data_delete_bulk'}}">
+              <i class="fas fa-lg fa-trash mt-2 p-absolute"></i>
+            </a>
+          {{/if}}
+        </div>
+        <div class="text-center mt-2 mb-2 d-inline-block noWrap ml-3">{{Locale.translate 'data_bulk_action_rows_selected' smart_count=numSelected}}</div>
+      {{/let}}
+    </div>
+  {{/if}}
+</template>

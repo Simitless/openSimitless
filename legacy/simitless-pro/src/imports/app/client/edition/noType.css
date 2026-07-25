@@ -1,0 +1,42 @@
+.noTypeText {
+  background-image: url('//assets.simitless.net/img/icons/typesBackground.png');
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  height: 420px;
+  /*padding: 20px 0;*/
+  text-align: center;
+  margin: 20px auto;
+}
+
+img.noTypeArrow{
+  position: relative;
+  top: 5px;
+  left: 5px;
+  height: 150px;
+  margin-right: -150px;
+}
+
+.noTypeText p {
+  font-family:  monospace, sans-serif;
+  font-size: 2em;
+  font-weight: 700;
+  color: var(--simitless-purple);
+  text-shadow: 2px 8px 8px #777;
+  margin-top: 50px;
+
+}
+
+.noTypeText a {
+  margin: 75px 10px 50px 10px;
+}
+
+@media screen and (max-width: 480px) {
+  .noTypeText {
+    height: 300px;
+  }
+
+  .noTypeText a {
+    margin: 10px auto 0 auto;
+  }
+}

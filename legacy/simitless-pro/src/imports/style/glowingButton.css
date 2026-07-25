@@ -1,0 +1,38 @@
+.btn-glow {
+  border: none;
+  text-decoration: none;
+  animation: glowing-grey 1500ms infinite;
+}
+
+.btn-danger.btn-glow{ animation: glowing-red 1500ms infinite; }
+.btn-warning.btn-glow{ animation: glowing-yellow 1500ms infinite; }
+.btn-success.btn-glow{ animation: glowing-green 1500ms infinite; }
+
+.btn-danger.btn-glow.glow-slow{ animation: glowing-red 3000ms infinite; }
+.btn-warning.btn-glow.glow-slow{ animation: glowing-yellow 3000ms infinite; }
+.btn-success.btn-glow.glow-slow{ animation: glowing-green 3000ms infinite; }
+
+.btn-danger.btn-glow.glow-fast{ animation: glowing-red 500ms infinite; }
+.btn-warning.btn-glow.glow-fast{ animation: glowing-yellow 500ms infinite; }
+.btn-success.btn-glow.glow-fast{ animation: glowing-green 500ms infinite; }
+
+@keyframes glowing-red {
+  0% { box-shadow: 0 0 3px #dc354500; }
+  50% { box-shadow: 0 0 40px #dc3545FF; }
+  100% { box-shadow: 0 0 3px #dc354500; }
+}
+@keyframes glowing-green {
+  0% { box-shadow: 0 0 3px #28a74500; }
+  50% { box-shadow: 0 0 40px #28a745FF; }
+  100% { box-shadow: 0 0 3px #28a74500; }
+}
+@keyframes glowing-yellow {
+  0% { box-shadow: 0 0 3px #ffc10700; }
+  50% { box-shadow: 0 0 40px #ffc107FF; }
+  100% { box-shadow: 0 0 3px #ffc10700; }
+}
+@keyframes glowing-grey {
+  0% { box-shadow: 0 0 3px #BBBBBB00; }
+  50% { box-shadow: 0 0 40px #BBBBBBFF; }
+  100% { box-shadow: 0 0 3px #BBBBBB00; }
+}

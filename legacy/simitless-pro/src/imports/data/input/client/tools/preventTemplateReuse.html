@@ -1,0 +1,21 @@
+<!-- prevents the inner templates from being recycled by forcing a reload when the data in hash changes (avoids cross-fire events) -->
+<!-- hash showPlaceHolderInput -->
+<template name="preventTemplateReuse">
+  {{#if equalValue instance.currentHash.get hash}}
+    {{> UI.contentBlock ..}}
+  {{else}}
+    {{refreshHash hash}}
+    {{#if showPlaceHolderInput}}
+      <div class="dataItem dataItem_placeholder mt-1 mb-1 col-md-6 offset-md-3" role="form" style="filter: blur(0.15rem);">
+        <div class="form-group m-0 w-100">
+          <label class="col-form-label">
+            <h5 class="m-0 text-muted"><i class="fas fa-ellipsis-h fa-fw ml-3"></i>{{randomText}}</h5>
+          </label>
+          <div id="datafield_placeholder_input" class="datafield rounded">
+            <input type="text" class="form-control readonly pseudoValid" readonly="readonly" placeholder="{{randomText 12}}">
+          </div>
+        </div>
+      </div>
+    {{/if}}
+  {{/if}}
+</template>

@@ -1,0 +1,33 @@
+<!--  app, type, title, message, values, callbacks -->
+<template name="dataInputPrompt">
+  {{#if title}}<h4>{{title}}</h4>{{/if}}
+  <div class="clearfix"></div>
+  {{#if has values}}
+    <div class="float-right">
+      <a href="#" class="btn btn-link event_toggleShowValues">{{Locale.translate 'view'}} {{#if instance.showValues.get}}<i class="fas fa-caret-up"></i>{{else}}<i class="fas fa-caret-down"></i>{{/if}}</a>
+    </div>
+  {{/if}}
+  {{#if message}}<p>{{{message}}}</p>{{/if}}
+  {{#if instance.showValues.get}}
+    <ul>
+      {{#each value in values}}
+        {{#unless moreThan @index instance.numValuesToShow.get}}
+          <li>{{> templateImport template=(concat 'data_' type.as) import=(concat 'object.' (SystemFields.getTemplateName type.as)) data=(makeObject app=app type=type parent=(makeObject typeId=(Types.getParentId type appId=app._id)) value=value editable=false inline=true noNavigate=true)}}</li>
+        {{/unless}}
+      {{/each}}
+      {{#if moreThan values.length instance.numValuesToShow.get}}
+        <a href="#" class="btn btn-link event_showMore">{{Locale.translate 'show_more'}}</a>
+      {{/if}}
+    </ul>
+  {{/if}}
+  <div class="clearfix mt-3" data-template="{{concat 'data_' type.as}}"  data-location-code="3">
+    {{> templateImport template=(concat 'data_' type.as) import=(concat 'object.' (SystemFields.getTemplateName type.as)) data=(makeObject app=app type=type value=instance.newValue.get editable=true inline=false noNavigate=true kickback=(getCallbacks instance type))}}
+  </div>
+  <div class="btn-group float-right ml-auto mt-2">
+    {{#if instance.isValid.get}}
+    <button class="btn btn-outline-secondary text-success event_applyValue">
+      <i class="fas fa-check"></i> {{Locale.translate 'save'}}
+    </button>
+    {{/if}}
+  </div>
+</template>

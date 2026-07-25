@@ -1,0 +1,225 @@
+.sunCardPiles{
+  margin-bottom: 50px;
+  position: relative;
+  top:0;
+  left:0;
+  height: 300px;
+  width: 100%;
+}
+
+.sunCardStack{
+  position: absolute;
+  width: 200px;
+  height: 230px;
+  margin: 30px;
+  padding: 30px 10px 20px 10px;
+  text-align: center;
+  background: #fff;
+  border: 1px solid #ccc;
+  display: inline-block;
+}
+.sunCardStack::before, .sunCardStack::after{
+  content: "";
+  position: absolute;
+  width: 100%;height: 100%;
+  top: 3px;left: 0;
+  background: #fff;
+  z-index: -1;
+  transform: rotateZ(6deg);
+  border: 1px solid #ccc;
+}
+.sunCardStack::after{
+  top: 5px;
+  z-index: -2;
+  transform: rotateZ(-3deg);
+}
+
+.sunCardStack h2{
+  font-size: 2em;
+}
+
+.sunCardStack.sunCardStack-index-0.sunCardStack-cap-3{  right: calc(50% + 200px); top: 100px;  }
+.sunCardStack.sunCardStack-index-1.sunCardStack-cap-3{  left: calc(50% - 130px);  top: 0px;   }
+.sunCardStack.sunCardStack-index-2.sunCardStack-cap-3{  left: calc(50% + 200px);  top: 100px;  }
+
+.sunCardStack.sunCardStack-index-0.sunCardStack-cap-2{  right: calc(50% + 130px); top: 0px;   }
+.sunCardStack.sunCardStack-index-1.sunCardStack-cap-2{  left: calc(50% + 130px);  top: 0px;   }
+
+.sunCardStack.sunCardStack-index-0.sunCardStack-cap-1{  left: calc(50% - 130px);  top: 0px;   }
+
+
+.sunCardStack .arrow{
+  background-image: url("//assets.simitless.net/img/2/arrowStraight.png");
+  background-repeat: no-repeat;
+  background-size: contain;
+  position: absolute;
+  width: 80px;
+  height: 20px;
+}
+
+.sunCardStack-index-0.sunCardStack-cap-3 .arrow{ right: -100px;  bottom: 0px;    transform: rotateZ(225deg);   }
+.sunCardStack-index-1.sunCardStack-cap-3 .arrow{ left: 60px;     bottom: -63px;    transform: rotateZ(-90deg);   }
+.sunCardStack-index-2.sunCardStack-cap-3 .arrow{ left: -100px;   bottom: 0px;    transform: rotateZ(-45deg);   }
+
+.sunCardStack-index-0.sunCardStack-cap-2 .arrow{ right: -100px;  bottom: -65px;    transform: rotateZ(225deg);   }
+.sunCardStack-index-1.sunCardStack-cap-2 .arrow{ left: -100px;   bottom: -63px;    transform: rotateZ(-45deg);   }
+
+.sunCardStack-index-0.sunCardStack-cap-1 .arrow{ left: 60px;     bottom: -63px;    transform: rotateZ(-90deg);   }
+
+
+.sun-icon-top-left{     position: absolute;  top: 5px;    left: 5px;  }
+.sun-icon-top-right{    position: absolute;  top: 10px;   right: 10px; }
+.sun-icon-bottom-left{  position: absolute;  bottom: 5px; left: 5px;  }
+.sun-icon-bottom-right{ position: absolute;  bottom: 5px; right: 5px; }
+
+.sun-icon-bottom-left.sun-icon-book-spaced{   margin-left: 35px;  margin-bottom: 10px;      z-index: 15;  }
+.sun-icon-bottom-right.sun-icon-book-spaced{  margin-right: 35px; margin-bottom: 10px;  z-index: 15;  }
+
+.sun-view {
+  overflow: hidden;
+  min-height: 1000px;
+}
+
+.sun-view .appBookCentral .sun-icon-top-right{    position: absolute;  top: 25px;   right: 40px; }
+
+.appBookCentral {
+  background: url('//assets.simitless.net/img/2/appBook.png');
+  background-repeat: no-repeat;
+  background-position: 50% 50%;
+  background-size: cover;
+  position: relative;
+  width: 250px;
+  height: 290px;
+  margin: 60px auto -660px auto;
+  padding: 20px 40px 40px;
+  text-align: center;
+  font-family: serif;
+  color: lightgrey;
+  z-index: 10;
+}
+
+.appBookCentral h1 {
+  font-size: 2.5em;
+  position: relative;
+  margin-top: 20px;
+}
+
+.appBookSeparator {
+  text-align: center;
+  overflow: hidden;
+  position: relative;
+  top: 0;
+  left: 0;
+  width: 100%;
+  /* height: 1000px; */
+  margin-top: -500px;
+  margin-bottom: -500px;
+  z-index: -100;
+}
+
+.appBookSeparator:before {
+  background-color: #444;
+  content: "";
+  display: inline-block;
+  height: 5px;
+  position: relative;
+  vertical-align: middle;
+  width: 100%;
+  margin-top: 438px;
+  margin-bottom: -572px;
+}
+
+.appBookSky {
+  font-family: sans-serif;
+  font-size: 1em;
+  color: var(--simitless-orange);
+  background-image: radial-gradient(ellipse farthest-corner at bottom, rgba(208, 237, 255, 1) 0%, rgba(0, 0, 0, 0) 73%);
+  position: relative;
+  margin-bottom: -180px;
+  height: 500px;
+  z-index: -10;
+}
+
+.appBookSky .legend {
+  position: absolute;
+  bottom: 10px;
+  left: 20px;
+  text-shadow: 0 12px 16px rgba(0,0,0,0.24), 0 17px 50px rgba(0,0,0,0.19);
+  font-weight: bold;
+}
+
+.appBookLand {
+  font-family: sans-serif;
+  font-size: 1em;
+  text-align: right;
+  color: var(--simitless-purple);
+  background-image: radial-gradient(ellipse farthest-corner at top, rgba(208, 248, 219, 1) 0%, rgba(0, 0, 0, 0) 73%);
+  position: relative;
+  margin-top: 175px;
+  /* margin-bottom: 200px; */
+  height: 500px;
+  z-index: -10;
+}
+
+.appBookLand .legend {
+  position: absolute;
+  top: 10px;
+  right: 20px;
+  text-shadow: 0 12px 16px rgba(0,0,0,0.24), 0 17px 50px rgba(0,0,0,0.19);
+  font-weight: bold;
+}
+
+.btn-sun-icon {  display: inline-block; text-align: center; max-width: 200px; }
+.btn-sun-icon img       { max-width: 200px;  max-height: 200px;  display: block;  margin: auto; }
+.btn-sun-icon.btn-sun-icon-small     {  max-width: 150px;                                       }
+.btn-sun-icon.btn-sun-icon-small img {  max-width: 150px;  max-height: 150px;                   }
+.btn-sun-icon.btn-sun-icon-left      {  position: relative; float: left; margin: 100px 100px;   }
+.btn-sun-icon.btn-sun-icon-center    {  position: relative; margin: auto; text-align: center;   }
+.btn-sun-icon.btn-sun-icon-right     {  position: relative; float: right;  margin: 100px 100px; }
+
+.btn-sun-icon .arrow{
+  background-image: url("//assets.simitless.net/img/2/arrow.png");
+  background-repeat: no-repeat;
+  background-size: contain;
+  position: absolute;
+  height: 100px;
+  width: 30px;
+}
+
+.btn-sun-icon-left .arrow{          top: -50px;   right: -120px;  transform: rotateZ(250deg);             }
+.btn-sun-icon-center .arrow{        top: -150px;  right: 50px;    transform: scaleY(-1) rotateZ(25deg);   }
+.btn-sun-icon-right .arrow{         top: -50px;   left: -100px;   transform: scaleY(-1) rotateZ(80deg);   }
+.btn-sun-icon-left .arrow.small{    top: -70px;   right: 35px;    transform: rotateZ(215deg);             }
+.btn-sun-icon-center .arrow.small{  top: -100px;  right: 60px;                                            }
+.btn-sun-icon-right .arrow.small{   top: -75px;   left: -70px;    transform: scaleY(-1) rotateZ(50deg);   }
+
+.arrow.small{
+  height: 70px;
+  width: 20px;
+}
+
+a.btn-sun-icon .btn-more{
+  position: relative;
+}
+a.btn-sun-icon .btn-more img{
+  max-width: 60px;
+  max-height: 60px;
+}
+
+
+.btn.sun-btn, .btn.sun-btn:hover{
+  padding: 15px;
+  font-size: 15px;
+  font-weight: bold;
+  text-align: center;
+  color: #333;
+  margin: 4px;
+}
+.btn.sun-btn img{
+  max-height: 90px;
+  max-width:100%;
+  display: block;
+  margin: 0 auto;
+}
+.sun-btn.sun-btn-prospects{  background-color: #FFB94E; padding: 5px 20px 15px; }
+.sun-btn.sun-btn-prospects:hover, .sun-btn.sun-btn-prospects:active{  background-color: #D19647; padding: 5px 20px 15px; }

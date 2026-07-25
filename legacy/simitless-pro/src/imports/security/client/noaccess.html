@@ -1,0 +1,31 @@
+<!-- {{> noaccess section=(Locale.translate 'billing') rights="org-billing,org-edit" objectType='workspace' objectId=workspace._id}} -->
+<template name="noaccess">
+  <p class="text-center">
+    <i class="far fa-lock fa-lg fa-border"></i>
+    {{#if section}}
+      {{Locale.translate 'no_access_section' section=section}}
+    {{else}}
+      {{Locale.translate 'no_access_this'}}
+    {{/if}}
+
+    <span style="display:none;">
+      Section: {{section}}, Rights: {{rights}}, Object type: {{objectType}}, Object ID: {{objectId}}
+      {{noaccessContextLog}}
+    </span>
+    <!-- {{#if equalValue objectType 'org'}}
+      {{#if Workspaces.getName objectId}} for {{Workspaces.getName objectId}}.{{else}}.{{/if}}<br><br>
+      <a href="#" class="btn btn-simitless event_requestOrgAccess">Request access to the workspace's access-rights administrator.</a>
+    {{else}}
+      {{#if equalValue objectType 'application'}}
+        {{#if appName objectId}} for {{appName objectId}}.{{else}}.{{/if}}<br><br> //Locale.field app 'name' app
+        <a href="#" class="btn btn-simitless event_requestAppAccess">Request access to the application's access-rights administrator.</a>
+      {{else}}
+        {{#if Applications.current}} for {{Locale.field Applications.current 'name' Applications.current}}.<br><br>
+          <a href="#" class="btn btn-simitless event_requestCurrentAppAccess">Request access to the application's access-rights administrator.</a>
+        {{else}}
+         {{!- -  <!- - TODO handle here requestion access to types and other objects - -> - -}}
+        {{/if}}
+      {{/if}}
+    {{/if}} -->
+  </p>
+</template>

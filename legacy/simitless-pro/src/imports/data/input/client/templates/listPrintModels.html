@@ -1,0 +1,10 @@
+<!-- app, type, data|dataItems|dataItemsIds, class, titleize -->
+<template name="listPrintModels">
+  {{#each transformModel in (TransformModels.getWithOptions type._id 'printable')}}
+    {{#with type=type model=transformModel data=data dataItems=dataItems dataItemsIds=dataItemsIds class=class titleize=titleize }}
+      <a class="{{#if hasValue class}}{{class}}{{/if}} event_printDocument" href="#" title="{{#if titleize}}{{model.name}}{{/if}}" data-model="{{model._id}}">
+        <i class="far fa-print fa-fw fa-lg"></i>{{#unless titleize}} {{model.name}} {{/unless}}
+      </a>
+    {{/with}}
+  {{/each}}
+</template>

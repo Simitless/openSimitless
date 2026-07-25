@@ -1,0 +1,173 @@
+<template name="loginForm">
+  <div class="login-background">
+    <h3 class="text-center text-white mb-5">
+      {{#if equalValue (Router.getQueryParam 'ls') 'forgot-password'}}
+        {{Locale.translate 'accounts_pwdLink_link'}}
+      {{else}}
+        {{#if Accounts.isSignedUp}}
+          {{{Locale.translate 'accounts_connect_other_account'}}}
+        {{else}}
+          {{Locale.translate 'connect'}}
+        {{/if}}
+      {{/if}}
+    </h3>
+    <form class="row mt-5 event_login" data-state="{{Router.getQueryParam 'ls'}}">
+      {{#if equalValue (Router.getQueryParam 'ls') 'sign-up'}}
+        <div class="form-group col-12">
+          <label class="text-white" for="name">{{Locale.translate 'user_name'}}</label>
+          <input type="text" class="form-control bg-transluscent" id="name" name="name" placeholder="Userla Userson" pattern="{{RegexpValidate.pattern.name}}" required="required" value="{{either (Router.getQueryParam 'name') ''}}">
+          {{#if instance.nameFeedback.get}}<small class="form-text text-light">{{instance.nameFeedback.get}}</small>{{/if}}
+        </div>
+        <input type="hidden" id="employer" name="employer">
+        <input type="hidden" id="position" name="position">
+      {{/if}}
+      <div class="form-group col-12">
+        <label class="text-white" for="email">{{Locale.translate 'accounts_field_email'}}</label>
+        <input type="email" class="form-control {{#unless equalValue (Router.getQueryParam 'ls') 'forgot-password'}}bg-transluscent{{/unless}}" id="email" name="email" placeholder="name@email.com" pattern="{{RegexpValidate.pattern.email}}" required="required">
+        {{#if instance.emailFeedback.get}}<small class="form-text text-light">{{instance.emailFeedback.get}}</small>{{/if}}
+      </div>
+      {{#if equalValue (Router.getQueryParam 'ls') 'forgot-password'}}
+        {{#unless Router.getQueryParam 'nn'}}
+          <div class="col-md-4 mt-3 text-left">
+            <a href="#" class="event_toggleForgotPassword btn btn-outline-danger w-100">
+              {{Locale.translate 'button_cancel'}}
+            </a>
+          </div>
+        {{/unless}}
+        <div class="col-md-4 mt-3"></div>
+        <div class="col-md-4 mt-3 text-right">
+          <button type="submit" id="submit" class="btn btn-primary w-100 {{#unless Router.isConnected}}disabled{{/unless}}">
+            {{Locale.translate 'accounts_title_resetPwd'}}
+          </button>
+        </div>
+      {{else}}
+        <div class="form-group col-12">
+          <label class="text-white" for="password">{{Locale.translate 'accounts_field_password'}}</label>
+          <div class="input-group">
+            <div class="input-group-prepend">
+              <a href="#" tabindex="-1" class="btn btn-outline-light event_showPassword">
+                {{#if instance.showPassword.get}}<i class="far fa-eye"></i>{{else}}<i class="far fa-eye-slash"></i>{{/if}}
+              </a>
+            </div>
+            <input type="{{#if instance.showPassword.get}}text{{else}}password{{/if}}" class="form-control bg-transluscent" id="password" name="password" placeholder="{{Locale.translate 'accounts_placeholder_password_signup'}}" pattern="{{RegexpValidate.pattern.password}}" required="required" autocomplete="current-password">
+            {{#if equalValue (Router.getQueryParam 'ls') 'sign-in'}}
+              {{#unless Router.getQueryParam 'nn'}}
+                {{#if rwindow.screen 'gt' 'small'}}
+                  <div class="input-group-append">
+                    <a href="#" tabindex="-1" class="event_toggleForgotPassword btn btn-sm btn-outline-light w-100">
+                      <span class="text-small">
+                        {{Locale.translate 'accounts_pwdLink_link'}}
+                      </span>
+                    </a>
+                  </div>
+                {{/if}}
+              {{/unless}}
+            {{/if}}
+          </div>
+          {{#if instance.passwordFeedback.get}}<small class="form-text text-light">{{instance.passwordFeedback.get}}</small>{{/if}}
+        </div>
+        {{#if equalValue (Router.getQueryParam 'ls') 'sign-in'}}
+          {{#unless Router.getQueryParam 'nn'}}
+            {{#if rwindow.screen 'lte' 'small'}}
+              <div class="col-12 text-right">
+                <a href="#" tabindex="-1" class="event_toggleForgotPassword btn btn-sm btn-link text-white">
+                  <span class="text-small">
+                    {{Locale.translate 'accounts_pwdLink_link'}}
+                  </span>
+                </a>
+              </div>
+            {{/if}}
+          {{/unless}}
+        {{/if}}
+        <div class="col-12 text-center mt-3">
+          <p class="text-white">{{{Locale.translate 'accounts_terms'}}}</p>
+        </div>
+        <div class="col-md-4 mt-3">
+          <div class="input-group">
+            <div class="input-group-prepend">
+              <label class="input-group-text bg-outline-light" for="signUpLang" title="{{Locale.translate 'application_edit_lang'}}"><i class="fas fa-language fa-lg"></i></label>
+            </div>
+            <select id="signUpLang" aria-label="Example select with button addon" class="form-control bg-transluscent">
+              {{#let currentLang=Locale.currentUserLocale}}
+                {{#each langCode in Locale.availableLanguages}}
+                  <option value="{{langCode}}" selected="{{equalValue currentLang langCode}}">{{Locale.languageName langCode}}</option>
+                {{/each}}
+              {{/let}}
+            </select>
+          </div>
+        </div>
+        <div class="col-md-2 mt-3"></div>
+        <div class="col-md-6 mt-3 text-right">
+          {{#if equalValue (Router.getQueryParam 'ls') 'sign-up'}}
+            <button type="submit" name="submit" id="submit" class="btn btn-primary w-100 {{#if equalValue (Router.getQueryParam 'ls') 'sign-in'}}text-underline-forced{{/if}} {{#unless Router.isConnected}}disabled{{/unless}}">
+              {{Locale.translate 'accounts_button_signUp'}}
+            </button>
+          {{else}}
+            <button type="submit" name="submit" id="submit" class="btn btn-primary w-100 {{#if equalValue (Router.getQueryParam 'ls') 'sign-in'}}text-underline-forced{{/if}} {{#unless Router.isConnected}}disabled{{/unless}}">
+              {{Locale.translate 'login'}}
+            </button>
+          {{/if}}
+        </div>
+
+        <div class="col-md-8 mt-3">
+          {{#if Router.getQueryParam 'cl'}}
+            <a href="#" class="event_cancelAccountCreating text-white text-small text-underline mt-2 mr-2">
+              <i class="fal fa-times fa-lg fa-fw"></i> {{Locale.translate 'cancel'}}
+            </a>
+          {{else}}
+            {{#if Router.getQueryParam 'skp'}}
+              <a href="#" class="event_cancelAccountCreating text-white text-small text-underline mt-2 mr-2">
+                {{Locale.translate 'accounts_skip_for_now'}} <i class="fal fa-chevron-right fa-fw"></i>
+              </a>
+            {{/if}}
+          {{/if}}
+        </div>
+        <div class="col-md-4 mt-3 text-right">
+          <a href="#" class="event_toggleCreateAccount text-white text-small text-underline mt-2 mr-2">
+            {{#if equalValue (Router.getQueryParam 'ls') 'sign-up'}}
+              <i class="fal fa-sign-in-alt fa-lg fa-fw"></i> {{Locale.translate 'accounts_signin_account'}}
+            {{else}}
+              <i class="fal fa-user-plus fa-lg fa-fw"></i> {{Locale.translate 'accounts_create_account'}}
+            {{/if}}
+          </a>
+          <!-- <span class="switch">
+            <input type="checkbox" id="createAccountToggle" class="switch event_toggleCreateAccount" checked="{{equalValue (Router.getQueryParam 'ls') 'sign-up'}}">
+            <label for="createAccountToggle">{{Locale.translate 'accounts_create_account'}}</label>
+          </span> -->
+        </div>
+
+        <div class="col-12 text-center mt-4 d-none">
+          <small class="text-white">{{Locale.translate 'accounts_use_social_media'}}</small>
+          <br>
+          <a href="#" class="btn btn-sm btn-outline-light {{#if Router.isConnected}}event_socialLogin{{else}}disabled{{/if}}" data-provider="facebook" title="Facebook">
+            <i class="fab fa-facebook-f fa-lg fa-fw"></i>
+          </a>
+          <a href="#" class="btn btn-sm btn-outline-light {{#if Router.isConnected}}event_socialLogin{{else}}disabled{{/if}}" data-provider="google" title="Google">
+            <i class="fab fa-google fa-lg fa-fw"></i>
+          </a>
+          <a href="#" class="btn btn-sm btn-outline-light {{#if Router.isConnected}}event_socialLogin{{else}}disabled{{/if}}" data-provider="linkedin" title="LinkedIn">
+            <i class="fab fa-linkedin-in fa-lg fa-fw"></i>
+          </a>
+          <a href="#" class="btn btn-sm btn-outline-light {{#if Router.isConnected}}event_socialLogin{{else}}disabled{{/if}}" data-provider="office365" title="Office 365">
+            <i class="fab fa-windows fa-lg fa-fw"></i>
+          </a>
+          <a href="#" class="btn btn-sm btn-outline-light {{#if Router.isConnected}}event_socialLogin{{else}}disabled{{/if}}" data-provider="slack" title="Slack">
+            <i class="fab fa-slack-hash fa-lg fa-fw"></i>
+          </a>
+          <a href="#" class="btn btn-sm btn-outline-light {{#if Router.isConnected}}event_socialLogin{{else}}disabled{{/if}}" data-provider="twitter" title="Twitter">
+            <i class="fab fa-twitter fa-lg fa-fw"></i>
+          </a>
+          <a href="#" class="btn btn-sm btn-outline-light {{#if Router.isConnected}}event_socialLogin{{else}}disabled{{/if}}" data-provider="github" title="Meetup">
+            <i class="fab fa-github fa-lg fa-fw"></i>
+          </a>
+          <a href="#" class="btn btn-sm btn-outline-light {{#if Router.isConnected}}event_socialLogin{{else}}disabled{{/if}}" data-provider="meetup" title="Github">
+            <i class="fab fa-meetup fa-lg fa-fw"></i>
+          </a>
+          <a href="#" class="btn btn-sm btn-outline-light {{#if Router.isConnected}}event_socialLogin{{else}}disabled{{/if}}" data-provider="weibo" title="Weibo">
+            <i class="fab fa-weibo fa-lg fa-fw"></i>
+          </a>
+        </div>
+      {{/if}}
+    </form>
+  </div>
+</template>

@@ -1,0 +1,31 @@
+.import-type-icon-top-left{     position: absolute;  top: 5px;    left: 5px;  }
+.import-type-icon-top-right{    position: absolute;  top: 10px;   right: 10px; }
+.import-type-icon-bottom-left{  position: absolute;  bottom: 5px; left: 5px;  }
+.import-type-icon-bottom-right{ position: absolute;  bottom: 5px; right: 5px; }
+
+
+.responsive-wrapper-headcol {
+  position: relative;
+}
+
+.responsive-wrapper-headcol th.headcol {
+  position: absolute;
+  left: 0;
+  top: auto;
+  width: 80px;
+  /*border-top-width: 1px;*/
+  /*only relevant for first row*/
+  /*margin-top: -1px;*/
+  /*compensate for top border*/
+}
+
+.responsive-wrapper-headcol tbody th.headcol {
+  background: linear-gradient(to right, rgba(255,255,255,1) 0%,rgba(255,255,255,0) 100%);
+}
+
+.responsive-wrapper-headcol tbody > tr:first-child > th,
+.responsive-wrapper-headcol table > tbody > tr:nth-child(1) > th,
+/*.responsive-wrapper-headcol tbody > th.headcol,*/
+.responsive-wrapper-headcol thead th.headcol, {
+  border: 0 !important;
+}

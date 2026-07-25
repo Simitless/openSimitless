@@ -1,0 +1,54 @@
+<template name="VATinput">
+  <h5 class="text-center"><b>{{Locale.translate 'vat_reverse_charge_accounting'}}</b></h5>
+  <form class="form-inline event_vatForm mt-3 mb-3">
+    {{#let selectedCode=instance.countryCode.get}}
+      <div class="form-group w-100 mb-2">
+        <label class="col-4 col-form-label text-right">{{Locale.translate 'vat_country'}}</label>
+        <div class="col-8 input-group">
+          <select class="form-control event_selectCountry" name="countrySelectBox">
+            {{#each countryCode in (VATrates.getCountries 'EU')}}
+              <option value="{{countryCode}}" selected="{{equalValue selectedCode countryCode}}">{{VATrates.getCountryName countryCode}}</option>
+            {{/each}}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group w-100 mb-2">
+        <label class="col-4 col-form-label text-right">{{Locale.translate 'vat_vat_number'}}</label>
+        <div class="col-8 input-group">
+          <span class="input-group-prepend"><span class="input-group-text">{{selectedCode}}</span></span>
+          <input type="text" class="form-control" name="vatNumber" value="{{VATname}}" required="required">
+          <span class="input-group-append">
+            <button type="submit" class="btn btn-outline-secondary" title="{{Locale.translate 'vat_check_vat_num'}}" name="submitButton"><i class="far fa-check-circle fa-lg"></i></button>
+          </span>
+        </div>
+      </div>
+    {{/let}}
+  </form>
+
+  {{#if instance.VIESValidated.get}}
+    {{#with instance.VIESValidated.get}}
+      <div class="card {{#if valid}}card-success{{else}}card-danger{{/if}}">
+        <div class="card-header">
+          {{#if valid}}{{Locale.translate 'vat_validated_VIES'}}{{else}}{{Locale.translate 'vat_not_validated'}}{{/if}}
+        </div>
+        <div class="card-body">
+          <dl class="row">
+            <dt class="col-sm-6">{{Locale.translate 'vat_country_code'}}</dt><dd class="col-sm-6">{{countryCode}}</dd>
+            <dt class="col-sm-6">{{Locale.translate 'vat_vat_number'}}</dt><dd class="col-sm-6">{{vatNumber}}</dd>
+            <dt class="col-sm-6">{{Locale.translate 'vat_date_validated'}}</dt><dd class="col-sm-6">{{requestDate}}</dd>
+            {{#if valid}}
+              <dt class="col-sm-6">{{Locale.translate 'vat_registered_name'}}</dt><dd class="col-sm-6">{{name}}</dd>
+              <dt class="col-sm-6">{{Locale.translate 'vat_registered_address'}}</dt><dd class="col-sm-6">{{address}}</dd>
+            {{/if}}
+          </dl>
+          {{#if hasValue errorMessage}}<p>{{errorMessage}}</p>{{/if}}
+          <div class="text-center">
+            {{#if valid}}<a href="#" class="btn btn-success event_applyVATNum">{{Locale.translate 'vat_apply_vat'}}</a>{{/if}}
+          </div>
+        </div>
+      </div>
+    {{/with}}
+  {{/if}}
+
+</template>

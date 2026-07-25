@@ -1,0 +1,41 @@
+<template name="graphEditVisual">
+  <p>{{Locale.translate 'graph_select_type'}}</p>
+
+  {{#if has series}}
+    <p class="text-center">
+      <i class="fas fa-exclamation-triangle fa-lg" style="color: #3bafda;"></i> {{Locale.translate 'graph_already_has_series_less_choice'}}
+    </p>
+  {{/if}}
+  <div class="text-center">
+    {{#let availableGraphTypes=(graphsWithAvailability graph series)}}
+      {{#if both (checkHasAvailableGraphs availableGraphTypes) (not (has series))}}
+        <p class="text-center"><i class="fas fa-exclamation-triangle text-warning"></i> {{Locale.translate 'graph_not_enought_data'}}</p>
+      {{/if}}
+      {{#each graphType in availableGraphTypes}}
+        {{#if graphType.available}}
+          {{#if equalValue graph.graphType graphType.code}}
+            <a href="#" class="btn btn-outline-secondary btn-sq-lg btn-wrap event_alreadySelected active">
+              <img loading="lazy" src="{{graphType.icon}}">
+              <b>{{Locale.translate graphType.name}}</b>
+            </a>
+          {{else}}
+            {{> graphEditVisualSelect app=app graph=graph graphType=graphType}}
+          {{/if}}
+        {{else}}
+          <a href="#" class="btn btn-link btn-sq-lg btn-wrap disabled" style="pointer: none;">
+            <img loading="lazy" src="{{graphType.icon}}" class="greyscale">
+            {{Locale.translate graphType.name}}
+          </a>
+        {{/if}}
+      {{/each}}
+    {{/let}}
+  </div>
+</template>
+
+<!-- Context: app, graph, graphType -->
+<template name="graphEditVisualSelect">
+  <a href="#" class="btn btn-outline-secondary btn-sq-lg btn-wrap event_changeGraphType">
+    <img loading="lazy" src="{{graphType.icon}}">
+    {{Locale.translate graphType.name}}
+  </a>
+</template>

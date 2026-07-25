@@ -1,0 +1,51 @@
+<template name="estimator">
+  <h3>{{Locale.translate 'pricing_custom_estimate'}}</h3>
+  <form class="event_estimate">
+    <div class="form-group">
+      <label for="numTables">
+        <i class="far fa-lg fa-table mr-2"></i> {{{Locale.translate 'estimator_num_objects'}}}
+      </label>
+      <input type="number" class="form-control" id="numTables" name="numTables" required value="{{estimate.get.numTables}}">
+    </div>
+    <div class="form-group">
+      <label for="numColumns">
+        <i class="far fa-lg fa-columns mr-2"></i> {{{Locale.translate 'estimator_num_fields_objects'}}}
+      </label>
+      <input type="number" class="form-control" id="numColumns" name="numColumns" required value="{{estimate.get.numColumns}}">
+    </div>
+    <div class="form-group">
+      <label for="numRecords">
+        <i class="far fa-lg fa-grip-lines mr-2"></i> {{{Locale.translate 'estimator_num_records'}}}
+      </label>
+      <input type="number" class="form-control" id="numRecords" name="numRecords" required value="{{estimate.get.numRecords}}">
+    </div>
+    <hr>
+    <div class="form-group">
+      <label for="fileSize">
+        <i class="far fa-lg fa-file mr-2"></i> {{{Locale.translate 'estimator_type_files'}}}
+      </label>
+      <select class="form-control" id="fileSize" name="fileSize" required>
+        {{#each value in (makeArray 0.5 1 2 2.5 7 20 30 50 100 1024)}}
+          <option value="{{value}}" selected="{{equalValue estimate.get.fileSize value}}">{{Locale.translate (concat 'estimator_file_size_' value)}}</option>
+        {{/each}}
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="numFiles">
+        <i class="far fa-lg fa-grip-lines mr-2"></i> {{{Locale.translate 'estimator_num_records_files'}}}
+      </label>
+      <input type="number" class="form-control" id="numFiles" name="numFiles" required value="{{estimate.get.numFiles}}">
+    </div>
+    <hr>
+    <div class="form-group">
+      <label for="numUsers">
+        <i class="far fa-lg fa-users mr-2"></i> {{{Locale.translate 'estimator_num_connected'}}}
+      </label>
+      <input type="number" class="form-control" id="numUsers" name="numUsers" required value="{{estimate.get.numUsers}}">
+    </div>
+    <hr>
+    <small>{{Locale.translate 'estimator_formula'}}</small>
+
+    <button type="submit" class="btn btn-primary float-right">{{Locale.translate 'estimator_estimate'}}</button>
+  </form>
+</template>

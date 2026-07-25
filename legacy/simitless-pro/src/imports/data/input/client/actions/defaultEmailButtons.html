@@ -1,0 +1,20 @@
+
+<!-- emails -->
+<template name="defaultEmailButtons">
+  <h4>Mail links - Choose your provider</h4>
+  <div class="clearfix"></div>
+  {{#let destination=(getDestination emails)}}
+    <!-- {{log "destination" destination}} -->
+    <div class="row g-1">
+      {{#each service in services}}
+        <div class="col-4 mb-2">
+          <a href="{{buildEmailUrl service.url destination}}"
+            target="_blank" rel="noopener" type="button"
+            class="btn {{#if service.class}}{{service.class}}{{else}}btn-outline-primary{{/if}} w-100">
+            {{service.name}}
+          </a>
+        </div>
+      {{/each}}
+    </div>
+  {{/let}}
+</template>

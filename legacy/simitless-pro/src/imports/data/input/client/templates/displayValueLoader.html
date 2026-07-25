@@ -1,0 +1,111 @@
+<!-- app(optional, required for makeLink) typeId dataIds(1|*) noShow noValueShow makeLink class style fullLineage separator showTypeName typeSeparator showTypeIcon typeNameClass callbacks -->
+<template name="displayValueLoader">
+  {{#if noShow}}
+    {{#if fullLineage}}
+      {{> fullLineageInsert typeId=typeId dataId=dataId noShow=true}}
+    {{/if}}
+  {{else}}
+    {{#each dataItemId in (_.ensureArray (either dataIds dataId))}}
+      {{#let val=(Data.displayValue typeId dataItemId)}}
+        {{#if hasValue val}}  {{! <!-- display value directly if it's available --> }}
+          {{#unless noValueShow}}
+            {{#if makeLink}}
+              {{#with app=app type=(Types.get typeId) dataId=dataItemId}}
+                <a href="{{#if not (isAllowedPopup type)}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/data/{{dataItemId}}{{else}}#{{/if}}"
+                    class="{{../class}} event_openLinkerDetailsPopup" style="{{../style}}">
+                  {{#if ../showTypeName}}
+                    <span class="{{#if ../typeNameClass}}{{../typeNameClass}}{{/if}}">
+                      {{#if ../showTypeIcon}}
+                        <i class="{{SystemFields.getIconName type.as}} fa-fw fa-lg"></i>
+                      {{/if}}
+                      {{Locale.field type 'name' app}} {{#if ../typeSeparator}}{{{../typeSeparator}}}{{/if}}
+                    </span>
+                  {{/if}}
+                  {{#if ../fullLineage}}{{> fullLineageInsert typeId=type._id dataId=dataId separator=../separator}}{{/if}}
+                  {{{val}}}
+                  {{#if both ../fullLineage ../separator}}{{{../separator}}}{{/if}}
+                  {{> displayValueCallbacksActions value=dataItemId callbacks=callbacks}}
+                </a>
+              {{/with}}
+            {{else}}
+              {{#if either class style}}
+                <span class="{{class}}" style="{{style}}">
+                  {{#if showTypeName}}
+                    {{#let type=(Types.get typeId)}}
+                      <span class="{{#if typeNameClass}}{{typeNameClass}}{{/if}}">
+                        {{#if showTypeIcon}}
+                          <i class="{{SystemFields.getIconName type.as}} fa-fw fa-lg"></i>
+                        {{/if}}
+                        {{Locale.field type 'name' app}} {{#if typeSeparator}}{{{typeSeparator}}}{{/if}}
+                      </span>
+                    {{/let}}
+                  {{/if}}
+                  {{#if fullLineage}}{{> fullLineageInsert typeId=typeId dataId=dataItemId separator=separator}}{{/if}}
+                  {{{val}}}
+                  {{#if both fullLineage separator}}{{separator}}{{/if}}
+                  {{> displayValueCallbacksActions value=dataItemId callbacks=callbacks}}
+                </span>
+              {{else}}
+                {{#if showTypeName}}
+                  {{#let type=(Types.get typeId)}}
+                    <span class="{{#if typeNameClass}}{{typeNameClass}}{{/if}}">
+                      {{#if showTypeIcon}}
+                        <i class="{{SystemFields.getIconName type.as}} fa-fw fa-lg"></i>
+                      {{/if}}
+                      {{Locale.field type 'name' app}} {{#if typeSeparator}}{{{typeSeparator}}}{{/if}}
+                    </span>
+                  {{/let}}
+                {{/if}}
+                {{#if fullLineage}}{{> fullLineageInsert typeId=typeId dataId=dataItemId separator=separator}}{{/if}}
+                {{{val}}}
+                {{#if both fullLineage separator}}{{separator}}{{/if}}
+              {{/if}}
+            {{/if}}
+          {{/unless}}
+        {{else}}
+          {{#unless instance.subscription.ready}}
+            <i class="fas fa-spinner fa-pulse mr-2 ml-2"></i>
+          {{else}}
+            {{#if makeLink}}
+              {{#with app=app type=(Types.get typeId) dataId=dataItemId}}
+                <a href="{{#if not (isAllowedPopup type)}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/data/{{dataItemId}}{{else}}#{{/if}}"
+                    class="{{../class}} event_openLinkerDetailsPopup" style="{{../style}}">
+                  {{#if ../showTypeName}}
+                    <span class="{{#if ../typeNameClass}}{{../typeNameClass}}{{/if}}">
+                      {{#if ../showTypeIcon}}
+                        <i class="{{SystemFields.getIconName type.as}} fa-fw fa-lg"></i>
+                      {{/if}}
+                      {{Locale.field type 'name' app}} {{#if ../typeSeparator}}{{{../typeSeparator}}}{{/if}}
+                    </span>
+                  {{/if}}
+                  {{#if ../fullLineage}}{{> fullLineageInsert typeId=type._id dataId=dataId separator=../separator}}{{/if}}
+                  {{{Locale.translate 'no_display_value'}}}
+                  {{#if both ../fullLineage ../separator}}{{{../separator}}}{{/if}}
+                  {{> displayValueCallbacksActions value=dataItemId callbacks=callbacks}}
+                </a>
+              {{/with}}
+            {{/if}}
+          {{/unless}}
+        {{/if}}
+      {{/let}}
+    {{/each}}
+  {{/if}}
+</template>
+
+<!-- value callbacks -->
+<template name="displayValueCallbacksActions">
+  {{#each key in (_.keys callbacks)}}
+    {{#with value=value key=key}}
+      {{#if equalValue key 'remove'}}
+        <a href="#" class="event_actionCallback"><i class="fas fa-times fa-fw"></i></a>
+      {{/if}}
+    {{/with}}
+  {{/each}}
+</template>
+
+<!-- typeId dataId separator noshow-->
+<template name="fullLineageInsert">
+  {{#let parentTypeId=(Types.getParentIdFromId typeId) parentDataId=(Data.getParentIdFromId typeId dataId)}}
+    {{> displayValueLoader app=app typeId=parentTypeId dataIds=parentDataId noShow=noShow fullLineage=true separator=(either separator '|')}}
+  {{/let}}
+</template>

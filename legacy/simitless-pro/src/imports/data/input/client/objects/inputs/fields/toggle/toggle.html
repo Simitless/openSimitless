@@ -1,0 +1,107 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_toggle">
+  {{#if editable}}
+    {{#let fieldId=(concat parent._id '_' type._id '_toggle' )}}
+      <div id="{{fieldId}}" name="{{fieldId}}" class="{{#if inline}}inline-control{{/if}}" style="{{style}}">
+        {{> icon_toggle fieldId=fieldId value=value opts=type.opts event=(FilterTools.isValueAvailableEventDisabled parent type (not value) "event_dataValue") kickback=kickback}}
+      </div>
+    {{/let}}
+  {{else}}
+    <div class="{{#if inline}}inline-control{{else}}form-control{{/if}} readonly" style="{{style}}">
+      {{#if isTruthy value}}{{type.opts.valTrue}}{{else}}{{type.opts.valFalse}}{{/if}}
+    </div>
+  {{/if}}
+</template>
+<!-- <span style="margin: -2px 5px 0 0;">{{#if isTruthy value}}{{type.opts.valFalse}}{{else}}<b>{{type.opts.valFalse}}</b>{{/if}}</span>
+{{#if equalValue 'alwayson' opts.visual}}
+<i class="far fa-toggle-on {{#unless value}}fa-rotate-180{{/unless}} fa-lg text-darker"></i>
+{{else}}
+<i class="far fa-toggle-{{#if isTruthy value}}on{{else}}off{{/if}} fa-lg text-darker"></i>
+{{/if}}
+<span style="margin: -2px 0 0 5px;">{{#if isTruthy value}}<b>{{type.opts.valTrue}}</b>{{else}}{{type.opts.valTrue}}{{/if}}</span> -->
+
+<template name="icon_toggle">
+  <span class="switch">
+    <label for="{{fieldId}}" class="{{#if isNull value}}text-muted{{else}}text-darker{{/if}} clickable">{{#if isTruthy value}}{{opts.valFalse}}{{else}}<b>{{opts.valFalse}}</b>{{/if}}</label>
+    <input id="{{fieldId}}_toggle" class="switch switch-sm {{#if equalValue 'alwayson' opts.visual}}switch-alwayson{{/if}} {{event}}" type="checkbox" checked={{isTruthy value}}>
+    <label for="{{fieldId}}_toggle" class="{{#if isNull value}}text-muted{{else}}text-darker{{/if}} clickable">{{#if isTruthy value}}<b>{{opts.valTrue}}</b>{{else}}{{opts.valTrue}}{{/if}}</label>
+  </span>
+</template>
+
+<!--
+<button class="btn btn-link btn-not-decorated {{event}} {{#if isNull value}}text-muted{{else}}text-darker{{/if}}">
+  <span style="margin: -2px 5px 0 0;">{{#if isTruthy value}}{{opts.valFalse}}{{else}}<b>{{opts.valFalse}}</b>{{/if}}</span>
+  {{#if equalValue 'alwayson' opts.visual}}
+    <i class="far fa-toggle-on {{#unless value}}fa-rotate-180{{/unless}} fa-lg {{#if isNull value}}text-muted{{else}}text-darker{{/if}}"></i>
+  {{else}}
+    <i class="far fa-toggle-{{#if isTruthy value}}on{{else}}off{{/if}} fa-lg {{#if isNull value}}text-muted{{else}}text-darker{{/if}}"></i>
+  {{/if}}
+  <span style="margin: -2px 0 0 5px;">{{#if isTruthy value}}<b>{{opts.valTrue}}</b>{{else}}{{opts.valTrue}}{{/if}}</span>
+</button>
+ -->
+
+<template name="search_toggle">
+  <div class="form-control" style="{{style}}">
+    {{#if ro}}
+      {{> icon_toggle fieldId=(concat 'search_' type._id) type=type value=filterVal event="disable" opts=filterType.opts search=search filterStep=filterStep}}
+    {{else}}
+      {{> icon_toggle fieldId=(concat 'search_' type._id) type=type value=filterVal event="event_searchValue" opts=filterType.opts search=search filterStep=filterStep}}
+    {{/if}}
+  </div>
+</template>
+
+<template name="edit_toggle">
+  <div class="input-group">
+    {{#let fieldId=(concat parent._id '_' type._id '_toggle' )}}
+      <div id="{{fieldId}}" name="{{fieldId}}" class="form-control" style="{{style}}">
+        <button class="btn btn-link btn-not-decorated event_nullDefaultValue">
+          <i class="fas fa-times fa-lg text-darker"></i>
+        </button>
+        {{> icon_toggle fieldId=fieldId value=type.defVal opts=type.opts event="event_typeDefaultValue" kickback=kickback type=type}}
+      </div>
+    {{/let}}
+    <div class="input-group-append"><span class="input-group-text">{{stringifiedValue type.defVal}}</span></div>
+  </div>
+</template>
+
+<!-- context: type, app -->
+<template name="settings_toggle">
+    <div class="input-group">
+      <label>{{Locale.translate 'options'}} <i class="far fa-question-circle" style="color: grey;" title="{{Locale.translate 'data_fields_check_options_tooltip'}}"></i></label>
+      <div class="row">
+        <div class="col-md-12">
+          <div class="input-group">
+            <span class="input-group-prepend"><span class="input-group-text">{{Locale.translate 'data_fields_toggle_visuals'}}</span></span>
+            <select class="form-control event_setVisual">
+              <option value="onoff" selected="{{equalValue opts.icon 'onoff'}}">{{Locale.translate 'data_fields_toggle_onoff'}}</option>
+              <option value="alwayson" selected="{{equalValue opts.icon 'alwayson'}}">{{Locale.translate 'data_fields_toggle_on'}}</option>
+            </select>
+          </div>
+        </div>
+        <div class="col-md-12">
+          <div class="input-group">
+            {{#let fieldId=(concat 'setValTrue_' type._id)}}
+              {{> fieldLockerTag fieldId=fieldId}}
+              <span class="input-group-prepend"><span class="input-group-text">{{Locale.translate 'data_fields_check_label_enabled'}}</span></span>
+              <input id="{{fieldId}}" name="{{fieldId}}"
+                type="text" class="form-control event_setValTrue"
+                readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+                value="{{throttleLockValue fieldId type.opts.valTrue}}">
+            {{/let}}
+          </div>
+        </div>
+        <div class="col-md-12">
+          <div class="input-group">
+            {{#let fieldId=(concat 'setValFalse_' type._id)}}
+              {{> fieldLockerTag fieldId=fieldId}}
+              <span class="input-group-prepend"><span class="input-group-text">{{Locale.translate 'data_fields_check_label_disabled'}}</span></span>
+              <input id="{{fieldId}}" name="{{fieldId}}"
+                type="text" class="form-control event_setValFalse"
+                readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+                value="{{throttleLockValue fieldId type.opts.valFalse}}">
+            {{/let}}
+          </div>
+        </div>
+      </div>
+    </div>
+</template>

@@ -1,0 +1,64 @@
+.noGraphText {
+  background-image: url('//assets.simitless.net/img/icons/graphsBackground.png');
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  height: 420px;
+  /*padding-top: 200px;*/
+  text-align: center;
+}
+
+.noGraphText p {
+  font-family:  monospace, sans-serif;
+  font-size: 2em;
+  font-weight: 700;
+  color: var(--simitless-purple);
+  text-shadow: 2px 8px 8px #777;
+}
+
+.noGraphText a {
+  margin-top: 125px;
+}
+
+@media screen and (max-width: 480px) {
+  .noGraphText {
+    height: 300px;
+  }
+
+  .noGraphText a {
+    margin-top: 80px;
+  }
+}
+
+
+.noSeriesText {
+  background-image: url('//assets.simitless.net/img/icons/seriesBackground.png');
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  height: 420px;
+  /*padding-top: 200px;*/
+  text-align: center;
+}
+
+.noSeriesText p {
+  font-family:  monospace, sans-serif;
+  font-size: 2em;
+  font-weight: 700;
+  color: var(--simitless-purple);
+  text-shadow: 2px 8px 8px #777;
+}
+
+.noSeriesText a {
+  margin-top: 125px;
+}
+
+@media screen and (max-width: 480px) {
+  .noSeriesText {
+    height: 300px;
+  }
+
+  .noSeriesText a {
+    margin-top: 80px;
+  }
+}

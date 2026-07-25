@@ -1,0 +1,39 @@
+<!-- wrap, context is unchanged -->
+<template name="wrapInputSpacers">
+  {{#let nosp=(either noSpace (both type.tab 12) type.forceWidth (SystemFields.isWideField type.as))}}
+    {{#if type.noframe}}
+      <style>
+        #dataitem_{{parent._id}}_{{type._id}}.dataItem .form-control:disabled, #dataitem_{{parent._id}}_{{type._id}}.dataItem .form-control[readonly] {
+          background-color: transparent;
+          border: 0;
+        }
+      </style>
+    {{/if}}
+    {{#if nosp}}
+      {{#if _.isNumber nosp}}
+        <!-- <div class="row"> -->
+        <div id="dataitem_{{parent._id}}_{{type._id}}"
+          class="dataItem mt-1 mb-1 col-md-{{nosp}} {{#unless either type.noPad (equalValue nosp 12)}}offset-md-{{floor (div (sub 12 nosp) 2)}}{{/unless}} dataitem_{{parent._id}}_{{type._id}}" role="form">
+          {{> UI.contentBlock}}
+        </div>
+        <!-- </div> -->
+      {{else}}
+        {{> UI.contentBlock}}
+      {{/if}}
+    {{else}}
+      {{#let multField=(SystemFields.canHaveMultipleData type.as)}}
+      <!-- <div class="row"> -->
+        <div id="dataitem_{{parent._id}}_{{type._id}}"
+          class="dataItem mt-1 mb-1 {{#if multField}}col-md-12{{else}}col-md-6{{/if}} {{#unless either multField type.noPad}}offset-md-3{{/unless}}" role="form">
+          {{> UI.contentBlock}}
+        </div>
+      <!-- </div> -->
+      {{/let}}
+    {{/if}}
+  {{/let}}
+  {{#if type.addHr}}
+    <div class="clearfix col-12 hr_type_{{type._id}} hr_dataItem_{{parent._id}}">
+      <hr>
+    </div>
+  {{/if}}
+</template>

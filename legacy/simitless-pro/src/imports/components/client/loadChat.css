@@ -1,0 +1,36 @@
+.chatLoadButton {
+  position: fixed;
+  bottom: 15px;
+  right: 15px;
+  z-index: 1000000000000;
+  border-radius: 50%;
+  font-size: 35px;
+  background-color: grey;
+  color: white;
+  width: 60px;
+  height: 60px;
+  text-align: center;
+  padding-top: 3px;
+
+  /*  make it material based on https://codepen.io/sebj54/pen/oxluI */
+  border-width: 0;
+  outline: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .6);
+
+  transition: background-color .3s;
+}
+
+.chatLoadButton:hover, .chatLoadButton:focus {
+  background-color: dimgrey;
+  color: white;
+}
+
+@media (max-width: 767px) {
+	.chatLoadButton {
+    position: absolute;
+    width: 40px;
+    height: 40px;
+    font-size: 20px;
+    bottom: 60px;
+	}
+}

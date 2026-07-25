@@ -1,0 +1,34 @@
+import { Meteor } from 'meteor/meteor';
+import { Template } from 'meteor/templating';
+import { Locale } from '/imports/locales/';
+import Confirmation from '/imports/tools/client/confirmation/';
+import { processError, processErrorLoc } from '/imports/tools/client/processError.js';
+import '/imports/security/client/rightsPanel.js';
+
+Template.manageTypeRights.helpers({
+  reactiveType(){
+    return Types.findOne({_id: this._id});
+  },
+});
+
+Template.manageTypeRights.events({
+  'click .event_toggleTypeOverride': function(event, template){
+		stopEvent(event, template, this);
+    let type = Types.findOne({_id: template._id});
+		if(!type.override){
+			Meteor.callWithLock("updateSetting", "type", type._id, "override", true, processErrorLoc(205));
+		}else {
+			new Confirmation({
+        message: Locale.translate("type_override_remove_confirm", {"type_name": Locale.field(type, 'name', app)}),
+        title: Locale.translate("type_override_remove_confirm_title"),
+        cancelText: Locale.translate("button_cancel"),
+        okText: Locale.translate("type_override_remove"),
+				success: true // whether the button should be green or red
+			}, function (result) {
+				if (result) {
+					Meteor.callWithLock("updateSetting", "type", type._id, "override", false, processErrorLoc(206));
+				}
+			});
+		}
+	},
+});

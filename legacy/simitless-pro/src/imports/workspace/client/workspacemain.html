@@ -1,0 +1,77 @@
+<!-- context: workspace -->
+<template name="workspacemain">
+  {{#if workspace}}
+    {{#if SystemRoles.hasRight 'view' 'org' workspace._id Meteor.user 157}}
+      <h2 class="clearfix m-3 {{#if workspace.markDel}}text-danger{{/if}}">
+        {{#if SystemRoles.hasRight 'edit' 'org' workspace._id Meteor.user 484}}
+          <span class="float-right">
+            <a class="text-smaller" href="{{Router.currentLocale}}/w/{{workspace.urlid}}/?edit=workspace">
+              <i class="fal fa-wrench text-warning"></i>
+            </a>
+          </span>
+        {{/if}}
+        {{#if workspace.markDel}}
+          <i class="fas fa-exclamation-triangle fa-lg vibrateAlwaysY"></i>
+        {{else}}
+          <i class="fas fa-archive fa-lg"></i>
+        {{/if}}
+        {{either workspace.name (Locale.translate 'ws_name_placeholder')}}
+        {{#if SystemRoles.hasRight 'create' 'app' workspace._id Meteor.user 163}}
+          <a class="btn btn-outline-secondary noprint no-underline" href="{{Router.currentLocale}}/w/{{workspace.urlid}}/template" title="{{Locale.translate 'ws_create_app'}}">
+            <i class="fas fa-plus fa-lg"></i> <i class="fas fa-th-large fa-lg"></i>
+          </a>
+        {{/if}}
+      </h2>
+      {{#if workspace.markDel}}
+        <div style="padding: 15px;">
+          <div class="alert alert-danger mt-1 mb-1">
+            <i class="fas fa-exclamation-triangle fa-2x fa-float-left"></i>
+            {{{Locale.translate 'ws_marked_for_deletion' stamp=(formatDate workspace.markDel 'stamp') userName=(Users.getName workspace.billUsr) date=(formatDate workspace.markDel 'LLL')}}}
+          </div>
+        </div>
+      {{/if}}
+      {{#if hasValue workspace.profile.website}}
+        <p class="m-2">
+          <a href="{{websiteProtocol workspace.profile.website}}" target="_blank" rel="noopener">{{websiteProtocol workspace.profile.website}}</a>
+        </p>
+      {{/if}}
+      {{> listworkspaceapplications workspace=workspace}}
+      {{#if has applicationsContent}}
+        <div class="row">
+          {{#each appId in workspace.appIds}}
+            {{#if SystemRoles.hasRight 'view' 'app' appId Meteor.user 147}}
+              {{#let app=(Applications.get appId)}}
+                <h4>{{Locale.field app 'name' app}}</h4>
+                {{> productListLoader app=app}}
+              {{/let}}
+            {{/if}}
+          {{/each}}
+        </div>
+      {{/if}}
+      {{#if isOfficialContact workspace}}
+        <!-- <a href="#" class="btn btn-sm btn-outline-secondary event_adminCannotLeave float-right mt-3 mb-2 text-muted">
+          <i class="fas fa-info fa-lg fa-fw"></i>
+          {{Locale.translate 'ws_leave_workspace'}}
+        </a> -->
+      {{else}}
+        {{#if SystemRoles.hasRight 'view' 'org' workspace._id Meteor.user 234}}
+          <a href="#" class="btn btn-sm btn-outline-secondary event_leaveWorkspace float-right mt-3 mb-2">
+            <i class="fas fa-user-times fa-lg fa-fw"></i> {{Locale.translate 'ws_leave_workspace'}}
+          </a>
+        {{/if}}
+      {{/if}}
+      {{#if SystemRoles.isSubscribedToProduct Meteor.userId workspace.appIds}}
+        <a class="btn btn-sm btn-outline-secondary float-right mt-3 mb-2" href="{{Router.currentLocale}}/user/billing">
+          <i class="fal fa-credit-card fa-lg fa-fw"></i> {{Locale.translate 'ws_app_manage_sub'}}
+        </a>
+      {{/if}}
+      {{#if hasValue workspace.profile.support}}
+        <p class="m-2">
+          {{ workspace.profile.support}}
+        </p>
+      {{/if}}
+    {{else}}
+      {{> templateImport template='error404' import='error404' data=(makeObject id=5 optionalLogin=true)}}
+    {{/if}}
+  {{/if}}
+</template>

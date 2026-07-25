@@ -1,0 +1,79 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_voting">
+  <div class="input-group">
+    {{#unless inline}}<div class="input-group-prepend"><span class="input-group-text">{{value}}</span></div>{{/unless}}
+    <div id="{{fieldId}}" name="{{fieldId}}" class="{{#if inline}}inline-control{{else}}form-control{{/if}} {{#unless editable}}readonly{{/unless}}" style="{{style}}">
+      {{#if editable}}
+        {{> icon_voting value=value event=(FilterTools.isValueAvailableEventDisabled parent type -1 "event_dataValue") val=-1 kickback=kickback}}
+        {{> icon_voting value=value event=(FilterTools.isValueAvailableEventDisabled parent type 0 "event_dataValue") val=0 kickback=kickback}}
+        {{> icon_voting value=value event=(FilterTools.isValueAvailableEventDisabled parent type 1 "event_dataValue") val=1 kickback=kickback}}
+      {{else}}
+        {{#if equalValue value 1}}
+          <i class="fas fa-thumbs-up fa-lg" value="1"></i>
+        {{else}}{{#if equalValue value 0}}
+          {{#unless inline}}<i class="fas fa-times fa-lg" value="0"></i>{{/unless}}
+        {{else}}{{#if equalValue value -1}}
+          <i class="fas fa-thumbs-down fa-lg" value="-1"></i>
+        {{else}}
+          {{#unless inline}}<i class="fas fa-times fa-lg" value="{{value}}"></i>{{/unless}}
+        {{/if}}{{/if}}{{/if}}
+      {{/if}}
+    </div>
+  </div>
+</template>
+
+<template name="icon_voting">
+  {{#let isSelected=(equalValue value val)}}
+    <button class="btn btn-link btn-not-decorated {{event}} {{#unless isSelected}}noprint{{/unless}}"
+      title="{{val}}">
+      {{#if equalValue val -1}}
+        {{#if isSelected}}
+          <i class="fas fa-thumbs-down fa-lg"></i>
+        {{else}}
+          <i class="far fa-thumbs-down fa-lg"></i>
+        {{/if}}
+      {{else}}
+        {{#if equalValue val 0}}
+          <i class="fas fa-times"></i>
+        {{else}}
+          {{#if equalValue val 1}}
+            {{#if isSelected}}
+              <i class="fas fa-thumbs-up fa-lg"></i>
+            {{else}}
+              <i class="far fa-thumbs-up fa-lg"></i>
+            {{/if}}
+          {{/if}}
+        {{/if}}
+      {{/if}}
+    </button>
+  {{/let}}
+</template>
+
+<template name="search_voting">
+  <div class="input-group">
+    <div class="input-group-prepend">{{filterVal}}</div>
+    <div class="form-control" style="{{style}}">
+      {{#if ro}}
+        {{> icon_voting value=filterVal event="disable" val=-1 search=search filterStep=filterStep}}
+        {{> icon_voting value=filterVal event="disable" val=0 search=search filterStep=filterStep}}
+        {{> icon_voting value=filterVal event="disable" val=1 search=search filterStep=filterStep}}
+      {{else}}
+        {{> icon_voting value=filterVal event="event_searchValue" val=-1 search=search filterStep=filterStep}}
+        {{> icon_voting value=filterVal event="event_searchValue" val=0 search=search filterStep=filterStep}}
+        {{> icon_voting value=filterVal event="event_searchValue" val=1 search=search filterStep=filterStep}}
+      {{/if}}
+    </div>
+  </div>
+</template>
+
+<template name="edit_voting">
+  <div class="input-group">
+    <div class="input-group-prepend"><a href="#" class="event_nullDefaultValue"><i class="fas fa-trash"></i></a></div>
+    <div id="{{fieldId}}" name="{{fieldId}}" class="form-control" style="{{style}}">
+      {{> icon_voting value=type.defVal event="event_typeDefaultValue" val=-1 type=type}}
+      {{> icon_voting value=type.defVal event="event_typeDefaultValue" val=0 type=type}}
+      {{> icon_voting value=type.defVal event="event_typeDefaultValue" val=1 type=type}}
+    </div>
+    <div class="input-group-append"><span class="input-group-text">{{type.defVal}}</span></div>
+  </div>
+</template>
