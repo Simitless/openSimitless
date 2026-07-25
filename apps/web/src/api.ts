@@ -964,9 +964,16 @@ export const api = {
     appId: string,
     input: { name: string; email: string; password: string },
   ) =>
-    request<{ ok: boolean; name: string }>(
+    // `pending: true` = the out-of-band flow ran: no session was created and a
+    // verification link was emailed instead (see portalSignupMode).
+    request<{ ok: boolean; name: string; pending?: boolean }>(
       `/api/portal/${workspaceId}/${appId}/signup`,
       json(input),
+    ),
+  /** How sign-up behaves on this deployment: "verify-email" (secure) or "instant". */
+  portalSignupMode: (workspaceId: string, appId: string) =>
+    request<{ mode: "verify-email" | "instant" }>(
+      `/api/portal/${workspaceId}/${appId}/signup-mode`,
     ),
   portalMe: (workspaceId: string, appId: string) =>
     request<{

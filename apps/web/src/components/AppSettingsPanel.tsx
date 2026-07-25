@@ -496,6 +496,14 @@ function PortalSection({
       void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] }),
   });
   const portalUrl = `${window.location.origin}/portal/${workspaceId}/${application.id}`;
+  // Sign-up runs the secure "verify your email" flow only when the deployment
+  // can send mail; otherwise it falls back to instant sign-up, which lets an
+  // attacker probe which email addresses already have an account.
+  const signupMode = useQuery({
+    queryKey: ["portal-signup-mode", workspaceId, application.id],
+    queryFn: () => api.portalSignupMode(workspaceId, application.id),
+    enabled: on,
+  });
   return (
     <div className="rounded-lg border p-3">
       <p className="mb-2 font-medium text-gray-600">External user portal</p>
@@ -507,6 +515,20 @@ function PortalSection({
         />
         Let external users sign up and manage their own records
       </label>
+      {on && signupMode.data?.mode === "instant" && (
+        <p className="mt-2 rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+          ⚠️ <span className="font-medium">No email server configured.</span> Sign-up logs
+          people in immediately instead of emailing a confirmation link. That also means the
+          sign-up form reveals whether an email address already has an account. Set{" "}
+          <code>SMTP_URL</code> on the server to switch to the secure
+          confirm-by-email flow.
+        </p>
+      )}
+      {on && signupMode.data?.mode === "verify-email" && (
+        <p className="mt-2 text-xs text-gray-500">
+          ✅ Sign-ups are confirmed by email before the account can be used.
+        </p>
+      )}
       {on && (
         <p className="mt-2 text-xs text-gray-500">
           Portal at{" "}

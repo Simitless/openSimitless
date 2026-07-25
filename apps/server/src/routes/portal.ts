@@ -4,8 +4,11 @@ import { z } from "zod";
 import { controlSchema, dataSchema } from "@simitless/core";
 import { auth } from "../auth/auth";
 import { currentUserId, requireUser } from "../auth/session";
+import { env } from "../config";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
+import { sendMail } from "../modules/email";
+import { rateLimit } from "../modules/rateLimit";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
 import { signFileUrlsInRows } from "../modules/fileUrls";
@@ -18,22 +21,52 @@ const { appGrants, users } = controlSchema;
 const { applications, entries, types } = dataSchema;
 
 /**
- * Simple per-IP sign-up rate limit (public endpoint abuse guard). Set high
- * enough that a classroom behind one school NAT can all sign up at once.
+ * Per-IP sign-up rate limit (public endpoint abuse guard). Set high enough that
+ * a classroom behind one school NAT can all sign up at once. Backed by the
+ * shared store, so the limit holds across API instances and restarts.
  */
 const SIGNUP_WINDOW_MS = 60 * 60 * 1000;
 const SIGNUP_MAX = 50;
-const signupHits = new Map<string, number[]>();
-function signupRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const recent = (signupHits.get(ip) ?? []).filter((at) => now - at < SIGNUP_WINDOW_MS);
-  if (recent.length >= SIGNUP_MAX) {
-    signupHits.set(ip, recent);
-    return true;
-  }
-  recent.push(now);
-  signupHits.set(ip, recent);
-  return false;
+async function signupRateLimited(ip: string): Promise<boolean> {
+  const { limited } = await rateLimit(`portal-signup:${ip}`, SIGNUP_WINDOW_MS, SIGNUP_MAX);
+  return limited;
+}
+
+/**
+ * Whether portal sign-up can use the out-of-band ("check your inbox") flow.
+ *
+ * That flow is the secure default: the response is identical for a new and an
+ * existing email, so the public endpoint stops being an account-existence
+ * oracle. It only works if we can actually deliver mail — without SMTP the
+ * verification link would never arrive and nobody could ever complete sign-up,
+ * so we fall back to instant sign-up (which does leak existence) and warn the
+ * app maker in the UI. See GET /portal/:ws/:app/signup-mode.
+ */
+function outOfBandSignup(): boolean {
+  return Boolean(env.SMTP_URL);
+}
+
+/**
+ * Courtesy notice when someone tries to sign up with an email that already has
+ * an account: tell THEM (over email, out of band) rather than telling the
+ * caller — that is what keeps the endpoint response identical either way.
+ */
+async function sendExistingAccountNotice(
+  email: string,
+  name: string,
+  appName: string,
+): Promise<void> {
+  await sendMail({
+    to: email,
+    subject: `Your ${appName} account`,
+    text:
+      `Hello ${name || ""},\n\n` +
+      `Someone (probably you) tried to sign up for ${appName} with this email ` +
+      `address, but an account already exists for it.\n\n` +
+      `You can simply log in instead. If you have forgotten your password, use ` +
+      `the password-reset link on the login page.\n\n` +
+      `If this wasn't you, no action is needed — no account was created or changed.`,
+  });
 }
 
 /** Whether the (portal) user has verified their email. */
@@ -118,7 +151,7 @@ export default async function portalRoutes(app: FastifyInstance) {
    */
   app.post("/portal/:workspaceId/:appId/signup", async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-    if (signupRateLimited(request.ip))
+    if (await signupRateLimited(request.ip))
       return reply.code(429).send({ error: "too many sign-ups — please try again later" });
     const body = signupSchema.parse(request.body);
     const { app: application } = await loadApp(workspaceId, appId);
@@ -131,13 +164,36 @@ export default async function portalRoutes(app: FastifyInstance) {
       body: { email: body.email, password: body.password, name: body.name },
       asResponse: true,
     });
+
+    if (outOfBandSignup()) {
+      // SECURE PATH. Every outcome returns the SAME neutral 202 with no session
+      // cookie, so a new email and an already-registered one are
+      // indistinguishable to the caller — the enumeration oracle is closed.
+      // Better Auth already mailed the verification link (sendOnSignUp); an
+      // existing account instead gets a "you already have an account" notice so
+      // a legitimate user who forgot isn't left stuck.
+      if (response.ok) {
+        const result = (await response.json().catch(() => ({}))) as { user?: { id?: string } };
+        const userId = result.user?.id;
+        if (userId) {
+          await controlDb
+            .insert(appGrants)
+            .values({ userId, workspaceId, appId })
+            .onConflictDoNothing();
+        }
+      } else {
+        await response.json().catch(() => ({}));
+        // Best-effort courtesy notice; never surfaced in the response.
+        void sendExistingAccountNotice(body.email, body.name, application.name).catch(() => {});
+      }
+      return reply.code(202).send({ ok: true, pending: true, name: body.name });
+    }
+
+    // FALLBACK PATH (no SMTP configured): instant sign-up, because a
+    // verification link would never arrive and nobody could complete sign-up.
+    // This DOES leak account existence (status + Set-Cookie differ); the maker
+    // UI warns about it via /signup-mode. Configure SMTP to close it.
     if (!response.ok) {
-      // Do NOT echo Better Auth's reason ("user already exists" vs other): on an
-      // unauthenticated endpoint that turns sign-up into an account-existence
-      // oracle. Return one generic message regardless. (Fully closing the oracle
-      // — status/Set-Cookie also differ between new and existing emails — needs
-      // the out-of-band "check your email" flow + a shared rate-limit store;
-      // tracked separately.)
       await response.json().catch(() => ({}));
       return reply.code(400).send({ error: "could not complete sign-up" });
     }
@@ -150,6 +206,16 @@ export default async function portalRoutes(app: FastifyInstance) {
     for (const cookie of response.headers.getSetCookie()) reply.header("set-cookie", cookie);
     return reply.code(201).send({ ok: true, name: body.name });
   });
+
+  /**
+   * How sign-up behaves here — read by the portal page (to show "check your
+   * inbox" vs. log straight in) and by the maker's app settings (to warn that
+   * portal sign-up is running in the less-secure instant mode). Public: it
+   * reveals only a deployment-wide capability, never anything per-account.
+   */
+  app.get("/portal/:workspaceId/:appId/signup-mode", async () => ({
+    mode: outOfBandSignup() ? "verify-email" : "instant",
+  }));
 
   // Everything below requires a session + a portal grant for this app.
   app.register(async (portal) => {
