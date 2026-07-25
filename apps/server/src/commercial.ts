@@ -11,6 +11,9 @@ import type { PluginManifest, PluginRegistry } from "@simitless/plugin-sdk";
 export async function loadCommercialPlugins(registry: PluginRegistry): Promise<void> {
   const modulePath = process.env.SIMITLESS_COMMERCIAL_SERVER;
   if (!modulePath) return;
+  // The env var is set, so the operator intends a PRO build. If loading fails
+  // we must NOT silently fall back to the open build — that would boot with
+  // quota/billing/enforcement plugins absent. Abort boot instead (fail-closed).
   try {
     const mod = (await import(modulePath)) as {
       default?: PluginManifest | PluginManifest[];
@@ -23,5 +26,8 @@ export async function loadCommercialPlugins(registry: PluginRegistry): Promise<v
     console.log(`[commercial] loaded server plugins from ${modulePath}`);
   } catch (error) {
     console.error(`[commercial] failed to load ${modulePath}:`, error);
+    throw new Error(
+      `SIMITLESS_COMMERCIAL_SERVER is set to "${modulePath}" but it failed to load — refusing to boot as the open build. Fix the module path/exports or unset the variable.`,
+    );
   }
 }

@@ -38,6 +38,9 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "workspace.apps": "appar",
   "workspace.settings": "Inställningar",
   "workspace.noApps": "Inga appar ännu — skapa en nedan.",
+  "workspace.searchApps": "Sök appar…",
+  "workspace.allLabels": "Alla",
+  "workspace.noAppsMatch": "Inga appar matchar.",
   "workspace.newAppPlaceholder": "Namn på ny app",
   "workspace.create": "Skapa",
 

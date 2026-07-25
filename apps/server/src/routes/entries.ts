@@ -6,6 +6,8 @@ import {
   dataSchema,
   filterSchema,
   filterTreeSchema,
+  OBJECT_KIND,
+  roleAtLeast,
   updateEntrySchema,
 } from "@simitless/core";
 import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
@@ -13,6 +15,7 @@ import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction, recordEntryHistory } from "../modules/audit";
 import {
+  canReadField,
   lockedFieldErrors,
   ownRowsOnly,
   scrubEntryData,
@@ -21,12 +24,13 @@ import {
 import { entryQuotaError } from "../modules/quota";
 import { needsComputeContext, resolveComputeContext } from "../modules/entries/computeContext";
 import { collectRefIds, displayValueOf, RELATION_KINDS } from "../modules/entries/display";
+import { prefixTsquery } from "../modules/entries/tsquery";
 import { translateFilters, translateFilterTree } from "../modules/entries/filters";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { scheduleRecompute } from "../modules/entries/recompute";
 import { triggerWorkflows } from "../modules/workflows/engine";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
-import { uniqueConstraintErrors } from "../modules/entries/unique";
+import { enforceUniqueInTx, uniqueConstraintErrors } from "../modules/entries/unique";
 import { controlDb } from "../db/control";
 import { controlSchema } from "@simitless/core";
 import { inArray } from "drizzle-orm";
@@ -78,6 +82,8 @@ async function labelEntries(
   db: DataDb,
   workspaceId: string,
   ids: string[],
+  role: string,
+  userId: string,
 ): Promise<Record<string, string>> {
   if (ids.length === 0) return {};
   const rows = await db
@@ -85,6 +91,7 @@ async function labelEntries(
     .from(entries)
     .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.id, ids)));
   const fieldsByType = new Map<string, FieldRow[]>();
+  const configByType = new Map<string, unknown>();
   const labels: Record<string, string> = {};
   for (const row of rows) {
     let fields = fieldsByType.get(row.typeId);
@@ -92,7 +99,20 @@ async function labelEntries(
       fields = await fieldsOfType(db, workspaceId, row.typeId);
       fieldsByType.set(row.typeId, fields);
     }
-    labels[row.id] = displayValueOf(fields, row.data as Record<string, unknown>, registry, row.id);
+    // The referenced record is subject to the same read controls as a direct
+    // read: skip its label entirely if the role can't see the type or (under
+    // row-level security) the row, and scrub field-ACL-hidden values before
+    // deriving the display label. Otherwise a relation field leaks the labels
+    // of admin-only types or other users' rows.
+    let config = configByType.get(row.typeId);
+    if (config === undefined) {
+      config = await typeConfigOf(db, workspaceId, row.typeId);
+      configByType.set(row.typeId, config);
+    }
+    if (typeAccessDenied(config, role, "read")) continue;
+    if (ownRowsOnly(config, role, "read") && row.createdBy !== userId) continue;
+    const visible = scrubEntryData(fields, row.data as Record<string, unknown>, role);
+    labels[row.id] = displayValueOf(fields, visible, registry, row.id);
   }
   return labels;
 }
@@ -151,8 +171,31 @@ export default async function entryRoutes(app: FastifyInstance) {
       conditions.push(eq(entries.parentId, query.parentId));
     }
     if (query.q) {
-      // Full-text search over the generated tsvector column.
-      conditions.push(sql`search @@ websearch_to_tsquery('simple', ${query.q})`);
+      const role = currentRole(request);
+      const dataFields = fields.filter((f) => f.kind !== OBJECT_KIND);
+      const readable = dataFields.filter((f) => canReadField(f, role));
+      if (readable.length === dataFields.length) {
+        // No hidden fields for this role: use the indexed generated tsvector.
+        conditions.push(sql`search @@ websearch_to_tsquery('simple', ${query.q})`);
+      } else if (readable.length === 0) {
+        // Every field is hidden from this role: search can match nothing.
+        conditions.push(sql`false`);
+      } else {
+        // The role has hidden fields. Matching the full-row tsvector would let a
+        // search confirm a value in a field the role can't read (an oracle), so
+        // build the match over only the readable fields at query time.
+        //
+        // NOTE: this expression is not indexed (the generated tsvector covers
+        // the whole row), so search degrades to a scan for roles that have
+        // hidden fields. Acceptable — correctness beats speed here — but if a
+        // large table is searched often by such a role, add an expression index
+        // for that field set.
+        const parts = readable.map((f) => sql`coalesce(data->>${f.id}, '')`);
+        const doc = sql.join(parts, sql`, `);
+        conditions.push(
+          sql`to_tsvector('simple', concat_ws(' ', ${doc})) @@ websearch_to_tsquery('simple', ${query.q})`,
+        );
+      }
     }
     // Nested filter tree (legacy dataFilter groups) takes precedence; otherwise
     // fall back to the flat filters + match combiner.
@@ -188,7 +231,9 @@ export default async function entryRoutes(app: FastifyInstance) {
     if (query.sort) {
       let sortKeys: { fieldId: string; dir: number }[] = [];
       try {
-        sortKeys = JSON.parse(query.sort);
+        const parsed = JSON.parse(query.sort);
+        if (!Array.isArray(parsed)) throw new Error("not an array");
+        sortKeys = parsed;
       } catch {
         return reply.code(400).send({ error: "sort must be a JSON array of {fieldId, dir}" });
       }
@@ -196,13 +241,17 @@ export default async function entryRoutes(app: FastifyInstance) {
       for (const key of sortKeys) {
         const field = fieldsById.get(key.fieldId);
         if (!field) continue;
+        // Cast to numeric only when the stored text is actually a number —
+        // JSONB is schemaless, so one legacy/empty value would otherwise make
+        // the whole `::numeric` sort throw and 500 the request.
         const expr = NUMERIC_SORT_KINDS.has(field.kind)
-          ? sql`(data->>${key.fieldId})::numeric`
+          ? sql`CASE WHEN (data->>${key.fieldId}) ~ '^-?[0-9]*\.?[0-9]+([eE][+-]?[0-9]+)?$' THEN (data->>${key.fieldId})::numeric ELSE NULL END`
           : sql`lower(data->>${key.fieldId})`;
         orderBys.push(key.dir === -1 ? sql`${expr} DESC NULLS LAST` : sql`${expr} ASC NULLS LAST`);
       }
     }
-    orderBys.push(desc(entries.updatedAt)); // stable tiebreaker
+    orderBys.push(desc(entries.updatedAt)); // recency tiebreaker
+    orderBys.push(desc(entries.id)); // unique final key so paging can't drop/dupe equal-timestamp rows
     const offset = Math.max(Number(query.offset) || 0, 0);
 
     const role = currentRole(request);
@@ -228,7 +277,7 @@ export default async function entryRoutes(app: FastifyInstance) {
     );
     // Full record count for the paginator (respects the same filters/search).
     const [refs, users, countRow] = await Promise.all([
-      labelEntries(db, workspaceId, entryIds),
+      labelEntries(db, workspaceId, entryIds, role, currentUserId(request)),
       labelUsers(userIds),
       db
         .select({ count: sql<number>`count(*)::int` })
@@ -244,12 +293,20 @@ export default async function entryRoutes(app: FastifyInstance) {
     const query = request.query as { typeId?: string; q?: string };
     if (!query.typeId) return reply.code(400).send({ error: "typeId is required" });
     const { db } = await dataDbForWorkspace(workspaceId);
+    // The relation picker is a read of the target type — apply its read ACL and
+    // row-level security so it can't enumerate labels the role can't see.
+    const lookupConfig = await typeConfigOf(db, workspaceId, query.typeId);
+    if (typeAccessDenied(lookupConfig, currentRole(request), "read"))
+      return reply.code(403).send({ error: "you don't have access to this data type" });
     const conditions = [
       eq(entries.workspaceId, workspaceId),
       eq(entries.appId, appId),
       eq(entries.typeId, query.typeId),
     ];
-    if (query.q) conditions.push(sql`search @@ websearch_to_tsquery('simple', ${query.q + ":*"})`);
+    if (ownRowsOnly(lookupConfig, currentRole(request), "read"))
+      conditions.push(eq(entries.createdBy, currentUserId(request)));
+    const lookupQuery = query.q ? prefixTsquery(query.q) : null;
+    if (lookupQuery) conditions.push(sql`search @@ to_tsquery('simple', ${lookupQuery})`);
     const rows = await db
       .select()
       .from(entries)
@@ -257,9 +314,15 @@ export default async function entryRoutes(app: FastifyInstance) {
       .orderBy(desc(entries.updatedAt))
       .limit(20);
     const fields = await fieldsOfType(db, workspaceId, query.typeId);
+    const role = currentRole(request);
     return rows.map((row) => ({
       id: row.id,
-      label: displayValueOf(fields, row.data as Record<string, unknown>, registry, row.id),
+      label: displayValueOf(
+        fields,
+        scrubEntryData(fields, row.data as Record<string, unknown>, role),
+        registry,
+        row.id,
+      ),
     }));
   });
 
@@ -289,7 +352,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         scrubbed as { data: Record<string, unknown> },
       ]);
       const [refs, users] = await Promise.all([
-        labelEntries(db, workspaceId, entryIds),
+        labelEntries(db, workspaceId, entryIds, currentRole(request), currentUserId(request)),
         labelUsers(userIds),
       ]);
       return { entry: scrubbed, refs, users };
@@ -371,6 +434,19 @@ export default async function entryRoutes(app: FastifyInstance) {
       const restored = prepareEntryData(fields, snapshot.data as Record<string, unknown>, registry, {
         isCreate: false,
       });
+      // Re-validate: constraints (required/pattern/unique) may have been added
+      // since the snapshot, so a historic value could now be invalid.
+      const restoreErrors = validateEntryData(fields, restored, registry);
+      if (restoreErrors.length > 0) return reply.code(422).send({ errors: restoreErrors });
+      const restoreUnique = await uniqueConstraintErrors(
+        db,
+        workspaceId,
+        existing.typeId,
+        fields,
+        restored,
+        entryId,
+      );
+      if (restoreUnique.length > 0) return reply.code(422).send({ errors: restoreUnique });
       recordEntryHistory(db, {
         workspaceId,
         entryId,
@@ -571,21 +647,30 @@ export default async function entryRoutes(app: FastifyInstance) {
     const data = prepareEntryData(fields, body.data, registry, { isCreate: true, computeContext });
     const errors = validateEntryData(fields, data, registry);
     if (errors.length > 0) return reply.code(422).send({ errors });
-    const uniqueErrors = await uniqueConstraintErrors(db, workspaceId, body.typeId, fields, data);
-    if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
 
-    const [entry] = await db
-      .insert(entries)
-      .values({
-        workspaceId,
-        appId,
-        typeId: body.typeId,
-        parentId: body.parentId ?? null,
-        data,
-        createdBy: currentUserId(request),
-      })
-      .returning();
-    if (!entry) throw new Error("insert returned no row");
+    // Atomic unique check + insert: the advisory lock inside the transaction
+    // serialises concurrent creates of the same value (plain check-then-insert
+    // would let both pass).
+    const created = await db.transaction(async (tx) => {
+      const uniqueErrors = await enforceUniqueInTx(tx, workspaceId, body.typeId, fields, data);
+      if (uniqueErrors.length > 0) return { uniqueErrors };
+      const [row] = await tx
+        .insert(entries)
+        .values({
+          workspaceId,
+          appId,
+          typeId: body.typeId,
+          parentId: body.parentId ?? null,
+          data,
+          createdBy: currentUserId(request),
+        })
+        .returning();
+      if (!row) throw new Error("insert returned no row");
+      return { entry: row };
+    });
+    if ("uniqueErrors" in created)
+      return reply.code(422).send({ errors: created.uniqueErrors });
+    const entry = created.entry;
 
     bus.publish({
       scope: "entries",
@@ -669,21 +754,29 @@ export default async function entryRoutes(app: FastifyInstance) {
       });
       const errors = validateEntryData(fields, merged, registry);
       if (errors.length > 0) return reply.code(422).send({ errors });
-      const uniqueErrors = await uniqueConstraintErrors(
-        db,
-        workspaceId,
-        existing.typeId,
-        fields,
-        merged,
-        entryId,
-      );
-      if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
 
-      const [updated] = await db
-        .update(entries)
-        .set({ data: merged, updatedBy: currentUserId(request), updatedAt: new Date() })
-        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
-        .returning();
+      // Atomic unique check + update (advisory lock serialises concurrent
+      // writers of the same value); the row itself is excluded from the check.
+      const result = await db.transaction(async (tx) => {
+        const uniqueErrors = await enforceUniqueInTx(
+          tx,
+          workspaceId,
+          existing.typeId,
+          fields,
+          merged,
+          entryId,
+        );
+        if (uniqueErrors.length > 0) return { uniqueErrors };
+        const [row] = await tx
+          .update(entries)
+          .set({ data: merged, updatedBy: currentUserId(request), updatedAt: new Date() })
+          .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+          .returning();
+        return { updated: row };
+      });
+      if ("uniqueErrors" in result)
+        return reply.code(422).send({ errors: result.uniqueErrors });
+      const updated = result.updated;
 
       bus.publish({
         scope: "entries",
@@ -738,14 +831,38 @@ export default async function entryRoutes(app: FastifyInstance) {
         return reply.code(403).send({ error: "you can only delete records you created" });
       // Cascade: nested child records go with their parent (BFS, capped).
       const toDelete = [entryId];
+      const descendants: { id: string; typeId: string; createdBy: string | null }[] = [];
       let frontier = [entryId];
       while (frontier.length > 0 && toDelete.length < 5000) {
         const children = await db
-          .select({ id: entries.id })
+          .select({ id: entries.id, typeId: entries.typeId, createdBy: entries.createdBy })
           .from(entries)
           .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.parentId, frontier)));
         frontier = children.map((child) => child.id);
+        descendants.push(...children);
         toDelete.push(...frontier);
+      }
+      // Row-level security applies to the cascade too: a member must not delete
+      // child records created by someone else. Check each descendant against its
+      // own type's rowLevel config (cached), and refuse the whole delete rather
+      // than partially delete, if any is owned by another user.
+      if (!roleAtLeast(currentRole(request), "admin")) {
+        const configCache = new Map<string, unknown>();
+        for (const child of descendants) {
+          let config = configCache.get(child.typeId);
+          if (config === undefined) {
+            config = await typeConfigOf(db, workspaceId, child.typeId);
+            configCache.set(child.typeId, config);
+          }
+          if (
+            ownRowsOnly(config, currentRole(request), "write") &&
+            child.createdBy !== currentUserId(request)
+          ) {
+            return reply
+              .code(403)
+              .send({ error: "this record has child records created by another user" });
+          }
+        }
       }
       const deleted = await db
         .delete(entries)

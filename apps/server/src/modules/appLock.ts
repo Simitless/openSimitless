@@ -70,8 +70,13 @@ export function appLockGuard(
       appId?: string;
     };
     if (!workspaceId || !appId) return;
-    if (options?.except?.some((segment) => request.url.includes(segment))) return;
-    if (options?.only && !options.only.some((segment) => request.url.includes(segment))) return;
+    // Match carve-outs against the route path only. request.url carries the
+    // query string, so matching it let `?x=/run` satisfy an except:["/run"]
+    // carve-out and bypass the lock; the registered route template is immune
+    // to both the query string and to param values.
+    const routePath = request.routeOptions?.url ?? request.url.split("?")[0] ?? request.url;
+    if (options?.except?.some((segment) => routePath.includes(segment))) return;
+    if (options?.only && !options.only.some((segment) => routePath.includes(segment))) return;
     const { db } = await dataDbForWorkspace(workspaceId);
     const lock = await appLockOf(db, workspaceId, appId);
     if (lockBlocks(lock, aspect)) {

@@ -20,6 +20,8 @@ export interface Application {
   slug: string;
   name: string;
   icon?: string | null;
+  /** Category labels for grouping/filtering the workspace app list. */
+  labels?: string[];
   open?: boolean;
   openSubmit?: boolean;
   hasOpenPassphrase?: boolean;
@@ -260,6 +262,16 @@ export interface TemplateSummary {
   english: boolean;
 }
 
+/** One recorded state of an app's configuration. */
+export interface ConfigVersion {
+  id: string;
+  action: string;
+  digest: string;
+  changedBy: string | null;
+  chainHash: string | null;
+  changedAt: string;
+}
+
 export interface CustomDomain {
   id: string;
   workspaceId: string;
@@ -366,6 +378,28 @@ export const api = {
 
   applications: (workspaceId: string) =>
     request<Application[]>(`/api/workspaces/${workspaceId}/applications`),
+  /** App count vs. the quota in force (quota 0 = unlimited). */
+  // Configuration history (config counterpart of entry history).
+  configHistory: (workspaceId: string, appId: string) =>
+    request<ConfigVersion[]>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/config-history`,
+    ),
+  configVersion: (workspaceId: string, appId: string, versionId: string) =>
+    request<ConfigVersion & { definition: Record<string, unknown> }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/config-history/${versionId}`,
+    ),
+  restoreConfigVersion: (
+    workspaceId: string,
+    appId: string,
+    versionId: string,
+    force = false,
+  ) =>
+    request<{ restored: boolean; digest: string }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/config-history/${versionId}/restore${force ? "?force=true" : ""}`,
+      { method: "POST" },
+    ),
+  appUsage: (workspaceId: string) =>
+    request<{ total: number; quota: number }>(`/api/workspaces/${workspaceId}/app-usage`),
   createApplication: (workspaceId: string, input: { name: string; slug: string }) =>
     request<Application>(`/api/workspaces/${workspaceId}/applications`, json(input)),
   geocode: (query: string) =>
@@ -461,6 +495,7 @@ export const api = {
       name?: string;
       slug?: string;
       icon?: string | null;
+      labels?: string[];
       open?: boolean;
       openPassphrase?: string | null;
       openSubmit?: boolean;
@@ -964,9 +999,16 @@ export const api = {
     appId: string,
     input: { name: string; email: string; password: string },
   ) =>
-    request<{ ok: boolean; name: string }>(
+    // `pending: true` = the out-of-band flow ran: no session was created and a
+    // verification link was emailed instead (see portalSignupMode).
+    request<{ ok: boolean; name: string; pending?: boolean }>(
       `/api/portal/${workspaceId}/${appId}/signup`,
       json(input),
+    ),
+  /** How sign-up behaves on this deployment: "verify-email" (secure) or "instant". */
+  portalSignupMode: (workspaceId: string, appId: string) =>
+    request<{ mode: "verify-email" | "instant" }>(
+      `/api/portal/${workspaceId}/${appId}/signup-mode`,
     ),
   portalMe: (workspaceId: string, appId: string) =>
     request<{

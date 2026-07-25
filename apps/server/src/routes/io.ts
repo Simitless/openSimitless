@@ -12,9 +12,11 @@ import { dataSchema, importRowsSchema, OBJECT_KIND } from "@simitless/core";
 import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
-import { scrubEntryData } from "../modules/entries/acl";
+import { ownRowsOnly } from "../modules/entries/acl";
+import { entryReadAccess } from "../modules/entries/read";
 import { rowsToEntryData } from "../modules/entries/csv";
 import { prepareEntryData } from "../modules/entries/prepare";
+import { uniqueConstraintErrors } from "../modules/entries/unique";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
 import { entryQuotaError } from "../modules/quota";
 import { registry } from "../plugins";
@@ -38,10 +40,22 @@ const asExportFields = (rows: FieldRow[]): ExportField[] =>
     config: (row.config ?? {}) as FieldConfig,
   }));
 
+/**
+ * Sanitise a value destined for a `filename="..."` Content-Disposition
+ * parameter: a raw `"` or CR/LF corrupts (or crashes) the header. Keeps the
+ * ASCII-safe subset already used for zip member names.
+ */
+function safeFilename(name: string): string {
+  return name.replaceAll(/[^\w\- ]/g, "_").trim() || "export";
+}
+
 /** Send an ExportResult as a download. */
 function sendExport(reply: FastifyReply, result: ExportResult, filename: string) {
   reply.header("Content-Type", result.contentType);
-  reply.header("Content-Disposition", `attachment; filename="${filename}.${result.extension}"`);
+  reply.header(
+    "Content-Disposition",
+    `attachment; filename="${safeFilename(filename)}.${result.extension}"`,
+  );
   return reply.send(typeof result.content === "string" ? result.content : Buffer.from(result.content));
 }
 
@@ -59,15 +73,31 @@ export default async function ioRoutes(app: FastifyInstance) {
     if (!exporter) return reply.code(400).send({ error: `unknown export format "${format}"` });
 
     const { db } = await dataDbForWorkspace(workspaceId);
+    // Bind the type to the URL's app (a member of app A must not export app B's
+    // table by passing its typeId under app A's access-checked URL).
     const [table] = await db
-      .select({ name: types.name })
+      .select({ name: types.name, config: types.config })
       .from(types)
-      .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
+      .where(
+        and(eq(types.workspaceId, workspaceId), eq(types.appId, appId), eq(types.id, typeId)),
+      )
       .limit(1);
+    if (!table) return reply.code(404).send({ error: "type not found in this app" });
     const fields = (await db
       .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
       .from(types)
       .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)))) as FieldRow[];
+
+    // Same read controls as the entries list: type ACL (403), row-level
+    // security (created_by filter) and field-ACL scrubbing.
+    const access = entryReadAccess(
+      table.config,
+      fields,
+      currentRole(request),
+      currentUserId(request),
+    );
+    if (access.denied) return reply.code(403).send({ error: "you don't have access to this data type" });
+
     const rows = await db
       .select({ data: entries.data })
       .from(entries)
@@ -76,18 +106,19 @@ export default async function ioRoutes(app: FastifyInstance) {
           eq(entries.workspaceId, workspaceId),
           eq(entries.appId, appId),
           eq(entries.typeId, typeId),
+          ...access.rowConditions,
         ),
       )
       .orderBy(desc(entries.updatedAt))
       .limit(10_000);
 
     const result = await exporter.exportTable({
-      tableName: table?.name ?? typeId,
+      tableName: table.name,
       fields: asExportFields(fields),
-      rows: rows as { data: Record<string, unknown> }[],
+      rows: rows.map((row) => ({ data: access.scrub(row.data as Record<string, unknown>) })),
       toText,
     });
-    return sendExport(reply, result, `export-${table?.name ?? typeId}`);
+    return sendExport(reply, result, `export-${table.name}`);
   });
 
   /**
@@ -110,11 +141,17 @@ export default async function ioRoutes(app: FastifyInstance) {
       .limit(1);
     const tableNodes = allNodes.filter((node) => node.kind === OBJECT_KIND);
 
+    const role = currentRole(r.request);
+    const userId = currentUserId(r.request);
     const tableInputs: ExportTableInput[] = [];
     for (const table of tableNodes) {
       const fields = allNodes.filter(
         (node) => node.parentId === table.id && node.kind !== OBJECT_KIND,
       ) as FieldRow[];
+      // Per-table read controls; a type the role may not read is skipped
+      // (you export what you can see) rather than failing the whole app export.
+      const access = entryReadAccess(table.config, fields, role, userId);
+      if (access.denied) continue;
       const rows = await db
         .select({ data: entries.data })
         .from(entries)
@@ -123,6 +160,7 @@ export default async function ioRoutes(app: FastifyInstance) {
             eq(entries.workspaceId, workspaceId),
             eq(entries.appId, appId),
             eq(entries.typeId, table.id),
+            ...access.rowConditions,
           ),
         )
         .orderBy(desc(entries.updatedAt))
@@ -130,7 +168,7 @@ export default async function ioRoutes(app: FastifyInstance) {
       tableInputs.push({
         tableName: table.name,
         fields: asExportFields(fields),
-        rows: rows as { data: Record<string, unknown> }[],
+        rows: rows.map((row) => ({ data: access.scrub(row.data as Record<string, unknown>) })),
         toText,
       });
     }
@@ -182,7 +220,7 @@ export default async function ioRoutes(app: FastifyInstance) {
         .limit(1);
       if (!entry) return reply.code(404).send({ error: "entry not found" });
       const [table] = await db
-        .select({ name: types.name })
+        .select({ name: types.name, config: types.config })
         .from(types)
         .where(eq(types.id, entry.typeId))
         .limit(1);
@@ -192,11 +230,21 @@ export default async function ioRoutes(app: FastifyInstance) {
         .where(
           and(eq(types.workspaceId, workspaceId), eq(types.parentId, entry.typeId)),
         )) as FieldRow[];
-      const data = scrubEntryData(
+      // Same read controls as list/detail: type ACL, and row-level security
+      // (a restricted member must not print another user's record as PDF).
+      const access = entryReadAccess(
+        table?.config,
         fields,
-        entry.data as Record<string, unknown>,
         currentRole(request),
+        currentUserId(request),
       );
+      if (access.denied) return reply.code(403).send({ error: "you don't have access to this data type" });
+      if (
+        ownRowsOnly(table?.config, currentRole(request), "read") &&
+        entry.createdBy !== currentUserId(request)
+      )
+        return reply.code(403).send({ error: "you don't have access to this record" });
+      const data = access.scrub(entry.data as Record<string, unknown>);
 
       const document = new PDFDocument({ margin: 50 });
       const chunks: Buffer[] = [];
@@ -256,18 +304,44 @@ export default async function ioRoutes(app: FastifyInstance) {
     const rowErrors: { row: number; messages: string[] }[] = [];
     const validPayloads: Record<string, unknown>[] = [];
 
+    // Unique fields must be enforced on import too (it was skipped entirely):
+    // both against existing rows (uniqueConstraintErrors) and against earlier
+    // rows in this same batch (tracked here, since they aren't in the DB yet).
+    const uniqueFields = fields.filter(
+      (field) => ((field.config ?? {}) as { unique?: boolean }).unique === true,
+    );
+    const seenInBatch = new Map<string, Set<string>>();
+
     // Bulk imports skip cross-entry compute context (a per-row resolve on up
     // to 5000 rows is prohibitive) — formulas using parent()/ref()/refs()
     // evaluate to null here and settle on the next edit or recompute pass.
-    payloads.forEach((payload, index) => {
+    for (const [index, payload] of payloads.entries()) {
       const data = prepareEntryData(fields, payload, registry, { isCreate: true });
-      const errors = validateEntryData(fields, data, registry);
-      if (errors.length > 0) {
-        rowErrors.push({ row: index + 1, messages: errors.map((error) => error.message) });
-      } else {
-        validPayloads.push(data);
+      const messages = validateEntryData(fields, data, registry).map((error) => error.message);
+
+      // Within-batch duplicate detection for unique fields.
+      for (const field of uniqueFields) {
+        const value = data[field.id];
+        if (value === undefined || value === null || value === "" || typeof value === "object")
+          continue;
+        const key = String(value);
+        let seen = seenInBatch.get(field.id);
+        if (!seen) seenInBatch.set(field.id, (seen = new Set()));
+        if (seen.has(key)) {
+          messages.push(`"${field.name}" must be unique — duplicated within the import`);
+        } else {
+          seen.add(key);
+        }
       }
-    });
+
+      if (messages.length === 0 && uniqueFields.length > 0) {
+        const clashes = await uniqueConstraintErrors(db, workspaceId, body.typeId, fields, data);
+        messages.push(...clashes.map((error) => error.message));
+      }
+
+      if (messages.length > 0) rowErrors.push({ row: index + 1, messages });
+      else validPayloads.push(data);
+    }
 
     let imported = 0;
     if (validPayloads.length > 0) {

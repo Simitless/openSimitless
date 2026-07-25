@@ -44,6 +44,16 @@ const envSchema = z.object({
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().optional(),
   /** Per-workspace entry cap; 0 = unlimited. */
   MAX_ENTRIES_PER_WORKSPACE: z.coerce.number().default(0),
+  /** Cap on applications per workspace (0 = unlimited); overridable per workspace. */
+  MAX_APPS_PER_WORKSPACE: z.coerce.number().default(0),
+  /** Cap on applications one user may create in a workspace (0 = unlimited). */
+  MAX_APPS_PER_USER: z.coerce.number().default(0),
+  /**
+   * Apps one user may create per hour, across all workspaces. Unlike the total
+   * caps this is always on: it bounds the damage a stolen session or runaway
+   * script can do, without limiting how many apps a legitimate user owns.
+   */
+  MAX_APPS_PER_USER_PER_HOUR: z.coerce.number().default(30),
   /** Per-workspace upload cap in MB (local driver); 0 = unlimited. */
   MAX_STORAGE_MB_PER_WORKSPACE: z.coerce.number().default(0),
   /** Comma-separated emails with access to /api/admin. */

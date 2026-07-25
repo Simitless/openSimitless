@@ -41,6 +41,9 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "workspace.apps": "apps",
   "workspace.settings": "Settins",
   "workspace.noApps": "Nae apps yet — mak ane ablow.",
+  "workspace.searchApps": "Rake apps…",
+  "workspace.allLabels": "Aw",
+  "workspace.noAppsMatch": "Nae apps match.",
   "workspace.newAppPlaceholder": "New app name",
   "workspace.create": "Mak",
 

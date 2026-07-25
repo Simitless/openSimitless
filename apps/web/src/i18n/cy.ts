@@ -41,6 +41,9 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "workspace.apps": "apiau",
   "workspace.settings": "Gosodiadau",
   "workspace.noApps": "Dim apiau eto — crëwch un isod.",
+  "workspace.searchApps": "Chwilio apiau…",
+  "workspace.allLabels": "Pob un",
+  "workspace.noAppsMatch": "Dim apiau'n cyfateb.",
   "workspace.newAppPlaceholder": "Enw'r ap newydd",
   "workspace.create": "Creu",
 

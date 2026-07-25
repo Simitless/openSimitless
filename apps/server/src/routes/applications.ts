@@ -2,8 +2,11 @@ import { createHmac } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { and, desc, eq, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { controlSchema, createApplicationSchema, dataSchema } from "@simitless/core";
-import { invalidateAppAccessCache } from "../auth/appAccess";
+import { controlSchema, createApplicationSchema, dataSchema, OBJECT_KIND } from "@simitless/core";
+import { registry } from "../plugins";
+import { appQuotaError, appUsage } from "../modules/quota";
+import { configChainSummary, recordConfigHistory } from "../modules/configHistory";
+import { invalidateAppAccessCache, requireAppAccess } from "../auth/appAccess";
 import { roleAtLeast } from "../auth/roles";
 import {
   currentRole,
@@ -30,17 +33,38 @@ const { applications, dashboards, perspectives, types, workflows } = dataSchema;
 /** How much identity data an open app collects from guests. */
 const collectFieldSchema = z.enum(["off", "optional", "required"]);
 
+/**
+ * A user-supplied URL that the UI will render as a link or image source. Only
+ * http(s) or same-origin relative URLs are allowed — this blocks stored XSS via
+ * `javascript:`/`data:` schemes (termsUrl becomes an <a href>, iconUrl an <img
+ * src>). Empty/absent is fine.
+ */
+const safeUrl = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .nullable()
+    .refine((v) => v === null || v === "" || /^https?:\/\//i.test(v) || v.startsWith("/"), {
+      message: "must be an http(s) or relative URL",
+    });
+
 /** M52: the app-edition options bag. A PATCH merges these into `config`. */
 const appConfigPatchSchema = z
   .object({
     description: z.string().max(2000).nullable(),
-    brandColor: z.string().max(32).nullable(),
+    // Rendered into a colour swatch / inline style — keep to a safe charset so
+    // it can't break out of the style context.
+    brandColor: z
+      .string()
+      .max(32)
+      .regex(/^[#a-zA-Z0-9(),.%\s-]*$/, "invalid colour")
+      .nullable(),
     /** Uploaded custom app-icon image URL (overrides the emoji/placeholder). */
-    iconUrl: z.string().max(500).nullable(),
+    iconUrl: safeUrl(500),
     hideBreadcrumbs: z.boolean(),
     hideFooter: z.boolean(),
     useAppIcon: z.boolean(),
-    termsUrl: z.string().max(500).nullable(),
+    termsUrl: safeUrl(500),
     welcomeMessage: z.string().max(2000).nullable(),
     collectUserData: z.object({
       name: collectFieldSchema,
@@ -54,7 +78,9 @@ const appConfigPatchSchema = z
     portalSignup: z.boolean(),
   })
   .partial()
-  .strict();
+  // strip (not strict): an app exported by a NEWER build carrying an extra
+  // config key must import/clone by dropping the unknown key, not failing whole.
+  .strip();
 
 const updateApplicationSchema = z.object({
   name: z.string().min(1).max(200).optional(),
@@ -66,6 +92,23 @@ const updateApplicationSchema = z.object({
     .optional(),
   /** Emoji or short label shown next to the app name. */
   icon: z.string().max(16).nullable().optional(),
+  /** Category labels for grouping/filtering the workspace app list. */
+  labels: z
+    .array(z.string().min(1).max(40))
+    .max(20)
+    .optional()
+    .transform((list) =>
+      list === undefined
+        ? undefined
+        : // Trim, drop blanks, de-duplicate case-insensitively, keep first casing.
+          list
+            .map((label) => label.trim())
+            .filter(
+              (label, index, all) =>
+                label.length > 0 &&
+                all.findIndex((other) => other.toLowerCase() === label.toLowerCase()) === index,
+            ),
+    ),
   /** Public app flags (M26). */
   open: z.boolean().optional(),
   openPassphrase: z.string().max(300).nullable().optional(),
@@ -93,6 +136,8 @@ export const definitionSchema = z.object({
   version: z.literal(1),
   name: z.string().min(1).max(200),
   icon: z.string().max(16).nullable().optional(),
+  /** Category labels travel with the app so a clone/template keeps them. */
+  labels: z.array(z.string().min(1).max(40)).max(20).default([]),
   types: z
     .array(
       z.object({
@@ -129,6 +174,16 @@ export default async function applicationRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
 
+  /**
+   * App-count usage vs. the quota in force, so the UI can warn before creation
+   * starts failing. Any member may read it (it is their own workspace's usage).
+   */
+  app.get("/workspaces/:workspaceId/app-usage", async (request) => {
+    const { workspaceId } = request.params as { workspaceId: string };
+    const { db } = await dataDbForWorkspace(workspaceId);
+    return appUsage(db, workspaceId);
+  });
+
   app.get("/workspaces/:workspaceId/applications", async (request) => {
     const { workspaceId } = request.params as { workspaceId: string };
     const { db } = await dataDbForWorkspace(workspaceId);
@@ -153,25 +208,36 @@ export default async function applicationRoutes(app: FastifyInstance) {
       }));
   });
 
-  app.post("/workspaces/:workspaceId/applications", async (request, reply) => {
+  app.post(
+    "/workspaces/:workspaceId/applications",
+    // Admin floor by default; an admin can grant "Create apps" to a member
+    // through a custom role (M56 additive capabilities), which is the legacy
+    // per-capability rights model.
+    { preHandler: requireCapability("workspace.createApp") },
+    async (request, reply) => {
     const { workspaceId } = request.params as { workspaceId: string };
     const body = createApplicationSchema.parse(request.body);
     const { db } = await dataDbForWorkspace(workspaceId);
 
+    const quotaError = await appQuotaError(db, workspaceId, currentUserId(request));
+    if (quotaError) return reply.code(403).send({ error: quotaError });
+
     const [application] = await db
       .insert(applications)
-      .values({ workspaceId, name: body.name, slug: body.slug })
+      .values({ workspaceId, name: body.name, slug: body.slug, createdBy: currentUserId(request) })
       .returning();
     if (!application) throw new Error("insert returned no row");
 
     bus.publish({ scope: "applications", action: "created", workspaceId, id: application.id });
+    recordConfigHistory(db, { workspaceId, appId: application.id, action: "app.created", changedBy: currentUserId(request) });
     return reply.code(201).send(application);
-  });
+    },
+  );
 
   /** Rename / re-slug / icon (legacy updateAppName/updateAppIcon). Admin+. */
   app.patch(
     "/workspaces/:workspaceId/applications/:appId",
-    { preHandler: requireCapability("app.edit") },
+    { preHandler: [requireAppAccess, requireCapability("app.edit")] },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = updateApplicationSchema.parse(request.body);
@@ -185,16 +251,15 @@ export default async function applicationRoutes(app: FastifyInstance) {
       if (lockBlocks(await appLockOf(db, workspaceId, appId), "config"))
         return reply.code(423).send({ error: "this app is locked — unlock it first" });
       // `config` is an options bag: merge the patch into the stored value so a
-      // partial update never clears the other keys.
+      // partial update never clears the other keys. Done atomically in the DB
+      // (jsonb `||`) so two concurrent PATCHes can't lose each other's update
+      // (the UI fires one PATCH per toggle).
       const { config: configPatch, ...columns } = body;
       let configSet: Record<string, unknown> = {};
       if (configPatch) {
-        const [current] = await db
-          .select({ config: applications.config })
-          .from(applications)
-          .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
-          .limit(1);
-        configSet = { config: { ...((current?.config ?? {}) as Record<string, unknown>), ...configPatch } };
+        configSet = {
+          config: sql`coalesce(${applications.config}, '{}'::jsonb) || ${JSON.stringify(configPatch)}::jsonb`,
+        };
       }
       // Slug change (legacy re-urlid): unique within the workspace against other
       // apps' current AND past slugs; retain the old slug for redirects.
@@ -240,6 +305,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
       const { openPassphrase: _pass, ...detail } = body;
       logAction({ userId: currentUserId(request), workspaceId, kind: "app.updated", detail: { appId, ...detail } });
       bus.publish({ scope: "applications", action: "updated", workspaceId, id: appId });
+      recordConfigHistory(db, { workspaceId, appId, action: "app.updated", changedBy: currentUserId(request) });
       const { smtp: _smtp, openPassphrase, ...rest } = updated;
       return { ...rest, hasOpenPassphrase: typeof openPassphrase === "string" && openPassphrase !== "" };
     },
@@ -248,7 +314,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
   /** Delete the app and ALL of its data (legacy deleteApplication). Admin+. */
   app.delete(
     "/workspaces/:workspaceId/applications/:appId",
-    { preHandler: requireCapability("app.delete") },
+    { preHandler: [requireAppAccess, requireCapability("app.delete")] },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const { db } = await dataDbForWorkspace(workspaceId);
@@ -294,6 +360,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
       version: 1 as const,
       name: application.name,
       icon: (application.icon as string | null) ?? null,
+      labels: (application.labels as string[] | null) ?? [],
       types: typeRows.map(strip),
       perspectives: perspectiveRows.map(strip),
       dashboards: dashboardRows.map(strip),
@@ -446,6 +513,13 @@ export default async function applicationRoutes(app: FastifyInstance) {
           headAt: head?.changedAt ?? null,
           rows: count,
         },
+        // The configuration's own version trail: an auditor can now see how
+        // many times the app was reconfigured and verify that trail's chain,
+        // not just the current fingerprint.
+        configChain: {
+          scope: "app",
+          ...(await configChainSummary(db, workspaceId, appId)),
+        },
         definition: built.definition,
       };
     },
@@ -457,10 +531,41 @@ export default async function applicationRoutes(app: FastifyInstance) {
    * Every id in the definition is remapped to a fresh UUID, including ids
    * embedded in configs, filters and formula/template strings.
    */
-  app.post("/workspaces/:workspaceId/applications/import", async (request, reply) => {
+  app.post(
+    "/workspaces/:workspaceId/applications/import",
+    // Importing/instantiating a template creates an app — same gate and quota
+    // as creating one directly (it was open to any member, and uncapped).
+    { preHandler: requireCapability("workspace.createApp") },
+    async (request, reply) => {
     const { workspaceId } = request.params as { workspaceId: string };
     const definition = definitionSchema.parse(request.body);
+
+    // Validate the type graph before doing anything: a hand-crafted (non-export)
+    // definition could carry unknown field kinds or a cyclic/self parent chain
+    // that the schema designer/renderer then chokes on.
+    const nodeById = new Map(definition.types.map((node) => [node.id, node]));
+    for (const node of definition.types) {
+      if (node.kind !== OBJECT_KIND && !registry.getFieldType(node.kind))
+        return reply.code(400).send({ error: `unknown field kind "${node.kind}"` });
+      if (node.parentId !== null && !nodeById.has(node.parentId))
+        return reply.code(400).send({ error: `type "${node.name}" references a missing parent` });
+    }
+    // Walk each node's parent chain; a cycle (or self-parent) is rejected.
+    for (const start of definition.types) {
+      const seen = new Set<string>();
+      let cursor: string | null = start.id;
+      while (cursor !== null) {
+        if (seen.has(cursor))
+          return reply.code(400).send({ error: "the type hierarchy contains a cycle" });
+        seen.add(cursor);
+        cursor = nodeById.get(cursor)?.parentId ?? null;
+      }
+    }
+
     const { db } = await dataDbForWorkspace(workspaceId);
+
+    const quotaError = await appQuotaError(db, workspaceId, currentUserId(request));
+    if (quotaError) return reply.code(403).send({ error: quotaError });
 
     // One string-level pass remaps every occurrence of the old ids, covering
     // configs, {{fieldId}} templates and formulas alike.
@@ -490,6 +595,8 @@ export default async function applicationRoutes(app: FastifyInstance) {
           name: remapped.name,
           slug,
           icon: remapped.icon ?? null,
+          labels: remapped.labels ?? [],
+          createdBy: currentUserId(request),
           mainView: remapped.mainView ?? null,
           config: remapped.config ?? null,
         })
@@ -532,8 +639,10 @@ export default async function applicationRoutes(app: FastifyInstance) {
       detail: { appId: application.id, name: remapped.name, types: remapped.types.length },
     });
     bus.publish({ scope: "applications", action: "created", workspaceId, id: application.id });
+    recordConfigHistory(db, { workspaceId, appId: application.id, action: "app.imported", changedBy: currentUserId(request) });
     return reply.code(201).send(application);
-  });
+    },
+  );
 
   // ---- per-app SMTP (legacy app.smtp): CRM-style emailing as the user ------
 

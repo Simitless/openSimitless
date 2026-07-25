@@ -24,6 +24,9 @@ backups and scaling. Development setup lives in the root README.
 | `REDIS_URL` | unset | Shared edit-lock store for multi-instance deployments. |
 | `SENTRY_DSN` | unset | Enables Sentry error monitoring. |
 | `MAX_ENTRIES_PER_WORKSPACE` | `0` | Per-workspace entry quota; `0` = unlimited. |
+| `MAX_APPS_PER_WORKSPACE` | `0` | Per-workspace application quota; `0` = unlimited. |
+| `MAX_APPS_PER_USER` | `0` | Apps one user may create in a workspace; `0` = unlimited. |
+| `MAX_APPS_PER_USER_PER_HOUR` | `30` | Apps one user may create per hour (anti-runaway); `0` = off. |
 | `ADMIN_EMAILS` | empty | Comma-separated emails allowed on `/api/admin` + `/admin`. |
 
 ## File storage
@@ -52,15 +55,101 @@ across instances is not built in.
 
 ## Scaling
 
-- **Multiple API instances:** set `REDIS_URL` so soft edit locks are shared.
-  WS presence remains per-instance (best-effort). Postgres does the rest.
+- **Multiple API instances:** set `REDIS_URL` so soft edit locks **and
+  field-level edit locks** are shared across instances. WS presence and the Yjs
+  collaboration rooms remain per-instance (best-effort) — pin collaborative
+  editing to one instance, or accept per-instance rooms. Postgres does the rest.
 - **Data-plane growth:** any workspace can move to its own Postgres — insert its
   URL in `workspace_databases.database_url`, run migrations against the new DB
   (automatic at boot), copy the workspace's rows across (`entries`, `types`,
   `applications`, `perspectives`, `dashboards`, `workflows`, `entry_votes`,
   `entries_history`, `webhooks_log`).
-- **Quotas:** `MAX_ENTRIES_PER_WORKSPACE` guards runaway workspaces on shared
-  infrastructure.
+- **Quotas:** `MAX_ENTRIES_PER_WORKSPACE` and `MAX_APPS_PER_WORKSPACE` guard
+  runaway workspaces on shared infrastructure. Both accept a per-workspace
+  override in `workspaces.settings` (`quotaEntries` / `quotaApps`), so a single
+  customer can be raised without changing the deployment default. Creating apps
+  additionally requires the `workspace.createApp` capability (admin by default;
+  grantable to members through a custom role).
+- **App-creation abuse:** three layers guard it — a per-user hourly *rate* limit
+  (`MAX_APPS_PER_USER_PER_HOUR`, on by default) that bounds a stolen session or
+  runaway script, a per-user total in the workspace (`MAX_APPS_PER_USER`), and
+  the workspace total. The rate limit is the one that matters against a
+  compromised account: a bot can exhaust a generous *total* in seconds, whereas
+  a legitimate user reaches it only over months.
+
+## History & audit trails
+
+Two independent, hash-chained trails, both stored in the data plane:
+
+| Trail | Covers | Restore | Chain scope |
+| --- | --- | --- | --- |
+| `entries_history` | every record write (before-image) | any version, per record | per workspace |
+| `config_history` | every configuration change (after-image snapshot of the app's portable definition) | any version, per app | per app |
+
+Configuration history answers "what did this app look like on 3 March, who
+changed it, and can I roll it back?" — questions the `user_actions` activity log
+alone could not. Each row stores the whole definition plus its canonical digest
+(the same function as the M41 attestation), and is de-duplicated by digest, so a
+write that does not actually change the configuration records no version.
+
+**Restore semantics** (`POST …/config-history/:versionId/restore`, admin):
+ids are preserved rather than remapped — entry data is keyed by field id, so a
+restore that minted new ids would orphan every stored value. Tables added since
+the snapshot are removed; if any of them still holds records the call returns
+**409** with the affected tables, and only `?force=true` proceeds (deleting
+those records with them). Perspectives are deliberately **not** restored: they
+are user-owned saved views, and rolling back a schema should not delete a
+colleague's view. A restore is itself recorded as a new version, so the trail
+stays append-only and a restore can be rolled back in turn.
+
+The M41 audit bundle now carries both chains (`historyChain` and `configChain`),
+so an auditor gets the record trail and the configuration trail together.
+
+## Self-hosted AI (data sovereignty)
+
+The AI features (M35–M38: build-with-AI, ask-your-data, NL→formula, workflow AI
+steps) call whatever provider a workspace configures — there is no platform-wide
+key and no call home. Two provider kinds exist, set per workspace in the
+workspace settings (admin+), stored under `workspaces.settings.ai`:
+
+| Field | Meaning |
+| --- | --- |
+| `provider` | `anthropic` or `openai-compatible` |
+| `baseUrl` | for `openai-compatible`: the base URL **up to and including `/v1`** |
+| `model` | the model name the endpoint expects |
+| `apiKey` | write-only, never echoed back; **optional** — omit it for a local server that needs no auth |
+
+**For full sovereignty, point `openai-compatible` at a model you host.** Nothing
+then leaves the instance: the records sent as context, the prompts and the
+completions all stay inside your network. Open-weight **Mistral** models are a
+natural fit here (EU-origin, Apache-2.0 for the open-weight line).
+
+```
+# Ollama — simplest; good for dev and small deployments
+ollama pull mistral
+ollama serve                     # exposes an OpenAI-compatible API
+
+# workspace AI settings:
+#   provider = openai-compatible
+#   baseUrl  = http://localhost:11434/v1     (or http://ollama:11434/v1 in compose)
+#   model    = mistral
+#   apiKey   = (leave empty)
+```
+
+For production, prefer **vLLM** (or HF TGI) on a GPU host — same
+`openai-compatible` settings, just a different `baseUrl`. Notes:
+
+- **Size the model to the hardware.** A 7B-class model runs on a modest GPU (or
+  CPU, slowly); the large mixture-of-experts models want serious VRAM.
+- **Check the licence of the specific model.** The open-weight Apache-2.0
+  Mistral line is free to self-host in production; some newer flagship or
+  specialised models are research-licensed or API-only. Verify before shipping.
+- **Reachability:** the server makes the outbound call, so `baseUrl` must be
+  reachable from the API container — use the compose service name, not
+  `localhost`, when the model runs in a sibling container.
+- **Hosted EU alternative:** using Mistral's own hosted API keeps data in the EU
+  (helpful for GDPR/residency) but is *not* the same as never leaving your
+  infrastructure. Self-host the weights when strict sovereignty is the goal.
 
 ## Backups
 

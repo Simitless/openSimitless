@@ -38,6 +38,9 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "workspace.apps": "alkalmazások",
   "workspace.settings": "Beállítások",
   "workspace.noApps": "Még nincs alkalmazás — hozzon létre egyet lent.",
+  "workspace.searchApps": "Alkalmazások keresése…",
+  "workspace.allLabels": "Mind",
+  "workspace.noAppsMatch": "Nincs találat.",
   "workspace.newAppPlaceholder": "Új alkalmazás neve",
   "workspace.create": "Létrehozás",
 

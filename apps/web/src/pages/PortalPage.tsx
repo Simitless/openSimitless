@@ -14,6 +14,8 @@ function PortalAuth({ workspaceId, appId }: { workspaceId: string; appId: string
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  /** Set after an out-of-band sign-up: no session yet, check your inbox. */
+  const [checkInbox, setCheckInbox] = useState(false);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -21,7 +23,15 @@ function PortalAuth({ workspaceId, appId }: { workspaceId: string; appId: string
     setPending(true);
     try {
       if (mode === "signup") {
-        await api.portalSignup(workspaceId, appId, { name, email, password });
+        const result = await api.portalSignup(workspaceId, appId, { name, email, password });
+        if (result.pending) {
+          // Out-of-band flow: nothing was logged in. The same message shows
+          // whether or not the address already had an account — that identical
+          // outcome is what stops sign-up leaking which emails are registered.
+          setCheckInbox(true);
+          setPending(false);
+          return;
+        }
       } else {
         const result = await authClient.signIn.email({ email, password });
         if (result.error) throw new Error(result.error.message ?? "sign-in failed");
@@ -33,6 +43,29 @@ function PortalAuth({ workspaceId, appId }: { workspaceId: string; appId: string
       setPending(false);
     }
   };
+
+  if (checkInbox) {
+    return (
+      <div className="mx-auto mt-16 max-w-sm rounded-lg border p-6 text-center">
+        <div className="mb-2 text-3xl">📬</div>
+        <h2 className="mb-2 text-lg font-medium">Check your inbox</h2>
+        <p className="text-sm text-gray-600 dark:text-gray-300">
+          If <span className="font-medium">{email}</span> can be used here, we have sent it a
+          link to finish setting up your account. Follow the link to log in.
+        </p>
+        <button
+          type="button"
+          className="mt-4 text-sm text-blue-600 hover:underline"
+          onClick={() => {
+            setCheckInbox(false);
+            setMode("login");
+          }}
+        >
+          Back to log in
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto mt-16 max-w-sm rounded-lg border p-6">

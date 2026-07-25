@@ -6,6 +6,8 @@ import { dataDbForWorkspace, type DataDb } from "../db/routing";
 import { scrubEntryData } from "../modules/entries/acl";
 import { collectRefIds, displayValueOf } from "../modules/entries/display";
 import { prepareEntryData } from "../modules/entries/prepare";
+import { uniqueConstraintErrors } from "../modules/entries/unique";
+import { signConfigFileUrls, signFileUrlsInRows } from "../modules/fileUrls";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
 import { entryQuotaError } from "../modules/quota";
 import { registry } from "../plugins";
@@ -101,7 +103,8 @@ export default async function openRoutes(app: FastifyInstance) {
       icon: application.icon,
       openSubmit: application.openSubmit,
       customCss: application.customCss,
-      config: application.config,
+      // Guests are not members, so sign the branding image URL.
+      config: signConfigFileUrls(application.config, Date.now() / 1000),
       tables: rootTables.map((table) => ({
         id: table.id,
         name: table.name,
@@ -169,7 +172,8 @@ export default async function openRoutes(app: FastifyInstance) {
         );
       }
     }
-    return { entries: rows, refs };
+    // Guests have no session, so sign any /files image URLs for display.
+    return { entries: signFileUrlsInRows(rows, Date.now() / 1000), refs };
   });
 
   /** Guest submission (legacy public data collection). */
@@ -200,6 +204,9 @@ export default async function openRoutes(app: FastifyInstance) {
     const data = prepareEntryData(fields, body.data, registry, { isCreate: true });
     const errors = validateEntryData(fields, data, registry);
     if (errors.length > 0) return reply.code(422).send({ errors });
+    // Unique constraints apply to anonymous guest submissions too.
+    const uniqueErrors = await uniqueConstraintErrors(db, workspaceId, body.typeId, fields, data);
+    if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
 
     const [entry] = await db
       .insert(entries)

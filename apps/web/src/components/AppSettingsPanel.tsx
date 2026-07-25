@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { api, OBJECT_KIND, type Application } from "../api";
+import { api, ApiError, OBJECT_KIND, type Application } from "../api";
 import { clientRegistry } from "../plugins";
 import { IconPicker, type IconValue } from "../icons";
 import { getLicence } from "../licences";
@@ -87,6 +87,110 @@ function MainViewSection({
           {save.isError && <span className="ml-2 text-red-600">{save.error.message}</span>}
         </span>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Configuration history: the version trail of this app's configuration, with
+ * restore. The counterpart of a record's history — schema/dashboard/workflow
+ * changes used to leave only an activity-log line.
+ */
+function ConfigHistorySection({
+  workspaceId,
+  application,
+}: {
+  workspaceId: string;
+  application: Application;
+}) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const versions = useQuery({
+    queryKey: ["config-history", workspaceId, application.id],
+    queryFn: () => api.configHistory(workspaceId, application.id),
+    enabled: open,
+  });
+  const restore = useMutation({
+    mutationFn: ({ versionId, force }: { versionId: string; force: boolean }) =>
+      api.restoreConfigVersion(workspaceId, application.id, versionId, force),
+    onSuccess: () => {
+      // A restore rewrites the schema and app config — refresh everything.
+      void queryClient.invalidateQueries();
+    },
+  });
+
+  const onRestore = (versionId: string) => {
+    if (!window.confirm("Restore this configuration version? The current configuration is kept in the history, so this can be undone.")) return;
+    restore.mutate(
+      { versionId, force: false },
+      {
+        onError: (error) => {
+          // 409 = the restore would remove tables that still hold records.
+          const conflict = error instanceof ApiError && error.status === 409;
+          if (
+            conflict &&
+            window.confirm(
+              `${error.message}\n\nDelete those records and restore anyway? This cannot be undone.`,
+            )
+          ) {
+            restore.mutate({ versionId, force: true });
+          }
+        },
+      },
+    );
+  };
+
+  return (
+    <div className="rounded-lg border p-3">
+      <div className="flex items-center justify-between">
+        <p className="font-medium text-gray-600">Configuration history</p>
+        <button type="button" className="text-sm text-blue-600 hover:underline" onClick={() => setOpen(!open)}>
+          {open ? "Hide" : "Show"}
+        </button>
+      </div>
+      <p className="mt-1 text-xs text-gray-500">
+        Every schema, dashboard, workflow or app-setting change is recorded and can be restored.
+      </p>
+      {open && (
+        <div className="mt-2">
+          {versions.isPending && <p className="text-xs text-gray-400">Loading…</p>}
+          {versions.isError && <p className="text-xs text-red-600">{versions.error.message}</p>}
+          <ul className="divide-y text-sm">
+            {(versions.data ?? []).map((version, index) => (
+              <li key={version.id} className="flex items-center justify-between gap-2 py-1.5">
+                <span className="min-w-0">
+                  <span className="font-medium">{version.action}</span>{" "}
+                  <span className="text-gray-500">
+                    {new Date(version.changedAt).toLocaleString()}
+                  </span>
+                  <br />
+                  <span className="font-mono text-[11px] text-gray-400" title={version.digest}>
+                    {version.digest.slice(0, 12)}…
+                  </span>
+                </span>
+                {index === 0 ? (
+                  <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500 dark:bg-gray-800">
+                    current
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className="shrink-0 rounded border px-2 py-0.5 text-xs"
+                    disabled={restore.isPending}
+                    onClick={() => onRestore(version.id)}
+                  >
+                    Restore
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {versions.data?.length === 0 && (
+            <p className="text-xs text-gray-400">No changes recorded yet.</p>
+          )}
+          {restore.isError && <p className="mt-1 text-xs text-red-600">{restore.error.message}</p>}
+        </div>
+      )}
     </div>
   );
 }
@@ -325,6 +429,90 @@ function RestrictedAccessSection({
 }
 
 /** M52: app-edition presentation + landing options (legacy App Edition screen). */
+/**
+ * Category labels: group a workspace's apps (e.g. "HR", "Client work") so the
+ * workspace list can filter by them once there are many apps.
+ */
+function LabelsSection({
+  workspaceId,
+  application,
+}: {
+  workspaceId: string;
+  application: Application;
+}) {
+  const queryClient = useQueryClient();
+  const labels = application.labels ?? [];
+  const [draft, setDraft] = useState("");
+  const save = useMutation({
+    mutationFn: (next: string[]) =>
+      api.updateApplication(workspaceId, application.id, { labels: next }),
+    onSuccess: () => {
+      setDraft("");
+      void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] });
+    },
+  });
+  const add = () => {
+    const value = draft.trim();
+    if (!value) return;
+    if (labels.some((label) => label.toLowerCase() === value.toLowerCase())) {
+      setDraft("");
+      return;
+    }
+    save.mutate([...labels, value]);
+  };
+  return (
+    <div className="rounded-lg border p-3">
+      <p className="mb-2 font-medium text-gray-600">Labels</p>
+      <div className="mb-2 flex flex-wrap gap-1.5">
+        {labels.map((label) => (
+          <span
+            key={label}
+            className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-200"
+          >
+            {label}
+            <button
+              type="button"
+              title="Remove label"
+              className="text-gray-400 hover:text-red-600"
+              onClick={() => save.mutate(labels.filter((other) => other !== label))}
+            >
+              ✕
+            </button>
+          </span>
+        ))}
+        {labels.length === 0 && <span className="text-xs text-gray-400">No labels yet.</span>}
+      </div>
+      <div className="flex gap-2">
+        <input
+          className="flex-1 rounded border px-2 py-1 text-sm"
+          placeholder="Add a label (e.g. HR)…"
+          value={draft}
+          maxLength={40}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              add();
+            }
+          }}
+        />
+        <button
+          type="button"
+          className="rounded border px-2 py-1 text-sm"
+          disabled={save.isPending}
+          onClick={add}
+        >
+          Add
+        </button>
+      </div>
+      <p className="mt-1 text-xs text-gray-500">
+        Used to group and filter apps in the workspace list.
+      </p>
+      {save.isError && <p className="text-red-600">{save.error.message}</p>}
+    </div>
+  );
+}
+
 function AppearanceSection({
   workspaceId,
   application,
@@ -496,6 +684,14 @@ function PortalSection({
       void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] }),
   });
   const portalUrl = `${window.location.origin}/portal/${workspaceId}/${application.id}`;
+  // Sign-up runs the secure "verify your email" flow only when the deployment
+  // can send mail; otherwise it falls back to instant sign-up, which lets an
+  // attacker probe which email addresses already have an account.
+  const signupMode = useQuery({
+    queryKey: ["portal-signup-mode", workspaceId, application.id],
+    queryFn: () => api.portalSignupMode(workspaceId, application.id),
+    enabled: on,
+  });
   return (
     <div className="rounded-lg border p-3">
       <p className="mb-2 font-medium text-gray-600">External user portal</p>
@@ -507,6 +703,20 @@ function PortalSection({
         />
         Let external users sign up and manage their own records
       </label>
+      {on && signupMode.data?.mode === "instant" && (
+        <p className="mt-2 rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+          ⚠️ <span className="font-medium">No email server configured.</span> Sign-up logs
+          people in immediately instead of emailing a confirmation link. That also means the
+          sign-up form reveals whether an email address already has an account. Set{" "}
+          <code>SMTP_URL</code> on the server to switch to the secure
+          confirm-by-email flow.
+        </p>
+      )}
+      {on && signupMode.data?.mode === "verify-email" && (
+        <p className="mt-2 text-xs text-gray-500">
+          ✅ Sign-ups are confirmed by email before the account can be used.
+        </p>
+      )}
       {on && (
         <p className="mt-2 text-xs text-gray-500">
           Portal at{" "}
@@ -819,6 +1029,7 @@ export default function AppSettingsPanel({
 
           <MainViewSection workspaceId={workspaceId} application={application} />
           <AppearanceSection workspaceId={workspaceId} application={application} />
+          <LabelsSection workspaceId={workspaceId} application={application} />
           <DataLicenceSection workspaceId={workspaceId} application={application} />
           <PortalSection workspaceId={workspaceId} application={application} />
           <CustomDomainsSection workspaceId={workspaceId} application={application} />
@@ -826,6 +1037,7 @@ export default function AppSettingsPanel({
           <RestrictedAccessSection workspaceId={workspaceId} application={application} />
           <CustomCssSection workspaceId={workspaceId} application={application} />
           <CertificationSection workspaceId={workspaceId} application={application} />
+          <ConfigHistorySection workspaceId={workspaceId} application={application} />
 
           <div className="rounded-lg border border-red-200 p-3">
             <p className="mb-2 text-gray-500">

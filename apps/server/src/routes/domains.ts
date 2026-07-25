@@ -86,11 +86,18 @@ export default async function domainRoutes(app: FastifyInstance) {
         if (!domain) return reply.code(400).send({ error: "invalid domain name" });
 
         const [existing] = await controlDb
-          .select({ id: customDomains.id })
+          .select({ id: customDomains.id, verifiedAt: customDomains.verifiedAt })
           .from(customDomains)
           .where(eq(customDomains.domain, domain))
           .limit(1);
-        if (existing) return reply.code(409).send({ error: "domain already claimed" });
+        if (existing?.verifiedAt)
+          return reply.code(409).send({ error: "domain already claimed and verified" });
+        if (existing) {
+          // Evict a stale UNVERIFIED claim so the real owner can take over a
+          // squatted (or abandoned/typo'd) hostname instead of being blocked
+          // forever. A verified claim (above) stays protected.
+          await controlDb.delete(customDomains).where(eq(customDomains.id, existing.id));
+        }
 
         const verificationToken = newVerificationToken();
         const [created] = await controlDb

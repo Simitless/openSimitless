@@ -67,6 +67,7 @@ export default async function docTemplateRoutes(app: FastifyInstance) {
           typeId: body.typeId,
           name: body.name,
           body: sanitizeTemplateBody(body.body),
+          createdBy: currentUserId(request),
         })
         .returning();
       logAction({

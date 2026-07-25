@@ -1,9 +1,18 @@
 import type { FastifyInstance } from "fastify";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { controlSchema, OPEN_CAPABILITIES, ROLES } from "@simitless/core";
+import { controlSchema, OPEN_CAPABILITIES, roleAtLeast, ROLES } from "@simitless/core";
+import type { Role } from "@simitless/core";
 import { controlDb } from "../db/control";
-import { requireCapability, requireUser, requireWorkspaceMember } from "../auth/session";
+import {
+  currentRole,
+  currentUserId,
+  hasCapability,
+  requireCapability,
+  requireUser,
+  requireWorkspaceMember,
+} from "../auth/session";
+import type { CapabilityKey } from "@simitless/core";
 
 const { customRoles, workspaceMembers } = controlSchema;
 
@@ -16,6 +25,26 @@ const roleBodySchema = z.object({
   baseRole: z.enum(ROLES).default("member"),
   capabilities: z.array(z.enum(OPEN_KEYS)).default([]),
 });
+
+/**
+ * Privilege-escalation guard: a member who can manage members must not be able
+ * to mint or assign a role more powerful than their own. Returns an error
+ * message when the requested base role outranks the caller's role, or when it
+ * grants a capability the caller does not themselves hold; null when safe.
+ */
+function grantExceedsCaller(
+  request: Parameters<typeof currentRole>[0],
+  baseRole: string | undefined,
+  capabilities: readonly string[] | undefined,
+): string | null {
+  if (baseRole && !roleAtLeast(currentRole(request), baseRole as Role))
+    return `you cannot grant a role based on "${baseRole}" — it is above your own role`;
+  for (const cap of capabilities ?? []) {
+    if (!hasCapability(request, cap as CapabilityKey))
+      return `you cannot grant the "${cap}" capability, which you do not hold`;
+  }
+  return null;
+}
 
 export default async function roleRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
@@ -36,6 +65,8 @@ export default async function roleRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const { workspaceId } = request.params as { workspaceId: string };
       const body = roleBodySchema.parse(request.body);
+      const escalation = grantExceedsCaller(request, body.baseRole, body.capabilities);
+      if (escalation) return reply.code(403).send({ error: escalation });
       const [created] = await controlDb
         .insert(customRoles)
         .values({
@@ -58,6 +89,8 @@ export default async function roleRoutes(app: FastifyInstance) {
         roleId: string;
       };
       const body = roleBodySchema.partial().parse(request.body);
+      const escalation = grantExceedsCaller(request, body.baseRole, body.capabilities);
+      if (escalation) return reply.code(403).send({ error: escalation });
       const [updated] = await controlDb
         .update(customRoles)
         .set(body)
@@ -97,13 +130,29 @@ export default async function roleRoutes(app: FastifyInstance) {
       const { customRoleId } = z
         .object({ customRoleId: z.uuid().nullable() })
         .parse(request.body);
+      // A caller must not elevate their own privileges by assigning themselves a
+      // powerful role. Owners already hold every capability without one.
+      if (userId === currentUserId(request))
+        return reply.code(403).send({ error: "you cannot change your own role" });
       if (customRoleId) {
         const [role] = await controlDb
-          .select({ id: customRoles.id })
+          .select({
+            id: customRoles.id,
+            baseRole: customRoles.baseRole,
+            capabilities: customRoles.capabilities,
+          })
           .from(customRoles)
           .where(and(eq(customRoles.workspaceId, workspaceId), eq(customRoles.id, customRoleId)))
           .limit(1);
         if (!role) return reply.code(400).send({ error: "unknown custom role" });
+        // Can't hand out a role more powerful than the assigner's own — else a
+        // manageMembers holder assigns an owner-base role an owner once created.
+        const escalation = grantExceedsCaller(
+          request,
+          role.baseRole,
+          (role.capabilities ?? []) as string[],
+        );
+        if (escalation) return reply.code(403).send({ error: escalation });
       }
       const [updated] = await controlDb
         .update(workspaceMembers)

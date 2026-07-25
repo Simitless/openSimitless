@@ -6,7 +6,8 @@ import { roleAtLeast } from "../auth/roles";
 import { currentUserId, requireUser } from "../auth/session";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
-import { scrubEntryData } from "../modules/entries/acl";
+import { ownRowsOnly, scrubEntryData, typeAccessDenied } from "../modules/entries/acl";
+import { prefixTsquery } from "../modules/entries/tsquery";
 import { displayValueOf } from "../modules/entries/display";
 import type { FieldRow } from "../modules/entries/validate";
 import { registry } from "../plugins";
@@ -42,6 +43,8 @@ export default async function searchRoutes(app: FastifyInstance) {
   app.get("/search", async (request) => {
     const { q, limit } = querySchema.parse(request.query);
     const userId = currentUserId(request);
+    // Real prefix matching (websearch_to_tsquery drops the trailing :*).
+    const entryTsq = prefixTsquery(q);
 
     let memberships = await controlDb
       .select({ workspaceId: workspaces.id, name: workspaces.name, role: workspaceMembers.role })
@@ -104,19 +107,27 @@ export default async function searchRoutes(app: FastifyInstance) {
       }
 
       const entryRows = await db
-        .select({ id: entries.id, appId: entries.appId, typeId: entries.typeId, data: entries.data })
+        .select({
+          id: entries.id,
+          appId: entries.appId,
+          typeId: entries.typeId,
+          data: entries.data,
+          createdBy: entries.createdBy,
+        })
         .from(entries)
         .where(
           and(
             eq(entries.workspaceId, membership.workspaceId),
             inArray(entries.appId, visibleIds),
-            sql`search @@ websearch_to_tsquery('simple', ${q + ":*"})`,
+            entryTsq ? sql`search @@ to_tsquery('simple', ${entryTsq})` : sql`false`,
           ),
         )
         .limit(Math.min(10, limit - hits.length > 0 ? limit - hits.length : 0) || 0);
 
       // Labels: field lists fetched once per table, data ACL-scrubbed.
       const fieldsByType = new Map<string, FieldRow[]>();
+      const configByType = new Map<string, unknown>();
+      const qTokens = q.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
       for (const row of entryRows) {
         let fields = fieldsByType.get(row.typeId);
         if (!fields) {
@@ -126,7 +137,30 @@ export default async function searchRoutes(app: FastifyInstance) {
             .where(and(eq(types.workspaceId, membership.workspaceId), eq(types.parentId, row.typeId)))) as FieldRow[];
           fieldsByType.set(row.typeId, fields);
         }
+        // Type-level and row-level read controls (the tsvector match ignores them).
+        let typeCfg = configByType.get(row.typeId);
+        if (typeCfg === undefined) {
+          const [node] = await db
+            .select({ config: types.config })
+            .from(types)
+            .where(and(eq(types.workspaceId, membership.workspaceId), eq(types.id, row.typeId)))
+            .limit(1);
+          typeCfg = node?.config ?? null;
+          configByType.set(row.typeId, typeCfg);
+        }
+        if (typeAccessDenied(typeCfg, membership.role, "read")) continue;
+        if (ownRowsOnly(typeCfg, membership.role, "read") && row.createdBy !== userId) continue;
         const scrubbed = scrubEntryData(fields, row.data as Record<string, unknown>, membership.role);
+        // Oracle suppression: the full-row tsvector may have matched on a field
+        // this role can't read. Keep the hit only if the query term appears in
+        // the readable (scrubbed) values; otherwise the match was hidden-only.
+        const readableText = Object.values(scrubbed)
+          .map((v) => (typeof v === "object" ? JSON.stringify(v) : String(v ?? "")))
+          .join(" ")
+          .toLowerCase();
+        // Every query token must appear in the readable text (prefix-friendly
+        // substring match); otherwise the tsvector hit was on a hidden field.
+        if (!qTokens.every((token) => readableText.includes(token))) continue;
         const [table] = await db
           .select({ name: types.name })
           .from(types)

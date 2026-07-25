@@ -50,8 +50,14 @@ export function getTemplateIconPath(slug: string): string | null {
   return existsSync(path) ? path : null;
 }
 
-/** A slug is safe if it only holds the characters the ETL emits. */
-function isSafeSlug(slug: string): boolean {
+/**
+ * A slug is safe if it only holds the characters the ETL emits. This is the
+ * sole guard between a URL param and readFileSync/createReadStream on the
+ * template files, so it MUST reject anything that could escape the catalog
+ * directory (path separators, `.`, `..`, null bytes, absolute paths). Exported
+ * for the regression test that guards against a future relaxation.
+ */
+export function isSafeSlug(slug: string): boolean {
   return /^[a-z0-9-]{1,60}$/.test(slug);
 }
 

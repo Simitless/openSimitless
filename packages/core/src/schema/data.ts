@@ -44,6 +44,10 @@ export const applications = pgTable("applications", {
   /** M52 app-edition options bag: description, brandColor, hide* toggles,
    * termsUrl, welcomeMessage, collectUserData, passphraseSensitive. NULL = defaults. */
   config: jsonb("config"),
+  /** Category labels for grouping/filtering a workspace's app list (array of strings). */
+  labels: jsonb("labels").notNull().default([]),
+  /** Who created the app (audit + the per-user app cap). NULL for pre-M-labels rows. */
+  createdBy: uuid("created_by"),
   /** Who last modified the app (legacy `modby`). */
   updatedBy: uuid("updated_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -64,6 +68,8 @@ export const types = pgTable("types", {
   name: text("name").notNull(),
   config: jsonb("config").notNull().default({}),
   sortOrder: integer("sort_order").notNull().default(0),
+  /** Who created this type/field (legacy `by`). */
+  createdBy: uuid("created_by"),
   /** Who last modified this type/field (legacy `modby`). */
   updatedBy: uuid("updated_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -121,6 +127,8 @@ export const docTemplates = pgTable("doc_templates", {
   typeId: uuid("type_id").notNull(),
   name: text("name").notNull(),
   body: text("body").notNull().default(""),
+  /** Who created the template (legacy `by`). */
+  createdBy: uuid("created_by"),
   /** Who last modified the template (legacy `modby`). */
   updatedBy: uuid("updated_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -137,6 +145,26 @@ export const entriesHistory = pgTable("entries_history", {
   data: jsonb("data").notNull(),
   changedBy: uuid("changed_by"),
   /** M41 tamper-evidence: sha256(prev chain_hash || row), chained per workspace. */
+  chainHash: text("chain_hash"),
+  changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Configuration version trail: a snapshot of the app's portable definition on
+ * every config write. What entries_history is to record data, this is to the
+ * app's configuration — diff, restore, and (with chain_hash) tamper evidence.
+ */
+export const configHistory = pgTable("config_history", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  appId: uuid("app_id").notNull(),
+  /** What triggered it, e.g. "type.created", "workflow.updated". */
+  action: text("action").notNull(),
+  /** Canonical digest of `definition` (same function as the M41 attestation). */
+  digest: text("digest").notNull(),
+  definition: jsonb("definition").notNull(),
+  changedBy: uuid("changed_by"),
+  /** sha256(previous chain_hash || row), chained per app. */
   chainHash: text("chain_hash"),
   changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -179,6 +207,8 @@ export const workflows = pgTable("workflows", {
   trigger: jsonb("trigger").notNull().default({ kind: "manual" }),
   actions: jsonb("actions").notNull().default([]),
   /** Who last modified the workflow (legacy `modby`). */
+  /** Who created this (legacy `by`). */
+  createdBy: uuid("created_by"),
   updatedBy: uuid("updated_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -195,7 +225,12 @@ export const connectors = pgTable("connectors", {
   /** Source config (url, arrayPath, …) — interpreted by the plugin. */
   config: jsonb("config").notNull().default({}),
   lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+  /** Who created this (legacy `by`). */
+  createdBy: uuid("created_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Who last changed it (legacy `mod_by`). */
+  updatedBy: uuid("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 /** Dashboards: a list of widgets (stat cards and graphs) stored as JSONB. */
@@ -206,6 +241,8 @@ export const dashboards = pgTable("dashboards", {
   name: text("name").notNull(),
   widgets: jsonb("widgets").notNull().default([]),
   /** Who last modified the dashboard (legacy `modby`). */
+  /** Who created this (legacy `by`). */
+  createdBy: uuid("created_by"),
   updatedBy: uuid("updated_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

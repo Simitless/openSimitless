@@ -9,10 +9,13 @@ import { ZodError } from "zod";
 import { auth } from "./auth/auth";
 import { env } from "./config";
 import { bus, loadWorkspaceIds } from "./realtime";
+import { authorizeCollabJoin } from "./modules/collabAuth";
+import { verifyFileSig } from "./modules/fileUrls";
 import adminRoutes from "./routes/admin";
 import aiRoutes, { aiAppRoutes } from "./routes/ai";
 import applicationRoutes from "./routes/applications";
 import collabRoutes from "./routes/collab";
+import configHistoryRoutes from "./routes/configHistory";
 import dashboardRoutes from "./routes/dashboards";
 import docTemplateRoutes from "./routes/docTemplates";
 import entryRoutes from "./routes/entries";
@@ -45,10 +48,62 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(websocket);
   await app.register(multipart, { limits: { fileSize: 20 * 1024 * 1024, files: 1 } });
   await mkdir(uploadsRoot, { recursive: true });
+
+  // Registered BEFORE @fastify/static on purpose: Fastify applies onRequest
+  // hooks that exist when a route is registered, so a hook added afterwards
+  // would never run for the static routes — silently serving every upload
+  // unauthenticated.
+  //
+  // Authorise every /files request: a random leaked URL must not be world
+  // readable. Access is granted to (a) a signed, expiring URL — how public /
+  // portal / share pages expose an image to logged-out viewers — OR (b) a
+  // logged-in member of the file's workspace (their session cookie). Anything
+  // else is 403. The path is /files/<workspaceId>/<fileName>.
+  app.addHook("onRequest", async (request, reply) => {
+    if (!request.url.startsWith("/files/")) return;
+    const parts = request.url.slice("/files/".length).split("?");
+    const path = decodeURIComponent(parts[0] ?? "");
+    const rawQuery = parts[1] ?? "";
+    const slash = path.indexOf("/");
+    if (slash <= 0) return reply.code(404).send({ error: "not found" });
+    const workspaceId = path.slice(0, slash);
+    const fileName = path.slice(slash + 1);
+    // Parse from the raw URL — request.query isn't guaranteed populated at onRequest.
+    const query = new URLSearchParams(rawQuery);
+
+    if (
+      verifyFileSig(
+        workspaceId,
+        fileName,
+        query.get("exp") ?? undefined,
+        query.get("sig") ?? undefined,
+        Date.now() / 1000,
+      )
+    )
+      return;
+
+    const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
+    if (session) {
+      const memberOf = await loadWorkspaceIds(session.user.id);
+      if (memberOf.has(workspaceId)) return;
+    }
+    return reply.code(403).send({ error: "forbidden" });
+  });
+
   await app.register(fastifyStatic, {
     root: uploadsRoot,
     prefix: "/files/",
     decorateReply: false,
+    // Uploads are user-controlled bytes served same-origin. An uploaded SVG or
+    // HTML file would otherwise execute script in our origin when opened
+    // directly (stored XSS). Force download on direct navigation, forbid MIME
+    // sniffing, and sandbox — none of which affects <img>/<video> embedding,
+    // so icons and image fields still render inline.
+    setHeaders: (res) => {
+      res.setHeader("Content-Disposition", "attachment");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+    },
   });
 
   app.setErrorHandler((error, _request, reply) => {
@@ -99,10 +154,16 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   // Rich-text collaborative editing (Mβ): a Yjs sync server over the same WS.
-  // The room = `${workspaceId}:${appId}:${entryId}:${fieldId}`. The doc is
-  // schema-agnostic CRDT state kept in memory (y-websocket utils); the field
-  // value is still persisted as HTML by the client on save. Access is gated by
-  // workspace membership; the write itself stays ACL-enforced on the PATCH.
+  // The Yjs doc is schema-agnostic CRDT state kept in memory (y-websocket
+  // utils); the field value is still persisted as HTML by the client on save.
+  //
+  // Collaborative editing is a WRITE, so the join is authorised with the same
+  // controls as editing the field via REST — app access, field write-ACL, type
+  // write-access and row-level ownership — not merely workspace membership
+  // (which leaked ACL-hidden field content to any member). The client sends the
+  // ids as query params; the server RE-DERIVES the doc room from the authorised
+  // ids, so a client can never join a field it isn't cleared for by crafting
+  // the URL. See modules/collabAuth.ts.
   const { setupWSConnection } = await import("y-websocket/bin/utils");
   app.get("/ws/collab/:room", { websocket: true }, async (socket, request) => {
     const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
@@ -110,16 +171,29 @@ export async function buildApp(): Promise<FastifyInstance> {
       socket.close(1008, "authentication required");
       return;
     }
-    const { room } = request.params as { room: string };
-    // room = `${workspaceId}.${digest}` — the workspace prefix gates access.
-    const workspaceId = decodeURIComponent(room).split(".")[0];
-    const memberOf = await loadWorkspaceIds(session.user.id);
-    if (!workspaceId || !memberOf.has(workspaceId)) {
+    const { workspaceId, appId, entryId, fieldId } = (request.query ?? {}) as {
+      workspaceId?: string;
+      appId?: string;
+      entryId?: string;
+      fieldId?: string;
+    };
+    if (!workspaceId || !appId || !entryId || !fieldId) {
+      socket.close(1008, "missing collab target");
+      return;
+    }
+    const docName = await authorizeCollabJoin({
+      userId: session.user.id,
+      workspaceId,
+      appId,
+      entryId,
+      fieldId,
+    });
+    if (!docName) {
       socket.close(1008, "forbidden");
       return;
     }
     try {
-      setupWSConnection(socket, request.raw, { docName: room, gc: true });
+      setupWSConnection(socket, request.raw, { docName, gc: true });
     } catch (error) {
       request.log.error({ err: error }, "collab setupWSConnection failed");
       socket.close(1011, "collab init failed");
@@ -133,6 +207,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(entryRoutes, { prefix: "/api" });
   await app.register(perspectiveRoutes, { prefix: "/api" });
   await app.register(dashboardRoutes, { prefix: "/api" });
+  await app.register(configHistoryRoutes, { prefix: "/api" });
   await app.register(ioRoutes, { prefix: "/api" });
   await app.register(workflowRoutes, { prefix: "/api" });
   await app.register(memberRoutes, { prefix: "/api" });

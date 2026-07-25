@@ -4,6 +4,7 @@ import { createDashboardSchema, dataSchema, updateDashboardSchema } from "@simit
 import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
+import { recordConfigHistory } from "../modules/configHistory";
 import { bus } from "../realtime";
 import { appLockGuard } from "../modules/appLock";
 
@@ -33,10 +34,11 @@ export default async function dashboardRoutes(app: FastifyInstance) {
     const { db } = await dataDbForWorkspace(workspaceId);
     const [dashboard] = await db
       .insert(dashboards)
-      .values({ workspaceId, appId, ...body })
+      .values({ workspaceId, appId, ...body, createdBy: currentUserId(request) })
       .returning();
     if (!dashboard) throw new Error("insert returned no row");
     bus.publish({ scope: "dashboards", action: "created", workspaceId, appId });
+    recordConfigHistory(db, { workspaceId, appId, action: "dashboard.created", changedBy: currentUserId(request) });
     return reply.code(201).send(dashboard);
   });
 
@@ -57,6 +59,7 @@ export default async function dashboardRoutes(app: FastifyInstance) {
         .returning();
       if (!updated) return reply.code(404).send({ error: "dashboard not found" });
       bus.publish({ scope: "dashboards", action: "updated", workspaceId, appId });
+      recordConfigHistory(db, { workspaceId, appId, action: "dashboard.updated", changedBy: currentUserId(request) });
       return updated;
     },
   );
@@ -76,6 +79,7 @@ export default async function dashboardRoutes(app: FastifyInstance) {
         .returning({ id: dashboards.id });
       if (deleted.length === 0) return reply.code(404).send({ error: "dashboard not found" });
       bus.publish({ scope: "dashboards", action: "deleted", workspaceId, appId });
+      recordConfigHistory(db, { workspaceId, appId, action: "dashboard.deleted", changedBy: currentUserId(request) });
       return reply.code(204).send();
     },
   );

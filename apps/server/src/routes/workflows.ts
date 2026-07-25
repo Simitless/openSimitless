@@ -5,6 +5,7 @@ import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/sess
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { runWorkflow } from "../modules/workflows/engine";
+import { recordConfigHistory } from "../modules/configHistory";
 import { bus } from "../realtime";
 import { appLockGuard } from "../modules/appLock";
 
@@ -32,10 +33,11 @@ export default async function workflowRoutes(app: FastifyInstance) {
     const { db } = await dataDbForWorkspace(workspaceId);
     const [workflow] = await db
       .insert(workflows)
-      .values({ workspaceId, appId, ...body })
+      .values({ workspaceId, appId, ...body, createdBy: currentUserId(request) })
       .returning();
     if (!workflow) throw new Error("insert returned no row");
     bus.publish({ scope: "workflows", action: "created", workspaceId, appId });
+    recordConfigHistory(db, { workspaceId, appId, action: "workflow.created", changedBy: currentUserId(request) });
     return reply.code(201).send(workflow);
   });
 
@@ -56,6 +58,7 @@ export default async function workflowRoutes(app: FastifyInstance) {
         .returning();
       if (!updated) return reply.code(404).send({ error: "workflow not found" });
       bus.publish({ scope: "workflows", action: "updated", workspaceId, appId });
+      recordConfigHistory(db, { workspaceId, appId, action: "workflow.updated", changedBy: currentUserId(request) });
       return updated;
     },
   );
@@ -75,6 +78,7 @@ export default async function workflowRoutes(app: FastifyInstance) {
         .returning({ id: workflows.id });
       if (deleted.length === 0) return reply.code(404).send({ error: "workflow not found" });
       bus.publish({ scope: "workflows", action: "deleted", workspaceId, appId });
+      recordConfigHistory(db, { workspaceId, appId, action: "workflow.deleted", changedBy: currentUserId(request) });
       return reply.code(204).send();
     },
   );

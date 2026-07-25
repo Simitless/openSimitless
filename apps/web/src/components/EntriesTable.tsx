@@ -11,6 +11,15 @@ import Dropdown, { dropdownItem } from "./Dropdown";
 import LockableField from "./LockableField";
 import { useEntryFieldLocks } from "../useEntryFieldLocks";
 
+/** The table's client-side view state, persisted into / restored from a perspective. */
+export interface TableViewState {
+  sort?: { fieldId: string; dir: 1 | -1 }[];
+  hidden?: string[];
+  metaCols?: string[];
+  groupBy?: string;
+  pageSize?: number;
+}
+
 function FieldCell({
   field,
   value,
@@ -407,6 +416,8 @@ export default function EntriesTable({
   filterTree,
   parentId,
   onEditSchema,
+  initialView,
+  onViewChange,
 }: {
   workspaceId: string;
   appId: string;
@@ -421,6 +432,10 @@ export default function EntriesTable({
   parentId?: string;
   /** Open the table's schema drawer (for the column menu's "Edit field"). */
   onEditSchema?: () => void;
+  /** Seed the table's sort / hidden columns / group / page size (from a perspective). */
+  initialView?: TableViewState;
+  /** Report the current view state up (so it can be saved into a perspective). */
+  onViewChange?: (view: TableViewState) => void;
 }) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
@@ -428,13 +443,16 @@ export default function EntriesTable({
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
-  const [groupBy, setGroupBy] = useState("");
+  const [groupBy, setGroupBy] = useState(initialView?.groupBy ?? "");
   // Client-side view controls (legacy dataSort / dataColumns / dataPaginate):
-  // multi-field sort, hidden columns, page size.
-  const [sort, setSort] = useState<{ fieldId: string; dir: 1 | -1 }[]>([]);
-  const [hidden, setHidden] = useState<string[]>([]);
-  const [metaCols, setMetaCols] = useState<string[]>([]);
-  const [pageSizeOverride, setPageSizeOverride] = useState<number | undefined>(undefined);
+  // multi-field sort, hidden columns, page size. Seeded from a loaded
+  // perspective's saved view state when present.
+  const [sort, setSort] = useState<{ fieldId: string; dir: 1 | -1 }[]>(initialView?.sort ?? []);
+  const [hidden, setHidden] = useState<string[]>(initialView?.hidden ?? []);
+  const [metaCols, setMetaCols] = useState<string[]>(initialView?.metaCols ?? []);
+  const [pageSizeOverride, setPageSizeOverride] = useState<number | undefined>(
+    initialView?.pageSize,
+  );
   const visibleFields = fields.filter((field) => !hidden.includes(field.id));
   const shownMeta = META_COLUMNS.filter((meta) => metaCols.includes(meta.key));
   const toggleMeta = (key: string) =>
@@ -445,13 +463,34 @@ export default function EntriesTable({
   /** Add/replace/remove a field in the multi-field sort. */
   const setFieldSort = (fieldId: string, dir: 1 | -1 | null) =>
     setSort((previous) => {
-      const without = previous.filter((entry) => entry.fieldId !== fieldId);
-      return dir ? [...without, { fieldId, dir }] : without;
+      if (!dir) return previous.filter((entry) => entry.fieldId !== fieldId);
+      const index = previous.findIndex((entry) => entry.fieldId === fieldId);
+      // Flipping direction updates in place — keep its multi-sort priority
+      // rather than demoting it to last (remove-and-append changed which field
+      // sorts first).
+      if (index === -1) return [...previous, { fieldId, dir }];
+      const next = [...previous];
+      next[index] = { fieldId, dir };
+      return next;
     });
 
   const pageSize =
     pageSizeOverride ?? ((table.config?.pageSize as number | undefined) || 50);
   const [page, setPage] = useState(0);
+
+  // Report the view state up so "Save as perspective" can persist sort / hidden
+  // columns / group / page size (they live here, not in EntriesArea).
+  useEffect(() => {
+    onViewChange?.({ sort, hidden, metaCols, groupBy, pageSize: pageSizeOverride });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    onViewChange,
+    JSON.stringify(sort),
+    JSON.stringify(hidden),
+    JSON.stringify(metaCols),
+    groupBy,
+    pageSizeOverride,
+  ]);
   const treeKey = JSON.stringify(filterTree ?? null);
   const hasTree = Boolean(filterTree && filterTree.conditions.length > 0);
   // Reset to the first page whenever the query shape changes.
@@ -459,15 +498,21 @@ export default function EntriesTable({
     setPage(0);
   }, [query, JSON.stringify(filters), filterMatch, treeKey, JSON.stringify(sort), pageSize]);
   const offset = page * pageSize;
+  // Group-by must order on the server too, else a group's rows scatter across
+  // pages (client-side grouping only reorders the loaded page). Sort by the
+  // group field first, then the user's own sort keys.
+  const effectiveSort = groupBy
+    ? [{ fieldId: groupBy, dir: 1 as const }, ...sort.filter((key) => key.fieldId !== groupBy)]
+    : sort;
   const resolved = useQuery({
     queryKey: [
       "entries", workspaceId, appId, table.id, query, JSON.stringify(filters),
-      filterMatch, treeKey, JSON.stringify(sort), pageSize, offset, parentId,
+      filterMatch, treeKey, JSON.stringify(effectiveSort), pageSize, offset, parentId,
     ],
     queryFn: () =>
       api.entriesResolved(
         workspaceId, appId, table.id, query || undefined, filters, parentId,
-        pageSize, filterMatch, sort, offset, filterTree,
+        pageSize, filterMatch, effectiveSort, offset, filterTree,
       ),
   });
   const pageRows = resolved.data?.entries ?? [];
@@ -513,10 +558,11 @@ export default function EntriesTable({
   const groupKeyOf = (entry: Entry): string => {
     const raw = entry.data[groupBy];
     if (raw == null || raw === "") return "—";
-    if (Array.isArray(raw)) return raw.map((v) => String(v)).join(", ") || "—";
     // Resolve relation/user references to their labels when available.
-    const label = resolved.data?.refs?.[String(raw)] ?? resolved.data?.users?.[String(raw)];
-    return label ?? String(raw);
+    const labelOf = (v: unknown): string =>
+      resolved.data?.refs?.[String(v)] ?? resolved.data?.users?.[String(v)] ?? String(v);
+    if (Array.isArray(raw)) return raw.map(labelOf).join(", ") || "—";
+    return labelOf(raw);
   };
   // Rows arrive pre-sorted from the server (see the `sort` query param). Group
   // is applied client-side over the page — a stable sort keeps the server order.

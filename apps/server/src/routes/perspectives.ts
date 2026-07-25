@@ -4,9 +4,15 @@ import {
   controlSchema,
   createPerspectiveSchema,
   dataSchema,
+  roleAtLeast,
   updatePerspectiveSchema,
 } from "@simitless/core";
-import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import {
+  currentRole,
+  currentUserId,
+  requireUser,
+  requireWorkspaceMember,
+} from "../auth/session";
 import { controlDb } from "../db/control";
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
@@ -15,6 +21,22 @@ import { appLockGuard } from "../modules/appLock";
 
 const { perspectives } = dataSchema;
 const { perspectiveShares } = controlSchema;
+
+/**
+ * A perspective is managed by its creator, by any admin (who curates shared
+ * views), or by anyone when it is legacy owner-less (created before ownership
+ * was tracked). Gates edit / delete / set-default / share — previously only
+ * the client-side `isMine` flag guarded these, so any member could mutate
+ * another member's saved view by calling the API directly.
+ */
+function canManagePerspective(
+  request: Parameters<typeof currentRole>[0],
+  createdBy: string | null,
+): boolean {
+  if (createdBy === null) return true;
+  if (createdBy === currentUserId(request)) return true;
+  return roleAtLeast(currentRole(request), "admin");
+}
 
 export default async function perspectiveRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
@@ -71,6 +93,14 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
       };
       const body = updatePerspectiveSchema.parse(request.body);
       const { db } = await dataDbForWorkspace(workspaceId);
+      const [existing] = await db
+        .select({ createdBy: perspectives.createdBy })
+        .from(perspectives)
+        .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.id, perspectiveId)))
+        .limit(1);
+      if (!existing) return reply.code(404).send({ error: "perspective not found" });
+      if (!canManagePerspective(request, existing.createdBy))
+        return reply.code(403).send({ error: "only the owner can edit this perspective" });
       const [updated] = await db
         .update(perspectives)
         .set({ ...body, updatedBy: currentUserId(request), updatedAt: new Date() })
@@ -93,11 +123,18 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
       };
       const { db } = await dataDbForWorkspace(workspaceId);
       const [target] = await db
-        .select({ typeId: perspectives.typeId, isDefault: perspectives.isDefault })
+        .select({
+          typeId: perspectives.typeId,
+          isDefault: perspectives.isDefault,
+          createdBy: perspectives.createdBy,
+        })
         .from(perspectives)
         .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.id, perspectiveId)))
         .limit(1);
       if (!target) return reply.code(404).send({ error: "perspective not found" });
+      // Setting the table's default-for-everyone is owner-or-admin, not any member.
+      if (!canManagePerspective(request, target.createdBy))
+        return reply.code(403).send({ error: "only the owner or an admin can set the default view" });
       // Toggle off when already default; otherwise move the flag.
       await db
         .update(perspectives)
@@ -135,8 +172,8 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
         .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.id, perspectiveId)))
         .limit(1);
       if (!target) return reply.code(404).send({ error: "perspective not found" });
-      // Only the owner (or legacy owner-less) may change sharing here.
-      if (target.createdBy && target.createdBy !== currentUserId(request))
+      // Only the owner (or an admin, or legacy owner-less) may change sharing.
+      if (!canManagePerspective(request, target.createdBy))
         return reply.code(403).send({ error: "only the owner can share this perspective" });
       const nextShared = shared !== false;
       const [updated] = await db
@@ -199,6 +236,14 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
         perspectiveId: string;
       };
       const { db } = await dataDbForWorkspace(workspaceId);
+      const [existing] = await db
+        .select({ createdBy: perspectives.createdBy })
+        .from(perspectives)
+        .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.id, perspectiveId)))
+        .limit(1);
+      if (!existing) return reply.code(404).send({ error: "perspective not found" });
+      if (!canManagePerspective(request, existing.createdBy))
+        return reply.code(403).send({ error: "only the owner can delete this perspective" });
       const deleted = await db
         .delete(perspectives)
         .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.id, perspectiveId)))

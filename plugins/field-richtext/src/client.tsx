@@ -60,8 +60,14 @@ function CollabRichText({ value, onChange, context }: FieldInputProps) {
   const collab = context!.collab!;
   const ydoc = useMemo(() => new Y.Doc(), [collab.room]);
   const provider = useMemo(
-    () => new WebsocketProvider(collab.wsUrl, collab.room, ydoc, { connect: true }),
-    [collab.wsUrl, collab.room, ydoc],
+    () =>
+      new WebsocketProvider(collab.wsUrl, collab.room, ydoc, {
+        connect: true,
+        // The server authorises the join against these ids and derives the doc
+        // room from them (the room path is not trusted for identity).
+        params: collab.params ?? {},
+      }),
+    [collab.wsUrl, collab.room, ydoc, collab.params],
   );
 
   const editor = useEditor(
