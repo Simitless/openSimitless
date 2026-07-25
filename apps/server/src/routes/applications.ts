@@ -229,8 +229,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
     if (!application) throw new Error("insert returned no row");
 
     bus.publish({ scope: "applications", action: "created", workspaceId, id: application.id });
-
-    recordConfigHistory(db, { workspaceId, appId: application.id, action: "app.imported", changedBy: currentUserId(request) });
+    recordConfigHistory(db, { workspaceId, appId: application.id, action: "app.created", changedBy: currentUserId(request) });
     return reply.code(201).send(application);
     },
   );
@@ -640,7 +639,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
       detail: { appId: application.id, name: remapped.name, types: remapped.types.length },
     });
     bus.publish({ scope: "applications", action: "created", workspaceId, id: application.id });
-    recordConfigHistory(db, { workspaceId, appId: application.id, action: "app.created", changedBy: currentUserId(request) });
+    recordConfigHistory(db, { workspaceId, appId: application.id, action: "app.imported", changedBy: currentUserId(request) });
     return reply.code(201).send(application);
     },
   );

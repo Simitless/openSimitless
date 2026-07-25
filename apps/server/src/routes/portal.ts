@@ -11,7 +11,7 @@ import { sendMail } from "../modules/email";
 import { rateLimit } from "../modules/rateLimit";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
-import { signFileUrlsInRows } from "../modules/fileUrls";
+import { signConfigFileUrls, signFileUrlsInRows } from "../modules/fileUrls";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
 import { scrubEntryData } from "../modules/entries/acl";
 import { registry } from "../plugins";
@@ -247,7 +247,8 @@ export default async function portalRoutes(app: FastifyInstance) {
         }));
       return {
         appName: application?.name ?? "App",
-        appConfig: (application?.config as Record<string, unknown> | null) ?? {},
+        // Portal users are not workspace members — sign the branding image URL.
+        appConfig: (signConfigFileUrls(application?.config, Date.now() / 1000) as Record<string, unknown> | null) ?? {},
         // Portal data access requires a verified email; the page shows a notice
         // and hides the tables until then.
         verified: await isEmailVerified(currentUserId(request)),

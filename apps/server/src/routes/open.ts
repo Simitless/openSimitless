@@ -7,7 +7,7 @@ import { scrubEntryData } from "../modules/entries/acl";
 import { collectRefIds, displayValueOf } from "../modules/entries/display";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
-import { signFileUrlsInRows } from "../modules/fileUrls";
+import { signConfigFileUrls, signFileUrlsInRows } from "../modules/fileUrls";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
 import { entryQuotaError } from "../modules/quota";
 import { registry } from "../plugins";
@@ -103,7 +103,8 @@ export default async function openRoutes(app: FastifyInstance) {
       icon: application.icon,
       openSubmit: application.openSubmit,
       customCss: application.customCss,
-      config: application.config,
+      // Guests are not members, so sign the branding image URL.
+      config: signConfigFileUrls(application.config, Date.now() / 1000),
       tables: rootTables.map((table) => ({
         id: table.id,
         name: table.name,

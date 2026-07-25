@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { and, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, inArray, notInArray, sql } from "drizzle-orm";
 import { dataSchema, OBJECT_KIND } from "@simitless/core";
 import { requireAppAccess } from "../auth/appAccess";
 import { currentUserId, requireCapability, requireUser, requireWorkspaceMember } from "../auth/session";
@@ -180,6 +180,8 @@ export default async function configHistoryRoutes(app: FastifyInstance) {
             name: String(node.name),
             config: (node.config ?? {}) as Record<string, unknown>,
             sortOrder: Number(node.sortOrder ?? 0),
+            // Keep the original creator from the snapshot; only the modifier changes.
+            createdBy: (node.createdBy as string | null) ?? null,
             updatedBy: currentUserId(request),
             updatedAt: new Date(),
           };
@@ -197,8 +199,15 @@ export default async function configHistoryRoutes(app: FastifyInstance) {
           await tx
             .delete(table)
             .where(and(eq(table.workspaceId, workspaceId), eq(table.appId, appId)));
+          // Snapshots can be older than the current schema. Keep only keys that
+          // are still columns, so a version taken before a column was renamed or
+          // dropped still restores instead of failing the whole transaction.
+          const columns = new Set(Object.keys(getTableColumns(table)));
           for (const row of rows) {
-            await tx.insert(table).values({ ...row, workspaceId, appId } as never);
+            const safe = Object.fromEntries(
+              Object.entries(row).filter(([key]) => columns.has(key)),
+            );
+            await tx.insert(table).values({ ...safe, workspaceId, appId } as never);
           }
         };
         await replace(dashboards, snapshot.dashboards ?? []);

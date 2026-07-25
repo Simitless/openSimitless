@@ -184,6 +184,12 @@ export default async function entryRoutes(app: FastifyInstance) {
         // The role has hidden fields. Matching the full-row tsvector would let a
         // search confirm a value in a field the role can't read (an oracle), so
         // build the match over only the readable fields at query time.
+        //
+        // NOTE: this expression is not indexed (the generated tsvector covers
+        // the whole row), so search degrades to a scan for roles that have
+        // hidden fields. Acceptable — correctness beats speed here — but if a
+        // large table is searched often by such a role, add an expression index
+        // for that field set.
         const parts = readable.map((f) => sql`coalesce(data->>${f.id}, '')`);
         const doc = sql.join(parts, sql`, `);
         conditions.push(

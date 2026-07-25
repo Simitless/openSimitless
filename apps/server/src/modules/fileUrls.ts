@@ -89,3 +89,32 @@ function signIfLocalFile(value: unknown, nowSeconds: number, ttlSeconds?: number
   const fileName = decodeURIComponent(rest.slice(slash + 1));
   return { ...meta, url: signFileUrl(workspaceId, fileName, nowSeconds, ttlSeconds) };
 }
+
+/**
+ * Sign the `/files` URLs inside an app-config bag (currently `iconUrl`) so a
+ * viewer who is NOT a workspace member — a guest on a public app, a portal
+ * end-user — can actually load the branding image. Without this the config
+ * travels fine but every such image 403s.
+ */
+export function signConfigFileUrls(
+  config: unknown,
+  nowSeconds: number,
+  ttlSeconds?: number,
+): unknown {
+  if (!config || typeof config !== "object") return config;
+  const bag = config as Record<string, unknown>;
+  const iconUrl = bag.iconUrl;
+  if (typeof iconUrl !== "string" || !iconUrl.startsWith("/files/")) return config;
+  const rest = iconUrl.slice("/files/".length).split("?")[0] ?? "";
+  const slash = rest.indexOf("/");
+  if (slash <= 0) return config;
+  return {
+    ...bag,
+    iconUrl: signFileUrl(
+      rest.slice(0, slash),
+      decodeURIComponent(rest.slice(slash + 1)),
+      nowSeconds,
+      ttlSeconds,
+    ),
+  };
+}
