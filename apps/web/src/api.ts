@@ -262,6 +262,16 @@ export interface TemplateSummary {
   english: boolean;
 }
 
+/** One recorded state of an app's configuration. */
+export interface ConfigVersion {
+  id: string;
+  action: string;
+  digest: string;
+  changedBy: string | null;
+  chainHash: string | null;
+  changedAt: string;
+}
+
 export interface CustomDomain {
   id: string;
   workspaceId: string;
@@ -369,6 +379,25 @@ export const api = {
   applications: (workspaceId: string) =>
     request<Application[]>(`/api/workspaces/${workspaceId}/applications`),
   /** App count vs. the quota in force (quota 0 = unlimited). */
+  // Configuration history (config counterpart of entry history).
+  configHistory: (workspaceId: string, appId: string) =>
+    request<ConfigVersion[]>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/config-history`,
+    ),
+  configVersion: (workspaceId: string, appId: string, versionId: string) =>
+    request<ConfigVersion & { definition: Record<string, unknown> }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/config-history/${versionId}`,
+    ),
+  restoreConfigVersion: (
+    workspaceId: string,
+    appId: string,
+    versionId: string,
+    force = false,
+  ) =>
+    request<{ restored: boolean; digest: string }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/config-history/${versionId}/restore${force ? "?force=true" : ""}`,
+      { method: "POST" },
+    ),
   appUsage: (workspaceId: string) =>
     request<{ total: number; quota: number }>(`/api/workspaces/${workspaceId}/app-usage`),
   createApplication: (workspaceId: string, input: { name: string; slug: string }) =>

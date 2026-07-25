@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { api, OBJECT_KIND, type Application } from "../api";
+import { api, ApiError, OBJECT_KIND, type Application } from "../api";
 import { clientRegistry } from "../plugins";
 import { IconPicker, type IconValue } from "../icons";
 import { getLicence } from "../licences";
@@ -87,6 +87,110 @@ function MainViewSection({
           {save.isError && <span className="ml-2 text-red-600">{save.error.message}</span>}
         </span>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Configuration history: the version trail of this app's configuration, with
+ * restore. The counterpart of a record's history — schema/dashboard/workflow
+ * changes used to leave only an activity-log line.
+ */
+function ConfigHistorySection({
+  workspaceId,
+  application,
+}: {
+  workspaceId: string;
+  application: Application;
+}) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const versions = useQuery({
+    queryKey: ["config-history", workspaceId, application.id],
+    queryFn: () => api.configHistory(workspaceId, application.id),
+    enabled: open,
+  });
+  const restore = useMutation({
+    mutationFn: ({ versionId, force }: { versionId: string; force: boolean }) =>
+      api.restoreConfigVersion(workspaceId, application.id, versionId, force),
+    onSuccess: () => {
+      // A restore rewrites the schema and app config — refresh everything.
+      void queryClient.invalidateQueries();
+    },
+  });
+
+  const onRestore = (versionId: string) => {
+    if (!window.confirm("Restore this configuration version? The current configuration is kept in the history, so this can be undone.")) return;
+    restore.mutate(
+      { versionId, force: false },
+      {
+        onError: (error) => {
+          // 409 = the restore would remove tables that still hold records.
+          const conflict = error instanceof ApiError && error.status === 409;
+          if (
+            conflict &&
+            window.confirm(
+              `${error.message}\n\nDelete those records and restore anyway? This cannot be undone.`,
+            )
+          ) {
+            restore.mutate({ versionId, force: true });
+          }
+        },
+      },
+    );
+  };
+
+  return (
+    <div className="rounded-lg border p-3">
+      <div className="flex items-center justify-between">
+        <p className="font-medium text-gray-600">Configuration history</p>
+        <button type="button" className="text-sm text-blue-600 hover:underline" onClick={() => setOpen(!open)}>
+          {open ? "Hide" : "Show"}
+        </button>
+      </div>
+      <p className="mt-1 text-xs text-gray-500">
+        Every schema, dashboard, workflow or app-setting change is recorded and can be restored.
+      </p>
+      {open && (
+        <div className="mt-2">
+          {versions.isPending && <p className="text-xs text-gray-400">Loading…</p>}
+          {versions.isError && <p className="text-xs text-red-600">{versions.error.message}</p>}
+          <ul className="divide-y text-sm">
+            {(versions.data ?? []).map((version, index) => (
+              <li key={version.id} className="flex items-center justify-between gap-2 py-1.5">
+                <span className="min-w-0">
+                  <span className="font-medium">{version.action}</span>{" "}
+                  <span className="text-gray-500">
+                    {new Date(version.changedAt).toLocaleString()}
+                  </span>
+                  <br />
+                  <span className="font-mono text-[11px] text-gray-400" title={version.digest}>
+                    {version.digest.slice(0, 12)}…
+                  </span>
+                </span>
+                {index === 0 ? (
+                  <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500 dark:bg-gray-800">
+                    current
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className="shrink-0 rounded border px-2 py-0.5 text-xs"
+                    disabled={restore.isPending}
+                    onClick={() => onRestore(version.id)}
+                  >
+                    Restore
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {versions.data?.length === 0 && (
+            <p className="text-xs text-gray-400">No changes recorded yet.</p>
+          )}
+          {restore.isError && <p className="mt-1 text-xs text-red-600">{restore.error.message}</p>}
+        </div>
+      )}
     </div>
   );
 }
@@ -933,6 +1037,7 @@ export default function AppSettingsPanel({
           <RestrictedAccessSection workspaceId={workspaceId} application={application} />
           <CustomCssSection workspaceId={workspaceId} application={application} />
           <CertificationSection workspaceId={workspaceId} application={application} />
+          <ConfigHistorySection workspaceId={workspaceId} application={application} />
 
           <div className="rounded-lg border border-red-200 p-3">
             <p className="mb-2 text-gray-500">
