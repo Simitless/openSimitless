@@ -271,3 +271,102 @@ different *view* of the same formula rather than a different formula system.
 Separate plugins are the wrong unit here: an editor is a UI over the one
 language, and shipping two languages would fragment every app's formulas.
 
+
+## 10. Storage: the tree is canonical
+
+A formula is stored as JSON, in `config.tree`:
+
+```json
+{ "v": 1, "root": {
+  "kind": "binary", "op": "*",
+  "left":  { "kind": "field", "field": "f-price" },
+  "right": { "kind": "field", "field": "f-qty" }
+} }
+```
+
+`config.formula` (text) remains as the compatibility spelling and is what the
+AI generator and imports produce; the type routes parse it into a tree on save,
+so whichever editor wrote it, the stored shape is the same. `formulaOf()` is the
+single function that knows this — everything else goes through it.
+
+Node kinds: `literal` (string / finite number / boolean / null), `field`
+(`{field: "<field id>"}`), `call`, `binary`, `unary`. Every node may carry an
+optional `id`, which belongs to the **editor** (selection, undo, the per-node
+trace) — the parser never mints one, because that would make text→tree
+non-deterministic and the certification digest hashes this structure.
+
+**Text is a projection, and the round-trip is tested.** For every formula in
+`ast.test.ts`, `parse(print(parse(f)))` equals `parse(f)` and evaluates
+identically. That property is what lets a text editor and a graphical editor be
+two views of one formula instead of two formats that drift.
+
+### Differences from legacy
+
+Legacy stored a **flat array** of nodes pointing at each other by id
+(`{id, op, elem:[childIds], root:true}`). A tree instead, because a flat array
+can hold orphans, dangling child ids and two roots — none of which a tree can
+represent — and because a tree diffs meaningfully in config history where a
+reordered array does not. Operators also stay as `binary`/`unary` nodes rather
+than being desugared into `add(…)`/`mult(…)` calls the way legacy did, so
+printing a tree returns what the author wrote.
+
+## 11. External APIs in formulas
+
+Wanting them is right — geocoding, exchange rates, VAT-number validation,
+company lookups all genuinely broaden what an app can do. The problem is not the
+capability, it is the **call site**. Legacy put the fetch inside the formula
+function, and its own source shows what that cost
+(`legacy/…/calculationsFunctions.js`, `addressInfo`):
+
+```js
+// cache this if too many repeated calls with the same search string   ← never done
+const response = await HTTP.get('https://api.opencagedata.com/…?key=' + KEY + '&q=' + addr);
+// on failure: email the Simitless team
+//   "Max quotas may have been reached … (REMINDER: KEY IS PUBLIC WHILE FREE...)"
+```
+
+One shared hardcoded key, no cache, and quota exhaustion handled by emailing the
+vendor. That is what a network call in a formula function turns into.
+
+### What breaks, specifically
+
+1. **The write path blocks.** `compute()` is synchronous and runs inside the
+   entry write. Making it async makes p99 write latency the third party's p99;
+   a 10k-row import becomes 10k inline HTTP calls.
+2. **Recomputation stops reproducing.** This is the one that matters
+   commercially. Values are stored, `entries_history` is hash-chained, and the
+   certification story is "you can reproduce this value." If a cell came from an
+   API response and the API changes or disappears, recomputation returns
+   something else and the audit trail no longer verifies.
+3. **Fan-out.** Recompute is transitive (`recompute.ts` walks dependents), so one
+   edit can trigger many recomputes and therefore many billed API calls.
+4. **Silent degradation.** A recompute triggered by an unrelated change can turn
+   a previously-good cell into `#ERR:` because a third party was down.
+5. **Secrets leak.** A key inside a formula travels into app exports, templates,
+   config history and the definition JSON.
+6. **SSRF.** A user-authored URL in a formula is a server-side request to an
+   arbitrary host — including cloud metadata endpoints and the internal network.
+
+### The shape that works
+
+Separate **fetching** from **computing**, and let formulas read the result:
+
+- The fetch is declared on an **enrichment field**, not written inline in a
+  formula. Its source is a registered connector kind (we already have
+  `ConnectorPlugin` and `connector-http`), never a user-supplied URL — which
+  removes the SSRF and puts credentials in connector config, where they are
+  already stored and purged, instead of in a formula string.
+- Its input is an ordinary **formula** over the row (deterministic, e.g.
+  `concat({{f-street}}, ", ", {{f-city}})`), so all of §1–§9 is reused.
+- The fetch runs **out of band** after the write, not in it, and only when the
+  input's value actually changes or someone asks for a refresh. Same job queue
+  shape as the existing recompute pass.
+- The response is **stored** as a normal value with provenance (`source`,
+  `fetchedAt`, and a hash of the input). Reproducibility is restored, because
+  what you reproduce is the stored fact, not the live API.
+- Formulas then read that field like any other, so
+  `distance({{f-geocoded}}, {{f-site}})` works and stays pure.
+
+Legacy's 70 `addressInfo*` accessors collapse to one enrichment field plus the
+existing `getfield()` — and gain caching, a per-workspace key, and an audit
+trail they never had.
