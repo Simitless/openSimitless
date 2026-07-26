@@ -77,6 +77,8 @@ const appConfigPatchSchema = z
     licence: z.string().max(64).nullable(),
     /** M48: allow external end-users to sign up for a portal to this app. */
     portalSignup: z.boolean(),
+    /** M58: content languages records can carry translations for. */
+    contentLangs: z.array(z.string().min(2).max(10)).max(24),
   })
   .partial()
   // strip (not strict): an app exported by a NEWER build carrying an extra

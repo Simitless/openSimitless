@@ -4,6 +4,7 @@ import { z } from "zod";
 import { dataSchema, entryDataSchema, OBJECT_KIND } from "@simitless/core";
 import { dataDbForWorkspace, type DataDb } from "../db/routing";
 import { scrubEntryData } from "../modules/entries/acl";
+import { contentLangsOf, resolveEntryData } from "../modules/entries/i18n";
 import { collectRefIds, displayValueOf } from "../modules/entries/display";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
@@ -103,6 +104,8 @@ export default async function openRoutes(app: FastifyInstance) {
       icon: application.icon,
       openSubmit: application.openSubmit,
       customCss: application.customCss,
+      /** M58: languages visitors can switch the content to. */
+      contentLangs: contentLangsOf(application.config),
       // Guests are not members, so sign the branding image URL.
       config: signConfigFileUrls(application.config, Date.now() / 1000),
       tables: rootTables.map((table) => ({
@@ -116,7 +119,12 @@ export default async function openRoutes(app: FastifyInstance) {
   /** Read-only entries of one table (viewer-scrubbed). */
   app.get("/open/:workspaceId/:appId/entries", async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-    const { typeId, passphrase } = request.query as { typeId?: string; passphrase?: string };
+    const { typeId, passphrase, lang } = request.query as {
+      typeId?: string;
+      passphrase?: string;
+      /** M58: serve translated content for this language where it exists. */
+      lang?: string;
+    };
     if (!typeId) return reply.code(400).send({ error: "typeId is required" });
     const { db } = await dataDbForWorkspace(workspaceId);
     const application = await loadOpenApp(db, workspaceId, appId, reply, passphrase);
@@ -125,6 +133,9 @@ export default async function openRoutes(app: FastifyInstance) {
       .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
       .from(types)
       .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)))) as FieldRow[];
+    // Only declared content languages resolve — a stray ?lang is a no-op.
+    const contentLang =
+      lang && contentLangsOf(application.config).includes(lang) ? lang : undefined;
     const rows = (
       await db
         .select()
@@ -141,7 +152,12 @@ export default async function openRoutes(app: FastifyInstance) {
         .limit(100)
     ).map((row) => ({
       id: row.id,
-      data: scrubEntryData(fields, row.data as Record<string, unknown>, "viewer"),
+      data: resolveEntryData(
+        scrubEntryData(fields, row.data as Record<string, unknown>, "viewer"),
+        row.i18n,
+        contentLang,
+        fields,
+      ),
     }));
     // Labels for relation values so public cells stay readable.
     const { entryIds } = collectRefIds(fields, rows);

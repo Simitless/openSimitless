@@ -32,14 +32,23 @@ export const updateTypeSchema = z.object({
 
 export const entryDataSchema = z.record(z.string(), z.unknown());
 
+/** M58: translations patch, lang → fieldId → value (null clears one). */
+export const entryI18nSchema = z.record(
+  z.string().min(2).max(10),
+  z.record(z.string(), z.unknown()),
+);
+
 export const createEntrySchema = z.object({
   typeId: z.uuid(),
   parentId: z.uuid().optional(),
   data: entryDataSchema,
+  i18n: entryI18nSchema.optional(),
 });
 
 export const updateEntrySchema = z.object({
-  data: entryDataSchema,
+  /** Optional so a translation-only edit doesn't have to echo the data. */
+  data: entryDataSchema.default({}),
+  i18n: entryI18nSchema.optional(),
 });
 
 export const filterSchema = z.object({

@@ -30,7 +30,7 @@ Rules of maintenance:
 | M48 | **External end-user accounts (app portals)** | ⬜ | section below — the market-expanding gem |
 | M49 | Custom domains (portals at app.customer.com) | ⬜ | section below — pairs with M48 |
 | M57 | **Guided workflow wizards** (the real legacy workflow feature) | ✅ P1 | section below — runner + editor + run journal shipped; visual editor joins M45 |
-| M58 | Per-record multilingual content (`i18n.<lang>.<field>`) | ⬜ | section below |
+| M58 | Per-record multilingual content (`i18n.<lang>.<field>`) | ✅ P1 | section below |
 | M59 | Field-kind conversion (data migration matrix) | ✅ | shipped — see section below |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B26 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
@@ -589,26 +589,33 @@ Spec references: `legacy/simitless-pro/src/imports/tools/workflowConfig.js`,
   entry form scoped to the step's fields. The M45 visual editor renders
   wizards and automations side by side.
 
-## M58 — Per-record multilingual content
+## M58 — Per-record multilingual content — ✅ P1 shipped
 
 _Legacy stored translatable **data** as `i18n.<lang>.<field>` on each record,
 with a resolution chain (requested lang → app default → any) and a separate
 "editing language" switch + per-field completeness colouring
 (green/amber/red). The new platform translates the UI (12 locales) but data
-has no language dimension._
+had no language dimension._
 
 Spec references: `legacy/simitless-pro/src/imports/db/` (i18n resolution),
 `components/client/translationSwitch.js`, `tools/client/validationColors/`.
 
-- Mark a field "translatable" (`config.i18n: true`); its stored value becomes
-  `{ default: v, i18n: { fr: v, … } }` (or a sibling `i18n` map on the entry —
-  decide against the JSONB query patterns; sibling map keeps filters/search on
-  the default value untouched).
-- Read path resolves requested language with fallback; tsvector indexes the
-  default language (legacy behaviour).
-- UI: app-level language list + edit-language switch; completeness indicator
-  per translatable field.
-- Public pages / portals serve the visitor's language — the feature's payoff.
+**Shipped (P1):** sibling `entries.i18n` jsonb (migration 0027, lang →
+fieldId → value) so filters/search/formulas over the default-language `data`
+are untouched; `config.i18n: true` marks a field translatable (schema-panel
+checkbox on text-family kinds); app declares `config.contentLangs` (chips in
+app settings). Writes validate patch semantics (declared langs only,
+translatable fields only, values through the field's own validator, null
+clears) and obey field write-ACL; reads scrub translations with the same
+field read-ACL as data. Entry page: Translations section with per-language
+tabs + completeness colouring (green/amber/grey) and default-fallback hints.
+Public open pages resolve `?lang=` server-side (declared langs only, blank
+translations fall back) and the open-app meta reports `contentLangs` for a
+visitor switcher. Unit tests (merge/resolve/scrub) + e2e (store/patch/clear,
+refusals, public resolution, ACL scrub). **Still open (P2):** the public
+page's visitor-facing language switcher UI; per-record translation of select
+option labels; translated tsvector (search stays default-language, as
+legacy); portal (M48) language preference; exports carrying translations.
 
 ## M59 — Field-kind conversion (data migration) — ✅ shipped
 
