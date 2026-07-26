@@ -44,6 +44,7 @@ export default async function memberRoutes(app: FastifyInstance) {
           customRoleId: workspaceMembers.customRoleId,
           name: users.name,
           email: users.email,
+          image: users.image,
         })
         .from(workspaceMembers)
         .innerJoin(users, eq(users.id, workspaceMembers.userId))

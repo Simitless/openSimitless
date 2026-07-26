@@ -1,5 +1,5 @@
 import "leaflet/dist/leaflet.css";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MapContainer, Polygon, Polyline, TileLayer, useMapEvents } from "react-leaflet";
 import {
   defineClientPlugin,
@@ -8,11 +8,52 @@ import {
 } from "@simitless/plugin-sdk/client";
 import { asGeoShape, asLatLng, shapePoints, type GeoShape } from "./index";
 
+/**
+ * B21 (legacy trackingCentrale, the in-form slice): while enabled, the
+ * device position refreshes the field every `intervalSeconds`. Tracking
+ * stops when the input unmounts — the legacy background "centrale" that
+ * kept recording across navigation stays open in the roadmap.
+ */
+function useDevicePositionTracking(
+  enabled: boolean,
+  intervalSeconds: number,
+  onPosition: (position: { lat: number; lng: number }) => void,
+): { error: string | null } {
+  const [error, setError] = useState<string | null>(null);
+  const callback = useRef(onPosition);
+  callback.current = onPosition;
+  useEffect(() => {
+    if (!enabled) return;
+    if (!navigator.geolocation) {
+      setError("geolocation unavailable");
+      return;
+    }
+    setError(null);
+    const capture = () =>
+      navigator.geolocation.getCurrentPosition(
+        (position) =>
+          callback.current({
+            lat: Number(position.coords.latitude.toFixed(6)),
+            lng: Number(position.coords.longitude.toFixed(6)),
+          }),
+        (failure) => setError(failure.message),
+        { enableHighAccuracy: true, maximumAge: 10_000, timeout: 30_000 },
+      );
+    capture();
+    const timer = window.setInterval(capture, Math.max(5, intervalSeconds) * 1000);
+    return () => window.clearInterval(timer);
+  }, [enabled, intervalSeconds]);
+  return { error };
+}
+
 function CoordsInput({ value, onChange, autoFocus, context }: FieldInputProps) {
   const coords = asLatLng(value ?? null);
   const [query, setQuery] = useState("");
   const [candidates, setCandidates] = useState<{ lat: number; lng: number; label: string }[]>([]);
   const [searching, setSearching] = useState(false);
+  const [tracking, setTracking] = useState(false);
+  const [intervalSeconds, setIntervalSeconds] = useState(30);
+  const trackState = useDevicePositionTracking(tracking, intervalSeconds, onChange);
   const set = (part: "lat" | "lng") => (event: React.ChangeEvent<HTMLInputElement>) => {
     const parsed = event.target.valueAsNumber;
     onChange({
@@ -51,6 +92,31 @@ function CoordsInput({ value, onChange, autoFocus, context }: FieldInputProps) {
           value={coords?.lng ?? ""}
           onChange={set("lng")}
         />
+        <button
+          className={`rounded border px-2 py-1 ${tracking ? "border-red-400 bg-red-50 text-red-700" : ""}`}
+          type="button"
+          title={
+            tracking
+              ? "Stop following the device position"
+              : "Follow the device position (updates the field every interval — legacy position tracking)"
+          }
+          onClick={() => setTracking((previous) => !previous)}
+        >
+          {tracking ? "⏺ tracking" : "📍 track"}
+        </button>
+        {tracking && (
+          <select
+            className="rounded border px-1 py-1 text-xs"
+            value={intervalSeconds}
+            onChange={(event) => setIntervalSeconds(Number(event.target.value))}
+          >
+            <option value={10}>10s</option>
+            <option value={30}>30s</option>
+            <option value={60}>1min</option>
+            <option value={300}>5min</option>
+          </select>
+        )}
+        {trackState.error && <span className="text-xs text-red-600">{trackState.error}</span>}
         {context?.geocode && (
           <>
             <input

@@ -272,6 +272,15 @@ export interface Member {
   customRoleId?: string | null;
   name: string;
   email: string;
+  image?: string | null;
+}
+
+/** Secondary email address (B22). */
+export interface MeEmail {
+  id: string;
+  email: string;
+  verifiedAt: string | null;
+  createdAt: string;
 }
 
 export interface CustomRole {
@@ -1096,6 +1105,16 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/wizards/${wizardId}/runs/${runId}/cancel`,
       json({}),
     ),
+
+  // B22 secondary emails.
+  meEmails: () => request<MeEmail[]>(`/api/me/emails`),
+  addMeEmail: (email: string) => request<MeEmail>(`/api/me/emails`, json({ email })),
+  removeMeEmail: (emailId: string) =>
+    request<void>(`/api/me/emails/${emailId}`, { method: "DELETE" }),
+  resendMeEmail: (emailId: string) =>
+    request<{ ok: boolean }>(`/api/me/emails/${emailId}/resend`, json({})),
+  makePrimaryEmail: (emailId: string) =>
+    request<{ ok: boolean; primary: string }>(`/api/me/emails/${emailId}/primary`, json({})),
 
   members: (workspaceId: string) =>
     request<Member[]>(`/api/workspaces/${workspaceId}/members`),

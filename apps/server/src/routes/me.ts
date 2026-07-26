@@ -5,9 +5,11 @@ import { z } from "zod";
 import { controlSchema } from "@simitless/core";
 import { currentUserId, hashApiToken, requireUser } from "../auth/session";
 import { controlDb } from "../db/control";
+import { env } from "../config";
+import { sendMail } from "../modules/email";
 import { unsubscribeSignature } from "../modules/emailTemplates";
 
-const { apiTokens, users } = controlSchema;
+const { apiTokens, userEmails, users } = controlSchema;
 
 const createTokenSchema = z.object({
   name: z.string().min(1).max(100),
@@ -36,6 +38,19 @@ const prefsSchema = z.object({
     })
     .optional(),
 });
+
+const addEmailSchema = z.object({ email: z.email() });
+
+/** Verification mail for a secondary address (B22). */
+async function sendEmailVerification(address: string, token: string): Promise<void> {
+  const url = `${env.BETTER_AUTH_URL}/api/me/emails/verify?token=${token}`;
+  await sendMail({
+    to: address,
+    subject: "Verify this email address for your Simitless account",
+    text: `This address was added to a Simitless account. Confirm it belongs to you:\n\n${url}\n\nIf you didn't add it, you can ignore this email.`,
+    html: `<p>This address was added to a Simitless account. Confirm it belongs to you:</p><p><a href="${url}">Verify this email address</a></p><p>If you didn't add it, you can ignore this email.</p>`,
+  });
+}
 
 /** Per-user delivery preferences + the public unsubscribe landing. */
 export default async function meRoutes(app: FastifyInstance) {
@@ -153,6 +168,118 @@ export default async function meRoutes(app: FastifyInstance) {
       return reply.code(204).send();
     });
 
+    // ---- secondary emails (B22, legacy multi-email) ------------------------
+    scoped.get("/me/emails", async (request) => {
+      return controlDb
+        .select({
+          id: userEmails.id,
+          email: userEmails.email,
+          verifiedAt: userEmails.verifiedAt,
+          createdAt: userEmails.createdAt,
+        })
+        .from(userEmails)
+        .where(eq(userEmails.userId, currentUserId(request)))
+        .orderBy(desc(userEmails.createdAt));
+    });
+
+    scoped.post("/me/emails", async (request, reply) => {
+      const { email } = addEmailSchema.parse(request.body);
+      const address = email.trim().toLowerCase();
+      const userId = currentUserId(request);
+      const [primary] = await controlDb
+        .select({ email: users.email })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+      if (primary?.email.toLowerCase() === address)
+        return reply.code(400).send({ error: "that is already your primary address" });
+      const inUse = await Promise.all([
+        controlDb.select({ id: users.id }).from(users).where(eq(users.email, address)).limit(1),
+        controlDb
+          .select({ id: userEmails.id })
+          .from(userEmails)
+          .where(eq(userEmails.email, address))
+          .limit(1),
+      ]);
+      if (inUse.some((rows) => rows.length > 0))
+        return reply.code(409).send({ error: "that address is already in use" });
+      const token = randomBytes(24).toString("hex");
+      const [created] = await controlDb
+        .insert(userEmails)
+        .values({ userId, email: address, verifyToken: token })
+        .returning({
+          id: userEmails.id,
+          email: userEmails.email,
+          verifiedAt: userEmails.verifiedAt,
+          createdAt: userEmails.createdAt,
+        });
+      await sendEmailVerification(address, token);
+      return reply.code(201).send(created);
+    });
+
+    scoped.post("/me/emails/:emailId/resend", async (request, reply) => {
+      const { emailId } = request.params as { emailId: string };
+      const [row] = await controlDb
+        .select({ email: userEmails.email, verifiedAt: userEmails.verifiedAt, verifyToken: userEmails.verifyToken })
+        .from(userEmails)
+        .where(and(eq(userEmails.id, emailId), eq(userEmails.userId, currentUserId(request))))
+        .limit(1);
+      if (!row) return reply.code(404).send({ error: "email not found" });
+      if (row.verifiedAt || !row.verifyToken)
+        return reply.code(400).send({ error: "already verified" });
+      await sendEmailVerification(row.email, row.verifyToken);
+      return { ok: true };
+    });
+
+    scoped.delete("/me/emails/:emailId", async (request, reply) => {
+      const { emailId } = request.params as { emailId: string };
+      const deleted = await controlDb
+        .delete(userEmails)
+        .where(and(eq(userEmails.id, emailId), eq(userEmails.userId, currentUserId(request))))
+        .returning({ id: userEmails.id });
+      if (deleted.length === 0) return reply.code(404).send({ error: "email not found" });
+      return reply.code(204).send();
+    });
+
+    /**
+     * Promote a verified secondary to primary: the two addresses swap, so
+     * the old primary stays reachable (and removable) as a secondary.
+     * Password login follows `users.email`, so it moves with the promotion.
+     */
+    scoped.post("/me/emails/:emailId/primary", async (request, reply) => {
+      const { emailId } = request.params as { emailId: string };
+      const userId = currentUserId(request);
+      const [row] = await controlDb
+        .select({ email: userEmails.email, verifiedAt: userEmails.verifiedAt })
+        .from(userEmails)
+        .where(and(eq(userEmails.id, emailId), eq(userEmails.userId, userId)))
+        .limit(1);
+      if (!row) return reply.code(404).send({ error: "email not found" });
+      if (!row.verifiedAt)
+        return reply.code(400).send({ error: "verify this address before making it primary" });
+      const [previous] = await controlDb
+        .select({ email: users.email, emailVerified: users.emailVerified })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+      if (!previous) return reply.code(404).send({ error: "user not found" });
+      await controlDb.transaction(async (tx) => {
+        await tx
+          .update(users)
+          .set({ email: row.email, emailVerified: true, updatedAt: new Date() })
+          .where(eq(users.id, userId));
+        await tx
+          .update(userEmails)
+          .set({
+            email: previous.email,
+            verifiedAt: previous.emailVerified ? new Date() : null,
+            verifyToken: previous.emailVerified ? null : randomBytes(24).toString("hex"),
+          })
+          .where(eq(userEmails.id, emailId));
+      });
+      return { ok: true, primary: row.email };
+    });
+
     /** Address → coordinates via OSM Nominatim (legacy tools/maps geocoder). */
     scoped.get("/geocode", async (request, reply) => {
       const { q } = request.query as { q?: string };
@@ -179,6 +306,31 @@ export default async function meRoutes(app: FastifyInstance) {
           .send({ error: error instanceof Error ? error.message : String(error) });
       }
     });
+  });
+
+  /** Verification landing for secondary emails (token link, no session). */
+  app.get("/me/emails/verify", async (request, reply) => {
+    const { token } = request.query as { token?: string };
+    reply.header("Content-Type", "text/html; charset=utf-8");
+    const page = (title: string, body: string) =>
+      `<!doctype html><html><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;text-align:center"><h2>${title}</h2><p>${body}</p></body></html>`;
+    if (!token || !/^[a-f0-9]{48}$/.test(token))
+      return reply.code(400).send(page("Invalid link", "This verification link is not valid."));
+    const updated = await controlDb
+      .update(userEmails)
+      .set({ verifiedAt: new Date(), verifyToken: null })
+      .where(eq(userEmails.verifyToken, token))
+      .returning({ email: userEmails.email });
+    if (updated.length === 0)
+      return reply
+        .code(400)
+        .send(page("Link expired", "This link was already used or is no longer valid."));
+    return reply.send(
+      page(
+        "Email verified",
+        `${updated[0]!.email} is now a verified address on your account. You can close this page.`,
+      ),
+    );
   });
 
   /** One-click unsubscribe from email footers (signed link, no session). */

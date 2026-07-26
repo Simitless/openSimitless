@@ -1,0 +1,82 @@
+import { Cron } from "croner";
+import { lt } from "drizzle-orm";
+import { controlSchema, dataSchema } from "@simitless/core";
+import { env } from "../config";
+import { controlDb } from "../db/control";
+import { allDataDatabaseUrls, dataConnectionFor } from "../db/routing";
+
+/**
+ * B23 — scheduled retention (legacy History cleanup @07:10 / sessions purge
+ * @04:22): self-host data hygiene, OFF by default and opt-in per store via
+ * environment:
+ *
+ * - HISTORY_RETENTION_DAYS  — entry-history snapshots older than N days are
+ *   deleted (legacy kept 6 months → 180).
+ * - ACTIONS_RETENTION_DAYS  — control-plane activity-log rows older than N.
+ *
+ * Note for audited workspaces: entry history is hash-chained (M41). Pruning
+ * removes the chain's oldest links — the remaining chain stays internally
+ * consistent, but its first row no longer has a stored parent. Retention is
+ * therefore a deliberate operator choice, never a default.
+ */
+
+export function retentionCutoff(now: Date, days: number): Date {
+  return new Date(now.getTime() - days * 24 * 3600 * 1000);
+}
+
+export async function runRetentionSweep(now = new Date()): Promise<{
+  historyDeleted: number;
+  actionsDeleted: number;
+}> {
+  let historyDeleted = 0;
+  let actionsDeleted = 0;
+
+  if (env.HISTORY_RETENTION_DAYS > 0) {
+    const cutoff = retentionCutoff(now, env.HISTORY_RETENTION_DAYS);
+    for (const url of await allDataDatabaseUrls()) {
+      const { db } = dataConnectionFor(url);
+      const gone = await db
+        .delete(dataSchema.entriesHistory)
+        .where(lt(dataSchema.entriesHistory.changedAt, cutoff))
+        .returning({ id: dataSchema.entriesHistory.id });
+      historyDeleted += gone.length;
+    }
+  }
+
+  if (env.ACTIONS_RETENTION_DAYS > 0) {
+    const cutoff = retentionCutoff(now, env.ACTIONS_RETENTION_DAYS);
+    const gone = await controlDb
+      .delete(controlSchema.userActions)
+      .where(lt(controlSchema.userActions.at, cutoff))
+      .returning({ id: controlSchema.userActions.id });
+    actionsDeleted = gone.length;
+  }
+
+  return { historyDeleted, actionsDeleted };
+}
+
+let job: Cron | null = null;
+
+/** Start the daily sweep (04:22, the legacy hour). No-op when disabled. */
+export function startRetention(): void {
+  if (env.HISTORY_RETENTION_DAYS <= 0 && env.ACTIONS_RETENTION_DAYS <= 0) return;
+  job = new Cron("22 4 * * *", async () => {
+    try {
+      const { historyDeleted, actionsDeleted } = await runRetentionSweep();
+      if (historyDeleted > 0 || actionsDeleted > 0)
+        console.log(
+          `[retention] pruned ${historyDeleted} history snapshot(s), ${actionsDeleted} action log(s)`,
+        );
+    } catch (error) {
+      console.error("[retention] sweep failed:", error);
+    }
+  });
+  console.log(
+    `[retention] daily sweep armed (history: ${env.HISTORY_RETENTION_DAYS || "off"}d, actions: ${env.ACTIONS_RETENTION_DAYS || "off"}d)`,
+  );
+}
+
+export function stopRetention(): void {
+  job?.stop();
+  job = null;
+}

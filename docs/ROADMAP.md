@@ -698,16 +698,35 @@ legacy spec files. Promote to milestones as needed.
   deserializers; nested-table import with a **parent column** (matched by
   parent display label or raw id, unresolved rows become row errors) or
   one searched parent for the whole file. Legacy ref: `data/dataImport/`.
-- **B20 — Search-hit highlighting**: stemmed highlight of matches in results
-  (`tools/client/highlightSearch.js`).
-- **B21 — Position tracking**: interval GPS capture into a trackable
-  latlng field with a UI toggle (`tools/client/trackingCentrale/`).
-- **B22 — Account surface**: active-sessions list with revoke, avatar
-  (upload + Gravatar fallback), multi-email management
-  (`user/`, `tools/client/avatar/`).
-- **B23 — Retention & hygiene crons**: scheduled history cleanup, dormant
-  account mark-then-delete with warning email, stats snapshots
-  (`security/accounts/server/usersAutoDeletion.js`, `db/server/crons`).
+- ~~**B20 — Search-hit highlighting**~~ — ✅ shipped: query tokens
+  highlighted (<mark>) in the ⌘K palette results; prefix token matching
+  mirrors the tsvector search (legacy's English-only Snowball stemming
+  deliberately dropped). Legacy ref: `tools/client/highlightSearch.js`.
+- **B21 — Position tracking** — 🟡 in-form slice shipped: geo inputs get
+  a 📍 track toggle (10s–5min interval, high-accuracy, visible errors)
+  that keeps the field updated with the device position while the form is
+  open. The legacy background "centrale" (keeps recording rows across
+  navigation, per-record trail) stays open.
+  Legacy ref: `tools/client/trackingCentrale/`.
+- ~~**B22 — Account surface**~~ — ✅ shipped: active-sessions screen
+  (device label, IP, sign-in time; per-session revoke + "sign out all
+  others", via Better Auth's core session endpoints); avatar with the
+  legacy chain upload → Gravatar (`d=404`, SHA-256) → initials-on-colour,
+  stored as a small inline data URI in `users.image` (no storage driver
+  needed) and shown in member lists; secondary emails (control migration
+  0018) with mailed verification links, resend, remove, and
+  promote-to-primary (addresses swap; password login follows the
+  primary). Login *with* a secondary address is deliberately out — one
+  login identity, verified alternates. Legacy refs: `user/`,
+  `tools/client/avatar/`.
+- **B23 — Retention & hygiene crons** — 🟡 shipped: daily retention sweep
+  (04:22, the legacy hour), OFF by default, opt-in via
+  `HISTORY_RETENTION_DAYS` (entry-history snapshots; legacy kept 180d) and
+  `ACTIONS_RETENTION_DAYS` (activity log). Pruning removes the hash
+  chain's oldest links — documented as a deliberate operator choice.
+  Still open: dormant-account mark-then-delete with warning email (needs
+  an email-template + undeletable-flag design pass). Legacy refs:
+  `db/server/crons`, `security/accounts/server/usersAutoDeletion.js`.
 - ~~**B24 — Notification depth**~~ — ✅ shipped: `severity`
   (info/success/critical, control migration 0017) with bell accents;
   same-day dedup (legacy `tooOften`: identical unread user+kind+title

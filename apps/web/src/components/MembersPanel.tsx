@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api";
 import { useT } from "../i18n";
+import { Avatar } from "./Avatar";
 
 const ASSIGNABLE_ROLES = ["viewer", "member", "admin", "owner"] as const;
 
@@ -86,6 +87,7 @@ export default function MembersPanel({
           return (
             <li key={member.userId} className="flex items-center justify-between py-2">
               <span className="flex items-center gap-2">
+                <Avatar name={member.name} email={member.email} image={member.image} size={24} />
                 <span
                   className={`size-2 rounded-full ${online.has(member.userId) ? "bg-green-500" : "bg-gray-200"}`}
                   title={online.has(member.userId) ? t("members.online") : t("members.offline")}

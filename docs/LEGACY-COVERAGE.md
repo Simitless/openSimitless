@@ -94,9 +94,9 @@ commented out; their settings templates are empty stubs).
 | Export | ✅ | CSV + JSON + zip app export via `ExporterPlugin` (legacy was CSV-only); PDF sheets; doc templates |
 | `.simitless.zip` app export/import with ID substitution | ✅ | M24 JSON/zip round-trip with id remapping |
 | Transform models (document templates: `{#type:id#}`, nested loops, barcode tags; print/PDF/rich) | ✅ | `doc_templates` + renderers (M25); nested-loop sub-templates 🟡 → **B18** covers bulk render |
-| Full-text search (Mongo `$text` + score sort), Snowball stem highlight, fuzzy Levenshtein | ✅/🟡 | tsvector + websearch + ⌘K global search ✅; hit highlighting → **B20** |
+| Full-text search (Mongo `$text` + score sort), Snowball stem highlight, fuzzy Levenshtein | ✅/🟡 | tsvector + websearch + ⌘K global search ✅; **B20 shipped** hit highlighting in the palette |
 | Editing conveniences (throttled inputs vs remote overwrite, field locks, quick edit) | ✅ | |
-| Per-record positions tracking (`trackingCentrale` background GPS into a field at an interval) | ⬜ | niche but real → **B21** |
+| Per-record positions tracking (`trackingCentrale` background GPS into a field at an interval) | 🟡 | **B21 shipped** the in-form tracking toggle on geo inputs; the background cross-navigation centrale stays open |
 
 ## 6. Accounts & security (`security/`)
 
@@ -108,10 +108,10 @@ commented out; their settings templates are empty stubs).
 | 2FA / lockout | n/a | legacy had **none** (source-confirmed); new side inherits Better Auth options → B6 |
 | Rights engine (30+ right codes, role groups, per-object override cascade data→type→app→org, defaults, locked-admin guards) | ✅ | M56 capability grants + role floors + type ACL + row-level security + field ACL; per-type/per-app **scoped** custom-role overrides remain M56 P2 |
 | Billing-user transfer handshake | 🔒 | commercial |
-| Sessions list + logout-other-clients, multi-email per account | 🟡 | password change revokes other sessions; a sessions screen → **B22** |
-| Avatar (upload + Gravatar), referral codes | ⬜/🔒 | avatar → **B22**; referrals commercial |
+| Sessions list + logout-other-clients, multi-email per account | ✅ | **B22 shipped**: sessions screen (device, IP, revoke each / all others) + secondary emails with verification and promote-to-primary; login stays on the primary |
+| Avatar (upload + Gravatar), referral codes | ✅/🔒 | **B22 shipped** avatar (upload → Gravatar → initials); referrals commercial |
 | Concurrent-session quota + waiting room (+10% peak tolerance, org-billing alerts) | 🔒 | seat quotas are commercial; entry/storage quotas exist |
-| Dormant-account retention crons (mark @10 months, delete +2, warning email) | ⬜ | self-host data hygiene → **B23** |
+| Dormant-account retention crons (mark @10 months, delete +2, warning email) | ⬜ | still open (B23 P2 — needs warning-email + undeletable-flag design) |
 | DDP rate limit (25 calls/s/connection) | 🟡 | per-credential limiter + AI rate limits exist; a global API limiter → backlog #9 |
 | `runAdminCode` server eval, geoip via third party, Tawk/Hotjar embeds | 🚫 | deliberately not ported |
 
@@ -138,7 +138,7 @@ commented out; their settings templates are empty stubs).
 | Legal: licences catalogue (13 codes + compat matrix), auto-generated T&C | ✅/⬜ | data licences shipped (M50-gap closed); auto T&C page → **B25** |
 | Admin backoffice (20 screens: stats, day stats, sessions+perf, prospects, models, errors, webhooks, mailing, invoices) | 🟡/🔒 | /admin stats/users/workspaces/emails ✅; prospects/invoices/mailing commercial; error-log + webhook-log screens → **B26** |
 | File preview (PDF iframe, **Office Online embed**, audio/video players, keyboard nav) | ✅ | **B13 shipped** — overlay with all four inline modes + download card, Esc close; multi-file arrow nav open |
-| Retention crons (history cleanup @6 months, quota divergence repair, day stats, HistorySessions purge) | 🟡 | purge on delete ✅; scheduled retention jobs → **B23** |
+| Retention crons (history cleanup @6 months, quota divergence repair, day stats, HistorySessions purge) | 🟡 | purge on delete ✅; **B23 shipped** opt-in daily retention (history + activity log); dormant-account cycle still open |
 | PWA install prompt, forced-reload on deploy, DDP progress bar, QR-of-page popup, social share, WordPress contextual help, info-collect bot, print stylesheet | ⬜/🚫 | PWA = backlog #10; deploy-reload → **B26**; print CSS ✅ (doc templates); the rest 🚫 (era-specific chrome) |
 | Utility layer (uniqueColor, contrastColor, sanitizeHtml, deepDiff, dotted paths, reactive vars, timesync, SSR renderer…) | ✅/🚫 | equivalents exist where needed (sanitize-html, structured history diffs); Meteor-specific plumbing 🚫 |
 | Stripe billing, VAT engine, resale pricing, plans-from-Stripe-metadata | 🔒 | commercial repo, unchanged decision |

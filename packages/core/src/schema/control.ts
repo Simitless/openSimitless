@@ -70,6 +70,21 @@ export const accounts = pgTable("accounts", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * B22 (legacy multi-email): secondary addresses. Login stays on
+ * `users.email`; a verified secondary can be promoted to primary.
+ */
+export const userEmails = pgTable("user_emails", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  email: text("email").notNull().unique(),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
+  verifyToken: text("verify_token").unique(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const verifications = pgTable("verifications", {
   id: uuid("id").primaryKey().defaultRandom(),
   identifier: text("identifier").notNull(),
