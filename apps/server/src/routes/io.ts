@@ -15,6 +15,7 @@ import { dataDbForWorkspace } from "../db/routing";
 import { ownRowsOnly } from "../modules/entries/acl";
 import { entryReadAccess } from "../modules/entries/read";
 import { rowsToEntryData } from "../modules/entries/csv";
+import { displayValueOf } from "../modules/entries/display";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
 import { validateEntryData, type FieldRow } from "../modules/entries/validate";
@@ -299,10 +300,56 @@ export default async function ioRoutes(app: FastifyInstance) {
       .from(types)
       .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, body.typeId)))) as FieldRow[];
 
-    const payloads = rowsToEntryData(fields, body.columns, body.rows, registry);
+    // B19 nested-table import (legacy parent column / global parent): rows of
+    // a nested table need a parent record — one for the whole file, or named
+    // per row by a CSV column (matched by parent display label, or raw id).
+    const [targetType] = await db
+      .select({ parentId: types.parentId })
+      .from(types)
+      .where(and(eq(types.workspaceId, workspaceId), eq(types.id, body.typeId)))
+      .limit(1);
+    if (!targetType) return reply.code(404).send({ error: "type not found" });
+    const isNested = targetType.parentId !== null;
+    if (isNested && body.parentId === undefined && body.parentColumn === undefined)
+      return reply.code(400).send({
+        error: "this table is nested — provide parentId (one parent) or parentColumn",
+      });
+    let parentLabelToId: Map<string, string> | null = null;
+    if (isNested && body.parentColumn !== undefined) {
+      const parentFields = (await db
+        .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+        .from(types)
+        .where(
+          and(eq(types.workspaceId, workspaceId), eq(types.parentId, targetType.parentId!)),
+        )) as FieldRow[];
+      const [parentConfig] = await db
+        .select({ config: types.config })
+        .from(types)
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.id, targetType.parentId!)))
+        .limit(1);
+      const parents = await db
+        .select({ id: entries.id, data: entries.data })
+        .from(entries)
+        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.typeId, targetType.parentId!)));
+      parentLabelToId = new Map();
+      for (const parent of parents) {
+        // Raw id always resolves; the display label resolves first-wins.
+        parentLabelToId.set(parent.id, parent.id);
+        const label = displayValueOf(
+          parentFields,
+          parent.data as Record<string, unknown>,
+          registry,
+          parent.id,
+          (parentConfig?.config ?? {}) as Record<string, unknown>,
+        );
+        if (!parentLabelToId.has(label)) parentLabelToId.set(label, parent.id);
+      }
+    }
+
+    const payloads = rowsToEntryData(fields, body.columns, body.rows, registry, body.columnOptions);
     const userId = currentUserId(request);
     const rowErrors: { row: number; messages: string[] }[] = [];
-    const validPayloads: Record<string, unknown>[] = [];
+    const validPayloads: { data: Record<string, unknown>; parentId: string | null }[] = [];
 
     // Unique fields must be enforced on import too (it was skipped entirely):
     // both against existing rows (uniqueConstraintErrors) and against earlier
@@ -339,17 +386,27 @@ export default async function ioRoutes(app: FastifyInstance) {
         messages.push(...clashes.map((error) => error.message));
       }
 
+      // Resolve this row's parent (nested tables only).
+      let rowParent: string | null = body.parentId ?? null;
+      if (isNested && body.parentColumn !== undefined) {
+        const cell = (body.rows[index]?.[body.parentColumn] ?? "").trim();
+        const resolved = cell ? parentLabelToId?.get(cell) : undefined;
+        if (!resolved) messages.push(`no parent record matches "${cell}"`);
+        else rowParent = resolved;
+      }
+
       if (messages.length > 0) rowErrors.push({ row: index + 1, messages });
-      else validPayloads.push(data);
+      else validPayloads.push({ data, parentId: isNested ? rowParent : null });
     }
 
     let imported = 0;
     if (validPayloads.length > 0) {
       await db.insert(entries).values(
-        validPayloads.map((data) => ({
+        validPayloads.map(({ data, parentId }) => ({
           workspaceId,
           appId,
           typeId: body.typeId,
+          parentId,
           data,
           createdBy: userId,
         })),

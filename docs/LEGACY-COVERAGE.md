@@ -57,8 +57,8 @@ stats, converters.
 | Filters (per-kind operator sets, AND/OR tree, geo_within) | ✅ | filter tree + per-kind operators → SQL |
 | Sort/group/columns/pagination, keyboard nav | ✅ | |
 | Stats (14 types incl. deviation, domainDistrib, timeDistrib) | ✅ | per-kind Stats panels |
-| Perspectives (saved limit/sort/text/filter/columns/group/display-override; public+private defaults; ownership transfer on delete; `?ppv=` URL load) | 🟡 | saved perspectives + default + share ✅; **display-kind override per perspective** and URL-loadable perspective param → **B17** |
-| Bulk actions | 🟡 | select/bulk edit/delete/email ✅; bulk **print/PDF/doc-template render/CSV-of-selection**, select-all-matching-filter → **B18** |
+| Perspectives (saved limit/sort/text/filter/columns/group/display-override; public+private defaults; ownership transfer on delete; `?ppv=` URL load) | ✅ | **B17 shipped** — applying a perspective already restored view kind/filters/table state; now the URL carries `?ppv=` (shareable deep link, honoured on load, beats the default) |
+| Bulk actions | 🟡 | select/bulk edit/delete/email ✅; **B18 shipped** bulk doc-template render (print/PDF) + CSV of selection; select-all-matching-filter still open |
 | Graphs/dashboards | ✅ | ECharts 10 types (M40) vs legacy nvd3 6; legacy series cache modes 🚫 (server aggregates); pin-graph-to-landing follows landings (M32) |
 
 ## 3. Formulas & calculated fields — ❗ corrected before this review
@@ -90,13 +90,13 @@ commented out; their settings templates are empty stubs).
 | --- | --- | --- |
 | CRUD, validation, defaults, per-field history + restore | ✅ | |
 | Value-history **diff rendering** | 🚫 | legacy had the same TODO (never implemented) |
-| CSV import wizard (PapaParse streaming, per-column converter settings, parent column, quota estimate) | 🟡 | import + mapping + per-row errors + AI mapping ✅; **fuzzy auto-mapping** was exact-match only — **code: legacy `tools/likeliness.js` Levenshtein ported** (`apps/web/src/fuzzyMatch.ts`) so near-miss headers map; per-column converter args + parent-column import → **B19**. Dedupe/URL-source were "Coming Soon" stubs in legacy too 🚫 |
+| CSV import wizard (PapaParse streaming, per-column converter settings, parent column, quota estimate) | 🟡 | import + mapping + per-row errors + AI mapping ✅; **fuzzy auto-mapping** was exact-match only — **code: legacy `tools/likeliness.js` Levenshtein ported** (`apps/web/src/fuzzyMatch.ts`) so near-miss headers map; **B19 shipped** per-column converters (comma decimals, D/M/Y dates, custom separators) + parent-column/global-parent nested import. Dedupe/URL-source were "Coming Soon" stubs in legacy too 🚫 |
 | Export | ✅ | CSV + JSON + zip app export via `ExporterPlugin` (legacy was CSV-only); PDF sheets; doc templates |
 | `.simitless.zip` app export/import with ID substitution | ✅ | M24 JSON/zip round-trip with id remapping |
 | Transform models (document templates: `{#type:id#}`, nested loops, barcode tags; print/PDF/rich) | ✅ | `doc_templates` + renderers (M25); nested-loop sub-templates 🟡 → **B18** covers bulk render |
-| Full-text search (Mongo `$text` + score sort), Snowball stem highlight, fuzzy Levenshtein | ✅/🟡 | tsvector + websearch + ⌘K global search ✅; hit highlighting → **B20** |
+| Full-text search (Mongo `$text` + score sort), Snowball stem highlight, fuzzy Levenshtein | ✅/🟡 | tsvector + websearch + ⌘K global search ✅; **B20 shipped** hit highlighting in the palette |
 | Editing conveniences (throttled inputs vs remote overwrite, field locks, quick edit) | ✅ | |
-| Per-record positions tracking (`trackingCentrale` background GPS into a field at an interval) | ⬜ | niche but real → **B21** |
+| Per-record positions tracking (`trackingCentrale` background GPS into a field at an interval) | 🟡 | **B21 shipped** the in-form tracking toggle on geo inputs; the background cross-navigation centrale stays open |
 
 ## 6. Accounts & security (`security/`)
 

@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { FieldInputContext } from "@simitless/plugin-sdk/client";
 import { api, type Entry, type TypeNode } from "../api";
@@ -38,6 +38,36 @@ export default function BulkBar({
   const selectedAddresses = rows
     .map((row) => row.data[emailFieldId])
     .filter((address): address is string => typeof address === "string" && address.includes("@"));
+
+  // B18: templates of this table power "render the selection as documents".
+  const docTemplates = useQuery({
+    queryKey: ["doc-templates", workspaceId, appId, tableId],
+    queryFn: () => api.docTemplates(workspaceId, appId, tableId),
+  });
+
+  /** B18 (legacy CSV of selection): client-side — the rows are already here. */
+  const downloadSelectionCsv = () => {
+    const escape = (value: unknown) => {
+      const text =
+        value === null || value === undefined
+          ? ""
+          : typeof value === "object"
+            ? JSON.stringify(value)
+            : String(value);
+      return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+    };
+    const lines = [
+      fields.map((field) => escape(field.name)).join(","),
+      ...rows.map((row) => fields.map((field) => escape(row.data[field.id])).join(",")),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `selection-${selected.length}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, tableId] });
@@ -112,6 +142,26 @@ export default function BulkBar({
             Email…
           </button>
         )}
+        <button
+          className="text-blue-600 hover:underline"
+          type="button"
+          title="Download the selected rows as CSV (legacy export of selection)"
+          onClick={downloadSelectionCsv}
+        >
+          CSV ↓
+        </button>
+        {(docTemplates.data ?? []).map((template) => (
+          <a
+            key={template.id}
+            className="text-blue-600 hover:underline"
+            title="Render every selected record through this template — one printable page, page break per record (legacy bulk print/PDF)"
+            href={`/api/workspaces/${workspaceId}/applications/${appId}/doc-templates/${template.id}/bulk?entryIds=${selected.join(",")}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            📄 {template.name} ×{selected.length}
+          </a>
+        ))}
         <button className="ml-auto text-gray-500 hover:underline" type="button" onClick={onDone}>
           Clear selection
         </button>
