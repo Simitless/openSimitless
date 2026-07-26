@@ -48,7 +48,7 @@ stats, converters.
 | Legacy | Verdict | Notes |
 | --- | --- | --- |
 | table, tableh, cards, cardssm, tree, kanbanlist, calendar, agenda, map, gallery×3, folder, audiolist, videolist, discussion, checklist/bulletlist/orderlist/indexlist | ✅ | 21 view kinds as plugins; gantt shipped (legacy only planned it) |
-| `panel` (singleton sub-record shown inline), `fullcontent` (one record fills the page) | ⬜ | the two singleton display kinds → **B14** |
+| `panel` (singleton sub-record shown inline), `fullcontent` (one record fills the page) | ✅ | **B14 shipped** — `@simitless/view-singleton`, 23 view kinds total |
 | **Configurable record label** (`displ`/`displc` arrays on a type) | ❗→✅ | new side used a "first text-ish field" heuristic only; **code: `config.displayFields`** on object types — ordered field list honoured by `displayValueOf` everywhere labels appear (relations, search, refs, public pages), chip-picker UI in the schema panel |
 | Per-type display options (~40 keys: openScreen, popMode, noTitleMenu cascade, direct barcode access…) | 🟡 | colour, page size, portal, ACL exist; remaining option sweep → **B15** |
 | `linkcreate` — per-type public create URL (`?createRecord=<secret>`) | ✅ | **B15 shipped** — server-minted secret, rotate/revoke, `/create/:ws/:secret` public form through the full validation pipeline |

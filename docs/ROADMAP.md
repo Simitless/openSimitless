@@ -661,9 +661,11 @@ legacy spec files. Promote to milestones as needed.
   app components. Legacy refs: `tools/uploadZone/client/uploadFile.js`,
   `lib/fileTools.js`, `components/client/filePreview.js`. Open: multi-file
   arrow navigation, video poster thumbnails (legacy had the same TODO).
-- **B14 — Singleton views**: `panel` (inline singleton sub-record) and
-  `fullcontent` (one record fills the page) view plugins
-  (`tools/systemfields.js` object kinds).
+- ~~**B14 — Singleton views**~~ — ✅ shipped: `@simitless/view-singleton`
+  registers `panel` (one record as a compact inline box) and `fullcontent`
+  (one record fills the page like a document, first field as title). Both
+  render the first record and *say so* when more exist (legacy hid that).
+  View-kind lock test now 23 kinds.
 - **B15 — Type/app option sweep** — 🟡 core shipped: the **per-type public
   create link** (legacy `linkcreate` / `?createRecord=<secret>`) — a
   server-minted secret URL (rotate/revoke in the schema panel) that lets
