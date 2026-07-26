@@ -84,6 +84,38 @@ export interface PreparedImage {
   thumbHeight: number;
 }
 
+/** Avatar edge length (B22): small enough to store inline in `users.image`. */
+export const AVATAR_SIZE = 128;
+
+/**
+ * Centre-crop to a square and downscale to AVATAR_SIZE, returned as a JPEG
+ * data URI (a few KB) — stored directly in the user row, so avatars need no
+ * storage driver or signed URLs and travel with every members payload.
+ */
+export async function imageToAvatarDataUri(file: File): Promise<string> {
+  if (!file.type.startsWith("image/")) throw new Error("choose an image file");
+  const image = await loadImage(file);
+  const side = Math.min(image.naturalWidth, image.naturalHeight);
+  if (side === 0) throw new Error("could not read the image");
+  const canvas = document.createElement("canvas");
+  canvas.width = AVATAR_SIZE;
+  canvas.height = AVATAR_SIZE;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("canvas unavailable");
+  ctx.drawImage(
+    image,
+    (image.naturalWidth - side) / 2,
+    (image.naturalHeight - side) / 2,
+    side,
+    side,
+    0,
+    0,
+    AVATAR_SIZE,
+    AVATAR_SIZE,
+  );
+  return canvas.toDataURL("image/jpeg", 0.85);
+}
+
 /**
  * Downscale an oversized image and produce its thumbnail. Non-image (or
  * gif/svg) inputs come back untouched with no thumbnail. Any pipeline

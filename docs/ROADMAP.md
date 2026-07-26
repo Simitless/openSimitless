@@ -708,9 +708,17 @@ legacy spec files. Promote to milestones as needed.
   open. The legacy background "centrale" (keeps recording rows across
   navigation, per-record trail) stays open.
   Legacy ref: `tools/client/trackingCentrale/`.
-- **B22 — Account surface**: active-sessions list with revoke, avatar
-  (upload + Gravatar fallback), multi-email management
-  (`user/`, `tools/client/avatar/`).
+- ~~**B22 — Account surface**~~ — ✅ shipped: active-sessions screen
+  (device label, IP, sign-in time; per-session revoke + "sign out all
+  others", via Better Auth's core session endpoints); avatar with the
+  legacy chain upload → Gravatar (`d=404`, SHA-256) → initials-on-colour,
+  stored as a small inline data URI in `users.image` (no storage driver
+  needed) and shown in member lists; secondary emails (control migration
+  0018) with mailed verification links, resend, remove, and
+  promote-to-primary (addresses swap; password login follows the
+  primary). Login *with* a secondary address is deliberately out — one
+  login identity, verified alternates. Legacy refs: `user/`,
+  `tools/client/avatar/`.
 - **B23 — Retention & hygiene crons** — 🟡 shipped: daily retention sweep
   (04:22, the legacy hour), OFF by default, opt-in via
   `HISTORY_RETENTION_DAYS` (entry-history snapshots; legacy kept 180d) and

@@ -4,12 +4,18 @@ import { api, type UserProfile } from "../api";
 import {
   changePassword,
   deleteUser,
+  listSessions,
+  revokeOtherSessions,
+  revokeSession,
   sendVerificationEmail,
   signUp,
   updateUser,
   useSession,
 } from "../auth-client";
+import { Avatar } from "../components/Avatar";
 import { useT } from "../i18n";
+import { imageToAvatarDataUri } from "../imageTools";
+import { deviceLabel } from "../userAgent";
 
 interface ApiToken {
   id: string;
@@ -162,6 +168,191 @@ function ApiTokensSection() {
   );
 }
 
+/** Active sessions with per-device revoke (B22, legacy "log out other clients"). */
+function SessionsSection({ currentToken }: { currentToken?: string }) {
+  const queryClient = useQueryClient();
+  const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["me", "sessions"] });
+  const sessions = useQuery({
+    queryKey: ["me", "sessions"],
+    queryFn: async () => {
+      const result = await listSessions();
+      if (result.error) throw new Error(result.error.message ?? "could not load sessions");
+      return result.data ?? [];
+    },
+  });
+  const revoke = useMutation({
+    mutationFn: (token: string) => revokeSession({ token }),
+    onSuccess: invalidate,
+  });
+  const revokeOthers = useMutation({
+    mutationFn: () => revokeOtherSessions(),
+    onSuccess: invalidate,
+  });
+  const rows = [...(sessions.data ?? [])].sort(
+    (a, b) => Number(b.token === currentToken) - Number(a.token === currentToken),
+  );
+  return (
+    <section className="mt-6 rounded-lg border p-4">
+      <h3 className="mb-1 text-sm font-semibold uppercase tracking-wide text-gray-500">
+        Active sessions
+      </h3>
+      <p className="mb-3 text-sm text-gray-500">
+        Everywhere your account is signed in. Revoke anything you don't recognise.
+      </p>
+      <ul className="mb-3 divide-y text-sm">
+        {rows.map((session) => {
+          const current = session.token === currentToken;
+          return (
+            <li key={session.id} className="flex items-center justify-between gap-2 py-2">
+              <span>
+                {deviceLabel(session.userAgent)}
+                {current && (
+                  <span className="ml-2 rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-700">
+                    this device
+                  </span>
+                )}
+                <span className="ml-2 text-xs text-gray-400">
+                  {session.ipAddress || "unknown IP"} · signed in{" "}
+                  {new Date(session.createdAt).toLocaleString()}
+                </span>
+              </span>
+              {!current && (
+                <button
+                  className="text-red-500 hover:underline"
+                  type="button"
+                  disabled={revoke.isPending}
+                  onClick={() => revoke.mutate(session.token)}
+                >
+                  Revoke
+                </button>
+              )}
+            </li>
+          );
+        })}
+        {sessions.data?.length === 0 && <li className="py-2 text-gray-400">No sessions.</li>}
+      </ul>
+      {(sessions.data?.length ?? 0) > 1 && (
+        <button
+          className="rounded-lg border px-3 py-1.5 text-sm disabled:opacity-50"
+          type="button"
+          disabled={revokeOthers.isPending}
+          onClick={() => revokeOthers.mutate()}
+        >
+          Sign out all other sessions
+        </button>
+      )}
+      {sessions.isError && (
+        <p className="text-sm text-red-600">{(sessions.error as Error).message}</p>
+      )}
+    </section>
+  );
+}
+
+/** Secondary emails with verification + promote-to-primary (B22, legacy multi-email). */
+function SecondaryEmails() {
+  const queryClient = useQueryClient();
+  const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["me", "emails"] });
+  const [newEmail, setNewEmail] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const emails = useQuery({ queryKey: ["me", "emails"], queryFn: api.meEmails });
+  const add = useMutation({
+    mutationFn: () => api.addMeEmail(newEmail.trim()),
+    onSuccess: () => {
+      setNewEmail("");
+      setNotice("Added — check that inbox for the verification link.");
+      invalidate();
+    },
+  });
+  const remove = useMutation({ mutationFn: api.removeMeEmail, onSuccess: invalidate });
+  const resend = useMutation({
+    mutationFn: api.resendMeEmail,
+    onSuccess: () => setNotice("Verification email sent again."),
+  });
+  const makePrimary = useMutation({
+    mutationFn: api.makePrimaryEmail,
+    // The primary lives in the session user — reload to refresh everything.
+    onSuccess: () => window.location.reload(),
+  });
+  const error = add.error ?? remove.error ?? resend.error ?? makePrimary.error;
+  return (
+    <div className="mt-3 border-t pt-3">
+      <ul className="divide-y text-sm">
+        {(emails.data ?? []).map((row) => (
+          <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span>
+              {row.email}{" "}
+              {row.verifiedAt ? (
+                <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-700">
+                  verified
+                </span>
+              ) : (
+                <>
+                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-700">
+                    pending
+                  </span>
+                  <button
+                    className="ml-2 text-blue-600 hover:underline"
+                    type="button"
+                    disabled={resend.isPending}
+                    onClick={() => resend.mutate(row.id)}
+                  >
+                    resend
+                  </button>
+                </>
+              )}
+            </span>
+            <span className="flex items-center gap-3">
+              {row.verifiedAt && (
+                <button
+                  className="text-blue-600 hover:underline"
+                  type="button"
+                  disabled={makePrimary.isPending}
+                  onClick={() => makePrimary.mutate(row.id)}
+                >
+                  Make primary
+                </button>
+              )}
+              <button
+                className="text-red-500 hover:underline"
+                type="button"
+                onClick={() => remove.mutate(row.id)}
+              >
+                Remove
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="mt-2 flex flex-wrap items-center gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setNotice(null);
+          add.mutate();
+        }}
+      >
+        <input
+          className="rounded-lg border px-3 py-1.5 text-sm"
+          type="email"
+          required
+          placeholder="Add another email address"
+          value={newEmail}
+          onChange={(event) => setNewEmail(event.target.value)}
+        />
+        <button
+          className="rounded-lg border px-3 py-1.5 text-sm disabled:opacity-50"
+          disabled={add.isPending}
+          type="submit"
+        >
+          Add email
+        </button>
+      </form>
+      {notice && <p className="mt-2 text-sm text-gray-500">{notice}</p>}
+      {error && <p className="mt-2 text-sm text-red-600">{(error as Error).message}</p>}
+    </div>
+  );
+}
+
 /** Guest → real account upgrade (M31): signing up links via the anonymous plugin. */
 function ClaimAccountSection() {
   const t = useT();
@@ -250,6 +441,7 @@ export default function AccountPage() {
 
   const [name, setName] = useState<string | null>(null);
   const [nameNotice, setNameNotice] = useState<string | null>(null);
+  const [avatarNotice, setAvatarNotice] = useState<string | null>(null);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [passwordNotice, setPasswordNotice] = useState<string | null>(null);
@@ -287,6 +479,26 @@ export default function AccountPage() {
     }
   }
 
+  async function onAvatarFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setAvatarNotice(null);
+    try {
+      const image = await imageToAvatarDataUri(file);
+      const result = await updateUser({ image });
+      setAvatarNotice(result.error ? (result.error.message ?? "upload failed") : "Photo saved");
+    } catch (error) {
+      setAvatarNotice(error instanceof Error ? error.message : "upload failed");
+    }
+  }
+
+  async function removeAvatar() {
+    setAvatarNotice(null);
+    const result = await updateUser({ image: null });
+    setAvatarNotice(result.error ? (result.error.message ?? "remove failed") : "Photo removed");
+  }
+
   async function resendVerification() {
     if (!user) return;
     setPending(true);
@@ -307,6 +519,29 @@ export default function AccountPage() {
         <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
           {t("account.profile")}
         </h3>
+        {/* Avatar (B22): upload → Gravatar → initials, the legacy chain. */}
+        <div className="mb-4 flex items-center gap-3">
+          <Avatar name={user.name} email={user.email} image={user.image} size={64} />
+          <div className="flex flex-col gap-0.5 text-sm">
+            <label className="cursor-pointer text-blue-600 hover:underline">
+              Upload photo
+              <input type="file" accept="image/*" className="hidden" onChange={onAvatarFile} />
+            </label>
+            {user.image && (
+              <button
+                className="text-left text-red-500 hover:underline"
+                type="button"
+                onClick={() => void removeAvatar()}
+              >
+                Remove photo
+              </button>
+            )}
+            <span className="text-xs text-gray-400">
+              Without a photo, your Gravatar (or your initials) is shown.
+            </span>
+            {avatarNotice && <span className="text-xs text-gray-500">{avatarNotice}</span>}
+          </div>
+        </div>
         <form className="flex flex-wrap items-center gap-2" onSubmit={saveName}>
           <input
             className="rounded-lg border px-3 py-1.5 text-sm"
@@ -399,6 +634,7 @@ export default function AccountPage() {
           )}
         </p>
         {verifyNotice && <p className="mt-2 text-sm text-gray-500">{verifyNotice}</p>}
+        {!isAnonymous && <SecondaryEmails />}
       </section>
 
       <section className="rounded-lg border p-4">
@@ -434,6 +670,8 @@ export default function AccountPage() {
           {passwordNotice && <p className="text-sm text-green-700">{passwordNotice}</p>}
         </form>
       </section>
+
+      <SessionsSection currentToken={session.data?.session.token} />
 
       <ApiTokensSection />
 

@@ -108,8 +108,8 @@ commented out; their settings templates are empty stubs).
 | 2FA / lockout | n/a | legacy had **none** (source-confirmed); new side inherits Better Auth options → B6 |
 | Rights engine (30+ right codes, role groups, per-object override cascade data→type→app→org, defaults, locked-admin guards) | ✅ | M56 capability grants + role floors + type ACL + row-level security + field ACL; per-type/per-app **scoped** custom-role overrides remain M56 P2 |
 | Billing-user transfer handshake | 🔒 | commercial |
-| Sessions list + logout-other-clients, multi-email per account | 🟡 | password change revokes other sessions; a sessions screen → **B22** |
-| Avatar (upload + Gravatar), referral codes | ⬜/🔒 | avatar → **B22**; referrals commercial |
+| Sessions list + logout-other-clients, multi-email per account | ✅ | **B22 shipped**: sessions screen (device, IP, revoke each / all others) + secondary emails with verification and promote-to-primary; login stays on the primary |
+| Avatar (upload + Gravatar), referral codes | ✅/🔒 | **B22 shipped** avatar (upload → Gravatar → initials); referrals commercial |
 | Concurrent-session quota + waiting room (+10% peak tolerance, org-billing alerts) | 🔒 | seat quotas are commercial; entry/storage quotas exist |
 | Dormant-account retention crons (mark @10 months, delete +2, warning email) | ⬜ | still open (B23 P2 — needs warning-email + undeletable-flag design) |
 | DDP rate limit (25 calls/s/connection) | 🟡 | per-credential limiter + AI rate limits exist; a global API limiter → backlog #9 |

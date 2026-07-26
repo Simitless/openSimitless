@@ -11,3 +11,7 @@ export const changePassword = authClient.changePassword;
 export const updateUser = authClient.updateUser;
 export const sendVerificationEmail = authClient.sendVerificationEmail;
 export const deleteUser = authClient.deleteUser;
+// B22 sessions screen (Better Auth core endpoints, no plugin needed).
+export const listSessions = authClient.listSessions;
+export const revokeSession = authClient.revokeSession;
+export const revokeOtherSessions = authClient.revokeOtherSessions;
