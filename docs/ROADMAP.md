@@ -656,9 +656,14 @@ legacy spec files. Promote to milestones as needed.
   `workspace/client/editTypeDetails.js` ~40 keys) and app flags (market,
   guest capture, white-label extras, `app/client/appEditMain.js`); per-type
   public create link (`linkcreate` → `?createRecord=<secret>`).
-- **B16 — Brand-colour theming**: port `components/client/appColorsDefinition.js`
-  verbatim — one brand colour → full CSS custom-property palette
-  (contrast/complement/split-complement, 7 lighten/darken steps).
+- ~~**B16 — Brand-colour theming**~~ — ✅ shipped: `appColorsDefinition.js` +
+  `contrastColor.js` ported (`apps/web/src/appColors.ts`, Chromath replaced
+  with ~60 lines of colour math, YIQ-175 contrast rule kept) — one brand
+  colour → 65 CSS custom properties with the **legacy variable names**, so
+  old custom CSS keeps working; scoped to `.app-brand` on the app, open and
+  portal pages, with a small set of accent overrides so the app visibly
+  wears its colour. Unit-tested (palette shape, contrast rule, step
+  monotonicity).
 - **B17 — Perspective depth**: per-perspective display-kind override and
   URL-loadable perspectives (`?ppv=`) (`data/perspectives/`).
 - **B18 — Bulk actions II**: bulk doc-template render (print/PDF), CSV of
