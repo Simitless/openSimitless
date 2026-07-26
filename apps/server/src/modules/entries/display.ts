@@ -5,15 +5,38 @@ import type { FieldRow } from "./validate";
 const LABEL_KINDS = ["text", "identitext", "identicode", "email", "textblock", "url"];
 
 /**
- * Human label for an entry (legacy "display value"): the first non-empty
- * text-ish field, else any field with a non-empty toText, else a short id.
+ * Human label for an entry (legacy "display value").
+ *
+ * When the object type's config names label fields (`displayFields`, the
+ * legacy `displ` array), the label is those fields' values in the configured
+ * order, joined with spaces. Otherwise it falls back to the heuristic: the
+ * first non-empty text-ish field, else any field with a non-empty toText,
+ * else a short id.
  */
 export function displayValueOf(
   fields: FieldRow[],
   data: Record<string, unknown>,
   registry: PluginRegistry,
   entryId: string,
+  typeConfig?: Record<string, unknown>,
 ): string {
+  const picked = Array.isArray(typeConfig?.displayFields)
+    ? (typeConfig.displayFields as unknown[]).filter((id) => typeof id === "string")
+    : [];
+  if (picked.length > 0) {
+    const parts: string[] = [];
+    for (const id of picked) {
+      const field = fields.find((candidate) => candidate.id === id);
+      if (!field) continue; // deleted field: ignore rather than break the label
+      const value = data[field.id];
+      if (value === undefined || value === null) continue;
+      const plugin = registry.getFieldType(field.kind);
+      const text = plugin?.toText?.(value, (field.config ?? {}) as FieldConfig) ?? "";
+      if (text.trim() !== "") parts.push(text.trim());
+    }
+    if (parts.length > 0) return parts.join(" ").slice(0, 120);
+    // All configured fields empty on this row: fall through to the heuristic.
+  }
   const ordered = [
     ...LABEL_KINDS.flatMap((kind) => fields.filter((field) => field.kind === kind)),
     ...fields.filter((field) => !LABEL_KINDS.includes(field.kind)),

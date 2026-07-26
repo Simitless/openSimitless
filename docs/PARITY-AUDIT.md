@@ -1,5 +1,11 @@
 # Legacy-UI parity audit (2026-07-18)
 
+> **Superseded (2026-07-26)** by [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md),
+> a review of the legacy **source code** rather than its docs. This audit
+> missed features living outside Meteor methods (and misread formulas and
+> workflow triggers); where the two disagree, LEGACY-COVERAGE.md wins.
+> Kept for the M51+ milestone history below.
+
 Systematic comparison of the new platform against the legacy simitless-pro UI,
 cross-referenced with the live legacy docs (docs.simitless.com/applications).
 Ordered by the walkthrough the product owner asked for:

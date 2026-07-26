@@ -112,6 +112,7 @@ export default async function publicRoutes(app: FastifyInstance) {
         .where(and(eq(entries.workspaceId, share.workspaceId)));
       const wanted = new Set(entryIds);
       const fieldsByType = new Map<string, FieldRow[]>();
+      const configByType = new Map<string, Record<string, unknown>>();
       for (const row of refRows) {
         if (!wanted.has(row.id)) continue;
         let refFields = fieldsByType.get(row.typeId);
@@ -123,8 +124,20 @@ export default async function publicRoutes(app: FastifyInstance) {
               and(eq(types.workspaceId, share.workspaceId), eq(types.parentId, row.typeId)),
             )) as FieldRow[];
           fieldsByType.set(row.typeId, refFields);
+          const [typeRow] = await db
+            .select({ config: types.config })
+            .from(types)
+            .where(and(eq(types.workspaceId, share.workspaceId), eq(types.id, row.typeId)))
+            .limit(1);
+          configByType.set(row.typeId, (typeRow?.config ?? {}) as Record<string, unknown>);
         }
-        refs[row.id] = displayValueOf(refFields, row.data as Record<string, unknown>, registry, row.id);
+        refs[row.id] = displayValueOf(
+          refFields,
+          row.data as Record<string, unknown>,
+          registry,
+          row.id,
+          configByType.get(row.typeId),
+        );
       }
     }
     const userLabels: Record<string, string> = {};

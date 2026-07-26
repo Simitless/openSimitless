@@ -41,14 +41,16 @@ whole suite runs on every push (GitHub Actions).
 | Relations | objectselect/multiselect/objectsuggest + backlinks endpoint | Unit `display.test.ts` · Live #14 |
 | Schema designer UI | field kinds, required, ACL selects, transform selects, sub-tables | Live #22/#25 |
 
-## 4. Field types — 51 kinds, plugin-based (M3/M3b/M14, M11b)
+## 4. Field types — 56 kinds, plugin-based (M3/M3b/M14, M11b)
 
 All kinds ship as `@simitless/field-*` packages against the MIT plugin SDK;
-every legacy field code is covered.
+every legacy field code is covered (verified against source in the 2026-07
+review, [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) — which added the three
+that had been missed: tel, parcel, password).
 
 | Family | Kinds | Tests |
 | --- | --- | --- |
-| Text | text, textblock, richtext (sanitized), url, email, postal, web | Unit `plugins.test.ts` (53 registry/validate tests) |
+| Text | text, textblock, richtext (sanitized), url, email, postal, web, tel, parcel, password (masked) | Unit `plugins.test.ts` (registry lock: 56 kinds) |
 | Numbers | number, slider, rating, money, order, duration | Unit `plugins.test.ts`, `transforms.test.ts` |
 | Choice | dropdownselect, valueselect, carouselselect, namedselect, indexselect, buttonselect, multinamedselect, valuesuggest, tags, categoriestags | Unit `plugins.test.ts` |
 | Temporal | date, datetime, time, startend (+ recurrence rules), timezone | Unit `plugins.test.ts`, SDK `client.test.ts` · Live #25 |

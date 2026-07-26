@@ -759,6 +759,47 @@ export default function SchemaPanel({
           Overrides app-level access for this table's records; the colour tints its title.
           Own-records limits apply to members and viewers; admins always see everything.
         </p>
+        <div className="mt-3">
+          <span className="text-sm text-gray-500">Record label</span>
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            {fields
+              .filter((field) => field.kind !== "object")
+              .map((field) => {
+                const selected = Array.isArray(table.config.displayFields)
+                  ? (table.config.displayFields as string[])
+                  : [];
+                const position = selected.indexOf(field.id);
+                return (
+                  <button
+                    key={field.id}
+                    type="button"
+                    className={`rounded-full border px-2.5 py-0.5 text-xs ${
+                      position >= 0
+                        ? "border-indigo-400 bg-indigo-50 text-indigo-800"
+                        : "text-gray-500 hover:bg-gray-50"
+                    }`}
+                    title="Fields composing each record's display label, in click order (legacy displ)"
+                    onClick={() => {
+                      const next =
+                        position >= 0
+                          ? selected.filter((id) => id !== field.id)
+                          : [...selected, field.id];
+                      patchTypeConfig.mutate({
+                        displayFields: next.length > 0 ? next : undefined,
+                      });
+                    }}
+                  >
+                    {position >= 0 ? `${position + 1}. ` : ""}
+                    {field.name}
+                  </button>
+                );
+              })}
+          </div>
+          <p className="mt-1 text-xs text-gray-400">
+            Pick the fields (in order) that name each record everywhere — relations, search,
+            breadcrumbs. Unset = automatic (first text field with a value).
+          </p>
+        </div>
       </div>
 
       <div className="mt-4 border-t pt-3">

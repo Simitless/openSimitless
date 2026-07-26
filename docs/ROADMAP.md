@@ -29,7 +29,11 @@ Rules of maintenance:
 | M42 | Global search (⌘K palette + cross-workspace endpoint) | ✅ #45 | promoted from the backlog |
 | M48 | **External end-user accounts (app portals)** | ⬜ | section below — the market-expanding gem |
 | M49 | Custom domains (portals at app.customer.com) | ⬜ | section below — pairs with M48 |
+| M57 | **Guided workflow wizards** (the real legacy workflow feature) | ⬜ | section below — from the 2026-07 source review |
+| M58 | Per-record multilingual content (`i18n.<lang>.<field>`) | ⬜ | section below |
+| M59 | Field-kind conversion (data migration matrix) | ⬜ | section below |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
+| — | Legacy-review backlog B13–B26 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
 
 ---
 
@@ -538,7 +542,128 @@ than embed it.**
   react-flow (MIT), rendering each step's plugin config editor; the M36
   NL→workflow drafter plugs in as "draft, then refine visually".
 
-## Component-audit backlog (2026-07-17 audit)
+## M57 — Guided workflow wizards (legacy workflows, re-read from source)
+
+_From the 2026-07 legacy source review ([LEGACY-COVERAGE.md](LEGACY-COVERAGE.md)
+§4). Legacy "workflows" were **human-guided wizards** — a person is walked
+through an ordered sequence of forms — not automations. Only the `manual`
+trigger and `create`/`edit` steps were ever live. The new automation engine
+already exceeds everything legacy shipped; this milestone builds the part that
+never got re-created._
+
+Spec references: `legacy/simitless-pro/src/imports/tools/workflowConfig.js`,
+`imports/workflow/` (runner, `workflow_run` collection).
+
+- **Definition**: a wizard = welcome text → ordered steps → exit text. Step
+  kinds v1: `create` (fill a new record of type X; optional `silent` auto-run
+  with defaults) and `edit` (edit fields of a record chosen or produced
+  earlier). Each step declares which fields it shows.
+- **Variable wiring** (the clever part of the legacy model): a step input can
+  come from the wizard defaults (`src: def`) or a previous step's output
+  (`src: prev`); legacy also had sibling constraints
+  (`requireMatchSiblingInherited`, `requireSiblingSet`) and helpers
+  (`getFromEarlierSteps`, `getLastDefinedValue`) — port the semantics, not the
+  code.
+- **Validation gate**: "validate to next step" — the step's record must pass
+  uniqueness/constraint validation before advancing (reuse the entry
+  validation pipeline).
+- **Run journal**: a `workflow_runs` row per execution — `execOrder[]`,
+  per-step output (created/edited entry ids), done/doneBy timestamps;
+  cancelling keeps the current position so a run can resume.
+- **Rights**: view/start/cancel per wizard (M56 capabilities).
+- UI: a "Run" button per wizard; full-screen stepper rendering the normal
+  entry form scoped to the step's fields. The M45 visual editor renders
+  wizards and automations side by side.
+
+## M58 — Per-record multilingual content
+
+_Legacy stored translatable **data** as `i18n.<lang>.<field>` on each record,
+with a resolution chain (requested lang → app default → any) and a separate
+"editing language" switch + per-field completeness colouring
+(green/amber/red). The new platform translates the UI (12 locales) but data
+has no language dimension._
+
+Spec references: `legacy/simitless-pro/src/imports/db/` (i18n resolution),
+`components/client/translationSwitch.js`, `tools/client/validationColors/`.
+
+- Mark a field "translatable" (`config.i18n: true`); its stored value becomes
+  `{ default: v, i18n: { fr: v, … } }` (or a sibling `i18n` map on the entry —
+  decide against the JSONB query patterns; sibling map keeps filters/search on
+  the default value untouched).
+- Read path resolves requested language with fallback; tsvector indexes the
+  default language (legacy behaviour).
+- UI: app-level language list + edit-language switch; completeness indicator
+  per translatable field.
+- Public pages / portals serve the visitor's language — the feature's payoff.
+
+## M59 — Field-kind conversion (data migration)
+
+_Legacy `data/dataMigration/` shipped an N×N converter matrix over ~20 storage
+kinds with per-conversion args (number format, join separator, radix, cutOff)
+and lossy-conversion warnings. Today, changing a field's kind keeps raw values
+uninterpreted._
+
+Spec references: `legacy/simitless-pro/src/imports/data/dataMigration/`.
+
+- Server: a `POST types/:id/convert` that (1) validates the target kind, (2)
+  runs a converter over every row (batched, history-recorded, quota-neutral),
+  (3) flips the field kind atomically after the sweep.
+- Converters ride the plugin SDK: `convertFrom(kind, value, args)` per field
+  type, with a generic `toText`-then-`deserialize` fallback — the matrix comes
+  free from hooks plugins already have.
+- UI: kind-change picker showing whether the conversion is clean or lossy
+  (dry-run over a sample, show before/after), mirroring legacy's lossy flags.
+- File fields converting away must delete storage objects (legacy did).
+
+## Legacy-review backlog (B13–B26, 2026-07 source review)
+
+Smaller gaps from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md); each cites its
+legacy spec files. Promote to milestones as needed.
+
+- **B13 — Media pipeline & preview**: client-side image compression +
+  thumbnail upload (`tools/uploadZone/client/uploadFile.js`,
+  `lib/fileTools.js` canvas resize, 3-retry downscale); full-screen file
+  preview overlay — PDF iframe, Office Online embed, audio/video players,
+  keyboard nav (`components/client/filePreview.js`).
+- **B14 — Singleton views**: `panel` (inline singleton sub-record) and
+  `fullcontent` (one record fills the page) view plugins
+  (`tools/systemfields.js` object kinds).
+- **B15 — Type/app option sweep**: remaining legacy per-type display options
+  (openScreen, popMode, noTitleMenu cascade, direct-barcode access…,
+  `workspace/client/editTypeDetails.js` ~40 keys) and app flags (market,
+  guest capture, white-label extras, `app/client/appEditMain.js`); per-type
+  public create link (`linkcreate` → `?createRecord=<secret>`).
+- **B16 — Brand-colour theming**: port `components/client/appColorsDefinition.js`
+  verbatim — one brand colour → full CSS custom-property palette
+  (contrast/complement/split-complement, 7 lighten/darken steps).
+- **B17 — Perspective depth**: per-perspective display-kind override and
+  URL-loadable perspectives (`?ppv=`) (`data/perspectives/`).
+- **B18 — Bulk actions II**: bulk doc-template render (print/PDF), CSV of
+  selection, select-all-matching-filter, bulk mailing via webmail deep links
+  (`data/client/dataActions.js`).
+- **B19 — Import wizard II**: per-column converter settings (number formats,
+  date formats, join/split) and parent-column import
+  (`data/dataImport/`).
+- **B20 — Search-hit highlighting**: stemmed highlight of matches in results
+  (`tools/client/highlightSearch.js`).
+- **B21 — Position tracking**: interval GPS capture into a trackable
+  latlng field with a UI toggle (`tools/client/trackingCentrale/`).
+- **B22 — Account surface**: active-sessions list with revoke, avatar
+  (upload + Gravatar fallback), multi-email management
+  (`user/`, `tools/client/avatar/`).
+- **B23 — Retention & hygiene crons**: scheduled history cleanup, dormant
+  account mark-then-delete with warning email, stats snapshots
+  (`security/accounts/server/usersAutoDeletion.js`, `db/server/crons`).
+- **B24 — Notification depth**: severity levels (critical/info/success),
+  same-day dedup (`tooOften`), email only when the recipient isn't
+  online-and-active; invitation merge-on-reinvite
+  (`workflow/notifications/`, `security/invitations`).
+- **B25 — Public-page SEO & legal**: OpenGraph/JSON-LD/sitemap/hreflang for
+  public shares & portals (`tools/seoBuilder.js`, `db/server/sitemap`);
+  auto-generated T&C page from app licences (`app/legal`).
+- **B26 — Ops niceties**: error-log & webhook-log admin screens; "update
+  available" indicator with staggered reload on deploy
+  (`tools/deployDate/`).
 
 Suggestions from a full pass over the platform; unnumbered until promoted.
 Roughly priority-ordered:

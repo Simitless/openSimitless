@@ -153,6 +153,7 @@ export default async function openRoutes(app: FastifyInstance) {
         .from(entries)
         .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.id, entryIds)));
       const fieldsByType = new Map<string, FieldRow[]>();
+      const configByType = new Map<string, Record<string, unknown>>();
       for (const reference of referenced) {
         let referenceFields = fieldsByType.get(reference.typeId);
         if (!referenceFields) {
@@ -163,12 +164,19 @@ export default async function openRoutes(app: FastifyInstance) {
               and(eq(types.workspaceId, workspaceId), eq(types.parentId, reference.typeId)),
             )) as FieldRow[];
           fieldsByType.set(reference.typeId, referenceFields);
+          const [typeRow] = await db
+            .select({ config: types.config })
+            .from(types)
+            .where(and(eq(types.workspaceId, workspaceId), eq(types.id, reference.typeId)))
+            .limit(1);
+          configByType.set(reference.typeId, (typeRow?.config ?? {}) as Record<string, unknown>);
         }
         refs[reference.id] = displayValueOf(
           referenceFields,
           reference.data as Record<string, unknown>,
           registry,
           reference.id,
+          configByType.get(reference.typeId),
         );
       }
     }

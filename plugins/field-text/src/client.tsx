@@ -54,5 +54,58 @@ export default defineClientPlugin({
         );
       },
     },
+    {
+      kind: "tel",
+      Input: ({ value, onChange, autoFocus }) => (
+        <input
+          className="w-full rounded border px-2 py-1"
+          type="tel"
+          autoFocus={autoFocus}
+          value={typeof value === "string" ? value : ""}
+          onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}
+        />
+      ),
+      Cell: ({ value }) =>
+        typeof value === "string" && value !== "" ? (
+          <a className="text-indigo-700 hover:underline" href={`tel:${value}`}>
+            {value}
+          </a>
+        ) : (
+          <span />
+        ),
+    },
+    {
+      kind: "parcel",
+      Input: ({ value, onChange, autoFocus }) => (
+        <input
+          className="w-full rounded border px-2 py-1 font-mono"
+          type="text"
+          autoFocus={autoFocus}
+          placeholder="Tracking number"
+          value={typeof value === "string" ? value : ""}
+          onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}
+        />
+      ),
+      Cell: ({ value }) => (
+        <span className="font-mono">{typeof value === "string" ? value : ""}</span>
+      ),
+    },
+    {
+      kind: "password",
+      Input: ({ value, onChange, autoFocus }) => (
+        <input
+          className="w-full rounded border px-2 py-1"
+          type="password"
+          autoFocus={autoFocus}
+          value={typeof value === "string" ? value : ""}
+          onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}
+        />
+      ),
+      Cell: ({ value }) => (
+        <span className="tracking-widest text-gray-400">
+          {typeof value === "string" && value !== "" ? "••••••" : ""}
+        </span>
+      ),
+    },
   ],
 });

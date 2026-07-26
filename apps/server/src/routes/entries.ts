@@ -114,7 +114,13 @@ async function labelEntries(
     if (typeAccessDenied(config, role, "read")) continue;
     if (ownRowsOnly(config, role, "read") && row.createdBy !== userId) continue;
     const visible = scrubEntryData(fields, row.data as Record<string, unknown>, role);
-    labels[row.id] = displayValueOf(fields, visible, registry, row.id);
+    labels[row.id] = displayValueOf(
+      fields,
+      visible,
+      registry,
+      row.id,
+      config as Record<string, unknown>,
+    );
   }
   return labels;
 }
@@ -324,6 +330,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         scrubEntryData(fields, row.data as Record<string, unknown>, role),
         registry,
         row.id,
+        lookupConfig,
       ),
     }));
   });
@@ -527,6 +534,7 @@ export default async function entryRoutes(app: FastifyInstance) {
           .limit(50);
         if (matches.length === 0) continue;
         const sourceFields = await fieldsOfType(db, workspaceId, field.parentId);
+        const sourceConfig = await typeConfigOf(db, workspaceId, field.parentId);
         const [sourceTable] = await db
           .select({ name: types.name })
           .from(types)
@@ -544,6 +552,7 @@ export default async function entryRoutes(app: FastifyInstance) {
               match.data as Record<string, unknown>,
               registry,
               match.id,
+              sourceConfig,
             ),
           })),
         });
