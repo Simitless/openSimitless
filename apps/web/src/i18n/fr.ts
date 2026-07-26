@@ -139,6 +139,9 @@ export const fr: Record<TranslationKey, string> = {
   "theme.dark": "Sombre",
   "theme.system": "Système",
   "lang.label": "Langue",
+  "lang.suggest": "Continuer en {language} ?",
+  "lang.switch": "Changer",
+  "lang.keep": "Non merci",
 
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Essayer sans compte",

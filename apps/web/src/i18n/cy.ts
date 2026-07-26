@@ -129,6 +129,9 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "theme.dark": "Tywyll",
   "theme.system": "System",
   "lang.label": "Iaith",
+  "lang.suggest": "Parhau yn {language}?",
+  "lang.switch": "Newid",
+  "lang.keep": "Dim diolch",
 
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Rhowch gynnig arni — dim angen cyfrif",

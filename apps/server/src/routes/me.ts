@@ -49,7 +49,10 @@ export default async function meRoutes(app: FastifyInstance) {
         .where(eq(users.id, currentUserId(request)))
         .limit(1);
       return {
-        locale: user?.locale ?? "en",
+        // null (not "en") when the user never chose: the client must be able
+        // to tell "no preference" from "prefers English", or account sync
+        // would override correct browser detection with English.
+        locale: user?.locale ?? null,
         emailPrefs: user?.emailPrefs ?? {},
         profile: user?.profile ?? {},
       };

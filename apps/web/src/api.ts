@@ -445,7 +445,8 @@ export const api = {
     ),
   mePrefs: () =>
     request<{
-      locale: string;
+      /** null = the user never chose a language (distinct from "en"). */
+      locale: string | null;
       emailPrefs: { notifications?: boolean; product?: boolean };
       profile: UserProfile;
     }>("/api/me/prefs"),

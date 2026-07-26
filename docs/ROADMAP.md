@@ -660,7 +660,16 @@ legacy spec files. Promote to milestones as needed.
   (`workflow/notifications/`, `security/invitations`).
 - **B25 — Public-page SEO & legal**: OpenGraph/JSON-LD/sitemap/hreflang for
   public shares & portals (`tools/seoBuilder.js`, `db/server/sitemap`);
-  auto-generated T&C page from app licences (`app/legal`).
+  auto-generated T&C page from app licences (`app/legal`). Includes the URL
+  language schema decision (2026-07-26): private app routes never carry a
+  locale (preference-chain: device choice → account locale → browser → en,
+  shipped); **public** routes (`/welcome`, `/p/:token`, `/open/…`,
+  `/portal/…`) reserve an optional leading locale segment (`/fr/p/:token`),
+  locale-less URLs stay valid and detect — so partial adoption is by design,
+  split by surface, not by app. hreflang/canonical only ever point at the
+  explicit-locale variants. When M58 gives apps content languages, the
+  segment selects content language where available and UI language
+  otherwise.
 - **B26 — Ops niceties**: error-log & webhook-log admin screens; "update
   available" indicator with staggered reload on deploy
   (`tools/deployDate/`).

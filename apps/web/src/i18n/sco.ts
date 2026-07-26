@@ -129,6 +129,9 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "theme.dark": "Dark",
   "theme.system": "System",
   "lang.label": "Leid",
+  "lang.suggest": "Cairry on in {language}?",
+  "lang.switch": "Switch",
+  "lang.keep": "Nae thanks",
 
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Juist gie it a shot — nae accoont needit",

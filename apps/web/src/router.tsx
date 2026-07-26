@@ -6,10 +6,12 @@ import {
   Outlet,
   useRouterState,
 } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { api } from "./api";
 import AuthForm from "./AuthForm";
 import { signOut, useSession } from "./auth-client";
-import { isLanguage, LOCALES, useI18n } from "./i18n";
+import { isLanguage, LOCALES, translateIn, useI18n } from "./i18n";
 import { useTheme } from "./theme";
 import Breadcrumbs from "./components/Breadcrumbs";
 import NotificationBell from "./components/NotificationBell";
@@ -98,11 +100,44 @@ function ThemeAndLanguage() {
   );
 }
 
+/**
+ * Legacy profile-language behaviour, the polite version: after sign-in the
+ * account's saved locale is reconciled with this device — adopted silently
+ * when the device never chose, offered as a one-line banner (in the
+ * *suggested* language, or it defeats itself) when it conflicts with an
+ * explicit device choice. Suggest, never force.
+ */
+function LanguageSync() {
+  const { syncAccountLocale, suggestion, acceptSuggestion, dismissSuggestion } = useI18n();
+  const prefs = useQuery({ queryKey: ["me", "prefs"], queryFn: api.mePrefs });
+  const accountLocale = prefs.data?.locale;
+  useEffect(() => {
+    if (accountLocale !== undefined) syncAccountLocale(accountLocale);
+  }, [accountLocale, syncAccountLocale]);
+  if (!suggestion) return null;
+  return (
+    <div className="border-b bg-indigo-50 px-4 py-2 text-center text-sm text-indigo-900">
+      {translateIn(suggestion, "lang.suggest", { language: LOCALES[suggestion] })}{" "}
+      <button
+        className="mx-1 font-semibold underline"
+        type="button"
+        onClick={acceptSuggestion}
+      >
+        {translateIn(suggestion, "lang.switch")}
+      </button>
+      <button className="mx-1 text-indigo-600 underline" type="button" onClick={dismissSuggestion}>
+        {translateIn(suggestion, "lang.keep")}
+      </button>
+    </div>
+  );
+}
+
 function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => void }) {
   useRealtimeInvalidation();
   const { t } = useI18n();
   return (
     <div className="min-h-screen font-sans">
+      <LanguageSync />
       <header className="mb-6 border-b">
         <div className="mx-auto flex max-w-5xl flex-wrap items-baseline justify-between gap-y-2 px-4 py-4 sm:px-6">
           <Link to="/" className="text-xl font-bold">

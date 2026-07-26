@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DICTIONARIES } from "./index";
+import { accountLocaleAction, DICTIONARIES, translateIn } from "./index";
 import { en } from "./en";
 
 const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
@@ -46,5 +46,28 @@ describe("i18n dictionaries", () => {
         expect(text!.trim(), `${locale}/${key}`).not.toBe("");
       }
     }
+  });
+});
+
+describe("account locale sync (legacy profile-language behaviour)", () => {
+  it("adopts the account preference when the device never chose", () => {
+    expect(accountLocaleAction("fr", null, null)).toEqual({ adopt: "fr" });
+  });
+
+  it("suggests (never forces) when an explicit device choice conflicts", () => {
+    expect(accountLocaleAction("fr", "en", null)).toEqual({ suggest: "fr" });
+  });
+
+  it("stays quiet when aligned, dismissed, or the account never chose", () => {
+    expect(accountLocaleAction("fr", "fr", null)).toBeNull();
+    expect(accountLocaleAction("fr", "en", "fr")).toBeNull(); // declined once
+    expect(accountLocaleAction(null, "en", null)).toBeNull();
+    expect(accountLocaleAction("xx", null, null)).toBeNull(); // unknown code
+  });
+
+  it("the banner speaks the suggested language, not the current one", () => {
+    expect(translateIn("fr", "lang.suggest", { language: "Français" })).toBe(
+      "Continuer en Français ?",
+    );
   });
 });
