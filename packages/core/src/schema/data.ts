@@ -214,6 +214,50 @@ export const workflows = pgTable("workflows", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * M57 guided wizards — the *actual* legacy workflow feature (human-guided
+ * ordered form steps), distinct from the automation `workflows` above.
+ * Steps live inline as an ordered jsonb array (see `wizardStepSchema`).
+ */
+export const wizards = pgTable("wizards", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  appId: uuid("app_id").notNull(),
+  name: text("name").notNull(),
+  /** Legacy `workflow.active`: inactive wizards can't be started. */
+  enabled: boolean("enabled").notNull().default(true),
+  /** Shown before the first step (legacy welcome text). */
+  welcomeText: text("welcome_text"),
+  /** Shown after the last step (legacy exit text). */
+  exitText: text("exit_text"),
+  steps: jsonb("steps").notNull().default([]),
+  createdBy: uuid("created_by"),
+  updatedBy: uuid("updated_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * One execution of a wizard (legacy `workflow_run`): the journal of which
+ * steps ran, what they produced, and where the runner currently is.
+ * Cancelling keeps `currentStep` (legacy behaviour) so the journal stays
+ * honest about where the run stopped.
+ */
+export const wizardRuns = pgTable("wizard_runs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  appId: uuid("app_id").notNull(),
+  wizardId: uuid("wizard_id").notNull(),
+  status: text("status").notNull().default("active"), // active | done | cancelled
+  /** Index into the wizard's steps array of the next step to run. */
+  currentStep: integer("current_step").notNull().default(0),
+  /** Journal: [{stepId, entryId, doneBy, doneAt}] in execution order. */
+  execOrder: jsonb("exec_order").notNull().default([]),
+  startedBy: uuid("started_by"),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+});
+
 /** M39 external data connectors: pull rows from an external source into a type. */
 export const connectors = pgTable("connectors", {
   id: uuid("id").primaryKey().defaultRandom(),

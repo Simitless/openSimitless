@@ -213,6 +213,42 @@ export interface Workflow {
   }[];
 }
 
+/** M57 guided wizards (the legacy human-guided "workflows"). */
+export type WizardPrefill =
+  | { src: "def"; value: unknown }
+  | { src: "prev"; stepId: string; fieldId: string };
+
+export interface WizardStep {
+  id: string;
+  kind: "create" | "edit";
+  title?: string;
+  typeId: string;
+  fields: string[];
+  silent?: boolean;
+  targetStepId?: string;
+  prefill: Record<string, WizardPrefill>;
+}
+
+export interface Wizard {
+  id: string;
+  name: string;
+  enabled: boolean;
+  welcomeText?: string | null;
+  exitText?: string | null;
+  steps: WizardStep[];
+}
+
+export interface WizardRun {
+  id: string;
+  wizardId: string;
+  status: "active" | "done" | "cancelled";
+  currentStep: number;
+  execOrder: { stepId: string; entryId?: string; doneBy: string; doneAt: string }[];
+  startedBy: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+}
+
 export interface ImportResult {
   imported: number;
   failed: number;
@@ -969,6 +1005,45 @@ export const api = {
     request<{ ran: boolean }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/workflows/${workflowId}/run`,
       json(entryId ? { entryId } : {}),
+    ),
+
+  wizards: (workspaceId: string, appId: string) =>
+    request<Wizard[]>(`/api/workspaces/${workspaceId}/applications/${appId}/wizards`),
+  createWizard: (workspaceId: string, appId: string, input: Partial<Wizard> & { name: string }) =>
+    request<Wizard>(`/api/workspaces/${workspaceId}/applications/${appId}/wizards`, json(input)),
+  updateWizard: (workspaceId: string, appId: string, wizardId: string, input: Partial<Wizard>) =>
+    request<Wizard>(`/api/workspaces/${workspaceId}/applications/${appId}/wizards/${wizardId}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
+  deleteWizard: (workspaceId: string, appId: string, wizardId: string) =>
+    request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/wizards/${wizardId}`, {
+      method: "DELETE",
+    }),
+  wizardRuns: (workspaceId: string, appId: string, wizardId: string) =>
+    request<WizardRun[]>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/wizards/${wizardId}/runs`,
+    ),
+  startWizardRun: (workspaceId: string, appId: string, wizardId: string) =>
+    request<WizardRun>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/wizards/${wizardId}/runs`,
+      json({}),
+    ),
+  advanceWizardRun: (
+    workspaceId: string,
+    appId: string,
+    wizardId: string,
+    runId: string,
+    input: { stepId: string; entryId?: string },
+  ) =>
+    request<WizardRun>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/wizards/${wizardId}/runs/${runId}/advance`,
+      json(input),
+    ),
+  cancelWizardRun: (workspaceId: string, appId: string, wizardId: string, runId: string) =>
+    request<WizardRun>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/wizards/${wizardId}/runs/${runId}/cancel`,
+      json({}),
     ),
 
   members: (workspaceId: string) =>

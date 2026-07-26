@@ -21,6 +21,7 @@ export interface PlatformEvent {
     | "perspectives"
     | "dashboards"
     | "workflows"
+    | "wizards"
     | "notifications"
     | "presence"
     | "locks";

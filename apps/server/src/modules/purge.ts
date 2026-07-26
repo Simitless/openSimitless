@@ -23,6 +23,8 @@ export async function purgeApp(db: DataDb, workspaceId: string, appId: string): 
     perspectives,
     types,
     webhooksLog,
+    wizardRuns,
+    wizards,
     workflows,
   } = dataSchema;
 
@@ -82,6 +84,12 @@ export async function purgeApp(db: DataDb, workspaceId: string, appId: string): 
   await db
     .delete(workflows)
     .where(and(eq(workflows.workspaceId, workspaceId), eq(workflows.appId, appId)));
+  await db
+    .delete(wizardRuns)
+    .where(and(eq(wizardRuns.workspaceId, workspaceId), eq(wizardRuns.appId, appId)));
+  await db
+    .delete(wizards)
+    .where(and(eq(wizards.workspaceId, workspaceId), eq(wizards.appId, appId)));
   await db.delete(types).where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId)));
   await db
     .delete(applications)
@@ -104,6 +112,8 @@ export async function purgeWorkspace(workspaceId: string): Promise<void> {
     perspectives,
     types,
     webhooksLog,
+    wizardRuns,
+    wizards,
     workflows,
   } = dataSchema;
   await db.delete(entryVotes).where(eq(entryVotes.workspaceId, workspaceId));
@@ -118,6 +128,8 @@ export async function purgeWorkspace(workspaceId: string): Promise<void> {
   await db.delete(docTemplates).where(eq(docTemplates.workspaceId, workspaceId));
   await db.delete(configHistory).where(eq(configHistory.workspaceId, workspaceId));
   await db.delete(workflows).where(eq(workflows.workspaceId, workspaceId));
+  await db.delete(wizardRuns).where(eq(wizardRuns.workspaceId, workspaceId));
+  await db.delete(wizards).where(eq(wizards.workspaceId, workspaceId));
   await db.delete(types).where(eq(types.workspaceId, workspaceId));
   await db.delete(applications).where(eq(applications.workspaceId, workspaceId));
   await controlDb

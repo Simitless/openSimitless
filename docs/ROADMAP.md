@@ -29,7 +29,7 @@ Rules of maintenance:
 | M42 | Global search (⌘K palette + cross-workspace endpoint) | ✅ #45 | promoted from the backlog |
 | M48 | **External end-user accounts (app portals)** | ⬜ | section below — the market-expanding gem |
 | M49 | Custom domains (portals at app.customer.com) | ⬜ | section below — pairs with M48 |
-| M57 | **Guided workflow wizards** (the real legacy workflow feature) | ⬜ | section below — from the 2026-07 source review |
+| M57 | **Guided workflow wizards** (the real legacy workflow feature) | ✅ P1 | section below — runner + editor + run journal shipped; visual editor joins M45 |
 | M58 | Per-record multilingual content (`i18n.<lang>.<field>`) | ⬜ | section below |
 | M59 | Field-kind conversion (data migration matrix) | ⬜ | section below |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
@@ -542,7 +542,7 @@ than embed it.**
   react-flow (MIT), rendering each step's plugin config editor; the M36
   NL→workflow drafter plugs in as "draft, then refine visually".
 
-## M57 — Guided workflow wizards (legacy workflows, re-read from source)
+## M57 — Guided workflow wizards (legacy workflows, re-read from source) — ✅ P1 shipped
 
 _From the 2026-07 legacy source review ([LEGACY-COVERAGE.md](LEGACY-COVERAGE.md)
 §4). Legacy "workflows" were **human-guided wizards** — a person is walked
@@ -550,6 +550,20 @@ through an ordered sequence of forms — not automations. Only the `manual`
 trigger and `create`/`edit` steps were ever live. The new automation engine
 already exceeds everything legacy shipped; this milestone builds the part that
 never got re-created._
+
+**Shipped (P1):** `wizards` + `wizard_runs` tables (migration 0026);
+create/edit steps with silent creates, per-step field selection and prefill
+wiring (`def` literals / `prev` copies from an earlier step's record);
+definition-time validation (unique step ids, edit targets must be earlier
+create steps of the same type); run journal with strict in-order advance
+(records go through the ordinary entry routes — single enforcement point —
+and advance verifies existence + type before journalling); cancel keeps the
+position; viewers can't start; runner + steps editor in the Workflows page
+(welcome → stepper on EntryFormPanel → exit text); pure-logic unit tests +
+an e2e spec over the full flow. **Still open (P2):** resume-from-runs-list
+UI, per-wizard start/cancel capability grants (M56 P2), the M45 visual
+editor rendering wizards, richer step kinds (notify/email once those are
+plugin actions).
 
 Spec references: `legacy/simitless-pro/src/imports/tools/workflowConfig.js`,
 `imports/workflow/` (runner, `workflow_run` collection).

@@ -3,6 +3,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, OBJECT_KIND, type Workflow } from "../api";
 import WorkflowFlowchart, { TRIGGER_LABELS } from "../components/WorkflowFlowchart";
+import WizardsSection from "../components/WizardsSection";
 import { useT } from "../i18n";
 
 /** M36: NL → workflow. Drafts are created DISABLED for human review. */
@@ -308,6 +309,8 @@ export default function WorkflowsPage() {
           {save.isError && <p className="mt-2 text-sm text-red-600">{save.error.message}</p>}
         </div>
       )}
+
+      <WizardsSection workspaceId={workspaceId} appId={appId} types={types.data ?? []} />
     </div>
   );
 }

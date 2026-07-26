@@ -109,13 +109,14 @@ via self-relation), gantt — all 24 legacy display variants covered.
 CSV import wizard (plugin deserialize, per-row errors — Unit `csv.test.ts`),
 CSV export per table, zip export of the whole app, PDF entry sheets. Live #24.
 
-## 10. Workflows (M5, M20)
+## 10. Workflows (M5, M20) & guided wizards (M57)
 
 | Feature | Notes | Tests |
 | --- | --- | --- |
 | Triggers | manual, entryCreated, entryUpdated, **schedule (cron)** | Unit `scheduler.test.ts` · Live #24 |
 | Actions | createEntry, updateEntry, webhook (logged to `webhooks_log`) | Unit `engine.test.ts` |
 | Templating | `{{fieldId}}` placeholders, cascade guard | Unit `engine.test.ts` |
+| **Guided wizards** | human-guided stepped forms (the real legacy "workflow"): welcome/exit text, create/edit steps, silent creates, prefill wiring from earlier steps, run journal w/ strict in-order advance, cancel keeps position | Unit `wizards.test.ts` · e2e `wizards.spec.ts` |
 
 ## 11. Collaboration & realtime (M6, M16)
 

@@ -82,7 +82,7 @@ commented out; their settings templates are empty stubs).
 | Legacy | Verdict | Notes |
 | --- | --- | --- |
 | Automation triggers/actions | ✅ | new engine (manual, entryCreated, entryUpdated, cron schedule; createEntry/updateEntry/webhook/ai actions) **exceeds everything legacy actually shipped** |
-| **Guided wizard runner** — welcome/exit text, ordered create/edit form steps, variable wiring between steps (`src: def|prev`, sibling constraints, `getFromEarlierSteps`), per-run journal (`workflow_run`: execOrder, per-step output, done/doneBy, cancel keeps position), "validate to next step" gating, rights workflow-view/start/cancel | ⬜ | the actual legacy feature; nothing equivalent exists → **M57** |
+| **Guided wizard runner** — welcome/exit text, ordered create/edit form steps, variable wiring between steps (`src: def|prev`, sibling constraints, `getFromEarlierSteps`), per-run journal (`workflow_run`: execOrder, per-step output, done/doneBy, cancel keeps position), "validate to next step" gating, rights workflow-view/start/cancel | ❗→✅ | **code: M57 P1 shipped** — wizards + run journal, silent creates, prefill wiring, strict in-order advance through the ordinary entry routes ("validate to next step" = the entry write succeeding), cancel keeps position, viewer start refusal; sibling-constraint wiring + per-wizard capability grants remain M57 P2 |
 
 ## 5. Data platform (`data/`, `tools/dataManager`, import/export)
 
