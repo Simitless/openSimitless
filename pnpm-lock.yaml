@@ -333,6 +333,9 @@ importers:
       '@simitless/view-media':
         specifier: workspace:*
         version: link:../../plugins/view-media
+      '@simitless/view-singleton':
+        specifier: workspace:*
+        version: link:../../plugins/view-singleton
       '@simitless/view-tableh':
         specifier: workspace:*
         version: link:../../plugins/view-tableh
@@ -1156,6 +1159,22 @@ importers:
         version: 5.9.3
 
   plugins/view-media:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
+  plugins/view-singleton:
     dependencies:
       '@simitless/plugin-sdk':
         specifier: workspace:*

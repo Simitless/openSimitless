@@ -648,9 +648,11 @@ legacy spec files. Promote to milestones as needed.
   `lib/fileTools.js` canvas resize, 3-retry downscale); full-screen file
   preview overlay — PDF iframe, Office Online embed, audio/video players,
   keyboard nav (`components/client/filePreview.js`).
-- **B14 — Singleton views**: `panel` (inline singleton sub-record) and
-  `fullcontent` (one record fills the page) view plugins
-  (`tools/systemfields.js` object kinds).
+- ~~**B14 — Singleton views**~~ — ✅ shipped: `@simitless/view-singleton`
+  registers `panel` (one record as a compact inline box) and `fullcontent`
+  (one record fills the page like a document, first field as title). Both
+  render the first record and *say so* when more exist (legacy hid that).
+  View-kind lock test now 23 kinds.
 - **B15 — Type/app option sweep**: remaining legacy per-type display options
   (openScreen, popMode, noTitleMenu cascade, direct-barcode access…,
   `workspace/client/editTypeDetails.js` ~40 keys) and app flags (market,
