@@ -511,6 +511,22 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/types/${typeId}/convert`,
       json(input),
     ),
+  mintCreateLink: (workspaceId: string, appId: string, typeId: string) =>
+    request<{ secret: string; url: string }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/types/${typeId}/create-link`,
+      json({}),
+    ),
+  revokeCreateLink: (workspaceId: string, appId: string, typeId: string) =>
+    request<void>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/types/${typeId}/create-link`,
+      { method: "DELETE" },
+    ),
+  createLinkMeta: (workspaceId: string, secret: string) =>
+    request<{ tableName: string; fields: TypeNode[] }>(
+      `/api/create-link/${workspaceId}/${secret}`,
+    ),
+  createLinkSubmit: (workspaceId: string, secret: string, data: Record<string, unknown>) =>
+    request<{ ok: boolean }>(`/api/create-link/${workspaceId}/${secret}`, json({ data })),
   docTemplates: (workspaceId: string, appId: string, typeId?: string) =>
     request<DocTemplate[]>(
       `/api/workspaces/${workspaceId}/applications/${appId}/doc-templates${typeId ? `?typeId=${typeId}` : ""}`,
