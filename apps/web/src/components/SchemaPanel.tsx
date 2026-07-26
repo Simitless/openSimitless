@@ -139,6 +139,124 @@ function ConnectorsSection({
   );
 }
 
+/** Kinds the server refuses to convert (computed/file/reference values). */
+const UNCONVERTIBLE = new Set([
+  "calculation",
+  "enrichment",
+  "file",
+  "image",
+  "audio",
+  "video",
+  "objectselect",
+  "objectsuggest",
+  "multiselect",
+  "userselect",
+  "userstags",
+]);
+
+/**
+ * M59 field-kind conversion (legacy data migration): preview first — the
+ * dry run reports how many values survive and shows before/after samples —
+ * then convert for real. Values that can't survive are dropped, which the
+ * preview says out loud before anything is written.
+ */
+function KindConverter({
+  workspaceId,
+  appId,
+  field,
+  kinds,
+  onConverted,
+}: {
+  workspaceId: string;
+  appId: string;
+  field: TypeNode;
+  kinds: string[];
+  onConverted: () => void;
+}) {
+  const [target, setTarget] = useState("");
+  const preview = useMutation({
+    mutationFn: () =>
+      api.convertFieldKind(workspaceId, appId, field.id, { kind: target, dryRun: true }),
+  });
+  const convert = useMutation({
+    mutationFn: () => api.convertFieldKind(workspaceId, appId, field.id, { kind: target }),
+    onSuccess: onConverted,
+  });
+  if (UNCONVERTIBLE.has(field.kind)) return null;
+  const result = preview.data;
+  return (
+    <div className="mt-3 border-t pt-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2 text-gray-500">
+        change kind to
+        <select
+          className="rounded-lg border px-2 py-1"
+          value={target}
+          onChange={(event) => {
+            setTarget(event.target.value);
+            preview.reset();
+            convert.reset();
+          }}
+        >
+          <option value="">…</option>
+          {kinds
+            .filter((kind) => kind !== field.kind && !UNCONVERTIBLE.has(kind))
+            .map((kind) => (
+              <option key={kind} value={kind}>
+                {kind}
+              </option>
+            ))}
+        </select>
+        <button
+          className="rounded-lg border px-3 py-1 disabled:opacity-50"
+          type="button"
+          disabled={!target || preview.isPending}
+          onClick={() => preview.mutate()}
+        >
+          Preview conversion
+        </button>
+        {result && (
+          <button
+            className="rounded-lg bg-amber-600 px-3 py-1 text-white disabled:opacity-50"
+            type="button"
+            disabled={convert.isPending}
+            onClick={() => {
+              if (
+                result.dropped === 0 ||
+                window.confirm(
+                  `${result.dropped} of ${result.withValue} value(s) cannot be converted and will be DROPPED. Convert anyway?`,
+                )
+              )
+                convert.mutate();
+            }}
+          >
+            Convert {result.withValue} value(s)
+          </button>
+        )}
+      </div>
+      {result && (
+        <div className="mt-1 text-xs text-gray-500">
+          <p>
+            {result.converted} of {result.withValue} value(s) convert cleanly
+            {result.dropped > 0 && (
+              <span className="text-amber-700"> · {result.dropped} would be dropped (lossy)</span>
+            )}
+          </p>
+          {result.samples.map((sample, index) => (
+            <p key={index} className="truncate font-mono">
+              {JSON.stringify(sample.before)} → {JSON.stringify(sample.after)}
+            </p>
+          ))}
+        </div>
+      )}
+      {(preview.isError || convert.isError) && (
+        <p className="mt-1 text-xs text-red-600">
+          {(preview.error ?? convert.error)?.message}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /**
  * Schema designer for one table: its fields and its nested sub-tables.
  * Relation ConfigEditors receive the available tables through a transient
@@ -519,6 +637,16 @@ export default function SchemaPanel({
                 );
               })()}
               {saveField.isError && <p className="mt-1 text-xs text-red-600">{saveField.error.message}</p>}
+              <KindConverter
+                workspaceId={workspaceId}
+                appId={appId}
+                field={field}
+                kinds={(fieldTypes.data ?? []).map((fieldType) => fieldType.kind)}
+                onConverted={() => {
+                  setEditingFieldId(null);
+                  void invalidateTypes();
+                }}
+              />
             </div>
           );
         })()}

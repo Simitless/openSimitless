@@ -24,6 +24,13 @@ import {
 import type { FieldRow } from "../modules/entries/validate";
 import { registry } from "../plugins";
 import { recordConfigHistory } from "../modules/configHistory";
+import { recordEntryHistory } from "../modules/audit";
+import {
+  convertValue,
+  emptyStats,
+  tallyConversion,
+  UNCONVERTIBLE_KINDS,
+} from "../modules/entries/convertKind";
 import { bus } from "../realtime";
 import { appLockGuard } from "../modules/appLock";
 
@@ -207,6 +214,131 @@ export default async function typeRoutes(app: FastifyInstance) {
       bus.publish({ scope: "types", action: "updated", workspaceId, appId, id: typeId });
       recordConfigHistory(db, { workspaceId, appId, action: "type.updated", changedBy: currentUserId(request) });
       return updated;
+    },
+  );
+
+  /**
+   * M59 field-kind conversion (legacy data/dataMigration): change a field's
+   * kind and convert every stored value with it. `dryRun` previews the
+   * outcome (counts + before/after samples) without writing; the real run
+   * sweeps in batches, records per-row history, then flips the kind — so a
+   * crash mid-sweep leaves data converted but the kind unchanged, which the
+   * old kind still displays (values that already validate pass through).
+   */
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/types/:typeId/convert",
+    requireSchemaEdit,
+    async (request, reply) => {
+      const { workspaceId, appId, typeId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        typeId: string;
+      };
+      const body = z
+        .object({ kind: z.string().min(1), dryRun: z.boolean().default(false) })
+        .parse(request.body);
+      const { db } = await dataDbForWorkspace(workspaceId);
+
+      const [field] = await db
+        .select()
+        .from(types)
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
+        .limit(1);
+      if (!field) return reply.code(404).send({ error: "field not found" });
+      if (field.kind === OBJECT_KIND || !field.parentId)
+        return reply.code(400).send({ error: "only fields can be converted, not tables" });
+      if (field.kind === body.kind)
+        return reply.code(400).send({ error: "the field already has this kind" });
+      if (!registry.getFieldType(body.kind))
+        return reply.code(400).send({ error: `unknown field kind "${body.kind}"` });
+      if (UNCONVERTIBLE_KINDS.has(field.kind) || UNCONVERTIBLE_KINDS.has(body.kind))
+        return reply.code(400).send({
+          error:
+            "computed, file and reference fields cannot be converted — their values aren't plain data",
+        });
+
+      const sourceConfig = (field.config ?? {}) as Record<string, unknown>;
+      // The target starts from a clean config: source-kind options (select
+      // choices, transforms, formats) would be nonsense under the new kind.
+      // Shared generic options survive.
+      const targetConfig: Record<string, unknown> = {};
+      for (const key of ["required", "unique", "readOnly", "acl", "defaultValue"]) {
+        if (sourceConfig[key] !== undefined) targetConfig[key] = sourceConfig[key];
+      }
+
+      const stats = emptyStats();
+      const BATCH = 500;
+      let cursor = "";
+      for (;;) {
+        const rows = await db
+          .select({ id: entries.id, data: entries.data })
+          .from(entries)
+          .where(
+            and(
+              eq(entries.workspaceId, workspaceId),
+              eq(entries.typeId, field.parentId),
+              sql`${entries.data} ? ${typeId}`,
+              cursor ? sql`${entries.id} > ${cursor}` : undefined,
+            ),
+          )
+          .orderBy(asc(entries.id))
+          .limit(BATCH);
+        for (const row of rows) {
+          const data = row.data as Record<string, unknown>;
+          const before = data[typeId];
+          const outcome = convertValue(
+            registry,
+            field.kind,
+            sourceConfig,
+            body.kind,
+            targetConfig,
+            before,
+          );
+          tallyConversion(stats, before, outcome);
+          if (body.dryRun) continue;
+          const changed =
+            outcome.value === null ? before !== null : outcome.value !== before;
+          if (!changed) continue;
+          const next = { ...data };
+          if (outcome.value === null) delete next[typeId];
+          else next[typeId] = outcome.value;
+          await db
+            .update(entries)
+            .set({ data: next, updatedAt: new Date() })
+            .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, row.id)));
+          recordEntryHistory(db, {
+            workspaceId,
+            entryId: row.id,
+            typeId: field.parentId,
+            action: "updated",
+            data: next,
+            changedBy: currentUserId(request),
+          });
+        }
+        if (rows.length < BATCH) break;
+        cursor = rows[rows.length - 1]!.id;
+      }
+
+      if (!body.dryRun) {
+        await db
+          .update(types)
+          .set({
+            kind: body.kind,
+            config: targetConfig,
+            updatedBy: currentUserId(request),
+            updatedAt: new Date(),
+          })
+          .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)));
+        bus.publish({ scope: "types", action: "updated", workspaceId, appId, id: typeId });
+        bus.publish({ scope: "entries", action: "updated", workspaceId, appId });
+        recordConfigHistory(db, {
+          workspaceId,
+          appId,
+          action: "type.converted",
+          changedBy: currentUserId(request),
+        });
+      }
+      return { dryRun: body.dryRun, from: field.kind, to: body.kind, ...stats };
     },
   );
 

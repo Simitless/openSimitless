@@ -1,0 +1,100 @@
+import { expect, test } from "@playwright/test";
+import { createField, entryPath, freshApp } from "./helpers";
+
+/**
+ * M59 field-kind conversion (legacy data/dataMigration): change a field's
+ * kind and convert stored values with it — preview first, lossy drops
+ * declared, kind flipped only after the sweep.
+ */
+
+function convertPath(workspaceId: string, appId: string, typeId: string): string {
+  return `/api/workspaces/${workspaceId}/applications/${appId}/types/${typeId}/convert`;
+}
+
+test("text → number: preview counts the lossy drops, the real run converts", async () => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const amount = await createField(api, workspaceId, appId, tableId, "text", "Amount");
+
+  for (const value of ["12.5", "42", "not a number"]) {
+    const created = await api.post(entryPath(workspaceId, appId), {
+      data: { typeId: tableId, data: { [amount.id]: value } },
+    });
+    expect(created.ok(), await created.text()).toBeTruthy();
+  }
+  // One row without the field at all — must not count.
+  await api.post(entryPath(workspaceId, appId), { data: { typeId: tableId, data: {} } });
+
+  // Dry run: nothing written, honest numbers.
+  const previewRes = await api.post(convertPath(workspaceId, appId, amount.id), {
+    data: { kind: "number", dryRun: true },
+  });
+  expect(previewRes.ok(), await previewRes.text()).toBeTruthy();
+  const preview = (await previewRes.json()) as {
+    dryRun: boolean;
+    withValue: number;
+    converted: number;
+    dropped: number;
+    samples: { before: unknown; after: unknown }[];
+  };
+  expect(preview.dryRun).toBe(true);
+  expect(preview.withValue).toBe(3);
+  expect(preview.converted).toBe(2);
+  expect(preview.dropped).toBe(1);
+  expect(preview.samples.length).toBeGreaterThan(0);
+
+  // The dry run changed nothing.
+  const typesAfterPreview = await api.get(
+    `/api/workspaces/${workspaceId}/applications/${appId}/types`,
+  );
+  const stillText = ((await typesAfterPreview.json()) as { id: string; kind: string }[]).find(
+    (row) => row.id === amount.id,
+  );
+  expect(stillText?.kind).toBe("text");
+
+  // Real run: values converted, the unconvertible one dropped, kind flipped.
+  const runRes = await api.post(convertPath(workspaceId, appId, amount.id), {
+    data: { kind: "number" },
+  });
+  expect(runRes.ok(), await runRes.text()).toBeTruthy();
+
+  const types = await api.get(`/api/workspaces/${workspaceId}/applications/${appId}/types`);
+  const flipped = ((await types.json()) as { id: string; kind: string }[]).find(
+    (row) => row.id === amount.id,
+  );
+  expect(flipped?.kind).toBe("number");
+
+  const list = await api.get(
+    `/api/workspaces/${workspaceId}/applications/${appId}/entries?typeId=${tableId}`,
+  );
+  const body = (await list.json()) as { entries: { data: Record<string, unknown> }[] };
+  const values = body.entries.map((row) => row.data[amount.id]).filter((v) => v !== undefined);
+  expect(values.sort()).toEqual([12.5, 42]);
+});
+
+test("refusals: computed fields, unknown kinds, converting to itself", async () => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const price = await createField(api, workspaceId, appId, tableId, "number", "Price");
+  const calc = await createField(api, workspaceId, appId, tableId, "calculation", "Total", {
+    formula: `{{${price.id}}} * 2`,
+  });
+
+  const computed = await api.post(convertPath(workspaceId, appId, calc.id), {
+    data: { kind: "text" },
+  });
+  expect(computed.status()).toBe(400);
+
+  const unknown = await api.post(convertPath(workspaceId, appId, price.id), {
+    data: { kind: "no-such-kind" },
+  });
+  expect(unknown.status()).toBe(400);
+
+  const same = await api.post(convertPath(workspaceId, appId, price.id), {
+    data: { kind: "number" },
+  });
+  expect(same.status()).toBe(400);
+
+  const table = await api.post(convertPath(workspaceId, appId, tableId), {
+    data: { kind: "text" },
+  });
+  expect(table.status()).toBe(400);
+});

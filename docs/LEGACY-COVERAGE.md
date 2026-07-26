@@ -40,7 +40,7 @@ stats, converters.
 | color, barcode, button, namedlink | ✅ | barcode adds camera scan (exceeds) |
 | calculation | ✅ | tree-stored formulas, 286 functions, per-node trace, init/manual modes — exceeds legacy (last-10-runs `CalculationHistory` replaced by on-demand trace; `calcExplain` prose → builder shows per-node values) |
 | Per-field UX (history drawer, stats popup, quick edit, recalculate, conflict banner, fieldLocker) | ✅ | history+restore, stats panels, edit locks, presence |
-| **Field-kind conversion** (`data/dataMigration/` — N×N converter matrix over 20 storeAs kinds, lossy flags, format/joint/radix args) | ⬜ | changing a field's kind today keeps raw values with no conversion → **M59** |
+| **Field-kind conversion** (`data/dataMigration/` — N×N converter matrix over 20 storeAs kinds, lossy flags, format/joint/radix args) | ❗→✅ | **code: M59 shipped** — dry-run preview, batched history-recorded sweep, kind flipped after data; matrix derived from plugin `toText`/`deserialize`/`validate` instead of a hand-written table; lossy drops counted and confirmed. Per-conversion args + file-field conversion remain open (see M59 notes) |
 | Capability metadata (canBeMain, inlinable, wide, bulkEditable, importable…) | ✅/🚫 | expressed structurally (plugin hooks, view configs) rather than as a flags table |
 
 ## 2. Views & display (`systemfields` object kinds, `workspace/client/views/`)

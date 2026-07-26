@@ -491,6 +491,24 @@ export const api = {
     emailPrefs?: { notifications?: boolean; product?: boolean };
     profile?: UserProfile;
   }) => request<{ ok: boolean }>("/api/me/prefs", json(input)),
+  convertFieldKind: (
+    workspaceId: string,
+    appId: string,
+    typeId: string,
+    input: { kind: string; dryRun?: boolean },
+  ) =>
+    request<{
+      dryRun: boolean;
+      from: string;
+      to: string;
+      withValue: number;
+      converted: number;
+      dropped: number;
+      samples: { before: unknown; after: unknown }[];
+    }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/types/${typeId}/convert`,
+      json(input),
+    ),
   docTemplates: (workspaceId: string, appId: string, typeId?: string) =>
     request<DocTemplate[]>(
       `/api/workspaces/${workspaceId}/applications/${appId}/doc-templates${typeId ? `?typeId=${typeId}` : ""}`,

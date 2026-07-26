@@ -31,7 +31,7 @@ Rules of maintenance:
 | M49 | Custom domains (portals at app.customer.com) | ⬜ | section below — pairs with M48 |
 | M57 | **Guided workflow wizards** (the real legacy workflow feature) | ✅ P1 | section below — runner + editor + run journal shipped; visual editor joins M45 |
 | M58 | Per-record multilingual content (`i18n.<lang>.<field>`) | ⬜ | section below |
-| M59 | Field-kind conversion (data migration matrix) | ⬜ | section below |
+| M59 | Field-kind conversion (data migration matrix) | ✅ | shipped — see section below |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B26 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
 
@@ -610,24 +610,29 @@ Spec references: `legacy/simitless-pro/src/imports/db/` (i18n resolution),
   per translatable field.
 - Public pages / portals serve the visitor's language — the feature's payoff.
 
-## M59 — Field-kind conversion (data migration)
+## M59 — Field-kind conversion (data migration) — ✅ shipped
 
 _Legacy `data/dataMigration/` shipped an N×N converter matrix over ~20 storage
 kinds with per-conversion args (number format, join separator, radix, cutOff)
-and lossy-conversion warnings. Today, changing a field's kind keeps raw values
-uninterpreted._
+and lossy-conversion warnings. Before this, changing a field's kind kept raw
+values uninterpreted._
 
 Spec references: `legacy/simitless-pro/src/imports/data/dataMigration/`.
 
-- Server: a `POST types/:id/convert` that (1) validates the target kind, (2)
-  runs a converter over every row (batched, history-recorded, quota-neutral),
-  (3) flips the field kind atomically after the sweep.
-- Converters ride the plugin SDK: `convertFrom(kind, value, args)` per field
-  type, with a generic `toText`-then-`deserialize` fallback — the matrix comes
-  free from hooks plugins already have.
-- UI: kind-change picker showing whether the conversion is clean or lossy
-  (dry-run over a sample, show before/after), mirroring legacy's lossy flags.
-- File fields converting away must delete storage objects (legacy did).
+**Shipped:** `POST types/:id/convert` — dry-run preview (counts +
+before/after samples) then a batched sweep (500/batch, per-row history via
+the hash-chained audit log) that flips the kind only after the data is
+converted. No hand-written N×N table: keep the value if the target kind
+validates it as-is, else round-trip source `toText` → target `deserialize` →
+validate; anything else is dropped and *counted as lossy up front* (the UI
+requires a confirmation when drops > 0). Computed, file and reference kinds
+are excluded on both sides (their values aren't plain data). Generic config
+(required/unique/readOnly/acl/default) survives; kind-specific config is
+reset. Schema-panel UI: kind picker → Preview → Convert. Unit tests over the
+conversion matrix + an e2e spec (lossy text→number, dry-run isolation,
+refusals). **Still open:** per-conversion args (number format, join
+separator, radix) as target-kind options; converting file fields (needs
+storage-object deletion, which legacy did).
 
 ## Legacy-review backlog (B13–B26, 2026-07 source review)
 

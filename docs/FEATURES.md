@@ -62,6 +62,7 @@ that had been missed: tel, parcel, password).
 | Computed | calculation | Unit `evaluator.test.ts` (17) |
 | Special | button, namedlink, webcontent, color, votes (voting/cumulvote) | Unit `plugins.test.ts` · Live #20 |
 | Save-time transforms | text case/trim/slug; number round/floor/ceil/abs | Unit `transforms.test.ts` · Live #25 |
+| **Kind conversion** (M59) | change a field's kind, values converted along (dry-run preview, lossy drops confirmed, per-row history, kind flipped after the sweep) | Unit `convertKind.test.ts` · e2e `convert-kind.spec.ts` |
 | Stats panels | per-kind statistics (numbers, text, select, boolean, date, email, rating, color, duration, gps, file, tags, richtext) | Live #19/#25 |
 
 ## 5. Entries & data (M3, M10, M16, M17, M20)
