@@ -340,6 +340,8 @@ export interface Notification {
   title: string;
   body: string;
   link: string | null;
+  /** B24 (legacy statuses): "info" | "success" | "critical". */
+  severity?: string;
   readAt: string | null;
   createdAt: string;
 }

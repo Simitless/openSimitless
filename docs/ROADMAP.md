@@ -695,10 +695,14 @@ legacy spec files. Promote to milestones as needed.
 - **B23 — Retention & hygiene crons**: scheduled history cleanup, dormant
   account mark-then-delete with warning email, stats snapshots
   (`security/accounts/server/usersAutoDeletion.js`, `db/server/crons`).
-- **B24 — Notification depth**: severity levels (critical/info/success),
-  same-day dedup (`tooOften`), email only when the recipient isn't
-  online-and-active; invitation merge-on-reinvite
-  (`workflow/notifications/`, `security/invitations`).
+- ~~**B24 — Notification depth**~~ — ✅ shipped: `severity`
+  (info/success/critical, control migration 0017) with bell accents;
+  same-day dedup (legacy `tooOften`: identical unread user+kind+title
+  today → skipped, reading re-arms); email only when the recipient has no
+  live socket (the bell already shows it) except criticals, which always
+  email; invitation **merge-on-reinvite** (pending invite updated — new
+  role/token/expiry — instead of stacking duplicates with live stale
+  tokens). Legacy refs: `workflow/notifications/`, `security/invitations`.
 - **B25 — Public-page SEO & legal**: OpenGraph/JSON-LD/sitemap/hreflang for
   public shares & portals (`tools/seoBuilder.js`, `db/server/sitemap`);
   auto-generated T&C page from app licences (`app/legal`). Includes the URL
