@@ -66,8 +66,9 @@ test("text → number: preview counts the lossy drops, the real run converts", a
   const list = await api.get(
     `/api/workspaces/${workspaceId}/applications/${appId}/entries?typeId=${tableId}`,
   );
-  const body = (await list.json()) as { entries: { data: Record<string, unknown> }[] };
-  const values = body.entries.map((row) => row.data[amount.id]).filter((v) => v !== undefined);
+  // Without ?resolve=refs the list endpoint returns the BARE rows array.
+  const rows = (await list.json()) as { data: Record<string, unknown> }[];
+  const values = rows.map((row) => row.data[amount.id]).filter((v) => v !== undefined);
   expect(values.sort()).toEqual([12.5, 42]);
 });
 
