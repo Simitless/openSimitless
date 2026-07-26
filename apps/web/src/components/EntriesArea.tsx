@@ -446,14 +446,25 @@ export default function EntriesArea({
         conditions: savedFilters ?? [],
       });
     }
+    // B17 (legacy ?ppv=): reflect the applied perspective in the URL, so the
+    // current address is always a shareable deep link to this exact view.
+    const url = new URL(window.location.href);
+    url.searchParams.set("ppv", perspectiveId);
+    window.history.replaceState(null, "", url);
   };
 
-  // Open the table's default perspective on first load (legacy defaultPerspective).
+  // First load (legacy behaviour): a `?ppv=` deep link wins, otherwise the
+  // table's default perspective. A ppv for another table simply isn't in this
+  // table's list and falls through to the default.
   const appliedDefault = useRef(false);
   useEffect(() => {
     if (appliedDefault.current || !perspectives.data) return;
     appliedDefault.current = true;
-    const fallback = perspectives.data.find((candidate) => candidate.isDefault);
+    const linked = new URLSearchParams(window.location.search).get("ppv");
+    const fromLink = linked
+      ? perspectives.data.find((candidate) => candidate.id === linked)
+      : undefined;
+    const fallback = fromLink ?? perspectives.data.find((candidate) => candidate.isDefault);
     if (fallback) applyPerspective(fallback.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once when loaded
   }, [perspectives.data]);
