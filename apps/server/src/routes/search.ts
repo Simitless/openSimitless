@@ -174,7 +174,13 @@ export default async function searchRoutes(app: FastifyInstance) {
           typeId: row.typeId,
           tableName: table?.name ?? "",
           entryId: row.id,
-          label: displayValueOf(fields, scrubbed, registry, row.id),
+          label: displayValueOf(
+            fields,
+            scrubbed,
+            registry,
+            row.id,
+            (typeCfg ?? undefined) as Record<string, unknown> | undefined,
+          ),
         });
       }
     }

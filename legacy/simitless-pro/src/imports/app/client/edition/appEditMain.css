@@ -1,0 +1,11 @@
+div.bootbox.colorPickingBootbox div.modal-body {
+  overflow: unset;
+}
+
+/* div.bootbox.colorPickingBootbox .colorpicker.colorpicker-hidden,
+div.bootbox.colorPickingBootbox .colorpicker-alpha.colorpicker-hidden,
+div.bootbox.colorPickingBootbox .colorpicker-saturation.colorpicker-hidden,
+div.bootbox.colorPickingBootbox .colorpicker-hue.colorpicker-hidden,
+div.bootbox.colorPickingBootbox .colorpicker-selectors.colorpicker-hidden {
+  display: block;
+} */

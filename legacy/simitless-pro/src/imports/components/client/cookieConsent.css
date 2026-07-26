@@ -1,0 +1,36 @@
+div#cookie-consent.cookiePopup {
+  padding: 5px;
+  position: fixed;
+  bottom: 60px;
+  right: 20px;
+  width: 250px;
+  max-width: 100%;
+  background-color: rgba(255,255,255,0.8);
+  border-color: transparent;
+  color: var(--grey-800);
+  font-size: smaller;
+  margin: 0;
+  z-index: 1040;
+  border: 1px solid grey;
+}
+
+div#cookie-consent.cookiePopup .cookiePolicyLink{
+  color: var(--grey-800);
+  font-size: small;
+}
+
+div#cookie-consent.cookiePopup #closeAlert {
+  color: var(--grey-800);
+  transform: scale(1.7); //zoom:
+}
+
+@media(max-width:768px) {
+  div#cookie-consent.cookiePopup {
+    bottom: 0;
+    right: 0;
+    width: 0;
+    width: 100%;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+}

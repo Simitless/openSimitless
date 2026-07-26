@@ -1,0 +1,15 @@
+<!-- Context: app, type, level, baseSpace -->
+<template name="listType">
+  {{#if SystemRoles.hasRight 'view' 'type' type._id Meteor.user 207}}
+    {{#if SystemRoles.hasRight 'view' 'data' type._id Meteor.user 208}}
+      <a href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}"
+        class="dropdown-item {{#if equalValue Types.currentId type._id}}active{{/if}}"
+        style="padding-left: {{sum (either baseSpace 0) (mult (either level 0) 20)}}px;">
+        <i class="{{SystemFields.getIconName type.as}} fa-fw"></i> {{Locale.field type 'name' app}}
+      </a>
+      {{#each subType in (Types.getSubObjects type)}}
+        {{> listType app=app type=subType level=(sum (either level 0) 1) baseSpace=(either baseSpace 0)}}
+      {{/each}}
+    {{/if}}
+  {{/if}}
+</template>

@@ -1,0 +1,167 @@
+<!-- user -->
+<template name="userreferrer">
+
+	<div class="row">
+		<div class="col-md-4 offset-md-2">
+			<div class="form-group">
+				<label class="col-form-label" for="userreferrercode">{{Locale.translate 'user_referrer_code'}}
+					{{> tooltip tip=(Locale.translate 'user_referrer_code_tooltip')}}
+				</label>
+
+				<div class="input-group">
+					<input id="userreferrercode" name="userreferrercode" type="text" value="{{user.refcode}}" class="form-control" readonly>
+					<div class="input-group-append">
+						<a href="#" title="{{Locale.translate 'user_referrer_copy'}}"
+								class="btn btn-outline-secondary event_copyRefLink"
+								tabindex="-1" target="_blank" rel="noopener">
+							<i class="far fa-copy"></i>
+						</a>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="col-md-4 text-center m-auto">
+			<a href="{{getRefUrl user.refcode}}" target="_blank" rel="noopener">{{getRefUrl user.refcode}} <i class="far fa-external-link"></i></a>
+		</div>
+	</div>
+	<div class="row">
+		{{#if user.distrib}}
+			<ul class="col-md-4 offset-md-2">
+				<li>{{#if user.distrib.active}}<span class="text-success">{{Locale.translate 'user_ref_active'}}</span>{{else}}<span class="text-danger">{{Locale.translate 'user_ref_non_active'}}</span>{{/if}}</li>
+				<li>{{Locale.translate 'user_ref_period'}} <i>{{user.distrib.periods}}</i></li>
+				<li>{{Locale.translate 'user_ref_rate'}} <i>{{user.distrib.rate}}%</i></li>
+			</ul>
+			<ul class="col-md-4">
+				<li>{{Locale.translate 'user_ref_dist_since'}} <i>{{formatDate user.distrib.start 'lll'}}</i></li>
+				<li>{{Locale.translate 'user_ref_last_change'}} <i>{{formatDate user.distrib.change 'lll'}}</i></li>
+				{{#if user.distrib.end}}<li>{{Locale.translate 'user_ref_end_activity'}} <i>{{formatDate user.distrib.end 'lll'}}</i></li>{{/if}}
+			</ul>
+		{{else}}
+			<div class="col-md-8 offset-md-2">
+				<p class="text-center"><a href="{{Locale.translate 'about_consultant_link'}}" target="_blank">{{Locale.translate 'user_ref_become_referrer'}}</a></p>
+			</div>
+		{{/if}}
+	</div>
+
+	<hr>
+
+	{{#let referredWorkspaces=(getReferredWorkspaces user.refcode)}}
+		{{#if has referredWorkspaces}}
+			<h3>{{Locale.translate 'user_referred_workspaces'}}</h3>
+			<div class="table-responsive">
+				<table class="table table-striped table-sm">
+					<thead class="thead-dark">
+						<tr>
+							<th scope="col">#</th>
+							<th>{{Locale.translate 'user_ref_ws_name'}}</th>
+							<th>{{Locale.translate 'user_ref_ws_numapps'}}</th>
+							<th>{{Locale.translate 'user_ref_ws_address'}}</th>
+							<th>{{Locale.translate 'user_ref_ws_website'}}</th>
+							<th>{{Locale.translate 'user_ref_ws_support'}}</th>
+							<th>{{Locale.translate 'user_ref_ws_lang'}}</th>
+							<th>{{Locale.translate 'user_ref_ws_billusr'}}</th>
+							{{#if user.distrib}}
+								<th>{{Locale.translate 'user_ref_ws_objects'}}</th>
+								<th>{{Locale.translate 'user_ref_ws_files'}}</th>
+								<th>{{Locale.translate 'user_ref_ws_users'}}</th>
+								<th>{{Locale.translate 'user_ref_ws_price'}}</th>
+								<th>{{Locale.translate 'user_ref_ws_freq'}}</th>
+								<th>{{Locale.translate 'user_ref_ws_commission'}}</th>
+							{{/if}}
+						</tr>
+					</thead>
+					<tbody>
+						{{#each workspace in referredWorkspaces}}
+							<tr>
+								<td title="{{JSON.stringify workspace  null  2}}">{{@index}}</td>
+								<td value="{{workspace.name}}"><a title="/{{workspace.lang}}/w/{{workspace.urlid}}?edit=workspace" href="/{{workspace.lang}}/w/{{workspace.urlid}}?edit=workspace">{{workspace.name}}</a></td>
+
+								<td>{{lengthOf workspace.appIds}}</td>
+								<td>{{workspace.profile.address}}</td>
+								<td>{{workspace.profile.website}}</td>
+								<td>{{workspace.profile.support}}</td>
+
+								<td>{{workspace.lang}}</td>
+								{{#let billUsr=(Users.get workspace.billUsr)}}
+									{{#with billUsr=billUsr userEmail=(Users.getEmailBlock billUsr)}}
+										<td class="{{#if userEmail.verified}}text-success{{else}}text-danger{{/if}} {{#if billUsr}}event_userInfo clickable{{/if}}">
+											{{billUsr.profile.name}}
+										</td>
+									{{/with}}
+								{{/let}}
+
+								{{#if user.distrib}}
+									<td value="{{workspace.billing.objUsage}}">
+										{{{percentUse (Quotas.dataQuotas workspace.billing) workspace.billing.objUsage}}}
+									</td>
+									<td value="{{workspace.billing.fileUsage}}">
+										{{{percentUse (Quotas.filesQuotas workspace.billing) workspace.billing.fileUsage}}}
+									</td>
+									<td value="{{workspace.billing.peakUsrs}}">
+										{{{percentUse (Quotas.peakSessionsQuotas workspace.billing) workspace.billing.peakUsrs}}}
+									</td>
+									<td value="{{workspace.billing.planId}}" title="{{JSON.stringify workspace.billing  null  2}}">
+										{{formatPrice workspace.billing.currency (Quotas.estimatedCost workspace.billing)}}
+									</td>
+									<td>{{workspace.billing.frequency}} month</td>
+									<td title="{{JSON.stringify workspace.commission  null  2}}">
+										<ol>
+											{{#each commission in workspace.commissions}}
+												{{#if equalValue commission.refcode user.refCode}}
+													<li><!-- {{formatPrice workspace.billing.currency (div (Quotas.estimatedCost workspace.billing) 10)}} --></li>
+												{{else}}
+													<li>{{Locale.tranlate 'user_ref_ws_other_attr'}}</li>
+												{{/if}}
+											{{else}}
+												{{Locale.translate 'user_ref_ws_not_calc'}}
+											{{/each}}
+											{{#if lessThan (lengthOf workspace.commissions) user.distrib.periods}}
+												<li>{{user.distrib.periods}} {{Locale.translate 'user_ref_ws_periods_remaining'}}</li>
+											{{/if}}
+										</ol>
+									</td>
+								{{/if}}
+							</tr>
+						{{/each}}
+					</tbody>
+				</table>
+			</div>
+
+			<hr>
+		{{/if}}
+	{{/let}}
+
+	{{#let referredUsers=(getReferredUsers user.refcode)}}
+		{{#if has referredUsers}}
+			<h3>{{Locale.translate 'user_referred_users'}}</h3>
+			<div class="table-responsive">
+				<table class="table table-striped table-sm">
+					<thead class="thead-dark">
+						<tr>
+							<th scope="col">#</th>
+							<th>{{Locale.translate 'user_ref_usr_name'}}</th>
+							<th>{{Locale.translate 'user_ref_usr_email'}}</th>
+							<th>{{Locale.translate 'user_ref_usr_browser_lang'}}</th>
+							<th>{{Locale.translate 'user_ref_usr_lang'}}</th>
+							<th>{{Locale.translate 'user_ref_usr_date'}}</th>
+							<th>{{Locale.translate 'user_ref_usr_lastlog'}}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{{#each refUser in referredUsers}}
+							<tr>
+								<td title="{{JSON.stringify refUser  null  2}}">{{@index}}</td>
+								<td title="{{Users.getUsername refUser}}">{{either (Users.getName refUser) (Users.getUsername refUser)}}</td>
+								<td>{{Users.getEmail refUser}}</td>
+								<td>{{refUser.profile.browserLang}}</td>
+								<td>{{refUser.profile.lang}}</td>
+								<td>{{formatDate refUser.profile.on 'lll'}}</td>
+								<td class="{{#if refUser.status.lastLogin.online}}text-success{{/if}}">{{formatDate refUser.status.lastLogin.date 'lll'}}</td>
+							</tr>
+						{{/each}}
+					</tbody>
+				</table>
+			</div>
+		{{/if}}
+	{{/let}}
+</template>

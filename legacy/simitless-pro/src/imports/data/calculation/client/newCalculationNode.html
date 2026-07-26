@@ -1,0 +1,179 @@
+<!-- Context: app type id parentId argPosition arg currFn -->
+<template name="newCalculationNode">
+  <h3 class="mb-3">{{Locale.translate 'calc_select_function'}}</h3>
+  <div class="clearfix"></div>
+  <div class="row">
+    <div class="form-group col-12 mb-2">
+      <input type="text" class="form-control event_updateFilter" id="fnFilter" placeholder="Filter">
+    </div>
+  </div>
+  <div class="row">
+    {{#let objectParent=(getObjectParent type parentId)}}
+      <div class="col-md-12" style="max-height: calc(90vh - 240px); overflow: auto;">
+        <ul class="list-group mb-0 overflow-auto">
+          {{#each category in (categorizeFunctions (filterFunctions (availableFunctions arg) instance.searchString.get) instance currFn.op)}}
+            {{#with category=category}}
+              <li class="list-group-item event_toggleExpandFns clickable {{#if instance.expandedCategory.hasValue category.key}}list-group-item-dark{{else}}list-group-item-secondary{{/if}}" data-category="{{category.key}}">
+                <h5>
+                  {{Locale.translate (concat 'calc_category_' category.key)}}
+                  <small class="float-right">
+                    {{#unless equalValue category.key 'data'}}{{lengthOf category.fns}}{{/unless}}
+                    {{#if instance.expandedCategory.hasValue category.key}}
+                      <i class="fas fa-caret-down"></i>
+                    {{else}}
+                      <i class="fas fa-caret-up"></i>
+                    {{/if}}
+                  </small>
+                </h5>
+              </li>
+            {{/with}}
+            {{#if instance.expandedCategory.hasValue category.key}}
+              {{#each availFunct in category.fns}}
+                {{#if equalValue "backlinks" availFunct.key}}
+                  {{> newCalculationBacklinkNodeValueType app=app type=type id=id parentId=parentId argPosition=argPosition arg=arg availFunct=availFunct objectParent=objectParent list=(getBacklinksList objectParent) currFn=currFn}}
+                {{else}}
+                  {{#if equalValue "parent" availFunct.key}}
+                    {{> newCalculationNodeValueType app=app type=type id=id parentId=parentId argPosition=argPosition arg=arg availFunct=availFunct objectParent=objectParent list=(getParentObjectList objectParent) currFn=currFn}}
+                  {{else}}
+                    {{#if equalValue "objects" availFunct.key}}
+                      {{> newCalculationNodeValueType app=app type=type id=id parentId=parentId argPosition=argPosition arg=arg availFunct=availFunct objectParent=objectParent list=(getMultiObjectList objectParent) currFn=currFn}}
+                    {{else}}
+                      {{#if equalValue "object" availFunct.key}}
+                        {{> newCalculationNodeValueType app=app type=type id=id parentId=parentId argPosition=argPosition arg=arg availFunct=availFunct objectParent=objectParent list=(getSingleObjectList objectParent) currFn=currFn}}
+                      {{else}}
+                        {{#if equalValue "apptypes" availFunct.key}}
+                          {{> newCalculationNodeValueType app=app type=type id=id parentId=parentId argPosition=argPosition arg=arg availFunct=availFunct objectParent=objectParent list=(getAppTypes app) currFn=currFn}}
+                        {{else}}
+                          {{#if equalValue "field" availFunct.key}}
+                            {{> newCalculationNodeValueType app=app type=type id=id parentId=parentId argPosition=argPosition arg=arg availFunct=availFunct objectParent=objectParent list=(getFieldList objectParent type) currFn=currFn}}
+                          {{else}}
+                            {{#if equalValue "internalfield" availFunct.key}}
+                              {{> newCalculationNodeValueType app=app type=type id=id parentId=parentId argPosition=argPosition arg=arg availFunct=availFunct objectParent=objectParent list=(getInternalFieldsList objectParent type) currFn=currFn}}
+                            {{else}}
+                              {{#if equalValue "metafield" availFunct.key}}
+                                {{> newCalculationNodeValueType app=app type=type id=id parentId=parentId argPosition=argPosition arg=arg availFunct=availFunct objectParent=objectParent list=(getMetaFieldsList objectParent type) currFn=currFn}}
+                              {{else}}
+                                {{#if equalValue "value" availFunct.key}}
+                                  {{> newCalculationNodeFixedValue app=app type=type id=id parentId=parentId argPosition=argPosition arg=arg availFunct=availFunct objectParent=objectParent currFn=currFn}}
+                                {{else}}
+                                  {{#if either (equalValue "search" availFunct.key) (equalValue "fieldTest" availFunct.key)}}
+                                    {{> newCalculationNodeSearch app=app type=type id=id parentId=parentId argPosition=argPosition arg=arg availFunct=availFunct objectParent=objectParent currFn=currFn}}
+                                  {{else}}
+                                    {{> newCalculationNodeSelect app=app type=type id=id parentId=parentId argPosition=argPosition arg=arg availFunct=availFunct objectParent=objectParent currFn=currFn}}
+                                  {{/if}}
+                                {{/if}}
+                              {{/if}}
+                            {{/if}}
+                          {{/if}}
+                        {{/if}}
+                      {{/if}}
+                    {{/if}}
+                  {{/if}}
+                {{/if}}
+              {{/each}}
+            {{/if}}
+          {{/each}}
+        </ul>
+        {{#if id}}
+          {{> newCalculationNodeDelete app=app type=type id=id parentId=parentId argPosition=argPosition arg=arg availFunct=availFunct objectParent=objectParent}}
+        {{/if}}
+      </div>
+    {{/let}}
+  </div>
+</template>
+
+<!-- Context: app type id parentId argPosition arg availFunct objectParent list -->
+<template name="newCalculationNodeValueType">
+  {{#if has list}}
+    <li class="list-group-item {{#if equalValue currFn.op availFunct.key}}active{{/if}} select_objectsForm" name="{{availFunct.key}}">
+      <h6>{{{availFunct.name}}}</h6>
+      <p class="text-small">{{{availFunct.desc}}}</p>
+      <form class="form-inline event_valueType">
+        <div class="form-group">
+          <div class="input-group">
+            <select name="fieldId" type="text" class="form-control">
+              {{#each listItem in list}}
+                <option value="{{listItem._id}}" selected="{{#if equalValue currFn.typeId listItem._id}}selected{{/if}}">
+                  {{Locale.field listItem 'name' app}} ({{SystemFields.getName listItem.as}})
+                  {{#if objectParent}} {{Locale.translate 'data_calc_edit_from'}} {{Locale.field objectParent 'name' app}}{{/if}}
+                </option>
+              {{/each}}
+            </select>
+            <span class="input-group-append">
+              <button type="submit" class="btn btn-outline-secondary" title="{{Locale.translate 'data_calc_validate_selection'}}"><i class="far fa-check-circle fa-fw fa-lg"></i></button>
+            </span>
+          </div>
+        </div>
+      </form>
+    </li>
+  {{/if}}
+</template>
+
+<!-- Context: app type id parentId argPosition arg availFunct objectParent list -->
+<template name="newCalculationBacklinkNodeValueType">
+  {{#if has list}}
+    <li class="list-group-item {{#if equalValue currFn.op availFunct.key}}active{{/if}} select_objectsForm" name="{{availFunct.key}}">
+      <h6>{{Locale.translate 'calc_function_name_backlinks'}}</h6>
+      <p class="text-small">{{Locale.translate 'calc_function_desc_backlinks'}}</p>
+      <form class="form-inline event_backlinkValueType">
+        <div class="form-group">
+          <div class="input-group">
+            <select name="fieldId" type="text" class="form-control">
+              {{#each listItem in list}}
+                {{#unless equalValue type._id listItem._id}}
+                  <option value="{{listItem._id}}" selected="{{#if equalValue currFn.typeId listItem._id}}selected{{/if}}">
+                    <!-- {{#let parentLinkType=(Types.getParent listItem)}}
+                      [{{Types.fullNameFromId app parentLinkType._id}}]
+                    {{/let}}
+                    {{Locale.translate 'data_calc_edit_through'}}
+                    {{Locale.field listItem 'name' app}}  -->
+                    {{Types.fullNameFromId app listItem._id ' 🠞 '}} ({{SystemFields.getName listItem.as}})
+                  </option>
+                {{/unless}}
+              {{/each}}
+            </select>
+            <span class="input-group-append">
+              <button type="submit" class="btn btn-outline-secondary" title="{{Locale.translate 'data_calc_validate_selection'}}"><i class="far fa-check-circle fa-fw fa-lg"></i></button>
+            </span>
+          </div>
+        </div>
+      </form>
+    </li>
+  {{/if}}
+</template>
+
+<!-- app type id parentId argPosition arg availFunct objectParent currFn -->
+<template name="newCalculationNodeFixedValue">
+  <li class="list-group-item {{#if equalValue currFn.op availFunct.key}}active{{/if}} select_valueForm" name="{{availFunct.key}}">
+    <h6>{{{availFunct.name}}}</h6>
+    <p class="text-small">{{{availFunct.desc}}}</p>
+    <form class="form-inline event_fixedValue">
+      <div class="form-group">
+        <div class="input-group">
+          <input type="text" class="form-control" name="inputValue" value="{{currFn.val}}">
+          <span class="input-group-append">
+            <button type="submit" class="btn btn-outline-secondary" title="{{Locale.translate 'data_calc_validate_selection'}}">
+              <i class="far fa-check-circle fa-fw fa-lg"></i>
+            </button>
+          </span>
+        </div>
+      </div>
+    </form>
+  </li>
+</template>
+
+
+<template name="newCalculationNodeSelect">
+  <li class="list-group-item event_selectFunction clickable {{#if equalValue currFn.op availFunct.key}}active{{/if}}" name="{{availFunct.key}}">
+    <h6>{{{availFunct.name}}}</h6>
+    <p class="text-small">{{{availFunct.desc}}}</p>
+  </li>
+</template>
+
+<template name="newCalculationNodeDelete">
+  <ul class="list-group m-0 mt-2">
+    <li class="list-group-item {{#if Router.isConnected}}event_deleteFunction{{else}}disabled{{/if}} list-group-item-danger text-center text-danger" style="cursor: pointer;">
+      {{Locale.translate 'data_calc_delete_function'}}
+    </li>
+  </ul>
+</template>

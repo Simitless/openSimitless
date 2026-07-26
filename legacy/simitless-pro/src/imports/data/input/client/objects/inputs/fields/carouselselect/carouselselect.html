@@ -1,0 +1,134 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_carouselselect">
+  {{#if editable}}
+    {{#let stepdeg=(div 360 (sum type.values.length 1)) maxValue=(sum type.values.length -1)}}
+      {{#let currdeg=(mult stepdeg value)}}
+        {{#let prevValue=(sum value -1) nextValue=(sum value 1)}}
+          {{#unless either (both type.noLoop (lessThan prevValue 0)) (not (FilterTools.isValueAvailable parent type prevValue))}}
+            <a class="btn btn-outline-secondary float-left select-buttons event_prevValue">
+              <i class="fas fa-caret-left"></i>
+            </a>
+          {{/unless}}
+          {{#unless either (both type.noLoop (moreThan nextValue maxValue)) (not (FilterTools.isValueAvailable parent type prevValue))}}
+            <a class="btn btn-outline-secondary float-right select-buttons event_nextValue">
+              <i class="fas fa-caret-right"></i>
+            </a>
+          {{/unless}}
+        {{/let}}
+
+        <div class="select-container" data-value="{{value}}">
+          <div class="select-carousel" style="transform: rotateY(-{{currdeg}}deg);">
+            <!-- todo hide empty value when not selected and not allowed -->
+            <div value="" class="select-item"
+              style="transform: rotateY(0deg) translateZ({{mult (sum maxValue 2) 40}}px); background: white; border: 1px solid #6c757d;"
+              data-selected="{{#if equalValue null value}}selected{{/if}}">
+              <span class="select-index text-muted"><i class="fas fa-times"></i></span>
+              <div class="select-text text-muted">{{Locale.translate 'data_no_value'}}</div>
+              {{#unless type.opts.hideDefault}}{{#if equalValue null type.defVal}}<small class="select-default text-muted"> {{Locale.translate 'defaultWord'}}</small>{{/if}}{{/unless}}
+            </div>
+            {{#let labelsObject=(makeObject i18n=type.labels)}}
+              {{#each val in type.values}}
+                {{#let index=@index}}
+                  {{#let color=(either (valFrom type.colors index) (getUniqueColor (concat '#' index) 'selectcarousel'))}}
+                    <div value="{{index}}" class="select-item select-item-{{index}}"
+                      style="transform: rotateY({{mult stepdeg (sum index 1)}}deg) translateZ({{mult (sum maxValue 2) 40}}px); background: {{color}};"
+                      data-selected="{{#if equalValue index value}}selected{{/if}}">
+                      <b class="select-index text-muted">{{index}} </b>
+                      <div class="select-text" title="{{val}}" style="color: {{getContrastYIQ color}}">{{either (Locale.field labelsObject index app) val}}</div>
+                      {{#unless type.opts.hideDefault}}{{#if equalValue index type.defVal}}<small class="select-default text-muted"> {{Locale.translate 'defaultWord'}}</small>{{/if}}{{/unless}}
+                    </div>
+                  {{/let}}
+                {{/let}}
+              {{/each}}
+            {{/let}}
+          </div>
+        </div>
+      {{/let}}
+    {{/let}}
+  {{else}}
+    <input type="text" class="{{#if inline}}inline-control{{else}}form-control{{/if}} readonly" value="{{either (Locale.field (makeObject i18n=type.labels) value app) value}}" title="{{value}}" readonly style="box-shadow: none; text-shadow: inherit; cursor: text; {{#if both inline (hasValue value)}}min-width: min(50vw, {{mult (lengthOf value) 10}}px);{{/if}}">
+  {{/if}}
+</template>
+
+<template name="search_carouselselect">
+  <select class="form-control {{#unless ro}}event_searchValue{{/unless}}" readonly="{{#if ro}}readonly{{/if}}">
+    <option value="" selected="{{#if exists filterVal}}{{#if equalValue '' filterVal}}selected{{/if}}{{else}}selected{{/if}}"></option>
+    {{#let labelsObject=(makeObject i18n=type.labels)}}
+      {{#each val in filterType.values}}
+        <option value="{{@index}}" selected="{{#if equalValue @index filterVal}}selected{{/if}}">
+          <b>{{@index}} </b> {{Locale.field labelsObject @index app}}
+        </option>
+      {{/each}}
+    {{/let}}
+  </select>
+</template>
+
+<template name="edit_carouselselect">
+  <select id="{{fieldId}}" name="{{fieldId}}" class="form-control event_typeDefaultValue" title="Select the default value here" style="min-width: 197px;">
+    <option value="" selected="{{#if equalValue '' type.defVal}}selected{{/if}}">
+      {{Locale.translate 'novalue'}} {{#if equalValue '' type.defVal}}<small> ({{Locale.translate 'defaultWord'}})</small>{{/if}}
+    </option>
+    {{#let labelsObject=(makeObject i18n=type.labels)}}
+      {{#each val in type.values}}
+        <option value="{{@index}}" selected="{{#if equalValue @index type.defVal}}selected{{/if}}">
+          {{@index}} {{Locale.field labelsObject @index app}}{{#if equalValue @index type.defVal}}<small> ({{Locale.translate 'defaultWord'}})</small>{{/if}}
+        </option>
+      {{/each}}
+    {{/let}}
+  </select>
+</template>
+
+<!-- context: type, app -->
+<template name="settings_carouselselect">
+  <label>{{Locale.translate 'data_fields_vs_manage_values'}}</label>
+  <a href="#" class="btn btn-outline-secondary btn-sm float-right mb-1 mt-1 {{#if Router.isConnected}}event_importValues{{else}}disabled{{/if}}">
+    <i class="fas fa-upload fa-fw"></i> {{Locale.translate 'data_fields_vs_bulk_import'}}
+  </a>
+  {{#if hasValue type.values}}
+    <a href="#" class="btn btn-outline-secondary btn-sm float-right mr-2 mb-1 mt-1 {{#if Router.isConnected}}event_exportValues{{else}}disabled{{/if}}">
+      <i class="fas fa-copy fa-fw"></i>
+    </a>
+  {{/if}}
+  <div class="clearfix"></div>
+  <ul class="list-group sortableValues mb-1" id="{{type._id}}-values" style="border: 1px #ccc; overflow: auto;">
+    {{#let labelsObject=(makeObject i18n=type.labels)}}
+      {{#each value in type.values}}
+        {{#let fieldId=(concat app._id "-" type._id "-" @index) languageFilled=(languageFilledStatus app type @index)}}
+          {{#let label=(Locale.field labelsObject @index app (Locale.currentEditLanguage app))}}
+            <li value="{{@index}}" class="list-group-item sortableValue">
+              {{#with index=@index}}<a href="#" class="{{#if Router.isConnected}}event_deleteSelectedValue{{else}}disabled{{/if}} float-right text-danger"><i class="fas fa-trash fa-fw"></i></a>{{/with}}
+              <a href="#" class="hoveronly handle_moveValue text-muted movable" title="{{Locale.translate 'data_fields_vs_change_value_order'}}"><i class="fas fa-arrows fa-fw"></i></a>
+              {{#with app=app type=type fieldId=fieldId value=@index label=label languageFilled=languageFilled}}
+                <b>{{@index}}</b>
+                {{> translationSwitch object=labelsObject field=@index app=app small=true muted=true}} {{! <!-- object=type field="name"  --> }}
+                <input id="{{fieldId}}" name="{{fieldId}}" type="text" style="{{languageFilled}}"
+                  value="{{throttleLockValue fieldId label}}" class="form-control w-50 d-inline ml-2 mr-2 event_valueNamechanged"
+                  readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}">
+                <a href="#" class="btn btn-sm event_pickValueColor mr-1 ml-1" style="color: {{either (valFrom type.colors @index) (getUniqueColor (concat '#' @index) 'selectcarousel')}};">
+                  <i class="fas fa-palette fa-lg"></i>
+                </a>
+              {{/with}}
+              {{#if equalValue @index ../type.defVal}}<span class="badge">{{Locale.translate 'defaultWord'}}</span>{{/if}}
+            </li>
+          {{/let}}
+        {{/let}}
+      {{/each}}
+    {{/let}}
+  </ul>
+  <form class="form-inline event_newValue float-right">
+    <div class="form-group">
+      <button type="submit" class="btn btn-outline-secondary w-100" title="{{Locale.translate 'data_fields_vs_add_one'}}">
+        <i class="fas fa-plus fa-fw"></i>
+      </button>
+    </div>
+  </form>
+
+  <div class="form-group mt-2">
+    <i class="far fa-star fa-lg fa-fw mr-2 {{#if type.opts.hideDefault}}text-success{{else}}text-muted{{/if}}"></i>
+    <div class="switch d-inline">
+      <input id="hideDefault_{{type._id}}" class="switch switch-sm event_setHideDefault" type="checkbox" checked="{{type.opts.hideDefault}}">
+      <label for="hideDefault_{{type._id}}" class="{{#unless type.opts.hideDefault}}text-muted{{/unless}}">{{Locale.translate 'type_edit_hideDefault'}}</label>
+      {{> tooltip tip=(Locale.translate 'type_edit_hideDefault_tooltip')}}
+    </div>
+  </div>
+</template>

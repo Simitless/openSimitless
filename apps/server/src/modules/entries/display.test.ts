@@ -18,6 +18,38 @@ describe("displayValueOf (M10 entry labels)", () => {
     expect(displayValueOf(fields, { "f-price": 9 }, registry, "abcd1234-x")).toBe("9");
     expect(displayValueOf(fields, {}, registry, "abcd1234-xyz")).toBe("#abcd1234");
   });
+
+  it("honours configured label fields in order (legacy displ)", () => {
+    const fields = [
+      field("f-first", "text"),
+      field("f-last", "text"),
+      field("f-note", "text"),
+    ];
+    const data = { "f-first": "Ada", "f-last": "Lovelace", "f-note": "note" };
+    expect(
+      displayValueOf(fields, data, registry, "e-1", { displayFields: ["f-last", "f-first"] }),
+    ).toBe("Lovelace Ada");
+  });
+
+  it("skips deleted/empty label fields and falls back when all are empty", () => {
+    const fields = [field("f-name", "text"), field("f-code", "text")];
+    // A field id that no longer exists is ignored, not an error.
+    expect(
+      displayValueOf(
+        fields,
+        { "f-name": "Widget" },
+        registry,
+        "e-1",
+        { displayFields: ["f-gone", "f-name"] },
+      ),
+    ).toBe("Widget");
+    // Every configured field empty on this row: heuristic label, not "".
+    expect(
+      displayValueOf(fields, { "f-name": "Widget" }, registry, "e-1", {
+        displayFields: ["f-code"],
+      }),
+    ).toBe("Widget");
+  });
 });
 
 describe("collectRefIds (M10 relation/user resolution)", () => {

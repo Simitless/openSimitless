@@ -126,6 +126,9 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "theme.dark": "Escuro",
   "theme.system": "Sistema",
   "lang.label": "Idioma",
+  "lang.suggest": "Continuar em {language}?",
+  "lang.switch": "Mudar",
+  "lang.keep": "Não, obrigado",
 
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Experimente sem conta",

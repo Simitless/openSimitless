@@ -1,0 +1,99 @@
+<!-- Context: app type search defaultColumns expand showButton-->
+<template name="dataColumns">
+  {{#if expand}}
+    {{#unless type.noColSelect}}
+      <div class="col-sm-12 mt-1 mb-1">
+        <h5 class="col-sm-12 text-center"><a href="#" class="event_toggleHideExtended">{{Locale.translate 'columns_show_hide'}} <i class="fas fa-columns"></i></a></h5>
+        {{#unless instance.hideColumnsExtended.get}}
+          <div class="col-md-4 offset-md-2">
+            <ul class="list-group">
+              {{#if has type.sub}}
+                {{#each subType in (Types.getAll type.sub)}}
+                  {{> dataColumnAdd name=(isDefaultName (columnDisplayName (Locale.field subType 'name' app) subType.as) subType._id defaultColumns) _id=subType._id as=subType.as search=search type=type colClass="list-group-item list-group-item-success"}}
+                {{/each}}
+                <li class="list-group-item list-group-item-success text-center">
+                  <div>
+                    <a href="#" class="btn btn-outline-secondary btn-sm event_addAllObjectColumns"><i class="far fa-check-square fa-fw"></i> {{Locale.translate 'columns_all'}} </a>&nbsp;<a href="#" class="btn btn-outline-secondary btn-sm event_removeAllObjectColumns"><i class="far fa-square fa-fw"></i> {{Locale.translate 'columns_none'}}</a>
+                  </div>
+                </li>
+              {{/if}}
+            </ul>
+          </div>
+          <div class="col-md-4">
+            {{#if has type.prts}}
+              <ul class="list-group">
+                {{#each prtType in (Types.getAll type.prts)}}
+                  {{> dataColumnAdd name=(isDefaultName (parentName app prtType) prtType._id defaultColumns) _id=prtType._id as="link" search=search type=type colClass="list-group-item list-group-item-warning"}}
+                {{/each}}
+              </ul>
+            {{/if}}
+            <ul class="list-group">
+              {{> dataColumnAdd name=(isDefaultName (Locale.translate 'default_column_displ') "displ" defaultColumns) _id="displ" as="text" search=search type=type colClass="list-group-item list-group-item-info"}}
+              {{> dataColumnAdd name=(isDefaultName (Locale.translate 'default_column_on') "on" defaultColumns) _id="on" as="date" search=search type=type colClass="list-group-item list-group-item-info"}}
+              {{> dataColumnAdd name=(isDefaultName (Locale.translate 'default_column_by') "by" defaultColumns) _id="by" as="objectselect" search=search type=type colClass="list-group-item list-group-item-info"}}
+              {{> dataColumnAdd name=(isDefaultName (Locale.translate 'default_column_mod') "mod" defaultColumns) _id="mod" as="date" search=search type=type colClass="list-group-item list-group-item-info"}}
+              {{> dataColumnAdd name=(isDefaultName (Locale.translate 'default_column_modby') "modby" defaultColumns) _id="modby" as="objectselect" search=search type=type colClass="list-group-item list-group-item-info"}}
+              <li class="list-group-item list-group-item-info text-center">
+                <div>
+                  <a href="#" class="btn btn-outline-secondary btn-sm event_addAllStandardColumns"><i class="far fa-check-square fa-fw"></i> {{Locale.translate 'columns_all'}} </a>&nbsp;<a href="#" class="btn btn-outline-secondary btn-sm event_removeAllStandardColumns"><i class="far fa-square fa-fw"></i> {{Locale.translate 'columns_none'}}</a>
+                </div>
+              </li>
+            </ul>
+          </div>
+        {{/unless}}
+      </div>
+    {{/unless}}
+    <div class="col-sm-3 mt-1 mb-1"></div>
+  {{else}}
+    <div class="{{#if rwindow.screen 'lte' 'small'}}float-left inline{{else}}{{#unless showButton}}col-sm-3 mt-1 mb-1{{/unless}}{{/if}}">
+      {{#unless type.noColSelect}}
+        {{#let labelKey=(SystemFields.getColumnLabelKey type.as)}}
+          {{#if labelKey}}
+            <div class="btn-group dropdown">
+              <a href="#" class="{{#if showButton}}btn btn-outline-primary{{else}}mr-2 ml-2{{/if}} text-muted dropdown-toggle no-caret" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false">
+                <i class="fas fa-columns {{#if showButton}}fa-lg fa-fw{{/if}}" title="{{Locale.translate labelKey}}"></i>
+              </a>
+              <div class="dropdown-menu">
+                <h6 class="dropdown-header text-muted"><i class="fas fa-columns fa-lg fa-fw text-muted"></i> {{Locale.translate labelKey}}</h6>
+                <div class="dropdown-divider"></div>
+                {{#if has type.prts}}
+                  {{#each prtType in (Types.getAll type.prts)}}
+                    {{> dataColumnAdd name=(isDefaultName (parentName app prtType) prtType._id defaultColumns) _id=prtType._id as="link" search=search type=type}}
+                  {{/each}}
+                  <div class="dropdown-divider"></div>
+                {{/if}}
+                {{#if has (Types.getAll type.sub)}}
+                  {{#each subType in (Types.getAll type.sub)}}
+                    {{#if SystemRoles.hasRight 'view' 'type' subType._id Meteor.user 438}}
+                      {{> dataColumnAdd name=(isDefaultName (columnDisplayName (Locale.field subType 'name' app) subType.as) subType._id defaultColumns) _id=subType._id as=subType.as search=search type=type}}
+                    {{/if}}
+                  {{/each}}
+                  <h6 class="dropdown-item text-center"><a href="#" class="btn btn-outline-secondary btn-sm event_addAllObjectColumns"><i class="far fa-check-square fa-fw"></i> {{Locale.translate 'columns_all'}} </a>&nbsp;<a href="#" class="btn btn-outline-secondary btn-sm event_removeAllObjectColumns"><i class="far fa-square fa-fw"></i> {{Locale.translate 'columns_none'}}</a></h6>
+                  <div class="dropdown-divider"></div>
+                {{/if}}
+                {{!-- TODO add parents recursively as possible columns --}}
+                {{> dataColumnAdd name=(isDefaultName (Locale.translate 'default_column_displ') "displ" defaultColumns) _id="displ" as="text" search=search type=type}}
+                {{> dataColumnAdd name=(isDefaultName (Locale.translate 'default_column_on') "on" defaultColumns) _id="on" as="date" search=search type=type}}
+                {{> dataColumnAdd name=(isDefaultName (Locale.translate 'default_column_by') "by" defaultColumns) _id="by" as="objectselect" search=search type=type}}
+                {{> dataColumnAdd name=(isDefaultName (Locale.translate 'default_column_mod') "mod" defaultColumns) _id="mod" as="date" search=search type=type}}
+                {{> dataColumnAdd name=(isDefaultName (Locale.translate 'default_column_modby') "modby" defaultColumns) _id="modby" as="objectselect" search=search type=type}}
+                <h6 class="dropdown-item text-center"><a href="#" class="btn btn-outline-secondary btn-sm event_addAllStandardColumns"><i class="far fa-check-square fa-fw"></i> {{Locale.translate 'columns_all'}} </a>&nbsp;<a href="#" class="btn btn-outline-secondary btn-sm event_removeAllStandardColumns"><i class="far fa-square fa-fw"></i> {{Locale.translate 'columns_none'}}</a></h6>
+              </div>
+            </div>
+          {{/if}}
+        {{/let}}
+      {{/unless}}
+    </div>
+  {{/if}}
+</template>
+
+<!-- Context: name, _id, as, search, type, colClass -->
+<template name="dataColumnAdd">
+  <a href="#" class="dropdown-item {{#if colClass}}{{colClass}}{{/if}} event_addRemoveColumn">
+    {{#if containsValue search.columns _id}}
+      <i class="far fa-check-square fa-fw"></i>
+    {{else}}
+      <i class="far fa-square fa-fw"></i>
+    {{/if}} {{{name}}}
+  </a>
+</template>

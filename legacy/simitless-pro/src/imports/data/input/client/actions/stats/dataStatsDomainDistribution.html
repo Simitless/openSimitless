@@ -1,0 +1,11 @@
+<!-- app type values -->
+<template name="dataStatsDomainDistribution">
+  <h5>{{Locale.translate 'main_domain_distrib'}}</h5>
+  {{> dataStatsDistribution app=app type=type values=(dataDomains values)}}
+  {{#let data=(dataProtocols values)}}
+    {{#if has (_.compact data)}}
+      <h5>{{Locale.translate 'protocols_distrib'}}</h5>
+      {{> dataStatsDistribution app=app type=type values=data}}
+    {{/if}}
+  {{/let}}
+</template>

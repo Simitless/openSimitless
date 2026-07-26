@@ -1,0 +1,63 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_date">
+  {{#if editable}}
+    {{#warnNoInputCompatibleDate}}
+      <input id="{{fieldId}}" name="{{fieldId}}" type="date"
+        class="{{#if inline}}inline-control{{else}}form-control{{/if}} event_dataValue ID_input_{{parent._id}}_{{type._id}}"
+        style="{{style}} {{#if inline}}{{#if hasValue value}}min-width: min(50vw, {{mult (lengthOf value) 10}}px);{{/if}}{{/if}}"
+        value="{{#if hasValue value}}{{throttleLockValue fieldId value}}{{/if}}" title="{{value}}">
+        <!-- placeholder="{{typeInitedDefaultValue type}}" -->
+        <!-- ({{Locale.translate 'type_edit_default_value'}}) -->
+    {{/warnNoInputCompatibleDate}}
+  {{else}}
+    <input type="{{#if both (hasValue value) (not type.opts.countdown)}}date{{else}}text{{/if}}" class="{{#if inline}}inline-control{{else}}form-control{{/if}} readonly"
+      value="{{#if both type.opts.countdown (hasValue value)}}{{momentFromNow value}}{{else}}{{value}}{{/if}}" title="{{value}}" readonly style="box-shadow: none; text-shadow: inherit; cursor: text; {{#if inline}}{{#if hasValue value}}min-width: min(50vw, {{mult (lengthOf value) 10}}px);{{/if}}{{/if}}">
+  {{/if}}
+</template>
+
+<template name="edit_date">
+  {{#let dynamicValue=(either (equalValue type.defVal 'yesterday') (equalValue type.defVal 'today') (equalValue type.defVal 'tomorrow'))}}
+    <div class="input-group">
+      {{#warnNoInputCompatibleDate}}
+        {{#unless dynamicValue}}
+          <input id="{{fieldId}}" name="{{fieldId}}" class="form-control event_typeDefaultValue"
+            type="date" value="{{#if hasValue type.defVal}}{{throttleLockValue fieldId type.defVal}}{{/if}}">
+        {{/unless}}
+      {{/warnNoInputCompatibleDate}}
+      <div class="input-group-append">
+        <button class="btn btn-outline-secondary event_typeDefaultValueDynamic {{#if equalValue type.defVal 'yesterday'}}active{{/if}}" title="{{Locale.translate 'data_fields_date_default_tooltip'}}" value="yesterday">
+          {{Locale.translate 'data_fields_date_yesterday'}}
+        </button>
+        <button class="btn btn-outline-secondary event_typeDefaultValueDynamic {{#if equalValue type.defVal 'today'}}active{{/if}}" title="{{Locale.translate 'data_fields_date_default_tooltip'}}" value="today">
+          {{Locale.translate 'data_fields_date_today'}}
+        </button>
+        <button class="btn btn-outline-secondary event_typeDefaultValueDynamic {{#if equalValue type.defVal 'tomorrow'}}active{{/if}}" title="{{Locale.translate 'data_fields_date_default_tooltip'}}" value="tomorrow">
+          {{Locale.translate 'data_fields_date_tomorrow'}}
+        </button>
+        <button class="btn btn-outline-secondary event_typeDefaultValueDynamic {{#unless hasValue type.defVal}}active{{/unless}}" title="{{Locale.translate 'data_fields_date_default_tooltip'}}" value="">
+          <i class="fas fa-times fa-lg"></i>
+        </button>
+      </div>
+    </div>
+  {{/let}}
+</template>
+
+<template name="search_date">
+  {{#warnNoInputCompatibleDate}}
+    <input type="date" class="form-control {{#unless ro}}event_searchValue{{/unless}}" readonly="{{#if ro}}readonly{{/if}}"
+      placeholder="{{#if ../defVal}}{{../defVal}} ({{Locale.translate 'type_edit_default_value'}}){{/if}}"
+      value="{{#if hasValue filterVal}}{{filterVal}}{{/if}}">
+  {{/warnNoInputCompatibleDate}}
+</template>
+
+<template name="settings_date">
+  {{> openHistory collectionId='type' objectId=(type._id)	fieldIds='opts' class="float-right mr-2 ml-2 historyLink"}}
+  <div class="clearfix"></div>
+  <div class="form-group">
+    <i class="far fa-stopwatch fa-lg fa-fw mr-2 {{#unless type.opts.countdown}}text-warning{{/unless}}"></i>
+    <div class="switch d-inline">
+      <input id="countdown_{{type._id}}" class="switch switch-sm event_setCountdown" type="checkbox" checked="{{type.opts.countdown}}">
+      <label for="countdown_{{type._id}}" class="{{#unless type.opts.countdown}}text-muted{{/unless}}">{{Locale.translate 'type_edit_countdown'}}</label>
+    </div>
+  </div>
+</template>

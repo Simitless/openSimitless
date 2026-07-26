@@ -1,0 +1,155 @@
+.app-edit-tree ul {
+  padding: 0px 30px;
+}
+
+.app-edit-tree li.li-branch {
+  margin: 0;
+	list-style-type: none;
+  position: relative;
+	padding-top: 10px;
+}
+
+.app-edit-tree li.li-branch::before{
+  content: '';
+	position: absolute;
+  top: 0;
+	width: 1px;
+  height: 100%;
+	right: auto;
+  left: -10px;
+	border-left: 1px solid black;
+  bottom: 50px;
+}
+.app-edit-tree li.li-branch::after{
+  content: '';
+	position: absolute;
+  top: 30px;
+  width: 10px;
+  height: 20px;
+  right: auto;
+  left: -10px;
+	border-top: 1px solid black;
+}
+.app-edit-tree li.li-branch div.a-branch{
+  display: inline-block;
+	border: 1px solid black;
+	padding: 5px;
+	text-decoration: none;
+	color: black;
+	font-family: arial, verdana, tahoma;
+	font-size: 12px;
+  border-radius: 5px;
+  background-color: white;
+}
+
+.app-edit-tree li.li-branch div.a-branch a{
+  color: black;
+}
+
+.app-edit-tree li.li-branch div.a-branch a.text-danger{
+  color: var(--danger);
+}
+
+.app-edit-tree li.li-branch div.a-branch a.text-danger:hover,
+.app-edit-tree li.li-branch div.a-branch a.text-danger:focus{
+  color: var(--indigo);
+}
+
+
+/* .app-edit-tree li.li-branch div.a-branch.currentRouteColor{
+  background-color: var(--simitless-light);
+  color: white;
+} */
+
+.app-edit-tree li.li-branch div.a-branch a.redhover:hover{
+  color: red;
+  text-decoration: none;
+}
+
+.app-edit-tree li.li-branch div.a-branch a.orangehover:hover{
+  color: var(--simitless-orange);
+  text-decoration: none;
+}
+
+
+/*Remove connectors before root*/
+.app-edit-tree > ul > li.li-branch::before, .app-edit-tree > ul > li.li-branch::after{
+	border: 0;
+}
+/*Remove connectors after last child*/
+.app-edit-tree li.li-branch:last-child::before{
+  height: 30px;
+}
+
+/*Time for some hover effects*/
+/*We will apply the hover effect the the lineage of the element also*/
+.app-edit-tree li.li-branch div.a-branch:hover,
+.app-edit-tree li.li-branch div.a-branch:hover+ul li.li-branch div.a-branch {
+	background: #5D8CAE;
+  border: 1px solid #94a0b4;
+  /*color: white;*/
+}
+
+/*Connector styles on hover*/
+.app-edit-tree li.li-branch div.a-branch:hover+ul li.li-branch::after,
+.app-edit-tree li.li-branch div.a-branch:hover+ul li.li-branch::before,
+.app-edit-tree li.li-branch div.a-branch:hover+ul::before,
+.app-edit-tree li.li-branch div.a-branch:hover+ul ul::before{
+	border-color:  black;
+}
+
+.app-edit-tree li.li-branch a+div.treedefinition{
+  width: 60%;
+  position: absolute;
+  margin: -25px 0px 0px 350px;
+}
+
+ /*.app-edit-tree li.li-branch div.a-branch:hover+div.treedefinition{
+   margin-top: -36px;
+ }*/
+
+.app-edit-tree li.li-branch a+div.treedefinition input.in-branch{
+  background-color: transparent;
+  border: 0;
+  font-size:12px;
+  width: 500px;
+}
+
+.app-edit-tree li.li-branch div.a-branch:hover div.treeaddbutton.branch{
+  display:inline;
+}
+
+.app-edit-tree li.li-branch div.a-branch:hover div.treeaddbutton.leaf{
+  display:none;
+}
+
+.app-edit-tree li.li-branch div.a-branch div.treeaddbutton{
+  margin: 22px -20px -22px 0px;
+  z-index: 1100;
+  position: relative;
+  display:none;
+}
+
+ /*.app-edit-tree li.li-branch div.a-branch:hover span.hoveronly{
+   visibility: visible;
+ }
+
+ .app-edit-tree li.li-branch div.a-branch span.hoveronly{
+   visibility: hidden;
+ }*/
+
+.app-edit-tree li.li-branch div.a-branch input.in-branch{
+  background-color: transparent;
+  border: 0;
+  font-size: 14px;
+  width: 200px;
+}
+
+.app-edit-tree li.li-branch div.a-branch div.choosetype{
+  color: black;
+  position: absolute;
+  left: 10px;
+  z-index: 1200;
+  border: purple 1px solid;
+  border-radius: 6px;
+}

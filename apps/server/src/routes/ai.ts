@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { createWorkflowSchema, dataSchema } from "@simitless/core";
-import { evaluateFormula, FUNCTIONS } from "@simitless/field-calculation";
+import { evaluateFormula, functionNames } from "@simitless/field-calculation";
 import { requireAppAccess } from "../auth/appAccess";
 import { roleAtLeast } from "../auth/roles";
 import {
@@ -259,7 +259,7 @@ export async function aiAppRoutes(app: FastifyInstance) {
     const config = await requireConfig(workspaceId);
     const fields = await fieldsOf(workspaceId, typeId);
     const text = await chatComplete(config, {
-      system: formulaSystem(fields, Object.keys(FUNCTIONS)),
+      system: formulaSystem(fields, functionNames()),
       user: description,
       maxTokens: 1024,
     });

@@ -1,0 +1,39 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_tel">
+  {{#if editable}}
+    <div class="{{#if inline}}inline-control{{else}}input-group{{/if}}">
+      <input id="{{fieldId}}" name="{{fieldId}}" type="tel"
+        class="{{#unless inline}}form-control{{/unless}} event_dataValue pseudoValid"
+        placeholder="{{#if both parent._id type.defVal}}{{type.defVal}} ({{Locale.translate 'defaultWord'}}){{/if}}" style="{{#if inline}}{{#if hasValue value}}min-width: min(50vw, {{mult (lengthOf value) 10}}px);{{/if}}{{/if}}"
+        value="{{throttleLockValue fieldId value}}">
+      <div class="{{#unless input}}input-group-append{{/unless}}">
+        <a href="{{#if hasValue value}}tel:{{value}}{{/if}}" class="btn btn-outline-secondary {{#if inline}}btn-sm{{/if}} {{#unless hasValue value}}disabled{{/unless}}" target="_blank" rel="noopener">
+          <i class="fas fa-phone fa-fw text-primary" title="{{Locale.translate 'data_field_tel_call_num'}}"></i>
+        </a>
+      </div>
+    </div>
+  {{else}}
+    {{#unless both inline (not (hasValue value))}}
+      <a class="{{#if inline}}inline-control{{else}}form-control{{/if}} readonly pseudoValid" href="{{#if hasValue value}}tel:{{value}}{{/if}}" readonly style="box-shadow: none; text-shadow: inherit; " target="_blank" rel="noopener" title="{{value}}">
+        {{#if hasValue value}}
+          <i class="fas fa-phone noprint" style="margin: 5px;"></i> {{value}}
+        {{/if}}
+      </a>
+    {{/unless}}
+  {{/if}}
+</template>
+
+<template name="search_tel">
+  <input type="text" class="form-control {{#unless ro}}event_searchValue{{/unless}}" readonly="{{#if ro}}readonly{{/if}}" value="{{filterVal}}">
+</template>
+
+<template name="edit_tel">
+  <div class="input-group">
+    <input id="{{fieldId}}" name="{{fieldId}}"
+      class="form-control event_typeDefaultValue pseudoValid" type="tel"
+      value="{{throttleLockValue fieldId type.defVal}}">
+    <div class="input-group-append">
+      <a href="tel:{{type.defVal}}" title="{{Locale.translate 'data_field_tel_call_num' number=type.defVal}}" class="btn btn-outline-secondary {{#unless hasValue type.defVal}}disabled{{/unless}}" tabindex="-1" target="_blank" rel="noopener"><i class="fas fa-phone"></i></a>
+    </div>
+  </div>
+</template>

@@ -1,0 +1,135 @@
+
+// based on https://codepen.io/didoesdigital/pen/NYEezJ
+
+
+// Specify your screenshot background
+$screenshot-background-color: #fff;
+
+// Toggle caption display
+$browser-frame-caption-display: initial; // switch to `none` to hide caption
+// $browser-frame-caption-display: none; // switch to `initial` to show caption
+
+
+@for $i from 1 through 4 {
+
+  // @if $i == 1 {
+  $browser-frame-background: #f4f4f4;
+  $browser-frame-border-radius: 8px;
+  $browser-frame-border-width: 2px;
+  $browser-frame-color: #efefef;
+  $browser-frame-padding: 24px;
+  $browser-frame-button-1-color: hsl(360, 80%, 60%);
+  $browser-frame-button-2-color: hsl(60, 80%, 60%);
+  $browser-frame-button-3-color: hsl(90, 80%, 60%);
+  $browser-frame-button-size: 12px;
+  $browser-frame-button-spacing: 24px;
+  $browser-frame-caption-color: #efefef;
+  $browser-frame-caption-padding: 6px;
+
+  @if $i == 2 {
+    $browser-frame-background: #414144;
+    $browser-frame-border-radius: 8px;
+    $browser-frame-border-width: 1px;
+    $browser-frame-color: #efefef;
+    $browser-frame-padding: 24px;
+    $browser-frame-button-1-color: hsl(270, 80%, 60%);
+    $browser-frame-button-2-color: hsl(150, 80%, 60%);
+    $browser-frame-button-3-color: hsl(60, 80%, 60%);
+    $browser-frame-button-size: 10px;
+    $browser-frame-button-spacing: 26px;
+    $browser-frame-caption-color: #efefef;
+    $browser-frame-caption-padding: 6px;
+  } @else if $i == 3 {
+    $browser-frame-background: #422935;
+    $browser-frame-border-radius: 12px;
+    $browser-frame-border-width: 3px;
+    $browser-frame-color: #efefef;
+    $browser-frame-padding: 24px;
+    $browser-frame-button-1-color: hsl(300, 80%, 60%);
+    $browser-frame-button-2-color: hsl(50, 80%, 60%);
+    $browser-frame-button-3-color: hsl(150, 80%, 60%);
+    $browser-frame-button-size: 10px;
+    $browser-frame-button-spacing: 20px;
+    $browser-frame-caption-color: #efefef;
+    $browser-frame-caption-padding: 6px;
+  } @else if $i == 4 {
+    $browser-frame-background: #c2f7ea;
+    $browser-frame-border-radius: 20px;
+    $browser-frame-border-width: 4px;
+    $browser-frame-color: #efefef;
+    $browser-frame-padding: 24px;
+    $browser-frame-button-1-color: hsl(200, 80%, 60%);
+    $browser-frame-button-2-color: hsl(60, 80%, 60%);
+    $browser-frame-button-3-color: hsl(10, 80%, 60%);
+    $browser-frame-button-size: 15px;
+    $browser-frame-button-spacing: 24px;
+    $browser-frame-caption-color: #efefef;
+    $browser-frame-caption-padding: 6px;
+  }
+
+  .browser-frame-#{$i} {
+    // CSS Browser frame
+    background-color: $browser-frame-background;
+    border: $browser-frame-border-width solid $browser-frame-color;
+    border-radius: $browser-frame-border-radius;
+    padding-top: ($browser-frame-padding * 2) - $browser-frame-border-width;
+    padding-right: ($browser-frame-padding / 2) - $browser-frame-border-width;
+    padding-bottom: ($browser-frame-padding / 2) - $browser-frame-border-width;
+    padding-left: ($browser-frame-padding / 2) - $browser-frame-border-width;
+    position: relative;
+    flex-basis: fit-content;
+    display: inline-block;
+    box-shadow: -10px -5px 20px -15px #333, 10px 5px 20px -15px #333;
+
+    .browser-frame__browser-buttons {
+      background-color: $browser-frame-button-1-color;
+      border-radius: 50%;
+      color: #fff;
+      position: absolute;
+      top: ($browser-frame-padding / 2) + ($browser-frame-button-size / 2);
+      width: $browser-frame-button-size;
+      height: $browser-frame-button-size;
+
+      &::before {
+        background-color: $browser-frame-button-2-color;
+        border-radius: 50%;
+        color: #fff;
+        content: '';
+        position: absolute;
+        top: 0;
+        left: $browser-frame-button-spacing;
+        width: $browser-frame-button-size;
+        height: $browser-frame-button-size;
+      }
+
+      &::after {
+        background-color: $browser-frame-button-3-color;
+        border-radius: 50%;
+        color: #fff;
+        content: '';
+        position: absolute;
+        top: 0;
+        left: $browser-frame-button-spacing * 2;
+        width: $browser-frame-button-size;
+        height: $browser-frame-button-size;
+      }
+    }
+
+    figure a {
+      background: $screenshot-background-color;
+      display: inline-block;
+    }
+
+
+    figcaption {
+      display: $browser-frame-caption-display;
+      color: $browser-frame-caption-color;
+      text-align: center;
+      p {
+        padding-top: $browser-frame-caption-padding;
+      }
+    }
+  }
+
+
+}

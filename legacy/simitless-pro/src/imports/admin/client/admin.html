@@ -1,0 +1,1472 @@
+<template name="simitlessAdmin">
+  {{#checkloggedNotGuest}}
+    {{> simitlessAdminTitle}}
+    <div class="w-100 m-auto text-center">
+      <img loading="lazy" src="//assets.simitless.net/logo/2/simitless-logotext-875_256.png" />
+    </div>
+  {{/checkloggedNotGuest}}
+</template>
+
+<template name="simitlessAdminTitle">
+  {{#if SystemRoles.isInSystemRole Meteor.user 'simitless'}}
+    <p class="text-center" style="overflow-x: auto;white-space: nowrap; margin: 0 -10px;">
+      <a href="{{Router.currentLocale}}/admin/numbers" class="btn btn-sq text-center ml-1 mt-1 mb-1 {{#if Router.isRouteName 'admin.stats'}}btn-outline-secondary{{else}}btn-warning{{/if}}" disabled="{{#unless SystemRoles.isInSystemRole Meteor.user 'simitless-stats'}}disabled{{/unless}}">
+        <i class="far fa-thermometer-three-quarters fa-5x"></i><br>Counts &amp; Stats
+      </a>
+      <a href="{{Router.currentLocale}}/admin/daystats" class="btn btn-sq text-center mt-1 mb-1 {{#if Router.isRouteName 'admin.daystats'}}btn-outline-secondary{{else}}btn-warning{{/if}}" disabled="{{#unless SystemRoles.isInSystemRole Meteor.user 'simitless-stats'}}disabled{{/unless}}">
+        <i class="far fa-thermometer fa-5x"></i><br>Day stats
+      </a>
+      <a href="{{Router.currentLocale}}/admin/adminrights" class="btn btn-sq text-center mt-1 mb-1 {{#if Router.isRouteName 'adminrights'}}btn-outline-secondary{{else}}btn-simitless{{/if}}" disabled="{{#unless SystemRoles.isInSystemRole Meteor.user 'simitless-rights'}}disabled{{/unless}}">
+        <i class="far fa-sun fa-5x"></i><br>Admin rights
+      </a>
+      <a href="{{Router.currentLocale}}/admin/users" class="btn btn-sq text-center mt-1 mb-1 {{#if Router.isRouteName 'admin.adminUserList'}}btn-outline-secondary{{else}}btn-warning{{/if}}" disabled="{{#unless SystemRoles.isInSystemRole Meteor.user 'simitless-userprofiles'}}disabled{{/unless}}">
+        <i class="fas fa-users fa-5x"></i><br>Users<br>Profiles
+      </a>
+      <a href="{{Router.currentLocale}}/admin/prospects" class="btn btn-sq text-center mt-1 mb-1 {{#if Router.isRouteName 'simitlessProspects'}}btn-outline-secondary{{else}}btn-warning{{/if}}" disabled="{{#unless SystemRoles.isInSystemRole Meteor.user 'simitless-prospects'}}disabled{{/unless}}" title="View prospect.">
+        <i class="fas fa-ticket-alt fa-5x"></i><br>Prospects
+      </a>
+      <a href="{{Router.currentLocale}}/admin/usersactions" class="btn btn-sq text-center mt-1 mb-1 {{#if Router.isRouteName 'simitlessUsersActions'}}btn-outline-secondary{{else}}btn-warning{{/if}}" disabled="{{#unless SystemRoles.isInSystemRole Meteor.user 'simitless-prospects'}}disabled{{/unless}}" title="View user actions on models search.">
+        <i class="fas fa-album-collection fa-5x"></i><br>Users<br>Actions
+      </a>
+      <a href="{{Router.currentLocale}}/admin/sessions" class="btn btn-sq text-center mt-1 mb-1 {{#if Router.isRouteName 'admin.SessionsList'}}btn-outline-secondary{{else}}btn-warning{{/if}}" disabled="{{#unless SystemRoles.isInSystemRole Meteor.user 'simitless-userprofiles'}}disabled{{/unless}}">
+        <i class="fas fa-users-class fa-5x"></i><br>Current<br>Sessions
+      </a>
+      <a href="{{Router.currentLocale}}/admin/apps" class="btn btn-sq text-center mt-1 mb-1 {{#if Router.isRouteName 'admin.apps'}}btn-outline-secondary{{else}}btn-warning{{/if}}" disabled="{{#unless SystemRoles.isInSystemRole Meteor.user 'simitless-org'}}disabled{{/unless}}">
+        <i class="fas fa-archive fa-5x"></i><br>Applications<br>&amp; Workspaces
+      </a>
+      <a href="{{Router.currentLocale}}/admin/models/apps" class="btn btn-sq text-center mt-1 mb-1 {{#if Router.isRouteName 'admin.models.apps,admin.models.types'}}btn-outline-secondary{{else}}btn-warning{{/if}}" disabled="{{#unless SystemRoles.isInSystemRole Meteor.user 'simitless-datamodels'}}disabled{{/unless}}">
+        <i class="fas fa-database fa-5x"></i><br>Apps &amp; Types<br>Models
+      </a>
+      <a href="{{Router.currentLocale}}/admin/tags" class="btn btn-sq text-center mt-1 mb-1 {{#if Router.isRouteName 'admin.modelstags'}}btn-outline-secondary{{else}}btn-warning{{/if}}" disabled="{{#unless SystemRoles.isInSystemRole Meteor.user 'simitless-datamodels'}}disabled{{/unless}}">
+        <i class="fas fa-tags fa-5x"></i><br>Models<br>Categories
+      </a>
+      <a href="{{Router.currentLocale}}/admin/errors" class="btn btn-sq text-center mt-1 mb-1 {{#if Router.isRouteName 'admin.clientErrors'}}btn-outline-secondary{{else}}btn-warning{{/if}}" disabled="{{#unless SystemRoles.isInSystemRole Meteor.user 'simitless-errors'}}disabled{{/unless}}">
+        <i class="fas fa-exclamation-triangle fa-5x"></i><br>Errors
+      </a>
+      <a href="{{Router.currentLocale}}/admin/webhooks" class="btn btn-sq text-center mt-1 mb-1 {{#if Router.isRouteName 'admin.webhooks'}}btn-outline-secondary{{else}}btn-warning{{/if}}" disabled="{{#unless SystemRoles.isInSystemRole Meteor.user 'simitless-webhooks'}}disabled{{/unless}}">
+        <i class="fas fa-field-hockey fa-5x"></i><br>Webhooks
+      </a>
+      <a href="{{Router.currentLocale}}/admin/mailing" class="btn btn-sq text-center mt-1 mb-1 {{#if Router.isRouteName 'admin.mailing'}}btn-outline-secondary{{else}}btn-simitless{{/if}}" disabled="{{#unless SystemRoles.isInSystemRole Meteor.user 'simitless-mailing'}}disabled{{/unless}}">
+        <i class="fas fa-paper-plane fa-5x"></i><br>User<br>Mailing
+      </a>
+      <a href="{{Router.currentLocale}}/admin/mailing/sent" class="btn btn-sq text-center mt-1 mb-1 {{#if either (Router.isRouteName 'admin.mailing.sent') (Router.isRouteName 'admin.mailing.sent')}}btn-outline-secondary{{else}}btn-warning{{/if}}" disabled="{{#unless SystemRoles.isInSystemRole Meteor.user 'simitless-mailing'}}disabled{{/unless}}">
+        <i class="fas fa-envelope fa-5x"></i><br>View email<br>sent history
+      </a>
+      <a href="{{Router.currentLocale}}/admin/status" class="btn btn-sq text-center mt-1 mb-1 {{#if Router.isRouteName 'admin.status'}}btn-outline-secondary{{else}}btn-warning{{/if}}" disabled="{{#unless SystemRoles.isInSystemRole Meteor.user 'simitless-status'}}disabled{{/unless}}">
+        <i class="fas fa-signal fa-5x"></i><br>Server Status
+      </a>
+      <a href="{{Router.currentLocale}}/admin/historysessions" class="btn btn-sq text-center mt-1 mb-1 {{#if Router.isRouteName 'admin.historySessions'}}btn-outline-secondary{{else}}btn-warning{{/if}}" disabled="{{#unless SystemRoles.isInSystemRole Meteor.user 'simitless-revenue'}}disabled{{/unless}}">
+        <i class="fas fa-history fa-5x"></i><br>History<br>Sessions
+      </a>
+      <a href="{{Router.currentLocale}}/admin/invoices" class="btn btn-sq text-center mt-1 mb-1 {{#if Router.isRouteName 'admin.invoice'}}btn-outline-secondary{{else}}btn-warning{{/if}}" disabled="{{#unless SystemRoles.isInSystemRole Meteor.user 'simitless-revenue'}}disabled{{/unless}}">
+        <i class="fal fa-credit-card fa-5x"></i><br>Invoices
+      </a>
+      <a href="https://dashboard.stripe.com/" class="btn btn-sq text-center mr-1 mt-1 mb-1 btn-simitless" disabled="{{#unless SystemRoles.isInSystemRole Meteor.user 'simitless-revenue'}}disabled{{/unless}}" target="_blank" rel="noopener">
+        <i class="fal fa-money-bill-alt fa-5x"></i><br>Stripe<br>Dashboard <i class="far fa-external-link"></i>
+      </a>
+    </p>
+    <hr>
+  {{else}}
+    <p class="text-center">
+        <i class="far fa-lock fa-lg fa-border text-danger"></i>
+        You don't seem to have the rights to access the administration console for Simitless. <br>
+        This is used only by internal employees for global administration.<br><br>
+        <!-- TODO <a href="#" class="btn btn-simitless event_requestAccess">Request an admin access to Simitless.</a> -->
+    </p>
+  {{/if}}
+</template>
+
+<!-- search (true/false) maximum pageSize-->
+<template name="simpleAdminPagination">
+  <div class="clearfix">
+    <div class="float-right">
+      {{#if hasValue (Router.getQueryParam 'sort')}}
+        <a class="btn btn-outline-secondary event_clearSort" href="#" role="button" title="Clear sort"><i class="fas fa-snowplow"></i></a>
+      {{/if}}
+      {{#if search}}
+        <form class="form-inline event_searchTerm d-inline">
+          <input class="form-control mr-sm-2" type="search" placeholder="Search" aria-label="Search" name="searchText" value={{Router.getQueryParam 'search'}}>
+          <button class="btn btn-outline-success my-2 my-sm-0" type="submit"><i class="fas fa-search"></i></button>
+        </form>
+      {{/if}}
+      {{#let skip=(either (Router.getQueryParam 'skip') 0) limit=(either (Router.getQueryParam 'limit') pageSize defaultPageSize)}}
+        <form class="form-inline d-inline ml-5">
+          <select class="form-control event_changePageSize" title="Page size">
+            <option selected="{{#if equalValue limit 1}}selected{{/if}}">1</option>
+            <option selected="{{#if equalValue limit 5}}selected{{/if}}">5</option>
+            <option selected="{{#if equalValue limit 10}}selected{{/if}}">10</option>
+            <option selected="{{#if equalValue limit 15}}selected{{/if}}">15</option>
+            <option selected="{{#if equalValue limit 20}}selected{{/if}}">20</option>
+            <option selected="{{#if equalValue limit 25}}selected{{/if}}">25</option>
+            <option selected="{{#if equalValue limit 30}}selected{{/if}}">30</option>
+            <option selected="{{#if equalValue limit 40}}selected{{/if}}">40</option>
+            <option selected="{{#if equalValue limit 50}}selected{{/if}}">50</option>
+            <option selected="{{#if equalValue limit 60}}selected{{/if}}">60</option>
+            <option selected="{{#if equalValue limit 80}}selected{{/if}}">80</option>
+            <option selected="{{#if equalValue limit 100}}selected{{/if}}">100</option>
+            <option selected="{{#if equalValue limit 150}}selected{{/if}}">150</option>
+            <option selected="{{#if equalValue limit 200}}selected{{/if}}">200</option>
+            <option selected="{{#if equalValue limit 250}}selected{{/if}}">250</option>
+            <option selected="{{#if equalValue limit 300}}selected{{/if}}">300</option>
+            <option selected="{{#if equalValue limit 400}}selected{{/if}}">400</option>
+            <option selected="{{#if equalValue limit 500}}selected{{/if}}">500</option>
+            <option selected="{{#if equalValue limit 750}}selected{{/if}}">750</option>
+            <option selected="{{#if equalValue limit 1000}}selected{{/if}}">1 000</option>
+            <option selected="{{#if equalValue limit 1500}}selected{{/if}}">1 500</option>
+            <option selected="{{#if equalValue limit 2000}}selected{{/if}}">2 000</option>
+            <option selected="{{#if equalValue limit 3000}}selected{{/if}}">3 000</option>
+            <option selected="{{#if equalValue limit 4000}}selected{{/if}}">4 000</option>
+            <option selected="{{#if equalValue limit 5000}}selected{{/if}}">5 000</option>
+            <option selected="{{#if equalValue limit 7500}}selected{{/if}}">7 500</option>
+            <option selected="{{#if equalValue limit 10000}}selected{{/if}}">10 000</option>
+            <option selected="{{#if equalValue limit 20000}}selected{{/if}}">20 000</option>
+            <option selected="{{#if equalValue limit 30000}}selected{{/if}}">30 000</option>
+            <option selected="{{#if equalValue limit 50000}}selected{{/if}}">50 000</option>
+            <option selected="{{#if equalValue limit 100000}}selected{{/if}}">100 000</option>
+            <option selected="{{#if equalValue limit 200000}}selected{{/if}}">200 000</option>
+            <option selected="{{#if equalValue limit 300000}}selected{{/if}}">300 000</option>
+            <option selected="{{#if equalValue limit 500000}}selected{{/if}}">500 000</option>
+            <option selected="{{#if equalValue limit 1000000}}selected{{/if}}">1 000 000</option>
+            <option selected="{{#if equalValue limit 10000000}}selected{{/if}}">10 000 000</option>
+            <option selected="{{#if equalValue limit 100000000}}selected{{/if}}">100 000 000</option>
+            <option selected="{{#if equalValue limit 100000000}}selected{{/if}}">1 000 000 000</option>
+          </select>
+        </form>
+        <h6 class="ml-2 mr-2 d-inline">{{min (sum skip 1) maximum}} - {{min (sum skip limit) maximum}} of {{maximum}}</h6>
+        <nav class="float-right">
+          <ul class="pagination">
+            <li class="page-item">
+              {{#if lessThan (sub skip limit) 0}}
+                <span class="page-link text-muted" title="First page">&laquo;</span>
+              {{else}}
+                <a class="page-link event_firstPage" href="#" title="First page">&laquo;</a>
+              {{/if}}
+            </li>
+            <li class="page-item">
+              {{#if lessThan (sub skip limit) 0}}
+                <span class="page-link text-muted" title="Previous page">&lt;</span>
+              {{else}}
+                <a class="page-link event_previousPage" href="#" title="Previous page">&lt;</a>
+              {{/if}}
+            </li>
+            <li class="page-item">
+              {{#let currentPage=(floor (div skip limit)) maxPage=(floor (div maximum limit))}}
+                <div class="btn-group">
+                  <button type="button" class="btn btn-outline-secondary dropdown-toggle no-caret"
+                    style="margin-left: -1px; border-radius: 0; border: 1px solid #dee2e6;"
+                    data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false">
+                    {{sum currentPage 1}}
+                  </button>
+                  <div class="dropdown-menu dropdown-menu-right">
+                    {{#each page in (genPages currentPage maxPage)}}
+                      <button class="dropdown-item {{#if equalValue currentPage page}}active{{/if}} event_goToPage" type="button" value="{{page}}">{{sum page 1}}</button>
+                    {{/each}}
+                  </div>
+                </div>
+              {{/let}}
+            </li>
+            <li class="page-item">
+              {{#if moreThan (sum skip limit) maximum}}
+                <span class="page-link text-muted" title="Next page">&gt;</span>
+              {{else}}
+                <a class="page-link event_nextPage" href="#" title="Next page">&gt;</a>
+              {{/if}}
+            </li>
+            <li class="page-item">
+              {{#if moreThan (sum skip limit) maximum}}
+                <span class="page-link text-muted" title="Last page">&raquo;</span>
+              {{else}}
+                <a class="page-link event_lastPage" href="#" title="Last page">&raquo;</a>
+              {{/if}}
+            </li>
+          </ul>
+        </nav>
+      {{/let}}
+    </div>
+  </div>
+</template>
+
+<template name="admininvoice">
+  {{#checkloggedNotGuest}}
+    {{> simitlessAdminTitle}}
+    {{#if SystemRoles.isInSystemRole Meteor.user 'simitless-revenue'}}
+      {{> simpleAdminPagination search=true maximum=(getCount 'admin-invoices-count')}}
+      <div class="table-responsive table-scrollTop">
+        <table class="table table-striped table-hover table-nowrap">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th class="clickable event_sortBy" data-field="customer">Customer {{{sortFieldIndicator 'customer'}}}</th>
+              <th>Product</th>
+              <th class="clickable event_sortBy" data-field="created,date">Date {{{sortFieldIndicator 'created,date'}}}</th>
+              <th class="clickable event_sortBy" data-field="amount_due">Amount Due {{{sortFieldIndicator 'amount_due'}}}</th>
+              <th class="clickable event_sortBy" data-field="tax_percent">Tax percent {{{sortFieldIndicator 'tax_percent'}}}</th>
+              <th class="clickable event_sortBy" data-field="tax">Tax {{{sortFieldIndicator 'tax'}}}</th>
+              <th class="clickable event_sortBy" data-field="total">Total {{{sortFieldIndicator 'total'}}}</th>
+              <th class="clickable event_sortBy" data-field="paid">Paid {{{sortFieldIndicator 'paid'}}}</th>
+              <th class="clickable event_sortBy" data-field="closed">Closed {{{sortFieldIndicator 'closed'}}}</th>
+              <th class="clickable event_sortBy" data-field="forgiven">Forgiven {{{sortFieldIndicator 'forgiven'}}}</th>
+              <th class="clickable event_sortBy" data-field="receipt_number">Receipt number {{{sortFieldIndicator 'receipt_number'}}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#let skip=(either (Router.getQueryParam 'skip') 0)}}
+              {{#each invoice in invoices}}
+                {{#with invoice=invoice}}
+                  <tr class="{{#if invoice.closed}}table-success{{else}}table-danger{{/if}} event_openInvoice" data-id="{{invoice._id}}" data-stripeId="{{invoice.id}}" data-customerId="{{invoice.customer}}">
+                    <td>{{sum @index skip 1}}</td>
+                    {{> adminInvoiceWorkspace invoice=invoice}}
+                    {{> adminInvoiceProduct invoice=invoice}}
+                    <td value="{{either invoice.created invoice.date}}">{{formatDate (either invoice.created invoice.date) 's#lll'}}</td>
+                    <td value="{{invoice.amount_due}}">{{formatPrice invoice.currency (div invoice.amount_due 100) ''}}</td>
+                    <td value="{{invoice.tax_percent}}">{{#if invoice.tax_percent}}{{invoice.tax_percent}}%{{/if}}</td>
+                    <td value="{{invoice.tax}}">{{formatPrice invoice.currency (div invoice.tax 100) ''}}</td>
+                    <td value="{{invoice.total}}">{{formatPrice invoice.currency (div invoice.total 100) ''}}</td>
+                    <td value="{{invoice.paid}}">{{#if invoice.paid}}<i class='fas fa-check'></i>{{/if}}</td>
+                    <td value="{{invoice.closed}}">{{#if invoice.closed}}<i class='fas fa-check'></i>{{/if}}</td>
+                    <td value="{{invoice.forgiven}}">{{#if invoice.forgiven}}<i class='fas fa-check'></i>{{/if}}</td>
+                    <td value="{{invoice.receipt_number}}">{{invoice.receipt_number}}</td>
+                  </tr>
+                {{/with}}
+              {{/each}}
+            {{/let}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      <p class="text-center"><i class="far fa-lock fa-3x fa-border"></i> You don't have access to the invoice listing section.</p>
+    {{/if}}
+  {{/checkloggedNotGuest}}
+</template>
+
+<!-- invoice -->
+<template name="adminInvoiceWorkspace">
+  {{#let wsName=(getWorkspaceName invoice)}}
+    <td value="{{wsName}}">{{wsName}}</td>
+  {{/let}}
+</template>
+
+<!-- invoice -->
+<template name="adminInvoiceProduct">
+  {{#let prodName=(getProductName invoice)}}
+    <td value="{{prodName}}">{{prodName}}</td>
+  {{/let}}
+</template>
+
+<template name="admindaystats">
+  {{#checkloggedNotGuest}}
+    {{> simitlessAdminTitle}}
+    {{#if SystemRoles.isInSystemRole Meteor.user 'simitless-stats'}}
+      {{> simpleAdminPagination search=true maximum=(getCount 'admin-daystats-count')}}
+      <div class="table-responsive table-scrollTop">
+        <table class="table table-striped table-hover table-nowrap">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th class="clickable event_sortBy" data-field="day">Date {{{sortFieldIndicator 'day'}}}</th>
+
+              <th class="clickable event_sortBy" data-field="apps" title="Existing Apps (New Apps) - approx. before 2021-12-16">App {{{sortFieldIndicator 'apps'}}}</th>
+              <th class="clickable event_sortBy" data-field="users" title="Users (New Users) - approx. before 2021-12-16">Users {{{sortFieldIndicator 'users'}}}</th>
+              <th class="clickable event_sortBy" data-field="regUsrs" title="Registered Users (New Registered Users) - approx. before 2021-12-16">Registered {{{sortFieldIndicator 'regUsrs'}}}</th>
+              <th class="clickable event_sortBy" data-field="guests" title="Guests Users (New Guests Users) - approx. before 2021-12-16">Guests {{{sortFieldIndicator 'guests'}}}</th>
+
+              <th class="clickable event_sortBy" data-field="errors" title="New errors">Err {{{sortFieldIndicator 'errors'}}}</th>
+              <th class="clickable event_sortBy" data-field="webhooks" title="webhooks">WHks {{{sortFieldIndicator 'webhooks'}}}</th>
+              <th class="clickable event_sortBy" data-field="history" title="Sessions recorded in historics (History Session by Registered Users + History Sessions by Guests)">Sessions {{{sortFieldIndicator 'history'}}}</th>
+              <th class="clickable event_sortBy" data-field="emailSent" title="Emails sent">Eml {{{sortFieldIndicator 'emailSent'}}}</th>
+              <th class="clickable event_sortBy" data-field="invoices" title="Invoices">Invc {{{sortFieldIndicator 'invoices'}}}</th>
+
+              <th class="clickable event_sortBy" data-field="typeModels" title="Type Models (New Type Models)">TyM {{{sortFieldIndicator 'typeModels'}}}</th>
+              <th class="clickable event_sortBy" data-field="appModels" title="App Models (New App Models)">ApM {{{sortFieldIndicator 'appModels'}}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#unless either (Router.getQueryParam 'sort') (Router.getQueryParam 'search')}}
+              {{#let stat=(instance.todayStats.get)}}
+                {{#if hasValue stat}}
+                  <tr class="table-success">
+                    <td class="p-0 pt-1 m-auto" title="Today partial stats
+{{JSON.stringify stat null 2}}">
+                      <a href="#" class="btn btn-link event_refreshTodayStats p-1 m-1"><i class="fas fa-sync"></i></a>
+                    </td>
+                    <td title="{{formatDate stat.on 'lll'}}">{{formatDate stat.day 'll'}}</td>
+
+                    <td>{{stat.apps}} {{#unless equalValue stat.newApps 0}}<small class="text-success">(+{{stat.newApps}})</small>{{/unless}}</td>
+                    <td>{{stat.users}} {{#unless equalValue stat.newUsers 0}}<small class="text-success">(+{{stat.newUsers}})</small>{{/unless}}</td>
+                    <td>{{stat.regUsrs}} {{#unless equalValue stat.newRegUsrs 0}}<small class="text-success">(+{{stat.newRegUsrs}})</small>{{/unless}}</td>
+                    <td>{{stat.guests}} {{#unless equalValue stat.newGuests 0}}<small class="text-success">(+{{stat.newGuests}})</small>{{/unless}}</td>
+
+                    <td>{{stat.errors}}</td>
+                    <td>{{stat.webhooks}}</td>
+                    <td>{{stat.history}} <small>({{stat.historyRegistered}}r+{{stat.historyGuests}}g)</small></td>
+                    <td>{{stat.emailSent}}</td>
+                    <td>{{stat.invoices}}</td>
+
+                    <td>{{stat.typeModels}} {{#unless equalValue stat.newTypeModels 0}}<small class="text-success">(+{{stat.newTypeModels}})</small>{{/unless}}</td>
+                    <td>{{stat.appModels}} {{#unless equalValue stat.newAppModels 0}}<small class="text-success">(+{{stat.newAppModels}})</small>{{/unless}}</td>
+                  </tr>
+                {{/if}}
+              {{/let}}
+            {{/unless}}
+            {{#let skip=(either (Router.getQueryParam 'skip') 0)}}
+              {{#each stat in dayStats}}
+                <tr class="{{#if stat.backGen}}table-warning{{/if}}">
+                  <td title='{{JSON.stringify stat null 2}}'>{{sum @index skip 1}}</td>
+                  <td title="{{formatDate stat.on 'lll'}}">{{formatDate stat.day 'll'}}</td>
+
+                  <td>{{stat.apps}} {{#unless equalValue stat.newApps 0}}<small class="text-success">(+{{stat.newApps}})</small>{{/unless}}</td>
+                  <td>{{stat.users}} {{#unless equalValue stat.newUsers 0}}<small class="text-success">(+{{stat.newUsers}})</small>{{/unless}}</td>
+                  <td>{{stat.regUsrs}} {{#unless equalValue stat.newRegUsrs 0}}<small class="text-success">(+{{stat.newRegUsrs}})</small>{{/unless}}</td>
+                  <td>{{stat.guests}} {{#unless equalValue stat.newGuests 0}}<small class="text-success">(+{{stat.newGuests}})</small>{{/unless}}</td>
+
+                  <td>{{stat.errors}}</td>
+                  <td>{{stat.webhooks}}</td>
+                  <td>{{stat.history}} <small>({{stat.historyRegistered}}r+{{stat.historyGuests}}g)</small></td>
+                  <td>{{stat.emailSent}}</td>
+                  <td>{{stat.invoices}}</td>
+
+                  <td>{{stat.typeModels}} {{#unless equalValue stat.newTypeModels 0}}<small class="text-success">(+{{stat.newTypeModels}})</small>{{/unless}}</td>
+                  <td>{{stat.appModels}} {{#unless equalValue stat.newAppModels 0}}<small class="text-success">(+{{stat.newAppModels}})</small>{{/unless}}</td>
+                </tr>
+              {{/each}}
+            {{/let}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      <p class="text-center"><i class="far fa-lock fa-3x fa-border"></i> You don't have access to the stats section.</p>
+    {{/if}}
+  {{/checkloggedNotGuest}}
+</template>
+
+<template name="adminstats">
+  {{#checkloggedNotGuest}}
+    {{> simitlessAdminTitle}}
+    {{#if SystemRoles.isInSystemRole Meteor.user 'simitless-stats'}}
+      <div class="row">
+        <ul class="list-group col-md-6">
+          <li class="list-group-item">{{getCount 'admin-models-app-count'}} Apps models</li>
+          <li class="list-group-item">{{getCount 'admin-models-type-count'}} Types models</li>
+          <li class="list-group-item">{{getCount 'admin-errors-count'}} Errors</li>
+          <li class="list-group-item">{{getCount 'admin-webhooks-count'}} Webhooks triggers</li>
+          <li class="list-group-item">{{getCount 'admin-invoices-count'}} Invoices</li>
+          <li class="list-group-item">{{getCount 'admin-emailSent-count'}} Email sent</li>
+        </ul>
+        <ul class="list-group col-md-6">
+          <li class="list-group-item">{{getCount 'admin-apps-count'}} Apps</li>
+          <li class="list-group-item">{{getCount 'admin-daystats-count'}} Day stats</li>
+          <li class="list-group-item">{{getCount 'admin-users-count-online'}} Users online, {{getCount 'admin-users-count'}} Users registered</li>
+          <li class="list-group-item">Total sessions {{getCount 'SessionsC'}}, Unique sessions {{getCount 'SessionsNMultipleC'}}</li>
+          <li class="list-group-item">Multiple logged in sessions {{getCount 'SessionsMultipleC'}}, Idle sessions {{getCount 'SessionsIdleC'}}</li>
+          <li class="list-group-item">{{getCount 'admin-historySessions-count'}} History sessions</li>
+        </ul>
+      </div>
+
+      <hr>
+      <div class="row mt-2 mb-2">
+        <div class="col-md-4">
+          <p class="text-center" style="border: 4px solid #48cfad; background-color: transparent; padding: 10px;">
+            {{> sessionsCounts period=1}}
+          </p>
+        </div>
+        <div class="col-md-4">
+          <p class="text-center" style="border: 4px solid #ed5565; background-color: transparent; padding: 10px;">
+            {{> sessionsCounts period=7}}
+          </p>
+        </div>
+        <div class="col-md-4">
+          <p class="text-center" style="border: 4px solid #3bafda; background-color: transparent; padding: 10px;">
+            {{> sessionsCounts period=30}}
+          </p>
+        </div>
+      </div>
+    {{else}}
+      <p class="text-center"><i class="far fa-lock fa-3x fa-border"></i> You don't have access to the stats section.</p>
+    {{/if}}
+  {{/checkloggedNotGuest}}
+</template>
+
+<template name="simitlessProspects">
+  {{#checkloggedNotGuest}}
+    {{> simitlessAdminTitle}}
+    {{#if SystemRoles.isInSystemRole Meteor.user 'simitless-prospects'}}
+      {{> simpleAdminPagination search=true maximum=(getCount 'admin-prospects-count')}}
+      <div class="table-responsive table-scrollTop">
+        <table class="table table-striped table-hover table-nowrap">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th class="clickable event_sortBy" data-field="on">Date {{{sortFieldIndicator 'on'}}}</th>
+              <th class="clickable event_sortBy" data-field="name">Name {{{sortFieldIndicator 'name'}}}</th>
+              <th class="clickable event_sortBy" data-field="email">Email {{{sortFieldIndicator 'email'}}}</th>
+              <th class="clickable event_sortBy" data-field="phone">Phone {{{sortFieldIndicator 'phone'}}}</th>
+              <th class="clickable event_sortBy" data-field="origin">Origin {{{sortFieldIndicator 'origin'}}}</th>
+              <th class="clickable event_sortBy" data-field="appId">AppId {{{sortFieldIndicator 'appId'}}}</th>
+              <th class="clickable event_sortBy" data-field="plan">Product {{{sortFieldIndicator 'plan'}}}</th>
+              <th class="clickable event_sortBy" data-field="user">User after reg {{{sortFieldIndicator 'user'}}}</th>
+              <th class="clickable event_sortBy" data-field="by">User before reg {{{sortFieldIndicator 'by'}}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#let skip=(either (Router.getQueryParam 'skip') 0)}}
+              {{#each prospect in prospects}}
+                {{#with prospect=prospect}}
+                  <tr class="{{#if prospect.user}}table-success{{else}}{{#if prospect.plan}}table-warning{{/if}}{{/if}}">
+                    <td title='{{JSON.stringify prospect null 2}}'>{{sum @index skip 1}}</td>
+                    <td>{{formatDate prospect.on 'lll'}}</td>
+                    <td>{{prospect.name}}</td>
+                    <td>
+                      <a href="mailto:{{prospect.email}}" title="mailto:{{prospect.email}}" target="_blank" rel="noopener">
+                        {{prospect.email}}
+                      </a>
+                    </td>
+                    <td>
+                      <a href="tel:{{prospect.phone}}" title="tel:{{prospect.phone}}" target="_blank" rel="noopener">
+                        {{prospect.phone}}
+                      </a>
+                    </td>
+
+                    <td>{{prospect.origin}}</td>
+                    {{#let app=(Applications.get prospect.appId)}}
+                      <td title="{{prospect.appId}}">{{either (Locale.field app 'name' app) prospect.appId}}</td>
+                      <td title="{{prospect.plan}}">{{either (Products.getName app prospect.plan) prospect.plan}}</td>
+                    {{/let}}
+                    <td title="{{Users.getUsername prospect.user}} {{prospect.user}}" class="{{#if prospect.user}}event_userInfoUser clickable{{/if}}">{{Users.getName prospect.user}}</td>
+                    <td title="{{Users.getUsername prospect.by}} {{prospect.by}}" class="{{#if prospect.by}}event_userInfoBy clickable{{/if}}">{{Users.getName prospect.by}}</td>
+                  </tr>
+                {{/with}}
+              {{/each}}
+            {{/let}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      <p class="text-center"><i class="far fa-lock fa-3x fa-border"></i> You don't have access to the stats section.</p>
+    {{/if}}
+  {{/checkloggedNotGuest}}
+</template>
+
+<template name="simitlessUsersActions">
+  {{#checkloggedNotGuest}}
+    {{> simitlessAdminTitle}}
+    {{#if SystemRoles.isInSystemRole Meteor.user 'simitless-prospects'}}
+      {{> simpleAdminPagination search=true maximum=(getCount 'admin-usersactions-count')}}
+      <div class="table-responsive table-scrollTop">
+        <table class="table table-striped table-hover table-nowrap">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th class="clickable event_sortBy" data-field="on">on {{{sortFieldIndicator 'on'}}}</th>
+              <th class="clickable event_sortBy" data-field="userId">userId {{{sortFieldIndicator 'userId'}}}</th>
+              <th class="clickable event_sortBy" data-field="lang">lang {{{sortFieldIndicator 'lang'}}}</th>
+              <th class="clickable event_sortBy" data-field="time">time {{{sortFieldIndicator 'time'}}}</th>
+              <th class="clickable event_sortBy" data-field="categories">categories {{{sortFieldIndicator 'categories'}}}</th>
+              <th class="clickable event_sortBy" data-field="searchText">searchText {{{sortFieldIndicator 'searchText'}}}</th>
+              <th class="clickable event_sortBy" data-field="resCount">resCount {{{sortFieldIndicator 'resCount'}}}</th>
+              <th class="clickable event_sortBy" data-field="limit">limit {{{sortFieldIndicator 'limit'}}}</th>
+              <th class="clickable event_sortBy" data-field="skip">skip {{{sortFieldIndicator 'skip'}}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#let skip=(either (Router.getQueryParam 'skip') 0)}}
+              {{#each action in userActions}}
+                {{#with action=action}}
+                  <tr class="">
+                    <!-- {{#if action.user}}table-success{{else}}{{#if action.plan}}table-warning{{/if}}{{/if}}"> -->
+                    <td title='{{JSON.stringify action null 2}}'>{{sum @index skip 1}}</td>
+                    <td>{{formatDate action.on 'lll'}}</td>
+                    <td>{{action.userId}}</td>
+                    <td>{{action.lang}}</td>
+                    <td>{{action.time}}</td>
+                    <td>{{action.categories}}</td>
+                    <td>{{action.searchText}}</td>
+                    <td>{{action.resCount}}</td>
+                    <td>{{action.limit}}</td>
+                    <td>{{action.skip}}</td>
+                  </tr>
+                {{/with}}
+              {{/each}}
+            {{/let}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      <p class="text-center"><i class="far fa-lock fa-3x fa-border"></i> You don't have access to the stats section.</p>
+    {{/if}}
+  {{/checkloggedNotGuest}}
+</template>
+
+<template name="adminrights">
+  {{#checkloggedNotGuest}}
+    {{> simitlessAdminTitle}}
+    {{#if SystemRoles.isInSystemRole Meteor.user 'simitless-rights'}}
+      <div class="form-group">
+        <form class="input-group col-md-5 offset-md-7 event_addUserDirectly">
+          <input name="username" placeholder="Directly add a user by username." title="Input a username to directly add roles." class="form-control">
+          <span class="input-group-append">
+            <button class="btn btn-success"><i class="fas fa-user-plus fa-lg"></i></button>
+          </span>
+        </form>
+      </div>
+
+      <div class="table-responsive table-scrollTop">
+        <table class="table table-striped table-hover table-nowrap">
+          <thead><tr><th>username</th><th>Name</th><th>Account created on</th><th>Access Rights</th></tr></thead>
+          <tbody>{{#each user in users}}{{> userAdminRights user=user}}{{/each}}</tbody>
+        </table>
+      </div>
+    {{else}}
+      <p class="text-center"><i class="far fa-lock fa-3x fa-border"></i> You don't have access to the data management section.</p>
+    {{/if}}
+  {{/checkloggedNotGuest}}
+</template>
+
+<!-- context: user -->
+<template name="userAdminRights">
+  <tr class="{{userStatusColor user}}" userId="{{user._id}}">
+    <th scope="row">{{user.username}}</th>
+    <td>{{user.profile.name}}</td>
+    <td>{{formatDate user.profile.on 'lll'}}</td>
+    <td>{{> userRights groups="simitless" user=user mode="user"}}</td>
+  </tr>
+</template>
+
+<template name="adminServerFacts">
+  {{#checkloggedNotGuest}}
+    {{> simitlessAdminTitle}}
+    {{#if SystemRoles.isInSystemRole Meteor.user 'simitless-status'}}
+      {{#let stats=instance.stats.get}}
+        {{#if stats}}
+          <div class="row">
+            {{#each factsByPackage in (objectToArray stats.facts)}}
+              <div class="col-md-6">
+                <h5>{{s.humanize factsByPackage.name}}</h5>
+                <div class="table-responsive table-scrollTop">
+                  <table class="table table-bordered table-sm">
+                    {{#each fact in (objectToArray factsByPackage.value)}}
+                      <tr>
+                        <th>{{s.humanize fact.name}}</th>
+                        <td>{{fact.value}}</td>
+                      </tr>
+                    {{/each}}
+                  </table>
+                </div>
+              </div>
+            {{/each}}
+          </div>
+          <hr>
+          <div class="row">
+            <ul class="col-md-6">
+              <li><u>Load Average</u>
+                <div class="table-responsive table-scrollTop">
+                  <table class="table table-bordered table-sm">
+                    <thead><tr><th>1m</th><th>5m</th><th>15m</th></tr></thead>
+                    <tbody>
+                      <tr>
+                        <td>{{round (mult (valFrom stats.loadAvg '1m') 100) 2}}%</td>
+                        <td>{{round (mult (valFrom stats.loadAvg '5m') 100) 2}}%</td>
+                        <td>{{round (mult (valFrom stats.loadAvg '15m') 100) 2}}%</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </li>
+              <li><u>CPU</u>
+                <div class="table-responsive table-scrollTop">
+                  <table class="table table-bordered table-striped table-hover table-sm">
+                    <thead><tr><th>1s</th><th>5s</th><th>15s</th><th>1m</th></tr></thead>
+                    <tbody>
+                      {{{layoutCPU (valFrom stats.cpu '1s') (valFrom stats.cpu '5s') (valFrom stats.cpu '15s') (valFrom stats.cpu '1m')}}}
+                    </tbody>
+                  </table>
+                </div>
+              </li>
+              <li><u>Memory</u>
+                <div class="table-responsive table-scrollTop">
+                  <table class="table table-bordered table-sm">
+                    <thead><tr><th>Heap</th><th>Process</th><th>System</th></tr></thead>
+                    <tbody>
+                      <tr>
+                        <td>{{round (mult (stats.memory.heap) 100) 2}}%</td>
+                        <td>{{round (mult (stats.memory.process) 100) 2}}%</td>
+                        <td>{{round (mult (stats.memory.system) 100) 2}}%</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </li>
+            </ul>
+            <ul class="col-md-6">
+              <li><u>Uptime</u>
+                <div class="table-responsive table-scrollTop">
+                  <table class="table table-bordered table-sm">
+                    <thead><tr><th>System</th><th>Process</th></tr></thead>
+                    <tbody>
+                      <tr>
+                        <td>{{secondsToDuration stats.uptime.system}}</td>
+                        <td>{{secondsToDuration stats.uptime.process}}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </li>
+              <li><u>Stack Versions:</u> {{{layoutArrays (_.pairs stats.versions)}}}</li>
+              <li><u>Host:</u> {{stats.host}}</li>
+            </ul>
+          </div>
+        {{else}}
+          <p class="text-center"><i class="fas fa-spinner fa-pulse fa-3x"></i></p>
+        {{/if}}
+      {{/let}}
+    {{else}}
+      <p class="text-center">
+        <i class="far fa-lock fa-3x fa-border"></i>
+        You don't seem to have the rights to access the server info for Simitless. <br>
+        This is used only by internal users for global administration.<br><br>
+      </p>
+    {{/if}}
+  {{/checkloggedNotGuest}}
+</template>
+
+<template name="adminapps">
+  {{#checkloggedNotGuest}}
+    {{> simitlessAdminTitle}}
+    {{#if SystemRoles.isInSystemRole Meteor.user 'simitless-org' 'simitless'}}
+      {{#unless instance.subscription.ready}}
+        {{> loadingSentence id=1}}
+      {{/unless}}
+      {{> simpleAdminPagination search=true maximum=(getCount 'admin-apps-count')}}
+      <div class="table-responsive table-scrollTop">
+        <table class="table table-striped table-hover table-nowrap">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>App Name</th>
+              <th>Langs</th>
+              <th>Options</th>
+              <th class="clickable event_sortBy" data-field="on">Date {{{sortFieldIndicator 'on'}}}</th>
+              <th class="clickable event_sortBy" data-field="datatypes">Types {{{sortFieldIndicator 'datatypes'}}}</th>
+              <th class="clickable event_sortBy" data-field="orgId">Workspace {{{sortFieldIndicator 'orgId'}}}</th>
+              <th>Lang</th>
+              <th>Billing User</th>
+              <th>Objects</th>
+              <th>Files</th>
+              <th>Users</th>
+              <th>Revenue</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#let skip=(either (Router.getQueryParam 'skip') 0)}}
+              {{#each app in (getApps instance.publicationId)}}
+                <tr>
+                  <td>{{sum @index skip 1}}</td>
+                  <td><a title="/{{app.lang}}/a/{{app.urlid}}" href="/{{app.lang}}/a/{{app.urlid}}">{{Locale.field app 'name' app}}</a></td>
+                  <td>{{app.lang}} {{app.langs}}</td>
+                  <td>
+                    {{#if app.open}}
+                      <span title="Open App">
+                        <i class="far fa-box-open"></i>
+                      </span>
+                    {{/if}}
+                    {{#if app.passProtect}}
+                      <span title="Pass protected">
+                        <i class="far fa-lock"></i>
+                      </span>
+                    {{/if}}
+                    {{#if app.listed}}
+                      <span title="Listed App">
+                        <i class="fal fa-check"></i>
+                      </span>
+                    {{/if}}
+                    {{#if app.showSale}}
+                      <span title="Sales enabled">
+                        <i class="far fa-piggy-bank"></i>
+                      </span>
+                    {{/if}}
+                    {{#if app.showWf}}
+                      <span title="Workflows enabled">
+                        <i class="far fa-cogs"></i>
+                      </span>
+                    {{/if}}
+                    {{#if app.showViz}}
+                      <span title="Visualisations enabled">
+                        <i class="far fa-signal-alt-slash"></i>
+                      </span>
+                    {{/if}}
+                    {{#if app.suggest}}
+                      <span title="Suggest enabled">
+                        <i class="far fa-mind-share"></i>
+                      </span>
+                    {{/if}}
+                  </td>
+
+                  <td value="{{app.on}}">{{formatDate app.on 'lll'}}</td>
+                  <td value="{{lengthOf app.datatypes}}" title="{{_.join app.datatypes '\n'}}">
+                    {{lengthOf app.datatypes}}
+                  </td>
+
+                  {{#let workspace=(getWorkspace app.orgId)}}
+                    <td value="{{workspace.name}}"><a title="/{{workspace.lang}}/w/{{workspace.urlid}}?edit=workspace" href="/{{workspace.lang}}/w/{{workspace.urlid}}?edit=workspace">{{workspace.name}}</a></td>
+                    <td>{{workspace.lang}}</td>
+                    {{#let billUsr=(Users.get workspace.billUsr)}}
+                      {{#with billUsr=billUsr userEmail=(Users.getEmailBlock billUsr)}}
+                        <td class="{{#if userEmail.verified}}text-success{{else}}text-danger{{/if}} {{#if billUsr}}event_userInfo clickable{{/if}}">
+                          {{billUsr.profile.name}}
+                        </td>
+                      {{/with}}
+                    {{/let}}
+
+                    <td value="{{workspace.billing.objUsage}}">
+                      {{{percentUse (Quotas.dataQuotas workspace.billing) workspace.billing.objUsage}}}
+                    </td>
+                    <td value="{{workspace.billing.fileUsage}}">
+                      {{{percentUse (Quotas.filesQuotas workspace.billing) workspace.billing.fileUsage}}}
+                    </td>
+                    <td value="{{workspace.billing.peakUsrs}}">
+                      {{{percentUse (Quotas.peakSessionsQuotas workspace.billing) workspace.billing.peakUsrs}}}
+                    </td>
+                    <td value="{{workspace.billing.planId}}" title="{{JSON.stringify workspace.billing  null  2}}">
+                      {{formatPrice workspace.billing.currency (Quotas.estimatedCost workspace.billing)}}
+                    </td>
+                  {{/let}}
+                </tr>
+              {{/each}}
+            {{/let}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      <p class="text-center"><i class="far fa-lock fa-3x fa-border"></i> You don't have access to the workspace &amp; application admin listing.</p>
+    {{/if}}
+  {{/checkloggedNotGuest}}
+</template>
+
+<template name="adminmodels">
+  {{#checkloggedNotGuest}}
+    {{> simitlessAdminTitle}}
+    {{#if SystemRoles.isInSystemRole Meteor.user 'simitless-datamodels'}}
+      <div class="text-center w-100">
+        <div class="btn-group" role="group" aria-label="Toggle menu">
+          <a href="{{Router.currentLocale}}/admin/models/apps" class="btn btn-secondary {{#if Router.isRouteName 'admin.models.apps'}}active{{/if}}">App Models</a>
+          <a href="{{Router.currentLocale}}/admin/models/types" class="btn btn-secondary {{#if Router.isRouteName 'admin.models.types'}}active{{/if}}">Types Models</a>
+        </div>
+        <div class="btn-group float-right" role="group">
+          <a href="#" class="btn btn-sm btn-simitless text-center mt-1 mb-1 event_refreshModels" disabled="{{#unless SystemRoles.isInSystemRole Meteor.user 'simitless-datamodels'}}disabled{{/unless}}">
+            <i class="fal fa-sync-alt fa-lg"></i> Refresh Models Cache
+          </a>
+        </div>
+      </div>
+      {{#if Router.isRouteName 'admin.models.apps'}}
+        {{> adminappsmodels}}
+      {{else}}
+        {{> admintypesmodels}}
+      {{/if}}
+    {{else}}
+      <p class="text-center"><i class="far fa-lock fa-3x fa-border"></i> You don't have access to the workspace &amp; application admin listing.</p>
+    {{/if}}
+  {{/checkloggedNotGuest}}
+</template>
+
+
+<template name="adminappsmodels">
+  {{#unless instance.subscription.ready}}
+    {{> loadingSentence id=47}}
+  {{/unless}}
+  <h2>App Models</h2>
+  <!-- TO BE REPLACED {{> reactiveTable settings=appModelsTable}} -->
+  {{> simpleAdminPagination search=true maximum=(getCount 'admin-models-app-count') pageSize=modelsPagesize}}
+  <div class="table-responsive table-scrollTop">
+    <table class="table table-striped table-hover table-nowrap">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Name</th>
+          <th>Desc</th>
+          <th>Tags</th>
+          <th>Howto</th>
+          <th>Translations</th>
+          <th class="clickable event_sortBy" data-field="modelUse">Usage {{{sortFieldIndicator 'modelUse'}}}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#let skip=(either (Router.getQueryParam 'skip') 0)}}
+          {{#each model in (getModels instance.publicationId)}}
+            <tr data-json="{{JSON.stringify model}}">
+              <td title="On: {{formatDate model.on 'lll'}}, Language: {{model.lang}}, Translations: {{_.join model.langs ', '}}">
+                <a href="{{Router.currentLocale}}/a/{{model.urlid}}/?edit=app">
+                  {{sum @index skip 1}}
+                </a>
+              </td>
+              <td>{{{getTranslations model 'name'}}}</td>
+              <td>{{{getTranslations model 'desc'}}}</td>
+              <td>{{{getTranslations model 'tags'}}}</td>
+              <td>{{{getTranslations model 'howto'}}}</td>
+              <td>{{{getAvailableKeys model.i18n}}}</td>
+              <td>{{model.modelUse}}</td>
+            </tr>
+          {{/each}}
+        {{/let}}
+      </tbody>
+    </table>
+  </div>
+</template>
+
+<template name="admintypesmodels">
+  {{#unless instance.subscription.ready}}
+    {{> loadingSentence id=48}}
+  {{/unless}}
+  <h2>Types Models</h2>
+  <!-- TO BE REPLACED {{> reactiveTable settings=typeModelsTable}} -->
+  {{> simpleAdminPagination search=true maximum=(getCount 'admin-models-type-count') pageSize=modelsPagesize}}
+  <div class="table-responsive table-scrollTop">
+    <table class="table table-striped table-hover table-nowrap">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Name</th>
+          <th>Desc</th>
+          <th>Translations</th>
+          <th class="clickable event_sortBy" data-field="modelUse">Usage {{{sortFieldIndicator 'modelUse'}}}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#let skip=(either (Router.getQueryParam 'skip') 0)}}
+          {{#each model in (getModels instance.publicationId)}}
+            <tr>
+              <td title="On: {{formatDate model.on 'lll'}}, Default value: {{model.defVal}}, Options: {{model.opts}}">
+                <a href="{{Router.currentLocale}}/a/{{model.urlid}}/?edit=type.{{model._id}}.details">
+                  {{sum @index skip 1}}
+                </a>
+              </td>
+              <td>{{{getTranslations model 'name'}}}</td>
+              <td>{{{getTranslations model 'desc'}}}</td>
+              <td>{{{getAvailableKeys model.i18n}}}</td>
+              <td>{{model.modelUse}}</td>
+            </tr>
+          {{/each}}
+        {{/let}}
+      </tbody>
+    </table>
+  </div>
+</template>
+
+<template name="clientErrors">
+  {{#checkloggedNotGuest}}
+    {{> simitlessAdminTitle}}
+    {{#if SystemRoles.isInSystemRole Meteor.user 'simitless-errors'}}
+      <h3 class="float-right ml-5"><i class="fas fa-trash {{#if Router.isConnected}}event_deleteAllErrors{{else}}disabled{{/if}} text-danger clickable"></i></h3>
+      {{> simpleAdminPagination search=true maximum=(getCount 'admin-errors-count')}}
+      <div class="table-responsive table-scrollTop">
+        <table class="table table-striped table-hover table-nowrap">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th></th>
+              <th class="clickable event_sortBy" data-field="user">User {{{sortFieldIndicator 'user'}}}</th>
+              <th class="clickable event_sortBy" data-field="on">Date {{{sortFieldIndicator 'on'}}}</th>
+              <th class="clickable event_sortBy" data-field="state.caller">Caller {{{sortFieldIndicator 'state.caller'}}}</th>
+              <th>Error Message</th>
+              <th class="clickable event_sortBy" data-field="state.routeName">Route/URL {{{sortFieldIndicator 'state.routeName'}}}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#let skip=(either (Router.getQueryParam 'skip') 0)}}
+              {{#each error in errors}}
+                <tr>
+                  <td>{{sum @index skip 1}}</td>
+                  <td><i class='far fa-info-circle' title='{{JSON.stringify (_.omit error "stack") null 2}}'></i></td>
+                  <td title="by {{error.by}}">{{either error.user '-'}}</td>
+                  <td>{{formatDate error.on 'lll'}}</td>
+                  <td>{{error.state.caller}}</td>
+                  <td title="type: {{error.error.errorType}} | code: {{error.error.error}} | reason: {{error.error.reason}}">{{error.error.message}}</td>
+                  <td title="{{error.state.url}}"><a href="{{error.state.url}}">{{error.state.routeName}}</a></td>
+                  <td>
+                    {{#with error}}
+                      <a href="#" class="{{#if Router.isConnected}}event_deleteError{{else}}disabled{{/if}}"><i class="fas fa-trash fa-lg float-right text-danger clickable"></i></a>
+                    {{/with}}
+                  </td>
+                </tr>
+              {{/each}}
+            {{/let}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      <p class="text-center"><i class="far fa-lock fa-3x fa-border"></i> You don't have access to the error listing section.</p>
+    {{/if}}
+  {{/checkloggedNotGuest}}
+</template>
+
+<template name="adminWebhooks">
+  {{#checkloggedNotGuest}}
+    {{> simitlessAdminTitle}}
+    {{#if SystemRoles.isInSystemRole Meteor.user 'simitless-webhooks'}}
+      <!-- <h3 class="float-right ml-5"><i class="fas fa-trash {{#if Router.isConnected}}event_deleteAllWebhooksCalls{{else}}disabled{{/if}} text-danger clickable"></i></h3> -->
+      {{> simpleAdminPagination search=true maximum=(getCount 'admin-webhooks-count')}}
+      <div class="table-responsive table-scrollTop">
+        <table class="table table-striped table-hover table-nowrap">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th></th>
+              <th class="clickable event_sortBy" data-field="webhook.type">Type {{{sortFieldIndicator 'webhook.type'}}}</th>
+              <th class="clickable event_sortBy" data-field="on">Date {{{sortFieldIndicator 'on'}}}</th>
+              <th class="clickable event_sortBy" data-field="webhook.livemode">Livemode {{{sortFieldIndicator 'webhook.livemode'}}}</th>
+              <!-- <th>Webhook</th>
+              <th>Route/URL</th> -->
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#let skip=(either (Router.getQueryParam 'skip') 0)}}
+              {{#each webhook in webhooks}}
+                <tr class="{{#if webhook.error}}table-danger{{/if}}">
+                  <td>{{sum @index skip 1}}</td>
+                  <td><i class='far fa-info-circle' title='{{JSON.stringify webhook null 2}}'></i></td>
+                  <td title="{{webhook.webhook.id}}">{{either webhook.webhook.type '-'}}</td>
+                  <td>{{formatDate webhook.on 'lll'}}</td>
+                  <td>{{webhook.webhook.livemode}}</td>
+                  <!-- <td title="type: {{webhook.error.errorType}} | code: {{webhook.error.error}} | reason: {{webhook.error.reason}}">{{webhook.error.message}}</td>
+                  <td title="{{webhook.state.url}}"><a href="{{webhook.state.url}}">{{webhook.state.routeName}}</a></td> -->
+                  <!-- <td>
+                    {{#with webhook}}
+                      <a href="#" class="{{#if Router.isConnected}}event_deleteWebhookCalls{{else}}disabled{{/if}}"><i class="fas fa-trash fa-lg float-right text-danger clickable"></i></a>
+                    {{/with}}
+                  </td> -->
+                </tr>
+              {{/each}}
+            {{/let}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      <p class="text-center"><i class="far fa-lock fa-3x fa-border"></i> You don't have access to the webhook listing section.</p>
+    {{/if}}
+  {{/checkloggedNotGuest}}
+</template>
+
+<template name="historySessions">
+  {{#checkloggedNotGuest}}
+    {{> simitlessAdminTitle}}
+    {{#if SystemRoles.isInSystemRole Meteor.user 'simitless-history'}}
+      <div class="row mt-2 mb-2">
+        <div class="col-md-4">
+          <p class="text-center" style="border: 4px solid #48cfad; background-color: transparent; padding: 10px;">
+            {{> sessionsCounts period=1}}
+          </p>
+        </div>
+        <div class="col-md-4">
+          <p class="text-center" style="border: 4px solid #ed5565; background-color: transparent; padding: 10px;">
+            {{> sessionsCounts period=7}}
+          </p>
+        </div>
+        <div class="col-md-4">
+          <p class="text-center" style="border: 4px solid #3bafda; background-color: transparent; padding: 10px;">
+            {{> sessionsCounts period=30}}
+          </p>
+        </div>
+      </div>
+      <hr>
+      {{> simpleAdminPagination search=true maximum=(getCount 'admin-historySessions-count')}}
+      <div class="table-responsive table-scrollTop">
+        <table class="table table-striped table-hover table-nowrap">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th></th>
+              <th class="clickable event_sortBy" data-field="ipFwd">IP {{{sortFieldIndicator 'ipFwd'}}}</th>
+              <th class="clickable event_sortBy" data-field="src.key">Acquisition Channel {{{sortFieldIndicator 'src.key'}}}</th>
+              <th class="clickable event_sortBy" data-field="user.username">Username {{{sortFieldIndicator 'user.username'}}}</th>
+              <th class="clickable event_sortBy" data-field="locale">Locale {{{sortFieldIndicator 'locale'}}}</th>
+              <th class="clickable event_sortBy" data-field="startTime">Start out time {{{sortFieldIndicator 'startTime'}}}</th>
+              <th class="clickable event_sortBy" data-field="logOutTime">Log out time {{{sortFieldIndicator 'logOutTime'}}}</th>
+              <th>Duration</th>
+              <th class="clickable event_sortBy" data-field="multi"> {{{sortFieldIndicator 'multi'}}}</th>
+              <th class="clickable event_sortBy" data-field="src.referrer">Referrer {{{sortFieldIndicator 'src.referrer'}}}</th>
+              <th class="clickable event_sortBy" data-field="src.location.href">Entry URL {{{sortFieldIndicator 'src.location.href'}}}</th>
+              <th class="clickable event_sortBy" data-field="lastUrl">Last URL {{{sortFieldIndicator 'lastUrl'}}}</th>
+              <th class="clickable event_sortBy" data-field="timeStats.pageComplete" title="Page Load Time">Load {{{sortFieldIndicator 'timeStats.pageComplete'}}}</th>
+              <th class="clickable event_sortBy" data-field="timeStats.responseTime" title="Server Response Time">Response {{{sortFieldIndicator 'timeStats.responseTime'}}}</th>
+              <th class="clickable event_sortBy" data-field="timeStats.domComplete" title="DOM Ready time">DOM Ready {{{sortFieldIndicator 'timeStats.domComplete'}}}</th>
+              <th class="clickable event_sortBy" data-field="timeStats.dns" title="DNS Lookup Timing">DNS {{{sortFieldIndicator 'timeStats.dns'}}}</th>
+              <th class="clickable event_sortBy" data-field="timeStats.ttfb" title="Time To First Byte">TTFB {{{sortFieldIndicator 'timeStats.ttfb'}}}</th>
+              <th class="clickable event_sortBy" data-field="timeStats.tti" title="Time to DOM interactive">DOM Interactive {{{sortFieldIndicator 'timeStats.tti'}}}</th>
+              <th class="clickable event_sortBy" data-field="timeStats.codeVersion" title="Code version">CV {{{sortFieldIndicator 'timeStats.codeVersion'}}}</th>
+              <th class="clickable event_sortBy" data-field="timeStats.downlink" title="Downlink Speed">Speed {{{sortFieldIndicator 'timeStats.downlink'}}}</th>
+              <th class="clickable event_sortBy" data-field="timeStats.downloadMax" title="Download Max">Max {{{sortFieldIndicator 'timeStats.downloadMax'}}}</th>
+              <th class="clickable event_sortBy" data-field="timeStats.effectiveType" title="Connection Type">Connection {{{sortFieldIndicator 'timeStats.effectiveType'}}}</th>
+              <th class="clickable event_sortBy" data-field="timeStats.rtt" title="Round Time Trip">RTT {{{sortFieldIndicator 'timeStats.rtt'}}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#let skip=(either (Router.getQueryParam 'skip') 0)}}
+              {{#each session in sessions}}
+                <tr class="{{#if session.logOutTime}}table-danger{{else}}{{#if session.idle}}table-warning{{else}}table-success{{/if}}{{/if}}">
+                  <td>{{sum @index skip 1}}</td>
+                  <td>
+                    {{#if hasValue session.state}}<i class="far fa-info-circle" title="{{JSON.stringify session.state null 2}}"></i>{{/if}}
+                    {{#if hasValue session.full}}<i class="far fa-info" title="{{JSON.stringify session.full null 2}}"></i>{{/if}}
+                  </td>
+                  <td title="Internal IP: {{session.ipAddr}}">{{either session.ipFwd session.ipAddr}}</td>
+                  <td>{{session.src.key}}</td>
+                  <td title="Name: {{session.user.name}}, ID: {{session.user.id}}">{{either session.user.username '-'}}</td>
+                  <td>{{session.locale}}</td>
+                  <td>{{formatDate session.startTime 'lll'}}</td>
+                  <td>{{formatDate session.logOutTime 'lll'}}</td>
+                  <td>{{getDuration session.startTime session.logOutTime}}</td>
+                  <td>{{#if session.multi}}<i class="fas fa-users" title="Multiple Connections"></i>{{/if}}</td>
+                  <td>{{session.src.referrer}}</td>
+                  <td>{{session.src.location.href}}</td>
+                  <td>{{session.lastUrl}}</td>
+                  <td>{{session.timeStats.pageComplete}}</td>
+                  <td>{{session.timeStats.responseTime}}</td>
+                  <td>{{session.timeStats.domComplete}}</td>
+                  <td>{{session.timeStats.dns}}</td>
+                  <td>{{session.timeStats.ttfb}}</td>
+                  <td>{{session.timeStats.tti}}</td>
+                  <td>{{session.timeStats.codeVersion}}</td>
+                  <td>{{session.timeStats.downlink}}</td>
+                  <td>{{session.timeStats.downloadMax}}</td>
+                  <td>{{session.timeStats.effectiveType}}</td>
+                  <td>{{session.timeStats.rtt}}</td>
+                </tr>
+              {{/each}}
+            {{/let}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      <p class="text-center"><i class="far fa-lock fa-3x fa-border"></i> You don't have access to the history session listing section.</p>
+    {{/if}}
+  {{/checkloggedNotGuest}}
+</template>
+
+<!-- context: period(7) offset(0) -->
+<template name="sessionsCounts">
+  <div class="clearfix">
+    {{#if sessionsOrVisitors.get}}
+      <a href="#" class="float-left event_toggleSessionsOrVisitors text-muted"><i class="far fa-toggle-off"></i></a>
+      {{> sessionsCountsDisplay count=(getCount instance.counterName) prevCount=(getCount instance.previousDurationCounterName) period=instance.daysLength.get sessionsOrVisitor=(sessionsOrVisitors.get)}}
+    {{else}}
+      <a href="#" class="float-left event_toggleSessionsOrVisitors text-muted"><i class="far fa-toggle-on"></i></a>
+      {{> sessionsCountsDisplay count=(uniqueIPs instance.daysLength.get instance.offsetDays.get) prevCount=(uniqueIPs instance.daysLength.get (sum instance.offsetDays.get instance.daysLength.get)) period=instance.daysLength.get sessionsOrVisitor=(sessionsOrVisitors.get)}}
+    {{/if}}
+    <div class="col-6 text-warning">
+      {{round (div (mult 100 (getCount instance.guestsCounterName)) (getCount instance.counterName))}}% guests
+    </div>
+    <div class="col-6 text-success">
+      {{sub 100 (round (div (mult 100 (getCount instance.guestsCounterName)) (getCount instance.counterName)))}}% registered
+    </div>
+  </div>
+</template>
+
+<!-- context: count, prevCount, period, guestCount, sessionsOrVisitor -->
+<template name="sessionsCountsDisplay">
+  <u>{{count}}</u> {{#if sessionsOrVisitor}}sessions{{else}}visitors{{/if}} per {{#if moreThan period 1}}{{period}} days{{else}}day{{/if}},
+  {{#if moreThan count prevCount}}
+    <h2><small><i class="fas fa-arrow-up"></i></small> <span class="text-success">{{sub (round (div (mult 100 count) prevCount)) 100}}%</span></h2>
+  {{else}}
+    {{#if equalValue count prevCount}}
+      <h2><small><i class="fas fa-arrow-right"></i></small> <span class="text-warning">0%</span></h2>
+    {{else}}
+      <h2><small><i class="fas fa-arrow-down"></i></small> <span class="text-danger">-{{sub 100 (round (div (mult 100 count) prevCount))}}%</span></h2>
+    {{/if}}
+  {{/if}}
+  from <u>{{prevCount}}</u> {{#if sessionsOrVisitor}}sessions{{else}}visitors{{/if}} (previous {{#if moreThan period 1}}{{period}} days{{else}}day{{/if}}).
+</template>
+
+<template name="mailingList">
+  {{#checkloggedNotGuest}}
+    {{> simitlessAdminTitle}}
+    {{#if SystemRoles.isInSystemRole Meteor.user 'simitless-mailing'}}
+      <div class="row justify-content-md-center">
+        <form class="event_emailSend col-xs-12 col-sm-12 col-md-10 col-lg-8 col-xl-6">
+          <div class="form-group row">
+            <label class="col-4 col-form-label" for="template">Select Email Template</label>
+            <div class="col-8">
+              <select name="template" class="form-control event_templateSelection">
+                {{#each emailTemplates}}
+                  <option value="{{name}}" selected="{{equalValue instance.templateSelected.get name}}">{{s.humanize name}} {{#if has params}}({{params.length}} parameters){{/if}}</option>
+                {{/each}}
+              </select>
+            </div>
+          </div>
+
+          {{#each instance.templateParams.get}}
+            <div class="form-group row">
+              <label class="col-4 col-form-label" for="{{this}}">{{s.humanize this}}</label>
+              <div class="col-8">
+                <input name="{{this}}" type="text" placeholder="{{this}}" class="form-control" required="required">
+                {{#if equalValue this "userId"}}
+                  <span class="form-text text-muted text-smaller">To send a bulk email to every user, use keyword "ALL" in this field, else provide the user id or username (no validation performed).</span>
+                {{/if}}
+              </div>
+            </div>
+          {{/each}}
+
+          <div class="form-group row">
+            <label class="col-4 col-form-label" for="submitbutton"></label>
+            <div class="col-8">
+              <button class="btn btn-simitless target_sendEmail" type="submit" style="width: 100%;">Send email</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    {{else}}
+      <p class="text-center"><i class="far fa-lock fa-3x fa-border"></i> You don't have access to the mailing section.</p>
+    {{/if}}
+  {{/checkloggedNotGuest}}
+</template>
+
+<template name="mailingSent">
+  {{#checkloggedNotGuest}}
+    {{> simitlessAdminTitle}}
+    {{#if SystemRoles.isInSystemRole Meteor.user 'simitless-mailing'}}
+      {{> simpleAdminPagination search=true maximum=(getCount 'admin-emailSent-count')}}
+      <div class="table-responsive table-scrollTop">
+        <table class="table table-striped table-hover table-nowrap">
+          <thead>
+            <tr>
+              <th class="clickable event_sortBy" data-field="on">On {{{sortFieldIndicator 'on'}}}</th>
+              <th class="clickable event_sortBy" data-field="from">From {{{sortFieldIndicator 'from'}}}</th>
+              <th class="clickable event_sortBy" data-field="to">To {{{sortFieldIndicator 'to'}}}</th>
+              <th class="clickable event_sortBy" data-field="template">Template {{{sortFieldIndicator 'template'}}}</th>
+              <th>Category</th>
+              <th></th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each mail in mails}}
+              <tr data-id="{{mail._id}}">
+                <td>{{formatDate mail.on 'lll'}}</td>
+                <td>
+                  <a href="mailto:{{s.stripAddress mail.from}}" title="{{mail.from}}" target="_blank" rel="noopener">
+                    {{mail.from}}
+                  </a>
+                </td>
+                <td>
+                  <a href="mailto:{{s.stripAddress mail.to}}" title="{{mail.to}}" target="_blank" rel="noopener">
+                    {{mail.to}}
+                  </a>
+                </td>
+                <td>{{mail.template}}</td>
+                {{#let xsmtpapi=(JSON.parse (valFrom mail.headers 'X-SMTPAPI') null)}}
+                  <td>{{_.join xsmtpapi.category ', '}}</td>
+                  <td>
+                    <i class="fas fa-database" title="data: {{JSON.stringify mail.data null 2}}"></i>
+                    <i class="fas fa-heading" title="headers: {{JSON.stringify (_.omit mail.headers 'X-SMTPAPI') null 2}}"></i>
+                    <i class="fas fa-terminal" title="sub: {{JSON.stringify xsmtpapi.sub null 2}}"></i>
+                    <i class="fas fa-tags" title="X-SMTPAPI: {{JSON.stringify (_.omit xsmtpapi 'category' 'sub') null 2}}"></i>
+                    <i class="fas fa-code" title="{{JSON.stringify (_.omit mail 'headers' 'data' 'subject' 'html' 'text') null 2}}"></i>
+                    {{#if mail.html}}
+                      {{#with mail}}
+                        <i class="fas fa-eye text-muted clickable event_previewText" title="{{subject}} - Click for full text"></i>
+                        <i class="fas fa-eye text-info clickable event_previewHtml" title="{{subject}} - Click for full html message"></i>
+                      {{/with}}
+                    {{/if}}
+                    {{#if mail.data.notification_text}}
+                      {{#with mail}}
+                        <i class="fas fa-eye text-success clickable event_previewNotification" title="Click for notification message"></i>
+                      {{/with}}
+                    {{/if}}
+                  </td>
+                {{/let}}
+              </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      <p class="text-center"><i class="far fa-lock fa-3x fa-border"></i> You don't have access to the mailing section.</p>
+    {{/if}}
+  {{/checkloggedNotGuest}}
+</template>
+
+<template name="adminUserList">
+  {{#checkloggedNotGuest}}
+    {{> simitlessAdminTitle}}
+		{{#if SystemRoles.isInSystemRole Meteor.user 'simitless-userprofiles'}}
+    	<div class="form-group float-left">
+        <span class="switch">
+          <input type="checkbox" id="showLegend" name="showLegend" class="switch event_toggleGuests" checked="{{#if instance.withGuests.get}}checked{{/if}}" value="true">
+          <label for="showLegend">Show guests</label>
+        </span>
+        <span class="ml-5">
+          {{getCount 'admin-users-count-online'}} online of {{getCount 'admin-users-count'}}
+        </span>
+    	</div>
+      {{> simpleAdminPagination search=true maximum=(getCount 'admin-users-count')}}
+      <div class="table-responsive table-scrollTop">
+        <table class="table table-striped table-hover table-nowrap">
+          <thead>
+            <tr>
+              <th class="clickable event_sortBy" data-field="user.profile.name,user.username">User {{{sortFieldIndicator 'user.profile.name,user.username'}}}</th>
+              <th class="clickable event_sortBy" data-field="createdAt">Since {{{sortFieldIndicator 'createdAt'}}}</th>
+              <th class="clickable event_sortBy" data-field="status.lastLogin.date">Last Login {{{sortFieldIndicator 'status.lastLogin.date'}}}</th>
+              <th class="clickable event_sortBy" data-field="user.status.lastLogin.lastActivity">Last Activity {{{sortFieldIndicator 'user.status.lastLogin.lastActivity'}}}</th>
+              <th class="clickable event_sortBy" data-field="">Last IP {{{sortFieldIndicator ''}}}</th>
+              <th class="clickable event_sortBy" data-field="user.status.lastLogin.userAgent.browser">Browser {{{sortFieldIndicator 'user.status.lastLogin.userAgent.browser'}}}</th>
+              <th class="clickable event_sortBy" data-field="user.status.lastLogin.userAgent.os">System {{{sortFieldIndicator 'user.status.lastLogin.userAgent.os'}}}</th>
+              <th>Roles</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each user in (users instance.publicationId)}}
+              {{#with user=user}}
+                <tr data-id="{{user._id}}" class="{{#if user.status.online}}table-success{{else}}{{#if user.markDel}}table-danger{{/if}}{{/if}} {{#if user._id}}event_userInfo clickable{{/if}}">
+                  <td>
+                    {{#let userEmail=(Users.getEmailBlock user)}}
+                      <span title="{{user.username}} - {{userEmail.address}}">
+                        {{either user.profile.name user.username userEmail.address}}
+                        {{#if userEmail.verified}}
+                          <i class="fas fa-check text-success"></i>
+                        {{else}}
+                          <i class="fas fa-exclamation-circle text-danger"></i>
+                        {{/if}}
+                      </span>
+                    {{/let}}
+                  </td>
+                  <td title="createdAt: {{formatDate user.createdAt 'lll'}}">{{formatDate user.profile.on 'lll'}}</td>
+                  <td>{{formatDate user.status.lastLogin.date 'lll'}}</td>
+                  <td>{{formatDate user.status.lastLogin.lastActivity 'lll'}}</td>
+                  <td title="Internal IP: {{user.status.lastLogin.ipAddr}}, Forward IP: {{user.status.lastLogin.ipFwd}}">{{either user.status.lastLogin.ipFwd user.status.lastLogin.ipAddr}}</td>
+                  {{#let ua=user.status.lastLogin.userAgent}}
+                    <td title="{{user.status.lastLogin.userAgent}}">
+                      {{ua.browser}}
+                    </td>
+                    <td title="{{ua.device}}">
+                      {{ua.os}}
+                    </td>
+                  {{/let}}
+                  <td>
+                    {{countRoles user.roles}}
+                    <i class='fas fa-users-cog' title='{{JSON.stringify user.roles null 2}}'></i>
+                  </td>
+                  <td>
+                    <i class='far fa-info-circle' title='{{JSON.stringify (_.omit user 'roles') null 2}}'></i>
+                  </td>
+                </tr>
+              {{/with}}
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+    {{/if}}
+  {{/checkloggedNotGuest}}
+</template>
+
+
+<template name="adminModelsTags">
+  {{#checkloggedNotGuest}}
+    {{> simitlessAdminTitle}}
+		{{#if SystemRoles.isInSystemRole Meteor.user 'simitless-datamodels'}}
+      <div class="text-center w-100">
+        <div class="btn-group float-right" role="group">
+          <a href="#" class="btn btn-sm btn-simitless text-center mt-1 mb-1 event_refreshModels" disabled="{{#unless SystemRoles.isInSystemRole Meteor.user 'simitless-datamodels'}}disabled{{/unless}}" title="Tags refreshed automatically every 6 hours">
+            <i class="fal fa-sync-alt fa-lg"></i> Refresh Models Cache
+          </a>
+        </div>
+      </div>
+
+      <h3>Models categories management</h3>
+      <div class="clearfix"></div>
+
+      <table>
+        {{#each lang in instance.baseLanguages}}
+          <tr>
+            <td>{{lang}}</td>
+            <td>
+              {{#each category in (valFrom instance.categories.get lang)}}
+                <a href="/{{lang}}/template?categories={{category}}" target="_blank" class="badge badge-light">{{category}}</a>
+              {{/each}}
+            </td>
+          </tr>
+        {{/each}}
+      </table>
+
+      <hr>
+
+      <h3>Job titles</h3>
+      <form class="event_saveJobsCategories">
+        <select class="event_selectLang mb-2">
+          <option></option>
+          {{#each lang in instance.baseLanguages}}
+            <option value="{{lang}}">{{lang}}</option>
+          {{/each}}
+        </select>
+        {{#let selectedLang=instance.selectedLang.get}}
+          {{#if hasValue selectedLang}}
+            {{#let allJobs=(valFrom instance.jobs.get selectedLang)}}
+              <select class="event_selectJob mb-2">
+                <option></option>
+                {{#each job in (_.keys (allJobs))}}
+                  <option value="{{job}}" selected="{{#if equalValue instance.selectedJob.get job}}selected{{/if}}">{{job}}</option>
+                {{/each}}
+              </select>
+              {{#unless instance.selectedJob.get}}
+                <button type="button" class="event_createNewJob mb-2">Create new</button>
+              {{/unless}}
+              <br>
+              {{#let selectedJob=instance.selectedJob.get}}
+                {{#if hasValue selectedJob}}
+                  {{#let jobCategories=(valFrom allJobs selectedJob)}}
+                    <select name="selectedCategories" multiple size=10 class="mb-2 event_selectCategories">
+                      {{#each category in (valFrom instance.categories.get selectedLang)}}
+                        <option selected="{{#if containsValue jobCategories category}}selected{{/if}}">{{category}}</option>
+                      {{/each}}
+                    </select>
+                  {{/let}}
+                {{/if}}
+              {{/let}}
+            {{/let}}
+          {{/if}}
+        {{/let}}
+        <br>
+        {{#if instance.hasChanged.get}}
+          <button type="submit">Save</button>
+        {{/if}}
+      </form>
+
+    	<!-- <div class="form-group float-left">
+        <span class="switch">
+          <input type="checkbox" id="showLegend" name="showLegend" class="switch event_toggleGuests" checked="{{#if instance.withGuests.get}}checked{{/if}}" value="true">
+          <label for="showLegend">Show guests</label>
+        </span>
+        <span class="ml-5">
+          {{getCount 'admin-users-count-online'}} online of {{getCount 'admin-users-count'}}
+        </span>
+    	</div> -->
+      <!-- {{> simpleAdminPagination search=true maximum=(getCount 'admin-users-count')}}
+      <div class="table-responsive table-scrollTop">
+        <table class="table table-striped table-hover table-nowrap">
+          <thead>
+            <tr>
+              <th class="clickable event_sortBy" data-field="user.profile.name,user.username">User {{{sortFieldIndicator 'user.profile.name,user.username'}}}</th>
+              <th class="clickable event_sortBy" data-field="createdAt">Since {{{sortFieldIndicator 'createdAt'}}}</th>
+              <th class="clickable event_sortBy" data-field="status.lastLogin.date">Last Login {{{sortFieldIndicator 'status.lastLogin.date'}}}</th>
+              <th class="clickable event_sortBy" data-field="user.status.lastLogin.lastActivity">Last Activity {{{sortFieldIndicator 'user.status.lastLogin.lastActivity'}}}</th>
+              <th class="clickable event_sortBy" data-field="">Last IP {{{sortFieldIndicator ''}}}</th>
+              <th class="clickable event_sortBy" data-field="user.status.lastLogin.userAgent.browser">Browser {{{sortFieldIndicator 'user.status.lastLogin.userAgent.browser'}}}</th>
+              <th class="clickable event_sortBy" data-field="user.status.lastLogin.userAgent.os">System {{{sortFieldIndicator 'user.status.lastLogin.userAgent.os'}}}</th>
+              <th>Roles</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each user in (users instance.publicationId)}}
+              {{#with user=user}}
+                <tr data-id="{{user._id}}" class="{{#if user.status.online}}table-success{{else}}{{#if user.markDel}}table-danger{{/if}}{{/if}} {{#if user._id}}event_userInfo clickable{{/if}}">
+                  <td>
+                    {{#let userEmail=(Users.getEmailBlock user)}}
+                      <span title="{{user.username}} - {{userEmail.address}}">
+                        {{either user.profile.name user.username userEmail.address}}
+                        {{#if userEmail.verified}}
+                          <i class="fas fa-check text-success"></i>
+                        {{else}}
+                          <i class="fas fa-exclamation-circle text-danger"></i>
+                        {{/if}}
+                      </span>
+                    {{/let}}
+                  </td>
+                  <td title="createdAt: {{formatDate user.createdAt 'lll'}}">{{formatDate user.profile.on 'lll'}}</td>
+                  <td>{{formatDate user.status.lastLogin.date 'lll'}}</td>
+                  <td>{{formatDate user.status.lastLogin.lastActivity 'lll'}}</td>
+                  <td title="Internal IP: {{user.status.lastLogin.ipAddr}}, Forward IP: {{user.status.lastLogin.ipFwd}}">{{either user.status.lastLogin.ipFwd user.status.lastLogin.ipAddr}}</td>
+                  {{#let ua=user.status.lastLogin.userAgent}}
+                    <td title="{{user.status.lastLogin.userAgent}}">
+                      {{ua.browser}}
+                    </td>
+                    <td title="{{ua.device}}">
+                      {{ua.os}}
+                    </td>
+                  {{/let}}
+                  <td>
+                    {{countRoles user.roles}}
+                    <i class='fas fa-users-cog' title='{{JSON.stringify user.roles null 2}}'></i>
+                  </td>
+                  <td>
+                    <i class='far fa-info-circle' title='{{JSON.stringify (_.omit user 'roles') null 2}}'></i>
+                  </td>
+                </tr>
+              {{/with}}
+            {{/each}}
+          </tbody>
+        </table>
+      </div> -->
+    {{/if}}
+  {{/checkloggedNotGuest}}
+</template>
+
+<template name="adminSessionsList">
+  {{#checkloggedNotGuest}}
+    {{> simitlessAdminTitle}}
+		{{#if SystemRoles.isInSystemRole Meteor.user 'simitless-userprofiles'}}
+    	<p class="text-center">
+    		Total sessions {{getCount 'SessionsC'}}, Unique sessions {{getCount 'SessionsNMultipleC'}},
+    		Multiple logged in sessions {{getCount 'SessionsMultipleC'}}, Idle sessions {{getCount 'SessionsIdleC'}}
+    	</p>
+      {{> simpleAdminPagination search=true maximum=(getCount 'admin-users-count')}}
+      <div class="table-responsive table-scrollTop">
+        <table class="table table-striped table-hover table-nowrap">
+          <thead>
+            <tr>
+              <th class="clickable event_sortBy" data-field="userId">Username {{{sortFieldIndicator 'userId'}}}</th>
+              <th class="clickable event_sortBy" data-field="ip">IP {{{sortFieldIndicator 'ip'}}}</th>
+              <th class="clickable event_sortBy" data-field="startTime">Logged in {{{sortFieldIndicator 'startTime'}}}</th>
+              <th class="clickable event_sortBy" data-field="userAgent.browser">Browser {{{sortFieldIndicator 'userAgent.browser'}}}</th>
+              <th class="clickable event_sortBy" data-field="userAgent.os">System {{{sortFieldIndicator 'userAgent.os'}}}</th>
+              <th class="clickable event_sortBy" data-field="currentApp">App {{{sortFieldIndicator 'currentApp'}}}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each session in sessions}}
+              {{#with session=session}}
+                <tr data-id="{{session._id}}" class="{{#if session.idle}}table-warning{{/if}}">
+                  {{#let user=(Users.get session.userId)}}
+                    <td title="{{user.username}}" class="{{#if user}}event_userInfo clickable{{/if}}">{{either user.profile.name user.username}}</td>
+                  {{/let}}
+                  <td>{{session.ip}}</td>
+                  <td>{{formatDate session.startTime 'lll'}}</td>
+                  {{#let ua=session.userAgent}}
+                    <td title="{{session.userAgent}}">
+                      {{ua.browser}}
+                    </td>
+                    <td title="{{ua.device}}">
+                      {{ua.os}}
+                    </td>
+                  {{/let}}
+                  <td>{{{appLink session.currentApp}}}</td>
+                  <td>
+                    <i class='far fa-info-circle' title='{{JSON.stringify session null 2}}'></i>
+                  </td>
+                </tr>
+              {{/with}}
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+    {{/if}}
+  {{/checkloggedNotGuest}}
+</template>
+
+
+<!-- <template name="serverInfo">
+  {{#checkloggedNotGuest}}
+    {{> simitlessAdminTitle}}
+    {{#if SystemRoles.isInSystemRole Meteor.user}}
+      {{serverInfo}}
+
+    {{else}}
+      <p class="text-center">
+          <i class="far fa-lock fa-3x fa-border"></i>
+          You don't seem to have the rights to access the server info for Simitless. <br>
+          This is used only by internal users for global administration.<br><br>
+          <!- TODO <a href="#" class="btn btn-simitless event_requestAccess">Request an admin access to Simitless.</a> ->
+      </p>
+    {{/if}}
+  {{/checkloggedNotGuest}}
+</template> -->

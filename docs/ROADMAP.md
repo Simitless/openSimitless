@@ -29,7 +29,11 @@ Rules of maintenance:
 | M42 | Global search (⌘K palette + cross-workspace endpoint) | ✅ #45 | promoted from the backlog |
 | M48 | **External end-user accounts (app portals)** | ⬜ | section below — the market-expanding gem |
 | M49 | Custom domains (portals at app.customer.com) | ⬜ | section below — pairs with M48 |
+| M57 | **Guided workflow wizards** (the real legacy workflow feature) | ✅ P1 | section below — runner + editor + run journal shipped; visual editor joins M45 |
+| M58 | Per-record multilingual content (`i18n.<lang>.<field>`) | ⬜ | section below |
+| M59 | Field-kind conversion (data migration matrix) | ✅ | shipped — see section below |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
+| — | Legacy-review backlog B13–B26 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
 
 ---
 
@@ -538,7 +542,160 @@ than embed it.**
   react-flow (MIT), rendering each step's plugin config editor; the M36
   NL→workflow drafter plugs in as "draft, then refine visually".
 
-## Component-audit backlog (2026-07-17 audit)
+## M57 — Guided workflow wizards (legacy workflows, re-read from source) — ✅ P1 shipped
+
+_From the 2026-07 legacy source review ([LEGACY-COVERAGE.md](LEGACY-COVERAGE.md)
+§4). Legacy "workflows" were **human-guided wizards** — a person is walked
+through an ordered sequence of forms — not automations. Only the `manual`
+trigger and `create`/`edit` steps were ever live. The new automation engine
+already exceeds everything legacy shipped; this milestone builds the part that
+never got re-created._
+
+**Shipped (P1):** `wizards` + `wizard_runs` tables (migration 0026);
+create/edit steps with silent creates, per-step field selection and prefill
+wiring (`def` literals / `prev` copies from an earlier step's record);
+definition-time validation (unique step ids, edit targets must be earlier
+create steps of the same type); run journal with strict in-order advance
+(records go through the ordinary entry routes — single enforcement point —
+and advance verifies existence + type before journalling); cancel keeps the
+position; viewers can't start; runner + steps editor in the Workflows page
+(welcome → stepper on EntryFormPanel → exit text); pure-logic unit tests +
+an e2e spec over the full flow. **Still open (P2):** resume-from-runs-list
+UI, per-wizard start/cancel capability grants (M56 P2), the M45 visual
+editor rendering wizards, richer step kinds (notify/email once those are
+plugin actions).
+
+Spec references: `legacy/simitless-pro/src/imports/tools/workflowConfig.js`,
+`imports/workflow/` (runner, `workflow_run` collection).
+
+- **Definition**: a wizard = welcome text → ordered steps → exit text. Step
+  kinds v1: `create` (fill a new record of type X; optional `silent` auto-run
+  with defaults) and `edit` (edit fields of a record chosen or produced
+  earlier). Each step declares which fields it shows.
+- **Variable wiring** (the clever part of the legacy model): a step input can
+  come from the wizard defaults (`src: def`) or a previous step's output
+  (`src: prev`); legacy also had sibling constraints
+  (`requireMatchSiblingInherited`, `requireSiblingSet`) and helpers
+  (`getFromEarlierSteps`, `getLastDefinedValue`) — port the semantics, not the
+  code.
+- **Validation gate**: "validate to next step" — the step's record must pass
+  uniqueness/constraint validation before advancing (reuse the entry
+  validation pipeline).
+- **Run journal**: a `workflow_runs` row per execution — `execOrder[]`,
+  per-step output (created/edited entry ids), done/doneBy timestamps;
+  cancelling keeps the current position so a run can resume.
+- **Rights**: view/start/cancel per wizard (M56 capabilities).
+- UI: a "Run" button per wizard; full-screen stepper rendering the normal
+  entry form scoped to the step's fields. The M45 visual editor renders
+  wizards and automations side by side.
+
+## M58 — Per-record multilingual content
+
+_Legacy stored translatable **data** as `i18n.<lang>.<field>` on each record,
+with a resolution chain (requested lang → app default → any) and a separate
+"editing language" switch + per-field completeness colouring
+(green/amber/red). The new platform translates the UI (12 locales) but data
+has no language dimension._
+
+Spec references: `legacy/simitless-pro/src/imports/db/` (i18n resolution),
+`components/client/translationSwitch.js`, `tools/client/validationColors/`.
+
+- Mark a field "translatable" (`config.i18n: true`); its stored value becomes
+  `{ default: v, i18n: { fr: v, … } }` (or a sibling `i18n` map on the entry —
+  decide against the JSONB query patterns; sibling map keeps filters/search on
+  the default value untouched).
+- Read path resolves requested language with fallback; tsvector indexes the
+  default language (legacy behaviour).
+- UI: app-level language list + edit-language switch; completeness indicator
+  per translatable field.
+- Public pages / portals serve the visitor's language — the feature's payoff.
+
+## M59 — Field-kind conversion (data migration) — ✅ shipped
+
+_Legacy `data/dataMigration/` shipped an N×N converter matrix over ~20 storage
+kinds with per-conversion args (number format, join separator, radix, cutOff)
+and lossy-conversion warnings. Before this, changing a field's kind kept raw
+values uninterpreted._
+
+Spec references: `legacy/simitless-pro/src/imports/data/dataMigration/`.
+
+**Shipped:** `POST types/:id/convert` — dry-run preview (counts +
+before/after samples) then a batched sweep (500/batch, per-row history via
+the hash-chained audit log) that flips the kind only after the data is
+converted. No hand-written N×N table: keep the value if the target kind
+validates it as-is, else round-trip source `toText` → target `deserialize` →
+validate; anything else is dropped and *counted as lossy up front* (the UI
+requires a confirmation when drops > 0). Computed, file and reference kinds
+are excluded on both sides (their values aren't plain data). Generic config
+(required/unique/readOnly/acl/default) survives; kind-specific config is
+reset. Converting **into a select-family kind seeds its options list from the
+data** (distinct values, capped at 100, split per item for multi-valued
+kinds) — without this, a fresh select config has no options and every value
+would drop. Schema-panel UI: kind picker → Preview → Convert (preview shows
+the seeded options). Unit tests over the conversion matrix + an e2e spec
+(lossy text→number, text→select seeding, dry-run isolation, refusals).
+**Still open:** per-conversion args (number format, join separator, radix)
+as target-kind options; converting file fields (needs storage-object
+deletion, which legacy did).
+
+## Legacy-review backlog (B13–B26, 2026-07 source review)
+
+Smaller gaps from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md); each cites its
+legacy spec files. Promote to milestones as needed.
+
+- **B13 — Media pipeline & preview**: client-side image compression +
+  thumbnail upload (`tools/uploadZone/client/uploadFile.js`,
+  `lib/fileTools.js` canvas resize, 3-retry downscale); full-screen file
+  preview overlay — PDF iframe, Office Online embed, audio/video players,
+  keyboard nav (`components/client/filePreview.js`).
+- **B14 — Singleton views**: `panel` (inline singleton sub-record) and
+  `fullcontent` (one record fills the page) view plugins
+  (`tools/systemfields.js` object kinds).
+- **B15 — Type/app option sweep**: remaining legacy per-type display options
+  (openScreen, popMode, noTitleMenu cascade, direct-barcode access…,
+  `workspace/client/editTypeDetails.js` ~40 keys) and app flags (market,
+  guest capture, white-label extras, `app/client/appEditMain.js`); per-type
+  public create link (`linkcreate` → `?createRecord=<secret>`).
+- **B16 — Brand-colour theming**: port `components/client/appColorsDefinition.js`
+  verbatim — one brand colour → full CSS custom-property palette
+  (contrast/complement/split-complement, 7 lighten/darken steps).
+- **B17 — Perspective depth**: per-perspective display-kind override and
+  URL-loadable perspectives (`?ppv=`) (`data/perspectives/`).
+- **B18 — Bulk actions II**: bulk doc-template render (print/PDF), CSV of
+  selection, select-all-matching-filter, bulk mailing via webmail deep links
+  (`data/client/dataActions.js`).
+- **B19 — Import wizard II**: per-column converter settings (number formats,
+  date formats, join/split) and parent-column import
+  (`data/dataImport/`).
+- **B20 — Search-hit highlighting**: stemmed highlight of matches in results
+  (`tools/client/highlightSearch.js`).
+- **B21 — Position tracking**: interval GPS capture into a trackable
+  latlng field with a UI toggle (`tools/client/trackingCentrale/`).
+- **B22 — Account surface**: active-sessions list with revoke, avatar
+  (upload + Gravatar fallback), multi-email management
+  (`user/`, `tools/client/avatar/`).
+- **B23 — Retention & hygiene crons**: scheduled history cleanup, dormant
+  account mark-then-delete with warning email, stats snapshots
+  (`security/accounts/server/usersAutoDeletion.js`, `db/server/crons`).
+- **B24 — Notification depth**: severity levels (critical/info/success),
+  same-day dedup (`tooOften`), email only when the recipient isn't
+  online-and-active; invitation merge-on-reinvite
+  (`workflow/notifications/`, `security/invitations`).
+- **B25 — Public-page SEO & legal**: OpenGraph/JSON-LD/sitemap/hreflang for
+  public shares & portals (`tools/seoBuilder.js`, `db/server/sitemap`);
+  auto-generated T&C page from app licences (`app/legal`). Includes the URL
+  language schema decision (2026-07-26): private app routes never carry a
+  locale (preference-chain: device choice → account locale → browser → en,
+  shipped); **public** routes (`/welcome`, `/p/:token`, `/open/…`,
+  `/portal/…`) reserve an optional leading locale segment (`/fr/p/:token`),
+  locale-less URLs stay valid and detect — so partial adoption is by design,
+  split by surface, not by app. hreflang/canonical only ever point at the
+  explicit-locale variants. When M58 gives apps content languages, the
+  segment selects content language where available and UI language
+  otherwise.
+- **B26 — Ops niceties**: error-log & webhook-log admin screens; "update
+  available" indicator with staggered reload on deploy
+  (`tools/deployDate/`).
 
 Suggestions from a full pass over the platform; unnumbered until promoted.
 Roughly priority-ordered:

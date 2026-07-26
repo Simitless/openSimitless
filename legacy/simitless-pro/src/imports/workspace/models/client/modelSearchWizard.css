@@ -1,0 +1,20 @@
+.blurredBackdrop {
+  backdrop-filter: blur(8px);
+}
+
+.noCross .bootbox-close-button.close {
+  display: none;
+}
+
+.noLine .modal-footer {
+  border: none;
+}
+
+.noBorder .modal-content {
+  border: none;
+}
+
+input.text-placeholder-warning::placeholder { /* Chrome, Firefox, Opera, Safari 10.1+ */
+  color: var(--warning);
+  opacity: .7; /* Firefox */
+}

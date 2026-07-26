@@ -1,0 +1,534 @@
+<!--
+   object
+   objectType: "workspace"/"application"/"type"/"data"/"product"
+ -->
+<template name="rightsPanel">
+  {{#checkloggedNotGuest}}
+    {{#if SystemRoles.hasRight 'rights' 'app,org' (rightsId object objectType) Meteor.user 148}}
+      {{> rightsPanelDefault object=object objectType=objectType}}
+
+      {{> rightsPanelRequest object=object objectType=objectType}}
+
+      {{> rightsPanelInvite object=object objectType=objectType}}
+
+      {{#if either (equalValue objectType "workspace") (equalValue objectType "application")}}
+        <div class="card card-primary m-3">
+          <div class="card-header">
+            {{#if rwindow.screen 'lte' 'small'}}<div class="card-title no-wrap">{{Locale.translate 'rights_user_management'}}</div>{{/if}}
+            {{#if SystemRoles.isInSystemRole Meteor.user 'simitless-rights'}}
+              {{#if either (has object.defRoleGroup) (has object.defRights)}}
+                <form class="input-group form-search {{#if rwindow.screen 'gte' 'medium'}}float-right{{/if}} event_addUserDirectly" style="{{#if rwindow.screen 'gte' 'medium'}}max-width: 100%; width:350px;{{else}}margin-top:8px{{/if}}">
+                  <input name="newUserUsername" placeholder="{{Locale.translate 'rights_add_placeholder'}}" title="{{Locale.translate 'rights_add_tooltip'}}" class="form-control search-query form-control-sm">
+                  <span class="input-group-append">
+                    <button type="submit" name="addButton" class="btn btn-success btn-sm" data-type="last"><i class="fas fa-user-plus fa-lg"></i></button>
+                  </span>
+                </form>
+              {{/if}}
+            {{/if}}
+            {{#if rwindow.screen 'gte' 'medium'}}<div class="card-title no-wrap">{{Locale.translate 'rights_user_management'}}</div>{{/if}}
+          </div>
+          <div class="table-responsive"><!--  table-scrollTop -->
+            <table class="table table-striped table-hover"><!--  style="table-layout: fixed;" -->
+              <thead>
+                <tr>
+                  <th></th>
+                  <th>{{Locale.translate 'rights_col_name'}}</th>
+                  <th>{{Locale.translate 'rights_col_access_rights'}} {{> tooltip tip=(Locale.translate 'rights_col_access_rights_tooltip')}}</th>
+                  {{#if both (equalValue objectType "workspace") (either (equalValue object.billUsr Meteor.user._id) (equalValue object.newBillUsr Meteor.user._id))}}
+                    <th title="{{Locale.translate 'billing_user_title'}}"><i class="fal fa-money-bill-alt"></i></th>
+                  {{/if}}
+                </tr>
+              </thead>
+              <tbody>
+                {{#each user in (usersContent object objectType)}}
+                  {{> rightsPanelUserRow user=user object=object objectType=objectType}}
+                {{/each}}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      {{/if}}
+  	{{else}}
+      <!-- TODO fix up that "app" should be replaced by the correct objectType for the "noaccess" template -->
+  		{{> noaccess section=(Locale.translate 'section_title_user_rights') rights="app-rights,org-rights" objectType='application' objectId=object._id}}
+  	{{/if}}
+  {{/checkloggedNotGuest}}
+</template>
+
+<!-- object objectType-->
+<template name="rightsPanelDefault">
+  <div class="card m-3">
+    <div class="card-header">
+      {{#let mainObject=(mainObjectFromObject object objectType)}}
+        <div class="card-title">
+          <div class="text-right font-italic">
+            <ul class="list-inline">
+              <li class="list-inline-item"><b>{{Locale.translate 'rights_default_access'}} </b></li>
+              {{#if has mainObject.defRights}}
+                <li class="list-inline-item">{{Locale.translate 'rights_direct_access'}}</li>
+              {{/if}}
+              {{#if has mainObject.defRoleGroup}}
+                {{#each roleGroup in mainObject.roleGroups}}
+                  {{#if containsValue mainObject.defRoleGroup roleGroup.id}}
+                    <li class="list-inline-item">{{roleGroup.name}}</li>
+                  {{/if}}
+                {{/each}}
+              {{else}}
+                {{#unless has mainObject.defRights}}
+                  <span class="text-danger"><b>{{Locale.translate 'rights_none_rights'}}</b></span>
+                {{/unless}}
+              {{/if}}
+            </ul>
+          </div>
+          <div class="clearfix mt-1 mb-1">
+            <div class="clearfix">
+              {{> rightsUserProfile object=mainObject objectType=(mainObjectType objectType) currentRoleEdit=instance.currentRoleEdit isOverrideContext=object.override}}
+              <h6>
+                {{#if equalValue objectType 'workspace'}}
+                  {{{Locale.translate 'user_rights_title' objectName=(either object.name (Locale.translate 'ws_name_placeholder'))}}}
+                {{else}}
+                  {{{Locale.translate 'user_rights_title' objectName=(Locale.field object 'name' mainObject)}}}
+                {{/if}}
+                {{> tooltip tip=(Locale.translate 'user_rights_title_tooltip')}}
+              </h6>
+
+            </div>
+            {{> userRights object=object objectType=objectType groups=(userRightsGroup objectType) mode="default" currentRoleEdit=instance.currentRoleEdit.get}}
+          </div>
+          <!-- <small class="float-left clickable .event_expandHelp"><i class="fas fa-chevron-down fa-lg"></i> expand</small> -->
+          {{#if both (not (hasValue object.appId)) (hasValue object.orgId) (has object.datatypes)}}
+            {{#each type in (Types.getAllWithSubTypesContentDeep object.datatypes object)}}
+              {{#if type.override}}
+                <div class="clearfix mt-1 mb-1">
+                  <h6>
+                    {{{Locale.translate 'user_rights_title' objectName=(Types.fullNameFromId (Applications.get type.appId) type._id)}}} {{> tooltip tip=(Locale.translate 'user_rights_title_tooltip')}}
+                  </h6>
+                  {{> userRights object=type objectType="type" groups=(userRightsGroup "type") mode="default" currentRoleEdit=instance.currentRoleEdit.get}}
+                </div>
+              {{/if}}
+            {{/each}}
+          {{/if}}
+          <a href="#" role="button" data-toggle="collapse" data-target=".target_collapsible" class="btn btn-sm btn-link float-right text-center text-small" style="text-decoration: none;">
+            <i class="fas fa-chevron-down fa-lg bouncing"></i>
+            <br>{{{Locale.translate 'rights_toggle_more_default'}}}
+          </a>
+        </div>
+      {{/let}}
+    </div>
+    <div class="collapse target_collapsible">
+      <div class="card-body">
+        {{#if both (not (hasValue object.appId)) (hasValue object.orgId) (has object.datatypes)}}
+          <h5 class="text-center"><i class="far fa-lock fa-lg"></i> {{Locale.translate 'rights_global_app_rights'}} <i>
+            {{#if equalValue objectType 'workspace'}}{{either object.name (Locale.translate 'ws_name_placeholder')}}{{else}}{{Locale.field object 'name' mainObject}}{{/if}}
+          </i></h5>
+        {{/if}}
+        {{> detailsRights object=object objectType=objectType groups=(userRightsGroup objectType) mode="default" currentRoleEdit=instance.currentRoleEdit.get}}
+
+        {{#if both (not (hasValue object.appId)) (hasValue object.orgId) (has object.datatypes)}}
+          {{#each type in (Types.getAllWithSubTypesContentDeep object.datatypes object)}}
+            {{#if type.override}}
+              <hr>
+              <h5 class="text-center"><i class="far fa-lock fa-lg"></i> {{Locale.translate 'rights_overridden_type'}} <i>{{Types.fullNameFromId (Applications.get type.appId) type._id}}</i></h5>
+              {{> detailsRights object=type objectType="type" groups=(userRightsGroup "type") mode="default" currentRoleEdit=instance.currentRoleEdit.get}}
+            {{/if}}
+          {{/each}}
+        {{/if}}
+      </div>
+    </div>
+  </div>
+
+
+  {{#if equalValue objectType 'workspace'}}
+    {{#if has object.appIds}}
+      <div class="ml-3">
+        {{#accordionToggler id=(concat 'appsShow' objectId) titleclasses='title-no-special-style' title=(Locale.translate 'rights_show_apps')}}
+          <div class="ml-3">
+            {{#each app in (Applications.fromWorkspace object._id)}}
+              {{#with app=app objectId=object._id}}
+                {{#accordionToggler id=(concat 'appsRights' objectId) titleclasses='underline-title' title=(Locale.translate 'user_rights_title' objectName=(Locale.field app 'name' app))}}
+                  {{> rightsPanelDefault object=app objectType='application'}}
+                {{/accordionToggler}}
+              {{/with}}
+            {{/each}}
+          </div>
+        {{/accordionToggler}}
+      </div>
+    {{/if}}
+  {{/if}}
+</template>
+
+<!-- object objectType subListing-->
+<template name="rightsPanelRequest">
+  {{#if isInviteEnabled objectType}}
+    {{#if hasRequest object objectType}}
+      <div class="{{#unless subListing}}card card-info{{/unless}} m-3">
+        {{#unless subListing}}
+          <div class="card-header">
+            <div class="card-title">{{Locale.translate 'rights_user_access_requests'}}</div>
+          </div>
+        {{/unless}}
+
+        {{#let requesters=(userRequest object objectType)}}
+          {{#if has requesters}}
+            <ul class="list-group m-0">
+              {{#each requester in requesters}}
+                {{> rightsPanelUserRequest requester=requester object=object objectType=objectType}}
+              {{/each}}
+            </ul>
+          {{/if}}
+        {{/let}}
+
+
+        {{#if equalValue objectType 'workspace'}}
+          {{#if has object.appIds}}
+            <div class="ml-3">
+              {{#accordionToggler id=(concat 'appsShow' objectId) titleclasses='title-no-special-style' title=(Locale.translate 'rights_show_apps')}}
+                <div class="ml-3">
+                  {{#each app in (Applications.fromWorkspace object._id)}}
+                    {{#with app=app objectId=object._id}}
+                      {{#if has (userRequest app 'application')}}
+                        {{#accordionToggler id=(concat 'appsRights' objectId) titleclasses='underline-title' title=(concat (Locale.translate 'rights_user_access_requests') ' ' (Locale.field app 'name' app))}}
+                          {{> rightsPanelRequest object=app objectType='application' subListing=true}}
+                        {{/accordionToggler}}
+                      {{/if}}
+                    {{/with}}
+                  {{/each}}
+                </div>
+              {{/accordionToggler}}
+            </div>
+          {{/if}}
+        {{/if}}
+      </div>
+    {{/if}}
+  {{/if}}
+</template>
+
+<template name="rightsPanelInvite">
+  {{#if isInviteEnabled objectType}}
+    {{#let invites=(invitedUsers object)}}
+      <div class="card card-success m-3">
+        <div class="card-header">
+          <div class="card-title">
+            {{#if has invites}}
+              {{Locale.translate 'rights_invited_users'}}
+            {{else}}
+              {{Locale.translate 'rights_invites'}} {{#if equalValue objectType 'workspace'}}{{Locale.translate 'ws_name_placeholder'}}{{/if}}
+            {{/if}}
+            <a href="#" class="btn btn-sm btn-primary float-right event_inviteNewEmail">{{Locale.translate 'rights_invite'}} <i class="fas fa-user-plus fa-lg"></i></a>
+          </div>
+        </div>
+        {{#if has invites}}
+          <ul class="list-group m-0">
+            {{#each invite in invites}}
+              {{> rightsPanelUserInvite invite=invite object=object objectType=objectType}}
+            {{/each}}
+          </ul>
+        {{/if}}
+      </div>
+    {{/let}}
+
+    {{#if equalValue objectType 'workspace'}}
+      {{#if has object.appIds}}
+        <div class="ml-3">
+          {{#accordionToggler id=(concat 'appsShow' objectId) titleclasses='title-no-special-style' title=(Locale.translate 'rights_show_apps')}}
+            <div class="ml-3">
+              {{#each app in (Applications.fromWorkspace object._id)}}
+                {{#with app=app objectId=object._id}}
+                  {{#accordionToggler id=(concat 'appsRights' objectId) titleclasses='underline-title' title=(concat (Locale.translate 'rights_invites') ' ' (Locale.field app 'name' app))}}
+                    {{> rightsPanelInvite object=app objectType='application'}}
+                  {{/accordionToggler}}
+                {{/with}}
+              {{/each}}
+            </div>
+          {{/accordionToggler}}
+        </div>
+      {{/if}}
+    {{/if}}
+  {{/if}}
+</template>
+
+<!-- context: invite, object, objectType -->
+<template name="rightsPanelUserInvite">
+  <li class="list-group-item" useremail="{{invite.email}}">
+    {{#let hasDirectRights=(either (has (valFrom invite.rights object._id)) (has (valFrom invite.rights object.orgId)))}}
+      <a href="#" class="btn btn-sm btn-danger {{#if Router.isConnected}}event_deleteInvite{{else}}disabled{{/if}}" title="{{Locale.translate 'rights_cancel_invite'}}">
+        <i class="fas fa-user-times"></i>
+      </a>
+      {{invite.email}} <small>{{Locale.translate 'rights_sent_on_date' date=(formatDate invite.date 'lll')}}</small><br>
+
+      <div class="dropdown">
+        <button class="btn btn-link dropdown-toggle float-right" type="button" id="userRoleSelector" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false">
+          {{#if hasDirectRights}}
+            {{Locale.translate 'rights_custom_rights'}}
+          {{/if}}
+          {{#each rg in (valFrom invite.roleGroup object._id)}}
+            {{valFrom (_.findWhere object.roleGroups (makeObject id=rg)) 'name'}}
+          {{/each}}
+          {{#if equalValue objectType 'application'}}
+            {{#let workspace=(Workspaces.get object.orgId)}}
+              {{#each rg in (valFrom invite.roleGroup workspace._id)}}
+                {{valFrom (_.findWhere workspace.roleGroups (makeObject id=rg)) 'name'}}
+              {{/each}}
+            {{/let}}
+          {{/if}}
+        </button>
+        <div class="dropdown-menu dropdown-menu-right" aria-labelledby="userRoleSelector">
+          <!-- DEACTIVATE WHEN ADMIN ON SELF -->
+          <a class="dropdown-item event_toggleInviteDirect" href="#" title="{{Locale.translate 'rights_invite_tooltip'}}">
+            {{#if hasDirectRights}}
+              <i class="far fa-check-square fa-fw"></i>
+            {{else}}
+              <i class="far fa-square fa-fw"></i>
+            {{/if}}
+            {{Locale.translate 'rights_custom_rights'}}
+          </a>
+          {{#if has object.roleGroups}}
+            <div class="dropdown-divider"></div>
+            {{#if equalValue objectType 'application'}}
+              <h6 class="dropdown-header">Application</h6>
+            {{/if}}
+            {{#each group in object.roleGroups}}
+              {{#with group=group invite=invite userRolesKeys=(valFrom invite.roleGroup object._id) object=object}}
+                <a class="dropdown-item event_toggleInviteRole" href="#">
+                  {{#if containsValue userRolesKeys group.id}}
+                    <i class="far fa-check-square fa-fw"></i>
+                  {{else}}
+                    <i class="far fa-square fa-fw"></i>
+                  {{/if}}
+                  {{group.name}}
+                </a>
+              {{/with}}
+            {{/each}}
+          {{/if}}
+          {{#if equalValue objectType 'application'}}
+            {{#let workspace=(Workspaces.get object.orgId)}}
+              {{#if has workspace.roleGroups}}
+                <div class="dropdown-divider"></div>
+                <h6 class="dropdown-header">Workspace</h6>
+                {{#each group in workspace.roleGroups}}
+                  {{#with group=group invite=invite userRolesKeys=(valFrom invite.roleGroup workspace._id) object=workspace}}
+                    <a class="dropdown-item event_toggleInviteRole" href="#">
+                      {{#if containsValue userRolesKeys group.id}}
+                        <i class="far fa-check-square fa-fw"></i>
+                      {{else}}
+                        <i class="far fa-square fa-fw"></i>
+                      {{/if}}
+                      {{group.name}}
+                    </a>
+                  {{/with}}
+                {{/each}}
+              {{/if}}
+            {{/let}}
+          {{/if}}
+        </div>
+      </div>
+      <div class="clearfix w-100"></div>
+      {{#if hasDirectRights}}
+        <div class="text-right">
+          <button type="button" class="btn btn-outline-primary btn-sm event_showDirectRights {{#if instance.showDirectRights.get}}active{{/if}}" data-toggle="button">
+            {{Locale.translate 'rights_view_custom_rights'}}
+          </button>
+        </div>
+      {{/if}}
+
+      {{#if both hasDirectRights instance.showDirectRights.get}}
+        {{#if both (not (hasValue object.appId)) (hasValue object.orgId) (has object.datatypes)}}
+          {{> userRights object=(Workspaces.get object.orgId) objectType="workspace" groups=(userRightsGroup "workspace") user=invite.email mode="invite" appLevel=object}}
+          {{> userRights object=object objectType=objectType groups=(userRightsGroup objectType) user=invite.email mode="invite"}}
+          {{#each type in (Types.getAllWithSubTypesContentDeep object.datatypes object)}}
+            {{#if type.override}}
+              <b><i class="far fa-lock fa-lg"></i> {{Locale.translate 'rights_overridden_type'}} <i>{{Types.fullNameFromId (Applications.get type.appId) type._id}}</i></b>
+              <div style="margin-left: 20px;">
+                {{> userRights object=type objectType="type" groups=(userRightsGroup "type") user=invite.email mode="invite"}}
+              </div>
+            {{/if}}
+          {{/each}}
+        {{else}}
+          {{> userRights object=object objectType=objectType groups=(userRightsGroup objectType) user=invite.email mode="invite"}}
+        {{/if}}
+      {{/if}}
+    {{/let}}
+  </li>
+</template>
+
+<!-- context: requester, object, objectType  -->
+<template name="rightsPanelUserRequest">
+  <li class="list-group-item">
+    {{#if SystemRoles.hasRight 'rights' 'app,org' object._id Meteor.user 447}}
+      <span class="float-right">
+        <a href="#" class="btn btn-sm btn-success event_acceptUser" title="{{Locale.translate 'rights_accept_user' objectType=objectType}}"><i class="fas fa-user-plus"></i></a>
+        <a href="#" class="btn btn-sm btn-danger event_rejectUser" title="{{Locale.translate 'rights_reject_user' objectType=objectType}}"><i class="fas fa-user-times"></i></a>
+      </span>
+    {{/if}}
+    <span title="{{#each email in requester.emails}}{{email.address}}{{#if email.verified}}{{else}} ({{Locale.translate 'rights_unverified'}}){{/if}}, {{/each}}{{formatDate requester.profile.on 'lll'}}">
+      {{#if requester.profile.name}}
+        {{requester.profile.name}} <small>{{requester.username}}</small>
+      {{else}}
+        {{requester.username}} <small>{{valFrom (firstItem requester.emails) 'address'}}</small>
+      {{/if}}
+    </span>
+  </li>
+</template>
+
+<!-- context: user object objectType appNameInsteadOfUserName -->
+<template name="rightsPanelUserRow">
+  {{#let hasDirectRights=(moreThan (lengthOf (valFrom user.roles object._id)) 0) userRolesKeys=(valFrom user.roleGroup object._id)}}
+
+    <tr class="{{#unless appNameInsteadOfUserName}}table-{{userStatusColor user object objectType}}{{/unless}}" userId="{{user._id}}">
+      <td>
+        {{#if isInviteEnabled objectType}} {{!-- TODO enable for type and data. background function does not allow that for now. --}}
+          {{#if SystemRoles.hasRight 'rights' 'app,org' object._id Meteor.user 448}}
+            {{#if hasAppAccess user object objectType}}
+              {{#if equalValue Meteor.user._id user._id}}
+                <a href="#" class="btn btn-outline-secondary btn-sm event_adminCannotLeave"><i class="fas fa-user-times"></i></a>
+              {{else}}
+                <a href="#" class="btn btn-sm btn-danger event_removeAllRights" title="{{Locale.translate 'rights_remove_all'}}"><i class="fas fa-user-times"></i></a>
+              {{/if}}
+            {{else}}
+              <a href="#" class="btn btn-sm btn-success event_addDefaultRights" title="{{Locale.translate 'rights_add_all'}}"><i class="fas fa-user-plus"></i></a>
+            {{/if}}
+          {{else}}
+            <i class="fas fa-lock m-3"></i>
+          {{/if}}
+        {{/if}}
+      </td>
+      {{#unless appNameInsteadOfUserName}}
+        <th scope="row" title="{{user.username}}">{{either user.profile.name user.username}}</th>
+      {{else}}
+        <td><i>{{Locale.field object 'name' object}}</i></td>
+      {{/unless}}
+      <td>
+        <div class="dropdown">
+          <button class="btn btn-link dropdown-toggle float-right" type="button" id="userRoleSelector" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false">
+            {{#if hasDirectRights}}{{Locale.translate 'rights_custom_rights'}}{{/if}}{{#each rg in userRolesKeys}}{{#if either hasDirectRights (moreThan @index 0)}}, {{/if}}{{valFrom (_.findWhere object.roleGroups (makeObject id=rg)) 'name'}}{{else}}{{#unless hasDirectRights}}-{{/unless}}{{/each}}
+          </button>
+          <div class="dropdown-menu dropdown-menu-right" aria-labelledby="userRoleSelector">
+            <a class="dropdown-item event_toggleUserDirect" href="#" title="{{Locale.translate 'rights_invite_tooltip'}}">
+              {{#if hasDirectRights}}
+                <i class="far fa-check-square fa-fw"></i>
+              {{else}}
+                <i class="far fa-square fa-fw"></i>
+              {{/if}}
+              {{Locale.translate 'rights_custom_rights'}}
+            </a>
+            {{#if has object.roleGroups}}
+              <div class="dropdown-divider"></div>
+              {{#each group in object.roleGroups}}
+                {{#with group=group user=user userRolesKeys=userRolesKeys}}
+                  <a class="dropdown-item event_toggleUserRole" href="#">
+                    {{#if containsValue userRolesKeys group.id}}
+                      <i class="far fa-check-square fa-fw"></i>
+                    {{else}}
+                      <i class="far fa-square fa-fw"></i>
+                    {{/if}}
+                    {{group.name}}
+                  </a>
+                {{/with}}
+              {{/each}}
+            {{/if}}
+          </div>
+        </div>
+        <div class="clearfix w-100"></div>
+        {{#if hasDirectRights}}
+          <div class="text-right">
+            <button type="button" class="btn btn-link btn-sm event_showDirectRights" data-toggle="button">
+              {{Locale.translate 'rights_view_custom_rights'}} {{#if instance.showDirectRights.get}}<i class="fa fa-caret-up"></i>{{/if}}
+            </button>
+          </div>
+        {{/if}}
+      </td>
+      {{#if both (equalValue objectType "workspace") (either (equalValue object.billUsr Meteor.user._id) (equalValue object.newBillUsr Meteor.user._id))}}
+        <td>
+          {{#if equalValue object.billUsr user._id}}
+            <i class="fas fa-star text-warning" title="{{Locale.translate 'current_billing_user'}}"></i>
+          {{else}}
+            {{#if equalValue object.newBillUsr user._id}}
+              <a href="#" class="event_cancelBillingUser">
+                <i class="fas fa-star text-success" title="{{Locale.translate 'invite_billing_user_cancel'}}"></i>
+              </a>
+            {{else}}
+              <a href="#" class="event_makeBillingUser">
+                <i class="far fa-star text-muted" title="{{Locale.translate 'invite_billing_user'}}"></i>
+              </a>
+            {{/if}}
+          {{/if}}
+        </td>
+      {{/if}}
+    </tr>
+
+    {{#if instance.showDirectRights.get}}
+      <tr class="table-light">
+        <td colspan="3">
+          {{> userRights object=object objectType=objectType groups=(userRightsGroup objectType) user=user mode="user"}}
+          {{#if both (not (hasValue object.appId)) (hasValue object.orgId) (has object.datatypes)}}
+            {{#each type in (Types.getAllWithSubTypesContentDeep object.datatypes object)}}
+              {{#if type.override}}
+                <b><i class="far fa-lock fa-lg"></i> {{Locale.translate 'rights_overridden_type'}} <i>{{Types.fullNameFromId (Applications.get type.appId) type._id}}</i></b>
+                <div style="margin-left: 20px;">
+                  {{> userRights object=type objectType="type" groups=(userRightsGroup "type") user=user mode="user"}}
+                </div>
+              {{/if}}
+            {{/each}}
+          {{/if}}
+        </td>
+      </tr>
+    {{/if}}
+
+    {{#if equalValue objectType 'workspace'}}
+      {{#if has object.appIds}}
+        {{#accordionToggler id=(concat 'appsShow' objectId) titleclasses='ml-3' title=(Locale.translate 'rights_show_apps') tableRow=(ifThenValue (either (equalValue object.billUsr Meteor.user._id) (equalValue object.newBillUsr Meteor.user._id)) 4 3)}}
+          {{#each app in (Applications.fromWorkspace object._id)}}
+            {{> rightsPanelUserRow user=user object=app objectType='application' appNameInsteadOfUserName=true}}
+          {{/each}}
+        {{/accordionToggler}}
+      {{/if}}
+    {{/if}}
+  {{/let}}
+</template>
+
+
+<!-- object objectType currentRoleEdit(ReactiveVar) isOverrideContext -->
+<template name="rightsUserProfile">
+  <div class="dropdown">
+    <button class="btn btn-link dropdown-toggle float-right" style="margin-top: -10px;" type="button" id="rightsRoleSelector" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false">
+      {{#unless currentRoleEdit.get}}{{Locale.translate 'rights_direct_access'}}{{else}}{{valFrom (_.findWhere object.roleGroups (makeObject id=currentRoleEdit.get)) 'name'}}{{/unless}}
+    </button>
+    <div class="dropdown-menu dropdown-menu-right" aria-labelledby="rightsRoleSelector">
+      <a class="dropdown-item {{#unless currentRoleEdit.get}}active{{/unless}} event_directAccess" href="#" title="{{Locale.translate 'rights_invite_tooltip'}}">
+        {{Locale.translate 'rights_direct_access'}}
+      </a>
+      <div class="dropdown-divider"></div>
+      {{#each group in object.roleGroups}}
+        {{#with group=group currentRoleEdit=currentRoleEdit object=object objectType=objectType isOverrideContext=isOverrideContext}}
+          <div class="dropdown-item {{#if equalValue currentRoleEdit.get group.id}}active{{/if}}">
+            <a class="event_useRole" href="#">{{group.name}}</a>
+            {{#unless isOverrideContext}}
+              <a class="float-right ml-2 event_toggleDefault" href="#" title="{{Locale.translate 'rights_set_default_new'}}">
+                {{#if containsValue object.defRoleGroup group.id}}
+                  <i class="far fa-check-square"></i>
+                {{else}}
+                  <i class="far fa-square"></i>
+                {{/if}}
+              </a>
+              <a class="float-right ml-2 event_deleteRole" href="#" title="Delete role">
+                <i class="far fa-trash-alt text-danger"></i>
+              </a>
+              <!-- <a class="float-right ml-2 event_editRoleName" href="#"><i class="fas fa-pen text-info"></i></a> -->
+            {{/unless}}
+          </div>
+        {{/with}}
+      {{/each}}
+      {{#unless isOverrideContext}}
+        <div class="dropdown-divider"></div>
+        <form class="px-2 py-1 event_createRoleGroup">
+          <div class="input-group">
+            <input type="text" class="form-control" id="roleName" placeholder="{{Locale.translate 'rights_create_role'}}">
+            <div class="input-group-append">
+              <button type="submit" class="btn btn-outline-secondary"><i class="fas fa-plus"></i></button>
+            </div>
+          </div>
+        </form>
+      {{/unless}}
+    </div>
+  </div>
+</template>

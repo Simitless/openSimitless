@@ -1,0 +1,96 @@
+div.modal.modal-under-slideDrawer {
+  z-index: 1018;
+}
+
+.slide-panel.show-panel.slide-in ~ .modal.modal-under-slideDrawer .modal-dialog.modal-data {
+  margin-right: 600px;
+}
+
+div.modal.modal-show {
+  display: block;
+}
+
+// div.modal div.modal-content{
+//   // padding: 10px;
+// }
+
+div.modal-dialog {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+div.modal-body {
+  max-height: 92vh;
+  max-width: 100vw;
+  overflow: auto;
+  // border: 3px solid var(--simitless-purple);
+}
+
+div.modal.modal-scrollable div.modal-content div.modal-body {
+  max-height: 100vh;
+  max-width: 100VW;
+  overflow: auto;
+}
+
+.btn-dismiss, button.bootbox-close-button.close {
+  order: 10;
+
+  display: inline-block;
+  font-weight: 900;
+  text-align: center;
+  vertical-align: middle;
+  cursor: pointer;
+  user-select: none;
+  background-color: transparent;
+  border: 1px solid #6c757d;
+  border-radius: 0.25rem;
+  transition: color 0.15s ease-in-out, background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+  text-transform: none;
+  margin: 0 0 15px 0;
+
+  color: #6c757d;
+}
+
+button.bootbox-close-button.close {
+  position: relative;
+  z-index: 150;
+  padding: 0rem 0.4rem 0.5rem;
+  font-size: 2.5rem;
+  line-height: 0.8;
+  background-color: white;
+}
+
+.bootBoxOnTop.transparentBootBox button.bootbox-close-button.close {
+  margin-top: -15px;
+  margin-left: -25px;
+}
+
+.btn-dismiss {
+  padding: 0.3rem 0.75rem;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.btn-dismiss.active {
+  color: white;
+  background-color: #6c757d;
+}
+
+
+
+
+/*================= TABS CORRECTIONS ==================*/
+/*meh, don't apply for now...*/
+
+// .nav.nav-tabs .nav-link {
+//   color: #495057;
+//   background-color: #fff;
+//   border-color: #dee2e6 #dee2e6 #fff;
+// }
+//
+// .nav.nav-tabs .nav-link.active, .nav.nav-tabs .nav-item.show .nav-link {
+//   color: #495057;
+//   background-color: #fff;
+//   border: 2px solid;
+//   border-color: #dee2e6 #dee2e6 #fff;
+// }

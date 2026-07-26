@@ -1,0 +1,11 @@
+<template name="data_image">
+  {{> data_file app=app type=type value=value parent=parent inline=inline editable=editable kickback=kickback directiveName="data_image" icon="far fa-file-image"}}
+</template>
+
+<template name="search_image">
+  <input type="text" class="form-control {{#unless ro}}event_searchValue{{/unless}}" readonly="{{#if ro}}readonly{{/if}}" value="{{filterVal}}">
+</template>
+
+<template name="settings_image">
+  {{> settings_file type=type app=app}}
+</template>

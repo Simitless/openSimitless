@@ -1,0 +1,10 @@
+//meteor add sergeyt:jquery-bootswatch
+
+<template name="themeSelect">
+  <div class="btn-group dropdown">
+    <button class="btn btn-outline-secondary dropdown-toggle no-caret" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false">
+        Themes <i class="fas fa-caret-down"></i>
+    </button>
+    <ul class="dropdown-menu themes" role="menu"></ul>
+  </div>
+</template>

@@ -1,0 +1,54 @@
+img.greyscale, img.grayscale, div.card:hover img.greyScaleHover, div.card:hover img.grayScaleHover, img.grayScaleHover:hover, .grayScaleHover:hover img{
+  -webkit-filter: grayscale(1);
+  filter: gray;
+  filter: grayscale(1);
+}
+
+img.sepia{
+  -webkit-filter: sepia(1);
+  filter: gray;
+  filter: sepia(1);
+}
+
+img.hue-rotate, img.hue-rotate-90{
+  -webkit-filter: hue-rotate(90deg);
+  filter: hue-rotate(90deg);
+}
+
+img.hue-rotate-180{
+  -webkit-filter: hue-rotate(180deg);
+  filter: hue-rotate(180deg);
+}
+
+img.hue-rotate-270{
+  -webkit-filter: hue-rotate(270deg);
+  filter: hue-rotate(270deg);
+}
+
+img.saturate{
+  -webkit-filter: saturate(8);
+  filter: saturate(8);
+}
+
+img.invert{
+  -webkit-filter: invert(1);
+  filter: invert(1);
+}
+
+img.invert-mild{
+  -webkit-filter: invert(.5);
+  filter: invert(.5);
+}
+
+img.blur{
+  -webkit-filter: blur(.5);
+  filter: blur(.5);
+}
+
+img.faded, div.thumbnail:hover img.fadedHover, div.thumbnail:hover img.fadedHover, img.fadedHover:hover, .fadedHover:hover img{
+  opacity: 0.4;
+}
+
+img.mildFaded, div.thumbnail:hover img.mildFadedHover, div.thumbnail:hover img.mildFadedHover, img.mildFadedHover:hover, .mildFadedHover:hover img{
+  opacity: 0.7;
+}

@@ -1,0 +1,22 @@
+<!-- app type values templates -->
+<template name="dataStatsArray">
+  <h5>{{Locale.translate 'array_length_stats'}}</h5>
+  {{#with app=app type=type sortedArrayLengthsValues=(getSortedArrayLengthsValues app type values templates) templates=templates}}
+    <dl class="row">
+      <dt class="col-6">{{Locale.translate 'num_records'}}</dt> <dd class="col-6">{{sortedArrayLengthsValues.values.length}}</dd>
+    </dl>
+    {{#each statsType in (SystemFields.isStatsAble 'number')}}
+      {{> templateImport template=(valFrom templates statsType) import=(concat 'stats.' statsType) data=sortedArrayLengthsValues}}
+    {{/each}}
+  {{/with}}
+
+  <h5>{{Locale.translate 'array_vals_stats'}}</h5>
+  {{#with app=app type=type sortedArrayLengthsValues=(getFlattenedSortedArrayValues app type values templates) templates=templates}}
+    <dl class="row">
+      <dt class="col-6">{{Locale.translate 'num_vals'}}</dt> <dd class="col-6">{{sortedArrayLengthsValues.values.length}}</dd>
+    </dl>
+    {{#each statsType in (SystemFields.isStatsAble 'valueselect')}}
+      {{> templateImport template=(valFrom templates statsType) import=(concat 'stats.' statsType) data=sortedArrayLengthsValues}}
+    {{/each}}
+  {{/with}}
+</template>

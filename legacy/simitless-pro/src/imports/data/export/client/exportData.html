@@ -1,0 +1,18 @@
+<template name="exportDataButton">
+  {{#with context}}
+    {{#if SystemRoles.hasRight 'export' 'data' type._id Meteor.user 76}}
+      <div class="btn-group dropdown" role="group">
+        <a href="#" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false"
+          class="btn {{#if ../btnClass}}{{../btnClass}}{{else}}btn-outline-secondary{{/if}} dropdown-toggle no-caret">
+          <i class="fas fa-cloud-download fa-lg"></i> <i class="fas fa-caret-down"></i>
+        </a>
+        <div class="dropdown-menu{{#if ../dropClass}} {{../dropClass}}{{/if}}" style="{{#if ../dropdownStyle}}{{../dropdownStyle}}{{/if}}">
+          <h6 class="dropdown-header"><i class="fas fa-cloud-download fa-lg fa-fw"></i> {{Locale.translate 'data_export_download'}}</h6>
+          <div class="dropdown-divider"></div>
+          <a href="#" class="dropdown-item event_downloadAllData"><i class="fas fa-cloud-download fa-fw"></i> {{Locale.translate 'data_export_download_all'}}</a>
+          <a href="#" class="dropdown-item event_downloadThisData"><i class="fas fa-download fa-fw"></i> {{Locale.translate 'data_export_download_this'}}</a>
+       </div>
+      </div>
+    {{/if}}
+  {{/with}}
+</template>

@@ -1,0 +1,194 @@
+<template name="pricing">
+  <div class="container-fluid">
+    {{> pricingNav}}
+    <div class="col-sm-10 offset-sm-1">
+      <ul class="nav nav-pills nav-justified">
+        <li class="nav-item">
+          <a href="#" class="nav-link btn {{#unless Router.getQueryParam 'tpl'}}btn-success{{else}}btn-outline-success{{/unless}} m-1 event_showCustomersProfiles">
+            {{#unless Router.getQueryParam 'tpl'}}<i class="fas fa-caret-up float-left mt-1"></i>{{else}}<i class="fas fa-caret-down float-left mt-1"></i>{{/unless}}
+            {{Locale.translate 'pricing_by_org_size'}}
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="#" class="nav-link btn {{#if Router.getQueryParam 'tpl'}}btn-info{{else}}btn-outline-info{{/if}} m-1 event_showTemplatesProfiles">
+            {{#if Router.getQueryParam 'tpl'}}<i class="fas fa-caret-up float-left mt-1"></i>{{else}}<i class="fas fa-caret-down float-left mt-1"></i>{{/if}}
+            {{Locale.translate 'pricing_by_template'}}
+          </a>
+        </li>
+      </ul>
+
+      {{#unless Router.getQueryParam 'tpl'}}
+        {{#if moreThan (either (Router.getQueryParam 'csk') 0) 0}}
+          <a href="#" class="btn float-left m-1 btn-outline-success event_smallerCustomers" style="position: absolute; left: -40px">
+            <i class="fas fa-lg fa-caret-left"></i>
+          </a>
+        {{/if}}
+        {{#if lessThan (either (Router.getQueryParam 'csk') 0) maxPage}}
+          <a href="#" class="btn float-right m-1 btn-outline-success event_biggerCustomers" style="position: absolute; right: -40px;">
+            <i class="fas fa-lg fa-caret-right"></i>
+          </a>
+        {{/if}}
+
+        <div class="card-deck mt-3 mb-3 text-center">
+          {{#each preset in orgPresets}}
+            <div class="card mb-4 box-shadow">
+              <div class="card-header">
+                <h4 class="my-0 font-weight-normal text-success text-wrap" style="min-height: 150px;">
+                  <i class="{{preset.icon}} fa-4x"></i><br>
+                  {{Locale.translate (concat 'pricing_preset_' preset.key)}}
+                </h4>
+              </div>
+              <div class="card-body">
+                {{#let priceEstimate=(Quotas.estimatedCost (overrideCurrencyFrequency preset)) selectedFrequency=(ifThenValue (Router.getQueryParam 'fq') frequencyFromRoute preset.frequency) selectedCurrency=(CurrenciesConfig.ensureCurrency (Router.getQueryParam 'cy'))}}
+                  <h3 class="card-title pricing-card-title">
+                    {{#let userMonthly=(div (div priceEstimate selectedFrequency) preset.expUsers) monthly=(div priceEstimate selectedFrequency)}}
+                      {{#if moreThan userMonthly 0}}
+                        {{#if moreThan preset.userquota 1}}
+                          <span class="text-note" title="{{formatPrice selectedCurrency monthly}} {{Locale.translate 'ws_per_1_month_short'}}">{{formatPrice selectedCurrency userMonthly}}</span>
+                          <small class="text-muted text-small">{{Locale.translate 'ws_monthly_user'}}</small>
+                        {{else}}
+                          <span class="text-note" title="{{formatPrice selectedCurrency userMonthly}} {{Locale.translate 'ws_monthly_user'}}">{{formatPrice selectedCurrency monthly}}</span>
+                          <small class="text-muted text-small">{{Locale.translate 'ws_per_1_month_short'}}</small>
+                        {{/if}}
+                      {{else}}
+                        {{Locale.translate 'bill_free'}}
+                      {{/if}}
+                    {{/let}}
+                  </h3>
+                  {{#if moreThan priceEstimate 0}}
+                    <p class="text-muted">
+                      {{Locale.translate 'ws_billing'}} {{formatPrice selectedCurrency priceEstimate}}
+                      <small>
+                        {{{Locale.translate (concat 'ws_per_' selectedFrequency '_month_short')}}}
+                      </small>
+                    </p>
+                  {{else}}
+                    <!-- {{#if moreThan frequencyFromRoute 1}} -->
+                      <p class="text-muted">{{Locale.translate 'ws_limunlim'}}</p>
+                    <!-- {{/if}} -->
+                  {{/if}}
+
+                  <ul class="list-unstyled mt-3 mb-4">
+                    <li>
+                      {{{formatIntLocale preset.objectquota}}} <abbr title="{{Locale.translate 'ws_data_quota_use_expl'}}" data-toggle="tooltip">{{Locale.translate 'ws_data_point'}}</abbr>
+                    </li>
+                    <li>
+                      {{{FileTools.formatFileSize preset.filesquota}}} <abbr title="{{Locale.translate 'ws_file_storage_use_expl'}}" data-toggle="tooltip">{{Locale.translate 'ws_file_storage'}}</abbr>
+                    </li>
+                    <li>
+                      {{{formatIntLocale preset.userquota}}} <abbr title="{{Locale.translate 'ws_users_sessions_use_expl'}}" data-toggle="tooltip">{{Locale.translate 'ws_user_sessions' smart_count=preset.userquota}}</abbr>
+                      {{#if moreThan preset.expUsers 1}}
+                        (~{{formatIntLocale preset.expUsers}} {{Locale.translate 'ws_user_users' smart_count=preset.expUsers}})
+                      {{/if}}
+                    </li>
+                  </ul>
+
+                  {{#if equalValue preset.action 'free'}}
+                    <a class="btn btn btn-block btn-outline-primary"
+                      href="{{Router.currentLocale}}/templates">
+                      <!-- ?objectquota={{preset.objectquota}}&filesquota={{preset.filesquota}}&userquota={{preset.userquota}} -->
+                      {{Locale.translate 'give_try_note'}}
+                    </a>
+                  {{else}}{{#if equalValue preset.action 'start'}}
+                    <a class="btn btn-lg btn-block btn-primary"
+                      href="{{Router.currentLocale}}/templates">
+                      {{Locale.translate 'give_it_a_try'}}
+                    </a>
+                  {{else}}{{#if equalValue preset.action 'contact'}}
+                    <a class="btn btn-lg btn-block btn-primary">{{Locale.translate 'contact_us'}}</a>
+                  {{/if}}{{/if}}{{/if}}
+
+                  {{#unless equalValue preset.action 'free'}}
+                    <h6 class="text-small text-bold mt-3">{{Locale.translate 'ws_optionalServices'}}</h6>
+                    <ul class="list-unstyled text-small">
+                      <li>{{Locale.translate 'ws_supportServices'}} {{Locale.translate 'ws_price_from'}} {{formatPrice selectedCurrency (valFrom Quotas.services.support selectedCurrency)}}{{Locale.translate 'ws_per_h'}}</li>
+                      <li>{{Locale.translate 'ws_setupService'}} {{Locale.translate 'ws_price_from'}} {{formatPrice selectedCurrency (valFrom Quotas.services.setup selectedCurrency)}}{{Locale.translate 'ws_per_u'}} = {{formatPrice selectedCurrency (mult preset.expUsers (valFrom Quotas.services.setup selectedCurrency))}}</li>
+                      <li>{{Locale.translate 'ws_ask_quote'}}</li>
+                      <li>{{Locale.translate 'ws_flex_prices'}}</li>
+                    </ul>
+                  {{/unless}}
+                {{/let}}
+              </div>
+            </div>
+          {{/each}}
+        </div>
+      {{/unless}}
+
+      {{#if Router.getQueryParam 'tpl'}}
+        {{> templateImport template='templatePricing' import='template.templatePricing' data=(makeObject instance=instance)}}
+      {{/if}}
+      <p class="text-center" title="{{Locale.translate 'pricing_custom_fair_tooltip'}}">{{Locale.translate 'pricing_custom_fair'}} {{Locale.translate 'pricing_custom_fair_need'}}</p>
+    </div>
+
+    <div class="col-sm-10 offset-sm-1">
+      <div class="btn-group d-flex m-1 mt-3 mb-3">
+        {{#let selectedCurrency=(CurrenciesConfig.ensureCurrency (Router.getQueryParam 'cy'))}}
+          {{#each currency in CurrenciesConfig.currencies}}
+            {{#with currency=currency}}
+              <a href="#" class="btn btn-outline-secondary col-4 event_changeCurrency {{#if equalValue currency.code selectedCurrency}}active text-bold{{/if}}">
+                {{currency.symbol}} {{Locale.translate currency.name}}
+              </a>
+            {{/with}}
+          {{/each}}
+        {{/let}}
+      </div>
+
+      <div class="btn-group d-flex m-1 overflow-auto">
+        {{#each freq in Quotas.frequencies}}
+          {{#with freq=freq}}
+            <a href="#" class="btn btn-outline-dark event_changeFrequency {{#if equalValue freq frequencyFromRoute}}active text-bold{{/if}}">
+              {{{Locale.translate (concat 'frequency_' freq)}}}
+            </a>
+          {{/with}}
+        {{/each}}
+      </div>
+    </div>
+
+    <!-- <div class="clearfix"></div>
+    <hr> -->
+
+    <!-- <div class="col-sm-10 offset-sm-1">
+      <div class="w-100 text-center mt-5 mb-5">
+        {{#if either instance.showPricingSelectors.get instance.lastSelectedTemplate.get.urlid (equalValue instance.lastSelectedTemplate.get.urlid false)}}
+          <a
+            class="btn btn-primary btn-sq-lg btn-rounded btn-wrap smallBounceYNotHover"
+            style="width: 200px;" title="{{Locale.translate 'give_it_a_try_tooltip'}}">
+            <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/try.png" alt="{{Locale.translate 'give_it_a_try'}}" style="max-width: 100px;max-height: 70px; margin: 15px auto;">
+            <div>{{Locale.translate 'give_it_a_try'}}</div>
+          </a>
+        {{/if}} -->
+        <!-- <a href="{{Router.currentLocale}}/a/open-consultants"
+          class="btn btn-info btn-sq-lg btn-rounded btn-wrap smallBounceYNotHover delay delay2s"
+          style="width: 200px;" title="{{Locale.translate 'get_consultant_tooltip'}}">
+          <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/icons/03.png" alt="{{Locale.translate 'give_it_a_try'}}" style="max-width: 100px;max-height: 70px; margin: 15px auto;">
+          <div>{{Locale.translate 'get_consultant'}}</div>
+        </a> -->
+      <!-- </div>
+    </div>
+
+    <hr class="mt-5"> -->
+
+    <div class="col-sm-10 offset-sm-1 mt-3 mb-3">
+      {{> pricingfaq}}
+    </div>
+
+    <div class="col-sm-10 offset-sm-1 mt-5 mb-5">
+      {{{Locale.translate 'ws_tarifs_notes'}}}
+    </div>
+  </div>
+</template>
+
+
+<template name="pricingNav">
+  <h4>{{Locale.translate 'pricing_pricing_exemples'}}</h4>
+  <div class="col-sm-10 offset-sm-1 mt-3 mb-3">
+    <ul class="nav nav-tabs nav-justified w-100">
+      <li class="nav-item">
+        <a class="nav-link {{#if Router.isRouteName 'pricing'}}active text-bold{{/if}}" aria-current="page" href="{{Router.currentLocale}}/pricing">{{Locale.translate 'ws_typical_prices'}}</a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link {{#if Router.isRouteName 'simulator'}}active text-bold{{/if}}" href="{{Router.currentLocale}}/simulator">{{Locale.translate 'ws_price_simulator'}}</a>
+      </li>
+    </ul>
+  </div>
+</template>

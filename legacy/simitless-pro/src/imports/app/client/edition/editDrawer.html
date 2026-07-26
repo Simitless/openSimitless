@@ -1,0 +1,24 @@
+<template name="editDrawer">
+  <!-- <div class="slide-panel-overlay event_dismissEditDrawer"></div> -->
+  <div class="slide-panel show-panel app-container app-edit">
+    <div class="float-right sticky-top">
+      {{#unless Meteor.isMobile}}
+        <a href="#" class="btn-dismiss event_expandEditDrawer"><i class="fas fa-arrows-h"></i></a>
+      {{/unless}}
+      <a href="#" class="btn-dismiss event_dismissEditDrawer"><i class="fas fa-times fa-lg"></i></a>
+    </div>
+    {{#let app=Applications.current}}
+      {{#let color=app.color}}
+        <h4 class="text-truncate pb-1"><i class="fas fa-th-large" style="{{#if hasValue color}}color: {{color}};{{/if}}"></i> <i class="fal fa-wrench text-warning"></i> {{Locale.translate 'app_edit'}} <i>{{Locale.field app 'name' app}}</i></h4>
+      {{/let}}
+    {{/let}}
+    <div class="clearfix"></div>
+    {{#checkAppEditAccess}}
+      {{#let parameters = routeParameters}}
+        {{#preventTemplateReuse hash=parameters.hash showPlaceHolderInput=false}}
+          {{> editApp parameters}}
+        {{/preventTemplateReuse}}
+      {{/let}}
+    {{/checkAppEditAccess}}
+  </div>
+</template>

@@ -29,13 +29,20 @@ test("sign up and create a workspace, app, table, field and record", async ({ pa
     .click();
   await page.getByRole("link", { name: /tracker/i }).click();
 
-  // Add a table, then a text field.
-  await page.getByPlaceholder(/new table name|nom de la nouvelle table/i).fill("Items");
-  await page.getByRole("button", { name: /add table|ajouter une table/i }).click();
-  await expect(page.getByText(/fields of items/i)).toBeVisible();
-  await page.getByPlaceholder(/field name/i).fill("Title");
+  // Add a data type ("table" was renamed in the #74 terminology sweep). The
+  // sidebar form submits on Enter (its button is a bare "+"), and creation
+  // auto-selects the new type, showing its data area.
+  const typeName = page.getByPlaceholder(/new data type name|nom du nouveau type/i);
+  await typeName.fill("Items");
+  await typeName.press("Enter");
+
+  // Add a text field through the schema drawer (the 🛠 toolbar button).
+  await page.getByTitle(/fields, settings & access rights/i).click();
+  await page.getByPlaceholder(/^field name$/i).first().fill("Title");
   await page.getByRole("button", { name: /add field/i }).click();
-  await expect(page.getByText("Title", { exact: true })).toBeVisible();
+  await expect(page.getByText(/title\s*\(text\)/i)).toBeVisible();
+  // Escape closes the drawer so the data area is clickable again.
+  await page.keyboard.press("Escape");
 
   // Create a record through the table's inline editor row.
   await page.getByRole("button", { name: "New entry" }).click();

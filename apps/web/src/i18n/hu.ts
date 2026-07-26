@@ -126,6 +126,9 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "theme.dark": "Sötét",
   "theme.system": "Rendszer",
   "lang.label": "Nyelv",
+  "lang.suggest": "Folytatás {language} nyelven?",
+  "lang.switch": "Váltás",
+  "lang.keep": "Nem, köszönöm",
 
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Próbálja ki fiók nélkül",

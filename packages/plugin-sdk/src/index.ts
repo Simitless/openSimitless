@@ -36,6 +36,9 @@ export interface ComputeContext {
   backlinks?: Record<string, Record<string, FieldValue>[]>;
 }
 
+/** Why a compute pass is running — see `FieldTypePlugin.shouldCompute`. */
+export type ComputePhase = "create" | "write" | "recalculate";
+
 export const valid: ValidationResult = { ok: true };
 export function invalid(message: string): ValidationResult {
   return { ok: false, message };
@@ -82,13 +85,24 @@ export interface FieldTypePlugin {
   /**
    * Computed fields: derive this field's value from the whole entry's data
    * on every write (after normalize/generateDefault of sibling fields).
-   * Client-supplied values for computed fields are discarded.
+   * Client-supplied values for computed fields are discarded — unless
+   * `shouldCompute` opts the write out, in which case the incoming value is
+   * kept as-is (that is what makes an init-once computed field hand-editable
+   * afterwards).
    */
   compute?(
     data: Record<string, FieldValue>,
     config: FieldConfig,
     context?: ComputeContext,
   ): FieldValue;
+  /**
+   * When to run `compute` (legacy calc / initcalc / manualcalc):
+   *  - "create" — the entry is being created;
+   *  - "write" — a user edit or an automatic dependency recompute;
+   *  - "recalculate" — someone explicitly asked for a recalculation.
+   * Absent means always (the ordinary always-computed field).
+   */
+  shouldCompute?(config: FieldConfig, phase: ComputePhase): boolean;
   /** Plain-text form of a value, used for exports and full-text search. */
   toText?(value: FieldValue, config: FieldConfig): string;
   /** Filter operators this field type supports. */
@@ -163,6 +177,32 @@ export interface ConnectorPlugin {
   fetchRows(config: Record<string, unknown>): Promise<Record<string, unknown>[]>;
 }
 
+/**
+ * A function callable from a `calculation` field's formula.
+ *
+ * The formula language's own library lives in `@simitless/field-calculation`;
+ * this is how a package OUTSIDE core adds to it — a vertical addon can ship
+ * accounting, GIS or scientific functions without editing the calculation
+ * plugin, which is the whole premise of the SDK.
+ *
+ * **`fn` MUST be pure and deterministic.** Computed values are stored and
+ * recomputed whenever a dependency changes, and the certification digest hashes
+ * the result; a function that consults the clock, the network or a random
+ * source silently rewrites stored data and breaks audit reproducibility. If you
+ * want randomness, use a field type's `generateDefault` hook instead — it runs
+ * once, on create.
+ */
+export interface FormulaFunctionPlugin {
+  /** Identifier used in formulas. Matched case-insensitively; keep it lowercase. */
+  name: string;
+  /** Accepted argument count, `[min, max]`. `max` omitted means variadic. */
+  arity?: [min: number, max?: number];
+  /** Arguments arrive already evaluated, in order. Throwing yields `#ERR:` in the cell. */
+  fn: (...args: FieldValue[]) => FieldValue;
+  /** Shown in the function picker and given to the NL→formula AI prompt. */
+  help?: { signature: string; description: string; example?: string };
+}
+
 export interface PluginManifest {
   /** npm-style unique name, e.g. "@simitless/field-text". */
   name: string;
@@ -170,6 +210,7 @@ export interface PluginManifest {
   fieldTypes?: FieldTypePlugin[];
   exporters?: ExporterPlugin[];
   connectors?: ConnectorPlugin[];
+  functions?: FormulaFunctionPlugin[];
   // Future extension points, added here as the platform grows:
   // views?: ViewPlugin[];
   // workflowTriggers?: WorkflowTriggerPlugin[];
@@ -187,9 +228,19 @@ export class PluginRegistry {
   private fieldTypes = new Map<string, FieldTypePlugin>();
   private exporters = new Map<string, ExporterPlugin>();
   private connectors = new Map<string, ConnectorPlugin>();
+  private functions = new Map<string, FormulaFunctionPlugin>();
 
   register(manifest: PluginManifest): void {
     this.manifests.push(manifest);
+    for (const fn of manifest.functions ?? []) {
+      const name = fn.name.toLowerCase();
+      if (this.functions.has(name)) {
+        throw new Error(
+          `Formula function "${name}" is already registered (while loading ${manifest.name})`,
+        );
+      }
+      this.functions.set(name, { ...fn, name });
+    }
     for (const connector of manifest.connectors ?? []) {
       if (this.connectors.has(connector.kind)) {
         throw new Error(
@@ -240,7 +291,22 @@ export class PluginRegistry {
     return [...this.connectors.values()];
   }
 
+  getFunction(name: string): FormulaFunctionPlugin | undefined {
+    return this.functions.get(name.toLowerCase());
+  }
+
+  listFunctions(): FormulaFunctionPlugin[] {
+    return [...this.functions.values()];
+  }
+
   listPlugins(): PluginManifest[] {
     return [...this.manifests];
   }
 }
+
+export {
+  compileSafeRegex,
+  isRiskyRegex,
+  safePatternTest,
+  safeRegexInputLimit,
+} from "./safeRegex";

@@ -1,0 +1,5 @@
+<template name="barcode">
+  {{#unless s.isBlank text}}
+    <canvas id="{{instance.codeId}}" class="printable-barcode" height="40" style="max-width: 90vw; margin: 0 auto -10px;"></canvas>
+  {{/unless}}
+</template>

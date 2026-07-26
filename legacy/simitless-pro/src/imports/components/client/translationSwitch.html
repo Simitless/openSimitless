@@ -1,0 +1,54 @@
+<!-- context: app, object, field, newLine, noName, small, muted, inputGroup, pullRight, pullLeft, btn -->
+<template name="translationSwitch">
+  {{#let lang=(Locale.currentEditLanguage app)}}
+    {{#if has app.langs}}
+      {{#if newLine}}<br>{{/if}}
+      <div class="{{#if inputGroup}}input-group-append dropdown{{else}}btn-group dropdown{{/if}} text-small {{#if pullRight}}float-right{{/if}} {{#if pullLeft}}float-left{{/if}} {{#if classes}}{{classes}}{{/if}}"
+          style="{{#unless inputGroup}}display: inline-block;{{/unless}}">
+        <a href="#" class="{{#if inputGroup}}btn btn-outline-secondary {{/if}}{{#if btn}}btn btn-outline-secondary {{/if}}{{#if muted}}text-muted{{else}}text-warning{{/if}}  dropdown-toggle no-caret"
+          data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false"
+          style="{{#if inputGroup}}border-radius: 0;{{/if}} {{#if borderLess}}border: none;{{/if}}" tabindex="-1">
+          {{#if small}}
+            <span class="text-smaller" style="position: absolute; top: -4px; left: -1px; padding: 5px;">
+              {{lang}}<i class="fas fa-caret-down fa-lg"></i>
+            </span>
+          {{else}}
+            <i class="fas fa-language fa-lg"></i> {{#unless noName}}{{Locale.languageName lang}} <img src="{{Locale.languageFlag lang}}" alt="{{Locale.languageName lang}}" title="{{Locale.languageName lang}}" class="languageFlagIcon"> {{/unless}}<i class="fas fa-caret-down"></i>
+          {{/if}}
+        </a>
+        <div class="dropdown-menu {{#if inputGroup}}dropdown-menu-right{{else}} {{#if pullLeft}}float-left dropdown-menu-left{{/if}}{{/if}}"
+          style="z-index: 1500; width: 350px;">
+          {{#with app.lang}}
+            <a href="#" class="dropdown-item wrappable event_switchLang">
+              {{#if equalValue ../lang this}}<i class="fas fa-check mt-1 mb-1 fa-fw"></i>{{/if}}
+              {{Locale.languageName this}}
+              <img src="{{Locale.languageFlag this}}" alt="{{Locale.languageName this}}" title="{{Locale.languageName this}}" class="languageFlagIcon">
+              {{#if both ../object ../field}}
+                {{#let value=(Locale.field ../object ../field ../app this)}}
+                  {{#if hasValue value}}
+                    ({{value}})
+                  {{/if}}
+                {{/let}}
+              {{/if}}
+            </a>
+          {{/with}}
+          <div class="dropdown-divider"></div>
+          {{#each app.langs}}
+            <a href="#" class="dropdown-item wrappable event_switchLang">
+              {{#if equalValue ../lang this}}<i class="fas fa-check mt-1 mb-1 fa-fw"></i>{{/if}}
+              {{Locale.languageName this}}
+              <img src="{{Locale.languageFlag this}}" alt="{{Locale.languageName this}}" title="{{Locale.languageName this}}" class="languageFlagIcon">
+              {{#if both ../object ../field}}
+                {{#let value=(Locale.field ../object ../field ../app this)}}
+                  {{#if hasValue value}}
+                    ({{value}})
+                  {{/if}}
+                {{/let}}
+              {{/if}}
+            </a>
+          {{/each}}
+        </div>
+      </div>
+    {{/if}}
+  {{/let}}
+</template>

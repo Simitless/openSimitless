@@ -1,0 +1,5 @@
+<!-- context: type-->
+<!-- any other data context is also observed with Template.currentData(); to refresh the tooltip initialization -->
+<template name="calcExplain">
+  <span class="{{#if type.manualcalc}}far fa-abacus{{else}}{{#if type.initcalc}}fas fa-subscript{{else}}fas fa-superscript{{/if}}{{/if}} fa-fw clickable event_explainCalc text-muted mt-1 ml-1" title="{{Locale.translate 'data_this_is_calculated'}}"></span>
+</template>

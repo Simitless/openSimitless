@@ -135,6 +135,9 @@ export const en = {
   "theme.dark": "Dark",
   "theme.system": "System",
   "lang.label": "Language",
+  "lang.suggest": "Continue in {language}?",
+  "lang.switch": "Switch",
+  "lang.keep": "No thanks",
 
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Just try it — no account needed",

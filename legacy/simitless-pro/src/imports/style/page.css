@@ -1,0 +1,42 @@
+
+/* based on https://codepen.io/rafaelcastrocouto/pen/LFAes */
+/* body {
+  background: rgb(204,204,204);
+} */
+.printPage {
+  background: white;
+  display: block;
+  margin: 0 auto;
+  margin-bottom: 0.5cm;
+  padding: 1cm;
+  box-shadow: 0 0 0.5cm rgba(0,0,0,0.5);
+}
+.printPage[data-size="A4"] {
+  width: 21cm;
+  height: 29.7cm;
+}
+.printPage[data-size="A4"][data-layout="landscape"] {
+  width: 29.7cm;
+  height: 21cm;
+}
+.printPage[data-size="A3"] {
+  width: 29.7cm;
+  height: 42cm;
+}
+.printPage[data-size="A3"][data-layout="landscape"] {
+  width: 42cm;
+  height: 29.7cm;
+}
+.printPage[data-size="A5"] {
+  width: 14.8cm;
+  height: 21cm;
+}
+.printPage[data-size="A5"][data-layout="landscape"] {
+  width: 21cm;
+  height: 14.8cm;
+}
+
+
+.pageModale .modal-content{
+  width: 22cm;
+}

@@ -126,6 +126,9 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "theme.dark": "Tumma",
   "theme.system": "Järjestelmä",
   "lang.label": "Kieli",
+  "lang.suggest": "Jatketaanko kielellä {language}?",
+  "lang.switch": "Vaihda",
+  "lang.keep": "Ei kiitos",
 
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Kokeile ilman tiliä",

@@ -1,0 +1,46 @@
+<!-- Context: app search type defaultSort  -->
+<template name="dataSort">
+  <div class="btn-group dropdown">
+    <a href="#" class="btn btn-outline-secondary dropdown-toggle no-caret" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false" title="{{Locale.translate 'constr_sort_by'}}">
+      {{#unless defaultSort}}<i class="fas fa-plus"></i> {{/unless}}<i class="far fa-sort-amount-up fa-lg fa-fw"></i>
+    </a>
+    <div class="dropdown-menu">
+      <h6 class="dropdown-header text-muted"><i class="far fa-sort-amount-up fa-lg fa-fw text-muted"></i> {{Locale.translate 'constr_sort_by'}}</h6>
+      <div class="dropdown-divider"></div>
+      {{#each metaType in SystemFields.metaTypes}}
+        {{> dataSortAdd name=(Locale.translate (concat 'metatype_name_' metaType._id)) _id=metaType._id as=metaType.as dir=metaType.dir search=search type=type}}
+      {{/each}}
+      <div class="dropdown-divider"></div>
+      {{#each availableType in (Types.getAll type.sub)}}
+        {{#if equalValue availableType.as "date"}}
+          {{> dataSortAdd name=(Locale.field availableType 'name' app) _id=availableType._id as=availableType.as dir=-1 search=search type=type}}
+        {{else}}
+          {{> dataSortAdd name=(Locale.field availableType 'name' app) _id=availableType._id as=availableType.as dir=1 search=search type=type}}
+        {{/if}}
+      {{/each}}
+    </div>
+  </div>
+</template>
+
+<!-- Context name _id as dir search type -->
+<template name="dataSortAdd">
+  <a href="#" class="dropdown-item {{#if isUsed search.sort _id}}active{{/if}} event_addRemoveSort">{{name}}</a>
+</template>
+
+<!-- Context: sortItem search type defaultSort -->
+<template name="dataSortItem">
+  <div class="btn-group mt-1 mb-1 mr-1">
+    {{#unless either defaultSort (equalValue 'score' sortColumn)}}
+    <a href="#" class="btn btn-outline-secondary event_removeSort" title="{{Locale.translate 'data_sort_remove_filter'}}"><i class="fas fa-times text-danger"></i></a>{{/unless}}
+    <a href="#" class="btn btn-outline-secondary event_toggleSort printNoBorder" title="{{Locale.translate 'data_sort_toggle_direction'}}" style="color: inherit;">
+      {{#if equalValue 'score' sortColumn}}{{Locale.translate 'default_column_score'}} <small>{{orientationText "number" sortItem}}</small>{{else}}
+      {{#if equalValue 'displ' sortColumn}}{{Locale.translate 'default_column_displ'}} <small>{{orientationText "text" sortItem}}</small>{{else}}
+      {{#if equalValue 'on' sortColumn}}{{Locale.translate 'default_column_on'}} <small>{{orientationText "date" sortItem}}</small>{{else}}
+      {{#if equalValue 'by' sortColumn}}{{Locale.translate 'default_column_by'}} <small>{{orientationText "objectselect" sortItem}}</small>{{else}}
+      {{#if equalValue 'mod' sortColumn}}{{Locale.translate 'default_column_mod'}} <small>{{orientationText "date" sortItem}}</small>{{else}}
+      {{#if equalValue 'modby' sortColumn}}{{Locale.translate 'default_column_modby'}} <small>{{orientationText "objectselect" sortItem}}</small>{{else}}
+      {{#let sortType=(Types.get sortColumn)}}{{Locale.field sortType 'name'}} <small>{{orientationText sortType.as sortItem}}</small>{{/let}}
+      {{/if}}{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}
+    </a>
+  </div>
+</template>

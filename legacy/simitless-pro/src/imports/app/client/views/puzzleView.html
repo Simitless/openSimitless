@@ -1,0 +1,85 @@
+<!-- context: app, types, dashboards, workflows, viewSettings -->
+<template name="puzzleView">
+  <span class="tour_newApp_data float-left"></span>
+  {{#if SystemRoles.hasRight 'edit' 'app' app._id Meteor.user 54}}
+    <span class="tour_newApp_edit float-right" style="margin-top: {{#if rwindow.screen 'gt' 'small'}}-40px{{else}}-100px{{/if}};margin-right: 40px;"></span>
+  {{/if}}
+  <div class="row">
+    {{#each subView in viewSettings.views}}
+        <div class="{{#if subView.width}}col-md-{{subView.width}}{{else}}col-md-12{{/if}}">
+          {{#unless either (equalValue @index 0) subView.width}}<hr>{{/unless}}
+          {{#let viewDetails=(AppViewsConfig.getView subView.code)}}
+            {{#if viewDetails.template}}
+              {{> templateImport template=viewDetails.template import=(concat 'view.' viewDetails.template) data=(viewContext app types dashboards workflows subView)}}
+            {{/if}}
+          {{/let}}
+        </div>
+    {{else}}
+      <p class="text-center">{{Locale.translate 'app_view_no_puzzle_view'}}</p>
+    {{/each}}
+  </div>
+</template>
+
+<!-- app, view, update -->
+<template name="puzzleView_options">
+  <div class="row">
+    <div class="form-group ml-5 mt-1 w-100">
+      {{#if has view.views}}
+        {{> tooltip tip=(Locale.translate 'app_view_combined_views_options_tooltip')}}
+        {{#accordionToggler id=(concat "appSettings" app._id view.id) titleclasses="col-form-label text-right text-bold" title=(Locale.translate 'app_view_combined_views_options')}}
+          {{> puzzleViewList .}}
+          <div class="text-right">
+            <button class="btn btn-outline-secondary mt-1 float-right event_addNewView"> {{Locale.translate 'app_view_combined_add_view'}}</button>
+          </div>
+        {{/accordionToggler}}
+      {{else}}
+        <label class="col-form-label text-right">{{Locale.translate 'app_view_combined_views_options'}} {{> tooltip tip=(Locale.translate 'app_view_combined_views_options_tooltip')}}</label>
+        <span class="text-danger">{{Locale.translate 'app_view_combined_no_view'}}</span>
+        <div class="text-right">
+          <button class="btn btn-outline-secondary mt-1 float-right event_addNewView"> {{Locale.translate 'app_view_combined_add_view'}}</button>
+        </div>
+      {{/if}}
+    </div>
+  </div>
+</template>
+
+<!-- app, view, update -->
+<template name="puzzleViewList">
+  <ul class="list-group puzzleView-viewList puzzleView_{{instance.tempViewId}}">
+    {{#if instance.forceRedraw.get}}
+      {{#each subView in view.views}}
+        {{> puzzleViewOptionsOneView (oneViewContext . view subView)}}
+      {{/each}}
+    {{/if}}
+  </ul>
+</template>
+
+<!-- app, parentView, view, updateParent() -->
+<template name="puzzleViewOptionsOneView">
+  <li class="list-group-item puzzleView-oneView sortableView_{{tempViewId}}">
+    {{#let viewDetails=(AppViewsConfig.getView view.code)}}
+      <div class="float-right">
+        <div class="input-group input-group-sm d-inline text-small">
+          {{Locale.translate 'app_view_combined_width'}}
+          <select id="viewWidth_{{view.code}}" name="viewWidth_{{view.code}}" type="text" class="form-control event_setViewWidth d-inline mr-2" style="width: 80px;">
+            {{#each optVal in (makeArray 1 2 3 4 5 6 7 8 9 10 11 12)}}
+              <option value="{{optVal}}" selected="{{#if either (equalValue view.width optVal) (both (equalValue optVal 12) (not view.width))}}selected{{/if}}">
+                {{displayFraction optVal 12}}
+              </option>
+            {{/each}}
+          </select>
+        </div>
+
+        <a href="#" class="event_removeView mt-1"><i class="fas fa-trash text-danger"></i></a>
+        <i class="fas fa-arrows fa-fw text-muted handle_moveField movable" title="{{Locale.translate 'type_edit_change_order'}}"></i>
+      </div>
+      <span class="mr-1">{{Locale.translate viewDetails.name}}</span>
+      <!-- <button class="btn btn-outline-secondary float-right event_selectMainView">Change View</button> -->
+
+      {{#if viewDetails.template}}
+        <div class="clearfix mt-3"></div>
+        {{> templateImport template=(concat viewDetails.template '_options') import=(concat 'view.' viewDetails.template) data=(viewOptionData app parentView view)}}
+      {{/if}}
+    {{/let}}
+  </li>
+</template>

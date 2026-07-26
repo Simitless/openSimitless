@@ -1,0 +1,34 @@
+<template name="stripeoauth">
+  {{#with loadContext}}
+    {{#checkloggedNotGuest}}
+      {{> loadingSentence id=43}}
+      {{#if code}}
+        {{#if isConnecting orgId code}}
+          <h1 class="text-center">
+            {{#let workspace=Workspaces.current}}
+              {{#if workspace}}
+                {{Locale.translate 'stripeoauth_connecting_to_workspace' workspace_name=workspace.name}}
+              {{else}}
+                Connecting Stripe
+              {{/if}}
+            {{/let}}
+          </h1>
+        {{else}}
+          <h1 class="text-center">
+            <i class="fab fa-cc-stripe fa-lg"></i> {{Locale.translate 'stripeoauth_connected'}}
+            <br><small>{{Locale.translate 'stripeoauth_redirecting'}}</small>
+          </h1>
+        {{/if}}
+      {{else}}
+        <h1 class="text-center">
+          <i class="fab fa-cc-stripe fa-lg"></i> {{{Locale.translate 'stripeoauth_connection_failed'}}}
+        </h1>
+        {{#if error}}
+          <p class="text-center">
+            {{Locale.translate 'stripeoauth_error' error=error}}
+          </p>
+        {{/if}}
+      {{/if}}
+    {{/checkloggedNotGuest}}
+  {{/with}}
+</template>

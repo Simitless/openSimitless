@@ -1,0 +1,55 @@
+<template name="productListLoader">
+  {{#if instance.productsLoaded.ready}}
+  {{#if app}}
+    {{> productlist app=app products=(productContent app)}}
+  {{else}}
+    {{#let app=Applications.current}}
+      {{> productlist app=app products=(productContent app)}}
+    {{/let}}
+  {{/if}}
+  {{else}}
+    {{> loadingSentence id=26}}
+  {{/if}}
+</template>
+
+
+<!-- Context: app, products -->
+<template name="productlist">
+  <div class="tiled-wall">
+    {{#each product in products}}
+      <div class="card">
+        <img loading="lazy" class="card-img-top card-thumbnail" src="{{Products.getIcon product}}">
+        <div class="card-body">
+          <h3>{{Locale.field product 'name' app}}</h3>
+          <p>{{#if hasValue (Locale.field product 'desc' app)}}{{{Locale.field product 'desc' app}}}{{else}}{{Locale.translate 'prod_no_description'}}{{/if}}</p>
+          <p><a href="{{Router.currentLocale}}/a/{{app.urlid}}/product/{{product._id}}" class="btn btn-outline-secondary" role="button">{{Locale.translate 'more_info'}}</a></p>
+          <ul class='list-unstyled' style='margin: 0'>
+            {{#each pricing in (notDeleted product.stripe)}}
+              <li>{{formatPrice pricing.currency (div pricing.amount 100)}} / {{Locale.translate (concat 'recurrence_' pricing.interval)}}</li>
+            {{else}}
+              <li>no price set</li>
+            {{/each}}
+          </ul>
+          {{#if ProductSub.isUserSubscribedToPricing Meteor.user._id product._id}}{{Locale.translate 'prod_subscribed'}}{{/if}}
+        </div>
+      </div>
+    {{else}}
+      <div class="noProductText">
+        <p>{{Locale.translate 'prod_no_prod'}}</p>
+      </div>
+    {{/each}}
+
+    {{#if SystemRoles.hasRight 'create' 'product' app._id Meteor.user 155}}
+      <div class="card noprint">
+        <img loading="lazy" class="card-img-top card-thumbnail sepia" src="{{Products.getIcon}}">
+        <div class="card-body">
+          <p class="card-text text-center">
+            <a href="#" class="btn btn-primary {{#if Router.isConnected}}event_createNewProductOffering{{else}}disabled{{/if}}">
+              <i class="far fa-tag"></i> Create a new product
+            </a>
+          </p>
+        </div>
+      </div>
+    {{/if}}
+  </div>
+</template>

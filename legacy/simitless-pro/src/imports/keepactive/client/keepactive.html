@@ -1,0 +1,11 @@
+<template name="keepactive">
+  {{#checkloggedNotGuest}}
+    <div class="jumbotron">
+      <h1>{{Locale.translate 'keep_welcome_back'}}</h1>
+      <p>{{Locale.translate 'keep_active_and_well'}}</p>
+    </div>
+    {{> workspaces}}
+
+    {{!-- <!-- TODO add custom help and content te re-engage the user  --> --}}
+  {{/checkloggedNotGuest}}
+</template>

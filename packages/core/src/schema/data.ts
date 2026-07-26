@@ -214,6 +214,50 @@ export const workflows = pgTable("workflows", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * M57 guided wizards — the *actual* legacy workflow feature (human-guided
+ * ordered form steps), distinct from the automation `workflows` above.
+ * Steps live inline as an ordered jsonb array (see `wizardStepSchema`).
+ */
+export const wizards = pgTable("wizards", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  appId: uuid("app_id").notNull(),
+  name: text("name").notNull(),
+  /** Legacy `workflow.active`: inactive wizards can't be started. */
+  enabled: boolean("enabled").notNull().default(true),
+  /** Shown before the first step (legacy welcome text). */
+  welcomeText: text("welcome_text"),
+  /** Shown after the last step (legacy exit text). */
+  exitText: text("exit_text"),
+  steps: jsonb("steps").notNull().default([]),
+  createdBy: uuid("created_by"),
+  updatedBy: uuid("updated_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * One execution of a wizard (legacy `workflow_run`): the journal of which
+ * steps ran, what they produced, and where the runner currently is.
+ * Cancelling keeps `currentStep` (legacy behaviour) so the journal stays
+ * honest about where the run stopped.
+ */
+export const wizardRuns = pgTable("wizard_runs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  appId: uuid("app_id").notNull(),
+  wizardId: uuid("wizard_id").notNull(),
+  status: text("status").notNull().default("active"), // active | done | cancelled
+  /** Index into the wizard's steps array of the next step to run. */
+  currentStep: integer("current_step").notNull().default(0),
+  /** Journal: [{stepId, entryId, doneBy, doneAt}] in execution order. */
+  execOrder: jsonb("exec_order").notNull().default([]),
+  startedBy: uuid("started_by"),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+});
+
 /** M39 external data connectors: pull rows from an external source into a type. */
 export const connectors = pgTable("connectors", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -229,6 +273,42 @@ export const connectors = pgTable("connectors", {
   createdBy: uuid("created_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   /** Who last changed it (legacy `mod_by`). */
+  updatedBy: uuid("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Workspace credentials (API keys for enrichment fields and connectors).
+ *
+ * WORKSPACE-scoped, not app-scoped: one INSEE key serves every app. The
+ * secret is encrypted at rest (AES-256-GCM, see modules/credentials.ts) and
+ * is NEVER returned by any route — configs reference it by NAME
+ * (`{secret:INSEE_KEY}`), so exports, templates, config history and the
+ * certification digest carry only the name.
+ */
+export const credentials = pgTable("credentials", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  /** Reference name used in configs, e.g. "INSEE_KEY". Unique per workspace. */
+  name: text("name").notNull(),
+  /** AES-256-GCM: base64(iv).base64(tag).base64(ciphertext). */
+  ciphertext: text("ciphertext").notNull(),
+  /** Last 4 characters in clear, so the UI can show "••••abcd". */
+  hint: text("hint").notNull().default(""),
+  /**
+   * Additional keys for the same service: `[{ciphertext, hint}, …]`. With a
+   * rate limit configured, the pool spills or round-robins across the primary
+   * key + these, so one saturated key does not stall every fetch.
+   */
+  extraCiphertexts: jsonb("extra_ciphertexts").notNull().default([]),
+  /**
+   * `{max, windowSeconds, strategy: "spill"|"roundrobin"}` — at most `max`
+   * uses per key per window; requests beyond every key's allowance queue.
+   * Null = unlimited (the service's own limits are trusted).
+   */
+  rateLimit: jsonb("rate_limit"),
+  createdBy: uuid("created_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedBy: uuid("updated_by"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

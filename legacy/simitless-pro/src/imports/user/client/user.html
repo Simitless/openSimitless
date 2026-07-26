@@ -1,0 +1,52 @@
+<template name="user">
+	{{#checkloggedNotGuest}}
+    {{#with routeParameters}}
+  		{{> usertabs}}
+
+  		{{#if equalValue tab 'main'}}
+  			{{> usermain user}}
+  		{{/if}}
+  		{{#if equalValue tab 'security'}}
+  			{{> usersecurity this}}
+  		{{/if}}
+  		{{#if equalValue tab 'billing'}}
+				{{> templateImport template='userBilling' import='template.userBilling' data=user}}
+  		{{/if}}
+  		{{#if equalValue tab 'preference'}}
+  			{{> userpreference user}}
+  		{{/if}}
+  		{{#if equalValue tab 'activity'}}
+  			{{> useractivity user}}
+  		{{/if}}
+			{{#if equalValue tab 'referrer'}}
+				{{> userreferrer user=user}}
+			{{/if}}
+    {{/with}}
+	{{/checkloggedNotGuest}}
+</template>
+
+
+<template name="usertabs">
+	<ul class="nav nav-tabs nav-justified mb-2">
+		<li role="presentation" class="nav-item">
+			<a class="nav-link {{#if equalValue tab 'main'}}active{{/if}}" href="{{Router.currentLocale}}/user/" title="{{user.username}}">
+				<i class="fas fa-user fa-lg"></i> {{either user.profile.name user.username}}
+			</a>
+		</li>
+		<li role="presentation" class="nav-item">
+			<a class="nav-link {{#if equalValue tab 'preference'}}active{{/if}}" href="{{Router.currentLocale}}/user/preference"><i class="fas fa-cog fa-lg"></i> {{Locale.translate 'user_preference'}}</a>
+		</li>
+		<li role="presentation" class="nav-item">
+			<a class="nav-link {{#if equalValue tab 'security'}}active{{/if}}" href="{{Router.currentLocale}}/user/security"><i class="far fa-lock fa-lg"></i> {{Locale.translate 'user_security'}}</a>
+		</li>
+		<li role="presentation" class="nav-item">
+			<a class="nav-link {{#if equalValue tab 'billing'}}active{{/if}}" href="{{Router.currentLocale}}/user/billing"><i class="fal fa-credit-card fa-lg"></i> {{Locale.translate 'user_billing'}}</a>
+		</li>
+		<li role="presentation" class="nav-item">
+			<a class="nav-link {{#if equalValue tab 'activity'}}active{{/if}}" href="{{Router.currentLocale}}/user/activity"><i class="fas fa-history fa-lg"></i> {{Locale.translate 'user_activity'}}</a>
+		</li>
+		<li role="presentation" class="nav-item">
+			<a class="nav-link {{#if equalValue tab 'referrer'}}active{{/if}}" href="{{Router.currentLocale}}/user/referrer"><i class="fas fa-user-chart fa-lg"></i> {{Locale.translate 'user_referrer'}}</a>
+		</li>
+	</ul>
+</template>

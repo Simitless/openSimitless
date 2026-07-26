@@ -1,0 +1,183 @@
+<template name="usersecurity">
+	<div class="row mt-3 mb-3">
+		<div class="col-sm-4">
+			<a href="{{Router.currentLocale}}/user/security/email" class="form-control btn btn-wrap {{#if equalValue section 'email'}}btn-simitless active{{else}}btn-outline-secondary{{/if}}">{{Locale.translate 'user_manage_email'}}</a>
+		</div>
+		<div class="col-sm-4">
+			<a href="{{Router.currentLocale}}/user/security/password" class="form-control btn btn-wrap {{#if equalValue section 'password'}}btn-simitless active{{else}}btn-outline-secondary{{/if}}">{{Locale.translate 'user_change_password'}}</a>
+		</div>
+		<div class="col-sm-4">
+			<a href="{{Router.currentLocale}}/user/security/?ls=forgot-password&nn=1" class="event_prefillEmail form-control btn btn-wrap btn-outline-secondary">{{Locale.translate 'user_password_forgotten'}}</a>
+		</div>
+		<!-- <div class="col-sm-3">
+			<a href="{{Router.currentLocale}}/user/security/?ls=sign-up&nn=1" class="form-control btn btn-wrap btn-outline-secondary">{{Locale.translate 'account_merge_button'}}</a>
+		</div> -->
+	</div>
+	<div class="row mt-3 mb-3">
+		<div class="col-sm-4">
+			<a href="{{Router.currentLocale}}/user/security/delete" class="form-control btn btn-wrap {{#if equalValue section 'delete'}}btn-simitless active{{else}}btn-outline-secondary{{/if}}">{{Locale.translate 'user_delete_account'}}</a>
+		</div>
+    <div class="col-sm-4">
+      <a href="{{Router.currentLocale}}/user/security/sessions" class="form-control btn btn-wrap {{#if equalValue section 'sessions'}}btn-simitless active{{else}}btn-outline-secondary{{/if}}">{{Locale.translate 'user_logout_client'}}</a>
+    </div>
+		<!-- <div class="col-sm-3"> -->
+			<!-- <a href="{{Router.currentLocale}}/" class="form-control btn btn-outline-secondary event_relaunchSetup">Re-launch Setup Bot Chat</a> -->
+		<!-- </div> -->
+	</div>
+	<div class="row mb-2">
+		<div class="col-md-6 offset-md-3">
+			{{#if equalValue section 'email'}}
+				{{> emailManagement}}
+			{{/if}}
+			{{#if equalValue section 'password'}}
+				{{> changePassword}}
+			{{/if}}
+			{{#if equalValue section 'delete'}}
+				{{> delAccount user}}
+			{{/if}}
+      {{#if equalValue section 'sessions'}}
+        {{> userSessions user}}
+      {{/if}}
+		</div>
+	</div>
+</template>
+
+<template name="changePassword">
+	<form class="event_changePassword">
+		<div class="form-group">
+			<label for="oldpass">Old Password</label>
+			<div class="input-group">
+				<div class="input-group-prepend">
+					<a href="#" tabindex="-1" class="btn btn-outline-secondary event_showOldPassword">
+						{{#if instance.showOldPassword.get}}<i class="far fa-eye"></i>{{else}}<i class="far fa-eye-slash"></i>{{/if}}
+					</a>
+				</div>
+				<input type="{{#if instance.showOldPassword.get}}text{{else}}password{{/if}}" class="form-control" id="oldpass" placeholder="Old Password">
+			</div>
+		</div>
+		<div class="form-group">
+			<label for="newpass">New Password</label>
+			<div class="input-group">
+				<div class="input-group-prepend">
+					<a href="#" tabindex="-1" class="btn btn-outline-secondary event_showNewPassword">
+						{{#if instance.showNewPassword.get}}<i class="far fa-eye"></i>{{else}}<i class="far fa-eye-slash"></i>{{/if}}
+					</a>
+				</div>
+				<input type="{{#if instance.showNewPassword.get}}text{{else}}password{{/if}}" class="form-control" id="newpass" aria-describedby="newPassHelp" placeholder="New Password">
+			</div>
+			<small id="newPassHelp" class="form-text text-muted">{{Locale.translate 'accounts_placeholder_password_error'}}</small>
+		</div>
+		<div class="text-right">
+			<button type="submit" class="btn btn-primary">Change password</button>
+		</div>
+	</form>
+</template>
+
+<template name="emailManagement">
+	<ul class="list-group">
+		{{#each email in Meteor.user.emails}}
+			<li class="list-group-item">
+				{{#if moreThan Meteor.user.emails.length 1}}
+					{{#with email=email.address}}
+						<a href="#" class="float-right event_removeEmail">
+							<i class="far fa-trash text-danger"></i>
+						</a>
+					{{/with}}
+				{{/if}}
+				<h5>{{email.address}}</h5>
+				{{#if email.verified}}
+					<i class="fas fa-check text-success"></i>
+					{{Locale.translate 'user_is_verified'}}
+				{{else}}
+					{{#with email=email.address}}
+						<p>
+							<i class="fas fa-exclamation-triangle fa-lg text-danger"></i>
+							{{{Locale.translate 'user_is_not_verified'}}}
+						</p>
+					  <p class="text-right mb-0">
+							<a href="{{getDomain email.address}}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm">
+								<b><u>{{Locale.translate 'user_check_email'}}</u></b>
+							</a>
+							{{Locale.translate 'or'}}
+							<a href="#" class="btn btn-outline-secondary btn-sm event_reSendEmail">
+								<i class="fas fa-share fa-lg text-warning"></i> {{Locale.translate 'user_resend_email'}}
+							</a>
+						</p>
+					{{/with}}
+				{{/if}}
+			</li>
+		{{/each}}
+	</ul>
+	<form class="m-5 event_addEmail">
+		<div class="form-group">
+			<div class="input-group">
+				<input type="email" class="form-control" id="newemail" placeholder="New Email">
+				<div class="input-group-append">
+					<button type="submit" class="btn btn-outline-primary">Add email</button>
+				</div>
+			</div>
+		</div>
+	</form>
+</template>
+
+<template name="userSessions">
+  <h3 class="text-center">{{Locale.translate 'user_logout_other'}}</h3>
+	{{#let userSessions=loggedinSession}}
+    <ul>
+      {{#each userSessions}}
+        <li class="{{#if currentConnection}}active{{/if}}">
+					{{ipFwd}}
+					<a target="_blank" rel="noopener" href="https://db-ip.com/{{ipFwd}}" class="text-small text-muted">
+						{{Locale.translate 'more_info'}} <i class="fas fa-external-link-alt"></i>
+					</a>
+				</li>
+      {{/each}}
+    </ul>
+		{{#if has userSessions 1}}
+			<input class="btn btn-block btn-large btn-info event_logoutOtherClients" value="{{Locale.translate 'user_logout_other_button'}}"/>
+		{{/if}}
+	{{/let}}
+</template>
+
+<template name="delAccount">
+	<h3 class="text-center">{{Locale.translate 'user_delete_account'}}</h3>
+	{{#if has workspacesResponsible}}
+		<p class="text-justify">{{Locale.translate 'user_you_are_responsible'}}</p>
+		<p>
+			<b>{{Locale.translate 'user_workspace_to_transfer'}}</b>
+			<ul>
+				{{#each workspacesResponsible}}
+					<li>
+						{{#let workspace=(Workspaces.get this)}}
+							<a href="{{Router.currentLocale}}/w/{{workspace.urlid}}/?edit=workspace">
+								{{either workspace.name (Locale.translate 'ws_name_placeholder')}}
+							</a>
+						{{/let}}
+					</li>
+				{{/each}}
+			</ul>
+		</p>
+	{{else}}
+		<form class="{{#if Router.isConnected}}event_deleteAccountForm{{else}}disabled{{/if}}" autocomplete="off">
+			{{#if hasValue profile.name}}
+				<div class="form-group text-center">
+					<label class="col-form-label text-center">
+						{{Locale.translate 'user_type_your_full_name'}} ("{{profile.name}}")
+					</label>
+					<input type="text" class="form-control" name="fullname">
+				</div>
+			{{/if}}
+
+			<div class="form-group text-center">
+				<label class="col-form-label text-center">
+					{{Locale.translate 'user_give_us_more_info'}}
+				</label>
+				<textarea type="text" class="form-control" name="explain" rows="5"></textarea>
+			</div>
+
+			<div class="text-center">
+				<button type="submit" class="btn btn-danger {{#if Router.isConnected}}target_deleteAccountButton{{else}}disabled{{/if}}">{{Locale.translate 'user_delete_account'}}</button>
+			</div>
+		</form>
+	{{/if}}
+</template>

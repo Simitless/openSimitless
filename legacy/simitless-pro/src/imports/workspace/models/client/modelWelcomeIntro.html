@@ -1,0 +1,168 @@
+
+
+<!-- model showButton-->
+<template name="modelWelcomeIntro">
+  <!-- {{#if showButton}} -->
+  <a href="#" class="btn btn-outline-secondary {{#unless Meteor.isMobile}}btn-lg{{/unless}} event_openInfoPopup" title="{{Locale.translate 'more_info'}}">
+    <i class="fas fa-lg fa-sign text-muted"></i> {{#unless Meteor.isMobile}}{{Locale.translate 'more_info'}}{{/unless}}
+  </a>
+  <!-- {{/if}} -->
+  <!-- <div class="alert {{#if Session.get 'appModelSearchProfile'}}alert-info{{else}}alert-success{{/if}} text-center clickable event_openIntro text-large mb-2" role="alert">
+    {{#if Session.get 'appModelSearchProfile'}}
+      <i class="far fa-quote-left mr-2"></i>
+      {{Locale.translate 'wiz_i_am'}} <b>{{Session.get 'appModelSearchProfile'}}</b>
+      {{#if Session.get 'appModelSearchString'}}, {{Locale.translate 'wiz_i_need'}} <b>{{Session.get 'appModelSearchString'}}</b>{{/if}}
+      <i class="far fa-quote-right ml-2"></i>
+    {{else}}
+      <i class="fal fa-plus fa-lg fa-fw"></i> {{Locale.translate 'wiz_select_role'}}
+    {{/if}}
+  </div> -->
+</template>
+
+<!-- model -->
+<template name="modelWelcomeIntroPopup">
+  <!-- <div class="clearfix mt-5 mb-2"></div> -->
+  {{#let modelName=(Locale.field model 'name' model)}}
+    <p class="text-right text-smaller text-code float-right lang-super-position p-1 mt-1 mr-1" title="{{Locale.translate 'template_available_lang'}}{{Locale.languageName model.lang}}{{#each lang in model.langs}}, {{Locale.languageName lang}}{{/each}}">
+      <a href="#" class="event_changeLanguage" style="position: relative; z-index: 10; margin: 5px;">
+        <i class="fas fa-language fa-fw fa-lg text-muted" title="{{Locale.translate 'locale'}}"></i> {{Locale.languageName}}
+        <img src="{{Locale.languageFlag}}" alt="{{Locale.languageName}}" title="{{Locale.languageName}}" class="languageFlagIcon">
+        <small class="text-muted">[{{model.lang}}{{#each lang in model.langs}}, {{lang}}{{/each}}]</small>
+      </a>
+    </p>
+    <h1>
+      <small>{{Locale.translate 'model'}}</small><br>
+      {{{modelName}}}
+    </h1>
+
+    <!-- <div class="text-center sticky-top">
+      <div class="bg-white">
+        <a href="#" class="btn btn-primary mt-2 mb-2 event_useModel useModelButton"
+          title="
+            {{#if moreThan model.modelUse 1}}
+              {{Locale.translate 'template_model_use' num_builders=model.modelUse}}
+            {{else}}
+              {{Locale.translate 'template_new_template'}}
+            {{/if}}
+          ">
+          <i class="fas fa-rocket fa-lg"></i> {{Locale.translate 'template_use_it'}}
+        </a>
+      </div>
+    </div> -->
+
+    <div class="row">
+      <div class="col-md-3 order-md-2 text-center">
+        <div class="p-2"><img loading="lazy" src="{{Applications.appIcon model}}" width="150px"></div>
+      </div>
+      <div class="col-md-9 order-md-1">
+        {{#let appDesc=(Locale.field model 'desc' model)}}
+          {{#if appDesc}}
+            <p class="text-small text-muted mt-5">
+              {{{appDesc}}}
+            </p>
+          {{/if}}
+        {{/let}}
+      </div>
+    </div>
+    <div class="row">
+      <div class="col-12">
+        {{#let appLongDesc=(Locale.field model 'long' model) appServices=(Locale.field model 'services' model)}}
+          <ul class="nav nav-tabs mb-2" id="modelIntroTabs" role="tablist">
+            {{#if appLongDesc}}
+              <li class="nav-item">
+                <a class="nav-link text-bold active" id="description-tab" data-toggle="tab" href="#description" role="tab" aria-controls="description" aria-selected="true">{{Locale.translate 'model'}}</a>
+              </li>
+            {{/if}}
+            {{#if both model.model model.modelQuota}}
+              <li class="nav-item">
+                <a class="nav-link {{#unless appLongDesc}}active{{/unless}}" id="pricing-tab" data-toggle="tab" href="#pricing" role="tab" aria-controls="pricing" aria-selected="{{#if appLongDesc}}false{{else}}true{{/if}}">{{Locale.translate 'pricing'}}</a>
+              </li>
+            {{/if}}
+            {{#if has model.screenshot}}
+              <li class="nav-item">
+                <a class="nav-link" id="screenshots-tab" data-toggle="tab" href="#screenshots" role="tab" aria-controls="screenshots" aria-selected="false">{{Locale.translate 'screenshots'}}</a>
+              </li>
+            {{/if}}
+            {{#if appServices}}
+              <li class="nav-item">
+                <a class="nav-link" id="services-tab" data-toggle="tab" href="#services" role="tab" aria-controls="services" aria-selected="false">{{Locale.translate 'associated_services'}}</a>
+              </li>
+            {{/if}}
+            {{#let appHowto=(Locale.field model "howto" model)}}
+              {{#if TypeCheck.isUrl appHowto}}
+                <li class="nav-item ml-auto">
+                  <a class="nav-link text-muted" id="howto-link" href="{{appHowto}}" role="link" title="{{Locale.translate 'template_howto'}}" target="_blank">
+                    <i class="fal fa-toolbox fa-lg"></i> {{Locale.translate 'howto_article'}} <i class='far fa-external-link'></i>
+                  </a>
+                </li>
+              {{/if}}
+            {{/let}}
+          </ul>
+          <div class="tab-content" id="modelIntroTabsContent">
+            {{#if appLongDesc}}
+              <div class="tab-pane fade show active" id="description" role="tabpanel" aria-labelledby="description-tab">
+                  {{{appLongDesc}}}
+              </div>
+            {{/if}}
+            {{#if both model.model model.modelQuota}}
+              <div class="tab-pane fade {{#unless appLongDesc}}show active{{/unless}}" id="pricing" role="tabpanel" aria-labelledby="pricing-tab">
+                {{#let modelEstimates=(Quotas.getModelEstimates model)}}
+                  <!-- <div style="border: 1px solid red;"> -->
+                    {{#if moreThan modelEstimates.price 0}}
+                      {{#let estimatedUserCost=(div (div modelEstimates.price modelEstimates.frequency) model.modelQuota.expUsers)}}
+                        {{#if both (moreThan model.modelQuota.expUsers 3) (moreThan estimatedUserCost 3)}}
+                          <p class="lead text-info text-center" style="font-weight: 400;">
+                            <!-- event_useModel clickable -->
+                            {{{Locale.translate 'template_estimate_user' typical_user_month_cost=(formatPrice modelEstimates.currency estimatedUserCost)}}}
+                          </p>
+                        {{else}}
+                          <p class="lead text-info text-center" style="font-weight: 400;">
+                            <!-- event_useModel clickable -->
+                            {{{Locale.translate 'template_estimate_month' typical_user_month_cost=(formatPrice modelEstimates.currency (div modelEstimates.price modelEstimates.frequency))}}}
+                          </p>
+                        {{/if}}
+                      {{/let}}
+                      <p class="text-small mx-5">
+                        {{{Locale.translate 'template_estimate_intro' zero_cost=(formatPrice modelEstimates.currency 0) typical_cost=(formatPrice modelEstimates.currency modelEstimates.price) typical_month=(formatPrice modelEstimates.currency (div modelEstimates.price modelEstimates.frequency)) smart_count=(modelEstimates.frequency)}}}
+                      </p>
+                    {{else}}
+                      <p class="text-small mt-5">
+                        {{Locale.translate 'template_estimate_zero'}}
+                      </p>
+                    {{/if}}
+                    <p class="text-small mx-5">{{modelEstimates.explain}}</p>
+                  <!-- </div> -->
+                {{/let}}
+              </div>
+            {{/if}}
+            {{#if has model.screenshot}}
+              <div class="tab-pane fade" id="screenshots" role="tabpanel" aria-labelledby="screenshots-tab">
+                <div class="row">
+                  {{#each screenshot in model.screenshot}}
+                    <div class="col-6 text-center">
+                      {{> filePreview file=screenshot inline=false previewPriority=true siblingNav=model.screenshot}}
+                      <!-- <img loading="lazy" id="appScreenshot" class="img-responsive rounded mb-2 w-auto h-auto mw-100" src="{{screenshot.url}}"> -->
+                    </div>
+                  {{/each}}
+                </div>
+              </div>
+            {{/if}}
+            {{#if appServices}}
+              <div class="tab-pane fade" id="services" role="tabpanel" aria-labelledby="services-tab">
+                {{{appServices}}}
+              </div>
+            {{/if}}
+          </div>
+        {{/let}}
+
+        <!-- <div data-metainfo="use: {{model.modelUse}}, score: {{model.score}}"
+           class="text-smaller text-muted">
+          {{#each tag in (Locale.field model "tags" model)}}
+            {{#if equalValue @index 0}}<i class="fal fa-tags float-left mr-2"></i>{{/if}}
+            [{{{tag}}}]
+          {{/each}}
+        </div> -->
+      </div>
+    </div>
+  {{/let}}
+</template>

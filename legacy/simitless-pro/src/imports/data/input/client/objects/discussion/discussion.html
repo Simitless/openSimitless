@@ -1,0 +1,173 @@
+<!-- app type parent listItAll search dataContent hideFilters selectMode selected selectCallbacks, inline, labelOnly  -->
+<template name="discussion">
+  {{#if inline}}
+    {{#if labelOnly}}
+      {{lengthOf value}}
+    {{else}}
+      {{#if has type.sub}}
+        <div class="inline-control">
+          {{#let autoFileType=(Types.get type.auto.file) inlineData=getInlineData}}
+            {{#let files=(pluckWithDispl inlineData autoFileType._id)}}
+              {{#each file in files}}
+                {{#if lessThan @index 5}}
+                  {{> filePreview file=file inline=true siblingNav=files}}
+                {{else}}
+                  {{#if equalValue @index 5}}
+                    <a href="{{#if isAllowedFullScreen (Types.get parent.typeId)}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{parent.typeId}}/data/{{parent._id}}?pos=dataitem_{{parent._id}}_{{type._id}}{{else}}#{{/if}}" class="event_openDataDetailsPopup">
+                      <i class="fas fa-ellipsis-h fa-lg fa-fw" style="vertical-align: bottom;"></i>
+                    </a>
+                  {{/if}}
+                {{/if}}
+              {{/each}}
+            {{/let}}
+          {{/let}}
+        </div>
+      {{/if}}
+    {{/if}}
+  {{else}}
+    <div class="form-group">
+      {{#unless selectMode}}
+        {{> bulkSelectControls objectInstance=instance context=this}}
+      {{/unless}}
+      {{#if has type.sub}}
+        {{#if has dataContent}}
+          <div class="chat-message printable">
+            {{#let autoMessageType=(Types.get type.auto.message) autoParentType=(Types.get type.auto.parent) autoFileType=(Types.get type.auto.file)}}
+              {{#unless instance.bulkSelectMode.get}}
+                <div class="card">
+                  <div class="card-body">
+                    {{> recordCreationForm app=app type=type parent=parent saveText=''}}
+                  </div>
+                </div>
+              {{/unless}}
+              {{#each record in dataContent}}
+                {{> discussionTile app=app type=type parent=parent record=record dataContent=dataContent autoMessageType=autoMessageType autoParentType=autoParentType autoFileType=autoFileType search=search hideFilters=hideFilters selectMode=selectMode selected=selected currentSelection=currentSelection selectCallbacks=selectCallbacks bulkSelected=instance.bulkSelected colOnlyOneSort=instance.colOnlyOneSort selectMode=instance.selectMode colSortOrder=instance.colSortOrder colSortExplicit=instance.colSortExplicit colSortDirection=instance.colSortDirection bulkSelectMode=instance.bulkSelectMode}}
+              {{/each}}
+            {{/let}}
+          </div>
+        {{else}}
+          <p class="text-center delay delay2s">
+            {{Locale.translate 'no_data_yet'}}
+            {{#if lessThan (either type.quotaUse 0) 1}}
+              <br>{{> createDataButton app=app type=type parent=parent buttonStyle=(ifThenValue (hasValue parent) "btn-outline-primary" "btn-primary") textStyle="name" id="CD26"}}
+            {{/if}}
+          </p>
+        {{/if}}
+      {{else}}
+        <p class="text-center">
+          <br><i class="fas fa-database fa-3x"></i><br>
+          {{Locale.translate 'type_no_columns_defined_yet'}}<br>
+          {{#if SystemRoles.hasRight "edit" "app" type.appId Meteor.user 95}}
+            <a href="#" class="event_goToTypeEdit btn btn-primary btn-sm"><i class="fal fa-wrench text-warning"></i> {{Locale.translate 'type_edit_settings'}}</a>
+          {{/if}}
+        </p>
+      {{/if}}
+    </div>
+  {{/if}}
+</template>
+
+<!-- Context: app type parent record dataContent autoMessageType autoParentType autoFileType search hideFilters selectMode selected selectCallbacks bulkSelected colOnlyOneSort selectMode colSortOrder colSortExplicit colSortDirection-->
+<template name="discussionTile">
+  {{#let message=(valFrom record autoMessageType._id) parentMessageId=(valFrom record autoParentType._id) file=(valFrom record autoFileType._id)}}
+    <div  class="{{#if equalValue record.by Meteor.userId}}from-me{{else}}from-them{{/if}}"
+        style="{{#if record.displc}}border-top: 4px solid {{record.displc}}; {{/if}}">
+      {{#unless type.noBulk}}
+        {{#unless selectMode}}
+          {{#if bulkSelectMode.get}}
+            <a href="#" class="event_addToBulkSelect float-right mr-2 ml-2">
+              <i class="{{#if containsValue bulkSelected.get record._id}}far fa-check-square{{else}}far fa-square{{/if}}"></i>
+            </a>
+          {{/if}}
+        {{/unless}}
+      {{/unless}}
+
+      {{#if SystemRoles.hasRight 'view,edit' 'data' record Meteor.user 658}}
+        <div class="dropdown float-right">
+          <a class="btn btn-sm btn-link dropdown-toggle no-caret text-white" href="#" role="button" id="messageMenu_{{record._id}}" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+            <i class="fas fa-ellipsis-h"></i>
+          </a>
+          <div class="dropdown-menu dropdown-menu-left" aria-labelledby="messageMenu_{{record._id}}">
+            {{> tableCellEdit dataItem=record type=type app=app moreClass="dropdown-item" notAButton=true displayButtontext=true}}
+            <a href="#" class="dropdown-item event_addToBulkSelect">
+              {{#if containsValue bulkSelected.get record._id}}
+                <i class="far fa-check-square fa-lg fa-fw"></i> {{Locale.translate 'unselect'}}
+              {{else}}
+                <i class="far fa-square fa-lg fa-fw"></i> {{Locale.translate 'select'}}
+              {{/if}}
+            </a>
+            {{#if autoParentType}}
+              <a href="#" class="dropdown-item event_createReply">
+                <i class="fas fa-reply fa-lg fa-fw"></i> {{Locale.translate 'reply'}}
+              </a>
+            {{/if}}
+          </div>
+        </div>
+      {{/if}}
+
+      <!-- {{#if hasValue record.displ}}{{{record.displ}}}{{else}}{{{Locale.translate 'no_display_value'}}}{{/if}} -->
+      <small>
+        <span class="badge badge-pill badge-light mb-1" style="color: {{getUniqueColor record.by 'discussion'}}">
+          {{> userProfileLink userId=record.by}}
+          {{#unless equalValue record.modby record.by}}<i class="fal fa-user-edit" title="{{either (Users.getName record.modby) recurd.modby}}"></i>{{/unless}}
+        </span>
+      </small>
+
+      <div>{{{message}}}</div>
+
+      {{#if hasValue file}}
+        {{> filePreview file=file inline=true}}
+      {{/if}}
+
+      <small class="float-right text-small ">
+        {{formatDate record.on 'lll'}}
+        {{#if moreThan record.mod record.on}}<i class="fal fa-pen" title="{{formatDate record.mod 'lll'}}"></i>{{/if}}
+      </small>
+    </div>
+  {{/let}}
+</template>
+
+<!-- context: type, app -->
+<template name="settings_discussion">
+  {{> settings_table}}
+
+  <!-- <hr>
+
+  <div class="clearfix"></div>
+  <div class="form-group mt-2">
+    <i class="far fa-eye-slash fa-lg fa-fw mr-2 {{#if type.opts.hideDetails}}text-success{{else}}text-muted{{/if}}"></i>
+    <div class="switch d-inline">
+      <input id="toggleOptionHideDetails_{{type._id}}" class="switch switch-sm event_setHideDetails" type="checkbox" checked="{{type.opts.hideDetails}}">
+      <label for="toggleOptionHideDetails_{{type._id}}">{{Locale.translate 'type_edit_hideDetails'}}</label>
+      {{> tooltip tip=(Locale.translate 'type_edit_hideDetails_tooltip')}}
+    </div>
+  </div> -->
+</template>
+
+<!-- app type parent -->
+<template name="create_bulk_discussion">
+  <div class="mt-2 mb-2">
+    <h3>
+      Create multiple records
+      {{#let imageTypes=(getImageTypes type)}}
+        <br>
+        {{#if has imageTypes 1}}
+          <small class="form-inline">
+            Import into
+            <select class="form-control event_selectImageDestination" name="imageDestination">
+              {{#each imageType in imageTypes}}
+                <option value="{{imageType._id}}" selected="{{equalValue imageType._id instance.toImageType.get}}">
+                  {{Locale.field imageType 'name' app}}
+                </option>
+              {{/each}}
+            </select>
+          </small>
+        {{else}}
+          <small>Import into <i>{{Locale.field (firstItem imageTypes) 'name' app}}</i> field</small>
+        {{/if}}
+      {{/let}}
+    </h3>
+    {{#if instance.toImageType.get}}
+      {{> uploadZone (uploadArguments app type parent instance.toImageType.get instance)}}
+    {{/if}}
+  </div>
+</template>

@@ -1,0 +1,21 @@
+
+.editableDateTime { width: 100%; }
+.editableDateTime .editableDateTime-date{ max-width: 60%; }
+.editableDateTime .editableDateTime-time{ max-width: 40%; }
+
+@media (max-width: 768px) {
+  .searchableDateTime { display: inherit; }
+  .searchableDateTime .searchableDateTime-date{ max-width: 60% }
+  .searchableDateTime .searchableDateTime-time{ max-width: 40% }
+}
+
+
+.datetime-timezoneLabel {
+  position: absolute;
+  bottom: 15px;
+  right: 95px;
+  text-align: right;
+  font-size: xx-small !important;
+  color: dimgrey;
+  margin-bottom: -15px;
+}

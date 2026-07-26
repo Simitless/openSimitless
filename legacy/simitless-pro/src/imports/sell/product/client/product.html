@@ -1,0 +1,89 @@
+<template name="productLoader">
+  {{#if instance.initialLoadComplete.get}}
+    {{#if getProduct}}
+      {{> product app=getApp product=getProduct}}
+    {{else}}
+      {{> templateImport template='error404' import='error404' data=(makeObject id=4)}}
+    {{/if}}
+  {{else}}
+    {{> loadingSentence id=23}}
+  {{/if}}
+</template>
+
+<!-- context: app, product -->
+<template name="product">
+  {{#if SystemRoles.hasRight 'edit' 'product' product._id Meteor.user 149}}
+    <a href="{{Router.currentLocale}}/a/{{app.urlid}}/product/{{product._id}}/edit" class="float-right">
+      <i class="fal fa-wrench fa-lg text-warning"></i>
+    </a>
+  {{/if}}
+
+  <div class="text-center">
+    <div class="style='margin: 5px;'">
+      {{#unless product.avail}}
+        <p class="text-center">
+          <b>{{Locale.translate 'prod_not_available_for_sub' product_name=(Locale.field product 'name' app)}}</b>
+        </p>
+      {{/unless}}
+      <img loading="lazy" class="img-responsive rounded" src="{{Products.getIcon product 'large'}}" style="max-width: 100%; max-height:500px; width: auto; height: auto;">
+      <h3>{{Locale.field product 'name' app}}</h3>
+    </div>
+
+    {{#each pricing in (notDeleted product.stripe)}}
+      {{> stripePricing pricing=pricing product=product userId=Meteor.user._id}}
+    {{else}}
+      <b>{{Locale.translate 'prod_no_price_set'}}</b>
+    {{/each}}
+  </div>
+  <div class="offset-2 col-md-8">
+    <hr>
+    {{#let prodDesc=(Locale.field product 'desc' app)}}
+      {{#if hasValue prodDesc}}
+        {{{prodDesc}}}
+      {{else}}
+        <p class="text-center">{{Locale.translate 'prod_no_description'}}
+          {{#if SystemRoles.hasRight 'edit' 'product' product._id Meteor.user 150}}
+            <a href="{{Router.currentLocale}}/a/{{app.urlid}}/product/{{product._id}}/edit" class="btn btn-primary">
+              <i class="fal fa-wrench text-warning"></i> {{Locale.translate 'prod_edit_product'}}
+            </a>
+          {{/if}}
+        </p>
+      {{/if}}
+    {{/let}}
+    {{#let prodFull=(Locale.field product 'full' app)}}
+      {{#if hasValue prodFull}}<hr><p>{{{prodFull}}}</p>{{/if}}
+    {{/let}}
+    <hr>
+    <p class="text-center">
+      {{{Locale.translate 'prod_is_a_product_built_from' product_name=(Locale.field product 'name' app) app_urlid=app.urlid app_name=(Locale.field app 'name' app)}}}
+      {{#if SystemRoles.hasRight 'view' 'org' product.orgId Meteor.user 151}}
+        {{#let workspace=(Workspaces.get product.orgId)}}
+          (<a href="{{Router.currentLocale}}/w/{{workspace.urlid}}/">{{s.prune workspace.name 50}}</a>)
+        {{/let}}
+      {{/if}}
+    </p>
+    {{#let appDesc=(Locale.field app 'desc' app)}}
+      {{#if appDesc}}<p>{{{appDesc}}}</p>{{/if}}
+    {{/let}}
+    <p class="text-center"><i class="far fa-gavel"></i> <a href="{{Router.currentLocale}}/a/{{app.urlid}}/product/{{product._id}}/legal"><i>{{Locale.field product 'name' app}}</i> {{Locale.translate 'app_view_terms_and_conditions'}}</a></p>
+  </div>
+</template>
+
+<!-- context: pricing, product, userId  -->
+<template name="stripePricing">
+  {{#if both product.avail (not (ProductSub.isUserSubscribedToPricing Meteor.user._id product._id pricing.id))}}
+    <a href="#" class="btn btn-outline-success event_subscribeProduct">
+      {{{Locale.translate 'prod_subscribe_at' price=(formatPrice pricing.currency (div pricing.amount 100)) interval=(Locale.translate (concat 'recurrence_' pricing.interval))}}}
+    </a>
+  {{else}}
+    {{#if ProductSub.isUserSubscribedToPricing Meteor.user._id product._id pricing.id}}
+      <a href="{{Router.currentLocale}}/user/billing" class="btn btn-success" title="{{Locale.translate 'prod_this_price_point_used'}}">
+        <b>{{formatPrice pricing.currency (div pricing.amount 100)}}</b> <i>/ {{Locale.translate (concat 'recurrence_' pricing.interval)}}</i>
+      </a>
+    {{else}}
+      <a href="#" class="btn btn-dark">
+        <b>{{formatPrice pricing.currency (div pricing.amount 100)}}</b> <i>/ {{Locale.translate (concat 'recurrence_' pricing.interval)}}</i>
+      </a>
+    {{/if}}
+  {{/if}}
+</template>

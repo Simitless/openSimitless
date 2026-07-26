@@ -1,0 +1,184 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_startend">
+  <!-- {{log 'data_startend' fieldId}} -->
+  {{#if editable}}
+    {{#if instance.showTimezonePicker.get}}
+      {{> timezoneFieldWrapper app=app type=type value=instance.displayTimeZone.get parent=parent inline=inline editable=editable callbacks=(eventSetTimeZone instance)}}
+    {{/if}}
+    <div id="{{fieldId}}" name="{{fieldId}}" class="{{#unless inline}}form-inline{{/unless}}">
+      {{#warnNoInputCompatibleDate}}
+        {{#warnNoInputCompatibleTime}}
+          <div class="{{#unless inline}}form-group startend-posref{{/unless}}">
+            <label class="startend-select-label">From</label>
+            <input id="{{fieldId}}_date_start" name="{{fieldId}}_date_start" type="date"
+              class="{{#if inline}}inline-control{{else}}form-control{{/if}} event_dataValueStartDate"
+              style="{{#if inline}}{{#if hasValue value}}min-width: 80px;{{/if}}{{/if}}"
+              value="{{throttleLockValue fieldId (dateOnlyFromISO value.start)}}">
+            <input id="{{fieldId}}_time_start" name="{{fieldId}}_time_start" type="time"
+              class="{{#if inline}}inline-control{{else}}form-control{{/if}} event_dataValueStartTime"
+              style="{{#if inline}}{{#if hasValue value}}min-width: 40px;{{/if}}{{/if}}"
+              value="{{throttleLockValue fieldId (timeOnlyFromISO value.start)}}">
+            <div class="startend-timezoneLabel">{{timeZoneOnly value.start}}</div>
+            <a href="#" class="btn btn-outline-secondary btn-sm event_valueNow" title="{{Locale.translate 'data_field_time_now'}}">
+              <i class="far fa-user-clock"></i>
+            </a>
+            {{#unless type.opts.hideTZ}}
+              <a href="#" class="btn btn-outline-secondary btn-sm event_changeTimeZone" title="{{instance.displayTimeZone.get}} {{timeZoneOnly value.start}} - {{Locale.translate 'data_field_datetime_timezone'}}">
+                <i class="far fa-globe {{#unless sameZones defaultLocaleZone instance.displayTimeZone.get}}text-warning{{/unless}}"></i>
+              </a>
+            {{/unless}}
+          </div>
+          <div class="{{#unless inline}}form-group startend-posref{{/unless}}">
+            <label class="startend-select-label">To</label>
+            <input id="{{fieldId}}_date_end" name="{{fieldId}}_date_end" type="date"
+              class="{{#if inline}}inline-control{{else}}form-control{{/if}} event_dataValueEndDate"
+              style="{{#if inline}}{{#if hasValue value}}min-width: 80px;{{/if}}{{/if}}"
+              value="{{throttleLockValue fieldId (dateOnlyFromISO value.end)}}">
+            <input id="{{fieldId}}_time_end" name="{{fieldId}}_time_end" type="time"
+              class="{{#if inline}}inline-control{{else}}form-control{{/if}} event_dataValueEndTime"
+              style="{{#if inline}}{{#if hasValue value}}min-width: 40px;{{/if}}{{/if}}"
+              value="{{throttleLockValue fieldId (timeOnlyFromISO value.end)}}">
+            <div class="startend-timezoneLabel">{{timeZoneOnly value.end}}</div>
+            <input readonly="readonly" type="text" style="max-width: 70px;"
+              class="{{#if inline}}inline-control{{else}}form-control{{/if}}"
+              placeholder="00:30"
+              value="{{duration value}}">
+          </div>
+        {{/warnNoInputCompatibleTime}}
+      {{/warnNoInputCompatibleDate}}
+    </div>
+  {{else}}
+    <input type="text" class="{{#if inline}}inline-control{{else}}form-control{{/if}} readonly"
+      value="{{displayDateFromISO value}}" readonly
+      style="box-shadow: none; text-shadow: inherit; cursor: text; {{#if inline}}{{#if hasValue value}}min-width: {{mult (lengthOf (displayDateFromISO value)) 8}}px;{{/if}}{{/if}}">
+  {{/if}}
+</template>
+
+<template name="search_startend">
+  {{#if instance.showTimezonePicker.get}}
+    {{> timezoneFieldWrapper app=app type=type value=instance.displayTimeZone.get parent=parent inline=false editable=true callbacks=(eventSetTimeZone instance)}}
+  {{/if}}
+  <div id="{{fieldId}}" name="{{fieldId}}" class="searchableDateTime">
+    {{#warnNoInputCompatibleDate}}
+      {{#warnNoInputCompatibleTime}}
+        <input id="{{fieldId}}_date" name="{{fieldId}}_date" type="date"
+          style="border-top-left-radius: 0; border-bottom-left-radius: 0;" readonly="{{#if ro}}readonly{{/if}}"
+          class="form-control {{#unless ro}}event_searchValueDate{{/unless}} searchableDateTime-date"
+          value="{{dateOnlyFromISO filterVal}}">
+        <input id="{{fieldId}}_time" name="{{fieldId}}_time" type="time"
+          class="form-control {{#unless ro}}event_searchValueTime{{/unless}} searchableDateTime-time" readonly="{{#if ro}}readonly{{/if}}"
+          value="{{timeOnlyFromISO filterVal}}">
+        {{#unless ro}}
+          <div class="input-group-append">
+            {{#unless type.opts.hideTZ}}
+              <a href="#" class="btn btn-outline-secondary btn-sm event_changeTimeZone" title="{{instance.displayTimeZone.get}} {{timeZoneOnly filterVal}} - {{Locale.translate 'data_field_datetime_timezone'}}">
+                <i class="far fa-globe {{#unless sameZones defaultLocaleZone instance.displayTimeZone.get}}text-warning{{/unless}}"></i>
+              </a>
+            {{/unless}}
+            <a href="#" class="btn btn-outline-secondary event_searchValueToday" title="{{Locale.translate 'data_fields_date_today'}}">
+              <i class="far fa-user-clock"></i>
+            </a>
+          </div>
+        {{/unless}}
+      {{/warnNoInputCompatibleTime}}
+    {{/warnNoInputCompatibleDate}}
+  </div>
+</template>
+
+<template name="edit_startend">
+  {{#let dynamicValue=(either (equalValue type.defVal 'yesterday') (equalValue type.defVal 'today') (equalValue type.defVal 'tomorrow'))}}
+    <div class="input-group mt-1 mb-1">
+      {{#if instance.showTimezonePicker.get}}
+        {{> timezoneFieldWrapper app=app type=type value=instance.displayTimeZone.get parent=parent inline=false editable=true callbacks=(eventSetTimeZone instance)}}
+      {{/if}}
+      {{#warnNoInputCompatibleDate}}
+        {{#warnNoInputCompatibleTime}}
+          <div id="{{fieldId}}" name="{{fieldId}}" class="form-inline">
+            <div class="{{#unless inline}}form-group startend-posref{{/unless}} editableStartEnd">
+              {{#unless dynamicValue}}
+                <label class="startend-select-label">From</label>
+                <input id="{{fieldId}}_date_start" name="{{fieldId}}_date_start" type="date"
+                  disabled="{{#if dynamicValue}}disabled{{/if}}"
+                  class="{{#if inline}}inline-control{{else}}form-control{{/if}} {{#if dynamicValue}}disabled{{else}}event_typeDefaultValueStartDate{{/if}} editableStartEnd-date"
+                  style="{{#if inline}}{{#if hasValue type.defVal}}min-width: 80px;{{/if}}{{/if}}"
+                  value="{{throttleLockValue fieldId (dateOnlyFromISO type.defVal.start)}}">
+                <input id="{{fieldId}}_time_start" name="{{fieldId}}_time_start" type="time"
+                  disabled="{{#if dynamicValue}}disabled{{/if}}"
+                  class="{{#if inline}}inline-control{{else}}form-control{{/if}} {{#if dynamicValue}}disabled{{else}}event_typeDefaultValueStartTime{{/if}} editableStartEnd-time"
+                  style="{{#if inline}}{{#if hasValue type.defVal}}min-width: 40px;{{/if}}{{/if}}"
+                  value="{{throttleLockValue fieldId (timeOnlyFromISO type.defVal.start)}}">
+                <div class="startend-timezoneLabel">{{timeZoneOnly type.defVal.start}}</div>
+              {{/unless}}
+              <a href="#" class="btn btn-outline-secondary btn-sm event_valueNow" title="{{Locale.translate 'data_field_time_now'}}">
+                <i class="far fa-user-clock"></i>
+              </a>
+              {{#unless dynamicValue}}
+                {{#unless type.opts.hideTZ}}
+                  <a href="#" class="btn btn-outline-secondary btn-sm {{#if dynamicValue}}disabled{{else}}event_changeTimeZone{{/if}} editableStartEnd-post" title="{{instance.displayTimeZone.get}} {{timeZoneOnly value.start}} - {{Locale.translate 'data_field_datetime_timezone'}}">
+                    <i class="far fa-globe {{#unless sameZones defaultLocaleZone instance.displayTimeZone.get}}text-warning{{/unless}}"></i>
+                  </a>
+                {{/unless}}
+              {{/unless}}
+            </div>
+            {{#unless dynamicValue}}
+              <div class="{{#unless inline}}form-group startend-posref{{/unless}} editableStartEnd">
+                <label class="startend-select-label">To</label>
+                <input id="{{fieldId}}_date_end" name="{{fieldId}}_date_end" type="date"
+                  disabled="{{#if dynamicValue}}disabled{{/if}}"
+                  class="{{#if inline}}inline-control{{else}}form-control{{/if}} {{#if dynamicValue}}disabled{{else}}event_typeDefaultValueEndDate{{/if}} editableStartEnd-date"
+                  style="{{#if inline}}{{#if hasValue type.defVal}}min-width: 80px;{{/if}}{{/if}}"
+                  value="{{throttleLockValue fieldId (dateOnlyFromISO type.defVal.end)}}">
+                <input id="{{fieldId}}_time_end" name="{{fieldId}}_time_end" type="time"
+                  disabled="{{#if dynamicValue}}disabled{{/if}}"
+                  class="{{#if inline}}inline-control{{else}}form-control{{/if}} {{#if dynamicValue}}disabled{{else}}event_typeDefaultValueEndTime{{/if}} editableStartEnd-time"
+                  style="{{#if inline}}{{#if hasValue type.defVal}}min-width: 40px;{{/if}}{{/if}}"
+                  value="{{throttleLockValue fieldId (timeOnlyFromISO type.defVal.end)}}">
+                <div class="startend-timezoneLabel">{{timeZoneOnly type.defVal.end}}</div>
+                <input readonly="readonly" type="text" style="max-width: 70px;"
+                disabled="{{#if dynamicValue}}disabled{{/if}}"
+                  class="{{#if inline}}inline-control{{else}}form-control{{/if}} editableStartEnd-post"
+                  placeholder="00:30"
+                  value="{{duration type.defVal}}">
+              </div>
+            {{/unless}}
+
+            <!-- <input id="{{fieldId}}_date" name="{{fieldId}}_date" type="date"
+              disabled="{{#if dynamicValue}}disabled{{/if}}"
+              class="form-control {{#if dynamicValue}}disabled{{else}}event_typeDefaultValueDate{{/if}} editableDateTime-date"
+              value="{{throttleLockValue fieldId (dateOnlyFromISO type.defVal)}}">
+            <input id="{{fieldId}}_time" name="{{fieldId}}_time" type="time"
+              disabled="{{#if dynamicValue}}disabled{{/if}}"
+              class="form-control {{#if dynamicValue}}disabled{{else}}event_typeDefaultValueTime{{/if}} editableDateTime-time"
+              value="{{throttleLockValue fieldId (timeOnlyFromISO type.defVal)}}"> -->
+          </div>
+        {{/warnNoInputCompatibleTime}}
+      {{/warnNoInputCompatibleDate}}
+    </div>
+    <div class="float-right">
+      <button class="btn btn-outline-secondary event_typeDefaultValue {{#if equalValue type.defVal 'yesterday'}}active{{/if}}" title="{{Locale.translate 'data_fields_date_default_tooltip'}}" value="yesterday">
+        {{Locale.translate 'data_fields_date_yesterday'}}
+      </button>
+      <button class="btn btn-outline-secondary event_typeDefaultValue {{#if equalValue type.defVal 'today'}}active{{/if}}" title="{{Locale.translate 'data_fields_date_default_tooltip'}}" value="today">
+        {{Locale.translate 'data_fields_date_today'}}
+      </button>
+      <button class="btn btn-outline-secondary event_typeDefaultValue {{#if equalValue type.defVal 'tomorrow'}}active{{/if}}" title="{{Locale.translate 'data_fields_date_default_tooltip'}}" value="tomorrow">
+        {{Locale.translate 'data_fields_date_tomorrow'}}
+      </button>
+      <button class="btn btn-outline-secondary event_typeDefaultValue {{#unless hasValue type.defVal}}active{{/unless}}" title="{{Locale.translate 'data_fields_date_default_tooltip'}}" value="">
+        <i class="fas fa-times fa-lg"></i>
+      </button>
+    </div>
+  {{/let}}
+</template>
+
+<!-- context: type, app -->
+<template name="settings_startend">
+  {{> openHistory collectionId='type' objectId=(type._id)	fieldIds='opts' class="float-right mr-2 ml-2 historyLink"}}
+  <div class="form-group">
+    <i class="fal fa-globe fa-lg fa-fw mr-2 {{#unless type.opts.hideTZ}}text-warning{{/unless}}"></i>
+    <div class="switch d-inline">
+      <input id="hidetz_{{type._id}}" class="switch switch-sm event_setHideTZ" type="checkbox" checked="{{type.opts.hideTZ}}">
+      <label for="hidetz_{{type._id}}" class="{{#unless type.opts.hideTZ}}text-muted{{/unless}}">{{Locale.translate 'type_edit_hidetz'}}</label>
+    </div>
+  </div>
+</template>

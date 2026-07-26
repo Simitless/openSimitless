@@ -1,0 +1,49 @@
+<!-- Context: dashId or nothing (loads from url dashId param if nothing) -->
+<template name="dashViewLoader">
+  {{#if instance.initialLoadComplete.get}}
+    {{#let dash=(dashData dashId)}}
+      {{#if dash}}
+        {{> dashView dash=dash app=(Applications.get dash.appId)}}
+      {{else}}
+        {{> templateImport template='error404' import='error404' data=(makeObject id=52)}}
+      {{/if}}
+    {{/let}}
+  {{else}}
+    {{> loadingSentence id=10}}
+  {{/if}}
+</template>
+
+<!-- Context: dash, app -->
+<template name="dashView">
+  {{#checkAppAccess}}
+    {{#if SystemRoles.hasRight "edit" "dash" app._id Meteor.user 112}}
+      <a href="{{Router.currentLocale}}/a/{{app.urlid}}/dashboard/{{dash._id}}/edit" class="float-right"><small><i class="fal fa-wrench fa-lg fa-fw text-warning"></i></small></a>
+    {{/if}}
+    <h3 title="{{Locale.translate 'created_on_date_by_user' date=(formatDate dash.on 'lll') user=(Users.getName dash.by)}}, {{Locale.translate 'last_modified_on_date_by_user' date=(formatDate dash.mod 'lll') user=(Users.getName dash.modby)}}">
+      {{dash.name}}
+    </h3>
+
+    <div class="row">
+      {{#each graph in (graphFromDash dash)}}
+        <div class="col-md-6">
+          {{#let series=(seriesFromGraphId graph._id)}}
+            <h4 title="{{Locale.translate 'created_on_date_by_user' date=(formatDate graph.on 'lll') user=(Users.getName graph.by)}}, {{Locale.translate 'last_modified_on_date_by_user' date=(formatDate graph.mod 'lll') user=(Users.getName graph.modby)}}">
+              {{graph.title}}
+              {{> graphLicence app=app graph=graph series=series}}
+            </h4>
+            {{> graphRender app=app graph=graph graphSeries=series}}
+          {{/let}}
+        </div>
+      {{else}}
+        <div class="col-md-6 offset-md-3">
+          <p class="text-center">
+            {{Locale.translate 'dash_no_graph_added_yet'}}
+            {{#if SystemRoles.hasRight "edit" "dash" app._id Meteor.user 113}}
+              <a href="{{Router.currentLocale}}/a/{{app.urlid}}/dashboard/{{dash._id}}/edit" class="btn btn-outline-secondary"><i class="fal fa-wrench fa-fw text-warning"></i> {{Locale.translate 'dash_edit'}}</a>
+            {{/if}}
+          </p>
+        </div>
+      {{/each}}
+    </div>
+  {{/checkAppAccess}}
+</template>

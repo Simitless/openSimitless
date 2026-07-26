@@ -1,0 +1,7 @@
+.importSelectionForm input[type=checkbox] ~ ul {
+    display: none;
+}
+
+.importSelectionForm input[type=checkbox]:checked ~ ul {
+    display: block;
+}

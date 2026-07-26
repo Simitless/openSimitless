@@ -1,0 +1,44 @@
+<!-- app type values -->
+<template name="dataStatsText">
+  {{#if moreThan values.length 1}}
+    <h5>{{Locale.translate 'totals_stats'}}</h5>
+  {{/if}}
+  <dl class="row">
+    <dt class="col-6">{{Locale.translate 'num_chars'}}</dt> <dd class="col-6">{{instance.globalStats.length}}</dd>
+    <dt class="col-6">{{Locale.translate 'num_chars_no_space'}}</dt> <dd class="col-6">{{instance.globalStats.lengthww}}</dd>
+    <dt class="col-6">{{Locale.translate 'num_spaces'}}</dt> <dd class="col-6">{{sub instance.globalStats.length instance.globalStats.lengthww}}</dd>
+    <dt class="col-6">{{Locale.translate 'num_lines'}}</dt> <dd class="col-6">{{instance.globalStats.numLines}}</dd>
+    <dt class="col-6">{{Locale.translate 'num_words'}}</dt> <dd class="col-6">{{instance.globalStats.numWords}}</dd>
+    <dt class="col-6">{{Locale.translate 'num_sentences'}}</dt> <dd class="col-6">{{instance.globalStats.numSentences}}</dd>
+    <dt class="col-6">{{Locale.translate 'long_word_length'}}</dt> <dd class="col-6">{{instance.globalStats.lengthOfLongestWord}}</dd>
+    <dt class="col-6">{{Locale.translate 'short_word_length'}}</dt> <dd class="col-6">{{instance.globalStats.lengthOfShortestWord}}</dd>
+    <dt class="col-6">{{Locale.translate 'num_unique_words'}}</dt> <dd class="col-6">{{instance.globalStats.numUniqueWords}}</dd>
+    <dt class="col-6">{{Locale.translate 'percent_unique_words'}}</dt> <dd class="col-6">{{instance.globalStats.percentUniqueWords}}%</dd>
+    <dt class="col-6">{{Locale.translate 'avg_word_length'}}</dt> <dd class="col-6">{{instance.globalStats.avgWordLength}}</dd>
+    <dt class="col-6">{{Locale.translate 'avg_words_line'}}</dt> <dd class="col-6">{{instance.globalStats.avgWordsPerLine}}</dd>
+    <dt class="col-6">{{Locale.translate 'avg_words_sentence'}}</dt> <dd class="col-6">{{instance.globalStats.avgWordsPerSentence}}</dd>
+  </dl>
+
+  {{#if moreThan values.length 1}}
+    <h5>{{Locale.translate 'average_stats'}}</h5>
+    <dl class="row">
+      <dt class="col-6">{{Locale.translate 'num_chars'}}</dt> <dd class="col-6">{{instance.globalStats.lengthAverage}}</dd>
+      <dt class="col-6">{{Locale.translate 'num_chars_no_space'}}</dt> <dd class="col-6">{{instance.globalStats.lengthwwAverage}}</dd>
+      <dt class="col-6">{{Locale.translate 'num_spaces'}}</dt> <dd class="col-6">{{sub instance.globalStats.lengthAverage instance.globalStats.lengthwwAverage}}</dd>
+      <dt class="col-6">{{Locale.translate 'num_lines'}}</dt> <dd class="col-6">{{instance.globalStats.numLinesAverage}}</dd>
+      <dt class="col-6">{{Locale.translate 'num_words'}}</dt> <dd class="col-6">{{instance.globalStats.numWordsAverage}}</dd>
+      <dt class="col-6">{{Locale.translate 'num_sentences'}}</dt> <dd class="col-6">{{instance.globalStats.numSentencesAverage}}</dd>
+      <dt class="col-6">{{Locale.translate 'long_word_length'}}</dt> <dd class="col-6">{{instance.globalStats.lengthOfLongestWordAverage}}</dd>
+      <dt class="col-6">{{Locale.translate 'short_word_length'}}</dt> <dd class="col-6">{{instance.globalStats.lengthOfShortestWordAverage}}</dd>
+      <dt class="col-6">{{Locale.translate 'num_unique_words'}}</dt> <dd class="col-6">{{instance.globalStats.numUniqueWordsAverage}}</dd>
+      <dt class="col-6">{{Locale.translate 'percent_unique_words'}}</dt> <dd class="col-6">{{instance.globalStats.percentUniqueWordsAverage}}%</dd>
+      <dt class="col-6">{{Locale.translate 'avg_word_length'}}</dt> <dd class="col-6">{{instance.globalStats.avgWordLengthAverage}}</dd>
+      <dt class="col-6">{{Locale.translate 'avg_words_line'}}</dt> <dd class="col-6">{{instance.globalStats.avgWordsPerLineAverage}}</dd>
+      <dt class="col-6">{{Locale.translate 'avg_words_sentence'}}</dt> <dd class="col-6">{{instance.globalStats.avgWordsPerSentenceAverage}}</dd>
+    </dl>
+  {{/if}}
+
+  <h5>{{Locale.translate 'word_list'}}</h5>
+  <div>{{instance.globalStats.uniqueWords.join ', '}}</div>
+
+</template>

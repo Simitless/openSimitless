@@ -1,0 +1,131 @@
+/* home page annimations */
+
+.wink {
+	transition:all 0.6s ease;
+}
+.wink:hover {
+	transform:scaleY(0.1);
+	z-index:2;
+}
+
+.growlittle {
+	transition:all 0.6s ease;
+}
+.growlittle:hover {
+	transform:scale(1.02);
+	z-index:2;
+}
+
+.grow {
+	transition:all 0.6s ease;
+}
+.grow:hover {
+	transform:scale(1.05);
+	z-index:2;
+}
+
+.growmore {
+	transition:all 0.6s ease;
+}
+.growmore:hover {
+	transform:scale(2);
+	z-index:2;
+}
+
+
+/* @keyframes fadein{
+	from{
+ 		opacity:0;
+ 		transform:translateY(-30px);
+ 	}
+ 	to{
+ 		opacity:1;
+		transform:translateY(0);
+	}
+} */
+
+
+
+/* Boucing Arrow Animation */
+
+@keyframes arrowbounce {
+	from {
+		transform: translateY(0);
+	}
+	to {
+		transform: translateY(-20px);
+	}
+}
+
+.bouncing {
+	animation: arrowbounce 1s alternate infinite;
+}
+
+
+/* Boucing Box Animation */
+
+@keyframes boxvibrate {
+	from {
+		transform: translateX(1px);
+	}
+	to {
+		transform: translateX(-1px);
+	}
+}
+
+@keyframes boxvibrateY {
+	from {
+		transform: translateY(1px);
+	}
+	to {
+		transform: translateY(-1px);
+	}
+}
+
+.vibrateNotHover:hover {
+	animation: none;
+}
+
+.vibrateNotHover {
+	animation: boxvibrate 0.2s alternate infinite;
+}
+
+.vibrateYNotHover:hover {
+	animation: none;
+}
+
+.vibrateYNotHover {
+	animation: boxvibrateY 0.2s alternate infinite;
+}
+
+.vibrateAlways {
+	animation: boxvibrate 0.2s alternate infinite;
+}
+
+.vibrateAlwaysY {
+	animation: boxvibrateY 0.2s alternate infinite;
+}
+
+
+@keyframes boxbounceYStop {
+	0% 	{ transform: translateY(0); 	}
+	10%	{ transform: translateY(1px);  }
+	20% { transform: translateY(-1px); }
+	30%	{ transform: translateY(1px);  }
+	40%	{ transform: translateY(-1px); }
+	50% { transform: translateY(1px);  }
+	60% { transform: translateY(-1px); }
+	70% { transform: translateY(0);  }
+	75% { transform: translateX(1px);  }
+	80% { transform: translateX(-1px); }
+	85%	{ transform: translateY(0);  }
+	100%{ transform: translateY(0);  }
+}
+
+.smallBounceYNotHover:hover {
+	animation: none;
+}
+
+.smallBounceYNotHover {
+	animation: boxbounceYStop 3s alternate infinite;
+}

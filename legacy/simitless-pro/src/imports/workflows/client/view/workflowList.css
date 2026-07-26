@@ -1,0 +1,106 @@
+.noWorkflowText {
+  background-image: url('//assets.simitless.net/img/icons/workflowsBackground.png');
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  height: 420px;
+  /*padding-top: 200px;*/
+  text-align: center;
+}
+
+.noWorkflowText p {
+  font-family:  monospace, sans-serif;
+  font-size: 2em;
+  font-weight: 700;
+  color: var(--simitless-purple);
+  text-shadow: 2px 8px 8px #777;
+}
+
+.noWorkflowText a {
+  margin-top: 125px;
+}
+
+@media screen and (max-width: 480px) {
+  .noWorkflowText {
+    height: 300px;
+  }
+
+  .noWorkflowText a {
+    margin-top: 80px;
+  }
+}
+
+
+.noStepText {
+  background-image: url('//assets.simitless.net/img/icons/stepsBackground.png');
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  height: 420px;
+  position: relative;
+  text-align: center;
+  top: -150px;
+  z-index: -1;
+}
+
+.noStepText .workflowRendered{
+  margin-top: -150px;
+}
+
+@keyframes nostepboxvibrateY {
+	from {
+    transform: scaleY(-1) rotateZ(140deg) translateX(1px)  translateY(1px);
+	}
+	to {
+    transform: scaleY(-1) rotateZ(140deg) translateX(-1px) translateY(-1px);
+	}
+}
+.noStepText span.arrow {
+  background-image: url(//assets.simitless.net/img/2/arrow.png);
+  background-repeat: no-repeat;
+  background-size: contain;
+  position: absolute;
+  height: 125px;
+  width: 40px;
+  left: 0;
+  right: 0;
+  top: -140px;
+  left: 10px;
+  margin: 200px calc(50% - 100px);
+  transform: scaleY(-1) rotateZ(140deg);
+  animation: nostepboxvibrateY 0.2s alternate infinite;
+}
+
+.noStepText p {
+  position: relative;
+  top: 160px;
+  left: 0;
+  font-family:  monospace, sans-serif;
+  font-size: 2em;
+  font-weight: 700;
+  color: var(--simitless-purple);
+  text-shadow: 2px 8px 8px #777;
+}
+
+.noStepText a {
+  margin-top: 125px;
+}
+
+@media screen and (max-width: 480px) {
+  .noStepText {
+    height: 300px;
+  }
+
+  .noStepText a {
+    margin-top: 80px;
+  }
+}
+
+.workflowEvent.event_addStep {
+  cursor: pointer;
+  stroke-width: 2;
+}
+
+.workflowEvent.event_goToNode {
+  cursor: pointer;
+}

@@ -1,0 +1,65 @@
+<template name="productEditorLoader">
+  {{#if instance.initialLoadComplete.get}}
+    {{> productEditor app=getApp product=getProduct}}
+  {{else}}
+    {{> loadingSentence id=24}}
+  {{/if}}
+</template>
+
+<!-- context: app, product -->
+<template name="productEditor">
+  {{#checklogged}}
+    {{#if SystemRoles.hasRight 'edit' 'product' product._id Meteor.user 152}}
+      <a role="button" href="{{Router.currentLocale}}/a/{{app.urlid}}/product/{{product._id}}" class="btn btn-success float-right" title="{{Locale.translate 'close_editing_mode'}}">
+        <i class="fas fa-check fa-fw"></i> <b>{{Locale.translate 'prod_done_go_product'}}</b>
+      </a>
+      <h3>
+        {{#let fieldId=(concat 'productname_' product._id)}}
+          {{> fieldLockerTag fieldId=fieldId}}
+          <input id="{{fieldId}}" name="{{fieldId}}" class="event_editProductName"
+            readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+            value="{{throttleLockValue fieldId (Locale.field product 'name' app (Locale.currentEditLanguage app))}}">
+        {{/let}}
+        {{> translationSwitch object=product field='name' app=app}}
+        {{#if SystemRoles.hasRight 'delete' 'product' product._id Meteor.user 153}}
+          <small><a href="#" class="{{#if Router.isConnected}}event_deleteProduct{{else}}disabled{{/if}} text-danger"><i class="fas fa-trash"></i></a></small>
+        {{/if}}
+      </h3>
+
+      <ul class="nav nav-tabs nav-justified">
+        <li role="presentation" class="nav-item">
+          <a class="nav-link {{#if Router.isRouteName 'productIdEdit'}}active{{/if}}" href="{{Router.currentLocale}}/a/{{app.urlid}}/product/{{product._id}}/edit">
+            <i class="far fa-tag"></i> {{Locale.translate 'prod_publishing'}}
+          </a>
+        </li>
+        <li role="presentation" class="nav-item">
+          <a class="nav-link {{#if Router.isRouteName 'productIdEditPrice'}}active{{/if}}" href="{{Router.currentLocale}}/a/{{app.urlid}}/product/{{product._id}}/edit/pricing">
+            <i class="fal fa-money-bill-alt"></i> {{Locale.translate 'prod_pricing'}}
+          </a>
+        </li>
+        <li role="presentation" class="nav-item">
+          <a class="nav-link {{#if Router.isRouteName 'productIdEditContent'}}active{{/if}}" href="{{Router.currentLocale}}/a/{{app.urlid}}/product/{{product._id}}/edit/settings">
+            <i class="far fa-key"></i> {{Locale.translate 'prod_content'}}
+          </a>
+        </li>
+        <li role="presentation" class="nav-item">
+          <a class="nav-link {{#if Router.isRouteName 'productIdEditUsers'}}active{{/if}}" href="{{Router.currentLocale}}/a/{{app.urlid}}/product/{{product._id}}/edit/subscribers">
+            <i class="fas fa-users"></i> {{Locale.translate 'prod_users'}}
+          </a>
+        </li>
+        <li role="presentation" class="nav-item">
+          <a class="nav-link" href="{{Router.currentLocale}}/a/{{app.urlid}}/product/{{product._id}}/legal">
+            <i class="fas fa-gavel"></i> {{Locale.translate 'app_view_tandc'}}
+          </a>
+        </li>
+      </ul>
+
+      {{#if Router.isRouteName 'productIdEdit'}} {{> productEditorPubli app=app product=product}} {{/if}}
+      {{#if Router.isRouteName 'productIdEditPrice'}} {{> productEditorPricing app=app product=product}} {{/if}}
+      {{#if Router.isRouteName 'productIdEditContent'}} {{> productEditorSettings app=app product=product}} {{/if}}
+      {{#if Router.isRouteName 'productIdEditUsers'}} {{> productEditorSubscribers app=app product=product}} {{/if}}
+    {{else}}
+      {{> noaccess section=(Locale.translate 'section_title_product_edit') rights="product-edit" objectType='product' objectId=product._id}}
+    {{/if}}
+  {{/checklogged}}
+</template>

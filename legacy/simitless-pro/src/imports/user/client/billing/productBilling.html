@@ -1,0 +1,172 @@
+<!-- workspace app product subscription collapsableView-->
+<template name="productBilling">
+  {{#let pricing=(_.findWhere product.stripe (makeObject id=subscription.priceId))}}
+    {{#let subscriptionAmount=(div pricing.amount 100) hasVAT=(VATrates.hasVAT subscription.residence.inferred)}}
+      {{#let VATrate=(div (VATrates.getVATrate subscription.residence.inferred) 100)}}
+        {{#let productAmountWithVAT=(div (mult pricing.amount (sum 1 VATrate)) 100) VATamount=(div (mult pricing.amount VATrate) 100)}}
+          {{#let stripeSub=(firstItem subscription.stripe.subscriptions.data)}}
+            <div class="card mb-3">
+              <div class="card-header {{#if either (not collapsableView) (equalValue stripeSub.status 'active')}}collapsed{{/if}} d-block no-underline {{#if collapsableView}}clickable{{/if}}" data-toggle="{{#if collapsableView}}collapse{{/if}}" href="#billing-{{subscription._id}}-body" aria-expanded="true" aria-controls="billing-{{subscription._id}}-body" id="billing-{{subscription._id}}-heading">
+                <span class="badge badge-pill badge-secondary float-right">
+                  {{#if moreThan subscriptionAmount 0}}
+                    {{formatPrice pricing.currency subscriptionAmount}}
+                  {{else}}
+                    {{Locale.translate 'bill_free'}}
+                  {{/if}}
+                </span>
+                <h4>
+                  <a href="{{Router.currentLocale}}/a/{{app.urlid}}/product/{{product._id}}"><i class="far fa-tag fa-fw"></i> {{Locale.field product 'name' app}}</a>
+                    <small>
+                      {{#if equalValue stripeSub.status "trialing"}} <span class="text-danger">{{Locale.translate 'bill_trial_active'}}</span>{{/if}}
+                      {{#if equalValue stripeSub.status "active"}} <span class="text-success">{{Locale.translate 'bill_active'}}</span>{{/if}}
+                      {{#if equalValue stripeSub.status "canceled"}} <span class="text-danger">{{Locale.translate 'bill_canceled'}}</span>{{/if}}
+                      {{#if equalValue stripeSub.status "past_due"}} <span class="text-warning">{{Locale.translate 'bill_past_due'}}</span>{{/if}}
+                      {{#if equalValue stripeSub.status "unpaid"}} <span class="text-warning">{{Locale.translate 'bill_unpaid'}}</span>{{/if}}
+                    </small>
+                  <br>
+                  {{#if moreThan subscriptionAmount 0}}
+                    {{#if subscription.residence.inferred}}
+                      {{#if hasVAT}}
+                        {{#unless subscription.VAT.valid}}
+                          <span class="badge badge-dark float-right" style="background-color: #B9B9B9;">
+                            <i>{{Locale.translate 'bill_vat_included_at' VATcountry=(subscription.residence.inferred) VATrate=(VATrates.getVATrate subscription.residence.inferred)}}</i>
+                            <b>{{formatPrice pricing.currency productAmountWithVAT}}</b>
+                          </span>
+                        {{/unless}}
+                      {{/if}}
+                    {{/if}}
+                  {{/if}}
+                </h4>
+                {{#if collapsableView}}<i class="fas fa-chevron-up fa-auto-rotate float-right mr-3"></i>{{/if}}
+                {{#if either (equalValue stripeSub.status "trialing") (equalValue stripeSub.status "active")}}
+                  <a href="{{Router.currentLocale}}/a/{{app.urlid}}/" class="btn btn-sm btn-outline-success float-left">{{Locale.translate 'bill_view_app'}}</a>
+                {{/if}}
+              </div>
+              <div id="billing-{{subscription._id}}-body" class="{{#if collapsableView}}collapse {{#unless equalValue stripeSub.status 'active'}}show{{/unless}}{{/if}}" aria-labelledby="billing-{{subscription._id}}-heading">
+                <ul class="list-group list-group-flush">
+                  {{#if stripeSub}}
+                    <li class="list-group-item">
+                      <small>
+                        {{Locale.translate 'bill_subscription_started_on' date=(formatDate stripeSub.start 's#lll')}}
+                        {{#if stripeSub.current_period_start}}
+                          <br>{{Locale.translate 'bill_current_period'}} {{formatDate stripeSub.current_period_start 's#lll'}}
+                          {{#if stripeSub.current_period_end}} – {{formatDate stripeSub.current_period_end 's#lll'}}{{/if}}
+                        {{/if}}
+                      </small>
+                      {{#if stripeSub.cancel_at_period_end}}
+                        <li class="list-group-item">
+                          <small class="float-right" style="margin-top: -10px;">
+                            {{Locale.translate 'bill_cancelled_on' date=(formatDate stripeSub.canceled_at 's#lll')}}
+                          </small>
+                        </li>
+                      {{/if}}
+                    </li>
+                  {{/if}}
+                  {{#unless stripeSub.cancel_at_period_end}}
+                    {{#if moreThan subscriptionAmount 0}}
+                      <li class="list-group-item">
+                        <small>
+                          {{#if workspace.stripe.balance}}
+                            {{Locale.translate 'bill_balance_standing'}} {{{formatBalance subscription.stripe.currency subscription.stripe.balance}}}
+                          {{/if}}
+                          {{#if subscription.stripe.delinquent}}, <span class="text-danger">{{Locale.translate 'bill_last_charge_failed_overdue'}}</span>{{/if}}
+                          {{#if subscription.stripe.discount}}
+                            {{#if subscription.stripe.discount.coupon.amount_off}}
+                              , {{Locale.translate 'bill_discount_applied'}} {{formatPrice subscription.stripe.discount.coupon.currency subscription.stripe.discount.coupon.amount_off}}
+                            {{/if}}
+                            {{#if subscription.stripe.discount.coupon.percent_off}}
+                              , {{Locale.translate 'bill_discount_applied'}} {{subscription.stripe.discount.coupon.percent_off}}%
+                            {{/if}}
+                          {{/if}}
+                        </small>
+                      </li>
+
+                      {{#unless Users.isCurrentUnverified}}
+                        <li class="list-group-item">
+                          <a class="btn {{#if has subscription.paymentMethods}}btn-sm btn-outline-secondary{{else}}{{#if subscription.active}}btn-sm btn-outline-secondary{{else}}btn-success{{/if}}{{/if}} event_changeProductPayCard"
+                            title="{{Locale.translate 'bill_update_payment_card'}} {{#unless has subscription.paymentMethods}} - {{Locale.translate 'bill_no_payment_card_set'}}{{/unless}}">
+                            {{#unless has subscription.paymentMethods}}{{Locale.translate 'bill_set_payment_details'}} {{/unless}} <i class="fal fa-credit-card fa-lg fa-fw"></i>
+                          </a>  {{#if has subscription.paymentMethods}}{{#each method in paymentMethods}}{{#unless equalValue @index 0}}, {{/unless}}{{{formatPaymentMethod method}}}{{/each}}{{/if}}
+                          <!-- <a class="event_removeProductPayCard"><i class="far fa-trash-alt"></i></a> -->
+                        </li>
+                        {{#if hasVAT}}
+                          <li class="list-group-item">
+                            <a class="btn {{#if either subscription.VAT (equalValue stripeSub.status 'trialing') (equalValue stripeSub.status 'active')}}btn-sm btn-outline-secondary{{else}}btn-success{{/if}} event_changeProductVAT mb-1" title="{{Locale.translate 'bill_update_tax_number'}}">
+                              <i class="fas fa-briefcase fa-lg fa-fw"></i>
+                            </a>
+                            {{#if subscription.VAT.valid}}
+                              {{Locale.translate 'bill_eu_vat_number'}} {{subscription.VAT.countryCode}}{{subscription.VAT.vatNumber}} <a class="event_removeProductVAT"><i class="far fa-trash-alt"></i></a>
+                            {{else}}
+                              {{Locale.translate 'bill_no_vat_number'}}
+                            {{/if}}
+                          </li>
+                        {{/if}}
+                      {{/unless}}
+                      <!-- <a class="btn btn-sm {{#if hasCountry}}btn-outline-secondary{{else}}btn-success{{/if}} event_changeOrgAddress" title="Update billing address"><i class="fas fa-globe fa-lg fa-fw"></i></a> {{paymentCountry}}<br> -->
+
+                      {{#unless subscription.residence.inferred}}
+                        <li class="list-group-item">
+                          <u>{{#if VATrates.isEUVAT subscription.residence.inferred}}{{Locale.translate 'bill_tax_eu_vat'}}{{else}}{{Locale.translate 'bill_tax'}}{{/if}}</u> <b>{{Locale.translate 'bill_no_country_defined'}}</b> {{Locale.translate 'bill_set_payment_card'}}
+                        </li>
+                      {{else}}
+                        {{#if hasVAT}}
+                          <li class="list-group-item">
+                            <u>
+                              {{#if VATrates.isEUVAT subscription.residence.inferred}}{{Locale.translate 'bill_tax_eu_vat'}}{{else}}{{Locale.translate 'bill_tax'}}{{/if}}
+                            </u> <span style="{{#if subscription.VAT.valid}}color: lightgrey;{{/if}}"><b>
+                              {{VATrates.getCountryName subscription.residence.inferred}}
+                            </b> @ <i>
+                              {{VATrates.getVATrate subscription.residence.inferred}} %
+                            </i>: <small>
+                              {{formatPrice pricing.currency VATamount}}
+                            </small></span>
+                            {{#if subscription.VAT.valid}}– {{{Locale.translate 'bill_reverse_charge'}}}{{/if}}
+                          </li>
+                        {{/if}}
+                      {{/unless}}
+                    {{/if}}
+
+                    {{#if moreThan subscription.stripe.subscriptions.total_count 0}}
+                      <small>
+                        <a class="float-right text-muted event_cancelProductSubscription clickable" title="{{Locale.translate 'bill_cancel_at_end' date=(formatDate subscription.stripe.current_period_end 's#lll')}}">
+                          {{Locale.translate 'bill_cancel_sub'}}
+                        </a>
+                      </small>
+                    {{else}}
+                      <li class="list-group-item text-center" style="margin-top: 3px;">
+                        {{#if moreThan subscriptionAmount 0}}
+                          {{#ensureVerifiedUser}}
+                            <a class="btn {{#if has paymentMethods}}btn-success{{else}}btn-outline-secondary{{/if}} {{#if has paymentMethods}}event_processProductPayment{{/if}}" disabled="{{#unless has paymentMethods}}disabled{{/unless}}">
+                              <i class="fal fa-credit-card fa-lg"></i> {{Locale.translate 'bill_subscribe_and_payment'}}
+                              <span class="badge badge-pill badge-secondary">
+                                {{#if subscription.VAT.valid}}
+                                  {{formatPrice pricing.currency subscriptionAmount}}
+                                {{else}}
+                                  {{formatPrice pricing.currency productAmountWithVAT}}
+                                {{/if}}
+                              </span>
+                            </a>
+                          {{/ensureVerifiedUser}}
+                        {{else}}
+                          <a class="btn btn-success event_processProductPayment">
+                            <i class="fal fa-credit-card fa-lg"></i> {{Locale.translate 'bill_subscribe'}} <span class="badge badge-pill badge-secondary">{{Locale.translate 'bill_free'}}</span>
+                          </a>
+                        {{/if}}
+                        <a class="btn btn-link text-danger event_cancelSubReq">{{Locale.translate 'bill_cancel_subscription'}}</a>
+                      </li>
+                    {{/if}}
+                  {{/unless}}
+                  {{#if subscription.stripe}}
+                    <li class="list-group-item p-0">
+                      {{> invoiceSummary customerId=subscription.stripe.id}}
+                    </li>
+                  {{/if}}
+                </ul>
+              </div>
+            </div>
+          {{/let}}
+        {{/let}}
+      {{/let}}
+    {{/let}}
+  {{/let}}
+</template>

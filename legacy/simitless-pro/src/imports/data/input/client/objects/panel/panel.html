@@ -1,0 +1,96 @@
+<!-- Context:  app type parent listItAll search dataContent hideFilters selectMode selected selectCallbacks, editable, embedded, inline, labelOnly, nohtml -->
+<template name="panel">
+  {{#if listItAll}}
+    {{> table}} {{!-- <!-- If this is a listing, show as a table--> --}}
+  {{else}}
+    {{#if inline}}
+      {{#let displVal=(panelObjectDisplVal type parent)}}
+        {{#if labelOnly}}
+          {{#if nohtml}}
+            {{parseOutHTML displVal}}
+          {{else}}
+            {{{displVal}}}
+          {{/if}}
+        {{else}}
+          <a href="{{#if isAllowedFullScreen (Types.get parent.typeId)}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{parent.typeId}}/data/{{parent._id}}?pos=dataitem_{{parent._id}}_{{type._id}}{{else}}#{{/if}}"
+            class="inline-control event_openDataDetailsPopup"
+            title="{{Locale.translate 'data_fields_obj_panel_tooltip' display_value=(parseOutHTML displVal)}}">{{{displVal}}}</a>
+        {{/if}}
+      {{/let}}
+    {{else}}
+      {{#let value=(valFrom parent type._id)}}
+        <div class="w-100">
+          <!-- <div class="{{#if equalValue embedded 'tab'}}col-md-12{{else}}col-md-6 offset-md-3{{/if}}"> -->
+          {{#wrapInputSpacers}}
+            {{#let data=(Data.get type._id instance.selectedDataId.get)}}
+              <div class="{{#if either (equalValue embedded 'tab') (type.noframe)}}col-md-12{{else}}card{{/if}}" style="{{#if data.displc}} border-color: {{data.displc}}{{/if}}">
+                <!-- style="margin: 0;" -->
+                {{#unless type.notitle}}
+                  <div class="{{#if either (equalValue embedded 'tab') (type.noframe)}}h5{{else}}card-header{{/if}} dropdown clearfix">
+                    {{!-- <!-- Data loaded here is actually loaded from the server from within { {> dataLoader app=app type=type dataId=dataId noSpace=true} } below. we rely on reactivity to be able to display it here --> --}}
+                    {{#if data.mod}}
+                      <i class="fal fa-calendar fa-fw text-muted float-right" title="{{concat (Locale.translate 'data_obj_panel_independent_section_saved_on' date=(formatDate data.mod 'LLLL') user=(Users.getUsername data.modby)) ' - ' (Locale.translate 'data_obj_panel_last_saved' stamp=(formatDate data.mod 'stamp'))}}"></i>
+                    {{/if}}
+                    <a href="#" class="{{#unless equalValue embedded 'tab'}}h5{{/unless}}" tabindex="-1" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                      {{Locale.field type 'name' app}}
+                      {{#if moreThan value.length 1}}
+                        <i class="fas fa-exclamation-triangle fa-lg fa-fw text-danger" title="{{Locale.translate 'data_obj_panel_other_display_as_tooltip'}}"></i>
+                      {{/if}}
+                      <small>
+                        {{#if hasValue data.displ}}
+                          {{{data.displ}}}
+                        {{else}}
+                          {{{Locale.translate 'no_display_value'}}}
+                        {{/if}}
+                      </small>
+                    </a>
+                    <div class="dropdown-menu">
+                      <a href="#" class="dropdown-item event_popupinfo"><i class="fas fa-info fa-fw"></i> {{{Locale.translate 'data_fields_input_about' type_name=(Locale.field type 'name' app)}}}</a>
+                      <a href="#" class="dropdown-item event_popupqr"><i class="fal fa-qrcode fa-fw"></i> {{Locale.translate 'data_fields_input_qr'}}</a>
+                      {{#if Locale.field type 'desc' app}}
+                        <a href="#" class="dropdown-item event_popuphelp"><i class="fas fa-question fa-fw"></i> {{Locale.translate 'data_fields_input_help' type_name=(Locale.field type 'name' app)}}</a>
+                      {{/if}}
+                      {{#unless selectMode}}
+                        {{#if SystemRoles.hasRight 'edit' 'type' type._id Meteor.user 108}}
+                          <a href="#" class="dropdown-item event_goToTypeEdit">
+                            <i class="fal fa-wrench text-warning fa-fw"></i> {{Locale.translate 'type_edit_settings' type_name=(Locale.field type 'name' app)}}
+                          </a>
+                        {{/if}}
+                      {{/unless}}
+                      {{#if moreThan value.length 1}}
+                        <div class="dropdown-divider"></div>
+                        <a href="#" class="dropdown-item event_selectFromMulti">
+                          <i class="fas fa-retweet fa-flip-horizontal fa-fw"></i> {{Locale.translate 'data_obj_panel_select_another_record'}}
+                        </a>
+                        <a href="#" class="dropdown-item event_deleteRecord">
+                          <i class="fas fa-trash fa-fw"></i> {{Locale.translate 'data_obj_panel_delete_record'}} ({{{data.displ}}})
+                        </a>
+                      {{/if}}
+                    </div>
+                  </div>
+                {{/unless}}
+                <div class="{{#unless either (equalValue embedded 'tab') (type.noframe)}}card-body{{/unless}}">
+                  <!-- style="padding-bottom: 0;" -->
+                  {{#if instance.selectedDataId.get}}
+                    {{#if equalValue embedded 'tab'}}
+                      {{> dataLoader app=app type=type dataId=instance.selectedDataId.get embedded="tab" noSpace=false}}
+                    {{else}}
+                      {{> dataLoader app=app type=type dataId=instance.selectedDataId.get embedded="panel" noSpace=true}}
+                    {{/if}}
+                  {{else}}
+                    {{#let available=(FilterTools.isAvailable parent type)}}
+                      <p class="text-center">
+                        {{#if not available}}{{> filterExplain type=type}}{{/if}}
+                        {{> createDataButton app=app type=type parent=parent buttonStyle="btn-outline-secondary" textStyle="name" id="CD3" noRedirect=true}}
+                      </p>
+                    {{/let}}
+                  {{/if}}
+                </div>
+              </div>
+            {{/let}}
+          {{/wrapInputSpacers}}
+        </div>
+      {{/let}}
+    {{/if}}
+  {{/if}}
+</template>

@@ -1,0 +1,99 @@
+/*fix menu button container so it's not over content*/
+.drawer .drawer-controls {
+  height: 58px;
+  margin-right: -60px;
+  width: 60px;
+}
+
+#headerDrawer {
+  z-index: 1018;
+}
+
+/* #headerDrawer a.headerMenuButton {
+  width: 35px;
+  height: 35px;
+  padding-top: 7px;
+  padding-left: 11px;
+} */
+
+#headerDrawer.fold.open a.headerMenuButton .fa-bars{
+  display:none;
+}
+
+#headerDrawer.fold a.headerMenuButton .fa-bars{
+  display:inline;
+}
+
+#headerDrawer.fold.folding a.headerMenuButton .fa-bars{
+  display:none;
+}
+
+#headerDrawer.fold.open a.headerMenuButton .fa-times{
+  display:inline;
+}
+
+#headerDrawer.fold a.headerMenuButton .fa-times{
+  display: none;
+}
+
+#headerDrawer.fold.folding a.headerMenuButton .fa-times{
+  display: none;
+}
+
+#headerDrawer.fold.open a.headerMenuButton .fa-minus{
+  display: none;
+}
+
+#headerDrawer.fold a.headerMenuButton .fa-minus{
+  display: none;
+}
+
+#headerDrawer.fold.folding a.headerMenuButton .fa-minus{
+  display:inline;
+}
+
+#headerDrawer.drawer.fold.open, #headerDrawer.drawer.folding {
+  width: 300px;
+  max-width: 80%;
+}
+
+.drawer-contents {
+  background-color: var(--dark); /* match color of navbar  */
+}
+
+
+.verticalSaveButton {
+  transform: rotate(-90deg);
+  white-space: nowrap;
+  margin: 70px 0 0px 0;
+}
+
+/* @media (max-width: 992px){
+  .verticalSaveButton {
+    display: none;
+  }
+} */
+
+
+.btn-privacy-settings {
+  position: absolute;
+  top: calc(100vh - 2.1rem);
+  left: 0.2rem;
+}
+
+
+
+/* .btn.hoverButtonText{
+  white-space: nowrap;
+}
+
+.btn.hoverButtonTextOnly span.hoverButtonText{
+  max-width: 0px;
+  transition: max-width .5s, opacity 1;
+  opacity: 0;
+}
+
+.btn.hoverButtonTextOnly:hover span.hoverButtonText{
+  max-width: 100px;
+  opacity: 1;
+} */

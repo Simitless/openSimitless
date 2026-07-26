@@ -1,0 +1,56 @@
+<!-- app emails -->
+<template name="editEmailSend">
+  <h2>{{Locale.translate 'data_bulk_compose_email'}}</h2>
+  <form class="event_sendEmail">
+    <div class="input-group mb-3">
+      <div class="input-group-prepend">
+        <span class="input-group-text">{{Locale.translate 'data_bulk_from'}}</span>
+      </div>
+      <div class="form-control">{{Users.getName Meteor.userId}}  &lt;{{Users.getCurrentEmail}}&gt;</div>
+    </div>
+    <div class="input-group">
+      <div class="input-group-prepend">
+        <span class="input-group-text">{{Locale.translate 'data_bulk_to'}}</span>
+      </div>
+      <div class="form-control" style="overflow: auto; height: 60px;">
+        {{#each instance.emails.get}}
+          <span class="badge badge-pill badge-secondary">
+            {{this}}
+            {{#with index=@index}}
+              <a href="#" class="event_removeEmail"><i class="fas fa-times-circle"></i></a>
+            {{/with}}
+          </span>
+        {{/each}}
+        <span class="badge badge-pill badge-success">
+          {{Users.getCurrentEmail}}
+        </span>
+      </div>
+    </div>
+    <div class="clearfix">
+      <small class="float-right">{{Locale.translate 'data_bulk_onebyone'}}</small>
+      <small class="float-left">{{Locale.translate 'data_count_addresses' smart_count=instance.emails.length}}</small>
+    </div>
+    <div class="input-group mb-3">
+      <div class="input-group-prepend">
+        <span class="input-group-text" id="emailSubjectTitle">{{Locale.translate 'data_bulk_subject'}}</span>
+      </div>
+      <input type="text" id="emailSubject" name="emailSubject" class="form-control" aria-label="Subject" aria-describedby="emailSubjectTitle" required>
+    </div>
+    <div class="richTextInput">
+      <textarea id="emailBody" name="emailBody" class="richTextEditor bg-white" style="min-height: 300px;"></textarea>
+    </div>
+    <div class="clearfix"></div>
+
+    <div class="float-right mt-3 emailBulkSendFooter">
+      <a href="#" class="btn btn-outline-secondary mt-1 mb-1 event_closePopup">
+        <i class="fas fa-times fa-lg"></i> {{Locale.translate 'button_cancel'}}
+      </a>
+      <a href="#" class="btn btn-outline-secondary mt-1 mb-1 event_previewEmail">
+        <i class="fas fa-eye fa-lg"></i> {{Locale.translate 'data_bulk_email_preview'}}
+      </a>
+      <button type="submit" class="btn btn-outline-secondary text-success target_sendEmail">
+        <i class="fas fa-paper-plane fa-lg fa-fw"></i> {{Locale.translate 'send'}}
+      </button>
+    </div>
+  </form>
+</template>

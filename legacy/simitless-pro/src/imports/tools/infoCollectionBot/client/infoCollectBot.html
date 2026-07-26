@@ -1,0 +1,52 @@
+<template name="infoCollectBot">
+	<div class="container chatWindow">
+	  <div class="chat-window">
+    	<div class="card">
+        <div class="card-body msg_container_base">
+          <div class="row msg_container base_receive">
+						<div class="col-md-2 col-2 avatar">
+							<img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/logo/2/satellite.png" class=" img-fluid">
+						</div>
+            <div class="col-md-10 col-10">
+              <div class="messages msg_receive">
+								<p class="delay delay1s"><span title="{{Locale.translate 'chat_name_tooltip'}}">{{Locale.translate 'chat_name_what_is'}}</span></p>
+							</div>
+						</div>
+					</div>
+
+					{{!-- <!-- {{#if Users.currentHasName}}
+						<div class="row msg_container base_sent">
+							<div class="col-md-10 col-10">
+								<div class="messages msg_sent">
+									<p>{{Meteor.user.profile.name}}</p>
+								</div>
+							</div>
+							<div class="col-md-2 col-2 avatar">
+							</div>
+						</div>
+
+						<div class="row msg_container base_receive delay delay1s">
+							<div class="col-md-2 col-2 avatar">
+								<img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/logo/2/satellite.png" class="img-fluid">
+							</div>
+							<div class="col-md-10 col-10">
+								<div class="messages msg_receive">
+									<p class="mb-2">Thanks, {{Meteor.user.profile.name}}</p>
+								</div>
+							</div>
+						</div>
+					{{/if}} --> --}}
+				</div>
+
+				<div class="card-footer">
+					<form class="input-group event_submitName">
+						<input type="text" name="userName" class="form-control form-control-sm chat_input target_nameTextField" />
+						<span class="input-group-append">
+							<button class="btn btn-simitless btn-sm"><i class="fas fa-check"></i></button>
+						</span>
+					</form>
+				</div>
+			</div>
+	  </div>
+	</div>
+</template>

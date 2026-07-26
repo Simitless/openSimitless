@@ -1,0 +1,65 @@
+ul.context-menu-list, ul.context-menu-list li.context-menu-item {
+  background-color: #434A54 !important;
+  color: #FFF !important;
+}
+
+ul.context-menu-list li.context-menu-item:hover {
+  color: #FFF !important;
+  background-color: #656D78 !important;
+  outline: none !important;
+}
+
+ul.context-menu-list li.context-menu-item span, .context-menu-item::before {
+  color: #FFF !important;
+}
+
+.floatingMenuContainer {
+  position: relative;
+  width: 100%;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin-right: 20px;
+}
+
+table tr th .floatingMenuContainer {
+  display: block;
+}
+
+
+div.floatingMenu {
+  margin-right: 20px;
+}
+
+a.floatingSort{
+  position: absolute;
+  top: 3px;
+  right: 3px;
+      margin-left: 10px;
+}
+
+div.floatingMenu ul.dropdown-menu {
+  float: none;
+  position: relative;
+  margin-left: -8px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  margin-bottom: -8px;
+}
+
+div.floatingMenu ul.dropdown-menu  li a {
+  padding: 5px 10px 5px 5px;
+}
+
+
+span.fa-stack.fa-stack-label-correction {
+  display: inline-block;
+  height: initial;
+  line-height: initial;
+  position: relative;
+  vertical-align: middle;
+  width: initial;
+  margin-top: -4px;
+}

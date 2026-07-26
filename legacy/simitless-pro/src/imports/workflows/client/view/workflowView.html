@@ -1,0 +1,167 @@
+<!-- Context:  nothing (loads from url workflowId param if nothing) -->
+<template name="workflowViewLoader">
+  {{#if instance.initialLoadComplete.get}}
+    {{#let workflow=(workflowData workflowId)}}
+      {{#if workflow}}
+        {{> workflowView app=(Applications.get workflow.appId) workflow=workflow steps=(stepsData workflow._id) runs=(workflowRuns workflow._id)}}
+      {{else}}
+        {{> templateImport template='error404' import='error404' data=(makeObject id=13)}}
+      {{/if}}
+    {{/let}}
+  {{else}}
+    {{> loadingSentence id=35}}
+  {{/if}}
+</template>
+
+<!-- Context: app, workflow, steps -->
+<template name="workflowView">
+  {{#checkAppAccess}}
+    <h3>
+      <span title="{{Locale.translate 'created_on_date_by_user' date=(formatDate workflow.on 'lll') user=(Users.getName workflow.by)}}, {{Locale.translate 'last_modified_on_date_by_user' date=(formatDate workflow.mod 'lll') user=(Users.getName workflow.modby)}}">
+        {{workflow.name}}
+      </span>
+      {{#if SystemRoles.hasRight "edit" "workflow" app._id Meteor.user 131}}
+        <a href="{{Router.currentLocale}}/a/{{app.urlid}}/workflow/{{workflow._id}}/?edit=workflow" class="float-right" title="{{Locale.translate 'wf_edit'}}">
+          <i class="fal fa-wrench fa-fw text-warning"></i>
+        </a>
+      {{/if}}
+    </h3>
+    {{#if workflow.start}}
+      <p>{{{workflow.start}}}</p>
+    {{/if}}
+
+    {{#if workflow.active}}
+      {{#if canBeLaunchedManually workflow}}
+        <div class="text-center">
+          <a href="#" class="btn btn-outline-success btn-lg {{#if Router.isConnected}}event_runWorkflow{{else}}disabled{{/if}}">
+            <i class="fas fa-play fa-3x"></i>
+            <div>{{Locale.translate 'wf_launch_workflow'}}</div>
+          </a>
+        </div>
+      {{else}}
+        <div class="text-small text-center">
+          {{Locale.translate 'wf_can_be_triggered_by'}}<br>
+          {{#each trigger in workflow.trigger}}
+            {{#let triggerDef=(WorkflowConfig.getTriggers trigger.type)}}
+              {{Locale.translate triggerDef.name}}<br>
+            {{/let}}
+          {{/each}}
+        </div>
+      {{/if}}
+
+      {{#if both workflow.structVisible (SystemRoles.hasRight 'view' 'workflow' app._id Meteor.user 210)}}
+        {{#if instance.showWorkflow.get}}
+          <a href="#" class="btn btn-sm btn-outline-secondary event_toggleShowWorkflow active">
+            <i class="fas fa-eye fa-lg"></i>
+            <i class="far fa-sitemap fa-rotate-90 fa-lg"></i>
+          </a>
+        {{else}}
+          <a href="#" class="btn btn-sm btn-outline-secondary event_toggleShowWorkflow">
+            <i class="fas fa-eye-slash fa-lg"></i>
+            <i class="far fa-sitemap fa-rotate-90 fa-lg"></i>
+          </a>
+        {{/if}}
+      {{/if}}
+      <div class="row">
+        {{#if both instance.showWorkflow.get workflow.structVisible}}
+          <div class="col-md-4">
+            {{#transition in="flipInY"}}
+              {{#if has steps}}
+                {{> workflowRender app=app workflow=workflow steps=steps currentStepId=step._id}}
+              {{else}}
+                <div class="noWorkflowText">
+                  {{#if SystemRoles.hasRight 'edit' 'workflow' app._id Meteor.user 132}}
+                    <p>{{Locale.translate 'wf_need_steps'}}</p>
+                    <a href="{{Router.currentLocale}}/a/{{app.urlid}}/workflow/{{workflow._id}}/?edit=workflow" class="btn btn-primary">
+                      <i class="fal fa-wrench fa-lg text-warning"></i>
+                      {{Locale.translate 'wf_edit'}}
+                    </a>
+                  {{else}}
+                    <p class="noLink">{{Locale.translate 'wf_no_steps_defined'}}</p>
+                  {{/if}}
+                </div>
+              {{/if}}
+            {{/transition}}
+          </div>
+        {{/if}}
+
+        {{#if SystemRoles.hasRight "view" "workflow" workflow._id Meteor.user 133}}
+          {{#if has runs}}
+            <div class="{{#if both instance.showWorkflow.get workflow.structVisible}}col-md-6{{else}}col-md-6 offset-md-3{{/if}}">
+              <ul class="list-group m-5">
+                <li class="list-group-item text-small">
+                  <b>{{Locale.translate 'wf_history_runs'}}</b>
+                </li>
+
+                {{#each run in runs}}
+                  {{> workflowViewOne app=app workflow=workflow steps=steps run=run}}
+                {{/each}}
+
+                {{#if runs.hasMore}}
+                  <li class="list-group-item text-center">
+                    <a href="#" class="event_loadMoreWorkflowRuns">{{Locale.translate 'show_more'}}</a>
+                  </li>
+                {{/if}}
+              </ul>
+            </div>
+          {{else}}
+            <div class="{{#if both instance.showWorkflow.get workflow.structVisible}}col-md-6{{else}}col-md-6 offset-md-3{{/if}}">
+              <div class="noWorkflowText">
+                <p class="noLink">{{Locale.translate 'wf_no_runs_to_show'}}</p>
+              </div>
+            </div>
+          {{/if}}
+        {{/if}}
+      </div>
+
+    {{else}}
+      <div class="noWorkflowText">
+        {{#if SystemRoles.hasRight 'edit' 'workflow' app._id Meteor.user 134}}
+          <p>{{Locale.translate 'wf_activate_first'}}</p>
+          <a href="{{Router.currentLocale}}/a/{{app.urlid}}/workflow/{{workflow._id}}/?edit=workflow" class="btn btn-primary">
+            <i class="fal fa-wrench fa-lg text-warning"></i>
+            {{Locale.translate 'wf_edit'}}
+          </a>
+        {{else}}
+          <p class="noLink">{{Locale.translate 'wf_workflow_not_active'}}</p>
+        {{/if}}
+      </div>
+    {{/if}}
+  {{/checkAppAccess}}
+</template>
+
+<!-- Context: app, workflow, steps, run -->
+<template name="workflowViewOne">
+  <li class="list-group-item">
+    {{#if run.active}}
+      <a class="btn btn-success btn-sm" href="{{Router.currentLocale}}/a/{{app.urlid}}/workflow/{{workflow._id}}/run/{{run._id}}">
+        <i class="fas fa-play"></i> {{Locale.translate 'wf_continue'}}
+      </a>
+    {{/if}}
+    {{#if run.by}}
+      {{Locale.translate 'wf_launched_on_by' date=(formatDate run.on 'lll') user=(Users.getName run.by)}}
+    {{else}}
+      {{Locale.translate 'wf_launched_on_by' date=(formatDate run.on 'lll')}}
+    {{/if}}
+    <span class="float-right">
+      <span class="badge">
+        {{#if run.active}}
+          <i class="fal fa-cogs fa-spin fa-lg fa-fw text-muted" title="{{Locale.translate 'wf_launched_on_by' date=(formatDate workflow.on 'lll') user=(Users.getName run.by)}}"></i>
+        {{else}}
+          {{#if run.currStep}}
+            <i class="fas fa-ban fa-fw text-muted" title="{{Locale.translate 'wf_canceled_on_by' date=(formatDate run.done 'lll') user=(Users.getName run.doneBy)}}"></i>
+          {{else}}
+            <i class="fas fa-stop fa-fw text-muted" title="{{Locale.translate 'wf_completed_on_by' date=(formatDate run.done 'lll') user=(Users.getName run.doneBy)}}"></i>
+          {{/if}}
+        {{/if}}
+      </span>
+      {{#if run.active}}
+        {{#if SystemRoles.hasRight 'cancel' 'workflow' app._id Meteor.user 135}}
+          <a href="#" class="event_cancelRun">
+            <i class="fas fa-times fa-fw text-muted" title="{{Locale.translate 'wf_cancel'}}"></i>
+          </a>
+        {{/if}}
+      {{/if}}
+    </span>
+  </li>
+</template>

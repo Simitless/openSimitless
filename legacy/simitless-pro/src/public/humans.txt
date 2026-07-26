@@ -1,0 +1,11 @@
+Simitless is built with passion by François Fournier. Let's chat! https://contact.simitless.com
+      https://twitter.com/frafournier
+      https://www.linkedin.com/in/francoisfournier/
+      https://www.facebook.com/francois.fournier
+      https://github.com/fafournier
+      https://blog.francoisfournier.eu/
+      https://francoisfournier.eu/
+    From: Le Mayet de Montagne, France | Aberdeen, Scotland | Mexico City, Mexico
+
+/** TECH **/
+Meteor, Javascript, CSS, HTML5, Node, Atom, npmjs

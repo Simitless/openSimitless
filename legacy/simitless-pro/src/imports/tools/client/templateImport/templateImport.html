@@ -1,0 +1,11 @@
+
+<!-- template=templateName data=dataObject import=fileKey -->
+<template name="templateImport">
+  {{#if instance.loaded.get}}
+    {{#if templateExists template}}
+      {{> Template.dynamic template=template data=data}}
+    {{/if}}
+  {{else}}
+    {{> loadingSentence id=39 context=import}}
+  {{/if}}
+</template>

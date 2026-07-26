@@ -1,0 +1,130 @@
+
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}, (directiveName)-->
+<template name="data_file">
+  {{#if editable}}
+    {{#if inline}}
+      <div class="inline-control">
+        {{#if either (not value.key) instance.showUpload.get}}
+          {{> uploadZone (uploadArguments parent kickback directiveName inline icon)}}
+        {{else}}
+          {{#if value.key}}
+            {{> filePreview file=value inline=true options=(makeObject maxWidth=(parseForceSize type.opts.imgH) maxHeight=(parseForceSize type.opts.imgW))}}
+          {{/if}}
+        {{/if}}
+        {{#if value.key}}
+          <div class="noprint">
+            <a href="#" class="event_toggleShowUpload" title="{{Locale.translate 'doc_replace_file'}}">
+              {{#if instance.showUpload.get}}
+                <i class="far fa-folder-open"></i>
+              {{else}}
+                <i class="far fa-folder"></i>
+              {{/if}}
+            </a>
+            {{#unless type.req}}
+              <a href="#" class="event_deleteFile" title="{{Locale.translate 'ws_delete_app'}}">
+                <i class="far fa-trash"></i>
+              </a>
+            {{/unless}}
+          </div>
+        {{/if}}
+      </div>
+    {{else}}
+      {{#if value.key}}
+        <div class="float-right noprint" style="margin-bottom: 2px; margin-top: -25px;">
+          <a href="#" class="event_toggleShowUpload" title="{{Locale.translate 'doc_replace_file'}}">
+            {{#if instance.showUpload.get}}
+              <i class="far fa-folder-open"></i>
+            {{else}}
+              <i class="far fa-folder"></i>
+            {{/if}}
+          </a>
+          {{#unless type.req}}
+            <a href="#" class="event_deleteFile" title="{{Locale.translate 'ws_delete_app'}}">
+              <i class="far fa-trash"></i>
+            </a>
+          {{/unless}}
+        </div>
+      {{/if}}
+      {{#if either (not value.key) instance.showUpload.get}}
+        {{> uploadZone (uploadArguments parent kickback directiveName inline icon)}}
+      {{/if}}
+      {{#if value.key}}
+        <div class="text-center">
+          {{> filePreview file=value options=(makeObject maxWidth=(parseForceSize type.opts.imgW) maxHeight=(parseForceSize type.opts.imgH))}}
+        </div>
+      {{/if}}
+    {{/if}}
+  {{else}}
+    {{#if inline}}
+      <div class="inline-control">
+        {{#if value.key}}
+          {{> filePreview file=value inline=true options=(makeObject maxWidth=(parseForceSize type.opts.imgW) maxHeight=(parseForceSize type.opts.imgH))}}
+        {{/if}}
+      </div>
+    {{else}}
+      {{#if both value value.key}}
+        <div class="text-center">
+          {{> filePreview file=value options=(makeObject maxWidth=(parseForceSize type.opts.imgW) maxHeight=(parseForceSize type.opts.imgH))}}
+        </div>
+      {{else}}
+        <div class="form-control readonly">
+          {{Locale.translate 'preview_no_file'}}
+        </div>
+      {{/if}}
+    {{/if}}
+  {{/if}}
+</template>
+
+<template name="search_file">
+  <input type="text" class="form-control {{#unless ro}}event_searchValue{{/unless}}" readonly="{{#if ro}}readonly{{/if}}" value="{{filterVal}}">
+</template>
+
+
+<!-- context: type, app -->
+<template name="settings_file">
+  <label>{{Locale.translate 'options'}}</label>
+  <div class="row">
+    <div class="col-md-12">
+      <div class="input-group">
+        {{#let fieldId=(concat 'setImgH_' type._id)}}
+          {{> fieldLockerTag fieldId=fieldId}}
+          <span class="input-group-prepend"><span class="input-group-text">{{Locale.translate 'data_fields_opts_imgH'}}</span></span>
+          <input id="{{fieldId}}" name="{{fieldId}}"
+            type="number" class="form-control event_setImgH"
+            readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}" step="10"
+            placeholder="800"
+            value="{{throttleLockValue fieldId instance.hVal.get}}">
+          <div class="input-group-append">
+            <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">{{instance.hUnit.get}}</button>
+            <div class="dropdown-menu">
+              {{#each cssUnits}}
+                <a class="dropdown-item event_setHeightUnit" href="#">{{this}}</a>
+              {{/each}}
+            </div>
+          </div>
+        {{/let}}
+      </div>
+    </div>
+    <div class="col-md-12">
+      <div class="input-group">
+        {{#let fieldId=(concat 'setImgW_' type._id)}}
+          {{> fieldLockerTag fieldId=fieldId}}
+          <span class="input-group-prepend"><span class="input-group-text">{{Locale.translate 'data_fields_opts_imgW'}}</span></span>
+          <input id="{{fieldId}}" name="{{fieldId}}"
+            type="number" class="form-control event_setImgW"
+            readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}" step="10"
+            placeholder="100"
+            value="{{throttleLockValue fieldId instance.wVal.get}}">
+          <div class="input-group-append">
+            <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">{{instance.wUnit.get}}</button>
+            <div class="dropdown-menu">
+              {{#each cssUnits}}
+                <a class="dropdown-item event_setWidthUnit" href="#">{{this}}</a>
+              {{/each}}
+            </div>
+          </div>
+        {{/let}}
+      </div>
+    </div>
+  </div>
+</template>

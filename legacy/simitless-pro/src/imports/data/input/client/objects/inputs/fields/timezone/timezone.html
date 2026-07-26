@@ -1,0 +1,59 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_timezone">
+  {{#if editable}}
+    <span class="target_loadDatesSpinner d-inline">
+      <i class="fas fa-spinner fa-pulse m-2"></i>
+    </span>
+    <div class="input-group">
+      <select id="{{fieldId}}" name="{{fieldId}}" class="{{#if inline}}inline-control{{else}}form-control{{/if}} event_dataValue selectpicker" data-live-search="true" data-size="5" data-none-selected-text="">
+        <option value="" selected="{{#if equalValue '' value}}selected{{/if}}"  disabled="{{both (not (_.isEmpty value)) (not (FilterTools.isValueAvailable parent type ""))}}"></option>
+        {{#each val in zoneNames}}
+          <option value="{{val.name}}" selected="{{#if equalValue val.name value}}selected{{/if}}"
+            disabled="{{not (FilterTools.isValueAvailable parent type val.name)}}"
+            data-tokens="{{val.name}} {{displayZoneName val.name}} {{_.join (_.uniq val.abbrs) ' '}}">
+            {{displayZoneName val.name}} <small>{{_.join (_.uniq val.abbrs) ', '}}</small>
+            {{#if equalValue val.name type.defVal}}<small><b> {{Locale.translate 'defaultWord'}}</b></small>{{/if}}
+            {{#if equalValue val.name defaultLocaleZone}}<small><b> {{Locale.translate 'local_value'}}</b></small>{{/if}}
+          </option>
+        {{/each}}
+      </select>
+      <span class="input-group-append">
+        <a href="#" class="btn btn-outline-secondary event_useLocalValue" title="{{Locale.translate 'data_field_use_current_local_value'}}">
+          <i class="fal fa-crosshairs fa-lg"></i>
+        </a>
+      </span>
+    </div>
+  {{else}}
+    <input type="text" class="{{#if inline}}inline-control{{else}}form-control{{/if}} readonly" value="{{value}}" title="{{value}}" readonly style="box-shadow: none; text-shadow: inherit; cursor: text; {{#if both inline (hasValue value)}}min-width: min(50vw, {{mult (lengthOf value) 10}}px);{{/if}}">
+  {{/if}}
+</template>
+
+<template name="search_timezone">
+  <div class="input-group">
+    <input type="text" class="form-control {{#unless ro}}event_searchValue{{/unless}}" readonly="{{#if ro}}readonly{{/if}}">
+  </div>
+</template>
+
+<template name="edit_timezone">
+  <div class="input-group">
+    <select id="{{fieldId}}" name="{{fieldId}}" class="form-control event_typeDefaultValue selectpicker show-tick" style="min-width: 197px;" data-live-search="true" data-size="5" data-none-selected-text="">
+      <option value="" selected="{{#if equalValue '' type.defVal}}selected{{/if}}">
+        {{Locale.translate 'novalue'}}
+        {{#if equalValue '' type.defVal}}<small><b> {{Locale.translate 'defaultWord'}}</b></small>{{/if}}
+        {{#if equalValue '' defaultLocaleZone}}<small><b> {{Locale.translate 'local_value'}}</b></small>{{/if}}
+      </option>
+      {{#each val in zoneNames}}
+        <option value="{{val.name}}" selected="{{#if equalValue val.name type.defVal}}selected{{/if}}" data-tokens="{{val.name}} {{displayZoneName val.name}} {{_.join (_.uniq val.abbrs) ' '}}">
+          {{displayZoneName val.name}} <small>{{_.join (_.uniq val.abbrs) ', '}}</small>
+          {{#if equalValue val.name type.defVal}}<small><b> {{Locale.translate 'defaultWord'}}</b></small>{{/if}}
+          {{#if equalValue val.name defaultLocaleZone}}<small><b> {{Locale.translate 'local_value'}}</b></small>{{/if}}
+        </option>
+      {{/each}}
+    </select>
+    <span class="input-group-append">
+      <a href="#" class="btn btn-outline-secondary event_useLocalValue" title="{{Locale.translate 'data_field_use_current_local_value'}}">
+        <i class="fal fa-crosshairs fa-lg"></i>
+      </a>
+    </span>
+  </div>
+</template>

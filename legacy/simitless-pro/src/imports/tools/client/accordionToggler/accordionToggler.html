@@ -1,0 +1,38 @@
+<!-- title titleclasses bodyclasses id showContentDelay tableRow noanimation -->
+<template name="accordionToggler">
+  {{#let showContent=(equalValue instance.showContent.get instance.item) loadContent=(equalValue instance.loadContent.get instance.item)}}
+    {{#if tableRow}}
+      <tr>
+        <td colspan="{{tableRow}}">
+          <a href="#" class="{{#if titleclasses}}{{titleclasses}}{{else}}h6 text-bold m-2 d-block{{/if}} event_toggleAccordion" data-accordion-id="{{id}}">
+            {{{title}}} {{#if showContent}}<i class="fas fa-caret-up"></i>{{else}}<i class="fas fa-caret-down"></i>{{/if}}
+          </a>
+        </td>
+      </tr>
+    {{else}}
+      <a href="#" class="{{#if titleclasses}}{{titleclasses}}{{else}}h6 text-bold m-2 d-block{{/if}} event_toggleAccordion" data-accordion-id="{{id}}">
+        {{{title}}} {{#if showContent}}<i class="fas fa-caret-up"></i>{{else}}<i class="fas fa-caret-down"></i>{{/if}}
+      </a>
+      <div class="clearfix"></div>
+    {{/if}}
+    {{#unless (either noanimation tableRow)}}
+      <div class="{{#if bodyclasses}}{{bodyclasses}}{{/if}}accordionToggler {{#if id}}accordionToggler_{{id}}{{/if}} {{#if showContent}}openToggler{{else}}hiddenToggler{{/if}}">
+        {{#if loadContent}}
+          {{> UI.contentBlock ..}}
+        {{/if}}
+      </div>
+    {{else}}
+      {{#if hasValue bodyclasses}}
+        <div class="{{#if bodyclasses}}{{bodyclasses}}{{/if}}">
+          {{#if loadContent}}
+            {{> UI.contentBlock ..}}
+          {{/if}}
+        </div>
+      {{else}}
+        {{#if showContent}}
+          {{> UI.contentBlock ..}}
+        {{/if}}
+      {{/if}}
+    {{/unless}}
+  {{/let}}
+</template>

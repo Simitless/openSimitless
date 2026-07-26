@@ -1,0 +1,34 @@
+
+<!-- workspace newPlan planUnits -->
+<template name="editWorkspaceSliders">
+  <div class="m-2 d-block mb-5" style="min-height: 300px;">
+    <div class="form-group">
+      <label class="mt-1 mb-0 w-100 text-warning border-bottom border-warning" data-content="{{Locale.translate 'ws_data_quota_use_expl'}}" data-trigger="hover focus" data-toggle="popover" data-container="body" data-placement="top">
+        {{Locale.translate 'ws_data_point'}}
+        <span class="text-muted text-small ml-3">{{{formatIntLocale (Quotas.dataQuotas newPlan.get)}}}</span>
+      </label>
+      <div class="noUiSlider target_datapoints"></div>
+    </div>
+    <div class="form-group text-success">
+      <label class="mt-1 mb-0 w-100 text-success border-bottom border-success" data-content="{{Locale.translate 'ws_file_storage_use_expl'}}" data-trigger="hover focus" data-toggle="popover" data-container="body" data-placement="top">
+        {{Locale.translate 'ws_file_storage'}}
+        <span class="text-muted text-small ml-3">{{{FileTools.formatFileSize (Quotas.filesQuotas newPlan.get)}}}</span>
+      </label>
+      <div class="noUiSlider target_files"></div>
+    </div>
+    <div class="form-group">
+      <label class="mt-1 mb-0 w-100 text-info border-bottom border-info" data-content="{{Locale.translate 'ws_users_sessions_use_expl'}}" data-trigger="hover focus" data-toggle="popover" data-container="body" data-placement="top">
+        {{#let sessions=(Quotas.sessionsQuotas newPlan.get)}}
+          {{Locale.translate 'ws_user_sessions' smart_count=sessions}}
+          <span class="text-muted text-small ml-3">{{{formatIntLocale sessions}}}</span>
+        {{/let}}
+        {{#let expUsers=(valFrom newPlan.get 'expUsers')}}
+          {{#if moreThan expUsers 1}}
+            <span class="text-muted text-small ml-3">(~{{formatIntLocale expUsers}} {{Locale.translate 'ws_user_users' smart_count=expUsers}})</span>
+          {{/if}}
+        {{/let}}
+      </label>
+      <div class="noUiSlider target_sessions"></div>
+    </div>
+  </div>
+</template>

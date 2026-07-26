@@ -1,0 +1,107 @@
+<!-- Context: app search showCount filteredCount type defaultColumns -->
+<template name="dataNavigation">
+  <div class="row">
+    {{#unless rwindow.screen 'lte' 'small'}}
+      {{#if showCount}}
+        <div class="col-sm-3 mt-1 mb-1" style="text-align: left;">
+          {{#unless type.noRsltCount}}
+            <small>
+              {{#if either (has search.filter) (hasValue search.text)}}
+                {{Locale.translate 'columns_records_results' smart_count=filteredCount}}
+              {{else}}
+                {{Locale.translate 'columns_records_total' smart_count=filteredCount}}
+              {{/if}}
+            </small>
+          {{/unless}}
+        </div>
+      {{else}}
+        {{> dataColumns app=app type=type search=search defaultColumns=defaultColumns expand=expandColumns}}
+      {{/if}}
+    {{/unless}}
+    <div class="col-sm-5 mt-1 mb-1 text-center">
+      {{#unless showCount}}
+        {{#if rwindow.screen 'lte' 'small'}}
+          {{> dataColumns app=app type=type search=search defaultColumns=defaultColumns expand=expandColumns}}
+        {{/if}}
+      {{/unless}}
+      {{#if moreThan filteredCount search.limit}}
+        {{#if moreThan (sub search.skip search.limit) -1}}
+          {{#dataNavigationButton page=(sub search.skip search.limit) type=type search=search keyBind=(makeArray 'left' 'shift+tab' 'backspace' 'esc' 'escape')}} {{! ignore 'up' 'pageup'}}
+            <i class="fas fa-chevron-left"></i>
+          {{/dataNavigationButton}}
+        {{else}}
+          <a href="#" class="btn btn-outline-secondary btn-sm disabled text-center"><i class="fas fa-chevron-left"></i></a>
+        {{/if}}
+        {{#let pages=(dataPage filteredCount search page) totalPages=(ceil (div filteredCount search.limit))}}
+          {{#each page in pages}}
+            {{#if equalValue search.skip page}}
+              <a href="#" class="btn btn-outline-secondary btn-sm active text-center">{{sum page 1}}</a>
+              <span class="printOnly">
+                {{Locale.translate 'page_out_of' page=(sum page 1) total=totalPages}}
+              </span>
+            {{else}}
+              {{#if equalValue @index 0}}
+                {{#dataNavigationButton page=page type=type search=search keyBind="home"}}
+                  {{sum page 1}}
+                {{/dataNavigationButton}}
+              {{else}}
+                {{#if equalValue @index (sum pages.length -1)}}
+                  {{#dataNavigationButton page=page type=type search=search keyBind="end"}}
+                    {{sum page 1}}
+                  {{/dataNavigationButton}}
+                {{else}}
+                  {{#dataNavigationButton page=page type=type search=search}}
+                    {{sum page 1}}
+                  {{/dataNavigationButton}}
+                {{/if}}
+              {{/if}}
+            {{/if}}
+          {{/each}}
+        {{/let}}
+        {{#if lessThan (sum search.skip search.limit) filteredCount}}
+          {{#dataNavigationButton page=(sum search.skip search.limit) type=type search=search keyBind=(makeArray 'right' 'tab' 'enter' 'return' 'space')}} {{!-- <!-- ignore 'down' 'pagedown' --> --}}
+            <i class="fas fa-chevron-right"></i>
+          {{/dataNavigationButton}}
+        {{else}}
+          <a href="#" class="btn btn-outline-secondary btn-sm disabled text-center"><i class="fas fa-chevron-right"></i></a>
+        {{/if}}
+      {{/if}}
+    </div>
+
+    <div class="col-sm-4 mt-1 mb-1 noprint" style="text-align: right;">
+      {{#unless type.noPageSize}}
+        {{#unless both (not showCount) (either (rwindow.screen 'lte' 'small') (both type.forceWidth (lessThan type.forceWidth 9)))}}
+          {{#unless both (not showCount) (not (SystemFields.getColumnLabelKey type.as))}}
+            <small>
+              {{Locale.translate 'page_rows_input_pre'}}
+              <input type="number" class="text-center event_setPageSize" style="width: 50px; border: 0;"
+                value="{{search.limit}}" tabindex="-1" min="1" max="{{maxNum}}">
+              {{Locale.translate 'page_rows_input_post'}}
+            </small>
+          {{/unless}}
+        {{/unless}}
+      {{/unless}}
+    </div>
+
+    {{#if showCount}}
+      {{#if rwindow.screen 'lte' 'small'}}
+        <div class="col-sm-3 mt-1 mb-1" style="text-align: right;">
+          {{#unless type.noRsltCount}}
+            <small>
+              {{#if either (has search.filter) (hasValue search.text)}}
+                {{Locale.translate 'columns_records_results' smart_count=filteredCount}}
+              {{else}}
+                {{Locale.translate 'columns_records_total' smart_count=filteredCount}}
+              {{/if}}
+            </small>
+          {{/unless}}
+        </div>
+      {{/if}}
+    {{/if}}
+  </div>
+</template>
+
+<!-- page, type, search keyBind UI.contentBlock -->
+<template name="dataNavigationButton">
+  <a href="#" class="btn btn-outline-secondary btn-sm text-center event_goToPage">{{> UI.contentBlock}}</a>
+</template>

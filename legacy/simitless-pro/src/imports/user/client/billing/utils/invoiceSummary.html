@@ -1,0 +1,72 @@
+<template name="invoiceSummary">
+  {{#let invoices=(getInvoices customerId instance.limit.get)}}
+    {{#if has invoices}}
+      <ul class="list-group">
+        {{#each invoice in invoices}}
+          <li class="list-group-item">
+            <div class="float-right">
+              {{#if invoice.invoice_pdf}}
+                <a href="{{invoice.invoice_pdf}}" class="btn btn-link" title="{{Locale.translate 'invoice_download'}}">
+                  <i class="fas fa-file-download fa-lg fa-fw"></i>
+                </a>
+              {{/if}}
+              <span class="badge badge-pill badge-light">
+                {{formatPrice invoice.currency (div invoice.amount_due 100)}}
+              </span>
+            </div>
+
+            {{#if invoice.hosted_invoice_url}}
+              <a href="{{invoice.hosted_invoice_url}}" target="_blank" rel="noopener" title="{{Locale.translate 'invoice_view'}}">
+                {{>invoiceLine invoice=invoice}}
+              </a>
+            {{else}}
+              {{>invoiceLine invoice=invoice}}
+            {{/if}}
+          </li>
+        {{/each}}
+        {{#unless moreThan instance.limit.get (lengthOf invoices)}}
+          <li class="list-group-item pt-0 pb-0">
+            <a href="#" class="btn btn-link float-right event_loadMore">
+              {{Locale.translate 'show_more'}}
+            </a>
+          </li>
+        {{/unless}}
+      </ul>
+    {{/if}}
+  {{/let}}
+</template>
+
+<!-- invoice -->
+<template name="invoiceLine">
+  {{#if equalValue invoice.status "draft"}}<i class="far fa-caret-square-right text-warning"></i>{{else}}
+  {{#if equalValue invoice.status "open"}}<i class="far fa-times-circle text-warning"></i>{{else}}
+  {{#if equalValue invoice.status "paid"}}<i class="far fa-check-circle text-success"></i>{{else}}
+  {{#if equalValue invoice.status "uncollectible"}}<i class="far fa-caret-square-right text-danger"></i>{{else}}
+  {{#if equalValue invoice.status "void"}}<i class="far fa-times-circle text-success"></i>{{else}}
+  <!-- legacy invoice status -->
+    {{#if invoice.closed}}
+      {{#if invoice.forgiven}}<i class="far fa-times-circle text-success"></i>{{/if}}
+      {{#if invoice.paid}}<i class="far fa-check-circle text-success"></i>{{/if}}
+    {{else}}
+      <i class="far fa-caret-square-right text-danger"></i>
+    {{/if}}
+  {{/if}}{{/if}}{{/if}}{{/if}}{{/if}}
+  {{!-- <!--
+    title="{{Locale.translate 'invoice_period_from_to' start=(formatDate invoice.period_start 's#short') end=(formatDate invoice.period_end 's#short')}}"
+    Start of the usage period during which invoice items were added to this invoice. NOT subscription period
+  --> --}}
+  <b title="{{either invoice.date invoice.created}}">
+    {{Locale.translate 'invoice_title'}}
+    {{#if has invoice.custom_fields}}
+      {{formatDate (valFrom (nthItem invoice.custom_fields 1) 'value') 'short'}}
+    {{else}}
+      {{formatDate (either invoice.date invoice.created) "s#short"}}
+    {{/if}}
+  </b>
+  {{valFrom (nthItem invoice.custom_fields 0) 'value'}}
+  {{#if invoice.receipt_number}}
+    <small>
+      #{{invoice.receipt_number}}
+    </small>
+  {{/if}}
+</template>

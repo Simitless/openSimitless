@@ -1,0 +1,23 @@
+<!-- context: tip classes colorClass nofw text faStyle-->
+<template name="tooltip">
+  {{#unless Meteor.isMobile}}
+    <span
+      data-content="{{tip}}"
+      data-trigger="hover focus"
+      data-toggle="popover"
+      data-container="body"
+      data-placement="bottom">
+      {{#if hasValue text}}{{{text}}}{{/if}}
+      <i class="{{#if hasValue faStyle}}{{faStyle}}{{else}}fas{{/if}} fa-question-circle clickable {{#unless nofw}}fa-fw{{/unless}} {{#if colorClass}}{{colorClass}}{{else}}text-muted{{/if}} noprint {{classes}} event_tooltip"></i>
+    </span>
+  {{/unless}}
+</template>
+
+<!--
+data-container="body"
+  title="{{tip}}"
+-->
+
+<!--
+{{> tooltip tip=""}}
+ -->

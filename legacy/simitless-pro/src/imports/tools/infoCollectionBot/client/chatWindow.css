@@ -1,0 +1,118 @@
+
+/*inspired from http://bootsnipp.com/snippets/featured/like-hangout-chat  MIT licence*/
+/*div.chatWindow {
+   max-width: 100%;
+   padding: 0;
+}*/
+div.chatWindow .chat-window{
+  bottom: 65px;
+  right: 65px;
+  position:fixed;
+  z-index: 2000;
+  max-width:300px;
+  border: 4px solid #F6BB42;
+  border-radius: 4px;
+}
+div.chatWindow .chat-window > div > .card{
+    border-radius: 5px 5px 0 0;
+}
+div.chatWindow .icon_minim{
+    padding:2px 10px;
+}
+div.chatWindow .msg_container_base{
+  background: #e5e5e5;
+  margin: 0;
+  padding: 0 10px 10px;
+  max-height:350px;
+  overflow-x:hidden;
+}
+div.chatWindow .top-bar {
+  background: #666;
+  color: white;
+  padding: 10px;
+  position: relative;
+  overflow: hidden;
+}
+div.chatWindow .msg_receive{
+    padding-left:0;
+    margin-left:0;
+}
+div.chatWindow .msg_sent{
+    margin-right:0;
+}
+div.chatWindow .messages {
+  background: white;
+  padding: 10px;
+  border-radius: 2px;
+  box-shadow: 0 1px 2px grey;
+  max-width:100%;
+}
+div.chatWindow .messages > p {
+    font-size: 13px;
+    margin: 0 0 0.2rem 0;
+  }
+div.chatWindow .messages > time {
+    font-size: 11px;
+    color: #ccc;
+}
+div.chatWindow .msg_container {
+    padding: 10px;
+    overflow: hidden;
+    display: flex;
+}
+
+div.chatWindow .avatar {
+    position: relative;
+    padding: 0;
+}
+/* .base_receive > .avatar:after {
+     content: "";
+     position: absolute;
+     top: 0;
+     right: 0;
+     width: 0;
+     height: 0;
+     border: 5px solid #FFF;
+     border-left-color: black;
+     border-bottom-color: black;
+ }*/
+
+div.chatWindow .base_sent {
+  justify-content: flex-end;
+  align-items: flex-end;
+}
+/* .base_sent > .avatar:after {
+     content: "";
+     position: absolute;
+     bottom: 0;
+     left: 0;
+     width: 0;
+     height: 0;
+     border: 5px solid white;
+     border-right-color: transparent;
+     border-top-color: transparent;
+     box-shadow: 1px 1px 2px grey;
+    // not quite perfect but close
+ }*/
+
+div.chatWindow .msg_sent > time{
+    float: right;
+}
+
+div.chatWindow .msg_container_base::-webkit-scrollbar-track
+{
+    -webkit-box-shadow: inset 0 0 6px grey;
+    background-color: #F5F5F5;
+}
+
+div.chatWindow .msg_container_base::-webkit-scrollbar
+{
+    width: 12px;
+    background-color: #F5F5F5;
+}
+
+div.chatWindow .msg_container_base::-webkit-scrollbar-thumb
+{
+    -webkit-box-shadow: inset 0 0 6px grey;
+    background-color: #555;
+}

@@ -20,6 +20,8 @@ const envSchema = z.object({
     .default("postgres://simitless:simitless@localhost:5433/simitless_data"),
   BETTER_AUTH_URL: z.string().default("http://localhost:3001"),
   BETTER_AUTH_SECRET: z.string().default("dev-only-secret-change-me"),
+  /** Encrypts stored workspace credentials; falls back to the auth secret. */
+  CREDENTIALS_SECRET: z.string().default(""),
   /** Public URL of the web app, used in email links. */
   WEB_URL: z.string().default("http://localhost:5173"),
   /** smtp://user:pass@host:587 — unset means emails are logged, not sent. */

@@ -1,0 +1,55 @@
+.glowBox {
+  box-shadow:-10px -5px 20px -15px #eee, 10px 5px 20px -15px #eee;
+  padding:15px;
+  background-color: white;
+   /*border-bottom:2px solid #333;*/
+  box-sizing: border-box;
+}
+
+/*reset height, clearfix*/
+.glowBox:before, .glowBox:after{
+  content: " ";
+  display: table;
+}
+.glowBox:after {
+    clear: both;
+}
+
+.glowBox.danger {       box-shadow:-10px -5px 20px -15px #c9302c, 10px 5px 20px -15px #c9302c;    }
+.glowBox.dark {         box-shadow:-10px -5px 20px -15px #333, 10px 5px 20px -15px #333;          }
+.glowBox.gray {         box-shadow:-10px -5px 20px -15px #eee, 10px 5px 20px -15px #eee;          }
+.glowBox.grey {         box-shadow:-10px -5px 20px -15px #eee, 10px 5px 20px -15px #eee;          }
+.glowBox.info {         box-shadow:-10px -5px 20px -15px #5b9fde, 10px 5px 20px -15px #5b9fde;    }
+.glowBox.primary {      box-shadow:-10px -5px 20px -15px var(--simitless), 10px 5px 20px -15px var(--simitless);    }
+.glowBox.success {      box-shadow:-10px -5px 20px -15px #3d8b3d, 10px 5px 20px -15px #3d8b3d;    }
+.glowBox.warning {      box-shadow:-10px -5px 20px -15px #ec971f, 10px 5px 20px -15px #ec971f;    }
+
+.glowBox.bordered {
+  border-bottom:2px solid #333;
+}
+
+.glowBox.spaced {
+  margin-bottom: 20px;
+}
+
+.glowBox > h1, .glowBox > h2, .glowBox > h3, .glowBox > h4, .glowBox > h5, .glowBox > h6 {
+  margin-top: 0;
+}
+
+
+/*not resetting the correct color for panels and other buttons*/
+ /*.glowBox * {
+   color: initial;
+ }*/
+@keyframes glowingBox {
+	from {
+		box-shadow:-10px -5px 20px -15px, 10px 5px 20px -15px;
+	}
+	to {
+		box-shadow:-15px 0px 25px -15px, 15px 0px 25px -15px;
+	}
+}
+
+.glow {
+	animation: glowingBox 3s alternate infinite;
+}

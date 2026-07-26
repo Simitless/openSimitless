@@ -1,0 +1,149 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_dropdownselect">
+  {{#if editable}}
+    {{#let labelsObject=(makeObject i18n=type.labels) valSelectedId=(concat app._id "-" type._id "-" parent._id "-selected") disabled=(not (FilterTools.isValueAvailable parent type null))}}
+      <div class="dropdown">
+        {{#let color=(either (valFrom type.colors value) (getUniqueColor (concat '#' (s.dasherize value)) type._id))}}
+          <button class="btn btn-outline-secondary w-100 dropdown-toggle" type="button" id="{{valSelectedId}}"
+            data-toggle="dropdown" data-boundary="{{#if inline}}window{{/if}}" aria-haspopup="true" aria-expanded="false"
+            style="{{#if hasValue value}} color:{{getContrastYIQ color}}; background-color:{{color}}; border-color:{{colorDarken color 0.1}}; {{/if}}">
+            {{either (Locale.field labelsObject value app) value ""}}
+            {{#unless type.opts.hideDefault}}{{#if hasValue value}}{{#if equalValue value type.defVal}}<small> ({{Locale.translate 'defaultWord'}})</small>{{/if}}{{/if}}{{/unless}}
+          </button>
+        {{/let}}
+        <div class="dropdown-menu" aria-labelledby="{{valSelectedId}}" style="padding: 0;">
+          {{#unless equalValue value null}}
+            {{#unless disabled}}
+              {{#let valId=(concat app._id '-' type._id '-' parent._id '-')}}
+                <button id="{{valId}}" name="{{valId}}"
+                  class="dropdown-item event_dataValue {{#if equalValue value null}}active text-bold text-underline{{/if}} .btn-{{valId}}">
+                  <i class="fas fa-times"></i> {{Locale.translate 'data_no_value'}}
+                  {{#unless type.opts.hideDefault}}{{#if equalValue null type.defVal}}<small> ({{Locale.translate 'defaultWord'}})</small>{{/if}}{{/unless}}
+                </button>
+              {{/let}}
+            {{/unless}}
+          {{/unless}}
+          {{#each val in type.values}}
+            {{#let color=(either (valFrom type.colors val) (getUniqueColor (concat '#' (s.dasherize val)) type._id)) valId=(concat app._id "-" type._id "-" parent._id "-" (s.dasherize val))  disabled=(not (FilterTools.isValueAvailable parent type val))}}
+              <style>
+                .btn-{{valId}} {
+                  color: {{getContrastYIQ color}};
+                  background-color: {{color}};
+                }
+                .btn-{{valId}}:hover, .btn-{{valId}}:focus{
+                  color: {{getContrastYIQ (colorDarken color 0.1)}};
+                  background-color: {{colorDarken color 0.3}};
+                }
+                .btn-{{valId}}.active{
+                  color: {{getContrastYIQ (colorDarken color 0.2)}};
+                  background-color: {{colorDarken color 0.6}};
+                }
+              </style>
+              <button id="{{valId}}" name="{{valId}}"
+                class="dropdown-item {{#unless disabled}}event_dataValue{{/unless}} {{#if equalValue value val}}active text-bold text-underline{{/if}} btn-{{valId}}"
+                title="{{val}}" value="{{val}}" disabled="{{disabled}}">
+                {{either (Locale.field labelsObject val app) val}}
+                {{#unless type.opts.hideDefault}}{{#if equalValue val type.defVal}}<small> ({{Locale.translate 'defaultWord'}})</small>{{/if}}{{/unless}}
+              </button>
+            {{/let}}
+          {{/each}}
+        </div>
+      </div>
+    {{/let}}
+  {{else}}
+    {{#let color=(either (valFrom type.colors value) (getUniqueColor (concat '#' (s.dasherize value)) type._id)) valId=(concat app._id "-" type._id "-" parent._id "-readonly-" (s.dasherize value))}}
+      <input id="{{valId}}" name="{{valId}}" type="text"
+        class="{{#if inline}}inline-control rounded{{else}}form-control{{/if}} readonly"
+        value="{{either (Locale.field (makeObject i18n=type.labels) value app) value ''}}" title="{{value}}" readonly
+        style="box-shadow: none; text-shadow: inherit; cursor: text; {{#if both inline (hasValue value)}}min-width: min(50vw, {{mult (lengthOf value) 10}}px);{{/if}}
+          {{#if hasValue value}} color:{{getContrastYIQ color}}; background-color:{{color}}; border-color:{{colorDarken color 0.1}}; {{/if}}">
+    {{/let}}
+  {{/if}}
+</template>
+
+<template name="search_dropdownselect">
+  <select class="form-control {{#unless ro}}event_searchValue{{/unless}}" readonly="{{#if ro}}readonly{{/if}}">
+    <option value="" selected="{{#if exists filterVal}}{{#if equalValue '' filterVal}}selected{{/if}}{{else}}selected{{/if}}"></option>
+    {{#let labelsObject=(makeObject i18n=type.labels)}}
+      {{#each val in filterType.values}}
+        <option value="{{val}}" selected="{{#if equalValue val filterVal}}selected{{/if}}">
+          {{either (Locale.field labelsObject val app) val}}
+        </option>
+      {{/each}}
+    {{/let}}
+  </select>
+</template>
+
+<template name="edit_dropdownselect">
+  <select id="{{fieldId}}" name="{{fieldId}}" class="form-control event_typeDefaultValue" title="Select the default value here" style="min-width: 197px;">
+    <option value="" selected="{{#if equalValue '' type.defVal}}selected{{/if}}">
+      {{Locale.translate 'novalue'}} {{#if equalValue '' type.defVal}}<small> ({{Locale.translate 'defaultWord'}})</small>{{/if}}
+    </option>
+    {{#let labelsObject=(makeObject i18n=type.labels)}}
+      {{#each val in type.values}}
+        <option value="{{val}}" selected="{{#if equalValue val type.defVal}}selected{{/if}}">
+          {{either (Locale.field labelsObject val app) val}}{{#if equalValue val type.defVal}}<small> ({{Locale.translate 'defaultWord'}})</small>{{/if}}
+        </option>
+      {{/each}}
+    {{/let}}
+  </select>
+</template>
+
+<!-- context: type, app -->
+<template name="settings_dropdownselect">
+  <label>{{Locale.translate 'data_fields_vs_manage_values'}}</label>
+  <a href="#" class="btn btn-outline-secondary btn-sm float-right mb-1 mt-1 {{#if Router.isConnected}}event_importValues{{else}}disabled{{/if}}">
+    <i class="fas fa-upload fa-fw"></i> {{Locale.translate 'data_fields_vs_bulk_import'}}
+  </a>
+  {{#if hasValue type.values}}
+    <a href="#" class="btn btn-outline-secondary btn-sm float-right mr-2 mb-1 mt-1 {{#if Router.isConnected}}event_exportValues{{else}}disabled{{/if}}">
+      <i class="fas fa-copy fa-fw"></i>
+    </a>
+  {{/if}}
+  <div class="clearfix"></div>
+  <ul class="list-group sortableValues mb-1" id="{{type._id}}-values" style="border: 1px #ccc; overflow: auto;">
+    {{#let labelsObject=(makeObject i18n=type.labels)}}
+      {{#each value in type.values}}
+        {{#with app=app type=type value=value label=(Locale.field labelsObject value app (Locale.currentEditLanguage app)) valId=(concat app._id "-" type._id "-" (s.dasherize value) "-edit") languageFilled=(languageFilledStatus app type value)}}
+          <li value="{{value}}" class="list-group-item sortableValue">
+            <a href="#" class="{{#if Router.isConnected}}event_deleteSelectedValue{{else}}disabled{{/if}} float-right text-danger"><i class="fas fa-trash fa-fw"></i></a>
+            <a href="#" class="hoveronly handle_moveValue text-muted movable" title="{{Locale.translate 'data_fields_vs_change_value_order'}}"><i class="fas fa-arrows fa-fw"></i></a>
+
+            <b>{{value}}</b>
+            {{> translationSwitch object=labelsObject field=value app=app small=true muted=true}} {{! <!-- object=type field="name"  --> }}
+            <input id="{{valId}}" name="{{valId}}" type="text" style="{{languageFilled}}"
+              value="{{throttleLockValue valId label}}" class="form-control w-50 d-inline ml-2 mr-2 event_valueNamechanged"
+              readonly="{{#if EditLocks.isLocked valId}}readonly{{/if}}">
+            <a href="#" class="btn btn-sm event_pickValueColor mr-1 ml-1" style="color: {{either (valFrom type.colors value) (getUniqueColor (concat '#' (s.dasherize value)) 'dropdownselect')}};">
+              <i class="fas fa-palette fa-lg"></i>
+            </a>
+
+            {{value}}
+            {{#if equalValue value type.defVal}}<span class="badge">{{Locale.translate 'defaultWord'}}</span>{{/if}}
+          </li>
+        {{/with}}
+      {{/each}}
+    {{/let}}
+  </ul>
+  <form class="form-inline event_newValue">
+    <div class="form-group w-100">
+      <div class="input-group w-100">
+        <input id="newValue" class="form-control" value="" placeholder="{{Locale.translate 'data_fields_vs_add_value'}}">
+        <span class="input-group-append">
+          <button type="submit" class="btn btn-outline-secondary w-100" title="{{Locale.translate 'data_fields_vs_add_one'}}">
+            <i class="fas fa-plus fa-fw"></i>
+          </button>
+        </span>
+      </div>
+    </div>
+  </form>
+
+  <div class="form-group mt-2">
+    <i class="far fa-star fa-lg fa-fw mr-2 {{#if type.opts.hideDefault}}text-success{{else}}text-muted{{/if}}"></i>
+    <div class="switch d-inline">
+      <input id="hideDefault_{{type._id}}" class="switch switch-sm event_setHideDefault" type="checkbox" checked="{{type.opts.hideDefault}}">
+      <label for="hideDefault_{{type._id}}" class="{{#unless type.opts.hideDefault}}text-muted{{/unless}}">{{Locale.translate 'type_edit_hideDefault'}}</label>
+      {{> tooltip tip=(Locale.translate 'type_edit_hideDefault_tooltip')}}
+    </div>
+  </div>
+</template>

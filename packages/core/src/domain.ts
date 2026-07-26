@@ -171,6 +171,44 @@ export const updateWorkflowSchema = z.object({
   actions: z.array(workflowActionSchema).optional(),
 });
 
+/**
+ * M57 guided wizards. A step either creates a record of a type or edits one
+ * produced by an earlier step. `prefill` wires field values: a literal
+ * default (legacy `src: def`) or a field copied from an earlier step's
+ * record (legacy `src: prev`).
+ */
+export const wizardPrefillSchema = z.union([
+  z.object({ src: z.literal("def"), value: z.unknown() }),
+  z.object({ src: z.literal("prev"), stepId: z.string().min(1), fieldId: z.uuid() }),
+]);
+
+export const wizardStepSchema = z.object({
+  /** Stable id other steps use to reference this one's output. */
+  id: z.string().min(1).max(40),
+  kind: z.enum(["create", "edit"]),
+  title: z.string().max(200).optional(),
+  typeId: z.uuid(),
+  /** Field ids shown on the form; empty = every field of the type. */
+  fields: z.array(z.uuid()).default([]),
+  /** create only: run without a form, from prefill values (legacy silent). */
+  silent: z.boolean().optional(),
+  /** edit only: which earlier step produced the record to edit. */
+  targetStepId: z.string().min(1).optional(),
+  prefill: z.record(z.uuid(), wizardPrefillSchema).default({}),
+});
+
+export type WizardStep = z.infer<typeof wizardStepSchema>;
+
+export const createWizardSchema = z.object({
+  name: z.string().min(1).max(200),
+  enabled: z.boolean().default(true),
+  welcomeText: z.string().max(4000).nullish(),
+  exitText: z.string().max(4000).nullish(),
+  steps: z.array(wizardStepSchema).max(50).default([]),
+});
+
+export const updateWizardSchema = createWizardSchema.partial();
+
 export const importRowsSchema = z.object({
   typeId: z.uuid(),
   /** columns[i] is the target fieldId for CSV column i, or null to skip. */

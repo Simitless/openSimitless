@@ -1,0 +1,18 @@
+<!-- contex: app, selectedView -->
+<template name="selectMainView">
+  <div class="row" style="margin: 10px;">
+    {{#each view in AppViewsConfig.views}}
+      {{> selectMainViewItem app=app selectedView=selectedView view=view avail=(isAvailableWithApp app view)}}
+    {{/each}}
+  </div>
+</template>
+
+<!-- context: app, selectedView, view, avail -->
+<template name="selectMainViewItem">
+  <div class="col-md-4 col-sm-6 mb-2" title="{{#unless avail}}{{Locale.translate 'app_screen_not_avail'}}{{/unless}}">
+    <a href="#" class="btn btn-outline-secondary btn-wrap text-center {{#if avail}}event_selectView{{else}}disabled{{/if}}" style="width:100%; {{#if equalValue selectedView.code view.code}}background-color: #434a54; color: white;{{/if}}">
+      <img loading="lazy" src="{{view.icon}}" style="max-width: 100%; display: block;" class="{{#unless avail}}greyscale{{/unless}}">
+      {{Locale.translate view.name}}
+    </a>
+  </div>
+</template>

@@ -1,0 +1,32 @@
+
+/* from http://bootsnipp.com/snippets/featured/bootstrap-square-buttons*/
+.btn-round-lg {
+  width: 150px !important;
+  height: 150px !important;
+  border-radius: 50%;
+  font-size: 1.2em !important;
+}
+
+.btn-round {
+  width: 100px !important;
+  height: 100px !important;
+  /*font-size: 10px !important;*/
+  border-radius: 50%;
+  font-size: 0.8em !important;
+}
+
+.btn-round-sm {
+  width: 50px !important;
+  height: 50px !important;
+  /*font-size: 10px;*/
+  border-radius: 50%;
+  font-size: 0.5em !important;
+}
+
+.btn-round-xs {
+  width: 25px !important;
+  height: 25px !important;
+  padding:2px !important;
+  border-radius: 50%;
+  font-size: 0.2em !important;
+}

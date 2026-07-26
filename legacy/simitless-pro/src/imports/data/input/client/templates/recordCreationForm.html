@@ -1,0 +1,81 @@
+<!--  app, parent, type, presetValues, showTitle, showStar, saveText-->
+<template name="recordCreationForm">
+  {{#if showTitle}}
+    <h5>
+      {{#if parent}}
+        {{Locale.translate 'data_create_new_record_within_parent' type_name=(Locale.field type 'name' app)}}
+        <b>{{Locale.field type 'name' app}}</b>
+        <i>{{{parent.displ}}}</i>
+      {{else}}
+        {{Locale.translate 'data_create_new_record' type_name=(Locale.field type 'name' app)}}
+      {{/if}}
+    </h5>
+    <div class="clearfix"></div>
+  {{/if}}
+  <form class="event_createEvent">
+    {{#let fieldTypes=(instance.formTypes.get)}}
+      {{#each fieldType in fieldTypes}}
+        <div class="clearfix mt-2 mb-2">
+          <div role="form">
+            <div class="form-group m-0" data-template="{{concat 'data_' fieldType.as}}" data-location-code="4">
+              <label class="col-form-label">
+                <h5 class="m-0">
+                  {{#unless fieldType.noicon}}<i class="{{SystemFields.getIconName fieldType.as}} fa-fw"></i> {{/unless}}
+                  {{Locale.field fieldType 'name' app}}
+                  {{#let typeUnit=(Locale.field fieldType 'unit' app)}}
+                    {{#if hasValue typeUnit}}<small>{{typeUnit}}</small>{{/if}}
+                  {{/let}}
+                  {{#let typeDesc=(Locale.field fieldType 'desc' app)}}
+                    {{#if typeDesc}}
+                      {{> tooltip tip=typeDesc}}
+                    {{/if}}
+                  {{/let}}
+                  {{#unless fieldType.noindic}}
+                    <span class="options-indicators noprint">
+                      {{#if fieldType.req}}
+                        <i class="fas fa-asterisk fa-fw text-muted" title="{{Locale.translate 'data_fields_input_this_is_required'}}"></i>
+                      {{/if}}
+                      {{#if fieldType.unique}}
+                        <i class="fas fa-fingerprint fa-fw text-muted" title="{{Locale.translate 'data_fields_input_unique'}}"></i>
+                      {{/if}}
+                      <!-- {{#if fieldType.ro}}
+                        <i class="fas fa-slash fa-fw text-muted" title="{{Locale.translate 'type_edit_ro'}}"></i>
+                      {{/if}} -->
+                      <!-- {{#if fieldType.nodb}}
+                        <i class="fas fa-database fa-fw text-muted" title="{{Locale.translate 'data_fields_input_nodb'}}"></i>
+                      {{/if}} -->
+                      {{#if either fieldType.calc fieldType.initcalc fieldType.manualcalc}}
+                        {{> calcExplain type=fieldType}}
+                      {{/if}}
+                      {{#if either (has fieldType.constFilt) (has fieldType.reqFilt) (has fieldType.valFilt)}}
+                        {{> filterExplain type=type}}
+                      {{/if}}
+                    </span>
+                  {{/unless}}
+                </h5>
+              </label>
+              {{> templateImport template=(concat 'data_' fieldType.as) import=(concat 'inputs.' fieldType.as) data=(makeObject app=app type=fieldType value=(instance.formValues.get fieldType._id) parent=(_.extend (makeObject typeId=(lastItem type.prts appId=app._id)) instance.formValues.all) inline=false editable=true required=true kickback=(kickbackValue fieldType._id))}}
+            </div>
+          </div>
+        </div>
+      {{/each}}
+      {{#let filled=(instance.formFilled.get)}}
+        <div class="float-right">
+          {{#if hasCloseFunction}}
+            <a href="#" class="btn btn-outline-secondary btn-sm event_closePopup"><i class="fas fa-times"></i></a>
+          {{/if}}
+          <button type="submit" class="btn btn-outline-primary target_createEventButton" disabled="{{#unless filled}}disabled{{/unless}}">
+            <span class="{{#unless filled}}text-muted{{/unless}}">
+              {{#if isNull saveText}}
+                {{Locale.translate 'save'}}
+              {{else}}
+                {{saveText}}
+              {{/if}}
+              <i class="fas fa-plus fa-lg"></i>
+            </span>
+          </button>
+        </div>
+      {{/let}}
+    {{/let}}
+  </form>
+</template>

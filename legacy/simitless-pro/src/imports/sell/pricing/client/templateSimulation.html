@@ -1,0 +1,22 @@
+<template name="templateSimulation">
+  {{#let templateApps=getTemplateApps}}
+    {{#each templateApps}}
+      <a href="#" class="btn btn-outline-info btn-wrap text-small m-1 event_setPreset fadedHover"
+        style="width: 110px; height: 110px;"
+        title="{{Locale.translate 'pricing_usage' smart_count=modelUse}} {{#if both modelQuota.expUsers modelQuota.simUsers}}{{Locale.translate 'pricing_assuming_sessions' smart_count=modelQuota.expUsers simultaneous=modelQuota.simUsers}}{{/if}}">
+        <img loading="lazy" src="{{Applications.appIcon this}}" class="mildFaded" style="max-height: 70px; max-width: 80px; position: sticky; top: 0px;"><br>
+        <span style="position: sticky; bottom: 5px;">{{Locale.field this 'name' this}}</span>
+      </a>
+    {{else}}
+      {{Locale.translate 'no_results'}}
+    {{/each}}
+    {{#if has templateApps}}
+      {{#unless moreThan instance.modelCount.get (lengthOf templateApps)}}
+        <a href="#" class="btn btn-outline-info btn-wrap text-small m-1 event_loadMoreModels" style="width: 110px; height: 110px;">
+          <i class="far fa-plus fa-5x"></i><br>
+          {{Locale.translate 'show_more'}}
+        </a>
+      {{/unless}}
+    {{/if}}
+  {{/let}}
+</template>

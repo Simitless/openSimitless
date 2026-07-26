@@ -1,0 +1,95 @@
+# Meteor packages used by this project, one per line.
+# Check this file (and the other files in this directory) into your repository.
+#
+# 'meteor add' and 'meteor remove' will edit this file for you,
+# but you can also edit it by hand.
+
+meteor@1.10.1                  # Shared foundation for all Meteor packages
+mongo@1.16.0                   # The database Meteor supports right now
+shell-server@0.5.0            # Server-side component of the "meteor shell" command
+webapp@1.13.1                  # Serves a Meteor app over HTTP
+server-render@0.4.0           # Support for server-side rendering
+
+# packaging
+standard-minifier-css@1.8.2   # CSS minifier run for production mode
+es5-shim@4.8.0                # ECMAScript 5 compatibility for older browsers
+ecmascript@0.16.2              # Enable ECMAScript2015+ syntax in app code
+typescript@4.5.4              # Enable TypeScript syntax in .ts and .tsx modules
+fourseven:scss
+
+# state management
+tracker@1.2.0                 # Meteor's client-side reactive programming library
+reactive-var@1.0.11            # Reactive variable for tracker
+reactive-dict@1.3.0
+session@1.2.0                 # used to maintain some settings across code refresh (last search terms, filters, etc.)
+
+# testing
+#practicalmeteor:mocha  # A package for writing and running your meteor app and package tests with mocha -> doc at https://mochajs.org
+#allow-deny         # auto added
+
+# routing
+ostrio:flow-router-extra@=3.7.5
+meteorhacks:picker
+
+# user connection
+accounts-password@2.3.1
+oauth-encryption@1.3.2
+#service-configuration@1.3.0
+accounts-ui@1.4.2
+#accounts-google
+#accounts-facebook
+#accounts-twitter
+##pauli:accounts-linkedin
+#lindoelio:accounts-office365
+#acemtp:accounts-slack
+#accounts-github
+#accounts-meetup
+#accounts-weibo
+
+# security & analysis
+random@1.2.0
+check@1.3.1            # Let's validate input into meteor methods
+ddp-rate-limiter@1.1.0
+force-ssl@1.1.0
+browser-policy@1.1.0
+# audit-argument-checks #TODO, seems to clash with publish-composite when using an object rather than function, linting does the checks
+#mizzao:timesync  ## internalized
+facts-base@1.0.1
+simitless:linter
+montiapm:agent
+zodern:standard-minifier-js
+zodern:hide-production-sourcemaps
+
+# status indicators
+#simitless:offline-js
+
+# visual components
+blaze-html-templates
+#blaze-hot               # Update files using Blaze's API with HMR
+
+# data collection utils
+reywood:publish-composite
+natestrauser:publish-performant-counts
+# meteorhacks:search-source    #https://meteorhacks.com/implementing-an-instant-search-solution-with-meteor.html
+
+# system utils
+email@2.2.1
+reload@1.3.1
+littledata:synced-cron
+ejson@1.1.2
+jquery                    #required by blaze but not imported automatically
+hot-module-replacement@0.5.1  # Update code in development without reloading the page
+
+# SEO
+# kadira:dochead
+gadicohen:sitemaps
+gadicohen:robots-txt
+#nooitaf:spiderable         # ongoworks:spiderable  / npm install --save phantomjs
+
+# file management
+edgee:slingshot
+
+# remote services
+http@2.0.0
+
+# others

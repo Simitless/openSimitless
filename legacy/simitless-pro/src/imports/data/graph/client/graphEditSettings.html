@@ -1,0 +1,68 @@
+<!-- Context: app, graph, series -->
+<template name="graphEditSettings">
+  <div class="row">
+    <div class="col-md-6 offset-md-3">
+      <div class="form-group">
+        {{#let fieldId=(concat 'graphname_' graph._id)}}
+          <label for="{{fieldId}}" title="{{Locale.translate 'created_on_date_by_user' date=(formatDate graph.on 'lll') user=(Users.getName graph.by)}}, {{Locale.translate 'last_modified_on_date_by_user' date=(formatDate graph.mod 'lll') user=(Users.getName graph.modby)}}">
+            {{Locale.translate 'graph_name_graph'}}
+          </label>
+          {{> fieldLockerTag fieldId=fieldId}}
+          <input id="{{fieldId}}" name="{{fieldId}}"
+            value="{{throttleLockValue fieldId graph.title}}"
+            readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+            class="form-control pseudoValid event_editGraphName" required>
+        {{/let}}
+      </div>
+    </div>
+
+    {{#each serie in (seriesFor graph.graphType)}}
+      <div class="col-md-6 offset-md-3">
+        {{> graphEditLabel graph=graph serie=serie}}
+      </div>
+    {{/each}}
+  </div>
+
+  <div class="row">
+    <div class="col-md-12">
+      <a href="#" class="btn btn-link float-right event_toggleAdvancedOptions">
+        {{Locale.translate 'graph_advanced_settings'}}
+        {{#if instance.advancedOptions.get}}
+        <i class="fas fa-caret-up"></i>
+        {{else}}
+        <i class="fas fa-caret-down"></i>
+        {{/if}}
+      </a>
+    </div>
+    <div class="{{#unless instance.advancedOptions.get}}offset-md-3{{/unless}} col-md-6">
+      {{#if has series}}
+        {{> graphRender app=app graph=graph graphSeries=series}}
+      {{else}}
+        <div class="noSeriesText">
+          <p>{{Locale.translate 'graph_need_to_define_series'}}</p>
+          <a href="{{Router.currentLocale}}/a/{{app.urlid}}/graph/{{graph._id}}/edit/series" class="btn btn-primary">{{Locale.translate 'graph_manage_series'}}</a>
+        </div>
+      {{/if}}
+    </div>
+    {{#if instance.advancedOptions.get}}
+      <div class="col-md-6">
+        {{> graphEditOptions app=app graph=graph series=series}}
+      </div>
+    {{/if}}
+  </div>
+</template>
+
+<!-- Context: graph, serie -->
+<template name="graphEditLabel">
+  <div class="form-group">
+    {{#let fieldId=(concat 'serieLabel_' graph._id '_' serie.code)}}
+      <label for="{{fieldId}}">
+        {{Locale.translate 'graph_label_for_series' serie_name=(Locale.translate (concat 'graph_series_' serie.code))}}
+      </label>
+      {{> fieldLockerTag fieldId=fieldId}}
+      <input type="text" class="event_textAxis form-control" id="{{fieldId}}" name="{{fieldId}}"
+        value="{{throttleLockValue fieldId (graphAxisName graph.axes serie.code)}}"
+        readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}">
+    {{/let}}
+  </div>
+</template>

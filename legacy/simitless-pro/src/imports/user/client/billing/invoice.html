@@ -1,0 +1,103 @@
+<template name="invoice">
+  <h4><a href="{{Router.currentLocale}}/user/billing"><i class="fal fa-credit-card"></i> {{Locale.translate 'invoice_go_back_to_user_billing'}}</a></h4>
+  <div class="row">
+    <div style="max-width:600px; width: 100%; margin: auto;">
+      {{#with loadInvoice}}
+        {{!-- <!-- TODO not yet compliant with legal invoice, check https://github.com/wbond/vat_moss-python/blob/master/overview.md#invoices for more --> --}}
+        <br>
+        <span class="badge badge-dark float-right" style="font-size: 30px; border-radius: 15px;" title="{{Locale.translate 'invoice_amount_due'}}">{{formatPrice currency (div amount_due 100)}}</span>
+        <span class="badge float-left" style="font-size: 30px; border-radius: 15px;" title="{{Locale.translate 'invoice_invoice_date'}}">{{formatDate date "s#lll"}}</span>
+        <h1 class="text-center" style="margin-top: 70px;">{{Locale.translate 'invoice_title'}}</h1>
+        <h3 class="text-center">
+          {{#if closed}}
+            {{#if forgiven}}<i class="far fa-times-circle text-success"></i> {{Locale.translate 'invoice_forgiven'}}{{/if}}
+            {{#if paid}}<i class="far fa-check-circle text-success"></i> {{Locale.translate 'invoice_paid'}}{{/if}}
+          {{else}}
+            <i class="far fa-exclamation-circle"></i> {{Locale.translate 'invoice_pending'}}
+          {{/if}}
+        </h3>
+        <p class="text-center" title="Last Charge ID: {{charge}}">{{Locale.translate 'invoice_period_from_to' start=(formatDate period_start 's#lll') end=(formatDate period_end 's#lll')}}</p>
+        {{#if description}}
+          <p class="text-center">{{Locale.translate 'invoice_description'}} {{description}}</p>
+        {{/if}}
+        <div class="col-md-12">
+          <ul class="media-list" style="padding:0;">
+            {{#each lines.data}}
+              <li class="media text-left" style="border: 1px solid grey; background-color: white; padding: 5px; margin-top: -1px; display: block;">
+                <div class="media-body">
+                  <h4 class="media-heading">
+                    {{Locale.translate (concat 'invoice_stripe_line_type_' type)}}
+                    {{#if description}}<small>{{description}}</small>{{/if}}
+                  </h4>
+                  <div>
+                    <span class="float-right">{{formatPrice currency (div amount 100)}}</span>
+                    {{Locale.translate 'invoice_period_from_to' start=(formatDate period.start 's#lll') end=(formatDate period.end 's#lll')}}
+                  </div>
+                  <div title="Bank description: {{plan.statement_descriptor}} - Subscribed since: {{formatDate plan.created 's#lll'}} - Plan ID: {{plan.id}}">
+                    {{Locale.translate 'invoice_plan_at_per' plan_name=plan.name cost=(formatPrice plan.currency (div processCost 100)) smart_count=plan.interval_count plan_interval=(Locale.translate (concat 'recurrence_' plan.interval))}}
+                  </div>
+                </div>
+              </li>
+            {{/each}}
+            {{#if both subtotal (not (equalValue subtotal 0)) (not (equalValue subtotal total))}}
+              <li class="media text-left" style="border: 1px solid grey; background-color: white; padding: 5px; margin-top: -1px; display: block;">
+                {{Locale.translate 'invoice_sub_total'}}
+                <span class="float-right">
+                  {{formatPrice currency (div subtotal 100)}}
+                </span>
+              </li>
+            {{/if}}
+            {{#if discount}}
+              <li class="media text-left" style="border: 1px solid grey; background-color: white; padding: 5px; margin-top: -1px; display: block;">
+                {{Locale.translate 'invoice_discount_applied'}}
+                <span class="float-right">
+                  {{#if discount.coupon.amount_off}}
+                    {{formatPrice discount.coupon.currency (div discount.coupon.amount_off 100)}}
+                  {{/if}}
+                  {{#if discount.coupon.percent_off}}
+                    {{discount.coupon.percent_off}}%
+                  {{/if}}
+                </span>
+              </li>
+            {{/if}}
+            {{#if moreThan tax 0}}
+              <li class="media text-left" style="border: 1px solid grey; background-color: white; padding: 5px; margin-top: -1px; display: block;">
+                {{Locale.translate 'invoice_tax'}} {{tax_percent}}%
+                <span class="float-right">
+                  {{formatPrice currency (div tax 100)}}
+                </span>
+              </li>
+            {{/if}}
+            <li class="media text-left" style="border: 1px solid grey; background-color: white; padding: 5px; margin-top: -1px; display: block;">
+              {{Locale.translate 'invoice_total'}}
+              <span class="float-right">
+                {{formatPrice currency (div total 100)}}
+              </span>
+            </li>
+          </ul>
+        </div>
+        <div class="clearfix"></div>
+        <div class="card mt-5" style="width: 350px; margin: auto;">
+          <div class="card-header p-2">{{Locale.translate 'invoice_identifiers_and_status'}}</div>
+          <div class="card-body text-center" style="padding:10px;">
+            <small>
+              {{Locale.translate 'invoice_simitless_invoice_id'}} {{_id}}<br>
+              {{Locale.translate 'invoice_stripe_invoice_id'}} {{id}}<br>
+              {{Locale.translate 'invoice_sub_id'}} {{subscription}}<br>
+              {{#if webhooks_delivered_at}}{{Locale.translate 'invoice_notified_by_stripe'}} {{formatDate webhooks_delivered_at 's#lll'}}<br>{{/if}}
+            </small>
+            <hr style="margin: 10px -10px;">
+            {{#if attempted}} {{Locale.translate 'invoice_card_payment_attempts'}} {{attempt_count}} {{else}} {{Locale.translate 'invoice_card_payment_not_attempted'}}{{/if}}<br>
+            {{#if next_payment_attempt}}{{Locale.translate 'invoice_next_payment_attempt'}} {{next_payment_attempt}}<br>{{/if}}
+            {{#if receipt_number}}{{Locale.translate 'invoice_receipt_number'}} {{receipt_number}}<br>{{/if}}
+            {{#if application_fee}}{{Locale.translate 'invoice_included_simitless_fee'}} {{formatPrice currency (div application_fee 100)}}<br>{{/if}}
+            {{#if starting_balance}}{{Locale.translate 'invoice_account_starting_balance'}} {{starting_balance}}<br>{{/if}}
+            {{#if ending_balance}}{{Locale.translate 'invoice_account_ending_balance'}} {{ending_balance}}<br>{{/if}}
+            {{#if statement_descriptor}}{{Locale.translate 'invoice_bank_statement_descriptor'}} {{statement_descriptor}}<br>{{/if}}
+            {{#if paid}}{{Locale.translate 'invoice_paid'}}{{else}}{{#if forgiven}}{{Locale.translate 'invoice_forgiven'}}{{else}}{{Locale.translate 'invoice_unpaid'}}{{/if}}{{/if}}
+          </div>
+        </div>
+      {{/with}}
+    </div>
+  </div>
+</template>

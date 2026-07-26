@@ -1,0 +1,115 @@
+<template name="layout">
+	<div class="app-layout-container {{classesRolesRights Applications.currentId}}">
+		{{#if Meteor.updateAvailable.get}}
+			<div class="reloadInvitation">
+				<span class="text-small reloadPanel">
+					{{Locale.translate 'update_available'}}
+					<a href="#" class="event_reloadBrowser text-underline d-inline-block">
+						<i class="fas fa-sync-alt"></i> {{Locale.translate 'update_now'}}
+					</a>
+				</span>
+			</div>
+		{{/if}}
+
+		{{#if Router.getParam 'appUrlId'}}
+			{{#unless (either (Router.isRouteName 'app.create.ws.template') (Router.isRouteName 'app.edit.template') (Router.isRouteName 'app.create.blank.template'))}}
+				{{> templateImport template='modelPreview' import='template.modelPreview'}}
+			{{/unless}}
+			{{> templateImport template='appColors' import='template.appColors'}}
+		{{/if}}
+
+		<header>{{> header}}</header>
+
+		{{#if instance.initialLoadComplete.get}}
+			{{> pageBreadcrumbs}}
+
+			{{#if Router.getParam 'appUrlId'}}
+				{{#if PositionTrackingCentrale}}
+					{{> positionTrackingButton}}
+				{{else}}
+					<span id="ptrPlaceholder"></span>
+				{{/if}}
+			{{else}}
+				<!-- NO Router.getParam appUrlId -->
+			{{/if}}
+			<div id="main-body" class="container-fluid app-container" data-appId="{{Applications.currentId}}">
+				{{#if Router.getQueryParam 'back'}}
+					<div class="text-center text-small mt-2 mb-2">
+						<a href="{{Router.currentLocale}}{{Router.getQueryParam 'back'}}" class="btn btn-success">
+							<i class="fas fa-retweet fa-lg vibrateAlwaysY"></i>
+							{{#if Router.getQueryParam 'backTitle'}}
+								{{Locale.translate 'resume_prev_action_title' title=(Router.getQueryParam "backTitle")}}
+							{{else}}
+								{{Locale.translate 'resume_prev_action'}}
+							{{/if}}
+						</a>
+						<a href="#" class="text-danger event_cancelBack" title="{{Locale.translate 'cancel_resume_tooltip'}}">
+							<i class="fas fa-times fa-lg"></i>
+						</a>
+					</div>
+				{{/if}}
+
+				{{> Template.dynamic template=main}}
+
+				{{#if both (Router.getParam 'workflowId') (s.startsWith (Router.getQueryParam 'edit') "workflow")}}
+					{{#if Router.getQueryParam 'edit'}}
+						{{> templateImport template='workflowEditLoader' import='template.workflowEditLoader'}}
+					{{/if}}
+				{{else}}
+					{{#if Router.getParam 'appUrlId'}}
+						{{#silentCheckAppAccess}}
+							{{#if Router.getQueryParam 'edit'}}
+								{{#unless s.startsWith (Router.getQueryParam 'edit') 'perspective'}} {{!-- <!-- Hide this drawer when the edit is perspective as it is shown from a more accurate context-aware position --> --}}
+									{{> templateImport template='editDrawer' import='template.editDrawer'}}
+								{{/unless}}
+							{{/if}}
+
+							{{#if both (Router.getQueryParam 'type') (Router.getQueryParam 'data')}}  {{!<!-- (Router.getQueryParam "mode") -->}}
+								{{> templateImport template='dataModalLoader' import='template.data'}}
+							{{/if}}
+						{{/silentCheckAppAccess}}
+					{{else}}
+						{{#if Router.getParam 'wsUrlId'}}
+							{{#if Router.getQueryParam 'edit'}}
+								{{> templateImport template='workspaceEditDrawer' import='template.workspaceEditDrawer'}}
+							{{/if}}
+						{{/if}}
+					{{/if}}
+				{{/if}}
+
+
+				{{#if Router.getQueryParam 'history'}}
+					{{> templateImport template='valueHistory' import='template.valueHistory'}}
+				{{/if}}
+
+			</div>
+			{{> footer}}
+
+			{{#if Users.currentShowCookie}}{{> cookieConsent}}{{/if}}
+
+			{{#if Accounts.isSignedUp}}
+				{{#unless Users.currentHasName}}
+					{{> templateImport template='infoCollectBot' import='template.infoCollectBot'}}
+				{{/unless}}
+			{{/if}}
+
+			<!-- {{> appUpdatePrompt}} -->
+			{{> slidePanel}}
+
+		{{else}}
+	    {{> loadingSentence id=18}}
+		{{/if}}
+
+		{{#if instance.issueOngoing.get}}
+			<div style="position: fixed;top: 0;bottom: 0;left: 0;right: 0;z-index:999997;background-color: rgba(0,0,0,0.8);">
+				<div style="position: fixed;bottom: 50%;left: calc(50% - 180px);z-index:999998;width: 360px;max-width: 100%;background-color: rgba(255,255,255,0.9);border: 2px solid var(--simitless-orange);border-radius: 5px;padding: 5px;" class="text-center">
+					<a href="https://twitter.com/simitlessStatus" target="_blank" rel="noopener" style="">
+						<div class="text-center text-small text-black mt-1 mb-1">{{#if instance.issueText.get}}{{instance.issueText.get}}{{else}}{{Locale.translate 'issue_ongoing'}}{{/if}}</div>
+						{{#unless instance.issueText.get}}<i class="fas fa-exclamation-triangle fa-3x text-danger"></i>{{/unless}}
+						<i class="fas fa-info fa-3x text-info"></i>
+					</a>
+				</div>
+			</div>;
+		{{/if}}
+	</div>
+</template>

@@ -1,0 +1,71 @@
+<!-- billName countryPreselection action.saveAdressDetails close -->
+<template name="addressInput">
+  <h5 class="text-center"><b>{{Locale.translate 'bill_address'}}</b></h5>
+  <form class="event_addressForm" role="form">
+
+    <div class="form-group row">
+      <label class="col-sm-2" for="textinput">Name*</label>
+      <div class="col-sm-10">
+        <input id="ba_name" name="ba_name" type="text" class="form-control" required value="{{#if billName}}{{billName}}{{/if}}">
+      </div>
+    </div>
+
+    <div class="form-group row">
+      <label class="col-sm-2" for="textinput">Line 1*</label>
+      <div class="col-sm-10">
+        <input id="ba_line1" name="ba_line1" type="text" class="form-control" required>
+      </div>
+    </div>
+
+    <div class="form-group row">
+      <label class="col-sm-2" for="textinput">Line 2</label>
+      <div class="col-sm-10">
+        <input id="ba_line2" name="ba_line2" type="text" class="form-control">
+      </div>
+    </div>
+
+    <div class="form-group row">
+      <label class="col-sm-2" for="textinput">City*</label>
+      <div class="col-sm-10">
+        <input id="ba_postal_code" name="ba_postal_code" type="text" class="form-control" required>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="col">
+        <div class="form-group row">
+          <label class="col-sm-4" for="textinput">Postcode</label>
+          <div class="col-sm-8">
+            <input id="ba_city" name="ba_city" type="text" class="form-control">
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="form-group row">
+          <label class="col-sm-4" for="textinput">State</label>
+          <div class="col-sm-8">
+            <input id="ba_state" name="ba_state" type="text" class="form-control">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-group row">
+      <label class="col-sm-2" for="textinput">Country*</label>
+      <div class="col-sm-10">
+        <select id="ba_country" name="ba_country" type="text" class="form-control" required>
+          <option></option>
+          {{#each countryKey in instance.countryKeys.get}}
+            <option value="{{countryKey}}" selected="{{#if equalValue countryKey countryPreselection}}selected{{/if}}">{{countryName countryKey}}</option>
+          {{/each}}
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <div class="float-right">
+        <button type="submit" class="btn btn-success">Save</button>
+      </div>
+    </div>
+  </form>
+</template>

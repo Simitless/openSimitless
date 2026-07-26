@@ -1,0 +1,106 @@
+<!-- Context: workspace, tab -->
+<template name="editworkspace">
+  {{#checklogged}}
+    {{#if instance.initialLoadComplete.get}}
+      <h3 class="text-truncate"><i class="fas fa-archive"></i> <i class="fal fa-wrench text-warning"></i> {{Locale.translate 'ws_edit'}} <i>{{workspace.name}}</i></h3>
+      {{#if hasValue workspace._id}}
+        {{#if SystemRoles.hasRight "view" "org" workspace._id Meteor.user 156}}
+          <div class="clearfix"></div>
+          <ul class="nav nav-tabs nav-fill">
+            {{#if workspace}}
+              {{#if SystemRoles.hasRight 'edit' 'org' workspace._id Meteor.user 158}}
+                <li role="presentation" class="nav-item">
+                  <a class="nav-link {{#if equalValue tab 'edit'}}active{{/if}}" href="{{Router.currentLocale}}/w/{{workspace.urlid}}/?edit=workspace"><i class="fas fa-cog fa-fw fa-lg"></i> {{Locale.translate 'ws_tab_edit'}}</a>
+                </li>
+              {{/if}}
+              <!-- {{#if SystemRoles.hasRight 'view' 'org' workspace._id Meteor.user 159}}<li role="presentation" class="{{#if equalValue tab 'history'}}active{{/if}}"><a href="{{Router.currentLocale}}/w/{{workspace.urlid}}/?edit=workspace.history"><i class="fas fa-history"></i> History</a></li>{{/if}} -->
+              {{#if SystemRoles.hasRight 'billing' 'org' workspace._id Meteor.user 160}}
+                <li role="presentation" class="nav-item">
+                  <a class="nav-link {{#if equalValue tab 'plan'}}active{{/if}}" href="{{Router.currentLocale}}/w/{{workspace.urlid}}/?edit=workspace.plan"><i class="fal fa-credit-card fa-lg"></i> {{Locale.translate 'ws_tab_plan'}}</a>
+                </li>
+              {{/if}}
+              {{#if SystemRoles.hasRight 'rights' 'org' workspace._id Meteor.user 161}}
+                <li role="presentation" class="nav-item">
+                  <a href="{{#unless Accounts.isGuest}}{{Router.currentLocale}}/w/{{workspace.urlid}}/?edit=workspace.users{{/unless}}"
+                    class="nav-link {{#if Accounts.isGuest}}event_openLogin{{/if}} {{#if equalValue tab 'users'}}active{{/if}}">
+                    {{#if Accounts.isGuest}}
+                      <i class="far fa-lock fa-lg" style="color:#3bafda;"></i>
+                    {{else}}
+                      <i class="fas fa-users fa-lg"></i>
+                    {{/if}} {{Locale.translate 'ws_tab_users'}}</a>
+                </li>
+              {{/if}}
+              <!--SALE DISABLED
+                {{#if SystemRoles.hasRight 'selling' 'org' workspace._id Meteor.user 162}}
+                  <li role="presentation" class="nav-item">
+                    <a href="{{#unless Accounts.isGuest}}{{Router.currentLocale}}/w/{{workspace.urlid}}/?edit=workspace.selling{{/unless}}"
+                      class="nav-link {{#if Accounts.isGuest}}event_openLogin{{/if}} {{#if equalValue tab 'selling'}}active{{/if}}">
+                      {{#if Accounts.isGuest}}
+                        <i class="far fa-lock fa-lg" style="color:#3bafda;"></i>
+                      {{else}}
+                        <i class="fal fa-money-bill-alt fa-lg"></i>
+                      {{/if}} {{Locale.translate 'ws_tab_selling'}}</a>
+                  </li>
+                {{/if}}
+               -->
+            {{else}}
+              <li role="presentation" class="nav-item"><a href="#" class="nav-link active"><i class="fas fa-spinner fa-pulse"></i></a></li>
+            {{/if}}
+          </ul>
+          <div class="clearfix"></div>
+          <div class="slide-panel-body-tabs">
+            {{#if workspace.markDel}}
+              <div style="padding: 15px;">
+                <div class="alert alert-danger mt-1 mb-1">
+                  <i class="fas fa-exclamation-triangle fa-2x fa-float-left"></i>
+                  {{{Locale.translate 'ws_marked_for_deletion' stamp=(formatDate workspace.markDel 'stamp') userName=(Users.getName workspace.billUsr) date=(formatDate workspace.markDel 'LLL')}}}
+                </div>
+              </div>
+            {{/if}}
+            {{#if both (hasValue workspace.newBillUsr) (either (equalValue workspace.billUsr Meteor.user._id) (equalValue workspace.newBillUsr Meteor.user._id))}}
+              <div style="padding: 15px;">
+                {{#if equalValue workspace.billUsr Meteor.user._id}}
+                  <div class="alert alert-danger mt-1 mb-1 text-center">
+                    <i class="fal fa-credit-card fa-2x fa-float-left"></i>
+                    {{{Locale.translate 'invite_billing_change_exiting'}}}
+                  </div>
+                {{else}}
+                  <div class="alert alert-success mt-1 mb-1 text-center">
+                    <i class="fal fa-credit-card fa-2x fa-float-left"></i>
+                    {{{Locale.translate 'invite_billing_change_new_user'}}}
+                    <div class="mt-1 mb-1">
+                      <a href="#" class="btn btn-sm btn-outline-secondary event_cancelBillingUser">{{Locale.translate 'invite_button_reject'}}</a>
+                      <a href="#" class="btn btn-sm btn-outline-secondary event_acceptBillingUser"><b>{{Locale.translate 'invite_button_accept'}}</b></a>
+                    </div>
+                  </div>
+                {{/if}}
+              </div>
+            {{/if}}
+
+            {{#if equalValue tab 'edit'}}
+              {{> editworkspaceprofile workspace=workspace}}
+            {{else}}
+              {{#if equalValue tab 'plan'}}
+                {{> editworkspacebilling workspace=(convertLegacyBilling workspace)}}
+              {{else}}
+                {{#if equalValue tab 'selling'}}
+                  {{> editworkspaceselling workspace=workspace}}
+                {{else}}
+                  {{#if equalValue tab 'users'}}
+                    {{> rightsPanel object=workspace objectType="workspace"}}
+                  {{/if}}
+                {{/if}}
+              {{/if}}
+            {{/if}}
+          </div>
+        {{else}}
+          {{> noaccess section=(Locale.translate 'section_title_workspace_edit') rights="org-view" objectType='workspace' objectId=workspace._id}}
+        {{/if}}
+      {{else}}
+        <i class="far fa-spinner fa-pulse"></i>
+      {{/if}}
+    {{else}}
+      {{> loadingSentence id=36}}
+    {{/if}}
+  {{/checklogged}}
+</template>

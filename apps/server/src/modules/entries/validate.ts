@@ -1,6 +1,6 @@
 import type { FieldConfig, PluginRegistry } from "@simitless/plugin-sdk";
+import { safePatternTest } from "@simitless/plugin-sdk";
 import { OBJECT_KIND } from "@simitless/core";
-import { safePatternTest } from "./safeRegex";
 
 export interface FieldRow {
   id: string;

@@ -71,6 +71,9 @@ importers:
       '@simitless/field-email':
         specifier: workspace:*
         version: link:../../plugins/field-email
+      '@simitless/field-enrichment':
+        specifier: workspace:*
+        version: link:../../plugins/field-enrichment
       '@simitless/field-files':
         specifier: workspace:*
         version: link:../../plugins/field-files
@@ -234,6 +237,9 @@ importers:
       '@simitless/field-email':
         specifier: workspace:*
         version: link:../../plugins/field-email
+      '@simitless/field-enrichment':
+        specifier: workspace:*
+        version: link:../../plugins/field-enrichment
       '@simitless/field-files':
         specifier: workspace:*
         version: link:../../plugins/field-files
@@ -544,6 +550,9 @@ importers:
         specifier: ^19.0.0
         version: 19.2.7
     devDependencies:
+      '@types/node':
+        specifier: ^22.15.0
+        version: 22.20.0
       '@types/react':
         specifier: ^19.1.0
         version: 19.2.17
@@ -617,6 +626,31 @@ importers:
       typescript:
         specifier: ^5.8.3
         version: 5.9.3
+
+  plugins/field-enrichment:
+    dependencies:
+      '@simitless/field-calculation':
+        specifier: workspace:*
+        version: link:../field-calculation
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+    devDependencies:
+      '@types/node':
+        specifier: ^22.15.0
+        version: 22.20.0
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+      vitest:
+        specifier: ^3.1.0
+        version: 3.2.7(@types/node@22.20.0)(happy-dom@17.6.3)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.23.0)(yaml@2.9.0)
 
   plugins/field-files:
     dependencies:

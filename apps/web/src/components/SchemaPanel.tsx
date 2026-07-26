@@ -139,6 +139,129 @@ function ConnectorsSection({
   );
 }
 
+/** Kinds the server refuses to convert (computed/file/reference values). */
+const UNCONVERTIBLE = new Set([
+  "calculation",
+  "enrichment",
+  "file",
+  "image",
+  "audio",
+  "video",
+  "objectselect",
+  "objectsuggest",
+  "multiselect",
+  "userselect",
+  "userstags",
+]);
+
+/**
+ * M59 field-kind conversion (legacy data migration): preview first — the
+ * dry run reports how many values survive and shows before/after samples —
+ * then convert for real. Values that can't survive are dropped, which the
+ * preview says out loud before anything is written.
+ */
+function KindConverter({
+  workspaceId,
+  appId,
+  field,
+  kinds,
+  onConverted,
+}: {
+  workspaceId: string;
+  appId: string;
+  field: TypeNode;
+  kinds: string[];
+  onConverted: () => void;
+}) {
+  const [target, setTarget] = useState("");
+  const preview = useMutation({
+    mutationFn: () =>
+      api.convertFieldKind(workspaceId, appId, field.id, { kind: target, dryRun: true }),
+  });
+  const convert = useMutation({
+    mutationFn: () => api.convertFieldKind(workspaceId, appId, field.id, { kind: target }),
+    onSuccess: onConverted,
+  });
+  if (UNCONVERTIBLE.has(field.kind)) return null;
+  const result = preview.data;
+  return (
+    <div className="mt-3 border-t pt-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2 text-gray-500">
+        change kind to
+        <select
+          className="rounded-lg border px-2 py-1"
+          value={target}
+          onChange={(event) => {
+            setTarget(event.target.value);
+            preview.reset();
+            convert.reset();
+          }}
+        >
+          <option value="">…</option>
+          {kinds
+            .filter((kind) => kind !== field.kind && !UNCONVERTIBLE.has(kind))
+            .map((kind) => (
+              <option key={kind} value={kind}>
+                {kind}
+              </option>
+            ))}
+        </select>
+        <button
+          className="rounded-lg border px-3 py-1 disabled:opacity-50"
+          type="button"
+          disabled={!target || preview.isPending}
+          onClick={() => preview.mutate()}
+        >
+          Preview conversion
+        </button>
+        {result && (
+          <button
+            className="rounded-lg bg-amber-600 px-3 py-1 text-white disabled:opacity-50"
+            type="button"
+            disabled={convert.isPending}
+            onClick={() => {
+              if (
+                result.dropped === 0 ||
+                window.confirm(
+                  `${result.dropped} of ${result.withValue} value(s) cannot be converted and will be DROPPED. Convert anyway?`,
+                )
+              )
+                convert.mutate();
+            }}
+          >
+            Convert {result.withValue} value(s)
+          </button>
+        )}
+      </div>
+      {result && (
+        <div className="mt-1 text-xs text-gray-500">
+          <p>
+            {result.converted} of {result.withValue} value(s) convert cleanly
+            {result.dropped > 0 && (
+              <span className="text-amber-700"> · {result.dropped} would be dropped (lossy)</span>
+            )}
+          </p>
+          {result.options && (
+            <p className="truncate">
+              options seeded from the data: {result.options.join(", ") || "(none)"}
+            </p>
+          )}
+          {result.samples.map((sample, index) => (
+            <p key={index} className="truncate font-mono">
+              {JSON.stringify(sample.before)} → {JSON.stringify(sample.after)}
+            </p>
+          ))}
+        </div>
+      )}
+      {(preview.isError || convert.isError) && (
+        <p className="mt-1 text-xs text-red-600">
+          {(preview.error ?? convert.error)?.message}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /**
  * Schema designer for one table: its fields and its nested sub-tables.
  * Relation ConfigEditors receive the available tables through a transient
@@ -168,6 +291,7 @@ export default function SchemaPanel({
   const [kind, setKind] = useState("text");
   const [required, setRequired] = useState(false);
   const [unique, setUnique] = useState(false);
+  const [readOnly, setReadOnly] = useState(false);
   const [pattern, setPattern] = useState("");
   const [defaultValue, setDefaultValue] = useState("");
   const [aclWrite, setAclWrite] = useState("");
@@ -181,10 +305,14 @@ export default function SchemaPanel({
     name: "",
     required: false,
     unique: false,
+    readOnly: false,
     pattern: "",
     aclRead: "",
     aclWrite: "",
   });
+  // Working copy of the edited field's plugin config (formula, options, …),
+  // so kind-specific editors work on existing fields, not only new ones.
+  const [efConfig, setEfConfig] = useState<Record<string, unknown>>({});
 
   // Per-field permissions (legacy fieldLocker): minimum role, empty = everyone.
   const acl = {
@@ -193,6 +321,25 @@ export default function SchemaPanel({
   };
 
   const ConfigEditor = clientRegistry.getFieldType(kind)?.ConfigEditor;
+  /**
+   * Transient context handed to kind-specific ConfigEditors and stripped
+   * before saving: `_tables` (relation targets) and `_fields` (siblings, for
+   * the formula builder's field picker).
+   */
+  const editorContext = {
+    _tables: allTables,
+    _fields: fields.map((field) => ({ id: field.id, name: field.name, kind: field.kind })),
+    // Server-side formula trace ("test this formula"), bound to this table.
+    _trace: (body: { formula?: string; tree?: unknown; entryId?: string }) =>
+      api.formulaTrace(workspaceId, appId, table.id, body),
+  };
+  const stripEditorContext = (next: Record<string, unknown>) => {
+    const { _tables, _fields, _trace, ...rest } = next;
+    void _tables;
+    void _fields;
+    void _trace;
+    return rest;
+  };
 
   const addField = useMutation({
     mutationFn: () =>
@@ -204,6 +351,7 @@ export default function SchemaPanel({
           ...config,
           ...(required ? { required: true } : {}),
           ...(unique ? { unique: true } : {}),
+          ...(readOnly ? { readOnly: true } : {}),
           ...(pattern.trim() ? { pattern: pattern.trim() } : {}),
           ...(defaultValue.trim() ? { defaultValue: defaultValue.trim() } : {}),
           ...(Object.keys(acl).length > 0 ? { acl } : {}),
@@ -268,19 +416,23 @@ export default function SchemaPanel({
       name: field.name,
       required: field.config.required === true,
       unique: field.config.unique === true,
+      readOnly: field.config.readOnly === true,
       pattern: typeof field.config.pattern === "string" ? field.config.pattern : "",
       aclRead: acl.read ?? "",
       aclWrite: acl.write ?? "",
     });
+    setEfConfig({ ...field.config });
     setEditingFieldId(field.id);
   };
   const saveField = useMutation({
     mutationFn: (field: TypeNode) => {
-      const nextConfig = { ...field.config } as Record<string, unknown>;
+      const nextConfig = { ...efConfig } as Record<string, unknown>;
       if (ef.required) nextConfig.required = true;
       else delete nextConfig.required;
       if (ef.unique) nextConfig.unique = true;
       else delete nextConfig.unique;
+      if (ef.readOnly) nextConfig.readOnly = true;
+      else delete nextConfig.readOnly;
       if (ef.pattern.trim()) nextConfig.pattern = ef.pattern.trim();
       else delete nextConfig.pattern;
       const acl = {
@@ -410,6 +562,17 @@ export default function SchemaPanel({
                   />
                   unique
                 </label>
+                <label
+                  className="flex items-center gap-1"
+                  title="Nobody can change values after creation — including admins. For machine-managed or write-once data."
+                >
+                  <input
+                    type="checkbox"
+                    checked={ef.readOnly}
+                    onChange={(event) => setEf((previous) => ({ ...previous, readOnly: event.target.checked }))}
+                  />
+                  read-only
+                </label>
                 <input
                   className="w-32 rounded-lg border px-2 py-1.5"
                   placeholder="pattern (regex)"
@@ -466,7 +629,29 @@ export default function SchemaPanel({
                   Delete
                 </button>
               </div>
+              {(() => {
+                const EditEditor = clientRegistry.getFieldType(field.kind)?.ConfigEditor;
+                if (!EditEditor) return null;
+                return (
+                  <div className="mt-2 max-w-xl">
+                    <EditEditor
+                      config={{ ...efConfig, ...editorContext }}
+                      onChange={(next) => setEfConfig(stripEditorContext(next))}
+                    />
+                  </div>
+                );
+              })()}
               {saveField.isError && <p className="mt-1 text-xs text-red-600">{saveField.error.message}</p>}
+              <KindConverter
+                workspaceId={workspaceId}
+                appId={appId}
+                field={field}
+                kinds={(fieldTypes.data ?? []).map((fieldType) => fieldType.kind)}
+                onConverted={() => {
+                  setEditingFieldId(null);
+                  void invalidateTypes();
+                }}
+              />
             </div>
           );
         })()}
@@ -513,6 +698,17 @@ export default function SchemaPanel({
             onChange={(event) => setUnique(event.target.checked)}
           />
           unique
+        </label>
+        <label
+          className="flex items-center gap-1 text-sm"
+          title="Nobody can change values after creation — including admins. For machine-managed or write-once data."
+        >
+          <input
+            type="checkbox"
+            checked={readOnly}
+            onChange={(event) => setReadOnly(event.target.checked)}
+          />
+          read-only
         </label>
         <input
           className="w-32 rounded-lg border px-2 py-1.5 text-sm"
@@ -563,12 +759,8 @@ export default function SchemaPanel({
       {ConfigEditor && (
         <div className="mt-2 max-w-sm">
           <ConfigEditor
-            config={{ ...config, _tables: allTables }}
-            onChange={(next) => {
-              const { _tables, ...rest } = next;
-              void _tables;
-              setConfig(rest);
-            }}
+            config={{ ...config, ...editorContext }}
+            onChange={(next) => setConfig(stripEditorContext(next))}
           />
         </div>
       )}
@@ -700,6 +892,47 @@ export default function SchemaPanel({
           Overrides app-level access for this table's records; the colour tints its title.
           Own-records limits apply to members and viewers; admins always see everything.
         </p>
+        <div className="mt-3">
+          <span className="text-sm text-gray-500">Record label</span>
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            {fields
+              .filter((field) => field.kind !== "object")
+              .map((field) => {
+                const selected = Array.isArray(table.config.displayFields)
+                  ? (table.config.displayFields as string[])
+                  : [];
+                const position = selected.indexOf(field.id);
+                return (
+                  <button
+                    key={field.id}
+                    type="button"
+                    className={`rounded-full border px-2.5 py-0.5 text-xs ${
+                      position >= 0
+                        ? "border-indigo-400 bg-indigo-50 text-indigo-800"
+                        : "text-gray-500 hover:bg-gray-50"
+                    }`}
+                    title="Fields composing each record's display label, in click order (legacy displ)"
+                    onClick={() => {
+                      const next =
+                        position >= 0
+                          ? selected.filter((id) => id !== field.id)
+                          : [...selected, field.id];
+                      patchTypeConfig.mutate({
+                        displayFields: next.length > 0 ? next : undefined,
+                      });
+                    }}
+                  >
+                    {position >= 0 ? `${position + 1}. ` : ""}
+                    {field.name}
+                  </button>
+                );
+              })}
+          </div>
+          <p className="mt-1 text-xs text-gray-400">
+            Pick the fields (in order) that name each record everywhere — relations, search,
+            breadcrumbs. Unset = automatic (first text field with a value).
+          </p>
+        </div>
       </div>
 
       <div className="mt-4 border-t pt-3">

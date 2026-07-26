@@ -1,0 +1,38 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_richtext">
+  {{#if inline}}
+    <div class="inline-control" style="max-width: 200px; width: 200px;">
+      <a href="{{#if isAllowedFullScreen (Types.get parent.typeId)}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{parent.typeId}}/data/{{parent._id}}?pos=dataitem_{{parent._id}}_{{type._id}}{{else}}#{{/if}}"
+        class="ellipses event_openDataDetailsPopup">{{parseOutHTML value}}</a>
+    </div>
+    {{!-- <!-- TODO could add an "inline" editing popup here in the future--> --}}
+  {{else}}
+    {{#if editable}}
+      <div class="richTextInput">
+        <textarea id="{{fieldId}}" name="{{fieldId}}"
+          class="form-control event_dataValue tallElement richTextEditor" style="min-height: 150px;"
+          placeholder="{{#if both parent._id type.defVal}}{{type.defVal}} ({{Locale.translate 'defaultWord'}}){{/if}}">
+          {{value}}
+        </textarea>
+      </div>
+      <!-- {{throttleLockValue fieldId value}} -->
+    {{else}}
+      <div id="{{fieldId}}" name="{{fieldId}}" class="{{#if hasValue value}}form-control{{/if}} tallElement readonly" readonly style="box-shadow: none; text-shadow: inherit; cursor: text;">
+        {{{value}}}
+      </div>
+    {{/if}}
+  {{/if}}
+</template>
+
+<template name="search_richtext">
+  <input type="text" class="form-control {{#unless ro}}event_searchValue{{/unless}}" readonly="{{#if ro}}readonly{{/if}}" value="{{filterVal}}">
+</template>
+
+<template name="edit_richtext">
+  <div>
+    <div id="{{fieldId}}" name="{{fieldId}}" style="min-height: 150px;"
+      class="form-control event_typeDefaultValue tallElement richTextEditor">
+    </div>
+  </div>
+  <!-- {{throttleLockValue fieldId type.defVal}} -->
+</template>

@@ -1,0 +1,76 @@
+<!-- Context: graph, app, series -->
+<template name="graphEditContext">
+    <p>
+      {{Locale.translate 'graph_select_base_type'}}
+      {{#if graph.typeId}}
+        <a href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{graph.typeId}}">{{Types.nameFromId app graph.typeId}}</a>
+      {{/if}}
+    </p>
+    {{#transition wrap="true" in="zoomIn" out="bounceOut"}}
+      {{#if SystemRoles.hasRight 'view' 'type' app._id Meteor.user 115}}
+        {{> graphTypeSelectCardPiles app=app types=(Types.getAll app.datatypes) graph=graph series=series}}
+      {{/if}}
+    {{/transition}}
+</template>
+
+
+<!-- context: app, types, graph, series -->
+<template name="graphTypeSelectCardPiles">
+  {{#let subTypesExtended=getTypeExtendedSub}}
+    {{#if has subTypesExtended}}
+      {{> graphTypeSelectCardPiles app=app types=subTypesExtended graph=graph series=series}}
+    {{/if}}
+  {{/let}}
+  <div class="cardPiles text-center" style="height: auto;">
+    {{#each type in types}}
+      {{#if SystemRoles.hasRight 'view' 'type' type._id Meteor.user 116}}
+        {{#if SystemRoles.hasRight 'view' 'data' type._id Meteor.user 117}}
+          {{#if typeExtended}}
+            {{#if equalValue typeExtended type._id}}
+              <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/arrow.png" style="transform: rotateZ(8deg); display: block; margin: auto; height: 100px;">
+              {{> graphTypeSelectCardStack app=app type=type extend=extendCallback selected=true graph=graph series=series}}
+            {{/if}}
+          {{else}}
+            {{> graphTypeSelectCardStack app=app type=type extend=extendCallback graph=graph series=series}}
+          {{/if}}
+        {{/if}}
+      {{/if}}
+    {{else}}
+      <div class="text-center" style="font-size: large;margin: 30px auto;">
+        {{Locale.translate 'graph_no_types_in_app'}} <br><br>
+        <a href="{{Router.currentLocale}}/a/{{app.urlid}}/template" class="btn btn-success"><i class="fas fa-rocket fa-lg"></i> {{Locale.translate 'graph_select_template'}}</a>
+      </div>
+    {{/each}}
+  </div>
+</template>
+
+<!-- context: app, type, selected, graph -->
+<template name="graphTypeSelectCardStack">
+  <div class="cardStack {{#if selected}}cardStack-selected{{/if}}" id="cardStack_{{type._id}}">
+    <a href="#" class="clickable {{#if Router.isConnected}}event_selectData{{else}}disabled{{/if}}">
+      <h4><i class="{{SystemFields.getIconName type.as}}"></i> {{Locale.field type 'name' app}}</h4>
+    </a>
+    <div class="btn-group">
+      <a href="#" class="btn {{#if Router.isConnected}}event_selectData{{else}}disabled{{/if}} {{#if equalValue graph.typeId type._id}}disabled btn-outline-secondary{{else}}btn-success{{/if}}"
+        title="{{Locale.translate 'graph_select_data'}}">
+        <i class="far fa-chart-pie fa-lg"></i> {{#if equalValue graph.typeId type._id}}Selected{{else}}Select{{/if}}
+      </a>
+    </div>
+    {{#let typeDesc=(Locale.field type 'desc' app)}}
+      {{#if typeDesc}}
+        <div style="margin: 10px;">{{> tooltip tip=typeDesc}}</div>
+      {{/if}}
+    {{/let}}
+    {{#if has (Types.getSubObjects type)}}
+      <a href="#" class="graph-type-icon-top-right event_extendType" title="{{Locale.translate 'graph_extend_sub'}} {{#if hasSelectedChild graph.typeId type._id}}{{Locale.translate 'graph_sub_selected'}}{{/if}}" style="{{#if hasSelectedChild graph.typeId type._id}}color: #ed5565;{{else}}color: #3886bd;{{/if}}">
+        <i class="far fa-external-link-square fa-2x icon-toggle-off"></i>
+        <i class="far fa-external-link-square fa-rotate-180 fa-2x icon-toggle-on"></i>
+      </a>
+    {{/if}}
+    {{#if type.licence}}
+      <a class="graph-type-icon-bottom-right" title="{{Locale.translate 'graph_copyright_info'}}" href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/license">
+        <i class="fas fa-copyright" style="color: #ea5455;"></i>
+      </a>
+    {{/if}}
+  </div>
+</template>

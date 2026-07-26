@@ -1,0 +1,149 @@
+<!--  app, type, value, parent, inline, editable, noNavigate, kickback{add, remove, update}-->
+<template name="data_objectselect">
+  {{#if editable}}
+    {{#if inline}}
+      <div class="inline-control">
+        {{#if hasValue value}}
+          {{#let displayVal=(Data.pickDisplayValue type.link value type.opts.showfullLink)}}
+            <span class="badge badge-light m-auto">
+              {{#if noNavigate}}
+                {{#if hasValue displayVal}}{{{displayVal}}}{{else}}{{{Locale.translate 'no_display_value'}}}{{/if}}
+              {{else}}
+                <a href="{{#if isAllowedFullScreen (Types.get type.link)}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type.link}}/data/{{value}}{{else}}#{{/if}}" class="event_openDataDetailsPopup">
+                  {{#if hasValue displayVal}}{{{displayVal}}}{{else}}{{{Locale.translate 'no_display_value'}}}{{/if}}
+                </a>
+              {{/if}}
+            </span>
+          {{/let}}
+        {{/if}}
+        <div class="dropdown">
+          <button class="btn btn-sm btn-inline-table-sm dropdown-toggle no-caret" type="button" id="{{fieldId}}-selectmenu" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" data-boundary="viewport">
+            <i class="fas fa-chevron-down"></i>
+          </button>
+          <div class="dropdown-menu" aria-labelledby="{{fieldId}}-selectmenu">
+            <a href="#" class="dropdown-item event_selectValues">
+              {{#if hasValue value}}
+                <i class="fas fa-th-list"></i>
+              {{else}}
+                <i class="fas fa-th-list fa-lg"></i>
+              {{/if}}
+              {{Locale.translate 'data_fields_object_select'}}
+            </a>
+            {{#let linkableType=(Types.get type.link)}}
+              {{#unless either (has linkableType.prts) noNavigate}}
+                <a href="#" class="dropdown-item event_newRecord">
+                  <i class="fas fa-plus"></i> {{Locale.translate 'data_fields_object_create_record_link'}}
+                </a>
+              {{/unless}}
+            {{/let}}
+            {{#unless type.req}}
+              <a href="#" class="dropdown-item event_emptyValues">
+                <i class="fas fa-times"></i> {{Locale.translate 'data_fields_object_clear_selection'}}
+              </a>
+            {{/unless}}
+          </div>
+        </div>
+      </div>
+    {{else}}
+      <div class="float-right">
+        <a href="#" class="btn btn-sm btn-outline-secondary event_selectValues {{#if hasValue value}}printable btn-wrap{{/if}}" title="{{Locale.translate 'data_fields_object_select'}}">
+          {{#if hasValue value}}
+            <i class="fas fa-th-list"></i>
+          {{else}}
+            <i class="fas fa-th-list fa-lg"></i>
+          {{/if}}
+        </a>
+        {{#unless hasValue value}}
+          {{#let linkableType=(Types.get type.link)}}
+            {{#unless either (has linkableType.prts) noNavigate}}
+              <a href="#" class="btn btn-sm btn-outline-secondary event_newRecord" title="{{Locale.translate 'data_fields_object_create_record_link'}}">
+                <i class="fas fa-plus"></i>
+              </a>
+            {{/unless}}
+          {{/let}}
+        {{/unless}}
+      </div>
+      {{#if hasValue value}}
+        <span class="badge badge-light m-auto">
+          {{#let displayVal=(Data.pickDisplayValue type.link value type.opts.showfullLink)}}
+            {{#if noNavigate}}
+              {{#if hasValue displayVal}}{{{displayVal}}}{{else}}{{{Locale.translate 'no_display_value'}}}{{/if}}
+            {{else}}
+              <a href="{{#if isAllowedFullScreen (Types.get type.link)}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type.link}}/data/{{value}}{{else}}#{{/if}}" class="event_openDataDetailsPopup">
+                {{#if hasValue displayVal}}{{{displayVal}}}{{else}}{{{Locale.translate 'no_display_value'}}}{{/if}}
+              </a>
+            {{/if}}
+          {{/let}}
+          {{#unless type.req}}
+            <a href="#" class="event_emptyValues" title="{{Locale.translate 'data_fields_object_clear_selection'}}">
+              <i class="fas fa-times"></i>
+            </a>
+          {{/unless}}
+        </span>
+      {{else}}
+        <small style="padding: 10px; position: relative; top: 2px;"><a href="#" class="event_selectValues" title="{{Locale.translate 'data_fields_object_select'}}">{{Locale.translate 'fields_objectselect_no_value'}}</a></small>
+      {{/if}}
+    {{/if}}
+  {{else}}
+    <a href="{{#if isAllowedFullScreen (Types.get type.link)}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type.link}}/data/{{value}}{{else}}#{{/if}}"
+       class="{{#if inline}}inline-control{{else}}form-control autoHeight{{/if}} readonly event_openDataDetailsPopup"
+       style="box-shadow: none;">
+      {{#if hasValue value}}{{{Data.pickDisplayValue type.link value type.opts.showfullLink}}}{{else}}{{#unless inline}}{{Locale.translate 'fields_objectselect_no_value'}}{{/unless}}{{/if}}
+    </a>
+  {{/if}}
+</template>
+
+<template name="search_objectselect">
+  <!-- readonly="{{#if ro}}readonly{{/if}}" -->
+  <input type="text" class="form-control {{#unless ro}}event_selectValues{{/unless}} clickable"
+      value="{{parseOutHTML (Data.pickDisplayValue type.link filterVal type.opts.showfullLink)}} {{#if moreThan filterVal.length 0}}{{/if}}"
+      readonly style="background: transparent;">
+</template>
+
+<template name="edit_objectselect">
+  {{#if hasValue type.defVal}}
+    <span class="badge badge-light m-auto">
+      {{#let displayVal=(Data.pickDisplayValue type.link type.defVal type.opts.showfullLink)}}
+        {{#if noNavigate}}
+          {{#if hasValue displayVal}}{{{displayVal}}}{{else}}{{{Locale.translate 'no_display_value'}}}{{/if}}
+        {{else}}
+          <a href="{{#if isAllowedFullScreen (Types.get type.link)}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type.link}}/data/{{type.defVal}}{{else}}#{{/if}}" class="event_openDataDetailsPopup">
+            {{#if hasValue displayVal}}{{{displayVal}}}{{else}}{{{Locale.translate 'no_display_value'}}}{{/if}}
+          </a>
+        {{/if}}
+      {{/let}}
+      {{#unless type.req}}
+        <a href="#" class="event_emptyValues" title="{{Locale.translate 'data_fields_object_clear_selection'}}">
+          <i class="fas fa-times"></i>
+        </a>
+      {{/unless}}
+    </span>
+  {{else}}
+    {{Locale.translate 'fields_objectselect_no_value'}}
+  {{/if}}
+  <div class="float-right">
+    <a href="#" class="btn btn-sm btn-outline-secondary event_selectValues {{#if hasValue type.defVal}}printable{{/if}}" title="{{Locale.translate 'data_fields_object_select'}}">
+      {{#if hasValue type.defVal}}
+        <i class="fas fa-th-list"></i>
+      {{else}}
+        <i class="fas fa-th-list fa-lg"></i>
+      {{/if}}
+    </a>
+  </div>
+</template>
+
+<!-- context: type, app -->
+<template name="settings_objectselect">
+  {{#let linkedType=(Types.get type.link)}}
+    {{#if has linkedType.prts}}
+      <div class="form-group mt-2">
+        <i class="far fa-wind fa-lg fa-fw mr-2 {{#if type.opts.showfullLink}}text-success{{else}}text-muted{{/if}}"></i>
+        <div class="switch d-inline">
+          <input id="showfullLink_{{type._id}}" class="switch switch-sm event_setShowfullLink" type="checkbox" checked="{{type.opts.showfullLink}}">
+          <label for="showfullLink_{{type._id}}" class="{{#unless type.opts.showfullLink}}text-muted{{/unless}}">{{Locale.translate 'type_edit_showfullLink'}}</label>
+        </div>
+        {{> tooltip tip=(Locale.translate 'type_edit_showfullLink_tooltip')}}
+      </div>
+    {{/if}}
+  {{/let}}
+</template>

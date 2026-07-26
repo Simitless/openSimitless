@@ -1,0 +1,22 @@
+<!-- context: app, dashboards, workflows, types, viewSettings -->
+<template name="dashMainView">
+  <span class="tour_newApp_data float-left"></span>
+  {{#if SystemRoles.hasRight 'edit' 'app' app._id Meteor.user 17}}
+    <span class="tour_newApp_edit float-right" style="margin-top: {{#if rwindow.screen 'gt' 'small'}}-40px{{else}}-100px{{/if}};margin-right: 40px;"></span>
+  {{/if}}
+  {{> dashViewLoader dashId=viewSettings.dashId}}
+</template>
+
+<!-- Context: app, view, update -->
+<template name="dashMainView_options">
+  <div class="form-group ml-5 pl-5">
+    <label>{{Locale.translate 'app_view_dashboard'}} {{> tooltip tip=(Locale.translate 'app_view_dashboard_tooltip')}}</label>
+    <select class="form-control event_selectViewOption" name="dashboard">
+      {{#each appDash in (dashboards app._id)}}
+				{{#if SystemRoles.hasRight 'view' 'dash' appDash._id Meteor.user 18}}
+          <option value="{{appDash._id}}" selected="{{equalValue appDash._id view.dashId}}">{{appDash.name}}</option>
+				{{/if}}
+      {{/each}}
+    </select>
+  </div>
+</template>

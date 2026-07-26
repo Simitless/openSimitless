@@ -1,0 +1,75 @@
+<!-- app type parent listItAll search dataContent hideFilters selectMode selected selectCallbacks, inline, labelOnly -->
+<template name="fullcontent">
+  {{#if inline}}
+    {{#if labelOnly}}
+      {{lengthOf value}}
+    {{else}}
+      <a href="{{#if isAllowedFullScreen (Types.get parent.typeId)}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{parent.typeId}}/data/{{parent._id}}?pos=dataitem_{{parent._id}}_{{type._id}}{{else}}#{{/if}}" class="inline-control event_openDataDetailsPopup"
+        title="{{Locale.translate 'data_fields_obj_table_tooltip' smart_count=(lengthOf value)}}">
+        <i class="fal fa-address-card fa-lg"></i>
+        <span class="font-weight-bold" style="margin-left: 5px; margin-top: -5px;">{{lengthOf value}}</span>
+      </a>
+    {{/if}}
+  {{else}}
+    <div class="form-group">
+      {{#unless selectMode}}
+        {{> bulkSelectControls objectInstance=instance context=this}}
+      {{/unless}}
+      {{#if has type.sub}}
+        {{#if has dataContent}}
+          {{#each record in dataContent}}
+            {{> fullcontentItem app=app type=type parent=parent record=record search=search hideFilters=hideFilters selectMode=selectMode selected=selected currentSelection=currentSelection selectCallbacks=selectCallbacks bulkSelected=instance.bulkSelected colOnlyOneSort=instance.colOnlyOneSort selectMode=instance.selectMode colSortOrder=instance.colSortOrder colSortExplicit=instance.colSortExplicit colSortDirection=instance.colSortDirection}}
+          {{/each}}
+        {{else}}
+          <p class="text-center delay delay2s">
+            {{Locale.translate 'no_data_yet'}}
+            {{#if lessThan (either type.quotaUse 0) 1}}
+              <br>{{> createDataButton app=app type=type parent=parent buttonStyle=(ifThenValue (hasValue parent) "btn-outline-primary" "btn-primary") textStyle="name" id="CD25"}}
+            {{/if}}
+          </p>
+        {{/if}}
+      {{else}}
+        <p class="text-center">
+          <i class="fas fa-database fa-3x"></i><br>
+          {{Locale.translate 'type_no_columns_defined_yet'}}<br>
+          {{#if SystemRoles.hasRight "edit" "app" type.appId Meteor.user 424}}
+            <a href="#" class="event_goToTypeEdit btn btn-primary btn-sm"><i class="fal fa-wrench text-warning"></i> {{Locale.translate 'type_edit_settings'}}</a>
+          {{/if}}
+        </p>
+      {{/if}}
+    </div>
+  {{/if}}
+</template>
+
+<!-- Context: app type parent record search hideFilters selectMode selected selectCallbacks bulkSelected colOnlyOneSort selectMode colSortOrder colSortExplicit colSortDirection-->
+<template name="fullcontentItem">
+    {{#unless type.noBulk}}
+      <div class="float-left mr-2">
+        {{#unless selectMode}}
+          <a href="#" class="event_addToBulkSelect text-dark">
+            <i class="{{#if containsValue bulkSelected.get record._id}}far fa-check-square{{else}}far fa-square{{/if}}"></i>
+          </a>
+        {{/unless}}
+      </div>
+    {{/unless}}
+    <div class="clearfix" title="{{#if record.displ}}{{{record.displ}}}{{/if}}"></div>
+    {{#if record.displc}}<div class="full-content-color" style="border-color: {{record.displc}}" title="{{#if record.displ}}{{{record.displ}}}{{/if}}"></div>{{/if}}
+    {{#if SystemRoles.hasRight 'view,edit' 'data' record Meteor.user 657}}
+      {{> tableCellEdit dataItem=record type=type app=app}}
+      <!-- bulkSelectMode=bulkSelectMode bulkSelected=bulkSelected -->
+    {{/if}}
+    <!-- {{#if SystemRoles.hasRight 'edit' 'data' record Meteor.user 425}}
+      <div class="float-right ml-2">
+        <a href="{{#if isAllowedFullScreen type}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/data/{{record._id}}{{else}}#{{/if}}" class="mr-1 ml-1 event_openRecordDetailsPopup"><i class="fas fa-eye text-success"></i></a>
+        <a href="{{#if isAllowedFullScreen type}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/data/{{record._id}}{{else}}#{{/if}}" class="mr-1 ml-1 event_openRecordEditDetailsPopup"><i class="far fa-pencil-alt text-info"></i></a>
+      </div>
+    {{/if}} -->
+    {{> dataLoader app=app type=type dataId=record._id embedded='panel'}}
+    <div class="clearfix mb-4"></div>
+</template>
+
+
+<!-- context: type, app -->
+<template name="settings_fullcontent">
+  {{> settings_cards}}
+</template>

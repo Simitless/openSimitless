@@ -1,0 +1,360 @@
+<!-- context: app, workflow, steps -->
+<template name="workflowEditSteps">
+  {{#if SystemRoles.hasRight 'edit' 'workflow' workflow._id Meteor.user 125}}
+    <h3>{{Locale.translate 'wf_define_steps'}}</h3>
+    {{#let currentStepId=getCurrentStep}}
+      {{#unless currentStepId}}
+        {{> workflowRender app=app workflow=workflow steps=steps edit=(either (both (not workflow.active) "add") true) currentStepId=currentStepId}}
+        {{#unless has steps}}
+          <div class="noStepText"><span class="arrow"></span><p>{{Locale.translate 'wf_need_steps'}}</p></div>
+        {{/unless}}
+      {{else}}
+        <a href="{{Router.currentLocale}}/a/{{app.urlid}}/workflow/{{workflow._id}}/?edit=workflow.steps" class="text-small mb-3">
+          <i class="far fa-arrow-circle-left fa-lg"></i> <i class="far fa-sitemap fa-rotate-90 fa-lg"></i> {{Locale.translate 'wf_back_to_schema'}}
+        </a>
+        <hr>
+        {{#if equalValue currentStepId "start"}}
+          {{> workflowEditStart app=app workflow=workflow steps=steps}}
+        {{else}}
+          {{#if equalValue currentStepId "end"}}
+            {{> workflowEditEnd app=app workflow=workflow}}
+          {{else}}
+            {{#each step in steps}}
+              {{#if equalValue step._id currentStepId}}
+                {{> workflowEditStep app=app workflow=workflow steps=steps step=step}}
+              {{/if}}
+            {{/each}}
+          {{/if}}
+        {{/if}}
+      {{/unless}}
+    {{/let}}
+  {{else}}
+    {{> noaccess section=(Locale.translate 'section_title_wf_edit') rights="workflow-edit" objectType='workflow' objectId=workflow._id}}
+  {{/if}}
+</template>
+
+<!-- Context: app, workflow, steps, trigger -->
+<template name="workflowEditStart">
+  <h4>{{Locale.translate 'wf_starting_step'}}</h4>
+
+	<div class="form-group mb-2">
+    {{#let fieldId=(concat 'startText' workflow._id)}}
+      <label for="{{fieldId}}">{{Locale.translate 'wf_welcome'}} {{> tooltip tip=(Locale.translate 'wf_welcome_tooltip')}}</label>
+      {{> fieldLockerTag fieldId=fieldId}}
+      <textarea id="{{fieldId}}" name="{{fieldId}}"
+        class="form-control event_startText" rows="6"
+        style="{{#if hasValue workflow.start}}{{cssValidInput 'valid'}}{{else}}{{cssValidInput 'error'}}{{/if}}"
+        placeholder="{{#unless has workflow.start}}{{Locale.translate 'wf_welcome_placeholder'}}{{/unless}}"
+        readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+        >{{throttleLockValue fieldId workflow.start}}</textarea>
+    {{/let}}
+	</div>
+
+
+  <div class="form-group mb-2">
+    <label for="wftrigger">{{Locale.translate 'wf_triggers'}} {{> tooltip tip=(Locale.translate 'wf_triggers_tooltip')}}</label>
+    <ul class="list-group w-100">
+      {{#each trigger in workflow.trigger}}
+        {{> workflowEditStartTrigger app=app workflow=workflow trigger=trigger}}
+      {{/each}}
+    </ul>
+    <form class="form-inline event_addTrigger w-100">
+      <div class="input-group text-right w-100">
+        <select name="wftrigger" type="text" class="form-control" required>
+          <option></option>
+          <optgroup label="{{Locale.translate 'wf_triggers_label'}}">
+            {{#each trigger in (availableTriggers workflow._id)}}
+              <option value="{{trigger.code}}">{{Locale.translate trigger.name}}</option>
+            <!-- {{else}}
+              <li class="list-group-item list-group-item-danger">{{Locale.translate 'wf_at_least_one_trigger'}}</li> -->
+            {{/each}}
+          </optgroup>
+        </select>
+        <span class="input-group-append">
+          <button type="submit" class="btn btn-outline-secondary" title="{{Locale.translate 'wf_add_trigger'}}"><i class="fas fa-plus fa-fw fa-lg"></i></button>
+        </span>
+      </div>
+    </form>
+  </div>
+
+  {{#unless workflow.active}}
+    {{#if has steps}}
+      <div class="form-group mb-5">
+        <label for="stepType">{{Locale.translate 'wf_first_step'}} {{> tooltip tip=(Locale.translate 'wf_first_step_tooltip')}}</label>
+        <select name="stepType" type="text" class="form-control event_nextChanged">
+          {{#each nextStep in (compatibleFirstStep steps)}}
+            <option value="{{nextStep._id}}" selected="{{equalValue workflow.next nextStep._id}}">{{WorkflowConfig.getWorkflowStepName nextStep.stepType}}: {{nextStep.name}}</option>
+          {{/each}}
+        </select>
+      </div>
+    {{/if}}
+  {{/unless}}
+</template>
+
+<!-- Context: app, workflow, trigger -->
+<template name="workflowEditStartTrigger">
+  {{#let triggerDef=(WorkflowConfig.getTriggers trigger.type)}}
+    <li class="list-group-item">
+      <div>
+        <a href="#" class="event_removeTrigger float-right"><i class="fas fa-times text-danger"></i> </a>
+        {{Locale.translate triggerDef.name}}
+      </div>
+      {{#if WorkflowConfig.getTriggersSettingsTemplate trigger.type}}
+        {{> Template.dynamic template=(WorkflowConfig.getTriggersSettingsTemplate trigger.type)}}
+      {{/if}}
+    </li>
+  {{/let}}
+</template>
+
+<!-- Context: app, workflow -->
+<template name="workflowEditEnd">
+    <h4>{{Locale.translate 'wf_last_step'}}</h4>
+
+		<div class="form-group mb-5">
+      {{#let fieldId=(concat 'endText_' workflow._id)}}
+        <label for="{{fieldId}}">{{Locale.translate 'wf_exit_text'}} {{> tooltip tip=(Locale.translate 'wf_exit_text_tooltip')}}</label>
+        {{> fieldLockerTag fieldId=fieldId}}
+        <textarea id="{{fieldId}}" name="{{fieldId}}"
+          class="form-control event_endText" rows="6"
+          style="{{#if hasValue workflow.end}}{{cssValidInput 'valid'}}{{else}}{{cssValidInput 'error'}}{{/if}}"
+          placeholder="{{#unless has workflow.end}}{{Locale.translate 'wf_exit_text_placeholder'}}{{/unless}}"
+          readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+          >{{throttleLockValue fieldId workflow.end}}</textarea>
+      {{/let}}
+		</div>
+</template>
+
+<!-- Context: app, workflow, steps, step -->
+<template name="workflowEditStep">
+    {{#let stepType=(WorkflowConfig.getWorkflowStepDefinition step.stepType) previousSteps=(getPreviousSteps steps step._id)}}
+      <h4 id="panel_{{step._id}}">
+        {{#if stepType.silent}}
+          <i class="fas fa-eye-slash fa-lg fa-fw float-right text-white" title="{{Locale.translate 'wf_step_silent'}}"></i>
+        {{else}}
+          <i class="fas fa-desktop fa-lg fa-fw float-right text-white" title="{{Locale.translate 'wf_step_interactive'}}"></i>
+        {{/if}}
+        {{WorkflowConfig.getWorkflowStepName step.stepType}}: {{#if step.name}}{{step.name}}{{else}}{{Locale.translate 'wf_unnamed_step'}}{{/if}}
+      </h4>
+
+      {{#if haspreviousStep}}
+        <div class="form-group mb-2">
+          <label for="prevStep">{{Locale.translate 'wf_previous_step'}} {{> tooltip tip=(Locale.translate 'wf_prev_step_edit_tooltip')}}</label>
+          {{#each prevStep in previousSteps}}
+            {{#let previousStepType=(WorkflowConfig.getWorkflowStepDefinition prevStep.stepType)}}
+              <a name="prevStep" href="{{Router.currentLocale}}/a/{{app.urlid}}/workflow/{{workflow._id}}/?edit=workflow.steps.{{prevStep._id}}">
+                {{Locale.translate previousStepType.name}}: {{prevStep.name}}
+              </a>
+            {{/let}}
+          {{/each}}
+        </div>
+        <hr>
+      {{/if}}
+
+      <div class="form-group mb-2">
+        {{#let fieldId=(concat 'stepNamechanged_' workflow._id '_' step._id)}}
+          <label for="{{fieldId}}">{{Locale.translate 'wf_step_name'}} {{> tooltip tip=(Locale.translate 'wf_step_name_tooltip')}}</label>
+          {{> fieldLockerTag fieldId=fieldId}}
+          <input id="{{fieldId}}" name="{{fieldId}}"
+            type="text" class="form-control event_namechanged"
+            value="{{throttleLockValue fieldId step.name}}"
+            style="{{#if hasValue step.name}}{{cssValidInput 'valid'}}{{else}}{{cssValidInput 'error'}}{{/if}}"
+            readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}">
+        {{/let}}
+      </div>
+
+      <div class="form-group mb-2">
+        <label for="stepType">{{Locale.translate 'wf_step_type'}} {{> tooltip tip=(Locale.translate 'wf_step_type_tooltip')}}</label>
+        <select name="stepType" type="text" class="form-control {{#if workflow.active}}disabled{{else}}event_typechanged{{/if}}">
+          {{#if workflow.active}}
+            {{#each opt in WorkflowConfig.stepTypes}}
+              {{#if equalValue step.stepType opt.code}}
+                <option value="{{opt.code}}" selected="true">{{Locale.translate opt.name}}</option>
+              {{/if}}
+            {{/each}}
+          {{else}}
+            {{#each opt in WorkflowConfig.stepTypes}}
+              <option value="{{opt.code}}" selected="{{equalValue step.stepType opt.code}}">{{Locale.translate opt.name}}</option>
+            {{/each}}
+          {{/if}}
+        </select>
+      </div>
+
+      {{#if has stepType.in}}
+        <div class="form-group mb-2">
+          <label for="stepname">{{Locale.translate 'wf_step_inputs'}} {{> tooltip tip=(Locale.translate 'wf_step_inputs_tooltip')}}</label>
+          <ul class="list-group">
+            {{#each variableDef in stepType.in}}
+              <li class="list-group-item clearfix">
+                {{> workflowStepInput app=app workflow=workflow steps=steps step=step stepType=stepType variableDef=variableDef variable=(getVariableFromStep step.in variableDef.code) previousSteps=previousSteps}}
+              </li>
+            {{/each}}
+          </ul>
+        </div>
+      {{/if}}
+      {{#if has stepType.out}}
+        <div class="form-group mb-2">
+          <label for="stepname">{{Locale.translate 'wf_step_outputs'}} {{> tooltip tip=(Locale.translate 'wf_step_outputs_tooltip')}}</label>
+          <ul class="list-inline">
+            {{#each variable in stepType.out}}
+              <li class="list-inline-item">{{Locale.translate variable.name}}</li>
+            {{/each}}
+          </ul>
+        </div>
+      {{/if}}
+
+      <div class="form-group mb-2">
+        <button class="btn btn-outline-secondary {{#if workflow.active}}disabled{{else}}event_deleteStep{{/if}} w-100">
+          {{Locale.translate 'wf_delete_step'}} {{#if step.name}}({{step.name}}){{/if}}
+        </button>
+      </div>
+
+      <hr>
+
+      <div class="form-group mb-5">
+        <a href="{{Router.currentLocale}}/a/{{app.urlid}}/workflow/{{workflow._id}}/?edit=workflow.steps.{{#if step.next}}{{step.next}}{{else}}end{{/if}}" class="float-right text-small">
+          <i class="fal fa-wrench fa-lg text-warning"></i>
+          {{Locale.translate 'wf_go_to_current_next_step'}}
+          <i class="fal fa-arrow-circle-right fa-lg"></i>
+        </a>
+        <label for="nextStep">
+          {{Locale.translate 'wf_current_next_step'}} {{> tooltip tip=(Locale.translate 'wf_next_step_tooltip')}}
+        </label>
+        <select name="nextStep" type="text" class="form-control {{#if workflow.active}}disabled{{else}}event_nextChanged{{/if}}">
+          {{#if workflow.active}}
+            {{#if not step.next}}
+              <option value="">{{Locale.translate 'wf_end'}}</option>
+            {{/if}}
+            {{#each nextStep in (compatibleNextIn steps stepType.out)}}
+              {{#if equalValue step.next nextStep._id}}
+                <option value="{{nextStep._id}}" selected="true">{{WorkflowConfig.getWorkflowStepName nextStep.stepType}}: {{#if nextStep.name}}{{nextStep.name}}{{else}}{{Locale.translate 'wf_unnamed_step'}}{{/if}}</option>
+              {{/if}}
+            {{/each}}
+          {{else}}
+            <option value="">{{Locale.translate 'wf_end'}}</option>
+            {{#each nextStep in (compatibleNextIn steps stepType.out)}}
+              {{#unless equalValue step._id nextStep._id }}
+                <option value="{{nextStep._id}}" selected="{{equalValue step.next nextStep._id}}">{{WorkflowConfig.getWorkflowStepName nextStep.stepType}}: {{#if nextStep.name}}{{nextStep.name}}{{else}}{{Locale.translate 'wf_unnamed_step'}}{{/if}}</option>
+              {{/unless}}
+            {{/each}}
+          {{/if}}
+        </select>
+      </div>
+    {{/let}}
+</template>
+
+<!-- Context:  app, workflow, steps, step, stepType, variableDef, variable, previousSteps -->
+<template name="workflowStepInput">
+  {{#if requiredSiblingSet step stepType variableDef}}
+    <div class="row">
+      <b class="list-group-item-heading col-md-3 text-left">{{Locale.translate variableDef.name}}</b>
+      <div class="col-md-9 text-right">
+        {{#if workflow.active}}
+          {{#if not variable.src}}
+            {{Locale.translate 'wf_no_value'}}
+          {{else}}
+            {{#if equalValue variable.src "prev"}}
+              {{Locale.translate 'wf_get_from_previous'}}
+            {{else}}
+              {{#if equalValue variable.src "def"}}
+                {{Locale.translate 'wf_define_here'}}
+              {{/if}}
+            {{/if}}
+          {{/if}}
+          <br>
+          {{#let lastValue=(WorkflowConfig.getLastDefinedValue steps step variable.code) variableCode=variable.code}}
+            {{#if lastValue}}
+              <div class="col-12 form-group text-right m-0">
+                {{#if equalValue variableCode "type"}}
+                  {{{Locale.translate 'wf_value_found_last_type' last_type=(Types.nameFromId app lastValue)}}}
+                {{else}}
+                  {{#if equalValue variableCode "subTypes"}}
+                    {{{Locale.translate 'wf_value_found_last_type' last_type=(_.join (Types.namesFromIds app lastValue) ', ')}}}
+                  {{else}}
+                    {{#if equalValue variableCode "data"}}
+                      {{{Locale.translate 'wf_value_found_last_type' last_type=(_.join (Types.namesFromIds app lastValue) ', ')}}}
+                    {{else}}
+                      {{log "NO RENDERING FOR VARIABLE"}} {{!-- <!-- TODO use the WorkflowConfig structure to render the proper value instead of defining it in this template --> --}}
+                    {{/if}}
+                  {{/if}}
+                {{/if}}
+              </div>
+            {{/if}}
+          {{/let}}
+        {{else}}
+          <div class="btn-group">
+            {{#if variableDef.optional}}
+              <button class="btn btn-sm btn-outline-secondary {{#if variable.src}}event_setNoVal{{else}}active{{/if}}">
+                {{#if variable.src}}{{Locale.translate 'wf_no_value'}}{{else}}<b>{{Locale.translate 'wf_no_value'}}</b>{{/if}}
+              </button>
+            {{/if}}
+            <button class="btn btn-sm btn-outline-secondary {{#if equalValue variable.src 'prev'}}active{{else}}{{#if has previousSteps}}event_setSrcPrev{{else}}disabled{{/if}}{{/if}}">
+              {{#if equalValue variable.src "prev"}}<b>{{Locale.translate 'wf_get_from_previous'}}</b>{{else}}{{Locale.translate 'wf_get_from_previous'}}{{/if}}
+            </button>
+            <button class="btn btn-sm btn-outline-secondary {{#if equalValue variable.src 'def'}}active{{else}}event_setSrcDef{{/if}}">
+              {{#if equalValue variable.src "def"}}<b>{{Locale.translate 'wf_define_here'}}</b>{{else}}{{Locale.translate 'wf_define_here'}}{{/if}}
+            </button>
+          </div>
+          {{#if equalValue variable.src "prev"}} {{!-- <!-- if from previous step, validate, select -->--}}
+            <div class="row">
+              <div class="col-12 form-group mt-2 mb-2">
+                {{#if isCompatibleInherited variableDef step}}
+                  <select type="text" class="form-control event_setPrevVar" title="{{Locale.translate 'wf_currently_selected'}} {{variable.prevVarStepId}} {{variable.prevVar}}" style="{{#if hasValue variable.prevVar}}{{cssValidInput 'valid'}}{{else}}{{cssValidInput 'error'}}{{/if}}">
+                    {{#unless variable.prevVar}}
+                      <option value="">{{Locale.translate 'wf_no_value_selected'}}</option>
+                    {{/unless}}
+                    {{#let compatibleParentOut=(getCompatibleParentOut variableDef.compatible previousSteps)}}
+                      {{#if has compatibleParentOut}}
+                        <optgroup label="{{Locale.translate 'wf_previous_step_vars'}}">
+                          {{#each outVar in compatibleParentOut}}
+                            <option value="{{outVar.code}}" selected="{{#if equalValue variable.prevVar outVar.code}}selected{{/if}}">
+                              {{Locale.translate outVar.name}}
+                              {{#if both (equalValue variable.prevVar outVar.code) (not variable.prevVarStepId)}} ✓ {{/if}}
+                            </option>
+                          {{/each}}
+                        </optgroup>
+                      {{/if}}
+                    {{/let}}
+                    {{#if variableDef.getFromEarlierSteps}}
+                      {{#let earlierSteps=(getEarlierSteps variableDef.compatible steps step)}}
+                        {{#if has earlierSteps}}
+                          <optgroup label="{{Locale.translate 'wf_other_steps_vars'}}">
+                            {{#each earlyStep in earlierSteps}}
+                              <option value="{{earlyStep._id}}.{{earlyStep.code}}" selected="{{#if both (equalValue variable.prevVarStepId earlyStep._id) (equalValue variable.prevVar earlyStep.code)}}selected{{/if}}">
+                                {{#if earlyStep.name}}{{earlyStep.name}}{{else}}{{Locale.translate 'wf_unnamed_step'}}{{/if}}
+                                {{#if both (equalValue variable.prevVarStepId earlyStep._id) (equalValue variable.prevVar earlyStep.code)}} ✓ {{/if}}
+                              </option>
+                            {{/each}}
+                          </optgroup>
+                        {{/if}}
+                      {{/let}}
+                    {{/if}}
+                  </select>
+                {{else}}
+                  <div class="text-right text-danger">
+                    {{Locale.translate 'wf_already_used'}}
+                  </div>
+                {{/if}}
+              </div>
+              {{#if equalValue variable.prevVar "type"}}
+                {{#let lastValue=(WorkflowConfig.getLastDefinedValue steps step variable.code)}}
+                  {{#if lastValue}}
+                    <div class="col-12 form-group text-right m-0">
+                      {{Locale.translate 'wf_value_found_last_type' last_type=(Types.nameFromId app lastValue)}}
+                    </div>
+                  {{/if}}
+                {{/let}}
+              {{/if}}
+            </div>
+          {{/if}}
+          {{#if equalValue variable.src "def"}}
+            <div class="row">
+              <div class="col-md-12">
+                {{> Template.dynamic template=variableDef.template data=(templateContext app steps step variable variableDef)}}
+              </div>
+            </div>
+          {{/if}}
+        {{/if}}
+      </div>
+    </div>
+  {{/if}}
+</template>

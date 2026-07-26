@@ -1,0 +1,1147 @@
+
+<!-- Context: app, type -->
+<template name="appType">
+	{{!-- <!-- type section edition --> --}}
+
+	{{#if type}}
+		{{#if both section (either (both (either type.calc type.initcalc type.manualcalc) (equalValue section "formula")) (both type.override (equalValue section "users")) (equalValue section "constraints") (equalValue section 'transform'))}}
+			{{#if SystemRoles.hasRight 'edit' 'type' type._id Meteor.user 5}}
+				<div class="row">
+					<div class="col-md-12">
+						{{#with type}}
+							<a href="#" class="event_goToTypeEdit text-left">
+								<i class="far fa-arrow-circle-left fa-lg"></i> <i class="fal fa-wrench text-warning"></i> {{Locale.translate 'app_edit_back_to_details'}}
+							</a>
+						{{/with}}
+					</div>
+				</div>
+			{{/if}}
+
+			{{#if both (either type.calc type.initcalc type.manualcalc) (equalValue section "formula")}}
+				<h3 class="text-center">
+					<i class="fas fa-superscript"></i> {{{Locale.translate 'type_edit_calc_for' type_name=(Locale.field type 'name' app)}}} {{>tooltip tip=(Locale.translate 'type_edit_calc_for_tooltip')}}
+				</h3>
+				<div class="card-body">
+					{{> calculationEditor app=app type=type}}
+				</div>
+			{{/if}}
+
+			{{#if both type.override (equalValue section "users")}}
+				<h3 class="text-center"><i class="far fa-lock"></i> {{{Locale.translate 'type_edit_userrights_for' type_name=(Locale.field type 'name' app)}}}</h3>
+				<div class="card-body">
+					{{> rightsPanel app=app object=type objectType="type"}}
+				</div>
+			{{/if}}
+
+			{{#if equalValue section "constraints"}}
+				<h3 class="text-center"><i class="fas fa-compress-alt fa-rotate-90"></i> {{{Locale.translate 'type_edit_constraints_for' type_name=(Locale.field type 'name' app)}}}</h3>
+				<div class="card-body">
+					{{#if SystemFields.canHaveMultipleData type.as}}
+						{{> appTypeObjectConstraints app=app type=type}}
+					{{else}}
+						{{#if SystemFields.canHaveCalculableValue type.as}}
+							{{> appTypeDataConstraints app=app type=type}}
+						{{else}}
+							<i class="fas fa-exclamation-triangle"></i> {{Locale.translate 'constraints_nonehere'}}
+							{{!-- TODO LINK characteristics constraints? --}}
+						{{/if}}
+					{{/if}}
+				</div>
+			{{/if}}
+
+			{{#if equalValue section "transform"}}
+				<h3 class="text-center"><i class="fas fa-print"></i> {{{Locale.translate 'type_edit_transform_for' type_name=(Locale.field type 'name' app)}}}</h3>
+				<div class="card-body">
+					{{> templateImport template='appTypeTransformModels' import='template.appTypeTransformModels' data=.}}
+				</div>
+			{{/if}}
+
+		{{else}}
+			{{#if both type (either (has type.prts) (equalValue section "details")) (not (equalValue section "tree"))}}
+				<div class="float-right mt-2 mb-2 mr-2 ml-2">
+					{{> openHistory collectionId='type' objectId=(type._id)}}
+					<a href="#" class="event_popupinfo mt-2 mb-2 mr-2 ml-2" title="{{Locale.translate 'type_edit_about'}} {{Locale.field type 'name' app}} - {{Locale.translate 'type_edit_about_tooltip'}}">
+						<i class="fas fa-info fa-lg fa-fw"></i>
+					</a>
+				</div>
+				<a href="#" class="event_goToTreeEdit text-left mt-1">
+					<i class="far fa-arrow-circle-left fa-lg"></i> <i class="fas fa-folder-tree fa-lg"></i> {{Locale.translate 'app_edit_back_to_tree'}}
+				</a>
+				{{> editTypeDetails app=app type=type}}
+			{{else}}
+
+				{{!-- <!-- Normal tree view --> --}}
+				<div class="card">
+					{{#if has app.datatypes}}
+					 	<nav class="nav nav-tabs nav-fill sortable-list list m-2" id="myTab" role="tablist">
+						<!-- <ul class="nav nav-tabs"> -->
+							{{#each appType in (Types.getAll app.datatypes)}}
+								{{#with appType}}
+									{{#if SystemRoles.hasRight 'edit' 'type' _id Meteor.user 5}}
+										<a href="#" class="nav-item nav-link sortable-item {{#if isTabType ../type _id}}active font-weight-bold{{/if}} event_goToTypeEditTree" data-order="{{order}}" data-typeid="{{_id}}" >
+											<i class="{{SystemFields.getIconName as}} fa-fw"></i> {{sum order 1}} - {{Locale.field this 'name' ../app}}
+											{{#if moreThan ../app.datatypes.length 1}}
+												<i class="fas fa-arrows hoveronly sortable-item-handle movable text-muted d-none d-sm-inline-block"></i>
+											{{/if}}
+										</a>
+									{{/if}}
+								{{/with}}
+							{{/each}}
+							<a href="#" class="nav-item nav-link {{#if Router.isConnected}}event_newType{{else}}disabled{{/if}} text-center text-white bg-info" title="{{Locale.translate 'app_addMainType_tooltip'}}">
+								<i class="fas fa-plus fa-lg"></i> <i class="fal fa-table fa-lg"></i>
+							</a>
+						</nav>
+						<div class="app-edit-tree horizontal-scrollable">
+							<div class="text-right m-1">
+								<a href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{valFrom (topParentType type) '_id'}}" class="mt-2 mb-2 mr-2 ml-2" title="{{Locale.translate 'type_edit_view_data_tooltip'}}"><i class="fas fa-eye fa-lg fa-fw"></i></a>
+								{{> openHistory collectionId='type' objectId=(type._id)}}
+								<a href="#" class="event_popupinfo mt-2 mb-2 mr-2 ml-2" title="{{Locale.translate 'type_edit_about'}} {{Locale.field type 'name' app}} - {{Locale.translate 'type_edit_about_tooltip'}}"><i class="fas fa-info fa-lg fa-fw"></i></a>
+							</div>
+							<ul>
+								{{> editAppTypeItem type=(topParentType type) app=app sortable=false}}
+							</ul>
+						</div>
+					{{else}}
+						<div class="noTypeText">
+							<p>{{Locale.translate 'type_edit_no_type'}}</p>
+							{{#if SystemRoles.hasRight 'create' 'type' app._id Meteor.user 9}}
+								<a href="#" class="btn btn-info btn-wrap {{#if Router.isConnected}}event_newType{{else}}disabled{{/if}}">
+									<i class="fas fa-plus fa-lg"></i> <i class="fal fa-table fa-lg"></i> {{Locale.translate 'type_edit_create_new'}}
+								</a>
+							{{/if}}
+							{{#if SystemRoles.hasRight 'edit' 'type' app._id Meteor.user 10}}
+								<a href="{{Router.currentLocale}}/a/{{app.urlid}}/template" class="btn btn-success btn-wrap {{#unless Router.isConnected}}disabled{{/unless}}">
+									<i class="fas fa-rocket fa-lg"></i> {{Locale.translate 'template_use_template'}}
+								</a>
+							{{/if}}
+						</div>
+					{{/if}}
+				</div>
+			{{/if}}
+		{{/if}}
+
+	{{else}}
+
+		{{#if has app.datatypes}}
+			<img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/icons/curvedArrow.png" class="noTypeArrow">
+			<div class="noTypeText">
+				<p>{{Locale.translate 'type_edit_no_type_selected'}}</p>
+				{{#if SystemRoles.hasRight 'create' 'type' app._id Meteor.user 7}}
+					<a href="#" class="btn btn-info btn-wrap {{#if Router.isConnected}}event_newType{{else}}disabled{{/if}}">
+						<i class="fas fa-plus fa-lg"></i> <i class="fal fa-table fa-lg"></i> {{Locale.translate 'type_edit_create_new'}}
+					</a>
+					<a href="{{Router.currentLocale}}/a/{{app.urlid}}/template" class="btn btn-success btn-wrap">
+						<i class="fas fa-rocket fa-lg"></i> {{Locale.translate 'template_use_template'}}
+					</a>
+				{{/if}}
+			</div>
+		{{else}}
+			<div class="noTypeText">
+				<p>{{Locale.translate 'type_edit_no_type'}}</p>
+				{{#if SystemRoles.hasRight 'create' 'type' app._id Meteor.user 8}}
+					<a href="#" class="btn btn-info btn-wrap {{#if Router.isConnected}}event_newType{{else}}disabled{{/if}}">
+						<i class="fas fa-plus fa-lg"></i> <i class="fal fa-table fa-lg"></i> {{Locale.translate 'type_edit_create_new'}}
+					</a>
+					<a href="{{Router.currentLocale}}/a/{{app.urlid}}/template" class="btn btn-success btn-wrap">
+						<i class="fas fa-rocket fa-lg"></i> {{Locale.translate 'template_use_template'}}
+					</a>
+				{{/if}}
+			</div>
+		{{/if}}
+
+	{{/if}}
+</template>
+
+
+<!-- Context: type, app, embedded, close function (if embedded) -->
+<template name="editTypeDetails">
+	{{#if SystemRoles.hasRight 'edit' 'type' type._id Meteor.user 15}}
+		<div class="clearfix m-4">
+			{{#if SystemRoles.isInSystemRole Meteor.user 'simitless-datamodels'}}
+				{{> templateImport template='templatePublish' import='template.templatePublish' data=(makeObject app=app object=type objectType="type" class="btn btn-outline-secondary float-left mr-1 ml-1")}}
+			{{/if}}
+			{{#if app.model}}
+				{{> templateImport template='templateQuota' import='template.templateQuota' data=(makeObject object=type objectType="type" class="float-right")}}
+			{{/if}}
+		</div>
+
+		{{#if type.processing}}
+			{{> progressDataMigration type=type}}
+		{{/if}}
+		<!-- {{> moreEditTypeDetailsLinks type=type app=app}} -->
+
+		<div class="row hoverDarkHighlight">
+			<div class="col-12 form-group mt-1 mb-1">
+				<label class="col-form-label w-100" for="displayAs_{{type._id}}">
+					{{Locale.translate 'type_edit_as'}} {{> tooltip tip=(Locale.translate 'type_edit_as_tooltip')}}
+					{{> openHistory collectionId='type' objectId=(type._id)	fieldIds='as' class="float-right mr-2 ml-2 historyLink"}}
+				</label>
+				<div class="input-group">
+					<div id=displayAs_{{type._id}} name="displayAs_{{type._id}}" type="text" class="form-control">
+						<i class="{{SystemFields.getIconName type.as}} fa-fw fa-lg"></i> {{SystemFields.getName type.as}}
+					</div>
+					<div class="input-group-append">
+						<a href="#" class="btn btn-outline-secondary event_editTypePopup">{{Locale.translate 'button_modify'}}</a>
+					</div>
+				</div>
+				{{#if SystemFields.canHaveCalculableValue type.as}}
+					<div class="float-right mr-2 mt-2">
+						<a href="#" class="event_toggleDirectAccess" title="{{Locale.translate 'type_edit_make_direct_access'}}">
+							<i class="fas fa-barcode-alt fa-lg {{#if isDirectField type}}text-success{{else}}text-muted{{/if}} mr-2"></i>
+						</a>
+					</div>
+				{{/if}}
+				{{#if has type.prts}}
+					<div class="ml-2 mt-2">
+						<a href="#" class="event_toggleDisplayAsField">
+							<i class="fas fa-thumbtack fa-lg {{#if isDisplayField type}}text-success{{else}}text-muted{{/if}} mr-2"></i>
+						</a>
+						{{{Locale.translate 'type_edit_use_as_display' type_name=(Locale.field type 'name' app)}}}
+					</div>
+					{{#if SystemFields.hasColorAbility type.as }}
+						<div class="ml-2 mt-2">
+							<a href="#" class="event_toggleDisplayColorAsField">
+								<i class="fas fa-palette fa-lg {{#if isDisplayColorField type}}text-success{{else}}text-muted{{/if}} mr-2"></i>
+							</a>
+							{{{Locale.translate 'type_edit_use_as_display_color' type_name=(Locale.field type 'name' app)}}}
+						</div>
+					{{/if}}
+				{{/if}}
+
+				{{#if SystemFields.isFieldType type.as 'object'}}
+					<div class="clearfix"></div>
+					{{#let typeDefinition=(SystemFields.getFieldType type.as)}}
+						{{#if has typeDefinition.autofields}}
+							<div class="ml-5 mt-2">
+								{{#each autofield in typeDefinition.autofields}}
+									<div class="mb-1">
+										{{Locale.translate autofield.name}}
+										{{#if autofield.req}}<i class="fas fa-asterisk fa-fw text-muted mt-1 ml-1" title="{{Locale.translate 'data_fields_input_this_is_required'}}"></i>{{/if}}
+										{{#with app=app type=type autofield=autofield}}
+											<select class="event_changeAutoField {{#if both autofield.req (not (valFrom type.auto autofield.auto))}}btn-danger{{/if}}" style="width: 100px;" data-autofield="{{autofield.auto}}" data-value="{{valFrom type.auto autofield.auto}}">
+												{{#if either (not autofield.req) (not (valFrom type.auto autofield.auto))}}
+													<option value="" selected="{{#unless (valFrom type.auto autofield.auto)}}selected{{/unless}}" disabled="{{#if autofield.req}}disabled{{/if}}"></option>
+												{{/if}}
+												{{#each subType in (Types.getAll type.sub)}}
+													{{#if containsValue (_.ensureArray autofield.as) subType.as}}
+														<option value="{{subType._id}}" selected="{{#if equalValue (valFrom type.auto autofield.auto) subType._id}}selected{{/if}}">#{{subType.order}} {{Locale.field subType 'name' app}}</option>
+													{{/if}}
+												{{/each}}
+											</select>
+										{{/with}}
+									</div>
+								{{/each}}
+							</div>
+						{{/if}}
+					{{/let}}
+				{{/if}}
+			</div>
+		</div>
+
+		{{#if SystemFields.isFieldType type.as "link"}}
+			<div class="row hoverDarkHighlight">
+				<div class="col-12 form-group pl-5 mb-3">
+					<label class="col-form-label" for="typelink"><i class="fas fa-link fa-rotate-90"></i> {{Locale.translate 'type_edit_link'}} {{> tooltip tip=(Locale.translate 'type_edit_link_tooltip')}}</label>
+					<select name="typelink" class="form-control event_linkSubNodeSelected {{#unless hasValue type.link}}btn-danger{{/unless}}">
+						{{#unless hasValue type.link}}<option selected="selected" value=""></option>{{/unless}}
+						{{#each appType in (Types.getAllWithSubTypesObjectsDeep app.datatypes)}}
+							<option selected="{{equalValue type.link appType._id}}" value="{{appType._id}}">{{Types.fullNameFromId app appType._id}}</option>
+						{{/each}}
+					</select>
+				</div>
+			</div>
+		{{/if}}
+
+		<div class="row hoverDarkHighlight">
+			<div class="col-12 form-group mt-1 mb-1">
+				{{#let value=(Locale.field type 'name' app (Locale.currentEditLanguage app)) fieldId=(concat 'typename_' type._id)}}
+					<label class="col-form-label w-100" for="{{fieldId}}">
+						{{Locale.translate 'type_edit_name'}}
+						{{> tooltip tip=(Locale.translate 'type_edit_name_tooltip')}}
+						{{> translationSwitch object=type field='name' app=app pullRight=true}}
+						{{> openHistory collectionId='type' objectId=(type._id)	fieldIds='name' class="float-right mr-2 ml-2 historyLink"}}
+					</label>
+					{{> fieldLockerTag fieldId=fieldId}}
+					<input id="{{fieldId}}" name="{{fieldId}}" type="text"
+						value="{{throttleLockValue fieldId value}}"
+						placeholder="{{Locale.translate 'type_edit_must_have_name'}}" class="form-control event_namechanged"
+						style="{{#if hasValue value}}{{cssValidInput 'valid'}}{{else}}{{cssValidInput 'error'}}{{/if}}"
+						readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}">
+					{{#if not (equalValue app.lang (Locale.currentEditLanguage app))}}<span class="form-text text-muted">{{Locale.languageName app.lang}} "<span class="text-warning">{{Locale.field type 'name' app app.lang}}</span>"</span>{{/if}}
+				{{/let}}
+			</div>
+		</div>
+
+		<div class="row hoverDarkHighlight">
+			<div class="col-12 form-group mt-1 mb-1">
+				{{#let value=(Locale.field type 'desc' app (Locale.currentEditLanguage app)) fieldId=(concat 'typedefinition_' type._id)}}
+					<label class="col-form-label w-100" for="{{fieldId}}">
+						{{Locale.translate 'type_edit_desc'}}
+						{{> tooltip tip=(Locale.translate 'type_edit_desc_tooltip')}}
+						{{> translationSwitch object=type field='desc' app=app pullRight=true}}
+						{{> openHistory collectionId='type' objectId=(type._id)	fieldIds='desc' class="float-right mr-2 ml-2 historyLink"}}
+					</label>
+					{{> fieldLockerTag fieldId=fieldId}}
+					<textarea class="form-control event_descriptionchanged" id="{{fieldId}}" name="{{fieldId}}"
+						rows="4" style="{{#unless has type.prts}}{{#if hasValue value}}{{cssValidInput 'valid'}}{{else}}{{cssValidInput 'error'}}{{/if}}{{/unless}}"
+						readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+						placeholder="{{#unless has type.prts}}{{Locale.translate 'type_edit_desc_placeholder'}}{{/unless}}"
+						>{{throttleLockValue fieldId value}}</textarea>
+					{{#if not (equalValue app.lang (Locale.currentEditLanguage app))}}<span class="form-text text-muted">{{Locale.languageName app.lang}} "<span class="text-warning">{{Locale.field type 'desc' app app.lang}}</span>"</span>{{/if}}
+				{{/let}}
+			</div>
+		</div>
+
+		{{#unless either (SystemFields.isFieldType type.as 'object') (SystemFields.isFieldType type.as 'file')}}
+			<div class="row hoverDarkHighlight">
+				<div class="col-12 form-group mt-1 mb-1">
+					{{#let fieldId=(concat 'typeunit_' type._id)}}
+						<label class="col-form-label w-100" for="{{fieldId}}">
+							{{Locale.translate 'type_edit_unit'}}
+							{{> tooltip tip=(Locale.translate 'type_edit_unit_tooltip')}}
+							{{> translationSwitch object=type field='unit' app=app pullRight=true}}
+							{{> openHistory collectionId='type' objectId=(type._id)	fieldIds='unit' class="float-right mr-2 ml-2 historyLink"}}
+						</label>
+						{{> fieldLockerTag fieldId=fieldId}}
+						{{#let value=(Locale.field type 'unit' app (Locale.currentEditLanguage app))}}
+							<input id="{{fieldId}}" name="{{fieldId}}" type="text" class="form-control event_unitchanged"
+								readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+								value="{{throttleLockValue fieldId value}}">
+							{{#if not (equalValue app.lang (Locale.currentEditLanguage app))}}<span class="form-text text-muted">{{Locale.languageName app.lang}} "<span class="text-warning">{{Locale.field type 'unit' app app.lang}}</span>"</span>{{/if}}
+						{{/let}}
+					{{/let}}
+				</div>
+			</div>
+
+			<div class="row hoverDarkHighlight">
+				<div class="col-12 form-group mt-1 mb-1">
+					{{> openHistory collectionId='type' objectId=(type._id)	fieldIds='default,calc,initcalc,manualcalc' class="float-right mr-2 ml-2 historyLink"}}
+					<label class="col-form-label">
+						{{Locale.translate 'type_edit_default_value'}} {{> tooltip tip=(Locale.translate 'type_edit_default_value_tooltip')}}
+					</label>
+					<div class="clearfix"></div>
+					{{#unless (either type.calc type.initcalc type.manualcalc)}}
+						{{#let fieldId=(concat 'defaultValue_' type._id)}}
+							{{> fieldLockerTag fieldId=fieldId}}
+							{{> templateImport template=(concat 'edit_' type.as) import=(concat 'inputs.' type.as) data=(makeObject app=app type=type fieldId=fieldId readonly=(EditLock.isLocked fieldId))}}
+						{{/let}}
+					{{/unless}}
+				</div>
+				<div class="col-12">
+					{{#if either type.calc type.initcalc type.manualcalc}}
+						<div class="float-right" style="position: relative; z-index: 2;">
+							<a href="#" class="btn btn-outline-secondary event_goToCalcEdit ml-2 float-right" title="{{Locale.translate 'type_edit_calc_edit_tooltip'}}">
+								{{#if type.calc}}
+									<i class="fas fa-superscript fa-lg"></i>
+								{{else}}
+									{{#if type.initcalc}}
+										<i class="fas fa-superscript fa-lg"></i>
+									{{else}}
+										{{#if type.manualcalc}}
+											<i class="far fa-abacus fa-lg"></i>
+										{{/if}}
+									{{/if}}
+								{{/if}}
+								{{Locale.translate 'type_edit_modify_formula'}}
+							</a>
+						</div>
+					{{/if}}
+					<div class="form-group mt-2">
+						<i class="fas fa-superscript fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+						<div class="switch d-inline">
+							<input id="calculated_{{type._id}}" class="switch switch-sm event_toggleTypeCalculated" type="checkbox" checked="{{type.calc}}">
+							<label for="calculated_{{type._id}}" class="{{#unless type.calc}}text-muted{{/unless}}">
+								{{Locale.translate 'type_edit_calc'}}
+							</label>
+							{{> tooltip tip=(Locale.translate 'type_edit_calc_tooltip') nofw=true}}
+						</div>
+					</div>
+					<div class="form-group">
+						<i class="fas fa-subscript fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+						<div class="switch d-inline">
+							<input id="initializationcalc_{{type._id}}" class="switch switch-sm event_toggleTypeInitCalc" type="checkbox" checked="{{type.initcalc}}">
+							<label for="initializationcalc_{{type._id}}" class="{{#unless type.initcalc}}text-muted{{/unless}}">
+								{{Locale.translate 'type_edit_initcalc'}}
+							</label>
+							{{> tooltip tip=(Locale.translate 'type_edit_initcalc_tooltip') nofw=true}}
+						</div>
+					</div>
+					<div class="form-group">
+						<i class="far fa-abacus fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+						<div class="switch d-inline">
+							<input id="manualcalc_{{type._id}}" class="switch switch-sm event_toggleTypeManualCalc" type="checkbox" checked="{{type.manualcalc}}">
+							<label for="manualcalc_{{type._id}}" class="{{#unless type.manualcalc}}text-muted{{/unless}}">
+								{{Locale.translate 'type_edit_manualcalc'}}
+							</label>
+							{{> tooltip tip=(Locale.translate 'type_edit_manualcalc_tooltip') nofw=true}}
+						</div>
+					</div>
+				</div>
+			</div>
+		{{/unless}}
+
+		{{#if SystemFields.isFieldType type.as 'object'}}
+			<div class="row hoverDarkHighlight">
+				<div class="col-12 form-group mt-1 mb-1">
+					{{#let fieldId=(concat 'typepagesize_' type._id)}}
+						{{> openHistory collectionId='type' objectId=(type._id)	fieldIds='pageSize' class="float-right mr-2 ml-2 historyLink"}}
+						<label class="col-form-label" for="{{fieldId}}">
+							{{Locale.translate 'type_edit_pageSize'}}
+							{{> tooltip tip=(Locale.translate 'type_edit_pageSize_tooltip')}}
+						</label>
+						{{> fieldLockerTag fieldId=fieldId}}
+						<input id="{{fieldId}}" name="{{fieldId}}"
+							type="number" class="form-control event_pageSizeChanged"
+							value="{{throttleLockValue fieldId type.pageSize}}"
+							placeholder="{{defaultPageSize type.as}}" min="0" max="{{maxNum}}"
+							readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}">
+					{{/let}}
+				</div>
+			</div>
+		{{/if}}
+
+		{{#unless both (SystemFields.canHaveMultipleData type.as) (SystemFields.canHaveCalculableValue type.as)}}
+			<div class="row hoverDarkHighlight">
+				<div class="col-12 form-group mt-1 mb-1">
+					<label class="col-form-label w-100" for="constraints_{{type._id}}">
+						<i class="fas fa-compress-alt fa-rotate-90 fa-lg fa-fw"></i>
+						{{Locale.translate 'type_edit_constraints_edit'}}
+						{{> tooltip tip=(Locale.translate 'type_edit_constraints_edit_tooltip')}}
+					</label>
+					<div class="input-group">
+						<div id=constraints_{{type._id}} name="constraints_{{type._id}}" type="text" class="form-control">
+							{{#if either (moreThan type.constFilt.length 0) (moreThan type.reqFilt.length 0) (moreThan type.valFilt.length 0)}}
+								{{sum (either type.constFilt.length 0) (either type.reqFilt.length 0) (either type.valFilt.length 0)}}
+								 <small class="text-muted">({{either type.constFilt.length 0}}, {{either type.reqFilt.length 0}}, {{either type.valFilt.length 0}})</small>
+							{{else}}
+								-
+							{{/if}}
+						</div>
+						<div class="input-group-append">
+							<a href="#" class="btn btn-outline-secondary event_goToConstraintsEdit">
+								{{Locale.translate 'button_modify'}}
+							</a>
+						</div>
+					</div>
+				</div>
+			</div>
+		{{/unless}}
+
+		{{#if SystemFields.isFieldType type.as 'object'}}
+			<div class="row hoverDarkHighlight">
+				<div class="col-12 form-group mt-1 mb-1">
+					<label class="col-form-label w-100" for="print_{{type._id}}">
+						<i class="fas fa-print fa-lg fa-fw"></i>
+						{{Locale.translate 'type_edit_transform_edit'}}
+						{{> tooltip tip=(Locale.translate 'type_edit_transform_edit_tooltip')}}
+					</label>
+					<div class="input-group">
+						<div id=print_{{type._id}} name="print_{{type._id}}" type="text" class="form-control">
+							{{#let transforms=(TransformModels.count type._id)}}
+								{{#if hasValue transforms}}{{transforms}}{{else}} - {{/if}}
+							{{/let}}
+						</div>
+						<div class="input-group-append">
+							<a href="#" class="btn btn-outline-secondary event_goToTransformsEdit">
+								{{Locale.translate 'button_modify'}}
+							</a>
+						</div>
+					</div>
+				</div>
+			</div>
+		{{/if}}
+
+		<div class="row hoverDarkHighlight">
+			<div class="col-12 mt-1 mb-1">
+				<label class="col-form-label w-100">
+					{{> openHistory collectionId='type' objectId=(type._id)	fieldIds='tab,req,unique,direct,barcode,nodb,notitle,noicon,nohistory,inlineedit,nogreen,noindic,noframe,noPad,addHr,forceWidth,ro,hide,override,openScreen,popMode,noTitleMain,noPrintBtn,noImportBtn,noExportBtn,noSearch,noBulk,noViewSwitch,noColSelect,noRsltCount,noPageSize,noTreeBtn,popupWidth,noOpen,noSaveBtn,noBtnLabel,noBacklinkDisplay,noNavFoot,noFootCopyright,noTitleMenu,noTitleForm,mvDelBtn,linkcreate' class="float-right mr-2 ml-2 historyLink"}}
+					{{Locale.translate 'options'}}
+				</label>
+
+				{{#if SystemFields.isFieldType type.as 'object'}}
+					{{#accordionToggler id=(concat "typeSettings" type._id) titleclasses="underline-title text-hover-white" title=(Locale.translate 'type_edit_cat_behavior')}}
+						{{#if SystemFields.canBeMainObject type.as}}
+							<div class="form-group">
+								{{#let hasDirectValue=(_.contains type.direct '_id')}}
+									<i class="far fa-barcode-scan fa-lg fa-fw mr-2 {{#if hasValue type.direct}}text-success{{/if}} d-none d-sm-inline-block"></i>
+									<div class="switch d-inline">
+										<input id="direct_{{type._id}}" class="switch switch-sm event_toggleDirect" type="checkbox" checked="{{hasDirectValue}}">
+										<label for="direct_{{type._id}}" class="{{#unless hasDirectValue}}text-muted{{/unless}}">
+											{{Locale.translate 'type_edit_direct'}}
+										</label>
+										{{> tooltip tip=(Locale.translate 'type_edit_direct_tooltip')}}
+									</div>
+								{{/let}}
+							</div>
+
+							<div class="form-group">
+								<i class="fas fa-barcode-alt fa-lg fa-fw mr-2 {{#if type.barcode}}text-success{{/if}} d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="barcode_{{type._id}}" class="switch switch-sm event_toggleBarcode" type="checkbox" checked="{{type.barcode}}">
+									<label for="barcode_{{type._id}}" class="{{#unless type.barcode}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_barcode'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_barcode_tooltip')}}
+								</div>
+							</div>
+
+							<div class="form-group">
+								<div class="d-inline ">
+									<div class="d-inline-block align-top">
+										<i class="far fa-window-maximize fa-lg fa-fw mr-2 {{#if either (equalValue type.openScreen 'popup') (equalValue type.openScreen 'full')}}text-success{{/if}}"></i>
+										{{> tooltip tip=(Locale.translate 'type_edit_openScreen_tooltip')}}
+									</div>
+									<div class="d-inline-block ml-2">
+										<div class="form-check">
+										  <input class="form-check-input event_changeOpenScreen" type="radio" name="openScreenDefault_{{type._id}}" id="openScreenDefault_{{type._id}}_extensible" value="default" checked="{{#if not (either (equalValue type.openScreen 'popup') (equalValue type.openScreen 'full'))}}checked{{/if}}">
+										  <label class="form-check-label {{#if not (either (equalValue type.openScreen 'popup') (equalValue type.openScreen 'full'))}}font-weight-bold{{/if}}" for="openScreenDefault_{{type._id}}_extensible">{{Locale.translate 'type_edit_openScreen_extensible'}}</label>
+										</div>
+										<div class="form-check">
+										  <input class="form-check-input event_changeOpenScreen" type="radio" name="openScreenDefault_{{type._id}}" id="openScreenPopup_{{type._id}}_popup" value="popup" checked="{{#if equalValue type.openScreen 'popup'}}checked{{/if}}">
+										  <label class="form-check-label {{#if equalValue type.openScreen 'popup'}}font-weight-bold{{/if}}" for="openScreenPopup_{{type._id}}_popup">{{Locale.translate 'type_edit_openScreen_popup'}}</label>
+										</div>
+										<div class="form-check">
+										  <input class="form-check-input event_changeOpenScreen" type="radio" name="openScreenDefault_{{type._id}}" id="openScreenFull_{{type._id}}_full" value="full" checked="{{#if equalValue type.openScreen 'full'}}checked{{/if}}">
+										  <label class="form-check-label {{#if equalValue type.openScreen 'full'}}font-weight-bold{{/if}}" for="openScreenFull_{{type._id}}_full">{{Locale.translate 'type_edit_openScreen_full'}}</label>
+										</div>
+									</div>
+								</div>
+							</div>
+
+							{{#unless equalValue type.openScreen 'full'}}
+								<div class="form-group">
+									<div class="d-inline">
+										<div class="d-inline-block align-top">
+											<i class="far fa-rectangle-landscape fa-lg fa-fw mr-2 {{#if either (equalValue type.popMode 'edit') (equalValue type.popMode 'view')}}text-success{{/if}}"></i>
+											{{> tooltip tip=(Locale.translate 'type_edit_popMode_tooltip')}}
+										</div>
+										<div class="d-inline-block ml-2">
+											<div class="form-check">
+												<input class="form-check-input event_changePopMode" type="radio" name="popModeDefault_{{type._id}}" id="popModeDefault_{{type._id}}_extensible" value="default" checked="{{#if not (either (equalValue type.popMode 'edit') (equalValue type.popMode 'view'))}}checked{{/if}}">
+												<label class="form-check-label {{#if not (either (equalValue type.popMode 'edit') (equalValue type.popMode 'view'))}}font-weight-bold{{/if}}" for="popModeDefault_{{type._id}}_extensible">{{Locale.translate 'type_edit_popMode_combined'}}</label>
+											</div>
+											<div class="form-check">
+												<input class="form-check-input event_changePopMode" type="radio" name="popModeDefault_{{type._id}}" id="popModePopup_{{type._id}}_edit" value="edit" checked="{{#if equalValue type.popMode 'edit'}}checked{{/if}}">
+												<label class="form-check-label {{#if equalValue type.popMode 'edit'}}font-weight-bold{{/if}}" for="popModePopup_{{type._id}}_edit">{{Locale.translate 'type_edit_popMode_edit'}}</label>
+											</div>
+											<div class="form-check">
+												<input class="form-check-input event_changePopMode" type="radio" name="popModeDefault_{{type._id}}" id="popModeFull_{{type._id}}_read" value="view" checked="{{#if equalValue type.popMode 'view'}}checked{{/if}}">
+												<label class="form-check-label {{#if equalValue type.popMode 'view'}}font-weight-bold{{/if}}" for="popModeFull_{{type._id}}_read">{{Locale.translate 'type_edit_popMode_read'}}</label>
+											</div>
+										</div>
+									</div>
+								</div>
+							{{/unless}}
+						{{/if}}
+
+						<div class="form-group">
+							<i class="fas fa-external-link-square-alt {{#if type.noTitleMenu}}text-muted{{else}}{{#if type.noOpen}}text-success{{/if}}{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+							<div class="switch d-inline">
+								<input id="noOpen_{{type._id}}" class="switch switch-sm event_toggleNoOpenBtn" type="checkbox" checked="{{type.noOpen}}" disabled="{{#if either type.hide type.noTitleMenu}}disabled{{/if}}">
+								<label for="noOpen_{{type._id}}" class="{{#unless type.noOpen}}text-muted{{/unless}}">
+									{{Locale.translate 'type_edit_noOpen'}}
+								</label>
+								{{> tooltip tip=(Locale.translate 'type_edit_noOpen_tooltip')}}
+							</div>
+						</div>
+
+						{{#if has type.prts}}
+							{{!-- <!-- types that are objects and have a parent type can be displayed as tabs --> --}}
+							<div class="form-group">
+								<i class="far fa-folder fa-lg fa-fw mr-2 {{#if type.tab}}text-info{{/if}} d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="displayAsTab_{{type._id}}" class="switch switch-sm event_toggleDisplayAsTab" type="checkbox" checked="{{type.tab}}">
+									<label for="displayAsTab_{{type._id}}" class="{{#unless type.tab}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_tab'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_tab_tooltip')}}
+								</div>
+							</div>
+						{{/if}}
+					{{/accordionToggler}}
+
+					{{#if SystemFields.canBeMainObject type.as}}
+						{{#accordionToggler id=(concat "typeSettings" type._id) titleclasses="underline-title text-hover-white" title=(Locale.translate 'type_edit_cat_input_form')}}
+							<div class="form-group">
+								<i class="fal fa-window-maximize {{#if type.popupWidth}}text-danger{{/if}} fa-lg fa-fw mr-1 d-none d-sm-inline-block"></i>
+								{{#let currentValue=(either type.popupWidth 'medium')}}
+									<div class="input-group d-inline">
+										<select id="popupWidth_{{type._id}}" name="popupWidth_{{type._id}}" type="text" class="form-control event_changePopupWidth d-inline mr-1" style="width: 120px;">
+											{{#each optVal in (makeArray "xsmall" "small" "medium" "large" "xlarge")}}
+												<option value="{{optVal}}" selected="{{#if equalValue currentValue optVal}}selected{{/if}}">
+													{{Locale.translate (concat 'type_edit_popupWidth_' optVal)}}
+													{{#if equalValue 'medium' optVal}} ({{Locale.translate 'defaultWord'}}){{/if}}
+												</option>
+											{{/each}}
+										</select>
+									</div>
+								{{/let}}
+								<label class="col-form-label text-muted" for="popupWidth_{{type._id}}">
+									{{Locale.translate 'type_edit_popupWidth'}}
+									{{> tooltip tip=(Locale.translate 'type_edit_popupWidth_tooltip')}}
+								</label>
+							</div>
+
+							<div class="form-group">
+								<i class="far fa-save {{#if type.noTitleMenu}}text-muted{{else}}{{#if type.noSaveBtn}}text-danger{{/if}}{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="noSaveBtn_{{type._id}}" class="switch switch-sm event_toggleNoSaveBtn" type="checkbox" checked="{{type.noSaveBtn}}" disabled="{{#if either type.hide type.noTitleMenu}}disabled{{/if}}">
+									<label for="noSaveBtn_{{type._id}}" class="{{#unless type.noSaveBtn}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_noSaveBtn'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_noSaveBtn_tooltip')}}
+								</div>
+							</div>
+
+							<div class="form-group">
+								<i class="fas fa-print-slash {{#if type.noPrintBtn}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="noPrintBtn_{{type._id}}" class="switch switch-sm event_toggleNoPrintBtn" type="checkbox" checked="{{type.noPrintBtn}}" disabled="{{#if type.hide}}disabled{{/if}}">
+									<label for="noPrintBtn_{{type._id}}" class="{{#unless type.noPrintBtn}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_noPrintBtn'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_noPrintBtn_tooltip')}}
+								</div>
+							</div>
+
+							<div class="form-group">
+								<i class="far fa-times-square {{#if type.noTitleMenu}}text-muted{{else}}{{#if type.noBtnLabel}}text-danger{{/if}}{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="noBtnLabel_{{type._id}}" class="switch switch-sm event_toggleNoBtnLabel" type="checkbox" checked="{{type.noBtnLabel}}" disabled="{{#if either type.hide type.noTitleMenu}}disabled{{/if}}">
+									<label for="noBtnLabel_{{type._id}}" class="{{#unless type.noBtnLabel}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_noBtnLabel'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_noBtnLabel_tooltip')}}
+								</div>
+							</div>
+
+							<div class="form-group">
+								<i class="far fa-trash {{#if type.noTitleMenu}}text-muted{{else}}{{#if type.mvDelBtn}}text-danger{{/if}}{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="mvDelBtn_{{type._id}}" class="switch switch-sm event_toggleMvDelBtn" type="checkbox" checked="{{type.mvDelBtn}}" disabled="{{#if either type.hide type.noTitleMenu}}disabled{{/if}}">
+									<label for="mvDelBtn_{{type._id}}" class="{{#unless type.mvDelBtn}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_mvDelBtn'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_mvDelBtn_tooltip')}}
+								</div>
+							</div>
+
+							<div class="form-group">
+								<i class="far fa-heading {{#if type.noTitleMenu}}text-muted{{else}}{{#if type.noTitleForm}}text-danger{{/if}}{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="noTitleForm_{{type._id}}" class="switch switch-sm event_toggleNoTitleForm" type="checkbox" checked="{{type.noTitleForm}}" disabled="{{#if either type.hide type.noTitleMenu}}disabled{{/if}}">
+									<label for="noTitleForm_{{type._id}}" class="{{#unless type.noTitleForm}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_noTitleForm'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_noTitleForm_tooltip')}}
+								</div>
+							</div>
+
+							<div class="form-group">
+								<i class="far fa-tree-palm {{#if type.noTitleMenu}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="noTitleMenu_{{type._id}}" class="switch switch-sm event_toggleNoTitleMenu" type="checkbox" checked="{{type.noTitleMenu}}" disabled="{{#if type.hide}}disabled{{/if}}">
+									<label for="noTitleMenu_{{type._id}}" class="{{#unless type.noTitleMenu}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_noTitleMenu'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_noTitleMenu_tooltip')}}
+								</div>
+							</div>
+
+							<div class="form-group">
+								<i class="far fa-shoe-prints {{#if type.noNavFoot}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="noNavFoot_{{type._id}}" class="switch switch-sm event_toggleNoNavFoot" type="checkbox" checked="{{type.noNavFoot}}" disabled="{{#if type.hide}}disabled{{/if}}">
+									<label for="noNavFoot_{{type._id}}" class="{{#unless type.noNavFoot}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_noNavFoot'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_noNavFoot_tooltip')}}
+								</div>
+							</div>
+
+							<div class="form-group">
+								<i class="far fa-plus-circle {{#if type.noCreateFoot}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="noCreateFoot_{{type._id}}" class="switch switch-sm event_toggleNoCreateFoot" type="checkbox" checked="{{type.noCreateFoot}}" disabled="{{#if type.hide}}disabled{{/if}}">
+									<label for="noCreateFoot_{{type._id}}" class="{{#unless type.noCreateFoot}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_noCreateFoot'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_noCreateFoot_tooltip')}}
+								</div>
+							</div>
+
+							<div class="form-group">
+								<i class="far fa-clone {{#if type.noCopyFoot}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="noCopyFoot_{{type._id}}" class="switch switch-sm event_toggleNoCopyFoot" type="checkbox" checked="{{type.noCopyFoot}}" disabled="{{#if type.hide}}disabled{{/if}}">
+									<label for="noCopyFoot_{{type._id}}" class="{{#unless type.noCopyFoot}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_noCopyFoot'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_noCopyFoot_tooltip')}}
+								</div>
+							</div>
+
+							<div class="form-group">
+								<i class="far fa-copyright {{#if type.noFootCopyright}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="noFootCopyright_{{type._id}}" class="switch switch-sm event_toggleNoFootCopyright" type="checkbox" checked="{{type.noFootCopyright}}" disabled="{{#if type.hide}}disabled{{/if}}">
+									<label for="noFootCopyright_{{type._id}}" class="{{#unless type.noFootCopyright}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_noFootCopyright'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_noFootCopyright_tooltip')}}
+								</div>
+							</div>
+
+							<div class="form-group">
+								<i class="far fa-link {{#if type.noBacklinkDisplay}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="noBacklinkDisplay_{{type._id}}" class="switch switch-sm event_toggleNoBacklinkDisplay" type="checkbox" checked="{{type.noBacklinkDisplay}}" disabled="{{#if type.hide}}disabled{{/if}}">
+									<label for="noBacklinkDisplay_{{type._id}}" class="{{#unless type.noBacklinkDisplay}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_noBacklinkDisplay'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_noBacklinkDisplay_tooltip')}}
+								</div>
+							</div>
+
+						{{/accordionToggler}}
+
+						{{#accordionToggler id=(concat "typeSettings" type._id) titleclasses="underline-title text-hover-white" title=(Locale.translate 'type_edit_cat_data_listing')}}
+							<div class="form-group">
+								<i class="fas fa-heading {{#if type.noTitleMain}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="noTitleMain_{{type._id}}" class="switch switch-sm event_toggleNoTitleMain" type="checkbox" checked="{{type.noTitleMain}}" disabled="{{#if type.hide}}disabled{{/if}}">
+									<label for="noTitleMain_{{type._id}}" class="{{#unless type.noTitleMain}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_noTitleMain'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_noTitleMain_tooltip')}}
+								</div>
+							</div>
+
+							<div class="form-group">
+								<i class="fas fa-print-slash {{#if type.noPrintBtn}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="noPrintBtn_{{type._id}}" class="switch switch-sm event_toggleNoPrintBtn" type="checkbox" checked="{{type.noPrintBtn}}" disabled="{{#if type.hide}}disabled{{/if}}">
+									<label for="noPrintBtn_{{type._id}}" class="{{#unless type.noPrintBtn}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_noPrintBtn'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_noPrintBtn_tooltip')}}
+								</div>
+							</div>
+
+							<div class="form-group">
+								<i class="fas fa-cloud-download {{#if type.noExportBtn}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="noExportBtn_{{type._id}}" class="switch switch-sm event_toggleNoExportBtn" type="checkbox" checked="{{type.noExportBtn}}" disabled="{{#if type.hide}}disabled{{/if}}">
+									<label for="noExportBtn_{{type._id}}" class="{{#unless type.noExportBtn}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_noExportBtn'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_noExportBtn_tooltip')}}
+								</div>
+							</div>
+
+
+							<div class="form-group">
+								<i class="fas fa-cloud-upload {{#if type.noImportBtn}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="noImportBtn_{{type._id}}" class="switch switch-sm event_toggleNoImportBtn" type="checkbox" checked="{{type.noImportBtn}}" disabled="{{#if type.hide}}disabled{{/if}}">
+									<label for="noImportBtn_{{type._id}}" class="{{#unless type.noImportBtn}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_noImportBtn'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_noImportBtn_tooltip')}}
+								</div>
+							</div>
+
+							<div class="form-group">
+								<i class="fas fa-search {{#if type.noSearch}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="noSearch_{{type._id}}" class="switch switch-sm event_toggleNoSearch" type="checkbox" checked="{{type.noSearch}}" disabled="{{#if type.hide}}disabled{{/if}}">
+									<label for="noSearch_{{type._id}}" class="{{#unless type.noSearch}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_noSearch'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_noSearch_tooltip')}}
+								</div>
+							</div>
+
+							<div class="form-group">
+								<i class="fas fa-check-double {{#if type.noBulk}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="noBulk_{{type._id}}" class="switch switch-sm event_toggleNoBulk" type="checkbox" checked="{{type.noBulk}}" disabled="{{#if type.hide}}disabled{{/if}}">
+									<label for="noBulk_{{type._id}}" class="{{#unless type.noBulk}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_noBulk'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_noBulk_tooltip')}}
+								</div>
+							</div>
+
+							<div class="form-group">
+								<i class="fal fa-table {{#if type.noViewSwitch}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="noViewSwitch_{{type._id}}" class="switch switch-sm event_toggleNoViewSwitch" type="checkbox" checked="{{type.noViewSwitch}}" disabled="{{#if type.hide}}disabled{{/if}}">
+									<label for="noViewSwitch_{{type._id}}" class="{{#unless type.noViewSwitch}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_noViewSwitch'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_noViewSwitch_tooltip')}}
+								</div>
+							</div>
+
+							<div class="form-group">
+								<i class="fas fa-columns {{#if type.noColSelect}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="noColSelect_{{type._id}}" class="switch switch-sm event_toggleNoColSelect" type="checkbox" checked="{{type.noColSelect}}" disabled="{{#if type.hide}}disabled{{/if}}">
+									<label for="noColSelect_{{type._id}}" class="{{#unless type.noColSelect}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_noColSelect'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_noColSelect_tooltip')}}
+								</div>
+							</div>
+
+							<div class="form-group">
+								<i class="fas fa-tally {{#if type.noRsltCount}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="noRsltCount_{{type._id}}" class="switch switch-sm event_toggleNoRsltCount" type="checkbox" checked="{{type.noRsltCount}}" disabled="{{#if type.hide}}disabled{{/if}}">
+									<label for="noRsltCount_{{type._id}}" class="{{#unless type.noRsltCount}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_noRsltCount'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_noRsltCount_tooltip')}}
+								</div>
+							</div>
+
+							<div class="form-group">
+								<i class="fas fa-page-break {{#if type.noPageSize}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="noPageSize_{{type._id}}" class="switch switch-sm event_toggleNoPageSize" type="checkbox" checked="{{type.noPageSize}}" disabled="{{#if type.hide}}disabled{{/if}}">
+									<label for="noPageSize_{{type._id}}" class="{{#unless type.noPageSize}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_noPageSize'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_noPageSize_tooltip')}}
+								</div>
+							</div>
+
+							<div class="form-group">
+								<i class="fas fa-folder-tree {{#if type.noTreeBtn}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="noTreeBtn_{{type._id}}" class="switch switch-sm event_toggleNoTreeBtn" type="checkbox" checked="{{type.noTreeBtn}}" disabled="{{#if type.hide}}disabled{{/if}}">
+									<label for="noTreeBtn_{{type._id}}" class="{{#unless type.noTreeBtn}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_noTreeBtn'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_noTreeBtn_tooltip')}}
+								</div>
+							</div>
+						{{/accordionToggler}}
+					{{/if}}
+				{{/if}}
+
+				{{#if has type.prts}}
+					{{#unless SystemFields.isFieldType type.as 'object'}}
+						{{#accordionToggler id=(concat "typeSettings" type._id) titleclasses="underline-title text-hover-white" title=(Locale.translate 'type_edit_cat_data_qual')}}
+							<div class="form-group">
+								<i class="far fa-check fa-lg fa-fw mr-2 {{#if type.req}}text-success{{/if}} d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="required_{{type._id}}" class="switch switch-sm event_toggleRequired" type="checkbox" checked="{{type.req}}">
+									<label for="required_{{type._id}}" class="{{#unless type.req}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_req'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_req_tooltip')}}
+								</div>
+							</div>
+
+							<div class="form-group">
+								<i class="fas fa-fingerprint fa-lg fa-fw mr-2 {{#if type.unique}}text-warning{{/if}} d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="unique_{{type._id}}" class="switch switch-sm event_toggleUnique" type="checkbox" checked="{{type.unique}}">
+									<label for="unique_{{type._id}}" class="{{#unless type.unique}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_unique'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_unique_tooltip')}}
+								</div>
+							</div>
+
+							<div class="form-group">
+								<i class="fas fa-minus-square {{#if type.nohistory}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="nohistory_{{type._id}}" class="switch switch-sm event_toggleNoHistory" type="checkbox" checked="{{type.nohistory}}">
+									<label for="nohistory_{{type._id}}" class="{{#unless type.nohistory}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_nohistory'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_nohistory_tooltip')}}
+								</div>
+							</div>
+						{{/accordionToggler}}
+					{{/unless}}
+
+					{{#unless SystemFields.isFieldType type.as 'object'}}
+						{{#accordionToggler id=(concat "typeSettings" type._id) titleclasses="underline-title text-hover-white" title=(Locale.translate 'type_edit_cat_display_behavior')}}
+							<div class="form-group">
+								<i class="far fa-pencil-alt fa-lg fa-fw mr-2 {{#unless type.ro}}text-danger{{/unless}} d-none d-sm-inline-block"></i>
+								<div class="switch d-inline">
+									<input id="readOnly_{{type._id}}" class="switch switch-sm event_toggleTypeReadOnly" type="checkbox" checked="{{type.ro}}">
+									<label for="readOnly_{{type._id}}" class="{{#unless type.ro}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_ro'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_ro_tooltip')}}
+								</div>
+							</div>
+
+							<div class="form-group">
+								{{#if type.hide}}
+									<i class="fas fa-eye-slash text-info fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								{{else}}
+									<i class="fas fa-eye text-success fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+								{{/if}}
+								<div class="switch d-inline">
+									<input id="hidden_{{type._id}}" class="switch switch-sm event_toggleTypeHidden" type="checkbox" checked="{{type.hide}}">
+									<label for="hidden_{{type._id}}" class="{{#unless type.hide}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_hide'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_hide_tooltip')}}
+								</div>
+							</div>
+
+							<!-- Not implemented yet (need to force calculation or fixed and remove update, also probably make it some specific client-side only types)-->
+							<!-- <div class="form-group">
+								<span class="fa-stack fa-fw" style="margin-left: -5px;">
+								  <i class="fas fa-database fa-stack-1x"></i>
+								  <i class="fas fa-ban fa-stack-2x {{#if type.nodb}}text-danger{{else}}text-muted{{/if}}"></i>
+								</span>
+								<div class="switch d-inline">
+									<input id="nodb_{{type._id}}" class="switch switch-sm event_toggleNoDB" type="checkbox" checked="{{type.nodb}}">
+									<label for="nodb_{{type._id}}" class="{{#unless type.nodb}}text-muted{{/unless}}">
+										{{Locale.translate 'type_edit_nodb'}}
+									</label>
+									{{> tooltip tip=(Locale.translate 'type_edit_nodb_tooltip')}}
+								</div>
+							</div> -->
+
+
+
+							{{#unless type.ro}}
+								<div class="form-group">
+									<i class="far fa-edit {{#if type.inlineedit}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+									<div class="switch d-inline">
+										<input id="inlineedit_{{type._id}}" class="switch switch-sm event_toggleInlineEdit" type="checkbox" checked="{{type.inlineedit}}">
+										<label for="inlineedit_{{type._id}}" class="{{#unless type.inlineedit}}text-muted{{/unless}}">
+											{{Locale.translate 'type_edit_inlineedit'}}
+										</label>
+										{{> tooltip tip=(Locale.translate 'type_edit_inlineedit_tooltip')}}
+									</div>
+								</div>
+							{{/unless}}
+						{{/accordionToggler}}
+					{{/unless}}
+
+					{{#if has type.prts}}
+						{{#accordionToggler id=(concat "typeSettings" type._id) titleclasses="underline-title text-hover-white" title=(Locale.translate 'type_edit_cat_visual_pos')}}
+
+							{{#unless SystemFields.canBeMainObject type.as}}
+								<div class="form-group">
+									<i class="fas fa-minus {{#if type.notitle}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+									<div class="switch d-inline">
+										<input id="notitle_{{type._id}}" class="switch switch-sm event_toggleNoTitle" type="checkbox" checked="{{type.notitle}}" disabled="{{#if type.hide}}disabled{{/if}}">
+										<label for="notitle_{{type._id}}" class="{{#unless type.notitle}}text-muted{{/unless}}">
+											{{Locale.translate 'type_edit_notitle'}}
+										</label>
+										{{> tooltip tip=(Locale.translate 'type_edit_notitle_tooltip')}}
+									</div>
+								</div>
+							{{/unless}}
+
+							{{#unless SystemFields.isFieldType type.as 'object'}}
+								<div class="form-group">
+									<i class="fas fa-minus-square {{#if type.noicon}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+									<div class="switch d-inline">
+										<input id="noicon_{{type._id}}" class="switch switch-sm event_toggleNoIcon" type="checkbox" checked="{{type.noicon}}">
+										<label for="noicon_{{type._id}}" class="{{#unless type.noicon}}text-muted{{/unless}}">
+											{{Locale.translate 'type_edit_noicon'}}
+										</label>
+										{{> tooltip tip=(Locale.translate 'type_edit_noicon_tooltip')}}
+									</div>
+								</div>
+
+								<div class="form-group">
+									<i class="far fa-rectangle-wide {{#if type.nogreen}}text-warning{{else}}text-success{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+									<div class="switch d-inline">
+										<input id="nogreen_{{type._id}}" class="switch switch-sm event_toggleNoGreen" type="checkbox" checked="{{type.nogreen}}">
+										<label for="nogreen_{{type._id}}" class="{{#unless type.nogreen}}text-muted{{/unless}}">
+											{{Locale.translate 'type_edit_nogreen'}}
+										</label>
+										{{> tooltip tip=(Locale.translate 'type_edit_nogreen_tooltip')}}
+									</div>
+								</div>
+
+								<div class="form-group">
+									<i class="fas fa-square {{#if type.noindic}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+									<div class="switch d-inline">
+										<input id="noindic_{{type._id}}" class="switch switch-sm event_toggleNoIndication" type="checkbox" checked="{{type.noindic}}">
+										<label for="noindic_{{type._id}}" class="{{#unless type.noindic}}text-muted{{/unless}}">
+											{{Locale.translate 'type_edit_noindic'}}
+										</label>
+										{{> tooltip tip=(Locale.translate 'type_edit_noindic_tooltip')}}
+									</div>
+								</div>
+							{{/unless}}
+
+							{{#unless type.tab}}
+
+								{{#unless SystemFields.canBeMainObject type.as}}
+									<div class="form-group">
+										<i class="fas fa-rectangle-wide {{#if type.noframe}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+										<div class="switch d-inline">
+											<input id="noframe_{{type._id}}" class="switch switch-sm event_toggleNoFrameData" type="checkbox" checked="{{type.noframe}}">
+											<label for="noframe_{{type._id}}" class="{{#unless type.noframe}}text-muted{{/unless}}">
+												{{Locale.translate 'type_edit_noframe'}}
+											</label>
+											{{> tooltip tip=(Locale.translate 'type_edit_noframe_tooltip')}}
+										</div>
+									</div>
+								{{/unless}}
+
+								<div class="form-group">
+									<i class="fas fa-arrows-h {{#if type.forceWidth}}text-danger{{/if}} fa-lg fa-fw mr-1 d-none d-sm-inline-block"></i>
+									{{#let currentValue=(either type.forceWidth (SystemFields.isWideField type.as) (ifThenValue (SystemFields.canHaveMultipleValues type.as) 12 6))}}
+										<div class="input-group d-inline">
+											<select id="forceWidth_{{type._id}}" name="forceWidth_{{type._id}}" type="text" class="form-control event_setForceWidth d-inline mr-1" style="width: 90px;">
+												{{#each optVal in (makeArray 1 2 3 4 5 6 7 8 9 10 11 12)}}
+													<option value="{{optVal}}" selected="{{#if equalValue currentValue optVal}}selected{{/if}}">
+														{{optVal}}/12
+														{{#if equalValue (either (SystemFields.isWideField type.as) (ifThenValue (either (SystemFields.canHaveMultipleValues type.as) (SystemFields.canBeMainObject type.as)) 12 6)) optVal}} ({{Locale.translate 'defaultWord'}}){{/if}}
+													</option>
+												{{/each}}
+											</select>
+										</div>
+									{{/let}}
+									<label class="col-form-label text-muted" for="forceWidth_{{type._id}}">
+										{{Locale.translate 'type_edit_forceWidth'}}
+										{{> tooltip tip=(Locale.translate 'type_edit_forceWidth_tooltip')}}
+									</label>
+								</div>
+
+								<div class="form-group">
+									<i class="fas fa-blanket {{#if type.noPad}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+									<div class="switch d-inline">
+										<input id="noPad_{{type._id}}" class="switch switch-sm event_toggleNoPad" type="checkbox" checked="{{type.noPad}}">
+										<label for="noPad_{{type._id}}" class="{{#unless type.noPad}}text-muted{{/unless}}">
+											{{Locale.translate 'type_edit_noPad'}}
+										</label>
+										{{> tooltip tip=(Locale.translate 'type_edit_noPad_tooltip')}}
+									</div>
+								</div>
+
+								<div class="form-group">
+									<i class="fal fa-minus {{#if type.addHr}}text-success{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+									<div class="switch d-inline">
+										<input id="addHr_{{type._id}}" class="switch switch-sm event_toggleAddHr" type="checkbox" checked="{{type.addHr}}">
+										<label for="addHr_{{type._id}}" class="{{#unless type.addHr}}text-muted{{/unless}}">
+											{{Locale.translate 'type_edit_addHr'}}
+										</label>
+										{{> tooltip tip=(Locale.translate 'type_edit_addHr_tooltip')}}
+									</div>
+								</div>
+							{{/unless}}
+						{{/accordionToggler}}
+					{{/if}}
+				{{/if}}
+
+				<hr class="mt-3 mb-3">
+				<div class="form-group">
+					<div class="switch d-inline">
+						{{#if type.override}}
+							<i class="far fa-lock fa-lg fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+						{{else}}
+							<i class="fas fa-unlock-alt fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+						{{/if}}
+						<input id="override_{{type._id}}" class="switch switch-sm event_toggleTypeOverride" type="checkbox" checked="{{type.override}}" />
+						<label for="override_{{type._id}}" class="{{#unless type.override}}text-muted{{/unless}}">
+							{{Locale.translate 'type_edit_override'}}
+						</label>
+						{{> tooltip tip=(Locale.translate 'type_edit_override_tooltip') nofw=true}}
+						{{#if type.override}}
+							<a href="#" class="btn btn-outline-secondary event_goToUsersEdit ml-2" title="{{Locale.translate 'type_edit_userrights_edit'}} {{Locale.translate 'type_edit_userrights_edit_tooltip'}}">
+								<i class="far fa-lock fa-lg"></i> {{Locale.translate 'button_modify'}}
+							</a>
+						{{/if}}
+					</div>
+				</div>
+
+			</div>
+		</div>
+
+		<div class="row hoverDarkHighlight">
+			<div class="col-12 form-group mt-1 mb-1 collapseWhenEmpty">
+				{{#if SystemFields.isFieldType type.as 'object'}}
+					{{> templateImport template=(concat "settings_" type.as) import=(concat 'object.' type.as) data=this}}
+				{{else}}
+					{{> templateImport template=(concat "settings_" type.as) import=(concat 'inputs.' type.as) data=this}}
+				{{/if}}
+			</div>
+		</div>
+
+		{{#if app.open}}
+
+			<hr>
+			<div class="form-group">
+				<i class="fas fa-plus {{#if type.linkcreate}}text-danger{{/if}} fa-lg fa-fw mr-2 d-none d-sm-inline-block"></i>
+				<div class="switch d-inline">
+					<input id="linkcreate_{{type._id}}" class="switch switch-sm event_toggleLinkCreate" type="checkbox" checked="{{type.linkcreate}}">
+					<label for="linkcreate_{{type._id}}" class="{{#unless type.linkcreate}}text-muted{{/unless}}">
+						{{Locale.translate 'type_edit_linkcreate'}}
+					</label>
+					{{> tooltip tip=(Locale.translate 'type_edit_linkcreate_tooltip')}}
+					{{#if type.linkcreate}}
+						<div class="text-small ml-5 mr-5" title="{{Locale.translate 'data_click_copy'}}">
+							<i class="far fa-copy"></i>
+							<a href="{{Router.getDocumentLocation.origin}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/?createRecord={{type.linkcreate}}" target="blank" class="event_copyLink">{{Router.getDocumentLocation.origin}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/?createRecord={{type.linkcreate}}</a>
+							<i class="far fa-copy"></i>
+						</div>
+					{{/if}}
+				</div>
+			</div>
+		{{/if}}
+
+		{{#unless type.undel}}
+			{{#if SystemRoles.hasRight 'delete' 'type' type._id Meteor.user 16}}
+				<hr>
+				<div class="row">
+					<div class="col-12 form-group mt-2 mb-2">
+						<a href="#" title="{{Locale.translate 'type_edit_delete_tooltip'}}" class="form-control btn btn-outline-secondary {{#if Router.isConnected}}event_deleteType{{else}}disabled{{/if}}"><i class="fas fa-trash fa-fw text-danger"></i> {{Locale.translate 'type_edit_delete'}} <b>{{Locale.field type 'name' app}}</b></a>
+					</div>
+				</div>
+			{{/if}}
+		{{/unless}}
+	{{else}}
+		{{> noaccess section=(Locale.translate 'section_title_type_edit') rights="type-view,type-edit" objectType='type' objectId=type._id}}
+	{{/if}}
+</template>
+
+
+<!-- Context: app, type -->
+<!-- <template name="moreEditTypeDetailsLinks">
+	<div class="row">
+		<ul class="list-inline col-12 form-group text-center mt-1 mb-1 text-smaller">
+				<li class="list-inline-item"><b>{{Locale.translate 'type_edit_more_settings'}}</b> {{> tooltip tip=(Locale.translate 'type_edit_more_settings_tooltip')}}</li>
+				{{#if type.override}}
+					<li class="list-inline-item">
+						<a href="#" title="{{Locale.translate 'type_edit_userrights_edit_tooltip'}}" class="event_goToUsersEdit">
+							<i class="far fa-lock"></i> {{Locale.translate 'type_edit_userrights_edit'}}
+						 </a>
+					 </li>
+				{{/if}}
+				{{#if type.calc}}
+					<li class="list-inline-item">
+						<a href="#" title="{{Locale.translate 'type_edit_calc_edit_tooltip'}}" class="event_goToCalcEdit">
+							<i class="fas fa-superscript"></i> {{Locale.translate 'type_edit_calc_edit'}}
+						</a>
+					</li>
+				{{/if}}
+				{{#unless both (SystemFields.canHaveMultipleData type.as) (SystemFields.canHaveCalculableValue type.as)}}
+					<li class="list-inline-item">
+						<a href="#" title="{{Locale.translate 'type_edit_constraints_edit_tooltip'}}" class="event_goToConstraintsEdit">
+							<i class="fas fa-compress-alt fa-rotate-90"></i> {{Locale.translate 'type_edit_constraints_edit'}}
+							{{#if either (moreThan type.constFilt.length 0) (moreThan type.reqFilt.length 0) (moreThan type.valFilt.length 0)}}
+								({{either type.constFilt.length 0}}|{{either type.reqFilt.length 0}}|{{either type.valFilt.length 0}})
+							{{/if}}
+						</a>
+					</li>
+				{{/unless}}
+		</ul>
+	</div>
+</template> -->

@@ -51,6 +51,8 @@ const DICTIONARIES: Record<Language, Partial<Record<TranslationKey, string>>> = 
 };
 
 const STORAGE_KEY = "simitless.lang";
+/** Remembers which suggested language the user declined (once per language). */
+const DISMISS_KEY = "simitless.langSuggestDismissed";
 
 export function isLanguage(value: unknown): value is Language {
   return typeof value === "string" && value in LOCALES;
@@ -70,20 +72,65 @@ function detectLanguage(): Language {
   return "en";
 }
 
+/**
+ * What to do with the account's saved locale on this device (pure, tested):
+ * - no explicit device choice → adopt the account preference silently;
+ * - explicit choice that conflicts → suggest switching (never force),
+ *   unless that exact suggestion was already declined on this device;
+ * - otherwise nothing.
+ */
+export function accountLocaleAction(
+  accountLocale: string | null,
+  storedChoice: string | null,
+  dismissed: string | null,
+): { adopt: Language } | { suggest: Language } | null {
+  if (!isLanguage(accountLocale)) return null; // never chose, or unknown code
+  if (!isLanguage(storedChoice)) return { adopt: accountLocale };
+  if (storedChoice !== accountLocale && dismissed !== accountLocale)
+    return { suggest: accountLocale };
+  return null;
+}
+
+/** Translate in a specific language, ignoring the current UI language — the
+ * suggestion banner speaks the *suggested* language, or it defeats itself. */
+export function translateIn(
+  language: Language,
+  key: TranslationKey,
+  params?: Record<string, string>,
+): string {
+  let text: string = DICTIONARIES[language][key] ?? en[key] ?? key;
+  if (params)
+    for (const [name, value] of Object.entries(params))
+      text = text.replaceAll(`{${name}}`, value);
+  return text;
+}
+
 interface I18n {
   language: Language;
   setLanguage: (language: Language) => void;
   t: (key: TranslationKey, params?: Record<string, string>) => string;
+  /**
+   * Reconcile with the account's saved locale after sign-in (legacy profile
+   * lang): with no explicit choice on this device, adopt it silently; with a
+   * conflicting explicit choice, offer to switch (never force).
+   */
+  syncAccountLocale: (locale: string | null) => void;
+  /** Language the account prefers but the UI isn't showing, if any. */
+  suggestion: Language | null;
+  acceptSuggestion: () => void;
+  dismissSuggestion: () => void;
 }
 
 const I18nContext = createContext<I18n | null>(null);
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguageState] = useState<Language>(detectLanguage);
+  const [suggestion, setSuggestion] = useState<Language | null>(null);
 
   const setLanguage = useCallback((next: Language) => {
     localStorage.setItem(STORAGE_KEY, next);
     setLanguageState(next);
+    setSuggestion(null);
     // Mirror the choice server-side so emails use the same language
     // (no-op with a 401 when signed out).
     void fetch("/api/me/prefs", {
@@ -91,6 +138,35 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ locale: next }),
     }).catch(() => {});
+  }, []);
+
+  const syncAccountLocale = useCallback((locale: string | null) => {
+    const action = accountLocaleAction(
+      locale,
+      localStorage.getItem(STORAGE_KEY),
+      localStorage.getItem(DISMISS_KEY),
+    );
+    if (action && "adopt" in action) {
+      // Not persisted to localStorage — the account stays the source of
+      // truth across devices; an explicit pick here would freeze it.
+      setLanguageState((current) => (current === action.adopt ? current : action.adopt));
+    } else if (action) {
+      setSuggestion(action.suggest);
+    }
+  }, []);
+
+  const acceptSuggestion = useCallback(() => {
+    setSuggestion((current) => {
+      if (current) setLanguage(current);
+      return null;
+    });
+  }, [setLanguage]);
+
+  const dismissSuggestion = useCallback(() => {
+    setSuggestion((current) => {
+      if (current) localStorage.setItem(DISMISS_KEY, current);
+      return null;
+    });
   }, []);
 
   const t = useCallback(
@@ -104,7 +180,18 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     [language],
   );
 
-  const value = useMemo(() => ({ language, setLanguage, t }), [language, setLanguage, t]);
+  const value = useMemo(
+    () => ({
+      language,
+      setLanguage,
+      t,
+      syncAccountLocale,
+      suggestion,
+      acceptSuggestion,
+      dismissSuggestion,
+    }),
+    [language, setLanguage, t, syncAccountLocale, suggestion, acceptSuggestion, dismissSuggestion],
+  );
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 

@@ -1,0 +1,100 @@
+<template name="workspaces">
+  {{#checklogged}}
+    {{#if hasUncompleteBilling}}
+      <div class="col-md-8 offset-md-2">
+        <div class="alert alert-success">
+          <i class="fal fa-credit-card"></i> {{Locale.translate 'home_bill_purchases'}} <a href="{{Router.currentLocale}}/user/billing"><i class="fas fa-arrow-circle-right"></i> {{Locale.translate 'home_bill_purchases_link'}}</a>
+        </div>
+      </div>
+    {{/if}}
+    {{#let userWorkspaces=Workspaces.getForUser}}
+      <div class="row pr-3 pl-3">
+        <div class="col-md-3 col-lg-2 workspaces-tab-menu mb-5">
+          <div class="list-group">
+            {{#let cwsId=Workspaces.currentId}}
+              {{#each workspace in userWorkspaces}}
+                {{#unless both (rwindow.screen 'lte' 'small') cwsId (not (equalValue cwsId workspace._id))}}
+                  <a href="{{Router.currentLocale}}/w/{{workspace.urlid}}"
+                    class="list-group-item text-center
+                      {{#if cwsId}}
+                        {{#if equalValue cwsId workspace._id}}
+                          {{#unless rwindow.screen 'lte' 'small'}}
+                            active
+                          {{/unless}}
+                        {{else}}
+                          noprint
+                        {{/if}}
+                      {{else}}
+                        {{#unless cwsId}}
+                          {{#unless rwindow.screen 'lte' 'small'}}
+                            {{#if equalValue @index 0}}
+                              active
+                            {{else}}
+                              noprint
+                            {{/if}}
+                          {{/unless}}
+                        {{/unless}}
+                      {{/if}}">
+                    <img loading="lazy" src="{{Workspaces.getIcon workspace}}">
+                    <span class="{{#if workspace.markDel}}text-danger{{/if}}">
+                      {{#if workspace.markDel}}
+                        <i class="fas fa-exclamation-triangle fa-lg text-danger vibrateAlwaysY" style="color: #a94442; display: inline;"></i>
+                      {{/if}}
+                      {{#if workspace.name}}
+                        {{workspace.name}}
+                      {{else}}
+                        {{Locale.translate 'ws_name_placeholder'}}
+                        <a href="{{Router.currentLocale}}/w/{{workspace.urlid}}/?edit=workspace" class="text-small text-warning" style="font-weight: normal;"><small><u>{{Locale.translate 'ws_name_rename'}}</u></small></a>
+                      {{/if}}
+                    </span>
+                  </a>
+                {{/unless}}
+              {{/each}}
+            {{/let}}
+            <div class="list-group-item noprint p-1">
+              {{#unless SystemRoles.isBanned Meteor.user}}
+                <form class="{{#if Router.isConnected}}event_createNewWorkspace{{else}}disabled{{/if}}">
+                  <div class="form-group">
+                    <label class="text-small" for="createworkspacename">
+                      {{Locale.translate 'ws_create_workspace'}}
+                      {{> tooltip tip=(concat (Locale.translate 'ws_create_workspace') ' - ' (Locale.translate 'ws_workspace_name_tooltip'))}}
+                    </label>
+                    <div class="input-group input-group-sm">
+                      <input name="createworkspacename" type="text" class="form-control" required placeholder="{{Locale.translate 'ws_workspace_name_placeholder'}}" maxlength="150">
+                      <div class="input-group-append">
+                        <button type="submit" class="btn btn-outline-secondary">
+                          <i class="far fa-arrow-circle-right fa-lg"></i>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </form>
+              {{else}}
+                <i class="fa-stack fa-2x float-left">
+                  <i class="fas fa-plus fa-stack-1x"></i>
+                  <i class="fas fa-ban fa-stack-2x text-danger"></i>
+                </i>
+                <small>{{Locale.translate 'ws_cannot_create_workspace'}}</small>
+              {{/unless}}
+            </div>
+          </div>
+        </div>
+        <div class="col-md-9 col-lg-10">
+          {{#if either Workspaces.current (has userWorkspaces)}}
+            {{> workspacemain workspace=(either Workspaces.current (firstItem userWorkspaces))}}
+          {{else}}
+            <div class="noAppText">
+              {{#unless SystemRoles.isBanned Meteor.user}}
+                <a href="{{Router.currentLocale}}/templates" class="btn btn-lg btn-simitless">
+                  <i class="fas fa-th-large fa-fw fa-lg"></i> {{Locale.translate 'ws_create_app'}}
+                </a>
+              {{else}}
+                <p>{{Locale.translate 'ws_no_app'}}</p>
+              {{/unless}}
+            </div>
+          {{/if}}
+        </div>
+      </div>
+    {{/let}}
+  {{/checklogged}}
+</template>

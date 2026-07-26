@@ -1,0 +1,87 @@
+<!-- context: app, product  -->
+<template name="productEditorPricing">
+  {{#checklogged}}
+    {{#if (valFrom (valFrom (Workspaces.get app.orgId) 'seller') 'stripe_user_id')}} {{! if workspace is sales enabled}}
+      <div class="row" style="margin: 10px;">
+        {{#if has product.stripe}}
+          {{#if product.avail}}
+            <a href="#" class="btn btn-lg btn-danger m-auto event_toggleAvailable"><i class="fas fa-fire-extinguisher fa-fw fa-lg"></i> {{Locale.translate 'prod_remove_from_market'}}</a>
+          {{else}}
+            <a href="#" class="btn btn-lg btn-success m-auto event_toggleAvailable"><i class="fas fa-fire-smoke fa-fw fa-lg"></i> {{Locale.translate 'prod_publish_to_market'}}</a>
+            <!-- {{#if hasActiveCustomers}}
+              <br><a href="#" class="btn btn-lg btn-danger event_unSubscribeEverybody">Close the product down<br>(unsubscribe everybody)</a>
+            {{/if}} -->
+          {{/if}}
+        {{/if}}
+        <br>
+      </div>
+
+      {{#if has product.stripe}}
+        <div class="row">
+          <div class="col-md-6 offset-md-3">
+            <ul class="list-group">
+              {{#each product.stripe}}
+                <li class="list-group-item {{#if deleted}}disabled{{/if}}">
+                  <span class="badge" title="{{Locale.translate 'created_on_date' date=(formatDate stripeCreated 'lll')}}">
+                    {{#if deleted}}
+                      {{Locale.translate 'prod_deleted_on' date=(formatDate deleted 'lll')}}
+                    {{else}}
+                      {{Locale.translate 'created_on_date' date=(formatDate stripeCreated 'lll')}}
+                    {{/if}}
+                  </span>
+                  {{#unless deleted}}
+                    <a href="#" class="{{#if Router.isConnected}}event_deletePlan{{else}}disabled{{/if}}" title="{{Locale.translate 'prod_deactivate_price_point'}}"><i class="fas fa-times fa-fw text-danger"></i></a>
+                  {{/unless}}
+                  {{Locale.translate 'prod_price_per_interval' price=(formatPrice currency (div amount 100)) interval=(interval)}}
+                </li>
+              {{/each}}
+            </ul>
+          </div>
+        </div>
+      {{/if}}
+        <form class="form-inline m-auto {{#if Router.isConnected}}event_createPrice{{else}}disabled{{/if}} text-center">
+          <div class="form-group m-1">
+            <input name="price" class="form-control filter_priceNumbers" placeholder="{{Locale.translate 'prod_price_placeholder'}}">
+          </div>
+          <div class="form-group m-1">
+            <select class="form-control" name="currency" placeholder="{{Locale.translate 'prod_currency_placeholder'}}">
+              {{#each CurrenciesConfig.currencies}}
+                <option value="{{code}}" style="color: black;">{{Locale.translate name}} ({{symbol}})</option>
+              {{/each}}
+            </select>
+          </div>
+          <div class="form-group m-1">
+            <select class="form-control event_editRecurrence" name="recurrence" placeholder="{{Locale.translate 'prod_recurrence_placeholder'}}">
+              {{#each RecurrenceConfig.recurrence}}
+                <option value="{{code}}" selected="{{equalValue ../recurrence code}}" style="color: black;">{{Locale.translate name}}</option>
+              {{/each}}
+            </select>
+          </div>
+          <button type="submit" class="btn btn-warning m-1">{{Locale.translate 'prod_create_new_price_point'}}</button>
+        </form>
+        <div class="form-text text-muted small col-md-8 offset-md-2">
+          {{{Locale.translate 'prod_explainer_text' resalefee=Quotas.resale.fee resalemin=(formatPrice Quotas.resale.minCurrency Quotas.resale.min)}}}
+        </div>
+    {{else}}
+      {{#with Workspaces.get app.orgId}}
+        {{#if this}}
+          {{#if SystemRoles.hasRight 'selling' 'org' _id Meteor.user 228}}
+            <div class="text-center m-3">
+              {{{Locale.translate 'prod_enable_stripe'}}}
+            </div>
+            <div class="text-center mb-5">
+              <a href="{{Router.currentLocale}}/w/{{urlid}}/?edit=workspace.selling" class="btn btn-success m-auto">
+                <i class="fas fa-fire-smoke fa-fw fa-pull-left"></i> {{Locale.translate 'prod_go_stripe_connection_page'}}
+              </a>
+            </div>
+          {{else}}
+            <div class="text-center m-3">
+              {{Locale.translate 'prod_request_admin_enable'}}
+              <!-- TODO add a link to notify the app admin -->
+            </div>
+          {{/if}}
+        {{/if}}
+      {{/with}}
+    {{/if}}
+  {{/checklogged}}
+</template>

@@ -1,0 +1,180 @@
+/**
+ *    Real-World CSS
+ *    by @visualidiot. Licensed under WTPFL. (http://www.wtfpl.net)
+ *    http://visualidiot.com/articles/css3
+ *    modified to lighten up by removing vendor-specific calls that should not be there
+ */
+
+/* @group Blink */
+
+.blink {
+  animation: blink .75s linear infinite;
+}
+
+@keyframes blink {
+    0% { opacity: 1; }
+    50% { opacity: 1; }
+    50.01% { opacity: 0; }
+    100% { opacity: 0; }
+}
+
+/* @end */
+
+
+
+/* @group Marquee */
+
+.marquee {
+    height: 30px;
+
+    overflow: hidden;
+    position: relative;
+}
+    .marquee div {
+        display: block;
+        width: 200%;
+        height: 30px;
+
+        position: absolute;
+        overflow: hidden;
+
+        animation: marquee 4s linear infinite;
+    }
+    .marquee span {
+        float: left;
+        width: 50%;
+    }
+
+@keyframes marquee {
+    0% { left: 0; }
+    100% { left: -100%; }
+}
+
+/* @end */
+
+
+/* @group Peekaboo! */
+
+.peekaboo:hover {
+    opacity: 0;
+}
+
+/* @end */
+
+
+
+/* @group Wibble-Wobble */
+
+.wobble-hover {
+    position: relative;
+}
+    .wobble-hover:hover {
+        animation: wobble .75s linear infinite;
+    }
+
+.wobble-once {
+    position: relative;
+    animation: wobble .75s linear 1;
+}
+
+.wobble-twice {
+    position: relative;
+    animation: wobble .75s linear 1;
+}
+
+.wobble {
+    position: relative;
+    animation: wobble .75s linear infinite;
+}
+
+@keyframes wobble {
+    0% { transform: rotate(-2deg); }
+    20% { transform: rotate(4deg); }
+    30% { transform: rotate(1deg); }
+    40% { transform: rotate(3deg); }
+    55% { transform: rotate(0deg); }
+    70% { transform: rotate(-4deg); }
+    80% { transform: rotate(2deg); }
+    90% { transform: rotate(-2deg); }
+    90% { transform: rotate(3deg); }
+}
+
+
+/* @end */
+
+
+
+/* @group Third Degree */
+
+.third-degree {
+    transform: rotate(3deg);
+    position: relative;
+    filter: progid:DXImageTransform.Microsoft.Matrix(M11=0.9986295347545738, M12=-0.05233595624294383, M21=0.05233595624294383, M22=0.9986295347545738, sizingMethod='auto expand');
+    zoom: 1;
+    transform: scale(1);
+}
+
+/* @end */
+
+
+
+/* @group WordArt */
+
+.wordart {
+    color: #333;
+    text-fill-color: transparent;
+    position: relative;
+    font: bold 48px "Arial Narrow", sans-serif;
+}
+    .wordart:before {
+        content: attr(title);
+        position: absolute;
+        left: 0;
+        top: 0;
+        z-index: 2;
+        background: linear-gradient(to right, rgb(176,9,151) 0%, rgb(227,33,107) 10%, rgb(249,96,30) 25%, rgb(255,180,18) 40%, rgb(255,216,45) 50%, rgb(185,221,23) 61%, rgb(65,160,60) 75%, rgb(19,54,180) 90%, rgb(116,27,157) 100%);
+        background-clip: text;
+        text-fill-color: transparent;
+    }
+    .wordart:after {
+        content: attr(title);
+        position: absolute;
+        z-index: 199;
+        left: -6px;
+        bottom: -10px;
+        z-index: 1;
+        text-fill-color: #000;
+        transform: skew(40deg, 0deg) scaleY(.5);
+        opacity: .3;
+    }
+
+/* @end */
+
+
+
+/* @group Nausea */
+
+.nausea {
+    position: relative;
+    animation: nausea .25s linear infinite;
+}
+@keyframes nausea {
+    0% { transform: rotate(0deg); }
+    50% { transform: scale(1.5) rotate(180deg); }
+    100% { transform: scale(.8) rotate(360deg); }
+}
+
+/* @end */
+
+
+
+/* @group Perfect Typography */
+
+.perfect {
+    color: #f00;
+    font: 72px/20px "Comic Sans MS", "Comic Sans", "Chalkboard", cursive;
+
+    letter-spacing: -2px;
+}
+
+/* @end */

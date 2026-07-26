@@ -1,0 +1,31 @@
+
+.editableStartEnd { width: 100%; }
+.editableStartEnd .startend-select-label{ max-width: 15%; float: left; margin: 6px 5px;}
+.editableStartEnd .editableStartEnd-date{ max-width: 35%; }
+.editableStartEnd .editableStartEnd-time{ max-width: 30%; }
+.editableStartEnd .editableStartEnd-post{ max-width: 20%; }
+
+@media (max-width: 768px) {
+  .searchableStartEnd { display: inherit; }
+}
+
+.startend-select-label {
+  color: black;
+  font-size: x-small;
+  position: absolute;
+  top: -2px;
+  left: 3px;
+}
+
+.startend-posref {
+  position: relative;
+}
+
+.startend-timezoneLabel {
+  position: absolute;
+  top: 25px;
+  left: 200px;
+  font-size: xx-small !important;
+  color: dimgrey;
+  margin-bottom: -15px;
+}

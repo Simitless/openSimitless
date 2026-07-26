@@ -1,0 +1,16 @@
+<!-- app object objectType -->
+<template name="templatePublish">
+  <a href="#" class="{{#if class}}{{class}}{{else}}btn btn-outline-secondary{{/if}} event_publishTemplate {{#if object.model}}active{{/if}}"
+    title="
+      {{#if object.model}}
+        {{#if object.modelUse}}
+          {{Locale.translate 'template_published_model_use' model_use=object.modelUse}}
+        {{else}}
+          {{Locale.translate 'template_published_model_use' model_use=0}}
+        {{/if}}
+      {{else}}
+        {{Locale.translate 'template_publish' object_name=(Locale.field object 'name' app)}}
+      {{/if}}">
+    <i class="fas fa-star fa-lg {{#if object.model}}text-warning{{/if}}"></i>
+  </a>
+</template>

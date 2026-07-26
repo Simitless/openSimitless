@@ -1,0 +1,156 @@
+<!-- Context: graphId or nothing (loads from url graphId param if nothing) -->
+<template name="graphEditLoader">
+  {{#checkAppAccess}}
+    {{#let graph=(graphData graphId)}}
+      {{#if graph}}
+        {{#let app=(Applications.get graph.appId) series=(getSeries graph) tab=(getTab tab graph)}}
+          {{> graphEdit app=app graph=graph series=series tab=tab }}
+        {{/let}}
+      {{else}}
+        {{#if instance.subscription.ready}}
+          {{> templateImport template='error404' import='error404' data=(makeObject id=6)}}
+        {{else}}
+          {{#if tab}}
+            {{> graphEditTabs tab=tab}}
+          {{/if}}
+          {{> loadingSentence id=11}}
+        {{/if}}
+      {{/if}}
+    {{/let}}
+  {{/checkAppAccess}}
+</template>
+
+<!-- Context: graph, app, tab, series -->
+<template name="graphEditTabs">
+  <div class="circleNav">
+    <div class="board">
+      <div class="board-inner">
+        <ul class="nav nav-tabs">
+          <div class="liner"></div>
+          <li class="nav-item col-2">
+            <a class="nav-link mb-5 {{#if disabledTab 'context' graph series}}disabled{{else}}{{#if equalValue tab 'context'}}active{{/if}}{{/if}}"
+              href="{{Router.currentLocale}}/a/{{app.urlid}}/graph/{{graph._id}}/edit/context">
+              <span class="round-tabs context">
+                <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/pages.png" class="{{#if disabledTab 'context' workflow steps}}greyscale{{/if}}">
+                <p>{{{Locale.translate 'graph_select_context'}}}</p>
+              </span>
+            </a>
+          </li>
+          <li class="nav-item col-2">
+            <a class="nav-link mb-5 {{#if disabledTab 'select' graph series}}disabled{{else}}{{#if equalValue tab 'select'}}active{{/if}}{{/if}}"
+              href="{{Router.currentLocale}}/a/{{app.urlid}}/graph/{{graph._id}}/edit/select">
+              <span class="round-tabs select">
+                <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/data.png" class="{{#if disabledTab 'select' workflow steps}}greyscale{{/if}}">
+                <p>{{{Locale.translate 'graph_filter_data'}}}</p>
+              </span>
+            </a>
+          </li>
+          <li class="nav-item col-2">
+            <a class="nav-link mb-5 {{#if disabledTab 'visual' graph series}}disabled{{else}}{{#if equalValue tab 'visual'}}active{{/if}}{{/if}}"
+              href="{{Router.currentLocale}}/a/{{app.urlid}}/graph/{{graph._id}}/edit/visual">
+              <span class="round-tabs visual">
+                <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/graphs.png" class="{{#if disabledTab 'visual' workflow steps}}greyscale{{/if}}">
+                <p>{{{Locale.translate 'graph_choose_visuals'}}}</p>
+              </span>
+            </a>
+          </li>
+          <li class="nav-item col-2">
+            <a class="nav-link mb-5 {{#if disabledTab 'series' graph series}}disabled{{else}}{{#if equalValue tab 'series'}}active{{/if}}{{/if}}"
+              href="{{Router.currentLocale}}/a/{{app.urlid}}/graph/{{graph._id}}/edit/series">
+              <span class="round-tabs series">
+                <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/pen.png" class="{{#if disabledTab 'series' workflow steps}}greyscale{{/if}}">
+                <p>{{{Locale.translate 'graph_define_series'}}}</p>
+              </span>
+            </a>
+          </li>
+          <li class="nav-item col-2">
+            <a class="nav-link mb-5 {{#if disabledTab 'settings' graph series}}disabled{{else}}{{#if equalValue tab 'settings'}}active{{/if}}{{/if}}"
+              href="{{Router.currentLocale}}/a/{{app.urlid}}/graph/{{graph._id}}/edit/settings">
+              <span class="round-tabs settings">
+                <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/gear.png" class="{{#if disabledTab 'settings' workflow steps}}greyscale{{/if}}">
+                <p>{{{Locale.translate 'graph_title_settings'}}}</p>
+              </span>
+            </a>
+          </li>
+          <li class="nav-item col-2">
+            <a class="nav-link mb-5 {{#if disabledTab 'use' graph series}}disabled{{else}}{{#if equalValue tab 'use'}}active{{/if}}{{/if}}"
+              href="{{Router.currentLocale}}/a/{{app.urlid}}/graph/{{graph._id}}/edit/use">
+              <span class="round-tabs use">
+                <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/dashboard.png" class="{{#if disabledTab 'use' workflow steps}}greyscale{{/if}}">
+                <p>{{{Locale.translate 'graph_use'}}}</p>
+              </span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</template>
+
+
+<!-- Context: graph, app, tab, series -->
+<template name="graphEdit">
+  <a href="#" class="btn btn-link float-right {{#if Router.isConnected}}event_deleteGraph{{else}}disabled{{/if}}" title="{{Locale.translate 'graph_delete'}}" style="color: darkred; margin-top: -15px;"><small>Delete Graph</small> <i class="fas fa-trash fa-lg"></i></a>
+  {{> graphEditTabs app=app graph=graph series=series tab=tab}}
+  {{#let disabledPrev=(equalValue tab 'context') disabledNext=(disabledTab (nextTab tab) graph series)}}
+    <div class="mb-3 clearfix">
+      {{#unless disabledPrev}}
+        <a class="btn btn-outline-info float-left mt-1 mb-1" href="{{Router.currentLocale}}/a/{{app.urlid}}/graph/{{graph._id}}/edit/{{previousTab tab}}">
+          <i class="fas fa-caret-left"></i> {{Locale.translate 'graph_previous'}}
+        </a>
+      {{/unless}}
+      {{#unless disabledNext}}
+        <a class="btn btn-outline-info float-right mt-1 mb-1 " href="{{Router.currentLocale}}/a/{{app.urlid}}/graph/{{graph._id}}/edit/{{nextTab tab}}">
+          {{Locale.translate 'graph_next'}} <i class="fas fa-caret-right"></i>
+        </a>
+      {{/unless}}
+    </div>
+    {{#if either (equalValue tab 'context') (not graph.typeId)}}
+      {{> graphEditContext app=app graph=graph series=series}}
+    {{else}}
+      {{#if either (equalValue tab 'select') (not (has graph.columns))}}
+        <span class="text-small float-right text-warning"><i class="far fa-info-circle fa-2x fa-fw text-muted" title="{{Locale.translate 'graph_select_size_note' graph_limit=(formatIntLocale graphLimit)}}"></i></span>
+        <p>{{Locale.translate 'graph_select_columns'}}</p>
+        {{#let type=(Types.get graph.typeId)}}
+          {{#let parent=(Data.get (lastItem type.prts) graph.parentId)}}
+            {{#if type}}
+              {{> searchedData app=app type=(ensureObjectTable type) search=(searchize graph) parent=parent listItAll=(not parent) expandColumns=true}}
+            {{else}}
+              {{> loadingSentence id=12}}
+            {{/if}}
+          {{/let}}
+        {{/let}}
+      {{else}}
+        {{#if either (equalValue tab 'visual') (not graph.graphType) }}
+          {{> graphEditVisual app=app graph=graph series=series}}
+        {{else}}
+          {{#if either (equalValue tab 'series') (not (has series))}}
+            {{> graphEditColumns app=app graph=graph series=series}}
+          {{else}}
+            {{#if either (equalValue tab 'settings') (not (hasValue graph.title))}}
+              {{> graphEditSettings app=app graph=graph series=series }}
+            {{else}}
+              {{#if equalValue tab 'use'}}
+                {{> graphEditUse app=app graph=graph series=series}}
+              {{else}}
+                {{> graphEditContext graph=graph app=app series=series}}
+              {{/if}}
+            {{/if}}
+          {{/if}}
+        {{/if}}
+      {{/if}}
+    {{/if}}
+    <div class="mt-3 mb-5 clearfix">
+      {{#unless disabledPrev}}
+        <a class="btn btn-outline-info float-left mt-1 mb-1" href="{{Router.currentLocale}}/a/{{app.urlid}}/graph/{{graph._id}}/edit/{{previousTab tab}}">
+          <i class="fas fa-caret-left"></i> {{Locale.translate 'graph_previous'}}
+        </a>
+      {{/unless}}
+      {{#unless disabledNext}}
+        <a class="btn btn-outline-info float-right mt-1 mb-1 " href="{{Router.currentLocale}}/a/{{app.urlid}}/graph/{{graph._id}}/edit/{{nextTab tab}}">
+          {{Locale.translate 'graph_next'}} <i class="fas fa-caret-right"></i>
+        </a>
+      {{/unless}}
+    </div>
+  {{/let}}
+</template>

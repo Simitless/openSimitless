@@ -1,0 +1,111 @@
+
+<!-- context: workspace  -->
+<template name="listworkspaceapplications">
+  {{#if has (workspaceApps workspace._id)}}
+    <div class="tiled-wall">
+      {{#each app in (workspaceApps workspace._id)}}
+        {{> appTile app=app workspace=workspace index=@index}}
+      {{/each}}
+    </div>
+  {{else}}
+    <div class="noAppText">
+      {{#if SystemRoles.hasRight 'create' 'app' workspace._id Meteor.user 164}}
+        <a href="{{Router.currentLocale}}/w/{{workspace.urlid}}/template" class="btn btn-lg btn-simitless">
+          <i class="fas fa-th-large fa-fw fa-lg"></i> {{Locale.translate 'ws_create_app'}}
+        </a>
+      {{else}}
+        <p>{{Locale.translate 'ws_no_app'}}</p>
+      {{/if}}
+    </div>
+  {{/if}}
+</template>
+
+
+<!-- {{#if SystemRoles.hasRight 'create' 'app' workspace._id Meteor.user 163}}
+  <a class="card noprint no-underline" href="{{Router.currentLocale}}/w/{{workspace.urlid}}/template">
+    <img loading="lazy" class="card-img-top card-thumbnail sepia" src="//{{Meteor.settings.public.servers.assets}}/img/icons/app3.png">
+    <div class="card-body text-center">
+      <h5 class="card-title">
+        <i class="fas fa-plus fa-lg"></i> <i class="fas fa-th-large fa-lg"></i> {{Locale.translate 'ws_create_app'}}
+      </h5>
+    </div>
+  </a>
+{{/if}} -->
+
+<!-- context: app, workspace  -->
+<template name="appTile">
+  {{#let canViewApp=(SystemRoles.hasRight 'view' 'app' app._id Meteor.user 165)}}
+    {{#if either app.listed canViewApp}}
+      {{#if canViewApp}}
+        <a class="card no-underline" href="{{Router.currentLocale}}/a/{{app.urlid}}">
+          <img loading="lazy" class="card-img-top card-thumbnail {{#if app.deleting}}saturate faded{{/if}}" src="{{Applications.appIcon app}}">
+          <div class="card-body">
+            {{#if app.model}}<i class="fas fa-star text-warning float-left mr-1"></i>{{/if}}
+            <div class="float-right dropdown">
+              <a href="#" class="btn btn-link btn-sm" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false"><i class="fas fa-ellipsis-v fa-lg"></i></a>
+              <div class="dropdown-menu dropdown-menu-right">
+                <a href="{{Router.currentLocale}}/a/{{app.urlid}}" class="dropdown-item"><i class="fas fa-th-large fa-lg fa-fw text-primary"></i> {{Locale.translate 'ws_open_app'}}</a>
+                {{#if SystemRoles.hasRight 'edit' 'app' app._id Meteor.user 166}}
+                  <a href="{{Router.currentLocale}}/a/{{app.urlid}}?edit=app" class="dropdown-item"><i class="fal fa-wrench fa-lg fa-fw text-warning"></i> {{Locale.translate 'ws_edit_app'}}</a>
+                {{/if}}
+                {{#if SystemRoles.hasRight 'view' 'app' app._id Meteor.user 167}}
+                  {{#if SystemRoles.hasRight 'rights' 'app' app._id Meteor.user 233}}
+                    <a href="#" class="event_adminCannotLeave text-muted dropdown-item"><i class="fas fa-user-times fa-lg fa-fw"></i> {{Locale.translate 'ws_leave_app'}}</a>
+                  {{else}}
+                    <a href="#" class="dropdown-item event_leaveApp"><i class="fas fa-user-times fa-lg fa-fw"></i> {{Locale.translate 'ws_leave_app'}}</a>
+                  {{/if}}
+                {{/if}}
+
+                <!-- If subscribed through product -->
+                {{#if SystemRoles.isSubscribedToProduct Meteor.userId app._id}}
+                  <a href="{{Router.currentLocale}}/user/billing" class="dropdown-item"><i class="fal fa-credit-card fa-lg fa-fw"></i> {{Locale.translate 'ws_app_manage_sub'}}</a>
+                {{/if}}
+              </div>
+            </div>
+            <h5 class="card-title">{{Locale.field app 'name' app}}</h5>
+            {{#let appDesc=(Locale.field app 'desc' app)}}
+              {{#if appDesc}}<p class="card-text">{{appDesc}}</p>{{/if}}
+            {{/let}}
+          </div>
+        </a>
+      {{else}}
+        <div class="card">
+          <img loading="lazy" class="card-img-top card-thumbnail greyscale faded" src="{{Applications.appIcon app}}">
+          <div class="card-body">
+            {{#if app.model}}<i class="fas fa-star text-warning float-left mr-1"></i>{{/if}}
+            {{#if either LandingsPublished.appHasPages (containsValue app.reqUsr Meteor.user._id)}}
+              <div class="input-group float-right dropdown" style="margin-bottom: -25px;">
+                <a href="#" class="btn btn-link btn-sm" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false"><i class="fas fa-ellipsis-v fa-lg"></i></a>
+                <div class="dropdown-menu dropdown-menu-right">
+                  {{#if LandingsPublished.appHasPages}}
+                    <a href="{{Router.currentLocale}}/l/{{app.urlid}}/" class="dropdown-item">{{Locale.translate 'ws_view_app_landing_page' app_name=(Locale.field app 'name' app)}}</a>
+                  {{/if}}
+                  {{#if containsValue app.reqUsr Meteor.user._id}}
+                    <a href="#" class="dropdown-item disabled"><i class="fas fa-user-plus"></i> {{Locale.translate 'ws_request_sent'}}</a>
+                  {{else}}
+                    <a href="#" class="dropdown-item event_joinApp"><i class="fas fa-user-plus"></i> {{Locale.translate 'ws_request_access'}}</a>
+                  {{/if}}
+                </div>
+              </div>
+            {{/if}}
+            <h5 class="card-title">{{Locale.field app 'name' app}}</h5>
+            {{#let appDesc=(Locale.field app 'desc' app)}}
+              {{#if appDesc}}<p>{{appDesc}}</p>{{/if}}
+            {{/let}}
+            <p class="card-text">
+              {{#if LandingsPublished.appHasPages}}
+                <a class="card-link text-info" href="{{Router.currentLocale}}/l/{{app.urlid}}/">{{Locale.translate 'ws_view_app_landing_page' app_name=(Locale.field app 'name' app)}}</a>
+              {{else}}
+                {{#if containsValue app.reqUsr Meteor.user._id}}
+                  <a href="#" class="card-link text-success disabled"><i class="fas fa-user-plus"></i> {{Locale.translate 'ws_request_sent'}}</a>
+                {{else}}
+                  <a href="#" class="card-link text-success event_joinApp"><i class="fas fa-user-plus"></i> {{Locale.translate 'ws_request_access'}}</a>
+                {{/if}}
+              {{/if}}
+            </p>
+          </div>
+        </div>
+      {{/if}}
+    {{/if}}
+  {{/let}}
+</template>

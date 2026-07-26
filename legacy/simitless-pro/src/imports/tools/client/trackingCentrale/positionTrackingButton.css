@@ -1,0 +1,6 @@
+.positionTrackingButton {
+  position: fixed;
+  top: 10px;
+  right: 65px;
+  z-index: 1016;
+}

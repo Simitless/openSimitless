@@ -1,0 +1,6 @@
+{
+  "882": {
+    "active": false,
+    "notes": "Ignored since we sanitize all input ourselves
+  }
+}

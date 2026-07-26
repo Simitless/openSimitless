@@ -1,0 +1,77 @@
+
+.previewFrame {
+  position: fixed;
+  left: 60px;
+  top: 50px;
+  width: 250px;
+  z-index: 2;
+}
+
+.btn.previewFrameToggleButton {
+  position: fixed;
+  left: 10px;
+  top: 2255px;
+  z-index: 3;
+}
+
+.btn.previewFrameToggleButton.opened {
+  left: 265px;
+  background-color: rgba(255,255,255,0.6);
+  margin-top: 6px;
+}
+
+.btn.previewFrameToggleButton.closed {
+  position: fixed;
+  left: 10px;
+  /* top: 135px; */
+  width: 20px;
+  height: 110px;
+  z-index: 503;
+  font-size: small;
+}
+
+.btn.previewFrameToggleButton.closed .chevronPositioning {
+  top: -5px;
+  left: -1px;
+  position: relative;
+}
+
+.btn.previewFrameToggleButton.closed .previewVertical{
+  transform: rotate(-90deg);
+  white-space: nowrap;
+  margin: 70px 0 0px 0;
+}
+
+/* hide text of save button if in preview mode as saving is not a priority when there's no app (which we suppose as the user is browsing models) */
+/* div.previewFrame ~ header a.btn div.hideOnPreview,
+a.previewFrameToggleButton.closed ~ header a.btn div.hideOnPreview {
+  display: none;
+} */
+
+@media (max-width: 768px) {
+  .previewFrameTop {
+    margin-top: 50px;
+  }
+
+
+  .btn.previewFrameToggleButton {
+    position: absolute;
+  }
+
+  .btn.previewFrameToggleButton.opened {
+    left: initial;
+    right: 5px;
+  }
+
+  .previewFrameTop .useModelButton{
+    position: fixed;
+    margin: 10px 60px 10px 55px;
+    top: 2px; left: 0; right: 0;
+    z-index: 1009;
+  }
+}
+
+div.previewFrame div.modelTilePreview .card {
+  height: calc(100vh - 200px);
+  overflow-y: auto;
+}

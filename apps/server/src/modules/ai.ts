@@ -210,6 +210,12 @@ export function formulaSystem(fields: FieldSummary[], functionNames: string[]): 
     "",
     `Available functions (use no others): ${functionNames.join(", ")}`,
     "Operators: + - * / % ^, comparisons, string concatenation with &.",
+    // These take field IDS AS STRINGS, not {{}} tokens, and the model gets it
+    // wrong every time unless told so explicitly.
+    'Related records: parent("fieldId"), ref("relationFieldId","fieldId") for one,',
+    'refs(…) and backlinks(…) for a list of values to aggregate — e.g.',
+    'sum(backlinks("relationFieldId","fieldId")). Their arguments are quoted ids, not {{}} tokens.',
+    'Guard risky expressions with iferror(expr, fallback) rather than letting a cell hold "#ERR:".',
     'Example: {"formula":"round({{a1}} * 1.2, 2)"}',
   ].join("\n");
 }

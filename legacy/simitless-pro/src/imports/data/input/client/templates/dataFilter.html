@@ -1,0 +1,150 @@
+<!-- Context: app, search, filterStep, type, exceptTypes, onlyTypes, noMeta, directStart -->
+<template name="dataFilter">
+  {{#let filterNode=(getFilter search.filter filterStep)}}
+    {{#if equalValue filterNode.op "$and"}}
+      {{#unless isAllReadonly search.filter}}
+        <div class="filterBox form-inline">
+          {{#unless filterNode.ro}}
+            <button class="btn btn-outline-secondary event_removeBlock" title="{{Locale.translate 'constr_delete_filter'}}">
+              <i class="fas fa-times text-danger"></i>
+            </button>
+          {{/unless}}
+          <div class="input-group ml-1">
+            <label title="AND" class="{{#unless filterNode.ro}}event_toggleBlock aliasCursor{{/unless}} printable">{{Locale.translate 'constr_all_of'}}</label>
+          </div>
+          {{#each step in filterNode.sub}}
+            <div class="m-1">
+              {{> dataFilter search=search filterStep=step type=type app=app}}
+            </div>
+          {{/each}}
+          {{> dataFilterAddDropdown app=app search=search filterStep=filterStep type=type noMeta=noMeta exceptTypes=exceptTypes onlyTypes=onlyTypes directStart=directStart}}
+        </div>
+      {{else}}
+        {{> dataFilterAddDropdown app=app search=search filterStep=filterStep type=type noMeta=noMeta exceptTypes=exceptTypes onlyTypes=onlyTypes directStart=directStart}}
+      {{/unless}}
+    {{else}}
+      {{#if equalValue filterNode.op "$or"}}
+        {{#unless isAllReadonly search.filter}}
+          <div class="filterBox form-inline">
+            {{#unless filterNode.ro}}
+              <button class="btn btn-outline-secondary event_removeBlock" title="{{Locale.translate 'constr_delete_filter'}}">
+                <i class="fas fa-times text-danger"></i>
+              </button>
+            {{/unless}}
+            <div class="input-group ml-1">
+              <label title="OR" class="{{#unless filterNode.ro}}event_toggleBlock aliasCursor{{/unless}} printable">{{Locale.translate 'constr_either'}}</label>
+            </div>
+            {{#each step in filterNode.sub}}
+              {{> dataFilter search=search filterStep=step type=type app=app}}
+            {{/each}}
+            {{> dataFilterAddDropdown app=app search=search filterStep=filterStep type=type noMeta=noMeta exceptTypes=exceptTypes onlyTypes=onlyTypes directStart=directStart}}
+          </div>
+        {{else}}
+          {{> dataFilterAddDropdown app=app search=search filterStep=filterStep type=type noMeta=noMeta exceptTypes=exceptTypes onlyTypes=onlyTypes directStart=directStart}}
+        {{/unless}}
+      {{else}}
+        {{#if filterNode}}
+          {{> dataFilterItem search=search filterStep=filterStep type=type app=app}}
+        {{else}}
+          {{> dataFilterAddDropdown app=app search=search filterStep=filterStep type=type noMeta=noMeta exceptTypes=exceptTypes onlyTypes=onlyTypes directStart=directStart}}
+        {{/if}}
+      {{/if}}
+    {{/if}}
+  {{/let}}
+</template>
+
+<!-- app type search filterStep noMeta exceptTypes onlyTypes directStart -->
+<template name="dataFilterAddDropdown">
+  {{#if both directStart (equalValue filterStep "start") (equalValue search.filter.length 0)}}
+    {{#each filterableType in (Types.getAll onlyTypes)}}
+      {{> dataFilterAdd name=(Locale.field filterableType 'name' app) _id=filterableType._id as=filterableType.as mongo_ops=(defaultOp filterableType.as) search=search filterStep=filterStep type=type buttonStyle=true}}
+    {{/each}}
+  {{else}}
+    <div class="btn-group dropdown">
+      <a href="#" class="btn btn-outline-secondary dropdown-toggle no-caret" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false" title="{{Locale.translate 'constr_filter_by'}}">
+        {{#if either (has search.filter) (has search.ids)}}<i class="fas fa-plus"></i> {{/if}}<i class="fas fa-filter fa-lg fa-fw"></i>
+      </a>
+      <div class="dropdown-menu">
+        <h6 class="dropdown-header text-muted"><i class="fas fa-filter fa-lg fa-fw text-muted"></i> {{Locale.translate 'constr_filter_by'}}</h6>
+        <div class="dropdown-divider"></div>
+        {{> dataFilterAddBlock name=(Locale.translate 'constr_all_of_block') mongo_op="$and" search=search filterStep=filterStep type=type}}
+        {{> dataFilterAddBlock name=(Locale.translate 'constr_either_block') mongo_op="$or" search=search filterStep=filterStep type=type}}
+        <div class="dropdown-divider"></div>
+        {{#each filterableType in (Types.getAll type.sub)}}
+          {{#if either (SystemFields.isFieldType filterableType.as 'input') (SystemFields.isFieldType filterableType.as 'select') (SystemFields.isFieldType filterableType.as 'file') (SystemFields.isFieldType filterableType.as 'link')}}
+            {{#if either (both (has onlyTypes) (containsValue onlyTypes filterableType._id)) (not (has onlyTypes))}}
+              {{#unless both (has exceptTypes) (containsValue exceptTypes filterableType._id)}}
+                {{#let defaultOps=(defaultOp filterableType.as)}}
+                  {{#if has defaultOps}}
+                  {{> dataFilterAdd name=(Locale.field filterableType 'name' app) _id=filterableType._id as=filterableType.as mongo_ops=defaultOps search=search filterStep=filterStep type=type}}
+                  {{/if}}
+                {{/let}}
+              {{/unless}}
+            {{/if}}
+          {{/if}}
+        {{/each}}
+        {{#unless noMeta}}
+          <div class="dropdown-divider"></div>
+          {{#each metaType in SystemFields.metaTypes}}
+            {{#let defaultOps=(defaultOp metaType.as)}}
+              {{#if has defaultOps}}
+                {{> dataFilterAdd name=(Locale.translate (concat 'metatype_name_' metaType._id)) _id="on" as=metaType.as mongo_ops=defaultOps search=search filterStep=filterStep type=type}}
+              {{/if}}
+            {{/let}}
+          {{/each}}
+        {{/unless}}
+      </div>
+    </div>
+  {{/if}}
+</template>
+
+<!-- Context: name, _id, as, mongo_ops, search, filterStep, type, buttonStyle  -->
+<template name="dataFilterAdd">
+  {{#if buttonStyle}}
+    <a href="#" class="dropdown-item event_addFilter btn btn-outline-secondary"><i class="fas fa-plus"></i> <i class="fas fa-filter fa-lg"></i> <i class="{{SystemFields.getIconName as}}"></i> {{name}}</a>
+  {{else}}
+    <a href="#" class="dropdown-item event_addFilter"><i class="{{SystemFields.getIconName as}} fa-fw"></i> {{name}}</a>
+  {{/if}}
+</template>
+
+<!-- Context: name, mongo_ops, search, filterStep, type -->
+<template name="dataFilterAddBlock">
+  <a href="#" class="dropdown-item event_addBlockFilter">{{name}}</a>
+</template>
+
+<!-- Context: app, type, search, filterStep -->
+<template name="dataFilterItem">
+  {{#let step=(getFilterStepContent search.filter filterStep)}}
+    <div class="input-group noprint">
+      {{#if step.ro}}
+        <div class="input-group-prepend background-disabled">
+          <span class="input-group-text">{{columnName app step}} {{{filterIcon step}}}</span>
+        </div>
+      {{else}}
+        <div class="input-group-prepend dropdown" title="{{Locale.translate 'constr_change_operator'}} ({{filterText step}})">
+          <a href="#" class="btn btn-outline-secondary" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false">
+            {{columnName app step}} {{{filterIcon step}}}
+          </a>
+          <div class="dropdown-menu">
+            {{#each operator in (availableFilterOperator step)}}
+              {{> dataFilterChangeOperator search=search filterStep=filterStep newOperator=operator type=type}}
+            {{/each}}
+            <div class=dropdown-divider></div>
+            <a href="#" class="dropdown-item event_removeFilter"><i class="fas fa-times fa-fw text-danger"></i> {{Locale.translate 'constr_remove_filter'}}</a>
+          </div>
+        </div>
+      {{/if}}
+      {{#let subTypeAs=(getSubTypeAs step)}}
+        {{> templateImport template=(concat 'search_' subTypeAs) import=(concat 'inputs.' subTypeAs) data=(searchTemplateData app type search filterStep step)}}
+      {{/let}}
+    </div>
+    <span class="printOnly" style="margin-left: 20px;">{{columnName app step}} {{filterName step}} {{step.val}}</span>
+  {{/let}}
+</template>
+
+<!-- Context: search, filterStep, newOperator, type -->
+<template name="dataFilterChangeOperator">
+  <a href="#" class="dropdown-item {{#if isUsed}}active{{/if}} event_changeOperator">
+    {{{operatorIcon newOperator}}} {{SystemFields.getFilterOperatorName newOperator.operator}}
+  </a>
+</template>

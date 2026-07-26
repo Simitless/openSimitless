@@ -1,0 +1,80 @@
+.cardPiles{
+  margin-bottom: 15px;
+  position: relative;
+  top:0;
+  left:0;
+  height: 300px;
+  width: 100%;
+}
+
+.cardStack{
+  position: relative;
+  top: 0; left: 0;
+  width: 200px;
+  height: 230px;
+  margin: 10px;
+  padding: 30px 10px 20px 10px;
+  text-align: center;
+  background: #fff;
+  border: 1px solid #ccc;
+  display: inline-block;
+  vertical-align: top;
+}
+.cardStack::before, .cardStack::after{
+  content: "";
+  position: absolute;
+  width: 100%; height: 100%;
+  top: 3px; left: 0;
+  background: #fff;
+  z-index: -1;
+  transform: rotateZ(6deg);
+  border: 1px solid #ccc;
+}
+.cardStack::after{
+  top: 5px;
+  z-index: -2;
+  transform: rotateZ(-3deg);
+}
+
+.cardStack h2{
+  font-size: 2em;
+}
+
+.cardStackFrame{
+  position: absolute;
+  height: calc(100% - 35px);
+  width: calc(100% - 35px);
+  top: 15px; left: 15px;
+  padding: 5px;
+  text-align: center;
+  background: #fff;
+  border: 1px solid #ccc;
+  display: inline-block;
+  z-index:10;
+}
+.cardStackFrame::before, .cardStackFrame::after{
+  content: "";
+  position: absolute;
+  width: 100%;height: 100%;
+  top: 3px;left: 0;
+  background: #fff;
+  z-index: -1;
+  transform: rotateZ(6deg);
+  border: 1px solid #ccc;
+}
+.cardStackFrame::after{
+  top: 5px;
+  z-index: -2;
+  transform: rotateZ(-3deg);
+}
+.cardStackFrame *{
+  z-index: 15;
+  transform: rotateZ(6deg);
+}
+
+.slideLeft{   transform: translateX(2000px);   transition: transform 1s;  }
+.slideRight{  transform: translateX(-2000px);  transition: transform 1s;  }
+
+.slideRight .sun-nav, .slideLeft .sun-nav{
+  display: none;
+}

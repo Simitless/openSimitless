@@ -1,0 +1,15 @@
+<!-- initialPosition {type, coordinates [], accuracy}, viewOnly, isInForm, updateValue(), closedSearch-->
+<template name="selectLocationOnMap">
+  <div id="{{instance.mapElementId}}" class="{{#if isInForm}}viewPickMapHeight{{else}}pickMapHeight{{/if}}"></div>
+  {{#unless either viewOnly isInForm}}
+    <div class="text-small float-left">
+      {{valFrom (valFrom instance.selectedValue.get 'address') 'properties'}}
+    </div>
+    <div class="float-right">
+      <a href="#" class="btn btn-outline-secondary btn-sm event_closePopup"><i class="fas fa-times"></i></a>
+      <a href="#" class="btn btn-primary {{#if hasValue instance.selectedValue.get}}event_saveValue{{else}}disabled{{/if}}">
+        <i class="fas fa-check fa-lg"></i>
+      </a>
+    </div>
+  {{/unless}}
+</template>

@@ -1,0 +1,157 @@
+<!--  app, type, value, parent, inline, editable, noNavigate, kickback{add, remove, update}-->
+<template name="data_multiselect">
+  {{#let valueArray=(ensureArray value)}}
+    {{#if editable}}
+      {{#if inline}}
+        <div class="inline-control d-block">
+          {{#each dataId in valueArray}}
+            {{#with app=app type=type item=dataId valueArray=valueArray displayVal=(Data.pickDisplayValue type.link dataId type.opts.showfullLink)}}
+              <span class="badge badge-light m-auto m-1 m-1">
+                {{#if noNavigate}}
+                  {{#if hasValue displayVal}}{{{displayVal}}}{{else}}{{{Locale.translate 'no_display_value'}}}{{/if}}
+                {{else}}
+                  <a href="{{#if isAllowedFullScreen (Types.get type.link)}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type.link}}/data/{{item}}{{else}}#{{/if}}" class="event_openDataDetailsPopup">
+                    {{#if hasValue displayVal}}{{{displayVal}}}{{else}}{{{Locale.translate 'no_display_value'}}}{{/if}}
+                  </a>
+                {{/if}}
+                <a href="#" class="event_removeValue" title="{{Locale.translate 'data_fields_object_clear_selection'}}">
+                  <i class="fas fa-times"></i>
+                </a>
+              </span>
+            {{/with}}
+          {{/each}}
+          <div class="dropdown">
+            <button class="btn btn-sm btn-inline-table-sm dropdown-toggle no-caret" type="button" id="{{fieldId}}-selectmenu" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" data-boundary="viewport">
+              <i class="fas fa-chevron-down"></i>
+            </button>
+            <div class="dropdown-menu" aria-labelledby="{{fieldId}}-selectmenu">
+              <a href="#" class="dropdown-item event_selectValues">
+                <i class="fas fa-th-list fa-lg"></i> {{Locale.translate 'data_fields_multi_select'}} <small>{{Locale.translate 'fields_multiselect_items_selected' smart_count=(lengthOf valueArray)}}</small>
+              </a>
+              {{#let linkableType=(Types.get type.link)}}
+                {{#unless either (has linkableType.prts) noNavigate}}
+                  <a href="#" class="dropdown-item event_newRecord">
+                    <i class="fas fa-plus"></i> {{Locale.translate 'data_fields_multi_create_record_link'}}
+                  </a>
+                {{/unless}}
+              {{/let}}
+              <a href="#" class="dropdown-item event_emptyValues">
+                <i class="fas fa-times"></i> {{Locale.translate 'data_fields_multi_clear_selection'}}
+              </a>
+            </div>
+          </div>
+        </div>
+      {{else}}
+        <div class="float-right">
+          <a href="#" class="btn btn-sm btn-outline-secondary event_selectValues" title="{{concat (Locale.translate 'data_fields_multi_select') ' - ' (Locale.translate 'fields_multiselect_items_selected' smart_count=(lengthOf valueArray))}}">
+            <i class="fas fa-th-list fa-lg"></i>
+          </a>
+          {{#let linkableType=(Types.get type.link)}}
+            {{#unless either (has linkableType.prts) noNavigate}}
+              <a href="#" class="btn btn-sm btn-outline-secondary event_newRecord" title="{{Locale.translate 'data_fields_multi_create_record_link'}}">
+                <i class="fas fa-plus"></i>
+              </a>
+            {{/unless}}
+          {{/let}}
+          {{#if has value}}
+            <a href="#" class="btn btn-sm btn-outline-secondary event_emptyValues" title="{{Locale.translate 'data_fields_multi_clear_selection'}}">
+              <i class="fas fa-times"></i>
+            </a>
+          {{/if}}
+        </div>
+        <ul id="{{fieldId}}" name="{{fieldId}}" class="list-inline m-auto d-block sortableListMulti">
+          {{#each dataId in valueArray}}
+            {{#let displayVal=(Data.pickDisplayValue type.link dataId type.opts.showfullLink)}}
+              {{#with app=app type=type item=dataId valueArray=valueArray displayVal=displayVal}}
+                <li class="list-inline-item badge badge-light m-auto m-1">
+                  {{#if noNavigate}}
+                    {{#if hasValue displayVal}}{{{displayVal}}}{{else}}{{{Locale.translate 'no_display_value'}}}{{/if}}
+                  {{else}}
+                    <a href="{{#if isAllowedFullScreen (Types.get type.link)}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type.link}}/data/{{item}}{{else}}#{{/if}}" class="event_openDataDetailsPopup">
+                      {{#if hasValue displayVal}}{{{displayVal}}}{{else}}{{{Locale.translate 'no_display_value'}}}{{/if}}
+                    </a>
+                  {{/if}}
+                  <a href="#" class="event_removeValue" title="{{Locale.translate 'data_fields_object_clear_selection'}}">
+                    <i class="fas fa-times"></i>
+                  </a>
+                </li>
+              {{/with}}
+            {{/let}}
+          {{else}}
+            <li><small><a href="#" class="event_selectValues" title="{{Locale.translate 'data_fields_multi_select'}}">{{Locale.translate 'fields_multiselect_no_value'}}</a></small></li>
+          {{/each}}
+        </ul>
+      {{/if}}
+    {{else}}
+      <div class="{{#if inline}}inline-control{{else}}form-control autoHeight{{/if}} readonly d-block">
+        {{#each dataId in valueArray}}
+          {{#let displayVal=(Data.pickDisplayValue type.link dataId type.opts.showfullLink)}}
+            {{#with app=app type=type item=dataId valueArray=valueArray displayVal=displayVal}}
+              <span class="badge badge-light m-auto m-1">
+                {{#if noNavigate}}
+                  {{#if hasValue displayVal}}{{{displayVal}}}{{else}}{{{Locale.translate 'no_display_value'}}}{{/if}}
+                {{else}}
+                  <a href="{{#if isAllowedFullScreen (Types.get type.link)}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type.link}}/data/{{item}}{{else}}#{{/if}}" class="event_openDataDetailsPopup">
+                    {{#if hasValue displayVal}}{{{displayVal}}}{{else}}{{{Locale.translate 'no_display_value'}}}{{/if}}
+                  </a>
+                {{/if}}
+              </span>
+            {{/with}}
+          {{/let}}
+        {{/each}}
+      </div>
+    {{/if}}
+  {{/let}}
+</template>
+
+<template name="search_multiselect">
+  <!-- readonly="{{#if ro}}readonly{{/if}}" -->
+  <input type="text" class="form-control {{#unless ro}}event_selectValues{{/unless}} clickable"
+    value="{{#if hasValue filterVal}}{{parseOutHTML (Data.pickDisplayValue type.link filterVal type.opts.showfullLink)}}{{else}}{{Locale.translate 'fields_multiselect_no_value'}}{{/if}} {{#if moreThan filterVal.length 0}}({{Locale.translate 'fields_multiselect_items_selected' smart_count=filterVal.length}}){{/if}}"
+    readonly style="background: transparent;">
+</template>
+
+<template name="edit_multiselect">
+  {{#let valueArray=(ensureArray type.defVal)}}
+    {{#each dataId in valueArray}}
+      {{#let displayVal=(Data.pickDisplayValue type.link dataId type.opts.showfullLink)}}
+        {{#with item=dataId}}
+          <span class="badge badge-light m-auto m-1">
+            <a href="{{#if isAllowedFullScreen (Types.get type.link)}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type.link}}/data/{{value}}{{else}}#{{/if}}" class="event_openDataDetailsPopup">
+              {{#if hasValue displayVal}}{{{displayVal}}}{{else}}{{{Locale.translate 'no_display_value'}}}{{/if}}
+            </a>
+          </span>
+        {{/with}}
+      {{/let}}
+    {{else}}
+      {{Locale.translate 'fields_multiselect_no_value'}}
+    {{/each}}
+    {{#if moreThan valueArray.length 0}}
+      <small>
+        ({{Locale.translate 'fields_multiselect_items_selected' smart_count=type.defVal.length}})
+      </small>
+    {{/if}}
+    <div class="float-right">
+      <a href="#" class="btn btn-sm btn-outline-secondary event_selectValues {{#if has type.defVal}}printable{{/if}}" title="{{Locale.translate 'data_fields_object_select'}}">
+        <i class="fas fa-th-list fa-lg"></i>
+      </a>
+    </div>
+  {{/let}}
+</template>
+
+
+<!-- context: type, app -->
+<template name="settings_multiselect">
+  {{#let linkedType=(Types.get type.link)}}
+    {{#if has linkedType.prts}}
+      <div class="form-group mt-2">
+        <i class="far fa-wind fa-lg fa-fw mr-2 {{#if type.opts.showfullLink}}text-success{{else}}text-muted{{/if}}"></i>
+        <div class="switch d-inline">
+          <input id="showfullLink_{{type._id}}" class="switch switch-sm event_setShowfullLink" type="checkbox" checked="{{type.opts.showfullLink}}">
+          <label for="showfullLink_{{type._id}}" class="{{#unless type.opts.showfullLink}}text-muted{{/unless}}">{{Locale.translate 'type_edit_showfullLink'}}</label>
+        </div>
+        {{> tooltip tip=(Locale.translate 'type_edit_showfullLink_tooltip')}}
+      </div>
+    {{/if}}
+  {{/let}}
+</template>

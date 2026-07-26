@@ -1,0 +1,168 @@
+# Legacy source coverage — the systematic review
+
+**What this is.** A feature-by-feature comparison of the legacy Meteor platform
+(`legacy/simitless-pro/src/imports/`, archived in-repo) against this codebase,
+produced 2026-07 by reading the legacy **source** module by module — not its
+docs. It supersedes the method-level [PARITY-AUDIT.md](PARITY-AUDIT.md) where
+they disagree: that audit enumerated Meteor methods, which missed features
+living in Blaze templates, field definitions and client tools, and led to two
+misreadings (formulas, workflow triggers) that this review corrects.
+
+**Verdicts.**
+✅ implemented (equivalent or better) · 🟡 partial (core there, listed pieces
+missing) · ❗ was misinterpreted — corrected or re-specified ·
+⬜ missing → roadmap entry · 🚫 deliberately not ported ·
+🔒 commercial scope (private repo per licensing decision).
+
+Every ⬜/🟡 row names its action: either it shipped as code in this branch
+(**code: …**) or it points at a roadmap entry (**→ M…/B…** in
+[ROADMAP.md](ROADMAP.md)) whose spec references the legacy files.
+
+---
+
+## 1. Field types (`tools/systemfields.js`, `data/client/inputs/`)
+
+Legacy registry: 45 live field codes + capability flags + per-kind filters,
+stats, converters.
+
+| Legacy | Verdict | Notes |
+| --- | --- | --- |
+| Text family (text, textblock, richtext, webcontent, url, email) | ✅ | plugins `field-text`/`-textblock`/`-richtext`/`-web`/`-url`/`-email` |
+| `tel`, `parcel`, `password` | ❗→✅ | were silently dropped (FEATURES.md claimed "every legacy field code covered"); **code: added to `@simitless/field-text`** — tel: link cells + loose intl validation; parcel: uppercased tracking refs; password: value stored, `toText` masks so labels/search/refs never leak it |
+| Numeric (number, slider, money, order, rating, voting, cumulvote, identicode, identitext) | ✅ | incl. auto-increment seeding (`newFieldInit` equivalent) |
+| Date/time (date, datetime, time, startend + recurrence, duration, timezone) | ✅ | startend stores span; recurrence exceeds legacy |
+| Selects (valueselect, namedselect, indexselect, buttonselect, dropdownselect, multinamedselect, carouselselect, valuesuggest) | ✅ | incl. the two kinds legacy only planned (carouselselect, valuesuggest) |
+| tags, categoriestags, userstags, userselect | ✅ | |
+| checkbox, checkicon, toggle | ✅ | |
+| latlng, latlngmap | ✅ | + `geoshape` (M28) exceeds legacy (server geocoder was commented out there) |
+| file, image, audio, video | 🟡 | upload/serving/presign ✅; legacy client-side **image compression + thumbnail generation** (`uploadZone/client/uploadFile.js`, `lib/fileTools.js` resize pipeline) not ported → **B13** |
+| objectselect, multiselect (+ objectsuggest) | ✅ | |
+| color, barcode, button, namedlink | ✅ | barcode adds camera scan (exceeds) |
+| calculation | ✅ | tree-stored formulas, 286 functions, per-node trace, init/manual modes — exceeds legacy (last-10-runs `CalculationHistory` replaced by on-demand trace; `calcExplain` prose → builder shows per-node values) |
+| Per-field UX (history drawer, stats popup, quick edit, recalculate, conflict banner, fieldLocker) | ✅ | history+restore, stats panels, edit locks, presence |
+| **Field-kind conversion** (`data/dataMigration/` — N×N converter matrix over 20 storeAs kinds, lossy flags, format/joint/radix args) | ❗→✅ | **code: M59 shipped** — dry-run preview, batched history-recorded sweep, kind flipped after data; matrix derived from plugin `toText`/`deserialize`/`validate` instead of a hand-written table; lossy drops counted and confirmed. Per-conversion args + file-field conversion remain open (see M59 notes) |
+| Capability metadata (canBeMain, inlinable, wide, bulkEditable, importable…) | ✅/🚫 | expressed structurally (plugin hooks, view configs) rather than as a flags table |
+
+## 2. Views & display (`systemfields` object kinds, `workspace/client/views/`)
+
+| Legacy | Verdict | Notes |
+| --- | --- | --- |
+| table, tableh, cards, cardssm, tree, kanbanlist, calendar, agenda, map, gallery×3, folder, audiolist, videolist, discussion, checklist/bulletlist/orderlist/indexlist | ✅ | 21 view kinds as plugins; gantt shipped (legacy only planned it) |
+| `panel` (singleton sub-record shown inline), `fullcontent` (one record fills the page) | ⬜ | the two singleton display kinds → **B14** |
+| **Configurable record label** (`displ`/`displc` arrays on a type) | ❗→✅ | new side used a "first text-ish field" heuristic only; **code: `config.displayFields`** on object types — ordered field list honoured by `displayValueOf` everywhere labels appear (relations, search, refs, public pages), chip-picker UI in the schema panel |
+| Per-type display options (~40 keys: openScreen, popMode, noTitleMenu cascade, direct barcode access…) | 🟡 | colour, page size, portal, ACL exist; remaining option sweep → **B15** |
+| `linkcreate` — per-type public create URL (`?createRecord=<secret>`) | 🟡 | app-level open submit (M26) covers the use case app-wide; per-type secret links → **B15** |
+| App main-screen views (lists/sun/mobile/data/type/dash/puzzle/tab/accordion/buttons) | ✅ | `@simitless/app-views`, all 10 kinds (M44 P3) |
+| Per-app theming from one brand colour (`appColors.js` palette generator: contrast/complement/split-complement + 7 lighten/darken steps as CSS custom properties) | ⬜ | directly copyable client code → **B16** (M43 follow-up 5) |
+| Filters (per-kind operator sets, AND/OR tree, geo_within) | ✅ | filter tree + per-kind operators → SQL |
+| Sort/group/columns/pagination, keyboard nav | ✅ | |
+| Stats (14 types incl. deviation, domainDistrib, timeDistrib) | ✅ | per-kind Stats panels |
+| Perspectives (saved limit/sort/text/filter/columns/group/display-override; public+private defaults; ownership transfer on delete; `?ppv=` URL load) | 🟡 | saved perspectives + default + share ✅; **display-kind override per perspective** and URL-loadable perspective param → **B17** |
+| Bulk actions | 🟡 | select/bulk edit/delete/email ✅; bulk **print/PDF/doc-template render/CSV-of-selection**, select-all-matching-filter → **B18** |
+| Graphs/dashboards | ✅ | ECharts 10 types (M40) vs legacy nvd3 6; legacy series cache modes 🚫 (server aggregates); pin-graph-to-landing follows landings (M32) |
+
+## 3. Formulas & calculated fields — ❗ corrected before this review
+
+The original misreading (formula features assumed equivalent because a parser
+existed) is what triggered this review. Now: JSON-tree storage (the legacy
+`calcModel` idea, kept), graphical builder + text editor over one storage,
+286 functions vs legacy ~137, per-node trace endpoint, init/manual/auto modes,
+read-only fields, enrichment fields with provenance + credential store +
+multi-key rate-limited pools. See [FORMULA-FUNCTIONS.md](FORMULA-FUNCTIONS.md),
+[ENRICHMENT-SERVICES.md](ENRICHMENT-SERVICES.md).
+
+## 4. Workflows (`workflow/`, `tools/workflowConfig.js`) — ❗ re-read from source
+
+The second misreading, reversed by the source: legacy "workflows" were
+**human-guided wizards**, not automations. Only the `manual` trigger and the
+`create`/`edit` step kinds were ever live (datatrigger/datacheck/pagecheck/
+filecheck triggers and type/context/user/valid/notify/email steps are all
+commented out; their settings templates are empty stubs).
+
+| Legacy | Verdict | Notes |
+| --- | --- | --- |
+| Automation triggers/actions | ✅ | new engine (manual, entryCreated, entryUpdated, cron schedule; createEntry/updateEntry/webhook/ai actions) **exceeds everything legacy actually shipped** |
+| **Guided wizard runner** — welcome/exit text, ordered create/edit form steps, variable wiring between steps (`src: def|prev`, sibling constraints, `getFromEarlierSteps`), per-run journal (`workflow_run`: execOrder, per-step output, done/doneBy, cancel keeps position), "validate to next step" gating, rights workflow-view/start/cancel | ❗→✅ | **code: M57 P1 shipped** — wizards + run journal, silent creates, prefill wiring, strict in-order advance through the ordinary entry routes ("validate to next step" = the entry write succeeding), cancel keeps position, viewer start refusal; sibling-constraint wiring + per-wizard capability grants remain M57 P2 |
+
+## 5. Data platform (`data/`, `tools/dataManager`, import/export)
+
+| Legacy | Verdict | Notes |
+| --- | --- | --- |
+| CRUD, validation, defaults, per-field history + restore | ✅ | |
+| Value-history **diff rendering** | 🚫 | legacy had the same TODO (never implemented) |
+| CSV import wizard (PapaParse streaming, per-column converter settings, parent column, quota estimate) | 🟡 | import + mapping + per-row errors + AI mapping ✅; **fuzzy auto-mapping** was exact-match only — **code: legacy `tools/likeliness.js` Levenshtein ported** (`apps/web/src/fuzzyMatch.ts`) so near-miss headers map; per-column converter args + parent-column import → **B19**. Dedupe/URL-source were "Coming Soon" stubs in legacy too 🚫 |
+| Export | ✅ | CSV + JSON + zip app export via `ExporterPlugin` (legacy was CSV-only); PDF sheets; doc templates |
+| `.simitless.zip` app export/import with ID substitution | ✅ | M24 JSON/zip round-trip with id remapping |
+| Transform models (document templates: `{#type:id#}`, nested loops, barcode tags; print/PDF/rich) | ✅ | `doc_templates` + renderers (M25); nested-loop sub-templates 🟡 → **B18** covers bulk render |
+| Full-text search (Mongo `$text` + score sort), Snowball stem highlight, fuzzy Levenshtein | ✅/🟡 | tsvector + websearch + ⌘K global search ✅; hit highlighting → **B20** |
+| Editing conveniences (throttled inputs vs remote overwrite, field locks, quick edit) | ✅ | |
+| Per-record positions tracking (`trackingCentrale` background GPS into a field at an interval) | ⬜ | niche but real → **B21** |
+
+## 6. Accounts & security (`security/`)
+
+| Legacy | Verdict | Notes |
+| --- | --- | --- |
+| Email/password + verification + reset, error masking against enumeration | ✅ | Better Auth |
+| Anonymous guests + guest→account merge | ✅ | M31 claim-by-sign-up |
+| OAuth (9 providers declared, **handler commented out** — never live) | 🚫/⬜ | legacy never shipped it; OIDC/social login tracked for portals (M48 P2) and self-host SSO (B6) |
+| 2FA / lockout | n/a | legacy had **none** (source-confirmed); new side inherits Better Auth options → B6 |
+| Rights engine (30+ right codes, role groups, per-object override cascade data→type→app→org, defaults, locked-admin guards) | ✅ | M56 capability grants + role floors + type ACL + row-level security + field ACL; per-type/per-app **scoped** custom-role overrides remain M56 P2 |
+| Billing-user transfer handshake | 🔒 | commercial |
+| Sessions list + logout-other-clients, multi-email per account | 🟡 | password change revokes other sessions; a sessions screen → **B22** |
+| Avatar (upload + Gravatar), referral codes | ⬜/🔒 | avatar → **B22**; referrals commercial |
+| Concurrent-session quota + waiting room (+10% peak tolerance, org-billing alerts) | 🔒 | seat quotas are commercial; entry/storage quotas exist |
+| Dormant-account retention crons (mark @10 months, delete +2, warning email) | ⬜ | self-host data hygiene → **B23** |
+| DDP rate limit (25 calls/s/connection) | 🟡 | per-credential limiter + AI rate limits exist; a global API limiter → backlog #9 |
+| `runAdminCode` server eval, geoip via third party, Tawk/Hotjar embeds | 🚫 | deliberately not ported |
+
+## 7. Collaboration, notifications, email (`workflow/notifications`, `emails/`, `tools/userStatus`)
+
+| Legacy | Verdict | Notes |
+| --- | --- | --- |
+| Presence (online/idle tri-state, per-connection), edit locks + "X is editing" tags, mutualized subscriptions | ✅ | WS bus + presence dots + lock banners |
+| In-app notifications | 🟡 | bell + mark-read ✅; legacy **severity levels** (critical/info/success), **same-day dedup** (`tooOften`), and **email only when recipient isn't online-and-active** → **B24** |
+| Email templates (9), type-driven opt-outs (`profile.pref.email.*`), signed unsubscribe links, EmailSent audit | ✅ | M23 i18n templates, prefs/unsubscribe, `email_log` |
+| Invitations (merge on re-invite, partial revocation) | ✅ | token invites w/ roles; merge-on-reinvite nuance → B24 note |
+| Per-app SMTP + send-as-user | ✅ | + encrypted at rest (exceeds) |
+
+## 8. Platform, ops & misc (`app/`, `db/`, `tools/`, `components/`)
+
+| Legacy | Verdict | Notes |
+| --- | --- | --- |
+| App options (open, market, passProtect, guest capture, per-app SMTP, custom CSS, white-label flags) | 🟡 | open/openSubmit/passphrase/custom CSS ✅; remaining flags with the display-options sweep → **B15** |
+| Model/template system (catalog, quotas, tags/jobs wizard) | ✅/🔒 | M21 template gallery; model marketplace economics commercial |
+| Landing pages (sections, live chart embed, publish) | ⬜ | M32 (existing) |
+| **Per-record multilingual content** (`i18n.<lang>.<field>` on data + resolution chain + edit-language switch + completeness colouring) | ⬜ | UI chrome is translated (12 locales) but **data** has no language dimension → **M58** |
+| SSR SEO (OpenGraph/JSON-LD/sitemap/hreflang/robots) | ⬜ | matters for public pages/portals → **B25** |
+| Language handling (browser detect, profile lang + suggest-to-switch, locale-prefixed URLs) | ❗→✅/🟡 | browser detect existed; profile locale was write-only (emails) — **code: account-locale sync** (adopt silently on fresh devices, one-time suggest banner in the *suggested* language on conflict, never forced). Locale in URLs is deliberately **not** ported to private app routes (a shared link would force the sharer's language on the recipient); public surfaces get an optional locale segment with B25 (hreflang) and app content availability joins M58 |
+| Legal: licences catalogue (13 codes + compat matrix), auto-generated T&C | ✅/⬜ | data licences shipped (M50-gap closed); auto T&C page → **B25** |
+| Admin backoffice (20 screens: stats, day stats, sessions+perf, prospects, models, errors, webhooks, mailing, invoices) | 🟡/🔒 | /admin stats/users/workspaces/emails ✅; prospects/invoices/mailing commercial; error-log + webhook-log screens → **B26** |
+| File preview (PDF iframe, **Office Online embed**, audio/video players, keyboard nav) | 🟡 | media cells play inline; a full preview overlay w/ Office embed → **B13** |
+| Retention crons (history cleanup @6 months, quota divergence repair, day stats, HistorySessions purge) | 🟡 | purge on delete ✅; scheduled retention jobs → **B23** |
+| PWA install prompt, forced-reload on deploy, DDP progress bar, QR-of-page popup, social share, WordPress contextual help, info-collect bot, print stylesheet | ⬜/🚫 | PWA = backlog #10; deploy-reload → **B26**; print CSS ✅ (doc templates); the rest 🚫 (era-specific chrome) |
+| Utility layer (uniqueColor, contrastColor, sanitizeHtml, deepDiff, dotted paths, reactive vars, timesync, SSR renderer…) | ✅/🚫 | equivalents exist where needed (sanitize-html, structured history diffs); Meteor-specific plumbing 🚫 |
+| Stripe billing, VAT engine, resale pricing, plans-from-Stripe-metadata | 🔒 | commercial repo, unchanged decision |
+
+---
+
+## Copyable-code register
+
+The user owns the legacy copyright; code taken directly is tracked here:
+
+| Legacy source | Where it landed |
+| --- | --- |
+| `tools/likeliness.js` (Levenshtein fuzzy match) | `apps/web/src/fuzzyMatch.ts` (ported to TS; per-word matching fixed — see file header) |
+| `tools/systemfields.js` field semantics (tel/parcel/password) | `plugins/field-text/src/index.ts` |
+| `appColors.js` palette generator | pending — B16 will port it verbatim |
+| `workflowConfig.js` step/variable-wiring model | pending — M57 spec basis |
+
+## What this review changed in code (this branch)
+
+1. **Configurable record labels** — `config.displayFields` (legacy `displ`),
+   honoured by every label site + schema-panel picker + tests.
+2. **Three missing field kinds** — `tel`, `parcel`, `password` (registry test
+   now locks 56 kinds).
+3. **Fuzzy CSV auto-mapping** — legacy Levenshtein port + tests.
+
+Everything else above carries an M-number (major) or B-number (backlog) in
+[ROADMAP.md](ROADMAP.md) with the legacy file paths as the spec reference.

@@ -23,6 +23,7 @@ import fieldColor from "@simitless/field-color/client";
 import fieldDatetime from "@simitless/field-datetime/client";
 import fieldDuration from "@simitless/field-duration/client";
 import fieldEmail from "@simitless/field-email/client";
+import fieldEnrichment from "@simitless/field-enrichment/client";
 import fieldMoney from "@simitless/field-money/client";
 import fieldNumber from "@simitless/field-number/client";
 import fieldRating from "@simitless/field-rating/client";

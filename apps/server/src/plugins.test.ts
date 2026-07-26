@@ -8,7 +8,7 @@ const validate = (kind: string, value: unknown, config: Record<string, unknown> 
 };
 
 describe("field-type registry", () => {
-  it("registers all 52 built-in kinds", () => {
+  it("registers all 56 built-in kinds", () => {
     expect(registry.listFieldTypes().map((f) => f.kind).sort()).toEqual(
       [
         "audio",
@@ -39,6 +39,7 @@ describe("field-type registry", () => {
         "dropdownselect",
         "duration",
         "email",
+        "enrichment",
         "file",
         "geoshape",
         "identicode",
@@ -55,6 +56,9 @@ describe("field-type registry", () => {
         "richtext",
         "slider",
         "tags",
+        "tel",
+        "parcel",
+        "password",
         "text",
         "textblock",
         "time",
@@ -72,6 +76,10 @@ describe("validators", () => {
   it.each([
     ["email", "a@b.co", {}, true],
     ["email", "not-an-email", {}, false],
+    ["tel", "+33 6 12 34 56 78", {}, true],
+    ["tel", "not a phone", {}, false],
+    ["parcel", "1Z999AA10123456784", {}, true],
+    ["password", "hunter2", {}, true],
     ["url", "https://simitless.com", {}, true],
     ["url", "ftp://x", {}, false],
     ["checkbox", true, {}, true],

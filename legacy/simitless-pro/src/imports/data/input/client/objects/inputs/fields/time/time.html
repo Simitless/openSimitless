@@ -1,0 +1,43 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_time">
+  {{#if editable}}
+    {{#warnNoInputCompatibleDate}}
+      <input id="{{fieldId}}" name="{{fieldId}}" type="time"
+        class="{{#if inline}}inline-control{{else}}form-control{{/if}} event_dataValue ID_input_{{parent._id}}_{{type._id}}"
+        style="{{style}} {{#if inline}}{{#if hasValue value}}min-width: min(50vw, {{mult (lengthOf value) 10}}px);{{/if}}{{/if}}"
+        placeholder="{{#if type.defVal}}{{type.defVal}} ({{Locale.translate 'type_edit_default_value'}}){{else}}yyyy-mm-dd{{/if}}"
+        value="{{#if hasValue value}}{{throttleLockValue fieldId value}}{{/if}}" title="{{value}}">
+    {{/warnNoInputCompatibleDate}}
+  {{else}}
+    <input id="{{fieldId}}" name="{{fieldId}}" type="{{#if has value}}time{{else}}text{{/if}}" class="{{#if inline}}inline-control{{else}}form-control{{/if}} readonly"
+      value="{{value}}" title="{{value}}" readonly style="box-shadow: none; text-shadow: inherit; cursor: text; {{#if inline}}{{#if hasValue value}}min-width: min(50vw, {{mult (lengthOf value) 10}}px);{{/if}}{{/if}}">
+  {{/if}}
+</template>
+
+<template name="search_time">
+  {{#warnNoInputCompatibleDate}}
+    <input type="time" class="form-control {{#unless ro}}event_searchValue{{/unless}}" readonly="{{#if ro}}readonly{{/if}}"
+      placeholder="{{#if ../defVal}}{{../defVal}} ({{Locale.translate 'type_edit_default_value'}}){{/if}}"
+      value="{{#if hasValue filterVal}}{{filterVal}}{{/if}}">
+  {{/warnNoInputCompatibleDate}}
+</template>
+
+<template name="edit_time">
+  <div class="input-group">
+    {{#warnNoInputCompatibleDate}}
+      <input id="{{fieldId}}" name="{{fieldId}}" class="form-control event_typeDefaultValue"
+        type="time" value="{{throttleLockValue fieldId type.defVal}}">
+    {{/warnNoInputCompatibleDate}}
+    <!-- <div class="input-group-append">
+      <button class="btn btn-outline-secondary event_typeDefaultValue" title="{{Locale.translate 'data_fields_time_default_tooltip'}}" value="yesterday">
+        {{Locale.translate 'data_fields_time_yesterday'}}
+      </button>
+      <button class="btn btn-outline-secondary event_typeDefaultValue" title="{{Locale.translate 'data_fields_time_default_tooltip'}}" value="today">
+        {{Locale.translate 'data_fields_time_today'}}
+      </button>
+      <button class="btn btn-outline-secondary event_typeDefaultValue" title="{{Locale.translate 'data_fields_time_default_tooltip'}}" value="tomorrow">
+        {{Locale.translate 'data_fields_time_tomorrow'}}
+      </button>
+    </div> -->
+  </div>
+</template>

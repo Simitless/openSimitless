@@ -1,0 +1,54 @@
+<template name="graphAppListLoader">
+  {{#checkAppAccess}}
+    {{#let app=Applications.current}}
+      {{#if app}}
+        {{> graphAppList app=app}}
+      {{/if}}
+    {{/let}}
+  {{/checkAppAccess}}
+</template>
+
+<!-- Context: app  -->
+<template name="graphAppList">
+  <h2>{{Locale.translate 'graph_list_title'}}</h2>
+  <div class="col-md-6 offset-md-3">
+    {{#if graphPublicationLoaded}}
+      {{#if has (graphsFromApp app._id)}}
+        <ul class="list-group mb-3">
+          {{#each graph in (graphsFromApp app._id)}}
+            <li class="list-group-item">
+              <a href="{{Router.currentLocale}}/a/{{app.urlid}}/graph/{{graph._id}}">{{graph.title}}</a>
+              <span class="float-right">
+                <span class="badge" title="Created on {{formatDate graph.on 'lll'}}">{{Locale.translate 'last_modified_on_date' date=(formatDate graph.mod 'lll')}}</span>
+                {{#if SystemRoles.hasRight 'create,edit' 'dash,landing' app._id Meteor.user 118}}
+                  <a href="{{Router.currentLocale}}/a/{{app.urlid}}/graph/{{graph._id}}/edit"><i class="fal fa-wrench text-warning"></i></a>
+                {{/if}}
+              </span>
+            </li>
+          {{/each}}
+          {{#if (hasMoreGraphs appId)}}
+            <li class="list-group-item text-center"><a href="#" class="event_loadMoreGraphs">{{Locale.translate 'show_more'}}</a></li>
+          {{/if}}
+        </ul>
+        {{#if SystemRoles.hasRight 'create,edit' 'dash,landing' app._id Meteor.user 119}}
+          <div class="col-md-12 text-center">
+            <a href="#" class="btn btn-primary event_createGraph">
+              <i class="fas fa-plus"></i> {{Locale.translate 'graph_create_graph'}}
+            </a>
+          </div>
+        {{/if}}
+      {{else}}
+        <div class="noGraphText">
+          <p>{{Locale.translate 'graph_list_no_graph'}}</p>
+          {{#if SystemRoles.hasRight 'create,edit' 'dash,landing' app._id Meteor.user 120}}
+            <a href="#" class="btn btn-primary event_createGraph">
+              <i class="fas fa-plus"></i> {{Locale.translate 'graph_create_graph'}}
+            </a>
+          {{/if}}
+        </div>
+      {{/if}}
+    {{else}}
+      <li class="list-group-item text-center"><i class="fas fa-spinner fa-pulse fa-lg"></i> {{Locale.translate 'loading'}}</li>
+    {{/if}}
+  </div>
+</template>

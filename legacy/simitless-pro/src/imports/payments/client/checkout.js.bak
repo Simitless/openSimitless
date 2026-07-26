@@ -1,0 +1,9 @@
+
+const loaded = false;
+
+export const loading = !loaded && new Promise((resolve, reject) => {
+  $.getScript('https://checkout.stripe.com/checkout.js', (data, textStatus, jqxhr) => {
+    if(textStatus == 'success') resolve(StripeCheckout);
+    else reject(new Error('Error loading Stripe Checkout', jqxhr, data));
+  });
+}) || Promise.resolve(StripeCheckout);

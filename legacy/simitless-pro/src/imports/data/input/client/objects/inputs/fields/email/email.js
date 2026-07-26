@@ -1,0 +1,20 @@
+import { Meteor } from 'meteor/meteor';
+import { Template } from 'meteor/templating';
+import { Locale } from '/imports/locales/';
+import { FieldEvents } from '../fieldsEvents.js';
+import { throttleInput } from '/imports/tools/client/throttleInput.js';
+import { lockField, unlockField } from '/imports/tools/fieldLocker/client/fieldLocker.js';
+import './email.html';
+
+
+Template.data_email.events({
+  "focus/blur/change/input .event_dataValue": throttleInput(FieldEvents.updatdataFieldEventMap_fn, {focus: lockField, blur: unlockField})
+});
+
+Template.edit_email.events({
+  "focus/blur/change/input .event_typeDefaultValue": throttleInput(FieldEvents.updateDefaultValueEventMap_fn, {focus: lockField, blur: unlockField})
+});
+
+Template.search_email.events({
+  "focus/blur/change/input .event_searchValue": throttleInput(FieldEvents.updateSearchFieldEvents_fn)
+});

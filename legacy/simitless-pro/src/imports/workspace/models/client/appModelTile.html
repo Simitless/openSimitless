@@ -1,0 +1,55 @@
+<!-- Context: workspace or app or nothing (Then asks to create the missing parts when selecting a model), model, selectedTags -->
+<template name="appModelTile">
+  {{#let modelName=(Locale.field model 'name' model)}}
+    <a
+        class="card text-decoration-none"
+        data-metainfo="use: {{model.modelUse}}, score: {{model.score}}"
+        data-langmetainfo="{{model.lang}}{{#each lang in model.langs}},{{lang}}{{/each}}"
+        href="{{Router.currentLocale}}/a/{{model.urlid}}{{#if workspace._id}}?tw={{workspace._id}}{{#if app._id}}&ta={{app._id}}{{/if}}{{/if}}"
+        title="{{#if moreThan model.modelUse 1}}{{Locale.translate 'template_model_use' num_builders=model.modelUse}}{{else}}{{Locale.translate 'template_new_template'}}{{/if}}"
+        style="{{#if model.color}}border-color: {{model.color}}{{/if}}">
+
+      {{#unless Meteor.isMobile}}
+        <p class="card-text text-right text-light text-smaller text-code float-right lang-super-position" title="{{Locale.translate 'template_available_lang'}}{{Locale.languageName model.lang}}{{#each lang in model.langs}}, {{Locale.languageName lang}}{{/each}}">
+          <small>[{{model.lang}}{{#each lang in model.langs}},{{lang}}{{/each}}]</small>
+        </p>
+
+        <img
+            loading="lazy"
+            class="card-img-top card-thumbnail mt-1"
+            src="{{Applications.appIcon model}}">
+      {{/unless}}
+      <div class="card-body text-center">
+        {{#if Meteor.isMobile}}
+          <img
+              loading="lazy"
+              class="float-left col-3"
+              src="{{Applications.appIcon model}}">
+        {{/if}}
+
+        {{#let appDesc=(Locale.field model 'desc' model)}}
+          <h5 class="card-title" title="{{#if appDesc}}{{parseOutHTML appDesc}}{{/if}}">
+            {{{modelName}}}
+          </h5>
+          <p class="text-small text-muted">{{{s.pruneSentence appDesc 150 '...'}}}</p>
+        {{/let}}
+
+
+        <!-- {{#unless Meteor.isMobile}}{{/unless}} -->
+
+        <!-- <div style="height: {{#if rwindow.screen 'lte' 'small'}}30px{{else}}40px{{/if}}"></div> -->
+        <!-- <p
+           class="text-center text-smaller"
+           style="position: absolute; bottom: 10px; left: 0; right: 0;">
+          {{#each tag in (Locale.field model "tags" model)}}
+            {{#if containsValue selectedTags tag}}
+              <span class="text-muted">[{{{tag}}}]</span>
+            {{else}}
+              <span class="text-light">[{{{tag}}}]</span>
+            {{/if}}
+          {{/each}}
+        </p> -->
+      </div>
+    </a>
+  {{/let}}
+</template>

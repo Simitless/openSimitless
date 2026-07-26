@@ -1,6 +1,12 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { dataSchema } from "@simitless/core";
 import type { ComputeContext } from "@simitless/plugin-sdk";
+import {
+  formulaOf,
+  usesBacklinks,
+  usesCrossEntryData,
+  type CalculationConfig,
+} from "@simitless/field-calculation";
 import type { DataDb } from "../../db/routing";
 import { RELATION_KINDS } from "./display";
 import type { FieldRow } from "./validate";
@@ -108,26 +114,32 @@ export async function resolveComputeContext(
   return context;
 }
 
-const CROSS_ENTRY_RE = /\b(parent|refs?|backlinks)\s*\(/;
-const BACKLINKS_RE = /\bbacklinks\s*\(/;
-
-function formulaOf(field: FieldRow): string | null {
+/**
+ * A calculation field's formula, whichever way it is stored.
+ *
+ * These two checks decide whether the host does the extra queries to resolve
+ * the parent record and the reverse references. They used to regex the formula
+ * TEXT, which stopped being sufficient once a formula could be stored as a JSON
+ * tree: a graphically-built `backlinks()` would not match, the context would
+ * not be resolved, and the formula would quietly evaluate to an empty list
+ * instead of erroring. The plugin walks the tree for both spellings.
+ */
+function calculationFormula(field: FieldRow) {
   if (field.kind !== "calculation") return null;
-  const formula = (field.config as { formula?: unknown } | null)?.formula;
-  return typeof formula === "string" ? formula : null;
+  return formulaOf(field.config as CalculationConfig | null);
 }
 
 /** Does any calculation field on this type use cross-entry functions? */
 export function needsComputeContext(fields: FieldRow[]): boolean {
   return fields.some((field) => {
-    const formula = formulaOf(field);
-    return formula !== null && CROSS_ENTRY_RE.test(formula);
+    const formula = calculationFormula(field);
+    return formula !== null && usesCrossEntryData(formula);
   });
 }
 
 function usesBacklinksAnywhere(fields: FieldRow[]): boolean {
   return fields.some((field) => {
-    const formula = formulaOf(field);
-    return formula !== null && BACKLINKS_RE.test(formula);
+    const formula = calculationFormula(field);
+    return formula !== null && usesBacklinks(formula);
   });
 }

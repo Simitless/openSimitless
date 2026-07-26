@@ -1,0 +1,24 @@
+<!-- object objectType -->
+<template name="templateQuota">
+  <form class="{{#if class}}{{class}}{{/if}} event_saveQuotas">
+    <div class="form-row align-items-center">
+      {{#if equalValue objectType 'type'}}
+        <input type="number" class="form-control mr-1" id="numRecords" name="numRecords" value="{{object.modelQuota.numRecords}}" placeholder="Numbers of Records" title="Numbers of Records" style="width: 150px">
+        <input type="number" class="form-control mr-1" id="mbFilesRec" name="mbFilesRec" value="{{object.modelQuota.mbFilesRec}}" placeholder="Files (MB) per record" title="Files (MB) per record" step="0.01" style="width: 150px">
+      {{/if}}
+      {{#if equalValue objectType 'application'}}
+        <input type="number" class="form-control mr-1" id="expUsers" name="expUsers" value="{{object.modelQuota.expUsers}}" placeholder="Expected number of users" title="Expected number of users" style="width: 150px">
+        <input type="number" class="form-control mr-1" id="simUsers" name="simUsers" value="{{object.modelQuota.simUsers}}" placeholder="Simultaneous users expected" title="Simultaneous users expected" style="width: 150px">
+        <select type="number" class="form-control mr-1" id="frequency" name="frequency" value="{{object.modelQuota.frequency}}" title="Typical frequency of subscription" style="width: 65px;">
+          <option value="12">12</option>
+          <option value="6">6</option>
+          <option value="3">3</option>
+          <option value="1">1</option>
+        </select>
+      {{/if}}
+      <button type="submit" class="btn btn-outline-secondary">
+        <i class="far fa-shield fa-lg {{#if object.model}}text-warning{{/if}}"></i>
+      </button>
+    </div>
+  </form>
+</template>

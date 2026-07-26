@@ -1,0 +1,34 @@
+div.xlargeBootBox div.modal-dialog {
+  width: 1500px;
+  max-width: 96%;
+}
+
+div.largeBootBox div.modal-dialog {
+  width: 1200px;
+  max-width: 96%;
+}
+
+div.mediumBootBox div.modal-dialog {
+  width: 800px;
+  max-width: 96%;
+}
+
+div.smallBootBox div.modal-dialog {
+  width: 600px;
+  max-width: 96%;
+}
+
+div.xsmallBootBox div.modal-dialog {
+  width: 400px;
+  max-width: 96%;
+}
+
+div.bootBoxOnTop {
+  /* z-index: 100000; */
+}
+
+div.modal.transparentBootBox div.modal-content {
+    background-color: transparent;
+    border-color: transparent;
+    padding: 0 0 0 10px;
+}

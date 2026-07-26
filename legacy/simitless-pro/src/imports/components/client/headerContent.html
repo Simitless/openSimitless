@@ -1,0 +1,259 @@
+
+<template name="headerContent">
+	<div class="drawer-body text-center">
+		{{#if Accounts.isSignedUp}}
+			<div class="row">
+				<div class="col-3">
+					<div class="btn-group-vertical">
+						<a class="btn btn-simitless {{#if Router.isRouteName 'root'}}active{{/if}}" href="{{Router.currentLocale}}/" title="{{Locale.translate 'home'}}">
+							<i class="fas fa-home fa-fw fa-lg"></i>
+						</a>
+						<!-- <a class="btn btn-simitless {{#if Router.isRouteName 'user'}}active{{/if}}" href="{{Router.currentLocale}}/user/" title="{{Locale.translate 'profile'}}">
+							<i class="fas fa-user fa-fw fa-lg"></i>
+						</a> -->
+						<a class="btn btn-simitless {{#if Router.isRouteName 'usertabpreference'}}active{{/if}}" href="{{Router.currentLocale}}/user/" title="{{Locale.translate 'profile'}} | {{Locale.translate 'preference'}} | {{Locale.translate 'security'}}">
+							<i class="fal fa-user-cog fa-fw fa-lg"></i>
+						</a>
+						<!-- <a class="btn btn-simitless {{#if Router.routeNameStartsWith 'usertabsecurity'}}active{{/if}}" href="{{Router.currentLocale}}/user/security" title="">
+							<i class="far fa-lock fa-fw fa-lg"></i>
+						</a> -->
+						<a class="btn btn-simitless {{#if Router.isRouteName 'usertabbilling'}}active{{/if}}" href="{{Router.currentLocale}}/user/billing" title="{{Locale.translate 'billing'}}">
+							<i class="fal fa-credit-card fa-fw fa-lg"></i>
+						</a>
+						<a href="#" class="btn btn-simitless event_logout" title="{{Locale.translate 'logout'}}">
+							<i class="fas fa-sign-out-alt fa-fw fa-lg"></i>
+						</a>
+					</div>
+				</div>
+				<div class="col-9">
+					<a href="{{Router.currentLocale}}/user/">
+						<div class="polaroidAvatar">
+							{{> avatar user=Meteor.user size="large"}}
+						</div>
+					</a>
+					<a href="{{Router.currentLocale}}/user/" class="btn btn-link text-white">
+						{{#with Meteor.user}}
+							<span title="{{Locale.translate 'logged_in_as' name=(Users.getEmail this)}}">{{profile.name}}</span>
+						{{/with}}
+					</a>
+					<div class="row">
+						{{#if Router.isAppIframe}}
+							{{#let workspace=Workspaces.current}}
+								{{#if hasValue workspace.profile.website}}
+									<div class="col-12 text-center">
+										<a class="btn btn-info" href="{{websiteProtocol workspace.profile.website}}" target="_blank" rel="noopener" title="{{Locale.translate 'website_tooltip'}}">
+											<i class="far fa-browser fa-fw fa-2x" ></i>
+										</a>
+									</div>
+								{{/if}}
+							{{/let}}
+						{{else}}
+							<!-- <div class="col-6">
+								<a class="btn btn-success {{#if Router.isRouteName 'marketplace'}}active{{/if}}" href="{{Router.currentLocale}}/market" title="{{Locale.translate 'marketplace'}}">
+									<i class="fas fa-shopping-cart fa-fw fa-2x"></i>
+								</a>
+							</div> -->
+							<!-- <div class="col-12">
+								<a class="btn btn-info" href="{{Locale.translate 'website'}}" target="_blank" rel="noopener" title="{{Locale.translate 'website_tooltip'}}">
+									<i class="far fa-browser fa-fw fa-2x"></i>
+								</a>
+							</div> -->
+						{{/if}}
+					</div>
+				</div>
+			</div>
+		{{else}}
+			{{#if Accounts.isGuest}}
+				{{#unless both Applications.current.open (not (equalValue Meteor.userId Applications.current.by))}}
+					<div class="row">
+						<div class="col-12">
+							<h4><a href="{{Router.currentLocale}}/" class="text-white">{{{Locale.translate 'logged_in_as' name=(Locale.translate 'guest_username')}}}</a></h4>
+							<p class="text-center text-smaller text-muted">{{{Locale.translate 'guest_content_cleared'}}}</p>
+						</div>
+					</div>
+				{{/unless}}
+			{{/if}}
+			{{#unless Router.isRouteName 'root'}}
+				<div class="row">
+					<div class="col-12 text-center">
+						<a class="btn btn-outline-light" href="{{Router.currentLocale}}/" title="{{Locale.translate 'home'}}">
+							<i class="fas fa-home fa-fw fa-2x"></i>
+						</a>
+					</div>
+				</div>
+			{{/unless}}
+		{{/if}}
+	</div>
+	<div class="drawer-separator"></div>
+
+	<ul class="drawer-fullnav">
+		{{#if Accounts.isSignedUp}}
+			<li class="{{#if Router.isRouteName 'notifications'}}active{{/if}}">
+				<a href="{{Router.currentLocale}}/notifications">
+					<span class="badge badge-dark float-right">{{getCount "HeaderNotificationsC"}}</span>
+					<i class="fas fa-envelope fa-fw"></i> {{Locale.translate 'notifications'}}
+				</a>
+			</li>
+			{{#if moreThan (getCount "HeaderInvitationC") 0}}
+				<li class="{{#if Router.isRouteName 'invitations'}}active{{/if}}">
+					<a href="{{Router.currentLocale}}/invitations">
+						<span class="badge badge-dark float-right">{{getCount "HeaderInvitationC"}}</span>
+						<i class="far fa-birthday-cake fa-fw"></i> {{Locale.translate 'invitations'}}
+					</a>
+				</li>
+			{{/if}}
+		{{/if}}
+		{{#unless isChatLoaded}}
+			{{#if not Applications.currentId}}
+				<li>
+					<a href="#" class="event_loadChat" title="{{Locale.translate 'chat_with_us'}}">
+						<i class="fal fa-comments fa-lg"></i> {{Locale.translate 'chat'}}
+					</a>
+				</li>
+			{{else}}
+				{{#if both Applications.currentId (SystemRoles.hasRight 'edit' 'app' Applications.currentId Meteor.user 202)}}
+					<li>
+						<a href="#" class="event_loadChat" title="{{Locale.translate 'chat_with_us'}}">
+							<i class="fal fa-comments fa-lg"></i> {{Locale.translate 'chat'}}
+						</a>
+					</li>
+				{{/if}}
+			{{/if}}
+		{{/unless}}
+	</ul>
+
+	{{#if Accounts.isSignedUp}}
+		{{#if SystemRoles.isInSystemRole Meteor.user 'simitless'}}
+			<div class="drawer-separator"></div>
+			<ul class="drawer-fullnav">
+				<li class="{{#if Router.routeNameStartsWith 'admin'}}active{{/if}}">
+					<a class="text-muted {{#if Router.routeNameStartsWith 'admin'}}active{{/if}} info" href="{{Router.currentLocale}}/admin/">
+						<i class="fal fa-cogs fa-fw"></i> Platform Management
+					</a>
+				</li>
+			</ul>
+		{{/if}}
+	{{/if}}
+
+	{{#let userWorkspaces=Workspaces.getForUser}}
+		{{#if has userWorkspaces}}
+			<div class="drawer-separator"></div>
+			<ul class="drawer-fullnav">
+				<li class="{{#if Router.isRouteName 'workspaces'}}active{{/if}}">
+					<a class="text-large text-muted no-underline" href="{{Router.currentLocale}}/w/">{{Locale.translate 'workspaces'}}</a>
+				</li>
+				{{#each workspace in userWorkspaces}}
+					<li class="{{#if both (equalValue Workspaces.currentId workspace._id) (not Applications.currentId)}}active{{/if}}">
+						<a href="{{Router.currentLocale}}/w/{{workspace.urlid}}/"><i class="fas fa-archive fa-fw"></i> {{either workspace.name (Locale.translate 'ws_name_placeholder')}}</a>
+					</li>
+					<!-- {{#each appId in (reverse workspace.appIds)}}
+						{{#if lessThan @index 6}}
+							{{#if SystemRoles.hasRight 'view' 'app' appId Meteor.user 147}}
+								{{#let app=(Applications.get appId)}}
+									{{#let name=(Locale.field app 'name' app)}}
+										{{#if hasValue name}}
+											<li class="{{#if equalValue Applications.currentId appId}}active{{/if}}"><a href="{{Router.currentLocale}}/a/{{app.urlid}}/"><i class="fas fa-th-large fa-fw"></i> {{name}}</a></li>
+										{{/if}}
+									{{/let}}
+								{{/let}}
+							{{/if}}
+						{{/if}}
+						{{#if equalValue @index 6}}
+							<li><a href="{{Router.currentLocale}}/w/{{workspace.urlid}}/"><i class="fas fa-th-large fa-fw"></i> {{Locale.translate 'more'}} ...</a></li>
+						{{/if}}
+					{{else}}
+						<li class="{{#if Router.isRouteName 'workspaces'}}active{{/if}}"><a href="{{Router.currentLocale}}/w/{{workspace._id}}/templates/"><i class="fas fa-th-large fa-fw"></i><i class="fas fa-plus fa-fw"></i> {{Locale.translate 'create_an_app'}}</a></li>
+					{{/each}} -->
+				{{/each}}
+			</ul>
+		{{else}}
+			<div class="drawer-heading"></div>
+			<div class="drawer-body text-center">
+				<a href="{{Router.currentLocale}}/templates" class="btn btn-dark btn-sq-xl btn-rounded btn-wrap event_dismissWelcome">
+					<img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/try.png">
+					<div>{{Locale.translate 'create_an_app'}}</div>
+				</a>
+			</div>
+		{{/if}}
+	{{/let}}
+
+	{{#unless Accounts.isSignedUp}}
+		<div class="drawer-body text-center">
+			<h4>
+				<a href="#" class="btn btn-lg btn-outline-info event_openLogin">
+					<i class="far fa-lock fa-lg"></i> <span class="event_signup">{{Locale.translate 'signup'}}</span> / <span class="event_showLogin">{{Locale.translate 'login'}}</span>
+				</a>
+			</h4>
+		</div>
+	{{/unless}}
+	<div class="drawer-footer text-center text-muted">
+		<a class="btn btn-link" href="{{Locale.translate 'website'}}" target="_blank" rel="noopener">
+			<img loading="lazy" class="img-fluid" src="//{{Meteor.settings.public.servers.assets}}/logo/2/simitless-logotext-875_256.png" alt="Simitless" title="{{Locale.translate 'powered_by'}}" height="100px" width="342px">
+			<!-- img-glow -->
+		</a>
+		<a class="btn btn-link" href="{{Router.currentLocale}}{{#if Accounts.isSignedUp}}/welcome{{else}}/{{/if}}" rel="noopener">
+			<i class="fas fa-browser fa-fw fa-lg"></i> {{Locale.translate 'welcome'}}
+		</a>
+		<a class="btn btn-link" href="{{Locale.translate 'website'}}" target="_blank" rel="noopener" title="{{Locale.translate 'about_tooltip'}}">
+			<i class="far fa-browser fa-fw fa-lg"></i> {{Locale.translate 'about'}}
+		</a>
+		<a class="btn btn-link" href="{{Locale.translate 'website_docs'}}" target="_blank" rel="noopener" title="{{Locale.translate 'docs_tooltip'}}">
+			<i class="fal fa-book-spells fa-fw fa-lg"></i> {{Locale.translate 'docs'}}
+		</a>
+		<a class="btn btn-link" href="{{Locale.translate 'website_help'}}" target="_blank" rel="noopener" title="{{Locale.translate 'help_tooltip'}}">
+			<i class="far fa-question-circle fa-fw fa-lg"></i> {{Locale.translate 'help'}}
+		</a>
+		<a class="btn btn-link" href="{{Router.currentLocale}}/pricing" rel="noopener" title="{{Locale.translate 'pricing_tooltip'}} – {{Locale.translate 'website_pricing'}}">
+			<i class="fal fa-money-bill-alt fa-fw fa-lg"></i> {{Locale.translate 'pricing'}}
+		</a>
+		<a class="btn btn-link" href="{{Locale.translate 'seo_blog_url'}}" target="_blank" rel="noopener" title="{{Locale.translate 'seo_blog_title'}}">
+			<i class="fal fa-broadcast-tower fa-fw fa-lg"></i> {{Locale.translate 'blog'}}
+		</a>
+		<a class="btn btn-link" href="{{Locale.translate 'seo_blog_usecase_url'}}" target="_blank" rel="noopener" title="{{Locale.translate 'seo_blog_title'}}">
+			<i class="fal fa-parachute-box fa-fw fa-lg"></i> {{Locale.translate 'seo_blog_usecase'}}
+		</a>
+		<a class="btn btn-link" href="{{Locale.translate 'website_legal'}}" target="_blank" rel="noopener" title="{{Locale.translate 'legal_tooltip'}}">
+			<i class="far fa-gavel fa-fw fa-lg"></i> {{Locale.translate 'legal'}}
+		</a>
+		{{#if Meteor.installable}}
+			<a class="btn btn-link event_installPWA" href="#" target="_blank" rel="noopener" title="{{Locale.translate 'install_tooltip'}}">
+				<i class="fal fa-sunrise  fa-fw fa-lg"></i> {{Locale.translate 'install'}}
+			</a>
+		{{/if}}
+		<small>
+			<a class="btn btn-link" href="{{Locale.translate 'website_privacy'}}" target="_blank" rel="noopener" title="{{Locale.translate 'copyright_tooltip'}}">
+				<i class="fas fa-copyright fa-fw fa-lg"></i> 2014-{{currentYear}} Simitless
+			</a>
+		</small>
+		<button class="btn btn-simitless event_changeLanguage">
+			<i class="fas fa-language fa-fw fa-lg"></i> {{Locale.languageName}} <img src="{{Locale.languageFlag}}" alt="{{Locale.languageName}}" title="{{Locale.languageName}}" class="languageFlagIcon">
+		</button>
+		{{#if Meteor.deployDate.get}}
+			<hr>
+			<small>
+				<a class="btn btn-link btn-wrap" href="https://status.simitless.com/" target="_blank" rel="noopener">
+					<div>{{Locale.translate 'last_update'}} {{formatDate Meteor.deployDate.get 'stamp'}}</div>
+					<div class="text-smallest">{{formatDate Meteor.deployDate.get 'dddd, MMMM Do YYYY, h:mm:ss a Z'}}</div>
+				</a>
+			</small>
+		{{/if}}
+	</div>
+	<div class="drawer-footer text-center text-muted">
+		<small>
+			<div class="mt-3 mb-3">
+				<div class="mt-3 mb-3">
+					<!-- img-glow -->
+					<img loading="lazy" src="//assets.simitless.net/img/made_in/stampFR.png" class="img-fluid max-w-half m-auto" />
+				</div>
+				{{Locale.translate 'made_by'}}
+			</div>
+		</small>
+	</div>
+	<div class="drawer-footer text-center text-muted">
+		<div class="d-inline">
+			<a href="{{Locale.translate 'profile_facebook'}}" title="{{Locale.translate 'social_facebook'}}" target="_blank"><i class="fab fa-facebook-square fa-fw fa-2x"></i></a>
+			<a href="{{Locale.translate 'profile_twitter'}}" title="{{Locale.translate 'social_twitter'}}" target="_blank"><i class="fab fa-twitter-square fa-fw fa-2x"></i></a>
+			<a href="{{Locale.translate 'profile_linkedin'}}" title="{{Locale.translate 'social_linkedin'}}" target="_blank"><i class="fab fa-linkedin fa-fw fa-2x"></i></a>
+		</div>
+	</div>
+</template>

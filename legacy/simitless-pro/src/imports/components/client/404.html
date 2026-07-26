@@ -1,0 +1,33 @@
+<template name="error404">
+  {{#if either noLogin optionalLogin Accounts.isSignedUp}}
+    <div class="background error-page-wrapper {{#unless optionalLogin}}absolute-pos{{/unless}} background-color background-image delay delay05s " id="404_{{id}}">
+      <div class="content-container shadow">
+        <div class="head-line secondary-text-color">
+          403 <i class="far fa-lock fa-lg"></i> 404
+        </div>
+        <div class="subheader primary-text-color">
+          {{Locale.translate '404_page_does_not_exist'}}
+        </div>
+        <div class="hr"></div>
+        <div class="context secondary-text-color">
+          <p>
+            {{Locale.translate '404_go_back'}}
+            <br>
+            {{{Locale.translate '404_report_problem'}}}
+          </p>
+        </div>
+        <div class="buttons-container">
+          <a class="button" href="{{Router.currentLocale}}/"><i class="fas fa-home"></i> {{Locale.translate '404_go_home'}}</a>
+          <a class="button" href="{{Locale.translate 'website'}}" target="_blank" rel="noopener"><i class="far fa-browser"></i> {{Locale.translate '404_website'}}</a>
+        </div>
+        <br>
+        <!-- <div class="buttons-container">
+          <a class="button" href="mailto:admin@simitless.com" target="_blank" style="width: 100%"><i class="fas fa-envelope"></i> Report A Problem</a>
+        </div> -->
+      </div>
+    </div>
+  {{/if}}
+  {{#unless either noLogin Accounts.isSignedUp}}
+    <div class="w-100 text-center" data-errId="404_{{id}}">{{> loginButton id='LB3'}}</div>
+  {{/unless}}
+</template>

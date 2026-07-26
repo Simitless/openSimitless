@@ -6,196 +6,51 @@
  *
  * Supports: numbers, "strings", {{fieldId}} references, function calls,
  * infix + - * / %, comparisons (= != > >= < <=), unary -.
- * The function library covers the most-used legacy functions; the rest
- * are additive (registry map below).
+ *
+ * The library is assembled from this file's original set plus the grouped
+ * modules in ./functions, and is open at the edges: an addon package can
+ * contribute its own functions through `PluginManifest.functions`, which the
+ * host hands to `registerFormulaFunctions()` at boot.
+ *
+ * Functions must be PURE and DETERMINISTIC. Computed values are stored and
+ * recomputed when a dependency changes, and the certification digest hashes
+ * the result, so a function that consults the clock or a random source
+ * silently rewrites stored data. (`now`/`today`/`age` predate this rule and
+ * are the documented exceptions.)
  */
 
-type Value = unknown;
+import type { FormulaFunctionPlugin } from "@simitless/plugin-sdk";
+import {
+  childrenOf,
+  fieldsUsed,
+  parseFormula,
+  readFormulaAst,
+  walkFormula,
+  type FormulaAst,
+  type FormulaNode,
+} from "./ast";
+import { arr, bool, date, num, str, type FormulaFn, type Value } from "./values";
+import { DATE_FUNCTIONS, isoDate, isoDateTime, isoWeek } from "./functions/dates";
+import { ENCODING_FUNCTIONS } from "./functions/encoding";
+import { FINANCE_FUNCTIONS } from "./functions/finance";
+import { MATH_FUNCTIONS } from "./functions/math";
+import { ROLLUP_FUNCTIONS } from "./functions/rollups";
+import { TEXT_FUNCTIONS } from "./functions/text";
 
-// ---------------------------------------------------------------------------
-// Tokenizer
-// ---------------------------------------------------------------------------
-
-type Token =
-  | { kind: "number"; value: number }
-  | { kind: "string"; value: string }
-  | { kind: "field"; value: string }
-  | { kind: "ident"; value: string }
-  | { kind: "op"; value: string }
-  | { kind: "lparen" }
-  | { kind: "rparen" }
-  | { kind: "comma" };
-
-function tokenize(input: string): Token[] {
-  const tokens: Token[] = [];
-  let index = 0;
-  while (index < input.length) {
-    const char = input[index]!;
-    if (/\s/.test(char)) {
-      index++;
-      continue;
-    }
-    if (input.startsWith("{{", index)) {
-      const end = input.indexOf("}}", index);
-      if (end === -1) throw new Error("unterminated {{field}} reference");
-      tokens.push({ kind: "field", value: input.slice(index + 2, end).trim() });
-      index = end + 2;
-      continue;
-    }
-    if (char === '"' || char === "'") {
-      let text = "";
-      index++;
-      while (index < input.length && input[index] !== char) {
-        text += input[index] === "\\" ? input[++index] : input[index];
-        index++;
-      }
-      if (index >= input.length) throw new Error("unterminated string");
-      index++;
-      tokens.push({ kind: "string", value: text });
-      continue;
-    }
-    if (/[0-9]/.test(char) || (char === "." && /[0-9]/.test(input[index + 1] ?? ""))) {
-      const match = input.slice(index).match(/^\d*\.?\d+/);
-      tokens.push({ kind: "number", value: Number(match![0]) });
-      index += match![0].length;
-      continue;
-    }
-    if (/[a-zA-Z_]/.test(char)) {
-      const match = input.slice(index).match(/^[a-zA-Z_][a-zA-Z0-9_]*/);
-      tokens.push({ kind: "ident", value: match![0] });
-      index += match![0].length;
-      continue;
-    }
-    const two = input.slice(index, index + 2);
-    if (["!=", ">=", "<="].includes(two)) {
-      tokens.push({ kind: "op", value: two });
-      index += 2;
-      continue;
-    }
-    if ("+-*/%=<>".includes(char)) {
-      tokens.push({ kind: "op", value: char });
-      index++;
-      continue;
-    }
-    if (char === "(") {
-      tokens.push({ kind: "lparen" });
-      index++;
-      continue;
-    }
-    if (char === ")") {
-      tokens.push({ kind: "rparen" });
-      index++;
-      continue;
-    }
-    if (char === ",") {
-      tokens.push({ kind: "comma" });
-      index++;
-      continue;
-    }
-    throw new Error(`unexpected character "${char}"`);
-  }
-  return tokens;
-}
-
-// ---------------------------------------------------------------------------
-// Parser (Pratt) → AST
-// ---------------------------------------------------------------------------
-
-type Node =
-  | { kind: "literal"; value: Value }
-  | { kind: "field"; id: string }
-  | { kind: "call"; name: string; args: Node[] }
-  | { kind: "binary"; op: string; left: Node; right: Node }
-  | { kind: "unary"; op: string; operand: Node };
-
-const PRECEDENCE: Record<string, number> = {
-  "=": 1, "!=": 1, ">": 2, ">=": 2, "<": 2, "<=": 2,
-  "+": 3, "-": 3, "*": 4, "/": 4, "%": 4,
-};
-
-function parse(tokens: Token[]): Node {
-  let position = 0;
-  const peek = () => tokens[position];
-  const next = () => tokens[position++];
-
-  function parsePrimary(): Node {
-    const token = next();
-    if (!token) throw new Error("unexpected end of formula");
-    if (token.kind === "number" || token.kind === "string")
-      return { kind: "literal", value: token.value };
-    if (token.kind === "field") return { kind: "field", id: token.value };
-    if (token.kind === "op" && token.value === "-")
-      return { kind: "unary", op: "-", operand: parsePrimary() };
-    if (token.kind === "lparen") {
-      const inner = parseExpression(0);
-      if (peek()?.kind !== "rparen") throw new Error("expected )");
-      next();
-      return inner;
-    }
-    if (token.kind === "ident") {
-      const name = token.value;
-      if (name === "true") return { kind: "literal", value: true };
-      if (name === "false") return { kind: "literal", value: false };
-      if (peek()?.kind !== "lparen") throw new Error(`unknown identifier "${name}"`);
-      next(); // (
-      const args: Node[] = [];
-      if (peek()?.kind !== "rparen") {
-        for (;;) {
-          args.push(parseExpression(0));
-          const separator = peek();
-          if (separator?.kind === "comma") {
-            next();
-            continue;
-          }
-          break;
-        }
-      }
-      if (peek()?.kind !== "rparen") throw new Error(`expected ) after ${name}(…`);
-      next();
-      return { kind: "call", name: name.toLowerCase(), args };
-    }
-    throw new Error("unexpected token");
-  }
-
-  function parseExpression(minPrecedence: number): Node {
-    let left = parsePrimary();
-    for (;;) {
-      const token = peek();
-      if (token?.kind !== "op") break;
-      const precedence = PRECEDENCE[token.value];
-      if (precedence === undefined || precedence < minPrecedence) break;
-      next();
-      const right = parseExpression(precedence + 1);
-      left = { kind: "binary", op: token.value, left, right };
-    }
-    return left;
-  }
-
-  const root = parseExpression(0);
-  if (position < tokens.length) throw new Error("unexpected trailing tokens");
-  return root;
-}
+// Text ⇄ tree lives in ./ast.ts (zero Node deps, so the browser bundle can use
+// it); re-exported here because callers think of parsing as evaluation's twin.
+export { parseFormula } from "./ast";
 
 // ---------------------------------------------------------------------------
 // Function library
 // ---------------------------------------------------------------------------
 
-const num = (value: Value): number => {
-  const parsed = typeof value === "number" ? value : Number(value ?? 0);
-  return Number.isFinite(parsed) ? parsed : 0;
-};
-const str = (value: Value): string =>
-  value === undefined || value === null ? "" : Array.isArray(value) ? value.join(", ") : String(value);
-const bool = (value: Value): boolean => Boolean(value) && value !== "" && value !== 0;
-const arr = (value: Value): Value[] => (Array.isArray(value) ? value : value == null ? [] : [value]);
-const date = (value: Value): Date => {
-  const parsed = new Date(typeof value === "string" || typeof value === "number" ? value : NaN);
-  return Number.isNaN(parsed.getTime()) ? new Date(0) : parsed;
-};
-
 const UNIT_MS: Record<string, number> = {
   second: 1000, minute: 60_000, hour: 3_600_000, day: 86_400_000, week: 604_800_000,
 };
+
+/** Node alias for evaluation code; the canonical type lives in ./ast.ts. */
+type Node = FormulaNode;
 
 // ---------------------------------------------------------------------------
 // Sentiment (tiny lexicon, EN + FR) — parity with the legacy sentiment fns.
@@ -241,7 +96,11 @@ function sentimentScore(text: string): number {
   return hits === 0 ? 0 : Math.max(-1, Math.min(1, score / hits));
 }
 
-export const FUNCTIONS: Record<string, (...args: Value[]) => Value> = {
+/**
+ * The original library. Kept as its own map so the merge below reads as a list
+ * of groups; new functions go in `./functions/*`, not here.
+ */
+const CORE_FUNCTIONS: Record<string, FormulaFn> = {
   // text
   concat: (...args) => args.map(str).join(""),
   join: (separator, ...args) => args.flatMap(arr).map(str).join(str(separator)),
@@ -299,12 +158,16 @@ export const FUNCTIONS: Record<string, (...args: Value[]) => Value> = {
   coalesce: (...args) =>
     args.find((value) => value !== undefined && value !== null && str(value) !== "") ?? null,
   // dates
+  // Dates are read in UTC throughout — see the note in ./functions/dates.ts:
+  // `date()` parses a bare "2026-07-07" as UTC midnight, so a local-time getter
+  // would return the previous day on any host west of Greenwich, and a stored
+  // computed value would differ between deployments.
   now: () => new Date().toISOString().slice(0, 16),
   today: () => new Date().toISOString().slice(0, 10),
-  year: (value) => date(value).getFullYear(),
-  month: (value) => date(value).getMonth() + 1,
-  day: (value) => date(value).getDate(),
-  weekday: (value) => date(value).getDay(),
+  year: (value) => date(value).getUTCFullYear(),
+  month: (value) => date(value).getUTCMonth() + 1,
+  day: (value) => date(value).getUTCDate(),
+  weekday: (value) => date(value).getUTCDay(),
   dateadd: (value, amount, unit) => {
     const ms = UNIT_MS[str(unit || "day")] ?? UNIT_MS.day!;
     const result = new Date(date(value).getTime() + num(amount) * ms);
@@ -492,31 +355,23 @@ export const FUNCTIONS: Record<string, (...args: Value[]) => Value> = {
   },
 
   // ---- dates long tail ----
-  hour: (value) => date(value).getHours(),
-  minute: (value) => date(value).getMinutes(),
-  second: (value) => date(value).getSeconds(),
-  quarter: (value) => Math.floor(date(value).getMonth() / 3) + 1,
-  weeknumber: (value) => {
-    const d = date(value);
-    const jan1 = new Date(d.getFullYear(), 0, 1);
-    return Math.ceil(((d.getTime() - jan1.getTime()) / 86_400_000 + jan1.getDay() + 1) / 7);
-  },
+  hour: (value) => date(value).getUTCHours(),
+  minute: (value) => date(value).getUTCMinutes(),
+  second: (value) => date(value).getUTCSeconds(),
+  quarter: (value) => Math.floor(date(value).getUTCMonth() / 3) + 1,
+  /** Week of the year, ISO 8601 (Monday-start). See also `isoweeknumber`. */
+  weeknumber: (value) => isoWeek(date(value)),
   daysinmonth: (value) => {
     const d = date(value);
-    return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
   },
-  isweekend: (value) => [0, 6].includes(date(value).getDay()),
-  startofmonth: (value) => {
-    const d = date(value);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
-  },
-  endofmonth: (value) => {
-    const d = date(value);
-    const last = new Date(d.getFullYear(), d.getMonth() + 1, 0);
-    return `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, "0")}-${String(last.getDate()).padStart(2, "0")}`;
-  },
+  isweekend: (value) => [0, 6].includes(date(value).getUTCDay()),
+  startofmonth: (value) =>
+    isoDate(new Date(Date.UTC(date(value).getUTCFullYear(), date(value).getUTCMonth(), 1))),
+  endofmonth: (value) =>
+    isoDate(new Date(Date.UTC(date(value).getUTCFullYear(), date(value).getUTCMonth() + 1, 0))),
   timestamp: (value) => Math.floor(date(value).getTime() / 1000),
-  fromtimestamp: (value) => new Date(num(value) * 1000).toISOString().slice(0, 16),
+  fromtimestamp: (value) => isoDateTime(new Date(num(value) * 1000)),
   formatdate: (value, style) => {
     const d = date(value);
     if (Number.isNaN(d.getTime())) return "";
@@ -528,10 +383,10 @@ export const FUNCTIONS: Record<string, (...args: Value[]) => Value> = {
   age: (value) => {
     const born = date(value);
     const now = new Date();
-    let years = now.getFullYear() - born.getFullYear();
+    let years = now.getUTCFullYear() - born.getUTCFullYear();
     if (
-      now.getMonth() < born.getMonth() ||
-      (now.getMonth() === born.getMonth() && now.getDate() < born.getDate())
+      now.getUTCMonth() < born.getUTCMonth() ||
+      (now.getUTCMonth() === born.getUTCMonth() && now.getUTCDate() < born.getUTCDate())
     )
       years--;
     return years;
@@ -624,6 +479,89 @@ export const FUNCTIONS: Record<string, (...args: Value[]) => Value> = {
     typeof value === "object" && value !== null && !Array.isArray(value) ? Object.keys(value) : [],
 };
 
+/**
+ * The whole function library, by name.
+ *
+ * Mutable on purpose: `registerFormulaFunctions()` writes plugin-contributed
+ * functions into this same object, so there is ONE lookup path and one list —
+ * the function picker and the NL→formula prompt (which reads `Object.keys`)
+ * pick up addon functions with no extra wiring.
+ */
+export const FUNCTIONS: Record<string, FormulaFn> = {
+  ...CORE_FUNCTIONS,
+  ...TEXT_FUNCTIONS,
+  ...MATH_FUNCTIONS,
+  ...DATE_FUNCTIONS,
+  ...ROLLUP_FUNCTIONS,
+  ...FINANCE_FUNCTIONS,
+  ...ENCODING_FUNCTIONS,
+};
+
+/** Names the evaluator handles itself; a plugin must not shadow them. */
+const RESERVED_NAMES = new Set([
+  "parent",
+  "ref",
+  "refs",
+  "backlinks",
+  "iferror",
+  "iserror",
+  "ifs",
+]);
+
+/** Help text for plugin-contributed functions, exposed to the AI prompt/UI. */
+const pluginHelp = new Map<string, NonNullable<FormulaFunctionPlugin["help"]>>();
+
+/**
+ * Add functions contributed through `PluginManifest.functions`.
+ *
+ * Called once at boot with `registry.listFunctions()`. Collisions throw rather
+ * than overwrite: silently shadowing `sum` from an addon would change every
+ * existing stored value in an app the addon's author never saw.
+ */
+export function registerFormulaFunctions(functions: FormulaFunctionPlugin[]): void {
+  for (const definition of functions) {
+    const name = definition.name.toLowerCase();
+    if (!/^[a-z][a-z0-9_]*$/.test(name)) {
+      throw new Error(`Formula function "${definition.name}" is not a valid identifier`);
+    }
+    if (RESERVED_NAMES.has(name)) {
+      throw new Error(`Formula function "${name}" is reserved by the evaluator`);
+    }
+    if (name in FUNCTIONS) {
+      throw new Error(`Formula function "${name}" already exists`);
+    }
+    const [min, max] = definition.arity ?? [];
+    FUNCTIONS[name] = (...args) => {
+      if (min !== undefined && args.length < min) {
+        throw new Error(`${name}() needs at least ${min} argument(s)`);
+      }
+      if (max !== undefined && args.length > max) {
+        throw new Error(`${name}() takes at most ${max} argument(s)`);
+      }
+      return definition.fn(...args);
+    };
+    if (definition.help) pluginHelp.set(name, definition.help);
+  }
+}
+
+/**
+ * Every name a formula may call, including the special forms the evaluator
+ * handles itself.
+ *
+ * `Object.keys(FUNCTIONS)` alone is NOT the list: the cross-entry accessors and
+ * the error forms are lazy and never enter the map, so anything driving a
+ * picker or an AI prompt from the map alone would advertise the library as
+ * lacking exactly the features that make it useful on this platform.
+ */
+export function functionNames(): string[] {
+  return [...Object.keys(FUNCTIONS), ...RESERVED_NAMES].sort();
+}
+
+/** Help entry for a function, when one was supplied by a plugin. */
+export function functionHelp(name: string): FormulaFunctionPlugin["help"] {
+  return pluginHelp.get(name.toLowerCase());
+}
+
 // ---------------------------------------------------------------------------
 // Evaluation
 // ---------------------------------------------------------------------------
@@ -647,7 +585,7 @@ function evaluateNode(node: Node, env: EvalEnv): Value {
     case "literal":
       return node.value;
     case "field":
-      return data[node.id] ?? null;
+      return data[node.field] ?? null;
     case "unary":
       return -num(evaluateNode(node.operand, env));
     case "binary": {
@@ -658,6 +596,11 @@ function evaluateNode(node: Node, env: EvalEnv): Value {
           return typeof left === "string" || typeof right === "string"
             ? str(left) + str(right)
             : num(left) + num(right);
+        // `&` always concatenates, whatever the operand types — that is the
+        // whole reason it exists next to `+`, which adds when both sides are
+        // numbers.
+        case "&": return str(left) + str(right);
+        case "^": return num(left) ** num(right);
         case "-": return num(left) - num(right);
         case "*": return num(left) * num(right);
         case "/": return num(right) === 0 ? null : num(left) / num(right);
@@ -672,6 +615,38 @@ function evaluateNode(node: Node, env: EvalEnv): Value {
       }
     }
     case "call": {
+      // ---- lazy special forms ----
+      // These CANNOT be ordinary registry entries: arguments are evaluated
+      // eagerly before a function is entered, so `iferror(1/0, 0)` would blow
+      // up on the way in and never reach the handler. They are the only way an
+      // author can contain an error instead of letting "#ERR: …" propagate into
+      // every downstream formula and into exports.
+      if (node.name === "iferror" || node.name === "iserror") {
+        let failed = false;
+        let result: Value = null;
+        try {
+          result = evaluateNode(node.args[0]!, env);
+          // A referenced column may already hold a stored #ERR: value; treat
+          // that as an error too, or errors leak one column at a time.
+          failed = typeof result === "string" && result.startsWith("#ERR:");
+        } catch {
+          failed = true;
+        }
+        if (node.name === "iserror") return failed;
+        if (!failed) return result;
+        return node.args[1] === undefined ? null : evaluateNode(node.args[1], env);
+      }
+      if (node.name === "ifs") {
+        // ifs(cond1, val1, cond2, val2, …, fallback?) — only the branch that
+        // wins is evaluated, so `ifs({{qty}} > 0, {{total}} / {{qty}}, 0)`
+        // does not divide by zero on the way past.
+        for (let i = 0; i + 1 < node.args.length; i += 2) {
+          if (bool(evaluateNode(node.args[i]!, env))) return evaluateNode(node.args[i + 1]!, env);
+        }
+        // An odd trailing argument is the default, as in `switch`.
+        return node.args.length % 2 === 1 ? evaluateNode(node.args.at(-1)!, env) : null;
+      }
+
       // Cross-entry functions read the resolved context, not the registry.
       // Field ids are passed as strings: parent("fid"), ref("relFid","fid"),
       // refs("relFid","fid") — refs returns an array for aggregation.
@@ -705,33 +680,117 @@ function evaluateNode(node: Node, env: EvalEnv): Value {
   }
 }
 
-const astCache = new Map<string, Node>();
+/** What a caller may hand to `evaluateFormula`. */
+export type Formula = string | FormulaAst | FormulaNode;
 
-/** Evaluate a formula against entry data. Errors return an error string. */
+/** Resolve any accepted spelling to a node, or throw with a usable message. */
+function nodeOf(formula: Formula): FormulaNode {
+  if (typeof formula === "string") return parseFormula(formula);
+  if ("v" in formula) {
+    // A stored envelope: validate rather than trust. The JSON came from a
+    // database row or an API client, so its shape is not guaranteed by types.
+    const validated = readFormulaAst(formula);
+    if (!validated) throw new Error("stored formula is not a valid formula tree");
+    return validated.root;
+  }
+  return formula;
+}
+
+/**
+ * Evaluate a formula against entry data. Errors return an error string.
+ *
+ * Accepts the stored JSON tree (the canonical form) or formula text, so the
+ * text editor, the node editor and older text-only configs all run through one
+ * evaluator rather than one path per spelling.
+ */
 export function evaluateFormula(
-  formula: string,
+  formula: Formula,
   data: Record<string, Value>,
   ctx?: EvalContext,
 ): Value {
   try {
-    let ast = astCache.get(formula);
-    if (!ast) {
-      ast = parse(tokenize(formula));
-      if (astCache.size > 1000) astCache.clear();
-      astCache.set(formula, ast);
-    }
-    return evaluateNode(ast, { data, ctx });
+    return evaluateNode(nodeOf(formula), { data, ctx });
   } catch (error) {
     return `#ERR: ${error instanceof Error ? error.message : String(error)}`;
   }
 }
 
+/**
+ * Evaluate a formula AND every one of its sub-expressions — the debugger
+ * behind "explain this value" (legacy `calculationHistory`, done on demand
+ * instead of stored). `steps` maps a node PATH (child indexes joined with ".",
+ * "" for the root) to that subtree's value, the same addressing the graphical
+ * builder uses, so a value badge is guaranteed to describe the node it sits on.
+ *
+ * Each subtree is evaluated independently — sound because every function is
+ * pure (§4 of the docs). One deliberate consequence: a node inside a branch
+ * that `if`/`iferror` never took still shows its value (or its `#ERR:`), which
+ * is exactly what someone debugging a guarded expression wants to see.
+ *
+ * Only for interactive use: the independent re-evaluation makes it
+ * O(nodes × depth), which is nothing for a click and too much for a write path.
+ */
+export function evaluateFormulaTraced(
+  formula: Formula,
+  data: Record<string, Value>,
+  ctx?: EvalContext,
+): { value: Value; steps: Record<string, Value> } {
+  const steps: Record<string, Value> = {};
+  let root: FormulaNode;
+  try {
+    root = nodeOf(formula);
+  } catch (error) {
+    const message = `#ERR: ${error instanceof Error ? error.message : String(error)}`;
+    return { value: message, steps };
+  }
+  const visit = (node: FormulaNode, path: number[]): void => {
+    steps[path.join(".")] = evaluateFormula(node, data, ctx);
+    childrenOf(node).forEach((child, index) => visit(child, [...path, index]));
+  };
+  visit(root, []);
+  return { value: steps[""] ?? null, steps };
+}
+
+/**
+ * Does a formula call any of these functions?
+ *
+ * Walks the tree rather than matching text. A regex over the source used to be
+ * enough when text was the only spelling; now that a formula can be stored as
+ * JSON, a text-only check would report `false` for every graphically-built
+ * formula — so the host would skip resolving the cross-entry context and every
+ * `backlinks()` would silently evaluate to an empty list.
+ *
+ * A formula that will not parse cannot call anything, so it answers false; it
+ * is going to yield `#ERR:` on evaluation anyway.
+ */
+export function formulaCalls(formula: Formula, names: readonly string[]): boolean {
+  const wanted = new Set(names);
+  try {
+    return walkFormula(nodeOf(formula)).some(
+      (node) => node.kind === "call" && wanted.has(node.name),
+    );
+  } catch {
+    return false;
+  }
+}
+
+const CROSS_ENTRY_FUNCTIONS = ["parent", "ref", "refs", "backlinks"] as const;
+
 /** True when a formula uses cross-entry functions (needs a resolved context). */
-export function usesCrossEntryData(formula: string): boolean {
-  return /\b(parent|refs?|backlinks)\s*\(/.test(formula);
+export function usesCrossEntryData(formula: Formula): boolean {
+  return formulaCalls(formula, CROSS_ENTRY_FUNCTIONS);
 }
 
 /** True when a formula uses backlinks() (needs the reverse-reference resolve). */
-export function usesBacklinks(formula: string): boolean {
-  return /\bbacklinks\s*\(/.test(formula);
+export function usesBacklinks(formula: Formula): boolean {
+  return formulaCalls(formula, ["backlinks"]);
+}
+
+/** Field ids a formula reads — its dependency set. */
+export function formulaFields(formula: Formula): string[] {
+  try {
+    return fieldsUsed(nodeOf(formula));
+  } catch {
+    return [];
+  }
 }

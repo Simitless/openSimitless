@@ -1,0 +1,119 @@
+<!-- Context: app type perspective currentPerspective currentOverrideVar -->
+<template name="perspectiveEdit">
+  {{#with app=app type=type updPersp=(updatablePerspective perspective) perspective=perspective}}
+    <div class="form-group m-2">
+      <span class="switch">
+        <input type="checkbox" id="defaultPerspective" class="switch event_toggleDefault" checked="{{updPersp.default}}">
+        <label for="defaultPerspective" class="{{#unless updPersp.default}}text-muted{{/unless}}"><i class="fas fa-thumbtack fa-lg"></i> {{s.humanize (Locale.translate 'defaultWord')}}</label>
+      </span>
+    </div>
+    <div class="form-group m-2">
+      <span class="switch">
+        <input type="checkbox" id="publicShare" class="switch event_togglePublic" checked="{{updPersp.public}}">
+        <label for="publicShare" class="{{#unless updPersp.public}}text-muted{{/unless}}"><i class="fas fa-share-alt fa-lg"></i> {{Locale.translate 'perspective_shared_perspective'}}</label>
+      </span>
+    </div>
+    <hr>
+
+    <div class="m-2 text-right">
+      <a href="#" class="btn btn-outline-warning event_overridePerspective">Load from perspective in view</a>
+    </div>
+
+    <div class="m-2">
+      <div class="my-3 text-bold underline-title"><i class="fas fa-telescope fa-lg fa-fw text-muted"></i> {{Locale.translate 'perspective_prompt_name'}}</div>
+      <div class="form-inline w-100">
+        <input type="text" class="form-control event_changeName" value="{{updPersp.name}}">
+      </div>
+    </div>
+
+    <div class="m-2">
+      <div class="my-3 text-bold underline-title"><i class="far fa-arrows-alt-v fa-lg fa-fw text-muted"></i> {{Locale.translate 'data_limit'}}</div>
+      <div class="form-inline">
+        <input type="number" class="form-control mr-2 event_setPageSize" style="width: 100px;"
+          value="{{updPersp.limit}}" min="1" max="{{maxNum 1000000}}">
+        {{Locale.translate 'page_rows_input_post'}}
+      </div>
+    </div>
+
+    <div class="m-2">
+      <div class="my-3 text-bold underline-title"><i class="far fa-sort-amount-up fa-lg fa-fw text-muted"></i> {{Locale.translate 'constr_sort_by'}}</div>
+      <div class="form-inline clearfix">
+        <div class="input-group filter-key">{{Locale.translate 'data_sort_by'}}</div>
+          {{#each item in updPersp.sort}}
+            {{> dataSortItem sortItem=item search=updPersp type=type}}
+          {{/each}}
+        {{> dataSort app=app type=type search=updPersp}}
+      </div>
+    </div>
+
+    <div class="m-2">
+      <div class="my-3 text-bold underline-title"><i class="fas fa-search fa-lg fa-fw text-muted"></i> {{Locale.translate 'data_search'}}</div>
+      <div class="form-inline w-100">
+        <input type="text" class="form-control textSearchField event_textSearch" placeholder="" value="{{updPersp.text}}">
+      </div>
+    </div>
+
+    <div class="m-2">
+      <div class="my-3 text-bold underline-title"><i class="fas fa-filter fa-lg fa-fw text-muted"></i> {{Locale.translate 'constr_filter_by'}}</div>
+      <div class="">
+        {{> dataFilter search=updPersp filterStep="start" type=type app=app}}
+      </div>
+    </div>
+
+    <div class="m-2">
+      <div class="my-3 text-bold underline-title"><i class="fas fa-columns fa-lg fa-fw text-muted"></i> {{Locale.translate (SystemFields.getColumnLabelKey type.as)}}</div>
+      <div class="">
+        {{> dataColumns app=app type=type search=updPersp showButton=true}}
+        <small class="text-muted">
+          {{#each column in updPersp.columns}}
+            {{#if moreThan @index 0}}, {{/if}}
+            {{#let name=(Types.nameFromId app column)}}
+              {{#if name}}
+                {{name}}
+              {{else}}
+                {{Locale.translate (concat 'default_column_' column)}}
+              {{/if}}
+            {{/let}}
+          {{/each}}
+        </small>
+      </div>
+    </div>
+
+    <div class="m-2">
+      <div class="my-3 text-bold underline-title"><i class="far fa-layer-group fa-lg fa-fw text-muted"></i> {{Locale.translate 'constr_group_by'}}</div>
+      <div class="">
+        {{> dataGroup app=app type=type search=updPersp}}
+        <small class="text-muted">
+          {{#each group in updPersp.group}}
+            {{#if moreThan @index 0}}, {{/if}}
+            {{#let name=(Types.nameFromId app group)}}
+              {{#if name}}
+                {{name}}
+              {{else}}
+                {{Locale.translate (concat 'default_column_' group)}}
+              {{/if}}
+            {{/let}}
+          {{/each}}
+        </small>
+      </div>
+    </div>
+
+    <div class="m-2">
+      <div class="my-3 text-bold underline-title"><i class="fal fa-expand-wide fa-lg fa-fw"></i> {{Locale.translate 'data_display_override'}}</div>
+      <div class="">
+        {{> overrideTypeSettings app=app type=type search=updPersp override=overrideCallback currentOverride=updPersp.display showSelected=true}}
+      </div>
+    </div>
+
+    <div class="m-2 text-right sticky sticky-bottom-2">
+      <button class="btn {{#unless hasChanged updPersp perspective instance.newValues.get}}btn-outline-secondary bg-white disabled{{else}}btn-success event_savePerspective{{/unless}}">
+        <i class="far fa-save"></i> {{Locale.translate 'save'}}
+      </button>
+    </div>
+    <div class="clearfix"></div>
+    <hr class="my-5">
+    <div class="m-2 text-right">
+      <a href="#" class="btn btn-danger event_deletePerspective">Delete perspective</a>
+    </div>
+  {{/with}}
+</template>

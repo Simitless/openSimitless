@@ -1,0 +1,129 @@
+<template name="footer">
+	{{#let workspace=Workspaces.current app=Applications.current}}
+		{{#unless app.nofoot}}
+			<footer class="footerSection {{#if Router.routeNameStartsWith 'app.create.'}}fixedFooter{{/if}}">
+				<nav class="navbar navbar-dark bg-dark navbar-footer navbar-expand-sm" role="navigation">
+					{{#if either workspace.wl app.wl}}
+						<div class="navbar-brand">
+							{{#let appName=(both app (Locale.field app 'name' app))}}
+								{{#if hasValue workspace.profile.website}}
+									<a class="navbarBrand" href="{{websiteProtocol workspace.profile.website}}" target="_blank" rel="noopener">
+										<img loading="lazy" src="{{#if app.wl}}{{Applications.appIcon app}}{{else}}{{Workspaces.getIcon workspace}}{{/if}}" alt="{{#if appName}}{{appName}} | {{/if}}{{#if workspace.name}}{{workspace.name}}{{/if}}" title="{{#if appName}}{{appName}} | {{/if}}{{#if workspace.name}}{{workspace.name}} | {{/if}}{{Locale.translate 'powered_by'}}" class="footerLogo">
+									</a>
+								{{else}}
+									<a class="navbarBrand" href="{{Router.currentLocale}}/w/{{workspace.urlid}}/">
+										<img loading="lazy" src="{{#if app.wl}}{{Applications.appIcon app}}{{else}}{{Workspaces.getIcon workspace}}{{/if}}" alt="{{#if appName}}{{appName}} | {{/if}}{{#if workspace.name}}{{workspace.name}}{{/if}}" title="{{#if appName}}{{appName}} | {{/if}}{{#if workspace.name}}{{workspace.name}} | {{/if}}{{Locale.translate 'powered_by'}}" class="footerLogo">
+									</a>
+								{{/if}}
+							{{/let}}
+						</div>
+					{{else}}
+						<div class="navbar-brand">
+							<a class="navbarBrand" href="{{Router.currentLocale}}/welcome">
+								<img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/logo/2/simitless-logotext-875_256.png" alt="Simitless" title="{{Locale.translate 'powered_by'}}" class="footerLogo"  height="100px" width="342px">
+							</a>
+						</div>
+					{{/if}}
+
+					<button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#footerBar" aria-controls="footerBar" aria-expanded="false" aria-label="Show footer">
+				    <i class="fas fa-ellipsis-h noprint"></i>
+				  </button>
+					<div class="collapse navbar-collapse" id="footerBar">
+						<ul class="navbar-nav ml-auto mr-5">
+							<li class="nav-item">
+								<a href="#" class="nav-link event_changeLanguage" title="{{Locale.translate 'locale'}}">
+									<i class="fas fa-language fa-fw fa-lg"></i> {{#if Meteor.isMobile}}{{Locale.translate 'locale'}}{{/if}}
+								</a>
+							</li>
+							<li class="nav-item">
+								<a href="#" class="nav-link event_openFeedback" title="{{Locale.translate 'footer_feedback'}} - {{Locale.translate 'feedback_glad_of_something'}}">
+									<i class="fas fa-bullhorn fa-fw fa-lg"></i> {{#if Meteor.isMobile}}{{Locale.translate 'footer_feedback'}}{{/if}}
+								</a>
+							</li>
+							<li class="nav-item">
+								<a href="#" class="nav-link event_openHelp" title="{{Locale.translate 'footer_help'}} - {{Locale.translate 'help_contextual_title'}}">
+									<i class="fas fa-question fa-fw fa-lg"></i> {{#if Meteor.isMobile}}{{Locale.translate 'footer_help'}}{{/if}}
+								</a>
+							</li>
+
+							<li class="nav-item">
+								<a href="{{Locale.translate 'profile_facebook'}}" class="nav-link" title="{{Locale.translate 'social_facebook'}}" target="_blank">
+									<i class="fab fa-facebook-square fa-fw fa-lg"></i> {{#if Meteor.isMobile}}{{Locale.translate 'social_facebook'}}{{/if}}
+								</a>
+							</li>
+							<li class="nav-item">
+								<a href="{{Locale.translate 'profile_twitter'}}" class="nav-link" title="{{Locale.translate 'social_twitter'}}" target="_blank">
+									<i class="fab fa-twitter-square fa-fw fa-lg"></i> {{#if Meteor.isMobile}}{{Locale.translate 'social_twitter'}}{{/if}}
+								</a>
+							</li>
+							<li class="nav-item">
+								<a href="{{Locale.translate 'profile_linkedin'}}" class="nav-link" title="{{Locale.translate 'social_linkedin'}}" target="_blank">
+									<i class="fab fa-linkedin fa-fw fa-lg"></i> {{#if Meteor.isMobile}}{{Locale.translate 'social_linkedin'}}{{/if}}
+								</a>
+							</li>
+
+							{{#if app.urlid}}
+								<li class="nav-item">
+									{{#let cws=Workspaces.current wsYear=Workspaces.currentYear}}
+										<a class="nav-link" href="{{Router.currentLocale}}/a/{{app.urlid}}/license" title="{{Locale.translate 'landing_system_copyright' currentYear=currentYear}} {{Locale.translate 'landing_data' year=wsYear}}{{#unless equalValue wsYear currentYear}}-{{currentYear}}{{/unless}} {{cws.name}}">
+											<i class="fas fa-copyright fa-fw fa-lg"></i> {{either cws.name (Users.getName cws.billUsr)}} {{either wsYear currentYear}} {{#unless equalValue wsYear currentYear}}-{{currentYear}}{{/unless}}
+										</a>
+									{{/let}}
+								</li>
+								<li class="nav-item">
+									<a class="nav-link" href="{{Router.currentLocale}}/a/{{app.urlid}}/legal" title="{{Locale.translate 'app_view_tandc'}} - {{Locale.translate 'legal_tooltip'}}">
+										<i class="far fa-gavel fa-fw fa-lg"></i> {{Locale.translate 'app_view_tandc'}}
+									</a>
+								</li>
+							{{else}}
+								<li class="nav-item">
+									<a class="nav-link" href="{{Locale.translate 'website_legal'}}" target="_blank" rel="noopener" title="Simitless 2014-{{currentYear}} - {{Locale.translate 'app_view_copyright_mentions'}}">
+										<i class="fas fa-copyright fa-fw fa-lg"></i> Simitless 2014-{{currentYear}}
+									</a>
+								</li>
+							{{/if}}
+						</ul>
+					</div>
+				</nav>
+			</footer>
+		{{/unless}}
+	{{/let}}
+</template>
+
+
+<!--
+	<li class="nav-item" title="{{Locale.translate 'share_social_media'}}">
+		<a href="#" class="nav-link event_activateSharing">
+			<i class="fas {{#if instance.activateSharing.get}}fa-arrow-right{{else}}fa-share-alt-square{{/if}} fa-fw fa-lg"></i>
+			<span class=".d-block .d-sm-none"> {{Locale.translate 'share_social_media'}}</span>
+		</a>
+	</li>
+	{{#if instance.activateSharing.get}}
+		{{#let type=Types.current}}
+			{{#if workspace}}
+				{{#let wsName=(either workspace.name (Users.getName workspace.billUsr))}}
+					{{#if app}}
+						{{#if type}}
+							{{> social title=(concat wsName " - " (Locale.field app 'name' app) " - " (Locale.field type 'name' app)) author=user.profile.name summary=(concat (Locale.field type 'name' app) " " (Locale.field type 'desc' app) "\n\n" (Locale.field app 'name' app) " " (Locale.field app 'desc' app)) image=(Applications.appIcon app "large")}}
+						{{else}}
+							{{> social title=(concat wsName " - " (Locale.field app 'name' app)) author=wsName summary=(concat (Locale.field app 'name' app) " " (Locale.field app 'desc' app)) image=(Applications.appIcon app "large")}}
+						{{/if}}
+					{{else}}
+						{{> social title=wsName author=wsName summary=wsName image=(Workspaces.getIcon workspace "large")}}
+					{{/if}}
+				{{/let}}
+			{{else}}
+				{{> social title="Simitless" author="Simitless" summary=(Locale.translate 'seo_description') image="//{{Meteor.settings.public.servers.assets}}/logo/2/simitless-logotext-875_256.png"}}
+			{{/if}}
+		{{/let}}
+	{{/if}} -->
+
+	<!--
+	{{#unless Router.isAppIframe}}
+		<li class="nav-item">
+			<a class="nav-link" href="{{Router.currentLocale}}/market" title="{{Locale.translate 'marketplace'}}">
+				<i class="fas fa-shopping-cart fa-fw fa-lg"></i> {{Locale.translate 'marketplace'}}
+			</a>
+		</li>
+	{{/unless}}
+ -->

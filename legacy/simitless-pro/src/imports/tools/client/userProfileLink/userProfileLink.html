@@ -1,0 +1,6 @@
+
+<!-- userId -->
+<template name="userProfileLink">
+  {{#if instance.loadingPopup.get}}{{> loadingSentence id=38}}{{/if}}
+  <a href="#" class="event_showProfile">{{either (Users.getName userId) userId}}</a>
+</template>

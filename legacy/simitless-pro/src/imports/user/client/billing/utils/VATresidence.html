@@ -1,0 +1,63 @@
+<!-- workspace -->
+<template name="VATresidence">
+  <b>{{Locale.translate 'bill_tax'}}</b>
+  {{#if workspace.residence.geoip}}
+    <span class="float-right text-small">Detected Location <i>{{VATrates.getCountryName workspace.residence.geoip}}</i></span>
+  {{/if}}
+  {{#let selectedCountry=(valFrom VATrates.rates instance.selectedCountry.get) selectedCode=instance.selectedCountry.get}}
+    <form class="form-inline mb-1 event_saveResidence">
+      <select class="form-control btn-sm event_selectCountry mw-100 {{#if both (not selectedCode) (not workspace.residence.declared)}}validation_warn{{/if}}" id="vatCountryselect_{{workspace._id}}" required>
+        <option value="" selected="{{#unless selectedCode}}selected{{/unless}}" disabled>{{Locale.translate 'bill_set_residence'}}</option>
+        <option value="other" selected="{{#if equalValue 'other' selectedCode}}selected{{/if}}">{{Locale.translate 'country_other'}}</option>
+        {{#each countryGroup in VATrates.groups}}
+          <optgroup label="{{Locale.translate (concat 'country_group_' countryGroup)}}">
+            {{#each countryCode in (VATrates.getCountries countryGroup)}}
+              <option value="{{countryCode}}" selected="{{#if equalValue countryCode selectedCode}}selected{{/if}}">{{VATrates.getCountryName countryCode}}</option>
+            {{/each}}
+          </optgroup>>
+        {{/each}}
+      </select>
+
+      {{#if selectedCode}}
+        <div class="w-100">
+          {{#if selectedCountry.precisionNeeded}}
+            <input type="text" class="form-control btn-sm mt-1 mr-sm-1 event_declarePrecision" id="vatPrecision_{{workspace._id}}" placeholder="Where ?" required>
+          {{/if}}
+          {{#if selectedCountry.reverseB2B}}
+            {{#unless selectedCountry.EU_VAT}}
+              <input type="text" class="form-control btn-sm mt-1 mr-sm-1 event_declareNONEUVAT" id="vatNumber_{{workspace._id}}" placeholder="Business VAT Number">
+            {{/unless}}
+          {{/if}}
+
+          {{#if either
+            (not (equalValue selectedCode workspace.residence.declared))
+            (not (equalValue instance.precision.get workspace.residence.declaredPrecision))
+            (not (equalValue instance.nonEU_VATnumber.get workspace.residence.declaredNumber))
+          }}
+            <button type="submit" class="btn {{#if workspace.newBilling}}btn-success{{else}}btn-outline-dark btn-sm{{/if}} mt-1">Validate</button>
+          {{/if}}
+        </div>
+      {{/if}}
+    </form>
+
+    <p class="text-small">
+      {{#if selectedCode}}
+        {{#if selectedCountry.thresholdNotMet}}
+          Simitless has not met the threshold for handling taxes in your jurisdiction but it will in the future. Your future bill will need to include the relevant tax when required.<br>
+        {{/if}}
+        {{#unless selectedCountry.ready}}
+          {{#unless selectedCountry.thresholdNotMet}}
+            Simitless has not setup the procedure to handle tax in your jurisdiction yet but it will soon. Your bill will include the relevant tax when required.<br>
+          {{/unless}}
+        {{/unless}}
+        {{#if selectedCountry.EU_VAT}}
+          European tax rate <u>{{selectedCountry.rate}}%</u> (<i>{{selectedCountry.name}}</i>).
+        {{else}}
+          Tax rate <u>{{selectedCountry.rate}}%</u> (<i>{{selectedCountry.name}}</i>).
+        {{/if}}
+      {{/if}}
+    </p>
+  {{/let}}
+</template>
+
+<!-- <p class="text-small">The zone you select here should match your payment informations.</p> -->

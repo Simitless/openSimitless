@@ -129,6 +129,9 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "theme.dark": "Dorcha",
   "theme.system": "Siostam",
   "lang.label": "Cànan",
+  "lang.suggest": "Lean air adhart ann an {language}?",
+  "lang.switch": "Atharraich",
+  "lang.keep": "Chan eil, tapadh leat",
 
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Feuch e — gun chunntas idir",

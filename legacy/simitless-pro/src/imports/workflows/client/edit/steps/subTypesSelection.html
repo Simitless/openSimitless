@@ -1,0 +1,29 @@
+<!-- In: app, currentVal, type updatecallback.fn | Out: type(object) -->
+<template name="subTypesSelection">
+  <ul class="list-group mb-0">
+    {{#each subtype in (Types.getAll type.sub)}}
+      {{#unless SystemFields.isFieldType subtype.as "object"}}
+        <li class="list-group-item" style="padding: 5px 5px 5px 5px; text-align: left;">
+          {{#let typeDesc=(Locale.field subtype 'desc' app)}}
+            {{#if typeDesc}}
+              {{> subTypeSummaryTitle desc=typeDesc}}
+            {{/if}}
+          {{/let}}
+          <div class="form-check">
+            <div class="switch d-inline">
+              <input id="{{type._id}}_{{subtype._id}}_selectSub" type="checkbox" value="{{subtype._id}}" checked="{{containsValue currentVal subtype._id}}" class="switch switch-sm event_toggleSelectSub">
+              <label for="{{type._id}}_{{subtype._id}}_selectSub">{{Locale.field subtype 'name' app}}</label>
+            </div>
+          </div>
+        </li>
+      {{/unless}}
+    {{/each}}
+  </ul>
+</template>
+
+<!-- Context: desc -->
+<template name="subTypeSummaryTitle">
+  <span title="{{desc}}" class="float-right" style="font-size: small; positien: relative; z-index: 1000;">
+    {{s.prune desc 40}}
+  </span>
+</template>

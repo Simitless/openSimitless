@@ -1,0 +1,50 @@
+import '/imports/security/client/noaccess.js';
+
+<template name="editworkspacehistory">
+  <div class="form-inline">
+    {{#if SystemRoles.hasRight 'view' 'org' _id Meteor.user 169}}
+        <!-- Text input-->
+        <div class="form-group">
+          <label class="col-md-3 col-form-label" for="orgCreatedOn">Workspace Created On {{> tooltip tip="This is the date {{name}} was created on Simitless. This is used mostly for statistical reasons within Simitless."}}</label>
+          <div class="col-md-7">
+            <label id="orgCreatedOn" name="orgCreatedOn" class="col-form-label" style="cursor: text;">{{formatDate on 'long'}}</label>
+          </div>
+        </div>
+
+        <!-- Text input-->
+        <div class="form-group">
+          <label class="col-md-3 col-form-label" for="orgcreatedby">Workspace Created By {{> tooltip tip="This is the user that created {{name}} on Simitless."}}</label>
+          <div class="col-md-7">
+            <label id="orgcreatedby" name="orgcreatedby" class="col-form-label" style="cursor: text;">{{userName by}}</label>
+          </div>
+        </div>
+
+        <!-- {{#if has history}}
+          <div class="form-group">
+            <label class="col-md-4 col-form-label" for="userhistory">Workspace History</label>
+            <div class="col-md-6">
+              <ul class="list-group">
+                {{#each sort history 'until' 'desc'}}
+                  <li class="list-group-item">
+                    <span class="badge">Until {{formatDate until 'lll'}}</span>
+                    {{#if exists name}}<b>Name</b> {{#if name}}"{{name}}"{{else}}<i>empty value</i>{{/if}}{{/if}}
+                    {{#if exists defRights}}<b>Default Roles</b> {{#if defRights}}"{{defRights}}"{{else}}<i>empty value</i>{{/if}}{{/if}}
+                    {{#if exists billUsr}}<b>Billing User</b> {{#if billUsr}}"{{billUsr}}"{{else}}<i>empty value</i>{{/if}}{{/if}}
+                    {{#if exists appIds}}<b>Apps</b> {{#if appIds}}"{{appIds}}"{{else}}<i>empty value</i>{{/if}}{{/if}}
+                    {{#if exists name}}<b>Name</b> {{#if name}}"{{name}}"{{else}}<i>empty value</i>{{/if}}{{/if}}
+                    {{#if exists profile.address}}<b>Address</b> {{#if profile.address}}"{{profile.address}}"{{else}}<i>empty value</i>{{/if}}{{/if}}
+                    {{#if exists profile.website}}<b>Website</b> {{#if profile.website}}"{{websiteProtocol profile.website}}"{{else}}<i>empty value</i>{{/if}}{{/if}}
+                  </li>
+                <!- {{else}}
+                  <li class="list-group-item">No history record available.</li> ->
+                {{/each}}
+              </ul>
+            </div>
+          </div>
+        {{/if}} -->
+
+    {{else}}
+      {{> noaccess section="record history" rights="org-view,org-edit" objectType='workspace' objectId=_id}}
+    {{/if}}
+  </div>
+</template>

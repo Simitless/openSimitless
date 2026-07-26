@@ -1,0 +1,39 @@
+<!-- context: app, dashboards, workflows, types, viewSettings -->
+<template name="dataMainView">
+  {{#if SystemRoles.hasRight 'edit' 'app' app._id Meteor.user 19}}
+    <span class="tour_newApp_edit float-right" style="margin-top: {{#if rwindow.screen 'gt' 'small'}}-40px{{else}}-100px{{/if}};margin-right: 40px;"></span>
+  {{else}}
+    <span class="tour_newApp_data float-left"></span>
+  {{/if}}
+  {{#if both viewSettings.typeId viewSettings.dataId}}
+    <div id="datalisting_{{viewSettings.typeId}}_{{viewSettings.dataId}}">
+      {{> templateImport template='dataLoader' import='template.data' data=(makeObject app=app type=(Types.get viewSettings.typeId) dataId=viewSettings.dataId)}}
+    </div>
+  {{/if}}
+</template>
+
+<!-- Context: app, view, update() -->
+<template name="dataMainView_options">
+  <div class="form-group row ml-4">
+    <label class="col">{{Locale.translate 'app_view_data_type'}} {{> tooltip tip=(Locale.translate 'app_view_data_record_type_tooltip')}}</label>
+    <select class="col form-control event_selectViewOption" name="type">
+      {{#each appType in (Types.getAllWithSubTypesObjectsDeep app.datatypes)}}
+				{{#if SystemRoles.hasRight 'view' 'type' appType._id Meteor.user 20}}
+          <option value="{{appType._id}}" selected="{{equalValue appType._id view.typeId}}" data-context="{{view.id}} - {{view.typeId}}">{{Types.fullNameFromId app appType._id}}</option>
+				{{/if}}
+      {{/each}}
+    </select>
+  </div>
+  {{#if view.typeId}}
+    <div class="form-group row ml-4">
+      <label class="col">{{Locale.translate 'app_view_data_record'}} {{> tooltip tip=(Locale.translate 'app_view_data_record_tooltip')}}</label>
+      <a href="#" class="form-control col event_selectMainRecord">
+        {{#if view.dataId}}
+          {{> templateImport template='displayValueLoader' import='template.displayValueLoader' data=(makeObject app=app typeId=view.typeId dataId=view.dataId makeLink=false)}}
+        {{else}}
+          <span class="text-danger">{{Locale.translate 'app_view_data_record_no_value'}}</span>
+        {{/if}}
+      </a>
+    </div>
+  {{/if}}
+</template>

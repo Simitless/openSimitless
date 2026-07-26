@@ -1,0 +1,513 @@
+
+<template name="landinglayout">
+  {{> Template.dynamic template=main}}
+  <!-- {{> appUpdatePrompt}} -->
+  {{#if Users.currentShowCookie}}
+    {{> cookieConsent}}
+  {{/if}}
+</template>
+
+<!-- Context: load from url -->
+<template name="landingLoader">
+  {{#if instance.initialLoadComplete.get}}
+    {{#let app=Applications.current}}
+      {{#let landing=(getLanding app)}}
+        {{#if both app landing}}
+          {{> landingPage app=app landing=landing products=(getProducts app) types=(Types.getAll app.datatypes)}}
+        {{else}}
+          {{> templateImport template='error404' import='error404' data=(makeObject id=21)}}
+        {{/if}}
+      {{/let}}
+    {{/let}}
+  {{else}}
+    {{> loadingSentence id=19}}
+  {{/if}}
+</template>
+
+<!-- Context: load from url -->
+<template name="landingEditLoader">
+  {{#checkAppAccess}}
+    {{#if instance.initialLoadComplete.get}}
+      {{#let app=Applications.current}}
+        {{#let landing=(getLanding app)}}
+          {{#if both app landing}}
+            {{> landingedit app=app landing=landing products=(getProducts app) types=(Types.getAll app.datatypes)}}
+          {{else}}
+            {{> templateImport template='error404' import='error404' data=(makeObject id=6)}}
+          {{/if}}
+        {{/let}}
+      {{/let}}
+    {{else}}
+      {{> loadingSentence id=20}}
+    {{/if}}
+  {{/checkAppAccess}}
+</template>
+
+<!-- Context: app, landing, products -->
+<template name="landingedit">
+  {{#checklogged}}
+    {{#if SystemRoles.hasRight 'edit' 'landing' landing._id Meteor.user 123}}
+      <div class="alert alert-warning">
+        {{#if landing.appId}}
+          <a href="#" class="btn btn-success {{#if landing.changed}}vibrate event_publish{{/if}}" disabled="{{#unless landing.changed}}disabled{{/unless}}"><i class="fas fa-fire-smoke fa-fw fa-lg"></i> {{#if landing.published}}{{Locale.translate 'landing_publish_changes'}}{{else}}{{Locale.translate 'landing_publish'}}{{/if}}</a>
+          {{#if landing.published}}
+            <a href="#" class="btn btn-danger event_unpublish"><i class="fas fa-fire-extinguisher fa-fw fa-lg"></i> {{Locale.translate 'landing_unpublish'}}</a>
+            {{#if app.urlid}}
+              <a class="btn btn-primary" href="{{Router.currentLocale}}/l/{{app.urlid}}/"><i class="fas fa-eye fa-fw fa-lg"></i> {{Locale.translate 'landing_view'}}</a>
+            {{else}}
+              <i class="fas fa-exclamation-triangle" title="{{Locale.translate 'landing_cannot_find_urlid'}}"></i>
+            {{/if}}
+          {{/if}}
+          <a href="#" class="btn btn-danger {{#if Router.isConnected}}event_deleteLanding{{else}}disabled{{/if}}" title="{{Locale.translate 'delete'}}">
+            <i class="fas fa-trash fa-fw fa-lg"></i>
+          </a>
+          <a role="button" href="{{Router.currentLocale}}/a/{{app.urlid}}/product" class="btn btn-outline-secondary" title="{{Locale.translate 'close_editing_mode'}}">
+            <i class="fas fa-check fa-fw"></i> <b>{{Locale.translate 'landing_done'}}</b>
+          </a>
+          <span class="d-block m-1">
+            {{#unless has products}}<i class="fas fa-exclamation-triangle fa-fw fa-2x"></i> {{Locale.translate 'landing_no_product'}} {{/unless}}
+          </span>
+        {{else}}
+          {{> loadingSentence id=21}}
+        {{/if}}
+      </div>
+      {{#if landing._id}}
+        {{> landingPage app=app landing=landing products=products editMode=true}}
+      {{/if}}
+    {{else}}
+      <i class="far fa-lock"></i> {{Locale.translate 'landing_cannot_edit'}}
+      <a class="btn btn-primary" href="{{Router.currentLocale}}/l/{{app.urlid}}/"><i class="fas fa-eye fa-fw fa-lg"></i> {{Locale.translate 'landing_view'}}</a>
+    {{/if}}
+  {{/checklogged}}
+</template>
+
+
+<!-- Context: app, landing, products, editMode* -->
+<template name="landingPage">
+  {{#if editMode}}
+    <div style="position: relative; z-index: 100;">
+      {{> translationSwitch app=app pullLeft=true btn=true}}
+    </div>
+  {{else}}
+    {{#if has app.langs}}
+      <a href="#" class="event_changeLanguage float-right btn btn-outline-secondary" style="position: relative; z-index: 10; margin: 5px;">
+        <i class="fas fa-language fa-fw fa-lg text-muted" title="{{Locale.translate 'locale'}}"></i> {{Locale.languageName}}
+        <img src="{{Locale.languageFlag}}" alt="{{Locale.languageName}}" title="{{Locale.languageName}}" class="languageFlagIcon">
+      </a>
+    {{/if}}
+  {{/if}}
+  <main id="top" class="masthead" role="main" style="background-image: url('{{Landings.getImage landing true}}');">
+			{{#if editMode}}
+        <div class="col-md-8 offset-md-2">
+          <p class="text-center mb-1">{{Locale.translate 'landing_change_bg_picture'}}<br></p>
+          {{> uploadZone uploadArguments}}
+          <p class="text-center mt-0 mb-2 mr-3 ml-3">
+            <small><i class="fas fa-exclamation-triangle"></i> {{Locale.translate 'landing_warning_image'}}</small>
+          </p>
+        </div>
+      {{/if}}
+      <h1>
+        <div class="logo" style="font-family: Tangerine; color: white; text-shadow: black 0 0 20px, black 1px 1px 2px; text-decoration: none; font-weight: bolder; font-size: 1.5em;">
+          {{#if editMode}}
+            <input value="{{Locale.field landing 'name' app (Locale.currentEditLanguage app)}}" class="transparent event_valueUpdate text-white" dbfield="name" />
+            {{#if not (equalValue app.lang (Locale.currentEditLanguage app))}}
+              <span class="form-text text-muted" style="font-size: xx-large;">{{Locale.languageName app.lang}} "<span class="text-success">{{Locale.field landing 'name' app app.lang}}</span>"</span>
+            {{/if}}
+          {{else}}
+            {{{Locale.field landing 'name' app}}}
+          {{/if}}
+        </div>
+      </h1>
+
+      <div class="row">
+        <div class="container">
+          <h1>
+            {{#if editMode}}
+              <textarea class="transparent event_valueUpdate" dbfield="title" style="color: white; text-shadow: black 0 0 20px, black 1px 1px 2px;">{{{Locale.field landing "title" app (Locale.currentEditLanguage app)}}}</textarea>
+              {{#if not (equalValue app.lang (Locale.currentEditLanguage app))}}
+                <span class="form-text text-muted text-small">{{Locale.languageName app.lang}} "<span class="text-success">{{Locale.field landing "title" app app.lang}}</span>"</span>
+              {{/if}}
+            {{else}}
+              {{{Locale.field landing "title" app}}}
+            {{/if}}
+          </h1>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col-sm-8 offset-sm-2 subscribe">
+          <form class="form-inline {{#if instance.selectedProduct.get}}vibrate{{/if}} event_subscribeForm" role="form"
+                style="{{#if instance.selectedProduct.get}}border:5px solid grey; padding: 15px; border-radius: 5px;{{/if}}">
+            <div class="form-group m-auto">
+              <input class="form-control form-control-lg m-1" name="email" type="email" id="address" style="width: 350px;"
+                placeholder="{{#if instance.selectedProduct.get}}{{Locale.translate 'landing_next_enter_email'}}{{else}}{{Locale.translate 'landing_enter_email'}}{{/if}}"
+                data-validate="{{#unless app.open}}validate(required, email){{/unless}}" required="{{#unless app.open}}required{{/unless}}" value="{{#unless editMode}}{{Users.getCurrentEmail}}{{/unless}}">
+              <button type="submit" class="btn btn-outline-secondary btn-lg btn-wrap wobble-hover m-1"
+                      style="color:white; background-color: #2ecc71; border: 0;
+                      {{#if instance.selectedProduct.get}}
+                        padding: 5px 15px; margin-top: -1px; width: 100%;
+                      {{else}}
+                        padding:10px 28px; height:52px;
+                      {{/if}}">
+                {{Locale.translate 'landing_start_button'}}
+                {{#if instance.selectedProduct.get}}
+                  <br><span style="font-size: 15px;">{{{Locale.translate 'landing_with_product_name' product_name=(Products.getName app instance.selectedProduct.get)}}}</span>
+                {{/if}}
+              </button>
+            </div>
+          </form>
+          <span id="result" class="alertMsg"></span>
+        </div>
+      </div>
+
+      {{#unless instance.selectedProduct.get}}
+        {{#if either landing.displaysection landing.displayfeatures landing.displaypricing landing.displayfaq}}
+          <a href="#tellmore" class="scrollto" style="color: white; text-shadow: black 0 0 20px, black 1px 1px 2px;">
+            <p><b>{{Locale.translate 'landing_tell_more'}}</b></p>
+            <p class="scrollto--arrow"><span class="fas fa-chevron-down fa-3x"></span></p>
+          </a>
+        {{/if}}
+      {{/unless}}
+    </main>
+
+
+    {{#if editMode}}
+      <div class="event_toggleShowSection text-right" dbfield="displaysection" style="font-size: 1.4em; margin: 2px; margin-right: 10px; cursor: pointer;">
+        {{#if landing.displaysection}}<i class="far fa-check-square"></i>{{else}}<i class="far fa-square"></i>{{/if}} {{Locale.translate 'landing_show_graph_section'}} (&quot;{{{Locale.field landing "sectionTitle" app (Locale.currentEditLanguage app)}}}&quot;)
+      </div>
+    {{/if}}
+    {{#if landing.displaysection}}
+      <div class="container" id="tellmore">
+        <div class="section-title">
+          <h2>
+            {{#if editMode}}
+              <input value="{{Locale.field landing 'sectionTitle' app (Locale.currentEditLanguage app)}}" class="transparent event_valueUpdate" dbfield="sectionTitle">
+              {{#if not (equalValue app.lang (Locale.currentEditLanguage app))}}
+                <span class="form-text text-muted text-small">{{Locale.languageName app.lang}} "<span class="text-success">{{Locale.field landing "sectionTitle" app app.lang}}</span>"</span>
+              {{/if}}
+            {{else}}
+              {{{Locale.field landing "sectionTitle" app}}}
+            {{/if}}
+          </h2>
+          <h4>
+            {{#if editMode}}
+              <input value="{{Locale.field landing 'sectionSubTitle' app (Locale.currentEditLanguage app)}}" class="transparent event_valueUpdate" dbfield="sectionSubTitle">
+              {{#if not (equalValue app.lang (Locale.currentEditLanguage app))}}
+                <span class="form-text text-muted text-small">{{Locale.languageName app.lang}} "<span class="text-success">{{Locale.field landing "sectionSubTitle" app app.lang}}</span>"</span>
+              {{/if}}
+            {{else}}
+              {{{Locale.field landing 'sectionSubTitle' app}}}
+            {{/if}}
+          </h4>
+        </div>
+
+        <section class="heroimg breath">
+          {{#if editMode}}
+            {{#if landing.graph}}
+              <div class="text-center">
+                <a href="#" class="btn btn-outline-secondary event_attachChart mb-2">
+                  <i class="far fa-chart-bar"></i> {{Locale.translate 'landing_select_another_graph'}}
+                </a>
+                <a href="#" class="btn btn-warning event_removeChart mb-2">
+                  <i class="fas fa-times"></i> {{Locale.translate 'landing_remove_graph'}}
+                </a>
+              </div>
+            {{else}}
+              <div class="text-center">
+                <a href="#" class="btn btn-success event_attachChart mb-2">
+                  <i class="far fa-chart-bar"></i> {{Locale.translate 'landing_add_graph'}}
+                </a>
+              </div>
+            {{/if}}
+          {{/if}}
+          {{#if landing.graph}}
+            <div class="col-lg-8 offset-lg-2 text-center" style="border: 35px solid black; border-radius: 25px; padding:0px; min-height: 465px;">
+              {{> graphRenderLoader graphId=landing.graph}}
+            </div>
+          {{else}}
+            <div class="col-lg-8 offset-lg-2 text-center" style="border: 35px solid black; border-radius: 25px; padding:0px; min-height: 465px; background: url(//{{Meteor.settings.public.servers.assets}}/img/stockGraph.png); background-position-x: center; background-repeat: no-repeat;"></div>
+          {{/if}}
+        </section><!-- /section -->
+      </div>
+    {{/if}}
+
+    {{#if editMode}}
+      <div class="event_toggleShowSection text-right" dbfield="displayfeatures" style="font-size: 1.4em; margin: 2px; margin-right: 10px; cursor: pointer;">
+        {{#if landing.displayfeatures}}<i class="far fa-check-square"></i>{{else}}<i class="far fa-square"></i>{{/if}} {{Locale.translate 'landing_show_data_features'}} (&quot;{{{Locale.field landing 'featureTitle' app (Locale.currentEditLanguage app)}}}&quot;)
+      </div>
+    {{/if}}
+    {{#if landing.displayfeatures}}
+      <div class="container highlight testimonials" id="{{#unless landing.displaysection}}tellmore{{/unless}}">
+        <div class="section-title">
+          <h2>
+            {{#if editMode}}
+              <input value="{{Locale.field landing 'featureTitle' app (Locale.currentEditLanguage app)}}" class="transparent event_valueUpdate" dbfield="featureTitle" />
+              {{#if not (equalValue app.lang (Locale.currentEditLanguage app))}}
+                <span class="form-text text-muted text-small">{{Locale.languageName app.lang}} "<span class="text-success">{{Locale.field landing "featureTitle" app app.lang}}</span>"</span>
+              {{/if}}
+            {{else}}
+              {{{Locale.field landing 'featureTitle' app}}}
+            {{/if}}
+          </h2>
+          <h4>
+            {{#if editMode}}
+              <input value="{{Locale.field landing 'featureSubTitle' app (Locale.currentEditLanguage app)}}" class="transparent event_valueUpdate" dbfield="featureSubTitle" />
+              {{#if not (equalValue app.lang (Locale.currentEditLanguage app))}}
+                <span class="form-text text-muted text-small">{{Locale.languageName app.lang}} "<span class="text-success">{{Locale.field landing "featureSubTitle" app app.lang}}</span>"</span>
+              {{/if}}
+            {{else}}
+              {{{Locale.field landing 'featureSubTitle' app}}}
+            {{/if}}
+          </h4>
+        </div>
+
+        <section class="row features">
+          {{#each type in (Types.getAll app.datatypes)}}
+            <div class="{{bootstrapColumnsClassesSpread (lengthOf app.datatypes)}}">
+              <div class="card">
+                <div class="card-body text-center">
+                  <i class="fa-stack fa-4x" style="color:black;">
+                    <i class="fas fa-circle fa-stack-2x"></i>
+                    <i class="{{SystemFields.getIconName type.as}} fa-stack-1x fa-inverse"></i>
+                  </i>
+                  <h3>
+                    {{#if editMode}}
+                      {{{Locale.field type 'name' app (Locale.currentEditLanguage app)}}}
+                    {{else}}
+                      {{{Locale.field type 'name' app}}}
+                    {{/if}}
+                  </h3>
+                  <p>
+                    {{#if editMode}}
+                      {{{Locale.field type 'desc' app (Locale.currentEditLanguage app)}}}
+                    {{else}}
+                      {{{Locale.field type 'desc' app}}}
+                    {{/if}}
+                  </p>
+                </div>
+              </div>
+            </div>
+          {{/each}}
+        </section>
+      </div>
+    {{/if}}
+
+    {{!-- <!-- ******************** CLIENTS SECTION ******************** -->
+    <!-- <div class="section-title">
+      <h2>Some of our clients</h2>
+      <h4>We work with different kind of brands</h4>
+    </div>
+
+    <section class="row clientlogo breath">
+      <div class="col-md-12 text-center">
+        <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/client-logos.png" alt="client-logos" class="img-fluid">
+      </div>
+    </section> -->
+    <!-- /section --> --}}
+
+  <!--/div --><!-- /container -->
+
+
+  {{!-- <!-- ******************** TESTIMONIALS SECTION ******************** -->
+  <!-- <div class="highlight testimonials">
+    <div class="container">
+      <div class="section-title">
+        <h2>What our customers said</h2>
+        <h4>Don't take our word. See our testimonials </h4>
+      </div>
+
+      <section class="row breath">
+        <div class="col-md-6">
+          <div class="testblock">Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book. </div>
+          <div class="clientblock">
+            <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/customer-img-1.jpg" alt="." class="img-fluid">
+            <p><strong>John Doe</strong> <br>
+              Founder of <a href="#">Blacktie.co</a>
+            </p>
+          </div>
+        </div>
+
+        <div class="col-md-6">
+          <div class="testblock">Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book. </div>
+          <div class="clientblock">
+            <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/customer-img-2.jpg" alt="." class="img-fluid">
+            <p><strong>Richard Sommer</strong> <br>
+              CEO of <a href="#">Blacktie.co</a>
+            </p>
+          </div>
+        </div>
+      </section> -->
+      <!-- /section -->
+
+    <!-- </div> -->
+    <!-- /container -->
+  <!-- </div> -->
+  <!-- /highlight Testimonials --> --}}
+
+
+    <!-- ******************** PRICING LIST ******************** -->
+  {{#if editMode}}
+    <div class="event_toggleShowSection text-right" dbfield="displaypricing" style="font-size: 1.4em; margin: 2px; margin-right: 10px; cursor: pointer;">
+      {{#if landing.displaypricing}}<i class="far fa-check-square"></i>{{else}}<i class="far fa-square"></i>{{/if}} {{Locale.translate 'landing_show_price_list'}} (&quot;{{{Locale.field landing 'pricingTitle' app (Locale.currentEditLanguage app)}}}&quot;)
+    </div>
+  {{/if}}
+  {{#if landing.displaypricing}}
+    <div class="container" id="{{#if either landing.displaysection landing.displayfeatures}}{{else}}tellmore{{/if}}">
+      <div class="section-title">
+        <h2>
+          {{#if editMode}}
+            <input value="{{Locale.field landing 'pricingTitle' app (Locale.currentEditLanguage app)}}" class="transparent event_valueUpdate" dbfield="pricingTitle">
+            {{#if not (equalValue app.lang (Locale.currentEditLanguage app))}}
+              <span class="form-text text-muted text-small">{{Locale.languageName app.lang}} "<span class="text-success">{{Locale.field landing "pricingTitle" app app.lang}}</span>"</span>
+            {{/if}}
+          {{else}}
+            {{{Locale.field landing 'pricingTitle' app}}}
+          {{/if}}
+        </h2>
+        <h4>
+          {{#if editMode}}
+            <input value="{{Locale.field landing 'pricingSubTitle' app (Locale.currentEditLanguage app)}}" class="transparent event_valueUpdate" dbfield="pricingSubTitle">
+            {{#if not (equalValue app.lang (Locale.currentEditLanguage app))}}
+              <span class="form-text text-muted text-small">{{Locale.languageName app.lang}} "<span class="text-success">{{Locale.field landing "pricingSubTitle" app app.lang}}</span>"</span>
+            {{/if}}
+          {{else}}
+            {{{Locale.field landing 'pricingSubTitle' app}}}
+          {{/if}}
+        </h4>
+      </div>
+      <section class="row breath planpricing">
+        {{#each product in products}}
+          {{> landingProduct app=app product=product products=products index=@index selectProduct=instance.selectedProduct}}
+        {{/each}}
+      </section>
+
+
+      <!-- ******************** FAQ ******************** -->
+    </div>
+  {{/if}}
+
+  {{#if editMode}}
+    <div class="event_toggleShowSection text-right" dbfield="displayfaq" style="font-size: 1.4em; margin: 2px; margin-right: 10px; cursor: pointer;">
+      {{#if landing.displayfaq}}<i class="far fa-check-square"></i>{{else}}<i class="far fa-square"></i>{{/if}} {{Locale.translate 'landing_show_faq'}}
+    </div>
+  {{/if}}
+  {{#if landing.displayfaq}}
+    <div class="container" id="{{#if either landing.displaysection landing.displayfeatures landing.displaypricing}}{{else}}tellmore{{/if}}">
+      <div class="section-title">
+        <h5>{{Locale.translate 'landing_faq_title'}}</h5>
+      </div>
+
+      <section class="row faq breath">
+        {{#each half in (_.chunk (JSON.parse (Locale.translate 'faq_resale_default_questions')) 2)}}
+          <div class="col-md-6">
+            {{#each quest in half}}
+              <h6>{{{quest.q}}}</h6>
+              <p>{{{quest.a}}}</p>
+            {{/each}}
+          </div>
+        {{/each}}
+      </section>
+    </div>
+  {{/if}}
+
+    <!-- ******************** FOOTER ******************** -->
+  {{#if either landing.displaysection landing.displayfeatures landing.displaypricing landing.displayfaq}}
+    <main class="footercta" role="main" style="background-image: url('{{Landings.getImage landing true}}');">
+      <div class="container">
+        <h1>
+          {{#if editMode}}
+            <textarea class="transparent event_valueUpdate" dbfield="title" style="color: white; text-shadow: black 0 0 20px, black 1px 1px 2px;">{{Locale.field landing "title" app (Locale.currentEditLanguage app)}}</textarea>
+          {{else}}
+            {{{Locale.field landing "title" app}}}
+          {{/if}}
+        </h1>
+
+        <div class="row">
+          <div class="col-md-12 breath text-center">
+            <a href="#top" class="btn btn-outline-secondary btn-lg scrollto" style="color:white; background-color: #2ecc71; border: 0; padding: 15px 28px; height:52px;">{{Locale.translate 'landing_start_button'}}</a>
+          </div>
+        </div>
+      </div>
+    </main>
+  {{/if}}
+
+  <div class="container">
+    <section class="row breath">
+      <div class="col-md-12 footerlinks">
+        <p>
+          <small>
+            <a href="{{Router.currentLocale}}/a/{{app.urlid}}/legal" target="_blank" rel="noopener" style="padding: 0;">
+              {{#let wsYear=Workspaces.currentYear}}
+                {{{Locale.translate 'landing_data' year=wsYear}}} {{#unless equalValue wsYear currentYear}}-{{currentYear}}{{/unless}} {{either currentWorkspace.name (Users.getName currentWorkspace.billUsr)}}
+              {{/let}}
+            </a><br>
+            <a href="{{Locale.translate 'website_privacy'}}" target="_blank" rel="noopener" style="padding: 0;">
+              {{{Locale.translate 'landing_system_copyright' currentYear=currentYear}}}
+            </a><br>
+            <a href="{{Locale.translate 'website_tc'}}" target="_blank" rel="noopener" style="padding: 0;">{{{Locale.translate 'landing_tandc_apply'}}}</a><br>
+            <a href="{{Locale.translate 'website_legal'}}" target="_blank" rel="noopener" style="padding: 0;">{{Locale.translate 'landing_pp_credits'}}</a><br>
+            {{#if editMode}}
+              <input value="{{Locale.field landing 'copyright' app (Locale.currentEditLanguage app)}}" class="transparent event_valueUpdate" placeholder="{{Locale.translate 'landing_optional_copyright_placeholder'}}" dbfield="copyright" />
+              {{#if not (equalValue app.lang (Locale.currentEditLanguage app))}}
+                <span class="form-text text-muted text-small">{{Locale.languageName app.lang}} "<span class="text-success">{{Locale.field landing "copyright" app app.lang}}</span>"</span>
+              {{/if}}
+            {{else}}
+              {{{Locale.field landing 'copyright' app}}}
+            {{/if}}
+          </small>
+        </p>
+      </div>
+    </section>
+  </div>
+</template>
+
+<!-- Context: app, product, products -->
+<template name="landingProduct">
+  <div class="{{bootstrapColumnsClassesSpread (lengthOf products)}}">
+    <div class="pricing grow event_setPlan" style="background-color:{{nthItem (makeArray '#2ecc71' '#1abc9c' '#16a085' '#16cc9c') (modulo index 4)}}; {{#if equalValue instance.selectedProduct.get product._id}}border: 5px solid grey;{{/if}}">
+      <div class="planname">{{Locale.field product 'name' app}}</div>
+      {{#each pricing in (notDeleted product.stripe)}}
+        <div class="price"><span class="curr">{{SystemFields.getCurrencySymbol pricing.currency}}</span>{{div pricing.amount 100}}<span class="per">/{{Locale.translate (concat 'recurrence_' pricing.interval)}}</span></div>
+      {{/each}}
+      <div class="billing">{{{Locale.field product 'desc' app}}}</div>
+    </div>
+  </div>
+</template>
+
+<!-- Context: app, landing  -->
+<template name="landingGraphList">
+  {{#if instance.initialLoadComplete.get}}
+    {{#if has (graphsFromApp app._id landing)}}
+      <div class="row">
+        <div class="col-12">
+          <ul class="list-group">
+            {{#each graph in (graphsFromApp app._id landing)}}
+              <li class="list-group-item">
+                <a href="#" class="event_toggleAddGraphToLanding" data-graphid="{{graph._id}}">{{graph.title}}</a>
+                <span class="float-right">
+                  <span class="badge" title="{{Locale.translate 'created_on_date' date=(formatDate graph.on 'lll')}}">{{Locale.translate 'last_modified_on_date' date=(formatDate graph.mod 'lll')}}</span>
+                </span>
+              </li>
+            {{else}}
+              <li class="list-group-item text-center">{{Locale.translate 'landing_no_graph_found'}}</li>
+            {{/each}}
+            {{#if hasMoreGraphs app._id}}
+              <li class="list-group-item text-center"><a href="#" class="event_loadMoreGraphs">{{Locale.translate 'show_more'}}</a></li>
+            {{/if}}
+          </ul>
+        </div>
+      </div>
+    {{else}}
+      <div class="text-center">
+        <p>{{Locale.translate 'landing_no_usable_graph'}}</p>
+        {{#if SystemRoles.hasRight 'edit' 'landing' app._id Meteor.user 124}}
+          <a href="#" class="btn btn-primary text-center event_createGraph">
+            <i class="fas fa-plus"></i> {{Locale.translate 'landing_create_graph'}}
+          </a>
+        {{/if}}
+      </div>
+    {{/if}}
+  {{else}}
+    {{> loadingSentence id=22}}
+  {{/if}}
+</template>

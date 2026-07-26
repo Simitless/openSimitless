@@ -1,0 +1,9 @@
+<!-- optional: disconnected (truthy value to indicate disconnection), text (text to display in the middle), title (full title) -->
+<template name="spinner">
+  <div class="spinner-container" title="{{title}}">
+    <div class="spin-container {{#if disconnected}}waiting{{/if}}"></div>
+  </div>
+  {{#if hasValue text}}
+    <div class="spinner-overtext {{#if disconnected}}text-danger{{else}}text-success{{/if}}" title="{{title}}">{{text}}</div>
+  {{/if}}
+</template>

@@ -1,0 +1,369 @@
+accounts-password@2.3.1
+├─┬ accounts-base@2.2.2
+│ ├─┬ callback-hook@1.4.0
+│ │ └── ecmascript@0.16.2 (top level)
+│ ├── check@1.3.1 (top level)
+│ ├─┬ ddp@1.4.0
+│ │ ├─┬ ddp-client@2.5.0
+│ │ │ ├── callback-hook@1.4.0 (expanded above)
+│ │ │ ├── check@1.3.1 (top level)
+│ │ │ ├─┬ ddp-common@1.4.0
+│ │ │ │ ├── check@1.3.1 (top level)
+│ │ │ │ ├── ecmascript@0.16.2 (top level)
+│ │ │ │ ├── ejson@1.1.2 (top level)
+│ │ │ │ ├── random@1.2.0 (top level)
+│ │ │ │ ├─┬ retry@1.1.0
+│ │ │ │ │ ├── ecmascript@0.16.2 (top level)
+│ │ │ │ │ └── random@1.2.0 (top level)
+│ │ │ │ └── tracker@1.2.0 (top level)
+│ │ │ ├─┬ diff-sequence@1.1.1
+│ │ │ │ ├── ecmascript@0.16.2 (top level)
+│ │ │ │ └── ejson@1.1.2 (top level)
+│ │ │ ├── ecmascript@0.16.2 (top level)
+│ │ │ ├── ejson@1.1.2 (top level)
+│ │ │ ├─┬ id-map@1.1.1
+│ │ │ │ ├── ecmascript@0.16.2 (top level)
+│ │ │ │ └── ejson@1.1.2 (top level)
+│ │ │ ├─┬ mongo-id@1.0.8
+│ │ │ │ ├── ecmascript@0.16.2 (top level)
+│ │ │ │ ├── ejson@1.1.2 (top level)
+│ │ │ │ └── random@1.2.0 (top level)
+│ │ │ ├── random@1.2.0 (top level)
+│ │ │ ├── reload@1.3.1 (top level)
+│ │ │ ├── retry@1.1.0 (expanded above)
+│ │ │ ├─┬ socket-stream-client@0.4.0
+│ │ │ │ ├── ecmascript@0.16.2 (top level)
+│ │ │ │ ├─┬ modern-browsers@0.1.7
+│ │ │ │ │ └─┬ modules@0.18.0
+│ │ │ │ │   └── modules-runtime@0.13.0
+│ │ │ │ └── retry@1.1.0 (expanded above)
+│ │ │ └── tracker@1.2.0 (top level)
+│ │ └─┬ ddp-server@2.5.0
+│ │   ├── callback-hook@1.4.0 (expanded above)
+│ │   ├── check@1.3.1 (top level)
+│ │   ├── ddp-client@2.5.0 (expanded above)
+│ │   ├── ddp-common@1.4.0 (expanded above)
+│ │   ├── diff-sequence@1.1.1 (expanded above)
+│ │   ├── ecmascript@0.16.2 (top level)
+│ │   ├── ejson@1.1.2 (top level)
+│ │   ├── mongo-id@1.0.8 (expanded above)
+│ │   ├── random@1.2.0 (top level)
+│ │   ├── retry@1.1.0 (expanded above)
+│ │   ├─┬ routepolicy@1.1.1
+│ │   │ ├── ecmascript@0.16.2 (top level)
+│ │   │ └── webapp@1.13.1 (top level)
+│ │   ├── underscore@1.0.10
+│ │   └── webapp@1.13.1 (top level)
+│ ├── ddp-rate-limiter@1.1.0 (top level)
+│ ├── ecmascript@0.16.2 (top level)
+│ ├── ejson@1.1.2 (top level)
+│ ├─┬ localstorage@1.2.0
+│ │ └── random@1.2.0 (top level)
+│ ├── mongo@1.14.6 (top level)
+│ ├── random@1.2.0 (top level)
+│ ├── reactive-var@1.0.11 (top level)
+│ ├── service-configuration@1.3.0 (top level)
+│ ├── tracker@1.2.0 (top level)
+│ └─┬ url@1.3.2
+│   ├── modern-browsers@0.1.7 (expanded above)
+│   └── modules@0.18.0 (expanded above)
+├── check@1.3.1 (top level)
+├── ddp@1.4.0 (expanded above)
+├── ecmascript@0.16.2 (top level)
+├── ejson@1.1.2 (top level)
+├── email@2.2.1 (top level)
+├── random@1.2.0 (top level)
+└── sha@1.0.9
+accounts-ui@1.4.2
+├── accounts-base@2.2.2 (expanded above)
+├─┬ accounts-ui-unstyled@1.7.0
+│ ├── accounts-base@2.2.2 (expanded above)
+│ ├── ecmascript@0.16.2 (top level)
+│ ├─┬ less@4.0.0
+│ │ ├─┬ caching-compiler@1.2.2
+│ │ │ ├── ecmascript@0.16.2 (top level)
+│ │ │ └── random@1.2.0 (top level)
+│ │ └── ecmascript@0.16.2 (top level)
+│ ├── service-configuration@1.3.0 (top level)
+│ ├── session@1.2.0 (top level)
+│ ├─┬ templating@1.4.2
+│ │ ├─┬ templating-compiler@1.4.1
+│ │ │ ├─┬ caching-html-compiler@1.2.1
+│ │ │ │ ├── caching-compiler@1.2.2 (expanded above)
+│ │ │ │ ├── ecmascript@0.16.2 (top level)
+│ │ │ │ └─┬ templating-tools@1.2.2
+│ │ │ │   ├── ecmascript@0.16.2 (top level)
+│ │ │ │   └─┬ spacebars-compiler@1.3.1
+│ │ │ │     ├─┬ blaze-tools@1.1.3
+│ │ │ │     │ ├── ecmascript@0.16.2 (top level)
+│ │ │ │     │ └─┬ htmljs@1.1.1
+│ │ │ │     │   └── ecmascript@0.16.2 (top level)
+│ │ │ │     ├── ecmascript@0.16.2 (top level)
+│ │ │ │     ├─┬ html-tools@1.1.3
+│ │ │ │     │ ├── ecmascript@0.16.2 (top level)
+│ │ │ │     │ └── htmljs@1.1.1 (expanded above)
+│ │ │ │     └── htmljs@1.1.1 (expanded above)
+│ │ │ ├── ecmascript@0.16.2 (top level)
+│ │ │ └── templating-tools@1.2.2 (expanded above)
+│ │ └─┬ templating-runtime@1.6.0
+│ │   ├─┬ blaze@2.6.0
+│ │   │ ├── check@1.3.1 (top level)
+│ │   │ ├── ecmascript@0.16.2 (top level)
+│ │   │ ├── htmljs@1.1.1 (expanded above)
+│ │   │ ├─┬ observe-sequence@1.0.20
+│ │   │ │ ├── diff-sequence@1.1.1 (expanded above)
+│ │   │ │ ├── mongo-id@1.0.8 (expanded above)
+│ │   │ │ ├── random@1.2.0 (top level)
+│ │   │ │ └── tracker@1.2.0 (top level)
+│ │   │ ├─┬ ordered-dict@1.1.0
+│ │   │ │ └── ecmascript@0.16.2 (top level)
+│ │   │ ├── reactive-var@1.0.11 (top level)
+│ │   │ └── tracker@1.2.0 (top level)
+│ │   ├── ecmascript@0.16.2 (top level)
+│ │   ├─┬ spacebars@1.3.0
+│ │   │ ├── blaze@2.6.0 (expanded above)
+│ │   │ ├── htmljs@1.1.1 (expanded above)
+│ │   │ ├── observe-sequence@1.0.20 (expanded above)
+│ │   │ └── tracker@1.2.0 (top level)
+│ │   └── templating-compiler@1.4.1 (expanded above)
+│ └── tracker@1.2.0 (top level)
+└── less@4.0.0 (expanded above)
+blaze-html-templates@1.2.1
+├── blaze@2.6.0 (expanded above)
+├── spacebars@1.3.0 (expanded above)
+├── templating@1.4.2 (expanded above)
+└─┬ ui@1.0.13
+  └── blaze@2.6.0 (expanded above)
+browser-policy@1.1.0
+├─┬ browser-policy-common@1.0.11
+│ └── webapp@1.13.1 (top level)
+├─┬ browser-policy-content@1.1.1
+│ ├── browser-policy-common@1.0.11 (expanded above)
+│ ├── modules@0.18.0 (expanded above)
+│ ├── underscore@1.0.10
+│ └── webapp@1.13.1 (top level)
+├─┬ browser-policy-framing@1.1.0
+│ ├── browser-policy-common@1.0.11 (expanded above)
+│ ├── modules@0.18.0 (expanded above)
+│ └── underscore@1.0.10
+└── modules@0.18.0 (expanded above)
+check@1.3.1
+├── ecmascript@0.16.2 (top level)
+└── ejson@1.1.2 (top level)
+ddp-rate-limiter@1.1.0
+├── ecmascript@0.16.2 (top level)
+└─┬ rate-limit@1.0.9
+  ├── ecmascript@0.16.2 (top level)
+  └── random@1.2.0 (top level)
+ecmascript@0.16.2
+├─┬ babel-compiler@7.9.0
+│ ├─┬ ecmascript-runtime@0.8.0
+│ │ ├─┬ ecmascript-runtime-client@0.12.1
+│ │ │ ├── modern-browsers@0.1.7 (expanded above)
+│ │ │ ├── modules@0.18.0 (expanded above)
+│ │ │ └─┬ promise@0.12.0
+│ │ │   ├── modern-browsers@0.1.7 (expanded above)
+│ │ │   └── modules@0.18.0 (expanded above)
+│ │ └─┬ ecmascript-runtime-server@0.11.0
+│ │   └── modules@0.18.0 (expanded above)
+│ └── modern-browsers@0.1.7 (expanded above)
+├─┬ babel-runtime@1.5.0
+│ └── modules@0.18.0 (expanded above)
+├─┬ dynamic-import@0.7.2
+│ ├─┬ fetch@0.1.1
+│ │ ├── modern-browsers@0.1.7 (expanded above)
+│ │ ├── modules@0.18.0 (expanded above)
+│ │ └── promise@0.12.0 (expanded above)
+│ ├─┬ inter-process-messaging@0.1.1
+│ │ ├── modules@0.18.0 (expanded above)
+│ │ └── promise@0.12.0 (expanded above)
+│ ├── modern-browsers@0.1.7 (expanded above)
+│ ├── modules@0.18.0 (expanded above)
+│ └── promise@0.12.0 (expanded above)
+├── ecmascript-runtime@0.8.0 (expanded above)
+├── modules@0.18.0 (expanded above)
+├── promise@0.12.0 (expanded above)
+└─┬ react-fast-refresh@0.2.3
+  └── modules@0.18.0 (expanded above)
+edgee:slingshot@0.7.1
+├── check@1.3.1 (top level)
+├── reactive-var@1.0.11 (top level)
+├── tracker@1.2.0 (top level)
+└── underscore@1.0.10
+ejson@1.1.2
+├─┬ base64@1.0.12
+│ └── ecmascript@0.16.2 (top level)
+└── ecmascript@0.16.2 (top level)
+email@2.2.1
+├── callback-hook@1.4.0 (expanded above)
+├── ecmascript@0.16.2 (top level)
+└─┬ logging@1.3.1
+  ├── ecmascript@0.16.2 (top level)
+  ├── ecmascript-runtime-client@0.12.1 (expanded above)
+  └── ejson@1.1.2 (top level)
+es5-shim@4.8.0
+└── modules@0.18.0 (expanded above)
+facts-base@1.0.1
+├── ddp@1.4.0 (expanded above)
+└── ecmascript@0.16.2 (top level)
+force-ssl@1.1.0
+├── ddp@1.4.0 (expanded above)
+├── ecmascript@0.16.2 (top level)
+├─┬ force-ssl-common@1.1.0
+│ └── ecmascript@0.16.2 (top level)
+└── webapp@1.13.1 (top level)
+fourseven:scss@4.15.0
+├── caching-compiler@1.2.2 (expanded above)
+└── ecmascript@0.16.2 (top level)
+gadicohen:robots-txt@0.0.10
+└── webapp@1.13.1 (top level)
+gadicohen:sitemaps@0.0.26
+├── check@1.3.1 (top level)
+├── gadicohen:robots-txt@0.0.10 (top level)
+├── underscore@1.0.10
+└── webapp@1.13.1 (top level)
+hot-module-replacement@0.5.1
+├─┬ hot-code-push@1.0.4
+│ ├─┬ autoupdate@1.8.0
+│ │ ├── check@1.3.1 (top level)
+│ │ ├── ddp@1.4.0 (expanded above)
+│ │ ├── ecmascript@0.16.2 (top level)
+│ │ ├── inter-process-messaging@0.1.1 (expanded above)
+│ │ ├── retry@1.1.0 (expanded above)
+│ │ ├── tracker@1.2.0 (top level)
+│ │ └── webapp@1.13.1 (top level)
+│ └── reload@1.3.1 (top level)
+├── modules@0.18.0 (expanded above)
+└── modules-runtime-hot@0.14.0
+http@2.0.0
+├── ecmascript@0.16.2 (top level)
+├── fetch@0.1.1 (expanded above)
+├── modules@0.18.0 (expanded above)
+└── url@1.3.2 (expanded above)
+jquery@3.0.0
+└── modules@0.18.0 (expanded above)
+littledata:synced-cron@1.5.1
+├── check@1.3.1 (top level)
+├── logging@1.3.1 (expanded above)
+├── mongo@1.14.6 (top level)
+└── underscore@1.0.10
+meteor@1.10.0
+meteorhacks:picker@1.0.3
+├── underscore@1.0.10
+└── webapp@1.13.1 (top level)
+mongo@1.14.6
+├─┬ allow-deny@1.1.1
+│ ├── check@1.3.1 (top level)
+│ ├── ddp@1.4.0 (expanded above)
+│ ├── ecmascript@0.16.2 (top level)
+│ ├── ejson@1.1.2 (top level)
+│ └─┬ minimongo@1.8.0
+│   ├── diff-sequence@1.1.1 (expanded above)
+│   ├── ecmascript@0.16.2 (top level)
+│   ├── ejson@1.1.2 (top level)
+│   ├─┬ geojson-utils@1.0.10
+│   │ └── modules@0.18.0 (expanded above)
+│   ├── id-map@1.1.1 (expanded above)
+│   ├─┬ mongo-decimal@0.1.2
+│   │ ├── ecmascript@0.16.2 (top level)
+│   │ └── ejson@1.1.2 (top level)
+│   ├── mongo-id@1.0.8 (expanded above)
+│   ├── ordered-dict@1.1.0 (expanded above)
+│   ├── random@1.2.0 (top level)
+│   └── tracker@1.2.0 (top level)
+├─┬ binary-heap@1.0.11
+│ ├── ecmascript@0.16.2 (top level)
+│ └── id-map@1.1.1 (expanded above)
+├── callback-hook@1.4.0 (expanded above)
+├── check@1.3.1 (top level)
+├── ddp@1.4.0 (expanded above)
+├── diff-sequence@1.1.1 (expanded above)
+├── ecmascript@0.16.2 (top level)
+├── ejson@1.1.2 (top level)
+├── logging@1.3.1 (expanded above)
+├── minimongo@1.8.0 (expanded above)
+├── mongo-decimal@0.1.2 (expanded above)
+├─┬ mongo-dev-server@1.1.0
+│ └── modules@0.18.0 (expanded above)
+├── mongo-id@1.0.8 (expanded above)
+├── npm-mongo@4.3.1
+├── random@1.2.0 (top level)
+├── tracker@1.2.0 (top level)
+└── underscore@1.0.10
+natestrauser:publish-performant-counts@0.1.2
+oauth-encryption@1.3.2
+├── ecmascript@0.16.2 (top level)
+├── ejson@1.1.2 (top level)
+└── modules@0.18.0 (expanded above)
+ostrio:flow-router-extra@3.7.5
+├── check@1.3.1 (top level)
+├── ecmascript@0.16.2 (top level)
+├── ejson@1.1.2 (top level)
+├── modules@0.18.0 (expanded above)
+├── promise@0.12.0 (expanded above)
+├── reactive-dict@1.3.0 (top level)
+├── reactive-var@1.0.11 (top level)
+└── tracker@1.2.0 (top level)
+random@1.2.0
+└── ecmascript@0.16.2 (top level)
+reactive-dict@1.3.0
+├── ecmascript@0.16.2 (top level)
+├── ejson@1.1.2 (top level)
+└── tracker@1.2.0 (top level)
+reactive-var@1.0.11
+└── tracker@1.2.0 (top level)
+reload@1.3.1
+└── ecmascript@0.16.2 (top level)
+reywood:publish-composite@1.7.3
+├── check@1.3.1 (top level)
+├── ecmascript@0.16.2 (top level)
+├── modules@0.18.0 (expanded above)
+└── underscore@1.0.10
+server-render@0.4.0
+├── ecmascript@0.16.2 (top level)
+└── webapp@1.13.1 (top level)
+service-configuration@1.3.0
+├── accounts-base@2.2.2 (expanded above)
+├── ecmascript@0.16.2 (top level)
+└── mongo@1.14.6 (top level)
+session@1.2.0
+├── ecmascript@0.16.2 (top level)
+├── ejson@1.1.2 (top level)
+└── reactive-dict@1.3.0 (top level)
+shell-server@0.5.0
+└── ecmascript@0.16.2 (top level)
+simitless:linter@0.2.1
+standard-minifier-css@1.8.1
+├── ecmascript@0.16.2 (top level)
+└─┬ minifier-css@1.6.0
+  └── ecmascript@0.16.2 (top level)
+standard-minifier-js@2.8.0
+├── ecmascript@0.16.2 (top level)
+└─┬ minifier-js@2.7.4
+  ├── babel-compiler@7.9.0 (expanded above)
+  └── ecmascript@0.16.2 (top level)
+tracker@1.2.0
+└── ecmascript@0.16.2 (top level)
+typescript@4.5.4
+├── babel-compiler@7.9.0 (expanded above)
+├── babel-runtime@1.5.0 (expanded above)
+├── dynamic-import@0.7.2 (expanded above)
+├── ecmascript-runtime@0.8.0 (expanded above)
+├── modules@0.18.0 (expanded above)
+├── promise@0.12.0 (expanded above)
+└── react-fast-refresh@0.2.3 (expanded above)
+webapp@1.13.1
+├─┬ boilerplate-generator@1.7.1
+│ ├── ecmascript@0.16.2 (top level)
+│ └── underscore@1.0.10
+├── callback-hook@1.4.0 (expanded above)
+├── ecmascript@0.16.2 (top level)
+├── inter-process-messaging@0.1.1 (expanded above)
+├── logging@1.3.1 (expanded above)
+├── modern-browsers@0.1.7 (expanded above)
+├── routepolicy@1.1.1 (expanded above)
+├── underscore@1.0.10
+└─┬ webapp-hashing@1.1.0
+  ├── ecmascript@0.16.2 (top level)
+  └── underscore@1.0.10
+Terminate batch job (Y/N)? 

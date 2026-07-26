@@ -1,0 +1,33 @@
+
+<template name="positionTrackingButton">
+  <!-- GEO TRACKING BUTTON -->
+  {{#if PositionTrackingCentrale.currentTracking.get}}
+    <div class="positionTrackingButton">
+      <div class="btn-group">
+        <button type="button" class="btn btn-secondary dropdown-toggle dropdown-toggle-split" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false"></button>
+        <div class="dropdown-menu">
+          <h6 class="dropdown-header">{{Locale.translate 'data_field_is_tracked'}}</h6>
+          <a class="dropdown-item event_openTrackingRecord" href="#">
+            <i class="fas fa-expand fa-lg fa-fw"></i>
+            {{Locale.translate 'data_field_open_record'}}
+            {{#if PositionTrackingCentrale.currentDataRecord}}
+              <small>{{{PositionTrackingCentrale.currentDataRecord.displ}}}</small>
+            {{/if}}
+          </a>
+          {{#if PositionTrackingCentrale.lastTrackTime.get}}
+            <h6 class="dropdown-header">{{Locale.translate 'last_update'}} {{formatDate PositionTrackingCentrale.lastTrackTime.get 'lll'}}</h6>
+          {{/if}}
+          <h6 class="dropdown-header">{{Locale.translate 'data_field_trackable_period_freq'}} {{PositionTrackingCentrale.currentTracking.getFromObject 'frequency'}} {{Locale.translate 'type_edit_trackable_period_unit'}}</h6>
+          <a class="dropdown-item event_stopTracking" href="#">
+            <i class="far fa-octagon fa-lg fa-fw"></i>
+            {{Locale.translate 'data_field_stop_track'}}
+          </a>
+        </div>
+        <button type="button" title="{{Locale.translate 'data_field_track_deactivate'}}"
+          class="btn btn-sm active btn-glow {{#if PositionTrackingCentrale.transmissionOngoing.get}}btn-warning glow-fast{{else}}btn-success glow-slow{{/if}} event_stopTrackingConfirm">
+          <i class="far fa-route fa-lg fa-fw"></i>
+        </button>
+      </div>
+    </div>
+  {{/if}}
+</template>

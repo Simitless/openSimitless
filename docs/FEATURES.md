@@ -41,14 +41,16 @@ whole suite runs on every push (GitHub Actions).
 | Relations | objectselect/multiselect/objectsuggest + backlinks endpoint | Unit `display.test.ts` · Live #14 |
 | Schema designer UI | field kinds, required, ACL selects, transform selects, sub-tables | Live #22/#25 |
 
-## 4. Field types — 51 kinds, plugin-based (M3/M3b/M14, M11b)
+## 4. Field types — 56 kinds, plugin-based (M3/M3b/M14, M11b)
 
 All kinds ship as `@simitless/field-*` packages against the MIT plugin SDK;
-every legacy field code is covered.
+every legacy field code is covered (verified against source in the 2026-07
+review, [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) — which added the three
+that had been missed: tel, parcel, password).
 
 | Family | Kinds | Tests |
 | --- | --- | --- |
-| Text | text, textblock, richtext (sanitized), url, email, postal, web | Unit `plugins.test.ts` (53 registry/validate tests) |
+| Text | text, textblock, richtext (sanitized), url, email, postal, web, tel, parcel, password (masked) | Unit `plugins.test.ts` (registry lock: 56 kinds) |
 | Numbers | number, slider, rating, money, order, duration | Unit `plugins.test.ts`, `transforms.test.ts` |
 | Choice | dropdownselect, valueselect, carouselselect, namedselect, indexselect, buttonselect, multinamedselect, valuesuggest, tags, categoriestags | Unit `plugins.test.ts` |
 | Temporal | date, datetime, time, startend (+ recurrence rules), timezone | Unit `plugins.test.ts`, SDK `client.test.ts` · Live #25 |
@@ -60,6 +62,7 @@ every legacy field code is covered.
 | Computed | calculation | Unit `evaluator.test.ts` (17) |
 | Special | button, namedlink, webcontent, color, votes (voting/cumulvote) | Unit `plugins.test.ts` · Live #20 |
 | Save-time transforms | text case/trim/slug; number round/floor/ceil/abs | Unit `transforms.test.ts` · Live #25 |
+| **Kind conversion** (M59) | change a field's kind, values converted along (dry-run preview, lossy drops confirmed, per-row history, kind flipped after the sweep) | Unit `convertKind.test.ts` · e2e `convert-kind.spec.ts` |
 | Stats panels | per-kind statistics (numbers, text, select, boolean, date, email, rating, color, duration, gps, file, tags, richtext) | Live #19/#25 |
 
 ## 5. Entries & data (M3, M10, M16, M17, M20)
@@ -107,13 +110,14 @@ via self-relation), gantt — all 24 legacy display variants covered.
 CSV import wizard (plugin deserialize, per-row errors — Unit `csv.test.ts`),
 CSV export per table, zip export of the whole app, PDF entry sheets. Live #24.
 
-## 10. Workflows (M5, M20)
+## 10. Workflows (M5, M20) & guided wizards (M57)
 
 | Feature | Notes | Tests |
 | --- | --- | --- |
 | Triggers | manual, entryCreated, entryUpdated, **schedule (cron)** | Unit `scheduler.test.ts` · Live #24 |
 | Actions | createEntry, updateEntry, webhook (logged to `webhooks_log`) | Unit `engine.test.ts` |
 | Templating | `{{fieldId}}` placeholders, cascade guard | Unit `engine.test.ts` |
+| **Guided wizards** | human-guided stepped forms (the real legacy "workflow"): welcome/exit text, create/edit steps, silent creates, prefill wiring from earlier steps, run journal w/ strict in-order advance, cancel keeps position | Unit `wizards.test.ts` · e2e `wizards.spec.ts` |
 
 ## 11. Collaboration & realtime (M6, M16)
 

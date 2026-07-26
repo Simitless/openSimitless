@@ -1,0 +1,494 @@
+<template name="welcome">
+  <!-- id="particles-js" -->
+  <div class="welcome-full-screen"></div>
+  <div class="welcome-content text-center">
+    <div class="cover-container d-flex w-100 h-100 p-3 mx-auto flex-column">
+      <header class="masthead">
+        <div class="inner">
+          <!-- <h4 class="masthead-brand">
+             <a class="navbar-brand" href="#"> -->
+            <!-- <a href="{{Locale.translate 'website'}}" target="_blank" rel="noopener" class="welcome-logo"> -->
+            <!-- <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/logo/2/simitless-logotext-875_256.png" alt="Simitless" title="{{Locale.translate 'powered_by'}}" class="d-flex align-items-center" height="75px" > -->
+            <!-- style="max-width: 35%; width: 300px;" -->
+            <!-- </a>
+          </h4> -->
+          <nav class="nav nav-masthead justify-content-center ml-4">
+            <div class="nav-link dropdown">
+              <a class="dropdown-toggle text-white text-decoration-none" data-toggle="dropdown" href="#" role="button" aria-haspopup="true" aria-expanded="false">
+                <i class="fal fa-hand-holding-box fa-fw fa-lg"></i> {{Locale.translate 'platform'}}
+              </a>
+              <div class="dropdown-menu" style="overflow: unset;">
+                <div class="dropdown-header px-4 py-1 text-muted text-center text-small event_scrollDown clickable text-break" style="white-space: normal;">
+                  {{Locale.translate 'vision_title'}}
+                </div>
+                <div class="dropdown-divider"></div>
+                <a class="dropdown-item" href="{{Locale.translate 'seo_blog_usecase_url'}}" target="_blank" rel="noopener" title="{{Locale.translate 'seo_blog_title'}}">
+                  <i class="fal fa-parachute-box fa-fw fa-lg"></i>&nbsp;{{Locale.translate 'seo_blog_usecase'}}&nbsp;<i class="fal fa-external-link fa-sm"></i>
+                </a>
+                <a class="dropdown-item" href="{{Locale.translate 'website_docs'}}" target="_blank" rel="noopener" title="{{Locale.translate 'docs_tooltip'}}">
+                  <i class="fal fa-book-spells fa-fw fa-lg"></i>&nbsp;{{Locale.translate 'docs'}}&nbsp;<i class="fal fa-external-link fa-sm"></i>
+                </a>
+                <a class="dropdown-item" href="{{Locale.translate 'seo_blog_simitless60_url'}}" target="_blank" rel="noopener" title="{{Locale.translate 'seo_blog_title'}}">
+                  <i class="fal fa-award fa-fw fa-lg"></i> {{Locale.translate 'seo_blog_simitless60'}} <i class="fal fa-external-link fa-sm"></i>
+                </a>
+                <div class="dropdown-divider"></div>
+                <a class="dropdown-item" href="{{Locale.translate 'website'}}" target="_blank" rel="noopener" title="{{Locale.translate 'about_tooltip'}}">
+                  <i class="fal fa-browser fa-fw fa-lg"></i>&nbsp;{{Locale.translate 'about'}}&nbsp;<i class="fal fa-external-link fa-sm"></i>
+                </a>
+                <a class="dropdown-item" href="{{Locale.translate 'welcome_features_link'}}" target="_blank" rel="noopener" title="{{Locale.translate 'welcome_features_text'}}">
+                  <i class="fal fa-dna fa-fw fa-lg"></i>&nbsp;{{Locale.translate 'welcome_features'}}&nbsp;<i class="fal fa-external-link fa-sm"></i>
+                </a>
+                <a class="dropdown-item" href="{{Locale.translate 'website_legal'}}" target="_blank" rel="noopener" title="{{Locale.translate 'legal_tooltip'}}">
+                  <i class="fal fa-gavel fa-fw fa-lg"></i> {{Locale.translate 'legal'}}&nbsp;<i class="fal fa-external-link fa-sm"></i>
+                </a>
+                <div class="dropdown-divider"></div>
+                <a class="dropdown-item" href="{{Router.currentLocale}}/templates" title="{{Locale.translate 'give_it_a_try_tooltip'}}">
+                  <i class="fal fa-box-full fa-fw fa-lg"></i> {{Locale.translate 'models'}} – {{Locale.translate 'welcome_solutions'}}
+                </a>
+                <a class="dropdown-item" href="{{Router.currentLocale}}/templates" title="{{Locale.translate 'give_it_a_try_tooltip'}}">
+                  <i class="fal fa-rocket fa-fw fa-lg"></i> {{Locale.translate 'give_it_a_try'}}
+                </a>
+                <div class="dropdown-divider"></div>
+                {{#if Meteor.installable}}
+                  <a class="dropdown-item event_installPWA" href="#" title="{{Locale.translate 'install_tooltip'}}">
+                    <i class="fal fa-sunrise fa-fw fa-lg"></i> {{Locale.translate 'install'}}
+                  </a>
+                {{/if}}
+                  <a class="dropdown-item event_dismissWelcome" href="{{Router.currentLocale}}/w/">
+                    <i class="fal fa-archive fa-fw fa-lg"></i> {{Locale.translate 'workspaces'}}
+                  </a>
+                <div class="dropdown-divider"></div>
+                <div class="px-4 py-1 text-muted">
+                  <div class="d-inline">
+                    <a href="{{Locale.translate 'profile_facebook'}}" title="{{Locale.translate 'social_facebook'}}" target="_blank"><i class="fab fa-facebook-square fa-fw fa-2x"></i></a>
+                    <a href="{{Locale.translate 'profile_twitter'}}" title="{{Locale.translate 'social_twitter'}}" target="_blank"><i class="fab fa-twitter-square fa-fw fa-2x"></i></a>
+                    <a href="{{Locale.translate 'profile_linkedin'}}" title="{{Locale.translate 'social_linkedin'}}" target="_blank"><i class="fab fa-linkedin fa-fw fa-2x"></i></a>
+                    <a href="{{Locale.translate 'website_blog'}}" title="Simitless {{Locale.translate 'blog'}}" target="_blank"><i class="fas fa-rss-square fa-fw fa-2x"></i></a>
+                  </div>
+                </div>
+                <div class="dropdown-divider"></div>
+                <a href="#" class="dropdown-item event_scrollDown">
+                  <i class="fal fa-chevron-down fa-lg fa-fw"></i> {{Locale.translate 'more_info'}}
+                </a>
+              </div>
+            </div>
+            {{#if Accounts.isSignedUp}}
+              <a class="nav-link event_dismissWelcome" href="{{Router.currentLocale}}/w/">
+                <i class="fal fa-archive fa-fw fa-lg"></i> {{Locale.translate 'workspaces'}}
+              </a>
+            {{/if}}
+            <a class="nav-link" href="{{Router.currentLocale}}/pricing" title="{{Locale.translate 'pricing_tooltip'}}">
+        			<i class="fal fa-money-bill-alt fa-fw fa-lg"></i> {{Locale.translate 'pricing'}}
+        		</a>
+            <div class="nav-link dropdown">
+              <a class="dropdown-toggle text-white text-decoration-none" data-toggle="dropdown" href="#" role="button" aria-haspopup="true" aria-expanded="false">
+                <i class="fal fa-box-full fa-fw fa-lg"></i> {{Locale.translate 'models'}}
+              </a>
+              <div class="dropdown-menu dropdown-menu-right" style="overflow: unset;">
+                {{#if has instance.models.get}}
+                  <a class="dropdown-header event_dismissWelcome" href="{{Router.currentLocale}}/templates">{{Locale.translate 'models_sample'}}</a>
+                  {{#each model in instance.models.get}}
+                    <a class="dropdown-item event_dismissWelcome" href="{{Router.currentLocale}}/templates{{#if model.urlid}}?preview={{model.urlid}}{{/if}}">
+                      <div class="menuImage">
+                        {{#if model.iconUrl}}
+                            <img loading="lazy" src="{{model.iconUrl}}">
+                        {{/if}}
+                      </div>
+
+                      {{model.name}}
+                    </a>
+                  {{/each}}
+
+                  <div class="dropdown-divider"></div>
+                {{/if}}
+                <a class="dropdown-item event_dismissWelcome" href="{{Router.currentLocale}}/templates" title="{{Locale.translate 'give_it_a_try'}}">
+                  <i class="fal fa-box-full fa-fw fa-lg"></i>
+                  {{Locale.translate 'models'}} {{#if has instance.models.get}}– {{Locale.translate 'view_all'}}{{/if}}
+                </a>
+
+                <div class="dropdown-divider"></div>
+                <a class="dropdown-item" href="{{Locale.translate 'seo_blog_usecase_url'}}" target="_blank" rel="noopener" title="{{Locale.translate 'seo_blog_title'}}">
+                  <i class="fal fa-parachute-box fa-fw fa-lg"></i>&nbsp;{{Locale.translate 'seo_blog_usecase'}}&nbsp;<i class="fal fa-external-link fa-sm"></i>
+                </a>
+              </div>
+            </div>
+            <a href="#" class="nav-link event_changeLanguage" title="{{Locale.languageName}}">
+              <i class="fas fa-language fa-lg align-middle"></i> {{Locale.translate 'locale'}}
+              <!-- <img src="{{Locale.languageFlag}}" alt="{{Locale.languageName}}" title="{{Locale.languageName}}" class="languageFlagIcon"> -->
+            </a>
+            {{#if Accounts.isSignedUp}}
+              <a href="{{Router.currentLocale}}/user/" class="nav-link">
+                <i class="fas fa-user fa-lg align-middle"></i>
+                {{#let user=Meteor.user}}
+                  {{#let name=(Users.getName user) email=(Users.getEmail user)}}
+                    {{#if name}}
+                      <span title="{{email}}">{{name}}</span>
+                    {{else}}
+                      {{email}}
+                    {{/if}}
+                  {{/let}}
+                {{/let}}
+              </a>
+            {{else}}
+              <a href="#" class="nav-link event_openLogin">
+                <i class="fas fa-sign-in-alt fa-lg align-middle"></i> {{Locale.translate 'login'}}
+              </a>
+            {{/if}}
+          </nav>
+        </div>
+      </header>
+
+
+      {{#let currModel=(instance.currentModelName.get)}}
+        <main role="main" class="inner cover welcome-main mb-5 row my-auto">
+          <div class="col-sm-12 col-md-6 my-auto">
+            <h2 class="cover-heading">
+              {{Locale.translate 'home_welcome_1'}}
+              <small class="d-block">{{Locale.translate 'home_welcome_2'}}</small>
+            </h2>
+            <h3>
+              <div class="text-larger titleWrapper">
+                <a href="{{Router.currentLocale}}/templates{{#if currModel.urlid}}?preview={{currModel.urlid}}{{/if}}" class="event_dismissWelcome model-link my-auto">
+                  {{#let wordAnimate=(prepWordsForAnimation (ifThenValue currModel.fadeOut ' ' currModel.name))}}
+                    {{#each word in wordAnimate}}
+                      <div class="wordSpread d-inline-block">
+                        {{#let textAnimate=(prepTextForAnimation word)}}
+                          {{#each letter in textAnimate}}<span id="appname_{{preventSpaces letter}}_{{nextCounter}}" class="appname_{{nextCounter}}">{{{letter}}}</span>{{/each}}
+                        {{/let}}
+                      </div>
+                    {{/each}}
+                  {{/let}}
+                </a>
+              </div>
+            </h3>
+            <div class="{{#unless Accounts.isSignedUp}}mb-2{{/unless}}">
+              <a href="{{Router.currentLocale}}/templates" class="btn btn-lg btn-dark event_dismissWelcome m-1"
+                title="{{Locale.translate 'give_it_a_try_tooltip'}}">
+                <i class="fal fa-box-full fa-fw fa-lg"></i>
+                {{Locale.translate 'browse_models'}}
+              </a>
+              {{#unless isChatLoaded}}
+                <a href="#" class="btn btn-success event_loadChat m-1" title="{{Locale.translate 'chat_with_us'}}">
+      						<i class="fal fa-comments fa-lg"></i>
+                </a>
+              {{/unless}}
+            </div>
+
+            {{#if Accounts.isSignedUp}}
+              <div class="mb-2">
+                <a href="{{Router.currentLocale}}/w/" class="btn btn btn-outline-dark event_dismissWelcome m-1"
+                  title="{{Locale.translate 'workspaces'}}">
+                  <i class="fal fa-archive fa-fw fa-lg"></i>
+                  {{Locale.translate 'view_my_apps'}}
+                </a>
+              </div>
+            {{/if}}
+
+            <!-- <a href="{{Locale.translate 'website_contact'}}" class="btn btn btn-success event_dismissWelcome"
+              title="{{Locale.translate 'consult_title'}}" role="button" target="blank">
+              <i class="fas fa-envelope fa-lg"></i> {{Locale.translate 'contact_us'}} <i class="far fa-external-link"></i>
+            </a> -->
+          </div>
+          <div class="screenshot-overlay d-none d-md-block col-md-6 my-auto">
+            <div class="browser-frame-{{frameId currModel.urlid}}">
+              <div class="browser-frame__browser-buttons"></div>
+              <figure class="figure figure--screenshot">
+                  <a href="{{Router.currentLocale}}/templates{{#if currModel.urlid}}?preview={{currModel.urlid}}{{/if}}"
+                    class="event_dismissWelcome"
+                    title="{{either currModel.name (Locale.translate 'give_it_a_try_tooltip')}}">
+                      <img src="{{either currModel.screenshotUrl (defaultScreenshotNum currModel)}}" alt="{{currModel.name}}" class="{{#if currModel.fadeOut}}hidden-screenshot{{/if}}">
+                  </a>
+                <!-- <figcaption>
+                  <p>Screenshot caption</p>
+                </figcaption> -->
+              </figure>
+            </div>
+          </div>
+          <div class="clearfix"></div>
+        </main>
+
+
+      {{/let}}
+
+      <footer class="mastfoot mt-auto">
+        <div class="inner float-left">
+          <a href="{{Locale.translate 'website'}}" target="_blank" rel="noopener" class="welcome-logo">
+            <img src="//{{Meteor.settings.public.servers.assets}}/logo/2/simitless-logotext-875_256.png" alt="Simitless" title="{{Locale.translate 'powered_by'}}" class="footerLogo" height="100px" width="342px" style="max-width=90%;">
+          </a>
+        </div>
+        <a href="#" class="more_info_chevron event_scrollDown">
+          <i class="fas fa-chevron-down fa-3x text-warning"></i>
+          <span class="sr-only">{{Locale.translate 'next'}}</span>
+        </a>
+      </footer>
+    </div>
+  </div>
+
+  <div class="jumbotron p-md-5 mb-0 rounded-0">
+    <div class="container py-5">
+
+      <div class="float-right px-0 d-none d-md-block">
+        <div class="text-center m-3">
+          <div class="mb-2">
+            <a href="{{Router.currentLocale}}/templates" class="btn btn-dark btn-sq-xl btn-rounded btn-wrap smallBounceYNotHover event_dismissWelcome"
+              title="{{Locale.translate 'give_it_a_try_tooltip'}}">
+              <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/try.png" height="212px" width="212px" style="max-width: 90%; max-height: 90%; margin: -10px auto 0;" alt="{{Locale.translate 'browse_models'}}">
+              <div>{{Locale.translate 'give_it_a_try'}}</div>
+            </a>
+          </div>
+
+          <!-- {{#if Accounts.isSignedUp}}
+            <div class="mb-2">
+              <a href="{{Router.currentLocale}}/w" class="btn btn-outline-dark event_dismissWelcome"
+                title="{{Locale.translate 'give_it_a_try_tooltip'}}">
+                <div>{{Locale.translate 'view_my_apps'}}</div>
+              </a>
+            </div>
+          {{/if}} -->
+        </div>
+      </div>
+
+      <div class="px-0 py-5">
+        <div class="m-3 text-left">
+          <h2 class="font-italic">{{{Locale.translate 'vision_title'}}}</h2>
+          <p class="lead my-3">{{{Locale.translate 'vision_call'}}}</p>
+          <!-- <p class="lead mb-0">
+            <a href="#" class="text-white font-weight-bold event_scrollDown float-right">
+              <i class="fas fa-chevron-down fa-lg"></i>
+              {{Locale.translate 'more_info'}}
+            </a>
+          </p> -->
+        </div>
+      </div>
+
+      <div class="px-0 py-5 d-xs-block d-md-none">
+        <div class="text-center m-3">
+          <div class="mb-2">
+            <a href="{{Router.currentLocale}}/templates" class="btn btn-dark btn-sq-xl btn-rounded btn-wrap smallBounceYNotHover event_dismissWelcome"
+              title="{{Locale.translate 'give_it_a_try_tooltip'}}">
+              <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/try.png" height="212px" width="212px" style="max-width: 90%; max-height: 90%; margin: -10px auto 0;" alt="{{Locale.translate 'browse_models'}}">
+              <div>{{Locale.translate 'give_it_a_try'}}</div>
+            </a>
+          </div>
+
+          <!-- {{#if Accounts.isSignedUp}}
+            <div class="mb-2">
+              <a href="{{Router.currentLocale}}/w" class="btn btn-outline-dark event_dismissWelcome"
+                title="{{Locale.translate 'give_it_a_try_tooltip'}}">
+                <div>{{Locale.translate 'view_my_apps'}}</div>
+              </a>
+            </div>
+          {{/if}} -->
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+
+  <div class="container pt-5 pb-5">
+    <div class="featurette clearfix">
+      <a href="#" class="float-left mx-5 event_viewIntroVideo" title="{{parseOutHTML (Locale.translate 'what_title')}}">
+        <i class="fas fa-play-circle fa-10x" style="position: absolute; font-size: 15em; left: calc(50% - min( 30vw ,  1.6em )); margin-top: 0.5em; opacity: 0.75; color: gray;"></i>
+        <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/platform/tools.jpg" class="bd-placeholder-img bd-placeholder-img-lg featurette-image img-fluid mx-auto mb-5 mb-lg-0" alt="{{Locale.translate 'what_title'}}" />
+      </a>
+      <div class="m-5 mt-0 text-right">
+        <h3 class="featurette-heading pb-4 mb-4">{{{Locale.translate 'what_title'}}} </h3>
+        <!-- <span class="text-muted">It’ll blow your mind.</span> -->
+        <div class="lead mb-4">{{{Locale.translate 'what_answer'}}}</div>
+        <!-- <p class="text-center">
+          <a class="btn btn-secondary event_viewIntroVideo" href="#" role="button"><i class="fas fa-play-circle fa-lg"></i> {{Locale.translate 'more_info'}}</a>
+        </p> -->
+        <div class="text-center">
+          <div class="mb-2">
+            <a class="btn btn-secondary" href="{{Router.currentLocale}}/templates" role="button" title="{{Locale.translate 'give_it_a_try_tooltip'}}">
+              <i class="fal fa-box-full fa-fw fa-lg"></i>
+              {{Locale.translate 'browse_models'}}
+            </a>
+          </div>
+          <!-- {{#if Accounts.isSignedUp}}
+            <div class="mb-2">
+              <a class="btn btn-outline-secondary" href="{{Router.currentLocale}}/w" role="button" title="{{Locale.translate 'give_it_a_try_tooltip'}}">
+                <i class="fal fa-archive fa-fw fa-lg"></i>
+                {{Locale.translate 'view_my_apps'}}
+              </a>
+            </div>
+          {{/if}} -->
+        </div>
+      </div>
+    </div>
+
+    <hr class="featurette-divider">
+
+    <div class="featurette clearfix">
+      <div class="float-right mx-5">
+        <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/platform/user.jpg" class="bd-placeholder-img bd-placeholder-img-lg featurette-image img-fluid mx-auto mb-5 mb-lg-0" alt="{{Locale.translate 'how_title'}}">
+      </div>
+      <div class="m-5 mt-0 text-left">
+        <h3 class="featurette-heading pb-4 mb-4">{{{Locale.translate 'how_title'}}}</h3>
+        <div class="lead mb-4">{{{Locale.translate 'how_answer'}}}</div>
+        <div class="text-center">
+          <div class="mb-2">
+            <a class="btn btn-secondary" href="{{Router.currentLocale}}/templates" role="button" title="{{Locale.translate 'give_it_a_try_tooltip'}}">
+              <i class="fal fa-box-full fa-fw fa-lg"></i>
+              {{Locale.translate 'browse_models'}}
+            </a>
+          </div>
+          <!-- {{#if Accounts.isSignedUp}}
+            <div class="mb-2">
+              <a class="btn btn-outline-secondary" href="{{Router.currentLocale}}/w" role="button" title="{{Locale.translate 'give_it_a_try_tooltip'}}">
+                <i class="fal fa-archive fa-fw fa-lg"></i>
+                {{Locale.translate 'view_my_apps'}}
+              </a>
+            </div>
+          {{/if}} -->
+        </div>
+      </div>
+    </div>
+
+    <hr class="featurette-divider">
+
+    <div class="featurette clearfix">
+      <div class="float-left mx-5">
+        <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/platform/professionals.jpg" class="bd-placeholder-img bd-placeholder-img-lg featurette-image img-fluid mx-auto mb-5 mb-lg-0" alt="{{Locale.translate 'consult_title'}}">
+      </div>
+      <div class="m-5 mt-0 text-right">
+        <h3 class="featurette-heading pb-4 mb-4">{{Locale.translate 'consult_title'}} </h3>
+        <!-- <span class="text-muted">It’ll blow your mind.</span> -->
+        <p class="lead mb-4">{{{Locale.translate 'consult_answer'}}}</p>
+        <p class="text-center">
+          <a class="btn btn-outline-dark" href="{{Locale.translate 'website_contact'}}" role="button" target="blank"><i class="fas fa-envelope fa-lg"></i> {{Locale.translate 'contact_us'}} <i class="far fa-external-link"></i></a>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div id="modelsCarouselContainer" class="jumbotron">
+    {{#if has instance.models.get}}
+      <div id="modelsCarousel" class="carousel slide" data-ride="carousel">
+        <ol class="carousel-indicators">
+          {{#each model in instance.models.get}}
+            <li data-target="#modelsCarousel" data-slide-to="{{@index}}" class="{{#if equalValue @index 0}}active{{/if}}"></li>
+          {{/each}}
+        </ol>
+        <div class="carousel-inner">
+          {{#each model in instance.models.get}}
+            <div class="carousel-item {{#if equalValue @index 0}}active{{/if}}">
+              {{#if model.iconUrl}}
+                <!-- <a  href="{{Router.currentLocale}}/templates{{#if model.urlid}}?preview={{model.urlid}}{{/if}}"
+                    class="event_dismissWelcome"
+                    title="{{model.name}}"> -->
+                  <img loading="lazy" src="{{model.iconUrl}}" class="carousel-img" alt="{{model.name}}">
+                <!-- </a> -->
+              {{/if}}
+
+              <div class="container">
+                <div class="carousel-caption">
+                  <h2>{{model.name}}</h2>
+                  <p>{{model.desc}}</p>
+                  <p><a class="btn btn-lg btn-primary event_dismissWelcome" href="{{Router.currentLocale}}/templates{{#if model.urlid}}?preview={{model.urlid}}{{/if}}">{{Locale.translate 'give_it_a_try'}}</a></p>
+                </div>
+              </div>
+            </div>
+          {{/each}}
+        </div>
+        <button class="carousel-control-prev" type="button" data-target="#modelsCarousel" data-slide="prev">
+          <i class="fas fa-chevron-left fa-lg"></i>
+          <!-- <span class="carousel-control-prev-icon" aria-hidden="true"></span> -->
+          <span class="sr-only">{{Locale.translate 'previous'}}</span>
+        </button>
+        <button class="carousel-control-next" type="button" data-target="#modelsCarousel" data-slide="next">
+          <i class="fas fa-chevron-right fa-lg"></i>
+          <!-- <span class="carousel-control-next-icon" aria-hidden="true"></span> -->
+          <span class="sr-only">{{Locale.translate 'next'}}</span>
+        </button>
+      </div>
+    {{/if}}
+  </div>
+
+  <div id="marketingContainer" class="container pt-5 pb-5">
+    <div class="row pt-5 pb-5">
+      <div class="col-lg-4">
+        <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/platform/tarifs.jpg" class="img-fluid rounded-circle marketing-image shadow-lg" alt="{{Locale.translate 'welcome_pricing'}}">
+
+        <h3>{{Locale.translate 'welcome_pricing'}}</h3>
+        <p title="{{Locale.translate 'welcome_pricing_tooltip'}}">
+          {{{Locale.translate 'welcome_pricing_text'}}}
+        </p>
+        <p><a class="btn btn-secondary" href="{{Router.currentLocale}}/pricing/"><i class="fal fa-money-bill-alt fa-fw fa-lg"></i> {{Locale.translate 'welcome_pricing'}}</a></p>
+      </div>
+      <div class="col-lg-4">
+        <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/platform/kit.jpg" class="img-fluid rounded-circle marketing-image shadow-lg" alt="{{Locale.translate 'welcome_features'}}">
+
+        <h3>{{Locale.translate 'welcome_features'}}</h3>
+        <p>{{{Locale.translate 'welcome_features_text'}}}</p>
+        <p><a class="btn btn-secondary" href="{{Locale.translate 'welcome_features_link'}}" target="blank"><i class="fal fa-dna fa-fw fa-lg"></i> {{Locale.translate 'welcome_features'}} <i class="far fa-external-link"></i></a></p>
+      </div>
+      <div class="col-lg-4">
+        <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/platform/library.jpg" class="img-fluid rounded-circle marketing-image shadow-lg" alt="{{Locale.translate 'welcome_solutions'}}">
+
+        <h3>{{Locale.translate 'welcome_solutions'}}</h3>
+        <p>{{{Locale.translate 'welcome_solutions_text'}}}</p>
+        <p><a class="btn btn-secondary" href="{{Router.currentLocale}}/templates/"><i class="fal fa-box-full fa-fw fa-lg"></i> {{Locale.translate 'browse_models'}}</a></p>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="container mb-5 mb-sm-1 pb-5 pb-sm-0">
+    <div class="text-center">
+      <i class="float-left fas fa-info-circle fa-lg fa-fw"></i>
+      <small>{{{Locale.translate 'cookie_notice'}}}</small>
+    </div>
+  </div>
+
+  {{> footer}}
+</template>
+
+
+
+<!-- Example row of columns -->
+<!-- <div class="container pt-5 pb-5">
+  <div class="row pt-5 pb-5">
+    <div class="col-md-6 p-4">
+      <div class="bg-white rounded p-4 h-100">
+        <h3>{{{Locale.translate 'what_title'}}}</h3>
+        <p>{{Locale.translate 'what_answer'}}</p>
+        <p class="text-right"><a class="btn btn-secondary event_viewIntroVideo float-right" href="#" role="button"><i class="fas fa-play-circle fa-lg"></i> {{Locale.translate 'more_info'}}</a></p>
+      </div>
+    </div>
+    <div class="col-md-6 p-4">
+      <div class="bg-white rounded p-4 h-100">
+        <h3>{{{Locale.translate 'how_title'}}}</h3>
+        <p>{{Locale.translate 'how_answer'}}</p>
+        <p class="text-right">
+          {{#if Accounts.isSignedUp}}
+            <a class="btn btn-secondary" href="{{Router.currentLocale}}/w" role="button" title="{{Locale.translate 'give_it_a_try_tooltip'}}">{{Locale.translate 'give_it_a_try'}}</a>
+          {{else}}
+            <a class="btn btn-secondary" href="{{Router.currentLocale}}/templates" role="button" title="{{Locale.translate 'give_it_a_try_tooltip'}}">{{Locale.translate 'give_it_a_try'}}</a>
+          {{/if}}
+        </p>
+      </div>
+    </div>
+  </div>
+</div> -->
+
+<!-- {{#if equalValue (Router.getQueryParam "ref") "producthunt"}}
+{{else}}
+  {{#if equalValue (Router.getQueryParam "ref") "startupschool"}}
+  {{/if}}
+{{/if}} -->
+
+<!-- <div class="text-small welcome-try-footnote">
+  {{{Locale.translate 'give_try_note'}}}
+</div> -->
+
+
+<!-- <div class="welcome-center-hunter alert alert-success">
+  <p>Hi product hunter! Here's a special thing for you: take note of the code <span class="text-warning text-large">PRODUCTHUNT50</span> and use it on checkout and you'll get get 50% off any workspace bill for a FULL year.</p>
+  <p class="text-smaller">Redeemable until the end of July 2017. 500 redeem max.</p>
+</div> -->
+  <!-- <div class="welcome-center-hunter alert alert-success">
+    <p>Hello startupper! Here's a special thing for you: take note of the code <span class="text-warning text-large">STARTUPPER50</span> and use it on checkout and you'll get get 50% off any workspace bill for a FULL year.</p>
+    <p class="text-smaller">Redeemable until the end of August 2017. 500 redeem max.</p>
+  </div> -->
