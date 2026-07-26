@@ -57,7 +57,7 @@ stats, converters.
 | Filters (per-kind operator sets, AND/OR tree, geo_within) | ✅ | filter tree + per-kind operators → SQL |
 | Sort/group/columns/pagination, keyboard nav | ✅ | |
 | Stats (14 types incl. deviation, domainDistrib, timeDistrib) | ✅ | per-kind Stats panels |
-| Perspectives (saved limit/sort/text/filter/columns/group/display-override; public+private defaults; ownership transfer on delete; `?ppv=` URL load) | 🟡 | saved perspectives + default + share ✅; **display-kind override per perspective** and URL-loadable perspective param → **B17** |
+| Perspectives (saved limit/sort/text/filter/columns/group/display-override; public+private defaults; ownership transfer on delete; `?ppv=` URL load) | ✅ | **B17 shipped** — applying a perspective already restored view kind/filters/table state; now the URL carries `?ppv=` (shareable deep link, honoured on load, beats the default) |
 | Bulk actions | 🟡 | select/bulk edit/delete/email ✅; bulk **print/PDF/doc-template render/CSV-of-selection**, select-all-matching-filter → **B18** |
 | Graphs/dashboards | ✅ | ECharts 10 types (M40) vs legacy nvd3 6; legacy series cache modes 🚫 (server aggregates); pin-graph-to-landing follows landings (M32) |
 
