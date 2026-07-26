@@ -12,6 +12,7 @@ import { api } from "./api";
 import AuthForm from "./AuthForm";
 import { signOut, useSession } from "./auth-client";
 import { isLanguage, LOCALES, translateIn, useI18n } from "./i18n";
+import { applyLocalePrefix } from "./seo";
 import { useTheme } from "./theme";
 import Breadcrumbs from "./components/Breadcrumbs";
 import FilePreviewHost from "./components/FilePreview";
@@ -25,6 +26,7 @@ import { lazyRouteComponent } from "@tanstack/react-router";
 import EntryPage from "./pages/EntryPage";
 import InvitePage from "./pages/InvitePage";
 import OpenAppPage from "./pages/OpenAppPage";
+import OpenLegalPage from "./pages/OpenLegalPage";
 import PortalPage from "./pages/PortalPage";
 import PublicPerspectivePage from "./pages/PublicPerspectivePage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
@@ -237,6 +239,13 @@ const openAppRoute = createRoute({
   component: OpenAppPage,
 });
 
+/** B25 auto T&C for open apps (legacy app/legal). */
+const openLegalRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/open/$workspaceId/$appId/legal",
+  component: OpenLegalPage,
+});
+
 const portalRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/portal/$workspaceId/$appId",
@@ -283,6 +292,7 @@ const routeTree = rootRoute.addChildren([
   entryRoute,
   publicPerspectiveRoute,
   openAppRoute,
+  openLegalRoute,
   createLinkRoute,
   portalRoute,
   resetPasswordRoute,
@@ -291,6 +301,10 @@ const routeTree = rootRoute.addChildren([
   adminRoute,
   workspaceSettingsRoute,
 ]);
+
+// B25: a leading locale segment on public URLs selects the language and is
+// stripped before the router reads the location.
+applyLocalePrefix();
 
 export const router = createRouter({ routeTree });
 

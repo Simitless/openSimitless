@@ -1,12 +1,14 @@
 import { appColorsCss } from "../appColors";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, OBJECT_KIND, type TypeNode } from "../api";
 import EntryFormPanel from "../components/EntryFormPanel";
 import { useSession } from "../auth-client";
+import { useI18n } from "../i18n";
 import { clientRegistry } from "../plugins";
 import { buildCellContext } from "../fieldContext";
+import { usePageMeta } from "../seo";
 
 /**
  * Public app page (legacy open apps): read-only tables behind an optional
@@ -23,11 +25,19 @@ export default function OpenAppPage() {
   const [submitting, setSubmitting] = useState(false);
   const [joinNote, setJoinNote] = useState<string | null>(null);
 
+  const { language } = useI18n();
+
   const app = useQuery({
     queryKey: ["open", workspaceId, appId, unlocked],
     queryFn: () => api.openApp(workspaceId, appId, unlocked),
     retry: false,
   });
+  usePageMeta(
+    app.data ? `${app.data.name} — Simitless` : null,
+    (app.data as { config?: { description?: string | null } } | undefined)?.config?.description ??
+      null,
+    language,
+  );
   const table = app.data?.tables.find((candidate) => candidate.id === tableId) ?? app.data?.tables[0];
   const rows = useQuery({
     queryKey: ["open", workspaceId, appId, "entries", table?.id, unlocked],
@@ -210,7 +220,16 @@ export default function OpenAppPage() {
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-xs text-gray-400">Public read-only view · powered by Simitless</p>
+      <p className="mt-3 text-xs text-gray-400">
+        Public read-only view · powered by Simitless ·{" "}
+        <Link
+          className="hover:underline"
+          to="/open/$workspaceId/$appId/legal"
+          params={{ workspaceId, appId }}
+        >
+          Terms &amp; data licence
+        </Link>
+      </p>
     </div>
   );
 }

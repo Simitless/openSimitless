@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { authClient, useSession } from "../auth-client";
 import Wordmark from "../components/Wordmark";
+import { useI18n } from "../i18n";
 import { clientRegistry } from "../plugins";
+import { usePageMeta } from "../seo";
 
 /** Real starter templates (M21) with their branded icons — public catalogue. */
 function TemplateShowcase() {
@@ -179,8 +181,14 @@ function Carousel() {
 export default function WelcomePage() {
   const navigate = useNavigate();
   const session = useSession();
+  const { language } = useI18n();
   const [pending, setPending] = useState(false);
   const signedIn = Boolean(session.data);
+  usePageMeta(
+    "Simitless — build your own data application",
+    "Create custom data applications without code: tables, forms, views, automation and sharing — your data, your structure.",
+    language,
+  );
 
   const tryFree = () => {
     if (signedIn) {

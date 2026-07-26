@@ -50,7 +50,8 @@ const DICTIONARIES: Record<Language, Partial<Record<TranslationKey, string>>> = 
   fi,
 };
 
-const STORAGE_KEY = "simitless.lang";
+export const LANG_STORAGE_KEY = "simitless.lang";
+const STORAGE_KEY = LANG_STORAGE_KEY;
 /** Remembers which suggested language the user declined (once per language). */
 const DISMISS_KEY = "simitless.langSuggestDismissed";
 

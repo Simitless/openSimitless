@@ -24,6 +24,7 @@ import ioRoutes from "./routes/io";
 import joinRequestRoutes from "./routes/joinRequests";
 import meRoutes from "./routes/me";
 import searchRoutes from "./routes/search";
+import seoRoutes from "./routes/seo";
 import openRoutes from "./routes/open";
 import createLinkRoutes from "./routes/createLinks";
 import portalRoutes from "./routes/portal";
@@ -233,6 +234,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(aiRoutes, { prefix: "/api" });
   await app.register(aiAppRoutes, { prefix: "/api" });
   await app.register(searchRoutes, { prefix: "/api" });
+  // B25: robots.txt / sitemap.xml / bot meta pages — deliberately un-prefixed
+  // (Caddy routes these paths straight to the server).
+  await app.register(seoRoutes);
 
   return app;
 }
