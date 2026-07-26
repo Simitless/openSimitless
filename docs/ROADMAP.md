@@ -693,8 +693,12 @@ legacy spec files. Promote to milestones as needed.
   (`data/dataImport/`).
 - **B20 — Search-hit highlighting**: stemmed highlight of matches in results
   (`tools/client/highlightSearch.js`).
-- **B21 — Position tracking**: interval GPS capture into a trackable
-  latlng field with a UI toggle (`tools/client/trackingCentrale/`).
+- **B21 — Position tracking** — 🟡 in-form slice shipped: geo inputs get
+  a 📍 track toggle (10s–5min interval, high-accuracy, visible errors)
+  that keeps the field updated with the device position while the form is
+  open. The legacy background "centrale" (keeps recording rows across
+  navigation, per-record trail) stays open.
+  Legacy ref: `tools/client/trackingCentrale/`.
 - **B22 — Account surface**: active-sessions list with revoke, avatar
   (upload + Gravatar fallback), multi-email management
   (`user/`, `tools/client/avatar/`).

@@ -96,7 +96,7 @@ commented out; their settings templates are empty stubs).
 | Transform models (document templates: `{#type:id#}`, nested loops, barcode tags; print/PDF/rich) | ✅ | `doc_templates` + renderers (M25); nested-loop sub-templates 🟡 → **B18** covers bulk render |
 | Full-text search (Mongo `$text` + score sort), Snowball stem highlight, fuzzy Levenshtein | ✅/🟡 | tsvector + websearch + ⌘K global search ✅; hit highlighting → **B20** |
 | Editing conveniences (throttled inputs vs remote overwrite, field locks, quick edit) | ✅ | |
-| Per-record positions tracking (`trackingCentrale` background GPS into a field at an interval) | ⬜ | niche but real → **B21** |
+| Per-record positions tracking (`trackingCentrale` background GPS into a field at an interval) | 🟡 | **B21 shipped** the in-form tracking toggle on geo inputs; the background cross-navigation centrale stays open |
 
 ## 6. Accounts & security (`security/`)
 
