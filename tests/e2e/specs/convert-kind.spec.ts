@@ -71,6 +71,37 @@ test("text → number: preview counts the lossy drops, the real run converts", a
   expect(values.sort()).toEqual([12.5, 42]);
 });
 
+test("text → select: options are seeded from the data, values kept", async () => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const priority = await createField(api, workspaceId, appId, tableId, "text", "Priority");
+
+  for (const value of ["High", "Low", "High", "Medium"]) {
+    await api.post(entryPath(workspaceId, appId), {
+      data: { typeId: tableId, data: { [priority.id]: value } },
+    });
+  }
+
+  const res = await api.post(convertPath(workspaceId, appId, priority.id), {
+    data: { kind: "dropdownselect" },
+  });
+  expect(res.ok(), await res.text()).toBeTruthy();
+  const result = (await res.json()) as {
+    converted: number;
+    dropped: number;
+    options?: string[];
+  };
+  expect(result.dropped, "every value matches a seeded option").toBe(0);
+  expect(result.converted).toBe(4);
+  expect(result.options?.sort()).toEqual(["High", "Low", "Medium"]);
+
+  const types = await api.get(`/api/workspaces/${workspaceId}/applications/${appId}/types`);
+  const flipped = (
+    (await types.json()) as { id: string; kind: string; config: { options?: string[] } }[]
+  ).find((row) => row.id === priority.id);
+  expect(flipped?.kind).toBe("dropdownselect");
+  expect(flipped?.config.options?.sort()).toEqual(["High", "Low", "Medium"]);
+});
+
 test("refusals: computed fields, unknown kinds, converting to itself", async () => {
   const { api, workspaceId, appId, tableId } = await freshApp();
   const price = await createField(api, workspaceId, appId, tableId, "number", "Price");

@@ -505,6 +505,8 @@ export const api = {
       converted: number;
       dropped: number;
       samples: { before: unknown; after: unknown }[];
+      /** Select-family targets: the options list seeded from the data. */
+      options?: string[];
     }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/types/${typeId}/convert`,
       json(input),

@@ -241,6 +241,11 @@ function KindConverter({
               <span className="text-amber-700"> · {result.dropped} would be dropped (lossy)</span>
             )}
           </p>
+          {result.options && (
+            <p className="truncate">
+              options seeded from the data: {result.options.join(", ") || "(none)"}
+            </p>
+          )}
           {result.samples.map((sample, index) => (
             <p key={index} className="truncate font-mono">
               {JSON.stringify(sample.before)} → {JSON.stringify(sample.after)}

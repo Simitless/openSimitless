@@ -628,11 +628,15 @@ validate; anything else is dropped and *counted as lossy up front* (the UI
 requires a confirmation when drops > 0). Computed, file and reference kinds
 are excluded on both sides (their values aren't plain data). Generic config
 (required/unique/readOnly/acl/default) survives; kind-specific config is
-reset. Schema-panel UI: kind picker → Preview → Convert. Unit tests over the
-conversion matrix + an e2e spec (lossy text→number, dry-run isolation,
-refusals). **Still open:** per-conversion args (number format, join
-separator, radix) as target-kind options; converting file fields (needs
-storage-object deletion, which legacy did).
+reset. Converting **into a select-family kind seeds its options list from the
+data** (distinct values, capped at 100, split per item for multi-valued
+kinds) — without this, a fresh select config has no options and every value
+would drop. Schema-panel UI: kind picker → Preview → Convert (preview shows
+the seeded options). Unit tests over the conversion matrix + an e2e spec
+(lossy text→number, text→select seeding, dry-run isolation, refusals).
+**Still open:** per-conversion args (number format, join separator, radix)
+as target-kind options; converting file fields (needs storage-object
+deletion, which legacy did).
 
 ## Legacy-review backlog (B13–B26, 2026-07 source review)
 

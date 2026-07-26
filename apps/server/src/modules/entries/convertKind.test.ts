@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { registry } from "../../plugins";
-import { convertValue, emptyStats, tallyConversion } from "./convertKind";
+import {
+  collectOptionItems,
+  convertValue,
+  emptyStats,
+  MAX_SEEDED_OPTIONS,
+  tallyConversion,
+} from "./convertKind";
 
 const convert = (
   sourceKind: string,
@@ -48,6 +54,37 @@ describe("convertValue (M59 field-kind conversion)", () => {
     expect(textToDate.value).toBe("2026-07-26");
     const checkboxToText = convert("checkbox", "text", true);
     expect(checkboxToText.lossy).toBe(false);
+  });
+
+  it("select targets accept values once options are seeded", () => {
+    // Without options every value drops; with the seeded list they convert.
+    expect(convert("text", "dropdownselect", "High").lossy).toBe(true);
+    expect(
+      convert("text", "dropdownselect", "High", {}, { options: ["High", "Low"] }),
+    ).toEqual({ value: "High", lossy: false });
+    // tags → categoriestags: the array passes as-is against seeded options.
+    expect(
+      convert("tags", "categoriestags", ["a", "b"], {}, { options: ["a", "b"] }).lossy,
+    ).toBe(false);
+  });
+
+  it("collectOptionItems gathers distinct trimmed items, split for multi kinds", () => {
+    const seed = new Set<string>();
+    collectOptionItems(seed, registry, "text", {}, "High", false);
+    collectOptionItems(seed, registry, "text", {}, "High", false); // duplicate
+    collectOptionItems(seed, registry, "text", {}, "  Low  ", false);
+    collectOptionItems(seed, registry, "text", {}, null, false);
+    expect([...seed].sort()).toEqual(["High", "Low"]);
+
+    const multi = new Set<string>();
+    collectOptionItems(multi, registry, "tags", {}, ["red", "blue"], true);
+    expect([...multi].sort()).toEqual(["blue", "red"]);
+
+    const capped = new Set<string>();
+    for (let i = 0; i < MAX_SEEDED_OPTIONS + 50; i++) {
+      collectOptionItems(capped, registry, "text", {}, `v${i}`, false);
+    }
+    expect(capped.size).toBe(MAX_SEEDED_OPTIONS);
   });
 
   it("tallyConversion aggregates rows and caps samples", () => {

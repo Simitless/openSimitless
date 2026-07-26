@@ -26,8 +26,10 @@ import { registry } from "../plugins";
 import { recordConfigHistory } from "../modules/configHistory";
 import { recordEntryHistory } from "../modules/audit";
 import {
+  collectOptionItems,
   convertValue,
   emptyStats,
+  OPTION_SEEDED_KINDS,
   tallyConversion,
   UNCONVERTIBLE_KINDS,
 } from "../modules/entries/convertKind";
@@ -268,6 +270,45 @@ export default async function typeRoutes(app: FastifyInstance) {
 
       const stats = emptyStats();
       const BATCH = 500;
+
+      // Converting into an options-validated kind: seed the options list from
+      // the data first (distinct values, capped) — with an empty list every
+      // value would drop, making text→select useless. Values beyond the cap
+      // stay unmatched and are counted as lossy by the sweep below.
+      const seeded = OPTION_SEEDED_KINDS[body.kind];
+      if (seeded) {
+        const seed = new Set<string>();
+        let seedCursor = "";
+        for (;;) {
+          const rows = await db
+            .select({ id: entries.id, data: entries.data })
+            .from(entries)
+            .where(
+              and(
+                eq(entries.workspaceId, workspaceId),
+                eq(entries.typeId, field.parentId),
+                sql`${entries.data} ? ${typeId}`,
+                seedCursor ? sql`${entries.id} > ${seedCursor}` : undefined,
+              ),
+            )
+            .orderBy(asc(entries.id))
+            .limit(BATCH);
+          for (const row of rows) {
+            collectOptionItems(
+              seed,
+              registry,
+              field.kind,
+              sourceConfig,
+              (row.data as Record<string, unknown>)[typeId],
+              seeded.multi,
+            );
+          }
+          if (rows.length < BATCH) break;
+          seedCursor = rows[rows.length - 1]!.id;
+        }
+        targetConfig.options = [...seed].sort((a, b) => a.localeCompare(b));
+      }
+
       let cursor = "";
       for (;;) {
         const rows = await db
@@ -338,7 +379,13 @@ export default async function typeRoutes(app: FastifyInstance) {
           changedBy: currentUserId(request),
         });
       }
-      return { dryRun: body.dryRun, from: field.kind, to: body.kind, ...stats };
+      return {
+        dryRun: body.dryRun,
+        from: field.kind,
+        to: body.kind,
+        ...stats,
+        ...(seeded ? { options: targetConfig.options } : {}),
+      };
     },
   );
 

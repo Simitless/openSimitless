@@ -28,6 +28,44 @@ export const UNCONVERTIBLE_KINDS = new Set([
   "userstags",
 ]);
 
+/**
+ * Kinds that validate against a configured `options` list. Converting INTO
+ * one of these seeds the list from the data (distinct values, capped) —
+ * otherwise the fresh target config would have no options and every value
+ * would drop. Multi-valued kinds store arrays whose parser splits on
+ * commas, so their options are the individual items.
+ */
+export const OPTION_SEEDED_KINDS: Record<string, { multi: boolean }> = {
+  dropdownselect: { multi: false },
+  valueselect: { multi: false },
+  buttonselect: { multi: false },
+  carouselselect: { multi: false },
+  namedselect: { multi: false },
+  indexselect: { multi: false },
+  multinamedselect: { multi: true },
+  categoriestags: { multi: true },
+};
+
+export const MAX_SEEDED_OPTIONS = 100;
+
+/** Fold one value's option items into the seed set (respecting the cap). */
+export function collectOptionItems(
+  seed: Set<string>,
+  registry: PluginRegistry,
+  sourceKind: string,
+  sourceConfig: FieldConfig,
+  value: unknown,
+  multi: boolean,
+): void {
+  if (value === undefined || value === null) return;
+  const text = registry.getFieldType(sourceKind)?.toText?.(value as FieldValue, sourceConfig) ?? "";
+  const items = multi ? text.split(/[,;]/) : [text];
+  for (const item of items) {
+    const trimmed = item.trim();
+    if (trimmed !== "" && seed.size < MAX_SEEDED_OPTIONS) seed.add(trimmed);
+  }
+}
+
 export interface ConvertOutcome {
   /** Converted value, or null when the value cannot survive the conversion. */
   value: FieldValue | null;
