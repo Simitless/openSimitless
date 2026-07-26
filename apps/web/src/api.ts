@@ -1020,7 +1020,15 @@ export const api = {
   importRows: (
     workspaceId: string,
     appId: string,
-    input: { typeId: string; columns: (string | null)[]; rows: string[][] },
+    input: {
+      typeId: string;
+      columns: (string | null)[];
+      rows: string[][];
+      /** B19: per-column converter settings, aligned with columns. */
+      columnOptions?: ({ decimalComma?: boolean; dateFormat?: "dmy" | "mdy"; split?: string } | null)[];
+      parentId?: string;
+      parentColumn?: number;
+    },
   ) =>
     request<ImportResult>(
       `/api/workspaces/${workspaceId}/applications/${appId}/import`,

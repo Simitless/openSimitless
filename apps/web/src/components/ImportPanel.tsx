@@ -5,6 +5,12 @@ import { api, type ImportResult, type TypeNode } from "../api";
 import { mostSimilar } from "../fuzzyMatch";
 import { useT } from "../i18n";
 
+type ColumnOption = { decimalComma?: boolean; dateFormat?: "dmy" | "mdy"; split?: string };
+
+const NUMERIC_KINDS = new Set(["number", "money", "slider", "rating", "duration", "order"]);
+const DATE_KINDS = new Set(["date", "datetime"]);
+const LIST_KINDS = new Set(["tags", "categoriestags", "multinamedselect", "userstags"]);
+
 /** CSV import: parse in the browser, map columns to fields, bulk insert. */
 export default function ImportPanel({
   workspaceId,
@@ -24,9 +30,38 @@ export default function ImportPanel({
   const [rows, setRows] = useState<string[][]>([]);
   const [columns, setColumns] = useState<(string | null)[]>([]);
   const [result, setResult] = useState<ImportResult | null>(null);
+  // B19: per-column converter settings, aligned with `columns`.
+  const [columnOptions, setColumnOptions] = useState<(ColumnOption | null)[]>([]);
+  // B19 nested-table import: which CSV column names the parent, or one parent.
+  const [parentColumn, setParentColumn] = useState<number | "">("");
+  const [parentQuery, setParentQuery] = useState("");
+  const [parentId, setParentId] = useState<string | null>(null);
+  const isNested = table.parentId !== null;
+
+  const parentCandidates = useQuery({
+    queryKey: ["import-parent", workspaceId, table.parentId, parentQuery],
+    queryFn: () => api.entriesLookup(workspaceId, appId, table.parentId!, parentQuery),
+    enabled: isNested && parentColumn === "" && parentQuery.trim().length > 0,
+  });
+
+  const setOption = (index: number, patch: Partial<ColumnOption> | null) =>
+    setColumnOptions((previous) => {
+      const next = [...previous];
+      next[index] = patch === null ? null : { ...(next[index] ?? {}), ...patch };
+      if (next[index] && Object.values(next[index]!).every((v) => !v)) next[index] = null;
+      return next;
+    });
 
   const doImport = useMutation({
-    mutationFn: () => api.importRows(workspaceId, appId, { typeId: table.id, columns, rows }),
+    mutationFn: () =>
+      api.importRows(workspaceId, appId, {
+        typeId: table.id,
+        columns,
+        rows,
+        ...(columnOptions.some(Boolean) ? { columnOptions } : {}),
+        ...(isNested && parentColumn !== "" ? { parentColumn: Number(parentColumn) } : {}),
+        ...(isNested && parentColumn === "" && parentId ? { parentId } : {}),
+      }),
     onSuccess: (imported) => setResult(imported),
   });
 
@@ -72,6 +107,9 @@ export default function ImportPanel({
             return fuzzy?.id ?? null;
           }),
         );
+        setColumnOptions((first ?? []).map(() => null));
+        setParentColumn("");
+        setParentId(null);
         setResult(null);
       },
     });
@@ -125,6 +163,55 @@ export default function ImportPanel({
                           </option>
                         ))}
                       </select>
+                      {(() => {
+                        // B19: converter settings per mapped column.
+                        const kind = fields.find((field) => field.id === columns[index])?.kind;
+                        if (!kind) return null;
+                        const option = columnOptions[index] ?? {};
+                        if (NUMERIC_KINDS.has(kind))
+                          return (
+                            <label className="mt-1 flex items-center gap-1 text-xs font-normal text-gray-500" title="Parse comma-decimal numbers like 1 234,56">
+                              <input
+                                type="checkbox"
+                                checked={option.decimalComma === true}
+                                onChange={(event) =>
+                                  setOption(index, { decimalComma: event.target.checked || undefined })
+                                }
+                              />
+                              1.234,56
+                            </label>
+                          );
+                        if (DATE_KINDS.has(kind))
+                          return (
+                            <select
+                              className="mt-1 rounded border px-1 py-0.5 text-xs font-normal text-gray-500"
+                              title="Date format in this column"
+                              value={option.dateFormat ?? ""}
+                              onChange={(event) =>
+                                setOption(index, {
+                                  dateFormat: (event.target.value || undefined) as ColumnOption["dateFormat"],
+                                })
+                              }
+                            >
+                              <option value="">ISO (2026-12-31)</option>
+                              <option value="dmy">D/M/Y (31/12/2026)</option>
+                              <option value="mdy">M/D/Y (12/31/2026)</option>
+                            </select>
+                          );
+                        if (LIST_KINDS.has(kind))
+                          return (
+                            <input
+                              className="mt-1 w-16 rounded border px-1 py-0.5 text-xs font-normal"
+                              placeholder="sep: ,"
+                              title="List separator in this column (default: comma/semicolon)"
+                              value={option.split ?? ""}
+                              onChange={(event) =>
+                                setOption(index, { split: event.target.value || undefined })
+                              }
+                            />
+                          );
+                        return null;
+                      })()}
                     </th>
                   ))}
                 </tr>
@@ -142,10 +229,59 @@ export default function ImportPanel({
               </tbody>
             </table>
           </div>
+          {isNested && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-gray-600">
+              <span title="Records of a nested table live inside a parent record (B19)">
+                Parent record:
+              </span>
+              <select
+                className="rounded border px-2 py-1"
+                value={parentColumn}
+                onChange={(event) => {
+                  setParentColumn(event.target.value === "" ? "" : Number(event.target.value));
+                  setParentId(null);
+                }}
+              >
+                <option value="">— one parent for every row —</option>
+                {header.map((columnName, index) => (
+                  <option key={index} value={index}>
+                    from column: {columnName}
+                  </option>
+                ))}
+              </select>
+              {parentColumn === "" && (
+                <>
+                  <input
+                    className="rounded border px-2 py-1"
+                    placeholder="search the parent record…"
+                    value={parentQuery}
+                    onChange={(event) => {
+                      setParentQuery(event.target.value);
+                      setParentId(null);
+                    }}
+                  />
+                  {(parentCandidates.data ?? []).slice(0, 5).map((candidate) => (
+                    <button
+                      key={candidate.id}
+                      type="button"
+                      className={`rounded-full border px-2 py-0.5 text-xs ${
+                        parentId === candidate.id
+                          ? "border-indigo-400 bg-indigo-50 text-indigo-800"
+                          : "hover:bg-gray-50"
+                      }`}
+                      onClick={() => setParentId(candidate.id)}
+                    >
+                      {candidate.label}
+                    </button>
+                  ))}
+                </>
+              )}
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <button
               className="rounded bg-blue-600 px-4 py-1.5 text-sm text-white disabled:opacity-50"
-              disabled={doImport.isPending}
+              disabled={doImport.isPending || (isNested && parentColumn === "" && !parentId)}
               type="button"
               onClick={() => doImport.mutate()}
             >
