@@ -5,6 +5,7 @@ import { controlSql } from "./db/control";
 import { migrateAll } from "./db/migrate";
 import { closeDataConnections } from "./db/routing";
 import { startWorkflowScheduler, stopWorkflowScheduler } from "./modules/workflows/scheduler";
+import { startRetention, stopRetention } from "./modules/retention";
 import { registry } from "./plugins";
 
 async function main() {
@@ -34,9 +35,11 @@ async function main() {
   const app = await buildApp();
   await app.listen({ port: env.PORT, host: "0.0.0.0" });
   startWorkflowScheduler();
+  startRetention();
 
   const shutdown = async () => {
     stopWorkflowScheduler();
+  stopRetention();
     await app.close();
     await closeDataConnections();
     await controlSql.end();

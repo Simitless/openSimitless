@@ -698,9 +698,14 @@ legacy spec files. Promote to milestones as needed.
 - **B22 — Account surface**: active-sessions list with revoke, avatar
   (upload + Gravatar fallback), multi-email management
   (`user/`, `tools/client/avatar/`).
-- **B23 — Retention & hygiene crons**: scheduled history cleanup, dormant
-  account mark-then-delete with warning email, stats snapshots
-  (`security/accounts/server/usersAutoDeletion.js`, `db/server/crons`).
+- **B23 — Retention & hygiene crons** — 🟡 shipped: daily retention sweep
+  (04:22, the legacy hour), OFF by default, opt-in via
+  `HISTORY_RETENTION_DAYS` (entry-history snapshots; legacy kept 180d) and
+  `ACTIONS_RETENTION_DAYS` (activity log). Pruning removes the hash
+  chain's oldest links — documented as a deliberate operator choice.
+  Still open: dormant-account mark-then-delete with warning email (needs
+  an email-template + undeletable-flag design pass). Legacy refs:
+  `db/server/crons`, `security/accounts/server/usersAutoDeletion.js`.
 - ~~**B24 — Notification depth**~~ — ✅ shipped: `severity`
   (info/success/critical, control migration 0017) with bell accents;
   same-day dedup (legacy `tooOften`: identical unread user+kind+title

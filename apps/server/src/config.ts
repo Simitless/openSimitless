@@ -29,6 +29,9 @@ const envSchema = z.object({
   EMAIL_FROM: z.string().default("Simitless <no-reply@localhost>"),
   /** Local storage driver root (used when S3 is not configured). */
   UPLOADS_DIR: z.string().default("./uploads"),
+  /** B23 retention (days; 0 = keep forever). Legacy kept history 180 days. */
+  HISTORY_RETENTION_DAYS: z.coerce.number().default(0),
+  ACTIONS_RETENTION_DAYS: z.coerce.number().default(0),
   /** S3-compatible storage: setting S3_BUCKET switches the file driver to S3. */
   S3_BUCKET: z.string().optional(),
   S3_REGION: z.string().default("auto"),
