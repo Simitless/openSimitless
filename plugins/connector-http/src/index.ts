@@ -98,12 +98,22 @@ export async function assertPublicUrl(rawUrl: string): Promise<URL> {
  * Fetch text from a URL with SSRF protection maintained across redirects: each
  * hop is re-validated (DNS re-resolved), redirects are followed manually up to
  * a small cap, and the body is read with a hard size limit.
+ *
+ * `headers` (auth for enrichment credentials) are sent ONLY to the ORIGINAL
+ * host: a redirect to another host gets the bare request, so a compromised or
+ * misconfigured source cannot bounce the request elsewhere and collect the
+ * key. Same-host redirects keep them (login→canonical-path hops are common).
  */
-export async function safeFetchText(rawUrl: string): Promise<string> {
+export async function safeFetchText(
+  rawUrl: string,
+  headers: Record<string, string> = {},
+): Promise<string> {
   let current = await assertPublicUrl(rawUrl);
+  const originalHost = current.hostname;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+    const sameHost = current.hostname === originalHost;
     const response = await fetch(current, {
-      headers: { accept: "application/json" },
+      headers: { accept: "application/json", ...(sameHost ? headers : {}) },
       redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });

@@ -95,6 +95,7 @@ export async function purgeWorkspace(workspaceId: string): Promise<void> {
     applications,
     configHistory,
     connectors,
+    credentials,
     dashboards,
     docTemplates,
     entries,
@@ -106,6 +107,8 @@ export async function purgeWorkspace(workspaceId: string): Promise<void> {
     workflows,
   } = dataSchema;
   await db.delete(entryVotes).where(eq(entryVotes.workspaceId, workspaceId));
+  // API keys go first — "delete my workspace" must never leave secrets behind.
+  await db.delete(credentials).where(eq(credentials.workspaceId, workspaceId));
   await db.delete(entriesHistory).where(eq(entriesHistory.workspaceId, workspaceId));
   await db.delete(webhooksLog).where(eq(webhooksLog.workspaceId, workspaceId));
   await db.delete(entries).where(eq(entries.workspaceId, workspaceId));

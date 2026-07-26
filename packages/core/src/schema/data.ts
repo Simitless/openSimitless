@@ -233,6 +233,30 @@ export const connectors = pgTable("connectors", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Workspace credentials (API keys for enrichment fields and connectors).
+ *
+ * WORKSPACE-scoped, not app-scoped: one INSEE key serves every app. The
+ * secret is encrypted at rest (AES-256-GCM, see modules/credentials.ts) and
+ * is NEVER returned by any route — configs reference it by NAME
+ * (`{secret:INSEE_KEY}`), so exports, templates, config history and the
+ * certification digest carry only the name.
+ */
+export const credentials = pgTable("credentials", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  /** Reference name used in configs, e.g. "INSEE_KEY". Unique per workspace. */
+  name: text("name").notNull(),
+  /** AES-256-GCM: base64(iv).base64(tag).base64(ciphertext). */
+  ciphertext: text("ciphertext").notNull(),
+  /** Last 4 characters in clear, so the UI can show "••••abcd". */
+  hint: text("hint").notNull().default(""),
+  createdBy: uuid("created_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedBy: uuid("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Dashboards: a list of widgets (stat cards and graphs) stored as JSONB. */
 export const dashboards = pgTable("dashboards", {
   id: uuid("id").primaryKey().defaultRandom(),

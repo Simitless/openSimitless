@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api } from "../api";
 import { useSession } from "../auth-client";
 import AiProviderSection from "../components/AiProviderSection";
+import CredentialsPanel from "../components/CredentialsPanel";
 import MembersPanel from "../components/MembersPanel";
 import RolesPanel from "../components/RolesPanel";
 import { IconPicker, type IconValue } from "../icons";
@@ -278,6 +279,8 @@ export default function WorkspaceSettingsPage() {
       </section>
 
       {isAdmin && <AiProviderSection workspaceId={workspaceId} />}
+
+      {isAdmin && <CredentialsPanel workspaceId={workspaceId} />}
 
       {isAdmin && <JoinRequestsPanel workspaceId={workspaceId} />}
 

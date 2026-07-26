@@ -27,6 +27,7 @@ import searchRoutes from "./routes/search";
 import openRoutes from "./routes/open";
 import portalRoutes from "./routes/portal";
 import connectorRoutes from "./routes/connectors";
+import credentialRoutes from "./routes/credentials";
 import roleRoutes from "./routes/roles";
 import domainRoutes from "./routes/domains";
 import templateRoutes from "./routes/templates";
@@ -211,6 +212,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(ioRoutes, { prefix: "/api" });
   await app.register(workflowRoutes, { prefix: "/api" });
   await app.register(memberRoutes, { prefix: "/api" });
+  await app.register(credentialRoutes, { prefix: "/api" });
   await app.register(fileRoutes, { prefix: "/api" });
   await app.register(publicRoutes, { prefix: "/api" });
   await app.register(collabRoutes, { prefix: "/api" });

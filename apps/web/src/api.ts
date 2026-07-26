@@ -526,6 +526,24 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/types/${typeId}/recalculate`,
       json({}),
     ),
+  listCredentials: (workspaceId: string) =>
+    request<
+      { id: string; name: string; hint: string; createdAt: string; updatedAt: string }[]
+    >(`/api/workspaces/${workspaceId}/credentials`),
+  createCredential: (workspaceId: string, name: string, secret: string) =>
+    request<{ id: string; name: string; hint: string }>(
+      `/api/workspaces/${workspaceId}/credentials`,
+      json({ name, secret }),
+    ),
+  rotateCredential: (workspaceId: string, credentialId: string, secret: string) =>
+    request<{ id: string; name: string; hint: string }>(
+      `/api/workspaces/${workspaceId}/credentials/${credentialId}`,
+      { ...json({ secret }), method: "PUT" },
+    ),
+  deleteCredential: (workspaceId: string, credentialId: string) =>
+    request<void>(`/api/workspaces/${workspaceId}/credentials/${credentialId}`, {
+      method: "DELETE",
+    }),
   formulaTrace: (
     workspaceId: string,
     appId: string,

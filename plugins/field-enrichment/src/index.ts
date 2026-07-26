@@ -59,6 +59,14 @@ export interface EnrichmentConfig extends FieldConfig {
   urlTemplate?: string;
   /** Dot-path into the JSON response to keep (default: the whole response). */
   resultPath?: string;
+  /**
+   * Request headers, e.g. `{ "Authorization": "Bearer {secret:INSEE_KEY}" }`.
+   * `{secret:NAME}` references (usable in `urlTemplate` too) are resolved
+   * server-side at fetch time from the workspace credential store — the
+   * secret itself never appears in this config, so exports, templates and
+   * config history carry only the name.
+   */
+  headers?: Record<string, string>;
 }
 
 /** What an enriched cell holds. */

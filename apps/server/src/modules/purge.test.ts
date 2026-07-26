@@ -52,7 +52,18 @@ describe("purge covers every data-plane table", () => {
     expect(dataTables).toContain("configHistory");
   });
 
-  it.each(dataTables)("purgeApp deletes from %s", (table) => {
+  /**
+   * Tables that exist at WORKSPACE scope only (no appId column): deleting one
+   * app must not touch them, so purgeApp is exempt — purgeWorkspace still must
+   * cover them. Keep this list justified, one comment per entry.
+   */
+  const workspaceScopedOnly = new Set([
+    // API keys are shared by every app in the workspace (one INSEE key serves
+    // all); they die with the workspace, not with an app.
+    "credentials",
+  ]);
+
+  it.each(dataTables.filter((table) => !workspaceScopedOnly.has(table)))("purgeApp deletes from %s", (table) => {
     expect(
       deletesFrom(scopeBody("purgeApp"), table),
       `purgeApp never calls .delete(${table}) — deleting an app would leave its rows behind`,

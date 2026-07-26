@@ -151,6 +151,35 @@ export default defineClientPlugin({
               />
             </label>
             <label className="block">
+              <span className="text-gray-500">
+                Authorization header (optional) — use{" "}
+                <code className="text-xs">{"{secret:NAME}"}</code> for a stored workspace
+                credential, never the key itself
+              </span>
+              <input
+                className="mt-1 w-full rounded border px-2 py-1 font-mono text-xs"
+                placeholder="Bearer {secret:INSEE_KEY}"
+                value={
+                  ((config.headers ?? {}) as Record<string, string>).Authorization ?? ""
+                }
+                onChange={(event) => {
+                  const value = event.target.value;
+                  const headers = { ...((config.headers ?? {}) as Record<string, string>) };
+                  if (value.trim() === "") delete headers.Authorization;
+                  else headers.Authorization = value;
+                  onChange(
+                    Object.keys(headers).length > 0
+                      ? { ...config, headers }
+                      : (() => {
+                          const { headers: _gone, ...rest } = config;
+                          void _gone;
+                          return rest;
+                        })(),
+                  );
+                }}
+              />
+            </label>
+            <label className="block">
               <span className="text-gray-500">Keep only (dot-path into the JSON, optional)</span>
               <input
                 className="mt-1 w-full rounded border px-2 py-1 font-mono text-xs"

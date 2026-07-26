@@ -7,6 +7,7 @@ import {
   type EnrichmentConfig,
 } from "@simitless/field-enrichment";
 import type { DataConnection } from "../../db/routing";
+import { fillSecrets } from "../credentials";
 import { bus } from "../../realtime";
 import type { FieldRow } from "./validate";
 
@@ -90,9 +91,20 @@ export async function enrichEntry(
     fetched += 1;
     let next: EnrichedValue;
     try {
+      // {secret:NAME} references resolve HERE, at fetch time, from the
+      // workspace credential store — after input substitution and only on the
+      // server, so the resolved key exists nowhere but this request. URL
+      // secrets are URL-encoded; header secrets are sent raw.
+      const finalUrl = await fillSecrets(db, event.workspaceId, url, encodeURIComponent);
+      const headers: Record<string, string> = {};
+      for (const [name, value] of Object.entries(config.headers ?? {})) {
+        if (typeof value !== "string") continue;
+        headers[name] = await fillSecrets(db, event.workspaceId, value);
+      }
       // safeFetchText is the connector-http SSRF guard: public hosts only,
-      // re-validated across redirects, size- and time-bounded.
-      const text = await safeFetchText(url);
+      // re-validated across redirects, size- and time-bounded; auth headers
+      // are dropped on cross-host redirects.
+      const text = await safeFetchText(finalUrl, headers);
       let json: unknown;
       try {
         json = JSON.parse(text);

@@ -26,7 +26,7 @@ equivalent for enrichment is the BAN geocoding API below.
 | BAN reverse | FR, lat/lon → address | no | url `https://api-adresse.data.gouv.fr/reverse/?lon={lon}&lat={lat}` — named inputs, §6 |
 | **Nominatim (OpenStreetMap)** | worldwide | no, but strict usage policy: max 1 req/s, attribution, a real User-Agent/Referer required — fine for small workspaces, not for bulk | url `https://nominatim.openstreetmap.org/search?q={input}&format=jsonv2&limit=1` · resultPath `0` |
 | Photon (Komoot) | worldwide, OSM-based, more liberal than Nominatim | no | url `https://photon.komoot.io/api/?q={input}&limit=1` · resultPath `features.0` |
-| OpenCage | worldwide (what legacy used) | **yes** | url `https://api.opencagedata.com/geocode/v1/json?q={input}&key=…&limit=1` · resultPath `results.0` |
+| OpenCage | worldwide (what legacy used) | **yes** | url `https://api.opencagedata.com/geocode/v1/json?q={input}&key={secret:OPENCAGE}&limit=1` · resultPath `results.0` |
 | Zippopotam | postcode → city, ~60 countries | no | url `https://api.zippopotam.us/fr/{input}` · resultPath `places.0` |
 | geo.api.gouv.fr | FR communes/départements/régions reference | no | url `https://geo.api.gouv.fr/communes?codePostal={input}&fields=nom,code,population` · resultPath `0` |
 
@@ -47,9 +47,9 @@ Directly relevant to the invoicing/accounting positioning.
 | --- | --- | --- | --- |
 | **recherche-entreprises.api.gouv.fr** | FR SIRENE full-text: name/SIREN/SIRET → legal name, NAF, address, staff size, status | no | url `https://recherche-entreprises.api.gouv.fr/search?q={input}&per_page=1` · resultPath `results.0` |
 | **VIES (EU VAT validation)** | EU-wide VAT number validity + registered name/address | no | url `https://ec.europa.eu/taxation_customs/vies/rest-api/ms/{country}/vat/{vat}` — named inputs, ready-to-paste config in §6 |
-| API Sirene (INSEE) | FR, authoritative SIRENE | **yes** (free, registration) | header-auth — needs §7 |
-| OpenCorporates | worldwide company registries | **yes** | url `https://api.opencorporates.com/v0.4/companies/search?q={input}&api_token=…` |
-| UK Companies House | UK | **yes** | header-auth — needs §7 |
+| API Sirene (INSEE) | FR, authoritative SIRENE | **yes** (free, registration) | headers `{"Authorization": "Bearer {secret:INSEE_KEY}"}` — see §7 |
+| OpenCorporates | worldwide company registries | **yes** | url `https://api.opencorporates.com/v0.4/companies/search?q={input}&api_token={secret:OPENCORP}` |
+| UK Companies House | UK | **yes** | headers `{"Authorization": "Basic {secret:CH_KEY}"}` — see §7 |
 | annuaire-entreprises.data.gouv.fr | FR, the human-facing sibling of recherche-entreprises | no | same API underneath — use recherche-entreprises |
 
 ## 3. Finance & banking
@@ -59,7 +59,7 @@ Directly relevant to the invoicing/accounting positioning.
 | **Frankfurter (ECB rates)** | EUR-based daily FX, historical too | no | url `https://api.frankfurter.dev/v1/latest?base=EUR&symbols={input}` · resultPath `rates` — pairs with the finance functions; self-hostable, data is the ECB reference feed |
 | openiban | IBAN validation + bank name/BIC (DE/AT/NL/BE/… bank data) | no | url `https://openiban.com/validate/{input}?getBIC=true&validateBankCode=true` |
 | CoinGecko | crypto spot prices | no (free tier) | url `https://api.coingecko.com/api/v3/simple/price?ids={input}&vs_currencies=eur` |
-| abstractapi / apilayer FX & IBAN | commercial alternatives | **yes** | query-param keys — read §7 first |
+| abstractapi / apilayer FX & IBAN | commercial alternatives, non-sovereign | **yes** | `…&access_key={secret:APILAYER}` — see §7 |
 
 Determinism note: an FX-rate enrichment is a **snapshot with provenance**
 (`fetchedAt` says which day's rate you stored) — that is the intended
@@ -110,19 +110,41 @@ VIES, ready to paste:
 Reverse geocoding / weather use `{lat}`/`{lon}` the same way. Nothing fetches
 while ANY input is blank — a partial URL would fetch garbage and cache it.
 
-## 7. API keys — read before configuring a keyed service
+## 7. API keys: the workspace credential store
 
-The enrichment field has **no secret storage yet**. A key pasted into
-`urlTemplate` is part of the field's config, which means it travels into **app
-exports, templates, config history and the certification digest** — the exact
-leak legacy had with its shared OpenCage key. Until the workspace-connector
-credential reference lands (the planned follow-up):
+Never paste a key into `urlTemplate` — it would travel into app exports,
+templates, config history and the certification digest (the exact leak legacy
+had with its shared OpenCage key). Instead:
 
-- prefer the keyless services above — the FR/EU public ones cover the main
-  address/company/VAT/holiday needs entirely without keys;
-- if a keyed service is unavoidable, use a key that is restricted (per-referrer
-  quota, revocable) and treat it as semi-public;
-- header-based auth (INSEE Sirene, Companies House) is not possible at all yet.
+1. Workspace settings → **API credentials** → add a named secret, e.g.
+   `OPENCAGE`. Stored AES-256-GCM-encrypted; no route ever returns it —
+   the UI shows `••••` plus the last 4 characters, and "rotate" overwrites
+   in place so configs keep working.
+2. Reference it from the field config as `{secret:NAME}`:
+
+```json
+{
+  "urlTemplate": "https://api.opencagedata.com/geocode/v1/json?q={input}&key={secret:OPENCAGE}",
+  "headers": { "Authorization": "Bearer {secret:INSEE_KEY}" }
+}
+```
+
+References resolve server-side at fetch time only. Auth headers are sent to
+the original host exclusively — a cross-host redirect gets the bare request,
+so a misbehaving source cannot bounce the key elsewhere. A missing credential
+name stores a visible error on the cell instead of fetching a URL containing
+the literal placeholder.
+
+This unlocks the header-auth rows above (INSEE Sirene, UK Companies House)
+and query-key services (OpenCage, apilayer). **apilayer.com** deserves its own
+note: it is a marketplace of ~100 APIs under one key (FX, phone/email
+validation, IBAN, geocoding…) — convenient, US-hosted, non-sovereign; treat it
+as the fallback when no keyless/EU option exists, not the default.
+
+Ops note: `CREDENTIALS_SECRET` in the server environment encrypts the store
+(falls back to `BETTER_AUTH_SECRET` — set it separately in production, or
+rotating the auth secret breaks stored credentials). Workspace purge deletes
+credentials first.
 
 ## 8. Sovereignty shortlist
 
