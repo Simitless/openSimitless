@@ -90,11 +90,27 @@ function normalizedConfig(kind: string, config: unknown): { config: unknown; err
       return { config: normalizeCalculationConfig(config as CalculationConfig) };
     }
     if (kind === "enrichment") {
-      // The enrichment field's INPUT is a formula with the same storage rules.
-      const cfg = config as { input?: CalculationConfig };
+      // The enrichment field's inputs are formulas with the same storage rules.
+      const cfg = config as {
+        input?: CalculationConfig;
+        inputs?: Record<string, CalculationConfig>;
+      };
+      let next = cfg as Record<string, unknown>;
       if (cfg.input && typeof cfg.input === "object") {
-        return { config: { ...cfg, input: normalizeCalculationConfig(cfg.input) } };
+        next = { ...next, input: normalizeCalculationConfig(cfg.input) };
       }
+      if (cfg.inputs && typeof cfg.inputs === "object") {
+        next = {
+          ...next,
+          inputs: Object.fromEntries(
+            Object.entries(cfg.inputs).map(([name, formula]) => [
+              name,
+              formula && typeof formula === "object" ? normalizeCalculationConfig(formula) : formula,
+            ]),
+          ),
+        };
+      }
+      return { config: next };
     }
     return { config };
   } catch (error) {

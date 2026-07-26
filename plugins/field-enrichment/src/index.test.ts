@@ -29,15 +29,17 @@ describe("enrichment input formula", () => {
 });
 
 describe("change detection", () => {
-  it("hashes input AND source config, so editing either refetches", () => {
+  it("hashes inputs AND source config, so editing either refetches", () => {
     const base = { urlTemplate: "https://api.example.com/?q={input}" };
-    const a = enrichmentHash(base, "paris");
-    expect(enrichmentHash(base, "paris")).toBe(a); // stable
-    expect(enrichmentHash(base, "lyon")).not.toBe(a); // input changed
-    expect(enrichmentHash({ ...base, resultPath: "x" }, "paris")).not.toBe(a);
+    const a = enrichmentHash(base, { input: "paris" });
+    expect(enrichmentHash(base, { input: "paris" })).toBe(a); // stable
+    expect(enrichmentHash(base, { input: "lyon" })).not.toBe(a); // input changed
+    expect(enrichmentHash({ ...base, resultPath: "x" }, { input: "paris" })).not.toBe(a);
     expect(
-      enrichmentHash({ urlTemplate: "https://other.example.com/?q={input}" }, "paris"),
+      enrichmentHash({ urlTemplate: "https://other.example.com/?q={input}" }, { input: "paris" }),
     ).not.toBe(a);
+    // Key order must not matter — the hash is a change detector, not a memcmp.
+    expect(enrichmentHash(base, { a: "1", b: "2" })).toBe(enrichmentHash(base, { b: "2", a: "1" }));
   });
 
   it("reports what a fetch would use, or null when not fetchable", () => {
@@ -46,10 +48,54 @@ describe("change detection", () => {
       input: { formula: "{{f-q}}" },
     };
     const pending = pendingEnrichment(config, { "f-q": "paris" });
-    expect(pending?.input).toBe("paris");
-    expect(pending?.hash).toBe(enrichmentHash(config, "paris"));
+    expect(pending?.inputs).toEqual({ input: "paris" });
+    expect(pending?.url).toBe("https://api.example.com/?q=paris");
+    expect(pending?.hash).toBe(enrichmentHash(config, { input: "paris" }));
     expect(pendingEnrichment(config, {}), "no input value").toBeNull();
     expect(pendingEnrichment({ input: { formula: "{{f-q}}" } }, { "f-q": "x" }), "no url").toBeNull();
+  });
+});
+
+describe("named inputs (multi-placeholder templates)", () => {
+  it("fills each placeholder with its own URL-encoded value", () => {
+    // The case that made this feature necessary: a path-style API (VIES).
+    // One composed {input} would encode the "/" between segments and 404.
+    const config = {
+      urlTemplate: "https://ec.europa.eu/vies/rest-api/ms/{country}/vat/{vat}",
+      inputs: {
+        country: { formula: "left({{f-tva}}, 2)" },
+        vat: { formula: "mid({{f-tva}}, 3, 20)" },
+      },
+    };
+    const pending = pendingEnrichment(config, { "f-tva": "FR40303265045" });
+    expect(pending?.inputs).toEqual({ country: "FR", vat: "40303265045" });
+    expect(pending?.url).toBe("https://ec.europa.eu/vies/rest-api/ms/FR/vat/40303265045");
+  });
+
+  it("URL-encodes each value independently, and leaves unknown placeholders alone", () => {
+    const config = {
+      urlTemplate: "https://api.example.com/{a}?b={b}&keep={unset}",
+      inputs: { a: { formula: '"x/y"' }, b: { formula: '"c d"' } },
+    };
+    const pending = pendingEnrichment(config, {});
+    expect(pending?.url).toBe("https://api.example.com/x%2Fy?b=c%20d&keep={unset}");
+  });
+
+  it("does not fetch while any input is blank — no partial URLs, ever", () => {
+    const config = {
+      urlTemplate: "https://api.example.com/?lat={lat}&lon={lon}",
+      inputs: { lat: { formula: "{{f-lat}}" }, lon: { formula: "{{f-lon}}" } },
+    };
+    expect(pendingEnrichment(config, { "f-lat": "48.85" })).toBeNull();
+    expect(pendingEnrichment(config, { "f-lat": "48.85", "f-lon": "2.35" })).not.toBeNull();
+  });
+
+  it("rejects placeholder names that could not appear in a template", () => {
+    const config = {
+      urlTemplate: "https://api.example.com/?q={input}",
+      inputs: { "bad name!": { formula: '"x"' } },
+    };
+    expect(pendingEnrichment(config, {})).toBeNull();
   });
 });
 

@@ -34,16 +34,27 @@ import { evaluateFormula, formulaOf, type CalculationConfig } from "@simitless/f
  * cannot be forged through the API.
  */
 
+/** A formula, stored like a calculation field's ({tree} canonical, {formula} text). */
+export interface InputFormula {
+  tree?: unknown;
+  formula?: string;
+}
+
 export interface EnrichmentConfig extends FieldConfig {
+  /** Formula producing the lookup input — the single-placeholder form. */
+  input?: InputFormula;
   /**
-   * Formula producing the lookup input, same storage as a calculation field
-   * ({tree} canonical, {formula} text spelling): `{ tree?, formula? }`.
+   * Named inputs for templates that need several values — `{lat}`/`{lon}`,
+   * `{country}`/`{vat}`. Each value is URL-encoded independently, which is
+   * why this exists: one composed `{input}` would encode the `/` between
+   * path segments and break every path-style API.
    */
-  input?: { tree?: unknown; formula?: string };
+  inputs?: Record<string, InputFormula>;
   /**
-   * The source URL; `{input}` is replaced with the URL-encoded input value.
-   * Fetched through the connector-http SSRF guard (public hosts only, size
-   * and redirect bounded) by the server-side enrichment pass.
+   * The source URL; each `{name}` is replaced with the URL-encoded value of
+   * the matching input (`{input}` for the single form). Fetched through the
+   * connector-http SSRF guard (public hosts only, size and redirect bounded)
+   * by the server-side enrichment pass.
    */
   urlTemplate?: string;
   /** Dot-path into the JSON response to keep (default: the whole response). */
@@ -64,26 +75,71 @@ export interface EnrichedValue {
   error?: string;
 }
 
-/** The change-detector hash for a given input under a given config. */
-export function enrichmentHash(config: EnrichmentConfig, input: string): string {
+/** The change-detector hash for a set of inputs under a given config. */
+export function enrichmentHash(
+  config: EnrichmentConfig,
+  inputs: Record<string, string>,
+): string {
+  const ordered = Object.fromEntries(
+    Object.entries(inputs).sort(([a], [b]) => a.localeCompare(b)),
+  );
   return createHash("sha256")
-    .update(JSON.stringify([input, config.urlTemplate ?? "", config.resultPath ?? ""]))
+    .update(JSON.stringify([ordered, config.urlTemplate ?? "", config.resultPath ?? ""]))
     .digest("hex")
     .slice(0, 32);
 }
 
-/** Evaluate the input formula over a row; null when unconfigured or blank. */
-export function enrichmentInput(
-  config: EnrichmentConfig,
+/** Evaluate ONE input formula over a row; null when unconfigured or blank. */
+function evaluateInput(
+  formula: InputFormula | undefined,
   data: Record<string, FieldValue>,
 ): string | null {
-  const formula = formulaOf((config.input ?? null) as CalculationConfig | null);
-  if (formula === null) return null;
-  const value = evaluateFormula(formula, data);
+  const resolved = formulaOf((formula ?? null) as CalculationConfig | null);
+  if (resolved === null) return null;
+  const value = evaluateFormula(resolved, data);
   if (value === null || value === undefined) return null;
   const text = String(value).trim();
   if (text === "" || text.startsWith("#ERR")) return null;
   return text;
+}
+
+/**
+ * All of a field's inputs evaluated over a row, keyed by placeholder name
+ * (`input` for the single form). Null when ANY configured input is blank or
+ * erroring — a partial URL (`…?lat=48&lon=`) would fetch garbage and then
+ * cache it under a hash, so an incomplete row simply isn't fetched yet.
+ */
+export function enrichmentInputs(
+  config: EnrichmentConfig,
+  data: Record<string, FieldValue>,
+): Record<string, string> | null {
+  const named = Object.entries(config.inputs ?? {});
+  const specs: [string, InputFormula | undefined][] = named.length > 0
+    ? named
+    : [["input", config.input]];
+  const inputs: Record<string, string> = {};
+  for (const [name, formula] of specs) {
+    if (!/^[a-z][a-z0-9_]*$/i.test(name)) return null;
+    const value = evaluateInput(formula, data);
+    if (value === null) return null;
+    inputs[name] = value;
+  }
+  return inputs;
+}
+
+/** Legacy single-input accessor, kept for callers that predate named inputs. */
+export function enrichmentInput(
+  config: EnrichmentConfig,
+  data: Record<string, FieldValue>,
+): string | null {
+  return enrichmentInputs(config, data)?.input ?? null;
+}
+
+/** `{name}` placeholders substituted, each value URL-encoded independently. */
+export function fillUrlTemplate(template: string, inputs: Record<string, string>): string {
+  return template.replaceAll(/\{([a-z][a-z0-9_]*)\}/gi, (whole, name: string) =>
+    name in inputs ? encodeURIComponent(inputs[name]!) : whole,
+  );
 }
 
 /**
@@ -94,11 +150,16 @@ export function enrichmentInput(
 export function pendingEnrichment(
   config: EnrichmentConfig,
   data: Record<string, FieldValue>,
-): { input: string; hash: string } | null {
-  if (typeof config.urlTemplate !== "string" || config.urlTemplate.trim() === "") return null;
-  const input = enrichmentInput(config, data);
-  if (input === null) return null;
-  return { input, hash: enrichmentHash(config, input) };
+): { inputs: Record<string, string>; url: string; hash: string } | null {
+  const template = typeof config.urlTemplate === "string" ? config.urlTemplate.trim() : "";
+  if (template === "") return null;
+  const inputs = enrichmentInputs(config, data);
+  if (inputs === null) return null;
+  return {
+    inputs,
+    url: fillUrlTemplate(template, inputs),
+    hash: enrichmentHash(config, inputs),
+  };
 }
 
 export default definePlugin({

@@ -2,8 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { dataSchema } from "@simitless/core";
 import { atPath, safeFetchText } from "@simitless/connector-http";
 import {
-  enrichmentHash,
-  enrichmentInput,
+  pendingEnrichment,
   type EnrichedValue,
   type EnrichmentConfig,
 } from "@simitless/field-enrichment";
@@ -73,17 +72,22 @@ export async function enrichEntry(
     // interpolating it into the jsonb path below.
     if (!/^[A-Za-z0-9-]+$/.test(field.id)) continue;
     const config = (field.config ?? {}) as EnrichmentConfig;
-    const template = typeof config.urlTemplate === "string" ? config.urlTemplate.trim() : "";
-    if (template === "") continue;
-    const input = enrichmentInput(config, data);
-    if (input === null) continue;
-    const hash = enrichmentHash(config, input);
+    const pending = pendingEnrichment(config, data);
+    if (pending === null) continue;
+    const { url, hash, inputs } = pending;
+    // Human-readable provenance: the value itself for the single-input form,
+    // "lat=48.85, lon=2.35" for named inputs.
+    const input =
+      "input" in inputs && Object.keys(inputs).length === 1
+        ? inputs.input!
+        : Object.entries(inputs)
+            .map(([name, value]) => `${name}=${value}`)
+            .join(", ");
     const current = data[field.id] as Partial<EnrichedValue> | undefined;
     // Up to date (and not a stored failure being explicitly retried) → skip.
     if (!force && current?.hash === hash && current.error === undefined) continue;
 
     fetched += 1;
-    const url = template.replaceAll("{input}", encodeURIComponent(input));
     let next: EnrichedValue;
     try {
       // safeFetchText is the connector-http SSRF guard: public hosts only,
