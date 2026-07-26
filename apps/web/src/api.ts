@@ -52,6 +52,8 @@ export interface AppConfig {
   licence?: string | null;
   /** M48: allow external end-users to sign up for a portal to this app. */
   portalSignup?: boolean;
+  /** M58: content languages records can carry translations for. */
+  contentLangs?: string[];
 }
 
 export interface TypeNode {
@@ -72,6 +74,8 @@ export interface Entry {
   typeId: string;
   parentId: string | null;
   data: Record<string, unknown>;
+  /** M58: translations of translatable fields, lang → fieldId → value. */
+  i18n?: Record<string, Record<string, unknown>>;
   createdAt: string;
   updatedAt: string;
 }
@@ -336,6 +340,8 @@ export interface Notification {
   title: string;
   body: string;
   link: string | null;
+  /** B24 (legacy statuses): "info" | "success" | "critical". */
+  severity?: string;
   readAt: string | null;
   createdAt: string;
 }
@@ -859,10 +865,11 @@ export const api = {
     appId: string,
     entryId: string,
     data: Record<string, unknown>,
+    i18n?: Record<string, Record<string, unknown>>,
   ) =>
     request<Entry>(`/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}`, {
       method: "PATCH",
-      body: JSON.stringify({ data }),
+      body: JSON.stringify({ data, ...(i18n ? { i18n } : {}) }),
     }),
   perspectives: (workspaceId: string, appId: string, typeId: string) =>
     request<Perspective[]>(

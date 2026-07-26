@@ -76,18 +76,31 @@ export function signFileUrlsInRows<T extends { data: Record<string, unknown> }>(
   });
 }
 
-function signIfLocalFile(value: unknown, nowSeconds: number, ttlSeconds?: number): unknown {
-  if (!value || typeof value !== "object") return value;
-  const meta = value as Record<string, unknown>;
-  const url = meta.url;
-  if (typeof url !== "string" || !url.startsWith("/files/")) return value;
+function signLocalUrl(url: unknown, nowSeconds: number, ttlSeconds?: number): string | null {
+  if (typeof url !== "string" || !url.startsWith("/files/")) return null;
   // /files/<workspaceId>/<fileName> (fileName may itself contain no slash).
   const rest = url.slice("/files/".length).split("?")[0] ?? "";
   const slash = rest.indexOf("/");
-  if (slash <= 0) return value;
+  if (slash <= 0) return null;
   const workspaceId = rest.slice(0, slash);
   const fileName = decodeURIComponent(rest.slice(slash + 1));
-  return { ...meta, url: signFileUrl(workspaceId, fileName, nowSeconds, ttlSeconds) };
+  return signFileUrl(workspaceId, fileName, nowSeconds, ttlSeconds);
+}
+
+function signIfLocalFile(value: unknown, nowSeconds: number, ttlSeconds?: number): unknown {
+  if (!value || typeof value !== "object") return value;
+  const meta = value as Record<string, unknown>;
+  const signed = signLocalUrl(meta.url, nowSeconds, ttlSeconds);
+  if (!signed) return value;
+  // B13: the image thumbnail rides beside the main url and needs its own
+  // signature — an unsigned thumb would 403 for every logged-out viewer.
+  const thumb = meta.thumb as Record<string, unknown> | undefined;
+  const signedThumb = thumb ? signLocalUrl(thumb.url, nowSeconds, ttlSeconds) : null;
+  return {
+    ...meta,
+    url: signed,
+    ...(signedThumb ? { thumb: { ...thumb, url: signedThumb } } : {}),
+  };
 }
 
 /**

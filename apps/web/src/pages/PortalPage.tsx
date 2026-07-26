@@ -1,3 +1,4 @@
+import { appColorsCss } from "../appColors";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useState } from "react";
@@ -347,7 +348,8 @@ export default function PortalPage() {
 
   const brand = me.data.appConfig?.brandColor ?? null;
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 font-sans">
+    <div className={`mx-auto max-w-4xl px-4 py-8 font-sans ${brand ? "app-brand" : ""}`}>
+      {brand && <style>{appColorsCss(brand)}</style>}
       {brand && <div className="mb-3 h-1 rounded" style={{ backgroundColor: brand }} />}
       <div className="mb-6 flex items-center justify-between">
         <h1 className="text-2xl font-bold" style={brand ? { color: brand } : undefined}>

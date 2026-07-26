@@ -35,7 +35,7 @@ stats, converters.
 | tags, categoriestags, userstags, userselect | ✅ | |
 | checkbox, checkicon, toggle | ✅ | |
 | latlng, latlngmap | ✅ | + `geoshape` (M28) exceeds legacy (server geocoder was commented out there) |
-| file, image, audio, video | 🟡 | upload/serving/presign ✅; legacy client-side **image compression + thumbnail generation** (`uploadZone/client/uploadFile.js`, `lib/fileTools.js` resize pipeline) not ported → **B13** |
+| file, image, audio, video | ✅ | upload/serving/presign; **B13 shipped** the legacy client-side image downscale + thumbnail pipeline (`uploadZone` port, same 2500×1600/0.75 constants) and the full-screen preview overlay (PDF/Office/audio/video); video poster thumbnails remain the same TODO legacy had |
 | objectselect, multiselect (+ objectsuggest) | ✅ | |
 | color, barcode, button, namedlink | ✅ | barcode adds camera scan (exceeds) |
 | calculation | ✅ | tree-stored formulas, 286 functions, per-node trace, init/manual modes — exceeds legacy (last-10-runs `CalculationHistory` replaced by on-demand trace; `calcExplain` prose → builder shows per-node values) |
@@ -53,7 +53,7 @@ stats, converters.
 | Per-type display options (~40 keys: openScreen, popMode, noTitleMenu cascade, direct barcode access…) | 🟡 | colour, page size, portal, ACL exist; remaining option sweep → **B15** |
 | `linkcreate` — per-type public create URL (`?createRecord=<secret>`) | ✅ | **B15 shipped** — server-minted secret, rotate/revoke, `/create/:ws/:secret` public form through the full validation pipeline |
 | App main-screen views (lists/sun/mobile/data/type/dash/puzzle/tab/accordion/buttons) | ✅ | `@simitless/app-views`, all 10 kinds (M44 P3) |
-| Per-app theming from one brand colour (`appColors.js` palette generator: contrast/complement/split-complement + 7 lighten/darken steps as CSS custom properties) | ⬜ | directly copyable client code → **B16** (M43 follow-up 5) |
+| Per-app theming from one brand colour (`appColors.js` palette generator: contrast/complement/split-complement + 7 lighten/darken steps as CSS custom properties) | ✅ | **B16 shipped** — ported with legacy variable names intact (old custom CSS keeps working), applied on app/open/portal pages |
 | Filters (per-kind operator sets, AND/OR tree, geo_within) | ✅ | filter tree + per-kind operators → SQL |
 | Sort/group/columns/pagination, keyboard nav | ✅ | |
 | Stats (14 types incl. deviation, domainDistrib, timeDistrib) | ✅ | per-kind Stats panels |
@@ -120,9 +120,9 @@ commented out; their settings templates are empty stubs).
 | Legacy | Verdict | Notes |
 | --- | --- | --- |
 | Presence (online/idle tri-state, per-connection), edit locks + "X is editing" tags, mutualized subscriptions | ✅ | WS bus + presence dots + lock banners |
-| In-app notifications | 🟡 | bell + mark-read ✅; legacy **severity levels** (critical/info/success), **same-day dedup** (`tooOften`), and **email only when recipient isn't online-and-active** → **B24** |
+| In-app notifications | ✅ | **B24 shipped** — severity levels w/ bell accents, same-day dedup (`tooOften`), presence-aware email (criticals always email) |
 | Email templates (9), type-driven opt-outs (`profile.pref.email.*`), signed unsubscribe links, EmailSent audit | ✅ | M23 i18n templates, prefs/unsubscribe, `email_log` |
-| Invitations (merge on re-invite, partial revocation) | ✅ | token invites w/ roles; merge-on-reinvite nuance → B24 note |
+| Invitations (merge on re-invite, partial revocation) | ✅ | token invites w/ roles; **merge-on-reinvite shipped with B24** (pending invitation updated instead of stacked) |
 | Per-app SMTP + send-as-user | ✅ | + encrypted at rest (exceeds) |
 
 ## 8. Platform, ops & misc (`app/`, `db/`, `tools/`, `components/`)
@@ -132,12 +132,12 @@ commented out; their settings templates are empty stubs).
 | App options (open, market, passProtect, guest capture, per-app SMTP, custom CSS, white-label flags) | 🟡 | open/openSubmit/passphrase/custom CSS ✅; remaining flags with the display-options sweep → **B15** |
 | Model/template system (catalog, quotas, tags/jobs wizard) | ✅/🔒 | M21 template gallery; model marketplace economics commercial |
 | Landing pages (sections, live chart embed, publish) | ⬜ | M32 (existing) |
-| **Per-record multilingual content** (`i18n.<lang>.<field>` on data + resolution chain + edit-language switch + completeness colouring) | ⬜ | UI chrome is translated (12 locales) but **data** has no language dimension → **M58** |
+| **Per-record multilingual content** (`i18n.<lang>.<field>` on data + resolution chain + edit-language switch + completeness colouring) | ❗→✅ | **code: M58 P1 shipped** — sibling `entries.i18n` map, translatable-field flag, app content languages, per-language tabs w/ completeness colouring, `?lang=` resolution on public pages, ACL-scrubbed like data; visitor switcher UI + export carry-through remain M58 P2 |
 | SSR SEO (OpenGraph/JSON-LD/sitemap/hreflang/robots) | ⬜ | matters for public pages/portals → **B25** |
 | Language handling (browser detect, profile lang + suggest-to-switch, locale-prefixed URLs) | ❗→✅/🟡 | browser detect existed; profile locale was write-only (emails) — **code: account-locale sync** (adopt silently on fresh devices, one-time suggest banner in the *suggested* language on conflict, never forced). Locale in URLs is deliberately **not** ported to private app routes (a shared link would force the sharer's language on the recipient); public surfaces get an optional locale segment with B25 (hreflang) and app content availability joins M58 |
 | Legal: licences catalogue (13 codes + compat matrix), auto-generated T&C | ✅/⬜ | data licences shipped (M50-gap closed); auto T&C page → **B25** |
 | Admin backoffice (20 screens: stats, day stats, sessions+perf, prospects, models, errors, webhooks, mailing, invoices) | 🟡/🔒 | /admin stats/users/workspaces/emails ✅; prospects/invoices/mailing commercial; error-log + webhook-log screens → **B26** |
-| File preview (PDF iframe, **Office Online embed**, audio/video players, keyboard nav) | 🟡 | media cells play inline; a full preview overlay w/ Office embed → **B13** |
+| File preview (PDF iframe, **Office Online embed**, audio/video players, keyboard nav) | ✅ | **B13 shipped** — overlay with all four inline modes + download card, Esc close; multi-file arrow nav open |
 | Retention crons (history cleanup @6 months, quota divergence repair, day stats, HistorySessions purge) | 🟡 | purge on delete ✅; scheduled retention jobs → **B23** |
 | PWA install prompt, forced-reload on deploy, DDP progress bar, QR-of-page popup, social share, WordPress contextual help, info-collect bot, print stylesheet | ⬜/🚫 | PWA = backlog #10; deploy-reload → **B26**; print CSS ✅ (doc templates); the rest 🚫 (era-specific chrome) |
 | Utility layer (uniqueColor, contrastColor, sanitizeHtml, deepDiff, dotted paths, reactive vars, timesync, SSR renderer…) | ✅/🚫 | equivalents exist where needed (sanitize-html, structured history diffs); Meteor-specific plumbing 🚫 |

@@ -30,7 +30,7 @@ Rules of maintenance:
 | M48 | **External end-user accounts (app portals)** | ⬜ | section below — the market-expanding gem |
 | M49 | Custom domains (portals at app.customer.com) | ⬜ | section below — pairs with M48 |
 | M57 | **Guided workflow wizards** (the real legacy workflow feature) | ✅ P1 | section below — runner + editor + run journal shipped; visual editor joins M45 |
-| M58 | Per-record multilingual content (`i18n.<lang>.<field>`) | ⬜ | section below |
+| M58 | Per-record multilingual content (`i18n.<lang>.<field>`) | ✅ P1 | section below |
 | M59 | Field-kind conversion (data migration matrix) | ✅ | shipped — see section below |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B26 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
@@ -589,26 +589,33 @@ Spec references: `legacy/simitless-pro/src/imports/tools/workflowConfig.js`,
   entry form scoped to the step's fields. The M45 visual editor renders
   wizards and automations side by side.
 
-## M58 — Per-record multilingual content
+## M58 — Per-record multilingual content — ✅ P1 shipped
 
 _Legacy stored translatable **data** as `i18n.<lang>.<field>` on each record,
 with a resolution chain (requested lang → app default → any) and a separate
 "editing language" switch + per-field completeness colouring
 (green/amber/red). The new platform translates the UI (12 locales) but data
-has no language dimension._
+had no language dimension._
 
 Spec references: `legacy/simitless-pro/src/imports/db/` (i18n resolution),
 `components/client/translationSwitch.js`, `tools/client/validationColors/`.
 
-- Mark a field "translatable" (`config.i18n: true`); its stored value becomes
-  `{ default: v, i18n: { fr: v, … } }` (or a sibling `i18n` map on the entry —
-  decide against the JSONB query patterns; sibling map keeps filters/search on
-  the default value untouched).
-- Read path resolves requested language with fallback; tsvector indexes the
-  default language (legacy behaviour).
-- UI: app-level language list + edit-language switch; completeness indicator
-  per translatable field.
-- Public pages / portals serve the visitor's language — the feature's payoff.
+**Shipped (P1):** sibling `entries.i18n` jsonb (migration 0027, lang →
+fieldId → value) so filters/search/formulas over the default-language `data`
+are untouched; `config.i18n: true` marks a field translatable (schema-panel
+checkbox on text-family kinds); app declares `config.contentLangs` (chips in
+app settings). Writes validate patch semantics (declared langs only,
+translatable fields only, values through the field's own validator, null
+clears) and obey field write-ACL; reads scrub translations with the same
+field read-ACL as data. Entry page: Translations section with per-language
+tabs + completeness colouring (green/amber/grey) and default-fallback hints.
+Public open pages resolve `?lang=` server-side (declared langs only, blank
+translations fall back) and the open-app meta reports `contentLangs` for a
+visitor switcher. Unit tests (merge/resolve/scrub) + e2e (store/patch/clear,
+refusals, public resolution, ACL scrub). **Still open (P2):** the public
+page's visitor-facing language switcher UI; per-record translation of select
+option labels; translated tsvector (search stays default-language, as
+legacy); portal (M48) language preference; exports carrying translations.
 
 ## M59 — Field-kind conversion (data migration) — ✅ shipped
 
@@ -643,11 +650,17 @@ deletion, which legacy did).
 Smaller gaps from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md); each cites its
 legacy spec files. Promote to milestones as needed.
 
-- **B13 — Media pipeline & preview**: client-side image compression +
-  thumbnail upload (`tools/uploadZone/client/uploadFile.js`,
-  `lib/fileTools.js` canvas resize, 3-retry downscale); full-screen file
-  preview overlay — PDF iframe, Office Online embed, audio/video players,
-  keyboard nav (`components/client/filePreview.js`).
+- ~~**B13 — Media pipeline & preview**~~ — ✅ shipped: client-side image
+  downscale (2500×1600 @ 0.75, legacy constants) + thumbnail upload wrapped
+  around the shared `uploadFile` context (no plugin changes needed; gif/svg
+  and failed pipelines pass through untouched); `thumb` stored beside the
+  file meta, rendered in image cells, and **signed** like the main url for
+  public viewers; full-screen preview overlay (image/PDF iframe/audio/
+  video/Office Online embed/download card, Esc to close) opened by file
+  cells via a `simitless:preview-file` DOM event so plugins never import
+  app components. Legacy refs: `tools/uploadZone/client/uploadFile.js`,
+  `lib/fileTools.js`, `components/client/filePreview.js`. Open: multi-file
+  arrow navigation, video poster thumbnails (legacy had the same TODO).
 - **B14 — Singleton views**: `panel` (inline singleton sub-record) and
   `fullcontent` (one record fills the page) view plugins
   (`tools/systemfields.js` object kinds).
@@ -660,9 +673,14 @@ legacy spec files. Promote to milestones as needed.
   popMode, noTitleMenu cascade… `editTypeDetails.js` ~40 keys) and app
   flags (market, guest capture) — best done as a UI-fidelity pass on the
   live app.
-- **B16 — Brand-colour theming**: port `components/client/appColorsDefinition.js`
-  verbatim — one brand colour → full CSS custom-property palette
-  (contrast/complement/split-complement, 7 lighten/darken steps).
+- ~~**B16 — Brand-colour theming**~~ — ✅ shipped: `appColorsDefinition.js` +
+  `contrastColor.js` ported (`apps/web/src/appColors.ts`, Chromath replaced
+  with ~60 lines of colour math, YIQ-175 contrast rule kept) — one brand
+  colour → 65 CSS custom properties with the **legacy variable names**, so
+  old custom CSS keeps working; scoped to `.app-brand` on the app, open and
+  portal pages, with a small set of accent overrides so the app visibly
+  wears its colour. Unit-tested (palette shape, contrast rule, step
+  monotonicity).
 - **B17 — Perspective depth**: per-perspective display-kind override and
   URL-loadable perspectives (`?ppv=`) (`data/perspectives/`).
 - **B18 — Bulk actions II**: bulk doc-template render (print/PDF), CSV of
@@ -681,10 +699,14 @@ legacy spec files. Promote to milestones as needed.
 - **B23 — Retention & hygiene crons**: scheduled history cleanup, dormant
   account mark-then-delete with warning email, stats snapshots
   (`security/accounts/server/usersAutoDeletion.js`, `db/server/crons`).
-- **B24 — Notification depth**: severity levels (critical/info/success),
-  same-day dedup (`tooOften`), email only when the recipient isn't
-  online-and-active; invitation merge-on-reinvite
-  (`workflow/notifications/`, `security/invitations`).
+- ~~**B24 — Notification depth**~~ — ✅ shipped: `severity`
+  (info/success/critical, control migration 0017) with bell accents;
+  same-day dedup (legacy `tooOften`: identical unread user+kind+title
+  today → skipped, reading re-arms); email only when the recipient has no
+  live socket (the bell already shows it) except criticals, which always
+  email; invitation **merge-on-reinvite** (pending invite updated — new
+  role/token/expiry — instead of stacking duplicates with live stale
+  tokens). Legacy refs: `workflow/notifications/`, `security/invitations`.
 - **B25 — Public-page SEO & legal**: OpenGraph/JSON-LD/sitemap/hreflang for
   public shares & portals (`tools/seoBuilder.js`, `db/server/sitemap`);
   auto-generated T&C page from app licences (`app/legal`). Includes the URL

@@ -87,6 +87,19 @@ class EventBus {
     }
   }
 
+  /**
+   * B24: is any live socket authenticated as this user right now? Presence
+   * here means "the app is open" — used to skip notification emails the
+   * user is already seeing in the bell (legacy sent email only when the
+   * recipient wasn't online-and-active).
+   */
+  isConnected(userId: string): boolean {
+    for (const [socket, meta] of this.sockets) {
+      if (meta.userId === userId && socket.readyState === OPEN) return true;
+    }
+    return false;
+  }
+
   publish(event: PlatformEvent): void {
     void this.dispatch(event).catch((error) => {
       console.error("[realtime] dispatch failed:", error);

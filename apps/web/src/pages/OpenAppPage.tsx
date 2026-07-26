@@ -1,3 +1,4 @@
+import { appColorsCss } from "../appColors";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useState } from "react";
@@ -83,15 +84,15 @@ export default function OpenAppPage() {
   const visibleFields = fields.filter((field) => field.kind !== OBJECT_KIND).slice(0, 6);
   const cellContext = buildCellContext(rows.data?.refs, undefined);
 
+  const openBrand =
+    (app.data as { config?: { brandColor?: string | null } }).config?.brandColor ?? null;
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 font-sans">
+    <div className={`mx-auto max-w-4xl px-4 py-8 font-sans ${openBrand ? "app-brand" : ""}`}>
       {(app.data as { customCss?: string | null }).customCss && (
         <style>{(app.data as { customCss?: string }).customCss}</style>
       )}
-      {(() => {
-        const brand = (app.data as { config?: { brandColor?: string | null } }).config?.brandColor;
-        return brand ? <div className="mb-3 h-1 rounded" style={{ backgroundColor: brand }} /> : null;
-      })()}
+      {openBrand && <style>{appColorsCss(openBrand)}</style>}
+      {openBrand && <div className="mb-3 h-1 rounded" style={{ backgroundColor: openBrand }} />}
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <h1
           className="text-2xl font-bold"

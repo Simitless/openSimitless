@@ -1,3 +1,4 @@
+import { appColorsCss } from "../appColors";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { lazy, Suspense, useState } from "react";
@@ -280,7 +281,9 @@ export default function AppPage() {
   const brandColor = application?.config?.brandColor ?? null;
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className={`mx-auto max-w-6xl ${brandColor ? "app-brand" : ""}`}>
+      {/* B16: one brand colour → the full legacy custom-property palette. */}
+      {brandColor && <style>{appColorsCss(brandColor)}</style>}
       {application?.customCss && <style>{application.customCss}</style>}
       <QuickTour />
       {brandColor && <div className="mb-3 h-1 rounded" style={{ backgroundColor: brandColor }} />}

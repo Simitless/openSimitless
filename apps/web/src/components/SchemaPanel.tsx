@@ -139,6 +139,9 @@ function ConnectorsSection({
   );
 }
 
+/** Kinds whose values are human language, i.e. worth translating (M58). */
+const TRANSLATABLE_KINDS = new Set(["text", "textblock", "richtext", "webcontent"]);
+
 /** Kinds the server refuses to convert (computed/file/reference values). */
 const UNCONVERTIBLE = new Set([
   "calculation",
@@ -653,6 +656,24 @@ export default function SchemaPanel({
                   />
                   read-only
                 </label>
+                {TRANSLATABLE_KINDS.has(field.kind) && (
+                  <label
+                    className="flex items-center gap-1"
+                    title="Records can carry translations of this field in the app's content languages (M58); the stored value stays the default language."
+                  >
+                    <input
+                      type="checkbox"
+                      checked={efConfig.i18n === true}
+                      onChange={(event) =>
+                        setEfConfig((previous) => ({
+                          ...previous,
+                          i18n: event.target.checked || undefined,
+                        }))
+                      }
+                    />
+                    translatable
+                  </label>
+                )}
                 <input
                   className="w-32 rounded-lg border px-2 py-1.5"
                   placeholder="pattern (regex)"

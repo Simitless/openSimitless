@@ -26,12 +26,13 @@ import { entryQuotaError } from "../modules/quota";
 import { needsComputeContext, resolveComputeContext } from "../modules/entries/computeContext";
 import { collectRefIds, displayValueOf, RELATION_KINDS } from "../modules/entries/display";
 import { prefixTsquery } from "../modules/entries/tsquery";
+import { contentLangsOf, mergeI18nPatch, scrubI18n } from "../modules/entries/i18n";
 import { translateFilters, translateFilterTree } from "../modules/entries/filters";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { scheduleEnrichment } from "../modules/entries/enrich";
 import { scheduleRecompute } from "../modules/entries/recompute";
 import { triggerWorkflows } from "../modules/workflows/engine";
-import { validateEntryData, type FieldRow } from "../modules/entries/validate";
+import { validateEntryData, type FieldError, type FieldRow } from "../modules/entries/validate";
 import { enforceUniqueInTx, uniqueConstraintErrors } from "../modules/entries/unique";
 import { controlDb } from "../db/control";
 import { controlSchema } from "@simitless/core";
@@ -77,6 +78,39 @@ async function typeConfigOf(
     .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
     .limit(1);
   return (row?.config ?? {}) as Record<string, unknown>;
+}
+
+/**
+ * M58: validate a translations patch against the app's declared content
+ * languages and the type's fields, merging over the stored map. Returns the
+ * merged map, or the refusal errors. Write ACL applies per language exactly
+ * as it does to the default data — a role that may not write a field may
+ * not write its translations either.
+ */
+async function mergedI18nOrErrors(
+  db: DataDb,
+  workspaceId: string,
+  appId: string,
+  fields: FieldRow[],
+  existing: Record<string, Record<string, unknown>>,
+  patch: Record<string, Record<string, unknown>>,
+  role: string,
+): Promise<{ i18n: Record<string, Record<string, unknown>> } | { errors: FieldError[] }> {
+  const [application] = await db
+    .select({ config: dataSchema.applications.config })
+    .from(dataSchema.applications)
+    .where(
+      and(eq(dataSchema.applications.workspaceId, workspaceId), eq(dataSchema.applications.id, appId)),
+    )
+    .limit(1);
+  const langs = contentLangsOf(application?.config);
+  for (const [, values] of Object.entries(patch)) {
+    const aclErrors = lockedFieldErrors(fields, {}, values, role);
+    if (aclErrors.length > 0) return { errors: aclErrors };
+  }
+  const merged = mergeI18nPatch(existing, patch, fields, registry, langs);
+  if (merged.errors.length > 0) return { errors: merged.errors };
+  return { i18n: merged.i18n };
 }
 
 /** Labels for a set of entries (grouped by type to reuse field lists). */
@@ -274,6 +308,7 @@ export default async function entryRoutes(app: FastifyInstance) {
     ).map((row) => ({
       ...row,
       data: scrubEntryData(fields, row.data as Record<string, unknown>, role),
+      i18n: scrubI18n(row.i18n, fields, role),
     }));
 
     if (query.resolve !== "refs") return rows;
@@ -356,6 +391,7 @@ export default async function entryRoutes(app: FastifyInstance) {
       const scrubbed = {
         ...entry,
         data: scrubEntryData(fields, entry.data as Record<string, unknown>, currentRole(request)),
+        i18n: scrubI18n(entry.i18n, fields, currentRole(request)),
       };
       const { entryIds, userIds } = collectRefIds(fields, [
         scrubbed as { data: Record<string, unknown> },
@@ -671,6 +707,21 @@ export default async function entryRoutes(app: FastifyInstance) {
     const errors = validateEntryData(fields, data, registry);
     if (errors.length > 0) return reply.code(422).send({ errors });
 
+    let i18n: Record<string, Record<string, unknown>> = {};
+    if (body.i18n) {
+      const merged = await mergedI18nOrErrors(
+        db,
+        workspaceId,
+        appId,
+        fields,
+        {},
+        body.i18n,
+        currentRole(request),
+      );
+      if ("errors" in merged) return reply.code(422).send({ errors: merged.errors });
+      i18n = merged.i18n;
+    }
+
     // Atomic unique check + insert: the advisory lock inside the transaction
     // serialises concurrent creates of the same value (plain check-then-insert
     // would let both pass).
@@ -685,6 +736,7 @@ export default async function entryRoutes(app: FastifyInstance) {
           typeId: body.typeId,
           parentId: body.parentId ?? null,
           data,
+          i18n,
           createdBy: currentUserId(request),
         })
         .returning();
@@ -781,6 +833,21 @@ export default async function entryRoutes(app: FastifyInstance) {
       const errors = validateEntryData(fields, merged, registry);
       if (errors.length > 0) return reply.code(422).send({ errors });
 
+      let nextI18n = existing.i18n as Record<string, Record<string, unknown>>;
+      if (body.i18n) {
+        const mergedI18n = await mergedI18nOrErrors(
+          db,
+          workspaceId,
+          appId,
+          fields,
+          nextI18n ?? {},
+          body.i18n,
+          currentRole(request),
+        );
+        if ("errors" in mergedI18n) return reply.code(422).send({ errors: mergedI18n.errors });
+        nextI18n = mergedI18n.i18n;
+      }
+
       // Atomic unique check + update (advisory lock serialises concurrent
       // writers of the same value); the row itself is excluded from the check.
       const result = await db.transaction(async (tx) => {
@@ -795,7 +862,12 @@ export default async function entryRoutes(app: FastifyInstance) {
         if (uniqueErrors.length > 0) return { uniqueErrors };
         const [row] = await tx
           .update(entries)
-          .set({ data: merged, updatedBy: currentUserId(request), updatedAt: new Date() })
+          .set({
+            data: merged,
+            i18n: nextI18n ?? {},
+            updatedBy: currentUserId(request),
+            updatedAt: new Date(),
+          })
           .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
           .returning();
         return { updated: row };
