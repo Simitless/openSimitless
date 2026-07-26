@@ -683,17 +683,6 @@ legacy spec files. Promote to milestones as needed.
   portal pages, with a small set of accent overrides so the app visibly
   wears its colour. Unit-tested (palette shape, contrast rule, step
   monotonicity).
-- **B17 — Perspective depth**: per-perspective display-kind override and
-  URL-loadable perspectives (`?ppv=`) (`data/perspectives/`).
-- **B18 — Bulk actions II**: bulk doc-template render (print/PDF), CSV of
-  selection, select-all-matching-filter, bulk mailing via webmail deep links
-  (`data/client/dataActions.js`).
-- ~~**B19 — Import wizard II**~~ — ✅ shipped: per-column converter
-  settings (comma-decimal numbers incl. thousands separators, D/M/Y and
-  M/D/Y dates → ISO, custom list separators) applied before the plugin
-  deserializers; nested-table import with a **parent column** (matched by
-  parent display label or raw id, unresolved rows become row errors) or
-  one searched parent for the whole file. Legacy ref: `data/dataImport/`.
 - ~~**B17 — Perspective depth**~~ — ✅ shipped: the display-kind override
   already rode `perspective.viewKind`; added the legacy `?ppv=` deep link —
   applying a perspective writes it to the URL (shareable), and a `?ppv=`
@@ -703,9 +692,12 @@ legacy spec files. Promote to milestones as needed.
   print/PDF) and client-side CSV of the selection, both in the bulk bar.
   Still open: select-all-matching-filter (selection is page-scoped today)
   and webmail deep links (the SMTP bulk email already covers the send).
-- **B19 — Import wizard II**: per-column converter settings (number formats,
-  date formats, join/split) and parent-column import
-  (`data/dataImport/`).
+- ~~**B19 — Import wizard II**~~ — ✅ shipped: per-column converter
+  settings (comma-decimal numbers incl. thousands separators, D/M/Y and
+  M/D/Y dates → ISO, custom list separators) applied before the plugin
+  deserializers; nested-table import with a **parent column** (matched by
+  parent display label or raw id, unresolved rows become row errors) or
+  one searched parent for the whole file. Legacy ref: `data/dataImport/`.
 - **B20 — Search-hit highlighting**: stemmed highlight of matches in results
   (`tools/client/highlightSearch.js`).
 - **B21 — Position tracking**: interval GPS capture into a trackable
