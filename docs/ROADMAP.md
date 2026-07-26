@@ -643,11 +643,17 @@ deletion, which legacy did).
 Smaller gaps from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md); each cites its
 legacy spec files. Promote to milestones as needed.
 
-- **B13 — Media pipeline & preview**: client-side image compression +
-  thumbnail upload (`tools/uploadZone/client/uploadFile.js`,
-  `lib/fileTools.js` canvas resize, 3-retry downscale); full-screen file
-  preview overlay — PDF iframe, Office Online embed, audio/video players,
-  keyboard nav (`components/client/filePreview.js`).
+- ~~**B13 — Media pipeline & preview**~~ — ✅ shipped: client-side image
+  downscale (2500×1600 @ 0.75, legacy constants) + thumbnail upload wrapped
+  around the shared `uploadFile` context (no plugin changes needed; gif/svg
+  and failed pipelines pass through untouched); `thumb` stored beside the
+  file meta, rendered in image cells, and **signed** like the main url for
+  public viewers; full-screen preview overlay (image/PDF iframe/audio/
+  video/Office Online embed/download card, Esc to close) opened by file
+  cells via a `simitless:preview-file` DOM event so plugins never import
+  app components. Legacy refs: `tools/uploadZone/client/uploadFile.js`,
+  `lib/fileTools.js`, `components/client/filePreview.js`. Open: multi-file
+  arrow navigation, video poster thumbnails (legacy had the same TODO).
 - **B14 — Singleton views**: `panel` (inline singleton sub-record) and
   `fullcontent` (one record fills the page) view plugins
   (`tools/systemfields.js` object kinds).
