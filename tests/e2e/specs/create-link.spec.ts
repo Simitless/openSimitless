@@ -40,8 +40,9 @@ test("mint → anonymous submit → rotate kills the old secret", async ({ reque
 
   // The record landed, attributed to nobody.
   const list = await api.get(`${entryPath(workspaceId, appId)}?typeId=${tableId}`);
-  const rows = (await list.json()) as { entries: { data: Record<string, unknown> }[] };
-  expect(rows.entries.some((row) => row.data[name.id] === "From the poster")).toBeTruthy();
+  // Without ?resolve=refs the list endpoint returns the BARE rows array.
+  const rows = (await list.json()) as { data: Record<string, unknown> }[];
+  expect(rows.some((row) => row.data[name.id] === "From the poster")).toBeTruthy();
 
   // Rotate: new secret works, old one is dead.
   const rotated = await api.post(
