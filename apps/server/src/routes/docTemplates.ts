@@ -143,4 +143,46 @@ export default async function docTemplateRoutes(app: FastifyInstance) {
       return reply.send(page);
     },
   );
+
+  /**
+   * B18 (legacy bulk print/PDF): render MANY records through one template as
+   * a single printable page, one document per record separated by page
+   * breaks — invoices for a filtered month, labels for a selection.
+   */
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/doc-templates/:templateId/bulk",
+    async (request, reply) => {
+      const { workspaceId, templateId } = request.params as {
+        workspaceId: string;
+        templateId: string;
+      };
+      const { entryIds } = request.query as { entryIds?: string };
+      const ids = (entryIds ?? "")
+        .split(",")
+        .map((id) => id.trim())
+        .filter(Boolean)
+        .slice(0, 200); // hard page cap — a print run, not an export pipeline
+      if (ids.length === 0) return reply.code(400).send({ error: "entryIds is required" });
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [template] = await db
+        .select({ id: docTemplates.id, typeId: docTemplates.typeId, name: docTemplates.name, body: docTemplates.body })
+        .from(docTemplates)
+        .where(and(eq(docTemplates.workspaceId, workspaceId), eq(docTemplates.id, templateId)))
+        .limit(1);
+      if (!template) return reply.code(404).send({ error: "template not found" });
+      const documents: string[] = [];
+      for (const entryId of ids) {
+        // A wrong-type entry renders with unresolved tags (same as the
+        // single-record route) — harmless, and the UI only offers matching
+        // templates anyway.
+        documents.push(await renderDocTemplate(db, registry, workspaceId, template, entryId));
+      }
+      const body = documents
+        .map((html) => `<section style="break-after: page">${html}</section>`)
+        .join("\n");
+      const page = `<!doctype html><html><head><meta charset="utf-8"><title>${template.name} × ${documents.length}</title><style>body{font-family:system-ui,sans-serif;margin:2rem auto;max-width:52rem;line-height:1.5}@media print{body{margin:0;max-width:none}}</style></head><body>${body}</body></html>`;
+      reply.header("Content-Type", "text/html; charset=utf-8");
+      return reply.send(page);
+    },
+  );
 }

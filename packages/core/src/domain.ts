@@ -223,6 +223,22 @@ export const importRowsSchema = z.object({
   /** columns[i] is the target fieldId for CSV column i, or null to skip. */
   columns: z.array(z.uuid().nullable()),
   rows: z.array(z.array(z.string())),
+  /** B19: per-column converter settings, aligned with `columns`. */
+  columnOptions: z
+    .array(
+      z
+        .object({
+          decimalComma: z.boolean().optional(),
+          dateFormat: z.enum(["dmy", "mdy"]).optional(),
+          split: z.string().max(8).optional(),
+        })
+        .nullable(),
+    )
+    .optional(),
+  /** B19 nested-table import: one parent record for every row… */
+  parentId: z.uuid().optional(),
+  /** …or the index of the CSV column naming each row's parent. */
+  parentColumn: z.number().int().min(0).optional(),
 });
 
 /** Container kind in the types tree; not a plugin field type. */

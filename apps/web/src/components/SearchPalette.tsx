@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { useT } from "../i18n";
+import { Highlight } from "../highlight";
 
 const KIND_ICON = { app: "📦", table: "🗂", entry: "📄" } as const;
 
@@ -93,7 +94,9 @@ export default function SearchPalette() {
                     onClick={() => go(hit)}
                   >
                     <span>{KIND_ICON[hit.kind]}</span>
-                    <span className="truncate font-medium">{hit.label || "(untitled)"}</span>
+                    <span className="truncate font-medium">
+                      <Highlight text={hit.label || "(untitled)"} query={debounced} />
+                    </span>
                     <span className="ml-auto shrink-0 text-xs text-gray-400">
                       {hit.workspaceName} · {hit.appName}
                       {hit.kind === "entry" && hit.tableName ? ` · ${hit.tableName}` : ""}
