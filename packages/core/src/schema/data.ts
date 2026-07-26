@@ -90,6 +90,13 @@ export const entries = pgTable("entries", {
   /** Parent entry for records of nested tables (API-enforced integrity). */
   parentId: uuid("parent_id"),
   data: jsonb("data").notNull().default({}),
+  /**
+   * M58 per-record multilingual content (legacy `i18n.<lang>.<field>`):
+   * translations of translatable fields, keyed lang → fieldId → value.
+   * `data` keeps the app's default-language values, so filters, search and
+   * formulas are untouched by translation.
+   */
+  i18n: jsonb("i18n").notNull().default({}),
   createdBy: uuid("created_by"),
   /** Who last modified the row (legacy `modby`); NULL until first update. */
   updatedBy: uuid("updated_by"),
