@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { decryptIfEncrypted } from "./credentials";
 
 /**
  * Per-application SMTP (legacy app.smtp): the workspace's own mail server,
@@ -22,7 +23,10 @@ export function asAppSmtp(value: unknown): AppSmtp | null {
     host: candidate.host,
     port,
     user: typeof candidate.user === "string" ? candidate.user : "",
-    pass: typeof candidate.pass === "string" ? candidate.pass : "",
+    // Encrypted at rest since the credential store landed; rows saved before
+    // then hold plaintext and pass through unchanged (re-encrypted on next
+    // save). The API never returns the password either way.
+    pass: typeof candidate.pass === "string" ? decryptIfEncrypted(candidate.pass) : "",
   };
 }
 

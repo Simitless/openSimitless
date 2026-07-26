@@ -18,16 +18,37 @@ import {
 
 const { credentials } = dataSchema;
 
+const rateLimitSchema = z
+  .object({
+    max: z.number().int().min(1).max(100_000),
+    windowSeconds: z.number().int().min(1).max(86_400),
+    strategy: z.enum(["spill", "roundrobin"]).optional(),
+  })
+  .nullable();
 const createSchema = z.object({
   name: z.string().regex(CREDENTIAL_NAME_RE, "use UPPER_SNAKE_CASE, e.g. INSEE_KEY"),
   secret: z.string().min(1).max(MAX_SECRET_LENGTH),
+  /** Additional keys for the same service (write-only, like the primary). */
+  extraSecrets: z.array(z.string().min(1).max(MAX_SECRET_LENGTH)).max(10).optional(),
+  rateLimit: rateLimitSchema.optional(),
 });
-const rotateSchema = z.object({
-  secret: z.string().min(1).max(MAX_SECRET_LENGTH),
+const updateSchema = z.object({
+  /** Replaces the primary key when present. */
+  secret: z.string().min(1).max(MAX_SECRET_LENGTH).optional(),
+  /** Replaces the WHOLE extra-key list when present ([] clears it). */
+  extraSecrets: z.array(z.string().min(1).max(MAX_SECRET_LENGTH)).max(10).optional(),
+  /** Replaces the rate limit when present (null clears it). */
+  rateLimit: rateLimitSchema.optional(),
 });
 
 /** The last 4 characters, so the UI can prove which key is stored. */
 const hintOf = (secret: string) => secret.slice(-4);
+const encryptExtras = (secrets: string[]) =>
+  secrets.map((secret) => ({ ciphertext: encryptSecret(secret), hint: hintOf(secret) }));
+const extraHintsOf = (extras: unknown) =>
+  (Array.isArray(extras) ? extras : [])
+    .map((extra) => (extra as { hint?: string }).hint ?? "")
+    .filter((hint) => hint !== "");
 
 /**
  * Workspace credentials — write-only API keys for enrichment fields and
@@ -55,13 +76,23 @@ export default async function credentialRoutes(app: FastifyInstance) {
         id: credentials.id,
         name: credentials.name,
         hint: credentials.hint,
+        extraCiphertexts: credentials.extraCiphertexts,
+        rateLimit: credentials.rateLimit,
         createdBy: credentials.createdBy,
         createdAt: credentials.createdAt,
         updatedAt: credentials.updatedAt,
       })
       .from(credentials)
       .where(eq(credentials.workspaceId, workspaceId))
-      .orderBy(asc(credentials.name));
+      .orderBy(asc(credentials.name))
+      .then((rows) =>
+        rows.map(({ extraCiphertexts, ...row }) => ({
+          ...row,
+          // Hints only — ciphertexts stay server-side like the primary's.
+          extraHints: extraHintsOf(extraCiphertexts),
+          keyCount: 1 + extraHintsOf(extraCiphertexts).length,
+        })),
+      );
   });
 
   app.post("/workspaces/:workspaceId/credentials", async (request, reply) => {
@@ -85,6 +116,8 @@ export default async function credentialRoutes(app: FastifyInstance) {
         name: body.name,
         ciphertext: encryptSecret(body.secret),
         hint: hintOf(body.secret),
+        extraCiphertexts: encryptExtras(body.extraSecrets ?? []),
+        rateLimit: body.rateLimit ?? null,
         createdBy: currentUserId(request),
       })
       .returning({ id: credentials.id, name: credentials.name, hint: credentials.hint });
@@ -98,19 +131,24 @@ export default async function credentialRoutes(app: FastifyInstance) {
     return reply.code(201).send(row);
   });
 
-  /** Rotation: overwrite in place, same name, so configs keep working. */
+  /** Rotation/settings: overwrite in place, same name, so configs keep working. */
   app.put("/workspaces/:workspaceId/credentials/:credentialId", async (request, reply) => {
     const { workspaceId, credentialId } = request.params as {
       workspaceId: string;
       credentialId: string;
     };
-    const body = rotateSchema.parse(request.body);
+    const body = updateSchema.parse(request.body);
     const { db } = await dataDbForWorkspace(workspaceId);
     const [row] = await db
       .update(credentials)
       .set({
-        ciphertext: encryptSecret(body.secret),
-        hint: hintOf(body.secret),
+        ...(body.secret !== undefined
+          ? { ciphertext: encryptSecret(body.secret), hint: hintOf(body.secret) }
+          : {}),
+        ...(body.extraSecrets !== undefined
+          ? { extraCiphertexts: encryptExtras(body.extraSecrets) }
+          : {}),
+        ...(body.rateLimit !== undefined ? { rateLimit: body.rateLimit } : {}),
         updatedBy: currentUserId(request),
         updatedAt: new Date(),
       })

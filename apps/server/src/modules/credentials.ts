@@ -57,6 +57,18 @@ export function decryptSecret(stored: string): string {
   ]).toString("utf8");
 }
 
+/**
+ * Decrypt when the value carries our envelope, pass through otherwise.
+ *
+ * For fields that predate encryption (the app SMTP password): legacy rows hold
+ * plaintext and keep working; anything saved from now on is encrypted, so the
+ * store converges without a data migration. A tampered ENCRYPTED value still
+ * throws — only the un-enveloped form passes through.
+ */
+export function decryptIfEncrypted(value: string): string {
+  return value.startsWith("v1.") && value.split(".").length === 4 ? decryptSecret(value) : value;
+}
+
 /** Names are template-referencable identifiers: `{secret:INSEE_KEY}`. */
 export const CREDENTIAL_NAME_RE = /^[A-Z][A-Z0-9_]{0,63}$/;
 
@@ -84,25 +96,24 @@ export function secretRefsIn(template: string): string[] {
 }
 
 /**
- * Substitute `{secret:NAME}` references. Throws (naming the missing
- * credential, never echoing any secret) when a reference cannot be resolved —
- * a partial substitution must never be fetched: the placeholder text would be
- * sent to the third party and the response cached as if it were real.
+ * Substitute `{secret:NAME}` references from an already-resolved map. Throws
+ * (naming the missing credential, never echoing any secret) on an unresolved
+ * reference — a partial substitution must never be fetched: the placeholder
+ * text would be sent to the third party and the response cached as real.
+ *
+ * Resolution is a separate step (see credentialPool.acquireSecrets) so ONE
+ * key acquisition covers every occurrence in a request's URL and headers —
+ * otherwise the URL and the Authorization header could draw two different
+ * keys, and one outbound request would cost two rate-limit slots.
  */
-export async function fillSecrets(
-  db: DataDb,
-  workspaceId: string,
+export function substituteSecrets(
   template: string,
+  resolved: ReadonlyMap<string, string>,
   encode: (secret: string) => string = (secret) => secret,
-): Promise<string> {
-  const names = [...new Set(secretRefsIn(template))];
-  const resolved = new Map<string, string>();
-  for (const name of names) {
-    const secret = await resolveCredential(db, workspaceId, name);
-    if (secret === null) throw new Error(`unknown credential "${name}"`);
-    resolved.set(name, secret);
-  }
-  return template.replaceAll(/\{secret:([A-Z][A-Z0-9_]{0,63})\}/g, (_, name: string) =>
-    encode(resolved.get(name)!),
-  );
+): string {
+  return template.replaceAll(/\{secret:([A-Z][A-Z0-9_]{0,63})\}/g, (_, name: string) => {
+    const secret = resolved.get(name);
+    if (secret === undefined) throw new Error(`unknown credential "${name}"`);
+    return encode(secret);
+  });
 }

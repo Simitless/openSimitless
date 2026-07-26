@@ -20,6 +20,7 @@ import { env } from "../config";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction } from "../modules/audit";
+import { encryptSecret } from "../modules/credentials";
 import { asAppSmtp, sendViaAppSmtp, verifyAppSmtp } from "../modules/appSmtp";
 import { appLockOf, appLockSchema, asAppLock, lockBlocks } from "../modules/appLock";
 import { canonicalDigest } from "../modules/certify";
@@ -690,8 +691,12 @@ export default async function applicationRoutes(app: FastifyInstance) {
               host: body.host.trim(),
               port: body.port,
               user: body.user,
-              // Blank password keeps the one already stored.
-              pass: body.pass !== "" ? body.pass : (asAppSmtp(existing.smtp)?.pass ?? ""),
+              // Blank password keeps the one already stored — the RAW stored
+              // value (possibly already encrypted), never a decrypted form.
+              pass:
+                body.pass !== ""
+                  ? encryptSecret(body.pass)
+                  : (((existing.smtp ?? {}) as { pass?: string }).pass ?? ""),
             };
       await db
         .update(applications)

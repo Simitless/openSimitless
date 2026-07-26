@@ -7,7 +7,8 @@ import {
   type EnrichmentConfig,
 } from "@simitless/field-enrichment";
 import type { DataConnection } from "../../db/routing";
-import { fillSecrets } from "../credentials";
+import { secretRefsIn, substituteSecrets } from "../credentials";
+import { acquireSecrets } from "../credentialPool";
 import { bus } from "../../realtime";
 import type { FieldRow } from "./validate";
 
@@ -92,14 +93,23 @@ export async function enrichEntry(
     let next: EnrichedValue;
     try {
       // {secret:NAME} references resolve HERE, at fetch time, from the
-      // workspace credential store — after input substitution and only on the
-      // server, so the resolved key exists nowhere but this request. URL
-      // secrets are URL-encoded; header secrets are sent raw.
-      const finalUrl = await fillSecrets(db, event.workspaceId, url, encodeURIComponent);
+      // workspace credential store — never through configs. ONE acquisition
+      // per name covers the URL and every header, so one outbound request
+      // costs one rate-limit slot; the pool (credentialPool.ts) picks a key
+      // with capacity and queues when all are saturated. URL secrets are
+      // URL-encoded; header secrets are sent raw.
+      const headerTemplates = Object.entries(config.headers ?? {}).filter(
+        (pair): pair is [string, string] => typeof pair[1] === "string",
+      );
+      const secretNames = [
+        ...secretRefsIn(url),
+        ...headerTemplates.flatMap(([, value]) => secretRefsIn(value)),
+      ];
+      const resolved = await acquireSecrets(db, event.workspaceId, secretNames);
+      const finalUrl = substituteSecrets(url, resolved, encodeURIComponent);
       const headers: Record<string, string> = {};
-      for (const [name, value] of Object.entries(config.headers ?? {})) {
-        if (typeof value !== "string") continue;
-        headers[name] = await fillSecrets(db, event.workspaceId, value);
+      for (const [name, value] of headerTemplates) {
+        headers[name] = substituteSecrets(value, resolved);
       }
       // safeFetchText is the connector-http SSRF guard: public hosts only,
       // re-validated across redirects, size- and time-bounded; auth headers

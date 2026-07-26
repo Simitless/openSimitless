@@ -528,17 +528,42 @@ export const api = {
     ),
   listCredentials: (workspaceId: string) =>
     request<
-      { id: string; name: string; hint: string; createdAt: string; updatedAt: string }[]
+      {
+        id: string;
+        name: string;
+        hint: string;
+        extraHints: string[];
+        keyCount: number;
+        rateLimit: { max: number; windowSeconds: number; strategy?: string } | null;
+        createdAt: string;
+        updatedAt: string;
+      }[]
     >(`/api/workspaces/${workspaceId}/credentials`),
-  createCredential: (workspaceId: string, name: string, secret: string) =>
+  createCredential: (
+    workspaceId: string,
+    body: {
+      name: string;
+      secret: string;
+      extraSecrets?: string[];
+      rateLimit?: { max: number; windowSeconds: number; strategy?: string } | null;
+    },
+  ) =>
     request<{ id: string; name: string; hint: string }>(
       `/api/workspaces/${workspaceId}/credentials`,
-      json({ name, secret }),
+      json(body),
     ),
-  rotateCredential: (workspaceId: string, credentialId: string, secret: string) =>
+  updateCredential: (
+    workspaceId: string,
+    credentialId: string,
+    body: {
+      secret?: string;
+      extraSecrets?: string[];
+      rateLimit?: { max: number; windowSeconds: number; strategy?: string } | null;
+    },
+  ) =>
     request<{ id: string; name: string; hint: string }>(
       `/api/workspaces/${workspaceId}/credentials/${credentialId}`,
-      { ...json({ secret }), method: "PUT" },
+      { ...json(body), method: "PUT" },
     ),
   deleteCredential: (workspaceId: string, credentialId: string) =>
     request<void>(`/api/workspaces/${workspaceId}/credentials/${credentialId}`, {

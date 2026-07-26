@@ -67,6 +67,70 @@ test("rejects malformed names, and members without workspace.edit", async () => 
   expect(deniedCreate.status()).toBe(403);
 });
 
+test("multi-key pools: extra keys and the rate limit round-trip, secrets stay in", async () => {
+  const { api, workspaceId } = await freshApp();
+  const created = await api.post(`/api/workspaces/${workspaceId}/credentials`, {
+    data: {
+      name: "GEOCODER",
+      secret: "primary-key-ab01",
+      extraSecrets: ["backup-key-cd02", "backup-key-ef03"],
+      rateLimit: { max: 5, windowSeconds: 60, strategy: "spill" },
+    },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+
+  const rows = (await (await api.get(`/api/workspaces/${workspaceId}/credentials`)).json()) as {
+    keyCount: number;
+    hint: string;
+    extraHints: string[];
+    rateLimit: { max: number; windowSeconds: number; strategy?: string } | null;
+  }[];
+  expect(rows[0]!.keyCount).toBe(3);
+  expect(rows[0]!.hint).toBe("ab01");
+  expect(rows[0]!.extraHints).toEqual(["cd02", "ef03"]);
+  expect(rows[0]!.rateLimit).toEqual({ max: 5, windowSeconds: 60, strategy: "spill" });
+  expect(JSON.stringify(rows)).not.toContain("primary-key");
+  expect(JSON.stringify(rows)).not.toContain("backup-key");
+
+  // Partial update: clear the extras and the limit without touching the primary.
+  const id = ((await created.json()) as { id: string }).id;
+  const updated = await api.put(`/api/workspaces/${workspaceId}/credentials/${id}`, {
+    data: { extraSecrets: [], rateLimit: null },
+  });
+  expect(updated.ok(), await updated.text()).toBeTruthy();
+  const after = (await (await api.get(`/api/workspaces/${workspaceId}/credentials`)).json()) as {
+    keyCount: number;
+    hint: string;
+    rateLimit: unknown;
+  }[];
+  expect(after[0]!.keyCount).toBe(1);
+  expect(after[0]!.hint, "the primary key must be untouched").toBe("ab01");
+  expect(after[0]!.rateLimit).toBeNull();
+});
+
+test("the app SMTP password is encrypted at rest and still never returned", async () => {
+  const { api, workspaceId, appId } = await freshApp();
+  const saved = await api.put(`/api/workspaces/${workspaceId}/applications/${appId}/smtp`, {
+    data: { host: "smtp.example.com", port: 587, user: "mailer", pass: "smtp-secret-99" },
+  });
+  expect(saved.ok(), await saved.text()).toBeTruthy();
+
+  const read = await api.get(`/api/workspaces/${workspaceId}/applications/${appId}/smtp`);
+  const body = (await read.json()) as Record<string, unknown>;
+  expect(body.hasPassword).toBe(true);
+  expect(JSON.stringify(body)).not.toContain("smtp-secret-99");
+
+  // Saving with a blank password keeps the stored (encrypted) one working.
+  const kept = await api.put(`/api/workspaces/${workspaceId}/applications/${appId}/smtp`, {
+    data: { host: "smtp.example.com", port: 587, user: "mailer", pass: "" },
+  });
+  expect(kept.ok(), await kept.text()).toBeTruthy();
+  const reread = (await (
+    await api.get(`/api/workspaces/${workspaceId}/applications/${appId}/smtp`)
+  ).json()) as Record<string, unknown>;
+  expect(reread.hasPassword).toBe(true);
+});
+
 test("an enrichment field can reference a credential by name in its config", async () => {
   const { api, workspaceId, appId, tableId } = await freshApp();
   await api.post(`/api/workspaces/${workspaceId}/credentials`, {

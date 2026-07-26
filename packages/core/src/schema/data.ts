@@ -251,6 +251,18 @@ export const credentials = pgTable("credentials", {
   ciphertext: text("ciphertext").notNull(),
   /** Last 4 characters in clear, so the UI can show "••••abcd". */
   hint: text("hint").notNull().default(""),
+  /**
+   * Additional keys for the same service: `[{ciphertext, hint}, …]`. With a
+   * rate limit configured, the pool spills or round-robins across the primary
+   * key + these, so one saturated key does not stall every fetch.
+   */
+  extraCiphertexts: jsonb("extra_ciphertexts").notNull().default([]),
+  /**
+   * `{max, windowSeconds, strategy: "spill"|"roundrobin"}` — at most `max`
+   * uses per key per window; requests beyond every key's allowance queue.
+   * Null = unlimited (the service's own limits are trusted).
+   */
+  rateLimit: jsonb("rate_limit"),
   createdBy: uuid("created_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedBy: uuid("updated_by"),

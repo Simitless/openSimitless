@@ -18,20 +18,46 @@ export default function CredentialsPanel({ workspaceId }: { workspaceId: string 
   });
   const [name, setName] = useState("");
   const [secret, setSecret] = useState("");
+  const [extraSecrets, setExtraSecrets] = useState("");
+  const [limitMax, setLimitMax] = useState("");
+  const [limitWindow, setLimitWindow] = useState("60");
+  const [strategy, setStrategy] = useState<"spill" | "roundrobin">("spill");
   const [rotatingId, setRotatingId] = useState<string | null>(null);
   const [rotateSecret, setRotateSecret] = useState("");
 
+  const parsedExtras = extraSecrets
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+  const parsedLimit =
+    limitMax.trim() !== "" && Number(limitMax) >= 1
+      ? {
+          max: Math.floor(Number(limitMax)),
+          windowSeconds: Math.max(1, Math.floor(Number(limitWindow) || 60)),
+          strategy,
+        }
+      : null;
+
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["credentials", workspaceId] });
   const create = useMutation({
-    mutationFn: () => api.createCredential(workspaceId, name.trim(), secret),
+    mutationFn: () =>
+      api.createCredential(workspaceId, {
+        name: name.trim(),
+        secret,
+        ...(parsedExtras.length > 0 ? { extraSecrets: parsedExtras } : {}),
+        ...(parsedLimit ? { rateLimit: parsedLimit } : {}),
+      }),
     onSuccess: () => {
       setName("");
       setSecret("");
+      setExtraSecrets("");
+      setLimitMax("");
       refresh();
     },
   });
   const rotate = useMutation({
-    mutationFn: (credentialId: string) => api.rotateCredential(workspaceId, credentialId, rotateSecret),
+    mutationFn: (credentialId: string) =>
+      api.updateCredential(workspaceId, credentialId, { secret: rotateSecret }),
     onSuccess: () => {
       setRotatingId(null);
       setRotateSecret("");
@@ -58,7 +84,19 @@ export default function CredentialsPanel({ workspaceId }: { workspaceId: string 
         {(list.data ?? []).map((credential) => (
           <li key={credential.id} className="flex flex-wrap items-center gap-2 text-sm">
             <code className="rounded bg-gray-100 px-2 py-0.5">{credential.name}</code>
-            <span className="font-mono text-xs text-gray-400">••••{credential.hint}</span>
+            <span className="font-mono text-xs text-gray-400">
+              ••••{credential.hint}
+              {credential.extraHints.map((hint) => ` / ••••${hint}`).join("")}
+            </span>
+            {credential.rateLimit && (
+              <span
+                className="rounded bg-amber-50 px-1.5 py-0.5 text-[11px] text-amber-700"
+                title={`At most ${credential.rateLimit.max} uses per key per ${credential.rateLimit.windowSeconds}s (${credential.rateLimit.strategy ?? "spill"}); extra requests queue.`}
+              >
+                {credential.keyCount} key{credential.keyCount > 1 ? "s" : ""} ·{" "}
+                {credential.rateLimit.max}/{credential.rateLimit.windowSeconds}s
+              </span>
+            )}
             {rotatingId === credential.id ? (
               <>
                 <input
@@ -142,6 +180,46 @@ export default function CredentialsPanel({ workspaceId }: { workspaceId: string 
         >
           Add credential
         </button>
+        <div className="w-full" />
+        <textarea
+          className="w-72 rounded-lg border px-3 py-1.5 font-mono text-xs"
+          rows={2}
+          placeholder={"additional keys for the same service,\none per line (optional)"}
+          value={extraSecrets}
+          onChange={(event) => setExtraSecrets(event.target.value)}
+        />
+        <label
+          className="flex items-center gap-1 text-xs text-gray-500"
+          title="At most this many uses per key per window; requests beyond every key's allowance wait their turn instead of failing."
+        >
+          max
+          <input
+            type="number"
+            min={1}
+            className="w-20 rounded-lg border px-2 py-1"
+            placeholder="∞"
+            value={limitMax}
+            onChange={(event) => setLimitMax(event.target.value)}
+          />
+          per
+          <input
+            type="number"
+            min={1}
+            className="w-16 rounded-lg border px-2 py-1"
+            value={limitWindow}
+            onChange={(event) => setLimitWindow(event.target.value)}
+          />
+          s
+          <select
+            className="rounded-lg border px-1 py-1"
+            value={strategy}
+            onChange={(event) => setStrategy(event.target.value as "spill" | "roundrobin")}
+            title="spill: key 1 carries the load, others absorb bursts. round-robin: spread evenly across keys."
+          >
+            <option value="spill">spill</option>
+            <option value="roundrobin">round-robin</option>
+          </select>
+        </label>
       </form>
       {create.isError && <p className="mt-1 text-sm text-red-600">{create.error.message}</p>}
       {rotate.isError && <p className="mt-1 text-sm text-red-600">{rotate.error.message}</p>}

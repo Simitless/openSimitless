@@ -141,10 +141,35 @@ note: it is a marketplace of ~100 APIs under one key (FX, phone/email
 validation, IBAN, geocoding…) — convenient, US-hosted, non-sovereign; treat it
 as the fallback when no keyless/EU option exists, not the default.
 
-Ops note: `CREDENTIALS_SECRET` in the server environment encrypts the store
+### Multiple keys & rate limits
+
+A credential can hold **several keys for the same service** plus an allowance
+(`max` uses per key per window). Each enrichment fetch draws exactly one slot
+on one key:
+
+- **spill** (default): key 1 carries the steady load; keys 2, 3… absorb
+  bursts — right when extra keys are "backup quota";
+- **round-robin**: load spreads evenly across keys — right when the provider
+  watches per-key usage patterns.
+
+When every key's window is full, requests **queue** (FIFO per credential,
+bounded at 30 s) instead of failing — a 200-row import trickles through at the
+configured pace rather than producing 150 rate-limit errors. A request that
+outwaits the cap stores a retryable error on its cell and is picked up by the
+next write or recalculation. Counting uses the shared limiter: with
+`REDIS_URL` the windows are enforced across all API instances; without it,
+per-process (the same caveat as every in-memory limit).
+
+Respecting published limits this way is also simply good citizenship toward
+the free public APIs above — Nominatim's 1 req/s policy, configured as
+`max 1 / 1s`, is enforced by the platform instead of by hope.
+
+Ops notes: `CREDENTIALS_SECRET` in the server environment encrypts the store
 (falls back to `BETTER_AUTH_SECRET` — set it separately in production, or
 rotating the auth secret breaks stored credentials). Workspace purge deletes
-credentials first.
+credentials first. The per-app **SMTP password** is encrypted at rest with the
+same key since migration 0025; rows saved before then hold plaintext and are
+re-encrypted on their next save.
 
 ## 8. Sovereignty shortlist
 
