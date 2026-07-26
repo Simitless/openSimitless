@@ -14,6 +14,7 @@ import { signOut, useSession } from "./auth-client";
 import { isLanguage, LOCALES, translateIn, useI18n } from "./i18n";
 import { useTheme } from "./theme";
 import Breadcrumbs from "./components/Breadcrumbs";
+import FilePreviewHost from "./components/FilePreview";
 import NotificationBell from "./components/NotificationBell";
 import SearchPalette from "./components/SearchPalette";
 import AccountPage from "./pages/AccountPage";
@@ -45,7 +46,8 @@ function AuthedShell() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
 
   // Public share, open-app and password-reset pages render without a session
-  // or the app chrome.
+  // or the app chrome (the file-preview overlay still applies — public
+  // tables show files too).
   if (
     pathname.startsWith("/welcome") ||
     pathname.startsWith("/p/") ||
@@ -53,7 +55,12 @@ function AuthedShell() {
     pathname.startsWith("/portal/") ||
     pathname.startsWith("/reset-password")
   ) {
-    return <Outlet />;
+    return (
+      <>
+        <FilePreviewHost />
+        <Outlet />
+      </>
+    );
   }
 
   if (session.isPending) {
@@ -138,6 +145,7 @@ function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => voi
   return (
     <div className="min-h-screen font-sans">
       <LanguageSync />
+      <FilePreviewHost />
       <header className="mb-6 border-b">
         <div className="mx-auto flex max-w-5xl flex-wrap items-baseline justify-between gap-y-2 px-4 py-4 sm:px-6">
           <Link to="/" className="text-xl font-bold">

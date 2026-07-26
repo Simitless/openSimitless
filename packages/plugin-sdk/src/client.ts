@@ -15,6 +15,10 @@ export interface UploadedFile {
   name: string;
   size: number;
   mime: string;
+  /** B13: small thumbnail uploaded alongside images (legacy `tn`). */
+  thumb?: { url: string; width: number; height: number };
+  width?: number;
+  height?: number;
 }
 
 /** A referencable record, as returned by host-app lookups. */

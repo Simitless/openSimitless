@@ -35,7 +35,7 @@ stats, converters.
 | tags, categoriestags, userstags, userselect | ✅ | |
 | checkbox, checkicon, toggle | ✅ | |
 | latlng, latlngmap | ✅ | + `geoshape` (M28) exceeds legacy (server geocoder was commented out there) |
-| file, image, audio, video | 🟡 | upload/serving/presign ✅; legacy client-side **image compression + thumbnail generation** (`uploadZone/client/uploadFile.js`, `lib/fileTools.js` resize pipeline) not ported → **B13** |
+| file, image, audio, video | ✅ | upload/serving/presign; **B13 shipped** the legacy client-side image downscale + thumbnail pipeline (`uploadZone` port, same 2500×1600/0.75 constants) and the full-screen preview overlay (PDF/Office/audio/video); video poster thumbnails remain the same TODO legacy had |
 | objectselect, multiselect (+ objectsuggest) | ✅ | |
 | color, barcode, button, namedlink | ✅ | barcode adds camera scan (exceeds) |
 | calculation | ✅ | tree-stored formulas, 286 functions, per-node trace, init/manual modes — exceeds legacy (last-10-runs `CalculationHistory` replaced by on-demand trace; `calcExplain` prose → builder shows per-node values) |
@@ -137,7 +137,7 @@ commented out; their settings templates are empty stubs).
 | Language handling (browser detect, profile lang + suggest-to-switch, locale-prefixed URLs) | ❗→✅/🟡 | browser detect existed; profile locale was write-only (emails) — **code: account-locale sync** (adopt silently on fresh devices, one-time suggest banner in the *suggested* language on conflict, never forced). Locale in URLs is deliberately **not** ported to private app routes (a shared link would force the sharer's language on the recipient); public surfaces get an optional locale segment with B25 (hreflang) and app content availability joins M58 |
 | Legal: licences catalogue (13 codes + compat matrix), auto-generated T&C | ✅/⬜ | data licences shipped (M50-gap closed); auto T&C page → **B25** |
 | Admin backoffice (20 screens: stats, day stats, sessions+perf, prospects, models, errors, webhooks, mailing, invoices) | 🟡/🔒 | /admin stats/users/workspaces/emails ✅; prospects/invoices/mailing commercial; error-log + webhook-log screens → **B26** |
-| File preview (PDF iframe, **Office Online embed**, audio/video players, keyboard nav) | 🟡 | media cells play inline; a full preview overlay w/ Office embed → **B13** |
+| File preview (PDF iframe, **Office Online embed**, audio/video players, keyboard nav) | ✅ | **B13 shipped** — overlay with all four inline modes + download card, Esc close; multi-file arrow nav open |
 | Retention crons (history cleanup @6 months, quota divergence repair, day stats, HistorySessions purge) | 🟡 | purge on delete ✅; scheduled retention jobs → **B23** |
 | PWA install prompt, forced-reload on deploy, DDP progress bar, QR-of-page popup, social share, WordPress contextual help, info-collect bot, print stylesheet | ⬜/🚫 | PWA = backlog #10; deploy-reload → **B26**; print CSS ✅ (doc templates); the rest 🚫 (era-specific chrome) |
 | Utility layer (uniqueColor, contrastColor, sanitizeHtml, deepDiff, dotted paths, reactive vars, timesync, SSR renderer…) | ✅/🚫 | equivalents exist where needed (sanitize-html, structured history diffs); Meteor-specific plumbing 🚫 |

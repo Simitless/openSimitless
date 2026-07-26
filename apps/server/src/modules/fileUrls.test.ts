@@ -68,6 +68,33 @@ describe("file URL signing", () => {
     const { ws, name, exp, sig } = parse(photo.url);
     expect(verifyFileSig(ws, name, exp, sig, now)).toBe(true);
   });
+
+  it("signs the image thumbnail beside the main url (B13)", () => {
+    const rows = [
+      {
+        id: "1",
+        data: {
+          photo: {
+            url: "/files/ws1/pic.png",
+            name: "pic.png",
+            size: 10,
+            mime: "image/png",
+            thumb: { url: "/files/ws1/pic.thumb.jpg", width: 320, height: 200 },
+          },
+        },
+      },
+    ];
+    const signed = signFileUrlsInRows(rows, now)[0]!;
+    const photo = signed.data.photo as {
+      url: string;
+      thumb: { url: string; width: number; height: number };
+    };
+    expect(photo.url).toContain("?exp=");
+    expect(photo.thumb.url.startsWith("/files/ws1/pic.thumb.jpg?exp=")).toBe(true);
+    expect(photo.thumb.width, "thumb metadata survives signing").toBe(320);
+    const { ws, name, exp, sig } = parse(photo.thumb.url);
+    expect(verifyFileSig(ws, name, exp, sig, now)).toBe(true);
+  });
 });
 
 describe("app-config icon signing", () => {
