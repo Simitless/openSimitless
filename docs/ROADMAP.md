@@ -692,27 +692,22 @@ legacy spec files. Promote to milestones as needed.
   print/PDF) and client-side CSV of the selection, both in the bulk bar.
   Still open: select-all-matching-filter (selection is page-scoped today)
   and webmail deep links (the SMTP bulk email already covers the send).
-<<<<<<< HEAD
 - ~~**B19 — Import wizard II**~~ — ✅ shipped: per-column converter
   settings (comma-decimal numbers incl. thousands separators, D/M/Y and
   M/D/Y dates → ISO, custom list separators) applied before the plugin
   deserializers; nested-table import with a **parent column** (matched by
   parent display label or raw id, unresolved rows become row errors) or
   one searched parent for the whole file. Legacy ref: `data/dataImport/`.
->>>>>>> claude/b20-search-highlight
 - ~~**B20 — Search-hit highlighting**~~ — ✅ shipped: query tokens
   highlighted (<mark>) in the ⌘K palette results; prefix token matching
   mirrors the tsvector search (legacy's English-only Snowball stemming
   deliberately dropped). Legacy ref: `tools/client/highlightSearch.js`.
-=======
 - **B21 — Position tracking** — 🟡 in-form slice shipped: geo inputs get
   a 📍 track toggle (10s–5min interval, high-accuracy, visible errors)
   that keeps the field updated with the device position while the form is
   open. The legacy background "centrale" (keeps recording rows across
   navigation, per-record trail) stays open.
   Legacy ref: `tools/client/trackingCentrale/`.
-=======
-<<<<<<< HEAD
 - **B22 — Account surface**: active-sessions list with revoke, avatar
   (upload + Gravatar fallback), multi-email management
   (`user/`, `tools/client/avatar/`).
