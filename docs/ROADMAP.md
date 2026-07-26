@@ -683,8 +683,10 @@ legacy spec files. Promote to milestones as needed.
   portal pages, with a small set of accent overrides so the app visibly
   wears its colour. Unit-tested (palette shape, contrast rule, step
   monotonicity).
-- **B17 — Perspective depth**: per-perspective display-kind override and
-  URL-loadable perspectives (`?ppv=`) (`data/perspectives/`).
+- ~~**B17 — Perspective depth**~~ — ✅ shipped: the display-kind override
+  already rode `perspective.viewKind`; added the legacy `?ppv=` deep link —
+  applying a perspective writes it to the URL (shareable), and a `?ppv=`
+  link is honoured on load, beating the table default.
 - **B18 — Bulk actions II**: bulk doc-template render (print/PDF), CSV of
   selection, select-all-matching-filter, bulk mailing via webmail deep links
   (`data/client/dataActions.js`).
