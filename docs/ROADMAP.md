@@ -691,8 +691,10 @@ legacy spec files. Promote to milestones as needed.
 - **B19 — Import wizard II**: per-column converter settings (number formats,
   date formats, join/split) and parent-column import
   (`data/dataImport/`).
-- **B20 — Search-hit highlighting**: stemmed highlight of matches in results
-  (`tools/client/highlightSearch.js`).
+- ~~**B20 — Search-hit highlighting**~~ — ✅ shipped: query tokens
+  highlighted (<mark>) in the ⌘K palette results; prefix token matching
+  mirrors the tsvector search (legacy's English-only Snowball stemming
+  deliberately dropped). Legacy ref: `tools/client/highlightSearch.js`.
 - **B21 — Position tracking**: interval GPS capture into a trackable
   latlng field with a UI toggle (`tools/client/trackingCentrale/`).
 - **B22 — Account surface**: active-sessions list with revoke, avatar

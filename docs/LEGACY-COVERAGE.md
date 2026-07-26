@@ -94,7 +94,7 @@ commented out; their settings templates are empty stubs).
 | Export | ✅ | CSV + JSON + zip app export via `ExporterPlugin` (legacy was CSV-only); PDF sheets; doc templates |
 | `.simitless.zip` app export/import with ID substitution | ✅ | M24 JSON/zip round-trip with id remapping |
 | Transform models (document templates: `{#type:id#}`, nested loops, barcode tags; print/PDF/rich) | ✅ | `doc_templates` + renderers (M25); nested-loop sub-templates 🟡 → **B18** covers bulk render |
-| Full-text search (Mongo `$text` + score sort), Snowball stem highlight, fuzzy Levenshtein | ✅/🟡 | tsvector + websearch + ⌘K global search ✅; hit highlighting → **B20** |
+| Full-text search (Mongo `$text` + score sort), Snowball stem highlight, fuzzy Levenshtein | ✅/🟡 | tsvector + websearch + ⌘K global search ✅; **B20 shipped** hit highlighting in the palette |
 | Editing conveniences (throttled inputs vs remote overwrite, field locks, quick edit) | ✅ | |
 | Per-record positions tracking (`trackingCentrale` background GPS into a field at an interval) | ⬜ | niche but real → **B21** |
 
