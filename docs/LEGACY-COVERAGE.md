@@ -58,7 +58,7 @@ stats, converters.
 | Sort/group/columns/pagination, keyboard nav | ✅ | |
 | Stats (14 types incl. deviation, domainDistrib, timeDistrib) | ✅ | per-kind Stats panels |
 | Perspectives (saved limit/sort/text/filter/columns/group/display-override; public+private defaults; ownership transfer on delete; `?ppv=` URL load) | 🟡 | saved perspectives + default + share ✅; **display-kind override per perspective** and URL-loadable perspective param → **B17** |
-| Bulk actions | 🟡 | select/bulk edit/delete/email ✅; bulk **print/PDF/doc-template render/CSV-of-selection**, select-all-matching-filter → **B18** |
+| Bulk actions | 🟡 | select/bulk edit/delete/email ✅; **B18 shipped** bulk doc-template render (print/PDF) + CSV of selection; select-all-matching-filter still open |
 | Graphs/dashboards | ✅ | ECharts 10 types (M40) vs legacy nvd3 6; legacy series cache modes 🚫 (server aggregates); pin-graph-to-landing follows landings (M32) |
 
 ## 3. Formulas & calculated fields — ❗ corrected before this review

@@ -685,9 +685,11 @@ legacy spec files. Promote to milestones as needed.
   monotonicity).
 - **B17 — Perspective depth**: per-perspective display-kind override and
   URL-loadable perspectives (`?ppv=`) (`data/perspectives/`).
-- **B18 — Bulk actions II**: bulk doc-template render (print/PDF), CSV of
-  selection, select-all-matching-filter, bulk mailing via webmail deep links
-  (`data/client/dataActions.js`).
+- **B18 — Bulk actions II** — 🟡 shipped: bulk doc-template render (one
+  printable page, page break per record, cap 200 — the legacy bulk
+  print/PDF) and client-side CSV of the selection, both in the bulk bar.
+  Still open: select-all-matching-filter (selection is page-scoped today)
+  and webmail deep links (the SMTP bulk email already covers the send).
 - **B19 — Import wizard II**: per-column converter settings (number formats,
   date formats, join/split) and parent-column import
   (`data/dataImport/`).
