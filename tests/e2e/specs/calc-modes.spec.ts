@@ -57,7 +57,9 @@ test("init mode: computes at creation, then hand corrections survive everything"
   // the corrections the mode exists to allow).
   await api.post(`/api/workspaces/${workspaceId}/applications/${appId}/types/${tableId}/recalculate`, { data: {} });
   const after = await api.get(`${entryPath(workspaceId, appId)}/${entry.id}`);
-  expect(((await after.json()) as { data: Record<string, unknown> }).data[total]).toBe(99);
+  // The single-entry GET wraps the row: { entry, refs, users }.
+  const afterBody = (await after.json()) as { entry: { data: Record<string, unknown> } };
+  expect(afterBody.entry.data[total]).toBe(99);
 });
 
 test("manual mode: only an explicit recalculation computes", async () => {
@@ -83,7 +85,8 @@ test("manual mode: only an explicit recalculation computes", async () => {
   );
   expect(recalc.ok(), await recalc.text()).toBeTruthy();
   const after = await api.get(`${entryPath(workspaceId, appId)}/${entry.id}`);
-  expect(((await after.json()) as { data: Record<string, unknown> }).data[total]).toBe(60);
+  const afterBody = (await after.json()) as { entry: { data: Record<string, unknown> } };
+  expect(afterBody.entry.data[total]).toBe(60);
 });
 
 test("read-only fields: settable at creation, refused after — even for the owner", async () => {

@@ -67,7 +67,7 @@ test("resolves the cross-entry context, so backlinks() traces show real rollups"
     data: { kind: "object", name: "Lines" },
   });
   const childId = ((await child.json()) as { id: string }).id;
-  const rel = await createField(api, workspaceId, appId, childId, "relation", "Order", {
+  const rel = await createField(api, workspaceId, appId, childId, "objectselect", "Order", {
     targetTypeId: tableId,
   });
   const amount = await createField(api, workspaceId, appId, childId, "number", "Amount");

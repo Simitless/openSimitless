@@ -113,7 +113,7 @@ test("a tree-stored backlinks() rollup still gets its context resolved", async (
     data: { kind: "object", name: "Lines" },
   });
   const childId = ((await child.json()) as { id: string }).id;
-  const rel = await createField(api, workspaceId, appId, childId, "relation", "Order", {
+  const rel = await createField(api, workspaceId, appId, childId, "objectselect", "Order", {
     targetTypeId: tableId,
   });
   const amount = await createField(api, workspaceId, appId, childId, "number", "Amount");
@@ -151,8 +151,17 @@ test("a tree-stored backlinks() rollup still gets its context resolved", async (
     expect(line.ok(), `line create failed: ${await line.text()}`).toBeTruthy();
   }
 
-  const reread = await api.get(`${entryPath(workspaceId, appId)}/${parentId}`);
-  expect(reread.ok()).toBeTruthy();
-  const row = (await reread.json()) as { data: Record<string, unknown> };
-  expect(row.data[total.id], "the rollup must see the related rows, not an empty list").toBe(42);
+  // The dependency recompute that refreshes the parent's rollup runs
+  // asynchronously after the line writes — poll rather than race it.
+  await expect
+    .poll(
+      async () => {
+        const reread = await api.get(`${entryPath(workspaceId, appId)}/${parentId}`);
+        // The single-entry GET wraps the row: { entry, refs, users }.
+        const row = (await reread.json()) as { entry?: { data?: Record<string, unknown> } };
+        return row.entry?.data?.[total.id];
+      },
+      { timeout: 15_000, message: "the rollup must see the related rows, not an empty list" },
+    )
+    .toBe(42);
 });
