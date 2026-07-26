@@ -266,6 +266,86 @@ function KindConverter({
 }
 
 /**
+ * B15 — per-type public create link (legacy `linkcreate` /
+ * `?createRecord=<secret>`): mint a secret URL anyone can use to submit one
+ * kind of record. Rotating mints a new secret (the old link dies); revoking
+ * kills it outright.
+ */
+function CreateLinkControl({
+  workspaceId,
+  appId,
+  table,
+  onChanged,
+}: {
+  workspaceId: string;
+  appId: string;
+  table: TypeNode;
+  onChanged: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const mint = useMutation({
+    mutationFn: () => api.mintCreateLink(workspaceId, appId, table.id),
+    onSuccess: onChanged,
+  });
+  const revoke = useMutation({
+    mutationFn: () => api.revokeCreateLink(workspaceId, appId, table.id),
+    onSuccess: onChanged,
+  });
+  const secret = typeof table.config.createLink === "string" ? table.config.createLink : null;
+  const url = secret ? `${window.location.origin}/create/${workspaceId}/${secret}` : null;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-gray-500">
+      <span title="A secret URL anyone can use to submit a record of this table — no account, no app access (legacy linkcreate)">
+        Public create link
+      </span>
+      {url ? (
+        <>
+          <code className="max-w-72 truncate rounded bg-gray-100 px-2 py-0.5 text-xs">{url}</code>
+          <button
+            className="text-xs hover:underline"
+            type="button"
+            onClick={() => {
+              void navigator.clipboard?.writeText(url);
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            }}
+          >
+            {copied ? "copied ✓" : "copy"}
+          </button>
+          <button
+            className="text-xs hover:underline"
+            type="button"
+            title="Mint a new secret — the old link stops working"
+            onClick={() => mint.mutate()}
+          >
+            rotate
+          </button>
+          <button
+            className="text-xs text-red-600 hover:underline"
+            type="button"
+            onClick={() => revoke.mutate()}
+          >
+            revoke
+          </button>
+        </>
+      ) : (
+        <button
+          className="rounded-lg border px-2.5 py-1 text-xs"
+          type="button"
+          disabled={mint.isPending}
+          onClick={() => mint.mutate()}
+        >
+          Create link
+        </button>
+      )}
+      {(mint.isError || revoke.isError) && (
+        <span className="text-xs text-red-600">{(mint.error ?? revoke.error)?.message}</span>
+      )}
+    </div>
+  );
+}
+
+/**
  * Schema designer for one table: its fields and its nested sub-tables.
  * Relation ConfigEditors receive the available tables through a transient
  * `_tables` config key (stripped before saving).
@@ -954,6 +1034,7 @@ export default function SchemaPanel({
             breadcrumbs. Unset = automatic (first text field with a value).
           </p>
         </div>
+        <CreateLinkControl workspaceId={workspaceId} appId={appId} table={table} onChanged={invalidateTypes} />
       </div>
 
       <div className="mt-4 border-t pt-3">

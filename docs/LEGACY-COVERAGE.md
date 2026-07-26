@@ -51,7 +51,7 @@ stats, converters.
 | `panel` (singleton sub-record shown inline), `fullcontent` (one record fills the page) | ✅ | **B14 shipped** — `@simitless/view-singleton`, 23 view kinds total |
 | **Configurable record label** (`displ`/`displc` arrays on a type) | ❗→✅ | new side used a "first text-ish field" heuristic only; **code: `config.displayFields`** on object types — ordered field list honoured by `displayValueOf` everywhere labels appear (relations, search, refs, public pages), chip-picker UI in the schema panel |
 | Per-type display options (~40 keys: openScreen, popMode, noTitleMenu cascade, direct barcode access…) | 🟡 | colour, page size, portal, ACL exist; remaining option sweep → **B15** |
-| `linkcreate` — per-type public create URL (`?createRecord=<secret>`) | 🟡 | app-level open submit (M26) covers the use case app-wide; per-type secret links → **B15** |
+| `linkcreate` — per-type public create URL (`?createRecord=<secret>`) | ✅ | **B15 shipped** — server-minted secret, rotate/revoke, `/create/:ws/:secret` public form through the full validation pipeline |
 | App main-screen views (lists/sun/mobile/data/type/dash/puzzle/tab/accordion/buttons) | ✅ | `@simitless/app-views`, all 10 kinds (M44 P3) |
 | Per-app theming from one brand colour (`appColors.js` palette generator: contrast/complement/split-complement + 7 lighten/darken steps as CSS custom properties) | ✅ | **B16 shipped** — ported with legacy variable names intact (old custom CSS keeps working), applied on app/open/portal pages |
 | Filters (per-kind operator sets, AND/OR tree, geo_within) | ✅ | filter tree + per-kind operators → SQL |

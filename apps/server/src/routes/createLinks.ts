@@ -1,0 +1,181 @@
+import { randomBytes } from "node:crypto";
+import type { FastifyInstance } from "fastify";
+import { and, eq, sql } from "drizzle-orm";
+import { z } from "zod";
+import { dataSchema, entryDataSchema, OBJECT_KIND } from "@simitless/core";
+import { currentUserId, requireCapability, requireUser, requireWorkspaceMember } from "../auth/session";
+import { requireAppAccess } from "../auth/appAccess";
+import { dataDbForWorkspace, type DataDb } from "../db/routing";
+import { entryQuotaError } from "../modules/quota";
+import { prepareEntryData } from "../modules/entries/prepare";
+import { uniqueConstraintErrors } from "../modules/entries/unique";
+import { validateEntryData, type FieldRow } from "../modules/entries/validate";
+import { recordConfigHistory } from "../modules/configHistory";
+import { registry } from "../plugins";
+import { bus } from "../realtime";
+
+/**
+ * B15 — per-type public create links (legacy `linkcreate` /
+ * `?createRecord=<secret>`): a table can mint a secret URL that lets anyone
+ * holding it submit ONE kind of record, without the whole app being open.
+ * The classic use: a "report an issue" or "sign up here" link on a poster.
+ *
+ * The secret is server-minted (never client-chosen), stored in the table's
+ * config, and revocable (mint again = old link dead). Submissions run the
+ * same validation/quota/unique pipeline as open-app guest submissions and
+ * are attributed to nobody (`createdBy: null`), exactly like legacy.
+ */
+
+const SECRET_BYTES = 18; // 24 base64url chars
+
+const submitSchema = z.object({ data: entryDataSchema });
+
+async function tableBySecret(db: DataDb, workspaceId: string, secret: string) {
+  const { types } = dataSchema;
+  const [table] = await db
+    .select({ id: types.id, appId: types.appId, name: types.name, config: types.config })
+    .from(types)
+    .where(
+      and(
+        eq(types.workspaceId, workspaceId),
+        eq(types.kind, OBJECT_KIND),
+        sql`${types.config}->>'createLink' = ${secret}`,
+      ),
+    )
+    .limit(1);
+  return table ?? null;
+}
+
+export default async function createLinkRoutes(app: FastifyInstance) {
+  const { entries, types } = dataSchema;
+
+  // ---- management (members with schema.edit) ------------------------------
+  await app.register(async (scoped) => {
+    scoped.addHook("preHandler", requireUser);
+    scoped.addHook("preHandler", requireWorkspaceMember);
+    scoped.addHook("preHandler", requireAppAccess);
+
+    /** Mint (or rotate) the table's create link. Rotating kills the old URL. */
+    scoped.post(
+      "/workspaces/:workspaceId/applications/:appId/types/:typeId/create-link",
+      { preHandler: requireCapability("schema.edit") },
+      async (request, reply) => {
+        const { workspaceId, appId, typeId } = request.params as {
+          workspaceId: string;
+          appId: string;
+          typeId: string;
+        };
+        const { db } = await dataDbForWorkspace(workspaceId);
+        const [table] = await db
+          .select({ id: types.id, kind: types.kind, parentId: types.parentId, config: types.config })
+          .from(types)
+          .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
+          .limit(1);
+        if (!table || table.kind !== OBJECT_KIND || table.parentId !== null)
+          return reply.code(400).send({ error: "create links are minted on root tables" });
+        const secret = randomBytes(SECRET_BYTES).toString("base64url");
+        await db
+          .update(types)
+          .set({
+            config: { ...(table.config as Record<string, unknown>), createLink: secret },
+            updatedBy: currentUserId(request),
+            updatedAt: new Date(),
+          })
+          .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)));
+        recordConfigHistory(db, {
+          workspaceId,
+          appId,
+          action: "type.createLink",
+          changedBy: currentUserId(request),
+        });
+        return { secret, url: `/create/${workspaceId}/${secret}` };
+      },
+    );
+
+    scoped.delete(
+      "/workspaces/:workspaceId/applications/:appId/types/:typeId/create-link",
+      { preHandler: requireCapability("schema.edit") },
+      async (request, reply) => {
+        const { workspaceId, appId, typeId } = request.params as {
+          workspaceId: string;
+          appId: string;
+          typeId: string;
+        };
+        const { db } = await dataDbForWorkspace(workspaceId);
+        const [table] = await db
+          .select({ config: types.config })
+          .from(types)
+          .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
+          .limit(1);
+        if (!table) return reply.code(404).send({ error: "table not found" });
+        const config = { ...(table.config as Record<string, unknown>) };
+        delete config.createLink;
+        await db
+          .update(types)
+          .set({ config, updatedBy: currentUserId(request), updatedAt: new Date() })
+          .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)));
+        recordConfigHistory(db, {
+          workspaceId,
+          appId,
+          action: "type.createLinkRevoked",
+          changedBy: currentUserId(request),
+        });
+        return reply.code(204).send();
+      },
+    );
+  });
+
+  // ---- public (no session; the secret IS the authorisation) ---------------
+
+  /** The form's schema: table name + its fields. 404 for a dead secret. */
+  app.get("/create-link/:workspaceId/:secret", async (request, reply) => {
+    const { workspaceId, secret } = request.params as { workspaceId: string; secret: string };
+    const { db } = await dataDbForWorkspace(workspaceId);
+    const table = await tableBySecret(db, workspaceId, secret);
+    if (!table) return reply.code(404).send({ error: "this link is not valid any more" });
+    const fields = await db
+      .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+      .from(types)
+      .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, table.id)));
+    return {
+      tableName: table.name,
+      // Guests only ever WRITE here: strip config to what inputs render with,
+      // and never expose computed/file plumbing beyond the field list itself.
+      fields: fields.filter((field) => field.kind !== OBJECT_KIND),
+    };
+  });
+
+  app.post("/create-link/:workspaceId/:secret", async (request, reply) => {
+    const { workspaceId, secret } = request.params as { workspaceId: string; secret: string };
+    const body = submitSchema.parse(request.body);
+    const { db } = await dataDbForWorkspace(workspaceId);
+    const table = await tableBySecret(db, workspaceId, secret);
+    if (!table) return reply.code(404).send({ error: "this link is not valid any more" });
+
+    const quotaError = await entryQuotaError(db, workspaceId, 1);
+    if (quotaError) return reply.code(403).send({ error: quotaError });
+
+    const fields = (await db
+      .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+      .from(types)
+      .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, table.id)))) as FieldRow[];
+    const data = prepareEntryData(fields, body.data, registry, { isCreate: true });
+    const errors = validateEntryData(fields, data, registry);
+    if (errors.length > 0) return reply.code(422).send({ errors });
+    const uniqueErrors = await uniqueConstraintErrors(db, workspaceId, table.id, fields, data);
+    if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
+
+    const [created] = await db
+      .insert(entries)
+      .values({ workspaceId, appId: table.appId, typeId: table.id, data, createdBy: null })
+      .returning({ id: entries.id });
+    bus.publish({
+      scope: "entries",
+      action: "created",
+      workspaceId,
+      appId: table.appId,
+      typeId: table.id,
+    });
+    return reply.code(201).send({ id: created?.id, ok: true });
+  });
+}

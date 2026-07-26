@@ -666,11 +666,15 @@ legacy spec files. Promote to milestones as needed.
   (one record fills the page like a document, first field as title). Both
   render the first record and *say so* when more exist (legacy hid that).
   View-kind lock test now 23 kinds.
-- **B15 — Type/app option sweep**: remaining legacy per-type display options
-  (openScreen, popMode, noTitleMenu cascade, direct-barcode access…,
-  `workspace/client/editTypeDetails.js` ~40 keys) and app flags (market,
-  guest capture, white-label extras, `app/client/appEditMain.js`); per-type
-  public create link (`linkcreate` → `?createRecord=<secret>`).
+- **B15 — Type/app option sweep** — 🟡 core shipped: the **per-type public
+  create link** (legacy `linkcreate` / `?createRecord=<secret>`) — a
+  server-minted secret URL (rotate/revoke in the schema panel) that lets
+  anyone submit one kind of record through the full validation/quota/unique
+  pipeline, attributed to nobody; public page at `/create/:ws/:secret`.
+  Still open: the remaining legacy per-type display options (openScreen,
+  popMode, noTitleMenu cascade… `editTypeDetails.js` ~40 keys) and app
+  flags (market, guest capture) — best done as a UI-fidelity pass on the
+  live app.
 - ~~**B16 — Brand-colour theming**~~ — ✅ shipped: `appColorsDefinition.js` +
   `contrastColor.js` ported (`apps/web/src/appColors.ts`, Chromath replaced
   with ~60 lines of colour math, YIQ-175 contrast rule kept) — one brand
