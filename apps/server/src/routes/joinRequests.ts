@@ -161,6 +161,7 @@ export default async function joinRequestRoutes(app: FastifyInstance) {
                 ? `Your request to join "${workspace?.name}" was approved`
                 : `Your request to join "${workspace?.name}" was declined`,
             link: decision === "approve" ? `/w/${workspaceId}` : undefined,
+            severity: decision === "approve" ? "success" : "info",
           });
           logAction({
             userId: currentUserId(request),

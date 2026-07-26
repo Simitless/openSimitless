@@ -57,8 +57,15 @@ export default function NotificationBell() {
               <li key={notification.id}>
                 <button
                   type="button"
-                  className={`block w-full px-3 py-2 text-left hover:bg-gray-50 ${
+                  className={`block w-full border-l-2 px-3 py-2 text-left hover:bg-gray-50 ${
                     notification.readAt ? "text-gray-400" : ""
+                  } ${
+                    // B24 severity accents (legacy critical/info/success).
+                    notification.severity === "critical"
+                      ? "border-red-500"
+                      : notification.severity === "success"
+                        ? "border-green-500"
+                        : "border-transparent"
                   }`}
                   onClick={() => {
                     markOne.mutate(notification.id);
@@ -66,6 +73,11 @@ export default function NotificationBell() {
                     if (notification.link) void navigate({ to: notification.link });
                   }}
                 >
+                  {notification.severity === "critical" && (
+                    <span className="mr-1" title="critical">
+                      ⚠️
+                    </span>
+                  )}
                   {notification.title}
                   <span className="mt-0.5 block text-xs text-gray-400">
                     {new Date(notification.createdAt).toLocaleString()}

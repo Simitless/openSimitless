@@ -173,6 +173,8 @@ export const notifications = pgTable("notifications", {
   title: text("title").notNull(),
   body: text("body").notNull().default(""),
   link: text("link"),
+  /** B24 (legacy statuses): "info" | "success" | "critical". */
+  severity: text("severity").notNull().default("info"),
   readAt: timestamp("read_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

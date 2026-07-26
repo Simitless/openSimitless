@@ -120,9 +120,9 @@ commented out; their settings templates are empty stubs).
 | Legacy | Verdict | Notes |
 | --- | --- | --- |
 | Presence (online/idle tri-state, per-connection), edit locks + "X is editing" tags, mutualized subscriptions | ✅ | WS bus + presence dots + lock banners |
-| In-app notifications | 🟡 | bell + mark-read ✅; legacy **severity levels** (critical/info/success), **same-day dedup** (`tooOften`), and **email only when recipient isn't online-and-active** → **B24** |
+| In-app notifications | ✅ | **B24 shipped** — severity levels w/ bell accents, same-day dedup (`tooOften`), presence-aware email (criticals always email) |
 | Email templates (9), type-driven opt-outs (`profile.pref.email.*`), signed unsubscribe links, EmailSent audit | ✅ | M23 i18n templates, prefs/unsubscribe, `email_log` |
-| Invitations (merge on re-invite, partial revocation) | ✅ | token invites w/ roles; merge-on-reinvite nuance → B24 note |
+| Invitations (merge on re-invite, partial revocation) | ✅ | token invites w/ roles; **merge-on-reinvite shipped with B24** (pending invitation updated instead of stacked) |
 | Per-app SMTP + send-as-user | ✅ | + encrypted at rest (exceeds) |
 
 ## 8. Platform, ops & misc (`app/`, `db/`, `tools/`, `components/`)

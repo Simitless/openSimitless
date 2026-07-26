@@ -89,17 +89,37 @@ export default async function memberRoutes(app: FastifyInstance) {
 
       const token = crypto.randomUUID();
       const expiresAt = new Date(Date.now() + INVITATION_TTL_DAYS * 24 * 3600 * 1000);
-      const [invitation] = await controlDb
-        .insert(invitations)
-        .values({
-          workspaceId,
-          email: body.email.toLowerCase(),
-          role: body.role,
-          token,
-          invitedBy: inviterId,
-          expiresAt,
-        })
-        .returning();
+      // B24 (legacy merge-on-reinvite): re-inviting a pending address updates
+      // the existing invitation — new role, fresh token and expiry — instead
+      // of stacking duplicates whose stale tokens all still work.
+      const [pending] = await controlDb
+        .select({ id: invitations.id })
+        .from(invitations)
+        .where(
+          and(
+            eq(invitations.workspaceId, workspaceId),
+            eq(invitations.email, body.email.toLowerCase()),
+            isNull(invitations.acceptedAt),
+          ),
+        )
+        .limit(1);
+      const [invitation] = pending
+        ? await controlDb
+            .update(invitations)
+            .set({ role: body.role, token, invitedBy: inviterId, expiresAt })
+            .where(eq(invitations.id, pending.id))
+            .returning()
+        : await controlDb
+            .insert(invitations)
+            .values({
+              workspaceId,
+              email: body.email.toLowerCase(),
+              role: body.role,
+              token,
+              invitedBy: inviterId,
+              expiresAt,
+            })
+            .returning();
 
       const acceptUrl = `${env.WEB_URL}/invite/${token}`;
       // Localized template; invitees with an account get their own language.
@@ -325,6 +345,7 @@ export default async function memberRoutes(app: FastifyInstance) {
           userId: invitation.invitedBy,
           kind: "invitation-accepted",
           title: `${accepter?.name || accepter?.email || "Someone"} joined your workspace`,
+          severity: "success",
         });
       }
       return { workspaceId: invitation.workspaceId };
