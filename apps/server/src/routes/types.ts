@@ -344,16 +344,23 @@ export default async function typeRoutes(app: FastifyInstance) {
         }
       }
 
-      const context = needsComputeContext([
-        // The posted formula may use cross-entry functions even if no saved
-        // field does yet — resolve the context whenever a real entry anchors it.
-        { id: "draft", kind: "calculation", name: "draft", config: { formula: typeof formula === "string" ? formula : undefined, tree: typeof formula === "string" ? undefined : formula } },
-        ...fields,
-      ])
+      // The posted formula may use cross-entry functions even if no saved
+      // field does yet, so the DRAFT rides along in BOTH calls: the resolver
+      // gates its (expensive) backlinks lookup on a field in the list actually
+      // using backlinks(), and a list without the draft would skip it — the
+      // trace would then show a rollup over an empty list instead of the data.
+      const draftField: FieldRow = {
+        id: "draft",
+        kind: "calculation",
+        name: "draft",
+        config:
+          typeof formula === "string" ? { formula } : { tree: formula },
+      };
+      const context = needsComputeContext([draftField, ...fields])
         ? await resolveComputeContext(
             db,
             workspaceId,
-            fields,
+            [draftField, ...fields],
             data,
             parentId,
             entryId ? { entryId, typeId, appId } : undefined,
