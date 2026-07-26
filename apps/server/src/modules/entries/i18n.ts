@@ -1,0 +1,122 @@
+import type { FieldConfig, PluginRegistry } from "@simitless/plugin-sdk";
+import { canReadField } from "./acl";
+import type { FieldRow } from "./validate";
+
+/**
+ * M58 per-record multilingual content (legacy `i18n.<lang>.<field>`).
+ *
+ * The entry's `data` holds the app's **default-language** values — filters,
+ * search, formulas and display keep working untouched. Translations live in
+ * a sibling map keyed lang → fieldId → value, only for fields marked
+ * translatable (`config.i18n: true`) and languages the app declares
+ * (`application.config.contentLangs`).
+ *
+ * Resolution chain (legacy behaviour): requested language → default. A blank
+ * translation falls back rather than blanking the page.
+ */
+
+export type EntryI18n = Record<string, Record<string, unknown>>;
+
+export function translatableFieldIds(fields: FieldRow[]): Set<string> {
+  return new Set(
+    fields
+      .filter((field) => (field.config as { i18n?: boolean } | null)?.i18n === true)
+      .map((field) => field.id),
+  );
+}
+
+/** Content languages an application declares (beyond its default). */
+export function contentLangsOf(appConfig: unknown): string[] {
+  const langs = (appConfig as { contentLangs?: unknown } | null)?.contentLangs;
+  return Array.isArray(langs)
+    ? langs.filter((lang): lang is string => typeof lang === "string" && lang !== "")
+    : [];
+}
+
+/**
+ * Validate an incoming translations patch and merge it over the stored map.
+ * Patch semantics per language: null/undefined clears a translation, other
+ * values must pass the field's own validator (a French number is still a
+ * number). Unknown languages and non-translatable fields are refused.
+ */
+export function mergeI18nPatch(
+  existing: EntryI18n,
+  patch: EntryI18n,
+  fields: FieldRow[],
+  registry: PluginRegistry,
+  allowedLangs: string[],
+): { i18n: EntryI18n; errors: { fieldId: string; message: string }[] } {
+  const errors: { fieldId: string; message: string }[] = [];
+  const translatable = translatableFieldIds(fields);
+  const next: EntryI18n = { ...existing };
+  for (const [lang, values] of Object.entries(patch)) {
+    if (!allowedLangs.includes(lang)) {
+      errors.push({ fieldId: "", message: `"${lang}" is not one of the app's content languages` });
+      continue;
+    }
+    const langMap = { ...(next[lang] ?? {}) };
+    for (const [fieldId, value] of Object.entries(values)) {
+      const field = fields.find((candidate) => candidate.id === fieldId);
+      if (!field || !translatable.has(fieldId)) {
+        errors.push({ fieldId, message: "field is not translatable" });
+        continue;
+      }
+      if (value === null || value === undefined) {
+        delete langMap[fieldId];
+        continue;
+      }
+      const plugin = registry.getFieldType(field.kind);
+      const verdict = plugin?.validate(value as never, (field.config ?? {}) as FieldConfig);
+      if (verdict && !verdict.ok) {
+        errors.push({ fieldId, message: `${lang}: ${verdict.message ?? "invalid value"}` });
+        continue;
+      }
+      langMap[fieldId] = value;
+    }
+    if (Object.keys(langMap).length > 0) next[lang] = langMap;
+    else delete next[lang];
+  }
+  return { i18n: next, errors };
+}
+
+/**
+ * Overlay a language onto the default data (public pages, exports). Only
+ * translatable fields are overlaid, and only where a translation exists.
+ */
+export function resolveEntryData(
+  data: Record<string, unknown>,
+  i18n: unknown,
+  lang: string | undefined,
+  fields: FieldRow[],
+): Record<string, unknown> {
+  if (!lang) return data;
+  const langMap = (i18n as EntryI18n | null)?.[lang];
+  if (!langMap) return data;
+  const translatable = translatableFieldIds(fields);
+  const resolved = { ...data };
+  for (const [fieldId, value] of Object.entries(langMap)) {
+    if (!translatable.has(fieldId)) continue;
+    if (value === undefined || value === null || value === "") continue;
+    resolved[fieldId] = value;
+  }
+  return resolved;
+}
+
+/**
+ * Field-ACL scrub for the translations map: a role that cannot read a field
+ * must not read its translations either (same rule `scrubEntryData` applies
+ * to the default-language data).
+ */
+export function scrubI18n(i18n: unknown, fields: FieldRow[], role: string | undefined): EntryI18n {
+  const readable = new Set(
+    fields.filter((field) => canReadField(field, role)).map((field) => field.id),
+  );
+  const scrubbed: EntryI18n = {};
+  for (const [lang, values] of Object.entries((i18n as EntryI18n | null) ?? {})) {
+    const kept = Object.fromEntries(
+      Object.entries(values).filter(([fieldId]) => readable.has(fieldId)),
+    );
+    if (Object.keys(kept).length > 0) scrubbed[lang] = kept;
+  }
+  return scrubbed;
+}

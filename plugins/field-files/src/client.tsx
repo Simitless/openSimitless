@@ -58,20 +58,41 @@ function FileInput({ value, onChange, context, accept }: FieldInputProps & { acc
   );
 }
 
+/**
+ * B13 preview contract: cells ask the host app to open its full-screen
+ * preview overlay via a DOM event — plugins stay free of app imports, and a
+ * host without the overlay simply ignores the event (links still work).
+ */
+function requestPreview(event: React.MouseEvent, meta: unknown): void {
+  const custom = new CustomEvent("simitless:preview-file", { detail: meta, cancelable: true });
+  if (window.dispatchEvent(custom)) return; // nobody listened: keep the link
+  event.preventDefault();
+}
+
 function fileCell(kind: string) {
   return function FileCell({ value }: { value: unknown }) {
     const meta = asFileMeta((value ?? null) as never);
     if (!meta) return <span />;
     if (kind === "image")
       return (
-        <a href={meta.url} target="_blank" rel="noreferrer">
-          <img className="h-10 rounded object-cover" src={meta.url} alt={meta.name} />
+        <a href={meta.url} target="_blank" rel="noreferrer" onClick={(event) => requestPreview(event, meta)}>
+          <img
+            className="h-10 rounded object-cover"
+            src={meta.thumb?.url ?? meta.url}
+            alt={meta.name}
+          />
         </a>
       );
     if (kind === "audio") return <audio controls preload="none" className="h-8" src={meta.url} />;
     if (kind === "video") return <video controls preload="none" className="h-16 rounded" src={meta.url} />;
     return (
-      <a className="text-blue-600 hover:underline" href={meta.url} target="_blank" rel="noreferrer">
+      <a
+        className="text-blue-600 hover:underline"
+        href={meta.url}
+        target="_blank"
+        rel="noreferrer"
+        onClick={(event) => requestPreview(event, meta)}
+      >
         {meta.name} <span className="text-gray-400">({formatSize(meta.size)})</span>
       </a>
     );

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, ApiError, OBJECT_KIND, type Application } from "../api";
+import { LOCALES } from "../i18n";
 import { clientRegistry } from "../plugins";
 import { IconPicker, type IconValue } from "../icons";
 import { getLicence } from "../licences";
@@ -567,6 +568,40 @@ function AppearanceSection({
         {toggle("hideBreadcrumbs", "Hide breadcrumbs")}
         {toggle("hideFooter", "Hide footer")}
         {toggle("useAppIcon", "Use the app icon instead of the workspace icon")}
+        <div>
+          <span className="text-gray-500">
+            Content languages — records of this app can carry translations of translatable
+            fields (M58); public pages serve them via <code>?lang=</code>
+          </span>
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            {Object.entries(LOCALES).map(([code, label]) => {
+              const langs = Array.isArray(config.contentLangs)
+                ? (config.contentLangs as string[])
+                : [];
+              const active = langs.includes(code);
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  className={`rounded-full border px-2.5 py-0.5 text-xs ${
+                    active
+                      ? "border-indigo-400 bg-indigo-50 text-indigo-800"
+                      : "text-gray-500 hover:bg-gray-50"
+                  }`}
+                  onClick={() =>
+                    save.mutate({
+                      contentLangs: active
+                        ? langs.filter((lang) => lang !== code)
+                        : [...langs, code],
+                    })
+                  }
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <label className="flex flex-col gap-1">
           <span className="text-gray-500">Terms &amp; Conditions link (shown in the app menu)</span>
           <span className="flex gap-2">

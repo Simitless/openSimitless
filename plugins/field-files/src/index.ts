@@ -11,17 +11,29 @@ export interface FileMeta {
   name: string;
   size: number;
   mime: string;
+  /** B13: small thumbnail stored beside images (legacy `tn`). */
+  thumb?: { url: string; width: number; height: number };
 }
 
 export function asFileMeta(value: FieldValue): FileMeta | null {
   if (typeof value !== "object" || value === null) return null;
   const candidate = value as Record<string, unknown>;
   if (typeof candidate.url !== "string" || typeof candidate.name !== "string") return null;
+  const thumb = candidate.thumb as Record<string, unknown> | undefined;
   return {
     url: candidate.url,
     name: candidate.name,
     size: typeof candidate.size === "number" ? candidate.size : 0,
     mime: typeof candidate.mime === "string" ? candidate.mime : "",
+    ...(thumb && typeof thumb.url === "string"
+      ? {
+          thumb: {
+            url: thumb.url,
+            width: typeof thumb.width === "number" ? thumb.width : 0,
+            height: typeof thumb.height === "number" ? thumb.height : 0,
+          },
+        }
+      : {}),
   };
 }
 
