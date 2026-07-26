@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { clientRegistry } from "./plugins";
 
 describe("client plugin registry", () => {
-  it("registers all 21 view kinds without duplicates", () => {
+  it("registers all 23 view kinds without duplicates", () => {
     expect(
       clientRegistry
         .listViews()
@@ -20,6 +20,7 @@ describe("client plugin registry", () => {
         "checklist",
         "discussion",
         "folder",
+        "fullcontent",
         "gallery",
         "gant",
         "indexlist",
@@ -28,6 +29,7 @@ describe("client plugin registry", () => {
         "map",
         "minicardgallery",
         "orderlist",
+        "panel",
         "tableh",
         "tree",
         "videolist",

@@ -52,6 +52,7 @@
     "@simitless/view-map": "workspace:*",
     "@simitless/view-media": "workspace:*",
     "@simitless/view-tableh": "workspace:*",
+    "@simitless/view-singleton": "workspace:*",
     "@simitless/view-tree": "workspace:*",
     "@tanstack/react-query": "^5.75.0",
     "@tanstack/react-router": "^1.120.0",
