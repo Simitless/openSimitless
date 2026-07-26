@@ -694,6 +694,18 @@ legacy spec files. Promote to milestones as needed.
   deserializers; nested-table import with a **parent column** (matched by
   parent display label or raw id, unresolved rows become row errors) or
   one searched parent for the whole file. Legacy ref: `data/dataImport/`.
+- ~~**B17 — Perspective depth**~~ — ✅ shipped: the display-kind override
+  already rode `perspective.viewKind`; added the legacy `?ppv=` deep link —
+  applying a perspective writes it to the URL (shareable), and a `?ppv=`
+  link is honoured on load, beating the table default.
+- **B18 — Bulk actions II** — 🟡 shipped: bulk doc-template render (one
+  printable page, page break per record, cap 200 — the legacy bulk
+  print/PDF) and client-side CSV of the selection, both in the bulk bar.
+  Still open: select-all-matching-filter (selection is page-scoped today)
+  and webmail deep links (the SMTP bulk email already covers the send).
+- **B19 — Import wizard II**: per-column converter settings (number formats,
+  date formats, join/split) and parent-column import
+  (`data/dataImport/`).
 - **B20 — Search-hit highlighting**: stemmed highlight of matches in results
   (`tools/client/highlightSearch.js`).
 - **B21 — Position tracking**: interval GPS capture into a trackable
