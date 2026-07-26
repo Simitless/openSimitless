@@ -77,6 +77,40 @@ export default async function adminRoutes(app: FastifyInstance) {
       .limit(90);
   });
 
+  // ---- B26 ops screens -----------------------------------------------------
+
+  /** Latest unexpected server errors (legacy errors collection). */
+  app.get("/admin/errors", async () => {
+    return controlDb
+      .select()
+      .from(controlSchema.errorLog)
+      .orderBy(desc(controlSchema.errorLog.at))
+      .limit(200);
+  });
+
+  app.delete("/admin/errors", async () => {
+    const gone = await controlDb
+      .delete(controlSchema.errorLog)
+      .returning({ id: controlSchema.errorLog.id });
+    return { deleted: gone.length };
+  });
+
+  /** Latest webhook calls across every data plane (legacy webhook log screen). */
+  app.get("/admin/webhook-logs", async () => {
+    const rows: (typeof dataSchema.webhooksLog.$inferSelect)[] = [];
+    for (const url of await allDataDatabaseUrls()) {
+      const { db } = dataConnectionFor(url);
+      rows.push(
+        ...(await db
+          .select()
+          .from(dataSchema.webhooksLog)
+          .orderBy(desc(dataSchema.webhooksLog.at))
+          .limit(100)),
+      );
+    }
+    return rows.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, 100);
+  });
+
   /** Truncate webhook logs across every data plane (legacy deleteAllWebhookCalls). */
   app.delete("/admin/webhook-logs", async () => {
     let deleted = 0;

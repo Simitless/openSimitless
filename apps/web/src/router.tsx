@@ -14,6 +14,7 @@ import { signOut, useSession } from "./auth-client";
 import { isLanguage, LOCALES, translateIn, useI18n } from "./i18n";
 import { applyLocalePrefix } from "./seo";
 import { useTheme } from "./theme";
+import { useUpdateAvailable } from "./useUpdateCheck";
 import Breadcrumbs from "./components/Breadcrumbs";
 import FilePreviewHost from "./components/FilePreview";
 import NotificationBell from "./components/NotificationBell";
@@ -143,11 +144,30 @@ function LanguageSync() {
   );
 }
 
+/** B26: a deploy happened under this tab — offer a reload, never force one. */
+function UpdateBanner() {
+  const available = useUpdateAvailable();
+  if (!available) return null;
+  return (
+    <div className="border-b bg-amber-50 px-4 py-2 text-center text-sm text-amber-900">
+      A new version of Simitless is available.{" "}
+      <button
+        className="mx-1 font-semibold underline"
+        type="button"
+        onClick={() => window.location.reload()}
+      >
+        Reload
+      </button>
+    </div>
+  );
+}
+
 function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => void }) {
   useRealtimeInvalidation();
   const { t } = useI18n();
   return (
     <div className="min-h-screen font-sans">
+      <UpdateBanner />
       <LanguageSync />
       <FilePreviewHost />
       <header className="mb-6 border-b">

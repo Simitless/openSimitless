@@ -252,6 +252,17 @@ export const emailLog = pgTable("email_log", {
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** B26: unexpected server errors (legacy errors collection), admin-visible. */
+export const errorLog = pgTable("error_log", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  method: text("method").notNull().default(""),
+  path: text("path").notNull().default(""),
+  message: text("message").notNull(),
+  stack: text("stack"),
+  userId: uuid("user_id"),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Public perspective shares: capability tokens resolvable without auth. */
 export const perspectiveShares = pgTable("perspective_shares", {
   token: text("token").primaryKey(),

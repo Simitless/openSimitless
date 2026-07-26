@@ -753,9 +753,14 @@ legacy spec files. Promote to milestones as needed.
   linked from the public page footer. Still open: licence *compat* matrix
   (mperm/compat/pperm), per-record sitemap entries. Legacy refs:
   `tools/seoBuilder.js`, `db/server/sitemap`, `app/legal`.
-- **B26 — Ops niceties**: error-log & webhook-log admin screens; "update
-  available" indicator with staggered reload on deploy
-  (`tools/deployDate/`).
+- ~~**B26 — Ops niceties**~~ — ✅ shipped: unexpected 5xx errors are
+  recorded (control migration 0019) and browsable in /admin with stack
+  traces + clear; webhook calls across every data plane get their own
+  /admin table (status/error per call, clear); the shell polls the
+  server's build identity (`/api/health` version+sha) every 5 min and
+  shows an "update available" banner on change — hidden tabs reload
+  themselves after a random ≤5 min stagger, visible tabs are never
+  forced. Legacy ref: `tools/deployDate/`.
 
 Suggestions from a full pass over the platform; unnumbered until promoted.
 Roughly priority-ordered:

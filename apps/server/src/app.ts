@@ -6,6 +6,7 @@ import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance } from "fastify";
 import { fromNodeHeaders } from "better-auth/node";
 import { ZodError } from "zod";
+import { controlSchema } from "@simitless/core";
 import { auth } from "./auth/auth";
 import { env } from "./config";
 import { bus, loadWorkspaceIds } from "./realtime";
@@ -110,7 +111,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     },
   });
 
-  app.setErrorHandler((error, _request, reply) => {
+  app.setErrorHandler((error, request, reply) => {
     if (error instanceof ZodError) {
       return reply.code(400).send({ error: "validation failed", issues: error.issues });
     }
@@ -120,6 +121,19 @@ export async function buildApp(): Promise<FastifyInstance> {
       return reply.code(status).send({ error: (error as Error).message });
     }
     app.log.error(error);
+    // B26: unexpected errors land in the admin error log (fire-and-forget).
+    void import("./db/control").then(({ controlDb }) =>
+      controlDb
+        .insert(controlSchema.errorLog)
+        .values({
+          method: request.method,
+          path: request.url.split("?")[0]?.slice(0, 500) ?? "",
+          message: (error as Error).message?.slice(0, 2000) || "unknown error",
+          stack: (error as Error).stack?.slice(0, 8000) ?? null,
+          userId: request.userId ?? null,
+        })
+        .catch(() => {}),
+    );
     return reply.code(500).send({ error: "internal error" });
   });
 
