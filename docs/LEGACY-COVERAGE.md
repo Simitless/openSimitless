@@ -90,7 +90,7 @@ commented out; their settings templates are empty stubs).
 | --- | --- | --- |
 | CRUD, validation, defaults, per-field history + restore | ✅ | |
 | Value-history **diff rendering** | 🚫 | legacy had the same TODO (never implemented) |
-| CSV import wizard (PapaParse streaming, per-column converter settings, parent column, quota estimate) | 🟡 | import + mapping + per-row errors + AI mapping ✅; **fuzzy auto-mapping** was exact-match only — **code: legacy `tools/likeliness.js` Levenshtein ported** (`apps/web/src/fuzzyMatch.ts`) so near-miss headers map; per-column converter args + parent-column import → **B19**. Dedupe/URL-source were "Coming Soon" stubs in legacy too 🚫 |
+| CSV import wizard (PapaParse streaming, per-column converter settings, parent column, quota estimate) | 🟡 | import + mapping + per-row errors + AI mapping ✅; **fuzzy auto-mapping** was exact-match only — **code: legacy `tools/likeliness.js` Levenshtein ported** (`apps/web/src/fuzzyMatch.ts`) so near-miss headers map; **B19 shipped** per-column converters (comma decimals, D/M/Y dates, custom separators) + parent-column/global-parent nested import. Dedupe/URL-source were "Coming Soon" stubs in legacy too 🚫 |
 | Export | ✅ | CSV + JSON + zip app export via `ExporterPlugin` (legacy was CSV-only); PDF sheets; doc templates |
 | `.simitless.zip` app export/import with ID substitution | ✅ | M24 JSON/zip round-trip with id remapping |
 | Transform models (document templates: `{#type:id#}`, nested loops, barcode tags; print/PDF/rich) | ✅ | `doc_templates` + renderers (M25); nested-loop sub-templates 🟡 → **B18** covers bulk render |
