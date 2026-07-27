@@ -175,8 +175,8 @@ live-verified), except the two items that depend on the legacy model dump:
 | 12 UI locales (en/fr/de/es/pt/sco/gd/cy/hu/sv/nb/fi) | M29 | ✅ #36 |
 | Self-hosted management (users, workspaces, per-workspace quotas in /admin) | M30 | ✅ #37 |
 | Anonymous guest accounts with claim-by-sign-up | M31 | ✅ #37 |
-| Legacy app-model catalog (~100 models) + template gallery | M21 | ⬜ needs mongodump |
-| Platform landing page with live template demos | M32 | ⬜ follows M21 |
+| Legacy app-model catalog (~100 models) + template gallery | M21 | ✅ `@simitless/templates` (68 models) + in-app gallery |
+| Platform landing page with live template demos | M32 | ✅ public catalogue + per-template demo pages, one-click launch, sitemap/meta |
 
 Intentionally out of scope: payments/Stripe, products/subscriptions,
 invoicing/billing, product landing pages, prospects CRM, billing-user flows

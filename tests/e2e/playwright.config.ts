@@ -11,6 +11,13 @@ export default defineConfig({
   use: {
     baseURL: "http://localhost:5173",
     trace: "retain-on-failure",
+    // Sandboxes and CI images often ship a Chromium that doesn't match the
+    // build this Playwright expects, which fails every browser test with
+    // "Executable doesn't exist". Point PLAYWRIGHT_CHROMIUM_PATH at the one
+    // that is installed instead of re-downloading (unset = default lookup).
+    ...(process.env.PLAYWRIGHT_CHROMIUM_PATH
+      ? { launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } }
+      : {}),
   },
   webServer: [
     {

@@ -17,7 +17,7 @@ Rules of maintenance:
 | # | Feature | Status | Notes |
 |---|---|---|---|
 | M21 | Template catalog (68 legacy models) + gallery | ✅ | `@simitless/templates` (open) + workspace gallery |
-| M32 | Platform landing page w/ template demos | ⬜ | follows M21 |
+| M32 | Platform landing page w/ template demos | ✅ | landing + public `/templates` catalogue and per-template demo pages, one-click launch, sitemap/meta per template |
 | M35 | Integrated AI assistant (build-with-AI, ask-your-data) | ✅ #40 | [AI.md](AI.md) Phase 1 |
 | M36 | AI in the builder (NL→formula, import mapping, schema autocomplete) | ✅ #41 | [AI.md](AI.md) Phase 2 |
 | M37 | **The learning system** (NN/Bayesian app builder) | ⬜ | section below — the long-term gem |

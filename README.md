@@ -48,6 +48,19 @@ Auth is Better Auth (email/password + cookie sessions) mounted at
 `/api/auth/*`; create an account from the web app's sign-up form. All
 workspace routes require a session and workspace membership.
 
+### Tests
+
+```sh
+pnpm turbo typecheck test          # types + unit suites, every package
+pnpm --filter @simitless/e2e e2e   # Playwright end-to-end (starts server + web)
+```
+
+The end-to-end suite drives a browser for the UI journeys. If the sandbox or
+CI image already ships a Chromium that doesn't match the build Playwright
+expects (`Executable doesn't exist at …`), point it at the installed one
+instead of downloading another: `PLAYWRIGHT_CHROMIUM_PATH=/path/to/chrome
+pnpm --filter @simitless/e2e e2e`.
+
 ## Production
 
 ```sh
