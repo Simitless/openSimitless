@@ -531,7 +531,12 @@ export const api = {
     workspaceId: string,
     appId: string,
     typeId: string,
-    input: { kind: string; dryRun?: boolean },
+    input: {
+      kind: string;
+      dryRun?: boolean;
+      /** M59 P2 per-conversion args (legacy format/joint/radix). */
+      args?: { decimalComma?: boolean; separator?: string; radix?: number };
+    },
   ) =>
     request<{
       dryRun: boolean;

@@ -645,9 +645,15 @@ kinds) — without this, a fresh select config has no options and every value
 would drop. Schema-panel UI: kind picker → Preview → Convert (preview shows
 the seeded options). Unit tests over the conversion matrix + an e2e spec
 (lossy text→number, text→select seeding, dry-run isolation, refusals).
-**Still open:** per-conversion args (number format, join separator, radix)
-as target-kind options; converting file fields (needs storage-object
-deletion, which legacy did).
+Per-conversion args shipped in the P2 follow-up (legacy format/joint/
+radix): comma-decimal numbers incl. thousands separators, a custom list
+separator normalised before parsing, and whole-number radix (2–36,
+round-trip-verified so out-of-base digits never mis-parse) — applied
+between the source's `toText` and the target's parser, offered
+contextually in the converter UI (numeric targets get comma-decimals +
+radix, list targets get the separator) and honoured by both the dry-run
+preview and the option seeding. **Still open:** converting file fields
+(needs storage-object deletion, which legacy did).
 
 ## Legacy-review backlog (B13–B26, 2026-07 source review)
 
