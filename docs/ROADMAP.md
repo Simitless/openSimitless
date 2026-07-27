@@ -727,14 +727,20 @@ legacy spec files. Promote to milestones as needed.
   primary). Login *with* a secondary address is deliberately out — one
   login identity, verified alternates. Legacy refs: `user/`,
   `tools/client/avatar/`.
-- **B23 — Retention & hygiene crons** — 🟡 shipped: daily retention sweep
-  (04:22, the legacy hour), OFF by default, opt-in via
+- ~~**B23 — Retention & hygiene crons**~~ — ✅ shipped: daily retention
+  sweep (04:22, the legacy hour), OFF by default, opt-in via
   `HISTORY_RETENTION_DAYS` (entry-history snapshots; legacy kept 180d) and
   `ACTIONS_RETENTION_DAYS` (activity log). Pruning removes the hash
   chain's oldest links — documented as a deliberate operator choice.
-  Still open: dormant-account mark-then-delete with warning email (needs
-  an email-template + undeletable-flag design pass). Legacy refs:
-  `db/server/crons`, `security/accounts/server/usersAutoDeletion.js`.
+  Dormant-account cycle shipped in the P2 follow-up (04:52 sweep, OFF by
+  default): after `DORMANT_ACCOUNT_DAYS` without activity (freshest of
+  account update / session touch) a warning email is sent — flag set only
+  after a successful send — then deletion `DORMANT_DELETE_GRACE_DAYS`
+  later via the ordinary account-deletion path (last owners of shared
+  workspaces are skipped, never forced). Signing back in clears the mark;
+  `undeletable` accounts (control migration 0020, admin "Protected"
+  checkbox) are never swept. Legacy refs: `db/server/crons`,
+  `security/accounts/server/usersAutoDeletion.js`.
 - ~~**B24 — Notification depth**~~ — ✅ shipped: `severity`
   (info/success/critical, control migration 0017) with bell accents;
   same-day dedup (legacy `tooOften`: identical unread user+kind+title

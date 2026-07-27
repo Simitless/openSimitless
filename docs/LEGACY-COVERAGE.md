@@ -111,7 +111,7 @@ commented out; their settings templates are empty stubs).
 | Sessions list + logout-other-clients, multi-email per account | ✅ | **B22 shipped**: sessions screen (device, IP, revoke each / all others) + secondary emails with verification and promote-to-primary; login stays on the primary |
 | Avatar (upload + Gravatar), referral codes | ✅/🔒 | **B22 shipped** avatar (upload → Gravatar → initials); referrals commercial |
 | Concurrent-session quota + waiting room (+10% peak tolerance, org-billing alerts) | 🔒 | seat quotas are commercial; entry/storage quotas exist |
-| Dormant-account retention crons (mark @10 months, delete +2, warning email) | ⬜ | still open (B23 P2 — needs warning-email + undeletable-flag design) |
+| Dormant-account retention crons (mark @10 months, delete +2, warning email) | ✅ | **B23 P2 shipped**: opt-in daily sweep — warn by email, grace period, delete via the normal ownership-safe path; `undeletable` admin flag |
 | DDP rate limit (25 calls/s/connection) | 🟡 | per-credential limiter + AI rate limits exist; a global API limiter → backlog #9 |
 | `runAdminCode` server eval, geoip via third party, Tawk/Hotjar embeds | 🚫 | deliberately not ported |
 
@@ -138,7 +138,7 @@ commented out; their settings templates are empty stubs).
 | Legal: licences catalogue (13 codes + compat matrix), auto-generated T&C | ✅ | data licences shipped (M50-gap closed); **B25 shipped** the auto T&C page for open apps + the compat matrix (relicensing warning on table overrides) |
 | Admin backoffice (20 screens: stats, day stats, sessions+perf, prospects, models, errors, webhooks, mailing, invoices) | ✅/🔒 | /admin stats/users/workspaces/emails ✅; **B26 shipped** error-log (5xx capture, control migration 0019) + webhook-log screens; prospects/invoices/mailing commercial |
 | File preview (PDF iframe, **Office Online embed**, audio/video players, keyboard nav) | ✅ | **B13 shipped** — overlay with all four inline modes + download card, Esc close; multi-file arrow nav open |
-| Retention crons (history cleanup @6 months, quota divergence repair, day stats, HistorySessions purge) | 🟡 | purge on delete ✅; **B23 shipped** opt-in daily retention (history + activity log); dormant-account cycle still open |
+| Retention crons (history cleanup @6 months, quota divergence repair, day stats, HistorySessions purge) | ✅ | purge on delete ✅; **B23 shipped** opt-in daily retention (history + activity log) + the dormant-account cycle (P2 follow-up) |
 | PWA install prompt, forced-reload on deploy, DDP progress bar, QR-of-page popup, social share, WordPress contextual help, info-collect bot, print stylesheet | 🟡/🚫 | PWA = backlog #10; **B26 shipped** deploy-reload (update banner + staggered hidden-tab reload); print CSS ✅ (doc templates); the rest 🚫 (era-specific chrome) |
 | Utility layer (uniqueColor, contrastColor, sanitizeHtml, deepDiff, dotted paths, reactive vars, timesync, SSR renderer…) | ✅/🚫 | equivalents exist where needed (sanitize-html, structured history diffs); Meteor-specific plumbing 🚫 |
 | Stripe billing, VAT engine, resale pricing, plans-from-Stripe-metadata | 🔒 | commercial repo, unchanged decision |
