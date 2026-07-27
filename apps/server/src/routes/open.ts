@@ -5,7 +5,7 @@ import { controlSchema, dataSchema, entryDataSchema, OBJECT_KIND } from "@simitl
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace, type DataDb } from "../db/routing";
 import { scrubEntryData } from "../modules/entries/acl";
-import { contentLangsOf, resolveEntryData } from "../modules/entries/i18n";
+import { contentLangsOf, resolveEntryData, translateOptionLabels } from "../modules/entries/i18n";
 import { collectRefIds, displayValueOf } from "../modules/entries/display";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
@@ -199,11 +199,15 @@ export default async function openRoutes(app: FastifyInstance) {
         .limit(100)
     ).map((row) => ({
       id: row.id,
-      data: resolveEntryData(
-        scrubEntryData(fields, row.data as Record<string, unknown>, "viewer"),
-        row.i18n,
-        contentLang,
+      data: translateOptionLabels(
+        resolveEntryData(
+          scrubEntryData(fields, row.data as Record<string, unknown>, "viewer"),
+          row.i18n,
+          contentLang,
+          fields,
+        ),
         fields,
+        contentLang,
       ),
     }));
     // Labels for relation values so public cells stay readable.

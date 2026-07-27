@@ -143,6 +143,116 @@ function ConnectorsSection({
 /** Kinds whose values are human language, i.e. worth translating (M58). */
 const TRANSLATABLE_KINDS = new Set(["text", "textblock", "richtext", "webcontent"]);
 
+/** Select-family kinds whose option labels can carry translations (M58 P2). */
+const OPTION_LABELLED_KINDS = new Set([
+  "dropdownselect",
+  "valueselect",
+  "buttonselect",
+  "carouselselect",
+  "namedselect",
+  "indexselect",
+  "multinamedselect",
+  "categoriestags",
+  "valuesuggest",
+]);
+
+/**
+ * M58 P2 — translated display labels for select options: stored values stay
+ * the default-language options; public pages viewed in a content language
+ * show these labels instead. One tab per declared language.
+ */
+function OptionLabelsEditor({
+  workspaceId,
+  appId,
+  field,
+  contentLangs,
+}: {
+  workspaceId: string;
+  appId: string;
+  field: TypeNode;
+  contentLangs: string[];
+}) {
+  const queryClient = useQueryClient();
+  const [lang, setLang] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Record<string, string> | null>(null);
+  const options = Array.isArray(field.config.options)
+    ? (field.config.options as unknown[]).filter((option): option is string => typeof option === "string")
+    : [];
+  const stored =
+    (field.config.optionLabels as Record<string, Record<string, string>> | undefined) ?? {};
+  const save = useMutation({
+    mutationFn: () => {
+      const cleaned = Object.fromEntries(
+        Object.entries(draft ?? {}).filter(([, label]) => label.trim() !== ""),
+      );
+      const nextAll: Record<string, Record<string, string>> = { ...stored };
+      if (Object.keys(cleaned).length > 0) nextAll[lang!] = cleaned;
+      else delete nextAll[lang!];
+      return api.updateType(workspaceId, appId, field.id, {
+        config: {
+          ...field.config,
+          optionLabels: Object.keys(nextAll).length > 0 ? nextAll : undefined,
+        },
+      });
+    },
+    onSuccess: () => {
+      setDraft(null);
+      void queryClient.invalidateQueries({ queryKey: ["types", workspaceId, appId] });
+    },
+  });
+  if (contentLangs.length === 0 || !OPTION_LABELLED_KINDS.has(field.kind) || options.length === 0)
+    return null;
+  const values = draft ?? stored[lang ?? ""] ?? {};
+  return (
+    <div className="mt-3 border-t pt-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2 text-gray-500">
+        option labels in
+        {contentLangs.map((code) => (
+          <button
+            key={code}
+            type="button"
+            className={`rounded-full border px-2 py-0.5 text-xs ${
+              lang === code ? "border-indigo-400 bg-indigo-50 text-indigo-800" : ""
+            }`}
+            onClick={() => {
+              setLang(lang === code ? null : code);
+              setDraft(null);
+            }}
+          >
+            {code} {Object.keys(stored[code] ?? {}).length}/{options.length}
+          </button>
+        ))}
+      </div>
+      {lang && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          {options.map((option) => (
+            <label key={option} className="flex items-center gap-1 text-xs text-gray-500">
+              {option} →
+              <input
+                className="w-28 rounded border px-2 py-1"
+                placeholder={option}
+                value={values[option] ?? ""}
+                onChange={(event) =>
+                  setDraft({ ...(draft ?? stored[lang] ?? {}), [option]: event.target.value })
+                }
+              />
+            </label>
+          ))}
+          <button
+            className="rounded border px-3 py-1 disabled:opacity-50"
+            type="button"
+            disabled={draft === null || save.isPending}
+            onClick={() => save.mutate()}
+          >
+            Save labels
+          </button>
+          {save.isError && <span className="text-xs text-red-600">{save.error.message}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Kinds the server refuses to convert (computed/file/reference values). */
 const UNCONVERTIBLE = new Set([
   "calculation",
@@ -765,6 +875,15 @@ export default function SchemaPanel({
                   setEditingFieldId(null);
                   void invalidateTypes();
                 }}
+              />
+              <OptionLabelsEditor
+                workspaceId={workspaceId}
+                appId={appId}
+                field={field}
+                contentLangs={
+                  applicationsForLicence.data?.find((candidate) => candidate.id === appId)?.config
+                    ?.contentLangs ?? []
+                }
               />
             </div>
           );

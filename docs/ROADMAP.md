@@ -616,10 +616,14 @@ refusals, public resolution, ACL scrub). The public page's visitor-facing
 language switcher shipped with the B25 follow-up: a pill row on open apps
 (shown only when the app declares content languages), explicit choice >
 `?lang=` in the URL > the UI language when declared; the choice is written
-back to `?lang=` so links stay shareable. **Still open (P2):** per-record
-translation of select option labels; translated tsvector (search stays
-default-language, as legacy); portal (M48) language preference; exports
-carrying translations.
+back to `?lang=` so links stay shareable. Select-option label
+translations shipped in the P2 follow-up: select-family fields may carry
+`config.optionLabels[lang][value]` (edited per language next to the
+field in the schema panel); the public read path displays stored values
+as their translated labels — display-only, stored values and the submit
+form keep the default-language options. **Still open (P2):** translated
+tsvector (search stays default-language, as legacy); portal (M48)
+language preference; exports carrying translations.
 
 ## M59 — Field-kind conversion (data migration) — ✅ shipped
 
