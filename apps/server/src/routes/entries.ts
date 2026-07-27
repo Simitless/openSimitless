@@ -191,6 +191,8 @@ export default async function entryRoutes(app: FastifyInstance) {
       offset?: string;
       parentId?: string;
       resolve?: string;
+      /** B18 P2 select-all-matching: return only {ids, total} of every match. */
+      idsOnly?: string;
     };
     if (!query.typeId) return reply.code(400).send({ error: "typeId query param is required" });
     const limit = Math.min(Number(query.limit) || 50, 200);
@@ -295,6 +297,26 @@ export default async function entryRoutes(app: FastifyInstance) {
     orderBys.push(desc(entries.updatedAt)); // recency tiebreaker
     orderBys.push(desc(entries.id)); // unique final key so paging can't drop/dupe equal-timestamp rows
     const offset = Math.max(Number(query.offset) || 0, 0);
+
+    // B18 P2: ids of every matching row (same access rules, filters, order) —
+    // lets "select all N matching" feed the id-based bulk actions without
+    // shipping row data. Own cap, far above the page-size cap.
+    if (query.idsOnly === "1") {
+      const cap = Math.min(Number(query.limit) || 2000, 5000);
+      const [idRows, countRow] = await Promise.all([
+        db
+          .select({ id: entries.id })
+          .from(entries)
+          .where(and(...conditions))
+          .orderBy(...orderBys)
+          .limit(cap),
+        db
+          .select({ count: sql<number>`count(*)::int` })
+          .from(entries)
+          .where(and(...conditions)),
+      ]);
+      return { ids: idRows.map((row) => row.id), total: countRow[0]?.count ?? idRows.length };
+    }
 
     const role = currentRole(request);
     const rows = (

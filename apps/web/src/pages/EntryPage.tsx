@@ -9,9 +9,74 @@ import { useT } from "../i18n";
 import { effectiveLicenceId } from "../licences";
 import { LicenceBadge } from "../components/LicenceControls";
 import { clientRegistry } from "../plugins";
+import { trackingCentrale, useBackgroundTracking } from "../tracking";
 import { useEntryLock } from "../useEntryLock";
 
 const VOTE_KINDS = new Set(["voting", "cumulvote"]);
+
+/**
+ * B21 P2 — start/stop the background centrale for this record's geo field:
+ * the position keeps updating at the chosen interval across navigation.
+ */
+function BackgroundTrackButton({
+  workspaceId,
+  appId,
+  entryId,
+  field,
+  recordTitle,
+}: {
+  workspaceId: string;
+  appId: string;
+  entryId: string;
+  field: { id: string; name: string };
+  recordTitle: string;
+}) {
+  const tracking = useBackgroundTracking();
+  const [intervalSeconds, setIntervalSeconds] = useState(60);
+  const active = tracking?.entryId === entryId && tracking.fieldId === field.id;
+  if (active)
+    return (
+      <button
+        className="ml-2 rounded border border-red-400 bg-red-50 px-2 py-0.5 text-xs text-red-700"
+        type="button"
+        onClick={() => trackingCentrale.stop()}
+      >
+        ⏺ stop background tracking
+      </button>
+    );
+  return (
+    <span className="ml-2 inline-flex items-center gap-1 text-xs">
+      <button
+        className="rounded border px-2 py-0.5 text-gray-600 hover:bg-gray-50"
+        type="button"
+        title="Keep this record's position updated with the device position, even while navigating elsewhere (legacy trackingCentrale)"
+        onClick={() =>
+          trackingCentrale.start({
+            workspaceId,
+            appId,
+            entryId,
+            fieldId: field.id,
+            label: `${recordTitle} · ${field.name}`,
+            path: `/w/${workspaceId}/a/${appId}/e/${entryId}`,
+            intervalSeconds,
+          })
+        }
+      >
+        🛰 track in background
+      </button>
+      <select
+        className="rounded border px-1 py-0.5"
+        value={intervalSeconds}
+        onChange={(event) => setIntervalSeconds(Number(event.target.value))}
+      >
+        <option value={30}>30s</option>
+        <option value={60}>1min</option>
+        <option value={300}>5min</option>
+        <option value={900}>15min</option>
+      </select>
+    </span>
+  );
+}
 
 /** Audit trail with one-click restore of any snapshot. */
 function HistorySection({
@@ -394,6 +459,15 @@ export default function EntryPage() {
                     <Cell value={entry.data[field.id]} config={field.config} context={cellContext} />
                   ) : (
                     <span className="text-gray-400">({field.kind})</span>
+                  )}
+                  {(field.kind === "latlng" || field.kind === "latlngmap") && (
+                    <BackgroundTrackButton
+                      workspaceId={workspaceId}
+                      appId={appId}
+                      entryId={entryId}
+                      field={field}
+                      recordTitle={title}
+                    />
                   )}
                   {VOTE_KINDS.has(field.kind) && (
                     <span className="ml-2 inline-flex gap-1">
