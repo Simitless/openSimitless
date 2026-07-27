@@ -5,6 +5,7 @@ import {
   mergeI18nPatch,
   resolveEntryData,
   scrubI18n,
+  withTranslationColumns,
   translatableFieldIds,
 } from "./i18n";
 import type { FieldRow } from "./validate";
@@ -79,5 +80,33 @@ describe("M58 per-record content i18n", () => {
     expect(scrubI18n(i18n, fields, "member")).toEqual({ fr: { "f-name": "Chaise" } });
     expect(scrubI18n(i18n, fields, "admin")).toEqual(i18n);
     expect(scrubI18n({}, fields, "member")).toEqual({});
+  });
+});
+
+describe("withTranslationColumns (M58 P2 exports)", () => {
+  const rows = [
+    {
+      data: { "f-name": "Chair", "f-price": 10 },
+      i18n: { fr: { "f-name": "Chaise" }, de: {} },
+    },
+    { data: { "f-name": "Table" } },
+  ];
+
+  it("appends one column per translatable field and language", () => {
+    const merged = withTranslationColumns(fields, rows, ["fr", "de"]);
+    const names = merged.fields.map((field) => field.name);
+    expect(names).toContain("Name (fr)");
+    expect(names).toContain("Name (de)");
+    expect(names).toContain("Description (fr)");
+    expect(names).not.toContain("Price (fr)"); // not translatable
+    expect(merged.rows[0]!.data["f-name@fr"]).toBe("Chaise");
+    expect(merged.rows[0]!.data["f-name@de"]).toBeUndefined(); // blank falls out
+    expect(merged.rows[1]!.data["f-name@fr"]).toBeUndefined();
+  });
+
+  it("passes through untouched without langs or translatable fields", () => {
+    expect(withTranslationColumns(fields, rows, []).fields).toBe(fields);
+    const none: FieldRow[] = [{ id: "x", kind: "text", name: "X", config: {} }];
+    expect(withTranslationColumns(none, rows, ["fr"]).fields).toBe(none);
   });
 });
