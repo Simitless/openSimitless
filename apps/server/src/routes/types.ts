@@ -19,6 +19,7 @@ import { z } from "zod";
 import type { DataDb } from "../db/routing";
 import { needsComputeContext, resolveComputeContext } from "../modules/entries/computeContext";
 import type { FieldRow } from "../modules/entries/validate";
+import { issueStorageKey } from "../modules/entries/issueStorageKey";
 import { registry } from "../plugins";
 import { recordConfigHistory } from "../modules/configHistory";
 import { recordEntryHistory } from "../modules/audit";
@@ -46,7 +47,13 @@ function dummyValueFor(kind: string): unknown {
 
 async function fieldRowsOf(db: DataDb, workspaceId: string, typeId: string): Promise<FieldRow[]> {
   return db
-    .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+    .select({
+      id: types.id,
+      kind: types.kind,
+      name: types.name,
+      config: types.config,
+      storageKey: types.storageKey,
+    })
     .from(types)
     .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId))) as Promise<
     FieldRow[]
@@ -196,6 +203,15 @@ export default async function typeRoutes(app: FastifyInstance) {
       if (normalized.error) return reply.code(400).send({ error: `formula: ${normalized.error}` });
 
       const { db } = await dataDbForWorkspace(workspaceId);
+      // M61: a field gets a short storage key for its values in entries.data.
+      // Issued from a high-water mark on the parent table rather than from the
+      // current field count, so deleting a field never frees its key for the
+      // next one — values orphaned in old rows would otherwise be read as the
+      // new field. Tables hold no values of their own and get no key.
+      const storage =
+        body.kind !== OBJECT_KIND && body.parentId
+          ? await issueStorageKey(db, workspaceId, body.parentId)
+          : null;
       const [type] = await db
         .insert(types)
         .values({
@@ -205,6 +221,7 @@ export default async function typeRoutes(app: FastifyInstance) {
           kind: body.kind,
           name: body.name,
           config: normalized.config as typeof body.config,
+          storageKey: storage,
           sortOrder: body.sortOrder,
           createdBy: currentUserId(request),
         })

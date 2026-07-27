@@ -7,6 +7,8 @@ export interface FieldRow {
   kind: string;
   name: string;
   config: unknown;
+  /** M61 short JSONB key for this field's values; see modules/entries/storageKeys.ts. */
+  storageKey?: string | null;
 }
 
 export interface FieldError {

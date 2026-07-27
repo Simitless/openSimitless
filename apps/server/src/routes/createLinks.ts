@@ -38,7 +38,13 @@ const submitSchema = z.object({ data: entryDataSchema });
 async function tableBySecret(db: DataDb, workspaceId: string, secret: string) {
   const { types } = dataSchema;
   const [table] = await db
-    .select({ id: types.id, appId: types.appId, name: types.name, config: types.config })
+    .select({
+      id: types.id,
+      appId: types.appId,
+      name: types.name,
+      config: types.config,
+      storageKey: types.storageKey,
+    })
     .from(types)
     .where(
       and(
@@ -77,6 +83,7 @@ export default async function createLinkRoutes(app: FastifyInstance) {
             kind: types.kind,
             parentId: types.parentId,
             config: types.config,
+            storageKey: types.storageKey,
           })
           .from(types)
           .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
@@ -113,7 +120,7 @@ export default async function createLinkRoutes(app: FastifyInstance) {
         };
         const { db } = await dataDbForWorkspace(workspaceId);
         const [table] = await db
-          .select({ config: types.config })
+          .select({ config: types.config, storageKey: types.storageKey })
           .from(types)
           .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
           .limit(1);
@@ -144,7 +151,13 @@ export default async function createLinkRoutes(app: FastifyInstance) {
     const table = await tableBySecret(db, workspaceId, secret);
     if (!table) return reply.code(404).send({ error: "this link is not valid any more" });
     const fields = await db
-      .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+      .select({
+        id: types.id,
+        kind: types.kind,
+        name: types.name,
+        config: types.config,
+        storageKey: types.storageKey,
+      })
       .from(types)
       .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, table.id)));
     return {
@@ -169,7 +182,13 @@ export default async function createLinkRoutes(app: FastifyInstance) {
       if (quotaError) return reply.code(403).send({ error: quotaError });
 
       const fields = (await db
-        .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+        .select({
+          id: types.id,
+          kind: types.kind,
+          name: types.name,
+          config: types.config,
+          storageKey: types.storageKey,
+        })
         .from(types)
         .where(
           and(eq(types.workspaceId, workspaceId), eq(types.parentId, table.id)),

@@ -110,7 +110,12 @@ async function portalTable(
   typeId: string,
 ) {
   const [type] = await db
-    .select({ id: types.id, parentId: types.parentId, config: types.config })
+    .select({
+      id: types.id,
+      parentId: types.parentId,
+      config: types.config,
+      storageKey: types.storageKey,
+    })
     .from(types)
     .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId), eq(types.id, typeId)))
     .limit(1);
@@ -125,7 +130,13 @@ async function fieldsOfType(
   typeId: string,
 ): Promise<FieldRow[]> {
   return db
-    .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+    .select({
+      id: types.id,
+      kind: types.kind,
+      name: types.name,
+      config: types.config,
+      storageKey: types.storageKey,
+    })
     .from(types)
     .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)));
 }
@@ -362,6 +373,7 @@ export default async function portalRoutes(app: FastifyInstance) {
           kind: types.kind,
           name: types.name,
           config: types.config,
+          storageKey: types.storageKey,
         })
         .from(types)
         .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId)));

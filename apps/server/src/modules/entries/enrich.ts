@@ -50,7 +50,13 @@ export async function enrichEntry(
 ): Promise<void> {
   const { db } = connection;
   const fields = (await db
-    .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+    .select({
+      id: types.id,
+      kind: types.kind,
+      name: types.name,
+      config: types.config,
+      storageKey: types.storageKey,
+    })
     .from(types)
     .where(
       and(eq(types.workspaceId, event.workspaceId), eq(types.parentId, event.typeId)),

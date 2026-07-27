@@ -63,6 +63,14 @@ export const types = pgTable("types", {
   kind: text("kind").notNull(),
   name: text("name").notNull(),
   config: jsonb("config").notNull().default({}),
+  /**
+   * M61: the short key this field's values are stored under in `entries.data`
+   * (`a`, `b`, … `aa`). JSONB repeats key names in every row, so storing by
+   * the 28-character field id spent about half the table on the same strings.
+   * NULL for tables (`kind: "object"`), which hold no values of their own.
+   * Unique within a parent table, and never reused once issued.
+   */
+  storageKey: text("storage_key"),
   sortOrder: integer("sort_order").notNull().default(0),
   /** Who created this type/field (legacy `by`). */
   createdBy: text("created_by"),

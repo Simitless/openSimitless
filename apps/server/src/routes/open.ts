@@ -95,6 +95,7 @@ export default async function openRoutes(app: FastifyInstance) {
         kind: types.kind,
         name: types.name,
         config: types.config,
+        storageKey: types.storageKey,
         sortOrder: types.sortOrder,
       })
       .from(types)
@@ -177,7 +178,13 @@ export default async function openRoutes(app: FastifyInstance) {
     const application = await loadOpenApp(db, workspaceId, appId, reply, passphrase);
     if (!application) return;
     const fields = (await db
-      .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+      .select({
+        id: types.id,
+        kind: types.kind,
+        name: types.name,
+        config: types.config,
+        storageKey: types.storageKey,
+      })
       .from(types)
       .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)))) as FieldRow[];
     // Only declared content languages resolve — a stray ?lang is a no-op.
@@ -225,14 +232,20 @@ export default async function openRoutes(app: FastifyInstance) {
         let referenceFields = fieldsByType.get(reference.typeId);
         if (!referenceFields) {
           referenceFields = (await db
-            .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+            .select({
+              id: types.id,
+              kind: types.kind,
+              name: types.name,
+              config: types.config,
+              storageKey: types.storageKey,
+            })
             .from(types)
             .where(
               and(eq(types.workspaceId, workspaceId), eq(types.parentId, reference.typeId)),
             )) as FieldRow[];
           fieldsByType.set(reference.typeId, referenceFields);
           const [typeRow] = await db
-            .select({ config: types.config })
+            .select({ config: types.config, storageKey: types.storageKey })
             .from(types)
             .where(and(eq(types.workspaceId, workspaceId), eq(types.id, reference.typeId)))
             .limit(1);
@@ -276,7 +289,13 @@ export default async function openRoutes(app: FastifyInstance) {
       if (quotaError) return reply.code(403).send({ error: quotaError });
 
       const fields = (await db
-        .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+        .select({
+          id: types.id,
+          kind: types.kind,
+          name: types.name,
+          config: types.config,
+          storageKey: types.storageKey,
+        })
         .from(types)
         .where(
           and(eq(types.workspaceId, workspaceId), eq(types.parentId, body.typeId)),

@@ -61,7 +61,13 @@ type DataDb = Awaited<ReturnType<typeof dataDbForWorkspace>>["db"];
 
 async function fieldsOfType(db: DataDb, workspaceId: string, typeId: string): Promise<FieldRow[]> {
   return db
-    .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+    .select({
+      id: types.id,
+      kind: types.kind,
+      name: types.name,
+      config: types.config,
+      storageKey: types.storageKey,
+    })
     .from(types)
     .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)));
 }
@@ -73,7 +79,7 @@ async function typeConfigOf(
   typeId: string,
 ): Promise<Record<string, unknown>> {
   const [row] = await db
-    .select({ config: types.config })
+    .select({ config: types.config, storageKey: types.storageKey })
     .from(types)
     .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
     .limit(1);
@@ -726,7 +732,7 @@ export default async function entryRoutes(app: FastifyInstance) {
       // Nesting rules: entries of a nested table require a parent entry of
       // the enclosing table; root-table entries must not carry one.
       const [typeNode] = await db
-        .select({ parentId: types.parentId, config: types.config })
+        .select({ parentId: types.parentId, config: types.config, storageKey: types.storageKey })
         .from(types)
         .where(and(eq(types.workspaceId, workspaceId), eq(types.id, body.typeId)))
         .limit(1);

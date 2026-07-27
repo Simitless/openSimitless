@@ -58,7 +58,13 @@ async function fieldsOfType(
   typeId: string,
 ): Promise<FieldRow[]> {
   return db
-    .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+    .select({
+      id: types.id,
+      kind: types.kind,
+      name: types.name,
+      config: types.config,
+      storageKey: types.storageKey,
+    })
     .from(types)
     .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)));
 }
@@ -216,7 +222,13 @@ export default async function collabRoutes(app: FastifyInstance) {
       const { db } = await dataDbForWorkspace(workspaceId);
 
       const [field] = await db
-        .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+        .select({
+          id: types.id,
+          kind: types.kind,
+          name: types.name,
+          config: types.config,
+          storageKey: types.storageKey,
+        })
         .from(types)
         .where(and(eq(types.workspaceId, workspaceId), eq(types.id, fieldId)))
         .limit(1);
@@ -239,7 +251,7 @@ export default async function collabRoutes(app: FastifyInstance) {
       // field can't be voted on). Voting across users' rows is intended, so
       // row-level WRITE is deliberately not applied here.
       const [typeNode] = await db
-        .select({ config: types.config })
+        .select({ config: types.config, storageKey: types.storageKey })
         .from(types)
         .where(and(eq(types.workspaceId, workspaceId), eq(types.id, entry.typeId)))
         .limit(1);

@@ -45,7 +45,13 @@ export default async function publicRoutes(app: FastifyInstance) {
     if (!perspective) return reply.code(404).send({ error: "perspective no longer exists" });
 
     const fields = (await db
-      .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+      .select({
+        id: types.id,
+        kind: types.kind,
+        name: types.name,
+        config: types.config,
+        storageKey: types.storageKey,
+      })
       .from(types)
       .where(
         and(eq(types.workspaceId, share.workspaceId), eq(types.parentId, perspective.typeId)),
@@ -121,14 +127,20 @@ export default async function publicRoutes(app: FastifyInstance) {
         let refFields = fieldsByType.get(row.typeId);
         if (!refFields) {
           refFields = (await db
-            .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+            .select({
+              id: types.id,
+              kind: types.kind,
+              name: types.name,
+              config: types.config,
+              storageKey: types.storageKey,
+            })
             .from(types)
             .where(
               and(eq(types.workspaceId, share.workspaceId), eq(types.parentId, row.typeId)),
             )) as FieldRow[];
           fieldsByType.set(row.typeId, refFields);
           const [typeRow] = await db
-            .select({ config: types.config })
+            .select({ config: types.config, storageKey: types.storageKey })
             .from(types)
             .where(and(eq(types.workspaceId, share.workspaceId), eq(types.id, row.typeId)))
             .limit(1);
