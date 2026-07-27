@@ -28,11 +28,11 @@ added by hand in most app-scoped inserts:
 
 | Legacy | Meaning | New |
 |---|---|---|
-| `_id` (17-char `Random.id`) | primary key | ✅ `id` (uuid) |
+| `_id` (17-char `Random.id`) | primary key | ✅ `id` (`text` — a typed id, e.g. `rec_01h455…`; see [IDS.md](IDS.md)) |
 | `on` | created timestamp (ISO string) | ✅ `created_at` (timestamptz) |
 | `by` | creator userId | ✅ `created_by` |
 | `mod` | last-modified timestamp | ✅ `updated_at` |
-| `modby` | last-modifier userId | ➕ **GAP** — no `updated_by` yet (see Gaps) |
+| `modby` | last-modifier userId | ✅ `updated_by` |
 | `orgId` | workspace id | ✅ `workspace_id` |
 | `appId` | application id | ✅ `app_id` |
 | `typeId` | object-type id | ✅ `type_id` |
@@ -40,8 +40,10 @@ added by hand in most app-scoped inserts:
 `*_history` collections (`types_history`, `data_history_<typeId>`, …) → the new
 `entries_history` table + row-versioning; legacy stored per-collection history
 docs (`objectId`, `until`, `action`, prior values). New keeps a single
-`entries_history` for record data (with a tamper-evident `chain_hash`);
-schema/config history is ➕ a gap (see Gaps).
+`entries_history` for record data (with a tamper-evident `chain_hash`).
+Schema/configuration history has since landed as its own hash-chained table,
+`config_history` (whole definition + canonical digest per version, with
+restore).
 
 ---
 
@@ -53,7 +55,7 @@ One doc per object-type **or** field. New folds field options into `config` JSON
 | Legacy | New |
 |---|---|
 | `_id`, `orgId`, `appId`, `on`, `by`, `mod` | ✅ `id`, `workspace_id`, `app_id`, `created_at`, `created_by`, `updated_at` |
-| `modby` | ➕ GAP (`updated_by`) |
+| `modby` | ✅ `updated_by` |
 | `as` (field-type code) | ✅ `kind` (mapped via the plugin registry; ETL map in `@simitless/templates`) |
 | `order` | ✅ `sort_order` |
 | `sub` (child ids) | 🧮 derived from children's `parent_id` |
@@ -81,7 +83,7 @@ Legacy used **one physical collection per type**; new uses a single hash-partiti
 | `<fieldId>` value keys | ✅ `data` JSONB (keyed by field id — same opaque-key design) |
 | `prts` (parent record path) | ✅ `parent_id` (single parent; deeper path 🧮 derived) |
 | `on`,`by`,`mod` | ✅ `created_at`, `created_by`, `updated_at` |
-| `modby` | ➕ GAP (`updated_by`) |
+| `modby` | ✅ `updated_by` |
 | `link.<fieldId>` (back-link ids map) | 🧮 computed by `backlinks()` |
 | `displ`,`displc` (cached display value/color) | 🧮 computed on read (`labelEntries`) |
 | text index `$**` | ✅ generated `search` tsvector column |
@@ -91,7 +93,7 @@ Legacy used **one physical collection per type**; new uses a single hash-partiti
 | Legacy | New |
 |---|---|
 | `_id`,`orgId`,`on`,`by`,`mod` | ✅ `id`,`workspace_id`,`created_at`,`created_by`,`updated_at` |
-| `modby` | ➕ GAP (`updated_by`) |
+| `modby` | ✅ `updated_by` |
 | `urlid` | ✅ `slug` |
 | `pastid` (old urlids) | ➕ GAP — old-slug redirects |
 | `domains` | ✅ `custom_domains` table (M49) |
@@ -133,7 +135,7 @@ Legacy used **one physical collection per type**; new uses a single hash-partiti
 | Legacy | New |
 |---|---|
 | `_id`,`name`,`appId`,`orgId`,`on`,`by`,`mod` | ✅ `id`,`name`,`app_id`,`workspace_id`,`created_at`,`created_by`,`updated_at` |
-| `modby` | ➕ GAP (`updated_by`) |
+| `modby` | ✅ `updated_by` |
 | `graphs` (graph ids) | 📦 `widgets` (jsonb — graphs folded in as widgets) |
 | `override`,`defRights`,`defRoleGroup`,`roleGroups` | 📦 access config / M56 |
 
@@ -159,7 +161,7 @@ New folds steps into `actions` JSONB (M44/M45).
 | `trigger` (`[{id,type}]`) | ✅ `trigger` (jsonb — single trigger object) |
 | `structVisible`,`start`,`end`,`next` | 📦 within `actions` graph (M45 visual editor) |
 | `workflowsteps.*` (`wfId`,`next`,`stepType`,`selectType`,`in[]`) | 📦 `actions` (jsonb array of `{kind,config}`) |
-| `workflow_run.{wfId,currStep,execOrder,active}` | ➕ GAP — no persisted run/execution log yet (runs are fire-and-forget) |
+| `workflow_run.{wfId,currStep,execOrder,active}` | ✅ `wizard_runs.{wizard_id,current_step,exec_order,status}` — legacy "workflows" were human-guided stepped forms, which map onto M57 **wizards**, not onto the automation engine. The automation `workflows` table has no run log (fire-and-forget). |
 
 ### `printmodels` (`TransformModels`) → `doc_templates`
 | Legacy | New |
@@ -279,6 +281,43 @@ never in the open platform schema:
 
 ---
 
+## New tables with no legacy counterpart
+
+Listed so this map stays a complete inventory of the schema, not only of what
+the legacy platform had. Legacy concepts that *do* map here are covered above.
+
+**Data plane**
+
+| Table | What it holds |
+|---|---|
+| `wizards`, `wizard_runs` | M57 guided stepped forms + their run journals (the true home of legacy `workflow*`, see above) |
+| `config_history` | hash-chained versions of an app's whole configuration, with restore |
+| `connectors` | M39 external data sources (pull/sync), one row per configured connector |
+| `credentials` | workspace-scoped secrets, AES-256-GCM at rest (`CREDENTIALS_SECRET`), with a multi-key pool for rate-limited providers |
+| `doc_templates` | mapped from legacy `printmodels` (above) |
+
+**Control plane**
+
+| Table | What it holds |
+|---|---|
+| `workspace_backups` | the snapshot catalogue: status, location, sizes, per-attempt errors |
+| `workspace_databases` | data-plane routing — which Postgres holds a workspace's data |
+| `user_emails` | B22 secondary addresses per account (legacy `users.emails[]`) |
+| `perspective_shares` | public share tokens for saved views (`/p/:token`) |
+| `custom_domains` | M49 hostname → app, with the ownership challenge and verification state |
+| `app_grants` | M48 portal access: an external end-user's grant on one app |
+| `custom_roles` | M56 named roles = a base role + additive capability grants |
+| `error_log` | B26 server-side 5xx capture, shown in `/admin` |
+| `join_requests`, `invitations`, `notifications`, `user_actions`, `email_log`, `platform_stats`, `api_tokens` | membership requests, invites, in-app bell, activity trail, mail log, daily stats, personal/scoped API tokens |
+
+**Column additions worth knowing** (they carry features, not just data):
+`entries.i18n` (M58 per-record translations), `applications.labels` (category
+labels), `applications.lock_state` (M41 attestation), `applications.main_view`
+(M44 app view), `notifications.severity` (B24 legacy statuses),
+`api_tokens.workspace_id` + `read_only` (M38 scoping), `users.is_anonymous`
+(guest accounts), `users.dormant_notified_at` + `undeletable` (B23 dormancy),
+`types.config.portalAccess` (M48 per-table portal visibility).
+
 ## Gaps to fill (the "just addition" list)
 
 Ranked; each is a genuine legacy field/concept with no current home. None require
@@ -296,17 +335,22 @@ renaming existing columns.
    with uniqueness enforced against other current AND past slugs (clean 409) and
    the prior slug retained in `past_slugs`. Edit UI in workspace + app settings.
    Slug→id *routing* redirects plug in when/if slugs enter URLs (today the SPA
-   addresses everything by UUID, so a slug change breaks nothing).
+   addresses everything by typed id, so a slug change breaks nothing).
 4. ✅ **Extended user profile** — `phone`, `bio`, `employer`, `position`
    (`users.profile.*`). **DONE**: `users.profile jsonb` (control migration
    0015), edited via `/me/prefs` and the account page.
 5. **`username` + `emailKey`** — legacy usernames and per-user unsubscribe token.
    Lower priority (new keys on email; unsubscribe via prefs).
-6. **`workflow_run` execution log** — persisted workflow run history. Add a
-   `workflow_runs` table when runs need to be auditable.
+6. ✅ **`workflow_run` execution log** — **DONE for the feature legacy actually
+   had**: legacy `workflow`/`workflowstep`/`workflow_run` were *human-guided
+   stepped forms*, which landed as M57 `wizards` + `wizard_runs`
+   (`current_step`, `exec_order`, `status`, cancel/resume). The *automation*
+   engine (the new `workflows` table) still executes fire-and-forget with no
+   run log — add one if automated runs need to be auditable.
 7. **`calculation_history`** — calc-computation audit. Low priority.
-8. **Client error sink (`clientErrorLogs`)** — a route/table for browser error
-   reports. Low priority (OTel covers server).
+8. **Client error sink (`clientErrorLogs`)** — a route/table for *browser* error
+   reports. Server-side errors now land in `error_log` (admin screen); only the
+   client half is missing.
 9. **Session/traffic analytics (`historySessions`)** — geo/utm/timing. Candidate
    for the commercial analytics layer, not the open core.
 10. **`globalValues`** — platform-global KV (tags/jobs/version). Add only if a

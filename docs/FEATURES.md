@@ -14,11 +14,15 @@ whole suite runs on every push (GitHub Actions).
 
 | Feature | Notes | Tests |
 | --- | --- | --- |
-| Email/password sign-up & sign-in | Better Auth, sessions, UUID ids | Live #2 |
+| Email/password sign-up & sign-in | Better Auth, sessions, typed ids (`usr_…`, see [IDS.md](IDS.md)) | Live #2 · Unit `ids.test.ts` |
 | Password reset flow | request → email link → `/reset-password` page | Live #22 |
 | Email verification | send-on-signup + resend from account page | Live #22 |
 | Account settings | display name, change password (revokes other sessions) | Live #22 |
 | Session-guarded API | `requireUser` on every route group | Live (all) |
+| Anonymous guest accounts | start without signing up, claim later by signing up (workspaces move with the account) | Live #23 |
+| Sessions & devices | list every session, revoke others (also on password change) | e2e `account-surface.spec.ts` |
+| Secondary email addresses | add/verify/promote extra addresses per account (B22) | e2e `account-surface.spec.ts` |
+| Personal & scoped API tokens | `sim_…` tokens, hash-stored, revocable, last-used; per-workspace + read-only scopes (M33/M38) | e2e `ops.spec.ts` |
 
 ## 2. Workspaces, membership & roles (M2, M18)
 
@@ -30,6 +34,11 @@ whole suite runs on every push (GitHub Actions).
 | Invitations | email invite w/ token + TTL, accept/revoke, roles | Unit `email.test.ts` · Live #8 |
 | Per-field ACL (fieldLocker) | `config.acl.read/write`; scrubbed reads, rejected writes on every path | Unit `acl.test.ts` · Live #22 |
 | Data-plane routing | per-workspace Postgres via `workspace_databases` ("bring your own DB") | Live (all) |
+| Named custom roles (M56) | a base role + **additive** capability grants; 18 capabilities across workspace/app/data scopes, privilege-escalation guarded | Unit `capabilities.test.ts` · e2e `authorization.spec.ts` |
+| Type-level ACL & row-level security | per-type read/write floors; "members see/edit only their own records" (M53c/M55) | Unit `acl.test.ts` · e2e `authorization.spec.ts` |
+| Join requests | ask to join a workspace, approve/reject | Live #26 |
+| Scheduled backups & one-click restore | nightly per-workspace snapshots (definitions + entries + files manifest) to S3 or disk, daily/weekly rotation, "back up now", download, **restore as a new app** with full id remap | Unit `backups.test.ts` · e2e `backups.spec.ts` |
+| Custom domains (M49) | hostname → app, ownership proved by DNS TXT or HTTP well-known, SSRF-guarded; public resolver for on-demand TLS | Unit `domains.test.ts` |
 
 ## 3. Applications & schema (M3, M10)
 
@@ -50,16 +59,17 @@ that had been missed: tel, parcel, password).
 
 | Family | Kinds | Tests |
 | --- | --- | --- |
-| Text | text, textblock, richtext (sanitized), url, email, postal, web, tel, parcel, password (masked) | Unit `plugins.test.ts` (registry lock: 56 kinds) |
+| Text | text, textblock, richtext (sanitized), url, email, postal, tel, parcel, password (masked) | Unit `plugins.test.ts` (registry lock: 56 kinds) |
 | Numbers | number, slider, rating, money, order, duration | Unit `plugins.test.ts`, `transforms.test.ts` |
 | Choice | dropdownselect, valueselect, carouselselect, namedselect, indexselect, buttonselect, multinamedselect, valuesuggest, tags, categoriestags | Unit `plugins.test.ts` |
 | Temporal | date, datetime, time, startend (+ recurrence rules), timezone | Unit `plugins.test.ts`, SDK `client.test.ts` · Live #25 |
 | Boolean | checkbox, toggle, checkicon | Unit `plugins.test.ts` |
 | People | userselect, userstags | Live #14 |
 | Files/media | file, image, audio, video | Live #10 |
-| Geo | latlng, latlngmap | Unit `plugins.test.ts` |
+| Geo | latlng, latlngmap, geoshape (polygon/line drawing, M28) | Unit `plugins.test.ts`, `geoshape.test.ts` |
 | Identifiers | identitext, identicode, barcode (camera scan) | Unit `plugins.test.ts` |
-| Computed | calculation | Unit `evaluator.test.ts` (17) |
+| Computed | calculation | Unit `evaluator.test.ts`, `ast.test.ts`, `catalog.test.ts` |
+| External | enrichment (out-of-band fetch with provenance + credential store) | Unit `field-enrichment/index.test.ts` · e2e `enrichment.spec.ts` |
 | Special | button, namedlink, webcontent, color, votes (voting/cumulvote) | Unit `plugins.test.ts` · Live #20 |
 | Save-time transforms | text case/trim/slug; number round/floor/ceil/abs | Unit `transforms.test.ts` · Live #25 |
 | **Kind conversion** (M59) | change a field's kind, values converted along (dry-run preview, lossy drops confirmed, per-row history, kind flipped after the sweep) | Unit `convertKind.test.ts` · e2e `convert-kind.spec.ts` |
@@ -84,18 +94,24 @@ that had been missed: tel, parcel, password).
 
 | Feature | Notes | Tests |
 | --- | --- | --- |
-| Formula evaluator | safe Pratt parser (no eval), ~140 functions | Unit `evaluator.test.ts` |
+| Formula evaluator | safe Pratt parser (no eval), **279 functions + 7 special forms**, grouped catalogue (math/text/dates/finance/encoding/rollups) | Unit `evaluator.test.ts`, `catalog.test.ts`, `registry.test.ts` |
+| Formula storage & trace | canonicalised AST stored, not raw text; per-value trace explains a result | e2e `formula-storage.spec.ts`, `formula-trace.spec.ts` |
+| Calculation modes | on-write / on-read / manual recompute per field | e2e `calc-modes.spec.ts` |
+| Plugin-contributed functions | a field plugin can register formula functions (`registerFormulaFunctions`) | Unit `registry.test.ts` |
 | Cross-entry data | `parent()`, `ref()`, `refs()` resolved by the host | Unit `evaluator.test.ts` · Live #15 |
 | Reverse references | `backlinks(relField, field)` aggregation | Unit `evaluator.test.ts` · Live #25 |
 | Sentiment | `sentiment()`/`sentimentlabel()`, EN+FR lexicon, negators | Unit `evaluator.test.ts` |
 | Dependency recompute | transitive, 3 hops, cycle-safe, row-capped | Live #25 |
 
-## 7. Views & perspectives (M4, M12, M13) — 21 view kinds
+## 7. Views & perspectives (M4, M12, M13) — 23 view kinds
 
 table (built-in), cards, kanban, kanbanlist, calendar (recurrence-aware),
 agenda (recurrence-aware), list families, gallery families, tableh, media
 lists, tree, folder, map (interactive Leaflet), discussion (threaded replies
-via self-relation), gantt — all 24 legacy display variants covered.
+via self-relation), gantt, singleton panel + full-content page — all 24
+legacy display variants covered. Plus **10 app main-view kinds** (lists, sun,
+mobile, data, type, dash, puzzle, tab, accordion, buttons) on the
+`AppViewPlugin` contract — the app's landing arrangement (M44 P3).
 
 | Feature | Notes | Tests |
 | --- | --- | --- |
@@ -103,26 +119,36 @@ via self-relation), gantt — all 24 legacy display variants covered.
 | Recurrence expansion | shared `expandSpanOccurrences` SDK helper | Unit SDK `client.test.ts` |
 | Public sharing | capability tokens, `/p/:token` read-only page, unauthenticated API | Live #19 |
 
-## 8. Dashboards & graphs (M4) — stat + graph widgets (bar/line/pie), server aggregation. Live #9.
+## 8. Dashboards & graphs (M4, M40) — stat + graph widgets on Apache ECharts,
+10 graph types (bar, hbar, line, area, pie, donut, rose, funnel, treemap,
+gauge), server-side aggregation. Live #9.
 
 ## 9. Import & export (M5, M20)
 
-CSV import wizard (plugin deserialize, per-row errors — Unit `csv.test.ts`),
-CSV export per table, zip export of the whole app, PDF entry sheets. Live #24.
+CSV import wizard (plugin deserialize, fuzzy column auto-mapping, per-row
+errors, nested-table parent resolution — Unit `csv.test.ts`, e2e
+`import-nested.spec.ts`), pluggable **exporters** (`ExporterPlugin`: CSV + JSON,
+table and whole-app scope, `?format=` + `/meta/exporters`; the platform zips
+per-table output when an exporter has no app scope), translation columns in
+exports (M58 P2), PDF entry sheets. Live #24.
 
 ## 10. Workflows (M5, M20) & guided wizards (M57)
 
 | Feature | Notes | Tests |
 | --- | --- | --- |
 | Triggers | manual, entryCreated, entryUpdated, **schedule (cron)** | Unit `scheduler.test.ts` · Live #24 |
-| Actions | createEntry, updateEntry, webhook (logged to `webhooks_log`) | Unit `engine.test.ts` |
+| Actions | createEntry, updateEntry, webhook (logged to `webhooks_log`), **AI step** (M38) | Unit `engine.test.ts` |
 | Templating | `{{fieldId}}` placeholders, cascade guard | Unit `engine.test.ts` |
-| **Guided wizards** | human-guided stepped forms (the real legacy "workflow"): welcome/exit text, create/edit steps, silent creates, prefill wiring from earlier steps, run journal w/ strict in-order advance, cancel keeps position | Unit `wizards.test.ts` · e2e `wizards.spec.ts` |
+| Visual editor (M45a) | linear flowchart with clickable step nodes and insert-between "+" nodes | — |
+| **Guided wizards** | human-guided stepped forms (the real legacy "workflow"): welcome/exit text, create/edit steps, silent creates, prefill wiring from earlier steps, run journal w/ strict in-order advance, cancel keeps position, resume | Unit `wizards.test.ts` · e2e `wizards.spec.ts`, `wizard-resume.spec.ts` |
 
-## 11. Collaboration & realtime (M6, M16)
+## 11. Collaboration & realtime (M6, M16, Mα, Mβ)
 
 WS invalidation bus scoped to memberships, presence dots, edit-lock banner,
-bulk bar. Live #20.
+bulk bar (Live #20). **Field-level edit locks** per entry×field, in-memory or
+Redis-shared (Unit `fieldLocks.test.ts`). **Rich-text co-editing** with live
+multi-cursors over Yjs, authorised per document (e2e `collab.spec.ts`, see
+[COLLAB-EDITING.md](COLLAB-EDITING.md)).
 
 ## 12. Email (M7, M16, M17, M22 — remainder tracked as M23)
 
@@ -138,30 +164,82 @@ bulk bar. Live #20.
 Local-disk driver (static serving) or S3-compatible driver (aws4fetch) with
 presign-redirect URLs; upload endpoint w/ sanitized names. Live #24.
 
-## 14. Notifications (M7) — in-app bell, mark-read, invitation notices. Live #8.
+## 14. Notifications (M7) — in-app bell, mark-read, severity levels (B24),
+invitation notices. Live #8 · Unit `notify.test.ts`.
 
-## 15. History & audit (M17) — `entries_history`, `user_actions`, `webhooks_log`, `email_log`. Live #21.
+## 15. History & audit (M17, M41)
 
-## 16. Polish (M19) — i18n EN/FR (~110 typed keys, auto-detect, switcher — Unit `i18n.test.ts`), dark theme (light/dark/system), onboarding welcome + quick tour, responsive/mobile pass. Live #23.
+`entries_history` (hash-chained, BEFORE-snapshots), `user_actions`,
+`webhooks_log`, `email_log`, `error_log`, and **`config_history`** — the
+version trail of an app's whole configuration, de-duplicated by digest, with
+restore (ids preserved; a restore is itself a version). **App locking &
+certification** (M41): freeze the configuration, SHA-256 attestation, live
+intact/tampered status, and a one-file audit bundle carrying both chains.
+Live #21 · Unit `configHistory.test.ts`, `certify.test.ts` · e2e
+`config-history.spec.ts`.
+
+## 16. Polish (M19, M29) — i18n in **12 locales** (en, fr, de, es, pt, sco, gd,
+cy, hu, sv, nb, fi; ~165 typed keys, full-dictionary lock tests, auto-detect,
+switcher, account-locale sync — Unit `i18n.test.ts`), dark theme
+(light/dark/system), onboarding welcome + quick tour, responsive/mobile pass.
+Live #23.
 
 ## 17. Ops & admin (M20)
 
-Scheduled-workflow scanner, Sentry opt-in, quotas, platform admin (`/admin`
-stats/activity/emails gated by `ADMIN_EMAILS`), `docs/OPERATIONS.md`, CI
-(typecheck + tests on every push). Live #24.
+Scheduled-workflow scanner (Redis-deduplicated across instances), Sentry and
+OpenTelemetry opt-in, quotas, retention + dormant-account sweeps (B23, both
+opt-in and both destructive — see [OPERATIONS.md](OPERATIONS.md)), platform
+admin (`/admin`: stats + 90-day history, error and webhook logs, user and
+workspace management, quota overrides, broadcast; gated by `ADMIN_EMAILS`),
+SEO surface (robots.txt, sitemap.xml, bot-facing meta pages — B25), update
+check against the running build, CI (typecheck + tests on every push).
+Live #24 · Unit `retention.test.ts`, `dormancy.test.ts`, `purge.test.ts`,
+`seo.test.ts` · e2e `ops.spec.ts`, `public-seo.spec.ts`.
 
-## 18. Plugin SDK (`@simitless/plugin-sdk`, MIT)
+## 18. Public surfaces (M26, M48, M32, B15, B25)
+
+| Feature | Notes | Tests |
+| --- | --- | --- |
+| Open apps | publish an app read-only at `/open/:ws/:app`, optional passphrase, optional public submissions, auto T&C page | e2e `public-seo.spec.ts`, `files-access.spec.ts` |
+| Perspective shares | capability token → `/p/:token` read-only view, unauthenticated API | Live #19 |
+| Per-type create links | server-minted revocable secret → one-record public submission form | e2e `create-link.spec.ts` |
+| **External end-user portals** (M48) | a second class of identity: app grants that are *not* workspace membership and cost no seat. Sign-up (rate-limited, enumeration-safe, email-verified) or **magic-link** passwordless sign-in; per-table visibility rules — own rows / filter with `{{me.email}}`-style tokens / all rows — plus a submissions toggle, all enforced server-side; maker-side portal-user list with revoke | Unit `portalAccess.test.ts` · e2e `portal.spec.ts` |
+| **Public template catalogue & demos** (M32) | `/templates` catalogue and a demo page per template rendering its real tables and field kinds, with one-click "use this template" (guest account → workspace → imported app) | Unit `templatePreview.test.ts` · e2e `templates-public.spec.ts` |
+| Landing page | generic open-source `/welcome` (concept carousel, template showcase); the branded page overrides it in a commercial build (M47) | — |
+| SEO | robots.txt, sitemap.xml (open apps + every template), locale-prefixed bot-facing meta pages with OG/Twitter cards and JSON-LD | Unit `seo.test.ts` · e2e `public-seo.spec.ts` |
+
+## 19. Machine access & AI (M33–M36, M38, M39)
+
+| Feature | Notes | Tests |
+| --- | --- | --- |
+| API tokens | `sim_…` personal tokens over the whole REST surface; **scoped** tokens (per-workspace, read-only) enforced in the session layer | e2e `ops.spec.ts` |
+| MCP server | `@simitless/mcp-server` exposes the platform as MCP tools for agents | — |
+| AI provider config | per workspace: Anthropic or any OpenAI-compatible endpoint (incl. self-hosted); key write-only. No platform key, no call home | Unit `ai.test.ts` |
+| Build-with-AI | describe an app → definition generated, validated and imported through the ordinary path | Unit `ai.test.ts` |
+| Ask-your-data | question → answer over ACL-scrubbed records; read-only by construction | Unit `ai.test.ts` |
+| AI in the builder | NL→formula (dry-evaluated), suggest-fields, CSV mapping proposal, NL→workflow **draft** (returned for review, never auto-created) | Unit `ai.test.ts` |
+| Workflow AI step | an action that calls the model mid-automation | Unit `engine.test.ts` |
+| External connectors (M39) | `ConnectorPlugin` contract + HTTP/JSON connector: pull external data into a table | Unit `connector-http/index.test.ts` |
+| Credential vault | workspace secrets AES-256-GCM at rest, never echoed; multi-key pool with per-key rate limits for enrichment/connectors | Unit `credentials.test.ts`, `credentialPool.test.ts` · e2e `credentials.spec.ts` |
+
+Design and risks: [AI.md](AI.md).
+
+## 20. Plugin SDK (`@simitless/plugin-sdk`, MIT)
 
 Server field hooks (validate/deserialize/normalize/generateDefault/compute/
 toText/operators), client contract (Input/Cell/ConfigEditor/Stats + contexts),
-ViewPlugin, `expandSpanOccurrences`. Unit `index.test.ts`, `client.test.ts`.
+`ViewPlugin`, `AppViewPlugin`, `ExporterPlugin`, `ConnectorPlugin`,
+plugin-contributed formula functions, `expandSpanOccurrences`, and the M47
+commercial composition hooks (a closed build injects plugins and a branded
+landing without forking). Unit `index.test.ts`, `client.test.ts`,
+`safeRegex.test.ts`.
 
 ---
 
 ## Audit findings — status after the follow-up milestones
 
 Everything the 2026-07 audit surfaced has since shipped (each ✅ = merged PR,
-live-verified), except the two items that depend on the legacy model dump:
+live-verified):
 
 | Gap found by the audit | Milestone | Status |
 | --- | --- | --- |
@@ -175,11 +253,17 @@ live-verified), except the two items that depend on the legacy model dump:
 | 12 UI locales (en/fr/de/es/pt/sco/gd/cy/hu/sv/nb/fi) | M29 | ✅ #36 |
 | Self-hosted management (users, workspaces, per-workspace quotas in /admin) | M30 | ✅ #37 |
 | Anonymous guest accounts with claim-by-sign-up | M31 | ✅ #37 |
-| Legacy app-model catalog (~100 models) + template gallery | M21 | ✅ `@simitless/templates` (68 models) + in-app gallery |
+| Legacy app-model catalog + template gallery | M21 | ✅ `@simitless/templates` (68 models, CC-BY) + in-app gallery |
 | Platform landing page with live template demos | M32 | ✅ public catalogue + per-template demo pages, one-click launch, sitemap/meta |
+
+**Still open** (tracked in [ROADMAP.md](ROADMAP.md), not audit findings):
+M37 the learning app-builder; M39 P2 connector scheduled sync and more source
+kinds; M44's remaining plugin contracts (workflow actions, widgets, document
+renderers, email transports); M45 the n8n bridge; R2's prompt-injection
+red-team pass; rate limiting on the public surfaces; an OpenAPI document.
 
 Intentionally out of scope: payments/Stripe, products/subscriptions,
 invoicing/billing, product landing pages, prospects CRM, billing-user flows
-(🔒 private per licensing decision — none of it exists in any repo yet);
+(🔒 private per licensing decision — none of it exists in this repo);
 Meteor-era plumbing (tracking sessions, keepactive, runAdminCode, geoip,
 accounts-templates artifacts) marked 🚫 obsolete.

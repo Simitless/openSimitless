@@ -5,7 +5,7 @@ Written 2026-07 as the platform reached legacy parity. Covers what shipped
 platform, and a phased roadmap including the long-standing goal of a
 *learning* app-builder (non-LLM models trained on structured app data).
 
-## 1. What exists today (M33 + M34)
+## 1. The machine-access base (M33 + M34)
 
 **Personal API tokens** — every user can mint `sim_…` tokens (account page;
 hash-stored, revocable, last-used tracking). A token authenticates the
@@ -51,7 +51,7 @@ plus nobody maintains it afterwards.
 | Security | agent's responsibility | platform's: auth, ACL, quotas, sanitization already audited |
 | Maintenance | rots immediately | platform upgrades carry every generated app forward |
 | Iteration | regenerate/diff code | `export_app_definition` → edit → re-import, or targeted `create_type` calls |
-| Determinism | low | high — small vocabulary (52 field kinds, 21 views) constrains the search space |
+| Determinism | low | high — small vocabulary (56 field kinds, 23 views) constrains the search space |
 
 The last row is the key insight for the learning-system ambition: **a
 Simitless app is a small, discrete, strongly-typed graph**, not free text.
@@ -77,9 +77,11 @@ field-ACL-scrubbed, framed as data-not-instructions). As designed:
   records.
 - **Provider strategy**: BYO key (Anthropic/OpenAI) per workspace, or a
   local OpenAI-compatible endpoint (Ollama/vLLM) for self-hosters — no data
-  leaves the instance unless the operator configures it. Keys stored like
-  app-SMTP credentials (never echoed). Hosted-pro can resell metered
-  credits (🔒 billing side stays private).
+  leaves the instance unless the operator configures it. The key is
+  write-only (reads return `hasKey`, never the value) but, unlike app-SMTP
+  passwords and workspace credentials, is **not yet encrypted at rest** —
+  see the risk table in §4. Hosted-pro can resell metered credits (🔒
+  billing side stays private).
   **Sovereign deployments** point the `openai-compatible` provider at
   self-hosted open-weight models (the Apache-2.0 **Mistral** line is a natural
   EU-origin fit) — prompts, record context and completions all stay inside the
@@ -91,9 +93,11 @@ Shipped: NL→formula in the schema designer (constrained to the live
 function library, dry-evaluated before returning), "Suggest fields"
 (invalid kinds and duplicates filtered — the warm-up act for the Phase 3
 student model), CSV import mapping proposal, and NL→workflow drafts
-(validated by the real workflow schema, created *disabled* for human
-review). All are dry runs; the only writes go through the ordinary
-audited endpoints. As designed:
+(validated against the real workflow schema and its table references, then
+**returned** for the user to review and create through the ordinary
+workflow endpoint — the assistant never writes one itself). All are dry
+runs; the only writes go through the ordinary audited endpoints. As
+designed:
 - NL → **formula** ("price with 20% VAT" → `round({{price}} * 1.2, 2)`)
   and NL → **workflow** suggestions, validated by the existing parsers.
 - **CSV import mapping**: propose column→field mapping + new-field kinds
@@ -103,7 +107,7 @@ audited endpoints. As designed:
 
 ### Phase 3 — the learning system (M37, the original vision)
 The old blocker was data. Two things changed:
-1. **The representation**: definitions are graphs over a 52-kind vocabulary
+1. **The representation**: definitions are graphs over a 56-kind vocabulary
    — orders of magnitude more learnable than source code.
 2. **LLMs as data factories**: an LLM can synthesize and label thousands of
    plausible app definitions per domain, bootstrapping the corpus the
@@ -144,9 +148,20 @@ dedicated service-account *users* remain a possible refinement.
   workspace listing/creation). Unscoped tokens still carry full access —
   the account page makes the scope choice explicit at creation.
 - **Prompt-injection via data**: an assistant that reads records must treat
-  record content as data, never instructions; the tool surface (no raw SQL,
-  no arbitrary HTTP) keeps the blast radius bounded.
-- **Cost control**: BYO key externalizes it; hosted credits need metering
-  before launch (🔒).
+  record content as data, never instructions; the read paths help (no raw
+  SQL, ask-endpoints never write). The bound is **not** total, though: a
+  drafted workflow may propose a `webhook` action with an arbitrary URL, and
+  the draft validator only checks that referenced tables exist. Human
+  approval before a draft becomes a workflow is therefore load-bearing, not
+  a formality. A red-team pass is still open (R2).
+- **Cost control**: no metering or throttling exists on any AI path today —
+  the six endpoints and the workflow AI step are unbounded for any workspace
+  member, and provider token counts are discarded rather than recorded. BYO
+  key externalizes the *bill* for self-hosters but not the exposure; hosted
+  credits need metering before launch (🔒).
+- **Secret at rest**: the workspace AI key is stored unencrypted in
+  `workspaces.settings.ai` while comparable secrets (app SMTP, workspace
+  credentials) are AES-256-GCM encrypted with `CREDENTIALS_SECRET`.
+  Queued with the abuse-protection work.
 - **Synthetic-data bias** (Phase 3): LLM-generated corpora skew towards
   textbook apps; real anonymized telemetry must stay in the loop.
