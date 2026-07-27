@@ -836,10 +836,11 @@ conventions.
 Suggestions from a full pass over the platform; unnumbered until promoted.
 Roughly priority-ordered.
 
-**Agreed order (2026-07-27):** #9 rate limiting & abuse protection first —
-M32's public "try this template" button and M48's portal sign-up both mint
-accounts from unauthenticated requests, so the guard belongs with the doors
-we just opened — then #3 OpenAPI, the artifact the API/MCP/LLM story needs.
+**Agreed order (2026-07-27):** #9 rate limiting & abuse protection first
+(✅ shipped — M32's public "try this template" button and M48's portal
+sign-up both mint accounts from unauthenticated requests, so the guard
+belonged with the doors we had just opened), then **#3 OpenAPI**, the
+artifact the API/MCP/LLM story needs — in progress next.
 
 1. ~~**Global search**~~ — ✅ shipped as **M42** (#45): cross-workspace
    `/api/search` (apps/tables by name, records via tsvector, scope/ACL

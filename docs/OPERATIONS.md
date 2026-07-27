@@ -201,13 +201,12 @@ workspace settings (admin+), stored under `workspaces.settings.ai`:
 | `model` | the model name the endpoint expects |
 | `apiKey` | write-only, never echoed back, **encrypted at rest** with `CREDENTIALS_SECRET` (same scheme as app-SMTP passwords); **optional** — omit it for a local server that needs no auth |
 
-⚠️ **Known gap:** unlike per-app SMTP passwords and workspace credentials —
-both encrypted at rest with `CREDENTIALS_SECRET` — the AI `apiKey` is currently
-stored **unencrypted** in `workspaces.settings.ai`. It is never returned by the
-API (reads expose only `hasKey`), but anyone with control-database access can
-read it. Encrypting it is queued with the abuse-protection work; until then,
-prefer a locally-hosted provider that needs no key, or a key scoped to this
-deployment and rotatable.
+The key is stored in `workspaces.settings.ai` encrypted with the same
+AES-256-GCM scheme as app-SMTP passwords and workspace credentials, so
+`CREDENTIALS_SECRET` guards it too — set it explicitly, or rotating
+`BETTER_AUTH_SECRET` will orphan the stored key (the config then reads as
+"no key" and the assistant asks you to re-enter it). Keys saved before this
+was added are plaintext until the next save re-encrypts them.
 
 **For full sovereignty, point `openai-compatible` at a model you host.** Nothing
 then leaves the instance: the records sent as context, the prompts and the
