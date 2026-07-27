@@ -102,6 +102,54 @@ export function resolveEntryData(
   return resolved;
 }
 
+/** Select-family kinds whose option labels can carry translations (M58 P2). */
+export const OPTION_LABELLED_KINDS = new Set([
+  "dropdownselect",
+  "valueselect",
+  "buttonselect",
+  "carouselselect",
+  "namedselect",
+  "indexselect",
+  "multinamedselect",
+  "categoriestags",
+  "valuesuggest",
+]);
+
+/**
+ * M58 P2 — translated select-option labels on the public read path: a
+ * field's config may carry `optionLabels: { lang: { value: label } }`; when
+ * a language is requested, matching stored values display as their
+ * translated label. Display-only — stored values and the submit form keep
+ * the default-language options.
+ */
+export function translateOptionLabels(
+  data: Record<string, unknown>,
+  fields: FieldRow[],
+  lang: string | undefined,
+): Record<string, unknown> {
+  if (!lang) return data;
+  let out = data;
+  for (const field of fields) {
+    if (!OPTION_LABELLED_KINDS.has(field.kind)) continue;
+    const labels = (
+      field.config as { optionLabels?: Record<string, Record<string, unknown>> } | null
+    )?.optionLabels?.[lang];
+    if (!labels) continue;
+    const value = out[field.id];
+    const translate = (item: unknown) =>
+      typeof item === "string" && typeof labels[item] === "string" ? labels[item] : item;
+    const next = Array.isArray(value) ? value.map(translate) : translate(value);
+    const changed = Array.isArray(value)
+      ? (next as unknown[]).some((item, index) => item !== value[index])
+      : next !== value;
+    if (changed) {
+      if (out === data) out = { ...data };
+      out[field.id] = next;
+    }
+  }
+  return out;
+}
+
 /**
  * Field-ACL scrub for the translations map: a role that cannot read a field
  * must not read its translations either (same rule `scrubEntryData` applies

@@ -7,6 +7,7 @@ import {
   scrubI18n,
   withTranslationColumns,
   translatableFieldIds,
+  translateOptionLabels,
 } from "./i18n";
 import type { FieldRow } from "./validate";
 
@@ -80,6 +81,44 @@ describe("M58 per-record content i18n", () => {
     expect(scrubI18n(i18n, fields, "member")).toEqual({ fr: { "f-name": "Chaise" } });
     expect(scrubI18n(i18n, fields, "admin")).toEqual(i18n);
     expect(scrubI18n({}, fields, "member")).toEqual({});
+  });
+});
+
+describe("translateOptionLabels (M58 P2)", () => {
+  const selectFields: FieldRow[] = [
+    {
+      id: "f-status",
+      kind: "dropdownselect",
+      name: "Status",
+      config: {
+        options: ["open", "closed"],
+        optionLabels: { fr: { open: "ouvert", closed: "fermé" } },
+      },
+    },
+    {
+      id: "f-cats",
+      kind: "categoriestags",
+      name: "Categories",
+      config: { options: ["tools"], optionLabels: { fr: { tools: "outils" } } },
+    },
+    { id: "f-plain", kind: "text", name: "Plain", config: {} },
+  ];
+
+  it("maps single and array values through the language's labels", () => {
+    const out = translateOptionLabels(
+      { "f-status": "open", "f-cats": ["tools", "other"], "f-plain": "open" },
+      selectFields,
+      "fr",
+    );
+    expect(out["f-status"]).toBe("ouvert");
+    expect(out["f-cats"]).toEqual(["outils", "other"]); // unknown items untouched
+    expect(out["f-plain"]).toBe("open"); // not a select kind
+  });
+
+  it("no lang / no labels / unknown lang → identity (same reference)", () => {
+    const data = { "f-status": "open" };
+    expect(translateOptionLabels(data, selectFields, undefined)).toBe(data);
+    expect(translateOptionLabels(data, selectFields, "de")).toBe(data);
   });
 });
 
