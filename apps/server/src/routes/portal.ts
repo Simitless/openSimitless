@@ -158,62 +158,66 @@ export default async function portalRoutes(app: FastifyInstance) {
     "/portal/:workspaceId/:appId/signup",
     { schema: { zodBody: signupSchema } },
     async (request, reply) => {
-    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-    if (await signupRateLimited(request.ip))
-      return reply.code(429).send({ error: "too many sign-ups — please try again later" });
-    const body = signupSchema.parse(request.body);
-    const { app: application } = await loadApp(workspaceId, appId);
-    const config = (application?.config ?? {}) as { portalSignup?: boolean };
-    if (!application || config.portalSignup !== true)
-      return reply.code(404).send({ error: "this app does not accept sign-ups" });
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      if (await signupRateLimited(request.ip))
+        return reply.code(429).send({ error: "too many sign-ups — please try again later" });
+      const body = signupSchema.parse(request.body);
+      const { app: application } = await loadApp(workspaceId, appId);
+      const config = (application?.config ?? {}) as { portalSignup?: boolean };
+      if (!application || config.portalSignup !== true)
+        return reply.code(404).send({ error: "this app does not accept sign-ups" });
 
-    // Create the account via Better Auth; asResponse gives us the session cookie.
-    const response = await auth.api.signUpEmail({
-      body: { email: body.email, password: body.password, name: body.name },
-      asResponse: true,
-    });
+      // Create the account via Better Auth; asResponse gives us the session cookie.
+      const response = await auth.api.signUpEmail({
+        body: { email: body.email, password: body.password, name: body.name },
+        asResponse: true,
+      });
 
-    if (outOfBandSignup()) {
-      // SECURE PATH. Every outcome returns the SAME neutral 202 with no session
-      // cookie, so a new email and an already-registered one are
-      // indistinguishable to the caller — the enumeration oracle is closed.
-      // Better Auth already mailed the verification link (sendOnSignUp); an
-      // existing account instead gets a "you already have an account" notice so
-      // a legitimate user who forgot isn't left stuck.
-      if (response.ok) {
-        const result = (await response.json().catch(() => ({}))) as { user?: { id?: string } };
-        const userId = result.user?.id;
-        if (userId) {
-          await controlDb
-            .insert(appGrants)
-            .values({ userId, workspaceId, appId })
-            .onConflictDoNothing();
+      if (outOfBandSignup()) {
+        // SECURE PATH. Every outcome returns the SAME neutral 202 with no session
+        // cookie, so a new email and an already-registered one are
+        // indistinguishable to the caller — the enumeration oracle is closed.
+        // Better Auth already mailed the verification link (sendOnSignUp); an
+        // existing account instead gets a "you already have an account" notice so
+        // a legitimate user who forgot isn't left stuck.
+        if (response.ok) {
+          const result = (await response.json().catch(() => ({}))) as { user?: { id?: string } };
+          const userId = result.user?.id;
+          if (userId) {
+            await controlDb
+              .insert(appGrants)
+              .values({ userId, workspaceId, appId })
+              .onConflictDoNothing();
+          }
+        } else {
+          await response.json().catch(() => ({}));
+          // Best-effort courtesy notice; never surfaced in the response.
+          void sendExistingAccountNotice(body.email, body.name, application.name).catch(() => {});
         }
-      } else {
-        await response.json().catch(() => ({}));
-        // Best-effort courtesy notice; never surfaced in the response.
-        void sendExistingAccountNotice(body.email, body.name, application.name).catch(() => {});
+        return reply.code(202).send({ ok: true, pending: true, name: body.name });
       }
-      return reply.code(202).send({ ok: true, pending: true, name: body.name });
-    }
 
-    // FALLBACK PATH (no SMTP configured): instant sign-up, because a
-    // verification link would never arrive and nobody could complete sign-up.
-    // This DOES leak account existence (status + Set-Cookie differ); the maker
-    // UI warns about it via /signup-mode. Configure SMTP to close it.
-    if (!response.ok) {
-      await response.json().catch(() => ({}));
-      return reply.code(400).send({ error: "could not complete sign-up" });
-    }
-    const result = (await response.json()) as { user?: { id?: string } };
-    const userId = result.user?.id;
-    if (!userId) return reply.code(500).send({ error: "sign-up returned no user" });
+      // FALLBACK PATH (no SMTP configured): instant sign-up, because a
+      // verification link would never arrive and nobody could complete sign-up.
+      // This DOES leak account existence (status + Set-Cookie differ); the maker
+      // UI warns about it via /signup-mode. Configure SMTP to close it.
+      if (!response.ok) {
+        await response.json().catch(() => ({}));
+        return reply.code(400).send({ error: "could not complete sign-up" });
+      }
+      const result = (await response.json()) as { user?: { id?: string } };
+      const userId = result.user?.id;
+      if (!userId) return reply.code(500).send({ error: "sign-up returned no user" });
 
-    await controlDb.insert(appGrants).values({ userId, workspaceId, appId }).onConflictDoNothing();
+      await controlDb
+        .insert(appGrants)
+        .values({ userId, workspaceId, appId })
+        .onConflictDoNothing();
 
-    for (const cookie of response.headers.getSetCookie()) reply.header("set-cookie", cookie);
-    return reply.code(201).send({ ok: true, name: body.name });
-  });
+      for (const cookie of response.headers.getSetCookie()) reply.header("set-cookie", cookie);
+      return reply.code(201).send({ ok: true, name: body.name });
+    },
+  );
 
   /**
    * How sign-up behaves here — read by the portal page (to show "check your
@@ -247,54 +251,55 @@ export default async function portalRoutes(app: FastifyInstance) {
       },
     },
     async (request, reply) => {
-    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-    if (await signupRateLimited(request.ip))
-      return reply.code(429).send({ error: "too many requests — please try again later" });
-    const body = magicLinkSchema.parse(request.body);
-    const { app: application } = await loadApp(workspaceId, appId);
-    const config = (application?.config ?? {}) as { portalSignup?: boolean };
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      if (await signupRateLimited(request.ip))
+        return reply.code(429).send({ error: "too many requests — please try again later" });
+      const body = magicLinkSchema.parse(request.body);
+      const { app: application } = await loadApp(workspaceId, appId);
+      const config = (application?.config ?? {}) as { portalSignup?: boolean };
 
-    let allowed = Boolean(application) && config.portalSignup === true;
-    if (!allowed && application) {
-      // Closed sign-up: only existing portal users may request a link.
-      const [existing] = await controlDb
-        .select({ id: users.id })
-        .from(users)
-        .where(eq(users.email, body.email))
-        .limit(1);
-      if (existing) {
-        const [grant] = await controlDb
-          .select({ id: appGrants.id })
-          .from(appGrants)
-          .where(
-            and(
-              eq(appGrants.userId, existing.id),
-              eq(appGrants.workspaceId, workspaceId),
-              eq(appGrants.appId, appId),
-            ),
-          )
+      let allowed = Boolean(application) && config.portalSignup === true;
+      if (!allowed && application) {
+        // Closed sign-up: only existing portal users may request a link.
+        const [existing] = await controlDb
+          .select({ id: users.id })
+          .from(users)
+          .where(eq(users.email, body.email))
           .limit(1);
-        allowed = Boolean(grant);
+        if (existing) {
+          const [grant] = await controlDb
+            .select({ id: appGrants.id })
+            .from(appGrants)
+            .where(
+              and(
+                eq(appGrants.userId, existing.id),
+                eq(appGrants.workspaceId, workspaceId),
+                eq(appGrants.appId, appId),
+              ),
+            )
+            .limit(1);
+          allowed = Boolean(grant);
+        }
       }
-    }
-    if (allowed) {
-      await auth.api
-        .signInMagicLink({
-          body: {
-            email: body.email,
-            name: body.name,
-            callbackURL: `${env.WEB_URL}/portal/${workspaceId}/${appId}`,
-          },
-          headers: new Headers(
-            Object.entries(request.headers).flatMap(([key, value]) =>
-              typeof value === "string" ? [[key, value] as [string, string]] : [],
+      if (allowed) {
+        await auth.api
+          .signInMagicLink({
+            body: {
+              email: body.email,
+              name: body.name,
+              callbackURL: `${env.WEB_URL}/portal/${workspaceId}/${appId}`,
+            },
+            headers: new Headers(
+              Object.entries(request.headers).flatMap(([key, value]) =>
+                typeof value === "string" ? [[key, value] as [string, string]] : [],
+              ),
             ),
-          ),
-        })
-        .catch(() => {});
-    }
-    return reply.code(202).send({ ok: true, pending: true });
-  });
+          })
+          .catch(() => {});
+      }
+      return reply.code(202).send({ ok: true, pending: true });
+    },
+  );
 
   /**
    * Claim portal access for the signed-in user (no grant yet). Used after a
@@ -325,7 +330,10 @@ export default async function portalRoutes(app: FastifyInstance) {
       const config = (application.config ?? {}) as { portalSignup?: boolean };
       if (config.portalSignup !== true)
         return reply.code(403).send({ error: "this app does not accept sign-ups" });
-      await controlDb.insert(appGrants).values({ userId, workspaceId, appId }).onConflictDoNothing();
+      await controlDb
+        .insert(appGrants)
+        .values({ userId, workspaceId, appId })
+        .onConflictDoNothing();
       return reply.code(201).send({ ok: true });
     },
   );
@@ -338,7 +346,9 @@ export default async function portalRoutes(app: FastifyInstance) {
     /** Data routes additionally require a verified email (not /me). */
     const requireVerified = async (request: FastifyRequest, reply: FastifyReply) => {
       if (!(await isEmailVerified(currentUserId(request))))
-        return reply.code(403).send({ error: "please verify your email first", needsVerification: true });
+        return reply
+          .code(403)
+          .send({ error: "please verify your email first", needsVerification: true });
     };
 
     /** Who am I + what this portal app exposes to me (tables + their fields). */
@@ -346,11 +356,19 @@ export default async function portalRoutes(app: FastifyInstance) {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const { db, app: application } = await loadApp(workspaceId, appId);
       const rows = await db
-        .select({ id: types.id, parentId: types.parentId, kind: types.kind, name: types.name, config: types.config })
+        .select({
+          id: types.id,
+          parentId: types.parentId,
+          kind: types.kind,
+          name: types.name,
+          config: types.config,
+        })
         .from(types)
         .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId)));
       const tables = rows
-        .filter((row) => row.parentId === null && (row.config as { portal?: boolean }).portal === true)
+        .filter(
+          (row) => row.parentId === null && (row.config as { portal?: boolean }).portal === true,
+        )
         .map((table) => {
           const access = portalAccessOf(table.config);
           return {
@@ -363,13 +381,22 @@ export default async function portalRoutes(app: FastifyInstance) {
             submit: access.submit,
             fields: rows
               .filter((field) => field.parentId === table.id && field.kind !== "object")
-              .map((field) => ({ id: field.id, kind: field.kind, name: field.name, config: field.config })),
+              .map((field) => ({
+                id: field.id,
+                kind: field.kind,
+                name: field.name,
+                config: field.config,
+              })),
           };
         });
       return {
         appName: application?.name ?? "App",
         // Portal users are not workspace members — sign the branding image URL.
-        appConfig: (signConfigFileUrls(application?.config, Date.now() / 1000) as Record<string, unknown> | null) ?? {},
+        appConfig:
+          (signConfigFileUrls(application?.config, Date.now() / 1000) as Record<
+            string,
+            unknown
+          > | null) ?? {},
         // Portal data access requires a verified email; the page shows a notice
         // and hides the tables until then.
         verified: await isEmailVerified(currentUserId(request)),
@@ -393,46 +420,50 @@ export default async function portalRoutes(app: FastifyInstance) {
      * over the data with {{me.*}} substituted, or all rows. Always enforced
      * here, never taken from the client.
      */
-    portal.get("/portal/:workspaceId/:appId/entries", { preHandler: requireVerified }, async (request, reply) => {
-      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-      const { typeId } = request.query as { typeId?: string };
-      if (!typeId) return reply.code(400).send({ error: "typeId is required" });
-      const { db } = await loadApp(workspaceId, appId);
-      const table = await portalTable(db, workspaceId, appId, typeId);
-      if (!table) return reply.code(403).send({ error: "not a portal table" });
-      const fields = await fieldsOfType(db, workspaceId, typeId);
-      const access = portalAccessOf(table.config);
-      const conditions = [
-        eq(entries.workspaceId, workspaceId),
-        eq(entries.appId, appId),
-        eq(entries.typeId, typeId),
-      ];
-      if (access.mode === "own") {
-        conditions.push(eq(entries.createdBy, currentUserId(request)));
-      } else if (access.mode === "filter") {
-        const me = await portalIdentity(currentUserId(request));
-        const translated = translateFilters(
-          fields,
-          substituteMeTokens(access.filters, me),
-          registry,
-        );
-        // A broken rule must fail CLOSED (no rows), not open.
-        if (translated.errors.length > 0 || translated.conditions.length === 0)
-          return reply.code(200).send([]);
-        conditions.push(...translated.conditions);
-      } // "all": no extra condition — the maker published the table.
-      const rows = await db
-        .select()
-        .from(entries)
-        .where(and(...conditions));
-      // Portal users see the data as a viewer (field ACL applies). They are not
-      // workspace members, so sign any /files image URLs so they can load them.
-      const scrubbed = rows.map((row) => ({
-        ...row,
-        data: scrubEntryData(fields, row.data as Record<string, unknown>, "viewer"),
-      }));
-      return signFileUrlsInRows(scrubbed, Date.now() / 1000);
-    });
+    portal.get(
+      "/portal/:workspaceId/:appId/entries",
+      { preHandler: requireVerified },
+      async (request, reply) => {
+        const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+        const { typeId } = request.query as { typeId?: string };
+        if (!typeId) return reply.code(400).send({ error: "typeId is required" });
+        const { db } = await loadApp(workspaceId, appId);
+        const table = await portalTable(db, workspaceId, appId, typeId);
+        if (!table) return reply.code(403).send({ error: "not a portal table" });
+        const fields = await fieldsOfType(db, workspaceId, typeId);
+        const access = portalAccessOf(table.config);
+        const conditions = [
+          eq(entries.workspaceId, workspaceId),
+          eq(entries.appId, appId),
+          eq(entries.typeId, typeId),
+        ];
+        if (access.mode === "own") {
+          conditions.push(eq(entries.createdBy, currentUserId(request)));
+        } else if (access.mode === "filter") {
+          const me = await portalIdentity(currentUserId(request));
+          const translated = translateFilters(
+            fields,
+            substituteMeTokens(access.filters, me),
+            registry,
+          );
+          // A broken rule must fail CLOSED (no rows), not open.
+          if (translated.errors.length > 0 || translated.conditions.length === 0)
+            return reply.code(200).send([]);
+          conditions.push(...translated.conditions);
+        } // "all": no extra condition — the maker published the table.
+        const rows = await db
+          .select()
+          .from(entries)
+          .where(and(...conditions));
+        // Portal users see the data as a viewer (field ACL applies). They are not
+        // workspace members, so sign any /files image URLs so they can load them.
+        const scrubbed = rows.map((row) => ({
+          ...row,
+          data: scrubEntryData(fields, row.data as Record<string, unknown>, "viewer"),
+        }));
+        return signFileUrlsInRows(scrubbed, Date.now() / 1000);
+      },
+    );
 
     /** Submit one of my records to a portal table. */
     portal.post(
@@ -446,27 +477,47 @@ export default async function portalRoutes(app: FastifyInstance) {
         },
       },
       async (request, reply) => {
-      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-      const body = entrySchema.parse(request.body);
-      const { db } = await loadApp(workspaceId, appId);
-      const table = await portalTable(db, workspaceId, appId, body.typeId);
-      if (!table) return reply.code(403).send({ error: "not a portal table" });
-      if (!portalAccessOf(table.config).submit)
-        return reply.code(403).send({ error: "this table does not accept submissions" });
-      const fields = await fieldsOfType(db, workspaceId, body.typeId);
-      const data = prepareEntryData(fields, body.data, registry, { isCreate: true });
-      const errors = validateEntryData(fields, data, registry);
-      if (errors.length > 0) return reply.code(422).send({ errors });
-      const uniqueErrors = await uniqueConstraintErrors(db, workspaceId, body.typeId, fields, data);
-      if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
-      const [entry] = await db
-        .insert(entries)
-        .values({ workspaceId, appId, typeId: body.typeId, data, createdBy: currentUserId(request) })
-        .returning();
-      if (!entry) throw new Error("insert returned no row");
-      bus.publish({ scope: "entries", action: "created", workspaceId, appId, typeId: body.typeId, id: entry.id });
-      return reply.code(201).send(entry);
-    });
+        const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+        const body = entrySchema.parse(request.body);
+        const { db } = await loadApp(workspaceId, appId);
+        const table = await portalTable(db, workspaceId, appId, body.typeId);
+        if (!table) return reply.code(403).send({ error: "not a portal table" });
+        if (!portalAccessOf(table.config).submit)
+          return reply.code(403).send({ error: "this table does not accept submissions" });
+        const fields = await fieldsOfType(db, workspaceId, body.typeId);
+        const data = prepareEntryData(fields, body.data, registry, { isCreate: true });
+        const errors = validateEntryData(fields, data, registry);
+        if (errors.length > 0) return reply.code(422).send({ errors });
+        const uniqueErrors = await uniqueConstraintErrors(
+          db,
+          workspaceId,
+          body.typeId,
+          fields,
+          data,
+        );
+        if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
+        const [entry] = await db
+          .insert(entries)
+          .values({
+            workspaceId,
+            appId,
+            typeId: body.typeId,
+            data,
+            createdBy: currentUserId(request),
+          })
+          .returning();
+        if (!entry) throw new Error("insert returned no row");
+        bus.publish({
+          scope: "entries",
+          action: "created",
+          workspaceId,
+          appId,
+          typeId: body.typeId,
+          id: entry.id,
+        });
+        return reply.code(201).send(entry);
+      },
+    );
 
     /** Update one of my own records. */
     portal.patch(
@@ -479,53 +530,65 @@ export default async function portalRoutes(app: FastifyInstance) {
         },
       },
       async (request, reply) => {
-      const { workspaceId, appId, entryId } = request.params as {
-        workspaceId: string;
-        appId: string;
-        entryId: string;
-      };
-      const body = portalUpdateSchema.parse(request.body);
-      const { db } = await loadApp(workspaceId, appId);
-      const [existing] = await db
-        .select()
-        .from(entries)
-        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
-        .limit(1);
-      if (!existing) return reply.code(404).send({ error: "record not found" });
-      if (existing.createdBy !== currentUserId(request))
-        return reply.code(403).send({ error: "you can only edit records you created" });
-      const table = await portalTable(db, workspaceId, appId, existing.typeId);
-      if (!table) return reply.code(403).send({ error: "not a portal table" });
-      if (!portalAccessOf(table.config).submit)
-        return reply.code(403).send({ error: "this table does not accept submissions" });
-      const fields = await fieldsOfType(db, workspaceId, existing.typeId);
-      const roErrors = readOnlyFieldErrors(fields, existing.data as Record<string, unknown>, body.data);
-      if (roErrors.length > 0) return reply.code(403).send({ errors: roErrors });
-      const merged = prepareEntryData(
-        fields,
-        { ...(existing.data as Record<string, unknown>), ...body.data },
-        registry,
-        { isCreate: false },
-      );
-      const errors = validateEntryData(fields, merged, registry);
-      if (errors.length > 0) return reply.code(422).send({ errors });
-      const uniqueErrors = await uniqueConstraintErrors(
-        db,
-        workspaceId,
-        existing.typeId,
-        fields,
-        merged,
-        entryId,
-      );
-      if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
-      const [updated] = await db
-        .update(entries)
-        .set({ data: merged, updatedAt: new Date() })
-        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
-        .returning();
-      bus.publish({ scope: "entries", action: "updated", workspaceId, appId, typeId: existing.typeId, id: entryId });
-      return updated;
-    });
+        const { workspaceId, appId, entryId } = request.params as {
+          workspaceId: string;
+          appId: string;
+          entryId: string;
+        };
+        const body = portalUpdateSchema.parse(request.body);
+        const { db } = await loadApp(workspaceId, appId);
+        const [existing] = await db
+          .select()
+          .from(entries)
+          .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+          .limit(1);
+        if (!existing) return reply.code(404).send({ error: "record not found" });
+        if (existing.createdBy !== currentUserId(request))
+          return reply.code(403).send({ error: "you can only edit records you created" });
+        const table = await portalTable(db, workspaceId, appId, existing.typeId);
+        if (!table) return reply.code(403).send({ error: "not a portal table" });
+        if (!portalAccessOf(table.config).submit)
+          return reply.code(403).send({ error: "this table does not accept submissions" });
+        const fields = await fieldsOfType(db, workspaceId, existing.typeId);
+        const roErrors = readOnlyFieldErrors(
+          fields,
+          existing.data as Record<string, unknown>,
+          body.data,
+        );
+        if (roErrors.length > 0) return reply.code(403).send({ errors: roErrors });
+        const merged = prepareEntryData(
+          fields,
+          { ...(existing.data as Record<string, unknown>), ...body.data },
+          registry,
+          { isCreate: false },
+        );
+        const errors = validateEntryData(fields, merged, registry);
+        if (errors.length > 0) return reply.code(422).send({ errors });
+        const uniqueErrors = await uniqueConstraintErrors(
+          db,
+          workspaceId,
+          existing.typeId,
+          fields,
+          merged,
+          entryId,
+        );
+        if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
+        const [updated] = await db
+          .update(entries)
+          .set({ data: merged, updatedAt: new Date() })
+          .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+          .returning();
+        bus.publish({
+          scope: "entries",
+          action: "updated",
+          workspaceId,
+          appId,
+          typeId: existing.typeId,
+          id: entryId,
+        });
+        return updated;
+      },
+    );
   });
 
   // ---- Maker side: portal end-user management (admin+) ---------------------

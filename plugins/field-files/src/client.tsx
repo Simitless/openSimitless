@@ -26,10 +26,19 @@ function FileInput({ value, onChange, context, accept }: FieldInputProps & { acc
     <span className="flex items-center gap-2 text-sm">
       {meta && (
         <>
-          <a className="text-blue-600 hover:underline" href={meta.url} target="_blank" rel="noreferrer">
+          <a
+            className="text-blue-600 hover:underline"
+            href={meta.url}
+            target="_blank"
+            rel="noreferrer"
+          >
             {meta.name}
           </a>
-          <button className="text-gray-400 hover:text-red-500" type="button" onClick={() => onChange(null)}>
+          <button
+            className="text-gray-400 hover:text-red-500"
+            type="button"
+            onClick={() => onChange(null)}
+          >
             ×
           </button>
         </>
@@ -75,7 +84,12 @@ function fileCell(kind: string) {
     if (!meta) return <span />;
     if (kind === "image")
       return (
-        <a href={meta.url} target="_blank" rel="noreferrer" onClick={(event) => requestPreview(event, meta)}>
+        <a
+          href={meta.url}
+          target="_blank"
+          rel="noreferrer"
+          onClick={(event) => requestPreview(event, meta)}
+        >
           <img
             className="h-10 rounded object-cover"
             src={meta.thumb?.url ?? meta.url}

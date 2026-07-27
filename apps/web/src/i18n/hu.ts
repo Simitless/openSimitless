@@ -75,7 +75,8 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "wsSettings.dangerBody":
     "A munkaterület törlése véglegesen eltávolítja az összes alkalmazását, rekordját és előzményét.",
   "wsSettings.delete": "Munkaterület törlése",
-  "wsSettings.deleteConfirm": "Biztosan törli a(z) „{name}” munkaterületet és MINDEN adatát? Ez nem vonható vissza.",
+  "wsSettings.deleteConfirm":
+    "Biztosan törli a(z) „{name}” munkaterületet és MINDEN adatát? Ez nem vonható vissza.",
   "wsSettings.notFound": "A munkaterület nem található.",
 
   "account.title": "Fiókbeállítások",
@@ -118,7 +119,8 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "tour.step1": "A táblák és mezők a Séma panelben élnek — ott tervezze meg adatait.",
   "tour.step2": "A rekordok középen jelennek meg: hozzáadás, keresés, szűrés, nézetváltás.",
   "tour.step3": "Az irányítópultok ábrázolják az adatait; az automatizálások dolgoztatják őket.",
-  "tour.step4": "Hívjon meg munkatársakat a munkaterület oldaláról — a szerepek szabályozzák a jogokat.",
+  "tour.step4":
+    "Hívjon meg munkatársakat a munkaterület oldaláról — a szerepek szabályozzák a jogokat.",
   "tour.done": "Értem",
 
   "theme.toggle": "Téma",
@@ -133,7 +135,8 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Próbálja ki fiók nélkül",
   "account.claimTitle": "Fiók megtartása",
-  "account.claimBody": "Vendégfiókot használ. Adjon meg e-mailt és jelszót, hogy megőrizze adatait és bárhonnan bejelentkezhessen.",
+  "account.claimBody":
+    "Vendégfiókot használ. Adjon meg e-mailt és jelszót, hogy megőrizze adatait és bárhonnan bejelentkezhessen.",
   "account.claim": "Fiókom létrehozása",
 
   // AI assistant (M35)

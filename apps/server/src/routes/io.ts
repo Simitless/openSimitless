@@ -58,7 +58,9 @@ function sendExport(reply: FastifyReply, result: ExportResult, filename: string)
     "Content-Disposition",
     `attachment; filename="${safeFilename(filename)}.${result.extension}"`,
   );
-  return reply.send(typeof result.content === "string" ? result.content : Buffer.from(result.content));
+  return reply.send(
+    typeof result.content === "string" ? result.content : Buffer.from(result.content),
+  );
 }
 
 export default async function ioRoutes(app: FastifyInstance) {
@@ -80,9 +82,7 @@ export default async function ioRoutes(app: FastifyInstance) {
     const [table] = await db
       .select({ name: types.name, config: types.config })
       .from(types)
-      .where(
-        and(eq(types.workspaceId, workspaceId), eq(types.appId, appId), eq(types.id, typeId)),
-      )
+      .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId), eq(types.id, typeId)))
       .limit(1);
     if (!table) return reply.code(404).send({ error: "type not found in this app" });
     const fields = (await db
@@ -98,7 +98,8 @@ export default async function ioRoutes(app: FastifyInstance) {
       currentRole(request),
       currentUserId(request),
     );
-    if (access.denied) return reply.code(403).send({ error: "you don't have access to this data type" });
+    if (access.denied)
+      return reply.code(403).send({ error: "you don't have access to this data type" });
 
     const rows = await db
       .select({ data: entries.data, i18n: entries.i18n })
@@ -119,7 +120,10 @@ export default async function ioRoutes(app: FastifyInstance) {
       .select({ config: dataSchema.applications.config })
       .from(dataSchema.applications)
       .where(
-        and(eq(dataSchema.applications.workspaceId, workspaceId), eq(dataSchema.applications.id, appId)),
+        and(
+          eq(dataSchema.applications.workspaceId, workspaceId),
+          eq(dataSchema.applications.id, appId),
+        ),
       )
       .limit(1);
     const merged = withTranslationColumns(
@@ -160,7 +164,12 @@ export default async function ioRoutes(app: FastifyInstance) {
         config: dataSchema.applications.config,
       })
       .from(dataSchema.applications)
-      .where(and(eq(dataSchema.applications.workspaceId, workspaceId), eq(dataSchema.applications.id, appId)))
+      .where(
+        and(
+          eq(dataSchema.applications.workspaceId, workspaceId),
+          eq(dataSchema.applications.id, appId),
+        ),
+      )
       .limit(1);
     const contentLangs = contentLangsOf(application?.config);
     const tableNodes = allNodes.filter((node) => node.kind === OBJECT_KIND);
@@ -207,7 +216,10 @@ export default async function ioRoutes(app: FastifyInstance) {
     const base = `export-${application?.slug ?? appId}`;
 
     if (exporter.exportApp) {
-      const result = await exporter.exportApp({ appName: application?.name ?? appId, tables: tableInputs });
+      const result = await exporter.exportApp({
+        appName: application?.name ?? appId,
+        tables: tableInputs,
+      });
       return sendExport(r, result, base);
     }
     // Zip per-table exports.
@@ -270,7 +282,8 @@ export default async function ioRoutes(app: FastifyInstance) {
         currentRole(request),
         currentUserId(request),
       );
-      if (access.denied) return reply.code(403).send({ error: "you don't have access to this data type" });
+      if (access.denied)
+        return reply.code(403).send({ error: "you don't have access to this data type" });
       if (
         ownRowsOnly(table?.config, currentRole(request), "read") &&
         entry.createdBy !== currentUserId(request)
@@ -321,140 +334,151 @@ export default async function ioRoutes(app: FastifyInstance) {
     "/workspaces/:workspaceId/applications/:appId/import",
     { schema: { zodBody: importRowsSchema } },
     async (request, reply) => {
-    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-    const body = importRowsSchema.parse(request.body);
-    if (body.rows.length > MAX_IMPORT_ROWS)
-      return reply.code(400).send({ error: `at most ${MAX_IMPORT_ROWS} rows per import` });
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const body = importRowsSchema.parse(request.body);
+      if (body.rows.length > MAX_IMPORT_ROWS)
+        return reply.code(400).send({ error: `at most ${MAX_IMPORT_ROWS} rows per import` });
 
-    const { db } = await dataDbForWorkspace(workspaceId);
-    const quotaError = await entryQuotaError(db, workspaceId, body.rows.length);
-    if (quotaError) return reply.code(403).send({ error: quotaError });
-    const fields = (await db
-      .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
-      .from(types)
-      .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, body.typeId)))) as FieldRow[];
-
-    // B19 nested-table import (legacy parent column / global parent): rows of
-    // a nested table need a parent record — one for the whole file, or named
-    // per row by a CSV column (matched by parent display label, or raw id).
-    const [targetType] = await db
-      .select({ parentId: types.parentId })
-      .from(types)
-      .where(and(eq(types.workspaceId, workspaceId), eq(types.id, body.typeId)))
-      .limit(1);
-    if (!targetType) return reply.code(404).send({ error: "type not found" });
-    const isNested = targetType.parentId !== null;
-    if (isNested && body.parentId === undefined && body.parentColumn === undefined)
-      return reply.code(400).send({
-        error: "this table is nested — provide parentId (one parent) or parentColumn",
-      });
-    let parentLabelToId: Map<string, string> | null = null;
-    if (isNested && body.parentColumn !== undefined) {
-      const parentFields = (await db
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const quotaError = await entryQuotaError(db, workspaceId, body.rows.length);
+      if (quotaError) return reply.code(403).send({ error: quotaError });
+      const fields = (await db
         .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
         .from(types)
         .where(
-          and(eq(types.workspaceId, workspaceId), eq(types.parentId, targetType.parentId!)),
+          and(eq(types.workspaceId, workspaceId), eq(types.parentId, body.typeId)),
         )) as FieldRow[];
-      const [parentConfig] = await db
-        .select({ config: types.config })
+
+      // B19 nested-table import (legacy parent column / global parent): rows of
+      // a nested table need a parent record — one for the whole file, or named
+      // per row by a CSV column (matched by parent display label, or raw id).
+      const [targetType] = await db
+        .select({ parentId: types.parentId })
         .from(types)
-        .where(and(eq(types.workspaceId, workspaceId), eq(types.id, targetType.parentId!)))
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.id, body.typeId)))
         .limit(1);
-      const parents = await db
-        .select({ id: entries.id, data: entries.data })
-        .from(entries)
-        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.typeId, targetType.parentId!)));
-      parentLabelToId = new Map();
-      for (const parent of parents) {
-        // Raw id always resolves; the display label resolves first-wins.
-        parentLabelToId.set(parent.id, parent.id);
-        const label = displayValueOf(
-          parentFields,
-          parent.data as Record<string, unknown>,
-          registry,
-          parent.id,
-          (parentConfig?.config ?? {}) as Record<string, unknown>,
-        );
-        if (!parentLabelToId.has(label)) parentLabelToId.set(label, parent.id);
-      }
-    }
-
-    const payloads = rowsToEntryData(fields, body.columns, body.rows, registry, body.columnOptions);
-    const userId = currentUserId(request);
-    const rowErrors: { row: number; messages: string[] }[] = [];
-    const validPayloads: { data: Record<string, unknown>; parentId: string | null }[] = [];
-
-    // Unique fields must be enforced on import too (it was skipped entirely):
-    // both against existing rows (uniqueConstraintErrors) and against earlier
-    // rows in this same batch (tracked here, since they aren't in the DB yet).
-    const uniqueFields = fields.filter(
-      (field) => ((field.config ?? {}) as { unique?: boolean }).unique === true,
-    );
-    const seenInBatch = new Map<string, Set<string>>();
-
-    // Bulk imports skip cross-entry compute context (a per-row resolve on up
-    // to 5000 rows is prohibitive) — formulas using parent()/ref()/refs()
-    // evaluate to null here and settle on the next edit or recompute pass.
-    for (const [index, payload] of payloads.entries()) {
-      const data = prepareEntryData(fields, payload, registry, { isCreate: true });
-      const messages = validateEntryData(fields, data, registry).map((error) => error.message);
-
-      // Within-batch duplicate detection for unique fields.
-      for (const field of uniqueFields) {
-        const value = data[field.id];
-        if (value === undefined || value === null || value === "" || typeof value === "object")
-          continue;
-        const key = String(value);
-        let seen = seenInBatch.get(field.id);
-        if (!seen) seenInBatch.set(field.id, (seen = new Set()));
-        if (seen.has(key)) {
-          messages.push(`"${field.name}" must be unique — duplicated within the import`);
-        } else {
-          seen.add(key);
+      if (!targetType) return reply.code(404).send({ error: "type not found" });
+      const isNested = targetType.parentId !== null;
+      if (isNested && body.parentId === undefined && body.parentColumn === undefined)
+        return reply.code(400).send({
+          error: "this table is nested — provide parentId (one parent) or parentColumn",
+        });
+      let parentLabelToId: Map<string, string> | null = null;
+      if (isNested && body.parentColumn !== undefined) {
+        const parentFields = (await db
+          .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+          .from(types)
+          .where(
+            and(eq(types.workspaceId, workspaceId), eq(types.parentId, targetType.parentId!)),
+          )) as FieldRow[];
+        const [parentConfig] = await db
+          .select({ config: types.config })
+          .from(types)
+          .where(and(eq(types.workspaceId, workspaceId), eq(types.id, targetType.parentId!)))
+          .limit(1);
+        const parents = await db
+          .select({ id: entries.id, data: entries.data })
+          .from(entries)
+          .where(
+            and(eq(entries.workspaceId, workspaceId), eq(entries.typeId, targetType.parentId!)),
+          );
+        parentLabelToId = new Map();
+        for (const parent of parents) {
+          // Raw id always resolves; the display label resolves first-wins.
+          parentLabelToId.set(parent.id, parent.id);
+          const label = displayValueOf(
+            parentFields,
+            parent.data as Record<string, unknown>,
+            registry,
+            parent.id,
+            (parentConfig?.config ?? {}) as Record<string, unknown>,
+          );
+          if (!parentLabelToId.has(label)) parentLabelToId.set(label, parent.id);
         }
       }
 
-      if (messages.length === 0 && uniqueFields.length > 0) {
-        const clashes = await uniqueConstraintErrors(db, workspaceId, body.typeId, fields, data);
-        messages.push(...clashes.map((error) => error.message));
+      const payloads = rowsToEntryData(
+        fields,
+        body.columns,
+        body.rows,
+        registry,
+        body.columnOptions,
+      );
+      const userId = currentUserId(request);
+      const rowErrors: { row: number; messages: string[] }[] = [];
+      const validPayloads: { data: Record<string, unknown>; parentId: string | null }[] = [];
+
+      // Unique fields must be enforced on import too (it was skipped entirely):
+      // both against existing rows (uniqueConstraintErrors) and against earlier
+      // rows in this same batch (tracked here, since they aren't in the DB yet).
+      const uniqueFields = fields.filter(
+        (field) => ((field.config ?? {}) as { unique?: boolean }).unique === true,
+      );
+      const seenInBatch = new Map<string, Set<string>>();
+
+      // Bulk imports skip cross-entry compute context (a per-row resolve on up
+      // to 5000 rows is prohibitive) — formulas using parent()/ref()/refs()
+      // evaluate to null here and settle on the next edit or recompute pass.
+      for (const [index, payload] of payloads.entries()) {
+        const data = prepareEntryData(fields, payload, registry, { isCreate: true });
+        const messages = validateEntryData(fields, data, registry).map((error) => error.message);
+
+        // Within-batch duplicate detection for unique fields.
+        for (const field of uniqueFields) {
+          const value = data[field.id];
+          if (value === undefined || value === null || value === "" || typeof value === "object")
+            continue;
+          const key = String(value);
+          let seen = seenInBatch.get(field.id);
+          if (!seen) seenInBatch.set(field.id, (seen = new Set()));
+          if (seen.has(key)) {
+            messages.push(`"${field.name}" must be unique — duplicated within the import`);
+          } else {
+            seen.add(key);
+          }
+        }
+
+        if (messages.length === 0 && uniqueFields.length > 0) {
+          const clashes = await uniqueConstraintErrors(db, workspaceId, body.typeId, fields, data);
+          messages.push(...clashes.map((error) => error.message));
+        }
+
+        // Resolve this row's parent (nested tables only).
+        let rowParent: string | null = body.parentId ?? null;
+        if (isNested && body.parentColumn !== undefined) {
+          const cell = (body.rows[index]?.[body.parentColumn] ?? "").trim();
+          const resolved = cell ? parentLabelToId?.get(cell) : undefined;
+          if (!resolved) messages.push(`no parent record matches "${cell}"`);
+          else rowParent = resolved;
+        }
+
+        if (messages.length > 0) rowErrors.push({ row: index + 1, messages });
+        else validPayloads.push({ data, parentId: isNested ? rowParent : null });
       }
 
-      // Resolve this row's parent (nested tables only).
-      let rowParent: string | null = body.parentId ?? null;
-      if (isNested && body.parentColumn !== undefined) {
-        const cell = (body.rows[index]?.[body.parentColumn] ?? "").trim();
-        const resolved = cell ? parentLabelToId?.get(cell) : undefined;
-        if (!resolved) messages.push(`no parent record matches "${cell}"`);
-        else rowParent = resolved;
-      }
-
-      if (messages.length > 0) rowErrors.push({ row: index + 1, messages });
-      else validPayloads.push({ data, parentId: isNested ? rowParent : null });
-    }
-
-    let imported = 0;
-    if (validPayloads.length > 0) {
-      await db.insert(entries).values(
-        validPayloads.map(({ data, parentId }) => ({
+      let imported = 0;
+      if (validPayloads.length > 0) {
+        await db.insert(entries).values(
+          validPayloads.map(({ data, parentId }) => ({
+            workspaceId,
+            appId,
+            typeId: body.typeId,
+            parentId,
+            data,
+            createdBy: userId,
+          })),
+        );
+        imported = validPayloads.length;
+        bus.publish({
+          scope: "entries",
+          action: "created",
           workspaceId,
           appId,
           typeId: body.typeId,
-          parentId,
-          data,
-          createdBy: userId,
-        })),
-      );
-      imported = validPayloads.length;
-      bus.publish({
-        scope: "entries",
-        action: "created",
-        workspaceId,
-        appId,
-        typeId: body.typeId,
-      });
-    }
+        });
+      }
 
-    return { imported, failed: rowErrors.length, errors: rowErrors.slice(0, 50) };
-  });
+      return { imported, failed: rowErrors.length, errors: rowErrors.slice(0, 50) };
+    },
+  );
 }

@@ -17,10 +17,7 @@ import {
 } from "@simitless/field-calculation";
 import { z } from "zod";
 import type { DataDb } from "../db/routing";
-import {
-  needsComputeContext,
-  resolveComputeContext,
-} from "../modules/entries/computeContext";
+import { needsComputeContext, resolveComputeContext } from "../modules/entries/computeContext";
 import type { FieldRow } from "../modules/entries/validate";
 import { registry } from "../plugins";
 import { recordConfigHistory } from "../modules/configHistory";
@@ -51,7 +48,9 @@ async function fieldRowsOf(db: DataDb, workspaceId: string, typeId: string): Pro
   return db
     .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
     .from(types)
-    .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId))) as Promise<FieldRow[]>;
+    .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId))) as Promise<
+    FieldRow[]
+  >;
 }
 
 const traceBodySchema = z.object({
@@ -127,7 +126,9 @@ function normalizedConfig(kind: string, config: unknown): { config: unknown; err
           inputs: Object.fromEntries(
             Object.entries(cfg.inputs).map(([name, formula]) => [
               name,
-              formula && typeof formula === "object" ? normalizeCalculationConfig(formula) : formula,
+              formula && typeof formula === "object"
+                ? normalizeCalculationConfig(formula)
+                : formula,
             ]),
           ),
         };
@@ -157,13 +158,13 @@ export default async function typeRoutes(app: FastifyInstance) {
       },
     },
     async (request) => {
-    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-    const { db } = await dataDbForWorkspace(workspaceId);
-    return db
-      .select()
-      .from(types)
-      .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId)))
-      .orderBy(asc(types.sortOrder), asc(types.createdAt));
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const { db } = await dataDbForWorkspace(workspaceId);
+      return db
+        .select()
+        .from(types)
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId)))
+        .orderBy(asc(types.sortOrder), asc(types.createdAt));
     },
   );
 
@@ -180,39 +181,44 @@ export default async function typeRoutes(app: FastifyInstance) {
       },
     },
     async (request, reply) => {
-    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-    const body = createTypeSchema.parse(request.body);
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const body = createTypeSchema.parse(request.body);
 
-    if (body.kind !== OBJECT_KIND && !registry.getFieldType(body.kind)) {
-      return reply.code(400).send({
-        error: `unknown field kind "${body.kind}"`,
-        knownKinds: [OBJECT_KIND, ...registry.listFieldTypes().map((f) => f.kind)],
-      });
-    }
-    const badDefault = invalidDefaultValue(body.kind, body.config);
-    if (badDefault) return reply.code(400).send({ error: `default value: ${badDefault}` });
-    const normalized = normalizedConfig(body.kind, body.config);
-    if (normalized.error) return reply.code(400).send({ error: `formula: ${normalized.error}` });
+      if (body.kind !== OBJECT_KIND && !registry.getFieldType(body.kind)) {
+        return reply.code(400).send({
+          error: `unknown field kind "${body.kind}"`,
+          knownKinds: [OBJECT_KIND, ...registry.listFieldTypes().map((f) => f.kind)],
+        });
+      }
+      const badDefault = invalidDefaultValue(body.kind, body.config);
+      if (badDefault) return reply.code(400).send({ error: `default value: ${badDefault}` });
+      const normalized = normalizedConfig(body.kind, body.config);
+      if (normalized.error) return reply.code(400).send({ error: `formula: ${normalized.error}` });
 
-    const { db } = await dataDbForWorkspace(workspaceId);
-    const [type] = await db
-      .insert(types)
-      .values({
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [type] = await db
+        .insert(types)
+        .values({
+          workspaceId,
+          appId,
+          parentId: body.parentId ?? null,
+          kind: body.kind,
+          name: body.name,
+          config: normalized.config as typeof body.config,
+          sortOrder: body.sortOrder,
+          createdBy: currentUserId(request),
+        })
+        .returning();
+      if (!type) throw new Error("insert returned no row");
+
+      bus.publish({ scope: "types", action: "created", workspaceId, appId, id: type.id });
+      recordConfigHistory(db, {
         workspaceId,
         appId,
-        parentId: body.parentId ?? null,
-        kind: body.kind,
-        name: body.name,
-        config: normalized.config as typeof body.config,
-        sortOrder: body.sortOrder,
-        createdBy: currentUserId(request),
-      })
-      .returning();
-    if (!type) throw new Error("insert returned no row");
-
-    bus.publish({ scope: "types", action: "created", workspaceId, appId, id: type.id });
-    recordConfigHistory(db, { workspaceId, appId, action: "type.created", changedBy: currentUserId(request) });
-    return reply.code(201).send(type);
+        action: "type.created",
+        changedBy: currentUserId(request),
+      });
+      return reply.code(201).send(type);
     },
   );
 
@@ -248,7 +254,8 @@ export default async function typeRoutes(app: FastifyInstance) {
           const badDefault = invalidDefaultValue(node.kind, body.config);
           if (badDefault) return reply.code(400).send({ error: `default value: ${badDefault}` });
           const normalized = normalizedConfig(node.kind, body.config);
-          if (normalized.error) return reply.code(400).send({ error: `formula: ${normalized.error}` });
+          if (normalized.error)
+            return reply.code(400).send({ error: `formula: ${normalized.error}` });
           patch.config = normalized.config as typeof body.config;
         }
       }
@@ -259,7 +266,12 @@ export default async function typeRoutes(app: FastifyInstance) {
         .returning();
       if (!updated) return reply.code(404).send({ error: "type not found" });
       bus.publish({ scope: "types", action: "updated", workspaceId, appId, id: typeId });
-      recordConfigHistory(db, { workspaceId, appId, action: "type.updated", changedBy: currentUserId(request) });
+      recordConfigHistory(db, {
+        workspaceId,
+        appId,
+        action: "type.updated",
+        changedBy: currentUserId(request),
+      });
       return updated;
     },
   );
@@ -404,8 +416,7 @@ export default async function typeRoutes(app: FastifyInstance) {
           );
           tallyConversion(stats, before, outcome);
           if (body.dryRun) continue;
-          const changed =
-            outcome.value === null ? before !== null : outcome.value !== before;
+          const changed = outcome.value === null ? before !== null : outcome.value !== before;
           if (!changed) continue;
           const next = { ...data };
           if (outcome.value === null) delete next[typeId];
@@ -504,7 +515,12 @@ export default async function typeRoutes(app: FastifyInstance) {
         .returning({ id: types.id });
       if (deleted.length === 0) return reply.code(404).send({ error: "type not found" });
       bus.publish({ scope: "types", action: "deleted", workspaceId, appId, id: typeId });
-      recordConfigHistory(db, { workspaceId, appId, action: "type.deleted", changedBy: currentUserId(request) });
+      recordConfigHistory(db, {
+        workspaceId,
+        appId,
+        action: "type.deleted",
+        changedBy: currentUserId(request),
+      });
       return reply.code(204).send();
     },
   );
@@ -607,8 +623,7 @@ export default async function typeRoutes(app: FastifyInstance) {
         id: "draft",
         kind: "calculation",
         name: "draft",
-        config:
-          typeof formula === "string" ? { formula } : { tree: formula },
+        config: typeof formula === "string" ? { formula } : { tree: formula },
       };
       const context = needsComputeContext([draftField, ...fields])
         ? await resolveComputeContext(

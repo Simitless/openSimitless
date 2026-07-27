@@ -46,7 +46,8 @@ export default function WorkspacePage() {
 
   const [name, setName] = useState("");
   const create = useMutation({
-    mutationFn: () => api.createApplication(workspaceId, { name: name.trim(), slug: slugify(name) }),
+    mutationFn: () =>
+      api.createApplication(workspaceId, { name: name.trim(), slug: slugify(name) }),
     onSuccess: () => {
       setName("");
       void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] });
@@ -106,7 +107,9 @@ export default function WorkspacePage() {
               <button
                 type="button"
                 className={`rounded-full border px-2.5 py-0.5 text-xs ${
-                  labelFilter === null ? "border-blue-500 bg-blue-50 text-blue-700" : "text-gray-500"
+                  labelFilter === null
+                    ? "border-blue-500 bg-blue-50 text-blue-700"
+                    : "text-gray-500"
                 }`}
                 onClick={() => setLabelFilter(null)}
               >
@@ -139,7 +142,11 @@ export default function WorkspacePage() {
               params={{ workspaceId, appId: application.id }}
             >
               <span className="flex items-center gap-2 font-medium">
-                <EntityIcon icon={application.icon} imageUrl={application.config?.iconUrl} size={22} />
+                <EntityIcon
+                  icon={application.icon}
+                  imageUrl={application.config?.iconUrl}
+                  size={22}
+                />
                 {application.name}
                 {(application.labels ?? []).map((label) => (
                   <span
@@ -162,7 +169,8 @@ export default function WorkspacePage() {
         )}
       </ul>
       {/* Quota warning: nudge at 80%, hard notice once full. */}
-      {appUsage.data && appUsage.data.quota > 0 &&
+      {appUsage.data &&
+        appUsage.data.quota > 0 &&
         appUsage.data.total >= Math.floor(appUsage.data.quota * 0.8) && (
           <p
             className={`mb-3 rounded border p-2 text-xs ${

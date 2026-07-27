@@ -2,10 +2,7 @@ import JsBarcode from "jsbarcode";
 import QRCode from "qrcode";
 import { useEffect, useRef, useState } from "react";
 import type { FieldConfig } from "@simitless/plugin-sdk";
-import {
-  defineClientPlugin,
-  type FieldConfigEditorProps,
-} from "@simitless/plugin-sdk/client";
+import { defineClientPlugin, type FieldConfigEditorProps } from "@simitless/plugin-sdk/client";
 
 type Format = "CODE128" | "EAN13" | "QR";
 

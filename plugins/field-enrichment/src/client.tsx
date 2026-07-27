@@ -57,7 +57,9 @@ export default defineClientPlugin({
               <label className="block">
                 <span className="text-gray-500">
                   Lookup input — a formula over this row, e.g.{" "}
-                  <code className="text-xs">concat({"{{street}}"}, ", ", {"{{city}}"})</code>
+                  <code className="text-xs">
+                    concat({"{{street}}"}, ", ", {"{{city}}"})
+                  </code>
                 </span>
                 <input
                   className="mt-1 w-full rounded border px-2 py-1 font-mono text-xs"
@@ -130,7 +132,10 @@ export default defineClientPlugin({
                   onClick={() =>
                     onChange({
                       ...config,
-                      inputs: { ...named, [`input${Object.keys(named).length + 1}`]: { formula: "" } },
+                      inputs: {
+                        ...named,
+                        [`input${Object.keys(named).length + 1}`]: { formula: "" },
+                      },
                     })
                   }
                 >
@@ -140,8 +145,8 @@ export default defineClientPlugin({
             )}
             <label className="block">
               <span className="text-gray-500">
-                Source URL — <code className="text-xs">{"{input}"}</code> is replaced with the
-                value above (public hosts only)
+                Source URL — <code className="text-xs">{"{input}"}</code> is replaced with the value
+                above (public hosts only)
               </span>
               <input
                 className="mt-1 w-full rounded border px-2 py-1 font-mono text-xs"
@@ -159,9 +164,7 @@ export default defineClientPlugin({
               <input
                 className="mt-1 w-full rounded border px-2 py-1 font-mono text-xs"
                 placeholder="Bearer {secret:INSEE_KEY}"
-                value={
-                  ((config.headers ?? {}) as Record<string, string>).Authorization ?? ""
-                }
+                value={((config.headers ?? {}) as Record<string, string>).Authorization ?? ""}
                 onChange={(event) => {
                   const value = event.target.value;
                   const headers = { ...((config.headers ?? {}) as Record<string, string>) };
@@ -189,8 +192,8 @@ export default defineClientPlugin({
               />
             </label>
             <p className="text-xs text-gray-400">
-              Fetched after each save, only when the input changes. The response is stored with
-              its source and time, and formulas can read it with{" "}
+              Fetched after each save, only when the input changes. The response is stored with its
+              source and time, and formulas can read it with{" "}
               <code>getfield({"{{thisField}}"}, "key")</code>.
             </p>
           </div>

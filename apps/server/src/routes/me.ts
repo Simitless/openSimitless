@@ -77,33 +77,34 @@ export default async function meRoutes(app: FastifyInstance) {
       "/me/prefs",
       { schema: { summary: "Update your preferences", zodBody: prefsSchema } },
       async (request) => {
-      const body = prefsSchema.parse(request.body);
-      const userId = currentUserId(request);
-      const [current] = await controlDb
-        .select({ emailPrefs: users.emailPrefs, profile: users.profile })
-        .from(users)
-        .where(eq(users.id, userId))
-        .limit(1);
-      const merged = {
-        ...((current?.emailPrefs ?? {}) as Record<string, unknown>),
-        ...(body.emailPrefs ?? {}),
-      };
-      // Merge profile so a partial update doesn't clear other fields.
-      const mergedProfile = {
-        ...((current?.profile ?? {}) as Record<string, unknown>),
-        ...(body.profile ?? {}),
-      };
-      await controlDb
-        .update(users)
-        .set({
-          ...(body.locale ? { locale: body.locale } : {}),
-          ...(body.emailPrefs ? { emailPrefs: merged } : {}),
-          ...(body.profile ? { profile: mergedProfile } : {}),
-          updatedAt: new Date(),
-        })
-        .where(eq(users.id, userId));
-      return { ok: true };
-    });
+        const body = prefsSchema.parse(request.body);
+        const userId = currentUserId(request);
+        const [current] = await controlDb
+          .select({ emailPrefs: users.emailPrefs, profile: users.profile })
+          .from(users)
+          .where(eq(users.id, userId))
+          .limit(1);
+        const merged = {
+          ...((current?.emailPrefs ?? {}) as Record<string, unknown>),
+          ...(body.emailPrefs ?? {}),
+        };
+        // Merge profile so a partial update doesn't clear other fields.
+        const mergedProfile = {
+          ...((current?.profile ?? {}) as Record<string, unknown>),
+          ...(body.profile ?? {}),
+        };
+        await controlDb
+          .update(users)
+          .set({
+            ...(body.locale ? { locale: body.locale } : {}),
+            ...(body.emailPrefs ? { emailPrefs: merged } : {}),
+            ...(body.profile ? { profile: mergedProfile } : {}),
+            updatedAt: new Date(),
+          })
+          .where(eq(users.id, userId));
+        return { ok: true };
+      },
+    );
 
     // ---- personal API tokens (M33) ----------------------------------------
     scoped.get("/me/tokens", async (request) => {
@@ -134,43 +135,44 @@ export default async function meRoutes(app: FastifyInstance) {
         },
       },
       async (request, reply) => {
-      const { name, workspaceId, readOnly } = createTokenSchema.parse(request.body);
-      // Sessions only: a token must not be able to mint more tokens.
-      if (request.viaApiToken)
-        return reply.code(403).send({ error: "tokens cannot create tokens — use the web app" });
-      if (workspaceId) {
-        const member = await controlDb
-          .select({ userId: controlSchema.workspaceMembers.userId })
-          .from(controlSchema.workspaceMembers)
-          .where(
-            and(
-              eq(controlSchema.workspaceMembers.workspaceId, workspaceId),
-              eq(controlSchema.workspaceMembers.userId, currentUserId(request)),
-            ),
-          )
-          .limit(1);
-        if (member.length === 0)
-          return reply.code(403).send({ error: "not a member of that workspace" });
-      }
-      const token = `sim_${randomBytes(24).toString("hex")}`;
-      const [created] = await controlDb
-        .insert(apiTokens)
-        .values({
-          userId: currentUserId(request),
-          name,
-          tokenHash: hashApiToken(token),
-          workspaceId: workspaceId ?? null,
-          readOnly,
-        })
-        .returning({
-          id: apiTokens.id,
-          name: apiTokens.name,
-          workspaceId: apiTokens.workspaceId,
-          readOnly: apiTokens.readOnly,
-          createdAt: apiTokens.createdAt,
-        });
-      return reply.code(201).send({ ...created, token });
-    });
+        const { name, workspaceId, readOnly } = createTokenSchema.parse(request.body);
+        // Sessions only: a token must not be able to mint more tokens.
+        if (request.viaApiToken)
+          return reply.code(403).send({ error: "tokens cannot create tokens — use the web app" });
+        if (workspaceId) {
+          const member = await controlDb
+            .select({ userId: controlSchema.workspaceMembers.userId })
+            .from(controlSchema.workspaceMembers)
+            .where(
+              and(
+                eq(controlSchema.workspaceMembers.workspaceId, workspaceId),
+                eq(controlSchema.workspaceMembers.userId, currentUserId(request)),
+              ),
+            )
+            .limit(1);
+          if (member.length === 0)
+            return reply.code(403).send({ error: "not a member of that workspace" });
+        }
+        const token = `sim_${randomBytes(24).toString("hex")}`;
+        const [created] = await controlDb
+          .insert(apiTokens)
+          .values({
+            userId: currentUserId(request),
+            name,
+            tokenHash: hashApiToken(token),
+            workspaceId: workspaceId ?? null,
+            readOnly,
+          })
+          .returning({
+            id: apiTokens.id,
+            name: apiTokens.name,
+            workspaceId: apiTokens.workspaceId,
+            readOnly: apiTokens.readOnly,
+            createdAt: apiTokens.createdAt,
+          });
+        return reply.code(201).send({ ...created, token });
+      },
+    );
 
     scoped.delete("/me/tokens/:tokenId", async (request, reply) => {
       const { tokenId } = request.params as { tokenId: string };
@@ -205,44 +207,49 @@ export default async function meRoutes(app: FastifyInstance) {
         },
       },
       async (request, reply) => {
-      const { email } = addEmailSchema.parse(request.body);
-      const address = email.trim().toLowerCase();
-      const userId = currentUserId(request);
-      const [primary] = await controlDb
-        .select({ email: users.email })
-        .from(users)
-        .where(eq(users.id, userId))
-        .limit(1);
-      if (primary?.email.toLowerCase() === address)
-        return reply.code(400).send({ error: "that is already your primary address" });
-      const inUse = await Promise.all([
-        controlDb.select({ id: users.id }).from(users).where(eq(users.email, address)).limit(1),
-        controlDb
-          .select({ id: userEmails.id })
-          .from(userEmails)
-          .where(eq(userEmails.email, address))
-          .limit(1),
-      ]);
-      if (inUse.some((rows) => rows.length > 0))
-        return reply.code(409).send({ error: "that address is already in use" });
-      const token = randomBytes(24).toString("hex");
-      const [created] = await controlDb
-        .insert(userEmails)
-        .values({ userId, email: address, verifyToken: token })
-        .returning({
-          id: userEmails.id,
-          email: userEmails.email,
-          verifiedAt: userEmails.verifiedAt,
-          createdAt: userEmails.createdAt,
-        });
-      await sendEmailVerification(address, token);
-      return reply.code(201).send(created);
-    });
+        const { email } = addEmailSchema.parse(request.body);
+        const address = email.trim().toLowerCase();
+        const userId = currentUserId(request);
+        const [primary] = await controlDb
+          .select({ email: users.email })
+          .from(users)
+          .where(eq(users.id, userId))
+          .limit(1);
+        if (primary?.email.toLowerCase() === address)
+          return reply.code(400).send({ error: "that is already your primary address" });
+        const inUse = await Promise.all([
+          controlDb.select({ id: users.id }).from(users).where(eq(users.email, address)).limit(1),
+          controlDb
+            .select({ id: userEmails.id })
+            .from(userEmails)
+            .where(eq(userEmails.email, address))
+            .limit(1),
+        ]);
+        if (inUse.some((rows) => rows.length > 0))
+          return reply.code(409).send({ error: "that address is already in use" });
+        const token = randomBytes(24).toString("hex");
+        const [created] = await controlDb
+          .insert(userEmails)
+          .values({ userId, email: address, verifyToken: token })
+          .returning({
+            id: userEmails.id,
+            email: userEmails.email,
+            verifiedAt: userEmails.verifiedAt,
+            createdAt: userEmails.createdAt,
+          });
+        await sendEmailVerification(address, token);
+        return reply.code(201).send(created);
+      },
+    );
 
     scoped.post("/me/emails/:emailId/resend", async (request, reply) => {
       const { emailId } = request.params as { emailId: string };
       const [row] = await controlDb
-        .select({ email: userEmails.email, verifiedAt: userEmails.verifiedAt, verifyToken: userEmails.verifyToken })
+        .select({
+          email: userEmails.email,
+          verifiedAt: userEmails.verifiedAt,
+          verifyToken: userEmails.verifyToken,
+        })
         .from(userEmails)
         .where(and(eq(userEmails.id, emailId), eq(userEmails.userId, currentUserId(request))))
         .limit(1);
@@ -315,8 +322,13 @@ export default async function meRoutes(app: FastifyInstance) {
             signal: AbortSignal.timeout(8000),
           },
         );
-        if (!response.ok) return reply.code(502).send({ error: `geocoder returned ${response.status}` });
-        const results = (await response.json()) as { lat: string; lon: string; display_name: string }[];
+        if (!response.ok)
+          return reply.code(502).send({ error: `geocoder returned ${response.status}` });
+        const results = (await response.json()) as {
+          lat: string;
+          lon: string;
+          display_name: string;
+        }[];
         return results.map((result) => ({
           lat: Number(result.lat),
           lng: Number(result.lon),
@@ -372,7 +384,9 @@ export default async function meRoutes(app: FastifyInstance) {
     if (user) {
       await controlDb
         .update(users)
-        .set({ emailPrefs: { ...((user.emailPrefs ?? {}) as Record<string, unknown>), [c]: false } })
+        .set({
+          emailPrefs: { ...((user.emailPrefs ?? {}) as Record<string, unknown>), [c]: false },
+        })
         .where(eq(users.id, u));
     }
     reply.header("Content-Type", "text/html; charset=utf-8");

@@ -13,7 +13,8 @@ describe("document templates (M25)", () => {
   });
 
   it("strips scripts and event handlers", () => {
-    const body = '<p onclick="alert(1)">hi</p><script>alert(1)</script><a href="javascript:x">l</a>';
+    const body =
+      '<p onclick="alert(1)">hi</p><script>alert(1)</script><a href="javascript:x">l</a>';
     const clean = sanitizeTemplateBody(body);
     expect(clean).not.toContain("script");
     expect(clean).not.toContain("onclick");

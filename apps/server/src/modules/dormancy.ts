@@ -82,10 +82,7 @@ export async function runDormancySweep(now = new Date()): Promise<{
       // Warning first, flag after — a failed send must not start the clock.
       try {
         await sendMail(warningMail(row.email, row.name, env.DORMANT_DELETE_GRACE_DAYS));
-        await controlDb
-          .update(users)
-          .set({ dormantNotifiedAt: now })
-          .where(eq(users.id, row.id));
+        await controlDb.update(users).set({ dormantNotifiedAt: now }).where(eq(users.id, row.id));
         result.warned++;
       } catch {
         result.skipped++;

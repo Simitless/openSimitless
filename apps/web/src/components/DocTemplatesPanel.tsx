@@ -75,7 +75,10 @@ export default function DocTemplatesPanel({
         <div className="mt-3 space-y-3 text-sm">
           <ul className="flex flex-wrap gap-2">
             {(templates.data ?? []).map((template) => (
-              <li key={template.id} className="flex items-center gap-1 rounded-full bg-gray-100 px-3 py-1">
+              <li
+                key={template.id}
+                className="flex items-center gap-1 rounded-full bg-gray-100 px-3 py-1"
+              >
                 {template.name}
                 <button
                   className="text-blue-600 hover:underline"
@@ -167,7 +170,9 @@ export default function DocTemplatesPanel({
           {(templates.data ?? []).length > 0 && (
             <p className="text-xs text-gray-400">
               template ids:{" "}
-              {(templates.data ?? []).map((template) => `${template.name} = ${template.id}`).join(" · ")}
+              {(templates.data ?? [])
+                .map((template) => `${template.name} = ${template.id}`)
+                .join(" · ")}
             </p>
           )}
           {save.isError && <p className="text-red-600">{save.error.message}</p>}

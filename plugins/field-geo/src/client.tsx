@@ -226,8 +226,8 @@ function GeoStats({ values, total }: { values: unknown[]; total: number }) {
         {coords.length}/{total} located · center {centerLat}, {centerLng}
       </p>
       <p className="tabular-nums text-gray-500">
-        lat {round(Math.min(...lats))} … {round(Math.max(...lats))} · lng{" "}
-        {round(Math.min(...lngs))} … {round(Math.max(...lngs))}
+        lat {round(Math.min(...lats))} … {round(Math.max(...lats))} · lng {round(Math.min(...lngs))}{" "}
+        … {round(Math.max(...lngs))}
       </p>
     </div>
   );

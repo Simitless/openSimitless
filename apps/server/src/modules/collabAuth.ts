@@ -57,11 +57,7 @@ export async function authorizeCollabJoin(params: {
     .select({ typeId: entries.typeId, createdBy: entries.createdBy })
     .from(entries)
     .where(
-      and(
-        eq(entries.workspaceId, workspaceId),
-        eq(entries.appId, appId),
-        eq(entries.id, entryId),
-      ),
+      and(eq(entries.workspaceId, workspaceId), eq(entries.appId, appId), eq(entries.id, entryId)),
     )
     .limit(1);
   if (!entry) return null;
@@ -79,7 +75,13 @@ export async function authorizeCollabJoin(params: {
 
   // The field must belong to the entry's type (binds fieldId to this record).
   const [field] = (await db
-    .select({ id: types.id, kind: types.kind, name: types.name, config: types.config, parentId: types.parentId })
+    .select({
+      id: types.id,
+      kind: types.kind,
+      name: types.name,
+      config: types.config,
+      parentId: types.parentId,
+    })
     .from(types)
     .where(and(eq(types.workspaceId, workspaceId), eq(types.id, fieldId)))
     .limit(1)) as (FieldRow & { parentId: string | null })[];

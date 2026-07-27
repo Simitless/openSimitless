@@ -60,13 +60,14 @@ describe("convertValue (M59 field-kind conversion)", () => {
   it("select targets accept values once options are seeded", () => {
     // Without options every value drops; with the seeded list they convert.
     expect(convert("text", "dropdownselect", "High").lossy).toBe(true);
-    expect(
-      convert("text", "dropdownselect", "High", {}, { options: ["High", "Low"] }),
-    ).toEqual({ value: "High", lossy: false });
+    expect(convert("text", "dropdownselect", "High", {}, { options: ["High", "Low"] })).toEqual({
+      value: "High",
+      lossy: false,
+    });
     // tags → categoriestags: the array passes as-is against seeded options.
-    expect(
-      convert("tags", "categoriestags", ["a", "b"], {}, { options: ["a", "b"] }).lossy,
-    ).toBe(false);
+    expect(convert("tags", "categoriestags", ["a", "b"], {}, { options: ["a", "b"] }).lossy).toBe(
+      false,
+    );
   });
 
   it("collectOptionItems gathers distinct trimmed items, split for multi kinds", () => {

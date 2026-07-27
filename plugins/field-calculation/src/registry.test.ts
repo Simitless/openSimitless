@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { PluginRegistry, definePlugin } from "@simitless/plugin-sdk";
 import { evaluateFormula, functionHelp, registerFormulaFunctions, FUNCTIONS } from "./evaluator";
 
-const data = { "f-qty": 0, "f-price": 100, "f-broken": "#ERR: unknown function \"nope\"" };
+const data = { "f-qty": 0, "f-price": 100, "f-broken": '#ERR: unknown function "nope"' };
 const run = (formula: string) => evaluateFormula(formula, data);
 
 /**
@@ -93,8 +93,12 @@ describe("plugin-contributed functions", () => {
    * change every stored value in apps the addon's author has never seen.
    */
   it("refuses to shadow an existing or reserved name", () => {
-    expect(() => registerFormulaFunctions([{ name: "sum", fn: () => 1 }])).toThrow(/already exists/);
-    expect(() => registerFormulaFunctions([{ name: "backlinks", fn: () => 1 }])).toThrow(/reserved/);
+    expect(() => registerFormulaFunctions([{ name: "sum", fn: () => 1 }])).toThrow(
+      /already exists/,
+    );
+    expect(() => registerFormulaFunctions([{ name: "backlinks", fn: () => 1 }])).toThrow(
+      /reserved/,
+    );
     expect(() => registerFormulaFunctions([{ name: "iferror", fn: () => 1 }])).toThrow(/reserved/);
     expect(() => registerFormulaFunctions([{ name: "2bad", fn: () => 1 }])).toThrow(/identifier/);
     expect(FUNCTIONS.sum!(1, 2)).toBe(3);
@@ -102,13 +106,21 @@ describe("plugin-contributed functions", () => {
 
   it("collides at registry level too, before it ever reaches the evaluator", () => {
     const registry = new PluginRegistry();
-    registry.register(definePlugin({
-      name: "a", version: "1", functions: [{ name: "dup", fn: () => 1 }],
-    }));
+    registry.register(
+      definePlugin({
+        name: "a",
+        version: "1",
+        functions: [{ name: "dup", fn: () => 1 }],
+      }),
+    );
     expect(() =>
-      registry.register(definePlugin({
-        name: "b", version: "1", functions: [{ name: "DUP", fn: () => 2 }],
-      })),
+      registry.register(
+        definePlugin({
+          name: "b",
+          version: "1",
+          functions: [{ name: "DUP", fn: () => 2 }],
+        }),
+      ),
     ).toThrow(/already registered/);
     expect(registry.listFunctions().map((fn) => fn.name)).toEqual(["dup"]);
   });
@@ -118,7 +130,15 @@ describe("the assembled library", () => {
   it("ships every group", () => {
     // A smoke check that the merge in evaluator.ts did not drop a module.
     for (const name of [
-      "sum", "substring", "regexmatch", "median", "sin", "workdays", "sumif", "pmt", "sha256",
+      "sum",
+      "substring",
+      "regexmatch",
+      "median",
+      "sin",
+      "workdays",
+      "sumif",
+      "pmt",
+      "sha256",
     ]) {
       expect(FUNCTIONS[name], name).toBeTypeOf("function");
     }

@@ -52,7 +52,10 @@ describe("change detection", () => {
     expect(pending?.url).toBe("https://api.example.com/?q=paris");
     expect(pending?.hash).toBe(enrichmentHash(config, { input: "paris" }));
     expect(pendingEnrichment(config, {}), "no input value").toBeNull();
-    expect(pendingEnrichment({ input: { formula: "{{f-q}}" } }, { "f-q": "x" }), "no url").toBeNull();
+    expect(
+      pendingEnrichment({ input: { formula: "{{f-q}}" } }, { "f-q": "x" }),
+      "no url",
+    ).toBeNull();
   });
 });
 
@@ -105,7 +108,13 @@ describe("the stored value is machine-shaped", () => {
     expect(field.validate(null, {})).toEqual({ ok: true });
     expect(
       field.validate(
-        { value: { lat: 1 }, input: "paris", hash: "abc", source: "api.example.com", fetchedAt: "2026-01-01T00:00:00Z" },
+        {
+          value: { lat: 1 },
+          input: "paris",
+          hash: "abc",
+          source: "api.example.com",
+          fetchedAt: "2026-01-01T00:00:00Z",
+        },
         {},
       ),
     ).toEqual({ ok: true });
@@ -119,7 +128,10 @@ describe("the stored value is machine-shaped", () => {
 
   it("renders text for exports, surfacing stored errors", () => {
     expect(
-      field.toText!({ value: "48.85,2.35", input: "paris", hash: "h", source: "s", fetchedAt: "t" }, {}),
+      field.toText!(
+        { value: "48.85,2.35", input: "paris", hash: "h", source: "s", fetchedAt: "t" },
+        {},
+      ),
     ).toBe("48.85,2.35");
     expect(
       field.toText!({ value: { lat: 1 }, input: "p", hash: "h", source: "s", fetchedAt: "t" }, {}),

@@ -94,8 +94,7 @@ const geoshape: FieldTypePlugin = {
     if (!shape) return invalid("expected a GeoJSON Polygon or LineString");
     const points = shapePoints(shape);
     const minimum = shape.type === "Polygon" ? 3 : 2;
-    if (points.length < minimum)
-      return invalid(`a ${shape.type} needs at least ${minimum} points`);
+    if (points.length < minimum) return invalid(`a ${shape.type} needs at least ${minimum} points`);
     if (points.length > 2000) return invalid("too many points (max 2000)");
     if (!points.every(validPoint)) return invalid("points must be [lng, lat] pairs in range");
     return valid;

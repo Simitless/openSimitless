@@ -13,8 +13,6 @@ export interface RelationConfig extends FieldConfig {
   targetTypeId?: string;
 }
 
-
-
 /**
  * Relations (legacy objectselect/multiselect/objectsuggest): stored as the
  * referenced entry id (or array of ids). Shape is validated here;

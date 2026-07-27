@@ -256,41 +256,44 @@ export default async function openRoutes(app: FastifyInstance) {
     "/open/:workspaceId/:appId/entries",
     { schema: { zodBody: submitSchema } },
     async (request, reply) => {
-    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-    const body = submitSchema.parse(request.body);
-    const { db } = await dataDbForWorkspace(workspaceId);
-    const application = await loadOpenApp(db, workspaceId, appId, reply, body.passphrase);
-    if (!application) return;
-    if (!application.openSubmit)
-      return reply.code(403).send({ error: "this app does not accept public submissions" });
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const body = submitSchema.parse(request.body);
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const application = await loadOpenApp(db, workspaceId, appId, reply, body.passphrase);
+      if (!application) return;
+      if (!application.openSubmit)
+        return reply.code(403).send({ error: "this app does not accept public submissions" });
 
-    const [typeNode] = await db
-      .select({ parentId: types.parentId, appId: types.appId })
-      .from(types)
-      .where(and(eq(types.workspaceId, workspaceId), eq(types.id, body.typeId)))
-      .limit(1);
-    if (!typeNode || typeNode.appId !== appId || typeNode.parentId !== null)
-      return reply.code(400).send({ error: "submissions go to a root table of this app" });
+      const [typeNode] = await db
+        .select({ parentId: types.parentId, appId: types.appId })
+        .from(types)
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.id, body.typeId)))
+        .limit(1);
+      if (!typeNode || typeNode.appId !== appId || typeNode.parentId !== null)
+        return reply.code(400).send({ error: "submissions go to a root table of this app" });
 
-    const quotaError = await entryQuotaError(db, workspaceId, 1);
-    if (quotaError) return reply.code(403).send({ error: quotaError });
+      const quotaError = await entryQuotaError(db, workspaceId, 1);
+      if (quotaError) return reply.code(403).send({ error: quotaError });
 
-    const fields = (await db
-      .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
-      .from(types)
-      .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, body.typeId)))) as FieldRow[];
-    const data = prepareEntryData(fields, body.data, registry, { isCreate: true });
-    const errors = validateEntryData(fields, data, registry);
-    if (errors.length > 0) return reply.code(422).send({ errors });
-    // Unique constraints apply to anonymous guest submissions too.
-    const uniqueErrors = await uniqueConstraintErrors(db, workspaceId, body.typeId, fields, data);
-    if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
+      const fields = (await db
+        .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+        .from(types)
+        .where(
+          and(eq(types.workspaceId, workspaceId), eq(types.parentId, body.typeId)),
+        )) as FieldRow[];
+      const data = prepareEntryData(fields, body.data, registry, { isCreate: true });
+      const errors = validateEntryData(fields, data, registry);
+      if (errors.length > 0) return reply.code(422).send({ errors });
+      // Unique constraints apply to anonymous guest submissions too.
+      const uniqueErrors = await uniqueConstraintErrors(db, workspaceId, body.typeId, fields, data);
+      if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
 
-    const [entry] = await db
-      .insert(entries)
-      .values({ workspaceId, appId, typeId: body.typeId, data, createdBy: null })
-      .returning({ id: entries.id });
-    bus.publish({ scope: "entries", action: "created", workspaceId, appId, typeId: body.typeId });
-    return reply.code(201).send({ id: entry?.id, ok: true });
-  });
+      const [entry] = await db
+        .insert(entries)
+        .values({ workspaceId, appId, typeId: body.typeId, data, createdBy: null })
+        .returning({ id: entries.id });
+      bus.publish({ scope: "entries", action: "created", workspaceId, appId, typeId: body.typeId });
+      return reply.code(201).send({ id: entry?.id, ok: true });
+    },
+  );
 }

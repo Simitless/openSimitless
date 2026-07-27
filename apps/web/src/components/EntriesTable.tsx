@@ -3,7 +3,14 @@ import { Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { FieldCellContext, FieldInputContext } from "@simitless/plugin-sdk/client";
-import { api, ApiError, type Entry, type EntryFilter, type FilterTree, type TypeNode } from "../api";
+import {
+  api,
+  ApiError,
+  type Entry,
+  type EntryFilter,
+  type FilterTree,
+  type TypeNode,
+} from "../api";
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { clientRegistry } from "../plugins";
 import BulkBar from "./BulkBar";
@@ -163,8 +170,16 @@ function EntryEditorRow({
  * of the data fields in the Columns dropdown.
  */
 const META_COLUMNS: { key: string; label: string; render: (entry: Entry) => string }[] = [
-  { key: "created", label: "Created", render: (entry) => new Date(entry.createdAt).toLocaleString() },
-  { key: "modified", label: "Modified", render: (entry) => new Date(entry.updatedAt).toLocaleString() },
+  {
+    key: "created",
+    label: "Created",
+    render: (entry) => new Date(entry.createdAt).toLocaleString(),
+  },
+  {
+    key: "modified",
+    label: "Modified",
+    render: (entry) => new Date(entry.updatedAt).toLocaleString(),
+  },
   { key: "id", label: "ID", render: (entry) => entry.id },
 ];
 
@@ -474,8 +489,7 @@ export default function EntriesTable({
       return next;
     });
 
-  const pageSize =
-    pageSizeOverride ?? ((table.config?.pageSize as number | undefined) || 50);
+  const pageSize = pageSizeOverride ?? ((table.config?.pageSize as number | undefined) || 50);
   const [page, setPage] = useState(0);
 
   // Report the view state up so "Save as perspective" can persist sort / hidden
@@ -506,13 +520,32 @@ export default function EntriesTable({
     : sort;
   const resolved = useQuery({
     queryKey: [
-      "entries", workspaceId, appId, table.id, query, JSON.stringify(filters),
-      filterMatch, treeKey, JSON.stringify(effectiveSort), pageSize, offset, parentId,
+      "entries",
+      workspaceId,
+      appId,
+      table.id,
+      query,
+      JSON.stringify(filters),
+      filterMatch,
+      treeKey,
+      JSON.stringify(effectiveSort),
+      pageSize,
+      offset,
+      parentId,
     ],
     queryFn: () =>
       api.entriesResolved(
-        workspaceId, appId, table.id, query || undefined, filters, parentId,
-        pageSize, filterMatch, effectiveSort, offset, filterTree,
+        workspaceId,
+        appId,
+        table.id,
+        query || undefined,
+        filters,
+        parentId,
+        pageSize,
+        filterMatch,
+        effectiveSort,
+        offset,
+        filterTree,
       ),
   });
   const pageRows = resolved.data?.entries ?? [];
@@ -553,13 +586,18 @@ export default function EntriesTable({
   // rows match the filter, offer widening the selection to every matching id.
   // Must be declared before the early return to satisfy the Rules of Hooks.
   const selectedSet = new Set(selected);
-  const wholePageSelected =
-    pageRows.length > 0 && pageRows.every((row) => selectedSet.has(row.id));
+  const wholePageSelected = pageRows.length > 0 && pageRows.every((row) => selectedSet.has(row.id));
   const selectAllMatching = useMutation({
     mutationFn: () =>
       api.entryIds(
-        workspaceId, appId, table.id, query || undefined, filters, parentId,
-        filterMatch, filterTree,
+        workspaceId,
+        appId,
+        table.id,
+        query || undefined,
+        filters,
+        parentId,
+        filterMatch,
+        filterTree,
       ),
     onSuccess: ({ ids }) => setSelected(ids),
   });
@@ -781,9 +819,7 @@ export default function EntriesTable({
                   type="button"
                   className="px-2 py-0.5 hover:bg-gray-50 dark:hover:bg-gray-800"
                   title="Toggle direction"
-                  onClick={() =>
-                    setFieldSort(key.fieldId, key.dir === 1 ? -1 : 1)
-                  }
+                  onClick={() => setFieldSort(key.fieldId, key.dir === 1 ? -1 : 1)}
                 >
                   {field?.name ?? key.fieldId} {key.dir === 1 ? "↑" : "↓"}
                 </button>
@@ -902,72 +938,76 @@ export default function EntriesTable({
                   </tr>
                 )}
                 {editingId === entry.id ? (
-                <EntryEditorRow
-                context={inputContext}
-                  fields={fields}
-                  initial={entry.data}
-                  pending={update.isPending}
-                  error={update.error}
-                  onSave={(data) => update.mutate({ entryId: entry.id, data })}
-                  onCancel={() => setEditingId(null)}
-                  lockScope={{ workspaceId, appId, entryId: entry.id }}
-                  trailingEmptyCols={shownMeta.length}
-                />
-              ) : (
-                <tr className="hover:bg-gray-50">
-                  <td className="px-3 py-2">
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(entry.id)}
-                      onChange={(event) =>
-                        setSelected((previous) =>
-                          event.target.checked
-                            ? [...previous, entry.id]
-                            : previous.filter((id) => id !== entry.id),
-                        )
-                      }
-                    />
-                  </td>
-                  {visibleFields.map((field) => (
-                    <td key={field.id} className="px-3 py-2">
-                      <FieldCell field={field} value={entry.data[field.id]} context={cellContext} />
+                  <EntryEditorRow
+                    context={inputContext}
+                    fields={fields}
+                    initial={entry.data}
+                    pending={update.isPending}
+                    error={update.error}
+                    onSave={(data) => update.mutate({ entryId: entry.id, data })}
+                    onCancel={() => setEditingId(null)}
+                    lockScope={{ workspaceId, appId, entryId: entry.id }}
+                    trailingEmptyCols={shownMeta.length}
+                  />
+                ) : (
+                  <tr className="hover:bg-gray-50">
+                    <td className="px-3 py-2">
+                      <input
+                        type="checkbox"
+                        checked={selected.includes(entry.id)}
+                        onChange={(event) =>
+                          setSelected((previous) =>
+                            event.target.checked
+                              ? [...previous, entry.id]
+                              : previous.filter((id) => id !== entry.id),
+                          )
+                        }
+                      />
                     </td>
-                  ))}
-                  {shownMeta.map((meta) => (
-                    <td
-                      key={meta.key}
-                      className="whitespace-nowrap px-3 py-2 text-xs text-gray-400"
-                    >
-                      {meta.render(entry)}
+                    {visibleFields.map((field) => (
+                      <td key={field.id} className="px-3 py-2">
+                        <FieldCell
+                          field={field}
+                          value={entry.data[field.id]}
+                          context={cellContext}
+                        />
+                      </td>
+                    ))}
+                    {shownMeta.map((meta) => (
+                      <td
+                        key={meta.key}
+                        className="whitespace-nowrap px-3 py-2 text-xs text-gray-400"
+                      >
+                        {meta.render(entry)}
+                      </td>
+                    ))}
+                    <td className="whitespace-nowrap px-3 py-2 text-right">
+                      <Link
+                        className="mr-3 text-sm text-blue-600 hover:underline"
+                        to="/w/$workspaceId/a/$appId/e/$entryId"
+                        params={{ workspaceId, appId, entryId: entry.id }}
+                      >
+                        Open
+                      </Link>
+                      <button
+                        className="mr-3 text-sm text-blue-600 hover:underline"
+                        type="button"
+                        onClick={() => {
+                          update.reset();
+                          setEditingId(entry.id);
+                        }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        className="text-sm text-red-500 hover:underline"
+                        type="button"
+                        onClick={() => remove.mutate(entry.id)}
+                      >
+                        Delete
+                      </button>
                     </td>
-                  ))}
-                  <td className="whitespace-nowrap px-3 py-2 text-right">
-                    <Link
-                      className="mr-3 text-sm text-blue-600 hover:underline"
-                      to="/w/$workspaceId/a/$appId/e/$entryId"
-                      params={{ workspaceId, appId, entryId: entry.id }}
-                    >
-                      Open
-                    </Link>
-                    <button
-                      className="mr-3 text-sm text-blue-600 hover:underline"
-                      type="button"
-                      onClick={() => {
-                        update.reset();
-                        setEditingId(entry.id);
-                      }}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      className="text-sm text-red-500 hover:underline"
-                      type="button"
-                      onClick={() => remove.mutate(entry.id)}
-                    >
-                      Delete
-                    </button>
-                  </td>
-                </tr>
+                  </tr>
                 )}
               </Fragment>
             ))}

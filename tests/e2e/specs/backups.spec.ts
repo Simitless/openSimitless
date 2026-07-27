@@ -101,9 +101,9 @@ test("restore still works after the source app was deleted", async () => {
     data: { typeId: tableId, data: { [name.id]: "sole survivor" } },
   });
 
-  const backup = (await (
-    await api.post(backupsPath(workspaceId), { data: {} })
-  ).json()) as { id: string };
+  const backup = (await (await api.post(backupsPath(workspaceId), { data: {} })).json()) as {
+    id: string;
+  };
   const deleted = await api.delete(`/api/workspaces/${workspaceId}/applications/${appId}`);
   expect(deleted.status()).toBe(204);
 
@@ -129,9 +129,9 @@ test("backups are admin-only; unknown apps and backups 404", async () => {
   expect((await member.api.get(backupsPath(workspaceId))).status()).toBe(403);
   expect((await member.api.post(backupsPath(workspaceId), { data: {} })).status()).toBe(403);
 
-  const backup = (await (
-    await api.post(backupsPath(workspaceId), { data: {} })
-  ).json()) as { id: string };
+  const backup = (await (await api.post(backupsPath(workspaceId), { data: {} })).json()) as {
+    id: string;
+  };
   // A well-formed but unknown app id is not in the snapshot.
   const missingApp = await api.post(`${backupsPath(workspaceId)}/${backup.id}/restore`, {
     data: { appId: `app_${"0".repeat(26)}` },

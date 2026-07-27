@@ -37,13 +37,21 @@ describe("asCredentialRateLimit", () => {
       windowSeconds: 60,
       strategy: "spill",
     });
-    expect(asCredentialRateLimit({ max: 1, windowSeconds: 1, strategy: "roundrobin" })?.strategy).toBe(
-      "roundrobin",
-    );
+    expect(
+      asCredentialRateLimit({ max: 1, windowSeconds: 1, strategy: "roundrobin" })?.strategy,
+    ).toBe("roundrobin");
   });
 
   it("rejects nonsense rather than limping along with it", () => {
-    for (const bad of [null, {}, { max: 0, windowSeconds: 60 }, { max: 5 }, { max: 5, windowSeconds: 0 }, { max: 2.5, windowSeconds: 60 }, "10/min"]) {
+    for (const bad of [
+      null,
+      {},
+      { max: 0, windowSeconds: 60 },
+      { max: 5 },
+      { max: 5, windowSeconds: 0 },
+      { max: 2.5, windowSeconds: 60 },
+      "10/min",
+    ]) {
       expect(asCredentialRateLimit(bad), JSON.stringify(bad)).toBeNull();
     }
   });
@@ -57,11 +65,14 @@ describe("acquireCredentialKey", () => {
 
   it("throws a name-only error for an unknown credential", async () => {
     const empty = {
-      select: () => empty, from: () => empty, where: () => empty, limit: async () => [],
+      select: () => empty,
+      from: () => empty,
+      where: () => empty,
+      limit: async () => [],
     };
-    await expect(
-      acquireCredentialKey(empty as unknown as DataDb, "ws", "NOPE"),
-    ).rejects.toThrow('unknown credential "NOPE"');
+    await expect(acquireCredentialKey(empty as unknown as DataDb, "ws", "NOPE")).rejects.toThrow(
+      'unknown credential "NOPE"',
+    );
   });
 
   it("spills to the next key when the first key's window is full", async () => {

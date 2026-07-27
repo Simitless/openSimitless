@@ -28,7 +28,9 @@ function TargetEditor({ config, onChange }: FieldConfigEditorProps) {
         <select
           className="rounded border px-2 py-1"
           value={targetOf(config)}
-          onChange={(event) => onChange({ ...config, targetTypeId: event.target.value || undefined })}
+          onChange={(event) =>
+            onChange({ ...config, targetTypeId: event.target.value || undefined })
+          }
         >
           <option value="">—</option>
           {tables.map((table) => (
@@ -42,7 +44,9 @@ function TargetEditor({ config, onChange }: FieldConfigEditorProps) {
           className="w-64 rounded border px-2 py-1 font-mono text-xs"
           placeholder="target type id"
           value={targetOf(config)}
-          onChange={(event) => onChange({ ...config, targetTypeId: event.target.value || undefined })}
+          onChange={(event) =>
+            onChange({ ...config, targetTypeId: event.target.value || undefined })
+          }
         />
       )}
     </label>

@@ -25,34 +25,89 @@ if (!exportPath || !outDir) {
 
 // --- legacy field-code → new plugin kind -----------------------------------
 const KIND = {
-  text: "text", textblock: "textblock", number: "number", email: "email",
-  url: "url", tel: "text", password: "text",
-  checkbox: "checkbox", toggle: "toggle", checkicon: "checkicon",
-  date: "date", datetime: "datetime", time: "time", startend: "startend",
-  duration: "duration", timezone: "timezone",
-  money: "money", color: "color", slider: "slider", rating: "rating",
-  tags: "tags", categoriestags: "categoriestags",
-  valueselect: "valueselect", dropdownselect: "dropdownselect",
-  buttonselect: "buttonselect", namedselect: "namedselect",
-  multinamedselect: "multinamedselect", indexselect: "indexselect",
-  multiselect: "multiselect", objectselect: "objectselect",
-  userselect: "userselect", userstags: "userstags",
-  image: "image", file: "file", audio: "audio", video: "video",
-  richtext: "richtext", webcontent: "webcontent", namedlink: "namedlink",
-  identicode: "identicode", identitext: "identitext", order: "order",
-  voting: "voting", cumulvote: "cumulvote",
-  latlng: "latlng", latlngmap: "latlngmap",
+  text: "text",
+  textblock: "textblock",
+  number: "number",
+  email: "email",
+  url: "url",
+  tel: "text",
+  password: "text",
+  checkbox: "checkbox",
+  toggle: "toggle",
+  checkicon: "checkicon",
+  date: "date",
+  datetime: "datetime",
+  time: "time",
+  startend: "startend",
+  duration: "duration",
+  timezone: "timezone",
+  money: "money",
+  color: "color",
+  slider: "slider",
+  rating: "rating",
+  tags: "tags",
+  categoriestags: "categoriestags",
+  valueselect: "valueselect",
+  dropdownselect: "dropdownselect",
+  buttonselect: "buttonselect",
+  namedselect: "namedselect",
+  multinamedselect: "multinamedselect",
+  indexselect: "indexselect",
+  multiselect: "multiselect",
+  objectselect: "objectselect",
+  userselect: "userselect",
+  userstags: "userstags",
+  image: "image",
+  file: "file",
+  audio: "audio",
+  video: "video",
+  richtext: "richtext",
+  webcontent: "webcontent",
+  namedlink: "namedlink",
+  identicode: "identicode",
+  identitext: "identitext",
+  order: "order",
+  voting: "voting",
+  cumulvote: "cumulvote",
+  latlng: "latlng",
+  latlngmap: "latlngmap",
 };
 // Legacy codes that are saved VIEWS / layout blocks, not fields — skipped.
 const VIEW_CODES = new Set([
-  "agenda", "calendar", "cards", "cardgallery", "cardssm", "checklist",
-  "folder", "gallery", "indexlist", "kanbanlist", "map", "minicardgallery",
-  "orderlist", "tableh", "tree", "bulletlist", "audiolist", "videolist",
-  "discussion", "panel", "parcel", "fullcontent",
+  "agenda",
+  "calendar",
+  "cards",
+  "cardgallery",
+  "cardssm",
+  "checklist",
+  "folder",
+  "gallery",
+  "indexlist",
+  "kanbanlist",
+  "map",
+  "minicardgallery",
+  "orderlist",
+  "tableh",
+  "tree",
+  "bulletlist",
+  "audiolist",
+  "videolist",
+  "discussion",
+  "panel",
+  "parcel",
+  "fullcontent",
 ]);
 const APP_VIEW_KINDS = new Set([
-  "lists", "sun", "mobile", "data", "type", "dash", "puzzle", "tab",
-  "accordion", "buttons",
+  "lists",
+  "sun",
+  "mobile",
+  "data",
+  "type",
+  "dash",
+  "puzzle",
+  "tab",
+  "accordion",
+  "buttons",
 ]);
 
 const ICON_RULES = [
@@ -78,7 +133,13 @@ function pickIcon(text) {
 }
 
 function slugify(s) {
-  return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "template";
+  return (
+    s
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 60) || "template"
+  );
 }
 
 const data = JSON.parse(readFileSync(exportPath, "utf8"));
@@ -158,7 +219,9 @@ for (const app of data.apps) {
     // select options
     if (Array.isArray(t.values) && t.values.length) {
       if ((t.as === "namedselect" || t.as === "multinamedselect") && Array.isArray(t.labels)) {
-        config.options = t.values.map((v, i) => (t.labels[i] ? `${v} | ${t.labels[i]}` : String(v)));
+        config.options = t.values.map((v, i) =>
+          t.labels[i] ? `${v} | ${t.labels[i]}` : String(v),
+        );
       } else {
         config.options = t.values.map(String);
       }
@@ -179,7 +242,12 @@ for (const app of data.apps) {
 
   // Screen: must have a name, at least one table and at least one field.
   if (!name || tableCount === 0 || fieldCount === 0) {
-    report.push({ urlid: app.urlid, name, status: "SKIPPED", reason: !name ? "no name" : tableCount === 0 ? "no tables" : "no fields" });
+    report.push({
+      urlid: app.urlid,
+      name,
+      status: "SKIPPED",
+      reason: !name ? "no name" : tableCount === 0 ? "no tables" : "no fields",
+    });
     continue;
   }
 
@@ -201,8 +269,25 @@ for (const app of data.apps) {
   };
 
   writeFileSync(join(outDir, `${slug}.simitless.json`), JSON.stringify(definition, null, 2));
-  manifest.push({ slug, name: definition.name, description, icon, tables: tableCount, fields: fieldCount, view: mainView.kind, english: englishOnly });
-  report.push({ urlid: app.urlid, name, status: "OK", tables: tableCount, fields: fieldCount, english: englishOnly, skipped: [...perTemplateSkipped] });
+  manifest.push({
+    slug,
+    name: definition.name,
+    description,
+    icon,
+    tables: tableCount,
+    fields: fieldCount,
+    view: mainView.kind,
+    english: englishOnly,
+  });
+  report.push({
+    urlid: app.urlid,
+    name,
+    status: "OK",
+    tables: tableCount,
+    fields: fieldCount,
+    english: englishOnly,
+    skipped: [...perTemplateSkipped],
+  });
 }
 
 manifest.sort((a, b) => a.name.localeCompare(b.name));
@@ -214,8 +299,12 @@ const skipped = report.filter((r) => r.status === "SKIPPED");
 console.log(`\n=== M21 template ETL ===`);
 console.log(`input model apps : ${data.apps.length}`);
 console.log(`emitted templates: ${ok.length}`);
-console.log(`skipped apps     : ${skipped.length}  ${skipped.map((s) => `${s.name || s.urlid}(${s.reason})`).join(", ")}`);
+console.log(
+  `skipped apps     : ${skipped.length}  ${skipped.map((s) => `${s.name || s.urlid}(${s.reason})`).join(", ")}`,
+);
 console.log(`non-English      : ${ok.filter((r) => !r.english).length}`);
 console.log(`dropped formulas : ${droppedFormulas}`);
 console.log(`skipped field/view codes (non-view unknowns): ${JSON.stringify(skippedCodes)}`);
-console.log(`total tables/fields: ${ok.reduce((s, r) => s + r.tables, 0)} / ${ok.reduce((s, r) => s + r.fields, 0)}`);
+console.log(
+  `total tables/fields: ${ok.reduce((s, r) => s + r.tables, 0)} / ${ok.reduce((s, r) => s + r.fields, 0)}`,
+);

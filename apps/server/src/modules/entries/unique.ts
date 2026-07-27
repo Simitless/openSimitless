@@ -18,7 +18,8 @@ function scalarUniqueFields(
   for (const field of fields) {
     if (((field.config ?? {}) as { unique?: boolean }).unique !== true) continue;
     const value = data[field.id];
-    if (value === undefined || value === null || value === "" || typeof value === "object") continue;
+    if (value === undefined || value === null || value === "" || typeof value === "object")
+      continue;
     out.push({ field, value: String(value) });
   }
   return out;
@@ -54,7 +55,10 @@ export async function uniqueConstraintErrors(
       .where(and(...conditions))
       .limit(1);
     if (clash) {
-      errors.push({ fieldId: field.id, message: `"${field.name}" must be unique — that value already exists` });
+      errors.push({
+        fieldId: field.id,
+        message: `"${field.name}" must be unique — that value already exists`,
+      });
     }
   }
   return errors;
@@ -97,7 +101,10 @@ export async function enforceUniqueInTx(
       .where(and(...conditions))
       .limit(1);
     if (clash) {
-      errors.push({ fieldId: field.id, message: `"${field.name}" must be unique — that value already exists` });
+      errors.push({
+        fieldId: field.id,
+        message: `"${field.name}" must be unique — that value already exists`,
+      });
     }
   }
   return errors;

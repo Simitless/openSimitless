@@ -130,7 +130,9 @@ export async function buildAppDefinition(db: DataDb, workspaceId: string, appId:
     db.select().from(dashboards).where(where(dashboards)),
     db.select().from(workflows).where(where(workflows)),
   ]);
-  const strip = <T extends { workspaceId?: unknown; appId?: unknown; createdAt?: unknown; updatedAt?: unknown }>(
+  const strip = <
+    T extends { workspaceId?: unknown; appId?: unknown; createdAt?: unknown; updatedAt?: unknown },
+  >(
     row: T,
   ) => {
     const { workspaceId: _ws, appId: _app, createdAt: _c, updatedAt: _u, ...rest } = row;
@@ -145,7 +147,8 @@ export async function buildAppDefinition(db: DataDb, workspaceId: string, appId:
     perspectives: perspectiveRows.map(strip),
     dashboards: dashboardRows.map(strip),
     workflows: workflowRows.map(strip),
-    mainView: (application.mainView as { kind: string; config: Record<string, unknown> } | null) ?? null,
+    mainView:
+      (application.mainView as { kind: string; config: Record<string, unknown> } | null) ?? null,
     config: (application.config as Record<string, unknown> | null) ?? null,
   };
   return { application, definition };
@@ -223,7 +226,13 @@ export async function insertAppFromDefinition(
   userId: string,
   remapped: AppDefinition,
 ) {
-  const slug = `${remapped.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "app"}-${crypto.randomUUID().slice(0, 8)}`;
+  const slug = `${
+    remapped.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 80) || "app"
+  }-${crypto.randomUUID().slice(0, 8)}`;
   return db.transaction(async (tx) => {
     const [created] = await tx
       .insert(applications)

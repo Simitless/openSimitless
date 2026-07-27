@@ -56,17 +56,17 @@ export default async function workspaceRoutes(app: FastifyInstance) {
     "/workspaces",
     { schema: { summary: "List the workspaces the caller belongs to" } },
     async (request) => {
-    const rows = await controlDb
-      .select({ workspace: workspaces, role: workspaceMembers.role })
-      .from(workspaces)
-      .innerJoin(workspaceMembers, eq(workspaceMembers.workspaceId, workspaces.id))
-      .where(eq(workspaceMembers.userId, currentUserId(request)))
-      .orderBy(desc(workspaces.createdAt));
-    // M38: a workspace-scoped token only ever sees its own workspace.
-    const scope = request.tokenScope?.workspaceId;
-    return rows
-      .filter((row) => !scope || row.workspace.id === scope)
-      .map((row) => ({ ...row.workspace, role: row.role }));
+      const rows = await controlDb
+        .select({ workspace: workspaces, role: workspaceMembers.role })
+        .from(workspaces)
+        .innerJoin(workspaceMembers, eq(workspaceMembers.workspaceId, workspaces.id))
+        .where(eq(workspaceMembers.userId, currentUserId(request)))
+        .orderBy(desc(workspaces.createdAt));
+      // M38: a workspace-scoped token only ever sees its own workspace.
+      const scope = request.tokenScope?.workspaceId;
+      return rows
+        .filter((row) => !scope || row.workspace.id === scope)
+        .map((row) => ({ ...row.workspace, role: row.role }));
     },
   );
 
@@ -91,40 +91,40 @@ export default async function workspaceRoutes(app: FastifyInstance) {
       },
     },
     async (request, reply) => {
-    // M38: a workspace-scoped token stays inside its workspace.
-    if (request.tokenScope?.workspaceId)
-      return reply.code(403).send({ error: "this token is scoped to one workspace" });
-    // Every workspace writes to the control plane AND provisions a data-plane
-    // routing row, and an account is free to obtain (guest sign-in), so the
-    // per-user app cap does not bound this: a fresh guest resets it. Limit by
-    // address as well, which is what a mint-and-create loop cannot rotate
-    // cheaply.
-    if (
-      await tooManyRequests(request, reply, {
-        bucket: "workspace-create",
-        windowMs: HOUR_MS,
-        max: env.RATE_LIMIT_WORKSPACES_PER_HOUR,
-        message: "too many workspaces created from this address — please try again later",
-      })
-    )
-      return reply;
-    const body = createWorkspaceSchema.parse(request.body);
-    const userId = currentUserId(request);
+      // M38: a workspace-scoped token stays inside its workspace.
+      if (request.tokenScope?.workspaceId)
+        return reply.code(403).send({ error: "this token is scoped to one workspace" });
+      // Every workspace writes to the control plane AND provisions a data-plane
+      // routing row, and an account is free to obtain (guest sign-in), so the
+      // per-user app cap does not bound this: a fresh guest resets it. Limit by
+      // address as well, which is what a mint-and-create loop cannot rotate
+      // cheaply.
+      if (
+        await tooManyRequests(request, reply, {
+          bucket: "workspace-create",
+          windowMs: HOUR_MS,
+          max: env.RATE_LIMIT_WORKSPACES_PER_HOUR,
+          message: "too many workspaces created from this address — please try again later",
+        })
+      )
+        return reply;
+      const body = createWorkspaceSchema.parse(request.body);
+      const userId = currentUserId(request);
 
-    const [workspace] = await controlDb
-      .insert(workspaces)
-      .values({ name: body.name, slug: body.slug, createdBy: userId })
-      .returning();
-    if (!workspace) throw new Error("insert returned no row");
+      const [workspace] = await controlDb
+        .insert(workspaces)
+        .values({ name: body.name, slug: body.slug, createdBy: userId })
+        .returning();
+      if (!workspace) throw new Error("insert returned no row");
 
-    await controlDb
-      .insert(workspaceMembers)
-      .values({ workspaceId: workspace.id, userId, role: "owner" });
-    // Routing row: NULL database_url = default shared data database.
-    await controlDb.insert(workspaceDatabases).values({ workspaceId: workspace.id });
+      await controlDb
+        .insert(workspaceMembers)
+        .values({ workspaceId: workspace.id, userId, role: "owner" });
+      // Routing row: NULL database_url = default shared data database.
+      await controlDb.insert(workspaceDatabases).values({ workspaceId: workspace.id });
 
-    bus.publish({ scope: "workspaces", action: "created", workspaceId: workspace.id });
-    return reply.code(201).send(workspace);
+      bus.publish({ scope: "workspaces", action: "created", workspaceId: workspace.id });
+      return reply.code(201).send(workspace);
     },
   );
 

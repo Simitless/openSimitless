@@ -63,8 +63,8 @@ function PortalAuth({ workspaceId, appId }: { workspaceId: string; appId: string
         <div className="mb-2 text-3xl">📬</div>
         <h2 className="mb-2 text-lg font-medium">Check your inbox</h2>
         <p className="text-sm text-gray-600 dark:text-gray-300">
-          If <span className="font-medium">{email}</span> can be used here, we have sent it a
-          link. Follow the link to log in.
+          If <span className="font-medium">{email}</span> can be used here, we have sent it a link.
+          Follow the link to log in.
         </p>
         <button
           type="button"
@@ -185,7 +185,9 @@ function PortalTable({
     queryFn: () => api.portalEntries(workspaceId, appId, table.id),
   });
   const invalidate = () =>
-    queryClient.invalidateQueries({ queryKey: ["portal", workspaceId, appId, "entries", table.id] });
+    queryClient.invalidateQueries({
+      queryKey: ["portal", workspaceId, appId, "entries", table.id],
+    });
   const create = useMutation({
     mutationFn: () => api.portalCreateEntry(workspaceId, appId, { typeId: table.id, data: draft }),
     onSuccess: () => {
@@ -261,7 +263,9 @@ function PortalTable({
             >
               Submit
             </button>
-            {create.isError && <span className="ml-2 text-sm text-red-600">{create.error.message}</span>}
+            {create.isError && (
+              <span className="ml-2 text-sm text-red-600">{create.error.message}</span>
+            )}
           </div>
         </div>
       )}
@@ -320,7 +324,9 @@ function PortalTable({
                     >
                       Cancel
                     </button>
-                    {update.isError && <p className="mt-1 text-xs text-red-600">{update.error.message}</p>}
+                    {update.isError && (
+                      <p className="mt-1 text-xs text-red-600">{update.error.message}</p>
+                    )}
                   </td>
                 </tr>
               ) : (
@@ -385,9 +391,7 @@ export default function PortalPage() {
     setClaimAttempted(true);
     api
       .portalClaim(workspaceId, appId)
-      .then(() =>
-        queryClient.invalidateQueries({ queryKey: ["portal", workspaceId, appId, "me"] }),
-      )
+      .then(() => queryClient.invalidateQueries({ queryKey: ["portal", workspaceId, appId, "me"] }))
       .catch(() => {});
   }, [session.data, me.isError, claimAttempted, workspaceId, appId, queryClient]);
 

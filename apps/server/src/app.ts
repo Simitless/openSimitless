@@ -58,7 +58,10 @@ function trustProxyOption(): boolean | number | string[] {
   if (raw === "") return false;
   if (raw === "true") return true;
   if (/^\d+$/.test(raw)) return Number(raw);
-  return raw.split(",").map((entry) => entry.trim()).filter(Boolean);
+  return raw
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
 }
 
 export async function buildApp(): Promise<FastifyInstance> {

@@ -57,14 +57,12 @@ export async function purgeApp(db: DataDb, workspaceId: string, appId: string): 
     .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.appId, appId)))
     .returning({ id: perspectives.id });
   if (goneShares.length > 0) {
-    await controlDb
-      .delete(controlSchema.perspectiveShares)
-      .where(
-        inArray(
-          controlSchema.perspectiveShares.perspectiveId,
-          goneShares.map((row) => row.id),
-        ),
-      );
+    await controlDb.delete(controlSchema.perspectiveShares).where(
+      inArray(
+        controlSchema.perspectiveShares.perspectiveId,
+        goneShares.map((row) => row.id),
+      ),
+    );
   }
   await db
     .delete(dashboards)

@@ -14,19 +14,16 @@ test("a workflow webhook aimed at an internal address is refused and logged", as
   const { api, workspaceId, appId, tableId } = await freshApp();
   const name = await createField(api, workspaceId, appId, tableId, "text", "Name");
 
-  const created = await api.post(
-    `/api/workspaces/${workspaceId}/applications/${appId}/workflows`,
-    {
-      data: {
-        name: "Probe",
-        enabled: true,
-        trigger: { kind: "entryCreated", typeId: tableId },
-        // The canonical cloud-metadata address: on a hosted platform this is
-        // the single most valuable thing an SSRF can reach.
-        actions: [{ kind: "webhook", config: { url: "http://169.254.169.254/latest/meta-data/" } }],
-      },
+  const created = await api.post(`/api/workspaces/${workspaceId}/applications/${appId}/workflows`, {
+    data: {
+      name: "Probe",
+      enabled: true,
+      trigger: { kind: "entryCreated", typeId: tableId },
+      // The canonical cloud-metadata address: on a hosted platform this is
+      // the single most valuable thing an SSRF can reach.
+      actions: [{ kind: "webhook", config: { url: "http://169.254.169.254/latest/meta-data/" } }],
     },
-  );
+  });
   expect(created.status(), await created.text()).toBe(201);
 
   const entry = await api.post(entryPath(workspaceId, appId), {

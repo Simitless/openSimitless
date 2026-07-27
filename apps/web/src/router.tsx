@@ -79,10 +79,15 @@ function AuthedShell() {
   if (!session.data) {
     return <AuthForm />;
   }
-  return <Shell userName={session.data.user.name || session.data.user.email} onSignOut={() => {
-    trackingCentrale.stop(); // a signed-out session must not keep writing positions
-    void signOut().then(() => queryClient.clear());
-  }} />;
+  return (
+    <Shell
+      userName={session.data.user.name || session.data.user.email}
+      onSignOut={() => {
+        trackingCentrale.stop(); // a signed-out session must not keep writing positions
+        void signOut().then(() => queryClient.clear());
+      }}
+    />
+  );
 }
 
 function ThemeAndLanguage() {
@@ -136,11 +141,7 @@ function LanguageSync() {
   return (
     <div className="border-b bg-indigo-50 px-4 py-2 text-center text-sm text-indigo-900">
       {translateIn(suggestion, "lang.suggest", { language: LOCALES[suggestion] })}{" "}
-      <button
-        className="mx-1 font-semibold underline"
-        type="button"
-        onClick={acceptSuggestion}
-      >
+      <button className="mx-1 font-semibold underline" type="button" onClick={acceptSuggestion}>
         {translateIn(suggestion, "lang.switch")}
       </button>
       <button className="mx-1 text-indigo-600 underline" type="button" onClick={dismissSuggestion}>
@@ -160,7 +161,10 @@ function TrackingPill() {
   if (!tracking) return null;
   return (
     <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full border border-red-300 bg-white px-3 py-1.5 text-sm shadow-lg dark:bg-gray-900">
-      <span className="size-2 animate-pulse rounded-full bg-red-500" title="Position tracking active" />
+      <span
+        className="size-2 animate-pulse rounded-full bg-red-500"
+        title="Position tracking active"
+      />
       <button
         className="max-w-48 truncate font-medium hover:underline"
         type="button"

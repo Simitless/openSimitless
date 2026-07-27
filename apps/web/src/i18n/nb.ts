@@ -75,7 +75,8 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "wsSettings.dangerBody":
     "Å slette et arbeidsområde fjerner alle appene, postene og historikken permanent.",
   "wsSettings.delete": "Slett dette arbeidsområdet",
-  "wsSettings.deleteConfirm": "Vil du virkelig slette «{name}» og ALLE data? Dette kan ikke angres.",
+  "wsSettings.deleteConfirm":
+    "Vil du virkelig slette «{name}» og ALLE data? Dette kan ikke angres.",
   "wsSettings.notFound": "Fant ikke arbeidsområdet.",
 
   "account.title": "Kontoinnstillinger",
@@ -133,7 +134,8 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Prøv uten konto",
   "account.claimTitle": "Gjør kontoen til din",
-  "account.claimBody": "Du bruker en gjestekonto. Legg til e-post og passord for å beholde dataene dine og logge inn hvor som helst.",
+  "account.claimBody":
+    "Du bruker en gjestekonto. Legg til e-post og passord for å beholde dataene dine og logge inn hvor som helst.",
   "account.claim": "Opprett kontoen min",
 
   // AI assistant (M35)

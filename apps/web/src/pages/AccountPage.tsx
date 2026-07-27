@@ -54,7 +54,8 @@ function ApiTokensSection() {
           readOnly,
         }),
       });
-      if (!response.ok) throw new Error(((await response.json()) as { error?: string }).error ?? "failed");
+      if (!response.ok)
+        throw new Error(((await response.json()) as { error?: string }).error ?? "failed");
       return (await response.json()) as ApiToken;
     },
     onSuccess: (created) => {
@@ -372,13 +373,11 @@ function ClaimAccountSection() {
           event.preventDefault();
           setError(null);
           setPending(true);
-          void signUp
-            .email({ email, password, name: email.split("@")[0] ?? "" })
-            .then((result) => {
-              setPending(false);
-              if (result.error) setError(result.error.message ?? "claim failed");
-              else window.location.reload();
-            });
+          void signUp.email({ email, password, name: email.split("@")[0] ?? "" }).then((result) => {
+            setPending(false);
+            if (result.error) setError(result.error.message ?? "claim failed");
+            else window.location.reload();
+          });
         }}
       >
         <input
@@ -457,7 +456,9 @@ export default function AccountPage() {
     setPending(true);
     const result = await updateUser({ name: (name ?? user?.name ?? "").trim() });
     setPending(false);
-    setNameNotice(result.error ? (result.error.message ?? "update failed") : t("account.nameSaved"));
+    setNameNotice(
+      result.error ? (result.error.message ?? "update failed") : t("account.nameSaved"),
+    );
   }
 
   async function savePassword(event: React.FormEvent) {

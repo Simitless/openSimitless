@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  CREDENTIAL_NAME_RE,
-  decryptSecret,
-  encryptSecret,
-  secretRefsIn,
-} from "./credentials";
+import { CREDENTIAL_NAME_RE, decryptSecret, encryptSecret, secretRefsIn } from "./credentials";
 
 describe("credential encryption", () => {
   it("round-trips, with a fresh IV each time", () => {
@@ -26,7 +21,9 @@ describe("credential encryption", () => {
     flipped[0] = flipped[0]! ^ 0xff;
     expect(() => decryptSecret(`${v}.${iv}.${tag}.${flipped.toString("base64")}`)).toThrow();
     // A wrong tag fails authentication too (GCM's whole point).
-    expect(() => decryptSecret(`${v}.${iv}.${Buffer.alloc(16).toString("base64")}.${ct}`)).toThrow();
+    expect(() =>
+      decryptSecret(`${v}.${iv}.${Buffer.alloc(16).toString("base64")}.${ct}`),
+    ).toThrow();
     expect(() => decryptSecret("v2.a.b.c")).toThrow(/unrecognised/);
     expect(() => decryptSecret("not-a-credential")).toThrow(/unrecognised/);
   });
@@ -43,9 +40,9 @@ describe("credential references", () => {
   });
 
   it("finds {secret:NAME} references in templates", () => {
-    expect(
-      secretRefsIn("https://api.example.com/?key={secret:OPENCAGE}&q={input}"),
-    ).toEqual(["OPENCAGE"]);
+    expect(secretRefsIn("https://api.example.com/?key={secret:OPENCAGE}&q={input}")).toEqual([
+      "OPENCAGE",
+    ]);
     expect(secretRefsIn("Bearer {secret:INSEE_KEY}")).toEqual(["INSEE_KEY"]);
     // Lowercase / malformed refs are NOT matched — they would also never have
     // passed name validation, so nothing silently half-works.

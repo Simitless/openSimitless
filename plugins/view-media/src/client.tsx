@@ -17,7 +17,9 @@ function mediaFieldEditor(kind: "audio" | "video") {
         <select
           className="rounded border px-2 py-1"
           value={typeof config.mediaFieldId === "string" ? config.mediaFieldId : ""}
-          onChange={(event) => onChange({ ...config, mediaFieldId: event.target.value || undefined })}
+          onChange={(event) =>
+            onChange({ ...config, mediaFieldId: event.target.value || undefined })
+          }
         >
           <option value="">—</option>
           {mediaFields.map((field) => (
@@ -57,7 +59,9 @@ function makeMediaView(kind: "audio" | "video"): (props: ViewProps) => React.Rea
                 className="min-w-32 text-left font-medium hover:underline"
                 onClick={() => onEdit(entry.id)}
               >
-                {titleField ? renderCell(titleField, entry.data[titleField.id]) : entry.id.slice(0, 8)}
+                {titleField
+                  ? renderCell(titleField, entry.data[titleField.id])
+                  : entry.id.slice(0, 8)}
               </button>
               {url ? (
                 kind === "audio" ? (
@@ -78,8 +82,18 @@ function makeMediaView(kind: "audio" | "video"): (props: ViewProps) => React.Rea
 }
 
 const views: ViewPlugin[] = [
-  { kind: "audiolist", name: "Audio list", View: makeMediaView("audio"), ConfigEditor: mediaFieldEditor("audio") },
-  { kind: "videolist", name: "Video list", View: makeMediaView("video"), ConfigEditor: mediaFieldEditor("video") },
+  {
+    kind: "audiolist",
+    name: "Audio list",
+    View: makeMediaView("audio"),
+    ConfigEditor: mediaFieldEditor("audio"),
+  },
+  {
+    kind: "videolist",
+    name: "Video list",
+    View: makeMediaView("video"),
+    ConfigEditor: mediaFieldEditor("video"),
+  },
 ];
 
 export default defineClientPlugin({ name: "@simitless/view-media", views });

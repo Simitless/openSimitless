@@ -123,9 +123,7 @@ export default function AppSmtpPanel({
           {save.isSuccess && <p className="mt-2 text-sm text-green-700">Saved.</p>}
           {save.isError && <p className="mt-2 text-sm text-red-600">{save.error.message}</p>}
           {test.isSuccess && (
-            <p className="mt-2 text-sm text-green-700">
-              Test email sent — check your inbox.
-            </p>
+            <p className="mt-2 text-sm text-green-700">Test email sent — check your inbox.</p>
           )}
           {test.isError && <p className="mt-2 text-sm text-red-600">{test.error.message}</p>}
         </div>

@@ -32,18 +32,24 @@ export default async function dashboardRoutes(app: FastifyInstance) {
     "/workspaces/:workspaceId/applications/:appId/dashboards",
     { schema: { zodBody: createDashboardSchema } },
     async (request, reply) => {
-    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-    const body = createDashboardSchema.parse(request.body);
-    const { db } = await dataDbForWorkspace(workspaceId);
-    const [dashboard] = await db
-      .insert(dashboards)
-      .values({ workspaceId, appId, ...body, createdBy: currentUserId(request) })
-      .returning();
-    if (!dashboard) throw new Error("insert returned no row");
-    bus.publish({ scope: "dashboards", action: "created", workspaceId, appId });
-    recordConfigHistory(db, { workspaceId, appId, action: "dashboard.created", changedBy: currentUserId(request) });
-    return reply.code(201).send(dashboard);
-  });
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const body = createDashboardSchema.parse(request.body);
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [dashboard] = await db
+        .insert(dashboards)
+        .values({ workspaceId, appId, ...body, createdBy: currentUserId(request) })
+        .returning();
+      if (!dashboard) throw new Error("insert returned no row");
+      bus.publish({ scope: "dashboards", action: "created", workspaceId, appId });
+      recordConfigHistory(db, {
+        workspaceId,
+        appId,
+        action: "dashboard.created",
+        changedBy: currentUserId(request),
+      });
+      return reply.code(201).send(dashboard);
+    },
+  );
 
   app.patch(
     "/workspaces/:workspaceId/applications/:appId/dashboards/:dashboardId",
@@ -63,7 +69,12 @@ export default async function dashboardRoutes(app: FastifyInstance) {
         .returning();
       if (!updated) return reply.code(404).send({ error: "dashboard not found" });
       bus.publish({ scope: "dashboards", action: "updated", workspaceId, appId });
-      recordConfigHistory(db, { workspaceId, appId, action: "dashboard.updated", changedBy: currentUserId(request) });
+      recordConfigHistory(db, {
+        workspaceId,
+        appId,
+        action: "dashboard.updated",
+        changedBy: currentUserId(request),
+      });
       return updated;
     },
   );
@@ -83,7 +94,12 @@ export default async function dashboardRoutes(app: FastifyInstance) {
         .returning({ id: dashboards.id });
       if (deleted.length === 0) return reply.code(404).send({ error: "dashboard not found" });
       bus.publish({ scope: "dashboards", action: "deleted", workspaceId, appId });
-      recordConfigHistory(db, { workspaceId, appId, action: "dashboard.deleted", changedBy: currentUserId(request) });
+      recordConfigHistory(db, {
+        workspaceId,
+        appId,
+        action: "dashboard.deleted",
+        changedBy: currentUserId(request),
+      });
       return reply.code(204).send();
     },
   );

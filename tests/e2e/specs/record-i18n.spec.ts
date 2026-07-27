@@ -96,14 +96,18 @@ test("public open page resolves ?lang= with fallback to the default", async () =
     data: { typeId: tableId, data: { [name]: "Table", [price]: 30 } }, // no translation
   });
 
-  const french = await api.get(`/api/open/${workspaceId}/${appId}/entries?typeId=${tableId}&lang=fr`);
+  const french = await api.get(
+    `/api/open/${workspaceId}/${appId}/entries?typeId=${tableId}&lang=fr`,
+  );
   expect(french.ok(), await french.text()).toBeTruthy();
   const rows = ((await french.json()) as { entries: { data: Record<string, unknown> }[] }).entries;
   const names = rows.map((row) => row.data[name]).sort();
   expect(names, "translated where available, default elsewhere").toEqual(["Chaise", "Table"]);
 
   const plain = await api.get(`/api/open/${workspaceId}/${appId}/entries?typeId=${tableId}`);
-  const plainNames = ((await plain.json()) as { entries: { data: Record<string, unknown> }[] }).entries
+  const plainNames = (
+    (await plain.json()) as { entries: { data: Record<string, unknown> }[] }
+  ).entries
     .map((row) => row.data[name])
     .sort();
   expect(plainNames, "no lang param = default language").toEqual(["Chair", "Table"]);

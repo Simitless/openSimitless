@@ -80,7 +80,12 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
         const body = configureSchema.parse(request.body);
         const { db } = await dataDbForWorkspace(workspaceId);
         const [table] = await db
-          .select({ id: types.id, kind: types.kind, parentId: types.parentId, config: types.config })
+          .select({
+            id: types.id,
+            kind: types.kind,
+            parentId: types.parentId,
+            config: types.config,
+          })
           .from(types)
           .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
           .limit(1);
@@ -94,8 +99,10 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
           .from(types)
           .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)));
         const own = new Set(fields.map((field) => field.id));
-        const strays = [...Object.values(body.map), ...(body.matchFieldId ? [body.matchFieldId] : [])]
-          .filter((fieldId) => !own.has(fieldId));
+        const strays = [
+          ...Object.values(body.map),
+          ...(body.matchFieldId ? [body.matchFieldId] : []),
+        ].filter((fieldId) => !own.has(fieldId));
         if (strays.length > 0)
           return reply
             .code(400)
@@ -214,7 +221,9 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
       const fields = (await db
         .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
         .from(types)
-        .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, table.id)))) as FieldRow[];
+        .where(
+          and(eq(types.workspaceId, workspaceId), eq(types.parentId, table.id)),
+        )) as FieldRow[];
 
       const mapped = mapPayload(payload, hook.map);
       if (Object.keys(mapped).length === 0) {

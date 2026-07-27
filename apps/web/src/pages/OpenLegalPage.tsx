@@ -64,9 +64,7 @@ export default function OpenLegalPage() {
           <dd className="mt-1">
             {data.appName}
             {data.description ? ` — ${data.description}` : ""}
-            {!data.description && (
-              <span className="text-gray-400"> (no description set yet)</span>
-            )}
+            {!data.description && <span className="text-gray-400"> (no description set yet)</span>}
           </dd>
         </div>
 
@@ -104,8 +102,8 @@ export default function OpenLegalPage() {
               </>
             ) : (
               <span className="text-gray-500">
-                No explicit data licence is set — all rights reserved by the operator unless
-                stated otherwise.
+                No explicit data licence is set — all rights reserved by the operator unless stated
+                otherwise.
               </span>
             )}
           </dd>
@@ -133,8 +131,8 @@ export default function OpenLegalPage() {
         <div>
           <dt className="font-semibold uppercase tracking-wide text-xs text-gray-500">Platform</dt>
           <dd className="mt-1 text-gray-500">
-            Hosted on Simitless. The platform stores the data on behalf of the operator and does
-            not claim rights over it.
+            Hosted on Simitless. The platform stores the data on behalf of the operator and does not
+            claim rights over it.
           </dd>
         </div>
       </dl>

@@ -75,8 +75,7 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "wsSettings.saveProfile": "Save profile",
   "wsSettings.yourRole": "Yer role:",
   "wsSettings.danger": "Danger zone",
-  "wsSettings.dangerBody":
-    "Deletin a wirkspace taks awa aw its apps, records an history for guid.",
+  "wsSettings.dangerBody": "Deletin a wirkspace taks awa aw its apps, records an history for guid.",
   "wsSettings.delete": "Delete this wirkspace",
   "wsSettings.deleteConfirm": "Really delete “{name}” an AW its data? This canna be undone.",
   "wsSettings.notFound": "Wirkspace no fund.",
@@ -136,7 +135,8 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Juist gie it a shot — nae accoont needit",
   "account.claimTitle": "Claim yer accoont",
-  "account.claimBody": "Ye're uisin a guest accoont. Add an email an passwird tae keep yer data an sign in frae onywhere.",
+  "account.claimBody":
+    "Ye're uisin a guest accoont. Add an email an passwird tae keep yer data an sign in frae onywhere.",
   "account.claim": "Mak ma accoont",
 
   // AI assistant (M35)

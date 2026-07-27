@@ -50,10 +50,7 @@ export function portalAccessOf(config: unknown): PortalAccess {
  * Only string values (and strings inside array values, for `between`) are
  * substituted; other value types pass through untouched.
  */
-export function substituteMeTokens(
-  filters: EntryFilter[],
-  me: PortalIdentity,
-): EntryFilter[] {
+export function substituteMeTokens(filters: EntryFilter[], me: PortalIdentity): EntryFilter[] {
   const substitute = (value: unknown): unknown => {
     if (typeof value === "string")
       return value

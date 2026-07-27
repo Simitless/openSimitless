@@ -21,7 +21,9 @@ function GroupByEditor({ config, onChange, fields }: ViewConfigEditorProps) {
       <select
         className="rounded border px-2 py-1"
         value={typeof config.groupByFieldId === "string" ? config.groupByFieldId : ""}
-        onChange={(event) => onChange({ ...config, groupByFieldId: event.target.value || undefined })}
+        onChange={(event) =>
+          onChange({ ...config, groupByFieldId: event.target.value || undefined })
+        }
       >
         <option value="">—</option>
         {groupableFields(fields).map((field) => (
@@ -84,7 +86,9 @@ function KanbanView({ entries, fields, config, renderCell, onEdit }: ViewProps) 
 function KanbanListView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
   const groupField = fields.find((field) => field.id === config.groupByFieldId);
   if (!groupField) {
-    return <p className="text-sm text-gray-400">Pick a “group by” field to use the grouped list.</p>;
+    return (
+      <p className="text-sm text-gray-400">Pick a “group by” field to use the grouped list.</p>
+    );
   }
   const options = Array.isArray(groupField.config.options)
     ? (groupField.config.options as string[])
@@ -115,7 +119,9 @@ function KanbanListView({ entries, fields, config, renderCell, onEdit }: ViewPro
                     className="text-left font-medium hover:underline"
                     onClick={() => onEdit(entry.id)}
                   >
-                    {titleField ? renderCell(titleField, entry.data[titleField.id]) : entry.id.slice(0, 8)}
+                    {titleField
+                      ? renderCell(titleField, entry.data[titleField.id])
+                      : entry.id.slice(0, 8)}
                   </button>
                 </li>
               ))}

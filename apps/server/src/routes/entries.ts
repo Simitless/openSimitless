@@ -100,7 +100,10 @@ async function mergedI18nOrErrors(
     .select({ config: dataSchema.applications.config })
     .from(dataSchema.applications)
     .where(
-      and(eq(dataSchema.applications.workspaceId, workspaceId), eq(dataSchema.applications.id, appId)),
+      and(
+        eq(dataSchema.applications.workspaceId, workspaceId),
+        eq(dataSchema.applications.id, appId),
+      ),
     )
     .limit(1);
   const langs = contentLangsOf(application?.config);
@@ -162,7 +165,11 @@ async function labelEntries(
 async function labelUsers(userIds: string[]): Promise<Record<string, string>> {
   if (userIds.length === 0) return {};
   const rows = await controlDb
-    .select({ id: controlSchema.users.id, name: controlSchema.users.name, email: controlSchema.users.email })
+    .select({
+      id: controlSchema.users.id,
+      name: controlSchema.users.name,
+      email: controlSchema.users.email,
+    })
     .from(controlSchema.users)
     .where(inArray(controlSchema.users.id, userIds));
   return Object.fromEntries(rows.map((row) => [row.id, row.name || row.email]));
@@ -260,13 +267,14 @@ export default async function entryRoutes(app: FastifyInstance) {
       try {
         parsed = filterListSchema.parse(JSON.parse(query.filters));
       } catch {
-        return reply.code(400).send({ error: "filters must be a JSON array of {fieldId, op, value}" });
+        return reply
+          .code(400)
+          .send({ error: "filters must be a JSON array of {fieldId, op, value}" });
       }
       const { conditions: filterConditions, errors } = translateFilters(fields, parsed, registry);
       if (errors.length > 0) return reply.code(400).send({ error: errors.join("; ") });
       // Combine the filter conditions by the requested boolean: ANY = OR, else AND.
-      const combined =
-        query.match === "any" ? or(...filterConditions) : and(...filterConditions);
+      const combined = query.match === "any" ? or(...filterConditions) : and(...filterConditions);
       if (combined) conditions.push(combined);
     }
     // Server-side sort (legacy dataSort): ORDER BY the JSONB field values.
@@ -407,7 +415,10 @@ export default async function entryRoutes(app: FastifyInstance) {
       const detailConfig = await typeConfigOf(db, workspaceId, entry.typeId);
       if (typeAccessDenied(detailConfig, currentRole(request), "read"))
         return reply.code(403).send({ error: "you don't have access to this data type" });
-      if (ownRowsOnly(detailConfig, currentRole(request), "read") && entry.createdBy !== currentUserId(request))
+      if (
+        ownRowsOnly(detailConfig, currentRole(request), "read") &&
+        entry.createdBy !== currentUserId(request)
+      )
         return reply.code(403).send({ error: "you can only view records you created" });
       const fields = await fieldsOfType(db, workspaceId, entry.typeId);
       const scrubbed = {
@@ -498,9 +509,14 @@ export default async function entryRoutes(app: FastifyInstance) {
         currentRole(request),
       );
       if (aclErrors.length > 0) return reply.code(403).send({ errors: aclErrors });
-      const restored = prepareEntryData(fields, snapshot.data as Record<string, unknown>, registry, {
-        isCreate: false,
-      });
+      const restored = prepareEntryData(
+        fields,
+        snapshot.data as Record<string, unknown>,
+        registry,
+        {
+          isCreate: false,
+        },
+      );
       // Re-validate: constraints (required/pattern/unique) may have been added
       // since the snapshot, so a historic value could now be invalid.
       const restoreErrors = validateEntryData(fields, restored, registry);
@@ -671,10 +687,15 @@ export default async function entryRoutes(app: FastifyInstance) {
       // one way to re-fetch external data whose input has NOT changed.
       if (fields.some((field) => field.kind === "enrichment")) {
         for (const row of rows) {
-          scheduleEnrichment(connection, { workspaceId, appId, typeId, entryId: row.id }, { force: true });
+          scheduleEnrichment(
+            connection,
+            { workspaceId, appId, typeId, entryId: row.id },
+            { force: true },
+          );
         }
       }
-      if (updated > 0) bus.publish({ scope: "entries", action: "updated", workspaceId, appId, typeId });
+      if (updated > 0)
+        bus.publish({ scope: "entries", action: "updated", workspaceId, appId, typeId });
       logAction({
         userId: currentUserId(request),
         workspaceId,
@@ -697,124 +718,133 @@ export default async function entryRoutes(app: FastifyInstance) {
       },
     },
     async (request, reply) => {
-    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-    const body = createEntrySchema.parse(request.body);
-    const connection = await dataDbForWorkspace(workspaceId);
-    const { db } = connection;
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const body = createEntrySchema.parse(request.body);
+      const connection = await dataDbForWorkspace(workspaceId);
+      const { db } = connection;
 
-    // Nesting rules: entries of a nested table require a parent entry of
-    // the enclosing table; root-table entries must not carry one.
-    const [typeNode] = await db
-      .select({ parentId: types.parentId, config: types.config })
-      .from(types)
-      .where(and(eq(types.workspaceId, workspaceId), eq(types.id, body.typeId)))
-      .limit(1);
-    if (!typeNode) return reply.code(404).send({ error: "type not found" });
-    if (typeAccessDenied(typeNode.config, currentRole(request), "write"))
-      return reply.code(403).send({ error: "you don't have permission to add to this data type" });
-    if (typeNode.parentId === null && body.parentId)
-      return reply.code(400).send({ error: "root-table entries cannot have a parent" });
-    if (typeNode.parentId !== null) {
-      if (!body.parentId)
-        return reply.code(400).send({ error: "entries of a nested table require parentId" });
-      const [parent] = await db
-        .select({ typeId: entries.typeId })
-        .from(entries)
-        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, body.parentId)))
+      // Nesting rules: entries of a nested table require a parent entry of
+      // the enclosing table; root-table entries must not carry one.
+      const [typeNode] = await db
+        .select({ parentId: types.parentId, config: types.config })
+        .from(types)
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.id, body.typeId)))
         .limit(1);
-      if (!parent) return reply.code(404).send({ error: "parent entry not found" });
-      if (parent.typeId !== typeNode.parentId)
-        return reply.code(400).send({ error: "parent entry belongs to the wrong table" });
-    }
+      if (!typeNode) return reply.code(404).send({ error: "type not found" });
+      if (typeAccessDenied(typeNode.config, currentRole(request), "write"))
+        return reply
+          .code(403)
+          .send({ error: "you don't have permission to add to this data type" });
+      if (typeNode.parentId === null && body.parentId)
+        return reply.code(400).send({ error: "root-table entries cannot have a parent" });
+      if (typeNode.parentId !== null) {
+        if (!body.parentId)
+          return reply.code(400).send({ error: "entries of a nested table require parentId" });
+        const [parent] = await db
+          .select({ typeId: entries.typeId })
+          .from(entries)
+          .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, body.parentId)))
+          .limit(1);
+        if (!parent) return reply.code(404).send({ error: "parent entry not found" });
+        if (parent.typeId !== typeNode.parentId)
+          return reply.code(400).send({ error: "parent entry belongs to the wrong table" });
+      }
 
-    const quotaError = await entryQuotaError(db, workspaceId, 1);
-    if (quotaError) return reply.code(403).send({ error: quotaError });
+      const quotaError = await entryQuotaError(db, workspaceId, 1);
+      if (quotaError) return reply.code(403).send({ error: quotaError });
 
-    const fields = await fieldsOfType(db, workspaceId, body.typeId);
-    const aclErrors = lockedFieldErrors(fields, {}, body.data, currentRole(request));
-    if (aclErrors.length > 0) return reply.code(403).send({ errors: aclErrors });
-    const computeContext = needsComputeContext(fields)
-      ? await resolveComputeContext(db, workspaceId, fields, body.data, body.parentId ?? null)
-      : undefined;
-    const data = prepareEntryData(fields, body.data, registry, { isCreate: true, computeContext });
-    const errors = validateEntryData(fields, data, registry);
-    if (errors.length > 0) return reply.code(422).send({ errors });
+      const fields = await fieldsOfType(db, workspaceId, body.typeId);
+      const aclErrors = lockedFieldErrors(fields, {}, body.data, currentRole(request));
+      if (aclErrors.length > 0) return reply.code(403).send({ errors: aclErrors });
+      const computeContext = needsComputeContext(fields)
+        ? await resolveComputeContext(db, workspaceId, fields, body.data, body.parentId ?? null)
+        : undefined;
+      const data = prepareEntryData(fields, body.data, registry, {
+        isCreate: true,
+        computeContext,
+      });
+      const errors = validateEntryData(fields, data, registry);
+      if (errors.length > 0) return reply.code(422).send({ errors });
 
-    let i18n: Record<string, Record<string, unknown>> = {};
-    if (body.i18n) {
-      const merged = await mergedI18nOrErrors(
-        db,
-        workspaceId,
-        appId,
-        fields,
-        {},
-        body.i18n,
-        currentRole(request),
-      );
-      if ("errors" in merged) return reply.code(422).send({ errors: merged.errors });
-      i18n = merged.i18n;
-    }
-
-    // Atomic unique check + insert: the advisory lock inside the transaction
-    // serialises concurrent creates of the same value (plain check-then-insert
-    // would let both pass).
-    const created = await db.transaction(async (tx) => {
-      const uniqueErrors = await enforceUniqueInTx(tx, workspaceId, body.typeId, fields, data);
-      if (uniqueErrors.length > 0) return { uniqueErrors };
-      const [row] = await tx
-        .insert(entries)
-        .values({
+      let i18n: Record<string, Record<string, unknown>> = {};
+      if (body.i18n) {
+        const merged = await mergedI18nOrErrors(
+          db,
           workspaceId,
           appId,
-          typeId: body.typeId,
-          parentId: body.parentId ?? null,
-          data,
-          i18n,
-          createdBy: currentUserId(request),
-        })
-        .returning();
-      if (!row) throw new Error("insert returned no row");
-      return { entry: row };
-    });
-    if ("uniqueErrors" in created)
-      return reply.code(422).send({ errors: created.uniqueErrors });
-    const entry = created.entry;
+          fields,
+          {},
+          body.i18n,
+          currentRole(request),
+        );
+        if ("errors" in merged) return reply.code(422).send({ errors: merged.errors });
+        i18n = merged.i18n;
+      }
 
-    bus.publish({
-      scope: "entries",
-      action: "created",
-      workspaceId,
-      appId,
-      typeId: body.typeId,
-      id: entry.id,
-    });
-    triggerWorkflows(
-      "entryCreated",
-      { workspaceId, appId, typeId: body.typeId, entryId: entry.id, data, depth: 0 },
-      connection,
-    );
-    scheduleRecompute(connection, registry, {
-      workspaceId,
-      appId,
-      typeId: body.typeId,
-      entryId: entry.id,
-    });
-    scheduleEnrichment(connection, { workspaceId, appId, typeId: body.typeId, entryId: entry.id });
-    recordEntryHistory(db, {
-      workspaceId,
-      entryId: entry.id,
-      typeId: body.typeId,
-      action: "created",
-      data,
-      changedBy: currentUserId(request),
-    });
-    logAction({
-      userId: currentUserId(request),
-      workspaceId,
-      kind: "entry.created",
-      detail: { appId, typeId: body.typeId, entryId: entry.id },
-    });
-    return reply.code(201).send(entry);
+      // Atomic unique check + insert: the advisory lock inside the transaction
+      // serialises concurrent creates of the same value (plain check-then-insert
+      // would let both pass).
+      const created = await db.transaction(async (tx) => {
+        const uniqueErrors = await enforceUniqueInTx(tx, workspaceId, body.typeId, fields, data);
+        if (uniqueErrors.length > 0) return { uniqueErrors };
+        const [row] = await tx
+          .insert(entries)
+          .values({
+            workspaceId,
+            appId,
+            typeId: body.typeId,
+            parentId: body.parentId ?? null,
+            data,
+            i18n,
+            createdBy: currentUserId(request),
+          })
+          .returning();
+        if (!row) throw new Error("insert returned no row");
+        return { entry: row };
+      });
+      if ("uniqueErrors" in created) return reply.code(422).send({ errors: created.uniqueErrors });
+      const entry = created.entry;
+
+      bus.publish({
+        scope: "entries",
+        action: "created",
+        workspaceId,
+        appId,
+        typeId: body.typeId,
+        id: entry.id,
+      });
+      triggerWorkflows(
+        "entryCreated",
+        { workspaceId, appId, typeId: body.typeId, entryId: entry.id, data, depth: 0 },
+        connection,
+      );
+      scheduleRecompute(connection, registry, {
+        workspaceId,
+        appId,
+        typeId: body.typeId,
+        entryId: entry.id,
+      });
+      scheduleEnrichment(connection, {
+        workspaceId,
+        appId,
+        typeId: body.typeId,
+        entryId: entry.id,
+      });
+      recordEntryHistory(db, {
+        workspaceId,
+        entryId: entry.id,
+        typeId: body.typeId,
+        action: "created",
+        data,
+        changedBy: currentUserId(request),
+      });
+      logAction({
+        userId: currentUserId(request),
+        workspaceId,
+        kind: "entry.created",
+        detail: { appId, typeId: body.typeId, entryId: entry.id },
+      });
+      return reply.code(201).send(entry);
     },
   );
 
@@ -846,7 +876,10 @@ export default async function entryRoutes(app: FastifyInstance) {
       const editConfig = await typeConfigOf(db, workspaceId, existing.typeId);
       if (typeAccessDenied(editConfig, currentRole(request), "write"))
         return reply.code(403).send({ error: "you don't have permission to edit this data type" });
-      if (ownRowsOnly(editConfig, currentRole(request), "write") && existing.createdBy !== currentUserId(request))
+      if (
+        ownRowsOnly(editConfig, currentRole(request), "write") &&
+        existing.createdBy !== currentUserId(request)
+      )
         return reply.code(403).send({ error: "you can only edit records you created" });
 
       const fields = await fieldsOfType(db, workspaceId, existing.typeId);
@@ -857,7 +890,11 @@ export default async function entryRoutes(app: FastifyInstance) {
         currentRole(request),
       );
       if (aclErrors.length > 0) return reply.code(403).send({ errors: aclErrors });
-      const roErrors = readOnlyFieldErrors(fields, existing.data as Record<string, unknown>, body.data);
+      const roErrors = readOnlyFieldErrors(
+        fields,
+        existing.data as Record<string, unknown>,
+        body.data,
+      );
       if (roErrors.length > 0) return reply.code(403).send({ errors: roErrors });
       const mergedInput = { ...(existing.data as Record<string, unknown>), ...body.data };
       const computeContext = needsComputeContext(fields)
@@ -913,8 +950,7 @@ export default async function entryRoutes(app: FastifyInstance) {
           .returning();
         return { updated: row };
       });
-      if ("uniqueErrors" in result)
-        return reply.code(422).send({ errors: result.uniqueErrors });
+      if ("uniqueErrors" in result) return reply.code(422).send({ errors: result.uniqueErrors });
       const updated = result.updated;
 
       bus.publish({
@@ -966,8 +1002,13 @@ export default async function entryRoutes(app: FastifyInstance) {
       if (!target) return reply.code(404).send({ error: "entry not found" });
       const deleteConfig = await typeConfigOf(db, workspaceId, target.typeId);
       if (typeAccessDenied(deleteConfig, currentRole(request), "write"))
-        return reply.code(403).send({ error: "you don't have permission to delete from this data type" });
-      if (ownRowsOnly(deleteConfig, currentRole(request), "write") && target.createdBy !== currentUserId(request))
+        return reply
+          .code(403)
+          .send({ error: "you don't have permission to delete from this data type" });
+      if (
+        ownRowsOnly(deleteConfig, currentRole(request), "write") &&
+        target.createdBy !== currentUserId(request)
+      )
         return reply.code(403).send({ error: "you can only delete records you created" });
       // Cascade: nested child records go with their parent (BFS, capped).
       const toDelete = [entryId];

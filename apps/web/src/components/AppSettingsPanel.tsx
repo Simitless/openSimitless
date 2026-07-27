@@ -19,9 +19,7 @@ function MainViewSection({
   const queryClient = useQueryClient();
   const appViews = clientRegistry.listAppViews();
   const [kind, setKind] = useState(application.mainView?.kind ?? "lists");
-  const [config, setConfig] = useState<Record<string, unknown>>(
-    application.mainView?.config ?? {},
-  );
+  const [config, setConfig] = useState<Record<string, unknown>>(application.mainView?.config ?? {});
 
   const types = useQuery({
     queryKey: ["types", workspaceId, application.id],
@@ -121,7 +119,12 @@ function ConfigHistorySection({
   });
 
   const onRestore = (versionId: string) => {
-    if (!window.confirm("Restore this configuration version? The current configuration is kept in the history, so this can be undone.")) return;
+    if (
+      !window.confirm(
+        "Restore this configuration version? The current configuration is kept in the history, so this can be undone.",
+      )
+    )
+      return;
     restore.mutate(
       { versionId, force: false },
       {
@@ -145,7 +148,11 @@ function ConfigHistorySection({
     <div className="rounded-lg border p-3">
       <div className="flex items-center justify-between">
         <p className="font-medium text-gray-600">Configuration history</p>
-        <button type="button" className="text-sm text-blue-600 hover:underline" onClick={() => setOpen(!open)}>
+        <button
+          type="button"
+          className="text-sm text-blue-600 hover:underline"
+          onClick={() => setOpen(!open)}
+        >
           {open ? "Hide" : "Show"}
         </button>
       </div>
@@ -237,10 +244,15 @@ function CertificationSection({
               </span>
             )}
             {state.intact === false && (
-              <span className="ml-2 text-red-600">✗ configuration drifted from the attestation!</span>
+              <span className="ml-2 text-red-600">
+                ✗ configuration drifted from the attestation!
+              </span>
             )}
           </p>
-          <p className="break-all font-mono text-xs text-gray-400" title="configuration fingerprint">
+          <p
+            className="break-all font-mono text-xs text-gray-400"
+            title="configuration fingerprint"
+          >
             {state.lock.digest}
           </p>
           <span className="flex flex-wrap gap-2">
@@ -270,8 +282,8 @@ function CertificationSection({
             Locking freezes the app's configuration and records a SHA-256 fingerprint of it (the
             attestation) — the basis for audits and certification. <b>Schema lock</b> freezes the
             structure; <b>full lock</b> also freezes views, workflows and settings and forbids
-            deleting records (append-only). Records stay editable and every change is
-            hash-chained in the history.
+            deleting records (append-only). Records stay editable and every change is hash-chained
+            in the history.
           </p>
           <span className="flex flex-wrap gap-2">
             <button
@@ -328,7 +340,12 @@ function PublicAccessSection({
             onChange={(event) => save.mutate({ open: event.target.checked })}
           />
           Publicly viewable (read-only) at{" "}
-          <a className="text-blue-600 hover:underline" href={publicUrl} target="_blank" rel="noreferrer">
+          <a
+            className="text-blue-600 hover:underline"
+            href={publicUrl}
+            target="_blank"
+            rel="noreferrer"
+          >
             {publicUrl}
           </a>
         </label>
@@ -347,7 +364,11 @@ function PublicAccessSection({
                 className="rounded-lg border px-3 py-1.5"
                 type="password"
                 autoComplete="new-password"
-                placeholder={application.hasOpenPassphrase ? "passphrase set — type to replace" : "optional passphrase"}
+                placeholder={
+                  application.hasOpenPassphrase
+                    ? "passphrase set — type to replace"
+                    : "optional passphrase"
+                }
                 value={passphrase}
                 onChange={(event) => setPassphrase(event.target.value)}
               />
@@ -570,8 +591,8 @@ function AppearanceSection({
         {toggle("useAppIcon", "Use the app icon instead of the workspace icon")}
         <div>
           <span className="text-gray-500">
-            Content languages — records of this app can carry translations of translatable
-            fields (M58); public pages serve them via <code>?lang=</code>
+            Content languages — records of this app can carry translations of translatable fields
+            (M58); public pages serve them via <code>?lang=</code>
           </span>
           <div className="mt-1 flex flex-wrap gap-1.5">
             {Object.entries(LOCALES).map(([code, label]) => {
@@ -615,7 +636,9 @@ function AppearanceSection({
             <button
               className="rounded-lg border px-3 py-1.5"
               type="button"
-              onClick={() => save.mutate({ termsUrl: (terms ?? config.termsUrl ?? "").trim() || null })}
+              onClick={() =>
+                save.mutate({ termsUrl: (terms ?? config.termsUrl ?? "").trim() || null })
+              }
             >
               Save
             </button>
@@ -635,7 +658,9 @@ function AppearanceSection({
               className="self-start rounded-lg border px-3 py-1.5"
               type="button"
               onClick={() =>
-                save.mutate({ welcomeMessage: (welcome ?? config.welcomeMessage ?? "").trim() || null })
+                save.mutate({
+                  welcomeMessage: (welcome ?? config.welcomeMessage ?? "").trim() || null,
+                })
               }
             >
               Save
@@ -676,7 +701,12 @@ function DataLicenceSection({
         {licence && (
           <p className="text-xs text-gray-500">
             {licence.url ? (
-              <a className="text-blue-600 hover:underline" href={licence.url} target="_blank" rel="noreferrer">
+              <a
+                className="text-blue-600 hover:underline"
+                href={licence.url}
+                target="_blank"
+                rel="noreferrer"
+              >
                 Read the full licence ↗
               </a>
             ) : (
@@ -740,11 +770,10 @@ function PortalSection({
       </label>
       {on && signupMode.data?.mode === "instant" && (
         <p className="mt-2 rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
-          ⚠️ <span className="font-medium">No email server configured.</span> Sign-up logs
-          people in immediately instead of emailing a confirmation link. That also means the
-          sign-up form reveals whether an email address already has an account. Set{" "}
-          <code>SMTP_URL</code> on the server to switch to the secure
-          confirm-by-email flow.
+          ⚠️ <span className="font-medium">No email server configured.</span> Sign-up logs people in
+          immediately instead of emailing a confirmation link. That also means the sign-up form
+          reveals whether an email address already has an account. Set <code>SMTP_URL</code> on the
+          server to switch to the secure confirm-by-email flow.
         </p>
       )}
       {on && signupMode.data?.mode === "verify-email" && (
@@ -755,13 +784,18 @@ function PortalSection({
       {on && (
         <p className="mt-2 text-xs text-gray-500">
           Portal at{" "}
-          <a className="text-blue-600 hover:underline" href={portalUrl} target="_blank" rel="noreferrer">
+          <a
+            className="text-blue-600 hover:underline"
+            href={portalUrl}
+            target="_blank"
+            rel="noreferrer"
+          >
             {portalUrl}
           </a>
           . External users see tables you mark as{" "}
-          <span className="font-medium">portal-visible</span> in the schema editor — by default
-          only records they created; each table can instead expose rows matching rules (e.g. an
-          email field equal to <code>{"{{me.email}}"}</code>) or all rows.
+          <span className="font-medium">portal-visible</span> in the schema editor — by default only
+          records they created; each table can instead expose rows matching rules (e.g. an email
+          field equal to <code>{"{{me.email}}"}</code>) or all rows.
         </p>
       )}
       {save.isError && <p className="text-red-600">{save.error.message}</p>}
@@ -815,9 +849,7 @@ function PortalUsersList({ workspaceId, appId }: { workspaceId: string; appId: s
             </button>
           </li>
         ))}
-        {revoke.isError && (
-          <li className="px-3 py-1.5 text-red-600">{revoke.error.message}</li>
-        )}
+        {revoke.isError && <li className="px-3 py-1.5 text-red-600">{revoke.error.message}</li>}
       </ul>
     </div>
   );
@@ -909,9 +941,9 @@ function CustomDomainsSection({
     <div className="rounded-lg border p-3">
       <p className="mb-1 font-medium">Custom domains</p>
       <p className="mb-2 text-xs text-gray-400">
-        Serve this app from your own hostname. Add a domain, prove you control it (a DNS TXT
-        record or a well-known HTTP file), then point it at this platform. TLS is handled by your
-        reverse proxy — see the operations guide.
+        Serve this app from your own hostname. Add a domain, prove you control it (a DNS TXT record
+        or a well-known HTTP file), then point it at this platform. TLS is handled by your reverse
+        proxy — see the operations guide.
       </p>
       <ul className="mb-2 flex flex-col gap-2 text-sm">
         {(list.data ?? []).map((entry) => (
@@ -1084,7 +1116,9 @@ export default function AppSettingsPanel({
                   setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))
                 }
               />
-              <span className="text-xs text-gray-400">URL name — lowercase, letters, numbers, dashes</span>
+              <span className="text-xs text-gray-400">
+                URL name — lowercase, letters, numbers, dashes
+              </span>
             </label>
             {save.isSuccess && <span className="text-green-700">Saved.</span>}
             {save.isError && <span className="text-red-600">{save.error.message}</span>}

@@ -19,8 +19,7 @@ export default function CreateLinkPage() {
     retry: false,
   });
   const submit = useMutation({
-    mutationFn: (data: Record<string, unknown>) =>
-      api.createLinkSubmit(workspaceId, secret, data),
+    mutationFn: (data: Record<string, unknown>) => api.createLinkSubmit(workspaceId, secret, data),
     onSuccess: () => setDone(true),
   });
 

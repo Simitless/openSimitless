@@ -44,9 +44,7 @@ export default defineClientPlugin({
       Cell: ({ value }) => {
         const text = value === undefined || value === null ? "" : String(value);
         return (
-          <span className={text.startsWith("#ERR") ? "text-red-500" : "tabular-nums"}>
-            {text}
-          </span>
+          <span className={text.startsWith("#ERR") ? "text-red-500" : "tabular-nums"}>{text}</span>
         );
       },
     },

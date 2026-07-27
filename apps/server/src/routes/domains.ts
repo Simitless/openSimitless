@@ -65,18 +65,13 @@ export default async function domainRoutes(app: FastifyInstance) {
     scoped.addHook("preHandler", requireWorkspaceMember);
     scoped.addHook("preHandler", requireAppAccess);
 
-    scoped.get(
-      "/workspaces/:workspaceId/applications/:appId/domains",
-      async (request) => {
-        const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-        return controlDb
-          .select()
-          .from(customDomains)
-          .where(
-            and(eq(customDomains.workspaceId, workspaceId), eq(customDomains.appId, appId)),
-          );
-      },
-    );
+    scoped.get("/workspaces/:workspaceId/applications/:appId/domains", async (request) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      return controlDb
+        .select()
+        .from(customDomains)
+        .where(and(eq(customDomains.workspaceId, workspaceId), eq(customDomains.appId, appId)));
+    });
 
     scoped.post(
       "/workspaces/:workspaceId/applications/:appId/domains",
@@ -114,7 +109,9 @@ export default async function domainRoutes(app: FastifyInstance) {
           .insert(customDomains)
           .values({ workspaceId, appId, domain, verificationToken })
           .returning();
-        return reply.code(201).send({ ...created, instructions: instructionsFor(domain, verificationToken) });
+        return reply
+          .code(201)
+          .send({ ...created, instructions: instructionsFor(domain, verificationToken) });
       },
     );
 

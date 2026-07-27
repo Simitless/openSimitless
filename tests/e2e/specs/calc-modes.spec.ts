@@ -55,7 +55,10 @@ test("init mode: computes at creation, then hand corrections survive everything"
 
   // …and neither does an explicit recalculation (it would destroy exactly
   // the corrections the mode exists to allow).
-  await api.post(`/api/workspaces/${workspaceId}/applications/${appId}/types/${tableId}/recalculate`, { data: {} });
+  await api.post(
+    `/api/workspaces/${workspaceId}/applications/${appId}/types/${tableId}/recalculate`,
+    { data: {} },
+  );
   const after = await api.get(`${entryPath(workspaceId, appId)}/${entry.id}`);
   // The single-entry GET wraps the row: { entry, refs, users }.
   const afterBody = (await after.json()) as { entry: { data: Record<string, unknown> } };

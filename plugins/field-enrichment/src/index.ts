@@ -84,13 +84,8 @@ export interface EnrichedValue {
 }
 
 /** The change-detector hash for a set of inputs under a given config. */
-export function enrichmentHash(
-  config: EnrichmentConfig,
-  inputs: Record<string, string>,
-): string {
-  const ordered = Object.fromEntries(
-    Object.entries(inputs).sort(([a], [b]) => a.localeCompare(b)),
-  );
+export function enrichmentHash(config: EnrichmentConfig, inputs: Record<string, string>): string {
+  const ordered = Object.fromEntries(Object.entries(inputs).sort(([a], [b]) => a.localeCompare(b)));
   return createHash("sha256")
     .update(JSON.stringify([ordered, config.urlTemplate ?? "", config.resultPath ?? ""]))
     .digest("hex")
@@ -122,9 +117,8 @@ export function enrichmentInputs(
   data: Record<string, FieldValue>,
 ): Record<string, string> | null {
   const named = Object.entries(config.inputs ?? {});
-  const specs: [string, InputFormula | undefined][] = named.length > 0
-    ? named
-    : [["input", config.input]];
+  const specs: [string, InputFormula | undefined][] =
+    named.length > 0 ? named : [["input", config.input]];
   const inputs: Record<string, string> = {};
   for (const [name, formula] of specs) {
     if (!/^[a-z][a-z0-9_]*$/i.test(name)) return null;

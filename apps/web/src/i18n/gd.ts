@@ -78,7 +78,8 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "wsSettings.dangerBody":
     "Ma sguabas tu às àite-obrach, thèid na h-aplacaidean, na clàran agus an eachdraidh air fad a thoirt air falbh gu buan.",
   "wsSettings.delete": "Sguab às an àite-obrach seo",
-  "wsSettings.deleteConfirm": "A bheil thu cinnteach gun sguab thu às “{name}” agus an dàta AIR FAD? Cha ghabh seo a neo-dhèanamh.",
+  "wsSettings.deleteConfirm":
+    "A bheil thu cinnteach gun sguab thu às “{name}” agus an dàta AIR FAD? Cha ghabh seo a neo-dhèanamh.",
   "wsSettings.notFound": "Cha deach an t-àite-obrach a lorg.",
 
   "account.title": "Roghainnean a' chunntais",
@@ -92,13 +93,15 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "account.verificationSent": "Post-d dearbhaidh air a chur.",
   "account.changePassword": "Atharraich am facal-faire",
   "account.currentPassword": "Am facal-faire làithreach",
-  "account.passwordChanged": "Facal-faire air atharrachadh. Chaidh na seiseanan eile a chlàradh a-mach.",
+  "account.passwordChanged":
+    "Facal-faire air atharrachadh. Chaidh na seiseanan eile a chlàradh a-mach.",
 
   "app.dashboards": "Deas-bhùird",
   "app.workflows": "Fèin-obrachaidhean",
   "app.newTablePlaceholder": "Ainm an t-seòrsa dàta ùir",
   "app.addTable": "Cuir seòrsa dàta ris",
-  "app.noTables": "Chan eil seòrsa dàta ann fhathast — cuir fear ris gus an dàta agad a mhìneachadh.",
+  "app.noTables":
+    "Chan eil seòrsa dàta ann fhathast — cuir fear ris gus an dàta agad a mhìneachadh.",
   "app.schema": "Sgeama",
   "app.import": "Ion-phortaich",
   "app.export": "Às-phortaich CSV",
@@ -118,10 +121,14 @@ export const gd: Partial<Record<TranslationKey, string>> = {
     "Tha cuideigin eile a' deasachadh a' chlàir seo an-dràsta — dh'fhaodadh sàbhaladh na dh'atharraich iadsan a thar-sgrìobhadh.",
 
   "tour.title": "Cuairt luath",
-  "tour.step1": "Tha clàran is raointean a' fuireach ann am panail an Sgeama — dealbhaich an dàta agad an-siud.",
-  "tour.step2": "Nochdaidh clàran sa mheadhan: cuir ris, lorg, criathraich is atharraich an sealladh.",
-  "tour.step3": "Tha deas-bhùird a' sealltainn an dàta agad; tha fèin-obrachaidhean 'ga chur gu obair.",
-  "tour.step4": "Thoir cuireadh do cho-obraichean o dhuilleag an àite-obrach — tha dreuchdan a' riaghladh nan ceadan.",
+  "tour.step1":
+    "Tha clàran is raointean a' fuireach ann am panail an Sgeama — dealbhaich an dàta agad an-siud.",
+  "tour.step2":
+    "Nochdaidh clàran sa mheadhan: cuir ris, lorg, criathraich is atharraich an sealladh.",
+  "tour.step3":
+    "Tha deas-bhùird a' sealltainn an dàta agad; tha fèin-obrachaidhean 'ga chur gu obair.",
+  "tour.step4":
+    "Thoir cuireadh do cho-obraichean o dhuilleag an àite-obrach — tha dreuchdan a' riaghladh nan ceadan.",
   "tour.done": "Tha mi agaibh",
 
   "theme.toggle": "Ùrlar",
@@ -136,7 +143,8 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Feuch e — gun chunntas idir",
   "account.claimTitle": "Gabh an cunntas agad",
-  "account.claimBody": "Tha thu a' cleachdadh cunntas aoigh. Cuir post-d is facal-faire ris gus an dàta agad a ghlèidheadh 's clàradh a-steach o àite sam bith.",
+  "account.claimBody":
+    "Tha thu a' cleachdadh cunntas aoigh. Cuir post-d is facal-faire ris gus an dàta agad a ghlèidheadh 's clàradh a-steach o àite sam bith.",
   "account.claim": "Cruthaich an cunntas agam",
 
   // AI assistant (M35)
@@ -176,7 +184,8 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "ai.draftTitle": "Dreachd sruth-obrach le AI",
   "ai.draftPlaceholder": "m.e. nuair a thèid clàr a chruthachadh, cuir gu mo webhook e",
   "ai.draftButton": "Dreachd",
-  "ai.draftCreated": "Chaidh an dreachd a chruthachadh à comas — thoir sùil air, an uairsin cuir an comas e.",
+  "ai.draftCreated":
+    "Chaidh an dreachd a chruthachadh à comas — thoir sùil air, an uairsin cuir an comas e.",
 
   // Global search (M42)
   "search.title": "Lorg",

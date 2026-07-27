@@ -121,11 +121,7 @@ export function acquireFieldLock(
 }
 
 /** Release the lock — only the holder can. */
-export function releaseFieldLock(
-  entryId: string,
-  fieldId: string,
-  userId: string,
-): Promise<void> {
+export function releaseFieldLock(entryId: string, fieldId: string, userId: string): Promise<void> {
   return store.release(entryId, fieldId, userId);
 }
 

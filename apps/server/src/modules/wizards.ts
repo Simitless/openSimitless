@@ -60,10 +60,7 @@ export function advanceRun(
  * The record an `edit` step operates on: produced by the earlier step it
  * names, resolved from the run journal.
  */
-export function editTargetEntryId(
-  step: WizardStep,
-  execOrder: WizardExecEntry[],
-): string | null {
+export function editTargetEntryId(step: WizardStep, execOrder: WizardExecEntry[]): string | null {
   if (step.kind !== "edit" || !step.targetStepId) return null;
   // Last occurrence wins — a resumed/repeated step supersedes older output.
   for (let i = execOrder.length - 1; i >= 0; i--) {
@@ -89,9 +86,7 @@ export function wizardStepErrors(steps: WizardStep[]): string[] {
       } else {
         const target = seen.get(step.targetStepId);
         if (!target)
-          errors.push(
-            `step #${index + 1}: target "${step.targetStepId}" is not an earlier step`,
-          );
+          errors.push(`step #${index + 1}: target "${step.targetStepId}" is not an earlier step`);
         else if (target.typeId !== step.typeId)
           errors.push(`step #${index + 1}: target step creates a different type`);
       }

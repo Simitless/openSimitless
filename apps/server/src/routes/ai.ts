@@ -56,7 +56,10 @@ const suggestFieldsSchema = z.object({ typeId: idSchema("type") });
 const csvMappingSchema = z.object({
   typeId: idSchema("type"),
   header: z.array(z.string().max(300)).min(1).max(200),
-  sample: z.array(z.array(z.string().max(500))).max(5).default([]),
+  sample: z
+    .array(z.array(z.string().max(500)))
+    .max(5)
+    .default([]),
 });
 const workflowDraftSchema = z.object({ description: z.string().min(1).max(1000) });
 
@@ -126,7 +129,12 @@ export default async function aiRoutes(app: FastifyInstance) {
         kind: "ai.configured",
         detail: { provider: config.provider, model: config.model },
       });
-      return { configured: true, provider: config.provider, model: config.model, hasKey: config.apiKey !== "" };
+      return {
+        configured: true,
+        provider: config.provider,
+        model: config.model,
+        hasKey: config.apiKey !== "",
+      };
     },
   );
 
@@ -141,7 +149,10 @@ export default async function aiRoutes(app: FastifyInstance) {
         .where(eq(workspaces.id, workspaceId))
         .limit(1);
       const { ai: _ai, ...rest } = (row?.settings ?? {}) as Record<string, unknown>;
-      await controlDb.update(workspaces).set({ settings: rest }).where(eq(workspaces.id, workspaceId));
+      await controlDb
+        .update(workspaces)
+        .set({ settings: rest })
+        .where(eq(workspaces.id, workspaceId));
       logAction({ userId: currentUserId(request), workspaceId, kind: "ai.cleared", detail: {} });
       return reply.code(204).send();
     },
@@ -156,32 +167,33 @@ export default async function aiRoutes(app: FastifyInstance) {
     "/workspaces/:workspaceId/ai/generate-app",
     { schema: { zodBody: generateSchema } },
     async (request, reply) => {
-    const { workspaceId } = request.params as { workspaceId: string };
-    const { prompt } = generateSchema.parse(request.body);
-    const config = await aiConfigOf(workspaceId);
-    if (!config)
-      return reply.code(400).send({ error: "AI is not configured for this workspace" });
-    const text = await runAi(
-      config,
-      { system: appGenerationSystem(), user: prompt, maxTokens: 8192 },
-      { workspaceId, userId: currentUserId(request), feature: "generate-app" },
-    );
-    let definition;
-    try {
-      definition = definitionSchema.parse(extractJson(text));
-    } catch (error) {
-      return reply.code(422).send({
-        error: `the model returned an invalid definition — try rephrasing (${(error as Error).message.slice(0, 200)})`,
+      const { workspaceId } = request.params as { workspaceId: string };
+      const { prompt } = generateSchema.parse(request.body);
+      const config = await aiConfigOf(workspaceId);
+      if (!config)
+        return reply.code(400).send({ error: "AI is not configured for this workspace" });
+      const text = await runAi(
+        config,
+        { system: appGenerationSystem(), user: prompt, maxTokens: 8192 },
+        { workspaceId, userId: currentUserId(request), feature: "generate-app" },
+      );
+      let definition;
+      try {
+        definition = definitionSchema.parse(extractJson(text));
+      } catch (error) {
+        return reply.code(422).send({
+          error: `the model returned an invalid definition — try rephrasing (${(error as Error).message.slice(0, 200)})`,
+        });
+      }
+      logAction({
+        userId: currentUserId(request),
+        workspaceId,
+        kind: "ai.generated",
+        detail: { prompt: prompt.slice(0, 200), types: definition.types.length },
       });
-    }
-    logAction({
-      userId: currentUserId(request),
-      workspaceId,
-      kind: "ai.generated",
-      detail: { prompt: prompt.slice(0, 200), types: definition.types.length },
-    });
-    return { definition, model: config.model };
-  });
+      return { definition, model: config.model };
+    },
+  );
 }
 
 /** Ask-your-data lives under an app path → gets the app-access guard. */
@@ -204,7 +216,9 @@ export async function aiAppRoutes(app: FastifyInstance) {
       const [table] = await db
         .select({ id: types.id, name: types.name })
         .from(types)
-        .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId), eq(types.id, typeId)))
+        .where(
+          and(eq(types.workspaceId, workspaceId), eq(types.appId, appId), eq(types.id, typeId)),
+        )
         .limit(1);
       if (!table) return reply.code(404).send({ error: "table not found" });
       const fields = (await db
@@ -283,24 +297,27 @@ export async function aiAppRoutes(app: FastifyInstance) {
     "/workspaces/:workspaceId/applications/:appId/ai/formula",
     { schema: { zodBody: formulaSchema } },
     async (request, reply) => {
-    const { workspaceId } = request.params as { workspaceId: string; appId: string };
-    const { typeId, description } = formulaSchema.parse(request.body);
-    const config = await requireConfig(workspaceId);
-    const fields = await fieldsOf(workspaceId, typeId);
-    const text = await runAi(
-      config,
-      { system: formulaSystem(fields, functionNames()), user: description, maxTokens: 1024 },
-      { workspaceId, userId: currentUserId(request), feature: "formula" },
-    );
-    const parsed = z.object({ formula: z.string().min(1).max(2000) }).parse(extractJson(text));
-    const dummy = Object.fromEntries(fields.map((field) => [field.id, dummyValueFor(field.kind)]));
-    const result = evaluateFormula(parsed.formula, dummy as never);
-    if (typeof result === "string" && result.startsWith("#ERR:"))
-      return reply.code(422).send({
-        error: `the model proposed an invalid formula (${result.slice(0, 150)}) — try rephrasing`,
-      });
-    return { formula: parsed.formula, preview: result };
-  });
+      const { workspaceId } = request.params as { workspaceId: string; appId: string };
+      const { typeId, description } = formulaSchema.parse(request.body);
+      const config = await requireConfig(workspaceId);
+      const fields = await fieldsOf(workspaceId, typeId);
+      const text = await runAi(
+        config,
+        { system: formulaSystem(fields, functionNames()), user: description, maxTokens: 1024 },
+        { workspaceId, userId: currentUserId(request), feature: "formula" },
+      );
+      const parsed = z.object({ formula: z.string().min(1).max(2000) }).parse(extractJson(text));
+      const dummy = Object.fromEntries(
+        fields.map((field) => [field.id, dummyValueFor(field.kind)]),
+      );
+      const result = evaluateFormula(parsed.formula, dummy as never);
+      if (typeof result === "string" && result.startsWith("#ERR:"))
+        return reply.code(422).send({
+          error: `the model proposed an invalid formula (${result.slice(0, 150)}) — try rephrasing`,
+        });
+      return { formula: parsed.formula, preview: result };
+    },
+  );
 
   /** Suggest additional fields; invalid kinds and duplicates are dropped. */
   app.post(
@@ -314,7 +331,9 @@ export async function aiAppRoutes(app: FastifyInstance) {
       const [table] = await db
         .select({ id: types.id, name: types.name })
         .from(types)
-        .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId), eq(types.id, typeId)))
+        .where(
+          and(eq(types.workspaceId, workspaceId), eq(types.appId, appId), eq(types.id, typeId)),
+        )
         .limit(1);
       if (!table) return reply.code(404).send({ error: "table not found" });
       const existing = await fieldsOf(workspaceId, typeId);
@@ -371,9 +390,7 @@ export async function aiAppRoutes(app: FastifyInstance) {
         { system: csvMappingSystem(fields), user, maxTokens: 1024 },
         { workspaceId, userId: currentUserId(request), feature: "csv-mapping" },
       );
-      const parsed = z
-        .object({ columns: z.array(z.string().nullable()) })
-        .parse(extractJson(text));
+      const parsed = z.object({ columns: z.array(z.string().nullable()) }).parse(extractJson(text));
       if (parsed.columns.length !== header.length)
         return reply
           .code(422)
@@ -395,46 +412,49 @@ export async function aiAppRoutes(app: FastifyInstance) {
     "/workspaces/:workspaceId/applications/:appId/ai/workflow",
     { schema: { zodBody: workflowDraftSchema } },
     async (request, reply) => {
-    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-    const { description } = workflowDraftSchema.parse(request.body);
-    const config = await requireConfig(workspaceId);
-    const { db } = await dataDbForWorkspace(workspaceId);
-    const allTypes = await db
-      .select({ id: types.id, name: types.name, kind: types.kind, parentId: types.parentId })
-      .from(types)
-      .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId)));
-    const tables = allTypes
-      .filter((node) => node.kind === "object")
-      .map((node) => ({ id: node.id, name: node.name, kind: node.kind }));
-    const fieldsByTable = new Map<string, FieldSummary[]>(
-      tables.map((table) => [
-        table.id,
-        allTypes
-          .filter((node) => node.parentId === table.id && node.kind !== "object")
-          .map((node) => ({ id: node.id, name: node.name, kind: node.kind })),
-      ]),
-    );
-    const text = await runAi(
-      config,
-      { system: workflowSystem(tables, fieldsByTable), user: description, maxTokens: 2048 },
-      { workspaceId, userId: currentUserId(request), feature: "workflow-draft" },
-    );
-    let workflow;
-    try {
-      workflow = createWorkflowSchema.parse(extractJson(text));
-    } catch (error) {
-      return reply.code(422).send({
-        error: `the model returned an invalid workflow — try rephrasing (${(error as Error).message.slice(0, 150)})`,
-      });
-    }
-    const validTypeIds = new Set(allTypes.map((node) => node.id));
-    if (workflow.trigger.typeId && !validTypeIds.has(workflow.trigger.typeId))
-      return reply.code(422).send({ error: "the draft references an unknown table — try again" });
-    for (const action of workflow.actions) {
-      const target = (action.config as { typeId?: string }).typeId;
-      if (target && !validTypeIds.has(target))
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const { description } = workflowDraftSchema.parse(request.body);
+      const config = await requireConfig(workspaceId);
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const allTypes = await db
+        .select({ id: types.id, name: types.name, kind: types.kind, parentId: types.parentId })
+        .from(types)
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId)));
+      const tables = allTypes
+        .filter((node) => node.kind === "object")
+        .map((node) => ({ id: node.id, name: node.name, kind: node.kind }));
+      const fieldsByTable = new Map<string, FieldSummary[]>(
+        tables.map((table) => [
+          table.id,
+          allTypes
+            .filter((node) => node.parentId === table.id && node.kind !== "object")
+            .map((node) => ({ id: node.id, name: node.name, kind: node.kind })),
+        ]),
+      );
+      const text = await runAi(
+        config,
+        { system: workflowSystem(tables, fieldsByTable), user: description, maxTokens: 2048 },
+        { workspaceId, userId: currentUserId(request), feature: "workflow-draft" },
+      );
+      let workflow;
+      try {
+        workflow = createWorkflowSchema.parse(extractJson(text));
+      } catch (error) {
+        return reply.code(422).send({
+          error: `the model returned an invalid workflow — try rephrasing (${(error as Error).message.slice(0, 150)})`,
+        });
+      }
+      const validTypeIds = new Set(allTypes.map((node) => node.id));
+      if (workflow.trigger.typeId && !validTypeIds.has(workflow.trigger.typeId))
         return reply.code(422).send({ error: "the draft references an unknown table — try again" });
-    }
-    return { workflow };
-  });
+      for (const action of workflow.actions) {
+        const target = (action.config as { typeId?: string }).typeId;
+        if (target && !validTypeIds.has(target))
+          return reply
+            .code(422)
+            .send({ error: "the draft references an unknown table — try again" });
+      }
+      return { workflow };
+    },
+  );
 }

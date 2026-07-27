@@ -81,7 +81,8 @@ describe("GET /api/openapi.json", () => {
   it("groups endpoints under tags so the document is navigable", () => {
     const tags = new Set<string>();
     for (const methods of Object.values(document.paths))
-      for (const operation of Object.values(methods)) for (const tag of operation.tags ?? []) tags.add(tag);
+      for (const operation of Object.values(methods))
+        for (const tag of operation.tags ?? []) tags.add(tag);
     expect(tags.has("workspaces")).toBe(true);
     expect(tags.has("applications")).toBe(true);
     expect(tags.size).toBeGreaterThan(5);

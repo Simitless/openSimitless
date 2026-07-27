@@ -43,7 +43,9 @@ export default defineClientPlugin({
               <button
                 key={index}
                 type="button"
-                className={index < current ? "text-amber-500" : "text-gray-300 hover:text-amber-300"}
+                className={
+                  index < current ? "text-amber-500" : "text-gray-300 hover:text-amber-300"
+                }
                 onClick={() => onChange(index + 1 === current ? null : index + 1)}
               >
                 ★

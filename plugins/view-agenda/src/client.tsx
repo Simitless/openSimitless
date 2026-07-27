@@ -90,7 +90,9 @@ function AgendaView({ entries, fields, config, renderCell, onEdit }: ViewProps) 
                   className="text-left font-medium hover:underline"
                   onClick={() => onEdit(entry.id)}
                 >
-                  {titleField ? renderCell(titleField, entry.data[titleField.id]) : entry.id.slice(0, 8)}
+                  {titleField
+                    ? renderCell(titleField, entry.data[titleField.id])
+                    : entry.id.slice(0, 8)}
                 </button>
               </li>
             ))}

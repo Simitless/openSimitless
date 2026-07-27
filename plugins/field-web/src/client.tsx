@@ -1,8 +1,5 @@
 import type { FieldConfig } from "@simitless/plugin-sdk";
-import {
-  defineClientPlugin,
-  type FieldConfigEditorProps,
-} from "@simitless/plugin-sdk/client";
+import { defineClientPlugin, type FieldConfigEditorProps } from "@simitless/plugin-sdk/client";
 import { asNamedLink } from "./index";
 
 function ButtonConfigEditor({ config, onChange }: FieldConfigEditorProps) {
@@ -122,7 +119,12 @@ export default defineClientPlugin({
       Cell: ({ value }) => {
         const link = asNamedLink((value ?? null) as never);
         return link ? (
-          <a className="text-blue-600 hover:underline" href={link.url} target="_blank" rel="noreferrer noopener">
+          <a
+            className="text-blue-600 hover:underline"
+            href={link.url}
+            target="_blank"
+            rel="noreferrer noopener"
+          >
             {link.name}
           </a>
         ) : (

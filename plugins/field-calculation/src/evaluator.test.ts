@@ -35,7 +35,7 @@ describe("evaluateFormula", () => {
   });
 
   it("works with dates and arrays", () => {
-    expect(evaluateFormula('year({{f-date}})', data)).toBe(2026);
+    expect(evaluateFormula("year({{f-date}})", data)).toBe(2026);
     expect(evaluateFormula('dateAdd({{f-date}}, 7, "day")', data)).toBe("2026-07-14");
     expect(evaluateFormula('dateDiff({{f-date}}, "2026-07-17", "day")', data)).toBe(10);
     expect(evaluateFormula("count({{f-tags}})", data)).toBe(2);
@@ -60,7 +60,7 @@ describe("evaluateFormula", () => {
     expect(evaluateFormula('initials("François Fournier")', data)).toBe("FF");
     expect(evaluateFormula('lpad(7, 3, "0")', data)).toBe("007");
     expect(evaluateFormula("clamp(150, 0, 100)", data)).toBe(100);
-    expect(evaluateFormula("switch({{f-name}}, \"drill\", \"tool\", \"other\")", data)).toBe("tool");
+    expect(evaluateFormula('switch({{f-name}}, "drill", "tool", "other")', data)).toBe("tool");
     expect(evaluateFormula("sortdesc({{f-tags}})", data)).toEqual(["b", "a"]);
     expect(evaluateFormula('quarter("2026-07-07")', data)).toBe(3);
     expect(evaluateFormula("withvat(100, 20)", data)).toBe(120);
@@ -116,7 +116,9 @@ describe("sentiment (M11b)", () => {
 
   it("handles negators and french words", () => {
     expect(evaluateFormula('sentiment("not good")', data)).toBe(-1);
-    expect(evaluateFormula('sentimentlabel("produit génial, vraiment parfait")', data)).toBe("positive");
+    expect(evaluateFormula('sentimentlabel("produit génial, vraiment parfait")', data)).toBe(
+      "positive",
+    );
     expect(evaluateFormula('sentimentlabel("service nul et lent")', data)).toBe("negative");
     expect(evaluateFormula('sentimentlabel("livraison mardi")', data)).toBe("neutral");
   });

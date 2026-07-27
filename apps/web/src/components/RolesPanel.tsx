@@ -65,8 +65,8 @@ export default function RolesPanel({ workspaceId }: { workspaceId: string }) {
         Custom roles
       </h3>
       <p className="mb-3 text-xs text-gray-400">
-        A custom role grants extra capabilities on top of a base role. Assign it to a member
-        below to give them finer permissions without changing their base role.
+        A custom role grants extra capabilities on top of a base role. Assign it to a member below
+        to give them finer permissions without changing their base role.
       </p>
 
       <ul className="mb-4 flex flex-col gap-3">

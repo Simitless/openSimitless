@@ -12,7 +12,10 @@ import {
  * configured image field; entries without one show a placeholder.
  */
 
-function imageUrlOf(entry: ViewProps["entries"][number], imageFieldId: string | undefined): string | null {
+function imageUrlOf(
+  entry: ViewProps["entries"][number],
+  imageFieldId: string | undefined,
+): string | null {
   if (!imageFieldId) return null;
   const value = entry.data[imageFieldId] as { url?: unknown } | undefined;
   return value && typeof value.url === "string" ? value.url : null;
@@ -93,7 +96,9 @@ function makeGalleryView(options: {
                 {url ? (
                   <img className={`w-full object-cover ${options.imageHeight}`} src={url} alt="" />
                 ) : (
-                  <div className={`flex w-full items-center justify-center bg-gray-100 text-2xl text-gray-300 ${options.imageHeight}`}>
+                  <div
+                    className={`flex w-full items-center justify-center bg-gray-100 text-2xl text-gray-300 ${options.imageHeight}`}
+                  >
                     ▦
                   </div>
                 )}
@@ -133,25 +138,41 @@ const views: ViewPlugin[] = [
   {
     kind: "gallery",
     name: "Gallery",
-    View: makeGalleryView({ columns: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4", imageHeight: "h-32", detailFields: 0 }),
+    View: makeGalleryView({
+      columns: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4",
+      imageHeight: "h-32",
+      detailFields: 0,
+    }),
     ConfigEditor: ImageFieldEditor,
   },
   {
     kind: "cardgallery",
     name: "Card gallery",
-    View: makeGalleryView({ columns: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3", imageHeight: "h-40", detailFields: 3 }),
+    View: makeGalleryView({
+      columns: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
+      imageHeight: "h-40",
+      detailFields: 3,
+    }),
     ConfigEditor: ImageFieldEditor,
   },
   {
     kind: "minicardgallery",
     name: "Mini cards",
-    View: makeGalleryView({ columns: "grid-cols-3 sm:grid-cols-4 lg:grid-cols-6", imageHeight: "h-20", detailFields: 0 }),
+    View: makeGalleryView({
+      columns: "grid-cols-3 sm:grid-cols-4 lg:grid-cols-6",
+      imageHeight: "h-20",
+      detailFields: 0,
+    }),
     ConfigEditor: ImageFieldEditor,
   },
   {
     kind: "cardssm",
     name: "Small cards",
-    View: makeGalleryView({ columns: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4", imageHeight: "h-24", detailFields: 1 }),
+    View: makeGalleryView({
+      columns: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4",
+      imageHeight: "h-24",
+      detailFields: 1,
+    }),
     ConfigEditor: ImageFieldEditor,
   },
 ];

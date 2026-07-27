@@ -1,4 +1,8 @@
-import type { FieldCellContext, FieldInputContext, UploadedFile } from "@simitless/plugin-sdk/client";
+import type {
+  FieldCellContext,
+  FieldInputContext,
+  UploadedFile,
+} from "@simitless/plugin-sdk/client";
 import { api } from "./api";
 import { prepareImage, videoPosterFile } from "./imageTools";
 

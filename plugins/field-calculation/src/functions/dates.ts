@@ -68,8 +68,7 @@ const MAX_DAY_STEPS = 200 * 365;
 export const DATE_FUNCTIONS: FormulaMap = {
   // ---- construction ----
   /** date(year, month, day) — month is 1-based; out-of-range values roll over. */
-  date: (year, month, day) =>
-    isoDate(new Date(Date.UTC(num(year), num(month) - 1, num(day)))),
+  date: (year, month, day) => isoDate(new Date(Date.UTC(num(year), num(month) - 1, num(day)))),
   /** datetime(y, m, d, h?, min?) — a full timestamp from parts. */
   datetime: (year, month, day, hour, minute) =>
     isoDateTime(
@@ -78,7 +77,7 @@ export const DATE_FUNCTIONS: FormulaMap = {
   /** time(h, m, s?) — a clock time as `HH:MM:SS`, independent of any date. */
   time: (hour, minute, second) => {
     const total =
-      ((num(hour) * 3600 + num(minute) * 60 + num(second ?? 0)) % 86_400 + 86_400) % 86_400;
+      (((num(hour) * 3600 + num(minute) * 60 + num(second ?? 0)) % 86_400) + 86_400) % 86_400;
     const pad = (value: number) => String(Math.floor(value)).padStart(2, "0");
     return `${pad(total / 3600)}:${pad((total % 3600) / 60)}:${pad(total % 60)}`;
   },
@@ -112,7 +111,9 @@ export const DATE_FUNCTIONS: FormulaMap = {
   },
   startofquarter: (value) => {
     const day = date(value);
-    return isoDate(new Date(Date.UTC(day.getUTCFullYear(), Math.floor(day.getUTCMonth() / 3) * 3, 1)));
+    return isoDate(
+      new Date(Date.UTC(day.getUTCFullYear(), Math.floor(day.getUTCMonth() / 3) * 3, 1)),
+    );
   },
   endofquarter: (value) => {
     const day = date(value);
@@ -135,7 +136,9 @@ export const DATE_FUNCTIONS: FormulaMap = {
   /** eomonth(start, months) — last day of the month n months away. */
   eomonth: (value, months) => {
     const day = date(value);
-    return isoDate(new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + num(months) + 1, 0)));
+    return isoDate(
+      new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + num(months) + 1, 0)),
+    );
   },
 
   // ---- business days ----
@@ -212,9 +215,10 @@ export const DATE_FUNCTIONS: FormulaMap = {
   isleapyear: (value) => {
     // Accept either a year number or a date.
     const raw = num(value);
-    const year = raw > 1000 && raw < 10_000 && !str(value).includes("-")
-      ? Math.trunc(raw)
-      : date(value).getUTCFullYear();
+    const year =
+      raw > 1000 && raw < 10_000 && !str(value).includes("-")
+        ? Math.trunc(raw)
+        : date(value).getUTCFullYear();
     return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
   },
   isdate: (value) => parses(value),

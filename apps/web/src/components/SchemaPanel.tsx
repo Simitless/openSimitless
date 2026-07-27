@@ -69,7 +69,10 @@ function ConnectorsSection({
       </p>
       <ul className="mb-2 flex flex-col gap-1 text-sm">
         {(list.data ?? []).map((connector) => (
-          <li key={connector.id} className="flex flex-wrap items-center gap-2 rounded-lg border px-2 py-1">
+          <li
+            key={connector.id}
+            className="flex flex-wrap items-center gap-2 rounded-lg border px-2 py-1"
+          >
             <span className="font-medium">{connector.kind}</span>
             <span className="truncate text-gray-500">{String(connector.config.url ?? "")}</span>
             {connector.lastSyncAt && (
@@ -176,7 +179,9 @@ function OptionLabelsEditor({
   const [lang, setLang] = useState<string | null>(null);
   const [draft, setDraft] = useState<Record<string, string> | null>(null);
   const options = Array.isArray(field.config.options)
-    ? (field.config.options as unknown[]).filter((option): option is string => typeof option === "string")
+    ? (field.config.options as unknown[]).filter(
+        (option): option is string => typeof option === "string",
+      )
     : [];
   const stored =
     (field.config.optionLabels as Record<string, Record<string, string>> | undefined) ?? {};
@@ -422,9 +427,7 @@ function KindConverter({
         </div>
       )}
       {(preview.isError || convert.isError) && (
-        <p className="mt-1 text-xs text-red-600">
-          {(preview.error ?? convert.error)?.message}
-        </p>
+        <p className="mt-1 text-xs text-red-600">{(preview.error ?? convert.error)?.message}</p>
       )}
     </div>
   );
@@ -463,7 +466,10 @@ function PortalAccessEditor({
   const mode = value.mode ?? "own";
   const filters = value.filters ?? [];
   const patch = (next: Partial<PortalAccessValue>) => onChange({ ...value, ...next });
-  const setFilter = (index: number, next: Partial<{ fieldId: string; op: string; value?: unknown }>) =>
+  const setFilter = (
+    index: number,
+    next: Partial<{ fieldId: string; op: string; value?: unknown }>,
+  ) =>
     patch({
       filters: filters.map((filter, i) => (i === index ? { ...filter, ...next } : filter)),
     });
@@ -476,9 +482,7 @@ function PortalAccessEditor({
           <select
             className="rounded-lg border px-2 py-1.5"
             value={mode}
-            onChange={(event) =>
-              patch({ mode: event.target.value as PortalAccessValue["mode"] })
-            }
+            onChange={(event) => patch({ mode: event.target.value as PortalAccessValue["mode"] })}
           >
             <option value="own">only their own records</option>
             <option value="filter">records matching rules…</option>
@@ -524,7 +528,9 @@ function PortalAccessEditor({
                 <input
                   className="rounded-lg border px-2 py-1"
                   placeholder="value or {{me.email}}"
-                  value={typeof filter.value === "string" ? filter.value : String(filter.value ?? "")}
+                  value={
+                    typeof filter.value === "string" ? filter.value : String(filter.value ?? "")
+                  }
                   onChange={(event) => setFilter(index, { value: event.target.value })}
                 />
               )}
@@ -544,7 +550,10 @@ function PortalAccessEditor({
               disabled={fields.length === 0}
               onClick={() =>
                 patch({
-                  filters: [...filters, { fieldId: fields[0]?.id ?? "", op: "eq", value: "{{me.email}}" }],
+                  filters: [
+                    ...filters,
+                    { fieldId: fields[0]?.id ?? "", op: "eq", value: "{{me.email}}" },
+                  ],
                 })
               }
             >
@@ -751,11 +760,11 @@ export default function SchemaPanel({
       api.updateType(workspaceId, appId, table.id, {
         config: { ...table.config, ...patch },
       }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["types", workspaceId, appId] }),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["types", workspaceId, appId] }),
   });
   const setLicence = {
-    mutate: (licence: string | null) =>
-      patchTypeConfig.mutate({ licence: licence ?? undefined }),
+    mutate: (licence: string | null) => patchTypeConfig.mutate({ licence: licence ?? undefined }),
     isError: patchTypeConfig.isError,
     error: patchTypeConfig.error,
   };
@@ -868,7 +877,9 @@ export default function SchemaPanel({
           if ((renameValue ?? table.name).trim()) renameType.mutate();
         }}
       >
-        <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">Data type</span>
+        <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+          Data type
+        </span>
         <input
           className="rounded-lg border px-3 py-1.5 text-sm font-medium"
           value={renameValue ?? table.name}
@@ -901,7 +912,10 @@ export default function SchemaPanel({
                 </span>
               )}
               {typeof field.config.pattern === "string" && field.config.pattern !== "" && (
-                <span className="ml-1 text-gray-400" title={`pattern: ${String(field.config.pattern)}`}>
+                <span
+                  className="ml-1 text-gray-400"
+                  title={`pattern: ${String(field.config.pattern)}`}
+                >
                   ⁓
                 </span>
               )}
@@ -931,13 +945,17 @@ export default function SchemaPanel({
                   className="rounded-lg border px-3 py-1.5"
                   placeholder="Field name"
                   value={ef.name}
-                  onChange={(event) => setEf((previous) => ({ ...previous, name: event.target.value }))}
+                  onChange={(event) =>
+                    setEf((previous) => ({ ...previous, name: event.target.value }))
+                  }
                 />
                 <label className="flex items-center gap-1">
                   <input
                     type="checkbox"
                     checked={ef.required}
-                    onChange={(event) => setEf((previous) => ({ ...previous, required: event.target.checked }))}
+                    onChange={(event) =>
+                      setEf((previous) => ({ ...previous, required: event.target.checked }))
+                    }
                   />
                   required
                 </label>
@@ -945,7 +963,9 @@ export default function SchemaPanel({
                   <input
                     type="checkbox"
                     checked={ef.unique}
-                    onChange={(event) => setEf((previous) => ({ ...previous, unique: event.target.checked }))}
+                    onChange={(event) =>
+                      setEf((previous) => ({ ...previous, unique: event.target.checked }))
+                    }
                   />
                   unique
                 </label>
@@ -956,7 +976,9 @@ export default function SchemaPanel({
                   <input
                     type="checkbox"
                     checked={ef.readOnly}
-                    onChange={(event) => setEf((previous) => ({ ...previous, readOnly: event.target.checked }))}
+                    onChange={(event) =>
+                      setEf((previous) => ({ ...previous, readOnly: event.target.checked }))
+                    }
                   />
                   read-only
                 </label>
@@ -982,14 +1004,18 @@ export default function SchemaPanel({
                   className="w-32 rounded-lg border px-2 py-1.5"
                   placeholder="pattern (regex)"
                   value={ef.pattern}
-                  onChange={(event) => setEf((previous) => ({ ...previous, pattern: event.target.value }))}
+                  onChange={(event) =>
+                    setEf((previous) => ({ ...previous, pattern: event.target.value }))
+                  }
                 />
                 <label className="flex items-center gap-1 text-gray-500">
                   editable by
                   <select
                     className="rounded-lg border px-2 py-1.5"
                     value={ef.aclWrite}
-                    onChange={(event) => setEf((previous) => ({ ...previous, aclWrite: event.target.value }))}
+                    onChange={(event) =>
+                      setEf((previous) => ({ ...previous, aclWrite: event.target.value }))
+                    }
                   >
                     <option value="">everyone</option>
                     <option value="admin">admins</option>
@@ -1001,7 +1027,9 @@ export default function SchemaPanel({
                   <select
                     className="rounded-lg border px-2 py-1.5"
                     value={ef.aclRead}
-                    onChange={(event) => setEf((previous) => ({ ...previous, aclRead: event.target.value }))}
+                    onChange={(event) =>
+                      setEf((previous) => ({ ...previous, aclRead: event.target.value }))
+                    }
                   >
                     <option value="">everyone</option>
                     <option value="admin">admins</option>
@@ -1027,7 +1055,11 @@ export default function SchemaPanel({
                   className="text-red-500 hover:underline"
                   type="button"
                   onClick={() => {
-                    if (window.confirm(`Delete the field "${field.name}"? Existing values are kept but hidden.`))
+                    if (
+                      window.confirm(
+                        `Delete the field "${field.name}"? Existing values are kept but hidden.`,
+                      )
+                    )
                       deleteField.mutate(field.id);
                   }}
                 >
@@ -1046,7 +1078,9 @@ export default function SchemaPanel({
                   </div>
                 );
               })()}
-              {saveField.isError && <p className="mt-1 text-xs text-red-600">{saveField.error.message}</p>}
+              {saveField.isError && (
+                <p className="mt-1 text-xs text-red-600">{saveField.error.message}</p>
+              )}
               <KindConverter
                 workspaceId={workspaceId}
                 appId={appId}
@@ -1186,12 +1220,17 @@ export default function SchemaPanel({
         </h4>
         <ul className="mb-2 flex flex-wrap gap-2">
           {subTables.map((subTable) => (
-            <li key={subTable.id} className="rounded-full bg-indigo-50 px-3 py-1 text-sm text-indigo-800">
+            <li
+              key={subTable.id}
+              className="rounded-full bg-indigo-50 px-3 py-1 text-sm text-indigo-800"
+            >
               {subTable.name}
             </li>
           ))}
           {subTables.length === 0 && (
-            <li className="text-sm text-gray-400">None — records of a sub-type live inside a parent record.</li>
+            <li className="text-sm text-gray-400">
+              None — records of a sub-type live inside a parent record.
+            </li>
           )}
         </ul>
         <form
@@ -1293,11 +1332,16 @@ export default function SchemaPanel({
             />
             members edit only their own records
           </label>
-          <label className="flex items-center gap-1" title="External portal users can submit + see their own records here (M48)">
+          <label
+            className="flex items-center gap-1"
+            title="External portal users can submit + see their own records here (M48)"
+          >
             <input
               type="checkbox"
               checked={table.config.portal === true}
-              onChange={(event) => patchTypeConfig.mutate({ portal: event.target.checked || undefined })}
+              onChange={(event) =>
+                patchTypeConfig.mutate({ portal: event.target.checked || undefined })
+              }
             />
             portal-visible (external users)
           </label>
@@ -1356,7 +1400,12 @@ export default function SchemaPanel({
             breadcrumbs. Unset = automatic (first text field with a value).
           </p>
         </div>
-        <CreateLinkControl workspaceId={workspaceId} appId={appId} table={table} onChanged={invalidateTypes} />
+        <CreateLinkControl
+          workspaceId={workspaceId}
+          appId={appId}
+          table={table}
+          onChanged={invalidateTypes}
+        />
       </div>
 
       <div className="mt-4 border-t pt-3">

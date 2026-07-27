@@ -7,8 +7,6 @@ import {
 } from "@simitless/plugin-sdk";
 import { ENTITY_ID_RE } from "@simitless/plugin-sdk";
 
-
-
 /**
  * User references (legacy userselect/userstags): stored as user id(s).
  * Membership of the referenced user is not re-checked on write — display
@@ -26,7 +24,8 @@ function userKind(kind: string, name: string, multiple: boolean): FieldTypePlugi
           return invalid("every item must be a user id");
         return valid;
       }
-      if (typeof value !== "string" || !ENTITY_ID_RE.test(value)) return invalid("expected a user id");
+      if (typeof value !== "string" || !ENTITY_ID_RE.test(value))
+        return invalid("expected a user id");
       return valid;
     },
     toText() {

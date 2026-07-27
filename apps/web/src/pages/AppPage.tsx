@@ -199,7 +199,11 @@ export default function AppPage() {
             value={newTableName}
             onChange={(event) => setNewTableName(event.target.value)}
           />
-          <button className="rounded-lg border px-2 py-1 text-sm" type="submit" title={t("app.addTable")}>
+          <button
+            className="rounded-lg border px-2 py-1 text-sm"
+            type="submit"
+            title={t("app.addTable")}
+          >
             +
           </button>
         </form>
@@ -214,22 +218,40 @@ export default function AppPage() {
         </p>
         <ul className="flex flex-col gap-0.5">
           <li>
-            <Link className={navItem} to="/w/$workspaceId/a/$appId/dashboards" params={{ workspaceId, appId }}>
+            <Link
+              className={navItem}
+              to="/w/$workspaceId/a/$appId/dashboards"
+              params={{ workspaceId, appId }}
+            >
               📊 {t("app.dashboards")}
             </Link>
           </li>
           <li>
-            <Link className={navItem} to="/w/$workspaceId/a/$appId/workflows" params={{ workspaceId, appId }}>
+            <Link
+              className={navItem}
+              to="/w/$workspaceId/a/$appId/workflows"
+              params={{ workspaceId, appId }}
+            >
               ⚡ {t("app.workflows")}
             </Link>
           </li>
           <li>
-            <button className={navItem} type="button" onClick={() => setDrawer("schema")} disabled={!drawerTable}>
+            <button
+              className={navItem}
+              type="button"
+              onClick={() => setDrawer("schema")}
+              disabled={!drawerTable}
+            >
               🛠 {t("app.schema")}
             </button>
           </li>
           <li>
-            <button className={navItem} type="button" onClick={() => setDrawer("documents")} disabled={!drawerTable}>
+            <button
+              className={navItem}
+              type="button"
+              onClick={() => setDrawer("documents")}
+              disabled={!drawerTable}
+            >
               📄 {t("app.documents")}
             </button>
           </li>
@@ -244,7 +266,10 @@ export default function AppPage() {
             </button>
           </li>
           <li>
-            <a className={navItem} href={`/api/workspaces/${workspaceId}/applications/${appId}/export.zip`}>
+            <a
+              className={navItem}
+              href={`/api/workspaces/${workspaceId}/applications/${appId}/export.zip`}
+            >
               🗜 {t("app.exportZip")}
             </a>
           </li>
@@ -297,8 +322,15 @@ export default function AppPage() {
             ☰
           </button>
           <span>
-            <h2 className="flex items-center gap-2 text-lg font-semibold" style={brandColor ? { color: brandColor } : undefined}>
-              <EntityIcon icon={application?.icon} imageUrl={application?.config?.iconUrl} size={24} />
+            <h2
+              className="flex items-center gap-2 text-lg font-semibold"
+              style={brandColor ? { color: brandColor } : undefined}
+            >
+              <EntityIcon
+                icon={application?.icon}
+                imageUrl={application?.config?.iconUrl}
+                size={24}
+              />
               {application?.name ?? "App"}
               {selectedTable && <span className="ml-1 text-gray-400">· {selectedTable.name}</span>}
             </h2>
@@ -336,7 +368,11 @@ export default function AppPage() {
       </div>
 
       {drawer === "schema" && drawerTable && (
-        <EditDrawer title={`${t("app.schema")} — ${drawerTable.name}`} wide onClose={() => setDrawer(null)}>
+        <EditDrawer
+          title={`${t("app.schema")} — ${drawerTable.name}`}
+          wide
+          onClose={() => setDrawer(null)}
+        >
           <SchemaPanel
             workspaceId={workspaceId}
             appId={appId}

@@ -36,16 +36,15 @@ test("create, list (masked), rotate, delete — the secret never comes back", as
   expect(duplicate.status()).toBe(409);
 
   // Rotation overwrites in place; the name (and every config using it) is unchanged.
-  const rotated = await api.put(
-    `/api/workspaces/${workspaceId}/credentials/${createdBody.id}`,
-    { data: { secret: "new-secret-wxyz" } },
-  );
+  const rotated = await api.put(`/api/workspaces/${workspaceId}/credentials/${createdBody.id}`, {
+    data: { secret: "new-secret-wxyz" },
+  });
   expect(rotated.ok(), await rotated.text()).toBeTruthy();
   expect(((await rotated.json()) as { hint: string }).hint).toBe("wxyz");
 
   const deleted = await api.delete(`/api/workspaces/${workspaceId}/credentials/${createdBody.id}`);
   expect(deleted.status()).toBe(204);
-  expect((await (await api.get(`/api/workspaces/${workspaceId}/credentials`)).json())).toEqual([]);
+  expect(await (await api.get(`/api/workspaces/${workspaceId}/credentials`)).json()).toEqual([]);
 });
 
 test("rejects malformed names, and members without workspace.edit", async () => {

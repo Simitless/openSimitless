@@ -67,7 +67,5 @@ test("cancel → resume → finish, with the runs list tracking every state", as
   // Done runs cannot be resumed; viewers cannot resume anything.
   expect((await api.post(`${base}/runs/${run.id}/resume`, { data: {} })).status()).toBe(404);
   const viewer = await addMember(api, workspaceId, "viewer");
-  expect(
-    (await viewer.api.post(`${base}/runs/${run.id}/resume`, { data: {} })).status(),
-  ).toBe(403);
+  expect((await viewer.api.post(`${base}/runs/${run.id}/resume`, { data: {} })).status()).toBe(403);
 });

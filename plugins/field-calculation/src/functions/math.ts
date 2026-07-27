@@ -76,8 +76,7 @@ export const MATH_FUNCTIONS: FormulaMap = {
     return (scaled < 0 ? -Math.floor(-scaled) : Math.floor(scaled)) / factor;
   },
   /** mround(x, step) — nearest multiple of step (Excel MROUND). */
-  mround: (value, step) =>
-    num(step) === 0 ? 0 : Math.round(num(value) / num(step)) * num(step),
+  mround: (value, step) => (num(step) === 0 ? 0 : Math.round(num(value) / num(step)) * num(step)),
   /** quotient(a, b) — integer part of a division; null on divide-by-zero. */
   quotient: (a, b) => (num(b) === 0 ? null : Math.trunc(num(a) / num(b))),
   gcd: (...args) => {
@@ -142,7 +141,9 @@ export const MATH_FUNCTIONS: FormulaMap = {
    * Ties resolve to whichever value reached its count first.
    */
   mode: (...args) => {
-    const list = items(args).filter((value) => value !== null && value !== undefined && value !== "");
+    const list = items(args).filter(
+      (value) => value !== null && value !== undefined && value !== "",
+    );
     if (list.length === 0) return null;
     const counts = new Map<string, { value: Value; count: number }>();
     for (const value of list) {

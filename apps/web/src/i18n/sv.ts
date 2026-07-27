@@ -75,7 +75,8 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "wsSettings.dangerBody":
     "Att radera en arbetsyta tar bort alla dess appar, poster och historik permanent.",
   "wsSettings.delete": "Radera den här arbetsytan",
-  "wsSettings.deleteConfirm": "Vill du verkligen radera ”{name}” och ALL data? Detta kan inte ångras.",
+  "wsSettings.deleteConfirm":
+    "Vill du verkligen radera ”{name}” och ALL data? Detta kan inte ångras.",
   "wsSettings.notFound": "Arbetsytan hittades inte.",
 
   "account.title": "Kontoinställningar",
@@ -133,7 +134,8 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Prova utan konto",
   "account.claimTitle": "Gör kontot till ditt",
-  "account.claimBody": "Du använder ett gästkonto. Lägg till e-post och lösenord för att behålla dina data och logga in var som helst.",
+  "account.claimBody":
+    "Du använder ett gästkonto. Lägg till e-post och lösenord för att behålla dina data och logga in var som helst.",
   "account.claim": "Skapa mitt konto",
 
   // AI assistant (M35)

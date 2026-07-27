@@ -81,8 +81,7 @@ export function applyConvertArgs(text: string, args: ConvertArgs | undefined): s
   if (args.decimalComma) {
     const trimmed = out.trim();
     if (/^-?[\d .]+,\d+$/.test(trimmed)) out = trimmed.replaceAll(/[ .]/g, "").replace(",", ".");
-    else if (/^-?[\d ]+$/.test(trimmed) && trimmed.includes(" "))
-      out = trimmed.replaceAll(" ", "");
+    else if (/^-?[\d ]+$/.test(trimmed) && trimmed.includes(" ")) out = trimmed.replaceAll(" ", "");
   }
   if (args.separator && args.separator !== "," && out.includes(args.separator)) {
     out = out
@@ -147,11 +146,7 @@ export function convertValue(
   if (text.trim() === "") return { value: null, lossy: true };
   if (target.deserialize) {
     const parsed = target.deserialize(text, targetConfig);
-    if (
-      parsed !== null &&
-      parsed !== undefined &&
-      target.validate(parsed, targetConfig).ok
-    ) {
+    if (parsed !== null && parsed !== undefined && target.validate(parsed, targetConfig).ok) {
       return { value: parsed, lossy: false };
     }
   } else if (target.validate(text, targetConfig).ok) {

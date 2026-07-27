@@ -37,7 +37,10 @@ test("a formula written as text is stored as a tree", async () => {
   });
 
   const types = await api.get(`/api/workspaces/${workspaceId}/applications/${appId}/types`);
-  const rows = (await types.json()) as { id: string; config: { tree?: { v: number; root: Node } } }[];
+  const rows = (await types.json()) as {
+    id: string;
+    config: { tree?: { v: number; root: Node } };
+  }[];
   const stored = rows.find((row) => row.id === created.id);
   expect(stored?.config.tree, "text must be canonicalised into a tree on save").toBeTruthy();
   expect(stored?.config.tree?.v).toBe(1);

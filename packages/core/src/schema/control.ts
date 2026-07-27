@@ -24,7 +24,9 @@ import { newId } from "../ids";
 // ---------------------------------------------------------------------------
 
 export const users = pgTable("users", {
-  id: text("id").primaryKey().$defaultFn(() => newId("user")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("user")),
   email: text("email").notNull().unique(),
   name: text("name").notNull().default(""),
   emailVerified: boolean("email_verified").notNull().default(false),
@@ -46,7 +48,9 @@ export const users = pgTable("users", {
 });
 
 export const sessions = pgTable("sessions", {
-  id: text("id").primaryKey().$defaultFn(() => newId("session")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("session")),
   userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
@@ -59,7 +63,9 @@ export const sessions = pgTable("sessions", {
 });
 
 export const accounts = pgTable("accounts", {
-  id: text("id").primaryKey().$defaultFn(() => newId("account")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("account")),
   userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
@@ -81,7 +87,9 @@ export const accounts = pgTable("accounts", {
  * `users.email`; a verified secondary can be promoted to primary.
  */
 export const userEmails = pgTable("user_emails", {
-  id: text("id").primaryKey().$defaultFn(() => newId("userEmail")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("userEmail")),
   userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
@@ -92,7 +100,9 @@ export const userEmails = pgTable("user_emails", {
 });
 
 export const verifications = pgTable("verifications", {
-  id: text("id").primaryKey().$defaultFn(() => newId("verification")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("verification")),
   identifier: text("identifier").notNull(),
   value: text("value").notNull(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
@@ -105,7 +115,9 @@ export const verifications = pgTable("verifications", {
 // ---------------------------------------------------------------------------
 
 export const workspaces = pgTable("workspaces", {
-  id: text("id").primaryKey().$defaultFn(() => newId("workspace")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("workspace")),
   slug: text("slug").notNull().unique(),
   /** Prior slugs kept for redirects when the slug is changed (legacy `pastid`). */
   pastSlugs: jsonb("past_slugs").notNull().default([]),
@@ -121,7 +133,9 @@ export const workspaces = pgTable("workspaces", {
  * role's floor OR any capability listed here (additive; never a reduction).
  */
 export const customRoles = pgTable("custom_roles", {
-  id: text("id").primaryKey().$defaultFn(() => newId("customRole")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("customRole")),
   workspaceId: text("workspace_id")
     .notNull()
     .references(() => workspaces.id, { onDelete: "cascade" }),
@@ -158,7 +172,9 @@ export const workspaceMembers = pgTable(
  * the /portal routes, gated by this grant + row-level security (own rows only).
  */
 export const appGrants = pgTable("app_grants", {
-  id: text("id").primaryKey().$defaultFn(() => newId("appGrant")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("appGrant")),
   userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
@@ -171,7 +187,9 @@ export const appGrants = pgTable("app_grants", {
 });
 
 export const invitations = pgTable("invitations", {
-  id: text("id").primaryKey().$defaultFn(() => newId("invitation")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("invitation")),
   workspaceId: text("workspace_id")
     .notNull()
     .references(() => workspaces.id, { onDelete: "cascade" }),
@@ -186,7 +204,9 @@ export const invitations = pgTable("invitations", {
 });
 
 export const notifications = pgTable("notifications", {
-  id: text("id").primaryKey().$defaultFn(() => newId("notification")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("notification")),
   userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
@@ -202,7 +222,9 @@ export const notifications = pgTable("notifications", {
 
 /** Activity log (legacy usersActions/usershistory). */
 export const userActions = pgTable("user_actions", {
-  id: text("id").primaryKey().$defaultFn(() => newId("userAction")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("userAction")),
   userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
   workspaceId: text("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
   kind: text("kind").notNull(),
@@ -212,7 +234,9 @@ export const userActions = pgTable("user_actions", {
 
 /** Personal API tokens (M33): machine access for agents/MCP/integrations. */
 export const apiTokens = pgTable("api_tokens", {
-  id: text("id").primaryKey().$defaultFn(() => newId("apiToken")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("apiToken")),
   userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
@@ -234,7 +258,9 @@ export const platformStats = pgTable("platform_stats", {
 
 /** Join requests (legacy requestJoinWorkspace): ask to become a member. */
 export const joinRequests = pgTable("join_requests", {
-  id: text("id").primaryKey().$defaultFn(() => newId("joinRequest")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("joinRequest")),
   workspaceId: text("workspace_id")
     .notNull()
     .references(() => workspaces.id, { onDelete: "cascade" }),
@@ -250,7 +276,9 @@ export const joinRequests = pgTable("join_requests", {
 
 /** Email send history (legacy emailhistory/emailsent). */
 export const emailLog = pgTable("email_log", {
-  id: text("id").primaryKey().$defaultFn(() => newId("emailLog")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("emailLog")),
   recipient: text("recipient").notNull(),
   subject: text("subject").notNull(),
   status: text("status").notNull(),
@@ -260,7 +288,9 @@ export const emailLog = pgTable("email_log", {
 
 /** B26: unexpected server errors (legacy errors collection), admin-visible. */
 export const errorLog = pgTable("error_log", {
-  id: text("id").primaryKey().$defaultFn(() => newId("errorLog")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("errorLog")),
   method: text("method").notNull().default(""),
   path: text("path").notNull().default(""),
   message: text("message").notNull(),
@@ -301,7 +331,9 @@ export const workspaceDatabases = pgTable("workspace_databases", {
  * because budgets are a platform concern rather than app data.
  */
 export const aiUsage = pgTable("ai_usage", {
-  id: text("id").primaryKey().$defaultFn(() => newId("aiUsage")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("aiUsage")),
   workspaceId: text("workspace_id")
     .notNull()
     .references(() => workspaces.id, { onDelete: "cascade" }),
@@ -323,7 +355,9 @@ export const aiUsage = pgTable("ai_usage", {
  * so operators can see a workspace whose backups are silently failing.
  */
 export const workspaceBackups = pgTable("workspace_backups", {
-  id: text("id").primaryKey().$defaultFn(() => newId("workspaceBackup")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("workspaceBackup")),
   workspaceId: text("workspace_id")
     .notNull()
     .references(() => workspaces.id, { onDelete: "cascade" }),
@@ -349,7 +383,9 @@ export const workspaceBackups = pgTable("workspace_backups", {
  * (reverse proxy with on-demand certificates) — see docs/OPERATIONS.md.
  */
 export const customDomains = pgTable("custom_domains", {
-  id: text("id").primaryKey().$defaultFn(() => newId("customDomain")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("customDomain")),
   workspaceId: text("workspace_id")
     .notNull()
     .references(() => workspaces.id, { onDelete: "cascade" }),

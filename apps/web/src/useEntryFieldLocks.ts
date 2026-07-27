@@ -10,11 +10,7 @@ import { authClient } from "./auth-client";
  * `acquire`/`release` are called on focus/blur of each field. Member names are
  * resolved through the already-cached members query.
  */
-export function useEntryFieldLocks(
-  workspaceId: string,
-  appId: string,
-  entryId: string | null,
-) {
+export function useEntryFieldLocks(workspaceId: string, appId: string, entryId: string | null) {
   const queryClient = useQueryClient();
   const session = authClient.useSession();
   const myId = session.data?.user.id ?? null;
@@ -37,11 +33,13 @@ export function useEntryFieldLocks(
     queryClient.invalidateQueries({ queryKey: ["locks", workspaceId, appId, entryId] });
 
   const acquireMut = useMutation({
-    mutationFn: (fieldId: string) => api.acquireFieldLock(workspaceId, appId, entryId as string, fieldId),
+    mutationFn: (fieldId: string) =>
+      api.acquireFieldLock(workspaceId, appId, entryId as string, fieldId),
     onSettled: () => void invalidate(),
   });
   const releaseMut = useMutation({
-    mutationFn: (fieldId: string) => api.releaseFieldLock(workspaceId, appId, entryId as string, fieldId),
+    mutationFn: (fieldId: string) =>
+      api.releaseFieldLock(workspaceId, appId, entryId as string, fieldId),
     onSettled: () => void invalidate(),
   });
 

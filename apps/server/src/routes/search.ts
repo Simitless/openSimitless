@@ -62,12 +62,18 @@ export default async function searchRoutes(app: FastifyInstance) {
 
       // Restricted apps stay invisible outside their allow-list (M27 rule).
       const appRows = await db
-        .select({ id: applications.id, name: applications.name, restrictedTo: applications.restrictedTo })
+        .select({
+          id: applications.id,
+          name: applications.name,
+          restrictedTo: applications.restrictedTo,
+        })
         .from(applications)
         .where(eq(applications.workspaceId, membership.workspaceId));
       const visible = appRows.filter(
         (row) =>
-          isAdmin || !Array.isArray(row.restrictedTo) || (row.restrictedTo as string[]).includes(userId),
+          isAdmin ||
+          !Array.isArray(row.restrictedTo) ||
+          (row.restrictedTo as string[]).includes(userId),
       );
       const visibleIds = visible.map((row) => row.id);
       if (visibleIds.length === 0) continue;
@@ -134,7 +140,9 @@ export default async function searchRoutes(app: FastifyInstance) {
           fields = (await db
             .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
             .from(types)
-            .where(and(eq(types.workspaceId, membership.workspaceId), eq(types.parentId, row.typeId)))) as FieldRow[];
+            .where(
+              and(eq(types.workspaceId, membership.workspaceId), eq(types.parentId, row.typeId)),
+            )) as FieldRow[];
           fieldsByType.set(row.typeId, fields);
         }
         // Type-level and row-level read controls (the tsvector match ignores them).
@@ -150,7 +158,11 @@ export default async function searchRoutes(app: FastifyInstance) {
         }
         if (typeAccessDenied(typeCfg, membership.role, "read")) continue;
         if (ownRowsOnly(typeCfg, membership.role, "read") && row.createdBy !== userId) continue;
-        const scrubbed = scrubEntryData(fields, row.data as Record<string, unknown>, membership.role);
+        const scrubbed = scrubEntryData(
+          fields,
+          row.data as Record<string, unknown>,
+          membership.role,
+        );
         // Oracle suppression: the full-row tsvector may have matched on a field
         // this role can't read. Keep the hit only if the query term appears in
         // the readable (scrubbed) values; otherwise the match was hidden-only.

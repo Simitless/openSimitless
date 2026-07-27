@@ -60,7 +60,10 @@ test("the catalogue and a template's preview are public and well-shaped", async 
 
 test("templates are indexable: sitemap entries and bot meta pages", async () => {
   const api = await publicApi();
-  const templates = (await (await api.get("/api/templates")).json()) as { slug: string; name: string }[];
+  const templates = (await (await api.get("/api/templates")).json()) as {
+    slug: string;
+    name: string;
+  }[];
   const sample = templates[0]!;
 
   const sitemap = await api.get("/sitemap.xml");
@@ -104,7 +107,10 @@ test("the catalogue and demo pages render, and the CTA lands in a real app", asy
   await expect(page.getByText(/columns are the template.s real fields/i)).toBeVisible();
 
   // One click: guest session → workspace → the app opens.
-  await page.getByRole("button", { name: /try this template free/i }).first().click();
+  await page
+    .getByRole("button", { name: /try this template free/i })
+    .first()
+    .click();
   await page.waitForURL(/\/w\/ws_[a-z0-9]+\/a\/app_[a-z0-9]+/, { timeout: 30_000 });
 });
 

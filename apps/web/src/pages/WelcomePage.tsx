@@ -116,12 +116,36 @@ const FIELD_TYPE_COUNT = clientRegistry.listFieldTypes().length;
 const VIEW_COUNT = clientRegistry.listViews().length + 1;
 
 const CONCEPTS: { icon: string; title: string; text: string }[] = [
-  { icon: "🗂", title: "Data types", text: "Model anything as a data type — nest sub-types, link records across them." },
-  { icon: "🔤", title: `${FIELD_TYPE_COUNT} field types`, text: "Text, money, dates, ratings, files, maps, barcodes, formulas and more." },
-  { icon: "👁", title: `${VIEW_COUNT} views`, text: "See the same data as a table, cards, kanban, calendar, map, gallery…" },
-  { icon: "📊", title: "Dashboards", text: "Charts and stats over your data, built from the same fields." },
-  { icon: "⚡", title: "Automations", text: "Workflows that create, update, call webhooks — or run an AI step." },
-  { icon: "✨", title: "AI", text: "Describe an app and generate it, or ask questions about your data." },
+  {
+    icon: "🗂",
+    title: "Data types",
+    text: "Model anything as a data type — nest sub-types, link records across them.",
+  },
+  {
+    icon: "🔤",
+    title: `${FIELD_TYPE_COUNT} field types`,
+    text: "Text, money, dates, ratings, files, maps, barcodes, formulas and more.",
+  },
+  {
+    icon: "👁",
+    title: `${VIEW_COUNT} views`,
+    text: "See the same data as a table, cards, kanban, calendar, map, gallery…",
+  },
+  {
+    icon: "📊",
+    title: "Dashboards",
+    text: "Charts and stats over your data, built from the same fields.",
+  },
+  {
+    icon: "⚡",
+    title: "Automations",
+    text: "Workflows that create, update, call webhooks — or run an AI step.",
+  },
+  {
+    icon: "✨",
+    title: "AI",
+    text: "Describe an app and generate it, or ask questions about your data.",
+  },
 ];
 
 function Carousel() {
@@ -239,8 +263,8 @@ export default function WelcomePage() {
             Build the app your data needs — without code.
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-lg text-gray-500 dark:text-gray-400">
-            Simitless turns tables, fields and views into a working app: dashboards,
-            automations, sharing and AI included. Open source, self-hostable, yours to shape.
+            Simitless turns tables, fields and views into a working app: dashboards, automations,
+            sharing and AI included. Open source, self-hostable, yours to shape.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <button

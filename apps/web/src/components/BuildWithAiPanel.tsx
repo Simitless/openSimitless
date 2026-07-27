@@ -26,7 +26,9 @@ function DefinitionPreview({ definition }: { definition: AppDefinition }) {
           </li>
         ))}
       </ul>
-      {tables.filter((child) => child.parentId === table.id).map((child) => renderTable(child, depth + 1))}
+      {tables
+        .filter((child) => child.parentId === table.id)
+        .map((child) => renderTable(child, depth + 1))}
     </div>
   );
   return (

@@ -1,4 +1,9 @@
-import type { ComputeContext, ComputePhase, FieldConfig, PluginRegistry } from "@simitless/plugin-sdk";
+import type {
+  ComputeContext,
+  ComputePhase,
+  FieldConfig,
+  PluginRegistry,
+} from "@simitless/plugin-sdk";
 import type { FieldRow } from "./validate";
 
 /**

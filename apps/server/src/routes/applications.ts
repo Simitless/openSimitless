@@ -8,7 +8,8 @@ import { appQuotaError, appUsage } from "../modules/quota";
 import { configChainSummary, recordConfigHistory } from "../modules/configHistory";
 import { invalidateAppAccessCache, requireAppAccess } from "../auth/appAccess";
 import { roleAtLeast } from "../auth/roles";
-import {  currentRole,
+import {
+  currentRole,
   currentUserId,
   requireCapability,
   requireRole,
@@ -154,22 +155,32 @@ export default async function applicationRoutes(app: FastifyInstance) {
       },
     },
     async (request, reply) => {
-    const { workspaceId } = request.params as { workspaceId: string };
-    const body = createApplicationSchema.parse(request.body);
-    const { db } = await dataDbForWorkspace(workspaceId);
+      const { workspaceId } = request.params as { workspaceId: string };
+      const body = createApplicationSchema.parse(request.body);
+      const { db } = await dataDbForWorkspace(workspaceId);
 
-    const quotaError = await appQuotaError(db, workspaceId, currentUserId(request));
-    if (quotaError) return reply.code(403).send({ error: quotaError });
+      const quotaError = await appQuotaError(db, workspaceId, currentUserId(request));
+      if (quotaError) return reply.code(403).send({ error: quotaError });
 
-    const [application] = await db
-      .insert(applications)
-      .values({ workspaceId, name: body.name, slug: body.slug, createdBy: currentUserId(request) })
-      .returning();
-    if (!application) throw new Error("insert returned no row");
+      const [application] = await db
+        .insert(applications)
+        .values({
+          workspaceId,
+          name: body.name,
+          slug: body.slug,
+          createdBy: currentUserId(request),
+        })
+        .returning();
+      if (!application) throw new Error("insert returned no row");
 
-    bus.publish({ scope: "applications", action: "created", workspaceId, id: application.id });
-    recordConfigHistory(db, { workspaceId, appId: application.id, action: "app.created", changedBy: currentUserId(request) });
-    return reply.code(201).send(application);
+      bus.publish({ scope: "applications", action: "created", workspaceId, id: application.id });
+      recordConfigHistory(db, {
+        workspaceId,
+        appId: application.id,
+        action: "app.created",
+        changedBy: currentUserId(request),
+      });
+      return reply.code(201).send(application);
     },
   );
 
@@ -233,7 +244,8 @@ export default async function applicationRoutes(app: FastifyInstance) {
               ),
             )
             .limit(1);
-          if (taken) return reply.code(409).send({ error: "that slug is already taken in this workspace" });
+          if (taken)
+            return reply.code(409).send({ error: "that slug is already taken in this workspace" });
           (columns as Record<string, unknown>).pastSlugs = nextPastSlugs(
             current.slug,
             current.pastSlugs,
@@ -249,11 +261,24 @@ export default async function applicationRoutes(app: FastifyInstance) {
       if (!updated) return reply.code(404).send({ error: "application not found" });
       invalidateAppAccessCache(appId);
       const { openPassphrase: _pass, ...detail } = body;
-      logAction({ userId: currentUserId(request), workspaceId, kind: "app.updated", detail: { appId, ...detail } });
+      logAction({
+        userId: currentUserId(request),
+        workspaceId,
+        kind: "app.updated",
+        detail: { appId, ...detail },
+      });
       bus.publish({ scope: "applications", action: "updated", workspaceId, id: appId });
-      recordConfigHistory(db, { workspaceId, appId, action: "app.updated", changedBy: currentUserId(request) });
+      recordConfigHistory(db, {
+        workspaceId,
+        appId,
+        action: "app.updated",
+        changedBy: currentUserId(request),
+      });
       const { smtp: _smtp, openPassphrase, ...rest } = updated;
-      return { ...rest, hasOpenPassphrase: typeof openPassphrase === "string" && openPassphrase !== "" };
+      return {
+        ...rest,
+        hasOpenPassphrase: typeof openPassphrase === "string" && openPassphrase !== "",
+      };
     },
   );
 
@@ -273,7 +298,12 @@ export default async function applicationRoutes(app: FastifyInstance) {
       if (lockBlocks(await appLockOf(db, workspaceId, appId), "schema"))
         return reply.code(423).send({ error: "this app is locked — unlock it before deleting" });
       await purgeApp(db, workspaceId, appId);
-      logAction({ userId: currentUserId(request), workspaceId, kind: "app.deleted", detail: { appId } });
+      logAction({
+        userId: currentUserId(request),
+        workspaceId,
+        kind: "app.deleted",
+        detail: { appId },
+      });
       bus.publish({ scope: "applications", action: "deleted", workspaceId, id: appId });
       return reply.code(204).send();
     },
@@ -282,20 +312,17 @@ export default async function applicationRoutes(app: FastifyInstance) {
   const buildDefinition = buildAppDefinition;
 
   /** Portable JSON definition: schema tree + perspectives/dashboards/workflows (no entries). */
-  app.get(
-    "/workspaces/:workspaceId/applications/:appId/definition",
-    async (request, reply) => {
-      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-      const { db } = await dataDbForWorkspace(workspaceId);
-      const built = await buildDefinition(db, workspaceId, appId);
-      if (!built) return reply.code(404).send({ error: "application not found" });
-      reply.header(
-        "Content-Disposition",
-        `attachment; filename="${built.application.slug}.simitless.json"`,
-      );
-      return built.definition;
-    },
-  );
+  app.get("/workspaces/:workspaceId/applications/:appId/definition", async (request, reply) => {
+    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+    const { db } = await dataDbForWorkspace(workspaceId);
+    const built = await buildDefinition(db, workspaceId, appId);
+    if (!built) return reply.code(404).send({ error: "application not found" });
+    reply.header(
+      "Content-Disposition",
+      `attachment; filename="${built.application.slug}.simitless.json"`,
+    );
+    return built.definition;
+  });
 
   // ---- M41: locking, certification & audit bundles ------------------------
 
@@ -365,23 +392,20 @@ export default async function applicationRoutes(app: FastifyInstance) {
   );
 
   /** Live certification status: attestation vs freshly recomputed digest. */
-  app.get(
-    "/workspaces/:workspaceId/applications/:appId/certification",
-    async (request, reply) => {
-      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-      const { db } = await dataDbForWorkspace(workspaceId);
-      const built = await buildDefinition(db, workspaceId, appId);
-      if (!built) return reply.code(404).send({ error: "application not found" });
-      const lock = asAppLock(built.application.lockState);
-      const currentDigest = canonicalDigest(built.definition);
-      return {
-        locked: lock !== null,
-        lock,
-        currentDigest,
-        intact: lock ? lock.digest === currentDigest : null,
-      };
-    },
-  );
+  app.get("/workspaces/:workspaceId/applications/:appId/certification", async (request, reply) => {
+    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+    const { db } = await dataDbForWorkspace(workspaceId);
+    const built = await buildDefinition(db, workspaceId, appId);
+    if (!built) return reply.code(404).send({ error: "application not found" });
+    const lock = asAppLock(built.application.lockState);
+    const currentDigest = canonicalDigest(built.definition);
+    return {
+      locked: lock !== null,
+      lock,
+      currentDigest,
+      intact: lock ? lock.digest === currentDigest : null,
+    };
+  });
 
   /** Everything an auditor needs, in one attachment (admin+). */
   app.get(
@@ -464,34 +488,39 @@ export default async function applicationRoutes(app: FastifyInstance) {
       },
     },
     async (request, reply) => {
-    const { workspaceId } = request.params as { workspaceId: string };
-    const definition = definitionSchema.parse(request.body);
+      const { workspaceId } = request.params as { workspaceId: string };
+      const definition = definitionSchema.parse(request.body);
 
-    const graphError = definitionGraphError(definition, registry);
-    if (graphError) return reply.code(400).send({ error: graphError });
+      const graphError = definitionGraphError(definition, registry);
+      if (graphError) return reply.code(400).send({ error: graphError });
 
-    const { db } = await dataDbForWorkspace(workspaceId);
+      const { db } = await dataDbForWorkspace(workspaceId);
 
-    const quotaError = await appQuotaError(db, workspaceId, currentUserId(request));
-    if (quotaError) return reply.code(403).send({ error: quotaError });
+      const quotaError = await appQuotaError(db, workspaceId, currentUserId(request));
+      if (quotaError) return reply.code(403).send({ error: quotaError });
 
-    const remapped = remapDefinition(definition, collectDefinitionIdMap(definition));
-    const application = await insertAppFromDefinition(
-      db,
-      workspaceId,
-      currentUserId(request),
-      remapped,
-    );
+      const remapped = remapDefinition(definition, collectDefinitionIdMap(definition));
+      const application = await insertAppFromDefinition(
+        db,
+        workspaceId,
+        currentUserId(request),
+        remapped,
+      );
 
-    logAction({
-      userId: currentUserId(request),
-      workspaceId,
-      kind: "app.imported",
-      detail: { appId: application.id, name: remapped.name, types: remapped.types.length },
-    });
-    bus.publish({ scope: "applications", action: "created", workspaceId, id: application.id });
-    recordConfigHistory(db, { workspaceId, appId: application.id, action: "app.imported", changedBy: currentUserId(request) });
-    return reply.code(201).send(application);
+      logAction({
+        userId: currentUserId(request),
+        workspaceId,
+        kind: "app.imported",
+        detail: { appId: application.id, name: remapped.name, types: remapped.types.length },
+      });
+      bus.publish({ scope: "applications", action: "created", workspaceId, id: application.id });
+      recordConfigHistory(db, {
+        workspaceId,
+        appId: application.id,
+        action: "app.imported",
+        changedBy: currentUserId(request),
+      });
+      return reply.code(201).send(application);
     },
   );
 
@@ -512,7 +541,13 @@ export default async function applicationRoutes(app: FastifyInstance) {
       if (!application) return reply.code(404).send({ error: "application not found" });
       const smtp = asAppSmtp(application.smtp);
       return smtp
-        ? { configured: true, host: smtp.host, port: smtp.port, user: smtp.user, hasPassword: smtp.pass !== "" }
+        ? {
+            configured: true,
+            host: smtp.host,
+            port: smtp.port,
+            user: smtp.user,
+            hasPassword: smtp.pass !== "",
+          }
         : { configured: false };
     },
   );

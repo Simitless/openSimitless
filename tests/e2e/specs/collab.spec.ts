@@ -35,7 +35,11 @@ test.fixme("rich-text edits sync between two clients on the same field", async (
 
   // Put both into edit mode and focus the rich-text editor.
   for (const p of [a, b]) {
-    await p.getByRole("button", { name: /^edit$/i }).first().click().catch(() => {});
+    await p
+      .getByRole("button", { name: /^edit$/i })
+      .first()
+      .click()
+      .catch(() => {});
   }
   const editorA = a.locator(".ProseMirror").first();
   const editorB = b.locator(".ProseMirror").first();

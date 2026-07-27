@@ -123,10 +123,7 @@ export interface SnapshotApp {
 }
 
 /** Stored-file names referenced by entry data (uploads live per-workspace). */
-export function referencedFiles(
-  workspaceId: string,
-  rows: { data: unknown }[],
-): string[] {
+export function referencedFiles(workspaceId: string, rows: { data: unknown }[]): string[] {
   const prefixes = [`/files/${workspaceId}/`, `/api/workspaces/${workspaceId}/files/`];
   const names = new Set<string>();
   const visit = (value: unknown): void => {
@@ -263,8 +260,7 @@ export function rotationDrop<T extends { id: string; takenAt: Date }>(
     const week = isoWeekOf(backup.takenAt);
     if (!byWeek.has(week)) byWeek.set(week, backup); // sorted desc → first is newest
   }
-  for (const backup of [...byWeek.values()].slice(0, Math.max(0, keepWeekly)))
-    keep.add(backup.id);
+  for (const backup of [...byWeek.values()].slice(0, Math.max(0, keepWeekly))) keep.add(backup.id);
   return sorted.filter((backup) => !keep.has(backup.id));
 }
 
@@ -280,7 +276,10 @@ export async function takeWorkspaceBackup(
   try {
     const { db } = await dataDbForWorkspace(workspaceId);
     const snapshot = await buildWorkspaceSnapshot(db, workspaceId, now);
-    const stamp = now.toISOString().replaceAll(":", "-").replace(/\.\d+Z$/, "Z");
+    const stamp = now
+      .toISOString()
+      .replaceAll(":", "-")
+      .replace(/\.\d+Z$/, "Z");
     const key = `${workspaceId}/${stamp}.zip`;
     await backupStore.put(key, snapshot.zip);
     const [row] = await controlDb

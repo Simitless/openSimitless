@@ -3,7 +3,13 @@ import { z } from "zod";
 import { controlSchema } from "@simitless/core";
 import { controlDb } from "../db/control";
 import { decryptSecret } from "./credentials";
-import { aiBudgetError, recordAiUsage, usageOf, type AiCallContext, type TokenUsage } from "./aiUsage";
+import {
+  aiBudgetError,
+  recordAiUsage,
+  usageOf,
+  type AiCallContext,
+  type TokenUsage,
+} from "./aiUsage";
 import { registry } from "../plugins";
 
 const { workspaces } = controlSchema;
@@ -277,7 +283,7 @@ export function formulaSystem(fields: FieldSummary[], functionNames: string[]): 
     // These take field IDS AS STRINGS, not {{}} tokens, and the model gets it
     // wrong every time unless told so explicitly.
     'Related records: parent("fieldId"), ref("relationFieldId","fieldId") for one,',
-    'refs(…) and backlinks(…) for a list of values to aggregate — e.g.',
+    "refs(…) and backlinks(…) for a list of values to aggregate — e.g.",
     'sum(backlinks("relationFieldId","fieldId")). Their arguments are quoted ids, not {{}} tokens.',
     'Guard risky expressions with iferror(expr, fallback) rather than letting a cell hold "#ERR:".',
     'Example: {"formula":"round({{a1}} * 1.2, 2)"}',
@@ -316,7 +322,10 @@ export function csvMappingSystem(fields: FieldSummary[]): string {
 }
 
 /** NL → workflow draft, constrained to the real trigger/action vocabulary. */
-export function workflowSystem(tables: FieldSummary[], fieldsByTable: Map<string, FieldSummary[]>): string {
+export function workflowSystem(
+  tables: FieldSummary[],
+  fieldsByTable: Map<string, FieldSummary[]>,
+): string {
   const tableBlock = tables
     .map(
       (table) =>

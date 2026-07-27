@@ -27,7 +27,7 @@ describe("time value of money", () => {
   });
 
   it("computes future and present value, which invert each other", () => {
-    near("fv(0.1, 10, -100)", 1593.742460);
+    near("fv(0.1, 10, -100)", 1593.74246);
     near("pv(0.1, 10, -100)", 614.456711);
     near("fv(0, 10, -100)", 1000);
     near("pv(0, 10, -100)", 1000);

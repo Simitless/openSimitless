@@ -36,7 +36,9 @@ export default defineClientPlugin({
       ),
       // Legacy text stats: fill rate + most frequent values.
       Stats: ({ values, total }) => {
-        const texts = values.filter((value): value is string => typeof value === "string" && value !== "");
+        const texts = values.filter(
+          (value): value is string => typeof value === "string" && value !== "",
+        );
         const counts = new Map<string, number>();
         for (const text of texts) counts.set(text, (counts.get(text) ?? 0) + 1);
         const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);

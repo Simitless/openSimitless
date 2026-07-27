@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  acquireFieldLock,
-  fieldLocksForEntry,
-  releaseFieldLock,
-} from "./fieldLocks";
+import { acquireFieldLock, fieldLocksForEntry, releaseFieldLock } from "./fieldLocks";
 
 describe("field locks", () => {
   it("grants a free field to the first user", async () => {

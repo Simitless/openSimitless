@@ -8,7 +8,8 @@ import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { asAppSmtp, sendViaAppSmtp, type AppMail } from "../modules/appSmtp";
 import { sanitizeTemplateBody } from "../modules/docTemplates";
-import {  canReadField,
+import {
+  canReadField,
   lockedFieldErrors,
   readOnlyFieldErrors,
   ownRowsOnly,
@@ -19,7 +20,8 @@ import { recordEntryHistory } from "../modules/audit";
 import { sendMail } from "../modules/email";
 import { controlSchema } from "@simitless/core";
 import { acquireLock, lockHolder, releaseLock } from "../modules/entries/locks";
-import {  acquireFieldLock,
+import {
+  acquireFieldLock,
   fieldLocksForEntry,
   releaseFieldLock,
 } from "../modules/entries/fieldLocks";
@@ -78,7 +80,6 @@ async function entryInApp(workspaceId: string, appId: string, entryId: string): 
     .limit(1);
   return Boolean(row);
 }
-
 
 export default async function collabRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
@@ -254,7 +255,12 @@ export default async function collabRoutes(app: FastifyInstance) {
         .insert(entryVotes)
         .values({ workspaceId, entryId, fieldId, userId, value })
         .onConflictDoUpdate({
-          target: [entryVotes.workspaceId, entryVotes.entryId, entryVotes.fieldId, entryVotes.userId],
+          target: [
+            entryVotes.workspaceId,
+            entryVotes.entryId,
+            entryVotes.fieldId,
+            entryVotes.userId,
+          ],
           set: { value, updatedAt: new Date() },
         });
 
@@ -274,7 +280,14 @@ export default async function collabRoutes(app: FastifyInstance) {
         .update(entries)
         .set({ data, updatedAt: new Date() })
         .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)));
-      bus.publish({ scope: "entries", action: "updated", workspaceId, appId, typeId: entry.typeId, id: entryId });
+      bus.publish({
+        scope: "entries",
+        action: "updated",
+        workspaceId,
+        appId,
+        typeId: entry.typeId,
+        id: entryId,
+      });
       return { total, myVote: value };
     },
   );
@@ -437,7 +450,13 @@ export default async function collabRoutes(app: FastifyInstance) {
         }
         try {
           const { sent, errors } = await sendViaAppSmtp(smtp, sender, mails);
-          return { sent, skipped, failed: errors.length, errors: errors.slice(0, 10), via: "app-smtp" };
+          return {
+            sent,
+            skipped,
+            failed: errors.length,
+            errors: errors.slice(0, 10),
+            via: "app-smtp",
+          };
         } catch (error) {
           return reply
             .code(502)

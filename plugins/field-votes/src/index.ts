@@ -17,8 +17,7 @@ export default definePlugin({
       name: "Vote",
       operators: ["eq", "gt", "lt", "empty", "notEmpty"],
       validate(value: FieldValue) {
-        if (value !== -1 && value !== 0 && value !== 1)
-          return invalid("expected -1, 0 or 1");
+        if (value !== -1 && value !== 0 && value !== 1) return invalid("expected -1, 0 or 1");
         return valid;
       },
       deserialize(raw) {

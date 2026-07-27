@@ -123,9 +123,9 @@ export async function aiBudgetError(
 }
 
 /** Per-workspace totals for the admin screen, newest window first. */
-export async function aiUsageByWorkspace(since: Date): Promise<
-  { workspaceId: string; calls: number; inputTokens: number; outputTokens: number }[]
-> {
+export async function aiUsageByWorkspace(
+  since: Date,
+): Promise<{ workspaceId: string; calls: number; inputTokens: number; outputTokens: number }[]> {
   return controlDb
     .select({
       workspaceId: aiUsage.workspaceId,

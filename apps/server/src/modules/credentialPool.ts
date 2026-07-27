@@ -61,7 +61,13 @@ function enqueue<T>(key: string, task: () => Promise<T>): Promise<T> {
   const tail = queues.get(key) ?? Promise.resolve();
   const run = tail.then(task, task);
   // Keep the chain from growing forever once it settles.
-  queues.set(key, run.then(() => undefined, () => undefined));
+  queues.set(
+    key,
+    run.then(
+      () => undefined,
+      () => undefined,
+    ),
+  );
   return run;
 }
 

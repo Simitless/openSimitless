@@ -6,10 +6,7 @@ import { API_BASE, freshApp } from "./helpers";
  * EITHER a signed, expiring URL OR a member session; anything else is 403.
  */
 
-async function uploadImage(
-  api: APIRequestContext,
-  workspaceId: string,
-): Promise<string> {
+async function uploadImage(api: APIRequestContext, workspaceId: string): Promise<string> {
   // A tiny valid PNG (1×1). Content doesn't matter for the access checks.
   const png = Buffer.from(
     "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000155a30a2c0000000049454e44ae426082",

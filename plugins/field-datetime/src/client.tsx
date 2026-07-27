@@ -1,7 +1,4 @@
-import {
-  defineClientPlugin,
-  type FieldTypeClientPlugin,
-} from "@simitless/plugin-sdk/client";
+import { defineClientPlugin, type FieldTypeClientPlugin } from "@simitless/plugin-sdk/client";
 
 const INPUT_TYPES: Record<string, string> = {
   date: "date",
@@ -77,8 +74,7 @@ const startend: FieldTypeClientPlugin = {
   kind: "startend",
   Input: ({ value, onChange, autoFocus }) => {
     const span = (value ?? null) as SpanValue | null;
-    const emit = (next: SpanValue) =>
-      onChange(!next.start && !next.end ? null : next);
+    const emit = (next: SpanValue) => onChange(!next.start && !next.end ? null : next);
     const set = (part: "start" | "end") => (event: React.ChangeEvent<HTMLInputElement>) =>
       emit({ ...span, start: span?.start ?? "", end: span?.end ?? "", [part]: event.target.value });
     const setRecurrence = (patch: Partial<NonNullable<SpanValue["recurrence"]>> | null) => {
@@ -155,7 +151,9 @@ const startend: FieldTypeClientPlugin = {
       const parsed = new Date(iso);
       return Number.isNaN(parsed.getTime())
         ? iso
-        : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(parsed);
+        : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(
+            parsed,
+          );
     };
     return (
       <span className="tabular-nums text-sm">

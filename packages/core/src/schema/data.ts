@@ -7,19 +7,13 @@
  * Partitioning of `entries` and its generated `search` tsvector column are
  * expressed there in raw SQL; these definitions are for query building.
  */
-import {
-  boolean,
-  integer,
-  jsonb,
-  pgTable,
-  primaryKey,
-  text,
-  timestamp,
-} from "drizzle-orm/pg-core";
+import { boolean, integer, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 import { newId } from "../ids";
 
 export const applications = pgTable("applications", {
-  id: text("id").primaryKey().$defaultFn(() => newId("application")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("application")),
   workspaceId: text("workspace_id").notNull(),
   slug: text("slug").notNull(),
   /** Prior slugs kept for redirects when the slug is changed (legacy `pastid`). */
@@ -60,7 +54,9 @@ export const applications = pgTable("applications", {
  * a field type registered in the plugin registry ("text", "number", …).
  */
 export const types = pgTable("types", {
-  id: text("id").primaryKey().$defaultFn(() => newId("type")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("type")),
   workspaceId: text("workspace_id").notNull(),
   appId: text("app_id").notNull(),
   parentId: text("parent_id"),
@@ -83,7 +79,9 @@ export const types = pgTable("types", {
  * a generated `search` tsvector column indexes all string values.
  */
 export const entries = pgTable("entries", {
-  id: text("id").notNull().$defaultFn(() => newId("entry")),
+  id: text("id")
+    .notNull()
+    .$defaultFn(() => newId("entry")),
   workspaceId: text("workspace_id").notNull(),
   appId: text("app_id").notNull(),
   typeId: text("type_id").notNull(),
@@ -106,7 +104,9 @@ export const entries = pgTable("entries", {
 
 /** Saved views over a type: view kind + display config + filters. */
 export const perspectives = pgTable("perspectives", {
-  id: text("id").primaryKey().$defaultFn(() => newId("perspective")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("perspective")),
   workspaceId: text("workspace_id").notNull(),
   appId: text("app_id").notNull(),
   typeId: text("type_id").notNull(),
@@ -128,7 +128,9 @@ export const perspectives = pgTable("perspectives", {
 
 /** Document templates (legacy transformmodels): HTML rendered per record. */
 export const docTemplates = pgTable("doc_templates", {
-  id: text("id").primaryKey().$defaultFn(() => newId("docTemplate")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("docTemplate")),
   workspaceId: text("workspace_id").notNull(),
   appId: text("app_id").notNull(),
   typeId: text("type_id").notNull(),
@@ -144,7 +146,9 @@ export const docTemplates = pgTable("doc_templates", {
 
 /** Audit trail: snapshot of an entry's data before each write. */
 export const entriesHistory = pgTable("entries_history", {
-  id: text("id").primaryKey().$defaultFn(() => newId("entryHistory")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("entryHistory")),
   workspaceId: text("workspace_id").notNull(),
   entryId: text("entry_id").notNull(),
   typeId: text("type_id").notNull(),
@@ -162,7 +166,9 @@ export const entriesHistory = pgTable("entries_history", {
  * app's configuration — diff, restore, and (with chain_hash) tamper evidence.
  */
 export const configHistory = pgTable("config_history", {
-  id: text("id").primaryKey().$defaultFn(() => newId("configHistory")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("configHistory")),
   workspaceId: text("workspace_id").notNull(),
   appId: text("app_id").notNull(),
   /** What triggered it, e.g. "type.created", "workflow.updated". */
@@ -178,7 +184,9 @@ export const configHistory = pgTable("config_history", {
 
 /** Outbound webhook results (legacy webhookslogs). */
 export const webhooksLog = pgTable("webhooks_log", {
-  id: text("id").primaryKey().$defaultFn(() => newId("webhookLog")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("webhookLog")),
   workspaceId: text("workspace_id").notNull(),
   appId: text("app_id").notNull(),
   workflowName: text("workflow_name").notNull(),
@@ -206,7 +214,9 @@ export const entryVotes = pgTable(
 
 /** Workflow definitions: a trigger fires a list of actions. */
 export const workflows = pgTable("workflows", {
-  id: text("id").primaryKey().$defaultFn(() => newId("workflow")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("workflow")),
   workspaceId: text("workspace_id").notNull(),
   appId: text("app_id").notNull(),
   name: text("name").notNull(),
@@ -227,7 +237,9 @@ export const workflows = pgTable("workflows", {
  * Steps live inline as an ordered jsonb array (see `wizardStepSchema`).
  */
 export const wizards = pgTable("wizards", {
-  id: text("id").primaryKey().$defaultFn(() => newId("wizard")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("wizard")),
   workspaceId: text("workspace_id").notNull(),
   appId: text("app_id").notNull(),
   name: text("name").notNull(),
@@ -251,7 +263,9 @@ export const wizards = pgTable("wizards", {
  * honest about where the run stopped.
  */
 export const wizardRuns = pgTable("wizard_runs", {
-  id: text("id").primaryKey().$defaultFn(() => newId("wizardRun")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("wizardRun")),
   workspaceId: text("workspace_id").notNull(),
   appId: text("app_id").notNull(),
   wizardId: text("wizard_id").notNull(),
@@ -267,7 +281,9 @@ export const wizardRuns = pgTable("wizard_runs", {
 
 /** M39 external data connectors: pull rows from an external source into a type. */
 export const connectors = pgTable("connectors", {
-  id: text("id").primaryKey().$defaultFn(() => newId("connector")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("connector")),
   workspaceId: text("workspace_id").notNull(),
   appId: text("app_id").notNull(),
   typeId: text("type_id").notNull(),
@@ -294,7 +310,9 @@ export const connectors = pgTable("connectors", {
  * certification digest carry only the name.
  */
 export const credentials = pgTable("credentials", {
-  id: text("id").primaryKey().$defaultFn(() => newId("credential")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("credential")),
   workspaceId: text("workspace_id").notNull(),
   /** Reference name used in configs, e.g. "INSEE_KEY". Unique per workspace. */
   name: text("name").notNull(),
@@ -322,7 +340,9 @@ export const credentials = pgTable("credentials", {
 
 /** Dashboards: a list of widgets (stat cards and graphs) stored as JSONB. */
 export const dashboards = pgTable("dashboards", {
-  id: text("id").primaryKey().$defaultFn(() => newId("dashboard")),
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("dashboard")),
   workspaceId: text("workspace_id").notNull(),
   appId: text("app_id").notNull(),
   name: text("name").notNull(),

@@ -104,13 +104,17 @@ test("the secret is the authorisation, and rotating or revoking kills the old UR
   ).json()) as { url: string };
   expect(second.url).not.toBe(first.url);
   expect((await external.post(first.url, { data: { email: "b@example.com" } })).status()).toBe(404);
-  expect((await external.post(second.url, { data: { email: "b@example.com" } })).status()).toBe(201);
+  expect((await external.post(second.url, { data: { email: "b@example.com" } })).status()).toBe(
+    201,
+  );
 
   // Revoking kills it too, and a wrong secret is indistinguishable from a
   // revoked one — a prober learns nothing.
   const revoked = await api.delete(hookPath(workspaceId, appId, tableId));
   expect(revoked.status()).toBe(204);
-  expect((await external.post(second.url, { data: { email: "c@example.com" } })).status()).toBe(404);
+  expect((await external.post(second.url, { data: { email: "c@example.com" } })).status()).toBe(
+    404,
+  );
   expect(
     (await external.post(`/api/hooks/${workspaceId}/never-a-real-secret`, { data: {} })).status(),
   ).toBe(404);

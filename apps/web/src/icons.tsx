@@ -20,7 +20,10 @@ export type PlaceholderCategory = keyof typeof PLACEHOLDER_CATEGORIES;
 
 /** The `img:<cat>/<n>` references available for a category. */
 export function placeholderRefs(category: PlaceholderCategory): string[] {
-  return Array.from({ length: PLACEHOLDER_CATEGORIES[category] }, (_, i) => `img:${category}/${i + 1}`);
+  return Array.from(
+    { length: PLACEHOLDER_CATEGORIES[category] },
+    (_, i) => `img:${category}/${i + 1}`,
+  );
 }
 
 /** If `icon` is an `img:<cat>/<n>` reference, its bundled URL; otherwise null. */
@@ -131,7 +134,11 @@ export function IconPicker({
                 selected ? "border-blue-500 ring-2 ring-blue-200" : ""
               }`}
             >
-              <img src={placeholderIconUrl(ref)!} alt="" className="size-9 rounded object-contain" />
+              <img
+                src={placeholderIconUrl(ref)!}
+                alt=""
+                className="size-9 rounded object-contain"
+              />
             </button>
           );
         })}
