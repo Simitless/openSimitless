@@ -812,9 +812,11 @@ legacy spec files. Promote to milestones as needed.
 entity id is a TypeID (`app_01h4…`: prefix + base32 UUIDv7) — chosen for
 the API/MCP/LLM-first reality where ids cross context boundaries
 constantly; done pre-launch while the switch was a mechanical change.
-Contract, registry and rationale: [IDS.md](IDS.md). Legacy bare-UUID rows
-stay valid forever; secrets (`sim_` tokens, share/create-link secrets)
-are a separate concept and keep their own conventions.
+Contract, registry and rationale: [IDS.md](IDS.md). Strict — bare UUIDs
+are not accepted (pre-launch, nothing to keep); the shape regex is
+defined once in the plugin SDK. Secrets (`sim_` tokens,
+share/create-link secrets) are a separate concept and keep their own
+conventions.
 
 Suggestions from a full pass over the platform; unnumbered until promoted.
 Roughly priority-ordered:

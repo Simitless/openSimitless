@@ -32,11 +32,11 @@ describe("typed ids (TypeID: prefix + base32 UUIDv7)", () => {
     expect(entityOf("nope")).toBeNull();
   });
 
-  it("isId accepts own entity and legacy uuids, rejects other entities", () => {
+  it("isId accepts exactly its own entity — no other entity, no bare uuid", () => {
     const appId = newId("application");
     expect(isId("application", appId)).toBe(true);
     expect(isId("type", appId)).toBe(false);
-    expect(isId("type", "550e8400-e29b-41d4-a716-446655440000")).toBe(true);
+    expect(isId("type", "550e8400-e29b-41d4-a716-446655440000")).toBe(false);
     expect(isId("type", 42)).toBe(false);
   });
 
@@ -46,12 +46,12 @@ describe("typed ids (TypeID: prefix + base32 UUIDv7)", () => {
     expect(result.error?.issues[0]?.message).toContain("expected a type id (typ_…)");
     expect(result.error?.issues[0]?.message).toContain("received a application id (app_…)");
     expect(idSchema("type").safeParse(newId("type")).success).toBe(true);
-    expect(idSchema("type").safeParse("550e8400-e29b-41d4-a716-446655440000").success).toBe(true);
+    expect(idSchema("type").safeParse("550e8400-e29b-41d4-a716-446655440000").success).toBe(false);
   });
 
-  it("anyIdSchema accepts every registered kind and legacy uuids", () => {
+  it("anyIdSchema accepts every registered kind, nothing else", () => {
     expect(anyIdSchema.safeParse(newId("wizardRun")).success).toBe(true);
-    expect(anyIdSchema.safeParse("550e8400-e29b-41d4-a716-446655440000").success).toBe(true);
+    expect(anyIdSchema.safeParse("550e8400-e29b-41d4-a716-446655440000").success).toBe(false);
     expect(anyIdSchema.safeParse("xyz_123").success).toBe(false);
   });
 });

@@ -1,3 +1,4 @@
+import { newId } from "@simitless/core";
 import { describe, expect, it } from "vitest";
 import { workflowActionSchema } from "@simitless/core";
 import { resolveTemplate, resolveTemplateString } from "./engine";
@@ -37,7 +38,7 @@ describe("AI workflow step (M38)", () => {
       kind: "ai",
       config: {
         prompt: "Summarize: {{f1}}",
-        targetFieldId: "3f0b8a6e-6f0e-4c1e-9f4a-2b7c9d8e1a23",
+        targetFieldId: newId("type"),
       },
     });
     expect(action.kind).toBe("ai");
