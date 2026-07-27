@@ -1,0 +1,281 @@
+import { z } from "zod";
+import { ID_PREFIXES, type IdEntity } from "@simitless/core";
+import { ENTITY_ID_PATTERN } from "@simitless/plugin-sdk";
+
+/**
+ * OpenAPI 3.1 description of this deployment's HTTP API, **derived from the
+ * routes Fastify actually serves** rather than hand-maintained beside them.
+ *
+ * Every route registration is recorded through an `onRoute` hook, so a new
+ * endpoint appears in the document the moment it exists and a deleted one
+ * disappears — the drift that makes hand-written API docs worthless cannot
+ * happen here. What still has to be supplied per route is the *detail*
+ * (summary, request/response schemas): attach a `schema` to the route and it
+ * is converted from zod automatically.
+ *
+ * Why this matters more than usual: the platform is meant to be operated by
+ * API callers, MCP tools and LLM agents. A machine-readable contract that
+ * names the typed-id shape of every parameter is how a caller catches a
+ * cross-wired id before sending the request rather than after.
+ */
+
+export interface RecordedRoute {
+  method: string;
+  /** Fastify path with `:params`, e.g. /api/workspaces/:workspaceId. */
+  url: string;
+  schema?: RouteSchema;
+}
+
+/**
+ * What a route may declare for the document, inside Fastify's `schema` option.
+ *
+ * The zod fields are deliberately NOT named `body`/`querystring`/`response`:
+ * those are Fastify's own keys and it would try to compile them as JSON Schema
+ * (and then validate and, worse, serialize responses against them, silently
+ * stripping fields). These keys are inert to Fastify — nothing here changes
+ * request handling, it only describes it.
+ */
+export interface RouteSchema {
+  summary?: string;
+  description?: string;
+  tags?: string[];
+  /** Zod schema of the JSON request body. */
+  zodBody?: z.ZodType;
+  /** Zod schema of the query string. */
+  zodQuery?: z.ZodType;
+  /** Response body per status code, e.g. { 200: entrySchema }. */
+  zodResponse?: Record<number, z.ZodType>;
+  /** Marks an endpoint that is intentionally undocumented (internal). */
+  hidden?: boolean;
+}
+
+declare module "fastify" {
+  interface FastifySchema extends RouteSchema {}
+}
+
+const routes: RecordedRoute[] = [];
+
+/** Called from the `onRoute` hook for every registration. */
+export function recordRoute(route: { method: string | string[]; url: string; schema?: unknown }) {
+  const methods = Array.isArray(route.method) ? route.method : [route.method];
+  for (const method of methods) {
+    // HEAD is auto-generated alongside GET and adds nothing to a contract.
+    if (method === "HEAD" || method === "OPTIONS") continue;
+    routes.push({ method, url: route.url, schema: route.schema as RouteSchema | undefined });
+  }
+}
+
+export function recordedRoutes(): RecordedRoute[] {
+  return routes;
+}
+
+/** Reset — tests build several app instances in one process. */
+export function clearRecordedRoutes(): void {
+  routes.length = 0;
+}
+
+// ---------------------------------------------------------------------------
+// Path params
+// ---------------------------------------------------------------------------
+
+/**
+ * Which entity a path parameter names, so the document can state the exact
+ * typed-id shape a caller must send. `:workspaceId` → the `ws_…` pattern.
+ */
+const PARAM_ENTITY: Record<string, IdEntity> = {
+  workspaceId: "workspace",
+  appId: "application",
+  typeId: "type",
+  entryId: "entry",
+  fieldId: "type",
+  parentId: "entry",
+  userId: "user",
+  perspectiveId: "perspective",
+  dashboardId: "dashboard",
+  workflowId: "workflow",
+  wizardId: "wizard",
+  runId: "wizardRun",
+  templateId: "docTemplate",
+  backupId: "workspaceBackup",
+  connectorId: "connector",
+  credentialId: "credential",
+  domainId: "customDomain",
+  roleId: "customRole",
+  versionId: "configHistory",
+  invitationId: "invitation",
+  requestId: "joinRequest",
+  notificationId: "notification",
+  tokenId: "apiToken",
+};
+
+/** `/api/w/:workspaceId` → `/api/w/{workspaceId}` (OpenAPI templating). */
+export function toOpenApiPath(url: string): string {
+  return url.replace(/:([A-Za-z0-9_]+)/g, "{$1}");
+}
+
+export function paramNames(url: string): string[] {
+  return [...url.matchAll(/:([A-Za-z0-9_]+)/g)].map((match) => match[1]!);
+}
+
+function parameterFor(name: string) {
+  const entity = PARAM_ENTITY[name];
+  const schema: Record<string, unknown> = { type: "string" };
+  if (entity) {
+    schema.pattern = `^${ID_PREFIXES[entity]}_${ENTITY_ID_PATTERN.split("_")[1]}$`;
+    schema.examples = [`${ID_PREFIXES[entity]}_01h455vb4pex5vsknk084sn02q`];
+  }
+  return {
+    name,
+    in: "path" as const,
+    required: true,
+    ...(entity ? { description: `A ${entity} id (typed id — see docs/IDS.md).` } : {}),
+    schema,
+  };
+}
+
+/** Group endpoints by their first meaningful path segment. */
+export function tagFor(url: string): string {
+  const parts = url.split("/").filter(Boolean);
+  if (parts[0] !== "api") return parts[0] ?? "root";
+  const second = parts[1] ?? "misc";
+  if (second === "workspaces" && parts[3] === "applications") return "applications";
+  // /api/openapi.json, /api/health → the meta surface.
+  if (second.includes(".")) return "meta";
+  return second.replace(/^:/, "") || "misc";
+}
+
+/**
+ * Whether a recorded route belongs in the API contract.
+ *
+ * Excluded: anything outside `/api` (the SEO bot pages, `robots.txt`,
+ * `sitemap.xml` and the static file routes are HTML/asset surfaces, not the
+ * JSON API), wildcard mounts such as the Better Auth catch-all — whose real
+ * endpoints are Better Auth's to document — and routes marked `hidden`.
+ *
+ * Exported so the generator and its tests share one definition; a rule that
+ * lived in two places would eventually disagree.
+ */
+export function isDocumentable(route: RecordedRoute): boolean {
+  if (route.schema?.hidden) return false;
+  if (route.url.includes("*")) return false;
+  return route.url.startsWith("/api/");
+}
+
+// ---------------------------------------------------------------------------
+// Document
+// ---------------------------------------------------------------------------
+
+function jsonSchema(schema: z.ZodType): Record<string, unknown> {
+  // `io: "input"` documents what a caller must SEND: fields with defaults are
+  // optional on the way in, even though the parsed value always has them.
+  const converted = z.toJSONSchema(schema, { io: "input", target: "draft-2020-12" }) as Record<
+    string,
+    unknown
+  >;
+  delete converted.$schema;
+  return converted;
+}
+
+export interface OpenApiOptions {
+  version: string;
+  serverUrl: string;
+}
+
+export function buildOpenApiDocument(options: OpenApiOptions): Record<string, unknown> {
+  const paths: Record<string, Record<string, unknown>> = {};
+
+  for (const route of recordedRoutes()) {
+    if (!isDocumentable(route)) continue;
+    const path = toOpenApiPath(route.url);
+    const method = route.method.toLowerCase();
+    const schema = route.schema;
+
+    const operation: Record<string, unknown> = {
+      tags: schema?.tags ?? [tagFor(route.url)],
+      ...(schema?.summary ? { summary: schema.summary } : {}),
+      ...(schema?.description ? { description: schema.description } : {}),
+      responses: {
+        ...(schema?.zodResponse
+          ? Object.fromEntries(
+              Object.entries(schema.zodResponse).map(([status, responseSchema]) => [
+                status,
+                {
+                  description: "Success",
+                  content: { "application/json": { schema: jsonSchema(responseSchema) } },
+                },
+              ]),
+            )
+          : { "2XX": { description: "Success" } }),
+        "4XX": {
+          description: "Refused — validation, authentication, authorization or rate limit",
+          content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } },
+        },
+      },
+    };
+
+    const params = paramNames(route.url);
+    if (params.length > 0) operation.parameters = params.map(parameterFor);
+    if (schema?.zodQuery) {
+      const query = jsonSchema(schema.zodQuery);
+      const properties = (query.properties ?? {}) as Record<string, Record<string, unknown>>;
+      const required = (query.required ?? []) as string[];
+      operation.parameters = [
+        ...((operation.parameters as unknown[]) ?? []),
+        ...Object.entries(properties).map(([name, propertySchema]) => ({
+          name,
+          in: "query" as const,
+          required: required.includes(name),
+          schema: propertySchema,
+        })),
+      ];
+    }
+    if (schema?.zodBody) {
+      operation.requestBody = {
+        required: true,
+        content: { "application/json": { schema: jsonSchema(schema.zodBody) } },
+      };
+    }
+
+    paths[path] ??= {};
+    paths[path]![method] = operation;
+  }
+
+  return {
+    openapi: "3.1.0",
+    info: {
+      title: "Simitless Platform API",
+      version: options.version,
+      description:
+        "The whole platform is reachable over this API — the web app uses nothing else. " +
+        "Authenticate with a session cookie or a personal `sim_…` token " +
+        "(`Authorization: Bearer sim_…`); tokens can be scoped to one workspace and/or " +
+        "read-only. Identifiers are typed ids (`ws_…`, `app_…`, `rec_…`): the prefix names " +
+        "the entity, so a cross-wired id is refused with an error naming both.",
+    },
+    servers: [{ url: options.serverUrl }],
+    components: {
+      securitySchemes: {
+        sessionCookie: { type: "apiKey", in: "cookie", name: "better-auth.session_token" },
+        apiToken: { type: "http", scheme: "bearer", bearerFormat: "sim_…" },
+      },
+      schemas: {
+        Error: {
+          type: "object",
+          properties: {
+            error: { type: "string", description: "Human-readable reason." },
+            errors: {
+              type: "array",
+              description: "Per-field validation errors, when the input was the problem.",
+              items: {
+                type: "object",
+                properties: { fieldId: { type: "string" }, message: { type: "string" } },
+              },
+            },
+          },
+        },
+      },
+    },
+    security: [{ sessionCookie: [] }, { apiToken: [] }],
+    paths,
+  };
+}

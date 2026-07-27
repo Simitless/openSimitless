@@ -851,8 +851,16 @@ artifact the API/MCP/LLM story needs — in progress next.
    rotation, "back up now" + download + restore-as-new-app (full id
    remap incl. entries) in workspace settings, last-backup status in
    `/admin`. See OPERATIONS.md §Backups.
-3. **OpenAPI spec + docs** — generate from the zod route schemas; unlocks
-   client generation and makes the token/MCP story credible to devs.
+3. ~~**OpenAPI spec + docs**~~ — ✅ P1 shipped: `GET /api/openapi.json`
+   serves an OpenAPI 3.1 document **derived from the routes the server
+   actually serves** (an `onRoute` hook records every registration), so it
+   cannot drift; path parameters carry the typed-id pattern of their entity,
+   and a route can attach zod schemas (`zodBody`/`zodQuery`/`zodResponse`)
+   which are converted natively by zod 4. Tests fail the build if a served
+   route is missing from the document or a documented path no longer exists.
+   **P2**: attach schemas to the remaining route groups (the document already
+   lists every endpoint; detail is what grows), and publish a rendered
+   reference page.
 4. **Inbound webhooks** — per-app secret URL that creates/updates entries
    (the inverse of the existing outbound webhook action). Cheap, huge for
    integrations (works with Zapier/n8n/IFTTT immediately).
