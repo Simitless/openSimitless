@@ -308,6 +308,7 @@ function ColumnMenu({
  */
 function Pagination({
   total,
+  totalIsExact = true,
   page,
   pageSize,
   filtered,
@@ -315,6 +316,8 @@ function Pagination({
   onPage,
 }: {
   total: number;
+  /** False when the server stopped counting at its cap — show "10,000+". */
+  totalIsExact?: boolean;
   page: number;
   pageSize: number;
   /** Label as "results" (filtered/searched) vs "records" (full set). */
@@ -348,6 +351,7 @@ function Pagination({
           <>
             <span className="font-medium text-gray-700 dark:text-gray-300">
               {total.toLocaleString()}
+              {totalIsExact ? "" : "+"}
             </span>{" "}
             {filtered ? (total === 1 ? "result" : "results") : total === 1 ? "record" : "records"}
             {total > 0 && (
@@ -556,6 +560,7 @@ export default function EntriesTable({
   });
   const pageRows = resolved.data?.entries ?? [];
   const total = resolved.data?.total ?? pageRows.length;
+  const totalIsExact = resolved.data?.totalIsExact ?? true;
   const filtered = filters.length > 0 || hasTree || query.length > 0;
   const entries = { data: pageRows };
   const cellContext = buildCellContext(resolved.data?.refs, resolved.data?.users);
@@ -872,6 +877,7 @@ export default function EntriesTable({
       <div className="mb-2">
         <Pagination
           total={total}
+          totalIsExact={totalIsExact}
           page={page}
           pageSize={pageSize}
           filtered={filtered}
@@ -1032,6 +1038,7 @@ export default function EntriesTable({
         <div className="mt-3">
           <Pagination
             total={total}
+            totalIsExact={totalIsExact}
             page={page}
             pageSize={pageSize}
             filtered={filtered}

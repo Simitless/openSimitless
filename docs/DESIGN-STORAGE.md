@@ -410,9 +410,12 @@ Stated plainly so it is not assumed away:
 
 - **Deep pagination.** `OFFSET 100000` still walks the index (922 ms → 165 ms,
   no better than 5.6×). Needs keyset paging — separate piece of work.
-- **`count(*)`.** 189 ms → 192 ms. Unchanged, because the matching set must be
-  counted however it is reached. Needs an estimate, a cached counter, or
-  dropping the total from big lists.
+- **`count(*)`.** 189 ms → 192 ms with an index — unchanged, because the
+  matching set must be counted however it is reached. ✅ **Addressed** by
+  bounding it instead: counting inside a `LIMIT 10001` subquery lets Postgres
+  stop early, measured **126 ms → 7 ms** on 2M rows, and the API reports
+  `totalIsExact: false` so the UI shows "10,000+" rather than a number that
+  reads as a fact.
 - **Demo churn.** One-click demos create real apps from anonymous sessions;
   under Option C that is real DDL and permanent catalog growth. **Decided:
   demo apps get the same treatment as any other app, plus a reaper** — a
