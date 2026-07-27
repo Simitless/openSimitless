@@ -1026,21 +1026,51 @@ artifact the API/MCP/LLM story needs — in progress next.
       *stateful* children — is worth watching for in review instead.
     - **`noNonNullAssertion` (195 warnings)** — mostly `!` in tests, where
       `expect(rows[0]!.data)` is the honest thing to write. Leave off.
-14. **Per-field indexes for entry filters (a capability legacy had)** — legacy
-    Simitless was exercised to **2M+ rows in one table with seamless
-    filtering**, because it created indexes dynamically per field. The
-    successor does not: the data plane ships `entries_scope_idx`
-    (workspace/app/type + updated_at), a GIN `entries_data_idx` on
-    `data jsonb_path_ops`, and a GIN full-text index. That GIN serves
-    containment (`@>`), but the filter compiler emits `data->>'<fieldId>'`
-    comparisons (`modules/entries/filters.ts`), which it **cannot** serve — so
-    equality, range, `ILIKE` and `ORDER BY` on a specific field fall back to a
-    sequential scan.
-    Nobody has measured where that starts to hurt, and small workspaces will
-    never notice; the point is that a proven capability was lost rather than
-    deliberately dropped. Likely shape: an expression index per filtered/sorted
-    field, `CREATE INDEX CONCURRENTLY` off the request path, created when a
-    field is marked filterable (or on first use), dropped with the field, and
-    per data-plane database. Wants a benchmark first — generate a few million
-    rows and measure — so the fix is aimed at the real bottleneck rather than
-    at a plausible one.
+14. **Per-field indexes for entry filters (a capability legacy had)** — 🟡
+    measured; the fix is designed but not built. Legacy Simitless handled
+    **2M+ rows in one table with seamless filtering** because it created an
+    index per field. This platform ships three static indexes on `entries`
+    (scope btree, GIN on `data jsonb_path_ops`, GIN on `search`). The GIN
+    serves containment (`@>`), but filters compile to `data->>'<fieldId>'`
+    comparisons and sorts to `lower(data->>'<fieldId>')`, which it cannot
+    serve — so those operations sequential-scan.
+
+    **Measured** with `pnpm --filter @simitless/server bench:entries`
+    (2,000,000 rows, best of 3, Postgres 16):
+
+    | operation | today | with an expression index |
+    |---|---|---|
+    | `eq` on a text field | 410 ms | 0.0 ms |
+    | sort by a text field, first page | 435 ms | 0.1 ms |
+    | filter + sort together | 249 ms | 0.1 ms |
+    | `contains` (ILIKE `%…%`) | 18 ms | 0.1 ms (GIN trigram) |
+    | numeric range | 1.5 ms | 0.0 ms |
+    | sort, deep page (`OFFSET 100000`) | 922 ms | **165 ms** |
+    | `count(*)` of a filtered set | 189 ms | **192 ms** |
+
+    So the headline is real — common operations go from ~0.4-0.9 s to
+    sub-millisecond — but two of them are **not** an index problem, and
+    shipping indexes alone would leave both:
+
+    - **Deep pagination** only improves 5.6×, because `OFFSET 100000` still
+      walks 100k index entries. The fix is keyset (`WHERE (sort_key, id) >
+      (…)`) pagination, not another index.
+    - **`count(*)` does not improve at all** — the whole matching set has to be
+      counted however it is reached. If a total is needed on big tables it
+      wants an estimate, a cached count, or no count.
+    - Index storage cost measured at **+28%** (1035 MB → 1325 MB for six
+      indexes over 2M rows); each built in 1-4 s.
+
+    **Design constraints found while measuring** (both non-obvious):
+    - `entries` is shared by every app in a data database, so a per-field index
+      must be **partial** — `… WHERE type_id = 'typ_…'` — or every table pays
+      for every other table's fields.
+    - A numeric index must use the **regex-guarded** expression, not
+      `((data->>'x')::numeric)`: the bare cast refuses to build if any row
+      holds a non-numeric string. Filters now emit that same guarded
+      expression (see below), so one index expression serves filter and sort
+      alike.
+
+    **Next**: create the index when a field is marked filterable/sortable,
+    `CREATE INDEX CONCURRENTLY` off the request path, dropped with the field,
+    per data-plane database; plus keyset pagination as its own piece.
