@@ -31,6 +31,7 @@ import searchRoutes from "./routes/search";
 import seoRoutes from "./routes/seo";
 import openRoutes from "./routes/open";
 import createLinkRoutes from "./routes/createLinks";
+import inboundHookRoutes from "./routes/inboundHooks";
 import portalRoutes from "./routes/portal";
 import connectorRoutes from "./routes/connectors";
 import credentialRoutes from "./routes/credentials";
@@ -151,6 +152,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     "/api/open/",
     "/api/public/",
     "/api/create/",
+    "/api/hooks/",
     "/api/templates",
     "/api/portal/",
   ];
@@ -322,6 +324,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(meRoutes, { prefix: "/api" });
   await app.register(openRoutes, { prefix: "/api" });
   await app.register(createLinkRoutes, { prefix: "/api" });
+  await app.register(inboundHookRoutes, { prefix: "/api" });
   await app.register(portalRoutes, { prefix: "/api" });
   await app.register(connectorRoutes, { prefix: "/api" });
   await app.register(roleRoutes, { prefix: "/api" });
