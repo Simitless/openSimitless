@@ -37,6 +37,10 @@ backups and scaling. Development setup lives in the root README.
 | `MAX_APPS_PER_USER` | `0` | Apps one user may create in a workspace; `0` = unlimited. |
 | `MAX_APPS_PER_USER_PER_HOUR` | `30` | Apps one user may create per hour (anti-runaway); `0` = off. |
 | `ADMIN_EMAILS` | empty | Comma-separated emails allowed on `/api/admin` + `/admin`. |
+| `TRUST_PROXY` | unset | Trust `X-Forwarded-For` when behind a reverse proxy: `1` (one hop — Caddy/nginx on the same host), `true` (whole chain), or a comma-separated list of trusted addresses/CIDRs. **Required for the per-IP limits below to mean anything** — see §Abuse protection. |
+| `RATE_LIMIT_SIGNUP_PER_HOUR` | `50` | Accounts one address may mint per hour (sign-up, guest sign-in, magic link). `0` = off. |
+| `RATE_LIMIT_WORKSPACES_PER_HOUR` | `30` | Workspaces one address may create per hour. `0` = off. |
+| `RATE_LIMIT_PUBLIC_PER_MINUTE` | `120` | Requests one address may make per minute to the unauthenticated read surfaces (open apps, shared views, create links, the template catalogue, portals). `0` = off. |
 | `BACKUP_KEEP_DAILY` | `0` | `> 0` arms the nightly per-workspace snapshot sweep (03:40) and keeps the newest N snapshots. `0` = sweep off (manual backups still work). |
 | `BACKUP_KEEP_WEEKLY` | `0` | Additionally keep the newest snapshot of each of the last M ISO weeks. |
 | `BACKUPS_DIR` | `./backups` | Archive root for the local driver; with `S3_BUCKET` set, archives go to `backups/` keys instead. |
@@ -78,6 +82,42 @@ with no activity for that long is emailed a warning, then deleted
 `DORMANT_DELETE_GRACE_DAYS` later (default 60), following the same ownership
 rules as self-deletion — a sole member's workspaces go with the account. Mark
 an account `undeletable` in `/admin` to exempt it.
+
+## Abuse protection
+
+The platform hands out accounts for free — guest sign-in backs the "try this
+template" button, and app portals let an app's own customers register — so the
+account-minting paths are the cheapest thing to abuse. Three per-IP limits are
+**on by default** (unlike the opt-in retention and backup jobs; a public
+endpoint with no limit is a liability, not a preference):
+
+| Limit | Covers | Default |
+| --- | --- | --- |
+| `RATE_LIMIT_SIGNUP_PER_HOUR` | `/api/auth/sign-up/*`, `/sign-in/anonymous`, `/sign-in/magic-link` | 50/hour |
+| `RATE_LIMIT_WORKSPACES_PER_HOUR` | `POST /api/workspaces` | 30/hour |
+| `RATE_LIMIT_PUBLIC_PER_MINUTE` | `/api/open/*`, `/api/public/*`, `/api/create/*`, `/api/templates*`, `/api/portal/*` | 120/minute |
+
+Over-budget requests get **429** with a `Retry-After` header. Session reads
+(`/api/auth/get-session`) and `/files/*` are deliberately *not* limited: the
+first fires on every page load, and one page legitimately pulls dozens of
+files. Portal sign-up keeps its own tighter per-IP limit on top.
+
+Two settings decide whether any of this works in production:
+
+- **`TRUST_PROXY`.** Behind a reverse proxy, every request arrives from the
+  proxy's address unless the server is told to read `X-Forwarded-For`. Leave it
+  unset there and all callers share one bucket — the limits then throttle your
+  whole userbase together instead of the abuser. Set it to the number of proxy
+  hops (`1` for Caddy on the same host). Do **not** set it on a directly
+  exposed server: a caller could forge the header and mint a fresh bucket per
+  request.
+- **`REDIS_URL`.** Counters live in Redis when configured and in per-process
+  memory otherwise. With several API instances and no Redis, a limit of 50/hour
+  becomes 50/hour *per instance*, and every restart clears the count.
+
+Quotas complement these: `MAX_APPS_PER_USER_PER_HOUR` (always on),
+`MAX_ENTRIES_PER_WORKSPACE`, `MAX_APPS_PER_WORKSPACE`,
+`MAX_STORAGE_MB_PER_WORKSPACE`.
 
 ## Monitoring
 
@@ -159,7 +199,7 @@ workspace settings (admin+), stored under `workspaces.settings.ai`:
 | `provider` | `anthropic` or `openai-compatible` |
 | `baseUrl` | for `openai-compatible`: the base URL **up to and including `/v1`** |
 | `model` | the model name the endpoint expects |
-| `apiKey` | write-only, never echoed back; **optional** — omit it for a local server that needs no auth |
+| `apiKey` | write-only, never echoed back, **encrypted at rest** with `CREDENTIALS_SECRET` (same scheme as app-SMTP passwords); **optional** — omit it for a local server that needs no auth |
 
 ⚠️ **Known gap:** unlike per-app SMTP passwords and workspace credentials —
 both encrypted at rest with `CREDENTIALS_SECRET` — the AI `apiKey` is currently

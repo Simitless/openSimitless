@@ -78,6 +78,27 @@ const envSchema = z.object({
   MAX_STORAGE_MB_PER_WORKSPACE: z.coerce.number().default(0),
   /** Comma-separated emails with access to /api/admin. */
   ADMIN_EMAILS: z.string().default(""),
+  /**
+   * Trust `X-Forwarded-For` when the server sits behind a reverse proxy.
+   * Unset = trust nobody (correct when the server is directly exposed).
+   * Behind Caddy/nginx on the same host, `1` (one hop) is the safe answer;
+   * `true` trusts the whole chain, and a comma-separated list trusts named
+   * addresses/CIDRs.
+   *
+   * This is load-bearing for every per-IP limit below: without it each
+   * request appears to come from the proxy, so one shared bucket would hold
+   * the entire internet. With it mis-set to `true` on a directly-exposed
+   * server, a caller can forge the header and get a bucket per fake IP.
+   */
+  TRUST_PROXY: z.string().default(""),
+  /**
+   * Abuse protection for the unauthenticated surfaces. All are per client IP
+   * and **on by default** (unlike the opt-in retention/backup jobs — a public
+   * endpoint with no limit is a liability, not a preference). `0` disables one.
+   */
+  RATE_LIMIT_SIGNUP_PER_HOUR: z.coerce.number().default(50),
+  RATE_LIMIT_WORKSPACES_PER_HOUR: z.coerce.number().default(30),
+  RATE_LIMIT_PUBLIC_PER_MINUTE: z.coerce.number().default(120),
 });
 
 export const env = envSchema.parse(process.env);

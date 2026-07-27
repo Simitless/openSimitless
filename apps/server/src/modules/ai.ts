@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { controlSchema } from "@simitless/core";
 import { controlDb } from "../db/control";
+import { decryptSecret } from "./credentials";
 import { registry } from "../plugins";
 
 const { workspaces } = controlSchema;
@@ -9,7 +10,7 @@ const { workspaces } = controlSchema;
 /**
  * Per-workspace AI provider configuration (M35), stored under
  * workspaces.settings.ai like per-app SMTP credentials: write-only key,
- * never echoed back to clients.
+ * encrypted at rest, never echoed back to clients.
  *
  * - "anthropic": the Anthropic Messages API (api.anthropic.com).
  * - "openai-compatible": any /chat/completions endpoint — OpenAI itself,
@@ -30,6 +31,28 @@ export function asAiConfig(value: unknown): AiConfig | null {
   return parsed.success ? parsed.data : null;
 }
 
+/**
+ * The provider key is encrypted at rest with the same scheme as app-SMTP
+ * passwords and workspace credentials (AES-256-GCM under `CREDENTIALS_SECRET`)
+ * — it is a bearer secret that bills someone real.
+ *
+ * Rows written before that change hold plaintext, so reads accept both forms:
+ * a value in the versioned envelope is decrypted, anything else is returned
+ * as-is and re-encrypted the next time the config is saved.
+ */
+export function readAiKey(stored: unknown): string {
+  if (typeof stored !== "string" || stored === "") return "";
+  if (!stored.startsWith("v1.")) return stored;
+  try {
+    return decryptSecret(stored);
+  } catch {
+    // Wrong CREDENTIALS_SECRET or a tampered row: behave as "no key
+    // configured" rather than sending a corrupted secret to a provider.
+    console.error("[ai] stored provider key could not be decrypted for this workspace");
+    return "";
+  }
+}
+
 export async function aiConfigOf(workspaceId: string): Promise<AiConfig | null> {
   const [row] = await controlDb
     .select({ settings: workspaces.settings })
@@ -37,7 +60,8 @@ export async function aiConfigOf(workspaceId: string): Promise<AiConfig | null> 
     .where(eq(workspaces.id, workspaceId))
     .limit(1);
   const settings = (row?.settings ?? {}) as Record<string, unknown>;
-  return asAiConfig(settings.ai);
+  const config = asAiConfig(settings.ai);
+  return config ? { ...config, apiKey: readAiKey(config.apiKey) } : null;
 }
 
 export interface ChatInput {
