@@ -18,6 +18,25 @@ function imageUrlOf(entry: ViewProps["entries"][number], imageFieldId: string | 
   return value && typeof value.url === "string" ? value.url : null;
 }
 
+/**
+ * B13 P2 — full-screen browse of the gallery's images: the ⤢ corner button
+ * asks the host overlay to open with the WHOLE set (arrow-key navigation),
+ * via the same `simitless:preview-file` DOM event file cells use. Card
+ * click keeps opening the record.
+ */
+function requestGalleryPreview(
+  event: React.MouseEvent,
+  gallery: { url: string; name: string }[],
+  index: number,
+): void {
+  event.stopPropagation(); // never trigger the card's onEdit
+  const custom = new CustomEvent("simitless:preview-file", {
+    detail: { ...gallery[index], gallery, index },
+    cancelable: true,
+  });
+  window.dispatchEvent(custom);
+}
+
 function ImageFieldEditor({ config, onChange, fields }: ViewConfigEditorProps) {
   const images = fields.filter((field) => field.kind === "image");
   return (
@@ -48,37 +67,60 @@ function makeGalleryView(options: {
     const imageFieldId = typeof config.imageFieldId === "string" ? config.imageFieldId : undefined;
     const textFields = fields.filter((field) => field.id !== imageFieldId);
     const [title, ...rest] = textFields;
+    // The browsable set: every entry that has an image, in display order.
+    const gallery = entries
+      .map((entry) => {
+        const url = imageUrlOf(entry, imageFieldId);
+        const name =
+          title && typeof entry.data[title.id] === "string"
+            ? (entry.data[title.id] as string)
+            : entry.id.slice(0, 8);
+        return url ? { entryId: entry.id, url, name } : null;
+      })
+      .filter((item): item is { entryId: string; url: string; name: string } => item !== null);
     return (
       <div className={`grid gap-3 ${options.columns}`}>
         {entries.map((entry) => {
           const url = imageUrlOf(entry, imageFieldId);
+          const galleryIndex = gallery.findIndex((item) => item.entryId === entry.id);
           return (
-            <button
-              key={entry.id}
-              type="button"
-              className="overflow-hidden rounded-lg border text-left hover:shadow"
-              onClick={() => onEdit(entry.id)}
-            >
-              {url ? (
-                <img className={`w-full object-cover ${options.imageHeight}`} src={url} alt="" />
-              ) : (
-                <div className={`flex w-full items-center justify-center bg-gray-100 text-2xl text-gray-300 ${options.imageHeight}`}>
-                  ▦
-                </div>
-              )}
-              <div className="p-2">
-                {title && (
-                  <div className="truncate text-sm font-medium">
-                    {renderCell(title, entry.data[title.id])}
+            <div key={entry.id} className="relative">
+              <button
+                type="button"
+                className="w-full overflow-hidden rounded-lg border text-left hover:shadow"
+                onClick={() => onEdit(entry.id)}
+              >
+                {url ? (
+                  <img className={`w-full object-cover ${options.imageHeight}`} src={url} alt="" />
+                ) : (
+                  <div className={`flex w-full items-center justify-center bg-gray-100 text-2xl text-gray-300 ${options.imageHeight}`}>
+                    ▦
                   </div>
                 )}
-                {rest.slice(0, options.detailFields).map((field) => (
-                  <div key={field.id} className="truncate text-xs text-gray-500">
-                    {renderCell(field, entry.data[field.id])}
-                  </div>
-                ))}
-              </div>
-            </button>
+                <div className="p-2">
+                  {title && (
+                    <div className="truncate text-sm font-medium">
+                      {renderCell(title, entry.data[title.id])}
+                    </div>
+                  )}
+                  {rest.slice(0, options.detailFields).map((field) => (
+                    <div key={field.id} className="truncate text-xs text-gray-500">
+                      {renderCell(field, entry.data[field.id])}
+                    </div>
+                  ))}
+                </div>
+              </button>
+              {galleryIndex >= 0 && (
+                <button
+                  type="button"
+                  className="absolute right-1 top-1 rounded bg-black/40 px-1.5 py-0.5 text-xs text-white hover:bg-black/60"
+                  title="View full screen — arrow keys browse the gallery"
+                  onClick={(event) => requestGalleryPreview(event, gallery, galleryIndex)}
+                >
+                  ⤢
+                </button>
+              )}
+            </div>
           );
         })}
         {entries.length === 0 && <p className="text-gray-400">No entries.</p>}

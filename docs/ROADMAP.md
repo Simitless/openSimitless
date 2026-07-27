@@ -666,9 +666,15 @@ legacy spec files. Promote to milestones as needed.
   public viewers; full-screen preview overlay (image/PDF iframe/audio/
   video/Office Online embed/download card, Esc to close) opened by file
   cells via a `simitless:preview-file` DOM event so plugins never import
-  app components. Legacy refs: `tools/uploadZone/client/uploadFile.js`,
-  `lib/fileTools.js`, `components/client/filePreview.js`. Open: multi-file
-  arrow navigation, video poster thumbnails (legacy had the same TODO).
+  app components. The P2 follow-up closed the two leftovers: the preview
+  event optionally carries a `gallery` set — gallery views get a ⤢
+  corner button opening the overlay over ALL their images, with ‹ ›
+  buttons, a position counter and ←/→ keyboard navigation — and video
+  uploads now capture a poster frame client-side (canvas, THUMB_SIZE
+  JPEG, upload-never-fails posture) stored as the file's `thumb`; cells
+  use it as the `<video poster>`, falling back to `preload="metadata"`.
+  Legacy refs: `tools/uploadZone/client/uploadFile.js`,
+  `lib/fileTools.js`, `components/client/filePreview.js`.
 - ~~**B14 — Singleton views**~~ — ✅ shipped: `@simitless/view-singleton`
   registers `panel` (one record as a compact inline box) and `fullcontent`
   (one record fills the page like a document, first field as title). Both

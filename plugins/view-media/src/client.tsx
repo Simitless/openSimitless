@@ -63,7 +63,7 @@ function makeMediaView(kind: "audio" | "video"): (props: ViewProps) => React.Rea
                 kind === "audio" ? (
                   <audio controls preload="none" className="h-8" src={url} />
                 ) : (
-                  <video controls preload="none" className="h-24 rounded" src={url} />
+                  <video controls preload="metadata" className="h-24 rounded" src={url} />
                 )
               ) : (
                 <span className="text-sm text-gray-400">no {kind}</span>

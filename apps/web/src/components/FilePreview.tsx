@@ -17,6 +17,29 @@ export interface PreviewFile {
   thumb?: { url: string };
 }
 
+/**
+ * B13 P2 — the event detail may carry a whole set (`gallery` + `index`):
+ * the overlay then navigates it with ‹ › and arrow keys (legacy keyboard
+ * nav). A bare single-file detail behaves exactly as before.
+ */
+export function normalizePreviewDetail(detail: unknown): {
+  files: PreviewFile[];
+  index: number;
+} | null {
+  const single = detail as (PreviewFile & { gallery?: unknown; index?: unknown }) | null;
+  if (!single || typeof single.url !== "string") return null;
+  if (Array.isArray(single.gallery) && single.gallery.length > 0) {
+    const files = (single.gallery as PreviewFile[]).filter(
+      (file) => typeof file?.url === "string",
+    );
+    const index = typeof single.index === "number" ? single.index : 0;
+    if (files.length > 0)
+      return { files, index: Math.min(Math.max(index, 0), files.length - 1) };
+  }
+  const { gallery: _gallery, index: _index, ...file } = single;
+  return { files: [file], index: 0 };
+}
+
 function formatSize(bytes: number | undefined): string {
   if (!bytes) return "";
   if (bytes >= 1_048_576) return `${(bytes / 1_048_576).toFixed(1)} MB`;
@@ -66,29 +89,41 @@ function PreviewBody({ file }: { file: PreviewFile }) {
 
 /** Mounted once in the app shell; listens for preview requests. */
 export default function FilePreviewHost() {
-  const [file, setFile] = useState<PreviewFile | null>(null);
+  const [session, setSession] = useState<{ files: PreviewFile[]; index: number } | null>(null);
 
   useEffect(() => {
     const onRequest = (event: Event) => {
-      const custom = event as CustomEvent<PreviewFile>;
-      if (!custom.detail || typeof custom.detail.url !== "string") return;
-      custom.preventDefault(); // tells the cell we handled it (no navigation)
-      setFile(custom.detail);
+      const normalized = normalizePreviewDetail((event as CustomEvent).detail);
+      if (!normalized) return;
+      event.preventDefault(); // tells the cell we handled it (no navigation)
+      setSession(normalized);
     };
     window.addEventListener("simitless:preview-file", onRequest);
     return () => window.removeEventListener("simitless:preview-file", onRequest);
   }, []);
 
+  const step = (delta: number) =>
+    setSession((current) => {
+      if (!current || current.files.length < 2) return current;
+      const count = current.files.length;
+      return { ...current, index: (current.index + delta + count) % count };
+    });
+
   useEffect(() => {
-    if (!file) return;
+    if (!session) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setFile(null);
+      if (event.key === "Escape") setSession(null);
+      if (event.key === "ArrowRight") step(1);
+      if (event.key === "ArrowLeft") step(-1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [file]);
+  }, [session]);
 
-  if (!file) return null;
+  const file = session?.files[session.index];
+  const many = (session?.files.length ?? 0) > 1;
+  const setFile = (next: null) => setSession(next);
+  if (!session || !file) return null;
   return (
     <div
       className="fixed inset-0 z-50 flex flex-col bg-black/80 p-4"
@@ -99,6 +134,11 @@ export default function FilePreviewHost() {
       <div className="mb-2 flex items-center justify-between text-sm text-white">
         <span className="truncate">
           {file.name} <span className="text-white/60">{formatSize(file.size)}</span>
+          {many && (
+            <span className="ml-2 tabular-nums text-white/60">
+              {session.index + 1}/{session.files.length}
+            </span>
+          )}
         </span>
         <span className="flex shrink-0 items-center gap-4">
           <a
@@ -124,10 +164,30 @@ export default function FilePreviewHost() {
         </span>
       </div>
       <div
-        className="flex min-h-0 flex-1 items-center justify-center"
+        className="flex min-h-0 flex-1 items-center justify-center gap-3"
         onClick={(event) => event.stopPropagation()}
       >
-        <PreviewBody file={file} />
+        {many && (
+          <button
+            className="rounded-full bg-white/10 px-3 py-2 text-2xl text-white hover:bg-white/20"
+            type="button"
+            aria-label="Previous file"
+            onClick={() => step(-1)}
+          >
+            ‹
+          </button>
+        )}
+        <PreviewBody key={file.url} file={file} />
+        {many && (
+          <button
+            className="rounded-full bg-white/10 px-3 py-2 text-2xl text-white hover:bg-white/20"
+            type="button"
+            aria-label="Next file"
+            onClick={() => step(1)}
+          >
+            ›
+          </button>
+        )}
       </div>
     </div>
   );
