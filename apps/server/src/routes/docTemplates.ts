@@ -1,13 +1,12 @@
 import type { FastifyInstance } from "fastify";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { dataSchema } from "@simitless/core";
+import { idSchema, dataSchema } from "@simitless/core";
 import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction } from "../modules/audit";
-import {
-  docTemplatesOf,
+import {  docTemplatesOf,
   renderDocTemplate,
   sanitizeTemplateBody,
   templateContainers,
@@ -18,7 +17,7 @@ import { appLockGuard } from "../modules/appLock";
 const { docTemplates } = dataSchema;
 
 const createTemplateSchema = z.object({
-  typeId: z.uuid(),
+  typeId: idSchema("type"),
   name: z.string().min(1).max(200),
   body: z.string().max(200_000).default(""),
 });

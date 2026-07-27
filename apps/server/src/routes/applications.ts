@@ -2,14 +2,13 @@ import { createHmac } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { and, desc, eq, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { controlSchema, createApplicationSchema, dataSchema, OBJECT_KIND } from "@simitless/core";
+import { idSchema, newId, controlSchema, createApplicationSchema, dataSchema, OBJECT_KIND } from "@simitless/core";
 import { registry } from "../plugins";
 import { appQuotaError, appUsage } from "../modules/quota";
 import { configChainSummary, recordConfigHistory } from "../modules/configHistory";
 import { invalidateAppAccessCache, requireAppAccess } from "../auth/appAccess";
 import { roleAtLeast } from "../auth/roles";
-import {
-  currentRole,
+import {  currentRole,
   currentUserId,
   requireCapability,
   requireRole,
@@ -117,7 +116,7 @@ const updateApplicationSchema = z.object({
   openPassphrase: z.string().max(300).nullable().optional(),
   openSubmit: z.boolean().optional(),
   /** NULL = every member; array of user ids = only they (+ admins). */
-  restrictedTo: z.array(z.uuid()).max(500).nullable().optional(),
+  restrictedTo: z.array(idSchema("user")).max(500).nullable().optional(),
   /** Per-app stylesheet (legacy updateAppCss); "<" is stripped on save. */
   customCss: z.string().max(50_000).nullable().optional(),
   /** M44 app main view (legacy AppViewsConfig): {kind, config}; NULL = "lists". */
@@ -573,18 +572,21 @@ export default async function applicationRoutes(app: FastifyInstance) {
     // One string-level pass remaps every occurrence of the old ids, covering
     // configs, {{fieldId}} templates and formulas alike.
     const idMap = new Map<string, string>();
-    const remapId = (oldId: string) => {
+    const remapId = (oldId: string, entity: "type" | "perspective" | "dashboard" | "workflow") => {
       let next = idMap.get(oldId);
       if (!next) {
-        next = crypto.randomUUID();
+        next = newId(entity);
         idMap.set(oldId, next);
       }
       return next;
     };
-    for (const node of definition.types) remapId(node.id);
-    for (const row of [...definition.perspectives, ...definition.dashboards, ...definition.workflows]) {
-      if (typeof row.id === "string") remapId(row.id);
-    }
+    for (const node of definition.types) remapId(node.id, "type");
+    for (const row of definition.perspectives)
+      if (typeof row.id === "string") remapId(row.id, "perspective");
+    for (const row of definition.dashboards)
+      if (typeof row.id === "string") remapId(row.id, "dashboard");
+    for (const row of definition.workflows)
+      if (typeof row.id === "string") remapId(row.id, "workflow");
     const serialized = remapIdsInJson(JSON.stringify(definition), idMap);
     const remapped = definitionSchema.parse(JSON.parse(serialized));
 

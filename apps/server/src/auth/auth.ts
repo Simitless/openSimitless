@@ -2,7 +2,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { anonymous } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
-import { controlSchema } from "@simitless/core";
+import { controlSchema, newId } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
 
@@ -82,8 +82,20 @@ export const auth = betterAuth({
   }),
   advanced: {
     database: {
-      // Our schema uses uuid columns; Better Auth's default ids are not UUIDs.
-      generateId: () => crypto.randomUUID(),
+      // Typed ids per model (TypeID); unknown models get the opaque prefix.
+      generateId: ({ model }) => {
+        const entity =
+          model === "user"
+            ? "user"
+            : model === "session"
+              ? "session"
+              : model === "account"
+                ? "account"
+                : model === "verification"
+                  ? "verification"
+                  : "opaque";
+        return newId(entity);
+      },
     },
   },
 });

@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { controlSchema, dataSchema, entryDataSchema, OBJECT_KIND } from "@simitless/core";
+import { idSchema, controlSchema, dataSchema, entryDataSchema, OBJECT_KIND } from "@simitless/core";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace, type DataDb } from "../db/routing";
 import { scrubEntryData } from "../modules/entries/acl";
@@ -19,7 +19,7 @@ import { hashPassphrase } from "./applications";
 const { applications, entries, types } = dataSchema;
 
 const submitSchema = z.object({
-  typeId: z.uuid(),
+  typeId: idSchema("type"),
   data: entryDataSchema,
   passphrase: z.string().max(300).optional(),
 });

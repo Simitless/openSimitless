@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { controlSchema, dataSchema } from "@simitless/core";
+import { idSchema, controlSchema, dataSchema } from "@simitless/core";
 import { auth } from "../auth/auth";
 import { currentUserId, requireUser } from "../auth/session";
 import { env } from "../config";
@@ -84,7 +84,7 @@ const signupSchema = z.object({
   email: z.email(),
   password: z.string().min(8).max(200),
 });
-const entrySchema = z.object({ typeId: z.uuid(), data: z.record(z.string(), z.unknown()) });
+const entrySchema = z.object({ typeId: idSchema("type"), data: z.record(z.string(), z.unknown()) });
 
 /** The application row (data plane) if it exists in this workspace. */
 async function loadApp(workspaceId: string, appId: string) {

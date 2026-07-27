@@ -1,15 +1,14 @@
 import type { FastifyInstance } from "fastify";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
-import { dataSchema, entryDataSchema } from "@simitless/core";
+import { idSchema, dataSchema, entryDataSchema } from "@simitless/core";
 import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { controlDb } from "../db/control";
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { asAppSmtp, sendViaAppSmtp, type AppMail } from "../modules/appSmtp";
 import { sanitizeTemplateBody } from "../modules/docTemplates";
-import {
-  canReadField,
+import {  canReadField,
   lockedFieldErrors,
   readOnlyFieldErrors,
   ownRowsOnly,
@@ -20,8 +19,7 @@ import { recordEntryHistory } from "../modules/audit";
 import { sendMail } from "../modules/email";
 import { controlSchema } from "@simitless/core";
 import { acquireLock, lockHolder, releaseLock } from "../modules/entries/locks";
-import {
-  acquireFieldLock,
+import {  acquireFieldLock,
   fieldLocksForEntry,
   releaseFieldLock,
 } from "../modules/entries/fieldLocks";
@@ -38,14 +36,14 @@ const VOTE_KINDS = new Set(["voting", "cumulvote"]);
 const MAX_BULK = 500;
 
 const bulkUpdateSchema = z.object({
-  ids: z.array(z.uuid()).min(1).max(MAX_BULK),
+  ids: z.array(idSchema("entry")).min(1).max(MAX_BULK),
   data: entryDataSchema,
 });
-const bulkDeleteSchema = z.object({ ids: z.array(z.uuid()).min(1).max(MAX_BULK) });
+const bulkDeleteSchema = z.object({ ids: z.array(idSchema("entry")).min(1).max(MAX_BULK) });
 const voteSchema = z.object({ value: z.number().int().min(-1).max(1) });
 const emailSchema = z.object({
-  ids: z.array(z.uuid()).min(1).max(100),
-  emailFieldId: z.uuid(),
+  ids: z.array(idSchema("entry")).min(1).max(100),
+  emailFieldId: idSchema("type"),
   subject: z.string().min(1).max(500),
   body: z.string().min(1).max(50_000),
   /** Treat the body as rich HTML (sanitized; plain-text fallback derived). */

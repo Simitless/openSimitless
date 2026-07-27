@@ -14,15 +14,15 @@ import {
   primaryKey,
   text,
   timestamp,
-  uuid,
 } from "drizzle-orm/pg-core";
+import { newId } from "../ids";
 
 // ---------------------------------------------------------------------------
 // Auth (Better Auth core schema; ids are UUIDs via advanced.database.generateId)
 // ---------------------------------------------------------------------------
 
 export const users = pgTable("users", {
-  id: uuid("id").primaryKey().defaultRandom(),
+  id: text("id").primaryKey().$defaultFn(() => newId("user")),
   email: text("email").notNull().unique(),
   name: text("name").notNull().default(""),
   emailVerified: boolean("email_verified").notNull().default(false),
@@ -44,8 +44,8 @@ export const users = pgTable("users", {
 });
 
 export const sessions = pgTable("sessions", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id")
+  id: text("id").primaryKey().$defaultFn(() => newId("session")),
+  userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
   token: text("token").notNull().unique(),
@@ -57,8 +57,8 @@ export const sessions = pgTable("sessions", {
 });
 
 export const accounts = pgTable("accounts", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id")
+  id: text("id").primaryKey().$defaultFn(() => newId("account")),
+  userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
   accountId: text("account_id").notNull(),
@@ -79,8 +79,8 @@ export const accounts = pgTable("accounts", {
  * `users.email`; a verified secondary can be promoted to primary.
  */
 export const userEmails = pgTable("user_emails", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id")
+  id: text("id").primaryKey().$defaultFn(() => newId("userEmail")),
+  userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
   email: text("email").notNull().unique(),
@@ -90,7 +90,7 @@ export const userEmails = pgTable("user_emails", {
 });
 
 export const verifications = pgTable("verifications", {
-  id: uuid("id").primaryKey().defaultRandom(),
+  id: text("id").primaryKey().$defaultFn(() => newId("verification")),
   identifier: text("identifier").notNull(),
   value: text("value").notNull(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
@@ -103,13 +103,13 @@ export const verifications = pgTable("verifications", {
 // ---------------------------------------------------------------------------
 
 export const workspaces = pgTable("workspaces", {
-  id: uuid("id").primaryKey().defaultRandom(),
+  id: text("id").primaryKey().$defaultFn(() => newId("workspace")),
   slug: text("slug").notNull().unique(),
   /** Prior slugs kept for redirects when the slug is changed (legacy `pastid`). */
   pastSlugs: jsonb("past_slugs").notNull().default([]),
   name: text("name").notNull(),
   settings: jsonb("settings").notNull().default({}),
-  createdBy: uuid("created_by").references(() => users.id),
+  createdBy: text("created_by").references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -119,8 +119,8 @@ export const workspaces = pgTable("workspaces", {
  * role's floor OR any capability listed here (additive; never a reduction).
  */
 export const customRoles = pgTable("custom_roles", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  workspaceId: uuid("workspace_id")
+  id: text("id").primaryKey().$defaultFn(() => newId("customRole")),
+  workspaceId: text("workspace_id")
     .notNull()
     .references(() => workspaces.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
@@ -134,15 +134,15 @@ export const customRoles = pgTable("custom_roles", {
 export const workspaceMembers = pgTable(
   "workspace_members",
   {
-    workspaceId: uuid("workspace_id")
+    workspaceId: text("workspace_id")
       .notNull()
       .references(() => workspaces.id, { onDelete: "cascade" }),
-    userId: uuid("user_id")
+    userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     role: text("role").notNull().default("member"),
     // M56: optional named custom role that grants extra capabilities.
-    customRoleId: uuid("custom_role_id").references(() => customRoles.id, {
+    customRoleId: text("custom_role_id").references(() => customRoles.id, {
       onDelete: "set null",
     }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -156,36 +156,36 @@ export const workspaceMembers = pgTable(
  * the /portal routes, gated by this grant + row-level security (own rows only).
  */
 export const appGrants = pgTable("app_grants", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id")
+  id: text("id").primaryKey().$defaultFn(() => newId("appGrant")),
+  userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
-  workspaceId: uuid("workspace_id")
+  workspaceId: text("workspace_id")
     .notNull()
     .references(() => workspaces.id, { onDelete: "cascade" }),
-  appId: uuid("app_id").notNull(),
+  appId: text("app_id").notNull(),
   role: text("role").notNull().default("portal"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const invitations = pgTable("invitations", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  workspaceId: uuid("workspace_id")
+  id: text("id").primaryKey().$defaultFn(() => newId("invitation")),
+  workspaceId: text("workspace_id")
     .notNull()
     .references(() => workspaces.id, { onDelete: "cascade" }),
   email: text("email").notNull(),
   role: text("role").notNull().default("member"),
   token: text("token").notNull().unique(),
-  invitedBy: uuid("invited_by").references(() => users.id, { onDelete: "set null" }),
-  acceptedBy: uuid("accepted_by").references(() => users.id, { onDelete: "set null" }),
+  invitedBy: text("invited_by").references(() => users.id, { onDelete: "set null" }),
+  acceptedBy: text("accepted_by").references(() => users.id, { onDelete: "set null" }),
   acceptedAt: timestamp("accepted_at", { withTimezone: true }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const notifications = pgTable("notifications", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id")
+  id: text("id").primaryKey().$defaultFn(() => newId("notification")),
+  userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
   kind: text("kind").notNull(),
@@ -200,9 +200,9 @@ export const notifications = pgTable("notifications", {
 
 /** Activity log (legacy usersActions/usershistory). */
 export const userActions = pgTable("user_actions", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
-  workspaceId: uuid("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
+  id: text("id").primaryKey().$defaultFn(() => newId("userAction")),
+  userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
+  workspaceId: text("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
   kind: text("kind").notNull(),
   detail: jsonb("detail").notNull().default({}),
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
@@ -210,14 +210,14 @@ export const userActions = pgTable("user_actions", {
 
 /** Personal API tokens (M33): machine access for agents/MCP/integrations. */
 export const apiTokens = pgTable("api_tokens", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id")
+  id: text("id").primaryKey().$defaultFn(() => newId("apiToken")),
+  userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   tokenHash: text("token_hash").notNull().unique(),
   /** M38 scopes: NULL workspace = all; read-only allows only GET/HEAD. */
-  workspaceId: uuid("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
+  workspaceId: text("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
   readOnly: boolean("read_only").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
@@ -232,23 +232,23 @@ export const platformStats = pgTable("platform_stats", {
 
 /** Join requests (legacy requestJoinWorkspace): ask to become a member. */
 export const joinRequests = pgTable("join_requests", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  workspaceId: uuid("workspace_id")
+  id: text("id").primaryKey().$defaultFn(() => newId("joinRequest")),
+  workspaceId: text("workspace_id")
     .notNull()
     .references(() => workspaces.id, { onDelete: "cascade" }),
-  userId: uuid("user_id")
+  userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
   message: text("message").notNull().default(""),
   status: text("status").notNull().default("pending"),
-  decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
+  decidedBy: text("decided_by").references(() => users.id, { onDelete: "set null" }),
   decidedAt: timestamp("decided_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 /** Email send history (legacy emailhistory/emailsent). */
 export const emailLog = pgTable("email_log", {
-  id: uuid("id").primaryKey().defaultRandom(),
+  id: text("id").primaryKey().$defaultFn(() => newId("emailLog")),
   recipient: text("recipient").notNull(),
   subject: text("subject").notNull(),
   status: text("status").notNull(),
@@ -258,23 +258,23 @@ export const emailLog = pgTable("email_log", {
 
 /** B26: unexpected server errors (legacy errors collection), admin-visible. */
 export const errorLog = pgTable("error_log", {
-  id: uuid("id").primaryKey().defaultRandom(),
+  id: text("id").primaryKey().$defaultFn(() => newId("errorLog")),
   method: text("method").notNull().default(""),
   path: text("path").notNull().default(""),
   message: text("message").notNull(),
   stack: text("stack"),
-  userId: uuid("user_id"),
+  userId: text("user_id"),
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 /** Public perspective shares: capability tokens resolvable without auth. */
 export const perspectiveShares = pgTable("perspective_shares", {
   token: text("token").primaryKey(),
-  workspaceId: uuid("workspace_id")
+  workspaceId: text("workspace_id")
     .notNull()
     .references(() => workspaces.id, { onDelete: "cascade" }),
-  perspectiveId: uuid("perspective_id").notNull(),
-  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  perspectiveId: text("perspective_id").notNull(),
+  createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -285,7 +285,7 @@ export const perspectiveShares = pgTable("perspective_shares", {
  * including a Postgres the customer hosts themselves.
  */
 export const workspaceDatabases = pgTable("workspace_databases", {
-  workspaceId: uuid("workspace_id")
+  workspaceId: text("workspace_id")
     .primaryKey()
     .references(() => workspaces.id, { onDelete: "cascade" }),
   databaseUrl: text("database_url"),
@@ -301,11 +301,11 @@ export const workspaceDatabases = pgTable("workspace_databases", {
  * (reverse proxy with on-demand certificates) — see docs/OPERATIONS.md.
  */
 export const customDomains = pgTable("custom_domains", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  workspaceId: uuid("workspace_id")
+  id: text("id").primaryKey().$defaultFn(() => newId("customDomain")),
+  workspaceId: text("workspace_id")
     .notNull()
     .references(() => workspaces.id, { onDelete: "cascade" }),
-  appId: uuid("app_id").notNull(),
+  appId: text("app_id").notNull(),
   /** The hostname, lower-cased, no scheme or path (e.g. app.acme.com). */
   domain: text("domain").notNull().unique(),
   /** Random challenge proving control of the domain. */

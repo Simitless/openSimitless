@@ -808,6 +808,14 @@ legacy spec files. Promote to milestones as needed.
   themselves after a random ≤5 min stagger, visible tabs are never
   forced. Legacy ref: `tools/deployDate/`.
 
+**Platform decision (2026-07-27): typed identifiers everywhere.** Every
+entity id is a TypeID (`app_01h4…`: prefix + base32 UUIDv7) — chosen for
+the API/MCP/LLM-first reality where ids cross context boundaries
+constantly; done pre-launch while the switch was a mechanical change.
+Contract, registry and rationale: [IDS.md](IDS.md). Legacy bare-UUID rows
+stay valid forever; secrets (`sim_` tokens, share/create-link secrets)
+are a separate concept and keep their own conventions.
+
 Suggestions from a full pass over the platform; unnumbered until promoted.
 Roughly priority-ordered:
 

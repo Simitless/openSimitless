@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { dataSchema } from "@simitless/core";
 import type { ComputeContext } from "@simitless/plugin-sdk";
 import {
@@ -105,6 +105,9 @@ export async function resolveComputeContext(
               : sql`data->>${field.id} = ${self.entryId}`,
           ),
         )
+        // Deterministic creation order — formulas over backlinks (join, first,
+        // …) must not depend on physical row order or id format.
+        .orderBy(asc(entries.createdAt), asc(entries.id))
         .limit(200);
       backlinks[field.id] = rows.map((row) => row.data as Record<string, unknown>);
     }

@@ -154,7 +154,7 @@ export async function renderDocTemplate(
 
   // Nested blocks first (their bodies may themselves contain field tags).
   let html = template.body;
-  const eachTags = [...html.matchAll(/\{\{#each:([0-9a-f-]{36}):([0-9a-f-]{36})\}\}/g)];
+  const eachTags = [...html.matchAll(/\{\{#each:((?:[a-z]{2,4}_[0-9a-hjkmnp-tv-z]{26}|[0-9a-f-]{36})):((?:[a-z]{2,4}_[0-9a-hjkmnp-tv-z]{26}|[0-9a-f-]{36}))\}\}/g)];
   for (const match of eachTags) {
     const [tag, containerId, subTemplateId] = match as unknown as [string, string, string];
     const [subTemplate] = await db
@@ -201,7 +201,7 @@ export async function renderDocTemplate(
   }
 
   // Field tags.
-  html = html.replaceAll(/\{\{([0-9a-f-]{36})\}\}/g, (tag, fieldId: string) => {
+  html = html.replaceAll(/\{\{((?:[a-z]{2,4}_[0-9a-hjkmnp-tv-z]{26}|[0-9a-f-]{36}))\}\}/g, (tag, fieldId: string) => {
     const field = fields.find((candidate) => candidate.id === fieldId);
     return field ? valueHtml(field, data[field.id], registry) : tag;
   });

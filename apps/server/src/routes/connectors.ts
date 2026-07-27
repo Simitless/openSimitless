@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { dataSchema } from "@simitless/core";
+import { idSchema, dataSchema } from "@simitless/core";
 import { requireAppAccess } from "../auth/appAccess";
 import { currentUserId, requireRole, requireUser, requireWorkspaceMember } from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
@@ -13,7 +13,7 @@ import { bus } from "../realtime";
 const { connectors, entries, types } = dataSchema;
 
 const createSchema = z.object({
-  typeId: z.uuid(),
+  typeId: idSchema("type"),
   kind: z.string().min(1).max(64),
   config: z.record(z.string(), z.unknown()).default({}),
 });

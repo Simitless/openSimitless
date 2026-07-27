@@ -6,7 +6,9 @@ import {
   type FieldValue,
 } from "@simitless/plugin-sdk";
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Typed id (prefix_base32, TypeID) or a legacy bare UUID — both are valid
+// user references; existence/authorisation is the server's job.
+const UUID_RE = /^([a-z]{2,4}_[0-9a-hjkmnp-tv-z]{26}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
 /**
  * User references (legacy userselect/userstags): stored as user id(s).
