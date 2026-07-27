@@ -28,7 +28,10 @@ export default async function dashboardRoutes(app: FastifyInstance) {
       .orderBy(asc(dashboards.createdAt));
   });
 
-  app.post("/workspaces/:workspaceId/applications/:appId/dashboards", async (request, reply) => {
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/dashboards",
+    { schema: { zodBody: createDashboardSchema } },
+    async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
     const body = createDashboardSchema.parse(request.body);
     const { db } = await dataDbForWorkspace(workspaceId);
@@ -44,6 +47,7 @@ export default async function dashboardRoutes(app: FastifyInstance) {
 
   app.patch(
     "/workspaces/:workspaceId/applications/:appId/dashboards/:dashboardId",
+    { schema: { zodBody: updateDashboardSchema } },
     async (request, reply) => {
       const { workspaceId, appId, dashboardId } = request.params as {
         workspaceId: string;

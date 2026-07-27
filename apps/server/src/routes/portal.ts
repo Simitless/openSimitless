@@ -87,7 +87,9 @@ const signupSchema = z.object({
   email: z.email(),
   password: z.string().min(8).max(200),
 });
+const magicLinkSchema = z.object({ email: z.email(), name: z.string().max(200).optional() });
 const entrySchema = z.object({ typeId: idSchema("type"), data: z.record(z.string(), z.unknown()) });
+const portalUpdateSchema = z.object({ data: z.record(z.string(), z.unknown()) });
 
 /** The application row (data plane) if it exists in this workspace. */
 async function loadApp(workspaceId: string, appId: string) {
@@ -152,7 +154,10 @@ export default async function portalRoutes(app: FastifyInstance) {
    * Only allowed when the app enables it (`config.portalSignup`). Isolation:
    * the new user reaches nothing but this app's /portal routes.
    */
-  app.post("/portal/:workspaceId/:appId/signup", async (request, reply) => {
+  app.post(
+    "/portal/:workspaceId/:appId/signup",
+    { schema: { zodBody: signupSchema } },
+    async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
     if (await signupRateLimited(request.ip))
       return reply.code(429).send({ error: "too many sign-ups — please try again later" });
@@ -230,13 +235,22 @@ export default async function portalRoutes(app: FastifyInstance) {
    * Verifying the link signs the user in with a verified email and redirects
    * back to the portal page, which then claims its grant (see /claim).
    */
-  app.post("/portal/:workspaceId/:appId/magic-link", async (request, reply) => {
+  app.post(
+    "/portal/:workspaceId/:appId/magic-link",
+    {
+      schema: {
+        summary: "Request a portal sign-in link",
+        description:
+          "Public and rate-limited per address. The response never reveals whether the " +
+          "address is known — a link is only actually sent when it is.",
+        zodBody: magicLinkSchema,
+      },
+    },
+    async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
     if (await signupRateLimited(request.ip))
       return reply.code(429).send({ error: "too many requests — please try again later" });
-    const body = z
-      .object({ email: z.email(), name: z.string().max(200).optional() })
-      .parse(request.body);
+    const body = magicLinkSchema.parse(request.body);
     const { app: application } = await loadApp(workspaceId, appId);
     const config = (application?.config ?? {}) as { portalSignup?: boolean };
 
@@ -421,7 +435,17 @@ export default async function portalRoutes(app: FastifyInstance) {
     });
 
     /** Submit one of my records to a portal table. */
-    portal.post("/portal/:workspaceId/:appId/entries", { preHandler: requireVerified }, async (request, reply) => {
+    portal.post(
+      "/portal/:workspaceId/:appId/entries",
+      {
+        preHandler: requireVerified,
+        schema: {
+          summary: "Submit a record through the portal",
+          description: "Only tables the app exposes to the portal with submit access accept this.",
+          zodBody: entrySchema,
+        },
+      },
+      async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = entrySchema.parse(request.body);
       const { db } = await loadApp(workspaceId, appId);
@@ -445,13 +469,22 @@ export default async function portalRoutes(app: FastifyInstance) {
     });
 
     /** Update one of my own records. */
-    portal.patch("/portal/:workspaceId/:appId/entries/:entryId", { preHandler: requireVerified }, async (request, reply) => {
+    portal.patch(
+      "/portal/:workspaceId/:appId/entries/:entryId",
+      {
+        preHandler: requireVerified,
+        schema: {
+          summary: "Update a record through the portal",
+          zodBody: portalUpdateSchema,
+        },
+      },
+      async (request, reply) => {
       const { workspaceId, appId, entryId } = request.params as {
         workspaceId: string;
         appId: string;
         entryId: string;
       };
-      const body = z.object({ data: z.record(z.string(), z.unknown()) }).parse(request.body);
+      const body = portalUpdateSchema.parse(request.body);
       const { db } = await loadApp(workspaceId, appId);
       const [existing] = await db
         .select()

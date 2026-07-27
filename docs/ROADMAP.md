@@ -858,9 +858,13 @@ artifact the API/MCP/LLM story needs — in progress next.
    and a route can attach zod schemas (`zodBody`/`zodQuery`/`zodResponse`)
    which are converted natively by zod 4. Tests fail the build if a served
    route is missing from the document or a documented path no longer exists.
-   **P2**: attach schemas to the remaining route groups (the document already
-   lists every endpoint; detail is what grows), and publish a rendered
-   reference page.
+   ✅ P2 shipped: every route that reads a request body now declares it
+   (64 of 64), so the document carries request detail and not just paths, and
+   the higher-traffic endpoints carry a summary and a description. Several
+   handlers that had been parsing an inline `z.object(...)` now share one
+   named schema with the declaration, so the documented shape and the
+   validated shape cannot diverge. **P3**: `zodResponse` coverage, and a
+   rendered reference page.
 4. ~~**Inbound webhooks**~~ — ✅ shipped: a per-table secret URL
    (`POST /api/hooks/:workspaceId/:secret`) that external systems deliver
    JSON to. The maker maps incoming keys — dot-paths included, so nested

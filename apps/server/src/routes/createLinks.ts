@@ -145,7 +145,10 @@ export default async function createLinkRoutes(app: FastifyInstance) {
     };
   });
 
-  app.post("/create-link/:workspaceId/:secret", async (request, reply) => {
+  app.post(
+    "/create-link/:workspaceId/:secret",
+    { schema: { zodBody: submitSchema } },
+    async (request, reply) => {
     const { workspaceId, secret } = request.params as { workspaceId: string; secret: string };
     const body = submitSchema.parse(request.body);
     const { db } = await dataDbForWorkspace(workspaceId);

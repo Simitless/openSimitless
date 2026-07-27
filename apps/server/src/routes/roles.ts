@@ -25,6 +25,8 @@ const roleBodySchema = z.object({
   capabilities: z.array(z.enum(OPEN_KEYS)).default([]),
 });
 
+const assignRoleSchema = z.object({ customRoleId: idSchema("customRole").nullable() });
+
 /**
  * Privilege-escalation guard: a member who can manage members must not be able
  * to mint or assign a role more powerful than their own. Returns an error
@@ -60,7 +62,15 @@ export default async function roleRoutes(app: FastifyInstance) {
 
   app.post(
     "/workspaces/:workspaceId/roles",
-    { preHandler: requireCapability("workspace.manageMembers") },
+    {
+      preHandler: requireCapability("workspace.manageMembers"),
+      schema: {
+        summary: "Create a custom role",
+        description:
+          "A base role plus additive capabilities. A caller cannot grant more than they hold.",
+        zodBody: roleBodySchema,
+      },
+    },
     async (request, reply) => {
       const { workspaceId } = request.params as { workspaceId: string };
       const body = roleBodySchema.parse(request.body);
@@ -81,7 +91,10 @@ export default async function roleRoutes(app: FastifyInstance) {
 
   app.patch(
     "/workspaces/:workspaceId/roles/:roleId",
-    { preHandler: requireCapability("workspace.manageMembers") },
+    {
+      preHandler: requireCapability("workspace.manageMembers"),
+      schema: { summary: "Update a custom role", zodBody: roleBodySchema.partial() },
+    },
     async (request, reply) => {
       const { workspaceId, roleId } = request.params as {
         workspaceId: string;
@@ -120,15 +133,20 @@ export default async function roleRoutes(app: FastifyInstance) {
   /** Assign (or clear) a member's custom role. */
   app.patch(
     "/workspaces/:workspaceId/members/:userId/custom-role",
-    { preHandler: requireCapability("workspace.manageMembers") },
+    {
+      preHandler: requireCapability("workspace.manageMembers"),
+      schema: {
+        summary: "Assign a custom role to a member",
+        description: "Send `null` to clear it. A caller cannot assign one to themselves.",
+        zodBody: assignRoleSchema,
+      },
+    },
     async (request, reply) => {
       const { workspaceId, userId } = request.params as {
         workspaceId: string;
         userId: string;
       };
-      const { customRoleId } = z
-        .object({ customRoleId: idSchema("customRole").nullable() })
-        .parse(request.body);
+      const { customRoleId } = assignRoleSchema.parse(request.body);
       // A caller must not elevate their own privileges by assigning themselves a
       // powerful role. Owners already hold every capability without one.
       if (userId === currentUserId(request))

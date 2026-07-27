@@ -95,7 +95,10 @@ export default async function credentialRoutes(app: FastifyInstance) {
       );
   });
 
-  app.post("/workspaces/:workspaceId/credentials", async (request, reply) => {
+  app.post(
+    "/workspaces/:workspaceId/credentials",
+    { schema: { zodBody: createSchema } },
+    async (request, reply) => {
     const { workspaceId } = request.params as { workspaceId: string };
     const body = createSchema.parse(request.body);
     const { db } = await dataDbForWorkspace(workspaceId);
@@ -132,7 +135,10 @@ export default async function credentialRoutes(app: FastifyInstance) {
   });
 
   /** Rotation/settings: overwrite in place, same name, so configs keep working. */
-  app.put("/workspaces/:workspaceId/credentials/:credentialId", async (request, reply) => {
+  app.put(
+    "/workspaces/:workspaceId/credentials/:credentialId",
+    { schema: { zodBody: updateSchema } },
+    async (request, reply) => {
     const { workspaceId, credentialId } = request.params as {
       workspaceId: string;
       credentialId: string;

@@ -24,7 +24,12 @@ export default async function joinRequestRoutes(app: FastifyInstance) {
   await app.register(async (scoped) => {
     scoped.addHook("preHandler", requireUser);
 
-    scoped.post("/workspaces/:workspaceId/join-requests", async (request, reply) => {
+    scoped.post(
+      "/workspaces/:workspaceId/join-requests",
+      {
+        schema: { summary: "Ask to join a workspace", zodBody: requestSchema },
+      },
+      async (request, reply) => {
       const { workspaceId } = request.params as { workspaceId: string };
       const body = requestSchema.parse(request.body ?? {});
       const userId = currentUserId(request);
@@ -114,7 +119,13 @@ export default async function joinRequestRoutes(app: FastifyInstance) {
     for (const decision of ["approve", "reject"] as const) {
       scoped.post(
         `/workspaces/:workspaceId/join-requests/:requestId/${decision}`,
-        { preHandler: requireRole("admin") },
+        {
+          preHandler: requireRole("admin"),
+          schema: {
+            summary: `${decision === "approve" ? "Approve" : "Decline"} a join request`,
+            zodBody: decideSchema,
+          },
+        },
         async (request, reply) => {
           const { workspaceId, requestId } = request.params as {
             workspaceId: string;

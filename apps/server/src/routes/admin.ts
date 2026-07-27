@@ -203,7 +203,10 @@ export default async function adminRoutes(app: FastifyInstance) {
   });
 
   /** B23 P2: protect an account from the dormant sweep (legacy undeletable). */
-  app.patch("/admin/users/:userId/protect", async (request, reply) => {
+  app.patch(
+    "/admin/users/:userId/protect",
+    { schema: { zodBody: protectSchema } },
+    async (request, reply) => {
     const { userId } = request.params as { userId: string };
     const { undeletable } = protectSchema.parse(request.body);
     const updated = await controlDb
@@ -288,7 +291,10 @@ export default async function adminRoutes(app: FastifyInstance) {
   });
 
   /** Set or clear a per-workspace entry quota override. */
-  app.patch("/admin/workspaces/:workspaceId/quota", async (request, reply) => {
+  app.patch(
+    "/admin/workspaces/:workspaceId/quota",
+    { schema: { zodBody: quotaSchema } },
+    async (request, reply) => {
     const { workspaceId } = request.params as { workspaceId: string };
     const { quotaEntries } = quotaSchema.parse(request.body);
     const [workspace] = await controlDb
@@ -324,7 +330,7 @@ export default async function adminRoutes(app: FastifyInstance) {
   });
 
   /** Broadcast to every user, honoring the "product" opt-out (legacy adminSendBulk). */
-  app.post("/admin/broadcast", async (request) => {
+  app.post("/admin/broadcast", { schema: { zodBody: broadcastSchema } }, async (request) => {
     const { subject, body } = broadcastSchema.parse(request.body);
     const { sendTemplated } = await import("../modules/emailTemplates");
     const allUsers = await controlDb

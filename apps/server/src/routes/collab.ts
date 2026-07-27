@@ -152,6 +152,7 @@ export default async function collabRoutes(app: FastifyInstance) {
   );
   app.post(
     "/workspaces/:workspaceId/applications/:appId/entries/:entryId/fields/:fieldId/lock",
+    { schema: { zodBody: voteSchema } },
     async (request, reply) => {
       const { workspaceId, appId, entryId, fieldId } = request.params as {
         workspaceId: string;
@@ -200,6 +201,7 @@ export default async function collabRoutes(app: FastifyInstance) {
   // ---- per-user votes (aggregate stored on the entry) -----------------------
   app.put(
     "/workspaces/:workspaceId/applications/:appId/entries/:entryId/votes/:fieldId",
+    { schema: { zodBody: voteSchema } },
     async (request, reply) => {
       const { workspaceId, appId, entryId, fieldId } = request.params as {
         workspaceId: string;
@@ -280,6 +282,7 @@ export default async function collabRoutes(app: FastifyInstance) {
   // ---- bulk operations -------------------------------------------------------
   app.post(
     "/workspaces/:workspaceId/applications/:appId/entries/bulk-update",
+    { schema: { zodBody: bulkUpdateSchema } },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = bulkUpdateSchema.parse(request.body);
@@ -343,6 +346,7 @@ export default async function collabRoutes(app: FastifyInstance) {
 
   app.post(
     "/workspaces/:workspaceId/applications/:appId/entries/bulk-delete",
+    { schema: { zodBody: bulkDeleteSchema } },
     async (request) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = bulkDeleteSchema.parse(request.body);
@@ -375,6 +379,7 @@ export default async function collabRoutes(app: FastifyInstance) {
    */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/entries/email",
+    { schema: { zodBody: emailSchema } },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = emailSchema.parse(request.body);

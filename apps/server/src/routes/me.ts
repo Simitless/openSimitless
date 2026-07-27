@@ -73,7 +73,10 @@ export default async function meRoutes(app: FastifyInstance) {
       };
     });
 
-    scoped.post("/me/prefs", async (request) => {
+    scoped.post(
+      "/me/prefs",
+      { schema: { summary: "Update your preferences", zodBody: prefsSchema } },
+      async (request) => {
       const body = prefsSchema.parse(request.body);
       const userId = currentUserId(request);
       const [current] = await controlDb
@@ -119,7 +122,18 @@ export default async function meRoutes(app: FastifyInstance) {
     });
 
     /** The clear-text token appears exactly once, in this response. */
-    scoped.post("/me/tokens", async (request, reply) => {
+    scoped.post(
+      "/me/tokens",
+      {
+        schema: {
+          summary: "Create an API token",
+          description:
+            "The token value is returned once, in this response. Sessions only — a token " +
+            "cannot mint further tokens.",
+          zodBody: createTokenSchema,
+        },
+      },
+      async (request, reply) => {
       const { name, workspaceId, readOnly } = createTokenSchema.parse(request.body);
       // Sessions only: a token must not be able to mint more tokens.
       if (request.viaApiToken)
@@ -182,7 +196,15 @@ export default async function meRoutes(app: FastifyInstance) {
         .orderBy(desc(userEmails.createdAt));
     });
 
-    scoped.post("/me/emails", async (request, reply) => {
+    scoped.post(
+      "/me/emails",
+      {
+        schema: {
+          summary: "Add a secondary email address",
+          zodBody: addEmailSchema,
+        },
+      },
+      async (request, reply) => {
       const { email } = addEmailSchema.parse(request.body);
       const address = email.trim().toLowerCase();
       const userId = currentUserId(request);

@@ -317,7 +317,10 @@ export default async function ioRoutes(app: FastifyInstance) {
    * deserialize converts cells, then rows are validated and inserted.
    * Returns per-row errors; valid rows are inserted regardless.
    */
-  app.post("/workspaces/:workspaceId/applications/:appId/import", async (request, reply) => {
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/import",
+    { schema: { zodBody: importRowsSchema } },
+    async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
     const body = importRowsSchema.parse(request.body);
     if (body.rows.length > MAX_IMPORT_ROWS)

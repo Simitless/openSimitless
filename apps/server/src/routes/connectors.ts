@@ -60,7 +60,14 @@ export default async function connectorRoutes(app: FastifyInstance) {
   /** Add a connector (admin+ — it configures an external data pull). */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/connectors",
-    { preHandler: requireRole("admin") },
+    {
+      preHandler: requireRole("admin"),
+      schema: {
+        summary: "Create a connector",
+        description: "The target table must belong to this application.",
+        zodBody: createSchema,
+      },
+    },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = createSchema.parse(request.body);

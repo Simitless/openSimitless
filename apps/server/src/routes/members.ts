@@ -68,7 +68,14 @@ export default async function memberRoutes(app: FastifyInstance) {
 
     scoped.post(
       "/workspaces/:workspaceId/invitations",
-      { preHandler: requireCapability("workspace.manageMembers") },
+      {
+        preHandler: requireCapability("workspace.manageMembers"),
+        schema: {
+          summary: "Invite someone to the workspace",
+          description: "Only an owner may invite another owner.",
+          zodBody: inviteSchema,
+        },
+      },
       async (request, reply) => {
       const { workspaceId } = request.params as { workspaceId: string };
       const body = inviteSchema.parse(request.body);
@@ -171,7 +178,13 @@ export default async function memberRoutes(app: FastifyInstance) {
     /** Change a member's role. Owner grants/demotions require the owner role. */
     scoped.patch(
       "/workspaces/:workspaceId/members/:userId",
-      { preHandler: requireCapability("workspace.manageMembers") },
+      {
+        preHandler: requireCapability("workspace.manageMembers"),
+        schema: {
+          summary: "Change a member's role",
+          zodBody: memberRoleSchema,
+        },
+      },
       async (request, reply) => {
         const { workspaceId, userId } = request.params as {
           workspaceId: string;
