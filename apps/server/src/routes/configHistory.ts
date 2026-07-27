@@ -5,7 +5,7 @@ import { requireAppAccess } from "../auth/appAccess";
 import { currentUserId, requireCapability, requireUser, requireWorkspaceMember } from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
 import { appLockGuard } from "../modules/appLock";
-import { buildAppDefinition } from "../modules/appDefinition";
+import { buildAppDefinition } from "../modules/appBundle";
 import { logAction } from "../modules/audit";
 import { recordConfigHistory } from "../modules/configHistory";
 import { bus } from "../realtime";

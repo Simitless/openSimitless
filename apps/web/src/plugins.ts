@@ -85,6 +85,7 @@ for (const plugin of [
   fieldMoney,
   fieldColor,
   fieldCalculation,
+  fieldEnrichment,
   fieldGeo,
   fieldFiles,
   fieldBarcode,
