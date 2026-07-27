@@ -7,6 +7,7 @@
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
     "db:migrate": "tsx src/db/migrate.ts",
+    "bench:entries": "tsx scripts/bench-entries.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
