@@ -36,7 +36,10 @@ export default async function wizardRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
   app.addHook("preHandler", requireAppAccess);
-  app.addHook("preHandler", appLockGuard("config", { except: ["/runs", "/advance", "/cancel"] }));
+  app.addHook(
+    "preHandler",
+    appLockGuard("config", { except: ["/runs", "/advance", "/cancel", "/resume"] }),
+  );
 
   app.get("/workspaces/:workspaceId/applications/:appId/wizards", async (request) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
@@ -242,6 +245,39 @@ export default async function wizardRoutes(app: FastifyInstance) {
         })
         .where(and(eq(wizardRuns.workspaceId, workspaceId), eq(wizardRuns.id, runId)))
         .returning();
+      return updated;
+    },
+  );
+
+  /**
+   * M57 P2 resume: a cancelled run re-activates at its kept position (the
+   * cancel flow always promised this). Done runs stay done; viewers cannot
+   * resume, matching start.
+   */
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/wizards/:wizardId/runs/:runId/resume",
+    async (request, reply) => {
+      const { workspaceId, wizardId, runId } = request.params as {
+        workspaceId: string;
+        wizardId: string;
+        runId: string;
+      };
+      if (currentRole(request) === "viewer")
+        return reply.code(403).send({ error: "viewers cannot resume a wizard" });
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [updated] = await db
+        .update(wizardRuns)
+        .set({ status: "active", finishedAt: null })
+        .where(
+          and(
+            eq(wizardRuns.workspaceId, workspaceId),
+            eq(wizardRuns.wizardId, wizardId),
+            eq(wizardRuns.id, runId),
+            eq(wizardRuns.status, "cancelled"),
+          ),
+        )
+        .returning();
+      if (!updated) return reply.code(404).send({ error: "cancelled run not found" });
       return updated;
     },
   );

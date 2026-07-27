@@ -560,10 +560,14 @@ create steps of the same type); run journal with strict in-order advance
 and advance verifies existence + type before journalling); cancel keeps the
 position; viewers can't start; runner + steps editor in the Workflows page
 (welcome → stepper on EntryFormPanel → exit text); pure-logic unit tests +
-an e2e spec over the full flow. **Still open (P2):** resume-from-runs-list
-UI, per-wizard start/cancel capability grants (M56 P2), the M45 visual
-editor rendering wizards, richer step kinds (notify/email once those are
-plugin actions).
+an e2e spec over the full flow. Resume-from-runs-list shipped in the P2
+follow-up: a per-wizard Runs panel (status, kept position, records
+touched, timestamps) where active runs reopen at their position and
+cancelled runs re-activate first via `POST …/runs/:id/resume`
+(cancelled-only, viewer-refused — done runs stay done). **Still open
+(P2):** per-wizard start/cancel capability grants (M56 P2), the M45
+visual editor rendering wizards, richer step kinds (notify/email once
+those are plugin actions).
 
 Spec references: `legacy/simitless-pro/src/imports/tools/workflowConfig.js`,
 `imports/workflow/` (runner, `workflow_run` collection).
@@ -694,10 +698,15 @@ legacy spec files. Promote to milestones as needed.
 - **B18 — Bulk actions II** — 🟡 shipped: bulk doc-template render (one
   printable page, page break per record, cap 200 — the legacy bulk
   print/PDF) and client-side CSV of the selection, both in the bulk bar.
-  Webmail deep links shipped in a follow-up (legacy
+  Select-all-matching shipped in the P2 follow-up: with the whole page
+  selected a banner offers "select all N matching" — `idsOnly=1` on the
+  entries list returns every matching id (same filters/search/row-ACL,
+  capped at 2,000) to drive the id-based bulk actions (delete / set field
+  / email); client-side helpers that need row data (CSV, mail-app links)
+  hide rather than silently cover a subset, and doc links keep their
+  200-record server cap. Webmail deep links also shipped (legacy
   `defaultEmailButtons`, modernised to Gmail/Outlook/Yahoo compose URLs;
-  recipients in bcc). Still open: select-all-matching-filter (selection
-  is page-scoped today — in flight as its own chunk).
+  recipients in bcc).
 - ~~**B19 — Import wizard II**~~ — ✅ shipped: per-column converter
   settings (comma-decimal numbers incl. thousands separators, D/M/Y and
   M/D/Y dates → ISO, custom list separators) applied before the plugin
@@ -708,12 +717,16 @@ legacy spec files. Promote to milestones as needed.
   highlighted (<mark>) in the ⌘K palette results; prefix token matching
   mirrors the tsvector search (legacy's English-only Snowball stemming
   deliberately dropped). Legacy ref: `tools/client/highlightSearch.js`.
-- **B21 — Position tracking** — 🟡 in-form slice shipped: geo inputs get
-  a 📍 track toggle (10s–5min interval, high-accuracy, visible errors)
-  that keeps the field updated with the device position while the form is
-  open. The legacy background "centrale" (keeps recording rows across
-  navigation, per-record trail) stays open.
-  Legacy ref: `tools/client/trackingCentrale/`.
+- ~~**B21 — Position tracking**~~ — ✅ shipped. In-form slice: geo inputs
+  get a 📍 track toggle (10s–5min interval, high-accuracy, visible
+  errors) while the form is open. Background centrale (P2 follow-up): a
+  record page's geo field gets "🛰 track in background" — a module-level
+  singleton keeps updating THAT record's field at the chosen interval
+  (30s–15min) across SPA navigation, with a floating pill (reopen the
+  record / fix count / last time / stop), best-effort wake lock,
+  reload-resume via localStorage, self-stop after 3 consecutive update
+  failures, and a hard stop on sign-out. Legacy ref:
+  `tools/client/trackingCentrale/`.
 - ~~**B22 — Account surface**~~ — ✅ shipped: active-sessions screen
   (device label, IP, sign-in time; per-session revoke + "sign out all
   others", via Better Auth's core session endpoints); avatar with the
@@ -725,14 +738,20 @@ legacy spec files. Promote to milestones as needed.
   primary). Login *with* a secondary address is deliberately out — one
   login identity, verified alternates. Legacy refs: `user/`,
   `tools/client/avatar/`.
-- **B23 — Retention & hygiene crons** — 🟡 shipped: daily retention sweep
-  (04:22, the legacy hour), OFF by default, opt-in via
+- ~~**B23 — Retention & hygiene crons**~~ — ✅ shipped: daily retention
+  sweep (04:22, the legacy hour), OFF by default, opt-in via
   `HISTORY_RETENTION_DAYS` (entry-history snapshots; legacy kept 180d) and
   `ACTIONS_RETENTION_DAYS` (activity log). Pruning removes the hash
   chain's oldest links — documented as a deliberate operator choice.
-  Still open: dormant-account mark-then-delete with warning email (needs
-  an email-template + undeletable-flag design pass). Legacy refs:
-  `db/server/crons`, `security/accounts/server/usersAutoDeletion.js`.
+  Dormant-account cycle shipped in the P2 follow-up (04:52 sweep, OFF by
+  default): after `DORMANT_ACCOUNT_DAYS` without activity (freshest of
+  account update / session touch) a warning email is sent — flag set only
+  after a successful send — then deletion `DORMANT_DELETE_GRACE_DAYS`
+  later via the ordinary account-deletion path (last owners of shared
+  workspaces are skipped, never forced). Signing back in clears the mark;
+  `undeletable` accounts (control migration 0020, admin "Protected"
+  checkbox) are never swept. Legacy refs: `db/server/crons`,
+  `security/accounts/server/usersAutoDeletion.js`.
 - ~~**B24 — Notification depth**~~ — ✅ shipped: `severity`
   (info/success/critical, control migration 0017) with bell accents;
   same-day dedup (legacy `tooOften`: identical unread user+kind+title

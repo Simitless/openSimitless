@@ -35,6 +35,10 @@ export const users = pgTable("users", {
   emailPrefs: jsonb("email_prefs").notNull().default({}),
   /** Extended profile (legacy `profile.*`): { phone?, bio?, employer?, position? }. */
   profile: jsonb("profile").notNull().default({}),
+  /** B23 P2 dormancy: when the "account will be deleted" warning was sent. */
+  dormantNotifiedAt: timestamp("dormant_notified_at", { withTimezone: true }),
+  /** Operator protection: never swept by the dormant-account cycle. */
+  undeletable: boolean("undeletable").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

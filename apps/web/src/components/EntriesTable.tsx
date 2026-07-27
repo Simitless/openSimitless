@@ -549,6 +549,21 @@ export default function EntriesTable({
     onSuccess: () => void invalidate(),
   });
 
+  // B18 P2 (select-all-matching): when the whole page is selected but more
+  // rows match the filter, offer widening the selection to every matching id.
+  // Must be declared before the early return to satisfy the Rules of Hooks.
+  const selectedSet = new Set(selected);
+  const wholePageSelected =
+    pageRows.length > 0 && pageRows.every((row) => selectedSet.has(row.id));
+  const selectAllMatching = useMutation({
+    mutationFn: () =>
+      api.entryIds(
+        workspaceId, appId, table.id, query || undefined, filters, parentId,
+        filterMatch, filterTree,
+      ),
+    onSuccess: ({ ids }) => setSelected(ids),
+  });
+
   if (fields.length === 0) {
     return <p className="text-sm text-gray-400">Add a field above to start entering data.</p>;
   }
@@ -595,6 +610,24 @@ export default function EntriesTable({
           onDone={() => setSelected([])}
           inputContext={inputContext}
         />
+      )}
+      {wholePageSelected && selected.length < total && (
+        <p className="mb-3 rounded-lg border border-indigo-200 bg-indigo-50/50 px-3 py-1.5 text-sm">
+          The {selected.length} row{selected.length === 1 ? "" : "s"} on this page{" "}
+          {selected.length === 1 ? "is" : "are"} selected.{" "}
+          <button
+            className="font-medium text-indigo-700 hover:underline"
+            type="button"
+            disabled={selectAllMatching.isPending}
+            onClick={() => selectAllMatching.mutate()}
+          >
+            Select all {total.toLocaleString()} matching record{total === 1 ? "" : "s"}
+          </button>
+          {total > 2000 && <span className="text-gray-500"> (capped at the first 2,000)</span>}
+          {selectAllMatching.isError && (
+            <span className="ml-2 text-red-600">{selectAllMatching.error.message}</span>
+          )}
+        </p>
       )}
       <div className="mb-3 flex items-center justify-between gap-2">
         <form
@@ -812,7 +845,7 @@ export default function EntriesTable({
               <th className="w-8 px-3 py-2">
                 <input
                   type="checkbox"
-                  checked={selected.length > 0 && selected.length === (entries.data?.length ?? 0)}
+                  checked={wholePageSelected}
                   onChange={(event) =>
                     setSelected(event.target.checked ? (entries.data ?? []).map((e) => e.id) : [])
                   }

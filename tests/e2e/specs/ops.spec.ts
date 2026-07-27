@@ -22,3 +22,11 @@ test("error-log and webhook-log endpoints are platform-admin only", async () => 
   expect((await api.delete("/api/admin/errors")).status()).toBe(403);
   expect((await api.get("/api/admin/webhook-logs")).status()).toBe(403);
 });
+
+test("dormancy protect endpoint is platform-admin only (B23 P2)", async () => {
+  const { api } = await signUp();
+  const res = await api.patch("/api/admin/users/00000000-0000-0000-0000-000000000000/protect", {
+    data: { undeletable: true },
+  });
+  expect(res.status()).toBe(403);
+});

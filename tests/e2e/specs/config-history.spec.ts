@@ -1,20 +1,39 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type APIRequestContext } from "@playwright/test";
 import { addMember, createField, createTable, entryPath, freshApp } from "./helpers";
 
 /**
  * Configuration history: every config write is snapshotted, versions are
  * hash-chained, and any version can be restored — the config counterpart of
  * entry history.
+ *
+ * Versions are recorded fire-and-forget on the server (a history write must
+ * never slow or fail the config write itself), so reading the list right
+ * after a mutation races the insert. `settledVersions` polls until the
+ * count holds still across consecutive reads before any count assertion.
  */
+async function settledVersions<T = { id: string; action: string }>(
+  api: APIRequestContext,
+  path: string,
+): Promise<T[]> {
+  let previous = -1;
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const versions = (await (await api.get(path)).json()) as T[];
+    if (versions.length === previous) return versions;
+    previous = versions.length;
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+  throw new Error("config history never settled");
+}
 
 test("config writes create versions; unchanged writes do not", async () => {
   const { api, workspaceId, appId, tableId } = await freshApp();
   const path = `/api/workspaces/${workspaceId}/applications/${appId}/config-history`;
 
   await createField(api, workspaceId, appId, tableId, "text", "Title");
-  const listed = await api.get(path);
-  expect(listed.ok()).toBeTruthy();
-  const versions = (await listed.json()) as { id: string; action: string; digest: string }[];
+  const versions = await settledVersions<{ id: string; action: string; digest: string }>(
+    api,
+    path,
+  );
   expect(versions.length, "creating the app + table + field records versions").toBeGreaterThan(1);
   // Newest first, and each version is chained.
   expect(versions[0]?.action).toBe("type.created");
@@ -24,7 +43,7 @@ test("config writes create versions; unchanged writes do not", async () => {
   await api.patch(`/api/workspaces/${workspaceId}/applications/${appId}`, {
     data: { labels: [] },
   });
-  const after = ((await (await api.get(path)).json()) as unknown[]).length;
+  const after = (await settledVersions(api, path)).length;
   expect(after, "a no-op config write must not add a version").toBe(before);
 });
 
@@ -33,8 +52,8 @@ test("a deleted field can be restored from an earlier version", async () => {
   const doomed = await createField(api, workspaceId, appId, tableId, "text", "Important");
   const path = `/api/workspaces/${workspaceId}/applications/${appId}/config-history`;
 
-  // The version that still has the field.
-  const withField = ((await (await api.get(path)).json()) as { id: string }[])[0]!;
+  // The version that still has the field (settled, so it includes the create).
+  const withField = (await settledVersions(api, path))[0]!;
 
   await api.delete(`/api/workspaces/${workspaceId}/applications/${appId}/types/${doomed.id}`);
   const afterDelete = await api.get(
@@ -60,7 +79,7 @@ test("restore refuses to strand records unless forced", async () => {
   const { api, workspaceId, appId, tableId } = await freshApp();
   const path = `/api/workspaces/${workspaceId}/applications/${appId}/config-history`;
   // Snapshot taken BEFORE a second table exists.
-  const early = ((await (await api.get(path)).json()) as { id: string }[])[0]!;
+  const early = (await settledVersions(api, path))[0]!;
 
   const later = await createTable(api, workspaceId, appId, "Added later");
   const field = await createField(api, workspaceId, appId, later.id, "text", "Note");
