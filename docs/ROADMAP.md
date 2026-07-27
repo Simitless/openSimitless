@@ -704,8 +704,9 @@ legacy spec files. Promote to milestones as needed.
   capped at 2,000) to drive the id-based bulk actions (delete / set field
   / email); client-side helpers that need row data (CSV, mail-app links)
   hide rather than silently cover a subset, and doc links keep their
-  200-record server cap. Still open: webmail deep links (the SMTP bulk
-  email already covers the send).
+  200-record server cap. Webmail deep links also shipped (legacy
+  `defaultEmailButtons`, modernised to Gmail/Outlook/Yahoo compose URLs;
+  recipients in bcc).
 - ~~**B19 — Import wizard II**~~ — ✅ shipped: per-column converter
   settings (comma-decimal numbers incl. thousands separators, D/M/Y and
   M/D/Y dates → ISO, custom list separators) applied before the plugin

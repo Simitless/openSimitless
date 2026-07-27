@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { FieldInputContext } from "@simitless/plugin-sdk/client";
 import { api, type Entry, type TypeNode } from "../api";
 import { clientRegistry } from "../plugins";
+import { webmailLinks } from "../webmail";
 
 /** Bulk actions over selected rows (legacy bulk edit + editEmailSend). */
 export default function BulkBar({
@@ -259,7 +260,7 @@ export default function BulkBar({
               />
               HTML body
             </label>
-            {/* Legacy fallbacks for users without SMTP: own mail app / clipboard. */}
+            {/* Legacy fallbacks for users without SMTP: own mail app / webmail / clipboard. */}
             {rowsCoverSelection && selectedAddresses.length > 0 && (
               <>
                 <a
@@ -268,6 +269,18 @@ export default function BulkBar({
                 >
                   Open in mail app
                 </a>
+                {webmailLinks({ addresses: selectedAddresses, subject }).map((link) => (
+                  <a
+                    key={link.name}
+                    className="text-blue-600 hover:underline"
+                    href={link.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={`Compose in ${link.name} (recipients in bcc)`}
+                  >
+                    {link.name}
+                  </a>
+                ))}
                 <button
                   className="text-blue-600 hover:underline"
                   type="button"
