@@ -1,0 +1,211 @@
+# Operations guide
+
+How to run Simitless Platform in production: configuration, storage, monitoring,
+backups and scaling. Development setup lives in the root README.
+
+## Environment variables
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `NODE_ENV` | `development` | Set `production` in prod (enforces a real auth secret). |
+| `PORT` | `3001` | API port. |
+| `CORS_ORIGIN` | `http://localhost:5173` | Comma-separated allowed origins. |
+| `CONTROL_DATABASE_URL` | dev localhost | Control-plane Postgres (users, workspaces, routing). |
+| `DATA_DATABASE_URL` | dev localhost | Default shared data-plane Postgres. |
+| `BETTER_AUTH_URL` / `BETTER_AUTH_SECRET` | — | Auth base URL + signing secret (**required** in prod). |
+| `WEB_URL` | `http://localhost:5173` | Public web app URL used in email links. |
+| `SMTP_URL` | unset | `smtp://user:pass@host:587`; unset = emails logged only. Every send is recorded in `email_log`. |
+| `EMAIL_FROM` | `Simitless <no-reply@localhost>` | From header. |
+| `UPLOADS_DIR` | `./uploads` | Local file-storage root (when S3 is off). |
+| `S3_BUCKET` | unset | Setting this switches file storage to S3. |
+| `S3_ENDPOINT` | AWS | S3-compatible endpoint (MinIO, R2, Scaleway…). |
+| `S3_REGION` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | — | S3 credentials. |
+| `S3_SIGNED_URL_TTL` | `3600` | Presigned GET lifetime (seconds). |
+| `REDIS_URL` | unset | Shared edit-lock store for multi-instance deployments. |
+| `SENTRY_DSN` | unset | Enables Sentry error monitoring. |
+| `MAX_ENTRIES_PER_WORKSPACE` | `0` | Per-workspace entry quota; `0` = unlimited. |
+| `MAX_APPS_PER_WORKSPACE` | `0` | Per-workspace application quota; `0` = unlimited. |
+| `MAX_APPS_PER_USER` | `0` | Apps one user may create in a workspace; `0` = unlimited. |
+| `MAX_APPS_PER_USER_PER_HOUR` | `30` | Apps one user may create per hour (anti-runaway); `0` = off. |
+| `ADMIN_EMAILS` | empty | Comma-separated emails allowed on `/api/admin` + `/admin`. |
+
+## File storage
+
+- **Local (default):** bytes under `UPLOADS_DIR/<workspaceId>/…`, served at `/files/…`.
+  Back this directory up together with the databases.
+- **S3:** set `S3_BUCKET` (+ endpoint/credentials). Uploads `PUT` directly to the
+  bucket; clients receive a stable `/api/workspaces/:id/files/:name` URL that
+  302-redirects to a fresh presigned GET on every request, so stored links never
+  expire and workspace membership is enforced. Works with any S3-compatible store.
+
+## Scheduled workflows
+
+Workflows with trigger kind `schedule` and a `cron` expression are evaluated
+every minute in-process (croner). Single-instance semantics: when running
+multiple API instances, pin the scheduler to one instance (e.g. only set it up
+where a `SCHEDULER=1` role applies) or accept duplicate fires — deduplication
+across instances is not built in.
+
+## Monitoring
+
+- Fastify logs JSON to stdout — ship with your platform's log collector.
+- `SENTRY_DSN` enables Sentry capture of unhandled errors.
+- Delivery/audit trails inside the product: `email_log`, `webhooks_log`,
+  `user_actions`, `entries_history`.
+
+## Scaling
+
+- **Multiple API instances:** set `REDIS_URL` so soft edit locks **and
+  field-level edit locks** are shared across instances. WS presence and the Yjs
+  collaboration rooms remain per-instance (best-effort) — pin collaborative
+  editing to one instance, or accept per-instance rooms. Postgres does the rest.
+- **Data-plane growth:** any workspace can move to its own Postgres — insert its
+  URL in `workspace_databases.database_url`, run migrations against the new DB
+  (automatic at boot), copy the workspace's rows across (`entries`, `types`,
+  `applications`, `perspectives`, `dashboards`, `workflows`, `entry_votes`,
+  `entries_history`, `webhooks_log`).
+- **Quotas:** `MAX_ENTRIES_PER_WORKSPACE` and `MAX_APPS_PER_WORKSPACE` guard
+  runaway workspaces on shared infrastructure. Both accept a per-workspace
+  override in `workspaces.settings` (`quotaEntries` / `quotaApps`), so a single
+  customer can be raised without changing the deployment default. Creating apps
+  additionally requires the `workspace.createApp` capability (admin by default;
+  grantable to members through a custom role).
+- **App-creation abuse:** three layers guard it — a per-user hourly *rate* limit
+  (`MAX_APPS_PER_USER_PER_HOUR`, on by default) that bounds a stolen session or
+  runaway script, a per-user total in the workspace (`MAX_APPS_PER_USER`), and
+  the workspace total. The rate limit is the one that matters against a
+  compromised account: a bot can exhaust a generous *total* in seconds, whereas
+  a legitimate user reaches it only over months.
+
+## History & audit trails
+
+Two independent, hash-chained trails, both stored in the data plane:
+
+| Trail | Covers | Restore | Chain scope |
+| --- | --- | --- | --- |
+| `entries_history` | every record write (before-image) | any version, per record | per workspace |
+| `config_history` | every configuration change (after-image snapshot of the app's portable definition) | any version, per app | per app |
+
+Configuration history answers "what did this app look like on 3 March, who
+changed it, and can I roll it back?" — questions the `user_actions` activity log
+alone could not. Each row stores the whole definition plus its canonical digest
+(the same function as the M41 attestation), and is de-duplicated by digest, so a
+write that does not actually change the configuration records no version.
+
+**Restore semantics** (`POST …/config-history/:versionId/restore`, admin):
+ids are preserved rather than remapped — entry data is keyed by field id, so a
+restore that minted new ids would orphan every stored value. Tables added since
+the snapshot are removed; if any of them still holds records the call returns
+**409** with the affected tables, and only `?force=true` proceeds (deleting
+those records with them). Perspectives are deliberately **not** restored: they
+are user-owned saved views, and rolling back a schema should not delete a
+colleague's view. A restore is itself recorded as a new version, so the trail
+stays append-only and a restore can be rolled back in turn.
+
+The M41 audit bundle now carries both chains (`historyChain` and `configChain`),
+so an auditor gets the record trail and the configuration trail together.
+
+## Self-hosted AI (data sovereignty)
+
+The AI features (M35–M38: build-with-AI, ask-your-data, NL→formula, workflow AI
+steps) call whatever provider a workspace configures — there is no platform-wide
+key and no call home. Two provider kinds exist, set per workspace in the
+workspace settings (admin+), stored under `workspaces.settings.ai`:
+
+| Field | Meaning |
+| --- | --- |
+| `provider` | `anthropic` or `openai-compatible` |
+| `baseUrl` | for `openai-compatible`: the base URL **up to and including `/v1`** |
+| `model` | the model name the endpoint expects |
+| `apiKey` | write-only, never echoed back; **optional** — omit it for a local server that needs no auth |
+
+**For full sovereignty, point `openai-compatible` at a model you host.** Nothing
+then leaves the instance: the records sent as context, the prompts and the
+completions all stay inside your network. Open-weight **Mistral** models are a
+natural fit here (EU-origin, Apache-2.0 for the open-weight line).
+
+```
+# Ollama — simplest; good for dev and small deployments
+ollama pull mistral
+ollama serve                     # exposes an OpenAI-compatible API
+
+# workspace AI settings:
+#   provider = openai-compatible
+#   baseUrl  = http://localhost:11434/v1     (or http://ollama:11434/v1 in compose)
+#   model    = mistral
+#   apiKey   = (leave empty)
+```
+
+For production, prefer **vLLM** (or HF TGI) on a GPU host — same
+`openai-compatible` settings, just a different `baseUrl`. Notes:
+
+- **Size the model to the hardware.** A 7B-class model runs on a modest GPU (or
+  CPU, slowly); the large mixture-of-experts models want serious VRAM.
+- **Check the licence of the specific model.** The open-weight Apache-2.0
+  Mistral line is free to self-host in production; some newer flagship or
+  specialised models are research-licensed or API-only. Verify before shipping.
+- **Reachability:** the server makes the outbound call, so `baseUrl` must be
+  reachable from the API container — use the compose service name, not
+  `localhost`, when the model runs in a sibling container.
+- **Hosted EU alternative:** using Mistral's own hosted API keeps data in the EU
+  (helpful for GDPR/residency) but is *not* the same as never leaving your
+  infrastructure. Self-host the weights when strict sovereignty is the goal.
+
+## Backups
+
+Two Postgres databases (plus any dedicated data-plane DBs) and the uploads:
+
+```bash
+pg_dump "$CONTROL_DATABASE_URL" | gzip > control-$(date +%F).sql.gz
+pg_dump "$DATA_DATABASE_URL"    | gzip > data-$(date +%F).sql.gz
+# local driver only:
+tar czf uploads-$(date +%F).tar.gz "$UPLOADS_DIR"
+```
+
+Restore order: control DB → data DB(s) → uploads. Migrations are idempotent and
+run at boot (`schema_migrations` table per database).
+
+## Admin
+
+Add your account's email to `ADMIN_EMAILS` and open `/admin` in the web app:
+platform totals (users, workspaces, apps, entries, emails), effective ops
+configuration (storage/locks/monitoring drivers, quota) and the recent
+`user_actions` feed. The API endpoints are `GET /api/admin/stats`,
+`/api/admin/activity`, `/api/admin/emails`.
+
+## Custom domains (M49)
+
+A workspace admin can point one of their own hostnames at an application (its
+portal / open page) from **App settings → Custom domains**:
+
+1. **Claim** the domain — the platform issues a challenge token.
+2. **Prove control** either way:
+   - DNS: a `TXT` record at `_simitless-challenge.<domain>` holding the token, or
+   - HTTP: serve the token as plain text at
+     `http://<domain>/.well-known/simitless-domain-challenge`.
+3. **Verify** — the server checks both methods and marks the domain live.
+
+Once verified, `GET /api/public/domain` resolves the request `Host` (or a
+`?host=` query) to `{ workspaceId, appId }`; the portal / open page uses this to
+render the right application. Only **verified** domains resolve.
+
+**TLS & routing are a deployment concern.** Terminate HTTPS at your reverse
+proxy and forward the original `Host` header to the app. A proxy with on-demand
+certificate issuance (e.g. Caddy `on_demand_tls`, or a wildcard/managed cert)
+lets customer domains obtain certificates automatically:
+
+```caddy
+# Caddyfile — issue certs on demand for verified custom domains.
+{
+  on_demand_tls {
+    ask http://127.0.0.1:3001/api/public/domain   # 200 ⇒ allowed to issue
+  }
+}
+https:// {
+  tls { on_demand }
+  reverse_proxy 127.0.0.1:3001
+}
+```
+
+The `ask` endpoint returns `{"matched":true,…}` only for verified domains, so
+certificates are never issued for unclaimed hosts.

@@ -1,0 +1,21 @@
+<!-- In: app, currentVal, type, optional parentData, updatecallback.fn | Out: dataId -->
+<template name="dataSelection">
+  <div class="row">
+    <div class="col-12 form-group" style="margin: 10px 0;">
+      <button class="form-control wrappable event_openDataSelection"
+        style="{{#if hasValue currentVal}}{{cssValidInput 'valid'}}{{else}}{{cssValidInput 'error'}}{{/if}}">
+        {{#if currentVal}}
+          {{#let data=(Data.get type._id currentVal)}}
+            {{#if hasValue data.displ}}
+              {{{data.displ}}}
+            {{else}}
+              {{{Locale.translate 'no_display_value'}}}
+            {{/if}}
+          {{/let}}
+        {{else}}
+          {{Locale.translate 'wf_select_a_data_record'}}
+        {{/if}}
+      </button>
+    </div>
+  </div>
+</template>

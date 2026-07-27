@@ -1,0 +1,180 @@
+{
+  "version": 1,
+  "name": "Intervention Tracking",
+  "icon": "👥",
+  "types": [
+    {
+      "id": "woRj6KHrLZSun9jkk",
+      "parentId": null,
+      "kind": "object",
+      "name": "Intervention",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "7jvvg3RNArCfw45Ze",
+      "parentId": "woRj6KHrLZSun9jkk",
+      "kind": "latlng",
+      "name": "Location",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "ToEF4qEkJ85YsvGj3",
+      "parentId": "woRj6KHrLZSun9jkk",
+      "kind": "datetime",
+      "name": "Booking Time",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "5WbA8sLahD9uG6n2F",
+      "parentId": "woRj6KHrLZSun9jkk",
+      "kind": "textblock",
+      "name": "Aim",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "KmY2QgS6tBubGiGcx",
+      "parentId": "woRj6KHrLZSun9jkk",
+      "kind": "objectselect",
+      "name": "Customer",
+      "config": {
+        "targetTypeId": "qHACh6voBgC4jviNg"
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "ojoxyPeFBCijKJ5sz",
+      "parentId": "woRj6KHrLZSun9jkk",
+      "kind": "categoriestags",
+      "name": "Tools required",
+      "config": {
+        "options": [
+          "Drill",
+          "Hammer",
+          "Clamps",
+          "Network Sweeper",
+          "Vacuum cleaner",
+          "Cable ties"
+        ]
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "MSotnXALpmeLwNWPw",
+      "parentId": "woRj6KHrLZSun9jkk",
+      "kind": "textblock",
+      "name": "Report",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "eP99L883aqsMis6S4",
+      "parentId": "woRj6KHrLZSun9jkk",
+      "kind": "datetime",
+      "name": "Start Time",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "LTW2vdrhr9gdjtP4X",
+      "parentId": "woRj6KHrLZSun9jkk",
+      "kind": "datetime",
+      "name": "End Time",
+      "config": {},
+      "sortOrder": 7
+    },
+    {
+      "id": "yDxsPokxwK2cdR3Mn",
+      "parentId": "woRj6KHrLZSun9jkk",
+      "kind": "duration",
+      "name": "Duration",
+      "config": {},
+      "sortOrder": 8
+    },
+    {
+      "id": "gTJACT4szNDthiKPa",
+      "parentId": "woRj6KHrLZSun9jkk",
+      "kind": "userselect",
+      "name": "Agent",
+      "config": {
+        "required": true,
+        "options": [
+          "",
+          "Tom",
+          "Bob",
+          "Mila",
+          "Janet",
+          "Jon",
+          "Vera",
+          "Lola",
+          "John",
+          "Peter"
+        ]
+      },
+      "sortOrder": 9
+    },
+    {
+      "id": "qHACh6voBgC4jviNg",
+      "parentId": null,
+      "kind": "object",
+      "name": "Customer",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "nd6ZJnQCMsWkuhwFr",
+      "parentId": "qHACh6voBgC4jviNg",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "eDqEbzttaBtAv3nos",
+      "parentId": "qHACh6voBgC4jviNg",
+      "kind": "textblock",
+      "name": "Address",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "iiT6pjaLd5A8iNojd",
+      "parentId": "qHACh6voBgC4jviNg",
+      "kind": "email",
+      "name": "Email address",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "e3jWx4K2feWnNpWM6",
+      "parentId": "qHACh6voBgC4jviNg",
+      "kind": "text",
+      "name": "Phone Number",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "KmvxpvXRhy379GsKr",
+      "parentId": "qHACh6voBgC4jviNg",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 4
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "lists",
+    "config": {}
+  },
+  "config": {
+    "description": "Plan and track the intervention of your technicians on customer sites."
+  }
+}

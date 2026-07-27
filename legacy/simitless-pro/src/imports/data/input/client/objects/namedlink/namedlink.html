@@ -1,0 +1,30 @@
+<!-- Context:  app type parent listItAll search dataContent hideFilters selectMode selected selectCallbacks, editable, embedded, inline, labelOnly, nohtml -->
+<template name="namedlink">
+  {{#if listItAll}}
+    {{> table}} {{!-- <!-- If this is a listing, show as a table--> --}}
+  {{else}}
+    {{#if inline}}
+      {{#let data=(namedlinkObject type parent)}}
+        {{#if labelOnly}}
+          {{#if nohtml}}
+            {{parseOutHTML data.displ}}
+          {{else}}
+            {{{data.displ}}}
+          {{/if}}
+        {{else}}
+          <!-- displc ? -->
+          <a class="inline-control readonly pseudoValid"
+              href="{{websiteProtocol (valFrom data type.auto.link)}}" readonly
+              style="box-shadow: none; text-shadow: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 300px; display: block; {{#if hasValue data.displc}}color:{{data.displc}};{{/if}}"
+              target="_blank" rel="noopener"
+            title="{{Locale.translate 'data_fields_obj_panel_tooltip' display_value=(parseOutHTML data.displ)}}">
+            <i class="far fa-external-link noprint text-primary float-right" style="margin: 5px; {{#if hasValue data.displc}}color:{{data.displc}} !important;{{/if}}"></i>
+            {{{data.displ}}}
+          </a>
+        {{/if}}
+      {{/let}}
+    {{else}}
+      {{> panel}}
+    {{/if}}
+  {{/if}}
+</template>

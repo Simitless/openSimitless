@@ -1,0 +1,13 @@
+<template name="welcomeLayout">
+	<div class="app-layout-container">
+		<header>{{> header}}</header>
+
+		<!-- {{#if instance.initialLoadComplete.get}} -->
+			{{> Template.dynamic template=main}}
+			<!-- {{#if Users.currentShowCookie}}{{> cookieConsent}}{{/if}} -->
+			{{> slidePanel}}
+		<!-- {{else}} -->
+	    <!-- {{> loadingSentence id=54}} -->
+		<!-- {{/if}} -->
+	</div>
+</template>

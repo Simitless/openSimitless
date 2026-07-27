@@ -1,0 +1,97 @@
+.mobile-view{
+  margin: auto;
+  text-align: center;
+  padding-bottom: 20px;
+}
+
+.btn.mobile-btn, .btn.mobile-btn:hover{
+  padding: 15px;
+  font-size: 15px;
+  font-weight: bold;
+  text-align: center;
+  color: #333;
+  margin: 4px;
+}
+.btn.mobile-btn img{
+  max-height: 90px;
+  max-width:100%;
+  display: block;
+  margin: 0 auto;
+}
+
+.mobile-btn.mobile-btn-app, .mobile-btn.mobile-btn-app:hover{
+  background-repeat: no-repeat;
+  background-size: 140px;
+  background-position: center center;
+  background-image: url("//assets.simitless.net/img/2/appBook.png");
+  background-color: #ffce54;
+  color: white;
+}
+.mobile-btn.mobile-btn-app:hover, .mobile-btn.mobile-btn-app:active{ background-color: #F6BB42;  }
+.mobile-btn.mobile-btn-app .fa{ color: var(--simitless-orange); margin-bottom: 10px; display: block; }
+
+.mobile-btn.mobile-btn-tc, .mobile-btn.mobile-btn-tc:hover{
+  background-repeat: no-repeat;
+  background-size: 140px;
+  background-position: center center;
+  background-image: url("//assets.simitless.net/img/2/appBook.png");
+  background-color: #DB5A6B;
+  color: white;
+}
+.mobile-btn.mobile-btn-tc:hover, .mobile-btn.mobile-btn-tc:active{ background-color: #B75565;  }
+.mobile-btn.mobile-btn-tc .fa{ color: #DB5A6B; margin-bottom: 10px; display: block; }
+
+.mobile-btn.mobile-btn-licence, .mobile-btn.mobile-btn-licence:hover{
+  background-repeat: no-repeat;
+  background-size: 140px;
+  background-position: center center;
+  background-image: url("//assets.simitless.net/img/2/appBook.png");
+  background-color: #C93756;
+  color: white;
+}
+.mobile-btn.mobile-btn-licence:hover, .mobile-btn.mobile-btn-licence:active{ background-color: #A03355;  }
+.mobile-btn.mobile-btn-licence .fa{ color: #C93756; margin-bottom: 10px; display: block; }
+
+.mobile-btn.mobile-btn-data{  background-color: #a0d468; position: relative; top:0; left:0; color: #333; }
+.mobile-btn.mobile-btn-data:hover, .mobile-btn.mobile-btn-data:active{ color: #333; }
+.mobile-btn.mobile-btn-data img { height: 75px; transform: rotateZ(16deg); }
+.mobile-btn.mobile-btn-data div.mobile-btn-text { margin-left: -10px; }
+.mobile-btn.mobile-btn-data:hover, .mobile-btn.mobile-btn-data:active{  background-color: #8CC152;  }
+.mobile-btn.mobile-btn-dash{  background-color: #fc6e51;  }
+.mobile-btn.mobile-btn-dash:hover, .mobile-btn.mobile-btn-dash:active{  background-color: #E9573F;  }
+.mobile-btn.mobile-btn-no-content{  background-color: #eeeeee;  }
+.mobile-btn.mobile-btn-no-content:hover, .mobile-btn.mobile-btn-workflow:active{  background-color: #cccccc;  }
+.mobile-btn.mobile-btn-workflow{  background-color: #4fc1e9;  }
+.mobile-btn.mobile-btn-workflow:hover, .mobile-btn.mobile-btn-workflow:active{  background-color: #3BAFDA;  }
+.mobile-btn.mobile-btn-graphs{  background-color: #ec87c0;  }
+.mobile-btn.mobile-btn-graphs:hover, .mobile-btn.mobile-btn-graphs:active{  background-color: #D770AD;  }
+.mobile-btn.mobile-btn-sell{  background-color: #ac92ec;  }
+.mobile-btn.mobile-btn-sell:hover, .mobile-btn.mobile-btn-sell:active{  background-color: #967ADC;  }
+.mobile-btn.mobile-btn-publi{  background-color: #5d9cec;  }
+.mobile-btn.mobile-btn-publi:hover, .mobile-btn.mobile-btn-publi:active{  background-color: #4A89DC;  }
+.mobile-btn.mobile-btn-landing-view{  background-color: #1F4788; padding: 5px 10px 15px; color: #a0d468; }
+.mobile-btn.mobile-btn-landing-view:hover, .mobile-btn.mobile-btn-landing-view:active{  background-color: #3C5E8E; padding: 5px 10px 15px; color: #a0d468; }
+.mobile-btn.mobile-btn-landing-edit{  background-color: #5B3256; padding: 5px 10px 15px; color: #ffce54; }
+.mobile-btn.mobile-btn-landing-edit:hover, .mobile-btn.mobile-btn-landing-edit:active{  background-color: #351E33; padding: 5px 10px 15px; color: #ffce54; }
+.mobile-btn.mobile-btn-landing-create{  background-color: #ed5565; padding: 5px 10px 15px; }
+.mobile-btn.mobile-btn-landing-create:hover, .mobile-btn.mobile-btn-landing-create:active{  background-color: #DA4453; padding: 5px 10px 15px; }
+.mobile-btn.mobile-btn-prospects{  background-color: #FFB94E; padding: 5px 10px 15px; }
+.mobile-btn.mobile-btn-prospects:hover, .mobile-btn.mobile-btn-prospects:active{  background-color: #D19647; padding: 5px 10px 15px; }
+.mobile-btn.mobile-btn-products{  background-color: #48cfad; padding: 5px 10px 15px; }
+.mobile-btn.mobile-btn-products:hover, .mobile-btn.mobile-btn-products:active{  background-color: #37BC9B; padding: 5px 10px 15px; }
+
+
+.mobile-view .cardPiles{
+  height: auto;
+}
+
+.mobile-view .cardStack .cardStack-selected{
+  background-color: #ddd;
+}
+
+
+
+.mobile-icon-top-left{     position: absolute;  top: 5px;    left: 5px;  }
+.mobile-icon-top-right{    position: absolute;  top: 10px;   right: 10px; }
+.mobile-icon-bottom-left{  position: absolute;  bottom: 5px; left: 5px;  }
+.mobile-icon-bottom-right{ position: absolute;  bottom: 5px; right: 5px; }

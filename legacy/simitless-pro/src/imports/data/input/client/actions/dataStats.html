@@ -1,0 +1,11 @@
+<!-- app type values -->
+<template name="dataStats">
+  <h4>{{Locale.translate 'data_stats'}}</h4>
+  <div class="clearfix"></div>
+  <dl class="row">
+    <dt class="col-6">{{Locale.translate 'data_records_count'}}</dt> <dd class="col-6">{{values.length}}</dd>
+  </dl>
+  {{#each statsType in (SystemFields.isStatsAble type.as)}}
+    {{> templateImport template=(valFrom templates statsType) import=(concat 'stats.' statsType) data=(sortedValues values)}}
+  {{/each}}
+</template>

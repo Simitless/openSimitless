@@ -1,16 +1,45 @@
 import { buildApp } from "./app";
+import { loadCommercialPlugins } from "./commercial";
 import { env } from "./config";
 import { controlSql } from "./db/control";
 import { migrateAll } from "./db/migrate";
 import { closeDataConnections } from "./db/routing";
+import { startWorkflowScheduler, stopWorkflowScheduler } from "./modules/workflows/scheduler";
+import { startRetention, stopRetention } from "./modules/retention";
+import { registry } from "./plugins";
 
 async function main() {
+  if (env.SENTRY_DSN) {
+    const Sentry = await import("@sentry/node");
+    Sentry.init({ dsn: env.SENTRY_DSN, environment: env.NODE_ENV });
+  }
+  if (env.OTEL_EXPORTER_OTLP_ENDPOINT) {
+    // OpenTelemetry traces (M20b): auto-instruments http/fastify/pg.
+    const { NodeSDK } = await import("@opentelemetry/sdk-node");
+    const { OTLPTraceExporter } = await import("@opentelemetry/exporter-trace-otlp-http");
+    const { getNodeAutoInstrumentations } = await import(
+      "@opentelemetry/auto-instrumentations-node"
+    );
+    const sdk = new NodeSDK({
+      serviceName: "simitless-server",
+      traceExporter: new OTLPTraceExporter({ url: env.OTEL_EXPORTER_OTLP_ENDPOINT }),
+      instrumentations: [getNodeAutoInstrumentations()],
+    });
+    sdk.start();
+    process.on("beforeExit", () => void sdk.shutdown().catch(() => {}));
+  }
+
   await migrateAll();
+  await loadCommercialPlugins(registry);
 
   const app = await buildApp();
   await app.listen({ port: env.PORT, host: "0.0.0.0" });
+  startWorkflowScheduler();
+  startRetention();
 
   const shutdown = async () => {
+    stopWorkflowScheduler();
+  stopRetention();
     await app.close();
     await closeDataConnections();
     await controlSql.end();

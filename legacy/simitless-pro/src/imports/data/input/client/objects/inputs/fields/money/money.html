@@ -1,0 +1,43 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_money">
+  {{#let unit=(Locale.field type 'unit' app)}}
+    {{#if editable}}
+      <div class="{{#unless inline}}input-group{{/unless}}">
+        {{#if hasValue unit}}
+          <span class="{{#unless inline}}input-group-prepend{{/unless}} text-large"><span class="{{#unless inline}}input-group-text{{/unless}}"><b>{{unit}}</b></span></span>
+        {{/if}}
+        <input id="{{fieldId}}" name="{{fieldId}}" type="number"
+          class="{{#if inline}}inline-control{{else}}form-control{{/if}} event_dataValue pseudoValid"
+          style="{{#if inline}}{{#if hasValue value}}min-width: {{mult (lengthOf (concat value)) 7}}px;{{/if}}{{/if}}"
+          placeholder="{{#if both parent._id type.defVal}}{{type.defVal}}{{/if}}"
+          value="{{throttleLockValue fieldId value}}" step="0.01"
+          min="{{minNum}}" max="{{maxNum}}">
+      </div>
+    {{else}}
+      <div class="{{#unless inline}}input-group{{/unless}}">
+        {{#if hasValue unit }}
+          {{#unless both inline (not (hasValue value))}}
+            <span class="{{#unless inline}}input-group-prepend{{/unless}} text-large"><span class="{{#unless inline}}input-group-text{{/unless}}"><b>{{unit}}</b></span></span>
+          {{/unless}}
+        {{/if}}
+        <input type="number" class="{{#if inline}}inline-control{{else}}form-control{{/if}} readonly pseudoValid" value="{{value}}" title="{{value}}" readonly style="box-shadow: none; text-shadow: inherit; cursor: text; {{#if inline}}{{#if hasValue value}}min-width: min(50vw, {{mult (lengthOf value) 10}}px);{{/if}}{{/if}}">
+      </div>
+    {{/if}}
+  {{/let}}
+</template>
+
+<template name="search_money">
+  <div class="input-group">
+    <span class="input-group-prepend text-large"><span class="input-group-text"><b>{{Locale.field type 'unit' app}}</b></span></span>
+    <input type="number" class="form-control {{#unless ro}}event_searchValue{{/unless}}" readonly="{{#if ro}}readonly{{/if}}" value="{{filterVal}}" step="0.01" min="{{minNum}}" max="{{maxNum}}">
+  </div>
+</template>
+
+<template name="edit_money">
+  <div class="input-group">
+    <span class="input-group-prepend text-large"><span class="input-group-text"><b>{{Locale.field type 'unit' app}}</b></span></span>
+    <input id="{{fieldId}}" name="{{fieldId}}"
+      class="form-control event_typeDefaultValue pseudoValid"
+      type="number" value="{{throttleLockValue fieldId type.defVal}}" step="0.01" min="{{minNum}}" max="{{maxNum}}">
+  </div>
+</template>

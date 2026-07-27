@@ -1,0 +1,230 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_latlng">
+  <div id="{{fieldId}}" name="{{fieldId}}" class="{{#unless inline}}row ml-1 mr-1{{/unless}}">
+
+    {{#unless both inline type.opts.inlineAct}}
+      <div class="{{#if inline}}d-inline-flex{{else}}col-5 pr-1 pl-0{{/if}}">
+        <div class="{{#if inline}}d-inline-flex{{else}}input-group{{/if}}">
+          {{#let lat=(valFrom value.coordinates 1)}}
+            <span class="{{#unless inline}}input-group-prepend{{/unless}}" title="{{Locale.translate 'data_field_lat'}}" style="position: relative;">
+              <span class="{{#unless inline}}input-group-text{{/unless}}">
+                <div class="direction-indicator {{#if inline}}direction-indicator-margin{{/if}}">
+                  {{#unless hasValue lat}}{{#unless inline}}<i class="fas fa-arrows-v fa-fw"></i>{{/unless}}{{/unless}}
+                  {{#if hasValue value}}
+                    {{#if moreThan lat 0}}N{{/if}}
+                    {{#if lessThan lat 0}}S{{/if}}
+                  {{/if}}
+                </div>
+              </span>
+            </span>
+            {{#if editable}}
+              <input id="{{fieldId}}_lat" name="{{fieldId}}_lat"
+                type="number" class="{{#if inline}}inline-control{{else}}form-control{{/if}} event_dataLatValue pseudoValid"
+                style="{{#if inline}}{{#if hasValue lat}}min-width: {{mult (lengthOf (concat lat)) 7}}px;{{/if}}{{/if}}"
+                placeholder="{{#if both parent._id (valFrom type.defVal.coordinates 1)}}{{valFrom type.defVal.coordinates 1}} ({{Locale.translate 'defaultWord'}}){{/if}}"
+                value="{{throttleLockValue fieldId lat}}" min="-90" max="90" step="0.000001">
+            {{else}}
+              <input type="number" class="{{#if inline}}inline-control{{else}}form-control{{/if}} readonly pseudoValid"
+                value="{{valFrom value.coordinates 1}}" readonly min="-90" max="90" step="0.000001"
+                style="box-shadow: none; text-shadow: inherit; cursor: text; {{#if inline}}{{#if hasValue lat}}width: {{mult (lengthOf (concat lat)) 12}}px;{{/if}}{{/if}}">
+            {{/if}}
+          {{/let}}
+        </div>
+      </div>
+      <div class="{{#if inline}}d-inline-flex{{else}}col-5 pr-1 pl-0{{/if}}">
+        <div class="{{#if inline}}d-inline-flex{{else}}input-group{{/if}}">
+          {{#let lng=(valFrom value.coordinates 0)}}
+            <span class="{{#unless inline}}input-group-prepend{{/unless}}" title="{{Locale.translate 'data_field_lng'}}" style="position: relative;">
+              <span class="{{#unless inline}}input-group-text{{/unless}}">
+                <div class="direction-indicator {{#if inline}}direction-indicator-margin{{/if}}">
+                  {{#unless hasValue lng}}{{#unless inline}}<i class="fas fa-arrows-h fa-fw"></i>{{/unless}}{{/unless}}
+                  {{#if hasValue value}}
+                    {{#if moreThan lng 0}}E{{/if}}
+                    {{#if lessThan lng 0}}W{{/if}}
+                  {{/if}}
+                </div>
+              </span>
+            </span>
+            {{#if editable}}
+              <input id="{{fieldId}}_lng" name="{{fieldId}}_lng"
+                type="number" class="{{#if inline}}inline-control{{else}}form-control{{/if}} event_dataLngValue pseudoValid"
+                style="{{#if inline}}{{#if hasValue lng}}min-width: {{mult (lengthOf (concat lng)) 7}}px;{{/if}}{{/if}}"
+                placeholder="{{#if both parent._id (valFrom type.defVal.coordinates 0)}}{{valFrom type.defVal.coordinates 0}} ({{Locale.translate 'defaultWord'}}){{/if}}"
+                value="{{throttleLockValue fieldId lng}}" min="-180" max="180" step="0.000001">
+            {{else}}
+              <input type="number" class="{{#if inline}}inline-control{{else}}form-control{{/if}} readonly pseudoValid"
+                value="{{valFrom value.coordinates 0}}" readonly min="-180" max="180" step="0.000001"
+                style="box-shadow: none; text-shadow: inherit; cursor: text; {{#if inline}}{{#if hasValue lng}}width: {{mult (lengthOf (concat lng)) 12}}px;{{/if}}{{/if}}">
+            {{/if}}
+          {{/let}}
+        </div>
+      </div>
+
+      {{#if value.accuracy}}
+        <span class="float-right" style="position: relative;top: -15px;left: -20px;margin-right: -20px;">
+          <i class="fas fa-info fa-fw text-muted" title="{{concat (Locale.translate 'data_field_accuracy') ' ' value.accuracy}}"></i>
+        </span>
+      {{/if}}
+    {{/unless}}
+
+
+    {{#if both value.properties.address inline}}
+      <div class="direction-indicator direction-indicator-margin mt-1 mr-3">
+        <i class="far fa-map-marker-alt fa-lg fa-fw" title="{{value.properties.address}}"></i>
+      </div>
+    {{/if}}
+    {{#if either (both value (firstItem value.coordinates) (lastItem value.coordinates)) (both editable (not type.ro))}}
+      <div class="dropdown {{#if inline}}mt-1 mr-2 text-muted{{/if}}">
+        <a href="#" class="{{#if inline}}mb-1 mt-1{{else}}btn btn-outline-secondary{{/if}}" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false">
+          <i class="fas fa-ellipsis-h"></i>
+        </a>
+        <div class="dropdown-menu dropdown-menu-right">
+          {{#if both value (firstItem value.coordinates) (lastItem value.coordinates)}}
+            <a href="#" class="dropdown-item event_showOnMap"><i class="fas fa-map-marked-alt fa-lg fa-fw"></i> {{Locale.translate 'data_field_show_on_map'}}</a>
+            <a href="#" class="dropdown-item event_OSMDirections pr-4"><i class="far fa-external-link float-right"></i><i class="fas fa-road fa-lg fa-fw"></i> {{Locale.translate 'data_field_osm_directions'}}</a>
+            <a href="#" class="dropdown-item event_googleDirections pr-4"><i class="far fa-external-link float-right"></i><i class="fab fa-google fa-lg fa-fw"></i> {{Locale.translate 'data_field_google_directions'}}</a>
+            <!-- <a href="#" class="dropdown-item event_viamichelinDirections pr-4"><i class="far fa-external-link float-right"></i><i class="fas fa-road fa-lg fa-fw"></i> {{Locale.translate 'data_field_viamichelin_directions'}}</a> -->
+          {{/if}}
+          {{#if editable}}
+            {{#unless type.ro}}
+              {{#if hasValue value}}<div class="dropdown-divider"></div>{{/if}}
+              <a href="#" class="dropdown-item event_useCurrent"><i class="fal fa-crosshairs fa-lg fa-fw"></i> {{Locale.translate 'data_field_use_current'}}</a>
+              <a href="#" class="dropdown-item event_findFromAddress"><i class="fas fa-search fa-lg fa-fw"></i> {{Locale.translate 'data_field_find_from_address'}}</a>
+              <a href="#" class="dropdown-item event_showMap"><i class="fal fa-map fa-lg fa-fw"></i> {{Locale.translate 'data_field_show_map'}}</a>
+              {{#unless type.req}}
+                {{#if hasValue value}}
+                  <a href="#" class="dropdown-item event_clearValue"><i class="fas fa-times fa-lg fa-fw"></i> {{Locale.translate 'clear_value'}}</a>
+                {{/if}}
+              {{/unless}}
+            {{/unless}}
+          {{/if}}
+        </div>
+      </div>
+    {{/if}}
+    {{#if both value.properties.address (not inline)}}
+      <div class="col-md-12 text-small">{{value.properties.address}}</div>
+    {{/if}}
+    {{#if type.opts.trackable}}
+      <button class="btn btn-sm {{#if inline}} ml-2{{else}}m-auto{{/if}} {{#if equalValue (PositionTrackingCentrale.currentTracking.getFromObject 'parentId') parent._id}}active btn-glow {{#if PositionTrackingCentrale.transmissionOngoing.get}} btn-warning glow-fast {{else}} btn-success glow-slow {{/if}}{{else}}btn-outline-secondary{{/if}} event_toggleTracking" title="{{#if equalValue (PositionTrackingCentrale.currentTracking.getFromObject 'parentId') parent._id}}{{Locale.translate 'data_field_track_deactivate'}}{{else}}{{Locale.translate 'data_field_track_activate'}}{{/if}}">
+        <i class="far fa-route fa-lg fa-fw {{#if inline}}mt-1{{/if}}"></i> {{#unless inline}}{{#if equalValue (PositionTrackingCentrale.currentTracking.getFromObject 'parentId') parent._id}}{{Locale.translate 'data_field_track_deactivate'}}{{else}}{{Locale.translate 'data_field_track_activate'}}{{/if}}{{/unless}}
+      </button>
+    {{/if}}
+  </div>
+</template>
+
+<template name="search_latlng">
+  {{#if ro}}
+    <div class="form-control"> {{Locale.translate 'data_field_polygon'}}</div>
+  {{else}}
+    <div class="form-control event_selectShape clickable">
+      <i class="far fa-edit"></i> {{Locale.translate 'data_field_polygon'}}
+    </div>
+  {{/if}}
+</template>
+
+<template name="edit_latlng">
+  <div class="{{#unless inline}}row{{/unless}}">
+    <div class="{{#unless inline}}col-12{{/unless}}">
+      <div class="{{#unless inline}}col-5 pr-1 pl-0{{/unless}}">
+        <div class="{{#unless inline}}input-group{{/unless}}">
+          {{#let lat=(valFrom type.defVal.coordinates 1)}}
+            <span class="{{#unless inline}}input-group-prepend{{/unless}}" title="{{Locale.translate 'data_field_lat'}}" style="position: relative;">
+              <span class="input-group-text">
+                <i class="fas fa-arrows-v fa-fw {{#if inline}}mt-1 mb-1{{/if}}"></i>
+                <div class="direction-indicator">
+                  {{#if hasValue value}}
+                    {{#if moreThan lat 0}}N{{/if}}
+                    {{#if lessThan lat 0}}S{{/if}}
+                  {{/if}}
+                </div>
+              </span>
+            </span>
+            <input id="{{type._id}}_default_lat" name="{{type._id}}_default_lat"
+              class="form-control event_typeDefaultLatValue pseudoValid" type="number"
+              value="{{lat}}" min="-90" max="90" step="0.000001">
+              <!-- throttleLockValue fieldId  -->
+          {{/let}}
+        </div>
+      </div>
+      <div class="{{#unless inline}}col-5 pr-1 pl-1{{/unless}}">
+        <div class="{{#unless inline}}input-group{{/unless}}">
+          {{#let lng=(valFrom type.defVal.coordinates 0)}}
+            <span class="{{#unless inline}}input-group-prepend{{/unless}}" title="{{Locale.translate 'data_field_lng'}}" style="position: relative;">
+              <span class="input-group-text">
+                <i class="fas fa-arrows-h fa-fw {{#if inline}}mt-1 mb-1{{/if}}"></i>
+                <div class="direction-indicator">
+                  {{#if hasValue value}}
+                    {{#if moreThan lng 0}}E{{/if}}
+                    {{#if lessThan lng 0}}W{{/if}}
+                  {{/if}}
+                </div>
+              </span>
+            </span>
+            <input id="{{type._id}}_default_lng" name="{{type._id}}_default_lng"
+              class="form-control event_typeDefaultLngValue pseudoValid" type="number"
+              value="{{lng}}" min="-180" max="180" step="0.000001">
+              <!-- throttleLockValue fieldId  -->
+          {{/let}}
+        </div>
+      </div>
+      <div class="text-right">
+        {{#if type.defVal.accuracy}}
+          <i class="fas fa-info fa-fw text-muted" title="{{concat (Locale.translate 'data_field_accuracy') ' ' type.defVal.accuracy}}"></i>
+        {{/if}}
+        <div class="btn-group">
+          <a href="#" class="btn btn-outline-secondary" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false">
+            <i class="fas fa-ellipsis-h"></i>
+          </a>
+          <div class="dropdown-menu dropdown-menu-right">
+            <a href="#" class="dropdown-item event_useCurrent"><i class="fal fa-crosshairs fa-lg fa-fw"></i> {{Locale.translate 'data_field_use_current'}}</a>
+            <a href="#" class="dropdown-item event_findFromAddress"><i class="fas fa-search fa-lg fa-fw"></i> {{Locale.translate 'data_field_find_from_address'}}</a>
+            <a href="#" class="dropdown-item event_showMap"><i class="fal fa-map fa-lg fa-fw"></i> {{Locale.translate 'data_field_show_map'}}</a>
+            {{#if type.defVal}}
+              <a href="#" class="dropdown-item event_clearValue"><i class="fas fa-times fa-lg fa-fw"></i> {{Locale.translate 'clear_value'}}</a>
+            {{/if}}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+ <!-- min="-90" max="90" step="0.000001" -->
+ <!-- https://gis.stackexchange.com/questions/8650/measuring-accuracy-of-latitude-and-longitude -->
+
+
+ <!-- context: type, app -->
+ <template name="settings_latlng">
+   {{> openHistory collectionId='type' objectId=(type._id) fieldIds='opts' class="float-right mr-2 ml-2 historyLink"}}
+   <div class="form-group">
+     <i class="fas fa-directions fa-lg fa-fw mr-2 {{#if type.opts.inlineAct}}text-success{{else}}text-muted{{/if}}"></i>
+     <div class="switch d-inline">
+       <input id="inlineAct_{{type._id}}" class="switch switch-sm event_setInlineAct" type="checkbox" checked="{{type.opts.inlineAct}}">
+       <label for="inlineAct_{{type._id}}" class="{{#unless type.opts.inlineAct}}text-muted{{/unless}}">{{Locale.translate 'type_edit_inlineAct'}}</label>
+       {{> tooltip tip=(Locale.translate 'type_edit_inlineAct_tooltip')}}
+     </div>
+   </div>
+   <div class="form-group">
+     <i class="far fa-route fa-lg fa-fw mr-2 {{#if type.opts.trackable}}text-success{{else}}text-muted{{/if}}"></i>
+     <div class="switch d-inline">
+       <input id="trackable_{{type._id}}" class="switch switch-sm event_setTrackable" type="checkbox" checked="{{type.opts.trackable}}">
+       <label for="trackable_{{type._id}}" class="{{#unless type.opts.trackable}}text-muted{{/unless}}">{{Locale.translate 'type_edit_trackable'}}</label>
+       {{> tooltip tip=(Locale.translate 'type_edit_trackable_tooltip')}}
+     </div>
+   </div>
+   {{#if type.opts.trackable}}
+    <div class="ml-5 mr-1">
+      <label>{{Locale.translate 'type_edit_trackable_period'}}</label>
+      <div class="input-group">
+        {{#let fieldId=(concat 'setTrackable_' type._id)}}
+          {{> fieldLockerTag fieldId=fieldId}}
+          <input id="{{fieldId}}" name="{{fieldId}}"
+             type="number" class="form-control event_setTrackableTime"
+             readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+             value="{{throttleLockValue fieldId type.opts.trackable}}" step="1">
+          <span class="input-group-postpend"><span class="input-group-text">{{Locale.translate 'type_edit_trackable_period_unit'}}</span></span>
+        {{/let}}
+      </div>
+    </div>
+   {{/if}}
+</template>

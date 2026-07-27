@@ -1,0 +1,39 @@
+import { Locale } from '/imports/locales/';
+import { SimLog } from '/imports/tools/simlog.js';
+import { Quotas } from '/imports/tools/quotas/'
+import { Router } from '/imports/router/';
+
+async function getPricing(lang){
+  SimLog.path({lang}, "REST");
+  return {
+    plans: Quotas.plans,
+    resale: Quotas.resale,
+    self: {
+      setup: [
+        { amount: 10000, currency: 'eur' },
+        { amount: 15000, currency: 'usd' },
+        { amount: 9000, currency: 'gbp' },
+      ],
+      yearly: [
+        { amount: 120000, currency: 'eur' },
+        { amount: 190000, currency: 'usd' },
+        { amount: 110000, currency: 'gbp' },
+      ]
+    },
+  };
+};
+
+Meteor.methods({getPricing});
+
+Router.server.route("/rest/pricing", async function(params, req, res, next){
+  console.log("REQUEST REST PRICING FOR ", req.body);
+  try{
+    res.statusCode = 200;
+    const lang = req && req.body && req.body.lang;
+    res.end(JSON.stringify(await getPricing(Locale.availableLanguages.indexOf(lang) && lang || "en")));
+  }catch(error){
+    console.error("Error in /rest/pricing/ -", error);
+    res.statusCode = 500;
+    res.end();
+  }
+});

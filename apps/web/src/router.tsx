@@ -4,21 +4,72 @@ import {
   createRouter,
   Link,
   Outlet,
+  useRouterState,
 } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { api } from "./api";
 import AuthForm from "./AuthForm";
 import { signOut, useSession } from "./auth-client";
+import { isLanguage, LOCALES, translateIn, useI18n } from "./i18n";
+import { applyLocalePrefix } from "./seo";
+import { useTheme } from "./theme";
+import { useUpdateAvailable } from "./useUpdateCheck";
+import Breadcrumbs from "./components/Breadcrumbs";
+import FilePreviewHost from "./components/FilePreview";
+import NotificationBell from "./components/NotificationBell";
+import SearchPalette from "./components/SearchPalette";
+import AccountPage from "./pages/AccountPage";
+import AdminPage from "./pages/AdminPage";
 import AppPage from "./pages/AppPage";
+import CreateLinkPage from "./pages/CreateLinkPage";
+import { lazyRouteComponent } from "@tanstack/react-router";
+import EntryPage from "./pages/EntryPage";
+import InvitePage from "./pages/InvitePage";
+import OpenAppPage from "./pages/OpenAppPage";
+import OpenLegalPage from "./pages/OpenLegalPage";
+import PortalPage from "./pages/PortalPage";
+import PublicPerspectivePage from "./pages/PublicPerspectivePage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
+import WorkflowsPage from "./pages/WorkflowsPage";
 import WorkspacePage from "./pages/WorkspacePage";
 import WorkspacesPage from "./pages/WorkspacesPage";
+import WorkspaceSettingsPage from "./pages/WorkspaceSettingsPage";
+import WelcomePage from "./pages/WelcomePage";
+import { CommercialLanding } from "@commercial";
+
+/** The branded landing overrides the open /welcome in a pro build (M47). */
+const LandingPage = CommercialLanding ?? WelcomePage;
 import { useRealtimeInvalidation } from "./useRealtime";
 
 function AuthedShell() {
   const session = useSession();
   const queryClient = useQueryClient();
+  const { t } = useI18n();
+  useTheme(); // applies the stored/system preference on every page, signed-in or not
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+
+  // Public share, open-app and password-reset pages render without a session
+  // or the app chrome (the file-preview overlay still applies — public
+  // tables show files too).
+  if (
+    pathname.startsWith("/welcome") ||
+    pathname.startsWith("/p/") ||
+    pathname.startsWith("/open/") ||
+    pathname.startsWith("/create/") ||
+    pathname.startsWith("/portal/") ||
+    pathname.startsWith("/reset-password")
+  ) {
+    return (
+      <>
+        <FilePreviewHost />
+        <Outlet />
+      </>
+    );
+  }
 
   if (session.isPending) {
-    return <div className="p-8 text-gray-400">Loading…</div>;
+    return <div className="p-8 text-gray-400">{t("shell.loading")}</div>;
   }
   if (!session.data) {
     return <AuthForm />;
@@ -28,24 +79,117 @@ function AuthedShell() {
   }} />;
 }
 
+function ThemeAndLanguage() {
+  const { preference, set } = useTheme();
+  const { language, setLanguage, t } = useI18n();
+  return (
+    <span className="flex items-center gap-1">
+      <button
+        className="rounded border px-1.5 py-0.5 text-xs text-gray-500 hover:bg-gray-50"
+        type="button"
+        title={t("theme.toggle")}
+        onClick={() =>
+          set(preference === "dark" ? "light" : preference === "light" ? "system" : "dark")
+        }
+      >
+        {preference === "dark" ? "🌙" : preference === "light" ? "☀️" : "🌗"}
+      </button>
+      <select
+        className="rounded border bg-transparent px-1 py-0.5 text-xs text-gray-500"
+        title={t("lang.label")}
+        value={language}
+        onChange={(event) => {
+          if (isLanguage(event.target.value)) setLanguage(event.target.value);
+        }}
+      >
+        {Object.entries(LOCALES).map(([code, label]) => (
+          <option key={code} value={code}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </span>
+  );
+}
+
+/**
+ * Legacy profile-language behaviour, the polite version: after sign-in the
+ * account's saved locale is reconciled with this device — adopted silently
+ * when the device never chose, offered as a one-line banner (in the
+ * *suggested* language, or it defeats itself) when it conflicts with an
+ * explicit device choice. Suggest, never force.
+ */
+function LanguageSync() {
+  const { syncAccountLocale, suggestion, acceptSuggestion, dismissSuggestion } = useI18n();
+  const prefs = useQuery({ queryKey: ["me", "prefs"], queryFn: api.mePrefs });
+  const accountLocale = prefs.data?.locale;
+  useEffect(() => {
+    if (accountLocale !== undefined) syncAccountLocale(accountLocale);
+  }, [accountLocale, syncAccountLocale]);
+  if (!suggestion) return null;
+  return (
+    <div className="border-b bg-indigo-50 px-4 py-2 text-center text-sm text-indigo-900">
+      {translateIn(suggestion, "lang.suggest", { language: LOCALES[suggestion] })}{" "}
+      <button
+        className="mx-1 font-semibold underline"
+        type="button"
+        onClick={acceptSuggestion}
+      >
+        {translateIn(suggestion, "lang.switch")}
+      </button>
+      <button className="mx-1 text-indigo-600 underline" type="button" onClick={dismissSuggestion}>
+        {translateIn(suggestion, "lang.keep")}
+      </button>
+    </div>
+  );
+}
+
+/** B26: a deploy happened under this tab — offer a reload, never force one. */
+function UpdateBanner() {
+  const available = useUpdateAvailable();
+  if (!available) return null;
+  return (
+    <div className="border-b bg-amber-50 px-4 py-2 text-center text-sm text-amber-900">
+      A new version of Simitless is available.{" "}
+      <button
+        className="mx-1 font-semibold underline"
+        type="button"
+        onClick={() => window.location.reload()}
+      >
+        Reload
+      </button>
+    </div>
+  );
+}
+
 function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => void }) {
   useRealtimeInvalidation();
+  const { t } = useI18n();
   return (
     <div className="min-h-screen font-sans">
+      <UpdateBanner />
+      <LanguageSync />
+      <FilePreviewHost />
       <header className="mb-6 border-b">
-        <div className="mx-auto flex max-w-5xl items-baseline justify-between px-6 py-4">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-baseline justify-between gap-y-2 px-4 py-4 sm:px-6">
           <Link to="/" className="text-xl font-bold">
             Simitless
           </Link>
-          <div className="flex items-baseline gap-3 text-sm">
-            <span className="text-gray-500">{userName}</span>
+          <div className="flex flex-wrap items-baseline gap-3 text-sm">
+            <SearchPalette />
+            <ThemeAndLanguage />
+            <NotificationBell />
+            <Link to="/account" className="max-w-40 truncate text-gray-500 hover:underline">
+              {userName}
+            </Link>
             <button className="text-blue-600 hover:underline" type="button" onClick={onSignOut}>
-              Sign out
+              {t("shell.signOut")}
             </button>
           </div>
         </div>
       </header>
-      <main className="px-6 pb-16">
+      <Breadcrumbs />
+      <main className="px-4 pb-16 sm:px-6">
         <Outlet />
       </main>
     </div>
@@ -72,7 +216,115 @@ const appRoute = createRoute({
   component: AppPage,
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, workspaceRoute, appRoute]);
+const dashboardsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/w/$workspaceId/a/$appId/dashboards",
+  // Lazy: keeps ECharts (M40) out of the main bundle.
+  component: lazyRouteComponent(() => import("./pages/DashboardsPage")),
+});
+
+const workflowsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/w/$workspaceId/a/$appId/workflows",
+  component: WorkflowsPage,
+});
+
+const inviteRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/invite/$token",
+  component: InvitePage,
+});
+
+const entryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/w/$workspaceId/a/$appId/e/$entryId",
+  component: EntryPage,
+});
+
+const publicPerspectiveRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/p/$token",
+  component: PublicPerspectivePage,
+});
+
+const createLinkRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/create/$workspaceId/$secret",
+  component: CreateLinkPage,
+});
+
+const openAppRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/open/$workspaceId/$appId",
+  component: OpenAppPage,
+});
+
+/** B25 auto T&C for open apps (legacy app/legal). */
+const openLegalRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/open/$workspaceId/$appId/legal",
+  component: OpenLegalPage,
+});
+
+const portalRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/portal/$workspaceId/$appId",
+  component: PortalPage,
+});
+
+const resetPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/reset-password",
+  component: ResetPasswordPage,
+});
+
+const welcomeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/welcome",
+  component: LandingPage,
+});
+
+const accountRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/account",
+  component: AccountPage,
+});
+
+const adminRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin",
+  component: AdminPage,
+});
+
+const workspaceSettingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/w/$workspaceId/settings",
+  component: WorkspaceSettingsPage,
+});
+
+const routeTree = rootRoute.addChildren([
+  indexRoute,
+  workspaceRoute,
+  appRoute,
+  dashboardsRoute,
+  workflowsRoute,
+  inviteRoute,
+  entryRoute,
+  publicPerspectiveRoute,
+  openAppRoute,
+  openLegalRoute,
+  createLinkRoute,
+  portalRoute,
+  resetPasswordRoute,
+  welcomeRoute,
+  accountRoute,
+  adminRoute,
+  workspaceSettingsRoute,
+]);
+
+// B25: a leading locale segment on public URLs selects the language and is
+// stripped before the router reads the location.
+applyLocalePrefix();
 
 export const router = createRouter({ routeTree });
 

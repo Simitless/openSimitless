@@ -1,0 +1,104 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_order">
+  {{#if editable}}
+    <a href="#" class="float-right event_changeOrder" text="Change order" style="position: relative; top: 35px; z-index: 2; margin-top: -30px; right: 8px;">
+      {{#if instance.editable.get}}
+        <span class="fa-stack fa-sm">
+          <i class="fas fa-pen fa-stack-1x text-muted"></i>
+          <i class="fas fa-ban fa-stack-2x text-secondary"></i>
+        </span>
+      {{else}}
+        <i class="fas fa-pen text-muted"></i>
+      {{/if}}
+    </a>
+  {{/if}}
+  {{#if inline}}
+    {{#if instance.editable.get}}
+      <input id="{{fieldId}}" name="{{fieldId}}" type="number" step="1"
+        class="inline-control event_dataValue"
+        placeholder="{{#if both parent._id type.defVal}}{{type.defVal}} ({{Locale.translate 'defaultWord'}}){{/if}}"
+        value="{{throttleLockValue fieldId value}}"
+        style="{{#if hasValue value}}min-width: {{mult (lengthOf (concat value)) 10}}px;{{/if}}"
+        min="{{minNum}}" max="{{maxNum}}">
+    {{else}}
+      <input type="text" class="inline-control roadonly" value="{{value}}" readonly style="box-shadow: none; text-shadow: inherit; ">
+    {{/if}}
+  {{else}}
+    <div class="input-group">
+      {{#if instance.editable.get}}
+        <input id="{{fieldId}}" name="{{fieldId}}" type="number"
+        class="form-control event_dataValue" style="{{style}}"
+        placeholder="{{#if both parent._id type.defVal}}{{type.defVal}} ({{Locale.translate 'defaultWord'}}){{/if}}"
+        step="1" min="{{minNum}}" max="{{maxNum}}"
+        value="{{throttleLockValue fieldId value}}">
+      {{else}}
+        <input type="text" class="form-control readonly" value="{{value}}" readonly style="box-shadow: none; text-shadow: inherit; cursor: text;">
+      {{/if}}
+    </div>
+  {{/if}}
+</template>
+
+
+<template name="search_order">
+  <input type="number" class="form-control {{#unless ro}}event_searchValue{{/unless}}" readonly="{{#if ro}}readonly{{/if}}" step="1" min="{{minNum}}" max="{{maxNum}}" value="{{filterVal}}">
+</template>
+
+<template name="edit_order">
+  <input id="{{fieldId}}" name="{{fieldId}}" class="form-control event_typeDefaultValue"
+    type="number" step="1" min="{{minNum}}" max="{{maxNum}}"
+    value="{{throttleLockValue fieldId type.defVal}}">
+</template>
+
+<!--  app, type, value, parent-->
+<template name="order_navigate">
+  <div class="form-inline d-block" style="position: relative;">
+    {{#let ready=instance.subscription.ready previousData=(getpreviousData parent type._id value) nextData=(getNextData parent type._id value)}}
+      <span class="text-muted" style="position: absolute; top: -7px; left: 0; right: 0; text-align: center; z-index: 10; font-size: x-small; font-weight: bold;">{{Locale.field type 'name' app}}</span>
+      <div class="input-group">
+        {{#let active=(both ready previousData)}}
+          <div class="input-group-prepend">
+            <!-- {{#if active}}{{#if isAllowedFullScreen (Types.get parent.typeId)}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{parent.typeId}}/data/{{previousData._id}}{{else}}#{{/if}}{{/if}} -->
+            <a href="#"
+              class="btn btn-link px-2 {{#if active}}event_openPreviousPopup{{else}}disabled{{/if}}"
+               title="{{#if active}}{{concat (Locale.translate 'data_field_previous_record') ' | ' (parseOutHTML previousData.displ)}}{{/if}}">
+              <i class="fas fa-chevron-left {{#if active}}text-muted{{else}}text-light{{/if}}"></i>
+            </a>
+          </div>
+        {{/let}}
+        <input type="text" class="form-control readonly px-0 event_goToPopup" value="{{value}}" readonly
+          style="box-shadow: none; text-shadow: inherit; cursor: text; width: 5ch; border: none; text-align: center; background-color: transparent;">
+          <!-- title="Change number and type to navigate" -->
+          <!-- {{sum (lengthOf (concat '' value)) 2}} -->
+        {{#let active=(both ready nextData)}}
+          <div class="input-group-append">
+            <!-- {{#if active}}{{#if isAllowedFullScreen (Types.get parent.typeId)}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{parent.typeId}}/data/{{nextData._id}}{{else}}#{{/if}}{{/if}} -->
+            <a href="#"
+              class="btn btn-link px-2 {{#if active}}event_openNextPopup{{else}}disabled{{/if}}"
+              title="{{#if active}}{{concat (Locale.translate 'data_field_next_record') ' | ' (parseOutHTML nextData.displ)}}{{/if}}">
+              <i class="fas fa-chevron-right {{#if active}}text-muted{{else}}text-light{{/if}}"></i>
+            </a>
+          </div>
+        {{/let}}
+      </div>
+    {{/let}}
+  </div>
+</template>
+
+<!-- context: type, app -->
+<!-- <template name="settings_order">
+  {{> openHistory collectionId='type' objectId=(type._id)	fieldIds='opts' class="float-right mr-2 ml-2 historyLink"}}
+  <label>
+    {{Locale.translate 'data_obj_table_settings_title'}}
+    {{> tooltip tip=(Locale.translate 'data_obj_table_settings_title_tooltip')}}
+  </label>
+  <div class="row">
+    <div class="col-sm-5">
+      <div class="input-group">
+        <div class="switch d-inline">
+          <input id="toggleOptionOn_{{type._id}}" class="switch switch-sm event_toggleOption" type="checkbox" checked="{{containsValue type.opts.columns 'on'}}" value="on">
+          <label for="toggleOptionOn_{{type._id}}">{{Locale.translate 'default_column_on'}}</label>
+        </div>
+      </div>
+    </div>
+  </div>
+</template> -->

@@ -1,0 +1,361 @@
+import { randomBytes } from "node:crypto";
+import type { FastifyInstance } from "fastify";
+import { and, desc, eq } from "drizzle-orm";
+import { z } from "zod";
+import { controlSchema } from "@simitless/core";
+import { currentUserId, hashApiToken, requireUser } from "../auth/session";
+import { controlDb } from "../db/control";
+import { env } from "../config";
+import { sendMail } from "../modules/email";
+import { unsubscribeSignature } from "../modules/emailTemplates";
+
+const { apiTokens, userEmails, users } = controlSchema;
+
+const createTokenSchema = z.object({
+  name: z.string().min(1).max(100),
+  /** M38 scopes: omit workspaceId for all-workspace access. */
+  workspaceId: z.uuid().nullable().optional(),
+  readOnly: z.boolean().default(false),
+});
+
+const prefsSchema = z.object({
+  locale: z
+    .enum(["en", "fr", "de", "es", "pt", "sco", "gd", "cy", "hu", "sv", "nb", "fi"])
+    .optional(),
+  emailPrefs: z
+    .object({
+      notifications: z.boolean().optional(),
+      product: z.boolean().optional(),
+    })
+    .optional(),
+  /** Extended profile (legacy `profile.*`). */
+  profile: z
+    .object({
+      phone: z.string().max(64).optional(),
+      bio: z.string().max(2000).optional(),
+      employer: z.string().max(200).optional(),
+      position: z.string().max(200).optional(),
+    })
+    .optional(),
+});
+
+const addEmailSchema = z.object({ email: z.email() });
+
+/** Verification mail for a secondary address (B22). */
+async function sendEmailVerification(address: string, token: string): Promise<void> {
+  const url = `${env.BETTER_AUTH_URL}/api/me/emails/verify?token=${token}`;
+  await sendMail({
+    to: address,
+    subject: "Verify this email address for your Simitless account",
+    text: `This address was added to a Simitless account. Confirm it belongs to you:\n\n${url}\n\nIf you didn't add it, you can ignore this email.`,
+    html: `<p>This address was added to a Simitless account. Confirm it belongs to you:</p><p><a href="${url}">Verify this email address</a></p><p>If you didn't add it, you can ignore this email.</p>`,
+  });
+}
+
+/** Per-user delivery preferences + the public unsubscribe landing. */
+export default async function meRoutes(app: FastifyInstance) {
+  await app.register(async (scoped) => {
+    scoped.addHook("preHandler", requireUser);
+
+    scoped.get("/me/prefs", async (request) => {
+      const [user] = await controlDb
+        .select({ locale: users.locale, emailPrefs: users.emailPrefs, profile: users.profile })
+        .from(users)
+        .where(eq(users.id, currentUserId(request)))
+        .limit(1);
+      return {
+        // null (not "en") when the user never chose: the client must be able
+        // to tell "no preference" from "prefers English", or account sync
+        // would override correct browser detection with English.
+        locale: user?.locale ?? null,
+        emailPrefs: user?.emailPrefs ?? {},
+        profile: user?.profile ?? {},
+      };
+    });
+
+    scoped.post("/me/prefs", async (request) => {
+      const body = prefsSchema.parse(request.body);
+      const userId = currentUserId(request);
+      const [current] = await controlDb
+        .select({ emailPrefs: users.emailPrefs, profile: users.profile })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+      const merged = {
+        ...((current?.emailPrefs ?? {}) as Record<string, unknown>),
+        ...(body.emailPrefs ?? {}),
+      };
+      // Merge profile so a partial update doesn't clear other fields.
+      const mergedProfile = {
+        ...((current?.profile ?? {}) as Record<string, unknown>),
+        ...(body.profile ?? {}),
+      };
+      await controlDb
+        .update(users)
+        .set({
+          ...(body.locale ? { locale: body.locale } : {}),
+          ...(body.emailPrefs ? { emailPrefs: merged } : {}),
+          ...(body.profile ? { profile: mergedProfile } : {}),
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, userId));
+      return { ok: true };
+    });
+
+    // ---- personal API tokens (M33) ----------------------------------------
+    scoped.get("/me/tokens", async (request) => {
+      return controlDb
+        .select({
+          id: apiTokens.id,
+          name: apiTokens.name,
+          workspaceId: apiTokens.workspaceId,
+          readOnly: apiTokens.readOnly,
+          createdAt: apiTokens.createdAt,
+          lastUsedAt: apiTokens.lastUsedAt,
+        })
+        .from(apiTokens)
+        .where(eq(apiTokens.userId, currentUserId(request)))
+        .orderBy(desc(apiTokens.createdAt));
+    });
+
+    /** The clear-text token appears exactly once, in this response. */
+    scoped.post("/me/tokens", async (request, reply) => {
+      const { name, workspaceId, readOnly } = createTokenSchema.parse(request.body);
+      // Sessions only: a token must not be able to mint more tokens.
+      if (request.viaApiToken)
+        return reply.code(403).send({ error: "tokens cannot create tokens — use the web app" });
+      if (workspaceId) {
+        const member = await controlDb
+          .select({ userId: controlSchema.workspaceMembers.userId })
+          .from(controlSchema.workspaceMembers)
+          .where(
+            and(
+              eq(controlSchema.workspaceMembers.workspaceId, workspaceId),
+              eq(controlSchema.workspaceMembers.userId, currentUserId(request)),
+            ),
+          )
+          .limit(1);
+        if (member.length === 0)
+          return reply.code(403).send({ error: "not a member of that workspace" });
+      }
+      const token = `sim_${randomBytes(24).toString("hex")}`;
+      const [created] = await controlDb
+        .insert(apiTokens)
+        .values({
+          userId: currentUserId(request),
+          name,
+          tokenHash: hashApiToken(token),
+          workspaceId: workspaceId ?? null,
+          readOnly,
+        })
+        .returning({
+          id: apiTokens.id,
+          name: apiTokens.name,
+          workspaceId: apiTokens.workspaceId,
+          readOnly: apiTokens.readOnly,
+          createdAt: apiTokens.createdAt,
+        });
+      return reply.code(201).send({ ...created, token });
+    });
+
+    scoped.delete("/me/tokens/:tokenId", async (request, reply) => {
+      const { tokenId } = request.params as { tokenId: string };
+      const deleted = await controlDb
+        .delete(apiTokens)
+        .where(and(eq(apiTokens.id, tokenId), eq(apiTokens.userId, currentUserId(request))))
+        .returning({ id: apiTokens.id });
+      if (deleted.length === 0) return reply.code(404).send({ error: "token not found" });
+      return reply.code(204).send();
+    });
+
+    // ---- secondary emails (B22, legacy multi-email) ------------------------
+    scoped.get("/me/emails", async (request) => {
+      return controlDb
+        .select({
+          id: userEmails.id,
+          email: userEmails.email,
+          verifiedAt: userEmails.verifiedAt,
+          createdAt: userEmails.createdAt,
+        })
+        .from(userEmails)
+        .where(eq(userEmails.userId, currentUserId(request)))
+        .orderBy(desc(userEmails.createdAt));
+    });
+
+    scoped.post("/me/emails", async (request, reply) => {
+      const { email } = addEmailSchema.parse(request.body);
+      const address = email.trim().toLowerCase();
+      const userId = currentUserId(request);
+      const [primary] = await controlDb
+        .select({ email: users.email })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+      if (primary?.email.toLowerCase() === address)
+        return reply.code(400).send({ error: "that is already your primary address" });
+      const inUse = await Promise.all([
+        controlDb.select({ id: users.id }).from(users).where(eq(users.email, address)).limit(1),
+        controlDb
+          .select({ id: userEmails.id })
+          .from(userEmails)
+          .where(eq(userEmails.email, address))
+          .limit(1),
+      ]);
+      if (inUse.some((rows) => rows.length > 0))
+        return reply.code(409).send({ error: "that address is already in use" });
+      const token = randomBytes(24).toString("hex");
+      const [created] = await controlDb
+        .insert(userEmails)
+        .values({ userId, email: address, verifyToken: token })
+        .returning({
+          id: userEmails.id,
+          email: userEmails.email,
+          verifiedAt: userEmails.verifiedAt,
+          createdAt: userEmails.createdAt,
+        });
+      await sendEmailVerification(address, token);
+      return reply.code(201).send(created);
+    });
+
+    scoped.post("/me/emails/:emailId/resend", async (request, reply) => {
+      const { emailId } = request.params as { emailId: string };
+      const [row] = await controlDb
+        .select({ email: userEmails.email, verifiedAt: userEmails.verifiedAt, verifyToken: userEmails.verifyToken })
+        .from(userEmails)
+        .where(and(eq(userEmails.id, emailId), eq(userEmails.userId, currentUserId(request))))
+        .limit(1);
+      if (!row) return reply.code(404).send({ error: "email not found" });
+      if (row.verifiedAt || !row.verifyToken)
+        return reply.code(400).send({ error: "already verified" });
+      await sendEmailVerification(row.email, row.verifyToken);
+      return { ok: true };
+    });
+
+    scoped.delete("/me/emails/:emailId", async (request, reply) => {
+      const { emailId } = request.params as { emailId: string };
+      const deleted = await controlDb
+        .delete(userEmails)
+        .where(and(eq(userEmails.id, emailId), eq(userEmails.userId, currentUserId(request))))
+        .returning({ id: userEmails.id });
+      if (deleted.length === 0) return reply.code(404).send({ error: "email not found" });
+      return reply.code(204).send();
+    });
+
+    /**
+     * Promote a verified secondary to primary: the two addresses swap, so
+     * the old primary stays reachable (and removable) as a secondary.
+     * Password login follows `users.email`, so it moves with the promotion.
+     */
+    scoped.post("/me/emails/:emailId/primary", async (request, reply) => {
+      const { emailId } = request.params as { emailId: string };
+      const userId = currentUserId(request);
+      const [row] = await controlDb
+        .select({ email: userEmails.email, verifiedAt: userEmails.verifiedAt })
+        .from(userEmails)
+        .where(and(eq(userEmails.id, emailId), eq(userEmails.userId, userId)))
+        .limit(1);
+      if (!row) return reply.code(404).send({ error: "email not found" });
+      if (!row.verifiedAt)
+        return reply.code(400).send({ error: "verify this address before making it primary" });
+      const [previous] = await controlDb
+        .select({ email: users.email, emailVerified: users.emailVerified })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+      if (!previous) return reply.code(404).send({ error: "user not found" });
+      await controlDb.transaction(async (tx) => {
+        await tx
+          .update(users)
+          .set({ email: row.email, emailVerified: true, updatedAt: new Date() })
+          .where(eq(users.id, userId));
+        await tx
+          .update(userEmails)
+          .set({
+            email: previous.email,
+            verifiedAt: previous.emailVerified ? new Date() : null,
+            verifyToken: previous.emailVerified ? null : randomBytes(24).toString("hex"),
+          })
+          .where(eq(userEmails.id, emailId));
+      });
+      return { ok: true, primary: row.email };
+    });
+
+    /** Address → coordinates via OSM Nominatim (legacy tools/maps geocoder). */
+    scoped.get("/geocode", async (request, reply) => {
+      const { q } = request.query as { q?: string };
+      if (!q || q.trim().length < 3)
+        return reply.code(400).send({ error: "q must be at least 3 characters" });
+      try {
+        const response = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(q.trim())}`,
+          {
+            headers: { "User-Agent": "Simitless-Platform/1.0 (self-hosted)" },
+            signal: AbortSignal.timeout(8000),
+          },
+        );
+        if (!response.ok) return reply.code(502).send({ error: `geocoder returned ${response.status}` });
+        const results = (await response.json()) as { lat: string; lon: string; display_name: string }[];
+        return results.map((result) => ({
+          lat: Number(result.lat),
+          lng: Number(result.lon),
+          label: result.display_name,
+        }));
+      } catch (error) {
+        return reply
+          .code(502)
+          .send({ error: error instanceof Error ? error.message : String(error) });
+      }
+    });
+  });
+
+  /** Verification landing for secondary emails (token link, no session). */
+  app.get("/me/emails/verify", async (request, reply) => {
+    const { token } = request.query as { token?: string };
+    reply.header("Content-Type", "text/html; charset=utf-8");
+    const page = (title: string, body: string) =>
+      `<!doctype html><html><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;text-align:center"><h2>${title}</h2><p>${body}</p></body></html>`;
+    if (!token || !/^[a-f0-9]{48}$/.test(token))
+      return reply.code(400).send(page("Invalid link", "This verification link is not valid."));
+    const updated = await controlDb
+      .update(userEmails)
+      .set({ verifiedAt: new Date(), verifyToken: null })
+      .where(eq(userEmails.verifyToken, token))
+      .returning({ email: userEmails.email });
+    if (updated.length === 0)
+      return reply
+        .code(400)
+        .send(page("Link expired", "This link was already used or is no longer valid."));
+    return reply.send(
+      page(
+        "Email verified",
+        `${updated[0]!.email} is now a verified address on your account. You can close this page.`,
+      ),
+    );
+  });
+
+  /** One-click unsubscribe from email footers (signed link, no session). */
+  app.get("/unsubscribe", async (request, reply) => {
+    const { u, c, sig } = request.query as { u?: string; c?: string; sig?: string };
+    const valid =
+      typeof u === "string" &&
+      (c === "notifications" || c === "product") &&
+      typeof sig === "string" &&
+      sig === unsubscribeSignature(u, c);
+    if (!valid) return reply.code(400).send({ error: "invalid unsubscribe link" });
+    const [user] = await controlDb
+      .select({ emailPrefs: users.emailPrefs })
+      .from(users)
+      .where(eq(users.id, u))
+      .limit(1);
+    if (user) {
+      await controlDb
+        .update(users)
+        .set({ emailPrefs: { ...((user.emailPrefs ?? {}) as Record<string, unknown>), [c]: false } })
+        .where(eq(users.id, u));
+    }
+    reply.header("Content-Type", "text/html; charset=utf-8");
+    return reply.send(
+      `<!doctype html><html><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;text-align:center"><h2>Unsubscribed</h2><p>You will no longer receive ${c} emails. You can re-enable them any time from your account settings.</p></body></html>`,
+    );
+  });
+}

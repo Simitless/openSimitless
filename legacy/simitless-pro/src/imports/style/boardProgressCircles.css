@@ -1,0 +1,257 @@
+
+
+/* based on riliwan balogun's code  http://bootsnipp.com/snippets/MRdqj*/
+
+
+.circleNav .board {
+  margin-top: -30px;
+}
+
+.circleNav .board .nav-tabs {
+  position: relative;
+  border-bottom: 1px solid lightgrey;
+  margin: 40px auto;
+  margin-bottom: 0;
+  box-sizing: border-box;
+}
+/* .circleNav .board>div.board-inner {
+  background-size: 30%;
+} */
+.circleNav p.narrow {
+  width: 60%;
+  margin: 10px auto;
+}
+.circleNav .liner {
+  height: 2px;
+  background: #ddd;
+  position: absolute;
+  width: 80%;
+  margin: 0 auto;
+  left: 0;
+  right: 0;
+  top: 50%;
+  z-index: 1;
+}
+
+.circleNav .liner.liner-2 {
+  width: 65%;
+}
+
+.circleNav .liner.liner-3 {
+  width: 70%;
+}
+
+.circleNav .liner.liner-4 {
+  width: 75%;
+}
+
+.circleNav .nav-tabs>li{
+  border: 0;
+}
+.circleNav .nav-tabs>li>a.active, .nav-tabs>li>a.active:hover, .nav-tabs>li>a.active:focus {
+  color: #555555;
+  cursor: default;
+  background-color: #ffffff;
+  border: 0;
+  border-bottom-color: transparent;
+}
+
+.circleNav span.round-tabs {
+  width: 100px;
+  height: 100px;
+  line-height: 70px;
+  display: inline-block;
+  border-radius: 100px;
+  z-index: 2;
+  position: relative;
+  left: 0;
+  text-align: center;
+  font-size: 25px;
+}
+
+
+
+
+/*Graph steps colors*/
+.circleNav span.round-tabs.context {
+  background: #4fc1e9;
+  border: 2px solid #3bafda;
+}
+.circleNav li a.active span.round-tabs.context, li:not(.disabled) span.round-tabs.context:hover {
+  background: #b6e7f8;
+  border: 2px solid #94c9dc;
+}
+.circleNav span.round-tabs.select {
+  background: #48cfad;
+  border: 2px solid #37bc9b;
+}
+.circleNav li a.active span.round-tabs.select, li:not(.disabled) span.round-tabs.select:hover {
+  background: #a2e4d3;
+  border: 2px solid #82e0c9;
+}
+.circleNav span.round-tabs.visual {
+  background: #ed5565;
+  border: 2px solid #da4453;
+}
+.circleNav li a.active span.round-tabs.visual, li:not(.disabled) span.round-tabs.visual:hover {
+  background: #ce8c93;
+  border: 2px solid #d16e78;
+}
+.circleNav span.round-tabs.series {
+  background: #ffce54;
+  border: 2px solid #f6bb42;
+}
+.circleNav li a.active span.round-tabs.series, li:not(.disabled) span.round-tabs.series:hover {
+  background: #ffe39e;
+  border: 2px solid  #ffd98b;
+}
+.circleNav span.round-tabs.settings {
+  background:#ec87c0;
+  border: 2px solid #d770ad;
+}
+.circleNav li a.active span.round-tabs.settings, li:not(.disabled) span.round-tabs.settings:hover {
+  background:#f7abd6;
+  border: 2px solid #d69ebf;
+}
+.circleNav span.round-tabs.use {
+  background: #ac92ec;
+  border: 2px solid #967adc;
+}
+.circleNav li a.active span.round-tabs.use, li:not(.disabled) span.round-tabs.use:hover {
+  background: #c2b0ee;
+  border: 2px solid #b3a2de;
+}
+
+
+/*Workflow steps colors*/
+.circleNav span.round-tabs.steps {
+  background: #FFAB75;
+  border: 2px solid #FFA064;
+}
+.circleNav li a.active span.round-tabs.steps, li:not(.disabled) span.round-tabs.steps:hover {
+  background: #FF8C42;
+  border: 2px solid #E8803C;
+}
+.circleNav span.round-tabs.title {
+  background: #EAE151;
+  border: 2px solid #EAE151;
+}
+.circleNav li a.active span.round-tabs.title, li:not(.disabled) span.round-tabs.title:hover {
+  background: #DDD92A;
+  border: 2px solid #C9C627;
+}
+.circleNav span.round-tabs.activate {
+  background: #9782AE;
+  border: 2px solid #8C74A5;
+}
+.circleNav li a.active span.round-tabs.activate, li:not(.disabled) span.round-tabs.activate:hover {
+  background: #81679D;
+  border: 2px solid #765E8F;
+}
+
+/*.nav-tabs>li>a.active span.round-tabs {
+ background: #fafafa;
+}*/
+
+
+.circleNav span.round-tabs img{
+  max-height: 50px;
+}
+.circleNav span.round-tabs p{
+  font-size: 10px;
+  color: #555;
+  line-height: 10px;
+}
+
+.circleNav li.disabled span.round-tabs img{
+  -webkit-filter: grayscale(1);
+  filter: gray;
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+
+/*.circleNav .nav-tabs>li {
+ width: 20%;
+}*/
+
+/*li a.active:before { content: " "; position: absolute; left: 45%; opacity:0; margin: 0 auto; bottom: -2px; border: 10px solid transparent; border-bottom-color: #fff; z-index: 1; transition:0.2s ease-in-out; }*/
+
+.circleNav li:after {
+    content: " ";
+    position: absolute;
+    left: 45%;
+    opacity: 0;
+    margin: 0 auto;
+    bottom: 0px;
+    border: 5px solid transparent;
+    border-bottom-color: #ddd;
+    transition: 0.1s ease-in-out;
+}
+.circleNav li a.active:after {
+    content: " ";
+    position: absolute;
+    left: 45%;
+    opacity: 1;
+    margin: 0 auto;
+    bottom: 0px;
+    border: 10px solid transparent;
+    border-bottom-color: #ddd;
+}
+.circleNav .nav-tabs>li a {
+    width: 100px;
+    height: 100px;
+    margin: 20px auto;
+    border-radius: 100%;
+    padding: 0;
+}
+.circleNav .nav-tabs>li a:hover {
+    background: transparent;
+}
+.circleNav .tab-content {}
+.circleNav .tab-pane {
+    position: relative;
+    padding-top: 50px;
+}
+.circleNav .tab-content .head {
+    font-size: 25px;
+    text-transform: uppercase;
+    padding-bottom: 10px;
+}
+.circleNav .btn-outline-rounded {
+    padding: 10px 40px;
+    margin: 20px 0;
+    border: 2px solid transparent;
+    border-radius: 25px;
+}
+.circleNav .btn.green {
+    background-color: #5cb85c;
+    /*border: 2px solid #5cb85c;*/
+    color: #ffffff;
+}
+@media( max-width: 585px) {
+    .circleNav .board {
+        height: auto !important;
+    }
+    .circleNav span.round-tabs {
+        font-size: 16px;
+        width: 50px;
+        height: 50px;
+        line-height: 50px;
+    }
+    .circleNav .tab-content .head {
+        font-size: 20px;
+    }
+    .circleNav .nav-tabs>li a {
+        width: 50px;
+        height: 50px;
+        line-height: 50px;
+    }
+    .circleNav li a.active:after {
+        content: " ";
+        position: absolute;
+        left: 35%;
+    }
+    .circleNav .btn-outline-rounded {
+        padding: 12px 20px;
+    }
+}

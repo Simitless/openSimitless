@@ -1,0 +1,117 @@
+<!-- Context: workflowId or nothing (loads from url workflowId param if nothing) -->
+<template name="workflowEditLoader">
+  <!-- <div class="slide-panel-overlay event_dismissEditDrawer"></div> -->
+  <div class="slide-panel show-panel app-container">
+    <div class="float-right sticky-top ml-2">
+      {{#unless Meteor.isMobile}}
+        <a href="#" class="btn-dismiss event_expandEditDrawer"><i class="fas fa-arrows-h"></i></a>
+      {{/unless}}
+      <a href="#" class="btn-dismiss event_dismissEditDrawer"><i class="fas fa-times fa-lg"></i></a>
+    </div>
+    {{#checkAppAccess}}
+      {{#let workflow=(workflowData workflowId)}}
+        {{#if workflow}}
+          {{#let app=(Applications.get workflow.appId) steps=(getSteps workflow) tab=(getTab workflow)}}
+            {{> workflowEdit app=app workflow=workflow steps=steps tab=tab}}
+          {{/let}}
+        {{else}}
+          {{#if instance.subscription.ready}}
+            {{> templateImport template='error404' import='error404' data=(makeObject id=10)}}
+          {{else}}
+            {{> loadingSentence id=30}}
+          {{/if}}
+        {{/if}}
+      {{/let}}
+    {{/checkAppAccess}}
+  </div>
+</template>
+
+<!-- Context: workflow, app, tab, steps -->
+<template name="workflowEditTabs">
+  <div class="circleNav">
+    <div class="board">
+      <div class="board-inner">
+        <ul class="nav nav-tabs">
+          <div class="liner liner-3"></div>
+          <li class="nav-item col-4">
+            <a class="nav-link mb-5 {{#if disabledTab 'steps' workflow steps}}disabled{{else}}{{#if equalValue tab 'steps'}}active{{/if}}{{/if}}" href="{{Router.currentLocale}}/a/{{app.urlid}}/workflow/{{workflow._id}}/?edit=workflow.steps">
+              <span class="round-tabs steps">
+                <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/pen.png" class="{{#if disabledTab 'steps' workflow steps}}greyscale{{/if}}">
+                <p>{{{Locale.translate 'wf_define'}}}</p>
+              </span>
+            </a>
+          </li>
+          <li class="nav-item col-4">
+            <a class="nav-link mb-5 {{#if disabledTab 'settings' workflow steps}}disabled{{else}}{{#if equalValue tab 'settings'}}active{{/if}}{{/if}}" href="{{Router.currentLocale}}/a/{{app.urlid}}/workflow/{{workflow._id}}/?edit=workflow.settings">
+              <span class="round-tabs title">
+                <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/gear.png" class="{{#if disabledTab 'settings' workflow steps}}greyscale{{/if}}">
+                <p>{{{Locale.translate 'wf_title_settings'}}}</p>
+              </span>
+            </a>
+          </li>
+          <li class="nav-item col-4">
+            <a class="nav-link mb-5 {{#if disabledTab 'use' workflow steps}}disabled{{else}}{{#if equalValue tab 'use'}}active{{/if}}{{/if}}" href="{{Router.currentLocale}}/a/{{app.urlid}}/workflow/{{workflow._id}}/?edit=workflow.use">
+              <span class="round-tabs activate">
+                <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/workflow.png" class="{{#if disabledTab 'use' workflow steps}}greyscale{{/if}}">
+                <p>{{{Locale.translate 'wf_use'}}}</p>
+              </span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</template>
+
+
+<!-- Context: workflow, app, tab, steps -->
+<template name="workflowEdit">
+  <h2 class="text-truncate">
+    <span class="{{#if workflow.active}}text-success{{else}}text-danger{{/if}}" title="{{#if workflow.active}}{{Locale.translate 'wf_active'}}{{else}}{{Locale.translate 'wf_innactive'}}{{/if}} ({{Locale.translate 'wf_activate_deactivate_worflow_in_use_it_page'}})">
+      {{#if workflow.active}}
+        <i class="fas fa-cog fa-spin"></i>
+      {{else}}
+        <i class="fas fa-cogs"></i>
+      {{/if}}
+    </span>
+    <i class="fal fa-wrench text-warning"></i>
+    {{Locale.translate 'wf_edit'}}
+    <!-- <div class="float-right"> -->
+      <a href="#" class="btn btn-danger btn-sm noprint {{#if Router.isConnected}}event_deleteWorkflow{{else}}disabled{{/if}}" title="{{Locale.translate 'wf_delete'}}">
+        <i class="fas fa-trash fa-lg"></i>
+      </a>
+      <!-- </div> -->
+  </h2>
+  <div class="clearfix"></div>
+  {{> workflowEditTabs app=app workflow=workflow steps=steps tab=tab}}
+  {{#let disabledPrev=(equalValue tab 'steps') disabledNext=(disabledTab (nextTab tab) workflow steps)}}
+    <a class="float-left {{#if disabledPrev}}text-light disabled{{else}}text-info{{/if}}" style="position: relative; top: -50px;"
+      href="{{#unless disabledPrev}}{{Router.currentLocale}}/a/{{app.urlid}}/workflow/{{workflow._id}}/?edit=workflow.{{previousTab tab}}{{/unless}}"
+      title="{{Locale.translate 'wf_previous_step'}}">
+      <i class="fas fa-caret-left fa-3x"></i>
+    </a>
+    <a class="float-right {{#if disabledNext}}text-light disabled{{else}}text-info{{/if}}" style="position: relative; top: -50px;"
+      href="{{#unless disabledNext}}{{Router.currentLocale}}/a/{{app.urlid}}/workflow/{{workflow._id}}/?edit=workflow.{{nextTab tab}}{{/unless}}"
+      title="{{Locale.translate 'wf_next_step'}}">
+      <i class="fas fa-caret-right fa-3x"></i>
+    </a>
+    <div class="slide-panel-body-bubble-tabs">
+      {{#if equalValue tab 'steps'}}
+        {{#if workflow.active}}
+          <p class="text-center text-danger mt-3"><i class="fas fa-exclamation-triangle fa-lg"></i> {{Locale.translate 'wf_active_modif_limited'}}</p>
+        {{/if}}
+        {{> workflowEditSteps app=app workflow=workflow steps=steps}}
+      {{else}}
+        {{#if equalValue tab 'settings'}}
+          {{> workflowEditSettings app=app workflow=workflow steps=steps}}
+        {{else}}
+          {{#if equalValue tab 'use'}}
+            {{> workflowEditUse app=app workflow=workflow steps=steps}}
+          {{else}}
+            {{> workflowEditContext workflow=workflow app=app steps=steps}}
+          {{/if}}
+        {{/if}}
+      {{/if}}
+    </div>
+  {{/let}}
+</template>

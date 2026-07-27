@@ -1,0 +1,24 @@
+
+div.hopscotch-bubble div.hopscotch-bubble-container span.hopscotch-bubble-number{
+  background: var(--simitless-orange);
+  border-radius: 50%;
+  padding: 0;
+}
+
+div.hopscotch-bubble .hopscotch-actions button.hopscotch-nav-button.next{
+  border-color: var(--simitless-purple);
+  background-color: var(--simitless-purple);
+  background-image: none;
+}
+
+div.hopscotch-bubble .hopscotch-bubble-close{
+  background: transparent url(//assets.simitless.net/img/node_modules/hopscotch/sprite.png) -192px -92px no-repeat !important;
+}
+
+
+div.hopscotch-bubble .hopscotch-bubble-close {
+  background: transparent url(//assets.simitless.net/img/node_modules/hopscotch/sprite.png) -192px -92px no-repeat;
+}
+div.hopscotch-bubble .hopscotch-bubble-number {
+  background: transparent url(//assets.simitless.net/img/node_modules/hopscotch/sprite.png) 0 0 no-repeat;
+}

@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "name": "Kanban work management",
+  "icon": "📋",
+  "types": [
+    {
+      "id": "nwcJJGHY5rZMCDMbe",
+      "parentId": null,
+      "kind": "object",
+      "name": "Task",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "qXiTr984TpKG3BvKu",
+      "parentId": "nwcJJGHY5rZMCDMbe",
+      "kind": "text",
+      "name": "Title",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "TKrJTTighCnAdFM8J",
+      "parentId": "nwcJJGHY5rZMCDMbe",
+      "kind": "order",
+      "name": "Order",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "KJKXqNHjci2BgKvAM",
+      "parentId": "nwcJJGHY5rZMCDMbe",
+      "kind": "dropdownselect",
+      "name": "Status",
+      "config": {
+        "options": [
+          "backlog",
+          "todo",
+          "doing",
+          "done"
+        ]
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "ycrqr8tdEvFcxSsBw",
+      "parentId": "nwcJJGHY5rZMCDMbe",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "xQ9XeCQ7atvJZ9Fdt",
+      "parentId": "nwcJJGHY5rZMCDMbe",
+      "kind": "userselect",
+      "name": "Responsible",
+      "config": {},
+      "sortOrder": 4
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "A work task management app organized around a Kanban board. A Kanban board is a board containing columns (boxes) representing categories, with items that can be moved from one column to another to change the category of the item."
+  }
+}

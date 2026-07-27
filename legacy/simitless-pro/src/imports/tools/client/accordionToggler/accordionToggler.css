@@ -1,0 +1,36 @@
+.accordionToggler {
+  /* background-color: grey; */
+  /* width: 100%; */
+  transition: opacity 0.5s, max-height 0.5s;
+}
+
+.accordionToggler.hiddenToggler {
+  max-height: 0px;
+  opacity: 0;
+}
+
+.accordionToggler.openToggler {
+  max-height: 100vh;
+  opacity: 1;
+}
+
+.underline-title { /*titleclasses="underline-title"*/
+  border-bottom: 1px solid lightgrey;
+  display: inline-block;
+  line-height: 0.85;
+  width: 100%;
+  margin-top: 10px;
+  margin-bottom: 5px;
+}
+
+.text-hover-white:hover {
+  color: white;
+}
+
+
+.pre-accordion-pull-right {
+  float: right;
+  bottom: -25px;
+  position: relative;
+  z-index: 1;
+}

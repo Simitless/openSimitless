@@ -1,0 +1,10 @@
+<!-- app, type, data|dataItems|dataItemsIds, class, titleize -->
+<template name="listPdfModels">
+  {{#each transformModel in (TransformModels.getWithOptions type._id 'pdfable')}}
+    {{#with type=type model=transformModel data=data dataItems=dataItems dataItemsIds=dataItemsIds class=class titleize=titleize }}
+      <a class="{{#if hasValue class}}{{class}}{{/if}} event_exportDocument" href="#" title="{{#if titleize}}{{model.name}}{{/if}}" data-model="{{model._id}}">
+        <i class="far fa-file-pdf fa-fw fa-lg"></i>{{#unless titleize}} {{model.name}} {{/unless}}
+      </a>
+    {{/with}}
+  {{/each}}
+</template>

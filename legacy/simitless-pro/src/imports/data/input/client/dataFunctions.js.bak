@@ -1,0 +1,48 @@
+import { Meteor } from 'meteor/meteor';
+import { SimLog } from '/imports/tools/simlog.js';
+import { SystemRoles } from '/imports/security/systemRoles.js';
+import { SystemFields } from '/imports/tools/systemfields.js';
+
+import { dbSchema } from '/imports/database/dbschema.js';
+import { FilterTools } from '/imports/data/input/filterTools.js';
+import { DataManager } from '/imports/tools/dataManager/dataManager.js';
+import { TypeCheck } from '/imports/tools/typeCheck.js';
+import { RegexpValidate } from '/imports/tools/regexpValidate.js';
+import { DottedFields } from '/imports/tools/dottedFields.js';
+import { Workspaces } from '/imports/database/collections/workspaces.js';
+import { Types } from '/imports/database/collections/types.js';
+import throwError from '/imports/tools/throwError.js';
+import {check, Match} from '/imports/security/extendCheck.js';
+import { processError, processErrorLoc } from '/imports/tools/client/processError.js';
+
+//console.log("LOAD dataFunctions.js");
+
+export const DataFunctions = { // const { DataFunctions } = await import('/imports/data/input/client/dataFunctions.js');
+	mailLinkBulk: function(callerId, userId, typeId, dataIds){
+		SimLog.path({callerId, userId, typeId, dataIds});
+		check(typeId, Match.DocumentId);
+		check(dataIds,  [Match.DocumentId]);
+		const dest = []
+
+		const mainType = Types.findOne({_id: typeId}, {fields: {sub: 1}});
+		if(mainType && mainType.sub && mainType.sub.length > 0){
+			SimLog.findIn(mainType.sub);
+			const emailTypes = Types.find({_id: {$in: mainType.sub}, as: "email"});
+			if(emailTypes.count() > 0){
+				SimLog.findIn(dataIds);
+				DataManager.getCollection(typeId).find({typeId: typeId, _id: {$in: dataIds}}).forEach((d)=>{
+					emailTypes.forEach((t)=>{
+						const valRow = d[t._id];
+						if(valRow){
+							const val = (""+valRow).trim();
+							if(val.length > 0 && RegexpValidate.email(val)){
+								dest.push(val);
+							}
+						}
+					});
+				});
+			}
+		}
+		return dest;
+	}
+}

@@ -14,12 +14,55 @@ const envSchema = z.object({
   CORS_ORIGIN: z.string().default("http://localhost:5173"),
   CONTROL_DATABASE_URL: z
     .string()
-    .default("postgres://simitless:simitless@localhost:5432/simitless_control"),
+    .default("postgres://simitless:simitless@localhost:5433/simitless_control"),
   DATA_DATABASE_URL: z
     .string()
-    .default("postgres://simitless:simitless@localhost:5432/simitless_data"),
+    .default("postgres://simitless:simitless@localhost:5433/simitless_data"),
   BETTER_AUTH_URL: z.string().default("http://localhost:3001"),
   BETTER_AUTH_SECRET: z.string().default("dev-only-secret-change-me"),
+  /** Encrypts stored workspace credentials; falls back to the auth secret. */
+  CREDENTIALS_SECRET: z.string().default(""),
+  /** Public URL of the web app, used in email links. */
+  WEB_URL: z.string().default("http://localhost:5173"),
+  /** smtp://user:pass@host:587 — unset means emails are logged, not sent. */
+  SMTP_URL: z.string().optional(),
+  EMAIL_FROM: z.string().default("Simitless <no-reply@localhost>"),
+  /** Local storage driver root (used when S3 is not configured). */
+  UPLOADS_DIR: z.string().default("./uploads"),
+  /** B23 retention (days; 0 = keep forever). Legacy kept history 180 days. */
+  HISTORY_RETENTION_DAYS: z.coerce.number().default(0),
+  ACTIONS_RETENTION_DAYS: z.coerce.number().default(0),
+  /** S3-compatible storage: setting S3_BUCKET switches the file driver to S3. */
+  S3_BUCKET: z.string().optional(),
+  S3_REGION: z.string().default("auto"),
+  /** e.g. https://s3.amazonaws.com or a MinIO/R2 endpoint. */
+  S3_ENDPOINT: z.string().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
+  /** Lifetime of presigned S3 GET urls, seconds. */
+  S3_SIGNED_URL_TTL: z.coerce.number().default(3600),
+  /** Redis for shared edit locks across server instances; unset = in-memory. */
+  REDIS_URL: z.string().optional(),
+  /** Sentry error monitoring; unset = disabled. */
+  SENTRY_DSN: z.string().optional(),
+  /** OTLP traces endpoint (e.g. http://localhost:4318/v1/traces); unset = no OTel. */
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.string().optional(),
+  /** Per-workspace entry cap; 0 = unlimited. */
+  MAX_ENTRIES_PER_WORKSPACE: z.coerce.number().default(0),
+  /** Cap on applications per workspace (0 = unlimited); overridable per workspace. */
+  MAX_APPS_PER_WORKSPACE: z.coerce.number().default(0),
+  /** Cap on applications one user may create in a workspace (0 = unlimited). */
+  MAX_APPS_PER_USER: z.coerce.number().default(0),
+  /**
+   * Apps one user may create per hour, across all workspaces. Unlike the total
+   * caps this is always on: it bounds the damage a stolen session or runaway
+   * script can do, without limiting how many apps a legitimate user owns.
+   */
+  MAX_APPS_PER_USER_PER_HOUR: z.coerce.number().default(30),
+  /** Per-workspace upload cap in MB (local driver); 0 = unlimited. */
+  MAX_STORAGE_MB_PER_WORKSPACE: z.coerce.number().default(0),
+  /** Comma-separated emails with access to /api/admin. */
+  ADMIN_EMAILS: z.string().default(""),
 });
 
 export const env = envSchema.parse(process.env);

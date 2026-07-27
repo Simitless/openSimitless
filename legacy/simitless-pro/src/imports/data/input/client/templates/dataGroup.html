@@ -1,0 +1,28 @@
+<!-- app search type -->
+<template name="dataGroup">
+  <div class="btn-group dropdown">
+    <a href="#" class="btn btn-outline-secondary dropdown-toggle no-caret {{#if has search.group}}active{{/if}}" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false" title="{{Locale.translate 'constr_group_by'}}">
+      <i class="far fa-layer-group fa-lg fa-fw"></i>
+    </a>
+    <div class="dropdown-menu">
+      <h6 class="dropdown-header text-muted"><i class="far fa-layer-group fa-lg fa-fw text-muted"></i> {{Locale.translate 'constr_group_by'}}</h6>
+      <div class="dropdown-divider"></div>
+      {{#each metaType in SystemFields.metaTypes}}
+        {{> dataGroupAdd name=(Locale.translate (concat 'metatype_name_' metaType._id)) _id=metaType._id as=metaType.as dir=metaType.dir search=search type=type}}
+      {{/each}}
+      <div class="dropdown-divider"></div>
+      {{#each availableType in (Types.getAll type.sub)}}
+        {{#if equalValue availableType.as "date"}}
+          {{> dataGroupAdd name=(Locale.field availableType 'name' app) _id=availableType._id as=availableType.as dir=-1 search=search type=type}}
+        {{else}}
+          {{> dataGroupAdd name=(Locale.field availableType 'name' app) _id=availableType._id as=availableType.as dir=1 search=search type=type}}
+        {{/if}}
+      {{/each}}
+    </div>
+  </div>
+</template>
+
+<!-- name _id as dir search type -->
+<template name="dataGroupAdd">
+  <a class="dropdown-item {{#if containsValue search.group _id}}active{{/if}} event_addRemoveGroup" href="#">{{name}}</a>
+</template>

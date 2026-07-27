@@ -1,0 +1,171 @@
+<!-- app type parent listItAll search dataContent hideFilters selectMode selected selectCallbacks, inline, labelOnly  -->
+<template name="gallery">
+  {{#if inline}}
+    {{#if labelOnly}}
+      {{lengthOf value}}
+    {{else}}
+      {{#if has type.sub}}
+        <div class="inline-control">
+          {{#let autoImageType=(Types.get type.auto.image) inlineData=getInlineData}}
+            {{#let files=(pluckWithDispl inlineData autoImageType._id)}}
+              {{#each file in files}}
+                {{#if lessThan @index 5}}
+                  {{> filePreview file=file inline=true siblingNav=files}}
+                {{else}}
+                  {{#if equalValue @index 5}}
+                    <a href="{{#if isAllowedFullScreen (Types.get parent.typeId)}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{parent.typeId}}/data/{{parent._id}}?pos=dataitem_{{parent._id}}_{{type._id}}{{else}}#{{/if}}" class="event_openDataDetailsPopup">
+                      <i class="fas fa-ellipsis-h fa-lg fa-fw" style="vertical-align: bottom;"></i>
+                    </a>
+                  {{/if}}
+                {{/if}}
+              {{/each}}
+            {{/let}}
+          {{/let}}
+        </div>
+      {{/if}}
+    {{/if}}
+  {{else}}
+    <div class="form-group">
+      {{#unless selectMode}}
+        {{> bulkSelectControls objectInstance=instance context=this}}
+      {{/unless}}
+      {{#if has type.sub}}
+        {{#if has dataContent}}
+          <div class="gallery-accordion printable">
+            <ul class="gallery-list">
+              {{#let autoImageType=(Types.get type.auto.image)}}
+                {{#each record in dataContent}}
+                  {{> galleryTile app=app type=type parent=parent record=record dataContent=dataContent autoImageType=autoImageType search=search hideFilters=hideFilters selectMode=selectMode selected=selected currentSelection=currentSelection selectCallbacks=selectCallbacks bulkSelected=instance.bulkSelected colOnlyOneSort=instance.colOnlyOneSort selectMode=instance.selectMode colSortOrder=instance.colSortOrder colSortExplicit=instance.colSortExplicit colSortDirection=instance.colSortDirection}}
+                {{/each}}
+              {{/let}}
+            </ul>
+          </div>
+        {{else}}
+          <p class="text-center delay delay2s">
+            {{Locale.translate 'no_data_yet'}}
+            {{#if lessThan (either type.quotaUse 0) 1}}
+              <br>{{> createDataButton app=app type=type parent=parent buttonStyle=(ifThenValue (hasValue parent) "btn-outline-primary" "btn-primary") textStyle="name" id="CD26"}}
+            {{/if}}
+          </p>
+        {{/if}}
+      {{else}}
+        <p class="text-center">
+          <br><i class="fas fa-database fa-3x"></i><br>
+          {{Locale.translate 'type_no_columns_defined_yet'}}<br>
+          {{#if SystemRoles.hasRight "edit" "app" type.appId Meteor.user 95}}
+            <a href="#" class="event_goToTypeEdit btn btn-primary btn-sm"><i class="fal fa-wrench text-warning"></i> {{Locale.translate 'type_edit_settings'}}</a>
+          {{/if}}
+        </p>
+      {{/if}}
+    </div>
+  {{/if}}
+</template>
+
+<!-- Context: app type parent record dataContent autoImageType search hideFilters selectMode selected selectCallbacks bulkSelected colOnlyOneSort selectMode colSortOrder colSortExplicit colSortDirection-->
+<template name="galleryTile">
+  {{#let file=(valFrom record autoImageType._id)}}
+    <li class="gallery-image" style="{{#if hasValue file}}background-image:url('{{FileTools.getSignedUrl file.key}}');{{/if}}">
+      <div>
+        <div class="gallery-tile" style="{{#if record.displc}}border-top: 5px solid {{record.displc}}{{/if}}">
+          <h2 class="gallery-text">
+            {{#unless type.noBulk}}
+              {{#unless selectMode}}
+                <a href="#" class="event_addToBulkSelect float-right gallery-selected mr-2 ml-2">
+                  <i class="{{#if containsValue bulkSelected.get record._id}}far fa-check-square{{else}}far fa-square{{/if}}"></i>
+                </a>
+              {{/unless}}
+            {{/unless}}
+            <!-- <a class="d-block event_openRecordDetailsPopup" href="{{#if isAllowedFullScreen type}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/data/{{record._id}}{{else}}#{{/if}}"> -->
+              {{#if hasValue record.displ}}{{{record.displ}}}{{else}}{{{Locale.translate 'no_display_value'}}}{{/if}}
+            <!-- </a> -->
+            <!-- {{#unless hasValue record.displ}} -->
+              <span class="hoverOnly">
+                {{#if SystemRoles.hasRight 'view,edit' 'data' record Meteor.user 658}}
+                  {{> tableCellEdit dataItem=record type=type app=app}}
+                  <!-- bulkSelectMode=bulkSelectMode bulkSelected=bulkSelected -->
+                {{/if}}
+                <!-- {{#if SystemRoles.hasRight 'edit' 'data' record Meteor.user 192}}
+                <a class="mr-1 ml-1 event_openRecordDetailsPopup" href="{{#if isAllowedFullScreen type}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/data/{{record._id}}{{else}}#{{/if}}">
+                  <i class="fas fa-eye text-success"></i>
+                </a>
+                {{/if}}
+                <a class="mr-1 ml-1 event_openRecordEditDetailsPopup" href="{{#if isAllowedFullScreen type}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/data/{{record._id}}{{else}}#{{/if}}">
+                  <i class="far fa-pencil-alt text-info"></i>
+                </a> -->
+              </span>
+            <!-- {{/unless}} -->
+          </h2>
+          {{#unless type.opts.hideDetails}}
+            <p class="gallery-text">
+              {{#each col in search.columns}}
+                {{#unless equalValue @index 0}}<br>{{/unless}}
+                {{#unless equalValue col 'displ'}}
+                  {{#let subtype=(either (SystemFields.getMetaType col) (Types.get col))}}
+                    {{> columnLabel column=subtype app=app meta=(SystemFields.getMetaType col) dataContent=dataContent search=search uniqueSort=(colOnlyOneSort) selectMode=selectMode sortOrder=(valFrom colSortOrder col) sortExplicit=(valFrom colSortExplicit col) sortDirection=(valFrom colSortDirection col) standalone=true}}
+                    <!-- <span style="padding-left: 10px; text-shadow: 0.1em 0.1em 0.5em rgba(150,150,150,0.8), -0.1em -0.1em 0.5em rgba(150,150,150,0.8);"> -->
+                      <!-- background: rgba(255,255,255,0.1) -->
+                      {{#if equalValue col autoImageType._id}}
+                        {{> inlineFieldLoader type=(overrideImageToText subtype) parent=record app=app value=(valFrom (valFrom record col) "name") editable=false}}
+                      {{else}}
+                        {{> inlineFieldLoader type=subtype parent=record app=app value=(valFrom record col)}}
+                      {{/if}}
+                    <!-- </span> -->
+                  {{/let}}
+                {{/unless}}
+              {{/each}}
+            </p>
+          {{/unless}}
+          <a href="#" class="gallery-expand event_openPreviews">
+            <i class="fas fa-expand fa-lg"></i>
+          </a>
+        </div>
+      </div>
+    </li>
+  {{/let}}
+</template>
+
+<!-- context: type, app -->
+<template name="settings_gallery">
+  {{> settings_table}}
+
+  <hr>
+
+  <div class="clearfix"></div>
+  <div class="form-group mt-2">
+    <i class="far fa-eye-slash fa-lg fa-fw mr-2 {{#if type.opts.hideDetails}}text-success{{else}}text-muted{{/if}}"></i>
+    <div class="switch d-inline">
+      <input id="toggleOptionHideDetails_{{type._id}}" class="switch switch-sm event_setHideDetails" type="checkbox" checked="{{type.opts.hideDetails}}">
+      <label for="toggleOptionHideDetails_{{type._id}}">{{Locale.translate 'type_edit_hideDetails'}}</label>
+      {{> tooltip tip=(Locale.translate 'type_edit_hideDetails_tooltip')}}
+    </div>
+  </div>
+</template>
+
+<!-- app type parent -->
+<template name="create_bulk_gallery">
+  <div class="mt-2 mb-2">
+    <h3>
+      Create multiple records
+      {{#let imageTypes=(getImageTypes type)}}
+        <br>
+        {{#if has imageTypes 1}}
+          <small class="form-inline">
+            Import into
+            <select class="form-control event_selectImageDestination" name="imageDestination">
+              {{#each imageType in imageTypes}}
+                <option value="{{imageType._id}}" selected="{{equalValue imageType._id instance.toImageType.get}}">
+                  {{Locale.field imageType 'name' app}}
+                </option>
+              {{/each}}
+            </select>
+          </small>
+        {{else}}
+          <small>Import into <i>{{Locale.field (firstItem imageTypes) 'name' app}}</i> field</small>
+        {{/if}}
+      {{/let}}
+    </h3>
+    {{#if instance.toImageType.get}}
+      {{> uploadZone (uploadArguments app type parent instance.toImageType.get instance)}}
+    {{/if}}
+  </div>
+</template>

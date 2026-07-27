@@ -1,0 +1,50 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_userselect">
+  {{#if editable}}
+    <select id="{{fieldId}}" name="{{fieldId}}" class="{{#if inline}}inline-control{{else}}form-control{{/if}} event_dataValue">
+      <option value="" selected="{{#if equalValue '' value}}selected{{/if}}"  disabled="{{both (not (_.isEmpty value)) (not (FilterTools.isValueAvailable parent type ""))}}"></option>
+      {{#each user in (getListOfAppUsers app._id)}}
+        <option value="{{user._id}}" selected="{{#if equalValue user._id value}}selected{{/if}}" disabled="{{not (FilterTools.isValueAvailable parent type user._id)}}">
+          {{Users.getName user._id}} ({{Users.getUsername user._id}}) {{#if equalValue user._id type.defVal}}<small> ({{Locale.translate 'defaultWord'}})</small>{{/if}}
+        </option>
+      {{/each}}
+    </select>
+  {{else}}
+    <input type="text" class="{{#if inline}}inline-control{{else}}form-control{{/if}} readonly" value="{{#if hasValue value}}{{Users.getName value}}{{/if}}" title="{{#if hasValue value}}{{Users.getName value}}{{/if}}" readonly style="box-shadow: none; text-shadow: inherit; cursor: text; {{#if both inline (hasValue value)}}min-width: min(50vw, {{mult (lengthOf value) 10}}px);{{/if}}">
+  {{/if}}
+</template>
+
+<template name="search_userselect">
+  <select class="form-control {{#unless ro}}event_searchValue{{/unless}}" readonly="{{#if ro}}readonly{{/if}}">
+    <option value="" selected="{{#if exists filterVal}}{{#if equalValue '' filterVal}}selected{{/if}}{{else}}selected{{/if}}"></option>
+    {{#each user in (getListOfAppUsers app._id)}}
+      <option value="{{user._id}}" selected="{{#if equalValue user._id filterVal}}selected{{/if}}">
+        {{Users.getName user._id}} ({{Users.getUsername user._id}})
+      </option>
+    {{/each}}
+  </select>
+</template>
+
+<template name="edit_userselect">
+  <div class="input-group mt-1 mb-1">
+    <select id="{{fieldId}}" name="{{fieldId}}" class="form-control event_typeDefaultValue" title="Select the default value here" style="min-width: 197px;">
+      <option value="" selected="{{#if equalValue '' type.defVal}}selected{{/if}}">
+        {{Locale.translate 'novalue'}} {{#if equalValue '' type.defVal}}<small> ({{Locale.translate 'defaultWord'}})</small>{{/if}}
+      </option>
+      {{#each user in (getListOfAppUsers app._id)}}
+        <option value="{{user._id}}" selected="{{#if equalValue user._id type.defVal}}selected{{/if}}">
+          {{Users.getName user._id}} ({{Users.getUsername user._id}}) {{#if equalValue user._id type.defVal}}<small> ({{Locale.translate 'defaultWord'}})</small>{{/if}}
+        </option>
+      {{/each}}
+    </select>
+  </div>
+
+  <div class="text-right">
+    <button class="btn btn-outline-secondary event_typeDefaultValue {{#if equalValue type.defVal 'current'}}active{{/if}}" title="{{Locale.translate 'data_fields_user_current_tooltip'}}" value="current">
+      {{Locale.translate 'data_fields_user_current'}}
+    </button>
+    <button class="btn btn-outline-secondary {{#unless hasValue type.defVal}}active disabled{{else}}event_typeDefaultValue{{/unless}}" title="{{Locale.translate 'data_fields_user_default_tooltip'}}" value="">
+      <i class="fas fa-times fa-lg"></i>
+    </button>
+  </div>
+</template>

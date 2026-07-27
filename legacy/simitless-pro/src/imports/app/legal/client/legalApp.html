@@ -1,0 +1,72 @@
+<template name="legal">
+
+  {{#checkAppAccess}}
+  {{/checkAppAccess}}
+
+  {{#with legalData}}
+    <h3>{{Locale.translate 'legal_tandc'}} - {{Locale.field app 'name' app}}{{#if prod}} – {{Locale.field prod 'name' app}}{{/if}}</h3>
+    <dl class="row {{#if prod}}col-md-6{{/if}}">
+      <dt class="col-sm-6">{{Locale.translate 'legal_app_name'}}</dt><dd class="col-sm-6">{{Locale.field app 'name' app}}</dd>
+      <dt class="col-sm-6">{{Locale.translate 'legal_app_link'}}</dt><dd class="col-sm-6"><a href="{{Router.currentLocale}}/a/{{app.urlid}}">{{Router.windowLocationOrigin}}/a/{{app.urlid}}</a></dd>
+      <dt class="col-sm-6">{{Locale.translate 'legal_app_description'}}</dt><dd class="col-sm-6">{{#let appDesc=(Locale.field app 'desc' app)}}{{#if appDesc}}{{appDesc}}{{else}}No description set yet.{{/if}}{{/let}}</dd>
+      <dt class="col-sm-6">{{Locale.translate 'legal_workspace_name'}}</dt><dd class="col-sm-6">{{workspace.name}}</dd>
+      <dt class="col-sm-6">{{Locale.translate 'legal_admin_contact'}}</dt><dd class="col-sm-6">{{resp.profile.name}} ({{resp.username}})</dd>
+      <dt class="col-sm-6">{{Locale.translate 'legal_access_modalities'}}</dt><dd class="col-sm-6">
+        {{#if has prods}}{{Locale.translate 'legal_A2_subscription'}}{{/if}}
+        {{#if app.open}}{{Locale.translate 'legal_A3_open'}}
+        {{else}}{{Locale.translate 'legal_A1_private'}}{{/if}}
+      </dd>
+      {{#if app.open}}
+        <dt class="col-sm-6">{{Locale.translate 'legal_access_levels'}}</dt><dd class="col-sm-6">{{Locale.translate 'legal_B2_open'}}</dd>
+      {{/if}}
+      {{#unless prod}}
+        <dt class="col-sm-6">{{Locale.translate 'legal_products'}}</dt>
+        <dd class="col-sm-6">
+          {{Locale.translate 'legal_owner_may_grant'}}
+          {{#each product in prods}}
+            <span><a href="{{Router.currentLocale}}/a/{{app.urlid}}/product/{{product._id}}/legal">{{Locale.field product 'name' app}}</a>  </span>
+          {{/each}}
+        </dd>
+      {{/unless}}
+      <dt class="col-sm-6">{{Locale.translate 'legal_data_licence'}}</dt>
+      <dd class="col-sm-6">
+        {{{licenceImage app.licence}}} {{{licenceText app.licence}}}
+      </dd>
+    </dl>
+    {{#if either (not instance.subscription) instance.initialLoadComplete.get}}
+      {{#if prod}}
+        <hr>
+        <dl class="row col-md-6">
+          <dt class="col-sm-6">{{Locale.translate 'legal_product_name'}}</dt><dd class="col-sm-6">{{Locale.field prod 'name' app}}</dd>
+          <dt class="col-sm-6">{{Locale.translate 'legal_product_link'}}</dt><dd class="col-sm-6"><a href="{{Router.currentLocale}}/a/{{app.urlid}}/product/{{prod._id}}">{{Router.windowLocationOrigin}}/a/{{app.urlid}}/product/{{prod._id}}</a></dd>
+          <dt class="col-sm-6">{{Locale.translate 'legal_product_description'}}</dt><dd class="col-sm-6">
+            {{#let prodDesc=(Locale.field prod 'desc' app)}}
+              {{#if hasValue prodDesc}}{{prodDesc}}{{else}}{{Locale.translate 'prod_no_description_yet'}}{{/if}}
+            {{/let}}
+          </dd>
+          <dt class="col-sm-6">{{Locale.translate 'legal_price_points'}}</dt>
+          <dd class="col-sm-6">
+            {{#if prod.stripe}}
+              <ul>
+                {{#each pricing in prod.stripe}}
+                  {{#unless pricing.deleted}}
+                    <li>{{Locale.translate 'price_point_per_interval' amount=(formatPrice pricing.currency (div pricing.amount 100)) interval=(Locale.translate (concat 'recurrence_' pricing.interval))}}</li>
+                  {{/unless}}
+                {{/each}}
+              </ul>
+            {{else}}
+              {{Locale.translate 'legal_no_price_point'}}
+            {{/if}}
+          </dd>
+        </dl>
+      {{/if}}
+    {{else}}
+      {{> loadingSentence id=6}}
+    {{/if}}
+  {{/with}}
+  <div class="row">
+    <div class="col-md-12">
+      <iframe src="{{Locale.translate 'legal_terms_site'}}" width="100%" height="550px" seamless="true"></iframe>
+    </div>
+  </div>
+</template>

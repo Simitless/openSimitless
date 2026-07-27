@@ -1,0 +1,313 @@
+{
+  "version": 1,
+  "name": "PR Contacts",
+  "icon": "👥",
+  "types": [
+    {
+      "id": "gGrpQ7uCw5L4umHMv",
+      "parentId": null,
+      "kind": "object",
+      "name": "Journalist",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "SDgJYMEHAZNy993km",
+      "parentId": "gGrpQ7uCw5L4umHMv",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "enM3WuD6QL6aTqWPR",
+      "parentId": "gGrpQ7uCw5L4umHMv",
+      "kind": "email",
+      "name": "Email Address",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "moWv5uWtqT6RfSjYG",
+      "parentId": "gGrpQ7uCw5L4umHMv",
+      "kind": "url",
+      "name": "Personal Website",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "aQpt97tPDTZRPaXi8",
+      "parentId": "gGrpQ7uCw5L4umHMv",
+      "kind": "valueselect",
+      "name": "Target?",
+      "config": {
+        "options": [
+          "Yes",
+          "No"
+        ]
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "Lm58tJnLcm29kbpSB",
+      "parentId": "gGrpQ7uCw5L4umHMv",
+      "kind": "object",
+      "name": "Contacted",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "b2bbd2K2sk5PgWq3d",
+      "parentId": "Lm58tJnLcm29kbpSB",
+      "kind": "date",
+      "name": "On",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "JxdcsX4A2aA8WHAW4",
+      "parentId": "Lm58tJnLcm29kbpSB",
+      "kind": "text",
+      "name": "About",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "7C6oCX5BS4zaRWFPL",
+      "parentId": "Lm58tJnLcm29kbpSB",
+      "kind": "textblock",
+      "name": "Note",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "XgzkGt5iYfh6TovWr",
+      "parentId": "gGrpQ7uCw5L4umHMv",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "YpZ8RC466uuEXQa4z",
+      "parentId": "gGrpQ7uCw5L4umHMv",
+      "kind": "objectselect",
+      "name": "Works for",
+      "config": {
+        "targetTypeId": "xjD5eXd3jKaNLAYDL"
+      },
+      "sortOrder": 6
+    },
+    {
+      "id": "mu4oTwQ4HYr9JRSX7",
+      "parentId": "gGrpQ7uCw5L4umHMv",
+      "kind": "objectselect",
+      "name": "Recent/Relevant articles",
+      "config": {
+        "targetTypeId": "SkHLnwGY9D7oxnpgc"
+      },
+      "sortOrder": 7
+    },
+    {
+      "id": "xjD5eXd3jKaNLAYDL",
+      "parentId": null,
+      "kind": "object",
+      "name": "Publication Outlets",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "dQaiz9Rjoey4JiKxQ",
+      "parentId": "xjD5eXd3jKaNLAYDL",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "kht9SNwuJWM2qsc3H",
+      "parentId": "xjD5eXd3jKaNLAYDL",
+      "kind": "valueselect",
+      "name": "Target",
+      "config": {
+        "options": [
+          "Yes",
+          "No"
+        ]
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "kRakejkN9X2o8rwgm",
+      "parentId": "xjD5eXd3jKaNLAYDL",
+      "kind": "valueselect",
+      "name": "Type",
+      "config": {
+        "options": [
+          "Blog",
+          "Newsletter",
+          "Online magazine",
+          "Print publication",
+          "National media",
+          "Discussion Board / Forum",
+          "TV"
+        ]
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "PuqmG4NnqKCGKFd2b",
+      "parentId": "xjD5eXd3jKaNLAYDL",
+      "kind": "object",
+      "name": "Contacts",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "K6SQ8MGXXbD6xAtbn",
+      "parentId": "PuqmG4NnqKCGKFd2b",
+      "kind": "text",
+      "name": "Position",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "6ex4ekniJEtR9ncXT",
+      "parentId": "PuqmG4NnqKCGKFd2b",
+      "kind": "objectselect",
+      "name": "Contact",
+      "config": {
+        "targetTypeId": "gGrpQ7uCw5L4umHMv"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "Lis375HBoidzGGfA9",
+      "parentId": "xjD5eXd3jKaNLAYDL",
+      "kind": "url",
+      "name": "Website",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "SkHLnwGY9D7oxnpgc",
+      "parentId": null,
+      "kind": "object",
+      "name": "Articles",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "PEbkkwQcbfqNkbuh5",
+      "parentId": "SkHLnwGY9D7oxnpgc",
+      "kind": "url",
+      "name": "Link",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "u3jPjBfgzixFrwr3q",
+      "parentId": "SkHLnwGY9D7oxnpgc",
+      "kind": "date",
+      "name": "Date",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "pKCW84Y5ZGtbqruhW",
+      "parentId": "SkHLnwGY9D7oxnpgc",
+      "kind": "text",
+      "name": "Emphasis",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "8qQ6YDMHakwzQsJya",
+      "parentId": "SkHLnwGY9D7oxnpgc",
+      "kind": "rating",
+      "name": "Rating",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "AoxxEZcZ9f5vusGeY",
+      "parentId": "SkHLnwGY9D7oxnpgc",
+      "kind": "rating",
+      "name": "Reception",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "9bBc8wyW2AkeJBvXy",
+      "parentId": "SkHLnwGY9D7oxnpgc",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "qDCXjSoW4GkPTxFtb",
+      "parentId": "SkHLnwGY9D7oxnpgc",
+      "kind": "objectselect",
+      "name": "Appeared in",
+      "config": {
+        "targetTypeId": "xjD5eXd3jKaNLAYDL"
+      },
+      "sortOrder": 6
+    },
+    {
+      "id": "G8CbDrQ2JyckATDA9",
+      "parentId": "SkHLnwGY9D7oxnpgc",
+      "kind": "objectselect",
+      "name": "Written by",
+      "config": {
+        "targetTypeId": "gGrpQ7uCw5L4umHMv"
+      },
+      "sortOrder": 7
+    },
+    {
+      "id": "BbQwhTvwKXwFF54pb",
+      "parentId": "SkHLnwGY9D7oxnpgc",
+      "kind": "valueselect",
+      "name": "Type",
+      "config": {
+        "options": [
+          "Blog",
+          "Online Magazine",
+          "Print Publication"
+        ]
+      },
+      "sortOrder": 8
+    },
+    {
+      "id": "HBWXXW4L8s6GwrBB2",
+      "parentId": "SkHLnwGY9D7oxnpgc",
+      "kind": "text",
+      "name": "Title",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 9
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "sun",
+    "config": {}
+  },
+  "config": {
+    "description": "Collect and track the information about journalists, bloggers, journals and other kinds of publications that cover your industry. Gather data on how to contact your journalist of choice and their current and most relevant articles."
+  }
+}

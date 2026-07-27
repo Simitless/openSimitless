@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "name": "Expenses Tracker",
+  "icon": "💰",
+  "types": [
+    {
+      "id": "tSgaNMB59rwBMkTqG",
+      "parentId": null,
+      "kind": "object",
+      "name": "Purchase",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "4d2LTuvhFcYcbXAez",
+      "parentId": "tSgaNMB59rwBMkTqG",
+      "kind": "text",
+      "name": "Description",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "BsSvK62pZQWqKsSMF",
+      "parentId": "tSgaNMB59rwBMkTqG",
+      "kind": "image",
+      "name": "Receipt",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "K744QfAncp3EbBqQu",
+      "parentId": "tSgaNMB59rwBMkTqG",
+      "kind": "date",
+      "name": "Date",
+      "config": {
+        "defaultValue": "today"
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "6qfADj7TMJLPhbaXE",
+      "parentId": "tSgaNMB59rwBMkTqG",
+      "kind": "number",
+      "name": "Total",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "KuudRC996pSWSc8ft",
+      "parentId": "tSgaNMB59rwBMkTqG",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "Ly8BfX9WNMJivHfop",
+      "parentId": "tSgaNMB59rwBMkTqG",
+      "kind": "userselect",
+      "name": "Who Paid",
+      "config": {
+        "defaultValue": "current"
+      },
+      "sortOrder": 5
+    },
+    {
+      "id": "svBXzv96MWrXzxHw6",
+      "parentId": "tSgaNMB59rwBMkTqG",
+      "kind": "image",
+      "name": "Item Photo",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "qN9AjeNLeWA3K7Q3Y",
+      "parentId": "tSgaNMB59rwBMkTqG",
+      "kind": "checkbox",
+      "name": "Remboursé",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 7
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "A simple app for tracking and managing expenses within an organisation/company."
+  }
+}

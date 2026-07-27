@@ -1,0 +1,27 @@
+<!-- Context: workflowId or nothing (loads from url workflowId param if nothing) -->
+<template name="workflowRenderLoader">
+  {{#if instance.initialLoadComplete.get}}
+    {{#let workflow=(workflowData workflowId)}}
+      {{#if workflow}}
+        {{> workflowRender workflow=workflow steps=(workflowSteps workflow._id) app=(Applications.get workflow.appId)}}
+      {{else}}
+        <!-- <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/stockGraph.png" class="img-fluid"> -->
+      {{/if}}
+    {{/let}}
+  {{else}}
+    <p class="text-center">
+      <i class="fas fa-spinner fa-pulse fa-lg"></i> {{Locale.translate 'loading'}}
+    </p>
+  {{/if}}
+</template>
+
+<!-- Context: app, workflow, edit(truthy/falsy), steps, currentStepId -->
+<template name="workflowRender">
+  {{#if hasNoEnd steps}}
+    <div class="text-center text-danger">
+      <i class="fas fa-exclamation-triangle fa-lg"></i>
+      {{Locale.translate 'wf_warning_no_end'}}
+    </div>
+  {{/if}}
+  <div id="workflow_{{workflow._id}}" class="text-center workflowRendered">{{Locale.translate 'loading'}}</div>
+</template>

@@ -1,0 +1,52 @@
+<template name="useractivity">
+	<div class="row form-group">
+		<label class="col-md-2 offset-md-2 col-form-label">{{Locale.translate 'user_account_created'}}</label>
+		<div class="col-md-4">
+			<span class="form-control" title="{{profile.on}}">{{formatDate profile.on "long"}}</span>
+		</div>
+	</div>
+
+	<div class="row form-group">
+		<label class="col-md-2 offset-md-2 col-form-label">{{Locale.translate 'user_last_modification'}}</label>
+		<div class="col-md-4">
+			<span class="form-control" title="{{mod}}">{{formatDate mod "long"}}</span>
+		</div>
+	</div>
+
+	<div class="row form-group">
+		<label class="col-md-2 offset-md-2 col-form-label" for="userhistory">{{Locale.translate 'user_last_login'}}</label>
+		<div class="col-md-4">
+			<ul class="list-group">
+					<li class="list-group-item">{{Locale.translate 'user_last_login_on'}} {{formatDate status.lastLogin.date "long"}}</li>
+					<li class="list-group-item">{{Locale.translate 'user_last_activity'}} {{formatDate status.lastActivity "long"}}</li>
+					{{#if status.lastLogin.ipAddr}}
+						<li class="list-group-item">{{Locale.translate 'user_ip_address'}} {{status.lastLogin.ipAddr}}</li>
+					{{/if}}
+			</ul>
+		</div>
+	</div>
+</template>
+
+<!-- <div class="form-group">
+<label class="col-md-2 offset-md-2 col-form-label" for="userhistory">Account History</label>
+<div class="md-4">
+<ul class="list-group">
+{{#each sort history 'until' 'desc'}}
+<li class="list-group-item">
+<span class="badge">Until {{formatDate until 'lll'}}</span>
+{{#if exists username}}<b>Username</b> {{#if username}}"{{username}}"{{else}}<i>empty value</i>{{/if}}{{/if}}
+{{#if exists profile.name}}<b>First Name</b> {{#if profile.name}}"{{profile.name}}"{{else}}<i>empty value</i>{{/if}}{{/if}}
+{{#if exists profile.name}}<b>Full Name</b> {{#if profile.name}}"{{profile.name}}"{{else}}<i>empty value</i>{{/if}}{{/if}}
+{{#if exists profile.bio}}<b>Bio</b> {{#if profile.bio}}"{{profile.bio}}"{{else}}<i>empty value</i>{{/if}}{{/if}}
+{{#if exists profile.employer}}<b>Employer</b> {{#if profile.employer}}"{{profile.employer}}"{{else}}<i>empty value</i>{{/if}}{{/if}}
+{{#if exists profile.position}}<b>Position</b> {{#if profile.position}}"{{profile.position}}"{{else}}<i>empty value</i>{{/if}}{{/if}}
+{{#if exists profile.pref.email.info}}<b>Email preference, information</b> {{#if profile.pref.email.info}}enabled{{else}}disabled{{/if}}{{/if}}
+{{#if exists profile.pref.email.help}}<b>Email preference, help</b> {{#if profile.pref.email.help}}enabled{{else}}disabled{{/if}}{{/if}}
+{{#if exists profile.pref.email.notif}}<b>Email preference, notifications</b> {{#if profile.pref.email.notif}}enabled{{else}}disabled{{/if}}{{/if}}
+</li>
+{{else}}
+<li class="list-group-item">No history record available.</li>
+{{/each}}
+</ul>
+</div>
+</div> -->

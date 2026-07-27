@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "name": "Personal Coach CRM",
+  "icon": "👥",
+  "types": [
+    {
+      "id": "dKZt52LigvZaapna6",
+      "parentId": null,
+      "kind": "object",
+      "name": "Contact",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "WFnudSec3brMkp7Ew",
+      "parentId": "dKZt52LigvZaapna6",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "79A68kt7rM72HPFLj",
+      "parentId": "dKZt52LigvZaapna6",
+      "kind": "email",
+      "name": "Email",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "ALm5kDRLTZT9kaJmd",
+      "parentId": "dKZt52LigvZaapna6",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "Z7xHAK4Jg2mWkZqWB",
+      "parentId": "dKZt52LigvZaapna6",
+      "kind": "text",
+      "name": "Phone",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "H4wYdKFH9jvrTvbho",
+      "parentId": "dKZt52LigvZaapna6",
+      "kind": "valueselect",
+      "name": "Category",
+      "config": {
+        "options": [
+          "Sales Manager",
+          "Service Manager",
+          "External Dealer",
+          "Own Dealer"
+        ]
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "kYga5ZyQJGLuRErEP",
+      "parentId": "dKZt52LigvZaapna6",
+      "kind": "checkbox",
+      "name": "Workshop done",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 5
+    },
+    {
+      "id": "rxpTxDCuyyyocBmEp",
+      "parentId": "dKZt52LigvZaapna6",
+      "kind": "checkbox",
+      "name": "Discovery Session",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 6
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "A contact list and minimalist CRM for trainer, coach or personal support professional."
+  }
+}

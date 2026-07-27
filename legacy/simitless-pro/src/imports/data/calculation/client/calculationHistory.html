@@ -1,0 +1,50 @@
+
+<!-- app type -->
+<template name="calculationHistory">
+  <h5>{{Locale.translate 'calc_most_recent' type_name=(Locale.field type 'name' app)}}</h5>
+  <!-- {{JSON.stringify type.formula}} -->
+  {{#if instance.initialLoadComplete.get}}
+    <div class="list-group">
+      {{#each history in (getCalculations type._id)}}
+        <div class="list-group-item">
+          <h6>
+            <span title="{{history.retain}}">{{formatDate history.on 'lll'}}</span>
+            <small title="dataId: {{history.dataId}}, typeId: {{history.typeId}}">{{history.dataId}}</small>
+          </h6>
+          <!-- {{#unless has history.errors}}
+            {{> displayValueLoader typeId=history.typeId dataId=history.dataId class="badge badge-pill badge-secondary"}}
+          {{/unless}} -->
+          <p></p>
+          <ul class="pl-4">
+            {{>calculationHistoryStep app=app type=type historySteps=history.steps stepDef=(_.findWhere type.formula (makeObject root=true)) label=(Locale.translate 'calc_result')}}
+          </ul>
+          <ul>
+            {{#each error in history.errors}}
+              <li class="text-warning">
+                <b title="{{JSON.stringify error null 2}}">{{Locale.translate 'error'}} {{error.code}}</b>: {{error.reason}}
+              </li>
+            {{/each}}
+          </ul>
+        </div>
+      {{/each}}
+    </div>
+  {{/if}}
+</template>
+
+<!-- app type historySteps stepDef label -->
+<template name="calculationHistoryStep">
+  {{#let step=(_.findWhere historySteps (makeObject stepId=stepDef.id)) fnDetails=(CalcTools.getFunctionDetails stepDef.op)}}
+    <li>
+      {{#if label}}<u>{{label}}</u>{{/if}}
+      <i title="{{JSON.stringify stepDef null 2}}">{{Locale.translate (concat 'calc_function_name_' stepDef.op)}} {{> calculationEditorTitle app=app currFn=stepDef omitCalcFnName=true}}</i>:
+      <span title="{{JSON.stringify step null 2}}">{{either (JSON.stringify step.value) 'undefined'}}</span>
+      {{#if has stepDef.elem}}
+        <ul class="pl-3">
+          {{#each childStepId in stepDef.elem}}
+            {{>calculationHistoryStep app=app type=type historySteps=historySteps stepDef=(_.findWhere type.formula (makeObject id=childStepId)) label=(CalcTools.displayArg (valFrom fnDetails.args @index))}}
+          {{/each}}
+        </ul>
+      {{/if}}
+    </li>
+  {{/let}}
+</template>

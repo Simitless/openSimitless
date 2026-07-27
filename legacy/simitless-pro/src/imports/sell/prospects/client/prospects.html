@@ -1,0 +1,85 @@
+<template name="prospectsLoader">
+  {{#checkAppAccess}}
+    {{#if instance.initialLoadComplete.get}}
+      {{#let app=Applications.current}}
+        {{#if app}}
+          {{> prospects app=app prospects=(loadProspects app._id)}}
+        {{else}}
+          {{> loadingSentence id=27}}
+        {{/if}}
+      {{/let}}
+    {{else}}
+      {{> loadingSentence id=28}}
+    {{/if}}
+  {{/checkAppAccess}}
+</template>
+
+<!--  app prospects  -->
+<template name="prospects">
+  {{#if SystemRoles.hasRight 'prospects' 'app' app._id Meteor.user 230}}
+    {{#if has prospects}}
+      <div class="table-responsive"> <!-- table-scrollTop -->
+        <table class="table table-striped table-hover table-nowrap">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Date</th>
+              <th>{{Locale.translate 'prospects_name'}}</th>
+              <th>{{Locale.translate 'prospects_email'}}</th>
+              <th>{{Locale.translate 'prospects_phone'}}</th>
+              <th>{{Locale.translate 'prospects_product'}}</th>
+              <th>{{Locale.translate 'prospects_user_from_email'}}</th>
+              <th>{{Locale.translate 'prospects_created_by'}}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each prospect in prospects}}
+              {{> viewProspect app=app prospect=prospect index=@index}}
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      {{Locale.translate 'prospects_no_prospects'}}
+    {{/if}}
+    {{#if Landings.appHasPages app._id}}
+      <br><br>
+      <p class="text-center">
+        {{Locale.translate 'prospects_share_landing'}}
+        <a href="{{Router.windowLocationOrigin}}/l/{{app.urlid}}/" target="_blank" rel="noopener">
+          {{Router.windowLocationOrigin}}/l/{{app.urlid}}/
+        </a>
+        <small><i class="far fa-external-link-square"></i></small>
+      </p>
+    {{/if}}
+  {{else}}
+    {{> noaccess section=(Locale.translate 'section_title_prospect') rights="app-prospect" objectType='application' objectId=app._id}}
+  {{/if}}
+</template>
+
+<!-- app prospect index-->
+<template name="viewProspect">
+  {{#let by=prospect.by nameBy=(Users.getName prospect.by) usernameBy=(Users.getUsername prospect.by) to=prospect.user nameTo=(Users.getName prospect.user) usernameTo=(Users.getUsername prospect.user)}}
+    <tr class="{{#if prospect.user}}table-success{{else}}{{#if prospect.plan}}table-warning{{/if}}{{/if}}">
+      <td title='{{JSON.stringify prospect null 2}}'>{{sum index skip 1}}</td>
+      <td>{{formatDate prospect.on 'lll'}}</td>
+      <td>{{prospect.name}}</td>
+      <td>
+        <a href="mailto:{{prospect.email}}" title="mailto:{{prospect.email}}" target="_blank" rel="noopener">
+          {{prospect.email}}
+        </a>
+      </td>
+      <td>
+        <a href="tel:{{prospect.phone}}" title="tel:{{prospect.phone}}" target="_blank" rel="noopener">
+          {{prospect.phone}}
+        </a>
+      </td>
+
+      <td title="{{prospect.plan}}">{{either (Products.getName app prospect.plan) prospect.plan}}</td>
+      <td title="{{usernameTo}} {{prospect.user}}" class="{{#if prospect.by}}event_userInfoUser clickable{{/if}}">{{nameTo}}</td>
+      <td title="{{usernameBy}} {{prospect.by}}" class="{{#if prospect.user}}event_userInfoBy clickable{{/if}}">{{nameBy}}</td>
+      <td><i class="fas fa-trash fa-fw fa-lg {{#if Router.isConnected}}event_deleteProspect{{else}}disabled{{/if}} clickable float-right text-danger"></i></td>
+    </tr>
+  {{/let}}
+</template>

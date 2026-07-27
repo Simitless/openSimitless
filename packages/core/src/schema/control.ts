@@ -27,6 +27,14 @@ export const users = pgTable("users", {
   name: text("name").notNull().default(""),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
+  /** Guest account awaiting claim (Better Auth anonymous plugin). */
+  isAnonymous: boolean("is_anonymous"),
+  /** Preferred language for emails (mirrors the web i18n choice). */
+  locale: text("locale").notNull().default("en"),
+  /** Per-category delivery opt-outs: { notifications?: false, product?: false }. */
+  emailPrefs: jsonb("email_prefs").notNull().default({}),
+  /** Extended profile (legacy `profile.*`): { phone?, bio?, employer?, position? }. */
+  profile: jsonb("profile").notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -62,6 +70,21 @@ export const accounts = pgTable("accounts", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * B22 (legacy multi-email): secondary addresses. Login stays on
+ * `users.email`; a verified secondary can be promoted to primary.
+ */
+export const userEmails = pgTable("user_emails", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  email: text("email").notNull().unique(),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
+  verifyToken: text("verify_token").unique(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const verifications = pgTable("verifications", {
   id: uuid("id").primaryKey().defaultRandom(),
   identifier: text("identifier").notNull(),
@@ -78,9 +101,29 @@ export const verifications = pgTable("verifications", {
 export const workspaces = pgTable("workspaces", {
   id: uuid("id").primaryKey().defaultRandom(),
   slug: text("slug").notNull().unique(),
+  /** Prior slugs kept for redirects when the slug is changed (legacy `pastid`). */
+  pastSlugs: jsonb("past_slugs").notNull().default([]),
   name: text("name").notNull(),
   settings: jsonb("settings").notNull().default({}),
   createdBy: uuid("created_by").references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * M56 — named custom roles: a workspace-defined set of extra capabilities that
+ * add on top of a chosen built-in base role. Effective capability = the base
+ * role's floor OR any capability listed here (additive; never a reduction).
+ */
+export const customRoles = pgTable("custom_roles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id")
+    .notNull()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  /** The built-in role this custom role extends (viewer|member|admin|owner). */
+  baseRole: text("base_role").notNull().default("member"),
+  /** Extra capability keys granted on top of the base role (string[]). */
+  capabilities: jsonb("capabilities").notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -94,10 +137,142 @@ export const workspaceMembers = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     role: text("role").notNull().default("member"),
+    // M56: optional named custom role that grants extra capabilities.
+    customRoleId: uuid("custom_role_id").references(() => customRoles.id, {
+      onDelete: "set null",
+    }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [primaryKey({ columns: [table.workspaceId, table.userId] })],
 );
+
+/**
+ * M48 external portals: grants a user access to one application as an external
+ * "portal" end-user (no workspace membership). Portal users reach data only via
+ * the /portal routes, gated by this grant + row-level security (own rows only).
+ */
+export const appGrants = pgTable("app_grants", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  workspaceId: uuid("workspace_id")
+    .notNull()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  appId: uuid("app_id").notNull(),
+  role: text("role").notNull().default("portal"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const invitations = pgTable("invitations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id")
+    .notNull()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  role: text("role").notNull().default("member"),
+  token: text("token").notNull().unique(),
+  invitedBy: uuid("invited_by").references(() => users.id, { onDelete: "set null" }),
+  acceptedBy: uuid("accepted_by").references(() => users.id, { onDelete: "set null" }),
+  acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const notifications = pgTable("notifications", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  title: text("title").notNull(),
+  body: text("body").notNull().default(""),
+  link: text("link"),
+  /** B24 (legacy statuses): "info" | "success" | "critical". */
+  severity: text("severity").notNull().default("info"),
+  readAt: timestamp("read_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Activity log (legacy usersActions/usershistory). */
+export const userActions = pgTable("user_actions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  workspaceId: uuid("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  detail: jsonb("detail").notNull().default({}),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Personal API tokens (M33): machine access for agents/MCP/integrations. */
+export const apiTokens = pgTable("api_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  /** M38 scopes: NULL workspace = all; read-only allows only GET/HEAD. */
+  workspaceId: uuid("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
+  readOnly: boolean("read_only").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+});
+
+/** Daily platform stats snapshots (legacy platformstats). */
+export const platformStats = pgTable("platform_stats", {
+  day: text("day").primaryKey(), // date, kept as text for portability
+  stats: jsonb("stats").notNull().default({}),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Join requests (legacy requestJoinWorkspace): ask to become a member. */
+export const joinRequests = pgTable("join_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id")
+    .notNull()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  message: text("message").notNull().default(""),
+  status: text("status").notNull().default("pending"),
+  decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Email send history (legacy emailhistory/emailsent). */
+export const emailLog = pgTable("email_log", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  recipient: text("recipient").notNull(),
+  subject: text("subject").notNull(),
+  status: text("status").notNull(),
+  error: text("error"),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** B26: unexpected server errors (legacy errors collection), admin-visible. */
+export const errorLog = pgTable("error_log", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  method: text("method").notNull().default(""),
+  path: text("path").notNull().default(""),
+  message: text("message").notNull(),
+  stack: text("stack"),
+  userId: uuid("user_id"),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Public perspective shares: capability tokens resolvable without auth. */
+export const perspectiveShares = pgTable("perspective_shares", {
+  token: text("token").primaryKey(),
+  workspaceId: uuid("workspace_id")
+    .notNull()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  perspectiveId: uuid("perspective_id").notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /**
  * Data-plane routing: which database holds a workspace's app data.
@@ -112,4 +287,25 @@ export const workspaceDatabases = pgTable("workspace_databases", {
   databaseUrl: text("database_url"),
   note: text("note"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * M49 — custom domains: a hostname that resolves to one application (typically
+ * its public portal / open page), so a customer can serve their app from their
+ * own domain. Ownership is proven before activation via a challenge token (a
+ * DNS TXT record or an HTTP well-known file). TLS/proxy is a deployment concern
+ * (reverse proxy with on-demand certificates) — see docs/OPERATIONS.md.
+ */
+export const customDomains = pgTable("custom_domains", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id")
+    .notNull()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  appId: uuid("app_id").notNull(),
+  /** The hostname, lower-cased, no scheme or path (e.g. app.acme.com). */
+  domain: text("domain").notNull().unique(),
+  /** Random challenge proving control of the domain. */
+  verificationToken: text("verification_token").notNull(),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

@@ -1,0 +1,298 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { count, desc, eq } from "drizzle-orm";
+import { z } from "zod";
+import { controlSchema, dataSchema } from "@simitless/core";
+import { requireUser } from "../auth/session";
+import { env } from "../config";
+import { controlDb } from "../db/control";
+import { allDataDatabaseUrls, dataConnectionFor } from "../db/routing";
+
+const adminEmails = new Set(
+  env.ADMIN_EMAILS.split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean),
+);
+
+/** Platform admins are configured by email (ADMIN_EMAILS). */
+async function requirePlatformAdmin(request: FastifyRequest, reply: FastifyReply) {
+  const [user] = await controlDb
+    .select({ email: controlSchema.users.email })
+    .from(controlSchema.users)
+    .where(eq(controlSchema.users.id, request.userId ?? ""))
+    .limit(1);
+  if (!user || !adminEmails.has(user.email.toLowerCase())) {
+    return reply.code(403).send({ error: "platform admin only" });
+  }
+}
+
+/** Platform administration (legacy admin panel): stats + activity feed. */
+export default async function adminRoutes(app: FastifyInstance) {
+  app.addHook("preHandler", requireUser);
+  app.addHook("preHandler", requirePlatformAdmin);
+
+  app.get("/admin/stats", async () => {
+    const [users] = await controlDb.select({ total: count() }).from(controlSchema.users);
+    const [workspaces] = await controlDb
+      .select({ total: count() })
+      .from(controlSchema.workspaces);
+    const [emails] = await controlDb.select({ total: count() }).from(controlSchema.emailLog);
+
+    let entriesTotal = 0;
+    let applicationsTotal = 0;
+    for (const url of await allDataDatabaseUrls()) {
+      const { db } = dataConnectionFor(url);
+      const [entryCount] = await db.select({ total: count() }).from(dataSchema.entries);
+      const [appCount] = await db.select({ total: count() }).from(dataSchema.applications);
+      entriesTotal += entryCount?.total ?? 0;
+      applicationsTotal += appCount?.total ?? 0;
+    }
+
+    const stats = {
+      users: users?.total ?? 0,
+      workspaces: workspaces?.total ?? 0,
+      applications: applicationsTotal,
+      entries: entriesTotal,
+      emailsSent: emails?.total ?? 0,
+      quota: env.MAX_ENTRIES_PER_WORKSPACE || null,
+      storage: env.S3_BUCKET ? "s3" : "local",
+      locks: env.REDIS_URL ? "redis" : "memory",
+      monitoring: env.SENTRY_DSN ? "sentry" : "logs",
+    };
+    // Lazy daily snapshot (legacy computeStatsForDay/platformstats).
+    const day = new Date().toISOString().slice(0, 10);
+    void controlDb
+      .insert(controlSchema.platformStats)
+      .values({ day, stats })
+      .onConflictDoNothing()
+      .catch(() => {});
+    return stats;
+  });
+
+  /** Daily stats history for trends (legacy platformstats). */
+  app.get("/admin/stats/history", async () => {
+    return controlDb
+      .select()
+      .from(controlSchema.platformStats)
+      .orderBy(desc(controlSchema.platformStats.day))
+      .limit(90);
+  });
+
+  // ---- B26 ops screens -----------------------------------------------------
+
+  /** Latest unexpected server errors (legacy errors collection). */
+  app.get("/admin/errors", async () => {
+    return controlDb
+      .select()
+      .from(controlSchema.errorLog)
+      .orderBy(desc(controlSchema.errorLog.at))
+      .limit(200);
+  });
+
+  app.delete("/admin/errors", async () => {
+    const gone = await controlDb
+      .delete(controlSchema.errorLog)
+      .returning({ id: controlSchema.errorLog.id });
+    return { deleted: gone.length };
+  });
+
+  /** Latest webhook calls across every data plane (legacy webhook log screen). */
+  app.get("/admin/webhook-logs", async () => {
+    const rows: (typeof dataSchema.webhooksLog.$inferSelect)[] = [];
+    for (const url of await allDataDatabaseUrls()) {
+      const { db } = dataConnectionFor(url);
+      rows.push(
+        ...(await db
+          .select()
+          .from(dataSchema.webhooksLog)
+          .orderBy(desc(dataSchema.webhooksLog.at))
+          .limit(100)),
+      );
+    }
+    return rows.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, 100);
+  });
+
+  /** Truncate webhook logs across every data plane (legacy deleteAllWebhookCalls). */
+  app.delete("/admin/webhook-logs", async () => {
+    let deleted = 0;
+    for (const url of await allDataDatabaseUrls()) {
+      const { db } = dataConnectionFor(url);
+      const gone = await db
+        .delete(dataSchema.webhooksLog)
+        .returning({ id: dataSchema.webhooksLog.id });
+      deleted += gone.length;
+    }
+    return { deleted };
+  });
+
+  app.get("/admin/activity", async () => {
+    const actions = await controlDb
+      .select()
+      .from(controlSchema.userActions)
+      .orderBy(desc(controlSchema.userActions.at))
+      .limit(100);
+    return actions;
+  });
+
+  app.get("/admin/emails", async () => {
+    return controlDb
+      .select()
+      .from(controlSchema.emailLog)
+      .orderBy(desc(controlSchema.emailLog.at))
+      .limit(100);
+  });
+
+  // ---- self-hosted management (M30): users, workspaces, quotas -------------
+
+  /** Every account with its workspace count. */
+  app.get("/admin/users", async () => {
+    const rows = await controlDb
+      .select({
+        id: controlSchema.users.id,
+        name: controlSchema.users.name,
+        email: controlSchema.users.email,
+        emailVerified: controlSchema.users.emailVerified,
+        locale: controlSchema.users.locale,
+        createdAt: controlSchema.users.createdAt,
+        workspaceCount: count(controlSchema.workspaceMembers.workspaceId),
+      })
+      .from(controlSchema.users)
+      .leftJoin(
+        controlSchema.workspaceMembers,
+        eq(controlSchema.workspaceMembers.userId, controlSchema.users.id),
+      )
+      .groupBy(controlSchema.users.id)
+      .orderBy(desc(controlSchema.users.createdAt))
+      .limit(500);
+    return rows;
+  });
+
+  /** Force-delete an account (same ownership rules as self-deletion). */
+  app.delete("/admin/users/:userId", async (request, reply) => {
+    const { userId } = request.params as { userId: string };
+    if (userId === request.userId)
+      return reply.code(400).send({ error: "delete your own account from the account page" });
+    const { deleteUserAccount } = await import("../modules/accounts");
+    try {
+      await deleteUserAccount(userId);
+      return { ok: true };
+    } catch (error) {
+      return reply
+        .code(400)
+        .send({ error: error instanceof Error ? error.message : String(error) });
+    }
+  });
+
+  /** Every workspace with members, entry usage and quota override. */
+  app.get("/admin/workspaces", async () => {
+    const rows = await controlDb
+      .select({
+        id: controlSchema.workspaces.id,
+        name: controlSchema.workspaces.name,
+        slug: controlSchema.workspaces.slug,
+        settings: controlSchema.workspaces.settings,
+        createdAt: controlSchema.workspaces.createdAt,
+        memberCount: count(controlSchema.workspaceMembers.userId),
+      })
+      .from(controlSchema.workspaces)
+      .leftJoin(
+        controlSchema.workspaceMembers,
+        eq(controlSchema.workspaceMembers.workspaceId, controlSchema.workspaces.id),
+      )
+      .groupBy(controlSchema.workspaces.id)
+      .orderBy(desc(controlSchema.workspaces.createdAt))
+      .limit(500);
+    // Entry usage per workspace, per data plane.
+    const usage = new Map<string, number>();
+    for (const url of await allDataDatabaseUrls()) {
+      const { db } = dataConnectionFor(url);
+      const counts = await db
+        .select({ workspaceId: dataSchema.entries.workspaceId, total: count() })
+        .from(dataSchema.entries)
+        .groupBy(dataSchema.entries.workspaceId);
+      for (const row of counts) usage.set(row.workspaceId, row.total);
+    }
+    return rows.map((row) => ({
+      ...row,
+      entryCount: usage.get(row.id) ?? 0,
+      quotaEntries:
+        typeof (row.settings as { quotaEntries?: unknown })?.quotaEntries === "number"
+          ? ((row.settings as { quotaEntries: number }).quotaEntries)
+          : null,
+      settings: undefined,
+    }));
+  });
+
+  /** Set or clear a per-workspace entry quota override. */
+  app.patch("/admin/workspaces/:workspaceId/quota", async (request, reply) => {
+    const { workspaceId } = request.params as { workspaceId: string };
+    const { quotaEntries } = quotaSchema.parse(request.body);
+    const [workspace] = await controlDb
+      .select({ settings: controlSchema.workspaces.settings })
+      .from(controlSchema.workspaces)
+      .where(eq(controlSchema.workspaces.id, workspaceId))
+      .limit(1);
+    if (!workspace) return reply.code(404).send({ error: "workspace not found" });
+    const settings = { ...((workspace.settings ?? {}) as Record<string, unknown>) };
+    if (quotaEntries === null) delete settings.quotaEntries;
+    else settings.quotaEntries = quotaEntries;
+    await controlDb
+      .update(controlSchema.workspaces)
+      .set({ settings })
+      .where(eq(controlSchema.workspaces.id, workspaceId));
+    const { invalidateQuotaCache } = await import("../modules/quota");
+    invalidateQuotaCache(workspaceId);
+    return { ok: true, quotaEntries };
+  });
+
+  /** Force-delete a workspace (full purge). */
+  app.delete("/admin/workspaces/:workspaceId", async (request, reply) => {
+    const { workspaceId } = request.params as { workspaceId: string };
+    const [workspace] = await controlDb
+      .select({ id: controlSchema.workspaces.id })
+      .from(controlSchema.workspaces)
+      .where(eq(controlSchema.workspaces.id, workspaceId))
+      .limit(1);
+    if (!workspace) return reply.code(404).send({ error: "workspace not found" });
+    const { purgeWorkspace } = await import("../modules/purge");
+    await purgeWorkspace(workspaceId);
+    return { ok: true };
+  });
+
+  /** Broadcast to every user, honoring the "product" opt-out (legacy adminSendBulk). */
+  app.post("/admin/broadcast", async (request) => {
+    const { subject, body } = broadcastSchema.parse(request.body);
+    const { sendTemplated } = await import("../modules/emailTemplates");
+    const allUsers = await controlDb
+      .select({
+        id: controlSchema.users.id,
+        email: controlSchema.users.email,
+        name: controlSchema.users.name,
+        locale: controlSchema.users.locale,
+        emailPrefs: controlSchema.users.emailPrefs,
+      })
+      .from(controlSchema.users);
+    let sent = 0;
+    let skipped = 0;
+    for (const user of allUsers) {
+      const delivered = await sendTemplated(
+        "broadcast",
+        { ...user, emailPrefs: (user.emailPrefs ?? {}) as Record<string, unknown> },
+        { subject, body },
+      );
+      if (delivered) sent++;
+      else skipped++;
+    }
+    return { sent, skipped };
+  });
+}
+
+const broadcastSchema = z.object({
+  subject: z.string().min(1).max(300),
+  /** HTML fragment; template layout wraps it. */
+  body: z.string().min(1).max(50_000),
+});
+
+const quotaSchema = z.object({
+  /** Entries allowed in the workspace; null clears the override. */
+  quotaEntries: z.number().int().min(0).nullable(),
+});

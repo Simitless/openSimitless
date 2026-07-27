@@ -1,0 +1,23 @@
+<!-- Context: app, type -->
+<template name="appTypeObjectConstraints">
+  <!-- More ideas for constraints
+  <p>Max number of records</p>
+  <p>Earliest date on which records can be created</p>
+  <p>Latest date on which records can be created</p>
+  <p>Periodicity at wich records can be created</p> -->
+
+  {{#if type.prts}}
+    {{#let parentType=(Types.get (lastItem type.prts))}}
+      <h5>
+        {{Locale.translate 'data_constraint_object_req_fields'}}
+        {{> tooltip tip=(Locale.translate 'data_constraint_object_req_fields_tooltip')}}
+      </h5>
+      <form class="form-inline mb-1">
+        {{> dataFilter search=(updateRequired type) filterStep="start" type=parentType exceptTypes=(makeArray type._id) noMeta=true app=app}}
+      </form>
+      <!-- TODO add filtering to the creation of new sub-data -->
+    {{/let}}
+  {{else}}
+    {{Locale.translate 'data_constraint_object_none_avail'}}
+  {{/if}}
+</template>

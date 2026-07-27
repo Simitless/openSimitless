@@ -1,0 +1,284 @@
+<!-- Context: app type value parent noSpace inline editable short -->
+<template name="inputs">
+  {{#if inline}}
+    {{#let available=(FilterTools.isAvailable parent type) fieldId=(concat 'input_' parent._id '_' type._id (ifThenValue editable '_edit' '_view') (ifThenValue inline '_inline' ''))}}
+      {{#unless type.processing}}
+        {{#if SystemFields.isArrayField type.as}}
+          {{#if either (hasValue instance.tempValue.get) (hasValue (lastItem value))}}
+            {{#unless instance.validated.get}}
+              <span class="text-danger" title="
+                {{Locale.translate 'data_fields_input_conflicts_item_constraints'}}
+                {{#unless equalValue (lastItem value) instance.tempValue.get}}
+                  {{Locale.translate 'data_fields_input_conflicts_last_item_not_saved'}}
+                {{/unless}}">
+                <i class="fas fa-exclamation-triangle"></i>
+              </span>
+            {{/unless}}
+          {{/if}}
+        {{else}}
+          {{#if either (hasValue instance.tempValue.get) (hasValue value)}}
+            {{#unless instance.validated.get}}
+              <span class="text-danger" title="
+                {{Locale.translate 'data_fields_input_conflicts_constraints'}}
+                {{#unless equalValue value instance.tempValue.get}}
+                  {{Locale.translate 'data_fields_input_conflicts_data_not_saved'}}
+                  {{Locale.translate 'data_fields_current_saved' value=(textValueOnly value)}}
+                {{/unless}}">
+                <i class="fas fa-exclamation-triangle"></i>
+              </span>
+            {{/unless}}
+          {{/if}}
+        {{/if}}
+      {{/unless}}
+      <div id="datafield_{{type._id}}" class="datafield datafield-inline {{#unless instance.validated.get}}text-danger{{/unless}}" style="
+        {{#if available}}
+          {{#if either type.req (has type.constFilt) (has type.reqFilt) (has type.valFilt)}}
+            {{#if equalValue instance.validated.get true}}
+              {{#unless type.nogreen}}
+                {{cssValidInput 'valid' (ifThenValue inline 'fullText' 'box')}}
+              {{/unless}}
+            {{else}}
+              {{#unless instance.validated.get}}
+                {{cssValidInput 'error' (ifThenValue inline 'fullText' 'box')}}
+              {{/unless}}
+            {{/if}}
+          {{/if}}
+        {{/if}}
+      " data-template="{{concat 'data_' type.as}}" data-location-code="1"><!-- vertical-align: middle; -->
+        {{#let editDisabled=(either type.ro (not (SystemRoles.hasRight 'edit' 'data' type._id Meteor.user 425)) (not available) (EditLocks.isLocked fieldId))}}
+          {{#if editDisabled}}
+            {{> fieldLockerTag fieldId=fieldId}}
+          {{/if}}
+          {{#if instance.displayInput.get}}
+            {{#if type.processing}}
+              {{> progressDataMigration type=type}}
+            {{else}}
+              {{#if editDisabled}}
+                {{> templateImport template=(concat 'data_' type.as) import=(concat 'inputs.' type.as) data=(editContext app type value parent inline false short fieldId)}}
+              {{else}}
+                {{> templateImport template=(concat 'data_' type.as) import=(concat 'inputs.' type.as) data=(editContext app type value parent inline editable short fieldId)}}
+              {{/if}}
+            {{/if}}
+          {{/if}}
+        {{/let}}
+      </div>
+    {{/let}}
+  {{else}}
+    {{#wrapInputSpacers}}
+      {{#let typeDesc=(Locale.field type 'desc' app)}}
+        <div class="form-group m-0 w-100">
+          {{#unless type.notitle}}
+            <label class="col-form-label">
+              <span class="dropdown d-inline-block">
+                <a href="#" class="no-underline" tabindex="-1" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                  <h5 class="m-0">
+                    {{#unless type.noicon}}<i class="{{SystemFields.getIconName type.as}} fa-fw"></i> {{/unless}}
+                    {{Locale.field type 'name' app}}
+                    {{#let typeUnit=(Locale.field type 'unit' app)}}
+                      {{#if hasValue typeUnit}}
+                        <small>{{typeUnit}}</small>
+                      {{/if}}
+                    {{/let}}
+                  </h5>
+                </a>
+                <div class="dropdown-menu dropdown-menu-left">
+                  <!-- {{#if SystemRoles.hasRight 'rights' 'app' type.appId Meteor.user 226}}
+                    <a href="#" title="grant or revoke access to this data" class="dropdown-item"><i class="fas fa-shield-alt fa-fw"></i> Access rights</a>
+                  {{/if}} -->
+                  <a href="#" class="dropdown-item event_popupinfo">
+                    <i class="fas fa-info fa-fw"></i> {{{Locale.translate 'data_fields_input_about' type_name=(Locale.field type 'name' app)}}}
+                  </a>
+                  {{#if typeDesc}}
+                    <a href="#" class="dropdown-item event_popuphelp">
+                      <i class="fas fa-question fa-fw"></i> {{{Locale.translate 'data_fields_input_help' type_name=(Locale.field type 'name' app)}}}
+                    </a>
+                  {{/if}}
+                  <a href="#" class="dropdown-item event_popupqr">
+                    <i class="fal fa-qrcode fa-fw"></i> {{{Locale.translate 'data_fields_input_qr'}}}
+                  </a>
+                  {{#unless equalValue (Router.getQueryParam 'mode') 'view'}}
+                    {{#if either type.calc type.initcalc type.manualcalc}}
+                      <a href="#" title="{{Locale.translate 'data_fields_input_force_recalculate'}}" class="dropdown-item event_recalculateData">
+                        {{#if type.manualcalc}}
+                          <i class="far fa-abacus fa-fw"></i> {{Locale.translate 'data_fields_input_calculate' }}
+                        {{else}}
+                          {{#if type.initcalc}}
+                            <i class="fas fa-subscript fa-fw"></i> {{Locale.translate 'data_fields_input_recalculate' }}
+                          {{else}}
+                            <i class="fas fa-superscript fa-fw"></i> {{Locale.translate 'data_fields_input_recalculate' }}
+                          {{/if}}
+                        {{/if}}
+                      </a>
+                    {{/if}}
+                  {{/unless}}
+
+                  {{#if SystemFields.isStatsAble type.as}}
+                    <a href="#" class="dropdown-item event_popupStats">
+                      <i class="far fa-calculator text-success fa-fw"></i> {{{Locale.translate 'data_fields_current_stats'}}}
+                    </a>
+                  {{/if}}
+
+                  {{#if parent}}
+                    {{#if SystemRoles.hasRight 'edit' 'data' type._id Meteor.user 200}}
+                      {{#if SystemRoles.hasRight 'edit' 'data' parent Meteor.user 201}}
+                        {{#unless equalValue (Router.getQueryParam 'mode') 'view'}}
+                          <a href="#" class="dropdown-item event_openHistory"><i class="fas fa-history fa-fw"></i> {{Locale.translate 'data_fields_input_open_history'}}</a>
+                        {{/unless}}
+                      {{/if}}
+                    {{/if}}
+                  {{/if}}
+                  {{#if SystemRoles.hasRight 'edit' 'type' type._id Meteor.user 91}}
+                    <a href="#" class="dropdown-item event_quickEdit"><i class="fal fa-wrench fa-fw text-warning"></i> {{{Locale.translate 'data_fields_input_quick_edit'}}}</a>
+                  {{/if}}
+                </div>
+              </span>
+              <h5 class="printOnly">
+                <!-- <i class="{{SystemFields.getIconName type.as}} fa-fw"></i>  -->
+                {{Locale.field type 'name' app}}
+                {{#let typeUnit=(Locale.field type 'unit' app)}}
+                  {{#if hasValue typeUnit}}
+                    <small>{{typeUnit}}</small>
+                  {{/if}}
+                {{/let}}
+              </h5>
+
+              {{#if typeDesc}}
+                {{> tooltip tip=typeDesc}}
+              {{/if}}
+              {{#unless type.noindic}}
+                <span class="options-indicators noprint">
+                  {{#if type.req}}
+                    <i class="fas fa-asterisk fa-fw text-muted" title="{{Locale.translate 'data_fields_input_this_is_required'}}"></i>
+                  {{/if}}
+                  {{#if type.unique}}
+                    <i class="fas fa-fingerprint fa-fw text-muted" title="{{Locale.translate 'data_fields_input_unique'}}"></i>
+                  {{/if}}
+                  <!-- {{#if type.ro}}
+                    <i class="fas fa-slash fa-fw text-muted" title="{{Locale.translate 'type_edit_ro'}}"></i>
+                  {{/if}} -->
+                  <!-- {{#if type.nodb}}
+                    <i class="fas fa-database fa-fw text-muted" title="{{Locale.translate 'data_fields_input_nodb'}}"></i>
+                  {{/if}} -->
+                  {{#if either type.calc type.initcalc type.manualcalc}}
+                    {{> calcExplain type=type}}
+                  {{/if}}
+                  {{#if either (has type.constFilt) (has type.reqFilt) (has type.valFilt)}}
+                    {{> filterExplain type=type}}
+                  {{/if}}
+                </span>
+              {{/unless}}
+            </label>
+          {{/unless}}
+          {{!-- <!-- main field edition--> --}}
+          {{#let available=(FilterTools.isAvailable parent type) fieldId=(concat 'input_' parent._id '_' type._id (ifThenValue editable '_edit' '_view') (ifThenValue '_inline' ''))}}
+            <div id="datafield_{{type._id}}" class="datafield rounded {{#if type.notitle}}mt-2{{/if}}" style="
+              {{#if available}}
+                {{#if either type.req (has type.constFilt) (has type.reqFilt) (has type.valFilt)}}
+                  {{#if equalValue instance.validated.get true}}
+                    {{#unless type.nogreen}}
+                      {{cssValidInput 'valid' (ifThenValue inline 'fullText' 'box')}}
+                    {{/unless}}
+                  {{else}}
+                    {{#unless instance.validated.get}}
+                      {{cssValidInput 'error' (ifThenValue inline 'fullText' 'box')}}
+                    {{/unless}}
+                  {{/if}}
+                {{/if}}
+              {{/if}}
+            " data-template="{{concat 'data_' type.as}}" data-location-code="2" data-value="{{JSON.stringify value}}">
+              {{> fieldLockerTag fieldId=fieldId}}
+              {{#if instance.displayInput.get}}
+                {{#if type.processing}}
+                  {{> progressDataMigration type=type}}
+                {{else}}
+                  {{#if either type.ro (not editable) (not (SystemRoles.hasRight 'edit' 'data' type._id Meteor.user 424)) (not available) (EditLocks.isLocked fieldId)}}
+                    {{> templateImport template=(concat 'data_' type.as) import=(concat 'inputs.' type.as) data=(editContext app type value parent inline false short fieldId)}}
+                  {{else}}
+                    {{> templateImport template=(concat 'data_' type.as) import=(concat 'inputs.' type.as) data=(editContext app type value parent inline editable short fieldId)}}
+                  {{/if}}
+                {{/if}}
+              {{/if}}
+            </div>
+            {{#if SystemFields.isArrayField type.as}}
+              {{#if either (hasValue instance.tempValue.get) (hasValue (lastItem value))}}
+                {{#unless instance.validated.get}}
+                  {{#renderPopover showOnLoad=true}}
+                    <div>
+                      <a
+                        tabindex="0"
+                        type="button"
+                        class="text-small text-danger"
+                        data-container="body"
+                        data-html="true"
+                        data-toggle="popover"
+                        data-placement="bottom"
+                        data-trigger="click hover focus"
+                        data-title="<span class='text-danger'><i class='fas fa-exclamation-triangle'></i> {{Locale.translate 'data_fields_input_conflict_title'}}</span>"
+                        data-content="
+                        <p class='text-danger'>
+                          {{Locale.translate 'data_fields_input_conflicts_item_constraints'}}
+                          {{#unless equalValue (lastItem value) instance.tempValue.get}}
+                              <b>{{Locale.translate 'data_fields_input_conflicts_last_item_not_saved'}}</b>
+                              {{Locale.translate 'data_fields_current_saved' value=(textValueOnly value)}}
+                          {{/unless}}
+                        </p>
+                        ">
+                        <i class="fas fa-exclamation-triangle"></i> {{Locale.translate 'data_fields_input_conflict_title'}}
+                      </a>
+                      <a href='#' class='text-small text-danger text-bold event_resetValue'>{{Locale.translate 'data_fields_ask_reset'}}</a>
+                    </div>
+                  {{/renderPopover}}
+                  <!-- <span class="text-danger">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <small>
+                      <a href="#" class="event_explainConstraints">
+                        {{Locale.translate 'data_fields_input_conflicts_item_constraints'}}
+                      </a>
+                      {{#unless equalValue (lastItem value) instance.tempValue.get}}
+                        <a href="#" class="event_resetValue">
+                          <b>{{Locale.translate 'data_fields_input_conflicts_last_item_not_saved'}}</b>
+                          {{Locale.translate 'data_fields_ask_reset'}}
+                        </a>
+                      {{/unless}}
+                    </small>
+                  </span> -->
+                {{/unless}}
+              {{/if}}
+            {{else}}
+              {{#if either (hasValue instance.tempValue.get) (hasValue value)}}
+                {{#unless instance.validated.get}}
+                  {{#renderPopover showOnLoad=true}}
+                    <div>
+                      <a
+                        tabindex="0"
+                        type="button"
+                        class="text-small text-danger"
+                        data-container="body"
+                        data-html="true"
+                        data-toggle="popover"
+                        data-placement="bottom"
+                        data-trigger="click hover focus"
+                        data-title="<span class='text-danger'><i class='fas fa-exclamation-triangle'></i> {{Locale.translate 'data_fields_input_conflict_title'}}</span>"
+                        data-content="
+                        <p class='text-danger'>
+                          {{Locale.translate 'data_fields_input_conflicts_constraints'}}
+                          {{#unless equalValue value instance.tempValue.get}}
+                              <b>{{Locale.translate 'data_fields_input_conflicts_data_not_saved'}}</b>
+                              {{Locale.translate 'data_fields_current_saved' value=(textValueOnly value)}}
+                          {{/unless}}
+                        </p>
+                        ">
+                        <i class="fas fa-exclamation-triangle"></i> {{Locale.translate 'data_fields_input_conflict_title'}}
+                      </a>
+                      <a href='#' class='text-small text-danger text-bold event_resetValue'>{{Locale.translate 'data_fields_ask_reset'}}</a>
+                    </div>
+                  {{/renderPopover}}
+                {{/unless}}
+              {{/if}}
+            {{/if}}
+          {{/let}}
+        </div>
+      {{/let}}
+    {{/wrapInputSpacers}}
+  {{/if}}
+</template>

@@ -1,0 +1,62 @@
+<!-- workspace -->
+<template name="applyVoucher">
+  <label>{{Locale.translate 'voucher_code'}}</label><br>
+  <form class="form-inline event_voucherForm" style="margin-top:20px;">
+    <div class="form-group">
+        <div class="input-group">
+            <span class="input-group-prepend"><span class="input-group-text"><i class="fas fa-ticket-alt fa-lg"></i></span></span>
+            <input type="text" class="form-control" name="voucherCode" />
+            <span class="input-group-append">
+              <button type="submit" class="btn btn-outline-secondary" title="{{Locale.translate 'voucher_code_tooltip'}}" name="submitButton"><i class="far fa-check-circle fa-lg"></i></button>
+            </span>
+        </div>
+    </div>
+  </form>
+
+  {{#let coupon=instance.couponDetails.get}}
+    {{#if coupon}}
+      {{#let couponAvailable=(sub coupon.max_redemptions coupon.times_redeemed)}}
+        <div class="card {{#if coupon.valid}}card-success{{else}}card-danger{{/if}} mt-5">
+          <div class="card-header">
+            {{Locale.translate 'voucher_details'}} <b>{{coupon.id}}</b>
+          </div>
+          <div class="card-body">
+            <dl class="row">
+              {{#if coupon.amount_off}}
+                <dt class="col-sm-6">{{Locale.translate 'voucher_amount_off'}}</dt><dd class="col-sm-6">{{formatPrice coupon.currency coupon.amount_off}}</dd>
+              {{/if}}
+              {{#if coupon.percent_off}}
+                <dt class="col-sm-6">{{Locale.translate 'voucher_discount'}}</dt><dd class="col-sm-6">{{Locale.translate 'voucher_percent_off' percent_off=coupon.percent_off}}</dd>
+              {{/if}}
+              <dt class="col-sm-6">{{Locale.translate 'voucher_duration'}}</dt>
+              <dd class="col-sm-6">
+                {{#if equalValue coupon.duration 'repeating'}}
+                  {{Locale.translate 'voucher_repeats_for' duration_in_months=coupon.duration_in_months}}
+                {{else}}
+                  {{#if equalValue coupon.duration 'once'}}
+                    {{Locale.translate 'voucher_one_month'}}
+                  {{else}}
+                    {{#if equalValue coupon.duration 'forever'}}
+                      {{Locale.translate 'voucher_forever'}}
+                    {{/if}}
+                  {{/if}}
+                {{/if}}
+              </dd>
+              {{#if coupon.max_redemptions}}
+                <dt class="col-sm-6">{{Locale.translate 'voucher_availability'}}</dt><dd class="col-sm-6">{{#if equalValue couponAvailable 0}} <span class='text-danger'>{{Locale.translate 'voucher_not_available'}}</span> - {{/if}}{{Locale.translate 'voucher_available_of' available=couponAvailable max_redemptions=coupon.max_redemptions}}</dd>
+              {{/if}}
+              {{#if coupon.redeem_by}}
+                <dt class="col-sm-6">{{Locale.translate 'voucher_redeemable_until'}}</dt><dd class="col-sm-6">{{formatDate coupon.redeem_by 's#short'}}</dd>
+              {{/if}}
+            </dl>
+            {{#if coupon.valid}}
+              <div class="text-center">
+                <a href="#" class="btn btn-success event_applyCoupon">{{Locale.translate 'voucher_validate'}}</a>
+              </div>
+            {{/if}}
+          </div>
+        </div>
+      {{/let}}
+    {{/if}}
+  {{/let}}
+</template>

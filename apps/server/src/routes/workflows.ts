@@ -1,0 +1,134 @@
+import type { FastifyInstance } from "fastify";
+import { and, asc, eq } from "drizzle-orm";
+import { createWorkflowSchema, dataSchema, updateWorkflowSchema } from "@simitless/core";
+import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import { requireAppAccess } from "../auth/appAccess";
+import { dataDbForWorkspace } from "../db/routing";
+import { runWorkflow } from "../modules/workflows/engine";
+import { recordConfigHistory } from "../modules/configHistory";
+import { bus } from "../realtime";
+import { appLockGuard } from "../modules/appLock";
+
+const { entries, workflows } = dataSchema;
+
+export default async function workflowRoutes(app: FastifyInstance) {
+  app.addHook("preHandler", requireUser);
+  app.addHook("preHandler", requireWorkspaceMember);
+  app.addHook("preHandler", requireAppAccess);
+  app.addHook("preHandler", appLockGuard("config", { except: ["/run"] }));
+
+  app.get("/workspaces/:workspaceId/applications/:appId/workflows", async (request) => {
+    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+    const { db } = await dataDbForWorkspace(workspaceId);
+    return db
+      .select()
+      .from(workflows)
+      .where(and(eq(workflows.workspaceId, workspaceId), eq(workflows.appId, appId)))
+      .orderBy(asc(workflows.createdAt));
+  });
+
+  app.post("/workspaces/:workspaceId/applications/:appId/workflows", async (request, reply) => {
+    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+    const body = createWorkflowSchema.parse(request.body);
+    const { db } = await dataDbForWorkspace(workspaceId);
+    const [workflow] = await db
+      .insert(workflows)
+      .values({ workspaceId, appId, ...body, createdBy: currentUserId(request) })
+      .returning();
+    if (!workflow) throw new Error("insert returned no row");
+    bus.publish({ scope: "workflows", action: "created", workspaceId, appId });
+    recordConfigHistory(db, { workspaceId, appId, action: "workflow.created", changedBy: currentUserId(request) });
+    return reply.code(201).send(workflow);
+  });
+
+  app.patch(
+    "/workspaces/:workspaceId/applications/:appId/workflows/:workflowId",
+    async (request, reply) => {
+      const { workspaceId, appId, workflowId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        workflowId: string;
+      };
+      const body = updateWorkflowSchema.parse(request.body);
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [updated] = await db
+        .update(workflows)
+        .set({ ...body, updatedBy: currentUserId(request), updatedAt: new Date() })
+        .where(and(eq(workflows.workspaceId, workspaceId), eq(workflows.id, workflowId)))
+        .returning();
+      if (!updated) return reply.code(404).send({ error: "workflow not found" });
+      bus.publish({ scope: "workflows", action: "updated", workspaceId, appId });
+      recordConfigHistory(db, { workspaceId, appId, action: "workflow.updated", changedBy: currentUserId(request) });
+      return updated;
+    },
+  );
+
+  app.delete(
+    "/workspaces/:workspaceId/applications/:appId/workflows/:workflowId",
+    async (request, reply) => {
+      const { workspaceId, appId, workflowId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        workflowId: string;
+      };
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const deleted = await db
+        .delete(workflows)
+        .where(and(eq(workflows.workspaceId, workspaceId), eq(workflows.id, workflowId)))
+        .returning({ id: workflows.id });
+      if (deleted.length === 0) return reply.code(404).send({ error: "workflow not found" });
+      bus.publish({ scope: "workflows", action: "deleted", workspaceId, appId });
+      recordConfigHistory(db, { workspaceId, appId, action: "workflow.deleted", changedBy: currentUserId(request) });
+      return reply.code(204).send();
+    },
+  );
+
+  /** Manual trigger (legacy wf_trigger_name_manual), optionally with a context entry. */
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/workflows/:workflowId/run",
+    async (request, reply) => {
+      const { workspaceId, appId, workflowId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        workflowId: string;
+      };
+      const { entryId } = (request.body ?? {}) as { entryId?: string };
+      const connection = await dataDbForWorkspace(workspaceId);
+      const [workflow] = await connection.db
+        .select()
+        .from(workflows)
+        .where(and(eq(workflows.workspaceId, workspaceId), eq(workflows.id, workflowId)))
+        .limit(1);
+      if (!workflow) return reply.code(404).send({ error: "workflow not found" });
+
+      let context = {
+        workspaceId,
+        appId,
+        typeId: "",
+        entryId,
+        data: {} as Record<string, unknown>,
+        depth: 1, // manual runs also don't cascade
+      };
+      if (entryId) {
+        const [entry] = await connection.db
+          .select()
+          .from(entries)
+          .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+          .limit(1);
+        if (!entry) return reply.code(404).send({ error: "entry not found" });
+        context = {
+          ...context,
+          typeId: entry.typeId,
+          data: entry.data as Record<string, unknown>,
+        };
+      }
+
+      await runWorkflow(
+        workflow as unknown as Parameters<typeof runWorkflow>[0],
+        context,
+        connection,
+      );
+      return { ran: true };
+    },
+  );
+}

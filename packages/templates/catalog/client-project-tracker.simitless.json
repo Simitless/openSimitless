@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "name": "Client Project Tracker",
+  "icon": "👥",
+  "types": [
+    {
+      "id": "zXe8qdujCKRHZhmHX",
+      "parentId": null,
+      "kind": "object",
+      "name": "Project",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "6F2zct248moxC4H5B",
+      "parentId": "zXe8qdujCKRHZhmHX",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "ac7E2FhEobdyg9oJW",
+      "parentId": "zXe8qdujCKRHZhmHX",
+      "kind": "objectselect",
+      "name": "Client",
+      "config": {
+        "targetTypeId": "fxYkk5BH3JkovDuex"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "moQ7t7C853Jzt2ADe",
+      "parentId": "zXe8qdujCKRHZhmHX",
+      "kind": "date",
+      "name": "Due Date",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "cuTcXSNMMCSYeSR36",
+      "parentId": "zXe8qdujCKRHZhmHX",
+      "kind": "dropdownselect",
+      "name": "Status",
+      "config": {
+        "defaultValue": "Awaiting start",
+        "options": [
+          "backlog",
+          "todo",
+          "doing",
+          "stuck",
+          "done"
+        ]
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "wv5evz8f4BpJZteAh",
+      "parentId": "zXe8qdujCKRHZhmHX",
+      "kind": "rating",
+      "name": "Priority",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "yWMmpasibx69zpcv5",
+      "parentId": "zXe8qdujCKRHZhmHX",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "i8yyHKYegFj3v4X6y",
+      "parentId": "zXe8qdujCKRHZhmHX",
+      "kind": "slider",
+      "name": "Completion",
+      "config": {
+        "defaultValue": 0
+      },
+      "sortOrder": 6
+    },
+    {
+      "id": "fxYkk5BH3JkovDuex",
+      "parentId": null,
+      "kind": "object",
+      "name": "Client",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "huR9XuKgtCKt2FPQC",
+      "parentId": "fxYkk5BH3JkovDuex",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "ueBWJrJYjNYNXRGbs",
+      "parentId": "fxYkk5BH3JkovDuex",
+      "kind": "email",
+      "name": "E-mail address",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "mz6M5rubhj4ckS6db",
+      "parentId": "fxYkk5BH3JkovDuex",
+      "kind": "text",
+      "name": "Phone Number",
+      "config": {},
+      "sortOrder": 2
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "puzzle",
+    "config": {}
+  },
+  "config": {
+    "description": "This application lets you organize your basic customer projects tracking. Build a central repository of the basic project progress information to communicate more effectively"
+  }
+}

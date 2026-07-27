@@ -1,0 +1,143 @@
+<!-- Context: app, product -->
+<template name="productEditorSubscribers">
+  {{#checklogged}}
+    {{#unless instance.initialLoadComplete.get}}
+      {{> loadingSentence id=25}}
+    {{else}}
+      {{#if either (SystemRoles.hasRight 'edit' 'product' product._id Meteor.user 215) (SystemRoles.hasRight 'prospects,rights' 'app' app._id Meteor.user 216)}}
+
+        <div class='table-responsive'>
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col">{{Locale.translate 'prod_sub_col_price'}}</th>
+                <th scope="col">{{Locale.translate 'prod_sub_col_price_version'}}</th>
+                <th scope="col">{{Locale.translate 'prod_sub_col_email'}}</th>
+                <th scope="col">{{Locale.translate 'prod_sub_col_bill_details'}}</th>
+                <th scope="col">{{Locale.translate 'prod_sub_col_status'}}</th>
+                <th scope="col">{{Locale.translate 'prod_sub_col_since'}}</th>
+                <th scope="col">{{Locale.translate 'prod_sub_col_canceled_on'}}</th>
+                <th scope="col">{{Locale.translate 'prod_sub_col_until'}}</th>
+                <th scope="col">{{Locale.translate 'prod_sub_col_discount'}}</th>
+                <th scope="col">{{Locale.translate 'prod_sub_col_euvat'}}</th>
+                <th scope="col">{{Locale.translate 'prod_sub_col_user'}}</th>
+                <th scope="col">{{Locale.translate 'prod_sub_col_billing_user'}}</th>
+                <th scope="col"></th>
+                <th scope="col"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {{#each sub from subscriptions}}
+                {{#let price=(getPrice product sub) hasSubscription=(moreThan sub.stripe.subscriptions.total_count 0) subscriptionData=(firstItem sub.stripe.subscriptions.data)}}
+                  <tr>
+                    <td>{{formatPrice price.currency (div price.amount 100)}} / {{Locale.translate (concat 'recurrence_' price.interval)}}</td>
+                    <td>{{formatDate price.created 's#lll'}}</td>
+                    <td>{{sub.stripe.email}}</td>
+                    <td>{{#if sub.stripe.delinquent}}<i class='fas fa-exclamation-triangle'></i>{{else}}<i class='far fa-smile'></i>{{/if}}</td>
+                    <td>
+                      {{#let stripeData=(stringifyEachKey sub.stripe)}}
+                        {{#if has stripeData}}
+                          {{#each line from stripeData}}{{line}}<br>{{/each}}
+                        {{else}}
+                          <i class='fas fa-times'></i> {{Locale.translate 'prod_sub_col_not_completed'}}
+                        {{/if}}
+                      {{/let}}
+                    </td>
+                    <td>
+                      {{#if sub.stripe}}
+                        {{#if both hasSubscription (subscriptionData.status)}}
+                          {{subscriptionData.status}}
+                        {{else}}
+                          <i class='fas fa-times'></i> {{Locale.translate 'prod_sub_col_not_activated'}}
+                        {{/if}}
+                      {{else}}
+                        {{#if sub.cancel}}
+                          <i class='fas fa-times text-danger'></i> {{Locale.translate 'prod_sub_col_canceled'}}
+                        {{else}}
+                          <i class='fas fa-times'></i> {{Locale.translate 'prod_sub_col_no_pay_mean'}}
+                        {{/if}}
+                      {{/if}}
+                    </td>
+                    <td>{{formatDate subscriptionData.start 's#lll'}}</td>
+                    <td>
+                      {{#if subscriptionData.cancel_at_period_end}}<i class='fas fa-times'></i> {{/if}}
+                      {{formatDate subscriptionData.cancel_at 's#lll'}}
+                    </td>
+                    <td>{{formatDate subscriptionData.ended_at 's#lll'}}</td>
+                    <td>{{subscriptionData.discount}}</td>
+                    <td>{{subscriptionData.tax_percent}}%</td>
+                    <td>
+                      {{#let subUser=(Users.get sub.userId)}}
+                        {{#if hasValue subUser}}
+                          {{#with subUser=subUser}}
+                            <a href="#" title="{{subUser.username}}" class="event_showUserProfile">
+                              {{#if subUser.profile.name}}
+                                {{subUser.profile.name}} <small>{{subUser.username}}</small>
+                              {{else}}
+                                {{subUser.username}}
+                              {{/if}}
+                            </a>
+                          {{/with}}
+                        {{else}}
+                          {{#if hasValue sub.userId}}
+                            <small>{{Locale.translate 'prod_account_deleted'}}</small>
+                          {{else}}
+                            <small>{{Locale.translate 'prod_not_signed_up'}}</small>
+                          {{/if}}
+                        {{/if}}
+                      {{/let}}
+                    </td>
+                    <td>
+                      {{#let subUser=(Users.get sub.billUsr)}}
+                        {{#if hasValue subUser}}
+                          {{#with subUser=subUser}}
+                            <a href="#" title="{{subUser.username}}" class="event_showUserProfile">
+                              {{#if subUser.profile.name}}
+                                {{subUser.profile.name}} <small>{{subUser.username}}</small>
+                              {{else}}
+                                {{subUser.username}}
+                              {{/if}}
+                            </a>
+                          {{/with}}
+                        {{else}}
+                          {{#if hasValue sub.userId}}
+                            <small>{{Locale.translate 'prod_account_deleted'}}</small>
+                          {{else}}
+                            <small>{{Locale.translate 'prod_not_signed_up'}}</small>
+                          {{/if}}
+                        {{/if}}
+                      {{/let}}
+                    </td>
+                    <td>
+                      <!-- TODO finish implementation and activate unsubNow -->
+                      <!-- <i class="fas fa-ban fa-lg event_unsubscribeNow float-right text-danger clickable" title="{{Locale.translate 'prod_sub_col_unsub_now_tooltip'}}"></i> -->
+                    </td>
+                    <td>
+                      {{#unless both hasSubscription (equalValue subscriptionData.status 'canceled')}}
+                        {{#unless sub.cancel}}
+                          {{#unless subscriptionData.cancel_at_period_end}}
+                            <i class="far fa-times-circle fa-lg event_unsubscribeAtEnd float-right text-danger clickable" title="{{Locale.translate 'prod_sub_col_unsub_term_tooltip'}}"></i>
+                          {{/unless}}
+                        {{/unless}}
+                      {{/unless}}
+                    </td>
+                  </tr>
+                {{/let}}
+              {{/each}}
+            </tbody>
+          </table>
+        </div>
+
+        {{#if SystemRoles.hasRight 'rights' 'app' app._id Meteor.user 154}}
+          <p class="text-center" style="margin-top: 150px;">
+            <a class="btn btn-outline-secondary" href="{{Router.currentLocale}}/a/{{app.urlid}}?edit=users">
+              <i class="fas fa-users"></i> {{Locale.translate 'prod_view_all_app_users'}}
+            </a>
+          </p>
+        {{/if}}
+      {{else}}
+        {{> noaccess section=(Locale.translate 'section_title_product_users') rights="app-prospects,app-rights" objectType='application' objectId=app._id}}
+      {{/if}}
+    {{/unless}}
+  {{/checklogged}}
+</template>

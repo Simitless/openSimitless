@@ -1,0 +1,151 @@
+import { useEffect, useMemo } from "react";
+import { EditorContent, useEditor, type Editor } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import Collaboration from "@tiptap/extension-collaboration";
+import CollaborationCursor from "@tiptap/extension-collaboration-cursor";
+import * as Y from "yjs";
+import { WebsocketProvider } from "y-websocket";
+import { defineClientPlugin, type FieldInputProps } from "@simitless/plugin-sdk/client";
+
+function Toolbar({ editor }: { editor: Editor }) {
+  return (
+    <div className="mb-1 flex gap-1 text-sm">
+      {(
+        [
+          ["B", () => editor.chain().focus().toggleBold().run(), "font-bold"],
+          ["I", () => editor.chain().focus().toggleItalic().run(), "italic"],
+          ["•", () => editor.chain().focus().toggleBulletList().run(), ""],
+        ] as const
+      ).map(([label, run, cls]) => (
+        <button
+          key={label}
+          type="button"
+          className={`rounded border px-2 py-0.5 hover:bg-gray-50 ${cls}`}
+          onClick={run}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const EDITOR_CLASS =
+  "prose prose-sm min-h-20 max-w-none rounded border px-3 py-2 focus:outline-blue-500";
+
+/** Single-user editor (create forms, or fields without a collaboration room). */
+function PlainRichText({ value, onChange }: FieldInputProps) {
+  const editor = useEditor({
+    extensions: [StarterKit],
+    content: typeof value === "string" ? value : "",
+    editorProps: { attributes: { class: EDITOR_CLASS } },
+    onUpdate: ({ editor: instance }) => onChange(instance.isEmpty ? null : instance.getHTML()),
+  });
+  return (
+    <div className="w-full min-w-64">
+      {editor && <Toolbar editor={editor} />}
+      <EditorContent editor={editor} />
+    </div>
+  );
+}
+
+/**
+ * Multi-cursor collaborative editor (Mβ): a shared Yjs document synced over the
+ * Fastify WS. The stored value stays sanitized HTML — `onUpdate` serialises to
+ * HTML so save/history/exports are unchanged. The first client to open a fresh
+ * room seeds it from the stored value (the server serialises joins, so no
+ * double-seed).
+ */
+function CollabRichText({ value, onChange, context }: FieldInputProps) {
+  const collab = context!.collab!;
+  const ydoc = useMemo(() => new Y.Doc(), [collab.room]);
+  const provider = useMemo(
+    () =>
+      new WebsocketProvider(collab.wsUrl, collab.room, ydoc, {
+        connect: true,
+        // The server authorises the join against these ids and derives the doc
+        // room from them (the room path is not trusted for identity).
+        params: collab.params ?? {},
+      }),
+    [collab.wsUrl, collab.room, ydoc, collab.params],
+  );
+
+  const editor = useEditor(
+    {
+      extensions: [
+        // Collaboration provides its own (shared) history — disable StarterKit's.
+        StarterKit.configure({ history: false }),
+        Collaboration.configure({ document: ydoc }),
+        CollaborationCursor.configure({ provider, user: collab.user }),
+      ],
+      editorProps: { attributes: { class: EDITOR_CLASS } },
+      onUpdate: ({ editor: instance }) => onChange(instance.isEmpty ? null : instance.getHTML()),
+    },
+    [provider],
+  );
+
+  // Seed the shared doc from the stored HTML the first time the room is opened.
+  useEffect(() => {
+    if (!editor) return;
+    const seedIfEmpty = (synced: boolean) => {
+      if (synced && editor.isEmpty && typeof value === "string" && value) {
+        editor.commands.setContent(value);
+      }
+    };
+    provider.on("sync", seedIfEmpty);
+    return () => provider.off("sync", seedIfEmpty);
+    // `value` is the initial content only; re-seeding on every change is wrong.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, provider]);
+
+  useEffect(() => {
+    return () => {
+      provider.destroy();
+      ydoc.destroy();
+    };
+  }, [provider, ydoc]);
+
+  return (
+    <div className="w-full min-w-64">
+      {editor && <Toolbar editor={editor} />}
+      <EditorContent editor={editor} />
+      <p className="mt-0.5 text-xs text-gray-400">✍️ live collaborative editing</p>
+    </div>
+  );
+}
+
+function RichTextInput(props: FieldInputProps) {
+  return props.context?.collab ? <CollabRichText {...props} /> : <PlainRichText {...props} />;
+}
+
+export default defineClientPlugin({
+  name: "@simitless/field-richtext",
+  fieldTypes: [
+    {
+      kind: "richtext",
+      Input: RichTextInput,
+      // Server sanitizes on write; this renders already-sanitized HTML.
+      Cell: ({ value }) => (
+        <div
+          className="prose prose-sm line-clamp-2 max-w-none"
+          dangerouslySetInnerHTML={{ __html: typeof value === "string" ? value : "" }}
+        />
+      ),
+      // Legacy html stats: fill rate + average text length (tags stripped).
+      Stats: ({ values, total }) => {
+        const texts = values
+          .filter((value): value is string => typeof value === "string" && value !== "")
+          .map((html) => html.replaceAll(/<[^>]*>/g, ""));
+        const avg =
+          texts.length === 0
+            ? 0
+            : Math.round(texts.reduce((sum, text) => sum + text.length, 0) / texts.length);
+        return (
+          <p className="text-xs tabular-nums text-gray-600">
+            {texts.length}/{total} filled · avg {avg} characters
+          </p>
+        );
+      },
+    },
+  ],
+});

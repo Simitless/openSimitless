@@ -1,4 +1,5 @@
 import type { FieldConfig, PluginRegistry } from "@simitless/plugin-sdk";
+import { safePatternTest } from "@simitless/plugin-sdk";
 import { OBJECT_KIND } from "@simitless/core";
 
 export interface FieldRow {
@@ -11,6 +12,50 @@ export interface FieldRow {
 export interface FieldError {
   fieldId?: string;
   message: string;
+}
+
+/** A single condition used by `requiredIf` (legacy conditional constraints). */
+export interface Condition {
+  fieldId: string;
+  op: "eq" | "neq" | "empty" | "notEmpty" | "gt" | "lt" | "contains";
+  value?: unknown;
+}
+
+function isEmpty(value: unknown): boolean {
+  return value === undefined || value === null || value === "" ||
+    (Array.isArray(value) && value.length === 0);
+}
+
+/** Evaluate one condition against an entry's data (used by requiredIf). */
+export function conditionHolds(condition: Condition, data: Record<string, unknown>): boolean {
+  const actual = data[condition.fieldId];
+  const expected = condition.value;
+  switch (condition.op) {
+    case "empty":
+      return isEmpty(actual);
+    case "notEmpty":
+      return !isEmpty(actual);
+    case "eq":
+      return actual === expected;
+    case "neq":
+      return actual !== expected;
+    case "gt":
+      return typeof actual === "number" && typeof expected === "number" && actual > expected;
+    case "lt":
+      return typeof actual === "number" && typeof expected === "number" && actual < expected;
+    case "contains":
+      return typeof actual === "string" && typeof expected === "string" && actual.includes(expected);
+    default:
+      return false;
+  }
+}
+
+/** True when a field's `requiredIf` conditions (AND) all hold — so it's required now. */
+function requiredNow(config: FieldConfig, data: Record<string, unknown>): boolean {
+  if (config.required === true) return true;
+  const conditions = config.requiredIf as Condition[] | undefined;
+  if (!Array.isArray(conditions) || conditions.length === 0) return false;
+  return conditions.every((condition) => conditionHolds(condition, data));
 }
 
 /**
@@ -38,7 +83,7 @@ export function validateEntryData(
     const value = data[field.id];
 
     if (value === undefined || value === null) {
-      if (config.required) {
+      if (requiredNow(config, data)) {
         errors.push({ fieldId: field.id, message: `"${field.name}" is required` });
       }
       continue;
@@ -53,6 +98,18 @@ export function validateEntryData(
     const result = plugin.validate(value, config);
     if (!result.ok) {
       errors.push({ fieldId: field.id, message: `"${field.name}": ${result.message}` });
+      continue;
+    }
+
+    // Regex/pattern constraint (legacy "basic filter" validation). Evaluated
+    // through the ReDoS-safe wrapper: the pattern runs on every write incl. the
+    // unauthenticated guest path, so a catastrophic pattern must not hang the
+    // event loop.
+    const pattern = config.pattern as string | undefined;
+    if (typeof pattern === "string" && pattern !== "" && typeof value === "string") {
+      if (!safePatternTest(pattern, value)) {
+        errors.push({ fieldId: field.id, message: `"${field.name}" does not match the required format` });
+      }
     }
   }
 

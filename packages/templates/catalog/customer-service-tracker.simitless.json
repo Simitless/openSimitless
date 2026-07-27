@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "name": "Customer Service Tracker",
+  "icon": "👥",
+  "types": [
+    {
+      "id": "uckHQhxnFDBJNyx6T",
+      "parentId": null,
+      "kind": "object",
+      "name": "Ticket",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "qq22f3wyCffgNfSTj",
+      "parentId": "uckHQhxnFDBJNyx6T",
+      "kind": "objectselect",
+      "name": "Customer",
+      "config": {
+        "required": true,
+        "targetTypeId": "dND6BK7b8wL4H48xY"
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "zsTCdPaejhYGvvZP8",
+      "parentId": "uckHQhxnFDBJNyx6T",
+      "kind": "userselect",
+      "name": "Agent",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "ehTooQgHDeH4eXjw4",
+      "parentId": "uckHQhxnFDBJNyx6T",
+      "kind": "text",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "r6i3a2F8XDRNc8j69",
+      "parentId": "uckHQhxnFDBJNyx6T",
+      "kind": "textblock",
+      "name": "Details",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "3efgEBQmMGdtDz2Nq",
+      "parentId": "uckHQhxnFDBJNyx6T",
+      "kind": "dropdownselect",
+      "name": "Status",
+      "config": {
+        "defaultValue": "open",
+        "options": [
+          "open",
+          "inprocess",
+          "closed"
+        ]
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "dND6BK7b8wL4H48xY",
+      "parentId": null,
+      "kind": "object",
+      "name": "Customer",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "yWqQeBYnPquzNC8At",
+      "parentId": "dND6BK7b8wL4H48xY",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "KGzc3Tf9StM4h2X5S",
+      "parentId": "dND6BK7b8wL4H48xY",
+      "kind": "textblock",
+      "name": "Address",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "PZc9kehETg2XkjZpB",
+      "parentId": "dND6BK7b8wL4H48xY",
+      "kind": "email",
+      "name": "Email address",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "FjXGDPXoy4rzF7cNx",
+      "parentId": "dND6BK7b8wL4H48xY",
+      "kind": "text",
+      "name": "Phone Number",
+      "config": {},
+      "sortOrder": 3
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "Track Customer issues and resolution. Create an issue, collect details, associate or create a customer record, and assign the issue to an agent for resolution."
+  }
+}

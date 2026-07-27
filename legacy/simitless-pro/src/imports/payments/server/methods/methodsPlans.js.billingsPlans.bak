@@ -1,0 +1,80 @@
+import { Meteor } from 'meteor/meteor';
+import stripe from '/imports/payments/server/stripe.js';
+import { Quotas } from '/imports/tools/quotas/';
+
+async function rebuildPlans(){
+  const stripeProducts = (await stripe.products.list({active: true, limit: 1000})).data;
+  const stripePlans = (await stripe.plans.list({active: true, limit: 1000})).data;
+
+  if(stripeProducts && stripeProducts.length && stripePlans && stripePlans.length){
+    const tieredProducts = [];
+    const billOnlyProducts = [];
+    for (let i = 0; i < stripeProducts.length; i++) {
+      const product = stripeProducts[i];
+      // process tiered plans for calculation
+      if('quotatype' in product.metadata){
+        const plans = [];
+        for (let j = 0; j < stripePlans.length; j++) {
+          const plan = stripePlans[j];
+          if(product.id == plan.product){
+            const tiers = [];
+            for (let k = 0; k < plan.tiers.length; k++) {
+              const tier = plan.tiers[k]
+              tiers.push({
+                amount: tier.unit_amount,
+                to: tier.up_to
+              })
+            }
+            plans.push({
+              id: plan.id,
+              currency: plan.currency,
+              frequency: ((plan.interval == 'month')? plan.interval_count: ((plan.interval == 'year')? 12 : 1)),
+              [product.metadata.quotatype+'quota']: product.metadata.quotaquantity,
+              tiers,
+            });
+          }
+        }
+        tieredProducts.push({
+          id: product.id,
+          [product.metadata.quotatype+'quota']: product.metadata.quotaquantity,
+          plans,
+        });
+      }else if('billingtype' in product.metadata){
+        const plans = [];
+        for (let j = 0; j < stripePlans.length; j++) {
+          const plan = stripePlans[j];
+          if(product.id == plan.product){
+            plans.push({
+              id: plan.id,
+              currency: plan.currency,
+              frequency: ((plan.interval == 'month')? plan.interval_count: ((plan.interval == 'year')? 12 : 1)),
+            });
+          }
+        }
+        billOnlyProducts.push({
+          id: product.id,
+          type: product.metadata.billingtype,
+          plans,
+        });
+      }
+    }
+    Quotas.plans = tieredProducts;
+    Quotas.billingPlans = billOnlyProducts;
+  }else{
+    console.log("NO PLANS FETCHED FROM STRIPE", stripeProducts, stripePlans);
+  }
+}
+
+Meteor.methods({
+  rebuildPlans: async function(){
+    await rebuildPlans(), //await Meteor.callAsync("rebuildPlans");
+    console.log("Server plans descriptions rebuilt from stripe", Quotas.plans.length,   Quotas.billingPlans.length, Meteor.userId());
+  },
+  getQuotasPlans: function(){ //await Meteor.callAsync("getQuotasPlans");
+    return [Quotas.plans, Quotas.billingPlans];
+  }
+});
+
+Meteor.startup(function(){
+  rebuildPlans();
+});

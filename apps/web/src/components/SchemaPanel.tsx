@@ -2,22 +2,371 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type TypeNode } from "../api";
 import { clientRegistry } from "../plugins";
+import AiSchemaTools from "./AiSchemaTools";
+import { relicenseWarning } from "../licences";
+import { LicencePicker } from "./LicenceControls";
+
+/** M39: external data connectors that pull rows into this table on demand. */
+function ConnectorsSection({
+  workspaceId,
+  appId,
+  table,
+}: {
+  workspaceId: string;
+  appId: string;
+  table: TypeNode;
+}) {
+  const queryClient = useQueryClient();
+  const [kind, setKind] = useState("http-json");
+  const [url, setUrl] = useState("");
+  const [arrayPath, setArrayPath] = useState("");
+  const [syncResult, setSyncResult] = useState<string | null>(null);
+
+  const kinds = useQuery({ queryKey: ["connector-kinds"], queryFn: api.connectorKinds });
+  const list = useQuery({
+    queryKey: ["connectors", workspaceId, appId, table.id],
+    queryFn: () => api.connectors(workspaceId, appId, table.id),
+  });
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: ["connectors", workspaceId, appId, table.id] });
+
+  const add = useMutation({
+    mutationFn: () =>
+      api.createConnector(workspaceId, appId, {
+        typeId: table.id,
+        kind,
+        config: { url: url.trim(), ...(arrayPath.trim() ? { arrayPath: arrayPath.trim() } : {}) },
+      }),
+    onSuccess: () => {
+      setUrl("");
+      setArrayPath("");
+      void invalidate();
+    },
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => api.deleteConnector(workspaceId, appId, id),
+    onSuccess: () => void invalidate(),
+  });
+  const sync = useMutation({
+    mutationFn: (id: string) => api.syncConnector(workspaceId, appId, id),
+    onSuccess: (result) => {
+      setSyncResult(
+        `Fetched ${result.fetched}, added ${result.inserted}${result.failed ? `, ${result.failed} skipped` : ""}.`,
+      );
+      void invalidate();
+      void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] });
+    },
+    onError: (error) => setSyncResult(error.message),
+  });
+
+  return (
+    <div className="mt-4 border-t pt-3">
+      <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+        Data connectors
+      </h4>
+      <p className="mb-2 text-xs text-gray-400">
+        Pull rows from an external source into this table. Source columns map to fields by name.
+      </p>
+      <ul className="mb-2 flex flex-col gap-1 text-sm">
+        {(list.data ?? []).map((connector) => (
+          <li key={connector.id} className="flex flex-wrap items-center gap-2 rounded-lg border px-2 py-1">
+            <span className="font-medium">{connector.kind}</span>
+            <span className="truncate text-gray-500">{String(connector.config.url ?? "")}</span>
+            {connector.lastSyncAt && (
+              <span className="text-xs text-gray-400">
+                synced {new Date(connector.lastSyncAt).toLocaleString()}
+              </span>
+            )}
+            <button
+              className="rounded border px-2 py-0.5 text-xs text-blue-600 hover:bg-blue-50 disabled:opacity-50"
+              type="button"
+              disabled={sync.isPending}
+              onClick={() => sync.mutate(connector.id)}
+            >
+              Sync now
+            </button>
+            <button
+              className="text-xs text-red-500 hover:underline"
+              type="button"
+              onClick={() => remove.mutate(connector.id)}
+            >
+              Delete
+            </button>
+          </li>
+        ))}
+      </ul>
+      {syncResult && <p className="mb-2 text-xs text-gray-600">{syncResult}</p>}
+      <form
+        className="flex flex-wrap items-center gap-2 text-sm"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (url.trim()) add.mutate();
+        }}
+      >
+        <select
+          className="rounded-lg border px-2 py-1.5"
+          value={kind}
+          onChange={(event) => setKind(event.target.value)}
+        >
+          {(kinds.data ?? [{ kind: "http-json", label: "HTTP JSON API" }]).map((option) => (
+            <option key={option.kind} value={option.kind}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <input
+          className="min-w-56 flex-1 rounded-lg border px-3 py-1.5"
+          type="url"
+          placeholder="https://api.example.com/data.json"
+          value={url}
+          onChange={(event) => setUrl(event.target.value)}
+        />
+        <input
+          className="w-40 rounded-lg border px-3 py-1.5"
+          placeholder="array path (e.g. data.items)"
+          value={arrayPath}
+          onChange={(event) => setArrayPath(event.target.value)}
+        />
+        <button
+          className="rounded-lg border px-3 py-1.5 disabled:opacity-50"
+          type="submit"
+          disabled={add.isPending}
+        >
+          Add connector
+        </button>
+      </form>
+      {add.isError && <p className="mt-1 text-xs text-red-600">{add.error.message}</p>}
+    </div>
+  );
+}
+
+/** Kinds whose values are human language, i.e. worth translating (M58). */
+const TRANSLATABLE_KINDS = new Set(["text", "textblock", "richtext", "webcontent"]);
+
+/** Kinds the server refuses to convert (computed/file/reference values). */
+const UNCONVERTIBLE = new Set([
+  "calculation",
+  "enrichment",
+  "file",
+  "image",
+  "audio",
+  "video",
+  "objectselect",
+  "objectsuggest",
+  "multiselect",
+  "userselect",
+  "userstags",
+]);
 
 /**
- * Minimal schema designer: fields of one table (root object type).
- * The legacy platform supports arbitrarily nested type trees; nesting and
- * display variants (kanban, calendar, …) arrive with the views milestone.
+ * M59 field-kind conversion (legacy data migration): preview first — the
+ * dry run reports how many values survive and shows before/after samples —
+ * then convert for real. Values that can't survive are dropped, which the
+ * preview says out loud before anything is written.
+ */
+function KindConverter({
+  workspaceId,
+  appId,
+  field,
+  kinds,
+  onConverted,
+}: {
+  workspaceId: string;
+  appId: string;
+  field: TypeNode;
+  kinds: string[];
+  onConverted: () => void;
+}) {
+  const [target, setTarget] = useState("");
+  const preview = useMutation({
+    mutationFn: () =>
+      api.convertFieldKind(workspaceId, appId, field.id, { kind: target, dryRun: true }),
+  });
+  const convert = useMutation({
+    mutationFn: () => api.convertFieldKind(workspaceId, appId, field.id, { kind: target }),
+    onSuccess: onConverted,
+  });
+  if (UNCONVERTIBLE.has(field.kind)) return null;
+  const result = preview.data;
+  return (
+    <div className="mt-3 border-t pt-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2 text-gray-500">
+        change kind to
+        <select
+          className="rounded-lg border px-2 py-1"
+          value={target}
+          onChange={(event) => {
+            setTarget(event.target.value);
+            preview.reset();
+            convert.reset();
+          }}
+        >
+          <option value="">…</option>
+          {kinds
+            .filter((kind) => kind !== field.kind && !UNCONVERTIBLE.has(kind))
+            .map((kind) => (
+              <option key={kind} value={kind}>
+                {kind}
+              </option>
+            ))}
+        </select>
+        <button
+          className="rounded-lg border px-3 py-1 disabled:opacity-50"
+          type="button"
+          disabled={!target || preview.isPending}
+          onClick={() => preview.mutate()}
+        >
+          Preview conversion
+        </button>
+        {result && (
+          <button
+            className="rounded-lg bg-amber-600 px-3 py-1 text-white disabled:opacity-50"
+            type="button"
+            disabled={convert.isPending}
+            onClick={() => {
+              if (
+                result.dropped === 0 ||
+                window.confirm(
+                  `${result.dropped} of ${result.withValue} value(s) cannot be converted and will be DROPPED. Convert anyway?`,
+                )
+              )
+                convert.mutate();
+            }}
+          >
+            Convert {result.withValue} value(s)
+          </button>
+        )}
+      </div>
+      {result && (
+        <div className="mt-1 text-xs text-gray-500">
+          <p>
+            {result.converted} of {result.withValue} value(s) convert cleanly
+            {result.dropped > 0 && (
+              <span className="text-amber-700"> · {result.dropped} would be dropped (lossy)</span>
+            )}
+          </p>
+          {result.options && (
+            <p className="truncate">
+              options seeded from the data: {result.options.join(", ") || "(none)"}
+            </p>
+          )}
+          {result.samples.map((sample, index) => (
+            <p key={index} className="truncate font-mono">
+              {JSON.stringify(sample.before)} → {JSON.stringify(sample.after)}
+            </p>
+          ))}
+        </div>
+      )}
+      {(preview.isError || convert.isError) && (
+        <p className="mt-1 text-xs text-red-600">
+          {(preview.error ?? convert.error)?.message}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * B15 — per-type public create link (legacy `linkcreate` /
+ * `?createRecord=<secret>`): mint a secret URL anyone can use to submit one
+ * kind of record. Rotating mints a new secret (the old link dies); revoking
+ * kills it outright.
+ */
+function CreateLinkControl({
+  workspaceId,
+  appId,
+  table,
+  onChanged,
+}: {
+  workspaceId: string;
+  appId: string;
+  table: TypeNode;
+  onChanged: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const mint = useMutation({
+    mutationFn: () => api.mintCreateLink(workspaceId, appId, table.id),
+    onSuccess: onChanged,
+  });
+  const revoke = useMutation({
+    mutationFn: () => api.revokeCreateLink(workspaceId, appId, table.id),
+    onSuccess: onChanged,
+  });
+  const secret = typeof table.config.createLink === "string" ? table.config.createLink : null;
+  const url = secret ? `${window.location.origin}/create/${workspaceId}/${secret}` : null;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-gray-500">
+      <span title="A secret URL anyone can use to submit a record of this table — no account, no app access (legacy linkcreate)">
+        Public create link
+      </span>
+      {url ? (
+        <>
+          <code className="max-w-72 truncate rounded bg-gray-100 px-2 py-0.5 text-xs">{url}</code>
+          <button
+            className="text-xs hover:underline"
+            type="button"
+            onClick={() => {
+              void navigator.clipboard?.writeText(url);
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            }}
+          >
+            {copied ? "copied ✓" : "copy"}
+          </button>
+          <button
+            className="text-xs hover:underline"
+            type="button"
+            title="Mint a new secret — the old link stops working"
+            onClick={() => mint.mutate()}
+          >
+            rotate
+          </button>
+          <button
+            className="text-xs text-red-600 hover:underline"
+            type="button"
+            onClick={() => revoke.mutate()}
+          >
+            revoke
+          </button>
+        </>
+      ) : (
+        <button
+          className="rounded-lg border px-2.5 py-1 text-xs"
+          type="button"
+          disabled={mint.isPending}
+          onClick={() => mint.mutate()}
+        >
+          Create link
+        </button>
+      )}
+      {(mint.isError || revoke.isError) && (
+        <span className="text-xs text-red-600">{(mint.error ?? revoke.error)?.message}</span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Schema designer for one table: its fields and its nested sub-tables.
+ * Relation ConfigEditors receive the available tables through a transient
+ * `_tables` config key (stripped before saving).
  */
 export default function SchemaPanel({
   workspaceId,
   appId,
   table,
   fields,
+  subTables = [],
+  allTables = [],
 }: {
   workspaceId: string;
   appId: string;
   table: TypeNode;
   fields: TypeNode[];
+  /** Nested object nodes under this table. */
+  subTables?: TypeNode[];
+  /** Every table in the app (relation targets). */
+  allTables?: { id: string; name: string }[];
 }) {
   const queryClient = useQueryClient();
   const fieldTypes = useQuery({ queryKey: ["field-types"], queryFn: api.fieldTypes });
@@ -25,9 +374,56 @@ export default function SchemaPanel({
   const [name, setName] = useState("");
   const [kind, setKind] = useState("text");
   const [required, setRequired] = useState(false);
+  const [unique, setUnique] = useState(false);
+  const [readOnly, setReadOnly] = useState(false);
+  const [pattern, setPattern] = useState("");
+  const [defaultValue, setDefaultValue] = useState("");
+  const [aclWrite, setAclWrite] = useState("");
+  const [aclRead, setAclRead] = useState("");
   const [config, setConfig] = useState<Record<string, unknown>>({});
+  const [subTableName, setSubTableName] = useState("");
+  const [renameValue, setRenameValue] = useState<string | null>(null);
+  // Editing an existing field: its id + a working copy of its editable settings.
+  const [editingFieldId, setEditingFieldId] = useState<string | null>(null);
+  const [ef, setEf] = useState({
+    name: "",
+    required: false,
+    unique: false,
+    readOnly: false,
+    pattern: "",
+    aclRead: "",
+    aclWrite: "",
+  });
+  // Working copy of the edited field's plugin config (formula, options, …),
+  // so kind-specific editors work on existing fields, not only new ones.
+  const [efConfig, setEfConfig] = useState<Record<string, unknown>>({});
+
+  // Per-field permissions (legacy fieldLocker): minimum role, empty = everyone.
+  const acl = {
+    ...(aclWrite ? { write: aclWrite } : {}),
+    ...(aclRead ? { read: aclRead } : {}),
+  };
 
   const ConfigEditor = clientRegistry.getFieldType(kind)?.ConfigEditor;
+  /**
+   * Transient context handed to kind-specific ConfigEditors and stripped
+   * before saving: `_tables` (relation targets) and `_fields` (siblings, for
+   * the formula builder's field picker).
+   */
+  const editorContext = {
+    _tables: allTables,
+    _fields: fields.map((field) => ({ id: field.id, name: field.name, kind: field.kind })),
+    // Server-side formula trace ("test this formula"), bound to this table.
+    _trace: (body: { formula?: string; tree?: unknown; entryId?: string }) =>
+      api.formulaTrace(workspaceId, appId, table.id, body),
+  };
+  const stripEditorContext = (next: Record<string, unknown>) => {
+    const { _tables, _fields, _trace, ...rest } = next;
+    void _tables;
+    void _fields;
+    void _trace;
+    return rest;
+  };
 
   const addField = useMutation({
     mutationFn: () =>
@@ -35,31 +431,344 @@ export default function SchemaPanel({
         parentId: table.id,
         kind,
         name: name.trim(),
-        config: { ...config, ...(required ? { required: true } : {}) },
+        config: {
+          ...config,
+          ...(required ? { required: true } : {}),
+          ...(unique ? { unique: true } : {}),
+          ...(readOnly ? { readOnly: true } : {}),
+          ...(pattern.trim() ? { pattern: pattern.trim() } : {}),
+          ...(defaultValue.trim() ? { defaultValue: defaultValue.trim() } : {}),
+          ...(Object.keys(acl).length > 0 ? { acl } : {}),
+        },
       }),
     onSuccess: () => {
       setName("");
       setRequired(false);
+      setUnique(false);
+      setPattern("");
+      setDefaultValue("");
+      setAclWrite("");
+      setAclRead("");
       setConfig({});
+      void queryClient.invalidateQueries({ queryKey: ["types", workspaceId, appId] });
+    },
+  });
+
+  // M53: per-type config patches (licence, ACL override, display colour).
+  const patchTypeConfig = useMutation({
+    mutationFn: (patch: Record<string, unknown>) =>
+      api.updateType(workspaceId, appId, table.id, {
+        config: { ...table.config, ...patch },
+      }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["types", workspaceId, appId] }),
+  });
+  const setLicence = {
+    mutate: (licence: string | null) =>
+      patchTypeConfig.mutate({ licence: licence ?? undefined }),
+    isError: patchTypeConfig.isError,
+    error: patchTypeConfig.error,
+  };
+  // B25 P2: warn when the override would relicense app-licensed data.
+  const applicationsForLicence = useQuery({
+    queryKey: ["applications", workspaceId],
+    queryFn: () => api.applications(workspaceId),
+  });
+  const appLicence =
+    applicationsForLicence.data?.find((candidate) => candidate.id === appId)?.config?.licence ??
+    null;
+  const licenceWarning = relicenseWarning(
+    appLicence,
+    (table.config.licence as string | undefined) ?? null,
+  );
+  const typeAcl = (table.config.acl ?? {}) as { read?: string; write?: string };
+  const setTypeAcl = (key: "read" | "write", role: string) => {
+    const next = { ...typeAcl, ...(role ? { [key]: role } : {}) };
+    if (!role) delete next[key];
+    patchTypeConfig.mutate({ acl: Object.keys(next).length > 0 ? next : undefined });
+  };
+  const rowLevel = (table.config.rowLevel ?? {}) as { read?: boolean; write?: boolean };
+  const setRowLevel = (key: "read" | "write", on: boolean) => {
+    const next = { ...rowLevel, [key]: on };
+    if (!on) delete next[key];
+    patchTypeConfig.mutate({ rowLevel: Object.keys(next).length > 0 ? next : undefined });
+  };
+
+  const invalidateTypes = () =>
+    queryClient.invalidateQueries({ queryKey: ["types", workspaceId, appId] });
+
+  // Rename the table itself (legacy type_edit_name).
+  const renameType = useMutation({
+    mutationFn: () =>
+      api.updateType(workspaceId, appId, table.id, {
+        name: (renameValue ?? table.name).trim() || table.name,
+      }),
+    onSuccess: () => void invalidateTypes(),
+  });
+
+  // Edit an existing field's settings/rights (legacy editAppTypeItem).
+  const startEditField = (field: TypeNode) => {
+    const acl = (field.config.acl ?? {}) as { read?: string; write?: string };
+    setEf({
+      name: field.name,
+      required: field.config.required === true,
+      unique: field.config.unique === true,
+      readOnly: field.config.readOnly === true,
+      pattern: typeof field.config.pattern === "string" ? field.config.pattern : "",
+      aclRead: acl.read ?? "",
+      aclWrite: acl.write ?? "",
+    });
+    setEfConfig({ ...field.config });
+    setEditingFieldId(field.id);
+  };
+  const saveField = useMutation({
+    mutationFn: (field: TypeNode) => {
+      const nextConfig = { ...efConfig } as Record<string, unknown>;
+      if (ef.required) nextConfig.required = true;
+      else delete nextConfig.required;
+      if (ef.unique) nextConfig.unique = true;
+      else delete nextConfig.unique;
+      if (ef.readOnly) nextConfig.readOnly = true;
+      else delete nextConfig.readOnly;
+      if (ef.pattern.trim()) nextConfig.pattern = ef.pattern.trim();
+      else delete nextConfig.pattern;
+      const acl = {
+        ...(ef.aclWrite ? { write: ef.aclWrite } : {}),
+        ...(ef.aclRead ? { read: ef.aclRead } : {}),
+      };
+      if (Object.keys(acl).length > 0) nextConfig.acl = acl;
+      else delete nextConfig.acl;
+      return api.updateType(workspaceId, appId, field.id, {
+        name: ef.name.trim() || field.name,
+        config: nextConfig,
+      });
+    },
+    onSuccess: () => {
+      setEditingFieldId(null);
+      void invalidateTypes();
+    },
+  });
+  const deleteField = useMutation({
+    mutationFn: (fieldId: string) => api.deleteType(workspaceId, appId, fieldId),
+    onSuccess: () => {
+      setEditingFieldId(null);
+      void invalidateTypes();
+    },
+  });
+
+  const addSubTable = useMutation({
+    mutationFn: () =>
+      api.createType(workspaceId, appId, {
+        parentId: table.id,
+        kind: "object",
+        name: subTableName.trim(),
+      }),
+    onSuccess: () => {
+      setSubTableName("");
       void queryClient.invalidateQueries({ queryKey: ["types", workspaceId, appId] });
     },
   });
 
   return (
     <div className="rounded-lg border p-4">
-      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
-        Fields of {table.name}
-      </h3>
-      <ul className="mb-4 flex flex-wrap gap-2">
+      <form
+        className="mb-3 flex items-center gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if ((renameValue ?? table.name).trim()) renameType.mutate();
+        }}
+      >
+        <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">Data type</span>
+        <input
+          className="rounded-lg border px-3 py-1.5 text-sm font-medium"
+          value={renameValue ?? table.name}
+          onChange={(event) => setRenameValue(event.target.value)}
+        />
+        <button className="rounded-lg border px-2 py-1 text-sm" type="submit">
+          Rename
+        </button>
+        {renameType.isSuccess && <span className="text-xs text-green-700">Saved.</span>}
+      </form>
+
+      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">Fields</h3>
+      <ul className="mb-3 flex flex-wrap gap-2">
         {fields.map((field) => (
-          <li key={field.id} className="rounded-full bg-gray-100 px-3 py-1 text-sm">
-            {field.name}
-            <span className="ml-1 text-gray-400">({field.kind})</span>
-            {field.config.required === true && <span className="ml-1 text-red-500">*</span>}
+          <li key={field.id}>
+            <button
+              type="button"
+              title="Edit this field's settings & access"
+              className={`rounded-full px-3 py-1 text-sm hover:ring-2 hover:ring-blue-300 ${
+                editingFieldId === field.id ? "bg-blue-100 ring-2 ring-blue-400" : "bg-gray-100"
+              }`}
+              onClick={() => startEditField(field)}
+            >
+              {field.name}
+              <span className="ml-1 text-gray-400">({field.kind})</span>
+              {field.config.required === true && <span className="ml-1 text-red-500">*</span>}
+              {field.config.unique === true && (
+                <span className="ml-1 text-blue-500" title="unique values">
+                  ⭑
+                </span>
+              )}
+              {typeof field.config.pattern === "string" && field.config.pattern !== "" && (
+                <span className="ml-1 text-gray-400" title={`pattern: ${String(field.config.pattern)}`}>
+                  ⁓
+                </span>
+              )}
+              {Boolean(field.config.acl) && (
+                <span className="ml-1" title="role-restricted field">
+                  🔒
+                </span>
+              )}
+            </button>
           </li>
         ))}
         {fields.length === 0 && <li className="text-sm text-gray-400">No fields yet.</li>}
       </ul>
+
+      {editingFieldId &&
+        (() => {
+          const field = fields.find((candidate) => candidate.id === editingFieldId);
+          if (!field) return null;
+          return (
+            <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50/40 p-3">
+              <p className="mb-2 text-sm font-medium text-gray-600">
+                Edit field <span className="font-semibold">{field.name}</span>{" "}
+                <span className="text-gray-400">({field.kind})</span>
+              </p>
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <input
+                  className="rounded-lg border px-3 py-1.5"
+                  placeholder="Field name"
+                  value={ef.name}
+                  onChange={(event) => setEf((previous) => ({ ...previous, name: event.target.value }))}
+                />
+                <label className="flex items-center gap-1">
+                  <input
+                    type="checkbox"
+                    checked={ef.required}
+                    onChange={(event) => setEf((previous) => ({ ...previous, required: event.target.checked }))}
+                  />
+                  required
+                </label>
+                <label className="flex items-center gap-1">
+                  <input
+                    type="checkbox"
+                    checked={ef.unique}
+                    onChange={(event) => setEf((previous) => ({ ...previous, unique: event.target.checked }))}
+                  />
+                  unique
+                </label>
+                <label
+                  className="flex items-center gap-1"
+                  title="Nobody can change values after creation — including admins. For machine-managed or write-once data."
+                >
+                  <input
+                    type="checkbox"
+                    checked={ef.readOnly}
+                    onChange={(event) => setEf((previous) => ({ ...previous, readOnly: event.target.checked }))}
+                  />
+                  read-only
+                </label>
+                {TRANSLATABLE_KINDS.has(field.kind) && (
+                  <label
+                    className="flex items-center gap-1"
+                    title="Records can carry translations of this field in the app's content languages (M58); the stored value stays the default language."
+                  >
+                    <input
+                      type="checkbox"
+                      checked={efConfig.i18n === true}
+                      onChange={(event) =>
+                        setEfConfig((previous) => ({
+                          ...previous,
+                          i18n: event.target.checked || undefined,
+                        }))
+                      }
+                    />
+                    translatable
+                  </label>
+                )}
+                <input
+                  className="w-32 rounded-lg border px-2 py-1.5"
+                  placeholder="pattern (regex)"
+                  value={ef.pattern}
+                  onChange={(event) => setEf((previous) => ({ ...previous, pattern: event.target.value }))}
+                />
+                <label className="flex items-center gap-1 text-gray-500">
+                  editable by
+                  <select
+                    className="rounded-lg border px-2 py-1.5"
+                    value={ef.aclWrite}
+                    onChange={(event) => setEf((previous) => ({ ...previous, aclWrite: event.target.value }))}
+                  >
+                    <option value="">everyone</option>
+                    <option value="admin">admins</option>
+                    <option value="owner">owners</option>
+                  </select>
+                </label>
+                <label className="flex items-center gap-1 text-gray-500">
+                  visible to
+                  <select
+                    className="rounded-lg border px-2 py-1.5"
+                    value={ef.aclRead}
+                    onChange={(event) => setEf((previous) => ({ ...previous, aclRead: event.target.value }))}
+                  >
+                    <option value="">everyone</option>
+                    <option value="admin">admins</option>
+                    <option value="owner">owners</option>
+                  </select>
+                </label>
+                <button
+                  className="rounded-lg bg-blue-600 px-3 py-1.5 text-white disabled:opacity-50"
+                  type="button"
+                  disabled={saveField.isPending}
+                  onClick={() => saveField.mutate(field)}
+                >
+                  Save
+                </button>
+                <button
+                  className="text-gray-500 hover:underline"
+                  type="button"
+                  onClick={() => setEditingFieldId(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="text-red-500 hover:underline"
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm(`Delete the field "${field.name}"? Existing values are kept but hidden.`))
+                      deleteField.mutate(field.id);
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
+              {(() => {
+                const EditEditor = clientRegistry.getFieldType(field.kind)?.ConfigEditor;
+                if (!EditEditor) return null;
+                return (
+                  <div className="mt-2 max-w-xl">
+                    <EditEditor
+                      config={{ ...efConfig, ...editorContext }}
+                      onChange={(next) => setEfConfig(stripEditorContext(next))}
+                    />
+                  </div>
+                );
+              })()}
+              {saveField.isError && <p className="mt-1 text-xs text-red-600">{saveField.error.message}</p>}
+              <KindConverter
+                workspaceId={workspaceId}
+                appId={appId}
+                field={field}
+                kinds={(fieldTypes.data ?? []).map((fieldType) => fieldType.kind)}
+                onConverted={() => {
+                  setEditingFieldId(null);
+                  void invalidateTypes();
+                }}
+              />
+            </div>
+          );
+        })()}
 
       <form
         className="flex flex-wrap items-center gap-2"
@@ -96,6 +805,63 @@ export default function SchemaPanel({
           />
           required
         </label>
+        <label className="flex items-center gap-1 text-sm">
+          <input
+            type="checkbox"
+            checked={unique}
+            onChange={(event) => setUnique(event.target.checked)}
+          />
+          unique
+        </label>
+        <label
+          className="flex items-center gap-1 text-sm"
+          title="Nobody can change values after creation — including admins. For machine-managed or write-once data."
+        >
+          <input
+            type="checkbox"
+            checked={readOnly}
+            onChange={(event) => setReadOnly(event.target.checked)}
+          />
+          read-only
+        </label>
+        <input
+          className="w-32 rounded-lg border px-2 py-1.5 text-sm"
+          placeholder="pattern (regex)"
+          title="Values must match this regular expression"
+          value={pattern}
+          onChange={(event) => setPattern(event.target.value)}
+        />
+        <input
+          className="w-28 rounded-lg border px-2 py-1.5 text-sm"
+          placeholder="default"
+          title="Pre-fills new records"
+          value={defaultValue}
+          onChange={(event) => setDefaultValue(event.target.value)}
+        />
+        <label className="flex items-center gap-1 text-sm text-gray-500">
+          editable by
+          <select
+            className="rounded-lg border px-2 py-1.5"
+            value={aclWrite}
+            onChange={(event) => setAclWrite(event.target.value)}
+          >
+            <option value="">everyone</option>
+            <option value="admin">admins</option>
+            <option value="owner">owners</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-1 text-sm text-gray-500">
+          visible to
+          <select
+            className="rounded-lg border px-2 py-1.5"
+            value={aclRead}
+            onChange={(event) => setAclRead(event.target.value)}
+          >
+            <option value="">everyone</option>
+            <option value="admin">admins</option>
+            <option value="owner">owners</option>
+          </select>
+        </label>
         <button
           className="rounded-lg bg-gray-800 px-3 py-1.5 text-sm text-white disabled:opacity-50"
           disabled={addField.isPending}
@@ -106,10 +872,208 @@ export default function SchemaPanel({
       </form>
       {ConfigEditor && (
         <div className="mt-2 max-w-sm">
-          <ConfigEditor config={config} onChange={setConfig} />
+          <ConfigEditor
+            config={{ ...config, ...editorContext }}
+            onChange={(next) => setConfig(stripEditorContext(next))}
+          />
         </div>
       )}
       {addField.isError && <p className="mt-2 text-sm text-red-600">{addField.error.message}</p>}
+
+      <div className="mt-4 border-t pt-3">
+        <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+          Sub-types
+        </h4>
+        <ul className="mb-2 flex flex-wrap gap-2">
+          {subTables.map((subTable) => (
+            <li key={subTable.id} className="rounded-full bg-indigo-50 px-3 py-1 text-sm text-indigo-800">
+              {subTable.name}
+            </li>
+          ))}
+          {subTables.length === 0 && (
+            <li className="text-sm text-gray-400">None — records of a sub-type live inside a parent record.</li>
+          )}
+        </ul>
+        <form
+          className="flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (subTableName.trim()) addSubTable.mutate();
+          }}
+        >
+          <input
+            className="rounded-lg border px-3 py-1.5 text-sm"
+            placeholder="New sub-type name"
+            value={subTableName}
+            onChange={(event) => setSubTableName(event.target.value)}
+          />
+          <button className="rounded-lg border px-3 py-1.5 text-sm" type="submit">
+            Add sub-type
+          </button>
+        </form>
+      </div>
+
+      <div className="mt-4 border-t pt-3">
+        <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+          Type permissions &amp; display
+        </h4>
+        <div className="flex flex-wrap items-center gap-3 text-sm text-gray-500">
+          <label className="flex items-center gap-1">
+            viewable by
+            <select
+              className="rounded-lg border px-2 py-1.5"
+              value={typeAcl.read ?? ""}
+              onChange={(event) => setTypeAcl("read", event.target.value)}
+            >
+              <option value="">everyone</option>
+              <option value="admin">admins</option>
+              <option value="owner">owners</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-1">
+            editable by
+            <select
+              className="rounded-lg border px-2 py-1.5"
+              value={typeAcl.write ?? ""}
+              onChange={(event) => setTypeAcl("write", event.target.value)}
+            >
+              <option value="">everyone</option>
+              <option value="admin">admins</option>
+              <option value="owner">owners</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-1">
+            colour
+            <input
+              type="color"
+              className="h-7 w-10 rounded border"
+              value={(table.config.color as string | undefined) ?? "#6b7280"}
+              onChange={(event) => patchTypeConfig.mutate({ color: event.target.value })}
+            />
+            {table.config.color != null && (
+              <button
+                type="button"
+                className="text-xs hover:underline"
+                onClick={() => patchTypeConfig.mutate({ color: undefined })}
+              >
+                reset
+              </button>
+            )}
+          </label>
+          <label className="flex items-center gap-1">
+            page size
+            <input
+              type="number"
+              min={1}
+              max={200}
+              className="w-20 rounded-lg border px-2 py-1.5"
+              placeholder="50"
+              defaultValue={(table.config.pageSize as number | undefined) ?? ""}
+              onBlur={(event) => {
+                const n = Number(event.target.value);
+                patchTypeConfig.mutate({ pageSize: n >= 1 && n <= 200 ? n : undefined });
+              }}
+            />
+          </label>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-4 text-sm text-gray-500">
+          <label className="flex items-center gap-1">
+            <input
+              type="checkbox"
+              checked={rowLevel.read === true}
+              onChange={(event) => setRowLevel("read", event.target.checked)}
+            />
+            members see only their own records
+          </label>
+          <label className="flex items-center gap-1">
+            <input
+              type="checkbox"
+              checked={rowLevel.write === true}
+              onChange={(event) => setRowLevel("write", event.target.checked)}
+            />
+            members edit only their own records
+          </label>
+          <label className="flex items-center gap-1" title="External portal users can submit + see their own records here (M48)">
+            <input
+              type="checkbox"
+              checked={table.config.portal === true}
+              onChange={(event) => patchTypeConfig.mutate({ portal: event.target.checked || undefined })}
+            />
+            portal-visible (external users)
+          </label>
+        </div>
+        <p className="mt-1 text-xs text-gray-400">
+          Overrides app-level access for this table's records; the colour tints its title.
+          Own-records limits apply to members and viewers; admins always see everything.
+        </p>
+        <div className="mt-3">
+          <span className="text-sm text-gray-500">Record label</span>
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            {fields
+              .filter((field) => field.kind !== "object")
+              .map((field) => {
+                const selected = Array.isArray(table.config.displayFields)
+                  ? (table.config.displayFields as string[])
+                  : [];
+                const position = selected.indexOf(field.id);
+                return (
+                  <button
+                    key={field.id}
+                    type="button"
+                    className={`rounded-full border px-2.5 py-0.5 text-xs ${
+                      position >= 0
+                        ? "border-indigo-400 bg-indigo-50 text-indigo-800"
+                        : "text-gray-500 hover:bg-gray-50"
+                    }`}
+                    title="Fields composing each record's display label, in click order (legacy displ)"
+                    onClick={() => {
+                      const next =
+                        position >= 0
+                          ? selected.filter((id) => id !== field.id)
+                          : [...selected, field.id];
+                      patchTypeConfig.mutate({
+                        displayFields: next.length > 0 ? next : undefined,
+                      });
+                    }}
+                  >
+                    {position >= 0 ? `${position + 1}. ` : ""}
+                    {field.name}
+                  </button>
+                );
+              })}
+          </div>
+          <p className="mt-1 text-xs text-gray-400">
+            Pick the fields (in order) that name each record everywhere — relations, search,
+            breadcrumbs. Unset = automatic (first text field with a value).
+          </p>
+        </div>
+        <CreateLinkControl workspaceId={workspaceId} appId={appId} table={table} onChanged={invalidateTypes} />
+      </div>
+
+      <div className="mt-4 border-t pt-3">
+        <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+          Data licence
+        </h4>
+        <label className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
+          Override for this table
+          <LicencePicker
+            value={(table.config.licence as string | undefined) ?? null}
+            onChange={(id) => setLicence.mutate(id)}
+            allowInherit
+            inheritLabel="— inherit app default —"
+          />
+        </label>
+        {licenceWarning && (
+          <p className="mt-1 max-w-lg text-xs text-amber-700">⚠ {licenceWarning}</p>
+        )}
+        {setLicence.isError && (
+          <p className="mt-1 text-sm text-red-600">{setLicence.error?.message}</p>
+        )}
+      </div>
+
+      <ConnectorsSection workspaceId={workspaceId} appId={appId} table={table} />
+
+      <AiSchemaTools workspaceId={workspaceId} appId={appId} table={table} />
     </div>
   );
 }

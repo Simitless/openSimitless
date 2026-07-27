@@ -1,0 +1,7 @@
+<!-- context: series, style*  -->
+<!-- any other data context is also observed with Template.currentData(); to refresh the tooltip initialization -->
+<template name="graphLicence">
+  <span class="fas fa-copyright fa-fw clickable event_explainCopyright text-small"
+    style="color: grey; {{#if style}}{{style}}{{/if}}"
+    title="{{Locale.translate 'graph_copyright_info'}}"></span>
+</template>

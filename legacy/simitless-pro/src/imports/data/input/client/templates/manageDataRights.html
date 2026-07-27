@@ -1,0 +1,14 @@
+
+<!-- app, type, data -->
+<template name="manageDataRights">
+  <div class="row">
+    <div class="col-md-12 form-group mb-2">
+      <a href="#" title="{{Locale.translate 'data_rights_tooltip'}}"
+        class="form-control btn btn-outline-secondary event_toggleDataOverride {{#if override}}active{{/if}}">
+        <i class="far fa-lock fa-fw"></i> {{#if override}}{{Locale.translate 'data_rights_override_enabled'}}{{else}}{{Locale.translate 'data_rights_override_disabled'}}{{/if}} <b>{{{displ}}}</b></a>
+    </div>
+  </div>
+  {{#if override}}
+    {{> rightsPanel app=app type=type object=data objectType="data"}}
+  {{/if}}
+</template>

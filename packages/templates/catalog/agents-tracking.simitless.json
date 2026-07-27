@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "name": "Agents Tracking",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "YzFuxanMuiCdzT4RR",
+      "parentId": null,
+      "kind": "object",
+      "name": "Vehicle",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "fgR7HRrpjT2Do4uyM",
+      "parentId": "YzFuxanMuiCdzT4RR",
+      "kind": "text",
+      "name": "Reference",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "RpcHvGSc7QfXtaTZ2",
+      "parentId": "YzFuxanMuiCdzT4RR",
+      "kind": "latlng",
+      "name": "Position",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 1
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "This app builds a simple tracking system. An agent opens his record and activates the tracking option. While the app remains active, the position is recorded on the map every few minutes."
+  }
+}

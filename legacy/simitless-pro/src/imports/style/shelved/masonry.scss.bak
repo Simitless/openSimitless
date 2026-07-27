@@ -1,0 +1,79 @@
+/* Based off https://github.com/bobbigmac/css-masonry/blob/master/css-masonry.css */
+/* Based itself off http://w3bits.com/css-masonry/ */
+/* Should be pretty well supported: http://caniuse.com/#feat=multicolumn */
+/* How to use: https://github.com/bobbigmac/css-masonry */
+
+.masonry-wall { /* Masonry container */
+	column-count: 1;
+	-webkit-column-count: 1;
+	-moz-column-count: 1;
+	column-gap: 1em;
+	-webkit-column-gap: 1em;
+	-moz-column-gap: 1em;
+}
+.masonry-brick { /* Masonry bricks or child elements */
+	display: inline-block;
+	width: 100%;
+}
+.masonry-brick.masonry-no-break {
+	/*
+		fixes breaking mid-content (chrome changed in 45).
+		Not sure how much of a bodge this is. PRs welcome if you have a better solution.
+	*/
+  display: table;
+  -webkit-column-break-inside:avoid;
+     -moz-column-break-inside:avoid;
+          column-break-inside:avoid;
+}
+
+@media only screen and (min-width: 768px) {
+	.masonry-wall {
+		column-count: 2;
+		-webkit-column-count: 2;
+		-moz-column-count: 2;
+	}
+	.masonry-cap-1 {
+		column-count: 1;
+		-webkit-column-count: 1;
+		-moz-column-count: 1;
+	}
+}
+@media only screen and (min-width: 992px) {
+	.masonry-wall {
+		column-count: 3;
+		-webkit-column-count: 3;
+		-moz-column-count: 3;
+	}
+	.masonry-cap-1 {
+		column-count: 1;
+		-webkit-column-count: 1;
+		-moz-column-count: 1;
+	}
+	.masonry-cap-2 {
+		column-count: 2;
+		-webkit-column-count: 2;
+		-moz-column-count: 2;
+	}
+}
+@media only screen and (min-width: 1200px) {
+	.masonry-wall {
+		column-count: 4;
+		-webkit-column-count: 4;
+		-moz-column-count: 4;
+	}
+	.masonry-cap-1 {
+		column-count: 1;
+		-webkit-column-count: 1;
+		-moz-column-count: 1;
+	}
+	.masonry-cap-2 {
+		column-count: 2;
+		-webkit-column-count: 2;
+		-moz-column-count: 2;
+	}
+	.masonry-cap-3 {
+		column-count: 3;
+		-webkit-column-count: 3;
+		-moz-column-count: 3;
+	}
+}

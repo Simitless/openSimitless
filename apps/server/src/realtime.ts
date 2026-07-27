@@ -13,12 +13,30 @@ import { controlSchema } from "@simitless/core";
 import { controlDb } from "./db/control";
 
 export interface PlatformEvent {
-  scope: "workspaces" | "applications" | "types" | "entries";
+  scope:
+    | "workspaces"
+    | "applications"
+    | "types"
+    | "entries"
+    | "perspectives"
+    | "dashboards"
+    | "workflows"
+    | "wizards"
+    | "notifications"
+    | "presence"
+    | "locks";
   action: "created" | "updated" | "deleted";
-  workspaceId: string;
+  /** Workspace-scoped events: delivered to that workspace's members. */
+  workspaceId?: string;
+  /** User-scoped events (e.g. notifications): delivered to that user only. */
+  userId?: string;
   appId?: string;
   typeId?: string;
   id?: string;
+  /** locks scope (M-collab): the field-lock that changed and who holds it. */
+  entryId?: string;
+  fieldId?: string;
+  holderId?: string;
 }
 
 interface SocketLike {
@@ -47,7 +65,39 @@ class EventBus {
 
   add(socket: SocketLike, meta: SocketMeta): void {
     this.sockets.set(socket, meta);
-    socket.on("close", () => this.sockets.delete(socket));
+    this.announcePresence(meta);
+    socket.on("close", () => {
+      this.sockets.delete(socket);
+      this.announcePresence(meta);
+    });
+  }
+
+  /** Online user ids among a workspace's members (connected sockets). */
+  onlineUserIds(workspaceId: string): string[] {
+    const online = new Set<string>();
+    for (const meta of this.sockets.values()) {
+      if (meta.workspaceIds.has(workspaceId)) online.add(meta.userId);
+    }
+    return [...online];
+  }
+
+  private announcePresence(meta: SocketMeta): void {
+    for (const workspaceId of meta.workspaceIds) {
+      this.publish({ scope: "presence", action: "updated", workspaceId });
+    }
+  }
+
+  /**
+   * B24: is any live socket authenticated as this user right now? Presence
+   * here means "the app is open" — used to skip notification emails the
+   * user is already seeing in the bell (legacy sent email only when the
+   * recipient wasn't online-and-active).
+   */
+  isConnected(userId: string): boolean {
+    for (const [socket, meta] of this.sockets) {
+      if (meta.userId === userId && socket.readyState === OPEN) return true;
+    }
+    return false;
   }
 
   publish(event: PlatformEvent): void {
@@ -67,9 +117,11 @@ class EventBus {
     }
     const message = JSON.stringify(event);
     for (const [socket, meta] of this.sockets) {
-      if (socket.readyState === OPEN && meta.workspaceIds.has(event.workspaceId)) {
-        socket.send(message);
-      }
+      if (socket.readyState !== OPEN) continue;
+      const targeted = event.userId
+        ? meta.userId === event.userId
+        : event.workspaceId !== undefined && meta.workspaceIds.has(event.workspaceId);
+      if (targeted) socket.send(message);
     }
   }
 }

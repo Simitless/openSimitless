@@ -1,0 +1,216 @@
+{
+  "version": 1,
+  "name": "Personal Relationship Management",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "KdDmzfFeiBCBdCRbo",
+      "parentId": null,
+      "kind": "object",
+      "name": "Person",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "4qwxc63Kp7PcQ8F6s",
+      "parentId": "KdDmzfFeiBCBdCRbo",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "AoD5b2BKoWg4ByuFz",
+      "parentId": "KdDmzfFeiBCBdCRbo",
+      "kind": "date",
+      "name": "Date of birth",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "K7hho6QR2AH2sG8GZ",
+      "parentId": "KdDmzfFeiBCBdCRbo",
+      "kind": "textblock",
+      "name": "Address",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "mpFxHr7MBGnHNLngt",
+      "parentId": "KdDmzfFeiBCBdCRbo",
+      "kind": "email",
+      "name": "Email address",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "PGXyJ3at6hazCnDty",
+      "parentId": "KdDmzfFeiBCBdCRbo",
+      "kind": "text",
+      "name": "Phone",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "BXzCZMqPS2Bzszn7t",
+      "parentId": "KdDmzfFeiBCBdCRbo",
+      "kind": "object",
+      "name": "Child",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "WHMB3bx2FA4et6kN9",
+      "parentId": "BXzCZMqPS2Bzszn7t",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "options": [
+          "Husband",
+          "Wife",
+          "Daughter",
+          "Son"
+        ]
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "7uLGCThaLZRBypJM5",
+      "parentId": "BXzCZMqPS2Bzszn7t",
+      "kind": "date",
+      "name": "Date of birth",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "z7bEQAJiDQP7xAExP",
+      "parentId": "BXzCZMqPS2Bzszn7t",
+      "kind": "text",
+      "name": "School they are in",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "7fTbpgT45yer7dhcw",
+      "parentId": "BXzCZMqPS2Bzszn7t",
+      "kind": "text",
+      "name": "Majoring in",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "JixfYMvcSxwskwCeS",
+      "parentId": "BXzCZMqPS2Bzszn7t",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "eMJcRmyzDmaqLsmbN",
+      "parentId": "KdDmzfFeiBCBdCRbo",
+      "kind": "object",
+      "name": "Relationship Status",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "GMhhBgYE7kr5Ro765",
+      "parentId": "eMJcRmyzDmaqLsmbN",
+      "kind": "valueselect",
+      "name": "Status",
+      "config": {
+        "defaultValue": false,
+        "options": [
+          "Single",
+          "Married",
+          "Divorced",
+          "Widowed "
+        ]
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "sDy8YLgoex5uejooi",
+      "parentId": "eMJcRmyzDmaqLsmbN",
+      "kind": "text",
+      "name": "Spouse's Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "YZkJ6K7e3mSi8MGWg",
+      "parentId": "eMJcRmyzDmaqLsmbN",
+      "kind": "date",
+      "name": "Marriage Anniversary",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "oyqFMfBLWQyniWAby",
+      "parentId": "eMJcRmyzDmaqLsmbN",
+      "kind": "text",
+      "name": "Spouse's Place of Work",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "EEz3SJyrF8sMDvdPA",
+      "parentId": "eMJcRmyzDmaqLsmbN",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "pFGWSARXfTcjTcEjk",
+      "parentId": "KdDmzfFeiBCBdCRbo",
+      "kind": "text",
+      "name": "Position",
+      "config": {},
+      "sortOrder": 7
+    },
+    {
+      "id": "4vvWgBDDEvPHnB6bB",
+      "parentId": "KdDmzfFeiBCBdCRbo",
+      "kind": "multinamedselect",
+      "name": "Category",
+      "config": {
+        "options": [
+          "Network",
+          "Employer",
+          "Hobby",
+          "Services",
+          "School",
+          "College",
+          "University",
+          "Friends",
+          "Family"
+        ]
+      },
+      "sortOrder": 8
+    },
+    {
+      "id": "obKLsafomzWB5xbzz",
+      "parentId": "KdDmzfFeiBCBdCRbo",
+      "kind": "text",
+      "name": "Employer",
+      "config": {},
+      "sortOrder": 9
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "Keep information about your friends, relatives or colleagues in one place"
+  }
+}

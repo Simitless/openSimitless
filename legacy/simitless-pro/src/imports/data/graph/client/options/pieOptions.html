@@ -1,0 +1,82 @@
+﻿<template name="pieOptTmp">
+
+  <div class="row">
+    <div class="form-group">
+      {{#let fieldId=(concat 'title_' graph._id)}}
+        <label for="{{fieldId}}">{{Locale.translate 'graph_pie_title'}} {{> tooltip tip=(Locale.translate 'graph_pie_title_tooltip')}}</label>
+        {{> fieldLockerTag fieldId=fieldId}}
+        <input id="{{fieldId}}" name="{{fieldId}}"
+            type="text" class="form-control event_title" placeholder="Donut title"
+            readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+            value="{{throttleLockValue fieldId graph.specificOptions.title}}" />
+      {{/let}}
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="form-group">
+      <div class="switch d-inline">
+        <input id="donut_{{graph._id}}" class="switch switch-sm event_donut" type="checkbox" checked="{{#if graph.specificOptions.donut}}checked{{/if}}" />
+        <label for="donut_{{graph._id}}">{{Locale.translate 'graph_donut'}} {{> tooltip tip=(Locale.translate 'graph_donut_tooltip')}}</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="form-group">
+      <label class="col-form-label col-12">{{Locale.translate 'graph_donut_ratio'}} {{> tooltip tip=(Locale.translate 'graph_donut_ratio_tooltip')}}</label>
+      <div class="col-12 mb-2">
+        <span>{{Locale.translate 'graph_donut_ratio'}} {{donutRatio}} <a href="#" class="text-info float-right event_setDefaultDonutRatio">{{Locale.translate 'graph_default'}} 0.5</a></span>
+        <div class="noUiSlider event_donutRatio"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="form-group">
+      <div class="switch d-inline">
+        <input id="cornerRadius_{{graph._id}}" class="switch switch-sm event_cornerRadius" type="checkbox" checked="{{#if graph.specificOptions.cornerRadius}}checked{{/if}}" disabled="{{#unless graph.specificOptions.donut}}disabled{{/unless}}" />
+        <label for="cornerRadius_{{graph._id}}">{{Locale.translate 'graph_corner_radius'}} {{> tooltip tip=(Locale.translate 'graph_corner_radius_tooltip')}}</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="form-group">
+      <div class="switch d-inline">
+        <input id="growOnHover_{{graph._id}}" class="switch switch-sm event_growOnHover" type="checkbox" checked="{{#if graph.specificOptions.growOnHover}}checked{{/if}}" />
+        <label for="growOnHover_{{graph._id}}">{{Locale.translate 'graph_grow_hover'}} {{> tooltip tip=(Locale.translate 'graph_grow_hover_tooltip')}}</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="form-group">
+      <div class="switch d-inline">
+        <input id="showLabels_{{graph._id}}" class="switch switch-sm event_showLabels" type="checkbox" checked="{{#if graph.specificOptions.showLabels}}checked{{/if}}" />
+        <label for="showLabels_{{graph._id}}">{{Locale.translate 'graph_show_labels'}} {{> tooltip tip=(Locale.translate 'graph_show_labels_tooltip')}}</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="form-group">
+      <label>{{Locale.translate 'graph_label_type'}} {{> tooltip tip=(Locale.translate 'graph_label_type_tooltip')}}</label>
+      <select class="form-control event_labelType" disabled="{{#unless graph.specificOptions.showLabels}}disabled{{/unless}}">
+        <option value="key" selected="{{#if equalValue 'key' graph.specificOptions.labelType}}selected{{/if}}">{{Locale.translate 'graph_label_type_key'}}</option>
+        <option value="value" selected="{{#if equalValue 'value' graph.specificOptions.labelType}}selected{{/if}}">{{Locale.translate 'graph_label_type_value'}}</option>
+        <option value="percent" selected="{{#if equalValue 'percent' graph.specificOptions.labelType}}selected{{/if}}">{{Locale.translate 'graph_label_type_percent'}}</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="form-group">
+      <div class="switch d-inline">
+        <input id="labelsOutside_{{graph._id}}" class="switch switch-sm event_labelsOutside" type="checkbox" checked="{{#if graph.specificOptions.labelsOutside}}checked{{/if}}" disabled="{{#unless showLabels}}disabled{{/unless}}" />
+        <label for="labelsOutside_{{graph._id}}">{{Locale.translate 'graph_labels_outside'}} {{> tooltip tip=(Locale.translate 'graph_labels_outside_tooltip')}}</label>
+      </div>
+    </div>
+  </div>
+
+</template>

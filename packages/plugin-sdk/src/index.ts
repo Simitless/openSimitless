@@ -24,6 +24,21 @@ export interface FieldConfig {
 
 export type ValidationResult = { ok: true } | { ok: false; message: string };
 
+/**
+ * Cross-entry data available to computed fields (resolved by the host
+ * before the compute pass): the parent record's data and, per relation
+ * field id, the referenced record(s)' data.
+ */
+export interface ComputeContext {
+  parent?: Record<string, FieldValue>;
+  refs?: Record<string, Record<string, FieldValue> | Record<string, FieldValue>[]>;
+  /** Reverse references: records pointing at this entry, keyed by their relation field id. */
+  backlinks?: Record<string, Record<string, FieldValue>[]>;
+}
+
+/** Why a compute pass is running — see `FieldTypePlugin.shouldCompute`. */
+export type ComputePhase = "create" | "write" | "recalculate";
+
 export const valid: ValidationResult = { ok: true };
 export function invalid(message: string): ValidationResult {
   return { ok: false, message };
@@ -57,10 +72,135 @@ export interface FieldTypePlugin {
   validate(value: FieldValue, config: FieldConfig): ValidationResult;
   /** Convert a raw imported value (CSV cell, API payload) into the stored representation. */
   deserialize?(raw: unknown, config: FieldConfig): FieldValue;
+  /**
+   * Rewrite a value before validation and storage on every write — e.g.
+   * sanitize HTML, trim, clamp. Must be idempotent.
+   */
+  normalize?(value: FieldValue, config: FieldConfig): FieldValue;
+  /**
+   * Produce a value for entries created without one (auto-generated
+   * identifiers, sequence codes). Only called on create, never on update.
+   */
+  generateDefault?(config: FieldConfig): FieldValue;
+  /**
+   * Computed fields: derive this field's value from the whole entry's data
+   * on every write (after normalize/generateDefault of sibling fields).
+   * Client-supplied values for computed fields are discarded — unless
+   * `shouldCompute` opts the write out, in which case the incoming value is
+   * kept as-is (that is what makes an init-once computed field hand-editable
+   * afterwards).
+   */
+  compute?(
+    data: Record<string, FieldValue>,
+    config: FieldConfig,
+    context?: ComputeContext,
+  ): FieldValue;
+  /**
+   * When to run `compute` (legacy calc / initcalc / manualcalc):
+   *  - "create" — the entry is being created;
+   *  - "write" — a user edit or an automatic dependency recompute;
+   *  - "recalculate" — someone explicitly asked for a recalculation.
+   * Absent means always (the ordinary always-computed field).
+   */
+  shouldCompute?(config: FieldConfig, phase: ComputePhase): boolean;
   /** Plain-text form of a value, used for exports and full-text search. */
   toText?(value: FieldValue, config: FieldConfig): string;
   /** Filter operators this field type supports. */
   operators: readonly FilterOperator[];
+}
+
+// ---------------------------------------------------------------------------
+// Exporters — pluggable output formats for a table's or an app's records
+// (legacy data/export). Server-side and platform-independent: an exporter
+// receives resolved fields/rows and a `toText` resolver, and returns file
+// bytes. New formats (XLSX, JSON feeds, pushes to other platforms) ship as
+// their own packages.
+// ---------------------------------------------------------------------------
+
+export interface ExportField {
+  id: string;
+  kind: string;
+  name: string;
+  config: FieldConfig;
+}
+
+/** Resolve a stored value to plain text via its field type (host-provided). */
+export type ToTextResolver = (field: ExportField, value: FieldValue) => string;
+
+export interface ExportTableInput {
+  tableName: string;
+  fields: ExportField[];
+  rows: { data: Record<string, FieldValue> }[];
+  toText: ToTextResolver;
+}
+
+export interface ExportAppInput {
+  appName: string;
+  tables: ExportTableInput[];
+}
+
+export interface ExportResult {
+  content: Uint8Array | string;
+  contentType: string;
+  /** Filename extension without the dot, e.g. "csv", "json". */
+  extension: string;
+}
+
+export interface ExporterPlugin {
+  /** Unique format kind, e.g. "csv", "json". */
+  kind: string;
+  /** Human-readable label shown in the export menu. */
+  label: string;
+  /** One table's records → a file. */
+  exportTable(input: ExportTableInput): ExportResult | Promise<ExportResult>;
+  /**
+   * The whole app → a single file. Optional: when absent, the platform
+   * zips the per-table `exportTable` outputs (so CSV needs no zip code).
+   */
+  exportApp?(input: ExportAppInput): ExportResult | Promise<ExportResult>;
+}
+
+/**
+ * External data connector (M39): pulls rows from an external source (an HTTP
+ * API, a CSV URL, …) so they can be synced into a table for aggregation and
+ * analysis. Server-side; the host maps returned rows onto the type's fields.
+ */
+export interface ConnectorPlugin {
+  /** Unique source kind, e.g. "http-json", "csv-url". */
+  kind: string;
+  /** Human-readable label shown in the connector picker. */
+  label: string;
+  /**
+   * Fetch the current rows from the source. Each row is a flat object keyed by
+   * source column name; the host maps those onto field ids by name.
+   */
+  fetchRows(config: Record<string, unknown>): Promise<Record<string, unknown>[]>;
+}
+
+/**
+ * A function callable from a `calculation` field's formula.
+ *
+ * The formula language's own library lives in `@simitless/field-calculation`;
+ * this is how a package OUTSIDE core adds to it — a vertical addon can ship
+ * accounting, GIS or scientific functions without editing the calculation
+ * plugin, which is the whole premise of the SDK.
+ *
+ * **`fn` MUST be pure and deterministic.** Computed values are stored and
+ * recomputed whenever a dependency changes, and the certification digest hashes
+ * the result; a function that consults the clock, the network or a random
+ * source silently rewrites stored data and breaks audit reproducibility. If you
+ * want randomness, use a field type's `generateDefault` hook instead — it runs
+ * once, on create.
+ */
+export interface FormulaFunctionPlugin {
+  /** Identifier used in formulas. Matched case-insensitively; keep it lowercase. */
+  name: string;
+  /** Accepted argument count, `[min, max]`. `max` omitted means variadic. */
+  arity?: [min: number, max?: number];
+  /** Arguments arrive already evaluated, in order. Throwing yields `#ERR:` in the cell. */
+  fn: (...args: FieldValue[]) => FieldValue;
+  /** Shown in the function picker and given to the NL→formula AI prompt. */
+  help?: { signature: string; description: string; example?: string };
 }
 
 export interface PluginManifest {
@@ -68,6 +208,9 @@ export interface PluginManifest {
   name: string;
   version: string;
   fieldTypes?: FieldTypePlugin[];
+  exporters?: ExporterPlugin[];
+  connectors?: ConnectorPlugin[];
+  functions?: FormulaFunctionPlugin[];
   // Future extension points, added here as the platform grows:
   // views?: ViewPlugin[];
   // workflowTriggers?: WorkflowTriggerPlugin[];
@@ -83,9 +226,29 @@ export function definePlugin(manifest: PluginManifest): PluginManifest {
 export class PluginRegistry {
   private manifests: PluginManifest[] = [];
   private fieldTypes = new Map<string, FieldTypePlugin>();
+  private exporters = new Map<string, ExporterPlugin>();
+  private connectors = new Map<string, ConnectorPlugin>();
+  private functions = new Map<string, FormulaFunctionPlugin>();
 
   register(manifest: PluginManifest): void {
     this.manifests.push(manifest);
+    for (const fn of manifest.functions ?? []) {
+      const name = fn.name.toLowerCase();
+      if (this.functions.has(name)) {
+        throw new Error(
+          `Formula function "${name}" is already registered (while loading ${manifest.name})`,
+        );
+      }
+      this.functions.set(name, { ...fn, name });
+    }
+    for (const connector of manifest.connectors ?? []) {
+      if (this.connectors.has(connector.kind)) {
+        throw new Error(
+          `Connector kind "${connector.kind}" is already registered (while loading ${manifest.name})`,
+        );
+      }
+      this.connectors.set(connector.kind, connector);
+    }
     for (const fieldType of manifest.fieldTypes ?? []) {
       if (this.fieldTypes.has(fieldType.kind)) {
         throw new Error(
@@ -93,6 +256,14 @@ export class PluginRegistry {
         );
       }
       this.fieldTypes.set(fieldType.kind, fieldType);
+    }
+    for (const exporter of manifest.exporters ?? []) {
+      if (this.exporters.has(exporter.kind)) {
+        throw new Error(
+          `Exporter kind "${exporter.kind}" is already registered (while loading ${manifest.name})`,
+        );
+      }
+      this.exporters.set(exporter.kind, exporter);
     }
   }
 
@@ -104,7 +275,38 @@ export class PluginRegistry {
     return [...this.fieldTypes.values()];
   }
 
+  getExporter(kind: string): ExporterPlugin | undefined {
+    return this.exporters.get(kind);
+  }
+
+  listExporters(): ExporterPlugin[] {
+    return [...this.exporters.values()];
+  }
+
+  getConnector(kind: string): ConnectorPlugin | undefined {
+    return this.connectors.get(kind);
+  }
+
+  listConnectors(): ConnectorPlugin[] {
+    return [...this.connectors.values()];
+  }
+
+  getFunction(name: string): FormulaFunctionPlugin | undefined {
+    return this.functions.get(name.toLowerCase());
+  }
+
+  listFunctions(): FormulaFunctionPlugin[] {
+    return [...this.functions.values()];
+  }
+
   listPlugins(): PluginManifest[] {
     return [...this.manifests];
   }
 }
+
+export {
+  compileSafeRegex,
+  isRiskyRegex,
+  safePatternTest,
+  safeRegexInputLimit,
+} from "./safeRegex";

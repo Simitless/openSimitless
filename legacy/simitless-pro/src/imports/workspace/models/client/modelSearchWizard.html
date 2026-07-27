@@ -1,0 +1,36 @@
+
+
+<!-- selectedCategories(.get/.set) -->
+<template name="modelSearchWizard">
+  <div class="alert {{#if Session.get 'appModelSearchProfile'}}alert-info{{else}}alert-success{{/if}} text-center clickable event_openWizard text-large mb-2" role="alert">
+    {{#if Session.get 'appModelSearchProfile'}}
+      <i class="far fa-quote-left mr-2"></i>
+      {{Locale.translate 'wiz_i_am'}} <b>{{Session.get 'appModelSearchProfile'}}</b>
+      {{#if Session.get 'appModelSearchString'}}, {{Locale.translate 'wiz_i_need'}} <b>{{Session.get 'appModelSearchString'}}</b>{{/if}}
+      <i class="far fa-quote-right ml-2"></i>
+    {{else}}
+      <i class="fal fa-plus fa-lg fa-fw"></i> {{Locale.translate 'wiz_select_role'}}
+    {{/if}}
+  </div>
+</template>
+
+<!-- selectedCategories(.get/.set) -->
+<template name="modelSearchWizardPopup">
+  <div class="clearfix mt-5 mb-2"></div>
+  <form class="text-bold text-center mb-5 event_validateForm">
+    <p class="text-simitless-light">{{Locale.translate 'wiz_lets_find_tool'}}</p>
+    <p class="text-larger text-center mt-5">
+      {{Locale.translate 'wiz_i_am'}}
+      <select class="form-control d-inline w-50 text-warning event_selectProfile">
+        <option></option>
+        {{#each job in instance.jobs.get}}
+          <option value="{{job}}" selected="{{#if equalValue job (Session.get 'appModelSearchProfile')}}selected{{/if}}">{{job}}</option>
+        {{/each}}
+      </select>
+    </p>
+    <p class="text-larger text-center mb-5">
+      {{Locale.translate 'wiz_i_need'}} <input type="text" class="form-control d-inline w-50 text-warning text-placeholder-warning event_searchNeedAppModel" value="{{Session.get 'appModelSearchString'}}" placeholder="{{#if Session.get 'appModelSearchProfile'}}[{{Locale.translate 'wiz_search_placeholder'}}]{{/if}}">
+    </p>
+    <div class="clearfix"></div>
+  </form>
+</template>

@@ -1,0 +1,15 @@
+<template name="warnNoInputCompatibleDate">
+  {{#if checkIfInputType 'date'}}
+    {{> UI.contentBlock}}
+  {{else}}
+    {{{Locale.translate 'browser_too_old' feature='input-datetime'}}}
+  {{/if}}
+</template>
+
+<template name="warnNoInputCompatibleTime">
+  {{#if checkIfInputType 'time'}}
+    {{> UI.contentBlock}}
+  {{else}}
+    {{{Locale.translate 'browser_too_old' feature='input-datetime'}}}
+  {{/if}}
+</template>

@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "name": "Simple Todo List",
+  "icon": "📋",
+  "types": [
+    {
+      "id": "PcQ9PdWHc4QD4XwN8",
+      "parentId": null,
+      "kind": "object",
+      "name": "Todo",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "59BnQQCXFZ5Tii65z",
+      "parentId": "PcQ9PdWHc4QD4XwN8",
+      "kind": "text",
+      "name": "Title",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "4QuGc8c23LBf2jH9x",
+      "parentId": "PcQ9PdWHc4QD4XwN8",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "Q5PsbYgNwZzsuWv5G",
+      "parentId": "PcQ9PdWHc4QD4XwN8",
+      "kind": "order",
+      "name": "Ordre",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "7YRHd5kze6AGprSvP",
+      "parentId": "PcQ9PdWHc4QD4XwN8",
+      "kind": "checkbox",
+      "name": "État",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 3
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "A simple todo list with a Title and Note fields. Nothing else, nothing more. No weird features, no extra things that you don't need. Just the things that are to do."
+  }
+}

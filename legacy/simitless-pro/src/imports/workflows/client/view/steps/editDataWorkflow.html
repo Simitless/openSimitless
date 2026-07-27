@@ -1,0 +1,14 @@
+<!-- app, workflow, steps, run, step, stepDef, inVars, validator.fn -->
+<template name="editDataWorkflow">
+  {{#if inVars.typeId}}
+    {{#let type=(buildOverRideType (Types.get inVars.typeId) inVars.subTypes)}}
+      {{#if type}}
+        {{> dataLoader app=app type=type dataId=inVars.dataId embedded="workflow"}}
+      {{else}}
+        {{> loadingSentence id=31}}
+      {{/if}}
+    {{/let}}
+  {{else}}
+    {{> loadingSentence id=32}}
+  {{/if}}
+</template>

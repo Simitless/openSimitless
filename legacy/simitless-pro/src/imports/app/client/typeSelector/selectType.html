@@ -1,0 +1,100 @@
+<!-- Context: app, parent, type, next, event, name, import, fieldName, typeFilter, container? -->
+<template name="selectType">
+  <div class="text-center">
+    {{#if equalValue event "typeSelected"}}
+      <h3>{{{Locale.translate 'app_change_display_type' type_name=(Locale.field type 'name' app)}}}</h3>
+    {{/if}}
+
+    {{#if type.undel}}
+      <p>{{> selectTypeCard app=app systemfield=(SystemFields.getFieldType type.as) type=type parent=parent event=event name=name import=import container=(either container instance)}}</p>
+      <p>{{Locale.translate 'type_edit_select_required_field'}}</p>
+    {{else}}
+
+      {{#if either (not typeFilter) (equalValue typeFilter 'object')}}
+        {{#if either (equalValue event "createNew") (equalValue event "preSelectNewObject") (has type.sub)}}
+          <h4>{{Locale.translate 'type_edit_select_object_types'}}</h4>
+          <div class="clearfix"></div>
+          <div class="tiled-wall-max-2">
+            {{#each category in SystemFields.inputCategories}}
+              {{#let systemFields=(SystemFields.objectFields category)}}
+                {{#unless either (not (has systemFields)) (both (equalValue category 'single') (not parent) (not (moreThan type.prts.length 0)))}}
+                  <div class="card selectCategoryContainer">
+                    <h5 class="selectCategoryVertical">{{Locale.translate (concat 'fields_category_' category)}}</h5>
+                    {{#each systemField in systemFields}}
+                      {{#unless both (not parent) (not (moreThan type.prts.length 0)) (not systemField.canBeMain)}}
+                        {{> selectTypeCard app=app systemfield=systemField type=type parent=parent next=next event=event name=name import=import container=(either container instance)}}
+                      {{/unless}}
+                    {{/each}}
+                  </div>
+                {{/unless}}
+              {{/let}}
+            {{/each}}
+          </div>
+        {{/if}}
+      {{/if}}
+
+      {{#if either (equalValue event "preSelectNewField") (has type.prts) (hasValue parent) (hasValue next)}}
+        {{#if either (not typeFilter) (equalValue typeFilter 'field')}}
+          <h4>{{Locale.translate 'type_edit_select_input_types'}}</h4>
+          <div class="clearfix"></div>
+          <div class="tiled-wall-max-2">
+            {{#each category in SystemFields.inputCategories}}
+              {{#let systemFields=(SystemFields.inputselectFields category)}}
+                {{#if has systemFields}}
+                  <div class="card selectCategoryContainer">
+                    <h5 class="selectCategoryVertical">{{Locale.translate (concat 'fields_category_' category)}}</h5>
+                    {{#each systemField in systemFields}}
+                      {{> selectTypeCard app=app systemfield=systemField type=type parent=parent next=next event=event name=name fieldName=fieldName import=import container=(either container instance)}}
+                    {{/each}}
+                  </div>
+                {{/if}}
+              {{/let}}
+            {{/each}}
+          </div>
+        {{/if}}
+        {{#unless equalValue event "preSelectNewField"}}
+          {{#if either (not typeFilter) (equalValue typeFilter 'link')}}
+            {{#if SystemFields.linkFields}}
+              {{#if has app.datatypes}}
+                <h4>{{Locale.translate 'type_edit_select_links'}}</h4>
+                <div class="clearfix"></div>
+                <div class="tiled-wall-max-2">
+                  {{#each category in SystemFields.inputCategories}}
+                    {{#let systemFields=(SystemFields.linkFields category)}}
+                      {{#if has systemFields}}
+                        <div class="card selectCategoryContainer">
+                          <h5 class="selectCategoryVertical">{{Locale.translate (concat 'fields_category_' category)}}</h5>
+                          {{#each systemField in systemFields}}
+                            {{#each availLink in (Types.getAllWithSubTypesObjectsDeep app.datatypes)}}
+                              {{> selectTypeCard app=app link=availLink systemfield=systemField type=type parent=parent next=next event=event name=name fieldName=fieldName import=import container=(either container instance)}}
+                            {{/each}}
+                          {{/each}}
+                        </div>
+                      {{/if}}
+                    {{/let}}
+                  {{/each}}
+                </div>
+              {{/if}}
+            {{/if}}
+          {{/if}}
+        {{/unless}}
+      {{/if}}
+    {{/if}}
+  </div>
+</template>
+
+<!-- Context: app link parent type next event container import systemfield name fieldName -->
+<template name="selectTypeCard">
+  <a href="#" class="btn btn-outline-secondary {{#if Router.isConnected}}event_{{event}}{{else}}disabled{{/if}}
+    {{#if equalValue systemfield.code type.as}}{{#if link}}{{#if equalValue link._id type.link}}active{{/if}}{{else}}active{{/if}}{{/if}}"
+     name="{{systemfield.code}}" style="margin: 5px;"
+     title="{{#if link}}{{parseOutHTML (Locale.translate (concat 'fields_desc_' systemfield.code))}} | {{parseOutHTML (Locale.field link 'desc' app)}}{{else}}{{parseOutHTML (Locale.translate (concat 'fields_desc_' systemfield.code))}}{{/if}}">
+      {{#if link}}
+        <i class="{{systemfield.fa_icon}} {{#if both link._id type.link}}{{#if equalValue link._id type.link}}text-success{{else}}text-danger{{/if}}{{/if}}"></i>
+        {{Locale.translate (concat 'fields_name_' systemfield.code)}} – {{Types.fullNameFromId app link._id}}
+      {{else}}
+        <i class="{{systemfield.fa_icon}} {{#if both type.as systemfield.code}}{{#unless DataMigration.isMigration systemfield.code type.as}}text-success{{else}} {{#if DataMigration.isMigrationLossy systemfield.code type.as}}text-danger{{else}}text-warning{{/if}}{{/unless}}{{/if}}"></i>
+        {{Locale.translate (concat 'fields_name_' systemfield.code)}}
+      {{/if}}
+  </a>
+</template>

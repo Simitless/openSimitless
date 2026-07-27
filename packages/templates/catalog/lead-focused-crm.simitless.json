@@ -1,0 +1,194 @@
+{
+  "version": 1,
+  "name": "Lead-focused CRM",
+  "icon": "👥",
+  "types": [
+    {
+      "id": "RS5LQMQsBHMQNNnWn",
+      "parentId": null,
+      "kind": "object",
+      "name": "Company",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "JpsPZEKnmdNNdFPK7",
+      "parentId": "RS5LQMQsBHMQNNnWn",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "X49Wt2vaXWAdyeAh7",
+      "parentId": "RS5LQMQsBHMQNNnWn",
+      "kind": "number",
+      "name": "Size",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "dkiD3RF28vnZaAthM",
+      "parentId": "RS5LQMQsBHMQNNnWn",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "tbySGMqfxJfZ9MyCN",
+      "parentId": "RS5LQMQsBHMQNNnWn",
+      "kind": "url",
+      "name": "Website",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "wvnGbsXi3XLgjqb69",
+      "parentId": "RS5LQMQsBHMQNNnWn",
+      "kind": "text",
+      "name": "Phone Number",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "ghnFhC9454HurxxHF",
+      "parentId": "RS5LQMQsBHMQNNnWn",
+      "kind": "textblock",
+      "name": "Address",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "RDzHLYBDBBHR5JXNu",
+      "parentId": "RS5LQMQsBHMQNNnWn",
+      "kind": "userselect",
+      "name": "Team member in charge",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "WwA2rAweqHjFWSPmo",
+      "parentId": "RS5LQMQsBHMQNNnWn",
+      "kind": "object",
+      "name": "Representative",
+      "config": {},
+      "sortOrder": 7
+    },
+    {
+      "id": "JXNSFngCmpntRKX7T",
+      "parentId": "WwA2rAweqHjFWSPmo",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "qBosj27ZcBJxDCb4M",
+      "parentId": "WwA2rAweqHjFWSPmo",
+      "kind": "text",
+      "name": "Position",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "EfWkwTjFcDePSnrkc",
+      "parentId": "WwA2rAweqHjFWSPmo",
+      "kind": "slider",
+      "name": "Priority",
+      "config": {
+        "defaultValue": 0
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "a32M7rfnC67wssBxG",
+      "parentId": "WwA2rAweqHjFWSPmo",
+      "kind": "valueselect",
+      "name": "Lifecycle Phase",
+      "config": {
+        "options": [
+          "Lead",
+          "Opportunity",
+          "Customer",
+          "Other",
+          "Curious",
+          "No interest"
+        ]
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "Hjm5NfiAjHFBbabms",
+      "parentId": "WwA2rAweqHjFWSPmo",
+      "kind": "datetime",
+      "name": "Last contact",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "J5Et7Ls7xTGbReoYX",
+      "parentId": "WwA2rAweqHjFWSPmo",
+      "kind": "toggle",
+      "name": "Active",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 5
+    },
+    {
+      "id": "CgvuqYdPkRWL7nJTT",
+      "parentId": "WwA2rAweqHjFWSPmo",
+      "kind": "textblock",
+      "name": "Address",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "ffZjRY5NPKxg6w2qR",
+      "parentId": "WwA2rAweqHjFWSPmo",
+      "kind": "email",
+      "name": "E-mail address",
+      "config": {},
+      "sortOrder": 7
+    },
+    {
+      "id": "uiJQiiJwxp5XyxGjN",
+      "parentId": "WwA2rAweqHjFWSPmo",
+      "kind": "text",
+      "name": "Phone Number",
+      "config": {},
+      "sortOrder": 8
+    },
+    {
+      "id": "i7NZgt3XoLXie76az",
+      "parentId": "WwA2rAweqHjFWSPmo",
+      "kind": "tags",
+      "name": "Tags",
+      "config": {},
+      "sortOrder": 9
+    },
+    {
+      "id": "3445QB4DnDBZ8E7eh",
+      "parentId": "WwA2rAweqHjFWSPmo",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 10
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "A CRM that focuses on a leads as a company, with representatives."
+  }
+}

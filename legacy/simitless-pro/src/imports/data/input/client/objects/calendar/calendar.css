@@ -1,0 +1,48 @@
+.fc h2 {
+  font-size: 1.5em;
+  font-weight: 300;
+  text-transform: capitalize;
+}
+
+.timezoneSelectionAnchor {
+  position: relative;
+  max-width: 300px;
+  left: calc(96% - 300px);
+}
+
+td.fc-widget-header a,
+.fc-list-heading a,
+.fc-list-item .fc-list-item-time {
+  margin-left: 5px;
+  margin-right: 5px;
+}
+
+.fc-list-item .fc-list-item-time {
+  position: absolute;
+}
+
+.fc-view.fc-list-view.card.card-primary,
+.fc-view.fc-list-view.card.card-primary * {
+  border: 0 !important;
+}
+
+.fc-list-heading .table-active,
+table.fc-list-table,  {
+  border: 1px solid rgba(0, 0, 0, 0.125);
+}
+.fc-list-item * {
+  border-color: rgba(0, 0, 0, 0.125);
+}
+
+.fc-week-number,
+.fc-daygrid-week-number {
+  font-size: x-small;
+}
+
+/*.app-container .fc-view.card.card-primary {
+  border-color: transparent;
+  border: none;
+  color: unset;
+  border-top: 1px solid black;
+  border-radius: 0;
+} */

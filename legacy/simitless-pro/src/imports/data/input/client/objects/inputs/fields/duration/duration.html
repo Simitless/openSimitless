@@ -1,0 +1,27 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_duration">
+  {{#if editable}}
+    <input id="{{fieldId}}" name="{{fieldId}}" type="text"
+      class="{{#if inline}}inline-control{{else}}form-control{{/if}} ID_input_{{parent._id}}_{{type._id}}"
+      style="{{style}} {{#if inline}}{{#if hasValue value}}min-width: min(50vw, {{mult (lengthOf value) 10}}px);{{/if}}{{/if}}"
+      value="{{#if hasValue value}}{{throttleLockValue fieldId value}}{{/if}}" title="{{value}}">
+  {{else}}
+    <input type="text" class="{{#if inline}}inline-control{{else}}form-control{{/if}} readonly"
+      id="{{fieldId}}" name="{{fieldId}}"
+      value="{{cleanDuration value}}" title="{{value}}" readonly
+      style="box-shadow: none; text-shadow: inherit; cursor: text; {{#if inline}}{{#if hasValue value}}min-width: min(50vw, {{mult (lengthOf value) 10}}px);{{/if}}{{/if}}">
+  {{/if}}
+</template>
+
+<template name="search_duration">
+  <input type="text" class="form-control {{#unless ro}}event_searchValue{{/unless}}"
+    readonly="{{#if ro}}readonly{{/if}}"
+    value="{{#if hasValue filterVal}}{{filterVal}}{{/if}}">
+</template>
+
+<template name="edit_duration">
+  <div class="input-group">
+    <input id="{{fieldId}}" name="{{fieldId}}" class="form-control event_typeDefaultValue"
+      type="text" value="{{throttleLockValue fieldId type.defVal}}">
+  </div>
+</template>

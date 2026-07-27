@@ -1,0 +1,10 @@
+
+<template name="graphEditOptions">
+  <h4>{{Locale.translate 'graph_general_options'}}</h4>
+  {{> generalGraphOptions app=app graph=graph}}
+  <hr>
+  {{#let graphTypeDescription=(GraphConfig.getGraphType graph.graphType)}}
+    <h4>{{Locale.translate 'graph_specific_options' graphType=(Locale.translate graphTypeDescription.name)}}</h4>
+    {{> Template.dynamic template=(graphTypeDescription.template) data=(makeObject app=app graph=graph)}}
+  {{/let}}
+</template>

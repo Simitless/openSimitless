@@ -1,0 +1,377 @@
+<!-- Context: app, type, listItAll, parent, search, selectMode, selectMessage, selected, selectCallbacks -->
+<template name="titledData">
+  {{#if hasValue selectMessage}}
+    <p class="float-left text-center">{{{selectMessage}}}</p>
+  {{/if}}
+  <div class="clearfix w-100"></div>
+  {{#if listItAll}}
+    {{#checkAppAccess}}
+      {{#unless type.noTreeBtn}}
+        {{#if either (has type.sub) (not (equalValue type.as "table"))}}
+          <div class="float-right selt-tree-button">
+            {{#if either (has type.prts) (has (Types.getSubObjects type))}}
+              <div class="btn-group mt-2 mb-2">
+                <div class="dropdown">
+                  <a href="#" class="btn btn-outline-secondary" tabindex="-1" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false">
+                    <i class="fas fa-folder-tree fa-lg"></i>
+                  </a>
+                  <div class="dropdown-menu dropdown-menu-right" role="menu">
+                    {{> listType app=app type=(either (Types.get (firstItem type.prts)) type) baseSpace=20}}
+                  </div>
+                </div>
+              </div>
+            {{/if}}
+          </div>
+        {{/if}}
+      {{/unless}}
+
+
+      {{#unless type.noTitleMain}}
+        <h3 class="dataTitle selt-data-title">
+          {{#if equalValue (Router.getParam 'typeId') type._id}}
+            {{Locale.field type 'name' app}}
+          {{else}}
+            <a href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}">{{Locale.field type 'name' app}}</a>
+          {{/if}}
+        </h3>
+      {{/unless}}
+      {{#if rwindow.screen 'lte' 'small'}}
+        <br>
+      {{else}}
+        <div class="btn-group mt-2 mb-2 selt-out-buttons">
+          {{#if Meteor.user}}
+            {{#unless type.noSearch}}
+              {{> perspectivesManagement app=app type=type perspective=search overrideVar=instance.overrideDisplayType selectMode=selectMode selected=selected currentSelection=currentSelection selectCallbacks=selectCallbacks}}
+            {{/unless}}
+            {{#if app.showViz}}
+              {{#unless selectMode}}
+                {{> graphDataButton app=app parent=parent type=type search=search}} <!-- dropdownStyle="margin-left: -48px;" -->
+              {{/unless}}
+            {{/if}}
+          {{/if}}
+          {{#unless type.noViewSwitch}}
+            {{#unless selectMode}}
+              <!-- <div class="btn-group mt-2 mb-2 selt-override-type-view"> -->
+                {{> overrideTypeSettings app=app type=type search=search override=overrideCallback currentOverride=instance.overrideDisplayType.get}}
+                {{!-- <!-- {{#if SystemRoles.hasRight 'edit' 'type' type._id Meteor.user 105}}
+                  <a href="#" role="button" class="btn btn-outline-secondary text-warning event_goToTypeEdit" title="{{Locale.translate 'type_edit_settings'}}"><i class="fal fa-wrench fa-fw"></i></a>
+                {{/if}} --> --}}
+              <!-- </div> -->
+            {{/unless}}
+          {{/unless}}
+          {{#unless type.noPrintBtn}}
+            {{#if Router.getParam 'typeId'}}
+              <a href="#" role="button" class="btn btn-outline-secondary event_printPage" title="{{Locale.translate 'print'}}">
+                <i class="fas fa-print fa-fw fa-lg"></i>
+              </a>
+            {{/if}}
+          {{/unless}}
+          {{#unless type.noExportBtn}}
+            {{#unless selectMode}}
+              {{> exportDataButton context=this}} <!-- dropdownStyle="margin-left: -103px;" -->
+            {{/unless}}
+          {{/unless}}
+        </div>
+      {{/if}}
+      <div class="btn-group mt-2 mb-2 selt-upload-button">
+        {{#unless selectMode}}
+          {{#unless type.noImportBtn}}
+            <!-- {{#unless moreThan type.prts.length 0}} -->
+            <!-- {{#if moreThan type.prts.length 0}}?parent={{lastItem type.prts}}{{/if}} -->
+              {{#if SystemRoles.hasRight 'import' 'data' type._id Meteor.user 106}}
+                <a href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/import" class="btn btn-outline-secondary" title="{{Locale.translate 'app_view_import_data'}}">
+                  <i class="fas fa-cloud-upload fa-lg"></i>
+                </a>
+              {{/if}}
+            <!-- {{/unless}} -->
+          {{/unless}}
+          {{#if has type.sub}}
+            {{#if SystemRoles.hasRight 'create' 'data' type._id Meteor.user 107}}
+              {{#if parent}}
+                {{#let available=(FilterTools.isAvailable parent type)}}
+                  {{#if not available}}{{> filterExplain type=type}}{{/if}}
+                  {{> createDataButton app=app type=type parent=parent disabled=(not available) id="CD4"}}
+                {{/let}}
+              {{else}}
+                {{> createDataButton app=app type=type id="CD5"}}
+              {{/if}}
+            {{/if}}
+          {{/if}}
+        {{/unless}}
+      </div>
+
+      {{#if rwindow.screen 'lte' 'small'}}
+        {{#unless both type.noSearch type.noPrintBtn type.noSearch (not app.showViz) type.noExportBtn}}
+          <div class="btn-group mt-2 mb-2 selt-search-options">
+            {{#unless type.noSearch}}
+              <a href="#" role="button" class="btn btn-outline-secondary event_showFilters {{#if instance.showFilters.get}}active{{/if}} selt-show-filters">
+                <i class="fas fa-search fa-lg"></i>
+              </a>
+            {{/unless}}
+            {{#unless both type.noPrintBtn type.noSearch (not app.showViz) type.noExportBtn}}
+              <a href="#" role="button" class="btn btn-outline-secondary event_showMoreOptions {{#if instance.showMoreOptions.get}}active{{/if}} selt-show-more-button">
+                <i class="fas fa-ellipsis-h fa-lg"></i>
+              </a>
+            {{/unless}}
+          </div>
+          <div class="{{#unless instance.showMoreOptions.get}}d-none{{/unless}} selt-show-more-options">
+            <div class="btn-group bottomSpaceOptions">
+              {{#if Meteor.user}}
+                {{#unless type.noSearch}}
+                  {{> perspectivesManagement app=app type=type perspective=search overrideVar=instance.overrideDisplayType selectMode=selectMode selected=selected currentSelection=currentSelection selectCallbacks=selectCallbacks}} <!-- dropdownStyle="margin-left: -48px;" -->
+                {{/unless}}
+                {{#if app.showViz}}
+                  {{#unless selectMode}}
+                    {{> graphDataButton app=app parent=parent type=type search=search}} <!-- dropdownStyle="margin-left: -97px;" -->
+                  {{/unless}}
+                {{/if}}
+              {{/if}}
+              {{#unless selectMode}}
+                {{#unless type.noViewSwitch}}
+                  {{> overrideTypeSettings app=app type=type search=search override=overrideCallback currentOverride=instance.overrideDisplayType.get style="small"}}
+                {{/unless}}
+                {{#unless type.noPrintBtn}}
+                  {{#if Router.getParam 'typeId'}}
+                    <a href="#" role="button" class="btn btn-outline-secondary event_printPage" title="{{Locale.translate 'print'}}">
+                      <i class="fas fa-print fa-fw fa-lg"></i>
+                    </a>
+                  {{/if}}
+                {{/unless}}
+                {{#unless type.noExportBtn}}
+                  {{> exportDataButton context=this}} {{!-- <!-- dropdownStyle="margin-left: -153px;" --> --}}
+                {{/unless}}
+              {{/unless}}
+            </div>
+          </div>
+        {{/unless}}
+      {{/if}}
+    {{/checkAppAccess}}
+  {{else}}
+    <h4>
+      {{#unless type.noTitleMain}}
+        <div class="btn-group dropdown" role="group">
+          <a href="#" class="dropdown-toggle no-caret" tabindex="-1" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false">
+            <strong>{{Locale.field type 'name' app}}</strong>
+          </a>
+          <div class="dropdown-menu">
+            <a href="#" class="dropdown-item event_popupinfo">
+              <i class="fas fa-info fa-lg fa-fw"></i> {{{Locale.translate 'data_fields_input_about' type_name=(Locale.field type 'name' app)}}}
+            </a>
+            {{#if Locale.field type 'desc' app}}
+              <a href="#" class="dropdown-item event_popuphelp">
+                <i class="fas fa-question fa-lg fa-fw"></i> {{Locale.translate 'data_fields_input_help' type_name=(Locale.field type 'name' app)}}
+              </a>
+            {{/if}}
+            <a href="#" class="dropdown-item event_popupqr">
+              <i class="fal fa-qrcode fa-lg fa-fw"></i> {{Locale.translate 'data_fields_input_qr'}}
+            </a>
+            {{#unless selectMode}}
+              {{#if SystemRoles.hasRight 'view' 'data' type._id Meteor.user 462}}
+                <a href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/" class="dropdown-item">
+                  <i class="far fa-eye text-success fa-lg fa-fw"></i> {{Locale.translate 'app_view_view_all_data' type_name=(Locale.field type 'name' app)}}
+                </a>
+              {{/if}}
+              {{#if SystemRoles.hasRight 'edit' 'type' type._id Meteor.user 108}}
+                <a href="#" class="dropdown-item event_goToTypeEdit">
+                  <i class="fal fa-wrench text-warning fa-lg fa-fw"></i> {{Locale.translate 'type_edit_settings' type_name=(Locale.field type 'name' app)}}
+                </a>
+              {{/if}}
+            {{/unless}}
+          </div>
+        </div>
+      {{/unless}}
+      {{!-- <!-- {{#unless SystemFields.canHaveMultipleData type.as}} {{{data.displ}}}{{/unless}} --> --}}
+      <div class="float-right mr-3">
+        <!-- {{#unless selectMode}} -->
+          {{#if SystemRoles.hasRight 'create' 'data' type._id Meteor.user 194}}
+            {{#if SystemFields.canHaveMultipleData type.as}}
+              {{#if parent}}
+                {{#let available=(FilterTools.isAvailable parent type)}}
+                  {{#if not available}}{{> filterExplain type=type}}{{/if}}
+                  {{#if rwindow.screen 'lte' 'small'}}
+                    {{> createDataButton app=app type=type parent=parent buttonStyle="btn-primary-lighter" disabled=(not available) id="CD6" openRight=true selectMode=selectMode selected=selected currentSelection=currentSelection selectCallbacks=selectCallbacks}}
+                  {{else}}
+                    {{> createDataButton app=app type=type parent=parent buttonStyle="btn-primary-lighter" textStyle='name' disabled=(not available) id="CD7" openRight=true selectMode=selectMode selected=selected currentSelection=currentSelection selectCallbacks=selectCallbacks}}
+                  {{/if}}
+                {{/let}}
+              {{else}}
+                {{#if rwindow.screen 'lte' 'small'}}
+                  {{> createDataButton app=app type=type buttonStyle="btn-primary-lighter" id="CD8" openRight=true selectMode=selectMode selected=selected currentSelection=currentSelection selectCallbacks=selectCallbacks}}
+                {{else}}
+                  {{> createDataButton app=app type=type buttonStyle="btn-primary-lighter" textStyle='name' id="CD9" openRight=true selectMode=selectMode selected=selected currentSelection=currentSelection selectCallbacks=selectCallbacks}}
+                {{/if}}
+              {{/if}}
+            {{/if}}
+          {{/if}}
+        <!-- {{/unless}} -->
+        <div class="btn-group" role="group">
+          {{#unless type.noSearch}}
+            {{> perspectivesManagement app=app type=type perspective=search overrideVar=instance.overrideDisplayType selectMode=selectMode selected=selected currentSelection=currentSelection selectCallbacks=selectCallbacks dropClass='dropdown-menu-right' btnClass='btn-sm'}} <!-- dropdownStyle="margin-left: -48px;" -->
+            <a href="#" class="btn btn-sm btn-outline-secondary event_showFilters {{#if instance.showFilters.get}}active{{/if}}">
+              <i class="fas fa-search fa-lg fa-fw"></i>
+            </a>
+          {{/unless}}
+          {{#unless selectMode}}
+            {{#if app.showViz}}
+              {{> graphDataButton app=app parent=parent type=type search=search btnClass="btn-sm btn-outline-secondary" dropClass="dropdown-menu-right"}}
+            {{/if}}
+            {{#unless type.noViewSwitch}}
+              {{> overrideTypeSettings app=app type=type search=search override=overrideCallback currentOverride=instance.overrideDisplayType.get style="small"}}
+            {{/unless}}
+            {{#unless type.noExportBtn}}
+              {{> exportDataButton context=this btnClass="btn-sm btn-outline-secondary" dropClass="dropdown-menu-right"}} <!-- dropdownStyle="margin-right: -46px;" -->
+            {{/unless}}
+          {{/unless}}
+        </div>
+      </div>
+      <div class="clearfix w-100"></div>
+    </h4>
+  {{/if}}
+
+  {{#if type.direct}}
+    {{> templateImport template='directAccess' import='template.directAccess' data=(makeObject app=app type=type selectMode=selectMode currentSelection=currentSelection selectCallbacks=selectCallbacks)}}
+  {{/if}}
+
+  {{> searchedData (enhancedContext this)}}
+
+  {{#if selectMode}}
+    {{#if equalValue selectMode 'multi'}}
+      {{#if type._id}}
+        <hr>
+        <div class="pr-2 pl-2 text-left mt-3">
+          {{#if has selected}}
+            <small>{{Locale.translate 'original_selection'}}</small>
+            {{> displayValueLoader app=app typeId=type._id dataIds=selected class="badge badge-pill badge-secondary" makeLink=false fullLineage=true}}
+          {{/if}}
+        </div>
+        <div class="pr-2 pl-2 text-left mb-3">
+          <small>{{Locale.translate 'new_selection'}}</small>
+          {{#if has currentSelection.get}}
+            {{> displayValueLoader app=app typeId=type._id dataIds=currentSelection.get class="badge badge-pill badge-primary" makeLink=false fullLineage=true callbacks=(removeCallback currentSelection)}}
+          {{/if}}
+        </div>
+        <hr>
+      {{/if}}
+    {{/if}}
+
+    <div class="float-left app-container mr-2">
+      {{#if equalValue selectMode 'multi'}}
+        <a href="#" class="btn btn-outline-danger btn-sm {{#if currentSelection.get}}event_emptySelection{{else}}disabled{{/if}}">
+          <i class="fal fa-trash fa-fw fa-lg"></i> {{Locale.translate 'erase_selection'}}
+        </a>
+      {{/if}}
+    </div>
+    <div class="float-right app-container ml-2">
+      {{#if equalValue selectMode 'multi'}}
+        {{#let hasChanged=(not (_.isEqual selected currentSelection.get))}}
+          <a href="#" class="btn btn-outline-secondary btn-sm {{#if hasChanged}}event_resetSelection{{else}}disabled{{/if}}" title="{{Locale.translate 'cancel_selection'}}">
+            <i class="far fa-redo-alt fa-flip-horizontal fa-fw fa-lg"></i> {{Locale.translate 'reset'}}
+          </a>
+          <a href="#" class="btn btn-primary {{#if hasChanged}}event_comitMultiSelection{{else}}disabled{{/if}}">
+            <i class="fas fa-check fa-fw"></i> {{Locale.translate 'save_selection'}}
+            ({{lengthOf currentSelection.get}})
+          </a>
+        {{/let}}
+      {{/if}}
+      <a href="#" class="btn btn-outline-secondary btn-sm event_cancelSelection" title="{{Locale.translate 'cancel_selection'}}">
+        <i class="far fa-times fa-fw fa-lg"></i> {{Locale.translate 'cancel'}}
+      </a>
+    </div>
+    <!-- {{#each selectedId in selected}} -->
+      <!-- {{> templateImport template='displayValueLoader' import='template.displayValueLoader' data=(makeObject app=app typeId=parentType._id dataIds=(valFrom data.link linkingTypeId) class="badge badge-pill badge-light" makeLink=true fullLineage=true)}} -->
+    <!-- {{/each}} -->
+    <div class="clearfix"></div>
+  {{else}}
+    {{#if listItAll}}
+      {{!-- <!-- {{#if has type.sub}}
+        {{#if SystemRoles.hasRight 'create' 'data' type._id Meteor.user 109}}
+          <p class="text-center mt-2 mb-2">
+            {{#if parent}}
+              {{#let available=(FilterTools.isAvailable parent type)}}
+                {{#if not available}}{{> filterExplain type=type}}{{/if}}
+                {{#if rwindow.screen 'lte' 'small'}}
+                  {{> createDataButton app=app type=type parent=parent disabled=(not available) id="CD10"}}
+                {{else}}
+                  {{> createDataButton app=app type=type parent=parent textStyle='name' disabled=(not available) id="CD11"}}
+                {{/if}}
+              {{/let}}
+            {{else}}
+              {{#if rwindow.screen 'lte' 'small'}}
+                {{> createDataButton app=app type=type id="CD12"}}
+              {{else}}
+                {{> createDataButton app=app type=type textStyle='name' id="CD13"}}
+              {{/if}}
+            {{/if}}
+          </p>
+        {{/if}}
+      {{/if}} --> --}}
+
+      {{#if Types.currentId}}
+        {{> licenceSnippet app=app type=type}}
+      {{else}}
+        {{#if type.license}}
+          <p class="text-center">{{Locale.translate 'data_licence_different'}} <a href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/license">{{Locale.translate 'licence_view'}}</a></p>
+        {{/if}}
+      {{/if}}
+    {{/if}}
+  {{/if}}
+</template>
+
+<!-- Context: app, type, search, override, currentOverride, style, showSelected-->
+<template name="overrideTypeSettings">
+  <div class="btn-group dropdown" role="group">
+      <a href="#" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false" class="btn {{#if equalValue style 'small'}}btn-sm{{/if}} btn-outline-secondary dropdown-toggle no-caret">
+        {{#if currentOverride.as}}
+          <i class="{{SystemFields.getIconName currentOverride.as}} fa-lg"></i>
+        {{else}}
+          <i class="fal fa-table fa-lg"></i>
+        {{/if}}
+        {{#if both currentOverride showSelected}}
+          {{#let objectType=(SystemFields.getFieldType currentOverride.as)}}
+            {{SystemFields.getName objectType.code}}
+          {{/let}}
+        {{/if}}
+        <i class="fas fa-caret-down"></i>
+      </a>
+      <div class="dropdown-menu {{#if equalValue style 'small'}}dropdown-menu-right{{/if}}">
+        <h6 class="dropdown-header"><i class="fal fa-expand-wide fa-lg fa-fw"></i> {{Locale.translate 'data_display_override'}}</h6>
+        <div class="dropdown-divider"></div>
+        {{#each objectTypeAs in SystemFields.getListOfObjectFields}}
+          {{#let objectType=(SystemFields.getFieldType objectTypeAs)}}
+            {{#if objectType.canBeMain}}
+              {{#let eligibles=(eligibleDisplayAs objectType type)}}
+                {{#if has eligibles}}
+                  {{#each eligible in eligibles}}
+                    {{> overrideTypeEvent app=app type=type search=search eligible=eligible objectType=objectType override=override currentOverride=currentOverride}}
+                  {{/each}}
+                {{/if}}
+              {{/let}}
+            {{/if}}
+          {{/let}}
+        {{/each}}
+     </div>
+  </div>
+</template>
+
+<!-- Context: app, type, search, eligible, objectType, override, currentOverride -->
+<template name="overrideTypeEvent">
+  <a class="dropdown-item {{#if isSame currentOverride eligible}}active{{else}}event_overrideDisplayType{{/if}} event_overrideDisplayType {{#if isSame type eligible}}text-info{{/if}}"
+      href="#" data-typeAs="{{objectType.code}}">
+    <i class="{{objectType.fa_icon}} fa-fw fa-lg"></i> {{SystemFields.getName objectType.code}}
+    {{#if isSame type eligible}} <small class="text-smaller">{{Locale.translate 'defaultWord'}}</small>{{/if}}
+
+    {{#if has eligible.auto}}        {{!-- <!-- has autofields --> --}}
+      <small style="padding-left: 10px;">
+        {{#each autoField in objectType.autofields}}
+          {{#if autoField.req}}
+            {{#let subType=(Types.get (valFrom eligible.auto autoField.auto))}}
+              <i class="{{SystemFields.getIconName subType.as}} fa-fw fa-lg"></i>
+              <u>{{Locale.translate autoField.name}}:</u> <i>{{Locale.field subType 'name' app}}</i>
+            {{/let}}
+          {{/if}}
+        {{/each}}
+      </small>
+    {{/if}}
+  </a>
+</template>
+<!--  data-eligible="{{JSON.stringify eligible}}" data-objectType="{{JSON.stringify objectType}}" data-override="{{JSON.stringify override}}" -->

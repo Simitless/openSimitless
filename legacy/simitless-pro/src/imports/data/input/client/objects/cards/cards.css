@@ -1,0 +1,54 @@
+.card-view {
+  min-height: 100px;
+  max-height: 50vh;
+  overflow: auto;
+}
+
+/* .card.card-view {
+  background-color: #EEE;
+}
+
+.card-view h2 {
+  background: #FDFDFD;
+  margin: -10px -10px 10px;
+  padding: 10px;
+  border-radius: 5px;
+  margin-top: 0;
+} */
+
+
+.card-view .inline-control {
+  max-width: 300px;
+}
+
+.card-view span.hoverOnly {
+  display: none;
+}
+
+.card-view:hover span.hoverOnly {
+  display: inline;
+}
+
+.card-view h5.card-title {
+  background: white;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.card-view h5.card-title.stickySlide {
+  top: -20;
+}
+
+/* .hoverIcon {
+	position: relative;
+}
+
+.hoverIcon .hoverIconOnly {
+  display: none;
+}
+
+.hoverIcon:hover .hoverIconOnly {
+  display: inherit;
+}
+*/

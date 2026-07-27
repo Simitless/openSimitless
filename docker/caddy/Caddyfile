@@ -9,6 +9,29 @@
 		reverse_proxy server:3001
 	}
 
+	handle /files/* {
+		reverse_proxy server:3001
+	}
+
+	# B25: crawler endpoints are server-rendered.
+	handle /robots.txt {
+		reverse_proxy server:3001
+	}
+	handle /sitemap.xml {
+		reverse_proxy server:3001
+	}
+
+	# B25: link-preview scrapers don't run JavaScript — send them to the
+	# server's meta pages for the public paths (with or without a leading
+	# locale segment). Browsers fall through to the SPA below.
+	@linkbots {
+		header_regexp User-Agent (?i)(facebookexternalhit|twitterbot|slackbot|linkedinbot|whatsapp|discordbot|telegrambot|pinterest|embedly|bingpreview|redditbot|applebot|googlebot)
+		path /welcome /p/* /open/* /create/* /portal/* /*/welcome /*/p/* /*/open/* /*/create/* /*/portal/*
+	}
+	handle @linkbots {
+		reverse_proxy server:3001
+	}
+
 	handle {
 		reverse_proxy web:80
 	}

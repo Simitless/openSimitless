@@ -1,0 +1,42 @@
+<!-- context:
+  user/userId/userEmail="invited@user.com"
+  object, objectType: "workspace"/"application"/"type"/"data"/"product"
+  groups=["app","landing", "product","workflow", "type", "data", "self", "simitless"]
+  mode="default"/"invite"/"user"
+  appLevel = true/undefined
+  product = product description (only when in "product" mode)
+  currentRoleEdit = role being edited in object roleGroup (only in "default" mode, null for directAccess)
+-->
+
+<template name="detailsRights">
+  {{#checkloggedNotGuest}}
+    {{#let groups=(SystemRoles.getGroupsDetails groups)}}
+      {{#each groupDetail in groups}}
+        {{#if moreThan groups.length 1}}
+          <h5 class="m-0">
+            <i class="{{groupDetail.icon}} fa-fw" style="color: {{groupDetail.color}};"
+              title="{{mode}} access rights {{#if user}}for {{user.profile.name}}{{/if}}">
+            </i>
+            {{#if equalValue groupDetail.group 'type'}}
+              {{#if type}}
+                {{{Locale.translate 'data_rights_type' type_name=(Locale.field type 'name' app)}}}
+              {{else}}
+                {{Locale.translate (concat 'role_group_name_' groupDetail.group)}}
+              {{/if}}
+            {{else}}
+              {{Locale.translate (concat 'role_group_name_' groupDetail.group)}}
+            {{/if}}
+          </h5>
+        {{/if}}
+        <ul class="list-unstyled ml-3">
+          {{#each right in (SystemRoles.getRolesOfType groupDetail.group)}}
+            <li>
+              {{> userRightsToggle mode=mode right=right group=groupDetail object=object objectType=objectType user=(either userId user) product=product currentRoleEdit=currentRoleEdit}}
+              {{s.humanize (Locale.translate (concat "role_text_" right.code))}}
+            </li>
+          {{/each}}
+        </ul>
+      {{/each}}
+    {{/let}}
+  {{/checkloggedNotGuest}}
+</template>

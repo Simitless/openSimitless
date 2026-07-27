@@ -1,0 +1,56 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_latlngmap">
+  {{#if inline}}
+    {{> data_latlng}}
+  {{else}}
+    <div id="{{fieldId}}" name="{{fieldId}}" class="row ml-1 mr-1">
+      {{#if either (both value (firstItem value.coordinates) (lastItem value.coordinates)) (both editable (not type.ro))}}
+        <div class="bg-white" style="position: absolute; bottom: 25px; right: 10px; z-index: 2;">
+          <div class="dropup">
+            <a href="#" class="btn btn-sm btn-outline-secondary" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false">
+              <i class="fas fa-ellipsis-h"></i>
+            </a>
+            <div class="dropdown-menu dropdown-menu-right">
+              {{#if both value (firstItem value.coordinates) (lastItem value.coordinates)}}
+                <a href="#" class="dropdown-item event_OSMDirections pr-4"><i class="far fa-external-link float-right"></i><i class="fas fa-road fa-lg fa-fw"></i> {{Locale.translate 'data_field_osm_directions'}}</a>
+                <a href="#" class="dropdown-item event_googleDirections pr-4"><i class="far fa-external-link float-right"></i><i class="fab fa-google fa-lg fa-fw"></i> {{Locale.translate 'data_field_google_directions'}}</a>
+                <!-- <a href="#" class="dropdown-item event_viamichelinDirections pr-4"><i class="far fa-external-link float-right"></i><i class="fas fa-road fa-lg fa-fw"></i> {{Locale.translate 'data_field_viamichelin_directions'}}</a> -->
+              {{/if}}
+              {{#if editable}}
+                {{#unless type.ro}}
+                  {{#if hasValue value}}<div class="dropdown-divider"></div>{{/if}}
+                  <a href="#" class="dropdown-item event_useCurrent"><i class="fal fa-crosshairs fa-lg fa-fw"></i> {{Locale.translate 'data_field_use_current'}}</a>
+                  {{#unless type.req}}
+                    {{#if hasValue value}}
+                      <a href="#" class="dropdown-item event_clearValue"><i class="fas fa-times fa-lg fa-fw"></i> {{Locale.translate 'clear_value'}}</a>
+                    {{/if}}
+                  {{/unless}}
+                {{/unless}}
+              {{/if}}
+            </div>
+          </div>
+        </div>
+      {{/if}}
+      {{> selectLocationOnMap (getMapData app type value parent inline editable kickback instance.initialUserPosition.get)}}
+      {{#if type.opts.trackable}}
+        <div class="bg-white" style="position: absolute; bottom: 25px; left: 10px; z-index: 4;">
+          <button class="btn btn-sm {{#if equalValue (PositionTrackingCentrale.currentTracking.getFromObject 'parentId') parent._id}}active btn-glow {{#if PositionTrackingCentrale.transmissionOngoing.get}} btn-warning glow-fast{{else}}btn-success glow-slow {{/if}}{{else}} btn-outline-secondary {{/if}} event_toggleTracking" title="{{#if equalValue (PositionTrackingCentrale.currentTracking.getFromObject 'parentId') parent._id}}{{Locale.translate 'data_field_track_deactivate'}}{{else}}{{Locale.translate 'data_field_track_activate'}}{{/if}}">
+            <i class="far fa-route fa-lg fa-fw"></i> {{#unless inline}}{{#if equalValue (PositionTrackingCentrale.currentTracking.getFromObject 'parentId') parent._id}}{{Locale.translate 'data_field_track_deactivate'}}{{else}}{{Locale.translate 'data_field_track_activate'}}{{/if}}{{/unless}}
+          </button>
+        </div>
+      {{/if}}
+    </div>
+  {{/if}}
+</template>
+
+<template name="search_latlngmap">
+  {{> search_latlng}}
+</template>
+
+<template name="edit_latlngmap">
+  {{> edit_latlng}}
+</template>
+
+<template name="settings_latlngmap">
+  {{> settings_latlng}}
+</template>

@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "name": "Home Hunting",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "CCKFh3vY69FFoJ8FT",
+      "parentId": null,
+      "kind": "object",
+      "name": "Property",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "kWdDibbDrHAriuS4a",
+      "parentId": "CCKFh3vY69FFoJ8FT",
+      "kind": "text",
+      "name": "Address",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "L2bhbFvnhXidHF2nn",
+      "parentId": "CCKFh3vY69FFoJ8FT",
+      "kind": "textblock",
+      "name": "Observations",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "qgmcwQZpnukkAx6qo",
+      "parentId": "CCKFh3vY69FFoJ8FT",
+      "kind": "object",
+      "name": "Picture",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "hHuJAQBdr6PXKdsxp",
+      "parentId": "qgmcwQZpnukkAx6qo",
+      "kind": "text",
+      "name": "Title",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "vJF5xaRz4GW9wmmcK",
+      "parentId": "qgmcwQZpnukkAx6qo",
+      "kind": "image",
+      "name": "Image",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "q6DP6nt7PMgM7EnDH",
+      "parentId": "CCKFh3vY69FFoJ8FT",
+      "kind": "money",
+      "name": "Monthly rent",
+      "config": {
+        "unit": "€"
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "kR4H8D6BaDmsPxtoZ",
+      "parentId": "CCKFh3vY69FFoJ8FT",
+      "kind": "rating",
+      "name": "Rating",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "hjsJxvnqLP2asFMYs",
+      "parentId": "CCKFh3vY69FFoJ8FT",
+      "kind": "number",
+      "name": "Surface",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "vHe3fLeLWE5F53Xbm",
+      "parentId": "CCKFh3vY69FFoJ8FT",
+      "kind": "url",
+      "name": "Link",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "qgMn2QGqdLmhrbAfp",
+      "parentId": "CCKFh3vY69FFoJ8FT",
+      "kind": "checkbox",
+      "name": "Visited",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 7
+    },
+    {
+      "id": "TtpgJT9fZxS9FCgtH",
+      "parentId": "CCKFh3vY69FFoJ8FT",
+      "kind": "text",
+      "name": "Contact phone",
+      "config": {},
+      "sortOrder": 8
+    },
+    {
+      "id": "bTN2st2bFE852T9Mz",
+      "parentId": "CCKFh3vY69FFoJ8FT",
+      "kind": "text",
+      "name": "Contact name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 9
+    },
+    {
+      "id": "NQzjTdJbvew2ffR8h",
+      "parentId": "CCKFh3vY69FFoJ8FT",
+      "kind": "datetime",
+      "name": "Visit date",
+      "config": {},
+      "sortOrder": 10
+    },
+    {
+      "id": "aYEWGhrvaZ56MNAwW",
+      "parentId": "CCKFh3vY69FFoJ8FT",
+      "kind": "email",
+      "name": "Contact Email",
+      "config": {},
+      "sortOrder": 11
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "Share your observations with your living friends, organize your visits, keep your appointments and avoid communication errors for a better home hunting."
+  }
+}

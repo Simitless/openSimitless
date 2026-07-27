@@ -1,0 +1,133 @@
+<!-- context: app, types, dashboards, workflows, viewSettings -->
+<template name="buttonsView">
+  <span class="tour_newApp_data float-left"></span>
+  {{#if SystemRoles.hasRight 'edit' 'app' app._id Meteor.user 54}}
+    <span class="tour_newApp_edit float-right" style="margin-top: {{#if rwindow.screen 'gt' 'small'}}-40px{{else}}-100px{{/if}};margin-right: 40px;"></span>
+  {{/if}}
+  <div class="buttonsWrapper">
+    {{#each button in viewSettings.buttons}}
+        {{#if button.recordId}}
+          {{#if SystemRoles.hasRight 'view' 'data' (makeObject app=app typeId=button.typeId dataId=button.recordId) Meteor.user 469}}
+            {{> templateImport template='displayValueLoader' import='template.displayValueLoader' data=(makeObject app=app typeId=button.typeId dataId=button.recordId class="btn btn-outline-secondary m-1" makeLink=true fullLineage=true showTypeName=true showTypeIcon=true typeSeparator=' &nbsp;&VerticalLine;&nbsp; ' typeNameClass='text-small text-dark btn-view-type-text')}}
+          {{/if}}
+        {{else}}
+          {{#if button.searchId}}
+            {{#if SystemRoles.hasRight 'view' 'data' button.typeId Meteor.user 470}}
+              {{#with app=app typeId=button.typeId search=(SavedPerspectives.get button.searchId) button=button}}
+                <a id="button_{{button.id}}" name="button_{{button.id}}" class="btn btn-outline-secondary m-1 event_loadSearchButton" data-id="{{button.searchId}}" title="{{Locale.translate 'app_view_buttons_perspective'}} - {{Locale.field (Types.get button.typeId) 'name' app}}"
+                  href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{button.typeId}}">
+                  {{search.name}}
+                </a>
+              {{/with}}
+            {{/if}}
+          {{else}}
+            {{#if equalValue button.action 'create'}}
+              {{#if SystemRoles.hasRight 'create' 'data' button.typeId Meteor.user 471}}
+                {{> createDataButton app=app type=(Types.get button.typeId) id='CD14' buttonStyle='btn-outline-secondary m-1' textStyle='name'}}
+              {{/if}}
+            {{else}}
+              {{#if SystemRoles.hasRight 'view' 'data' button.typeId Meteor.user 472}}
+                <a id="button_{{button.id}}" name="button_{{button.id}}" class="btn btn-outline-secondary m-1" href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{button.typeId}}">
+                  <i class="{{Types.getIconFromId button.typeId}} fa-fw fa-lg"></i>
+                  {{Types.fullNameFromId app button.typeId}}
+                </a>
+              {{/if}}
+            {{/if}}
+          {{/if}}
+        {{/if}}
+    {{else}}
+      <p class="text-center">{{Locale.translate 'app_view_no_buttons_view'}}</p>
+    {{/each}}
+  </div>
+</template>
+
+<!-- Context: app, view, update -->
+<template name="buttonsView_options">
+  <div class="row">
+    <div class="form-group ml-5 mt-1 w-100">
+      {{#if has view.buttons}}
+        {{> tooltip tip=(Locale.translate 'app_view_buttons_views_options_tooltip')}}
+        <!-- {{#accordionToggler id=(concat "appSettingsButtons" app._id view.id) titleclasses="col-form-label text-right text-bold" title=(Locale.translate 'app_view_buttons_views_options')}} -->
+          <ul class="list-group buttonsView-buttonsList buttonsView_{{view.id}}">
+            {{#if instance.forceRedraw.get}}
+              {{#each button in view.buttons}}
+                {{> buttonsViewOptionsOneView (oneButtonContext . view button)}}
+              {{/each}}
+            {{/if}}
+          </ul>
+        <!-- {{/accordionToggler}} -->
+        <div class="clearfix"></div>
+        {{#accordionToggler id=(concat "appSettingsButtonsCreate" app._id view.id) titleclasses="col-form-label text-right text-bold" title=(Locale.translate 'app_view_buttons_add_view')}}
+          {{> buttonsView_add .}}
+        {{/accordionToggler}}
+      {{else}}
+        <label class="col-form-label text-right">{{Locale.translate 'app_view_buttons_views_options'}} {{> tooltip tip=(Locale.translate 'app_view_buttons_views_options_tooltip')}}</label>
+        <span class="text-danger">{{Locale.translate 'app_view_buttons_no_view'}}</span>
+        <div class="clearfix"></div>
+        {{> buttonsView_add .}}
+      {{/if}}
+    </div>
+  </div>
+</template>
+
+<!-- app view update-->
+<template name="buttonsView_add">
+  <form class="event_addNewButton">
+    <select name="selectedButtonType" class="form-control event_selectButtonType">
+      {{#each type in (Types.getAllWithSubTypesObjectsDeep app.datatypes)}}
+        <option value="{{type._id}}" selected="{{#if equalValue instance.selectedType.get type._id}}selected{{/if}}">{{Types.fullNameFromId app type._id}}</option>
+      {{/each}}
+    </select>
+    {{#if instance.searchSubscription.ready}}
+      <select class="form-control event_selectButtonSearch">
+        <option value="">Show full records list</option>
+        <option value="record">Select one record</option>
+        <option value="create">Create a record</option>
+        {{#each search in (SavedPerspectives.getPublicSearch instance.selectedType.get)}}
+          <option value="{{search._id}}">{{Locale.translate 'app_view_buttons_perspective'}} - {{search.name}}</option>
+        {{/each}}
+      </select>
+    {{else}}
+      <i class="fas fa-spinner fa-pulse"></i>
+    {{/if}}
+    {{#if both instance.selectedType.get (equalValue instance.selectedSearch.get 'record')}}
+      <a href="#" class="btn btn-sm event_selectButtonRecord {{#if instance.selectedRecord.get}}btn-outline-secondary{{else}}btn-danger{{/if}}">Select Record</a>
+      {{#if instance.selectedRecord.get }}
+        {{#if instance.dataSubscription.ready}}
+          {{{Data.displayValue instance.selectedType.get instance.selectedRecord.get}}}
+        {{else}}
+          <i class="fas fa-spinner fa-pulse"></i>
+        {{/if}}
+      {{/if}}
+    {{/if}}
+    <button type="submit" class="btn btn-outline-secondary btn-sm float-right mt-3">{{Locale.translate 'app_view_buttons_add_view'}}</button>
+    <div class="clearfix"></div>
+  </form>
+  <hr>
+</template>
+
+<!-- Context: app, view, button, updateParent()-->
+<template name="buttonsViewOptionsOneView">
+  <li class="list-group-item buttonView-oneButton sortableButton_{{view.id}}">
+    <i class="fas fa-arrows fa-fw text-muted handle_moveField movable" title="{{Locale.translate 'type_edit_change_order'}}"></i>
+    <div class="float-right">
+      <a href="#" class="event_removeButton float-right mt-1"><i class="fas fa-trash text-danger"></i></a>
+    </div>
+    {{#if equalValue button.action 'create'}}
+      <span class="m-1"><i class="fas fa-plus"></i></span>
+    {{/if}}
+    <span class="m-1">{{Types.fullNameFromId app button.typeId}}</span>
+    {{#if hasValue button.searchId}}
+      {{#let ppv=(SavedPerspectives.get button.searchId)}}
+        <span class="m-1" data-id="{{ppv._id}}">
+          {{Locale.translate 'app_view_buttons_perspective'}} - {{ppv.name}}
+        </span>
+      {{/let}}
+    {{/if}}
+    {{#if hasValue button.recordId}}
+      <span class="m-1" data-id="{{button.recordId}}">
+        {{> templateImport template='displayValueLoader' import='template.displayValueLoader' data=(makeObject app=app typeId=button.typeId dataId=button.recordId makeLink=true fullLineage=true)}}
+      </span>
+    {{/if}}
+  </li>
+</template>

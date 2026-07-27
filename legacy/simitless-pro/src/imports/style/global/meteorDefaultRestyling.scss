@@ -1,0 +1,10 @@
+.accounts-dialog.accounts-centered-dialog {
+  padding: 15px;
+}
+.accounts-dialog.accounts-centered-dialog .login-button {
+  background-color: var(--simitless-purple);
+}
+
+.accounts-dialog.accounts-centered-dialog:has(#just-verified-dismiss-button){
+  display: none;
+}

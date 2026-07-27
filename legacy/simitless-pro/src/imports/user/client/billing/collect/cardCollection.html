@@ -1,0 +1,36 @@
+<!-- workspace, setupIntentSecret, action.updatePaymentMethod(pmid), action.closeUpdate -->
+<template name="cardCollection">
+  <form class="cardCollection clearfix event_collectPayment">
+    <!-- <div id="payment-element"> -->
+      <!--Stripe paymentRequestButton Element inserted here such as apple pay, google pay or microsoft pay, if available -->
+    <!-- </div> -->
+
+    <div class="form-group">
+      <label for="card-name">{{Locale.translate 'pay_card_collect_name'}}</label>
+      <input id="card-name" class="form-control" value="{{Meteor.user.profile.name}}" required />
+    </div>
+    <!--
+      address_line1
+      address_line2
+      address_city
+      address_state
+      address_zip
+      address_country
+    -->
+    <div class="form-group">
+      <label for="card-element">{{Locale.translate 'pay_card_collect_card'}}</label>
+      <div id="card-element" class="form-control pt-2"></div>
+    </div>
+    {{#let error=instance.error.get}}
+      {{#if error}}
+        <p class="text-danger text-center">{{error}}</p>
+      {{/if}}
+    {{/let}}
+    <button id="card-button"
+        data-secret="{{instance.client_secret.get}}"
+        class="btn btn-success float-right {{#if instance.error.get}}disabled{{/if}}">
+
+      {{Locale.translate 'pay_card_collect_set_payment'}}
+    </button>
+  </form>
+</template>

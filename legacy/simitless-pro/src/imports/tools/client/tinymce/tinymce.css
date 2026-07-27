@@ -1,0 +1,9 @@
+.tox.tox-tinymce.tox-fullscreen{
+  margin-top: 40px;
+  height: calc(100vh - 50px) !important;
+}
+
+
+.tox-statusbar__branding {
+  display: none;
+}

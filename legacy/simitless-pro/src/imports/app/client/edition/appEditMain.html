@@ -1,0 +1,592 @@
+<template name="appEditMain">
+	<div class="clearfix m-4">
+		{{> openHistory collectionId='application' objectId=(app._id)	class="float-right mr-1 ml-1"}}
+		{{#if SystemRoles.isInSystemRole Meteor.user 'simitless-datamodels'}}
+			{{> templateImport template='templatePublish' import='template.templatePublish' data=(makeObject app=app object=app objectType="application" class="btn btn-outline-secondary float-left mr-1 ml-1")}}
+		{{/if}}
+		{{#if app.model}}
+			{{> templateImport template='templateQuota' import='template.templateQuota' data=(makeObject object=app objectType="application" class="float-left mr-1 ml-1")}}
+		{{/if}}
+	</div>
+
+	<div class="form-group">
+		{{#let value=(Locale.field app 'name' app (Locale.currentEditLanguage app)) fieldId=(concat 'appname_' app._id)}}
+			<label for="{{fieldId}}">
+				{{Locale.translate 'application_edit_name'}}
+				{{> translationSwitch object=app field='name' app=app}}
+				{{> tooltip tip=(Locale.translate 'application_edit_name_tooltip')}}
+				{{> openHistory collectionId='application' objectId=(app._id)	fieldIds='name' class="mr-1 ml-1" faClassOverride="fa-fw"}}
+			</label>
+			{{> fieldLockerTag fieldId=fieldId}}
+			<input id="{{fieldId}}" name="{{fieldId}}"
+				type="text" class="form-control event_appnamechanged"
+				value="{{throttleLockValue fieldId value}}"
+				placeholder="{{Locale.translate 'application_edit_name_placeholder'}}"
+				readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+				style="{{#if hasValue value}}{{cssValidInput 'valid'}}{{else}}{{cssValidInput 'error'}}{{/if}}">
+			{{#if not (equalValue app.lang (Locale.currentEditLanguage app))}}<span class="form-text text-muted">{{Locale.languageName app.lang}} "<span class="text-warning">{{Locale.field app 'name' app app.lang}}</span>"</span>{{/if}}
+		{{/let}}
+	</div>
+
+	<div class="form-group">
+		{{#let value=(Locale.field app 'desc' app (Locale.currentEditLanguage app)) fieldId=(concat 'appdefinition_' app._id)}}
+			<label for="{{fieldId}}">
+				{{Locale.translate 'application_edit_desc'}}
+				{{> translationSwitch object=app field='desc' app=app}}
+				{{> tooltip tip=(Locale.translate 'application_edit_desc_tooltip')}}
+				{{> openHistory collectionId='application' objectId=(app._id)	fieldIds='desc' class="mr-1 ml-1" faClassOverride="fa-fw"}}
+			</label>
+			{{> fieldLockerTag fieldId=fieldId}}
+			<textarea class="form-control event_appdescriptionchanged" id="{{fieldId}}" name="{{fieldId}}" rows="4"
+				placeholder="{{Locale.translate 'application_edit_desc_placeholder'}}"
+				readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+				style="{{#if hasValue value}}{{cssValidInput 'valid'}}{{else}}{{cssValidInput 'error'}}{{/if}}"
+				>{{throttleLockValue fieldId value}}</textarea>
+			{{#if not (equalValue app.lang (Locale.currentEditLanguage app))}}<span class="form-text text-muted">{{Locale.languageName app.lang}} "<span class="text-warning">{{Locale.field app 'desc' app app.lang}}</span>"</span>{{/if}}
+		{{/let}}
+	</div>
+
+	<div class="form-group">
+    <label for="icon">
+			{{> tooltip tip=(Locale.translate 'application_edit_icon_tooltip')}}
+			{{Locale.translate 'application_edit_icon'}}
+		</label>
+		<div class="row">
+			<div class="col-6 text-center">
+				{{#if app.icon}}
+					<div class="float-left overlay">
+						<a href="#" class="event_deleteIcon"><i class="fas fa-times fa-lg text-danger"></i></a>
+						{{FileTools.formatFileSize (sum app.icon.size (valFrom (firstItem app.icon.tn) size))}}
+					</div>
+				{{/if}}
+				<img loading="lazy" id="appLogo" class="img-responsive rounded mb-2 w-auto h-auto mw-100" src="{{Applications.appIcon app}}" style="max-height:100px;">
+			</div>
+			<div class="col-6">
+	      {{> uploadZone (uploadArgumentsAppIcon app)}}
+	    </div>
+		</div>
+  </div>
+
+	{{#if app.model}}
+		<div class="bg-dark text-white p-3 mb-5">
+			<h3>{{Locale.translate 'model'}}</h3>
+			<div class="form-group">
+				{{#let value=(Locale.field app "tags" app (Locale.currentEditLanguage app)) fieldId=(concat 'apptags_' app._id)}}
+					<label for="{{fieldId}}">
+						{{Locale.translate 'application_edit_tags'}}
+						{{> translationSwitch object=app field="tags" app=app}}
+						{{> tooltip tip=(Locale.translate 'application_edit_tags_tooltip')}}
+						{{> openHistory collectionId='application' objectId=(app._id)	fieldIds='tags' class="mr-1 ml-1" faClassOverride="fa-fw"}}
+					</label>
+					{{> fieldLockerTag fieldId=fieldId}}
+					<div class="input-group">
+						<input class="form-control event_apptagschanged" id="{{fieldId}}" name="{{fieldId}}"
+							placeholder="{{Locale.translate 'application_edit_tags_placeholder'}}"
+							style="{{#if hasValue value}}{{cssValidInput 'valid'}}{{else}}{{cssValidInput 'error'}}{{/if}}"
+							readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+							value="{{throttleLockValue fieldId value}}" type="text">
+						<div class="input-group-append">
+						  <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false"><i class="fas fa-tags"></i></button>
+						  <div class="dropdown-menu">
+								{{#each tag in instance.modelsTags.get}}
+						    	<a class="dropdown-item {{#if containsValue value tag}}active{{/if}} event_toggleTemplateTag" href="#" data-value="{{tag}}">{{tag}}</a>
+								{{/each}}
+						  </div>
+						</div>
+					</div>
+					{{#if not (equalValue app.lang (Locale.currentEditLanguage app))}}<span class="form-text text-muted">{{Locale.languageName app.lang}} "<span class="text-warning">{{Locale.field app "tags" app app.lang}}</span>"</span>{{/if}}
+				{{/let}}
+			</div>
+
+			<div class="form-group">
+				{{#let value=(Locale.field app "howto" app (Locale.currentEditLanguage app)) fieldId=(concat 'apphowto_' app._id)}}
+					<label for="{{fieldId}}">
+						{{Locale.translate 'application_edit_howto'}}
+						{{> translationSwitch object=app field="howto" app=app}}
+						{{> tooltip tip=(Locale.translate 'application_edit_howto_tooltip')}}
+						{{> openHistory collectionId='application' objectId=(app._id)	fieldIds='howto' class="mr-1 ml-1" faClassOverride="fa-fw"}}
+					</label>
+					{{> fieldLockerTag fieldId=fieldId}}
+					<input class="form-control event_apphowtochanged" id="{{fieldId}}" name="{{fieldId}}"
+						style="{{#if hasValue value}}{{cssValidInput 'valid'}}{{else}}{{cssValidInput 'error'}}{{/if}}"
+						readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+						value="{{throttleLockValue fieldId value}}" type="url">
+					{{#if not (equalValue app.lang (Locale.currentEditLanguage app))}}<span class="form-text text-muted">{{Locale.languageName app.lang}} "<span class="text-warning">{{Locale.field app 'howto' app app.lang}}</span>"</span>{{/if}}
+				{{/let}}
+			</div>
+
+			<div class="form-group">
+				{{#let value=(Locale.field app 'long' app (Locale.currentEditLanguage app)) fieldId=(concat 'applongdefinition_' app._id)}}
+					<label for="{{fieldId}}">
+						{{Locale.translate 'application_edit_long'}}
+						{{> translationSwitch object=app field='long' app=app}}
+						{{> tooltip tip=(Locale.translate 'application_edit_long_tooltip')}}
+						{{> openHistory collectionId='application' objectId=(app._id)	fieldIds='long' class="mr-1 ml-1" faClassOverride="fa-fw"}}
+					</label>
+					{{> fieldLockerTag fieldId=fieldId}}
+					<textarea class="form-control event_applongdescriptionchanged" id="{{fieldId}}" name="{{fieldId}}" rows="4"
+						placeholder="{{Locale.translate 'application_edit_long_placeholder'}}"
+						readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+						style="{{#if hasValue value}}{{cssValidInput 'valid'}}{{else}}{{cssValidInput 'error'}}{{/if}}"
+						>{{throttleLockValue fieldId value}}</textarea>
+					{{#if not (equalValue app.lang (Locale.currentEditLanguage app))}}<span class="form-text text-muted">{{Locale.languageName app.lang}} "<span class="text-warning">{{Locale.field app 'long' app app.lang}}</span>"</span>{{/if}}
+				{{/let}}
+			</div>
+
+			<div class="form-group">
+				{{#let value=(Locale.field app 'services' app (Locale.currentEditLanguage app)) fieldId=(concat 'appservicesdefinition_' app._id)}}
+					<label for="{{fieldId}}">
+						{{Locale.translate 'application_edit_services'}}
+						{{> translationSwitch object=app field='services' app=app}}
+						{{> tooltip tip=(Locale.translate 'application_edit_services_tooltip')}}
+						{{> openHistory collectionId='application' objectId=(app._id)	fieldIds='services' class="mr-1 ml-1" faClassOverride="fa-fw"}}
+					</label>
+					{{> fieldLockerTag fieldId=fieldId}}
+					<textarea class="form-control event_appservicesdescriptionchanged" id="{{fieldId}}" name="{{fieldId}}" rows="4"
+						placeholder="{{Locale.translate 'application_edit_services_placeholder'}}"
+						readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+						style="{{#if hasValue value}}{{cssValidInput 'valid'}}{{else}}{{cssValidInput 'error'}}{{/if}}"
+						>{{throttleLockValue fieldId value}}</textarea>
+					{{#if not (equalValue app.lang (Locale.currentEditLanguage app))}}<span class="form-text text-muted">{{Locale.languageName app.lang}} "<span class="text-warning">{{Locale.field app 'services' app app.lang}}</span>"</span>{{/if}}
+				{{/let}}
+			</div>
+
+			<div class="form-group">
+				<label for="screenshot">
+					{{> tooltip tip=(Locale.translate 'application_edit_screenshot_tooltip')}}
+					{{Locale.translate 'application_edit_screenshot'}}
+				</label>
+				<div class="row">
+					{{#each screenshot in app.screenshot}}
+						{{#with app=app screenshot=screenshot index=@index}}
+							<div class="col-6 text-center">
+								<div class="float-left overlay">
+									<a href="#" class="event_deleteScreenshot"><i class="fas fa-times fa-lg text-danger"></i></a>
+									{{FileTools.formatFileSize screenshot.size}}
+								</div>
+								<img loading="lazy" id="appScreenshot" class="img-responsive rounded mb-2 w-auto h-auto mw-100" src="{{screenshot.url}}" style="max-height:100px;">
+							</div>
+						{{/with}}
+					{{/each}}
+					<div class="col-6">
+						{{> uploadZone (uploadArgumentsAppScreenshot app)}}
+					</div>
+				</div>
+			</div>
+		</div>
+	{{/if}}
+
+	<div class="row">
+		<div class="form-group col-6">
+			<label for="applang">
+				{{Locale.translate 'application_edit_lang'}}
+				{{> tooltip tip=(Locale.translate 'application_edit_lang_tooltip')}}
+				{{> openHistory collectionId='application' objectId=(app._id)	fieldIds='lang' class="mr-1 ml-1" faClassOverride="fa-fw"}}
+			</label>
+			<select id="applang" name="applang" value="{{app.lang}}" class="form-control event_applangchanged">
+				{{#each langCode in Locale.availableLanguages}}
+					<option value="{{langCode}}" selected="{{equalValue app.lang langCode}}">{{Locale.languageName langCode}}</option>
+				{{/each}}
+			</select>
+		</div>
+		<div class="form-group col-6">
+			<label for="applangs">
+				{{Locale.translate 'application_edit_langs'}}
+				{{> tooltip tip=(Locale.translate 'application_edit_langs_tooltip')}}
+				{{> openHistory collectionId='application' objectId=(app._id)	fieldIds='langs' class="mr-1 ml-1" faClassOverride="fa-fw"}}
+			</label>
+			<select id="applangs" name="applangs" class="form-control event_applangschanged selectpicker" multiple
+							data-window-padding="50" data-none-selected-text="{{Locale.translate 'select_nothing_selected'}}"
+							data-icon-base="fas fa-fw" data-tick-icon="fa-check" data-dropdown-align-right="auto" data-style="form-control-like">
+				{{#each langCode in Locale.availableLanguages}}
+					{{#unless equalValue langCode app.lang}}
+						<option value="{{langCode}}" selected="{{containsValue app.langs langCode}}">{{Locale.languageName langCode}}</option>
+					{{/unless}}
+				{{/each}}
+			</select>
+		</div>
+	</div>
+
+	{{#unless has app.datatypes}}
+		<p class="text-center">
+			<a href="{{Router.currentLocale}}/a/{{app.urlid}}/template" class="btn btn-success"><i class="fas fa-rocket fa-lg"></i> {{Locale.translate 'template_searchfor_button'}}</a>
+			<!-- <i class="fas fa-search fa-lg float-left" style="margin-top: .15em;"></i> style="margin-top: .15em;"-->
+		</p>
+		<p class="text-center">
+			{{Locale.translate 'template_select_to_start'}}
+		</p>
+	{{/unless}}
+
+	<div class="form-group">
+		<label>
+			{{Locale.translate 'application_edit_view'}}
+			{{> tooltip tip=(Locale.translate 'application_edit_view_tooltip')}}
+			{{> openHistory collectionId='application' objectId=(app._id)	fieldIds='view' class="mr-1 ml-1" faClassOverride="fa-fw"}}
+		</label>
+		{{#let viewDetails=(AppViewsConfig.getView app.view.code)}}
+			<div class="input-group">
+				<div class="form-control">{{Locale.translate viewDetails.name}}</div>
+				<div class="input-group-append">
+					<button class="btn btn-sm btn-outline-secondary float-right event_selectMainView">{{Locale.translate 'app_change_main_view'}}</button>
+				</div>
+			</div>
+			{{#if viewDetails.template}}
+				{{> templateImport template=(concat viewDetails.template '_options') import=(concat 'view.' viewDetails.template) data=(viewOptionData app)}}
+			{{/if}}
+		{{/let}}
+	</div>
+
+  <label>
+		{{Locale.translate 'app_options_title'}}
+		{{> openHistory collectionId='application' objectId=(app._id)	fieldIds='open,suggest,nobread,market,passProtect,requireName,optionalName,requireEmail,optionalEmail,requirePhone,optionalPhone,addToWorkspace,passHint,nofoot,wl,color,greyhead,showViz,showWf,showSale' class="float-right mr-1 ml-1" faClassOverride="fa-fw"}}
+	</label>
+
+	<div class="pre-accordion-pull-right">
+		{{#if app.open}}
+			{{#if app.passProtect}}
+				<i class="fas fa-key text-warning d-inline"></i> <small><strong>{{Locale.translate 'app_pass_status'}}</strong></small>
+			{{else}}
+				<i class="fas fa-user-plus text-success d-inline"></i> <small><strong>{{Locale.translate 'app_open_status'}}</strong></small>
+			{{/if}}
+		{{else}}
+			<i class="fas fa-minus-circle text-danger d-inline"></i> <small><strong>{{Locale.translate 'app_close_status'}}</strong></small>
+		{{/if}}
+	</div>
+
+
+<!-- SystemRoles.checkHasRight('rights', 'app', appId, Meteor.user(), 428); -->
+	{{#if SystemRoles.hasRight 'rights' 'app' app._id Meteor.user 454}}
+		{{#accordionToggler id=(concat "appSettings" app._id) titleclasses="underline-title" title=(Locale.translate 'app_opt_cat_open')}}
+		<div class="clearfix"></div>
+			<div class="form-group">
+				<span class="switch">
+					<input type="checkbox" id="openAppCheck" class="switch event_toggleOpenApp" checked="{{app.open}}" value="true">
+					<label for="openAppCheck">
+						{{Locale.translate 'application_edit_open'}} <small>{{Locale.translate 'app_edit_open_public'}}</small><br>
+					</label>
+				</span>
+			</div>
+
+			{{#unless app.open}}
+				<div class="form-group">
+					<span class="switch">
+						<!-- disabled="{{#if app.open}}true{{/if}}" -->
+						<input type="checkbox" id="listedAppCheck" class="switch event_toggleListedApp" checked="{{app.listed}}">
+			    	<label for="listedAppCheck" class="{{#unless app.listed}}text-muted{{/unless}}">{{Locale.translate 'application_edit_listed'}}</label>
+					</span>
+				</div>
+			{{else}}
+				<div class="form-group">
+					<span class="switch">
+						<input type="checkbox" id="marketApp" class="switch event_toggleMarketPublish" checked="{{app.market}}">
+						<label for="marketApp" class="{{#unless app.market}}text-muted{{/unless}}">{{Locale.translate 'application_edit_marketPublish'}}</label>
+					</span>
+				</div>
+
+				<div class="form-group">
+					<span class="switch">
+						<input type="checkbox" id="addToWorkspaceApp" class="switch event_toggleAddToWorkspace" checked="{{app.addToWorkspace}}">
+						<label for="addToWorkspaceApp" class="{{#unless app.addToWorkspace}}text-muted{{/unless}}">{{Locale.translate 'application_edit_addToWorkspace'}}</label>
+					</span>
+				</div>
+
+
+				<div class="form-group">
+					<span class="switch">
+						<input type="checkbox" id="passProtectApp" class="switch event_togglePassProtect" checked="{{app.passProtect}}">
+						<label for="passProtectApp" class="{{#unless app.passProtect}}text-muted{{/unless}}">
+							{{Locale.translate 'application_edit_passProtect'}}
+						</label>
+					</span>
+					{{#if app.passProtect}}
+						<span class="float-right">
+							<a href="#" class="event_changePass mr-1 ml-1"><b><small><i class="far fa-edit"></i> {{Locale.translate 'application_edit_changePass'}}</small></b></a>
+							<br>
+							<small class="ml-1">
+								<label class="checkbox-inline">
+									<input type="checkbox" class="event_togglePassNoCase mr-1" checked="{{app.passNoCase}}">{{Locale.translate 'application_edit_case_insensitive'}} ({{Locale.translate 'application_edit_reinput'}})
+								</label>
+							</small>
+						</span>
+						<div class="clearfix"></div>
+					{{/if}}
+				</div>
+
+
+
+				<div class="form-group">
+					{{#let value=(Locale.field app "passHint" app (Locale.currentEditLanguage app)) fieldId=(concat 'appPassHint_' app._id)}}
+						<label for="{{fieldId}}">
+							{{Locale.translate 'application_edit_hint'}}
+							{{> translationSwitch object=app field="passHint" app=app}}
+							{{> tooltip tip=(Locale.translate 'application_edit_hint_tooltip')}}
+						</label>
+						{{> fieldLockerTag fieldId=fieldId}}
+						<textarea class="form-control event_apphintchanged" id="{{fieldId}}" name="{{fieldId}}" rows="4"
+							placeholder="{{Locale.translate 'application_edit_hint_placeholder'}}"
+							readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+							style="{{#if hasValue value}}{{cssValidInput 'valid'}}{{else}}{{cssValidInput 'error'}}{{/if}}"
+							>{{throttleLockValue fieldId value}}</textarea>
+						{{#if not (equalValue app.lang (Locale.currentEditLanguage app))}}<span class="form-text text-muted">{{Locale.languageName app.lang}} "<span class="text-warning">{{Locale.field app "passHint" app app.lang}}</span>"</span>{{/if}}
+					{{/let}}
+				</div>
+
+				<hr class="mt-4 mb-2 col-12">
+
+				<!-- {{#if either app.optionalName app.optionalEmail app.optionalPhone}}
+					<div class="form-group ml-5 pl-1 mr-2">
+						<label>{{Locale.translate 'application_edit_select_guest_type'}} {{> tooltip tip=(Locale.translate 'application_edit_select_guest_type_tooltip')}}</label>
+						<select class="form-control event_selectMainDataCollectionType" name="type">
+							{{#each appType in (Types.getAllWithSubTypesObjectsDeep app.datatypes)}}
+								{{#if SystemRoles.hasRight 'view' 'type' appType._id Meteor.user 436}}
+									<option value="{{appType._id}}" selected="{{equalValue appType._id view.typeId}}" data-context="{{view.id}} - {{view.typeId}}">{{Types.fullNameFromId app appType._id}}</option>
+								{{/if}}
+							{{/each}}
+						</select>
+						{{#if selectedTypeIsAccessibleDefault}}{{Locale.translate 'application_edit_select_guest_type_access_warning'}}{{/if}}
+					</div>
+				{{/if}} -->
+
+				<div class="form-group">
+					<span class="switch">
+						<input type="checkbox" id="optionalNameApp" class="switch event_toggleNameCollect" checked="{{app.optionalName}}">
+						<label for="optionalNameApp" class="{{#unless app.optionalName}}text-muted{{/unless}}">
+							{{Locale.translate 'application_edit_optionalName'}}
+						</label>
+					</span>
+					{{#if app.optionalName}}
+						<small class="ml-1">
+							<label class="checkbox-inline">
+								<input type="checkbox" class="event_toggleRequireNameCollect mr-1" checked="{{app.requireName}}">{{Locale.translate 'application_edit_require'}}
+							</label>
+						</small>
+					{{/if}}
+				</div>
+				<!-- {{#if both app.optionalName app.optionalDataRecord}}
+					<div class="form-inline ml-5 pl-1 mr-2">
+						<label>{{Locale.translate 'application_edit_select_guest_type_name'}}</label>
+						<select class="form-control event_selectSubDataCollectionType" name="type">
+							{{#each appType in (Types.getAllWithSubTypesObjectsDeep app.datatypes)}}
+								{{#if SystemRoles.hasRight 'view' 'type' appType._id Meteor.user 436}}
+									<option value="{{appType._id}}" selected="{{equalValue appType._id view.typeId}}" data-context="{{view.id}} - {{view.typeId}}">{{Types.fullNameFromId app appType._id}}</option>
+								{{/if}}
+							{{/each}}
+						</select>
+					</div>
+				{{/if}} -->
+
+				<div class="form-group">
+					<span class="switch">
+						<input type="checkbox" id="optionalEmailApp" class="switch event_toggleEmailCollect" checked="{{app.optionalEmail}}">
+						<label for="optionalEmailApp" class="{{#unless app.optionalEmail}}text-muted{{/unless}}">
+							{{Locale.translate 'application_edit_optionalEmail'}}
+						</label>
+					</span>
+					{{#if app.optionalEmail}}
+						<small class="ml-1">
+							<label class="checkbox-inline">
+								<input type="checkbox" class="event_toggleRequireEmailCollect mr-1" checked="{{app.requireEmail}}">{{Locale.translate 'application_edit_require'}}
+							</label>
+						</small>
+					{{/if}}
+				</div>
+
+				<div class="form-group">
+					<span class="switch">
+						<input type="checkbox" id="optionalPhoneApp" class="switch event_togglePhoneCollect" checked="{{app.optionalPhone}}">
+						<label for="optionalPhoneApp" class="{{#unless app.optionalPhone}}text-muted{{/unless}}">
+							{{Locale.translate 'application_edit_optionalPhone'}}
+						</label>
+					</span>
+					{{#if app.optionalPhone}}
+						<small class="ml-1">
+							<label class="checkbox-inline">
+								<input type="checkbox" class="event_toggleRequirePhoneCollect mr-1" checked="{{app.requirePhone}}">{{Locale.translate 'application_edit_require'}}
+							</label>
+						</small>
+					{{/if}}
+				</div>
+
+			{{/unless}}
+		{{/accordionToggler}}
+	{{/if}}
+
+	{{#accordionToggler id=(concat "appSettings" app._id) titleclasses="underline-title" title=(Locale.translate 'app_opt_cat_market')}}
+		<div class="form-group">
+			<span class="switch">
+				<input type="checkbox" id="suggestAppCheck" class="switch event_toggleSuggestions" checked="{{app.suggest}}">
+				<label for="suggestAppCheck" class="{{#unless app.suggest}}text-muted{{/unless}}">{{Locale.translate 'application_edit_suggest'}}</label>
+			</span>
+		</div>
+	{{/accordionToggler}}
+
+	{{#accordionToggler id=(concat "appSettings" app._id) titleclasses="underline-title" title=(Locale.translate 'app_opt_cat_visual')}}
+		<div class="form-group">
+			<span class="switch">
+				<input type="checkbox" id="hideBreadCrumbs" class="switch event_toggleDisableBread" checked="{{app.nobread}}">
+				<label for="hideBreadCrumbs" class="{{#unless app.nobread}}text-muted{{/unless}}">{{Locale.translate 'application_edit_nobread'}}</label>
+			</span>
+		</div>
+
+		<div class="form-group">
+			<span class="switch">
+				<input type="checkbox" id="hideFooter" class="switch event_toggleDisableFooter" checked="{{app.nofoot}}">
+				<label for="hideFooter" class="{{#unless app.nofoot}}text-muted{{/unless}}">{{Locale.translate 'application_edit_nofoot'}}</label>
+			</span>
+		</div>
+
+		<div class="form-group">
+			<span class="switch">
+				<input type="checkbox" id="useWhiteLabel" class="switch event_toggleWhiteLabel" checked="{{app.wl}}" disabled="{{#if app.nofoot}}true{{/if}}">
+				<label for="useWhiteLabel" class="{{#unless app.wl}}text-muted{{/unless}} {{#if app.nofoot}}text-light{{/if}}">{{Locale.translate 'application_edit_wl'}}</label>
+			</span>
+		</div>
+
+		<div class="form-group">
+			<span class="switch">
+				<input type="checkbox" id="useColor" class="switch event_toggleColor" checked="{{hasValue app.color}}">
+				<label for="useColor" class="{{#unless app.color}}text-muted{{/unless}}">
+					{{Locale.translate 'application_edit_color'}}
+					{{#if hasValue app.color}}
+						<a href="#" class="event_pickColor mr-1 ml-1" style="color: {{app.color}};"><b><small>{{Locale.translate 'application_edit_change_color'}}</small></b></a>
+					{{/if}}
+				</label>
+			</span>
+		</div>
+
+		<div class="form-group">
+			<span class="switch">
+				<input type="checkbox" id="toggleGreyHeader" class="switch event_toggleGreyHeader" checked="{{app.greyhead}}" disabled="{{#if app.nobread}}true{{/if}}">
+				<label for="toggleGreyHeader" class="{{#unless app.greyhead}}text-muted{{/unless}} {{#if app.nobread}}text-light{{/if}}">{{Locale.translate 'application_edit_greyhead'}}</label>
+			</span>
+		</div>
+	{{/accordionToggler}}
+
+
+	{{#accordionToggler id=(concat "appSettings" app._id) titleclasses="underline-title" title=(Locale.translate 'app_opt_cat_features')}}
+		<div class="form-group">
+			<span class="switch">
+				<input type="checkbox" id="enableAppViz" class="switch event_toggleEnableViz" checked="{{app.showViz}}" disabled="{{#unless SystemRoles.isInSystemRole Meteor.user 'simitless-userprofiles'}}disabled{{/unless}}">
+				<label for="enableAppViz" class="{{#unless app.showViz}}text-muted{{/unless}}">{{Locale.translate 'application_edit_showViz'}}</label>
+			</span>
+		</div>
+
+		<div class="form-group">
+			<span class="switch">
+				<input type="checkbox" id="enableAppWorkflow" class="switch event_toggleEnableWorkflow" checked="{{app.showWf}}">
+				<label for="enableAppWorkflow" class="{{#unless app.showWf}}text-muted{{/unless}}">{{Locale.translate 'application_edit_showWf'}}</label>
+			</span>
+		</div>
+
+		{{#unless either (Landings.appHasPages app._id) (Products.hasActive app._id)}}
+			<div class="form-group">
+				<span class="switch">
+					<input type="checkbox" id="enableAppSale" class="switch event_toggleEnableSale" checked="{{app.showSale}}" disabled="{{#unless SystemRoles.isInSystemRole Meteor.user 'simitless-userprofiles'}}disabled{{/unless}}">
+	        <label for="enableAppSale" class="{{#unless app.showSale}}text-muted{{/unless}}">{{Locale.translate 'application_edit_showSale'}}</label>
+				</span>
+			</div>
+		{{/unless}}
+	{{/accordionToggler}}
+
+	{{#if SystemRoles.hasRight 'export' 'app' app._id Meteor.user 77}}
+		<hr>
+		<div class="form-group mt-5">
+			<label>{{Locale.translate 'app_export'}} {{> tooltip tip=(Locale.translate 'app_export_tooltip')}}</label>
+			<div class="row">
+				<div class="col-sm-6">
+					<a href="#" class="btn btn-outline-warning w-100 m-1 text-muted {{#if Router.isConnected}}event_exportApplication{{else}}disabled{{/if}}">
+						<i class="fas fa-file-export"></i> {{Locale.translate 'app_export_button'}}
+					</a>
+				</div>
+				{{#if SystemRoles.hasRight 'import' 'app' app._id Meteor.user 78}}
+					<div class="col-sm-6">
+						<a href="#" class="btn btn-outline-danger w-100 m-1 text-muted {{#if Router.isConnected}}event_importApplication{{else}}disabled{{/if}}">
+							<i class="fas fa-file-import"></i> {{Locale.translate 'app_import_button'}}
+						</a>
+					</div>
+				{{/if}}
+			</div>
+		</div>
+	{{/if}}
+
+	{{#if SystemRoles.hasRight 'delete' 'app' app._id Meteor.user 4}}
+		<hr class="mt-4 mb-5 col-12">
+		<div class="form-group mt-5 mb-5">
+			<label class="col-form-label text-right text-danger" for="deleteappconfirm">{{Locale.translate 'app_delete'}} {{> tooltip tip=(Locale.translate 'app_delete_tooltip')}}</label>
+			<div class="input-group">
+				<input id="deleteappconfirm" name="deleteappconfirm" autocomplete="off" type="text" class="form-control" placeholder="{{Locale.field app 'name' app}}" value="">
+				<span class="input-group-append">
+					<a href="#" class="btn btn-danger {{#if Router.isConnected}}event_deleteApplication{{else}}disabled{{/if}}"><i class="fas fa-trash"></i> {{Locale.translate 'app_delete_button'}}</a>
+				</span>
+			</div>
+		</div>
+	{{/if}}
+
+	<hr class="mt-4 mb-5 col-12">
+	<h5>{{Locale.translate 'advanced_settings'}}</h5>
+
+	<div class="pre-accordion-pull-right">{{> tooltip tip=(Locale.translate 'application_edit_smtp_tooltip')}}</div>
+	{{#accordionToggler id=(concat "appSettings" app._id) titleclasses="underline-title" title=(Locale.translate 'application_edit_smtp')}}
+		<form class="clearfix event_changeSMTP">
+
+			<div class="form-group row ml-0">
+				<div class="input-group col-9">
+					<input id="appsmtp_{{app._id}}" name="appsmtp_{{app._id}}" type="text" class="form-control" placeholder="{{Locale.translate 'application_edit_smtp_placeholder'}}" value="{{app.smtp.host}}" required="required">
+				</div>
+				<div class="input-group col-3">
+					<input id="appsmtpport_{{app._id}}" name="appsmtpport_{{app._id}}" type="number" class="form-control" placeholder="2525" value="{{app.smtp.port}}" required="required">
+				</div>
+			</div>
+
+			<div class="form-group row ml-0">
+				<div class="input-group col">
+					<input id="appsmtpuser_{{app._id}}" name="appsmtpuser_{{app._id}}" type="text" class="form-control col" autocomplete="off" placeholder="{{Locale.translate 'application_edit_smtpuser_placeholder'}}" value="{{app.smtp.user}}" required="required">
+				</div>
+				<div class="input-group col">
+					<input id="appsmtppass_{{app._id}}" name="appsmtppass_{{app._id}}" type="{{#if instance.showSmtpPassword.get}}text{{else}}password{{/if}}" class="form-control" autocomplete="off" placeholder="{{Locale.translate 'application_edit_smtppass_placeholder'}}" value="{{app.smtp.pass}}" required="required">
+					<div class="input-group-append">
+						<button class="btn btn-outline-secondary event_showSmtpPassword" type="button"><i class="far fa-eye"></i></button>
+					</div>
+				</div>
+			</div>
+
+			<!-- <div class="form-group row ml-0">
+				<input id="appsmtpquota_{{app._id}}" name="appsmtpquota_{{app._id}}" type="number" class="form-control col" placeholder="{{Locale.translate 'application_edit_smtpquota_placeholder'}}" value="{{app.smtp.quota}}">
+				<div class="input-group col">
+				  <select class="form-control" id="appsmtpfequency_{{app._id}}" name="appsmtpfequency_{{app._id}}">
+				    <option value="" selected="{{#if not app.smtp.freq}}selected{{/if}}"></option>
+				    <option value="day" selected="{{#if equalValue app.smtp.freq 'day'}}selected{{/if}}">{{Locale.translate 'application_edit_smtpfrequencyday_placeholder'}}</option>
+				    <option value="month" selected="{{#if equalValue app.smtp.freq 'month'}}selected{{/if}}">{{Locale.translate 'application_edit_smtpfrequencymonth_placeholder'}}</option>
+				  </select>
+				</div>
+			</div> -->
+
+			<button type="submit" class="btn btn-outline-secondary btn-sm float-right"><i class="far fa-save"></i> {{Locale.translate 'save'}}</button>
+		</form>
+	{{/accordionToggler}}
+
+	<div class="pre-accordion-pull-right">{{> tooltip tip=(Locale.translate 'app_css_tooltip')}}</div>
+	{{#accordionToggler id=(concat "appSettings" app._id) titleclasses="underline-title" title=(Locale.translate 'app_css')}}
+		<form class="clearfix event_appCssChanged">
+			<div class="form-group">
+				<textarea class="form-control" id="appcss" name="appcss" rows="10" placeholder="{{Locale.translate 'app_css_pro_only'}}">{{app.css}}</textarea>
+			</div>
+			<div class="float-right">
+				<a href="#" class="btn btn-outline-secondary btn-sm event_cleanCss mr-1" ><i class="far fa-trash"></i> {{Locale.translate 'delete'}}</a>
+				<button class="btn btn-outline-secondary btn-sm" type="submit"><i class="far fa-save"></i> {{Locale.translate 'save'}}</button>
+			</div>
+		</form>
+	{{/accordionToggler}}
+
+	<!-- <hr>
+
+	<form class="clearfix event_appScssChanged">
+		<div class="form-group">
+			<label for="appscss">{{Locale.translate 'app_scss'}} {{> tooltip tip=(Locale.translate 'app_scss_tooltip')}}</label>
+			<textarea class="form-control" id="appscss" name="appscss" rows="10" placeholder="{{Locale.translate 'app_css_pro_only'}}">{{app.scss}}</textarea>
+		</div>
+		<button class="btn btn-outline-secondary btn-sm float-right" type="submit"><i class="far fa-save"></i> {{Locale.translate 'save'}}</button>
+	</form> -->
+
+	<div class="mb-5"></div>
+</template>

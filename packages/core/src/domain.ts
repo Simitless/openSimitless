@@ -24,15 +24,221 @@ export const createTypeSchema = z.object({
   sortOrder: z.number().int().default(0),
 });
 
+export const updateTypeSchema = z.object({
+  name: z.string().min(1).max(200).optional(),
+  config: z.record(z.string(), z.unknown()).optional(),
+  sortOrder: z.number().int().optional(),
+});
+
 export const entryDataSchema = z.record(z.string(), z.unknown());
+
+/** M58: translations patch, lang → fieldId → value (null clears one). */
+export const entryI18nSchema = z.record(
+  z.string().min(2).max(10),
+  z.record(z.string(), z.unknown()),
+);
 
 export const createEntrySchema = z.object({
   typeId: z.uuid(),
+  parentId: z.uuid().optional(),
   data: entryDataSchema,
+  i18n: entryI18nSchema.optional(),
 });
 
 export const updateEntrySchema = z.object({
-  data: entryDataSchema,
+  /** Optional so a translation-only edit doesn't have to echo the data. */
+  data: entryDataSchema.default({}),
+  i18n: entryI18nSchema.optional(),
+});
+
+export const filterSchema = z.object({
+  fieldId: z.uuid(),
+  op: z.string().min(1).max(32),
+  value: z.unknown().optional(),
+});
+export type EntryFilter = z.infer<typeof filterSchema>;
+
+/**
+ * Recursive filter tree (legacy nested dataFilter): a node is either a leaf
+ * condition (fieldId/op/value) or a GROUP that combines its children with
+ * all (AND) or any (OR). Groups may nest arbitrarily, enabling expressions
+ * like `(A AND B) OR (C AND (D OR E))`.
+ */
+export type FilterNode =
+  | EntryFilter
+  | { match: "all" | "any"; conditions: FilterNode[] };
+export const filterNodeSchema: z.ZodType<FilterNode> = z.lazy(() =>
+  z.union([
+    filterSchema,
+    z.object({
+      match: z.enum(["all", "any"]),
+      conditions: z.array(filterNodeSchema).max(200),
+    }),
+  ]),
+);
+export const filterTreeSchema = z.object({
+  match: z.enum(["all", "any"]),
+  conditions: z.array(filterNodeSchema).max(200),
+});
+export type FilterTree = z.infer<typeof filterTreeSchema>;
+/** Narrow a node to a group (vs a leaf condition). */
+export const isFilterGroup = (
+  node: FilterNode,
+): node is { match: "all" | "any"; conditions: FilterNode[] } =>
+  typeof node === "object" && node !== null && "conditions" in node;
+
+export const perspectiveConfigSchema = z
+  .object({
+    visibleFieldIds: z.array(z.uuid()).optional(),
+    groupByFieldId: z.uuid().optional(),
+    dateFieldId: z.uuid().optional(),
+    filters: z.array(filterSchema).optional(),
+    /** How the filters combine: "all" (AND, default) or "any" (OR). */
+    filterMatch: z.enum(["all", "any"]).optional(),
+    /** Nested filter tree; when present it supersedes the flat `filters`. */
+    filterTree: filterTreeSchema.optional(),
+  })
+  .loose();
+
+export const createPerspectiveSchema = z.object({
+  typeId: z.uuid(),
+  name: z.string().min(1).max(200),
+  viewKind: z.string().min(1).max(64).default("table"),
+  config: perspectiveConfigSchema.default({}),
+});
+
+export const updatePerspectiveSchema = z.object({
+  name: z.string().min(1).max(200).optional(),
+  viewKind: z.string().min(1).max(64).optional(),
+  config: perspectiveConfigSchema.optional(),
+});
+
+export const dashboardWidgetSchema = z.object({
+  id: z.string().min(1),
+  kind: z.enum(["stat", "graph"]),
+  title: z.string().max(200).default(""),
+  typeId: z.uuid(),
+  config: z
+    .object({
+      agg: z.enum(["count", "sum", "avg", "min", "max"]).default("count"),
+      fieldId: z.uuid().optional(),
+      groupByFieldId: z.uuid().optional(),
+      /** M40 (ECharts): all types render from the same 1-D grouped stats. */
+      graphType: z
+        .enum(["bar", "hbar", "line", "area", "pie", "donut", "rose", "funnel", "treemap", "gauge"])
+        .optional(),
+    })
+    .loose()
+    .default({ agg: "count" }),
+});
+
+export const createDashboardSchema = z.object({
+  name: z.string().min(1).max(200),
+  widgets: z.array(dashboardWidgetSchema).default([]),
+});
+
+export const updateDashboardSchema = z.object({
+  name: z.string().min(1).max(200).optional(),
+  widgets: z.array(dashboardWidgetSchema).optional(),
+});
+
+export const workflowTriggerSchema = z.object({
+  kind: z.enum(["manual", "entryCreated", "entryUpdated", "schedule"]),
+  typeId: z.uuid().optional(),
+  /** schedule: 5/6-field cron expression, evaluated every minute (M20). */
+  cron: z.string().max(100).optional(),
+});
+
+export const workflowActionSchema = z.object({
+  kind: z.enum(["createEntry", "updateEntry", "webhook", "ai"]),
+  config: z
+    .object({
+      /** createEntry: target type; data template values may use {{fieldId}} placeholders. */
+      typeId: z.uuid().optional(),
+      data: z.record(z.string(), z.unknown()).optional(),
+      /** webhook: POST target. */
+      url: z.string().optional(),
+      /** ai (M38): prompt template ({{fieldId}} substituted) → answer written to targetFieldId. */
+      prompt: z.string().max(4000).optional(),
+      targetFieldId: z.uuid().optional(),
+    })
+    .loose()
+    .default({}),
+});
+
+export const createWorkflowSchema = z.object({
+  name: z.string().min(1).max(200),
+  enabled: z.boolean().default(true),
+  trigger: workflowTriggerSchema.default({ kind: "manual" }),
+  actions: z.array(workflowActionSchema).default([]),
+});
+
+export const updateWorkflowSchema = z.object({
+  name: z.string().min(1).max(200).optional(),
+  enabled: z.boolean().optional(),
+  trigger: workflowTriggerSchema.optional(),
+  actions: z.array(workflowActionSchema).optional(),
+});
+
+/**
+ * M57 guided wizards. A step either creates a record of a type or edits one
+ * produced by an earlier step. `prefill` wires field values: a literal
+ * default (legacy `src: def`) or a field copied from an earlier step's
+ * record (legacy `src: prev`).
+ */
+export const wizardPrefillSchema = z.union([
+  z.object({ src: z.literal("def"), value: z.unknown() }),
+  z.object({ src: z.literal("prev"), stepId: z.string().min(1), fieldId: z.uuid() }),
+]);
+
+export const wizardStepSchema = z.object({
+  /** Stable id other steps use to reference this one's output. */
+  id: z.string().min(1).max(40),
+  kind: z.enum(["create", "edit"]),
+  title: z.string().max(200).optional(),
+  typeId: z.uuid(),
+  /** Field ids shown on the form; empty = every field of the type. */
+  fields: z.array(z.uuid()).default([]),
+  /** create only: run without a form, from prefill values (legacy silent). */
+  silent: z.boolean().optional(),
+  /** edit only: which earlier step produced the record to edit. */
+  targetStepId: z.string().min(1).optional(),
+  prefill: z.record(z.uuid(), wizardPrefillSchema).default({}),
+});
+
+export type WizardStep = z.infer<typeof wizardStepSchema>;
+
+export const createWizardSchema = z.object({
+  name: z.string().min(1).max(200),
+  enabled: z.boolean().default(true),
+  welcomeText: z.string().max(4000).nullish(),
+  exitText: z.string().max(4000).nullish(),
+  steps: z.array(wizardStepSchema).max(50).default([]),
+});
+
+export const updateWizardSchema = createWizardSchema.partial();
+
+export const importRowsSchema = z.object({
+  typeId: z.uuid(),
+  /** columns[i] is the target fieldId for CSV column i, or null to skip. */
+  columns: z.array(z.uuid().nullable()),
+  rows: z.array(z.array(z.string())),
+  /** B19: per-column converter settings, aligned with `columns`. */
+  columnOptions: z
+    .array(
+      z
+        .object({
+          decimalComma: z.boolean().optional(),
+          dateFormat: z.enum(["dmy", "mdy"]).optional(),
+          split: z.string().max(8).optional(),
+        })
+        .nullable(),
+    )
+    .optional(),
+  /** B19 nested-table import: one parent record for every row… */
+  parentId: z.uuid().optional(),
+  /** …or the index of the CSV column naming each row's parent. */
+  parentColumn: z.number().int().min(0).optional(),
 });
 
 /** Container kind in the types tree; not a plugin field type. */

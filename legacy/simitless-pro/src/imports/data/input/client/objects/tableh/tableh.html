@@ -1,0 +1,141 @@
+<!-- app type parent listItAll inline search dataContent hideFilters selectMode selected selectCallbacks, inline, labelOnly -->
+<template name="tableh">
+  {{#if inline}}
+    {{#if labelOnly}}
+      {{lengthOf value}}
+    {{else}}
+      <a href="{{#if isAllowedFullScreen (Types.get parent.typeId)}}{{Router.currentLocale}}/a/{{app.urlid}}/type/{{parent.typeId}}/data/{{parent._id}}?pos=dataitem_{{parent._id}}_{{type._id}}{{else}}#{{/if}}"
+        class="inline-control event_openDataDetailsPopup"
+        title="{{Locale.translate 'data_fields_obj_table_tooltip' smart_count=(either (lengthOf value) 0)}}">
+        <i class="fal fa-table fa-lg"></i>
+        <span class="font-weight-bold" style="margin-left: 5px; margin-top: -5px;">{{lengthOf value}}</span>
+      </a>
+    {{/if}}
+  {{else}}
+    <div class="form-group target_containerSizeObservable mt-0 mb-0">
+      {{#unless selectMode}}
+        {{> bulkSelectControls objectInstance=instance context=this}}
+      {{/unless}}
+      {{#if has type.sub}}
+        {{#if has dataContent}}
+          <div class="table-responsive"> <!-- table-scrollTop -->
+            {{#let parentTypes=(getParentTypes type instance.colHidden) columns=(Types.getAll type.sub)}}
+              <table class="table table-striped table-hover table-bordered table-sm table-data table-nowrap m-0">
+                <thead class="thead-light">
+                  <tr>
+                    <th scope="row" class="noWrap text-left align-middle">
+                      {{#if has dataContent}}{{> tablehBulkSelectHeader app=app typeId=type._id bulkSelectMode=instance.bulkSelectMode bulkSelected=instance.bulkSelected search=search}}{{/if}}
+                    </th>
+                    {{#each record in dataContent}}
+                      <th class="text-center" style="{{#if record.displc}}border-bottom: 5px solid {{record.displc}}{{/if}}">
+                        {{#if selectMode}}
+                          {{> tableCellSelect dataItem=record selectMode=instance.selectMode selected=instance.selected currentSelection=currentSelection selectCallbacks=instance.data.selectCallbacks}}
+                        {{else}}
+                          {{#if SystemRoles.hasRight 'view,edit' 'data' record Meteor.user 197}}
+                            {{> tableCellEdit dataItem=record type=type bulkSelectMode=instance.bulkSelectMode bulkSelected=instance.bulkSelected app=app}}
+                          {{/if}}
+                          {{#if SystemRoles.hasRight 'delete' 'data' record Meteor.user 102}}
+                              {{#with record}}
+                                <a href="#" class="btn btn-sm btn-outline-secondary {{#if Router.isConnected}}event_deleteTableData{{else}}disabled{{/if}}" title="{{#if displ}}{{Locale.translate 'data_delete_item' value=(parseOutHTML displ)}}{{else}}{{Locale.translate 'data_delete_item_no_value'}}{{/if}}">
+                                  <i class="fas fa-trash fa-lg fa-fw"></i>
+                                </a>
+                              {{/with}}
+                          {{/if}}
+                        {{/if}}
+                      </th>
+                    {{/each}}
+                  </tr>
+                </thead>
+                <tbody>
+                  {{#each parentType in parentTypes}}
+                    <tr>
+                      <th scope="row" class="align-middle">{{> columnLabel column=parentType app=app dataContent=dataContent search=search uniqueSort=instance.colOnlyOneSort selectMode=selectMode sortOrder=(valFrom instance.colSortOrder parentType._id) sortExplicit=(valFrom instance.colSortExplicit parentType._id) sortDirection=(valFrom instance.colSortDirection parentType._id)}}</th>
+                      {{#each record in dataContent}}
+                        <td>{{> tableCellParent app=app parentType=parentType dataItem=record}}</td>
+                      {{/each}}
+                    </tr>
+                  {{/each}}
+                  {{#if instance.colHidden.displ.get}}
+                    <tr>
+                      <th scope="row" class="align-middle">{{> columnLabel column=(SystemFields.getMetaType 'displ') meta=true app=app dataContent=dataContent search=search uniqueSort=instance.colOnlyOneSort selectMode=selectMode sortOrder=(valFrom instance.colSortOrder 'displ') sortExplicit=(valFrom instance.colSortExplicit 'displ') sortDirection=(valFrom instance.colSortDirection 'displ')}}</th>
+                      {{#each record in dataContent}}
+                        <td class="mr-1 ml-1 noWrap">{{{record.displ}}}</td>
+                      {{/each}}
+                    </tr>
+                  {{/if}}
+
+                  {{#each column in columns}}
+                    {{#if isVisibleColumn column._id}}
+                      <tr>
+                        <th scome="row" class="noWrap align-middle">
+                          {{> columnLabel app=app dataContent=dataContent column=column app=app search=search uniqueSort=instance.colOnlyOneSort selectMode=selectMode sortOrder=(valFrom instance.colSortOrder column._id) sortExplicit=(valFrom instance.colSortExplicit column._id) sortDirection=(valFrom instance.colSortDirection column._id) bulkEditable=(both (SystemRoles.hasRight 'edit' 'data' column._id Meteor.user 199) instance.bulkSelectMode.get (lengthOf instance.bulkSelected.get) instance.bulkSelected.get)}}
+                        </th>
+                        {{#each record in dataContent}}
+                          <td>{{> inlineFieldLoader type=column parent=record app=app value=(valFrom record column._id)}}</td>
+                        {{/each}}
+                      </tr>
+                    {{/if}}
+                  {{/each}}
+
+                  {{#if instance.colHidden.on.get}}
+                    <tr>
+                      <th scope="row" class="noWrap align-middle">{{> columnLabel column=(SystemFields.getMetaType 'on') meta=true app=app dataContent=dataContent search=search uniqueSort=instance.colOnlyOneSort selectMode=selectMode sortOrder=instance.colSortOrder.on sortExplicit=instance.colSortExplicit.on sortDirection=instance.colSortDirection.on}}</th>
+                      {{#each record in dataContent}}<td class="mr-1 ml-1 noWrap">{{formatDate record.on 'lll'}}</td>{{/each}}
+                    </tr>
+                  {{/if}}
+                  {{#if instance.colHidden.by.get}}
+                    <tr>
+                      <th scope="row" class="noWrap align-middle">{{> columnLabel column=(SystemFields.getMetaType 'by') meta=true app=app dataContent=dataContent search=search uniqueSort=instance.colOnlyOneSort selectMode=selectMode sortOrder=instance.colSortOrder.by sortExplicit=instance.colSortExplicit.by sortDirection=instance.colSortDirection.by}}</th>
+                      {{#each record in dataContent}}<td class="mr-1 ml-1 noWrap">{{> userProfileLink userId=record.by}}</td>{{/each}}
+                    </tr>
+                  {{/if}}
+                  {{#if instance.colHidden.mod.get}}
+                    <tr>
+                      <th scope="row" class="noWrap align-middle">{{> columnLabel column=(SystemFields.getMetaType 'mod') meta=true app=app dataContent=dataContent search=search uniqueSort=instance.colOnlyOneSort selectMode=selectMode sortOrder=instance.colSortOrder.mod sortExplicit=instance.colSortExplicit.mod sortDirection=instance.colSortDirection.mod}}</th>
+                      {{#each record in dataContent}}<td class="mr-1 ml-1 noWrap">{{formatDate record.mod 'lll'}}</td>{{/each}}
+                    </tr>
+                  {{/if}}
+                  {{#if instance.colHidden.modby.get}}
+                    <tr>
+                      <th scope="row" class="noWrap align-middle">{{> columnLabel column=(SystemFields.getMetaType 'modby') meta=true app=app dataContent=dataContent search=search uniqueSort=instance.colOnlyOneSort selectMode=selectMode sortOrder=instance.colSortOrder.modby sortExplicit=instance.colSortExplicit.modby sortDirection=instance.colSortDirection.modby}}</th>
+                      {{#each record in dataContent}}<td class="mr-1 ml-1 noWrap">{{> userProfileLink userId=record.modby}}</td>{{/each}}
+                    </tr>
+                  {{/if}}
+                </tbody>
+              </table>
+            {{/let}}
+          </div>
+        {{else}}
+          <p class="text-center delay delay2s">
+            {{Locale.translate 'no_data_yet'}}
+            {{#if lessThan (either type.quotaUse 0) 1}}
+              <br>{{> createDataButton app=app type=type parent=parent buttonStyle=(ifThenValue (hasValue parent) "btn-outline-primary" "btn-primary") textStyle="name" id="CD20"}}
+            {{/if}}
+          </p>
+        {{/if}}
+      {{else}}
+        <p class="text-center">
+          <br><i class="fas fa-database fa-3x"></i><br>
+          {{Locale.translate 'type_no_columns_defined_yet'}}<br>
+          {{#if SystemRoles.hasRight "edit" "app" type.appId Meteor.user 95}}
+            <a href="#" class="btn btn-sm btn-primary event_goToTypeEdit"><i class="fal fa-wrench text-warning"></i> {{Locale.translate 'type_edit_settings'}}</a>
+          {{/if}}
+        </p>
+      {{/if}}
+    </div>
+  {{/if}}
+</template>
+
+<template name="tablehBulkSelectHeader">
+  {{#unless type.noBulk}}
+    <a href="#" class="btn btn-sm btn-outline-secondary event_enableBulkSelect {{#if bulkSelectMode.get}}active{{/if}}"
+        title="{{Locale.translate 'data_activate_bulk'}}">
+      <i class="fas fa-th-list fa-rotate-90 fa-lg fa-fw"></i>
+    </a>
+  {{/unless}}
+</template>
+
+<!-- context: type, app -->
+<template name="settings_tableh">
+  {{> settings_table}}
+</template>

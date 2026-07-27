@@ -1,0 +1,101 @@
+<!-- Context: thumbnails{meta, quality, size}, compressImage{meta, quality}, slingshotDirective, authorizationContext, afterUpload, afterAllDone, size, wsId -->
+<template name="uploadZone">
+  <div class="upload-area" style="margin: 0 0 2px 0;">
+    {{#if equalValue size "small"}}
+      {{#if Router.isConnected}}
+        <div class="alert {{#unless equalValue visual 'discreet'}}{{#if visual}}alert-{{visual}}{{else}}alert-success{{/if}}{{/unless}} text-center" style="padding: 8px; height: 100%; {{#if equalValue visual 'discreet'}}border: 1px solid lightgrey;{{/if}} margin: 0;">
+          {{#if either uploadingFiles instance.processing.get}}
+            <i class="fas fa-circle-notch fa-spin fa-lg mt-1 mb-1"></i> {{Locale.translate 'upload_please_wait' smart_count=uploadingFiles}}
+            {{#each bar in instance.progressBars.get}}
+              {{#if not (equalValue bar.progress 1)}}
+                {{#let progress=(round (mult bar.progress 100))}}
+                  <div class="progress progress-striped active">
+                    <div class="progress-bar text-center" role="progressbar" aria-valuenow="{{progress}}" aria-valuemin="0" aria-valuemax="100" style="width: {{progress}}%;">
+                      {{#if moreThan progress 0}}{{progress}}% {{bar.file.name}}{{/if}}
+                    </div>
+                  </div>
+                {{/let}}
+              {{/if}}
+            {{/each}}
+          {{else}}
+            <span class="clickable">
+              {{#if multi}}
+                {{Locale.translate 'upload_click_or_drag_files'}}
+              {{else}}
+                {{Locale.translate 'upload_click_or_drag_file'}}
+              {{/if}}
+            </span>
+            <input type="file" class="{{#if Router.isConnected}}clickable event_uploadFileArea{{else}}disabled{{/if}}" multiple="{{#if multi}}multiple{{/if}}" accept="{{formats slingshotDirective}}" style="position: absolute; top: 0px; left: 0; right: 0; bottom: 0; width: 100%; opacity: 0;">
+          {{/if}}
+        </div>
+      {{else}}
+        <span class="text-center"><i class="fas fa-spinner fa-pulse"></i></span>
+      {{/if}}
+    {{else}}{{#if equalValue size "inline"}}
+      {{#if Router.isConnected}}
+        <div class="clickable" style="height: 100%; position: relative; margin: 0; padding: 0;">
+          {{#if either uploadingFiles instance.processing.get}}
+            <i class="fas fa-circle-notch fa-spin fa-lg"></i> {{Locale.translate 'upload_please_wait' smart_count=uploadingFiles}}
+            {{#each bar in instance.progressBars.get}}
+              {{#if not (equalValue bar.progress 1)}}
+                {{#let progress=(round (mult bar.progress 100))}}
+                  <div class="progress progress-striped active">
+                    <div class="progress-bar text-center" role="progressbar" aria-valuenow="{{progress}}" aria-valuemin="0" aria-valuemax="100" style="width: {{progress}}%;">
+                      {{#if moreThan progress 0}}{{progress}}% {{bar.file.name}}{{/if}}
+                    </div>
+                  </div>
+                {{/let}}
+              {{/if}}
+            {{/each}}
+          {{else}}
+            {{#if multi}}
+              <span class="mr-2" title="{{Locale.translate 'upload_click_or_drag_files'}}">
+                <i class="{{either icon 'far fa-file'}} fa-fw text-muted"></i>
+                <i class="fas fa-plus"></i>
+                <i class="fas fa-copy"></i>
+              </span>
+            {{else}}
+              <span class="mr-2" title="{{Locale.translate 'upload_click_or_drag_file'}}">
+                <i class="{{either icon 'far fa-file'}} fa-fw text-muted"></i>
+                <i class="fas fa-plus"></i>
+              </span>
+            {{/if}}
+            <input type="file" class="{{#if Router.isConnected}}clickable event_uploadFileArea{{else}}disabled{{/if}}" multiple="{{#if multi}}multiple{{/if}}" accept="{{formats slingshotDirective}}" style="position: absolute; top: 0px; left: 0px; right: 0px; bottom: 0px; width: 100%; opacity: 0;">
+          {{/if}}
+        </div>
+      {{else}}
+        <span class="text-center"><i class="fas fa-spinner fa-pulse"></i></span>
+      {{/if}}
+    {{else}}
+      {{#if Router.isConnected}}
+        <div class="alert {{#unless equalValue visual 'discreet'}}{{#if visual}}alert-{{visual}}{{else}}alert-success{{/if}}{{/unless}} text-center" style="padding-top: 10px; position: relative; {{#if equalValue visual 'discreet'}}border: 1px solid lightgrey;{{/if}} margin: 0;">
+          {{#if either uploadingFiles instance.processing.get}}
+            <span style="font-size: large;"><i class="fas fa-circle-notch fa-spin fa-lg"></i> {{Locale.translate 'upload_please_wait' smart_count=uploadingFiles}}</span>
+          {{else}}
+            <span class="clickable">
+              {{#if multi}}
+                {{Locale.translate 'upload_click_or_drag_files'}}
+              {{else}}
+                {{Locale.translate 'upload_click_or_drag_file'}}
+              {{/if}}
+            </span>
+            <input type="file" class="{{#if Router.isConnected}}clickable event_uploadFileArea{{else}}disabled{{/if}}" multiple="{{#if multi}}multiple{{/if}}" accept="{{formats slingshotDirective}}" style="position: absolute; top: 0px; left: 0px; right: 0px; bottom: 0px; width: 100%; opacity: 0;">
+          {{/if}}
+        </div>
+      {{else}}
+        <span class="text-center"><i class="fas fa-spinner fa-pulse"></i></span>
+      {{/if}}
+      {{#each bar in instance.progressBars.get}}
+        {{#if not (equalValue bar.progress 1)}}
+          {{#let progress=(round (mult bar.progress 100))}}
+            <div class="progress progress-striped active">
+              <div class="progress-bar text-center" role="progressbar" aria-valuenow="{{progress}}" aria-valuemin="0" aria-valuemax="100" style="width: {{progress}}%;">
+                {{#if moreThan progress 0}}{{progress}}% {{bar.file.name}}{{/if}}
+              </div>
+            </div>
+          {{/let}}
+        {{/if}}
+      {{/each}}
+    {{/if}}{{/if}}
+  </div>
+</template>

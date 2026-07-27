@@ -2,9 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, slugify } from "../api";
+import { EntityIcon } from "../icons";
+import { useT } from "../i18n";
 
 export default function WorkspacesPage() {
   const queryClient = useQueryClient();
+  const t = useT();
   const workspaces = useQuery({ queryKey: ["workspaces"], queryFn: api.workspaces });
   const [name, setName] = useState("");
 
@@ -16,9 +19,18 @@ export default function WorkspacesPage() {
     },
   });
 
+  const isEmpty = workspaces.data?.length === 0;
+
   return (
     <div className="mx-auto max-w-2xl">
-      <h2 className="mb-4 text-lg font-semibold">Your workspaces</h2>
+      {isEmpty ? (
+        <div className="mb-6 rounded-xl border border-blue-200 bg-blue-50/40 p-6">
+          <h2 className="mb-2 text-lg font-semibold">{t("workspaces.welcomeTitle")}</h2>
+          <p className="text-sm text-gray-600">{t("workspaces.welcomeBody")}</p>
+        </div>
+      ) : (
+        <h2 className="mb-4 text-lg font-semibold">{t("workspaces.title")}</h2>
+      )}
       <ul className="mb-4 divide-y rounded-lg border">
         {(workspaces.data ?? []).map((workspace) => (
           <li key={workspace.id}>
@@ -27,26 +39,26 @@ export default function WorkspacesPage() {
               to="/w/$workspaceId"
               params={{ workspaceId: workspace.id }}
             >
-              <span className="font-medium">{workspace.name}</span>
+              <span className="flex items-center gap-2 font-medium">
+                <EntityIcon icon={workspace.settings?.icon} imageUrl={workspace.settings?.iconUrl} size={22} />
+                {workspace.name}
+              </span>
               <span className="text-sm text-gray-400">{workspace.role}</span>
             </Link>
           </li>
         ))}
-        {workspaces.data?.length === 0 && (
-          <li className="px-4 py-3 text-gray-400">No workspaces yet — create one below.</li>
-        )}
       </ul>
 
       <form
-        className="flex gap-2"
+        className="flex flex-wrap gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           if (name.trim()) create.mutate();
         }}
       >
         <input
-          className="flex-1 rounded-lg border px-3 py-2"
-          placeholder="New workspace name"
+          className="min-w-48 flex-1 rounded-lg border px-3 py-2"
+          placeholder={t("workspaces.newPlaceholder")}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
@@ -55,7 +67,7 @@ export default function WorkspacesPage() {
           disabled={create.isPending}
           type="submit"
         >
-          Create
+          {t("workspaces.create")}
         </button>
       </form>
       {create.isError && <p className="mt-2 text-sm text-red-600">{create.error.message}</p>}

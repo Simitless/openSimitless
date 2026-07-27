@@ -1,0 +1,83 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_checkicon">
+  {{#if editable}}
+    <div id="{{fieldId}}" name="{{fieldId}}" class="{{#if inline}}inline-control{{else}}form-control{{/if}}" style="{{style}}">
+      {{> icon_checkicon value=value opts=type.opts event=(FilterTools.isValueAvailableEventDisabled parent type (not value) "event_dataValue") kickback=kickback}}
+    </div>
+  {{else}}
+    <div class="{{#if inline}}inline-control{{else}}form-control{{/if}} readonly" style="{{style}}">
+      <i class="{{#if equalValue 'dark' type.opts.theme}}fas{{else}}far{{/if}} fa-{{#if isTruthy value}}check-{{/if}}square fa-lg text-darker"></i>
+      <span style="margin: -2px 0 0 5px;">
+        {{#if isNull value}}
+          {{Locale.translate 'type_checkbox_no_value'}}
+        {{else}}
+          {{#if isTruthy value}}{{type.opts.valTrue}}{{else}}{{type.opts.valFalse}}{{/if}}
+        {{/if}}
+      </span>
+    </div>
+  {{/if}}
+</template>
+
+<template name="search_checkicon">
+  <div class="form-control" style="{{style}}">
+    {{#if ro}}
+      {{> icon_checkicon value=filterVal event="disabled" opts=filterType.opts search=search filterStep=filterStep ro=ro}}
+    {{else}}
+      {{> icon_checkicon value=filterVal event="event_searchValue" opts=filterType.opts search=search filterStep=filterStep kickback=kickback}}
+    {{/if}}
+  </div>
+</template>
+
+<template name="icon_checkicon">
+  <button class="btn btn-link btn-not-decorated {{event}} {{#if isNull value}}text-muted{{else}}text-darker{{/if}}">
+    {{#if isNull value}}
+      <i class="{{#if equalValue 'dark' opts.theme}}fas{{else}}far{{/if}} fa-square fa-lg text-muted"></i>
+      <span style="margin: -2px 0 0 5px;">{{Locale.translate 'type_checkicon_no_value'}}</span>
+    {{else}}
+      <i class="{{#if equalValue 'dark' opts.theme}}fas{{else}}far{{/if}} fa-{{#if isTruthy value}}check-{{/if}}square fa-lg text-darker"></i>
+      <span style="margin: -2px 0 0 5px;">{{#if isTruthy value}}{{opts.valTrue}}{{else}}{{opts.valFalse}}{{/if}}</span>
+    {{/if}}
+  </button>
+</template>
+
+<template name="edit_checkicon">
+  <div class="input-group">
+    <div id="{{fieldId}}" name="{{fieldId}}" class="form-control" style="{{style}}">
+      <button class="btn btn-link btn-not-decorated event_nullDefaultValue">
+        <i class="fas fa-times fa-lg text-darker"></i>
+      </button>
+      {{> icon_checkicon value=type.defVal opts=type.opts event="event_typeDefaultValue" kickback=kickback type=type}}
+    </div>
+    <div class="input-group-append"><span class="input-group-text">{{stringifiedValue type.defVal}}</span></div>
+  </div>
+</template>
+
+<!-- context: type, app -->
+<template name="settings_checkicon">
+  <div class="input-group">
+    <label>{{Locale.translate 'options'}} <i class="far fa-question-circle" style="color: grey;" title="{{Locale.translate 'data_fields_check_options_tooltip'}}"></i></label>
+    <div class="row">
+      <div class="col-md-12">
+        <div class="input-group">
+          <span class="input-group-prepend"><span class="input-group-text">{{Locale.translate 'data_fields_check_theme'}}</span></span>
+          <select class="form-control event_setTheme">
+            <option value="light" selected="{{equalValue opts.icon 'light'}}">{{Locale.translate 'data_fields_check_light'}}</option>
+            <option value="dark" selected="{{equalValue opts.icon 'dark'}}">{{Locale.translate 'data_fields_check_dark'}}</option>
+          </select>
+        </div>
+      </div>
+      <div class="col-md-12">
+        <div class="input-group">
+          <span class="input-group-prepend"><span class="input-group-text">{{Locale.translate 'data_fields_check_label_enabled'}}</span></span>
+          <input type="text" class="form-control event_setValTrue" value="{{type.opts.valTrue}}">
+        </div>
+      </div>
+      <div class="col-md-12">
+        <div class="input-group">
+          <span class="input-group-prepend"><span class="input-group-text">{{Locale.translate 'data_fields_check_label_disabled'}}</span></span>
+          <input type="text" class="form-control event_setValFalse" value="{{type.opts.valFalse}}">
+        </div>
+      </div>
+    </div>
+  </div>
+</template>

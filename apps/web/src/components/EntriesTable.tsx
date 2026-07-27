@@ -1,13 +1,38 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { api, ApiError, type Entry, type TypeNode } from "../api";
+import { Link } from "@tanstack/react-router";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import type { FieldCellContext, FieldInputContext } from "@simitless/plugin-sdk/client";
+import { api, ApiError, type Entry, type EntryFilter, type FilterTree, type TypeNode } from "../api";
+import { buildCellContext, buildInputContext } from "../fieldContext";
 import { clientRegistry } from "../plugins";
+import BulkBar from "./BulkBar";
+import Dropdown, { dropdownItem } from "./Dropdown";
+import LockableField from "./LockableField";
+import { useEntryFieldLocks } from "../useEntryFieldLocks";
 
-function FieldCell({ field, value }: { field: TypeNode; value: unknown }) {
+/** The table's client-side view state, persisted into / restored from a perspective. */
+export interface TableViewState {
+  sort?: { fieldId: string; dir: 1 | -1 }[];
+  hidden?: string[];
+  metaCols?: string[];
+  groupBy?: string;
+  pageSize?: number;
+}
+
+function FieldCell({
+  field,
+  value,
+  context,
+}: {
+  field: TypeNode;
+  value: unknown;
+  context?: FieldCellContext;
+}) {
   const fieldType = clientRegistry.getFieldType(field.kind);
   if (!fieldType) return <span className="text-gray-400">({field.kind})</span>;
   const Cell = fieldType.Cell;
-  return <Cell value={value} config={field.config} />;
+  return <Cell value={value} config={field.config} context={context} />;
 }
 
 function FieldInput({
@@ -15,16 +40,26 @@ function FieldInput({
   value,
   onChange,
   autoFocus,
+  context,
 }: {
   field: TypeNode;
   value: unknown;
   onChange: (value: unknown) => void;
   autoFocus?: boolean;
+  context?: FieldInputContext;
 }) {
   const fieldType = clientRegistry.getFieldType(field.kind);
   if (!fieldType) return <span className="text-gray-400">unsupported: {field.kind}</span>;
   const Input = fieldType.Input;
-  return <Input value={value} onChange={onChange} config={field.config} autoFocus={autoFocus} />;
+  return (
+    <Input
+      value={value}
+      onChange={onChange}
+      config={field.config}
+      autoFocus={autoFocus}
+      context={context}
+    />
+  );
 }
 
 function EntryEditorRow({
@@ -34,6 +69,9 @@ function EntryEditorRow({
   error,
   onSave,
   onCancel,
+  context,
+  lockScope,
+  trailingEmptyCols = 0,
 }: {
   fields: TypeNode[];
   initial: Record<string, unknown>;
@@ -41,33 +79,64 @@ function EntryEditorRow({
   error: Error | null;
   onSave: (data: Record<string, unknown>) => void;
   onCancel: () => void;
+  context?: FieldInputContext;
+  /** Editing an existing row → per-field locks (legacy fieldLocker). */
+  lockScope?: { workspaceId: string; appId: string; entryId: string };
+  /** Empty padding cells to keep the row aligned with shown metadata columns. */
+  trailingEmptyCols?: number;
 }) {
   const [data, setData] = useState<Record<string, unknown>>(initial);
   const fieldErrors = error instanceof ApiError ? error.fieldErrors : [];
+  const fieldLocks = useEntryFieldLocks(
+    lockScope?.workspaceId ?? "",
+    lockScope?.appId ?? "",
+    lockScope?.entryId ?? null,
+  );
 
   return (
     <tr className="bg-blue-50/50">
+      <td className="px-3 py-2" />
       {fields.map((field, index) => {
         const fieldError = fieldErrors.find((candidate) => candidate.fieldId === field.id);
+        const input = (
+          <FieldInput
+            field={field}
+            value={data[field.id]}
+            autoFocus={index === 0}
+            context={context}
+            onChange={(value) =>
+              setData((previous) => {
+                const next = { ...previous };
+                if (value === null || value === undefined) delete next[field.id];
+                else next[field.id] = value;
+                return next;
+              })
+            }
+          />
+        );
         return (
           <td key={field.id} className="px-3 py-2 align-top">
-            <FieldInput
-              field={field}
-              value={data[field.id]}
-              autoFocus={index === 0}
-              onChange={(value) =>
-                setData((previous) => {
-                  const next = { ...previous };
-                  if (value === null || value === undefined) delete next[field.id];
-                  else next[field.id] = value;
-                  return next;
-                })
-              }
-            />
+            {lockScope ? (
+              <LockableField
+                fieldId={field.id}
+                holderId={fieldLocks.locks[field.id]}
+                holderName={fieldLocks.nameOf(fieldLocks.locks[field.id] ?? "")}
+                myId={fieldLocks.myId}
+                acquire={fieldLocks.acquire}
+                release={fieldLocks.release}
+              >
+                {input}
+              </LockableField>
+            ) : (
+              input
+            )}
             {fieldError && <p className="mt-1 text-xs text-red-600">{fieldError.message}</p>}
           </td>
         );
       })}
+      {Array.from({ length: trailingEmptyCols }, (_, index) => (
+        <td key={`pad-${index}`} className="px-3 py-2" />
+      ))}
       <td className="whitespace-nowrap px-3 py-2">
         <button
           className="mr-2 rounded bg-blue-600 px-3 py-1 text-sm text-white disabled:opacity-50"
@@ -88,34 +157,378 @@ function EntryEditorRow({
   );
 }
 
+/**
+ * System / metadata columns (legacy dataColumns "on / by / mod / id"): derived
+ * from the entry envelope rather than the JSONB `data`. Toggled independently
+ * of the data fields in the Columns dropdown.
+ */
+const META_COLUMNS: { key: string; label: string; render: (entry: Entry) => string }[] = [
+  { key: "created", label: "Created", render: (entry) => new Date(entry.createdAt).toLocaleString() },
+  { key: "modified", label: "Modified", render: (entry) => new Date(entry.updatedAt).toLocaleString() },
+  { key: "id", label: "ID", render: (entry) => entry.id },
+];
+
+/**
+ * Per-column header menu (legacy `columnLabel` parity): the field name doubles
+ * as a dropdown trigger for sort / group / hide, and shows the active sort
+ * arrow. Reused across the data views via this shared component.
+ */
+function ColumnMenu({
+  field,
+  sortDir,
+  grouped,
+  onSort,
+  onGroup,
+  onHide,
+  onEdit,
+}: {
+  field: TypeNode;
+  sortDir: 1 | -1 | null;
+  grouped: boolean;
+  onSort: (dir: 1 | -1 | null) => void;
+  onGroup: (on: boolean) => void;
+  onHide: () => void;
+  onEdit?: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // Position a FIXED, portaled menu at the trigger — so the table's
+  // `overflow-x-auto` container can't clip it (legacy used Popper's
+  // data-boundary="window" for the same reason).
+  const openAt = () => {
+    const rect = btnRef.current?.getBoundingClientRect();
+    if (rect) {
+      setPos({ top: rect.bottom + 4, left: Math.min(rect.left, window.innerWidth - 208) });
+    }
+    setOpen(true);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (!menuRef.current?.contains(target) && !btnRef.current?.contains(target)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    const close = () => setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    // Capture phase so scrolling the table container (not just the window) closes it.
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open]);
+
+  const item = "block w-full rounded px-2 py-1 text-left hover:bg-gray-100 dark:hover:bg-gray-800";
+  return (
+    <>
+      <button
+        ref={btnRef}
+        className="flex items-center gap-1 font-medium hover:text-blue-600"
+        type="button"
+        onClick={() => (open ? setOpen(false) : openAt())}
+        title="Column options"
+      >
+        {field.name}
+        {field.config.required === true && <span className="text-red-500">*</span>}
+        <span className="text-xs text-gray-400">
+          {sortDir === 1 ? "↑" : sortDir === -1 ? "↓" : "▾"}
+        </span>
+      </button>
+      {open &&
+        pos &&
+        createPortal(
+          <div
+            ref={menuRef}
+            style={{ position: "fixed", top: pos.top, left: pos.left }}
+            className="z-50 min-w-48 rounded-lg border bg-white p-1 text-sm font-normal normal-case shadow-lg dark:bg-gray-900"
+            onClick={() => setOpen(false)}
+          >
+            <button className={item} type="button" onClick={() => onSort(1)}>
+              ↑ Sort ascending
+            </button>
+            <button className={item} type="button" onClick={() => onSort(-1)}>
+              ↓ Sort descending
+            </button>
+            {sortDir !== null && (
+              <button className={item} type="button" onClick={() => onSort(null)}>
+                ✕ Clear sort
+              </button>
+            )}
+            <hr className="my-1 border-gray-100 dark:border-gray-800" />
+            <button className={item} type="button" onClick={() => onGroup(!grouped)}>
+              {grouped ? "▦ Ungroup" : "▦ Group by this field"}
+            </button>
+            <button className={item} type="button" onClick={onHide}>
+              🙈 Hide column
+            </button>
+            {onEdit && (
+              <>
+                <hr className="my-1 border-gray-100 dark:border-gray-800" />
+                <button className={item} type="button" onClick={onEdit}>
+                  🛠 Edit field
+                </button>
+              </>
+            )}
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}
+
+/**
+ * Record-count + page navigator (legacy `dataNavigation` / `dataPaginate`
+ * parity): shows the full match count, chevron prev/next, and a FREE
+ * page-number text field so the user can jump to any page. Rendered at both
+ * the top and bottom of the table.
+ */
+function Pagination({
+  total,
+  page,
+  pageSize,
+  filtered,
+  loading,
+  onPage,
+}: {
+  total: number;
+  page: number;
+  pageSize: number;
+  /** Label as "results" (filtered/searched) vs "records" (full set). */
+  filtered: boolean;
+  loading?: boolean;
+  onPage: (page: number) => void;
+}) {
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const [draft, setDraft] = useState(String(page + 1));
+  // Keep the input in sync when the page changes elsewhere (prev/next, reset).
+  useEffect(() => setDraft(String(page + 1)), [page]);
+
+  const clamp = (value: number) => Math.min(Math.max(value, 0), totalPages - 1);
+  const commit = () => {
+    const parsed = Number.parseInt(draft, 10);
+    if (Number.isNaN(parsed)) setDraft(String(page + 1));
+    else onPage(clamp(parsed - 1));
+  };
+
+  const firstRow = total === 0 ? 0 : page * pageSize + 1;
+  const lastRow = Math.min((page + 1) * pageSize, total);
+  const btn =
+    "rounded-lg border px-2 py-1 leading-none disabled:opacity-40 hover:bg-gray-50 dark:hover:bg-gray-800";
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-gray-500">
+      <span>
+        {loading ? (
+          "Loading…"
+        ) : (
+          <>
+            <span className="font-medium text-gray-700 dark:text-gray-300">
+              {total.toLocaleString()}
+            </span>{" "}
+            {filtered ? (total === 1 ? "result" : "results") : total === 1 ? "record" : "records"}
+            {total > 0 && (
+              <span className="text-gray-400">
+                {" · "}
+                {firstRow.toLocaleString()}–{lastRow.toLocaleString()}
+              </span>
+            )}
+          </>
+        )}
+      </span>
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          className={btn}
+          title="First page"
+          disabled={page === 0}
+          onClick={() => onPage(0)}
+        >
+          «
+        </button>
+        <button
+          type="button"
+          className={btn}
+          title="Previous page"
+          disabled={page === 0}
+          onClick={() => onPage(clamp(page - 1))}
+        >
+          ‹
+        </button>
+        <span className="flex items-center gap-1">
+          Page
+          <input
+            type="text"
+            inputMode="numeric"
+            className="w-12 rounded-lg border px-2 py-1 text-center"
+            value={draft}
+            aria-label="Page number"
+            onChange={(event) => setDraft(event.target.value.replace(/[^0-9]/g, ""))}
+            onFocus={(event) => event.target.select()}
+            onBlur={commit}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                commit();
+              }
+            }}
+          />
+          of {totalPages.toLocaleString()}
+        </span>
+        <button
+          type="button"
+          className={btn}
+          title="Next page"
+          disabled={page >= totalPages - 1}
+          onClick={() => onPage(clamp(page + 1))}
+        >
+          ›
+        </button>
+        <button
+          type="button"
+          className={btn}
+          title="Last page"
+          disabled={page >= totalPages - 1}
+          onClick={() => onPage(totalPages - 1)}
+        >
+          »
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function EntriesTable({
   workspaceId,
   appId,
   table,
   fields,
+  filters = [],
+  filterMatch = "all",
+  filterTree,
+  parentId,
+  onEditSchema,
+  initialView,
+  onViewChange,
 }: {
   workspaceId: string;
   appId: string;
   table: TypeNode;
   fields: TypeNode[];
+  filters?: EntryFilter[];
+  /** How filters combine: "all" (AND) or "any" (OR). */
+  filterMatch?: "all" | "any";
+  /** Nested filter tree; when present it supersedes `filters` + `filterMatch`. */
+  filterTree?: FilterTree;
+  /** Scope to children of this entry (sub-table mode). */
+  parentId?: string;
+  /** Open the table's schema drawer (for the column menu's "Edit field"). */
+  onEditSchema?: () => void;
+  /** Seed the table's sort / hidden columns / group / page size (from a perspective). */
+  initialView?: TableViewState;
+  /** Report the current view state up (so it can be saved into a perspective). */
+  onViewChange?: (view: TableViewState) => void;
 }) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [groupBy, setGroupBy] = useState(initialView?.groupBy ?? "");
+  // Client-side view controls (legacy dataSort / dataColumns / dataPaginate):
+  // multi-field sort, hidden columns, page size. Seeded from a loaded
+  // perspective's saved view state when present.
+  const [sort, setSort] = useState<{ fieldId: string; dir: 1 | -1 }[]>(initialView?.sort ?? []);
+  const [hidden, setHidden] = useState<string[]>(initialView?.hidden ?? []);
+  const [metaCols, setMetaCols] = useState<string[]>(initialView?.metaCols ?? []);
+  const [pageSizeOverride, setPageSizeOverride] = useState<number | undefined>(
+    initialView?.pageSize,
+  );
+  const visibleFields = fields.filter((field) => !hidden.includes(field.id));
+  const shownMeta = META_COLUMNS.filter((meta) => metaCols.includes(meta.key));
+  const toggleMeta = (key: string) =>
+    setMetaCols((previous) =>
+      previous.includes(key) ? previous.filter((k) => k !== key) : [...previous, key],
+    );
 
-  const entries = useQuery({
-    queryKey: ["entries", workspaceId, appId, table.id, query],
-    queryFn: () => api.entries(workspaceId, appId, table.id, query || undefined),
+  /** Add/replace/remove a field in the multi-field sort. */
+  const setFieldSort = (fieldId: string, dir: 1 | -1 | null) =>
+    setSort((previous) => {
+      if (!dir) return previous.filter((entry) => entry.fieldId !== fieldId);
+      const index = previous.findIndex((entry) => entry.fieldId === fieldId);
+      // Flipping direction updates in place — keep its multi-sort priority
+      // rather than demoting it to last (remove-and-append changed which field
+      // sorts first).
+      if (index === -1) return [...previous, { fieldId, dir }];
+      const next = [...previous];
+      next[index] = { fieldId, dir };
+      return next;
+    });
+
+  const pageSize =
+    pageSizeOverride ?? ((table.config?.pageSize as number | undefined) || 50);
+  const [page, setPage] = useState(0);
+
+  // Report the view state up so "Save as perspective" can persist sort / hidden
+  // columns / group / page size (they live here, not in EntriesArea).
+  useEffect(() => {
+    onViewChange?.({ sort, hidden, metaCols, groupBy, pageSize: pageSizeOverride });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    onViewChange,
+    JSON.stringify(sort),
+    JSON.stringify(hidden),
+    JSON.stringify(metaCols),
+    groupBy,
+    pageSizeOverride,
+  ]);
+  const treeKey = JSON.stringify(filterTree ?? null);
+  const hasTree = Boolean(filterTree && filterTree.conditions.length > 0);
+  // Reset to the first page whenever the query shape changes.
+  useEffect(() => {
+    setPage(0);
+  }, [query, JSON.stringify(filters), filterMatch, treeKey, JSON.stringify(sort), pageSize]);
+  const offset = page * pageSize;
+  // Group-by must order on the server too, else a group's rows scatter across
+  // pages (client-side grouping only reorders the loaded page). Sort by the
+  // group field first, then the user's own sort keys.
+  const effectiveSort = groupBy
+    ? [{ fieldId: groupBy, dir: 1 as const }, ...sort.filter((key) => key.fieldId !== groupBy)]
+    : sort;
+  const resolved = useQuery({
+    queryKey: [
+      "entries", workspaceId, appId, table.id, query, JSON.stringify(filters),
+      filterMatch, treeKey, JSON.stringify(effectiveSort), pageSize, offset, parentId,
+    ],
+    queryFn: () =>
+      api.entriesResolved(
+        workspaceId, appId, table.id, query || undefined, filters, parentId,
+        pageSize, filterMatch, effectiveSort, offset, filterTree,
+      ),
   });
+  const pageRows = resolved.data?.entries ?? [];
+  const total = resolved.data?.total ?? pageRows.length;
+  const filtered = filters.length > 0 || hasTree || query.length > 0;
+  const entries = { data: pageRows };
+  const cellContext = buildCellContext(resolved.data?.refs, resolved.data?.users);
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] });
 
+  const inputContext: FieldInputContext = buildInputContext(workspaceId, appId);
+
   const create = useMutation({
     mutationFn: (data: Record<string, unknown>) =>
-      api.createEntry(workspaceId, appId, { typeId: table.id, data }),
+      api.createEntry(workspaceId, appId, { typeId: table.id, parentId, data }),
     onSuccess: () => {
       setAdding(false);
       void invalidate();
@@ -140,8 +553,49 @@ export default function EntriesTable({
     return <p className="text-sm text-gray-400">Add a field above to start entering data.</p>;
   }
 
+  // Group-by (client-side over the loaded page): a readable key per row, then
+  // a stable sort so rows of the same group are contiguous.
+  const groupKeyOf = (entry: Entry): string => {
+    const raw = entry.data[groupBy];
+    if (raw == null || raw === "") return "—";
+    // Resolve relation/user references to their labels when available.
+    const labelOf = (v: unknown): string =>
+      resolved.data?.refs?.[String(v)] ?? resolved.data?.users?.[String(v)] ?? String(v);
+    if (Array.isArray(raw)) return raw.map(labelOf).join(", ") || "—";
+    return labelOf(raw);
+  };
+  // Rows arrive pre-sorted from the server (see the `sort` query param). Group
+  // is applied client-side over the page — a stable sort keeps the server order.
+  const orderedEntries = [...(entries.data ?? [])];
+  if (groupBy) orderedEntries.sort((a, b) => groupKeyOf(a).localeCompare(groupKeyOf(b)));
+  const colSpan = visibleFields.length + shownMeta.length + 2;
+  // Entry ids that start a new group → the header label to show above them.
+  const groupHeaders: Record<string, string> = {};
+  if (groupBy) {
+    let last: string | null = null;
+    for (const entry of orderedEntries) {
+      const key = groupKeyOf(entry);
+      if (key !== last) {
+        groupHeaders[entry.id] = key;
+        last = key;
+      }
+    }
+  }
+
   return (
     <div>
+      {selected.length > 0 && (
+        <BulkBar
+          workspaceId={workspaceId}
+          appId={appId}
+          tableId={table.id}
+          fields={fields}
+          selected={selected}
+          rows={(resolved.data?.entries ?? []).filter((entry) => selected.includes(entry.id))}
+          onDone={() => setSelected([])}
+          inputContext={inputContext}
+        />
+      )}
       <div className="mb-3 flex items-center justify-between gap-2">
         <form
           className="flex gap-2"
@@ -159,6 +613,114 @@ export default function EntriesTable({
           <button className="rounded-lg border px-3 py-1.5 text-sm" type="submit">
             Search
           </button>
+          <select
+            className="rounded-lg border px-2 py-1.5 text-sm text-gray-600"
+            title="Group rows by a field"
+            value={groupBy}
+            onChange={(event) => setGroupBy(event.target.value)}
+          >
+            <option value="">No grouping</option>
+            {fields.map((field) => (
+              <option key={field.id} value={field.id}>
+                Group by {field.name}
+              </option>
+            ))}
+          </select>
+          <Dropdown
+            label={
+              <span title="Show / hide columns">
+                ▦ Columns{hidden.length > 0 ? ` · ${hidden.length} hidden` : ""}
+              </span>
+            }
+          >
+            {/* Stop propagation so ticking a box doesn't close the menu. */}
+            <div className="min-w-56" onClick={(event) => event.stopPropagation()}>
+              <div className="flex items-center justify-between px-2 py-1">
+                <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  Data
+                </span>
+                <span className="flex gap-2 text-xs">
+                  <button
+                    type="button"
+                    className="text-blue-600 hover:underline"
+                    onClick={() => setHidden([])}
+                  >
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    className="text-blue-600 hover:underline"
+                    onClick={() => setHidden(fields.map((field) => field.id))}
+                  >
+                    None
+                  </button>
+                </span>
+              </div>
+              {fields.map((field) => (
+                <label key={field.id} className={dropdownItem}>
+                  <input
+                    type="checkbox"
+                    checked={!hidden.includes(field.id)}
+                    onChange={() =>
+                      setHidden((previous) =>
+                        previous.includes(field.id)
+                          ? previous.filter((id) => id !== field.id)
+                          : [...previous, field.id],
+                      )
+                    }
+                  />
+                  <span className="truncate">{field.name}</span>
+                </label>
+              ))}
+              <hr className="my-1 border-gray-100 dark:border-gray-800" />
+              <div className="flex items-center justify-between px-2 py-1">
+                <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  Metadata
+                </span>
+                <span className="flex gap-2 text-xs">
+                  <button
+                    type="button"
+                    className="text-blue-600 hover:underline"
+                    onClick={() => setMetaCols(META_COLUMNS.map((meta) => meta.key))}
+                  >
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    className="text-blue-600 hover:underline"
+                    onClick={() => setMetaCols([])}
+                  >
+                    None
+                  </button>
+                </span>
+              </div>
+              {META_COLUMNS.map((meta) => (
+                <label key={meta.key} className={dropdownItem}>
+                  <input
+                    type="checkbox"
+                    checked={metaCols.includes(meta.key)}
+                    onChange={() => toggleMeta(meta.key)}
+                  />
+                  <span className="truncate">{meta.label}</span>
+                </label>
+              ))}
+            </div>
+          </Dropdown>
+          <label className="flex items-center gap-1 text-sm text-gray-500" title="Rows per page">
+            Show
+            <select
+              className="rounded-lg border px-2 py-1.5 text-sm"
+              value={pageSize}
+              onChange={(event) => setPageSizeOverride(Number(event.target.value))}
+            >
+              {[10, 25, 50, 100, 150].map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+            per page
+          </label>
         </form>
         <button
           className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white"
@@ -172,14 +734,110 @@ export default function EntriesTable({
         </button>
       </div>
 
+      {sort.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-gray-500">Sort by:</span>
+          {sort.map((key) => {
+            const field = fields.find((candidate) => candidate.id === key.fieldId);
+            return (
+              <span
+                key={key.fieldId}
+                className="inline-flex items-center overflow-hidden rounded-full border"
+              >
+                <button
+                  type="button"
+                  className="px-2 py-0.5 hover:bg-gray-50 dark:hover:bg-gray-800"
+                  title="Toggle direction"
+                  onClick={() =>
+                    setFieldSort(key.fieldId, key.dir === 1 ? -1 : 1)
+                  }
+                >
+                  {field?.name ?? key.fieldId} {key.dir === 1 ? "↑" : "↓"}
+                </button>
+                <button
+                  type="button"
+                  className="border-l px-1.5 py-0.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
+                  title="Remove"
+                  onClick={() => setFieldSort(key.fieldId, null)}
+                >
+                  ✕
+                </button>
+              </span>
+            );
+          })}
+          <select
+            className="rounded-lg border px-2 py-0.5 text-gray-500"
+            value=""
+            title="Add a sort field"
+            onChange={(event) => {
+              if (event.target.value) setFieldSort(event.target.value, 1);
+            }}
+          >
+            <option value="">＋ add sort…</option>
+            {fields
+              .filter((field) => !sort.some((key) => key.fieldId === field.id))
+              .map((field) => (
+                <option key={field.id} value={field.id}>
+                  {field.name}
+                </option>
+              ))}
+          </select>
+          {sort.length > 1 && (
+            <button
+              type="button"
+              className="text-gray-400 hover:underline"
+              onClick={() => setSort([])}
+            >
+              clear
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className="mb-2">
+        <Pagination
+          total={total}
+          page={page}
+          pageSize={pageSize}
+          filtered={filtered}
+          loading={resolved.isLoading}
+          onPage={setPage}
+        />
+      </div>
+
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left">
             <tr>
-              {fields.map((field) => (
-                <th key={field.id} className="px-3 py-2 font-medium">
-                  {field.name}
-                  {field.config.required === true && <span className="text-red-500">*</span>}
+              <th className="w-8 px-3 py-2">
+                <input
+                  type="checkbox"
+                  checked={selected.length > 0 && selected.length === (entries.data?.length ?? 0)}
+                  onChange={(event) =>
+                    setSelected(event.target.checked ? (entries.data ?? []).map((e) => e.id) : [])
+                  }
+                />
+              </th>
+              {visibleFields.map((field) => (
+                <th key={field.id} className="px-3 py-2">
+                  <ColumnMenu
+                    field={field}
+                    sortDir={sort.find((entry) => entry.fieldId === field.id)?.dir ?? null}
+                    grouped={groupBy === field.id}
+                    onSort={(dir) => setFieldSort(field.id, dir)}
+                    onGroup={(on) => setGroupBy(on ? field.id : "")}
+                    onHide={() => setHidden((previous) => [...previous, field.id])}
+                    onEdit={onEditSchema}
+                  />
+                </th>
+              ))}
+              {shownMeta.map((meta) => (
+                <th
+                  key={meta.key}
+                  className="px-3 py-2 font-medium text-gray-400"
+                  title="System column"
+                >
+                  {meta.label}
                 </th>
               ))}
               <th className="w-40 px-3 py-2" />
@@ -188,33 +846,76 @@ export default function EntriesTable({
           <tbody className="divide-y">
             {adding && (
               <EntryEditorRow
+                context={inputContext}
                 fields={fields}
                 initial={{}}
                 pending={create.isPending}
                 error={create.error}
                 onSave={(data) => create.mutate(data)}
                 onCancel={() => setAdding(false)}
+                trailingEmptyCols={shownMeta.length}
               />
             )}
-            {(entries.data ?? []).map((entry: Entry) =>
-              editingId === entry.id ? (
+            {orderedEntries.map((entry: Entry) => (
+              <Fragment key={entry.id}>
+                {groupHeaders[entry.id] !== undefined && (
+                  <tr className="bg-gray-100 dark:bg-gray-800">
+                    <td
+                      className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500"
+                      colSpan={colSpan}
+                    >
+                      {groupHeaders[entry.id]}
+                    </td>
+                  </tr>
+                )}
+                {editingId === entry.id ? (
                 <EntryEditorRow
-                  key={entry.id}
+                context={inputContext}
                   fields={fields}
                   initial={entry.data}
                   pending={update.isPending}
                   error={update.error}
                   onSave={(data) => update.mutate({ entryId: entry.id, data })}
                   onCancel={() => setEditingId(null)}
+                  lockScope={{ workspaceId, appId, entryId: entry.id }}
+                  trailingEmptyCols={shownMeta.length}
                 />
               ) : (
-                <tr key={entry.id} className="hover:bg-gray-50">
-                  {fields.map((field) => (
+                <tr className="hover:bg-gray-50">
+                  <td className="px-3 py-2">
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(entry.id)}
+                      onChange={(event) =>
+                        setSelected((previous) =>
+                          event.target.checked
+                            ? [...previous, entry.id]
+                            : previous.filter((id) => id !== entry.id),
+                        )
+                      }
+                    />
+                  </td>
+                  {visibleFields.map((field) => (
                     <td key={field.id} className="px-3 py-2">
-                      <FieldCell field={field} value={entry.data[field.id]} />
+                      <FieldCell field={field} value={entry.data[field.id]} context={cellContext} />
+                    </td>
+                  ))}
+                  {shownMeta.map((meta) => (
+                    <td
+                      key={meta.key}
+                      className="whitespace-nowrap px-3 py-2 text-xs text-gray-400"
+                    >
+                      {meta.render(entry)}
                     </td>
                   ))}
                   <td className="whitespace-nowrap px-3 py-2 text-right">
+                    <Link
+                      className="mr-3 text-sm text-blue-600 hover:underline"
+                      to="/w/$workspaceId/a/$appId/e/$entryId"
+                      params={{ workspaceId, appId, entryId: entry.id }}
+                    >
+                      Open
+                    </Link>
                     <button
                       className="mr-3 text-sm text-blue-600 hover:underline"
                       type="button"
@@ -234,11 +935,12 @@ export default function EntriesTable({
                     </button>
                   </td>
                 </tr>
-              ),
-            )}
+                )}
+              </Fragment>
+            ))}
             {entries.data?.length === 0 && !adding && (
               <tr>
-                <td className="px-3 py-4 text-gray-400" colSpan={fields.length + 1}>
+                <td className="px-3 py-4 text-gray-400" colSpan={colSpan}>
                   {query ? `No results for “${query}”.` : "No entries yet."}
                 </td>
               </tr>
@@ -246,6 +948,19 @@ export default function EntriesTable({
           </tbody>
         </table>
       </div>
+
+      {total > pageSize && (
+        <div className="mt-3">
+          <Pagination
+            total={total}
+            page={page}
+            pageSize={pageSize}
+            filtered={filtered}
+            loading={resolved.isLoading}
+            onPage={setPage}
+          />
+        </div>
+      )}
     </div>
   );
 }

@@ -1,0 +1,8 @@
+<!-- Context: parent, next, app -->
+<template name="dataTypeSelector">
+  <div class="btn-group" style="width:100%">
+    <a href="#" role="button" class="btn btn-outline-secondary btn-sm {{#if Router.isConnected}}event_createTypePopup{{else}}disabled{{/if}}" style="width: 100%; border: 0; color:lightgrey;" title="{{Locale.translate 'type_edit_create_new'}}">
+      <i class="fas fa-plus fa-fw"></i>
+    </a>
+  </div>
+</template>

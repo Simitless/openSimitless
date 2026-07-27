@@ -1,0 +1,55 @@
+.spinner-container {
+  position: fixed;
+  top: calc(50% - 10em);
+  left: calc(50% - 5em);
+  text-align: center;
+  z-index: 1000000000;
+}
+
+.spinner-container .spin-container {
+  animation: rotating 1.3s infinite;
+  -webkit-font-smoothing: antialiased;
+  /* transform-origin: center;
+  font-size: 18em;
+  display: inline-block;
+  text-rendering: auto;
+  line-height: 1; */
+  /* https://codepen.io/EastingAndNorthing/pen/aNWrZz  */
+  pointer-events: none;
+  width: 10em;
+  height: 10em;
+  border: 2em solid transparent;
+  border-color: #eee;
+  border-top-color: #17a2b8;
+  border-radius: 50%;
+}
+
+.spinner-container .spin-container.waiting {
+  animation: pulsating 5s infinite;
+  border-top-color: #dc3545;
+}
+
+.spinner-container .spin-container .char-container {
+  margin-top: -70px;
+}
+
+@keyframes rotating {
+  from { transform: rotate(45deg); }
+  to { transform: rotate(405deg); }
+}
+
+@keyframes pulsating {
+  0%   { opacity: 1; }
+  50%  { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+.spinner-overtext {
+  position: absolute;
+  top: calc(50% - 2em);
+  z-index: 100000000000;
+  font-size: 4em;
+  width: 100vw;
+  text-align: center;
+  font-weight: bold;
+}

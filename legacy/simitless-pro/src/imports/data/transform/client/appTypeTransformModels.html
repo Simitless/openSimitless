@@ -1,0 +1,123 @@
+<!-- app, type -->
+<template name="appTypeTransformModels">
+  <div class="float-right mb-2">
+    <button class="btn btn-outline-primary event_createTransformModel">
+      <i class="fas fa-print"></i>
+      <i class="fas fa-plus"></i>
+    </button>
+  </div>
+  {{#if instance.subscription.ready}}
+    {{#let models=(getModels type._id)}}
+      {{#if has models}}
+        <div class="form-group w-75">
+          <select class="form-control event_selectEditModel">
+            <option value="">{{Locale.translate 'type_edit_transform_select_model'}}</option>
+            {{#each model in models}}
+              <option value="{{model._id}}" selected="{{#if equalValue instance.selectedModelId.get model._id}}selected{{/if}}">{{either model.name (Locale.translate 'type_edit_transform_new_model_name')}}</option>
+            {{/each}}
+          </select>
+        </div>
+        <hr>
+      {{/if}}
+      {{#let model=(getModel instance.selectedModelId.get)}}
+        {{#if model}}
+          <span class="float-right">
+            <button class="btn btn-outline-danger event_deleteTransformModel mb-2 ml-2" title="{{Locale.translate 'delete'}}">
+              <i class="fas fa-trash"></i>
+            </button>
+          </span>
+          <input type="text" class="form-control mb-2 mt-2 w-75 event_updateModelName" placeholder="{{Locale.translate 'type_edit_transform_new_model_name'}}" value="{{model.name}}">
+          <div class="form-inline row mb-2">
+            {{#each optionName in (makeArray 'printable' 'basicable' 'pdfable' 'rich')}}
+              {{#with model=model optionName=optionName}}
+                <div class="input-group col mb-1">
+                  <div class="switch d-inline">
+                    <input id="toggleOptionPrint_{{optionName}}_{{model._id}}" class="switch switch-sm event_toggleModelOption" type="checkbox" checked="{{valFrom model optionName}}" data-field="{{optionName}}">
+                    <label for="toggleOptionPrint_{{optionName}}_{{model._id}}">{{Locale.translate (concat 'type_edit_transform_' optionName)}}</label>
+                  </div>
+                </div>
+              {{/with}}
+            {{/each}}
+          </div>
+          {{> editTransformModel app=app type=type model=model}}
+        {{/if}}
+      {{/let}}
+    {{/let}}
+  {{else}}
+    {{> loadingSentence id=50}}
+  {{/if}}
+</template>
+
+<!-- app, type, model -->
+<template name="editTransformModel">
+  {{#let type=(Types.get model.typeId)}}
+    {{#if instance.initialized.get}}
+      <div class="text-small">
+        {{{Locale.translate 'type_edit_transform_avail_fields' type_name=(Locale.field type 'name' app)}}}
+        <ul>
+          {{#if model.rich}}
+            <li>
+              {{Locale.translate 'type_edit_transform_barcode_identifier'}}
+              {{#with tag='{#barcode#}'}}
+                <a href="#" class="template-tag-list event_addToTextField">{{tag}}</a>
+                <a href="#" class="event_copyTag"><i class="far fa-copy"></i></a>
+              {{/with}}
+            </li>
+          {{/if}}
+          {{#each subtype in (Types.getAll type.sub)}}
+            {{> editTransformModelListTypeTags app=app type=subtype model=model editor=instance.editor}}
+          {{/each}}
+        </ul>
+      </div>
+    {{/if}}
+    {{#if model.rich}}
+      <form class="event_updateHtml">
+        <div class="clearfix mb-2">
+          <input class="btn {{#if instance.changed.get}}btn-success{{else}}btn-outline-dark{{/if}} float-right" type="submit" value="{{Locale.translate 'save'}}" disabled="{{#unless instance.changed.get}}disabled{{/unless}}">
+        </div>
+        <textarea id="transformModel_{{model._id}}" name="transformModel_{{model._id}}" class="richTextEditor bg-white" style="min-height: 300px;"></textarea>
+      </form>
+    {{else}}
+      <form class="event_updateText">
+        <div class="clearfix mb-2">
+          <input class="btn {{#if instance.changed.get}}btn-success{{else}}btn-outline-dark{{/if}} float-right" type="submit" value="{{Locale.translate 'save'}}" disabled="{{#unless instance.changed.get}}disabled{{/unless}}">
+        </div>
+        <textarea id="transformModel_{{model._id}}" name="transformModel_{{model._id}}" class="form-control event_textChanged" style="min-height: 300px;">{{model.content}}</textarea>
+      </form>
+    {{/if}}
+  {{/let}}
+</template>
+
+
+
+<!-- app type model editor -->
+<template name="editTransformModelListTypeTags">
+  <li>
+    {{Locale.field type 'name' app}}
+    {{#with tag=(concat '{#type:' type._id '#}') model=model}}
+      {{#if model.rich}}<a href="#" class="template-tag-list event_addToTextField">{{tag}}</a>{{else}}{{tag}}{{/if}}
+      <a href="#" class="event_copyTag"><i class="far fa-copy"></i></a>
+    {{/with}}
+  </li>
+  {{#if SystemFields.isFieldType type.as 'object'}}
+    <ul>
+      <li>
+        {{#with type=type}}
+          <a href="#" class="event_goToTransformModelEdit">
+            {{Locale.translate 'type_edit_transform_app_transform_models' app_name=(Locale.field type 'name' app)}}
+            <i class="far fa-external-link"></i>
+          </a>
+        {{/with}}
+      </li>
+      {{#each transformModel in (TransformModels.getModelsOfType type._id)}}
+        <li>
+          {{transformModel.name}}
+          {{#with tag=(concat '{#transform:' transformModel._id '#}') model=model}}
+            {{#if model.rich}}<a href="#" class="template-tag-list event_addToTextField">{{tag}}</a>{{else}}{{tag}}{{/if}}
+            <a href="#" class="event_copyTag"><i class="far fa-copy"></i></a>
+          {{/with}}
+        </li>
+      {{/each}}
+    </ul>
+  {{/if}}
+</template>

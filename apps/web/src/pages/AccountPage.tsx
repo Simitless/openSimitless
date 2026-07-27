@@ -1,0 +1,744 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { api, type UserProfile } from "../api";
+import {
+  changePassword,
+  deleteUser,
+  listSessions,
+  revokeOtherSessions,
+  revokeSession,
+  sendVerificationEmail,
+  signUp,
+  updateUser,
+  useSession,
+} from "../auth-client";
+import { Avatar } from "../components/Avatar";
+import { useT } from "../i18n";
+import { imageToAvatarDataUri } from "../imageTools";
+import { deviceLabel } from "../userAgent";
+
+interface ApiToken {
+  id: string;
+  name: string;
+  workspaceId?: string | null;
+  readOnly?: boolean;
+  createdAt: string;
+  lastUsedAt: string | null;
+  token?: string;
+}
+
+/** Personal API tokens (M33, scopes M38): machine access for agents/MCP. */
+function ApiTokensSection() {
+  const queryClient = useQueryClient();
+  const [name, setName] = useState("");
+  const [scopeWorkspaceId, setScopeWorkspaceId] = useState("");
+  const [readOnly, setReadOnly] = useState(false);
+  const [freshToken, setFreshToken] = useState<string | null>(null);
+  const workspaces = useQuery({ queryKey: ["workspaces"], queryFn: api.workspaces });
+  const tokens = useQuery({
+    queryKey: ["me", "tokens"],
+    queryFn: async () => {
+      const response = await fetch("/api/me/tokens");
+      if (!response.ok) throw new Error(`${response.status}`);
+      return (await response.json()) as ApiToken[];
+    },
+  });
+  const create = useMutation({
+    mutationFn: async () => {
+      const response = await fetch("/api/me/tokens", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim() || "token",
+          workspaceId: scopeWorkspaceId || null,
+          readOnly,
+        }),
+      });
+      if (!response.ok) throw new Error(((await response.json()) as { error?: string }).error ?? "failed");
+      return (await response.json()) as ApiToken;
+    },
+    onSuccess: (created) => {
+      setName("");
+      setScopeWorkspaceId("");
+      setReadOnly(false);
+      setFreshToken(created.token ?? null);
+      void queryClient.invalidateQueries({ queryKey: ["me", "tokens"] });
+    },
+  });
+  const revoke = useMutation({
+    mutationFn: (tokenId: string) => fetch(`/api/me/tokens/${tokenId}`, { method: "DELETE" }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["me", "tokens"] }),
+  });
+
+  return (
+    <section className="mt-6 rounded-lg border p-4">
+      <h3 className="mb-1 text-sm font-semibold uppercase tracking-wide text-gray-500">
+        API tokens
+      </h3>
+      <p className="mb-3 text-sm text-gray-500">
+        Full-access tokens for scripts, integrations and the Simitless MCP server. Send them as{" "}
+        <code className="rounded bg-gray-100 px-1">Authorization: Bearer sim_…</code>
+      </p>
+      {freshToken && (
+        <p className="mb-3 rounded-lg border border-green-300 bg-green-50 px-3 py-2 font-mono text-xs">
+          {freshToken}
+          <span className="ml-2 font-sans text-green-700">
+            — copy it now, it will not be shown again
+          </span>
+        </p>
+      )}
+      <ul className="mb-3 divide-y text-sm">
+        {(tokens.data ?? []).map((token) => (
+          <li key={token.id} className="flex items-center justify-between py-2">
+            <span>
+              {token.name}
+              {token.workspaceId && (
+                <span className="ml-2 rounded bg-blue-50 px-1.5 py-0.5 text-xs text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                  {workspaces.data?.find((candidate) => candidate.id === token.workspaceId)?.name ??
+                    "one workspace"}
+                </span>
+              )}
+              {token.readOnly && (
+                <span className="ml-1 rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                  read-only
+                </span>
+              )}
+              <span className="ml-2 text-xs text-gray-400">
+                created {new Date(token.createdAt).toLocaleDateString()}
+                {token.lastUsedAt
+                  ? ` · last used ${new Date(token.lastUsedAt).toLocaleString()}`
+                  : " · never used"}
+              </span>
+            </span>
+            <button
+              className="text-red-500 hover:underline"
+              type="button"
+              onClick={() => revoke.mutate(token.id)}
+            >
+              Revoke
+            </button>
+          </li>
+        ))}
+        {tokens.data?.length === 0 && <li className="py-2 text-gray-400">No tokens yet.</li>}
+      </ul>
+      <form
+        className="flex flex-wrap gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          create.mutate();
+        }}
+      >
+        <input
+          className="rounded-lg border px-3 py-1.5 text-sm"
+          placeholder="Token name (e.g. mcp-laptop)"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <select
+          className="rounded-lg border px-2 py-1.5 text-sm"
+          title="Workspace scope"
+          value={scopeWorkspaceId}
+          onChange={(event) => setScopeWorkspaceId(event.target.value)}
+        >
+          <option value="">All workspaces</option>
+          {(workspaces.data ?? []).map((workspace) => (
+            <option key={workspace.id} value={workspace.id}>
+              Only {workspace.name}
+            </option>
+          ))}
+        </select>
+        <label className="flex items-center gap-1.5 text-sm text-gray-600">
+          <input
+            type="checkbox"
+            checked={readOnly}
+            onChange={(event) => setReadOnly(event.target.checked)}
+          />
+          read-only
+        </label>
+        <button
+          className="rounded-lg bg-gray-800 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+          disabled={create.isPending}
+          type="submit"
+        >
+          Create token
+        </button>
+        {create.isError && <span className="text-sm text-red-600">{create.error.message}</span>}
+      </form>
+    </section>
+  );
+}
+
+/** Active sessions with per-device revoke (B22, legacy "log out other clients"). */
+function SessionsSection({ currentToken }: { currentToken?: string }) {
+  const queryClient = useQueryClient();
+  const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["me", "sessions"] });
+  const sessions = useQuery({
+    queryKey: ["me", "sessions"],
+    queryFn: async () => {
+      const result = await listSessions();
+      if (result.error) throw new Error(result.error.message ?? "could not load sessions");
+      return result.data ?? [];
+    },
+  });
+  const revoke = useMutation({
+    mutationFn: (token: string) => revokeSession({ token }),
+    onSuccess: invalidate,
+  });
+  const revokeOthers = useMutation({
+    mutationFn: () => revokeOtherSessions(),
+    onSuccess: invalidate,
+  });
+  const rows = [...(sessions.data ?? [])].sort(
+    (a, b) => Number(b.token === currentToken) - Number(a.token === currentToken),
+  );
+  return (
+    <section className="mt-6 rounded-lg border p-4">
+      <h3 className="mb-1 text-sm font-semibold uppercase tracking-wide text-gray-500">
+        Active sessions
+      </h3>
+      <p className="mb-3 text-sm text-gray-500">
+        Everywhere your account is signed in. Revoke anything you don't recognise.
+      </p>
+      <ul className="mb-3 divide-y text-sm">
+        {rows.map((session) => {
+          const current = session.token === currentToken;
+          return (
+            <li key={session.id} className="flex items-center justify-between gap-2 py-2">
+              <span>
+                {deviceLabel(session.userAgent)}
+                {current && (
+                  <span className="ml-2 rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-700">
+                    this device
+                  </span>
+                )}
+                <span className="ml-2 text-xs text-gray-400">
+                  {session.ipAddress || "unknown IP"} · signed in{" "}
+                  {new Date(session.createdAt).toLocaleString()}
+                </span>
+              </span>
+              {!current && (
+                <button
+                  className="text-red-500 hover:underline"
+                  type="button"
+                  disabled={revoke.isPending}
+                  onClick={() => revoke.mutate(session.token)}
+                >
+                  Revoke
+                </button>
+              )}
+            </li>
+          );
+        })}
+        {sessions.data?.length === 0 && <li className="py-2 text-gray-400">No sessions.</li>}
+      </ul>
+      {(sessions.data?.length ?? 0) > 1 && (
+        <button
+          className="rounded-lg border px-3 py-1.5 text-sm disabled:opacity-50"
+          type="button"
+          disabled={revokeOthers.isPending}
+          onClick={() => revokeOthers.mutate()}
+        >
+          Sign out all other sessions
+        </button>
+      )}
+      {sessions.isError && (
+        <p className="text-sm text-red-600">{(sessions.error as Error).message}</p>
+      )}
+    </section>
+  );
+}
+
+/** Secondary emails with verification + promote-to-primary (B22, legacy multi-email). */
+function SecondaryEmails() {
+  const queryClient = useQueryClient();
+  const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["me", "emails"] });
+  const [newEmail, setNewEmail] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const emails = useQuery({ queryKey: ["me", "emails"], queryFn: api.meEmails });
+  const add = useMutation({
+    mutationFn: () => api.addMeEmail(newEmail.trim()),
+    onSuccess: () => {
+      setNewEmail("");
+      setNotice("Added — check that inbox for the verification link.");
+      invalidate();
+    },
+  });
+  const remove = useMutation({ mutationFn: api.removeMeEmail, onSuccess: invalidate });
+  const resend = useMutation({
+    mutationFn: api.resendMeEmail,
+    onSuccess: () => setNotice("Verification email sent again."),
+  });
+  const makePrimary = useMutation({
+    mutationFn: api.makePrimaryEmail,
+    // The primary lives in the session user — reload to refresh everything.
+    onSuccess: () => window.location.reload(),
+  });
+  const error = add.error ?? remove.error ?? resend.error ?? makePrimary.error;
+  return (
+    <div className="mt-3 border-t pt-3">
+      <ul className="divide-y text-sm">
+        {(emails.data ?? []).map((row) => (
+          <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span>
+              {row.email}{" "}
+              {row.verifiedAt ? (
+                <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-700">
+                  verified
+                </span>
+              ) : (
+                <>
+                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-700">
+                    pending
+                  </span>
+                  <button
+                    className="ml-2 text-blue-600 hover:underline"
+                    type="button"
+                    disabled={resend.isPending}
+                    onClick={() => resend.mutate(row.id)}
+                  >
+                    resend
+                  </button>
+                </>
+              )}
+            </span>
+            <span className="flex items-center gap-3">
+              {row.verifiedAt && (
+                <button
+                  className="text-blue-600 hover:underline"
+                  type="button"
+                  disabled={makePrimary.isPending}
+                  onClick={() => makePrimary.mutate(row.id)}
+                >
+                  Make primary
+                </button>
+              )}
+              <button
+                className="text-red-500 hover:underline"
+                type="button"
+                onClick={() => remove.mutate(row.id)}
+              >
+                Remove
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="mt-2 flex flex-wrap items-center gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setNotice(null);
+          add.mutate();
+        }}
+      >
+        <input
+          className="rounded-lg border px-3 py-1.5 text-sm"
+          type="email"
+          required
+          placeholder="Add another email address"
+          value={newEmail}
+          onChange={(event) => setNewEmail(event.target.value)}
+        />
+        <button
+          className="rounded-lg border px-3 py-1.5 text-sm disabled:opacity-50"
+          disabled={add.isPending}
+          type="submit"
+        >
+          Add email
+        </button>
+      </form>
+      {notice && <p className="mt-2 text-sm text-gray-500">{notice}</p>}
+      {error && <p className="mt-2 text-sm text-red-600">{(error as Error).message}</p>}
+    </div>
+  );
+}
+
+/** Guest → real account upgrade (M31): signing up links via the anonymous plugin. */
+function ClaimAccountSection() {
+  const t = useT();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  return (
+    <section className="mb-6 rounded-lg border border-blue-200 bg-blue-50/40 p-4">
+      <h3 className="mb-1 text-sm font-semibold uppercase tracking-wide text-gray-500">
+        {t("account.claimTitle")}
+      </h3>
+      <p className="mb-3 text-sm text-gray-600">{t("account.claimBody")}</p>
+      <form
+        className="flex max-w-sm flex-col gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setError(null);
+          setPending(true);
+          void signUp
+            .email({ email, password, name: email.split("@")[0] ?? "" })
+            .then((result) => {
+              setPending(false);
+              if (result.error) setError(result.error.message ?? "claim failed");
+              else window.location.reload();
+            });
+        }}
+      >
+        <input
+          className="rounded-lg border px-3 py-1.5 text-sm"
+          type="email"
+          required
+          placeholder={t("auth.email")}
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+        />
+        <input
+          className="rounded-lg border px-3 py-1.5 text-sm"
+          type="password"
+          required
+          minLength={8}
+          placeholder={t("auth.password")}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+        />
+        <button
+          className="self-start rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white disabled:opacity-50"
+          disabled={pending}
+          type="submit"
+        >
+          {t("account.claim")}
+        </button>
+        {error && <p className="text-sm text-red-600">{error}</p>}
+      </form>
+    </section>
+  );
+}
+
+/** Profile settings: display name, password change, email verification. */
+export default function AccountPage() {
+  const session = useSession();
+  const queryClient = useQueryClient();
+  const t = useT();
+  const user = session.data?.user;
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const prefs = useQuery({ queryKey: ["me", "prefs"], queryFn: api.mePrefs });
+  const setPrefs = useMutation({
+    mutationFn: (emailPrefs: { notifications?: boolean; product?: boolean }) =>
+      api.setMePrefs({ emailPrefs }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["me", "prefs"] }),
+  });
+
+  // Extended profile (legacy `profile.*`): edited locally, saved via setMePrefs.
+  const [profileDraft, setProfileDraft] = useState<UserProfile | null>(null);
+  const [profileNotice, setProfileNotice] = useState<string | null>(null);
+  const profile = profileDraft ?? prefs.data?.profile ?? {};
+  const saveProfile = useMutation({
+    mutationFn: () => api.setMePrefs({ profile }),
+    onSuccess: () => {
+      setProfileNotice("Saved");
+      void queryClient.invalidateQueries({ queryKey: ["me", "prefs"] });
+    },
+  });
+
+  const [name, setName] = useState<string | null>(null);
+  const [nameNotice, setNameNotice] = useState<string | null>(null);
+  const [avatarNotice, setAvatarNotice] = useState<string | null>(null);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [passwordNotice, setPasswordNotice] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  if (!user) return <p className="text-gray-400">{t("shell.loading")}</p>;
+  const isAnonymous = (user as { isAnonymous?: boolean | null }).isAnonymous === true;
+
+  async function saveName(event: React.FormEvent) {
+    event.preventDefault();
+    setPending(true);
+    const result = await updateUser({ name: (name ?? user?.name ?? "").trim() });
+    setPending(false);
+    setNameNotice(result.error ? (result.error.message ?? "update failed") : t("account.nameSaved"));
+  }
+
+  async function savePassword(event: React.FormEvent) {
+    event.preventDefault();
+    setPasswordError(null);
+    setPasswordNotice(null);
+    setPending(true);
+    const result = await changePassword({
+      currentPassword,
+      newPassword,
+      revokeOtherSessions: true,
+    });
+    setPending(false);
+    if (result.error) setPasswordError(result.error.message ?? "change failed");
+    else {
+      setPasswordNotice(t("account.passwordChanged"));
+      setCurrentPassword("");
+      setNewPassword("");
+    }
+  }
+
+  async function onAvatarFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setAvatarNotice(null);
+    try {
+      const image = await imageToAvatarDataUri(file);
+      const result = await updateUser({ image });
+      setAvatarNotice(result.error ? (result.error.message ?? "upload failed") : "Photo saved");
+    } catch (error) {
+      setAvatarNotice(error instanceof Error ? error.message : "upload failed");
+    }
+  }
+
+  async function removeAvatar() {
+    setAvatarNotice(null);
+    const result = await updateUser({ image: null });
+    setAvatarNotice(result.error ? (result.error.message ?? "remove failed") : "Photo removed");
+  }
+
+  async function resendVerification() {
+    if (!user) return;
+    setPending(true);
+    const result = await sendVerificationEmail({ email: user.email });
+    setPending(false);
+    setVerifyNotice(
+      result.error ? (result.error.message ?? "send failed") : t("account.verificationSent"),
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <h2 className="mb-6 text-xl font-semibold">{t("account.title")}</h2>
+
+      {isAnonymous && <ClaimAccountSection />}
+
+      <section className="mb-6 rounded-lg border p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+          {t("account.profile")}
+        </h3>
+        {/* Avatar (B22): upload → Gravatar → initials, the legacy chain. */}
+        <div className="mb-4 flex items-center gap-3">
+          <Avatar name={user.name} email={user.email} image={user.image} size={64} />
+          <div className="flex flex-col gap-0.5 text-sm">
+            <label className="cursor-pointer text-blue-600 hover:underline">
+              Upload photo
+              <input type="file" accept="image/*" className="hidden" onChange={onAvatarFile} />
+            </label>
+            {user.image && (
+              <button
+                className="text-left text-red-500 hover:underline"
+                type="button"
+                onClick={() => void removeAvatar()}
+              >
+                Remove photo
+              </button>
+            )}
+            <span className="text-xs text-gray-400">
+              Without a photo, your Gravatar (or your initials) is shown.
+            </span>
+            {avatarNotice && <span className="text-xs text-gray-500">{avatarNotice}</span>}
+          </div>
+        </div>
+        <form className="flex flex-wrap items-center gap-2" onSubmit={saveName}>
+          <input
+            className="rounded-lg border px-3 py-1.5 text-sm"
+            value={name ?? user.name ?? ""}
+            onChange={(event) => setName(event.target.value)}
+          />
+          <button
+            className="rounded-lg bg-gray-800 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+            disabled={pending}
+            type="submit"
+          >
+            {t("account.saveName")}
+          </button>
+          {nameNotice && <span className="text-sm text-gray-500">{nameNotice}</span>}
+        </form>
+
+        {/* Extended profile (legacy profile.*): phone, position, employer, bio. */}
+        <form
+          className="mt-4 grid max-w-lg grid-cols-1 gap-2 sm:grid-cols-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            saveProfile.mutate();
+          }}
+        >
+          {(
+            [
+              ["position", "Position"],
+              ["employer", "Employer"],
+              ["phone", "Phone"],
+            ] as const
+          ).map(([key, label]) => (
+            <input
+              key={key}
+              className="rounded-lg border px-3 py-1.5 text-sm"
+              placeholder={label}
+              value={profile[key] ?? ""}
+              onChange={(event) => {
+                setProfileNotice(null);
+                setProfileDraft({ ...profile, [key]: event.target.value });
+              }}
+            />
+          ))}
+          <textarea
+            className="rounded-lg border px-3 py-1.5 text-sm sm:col-span-2"
+            placeholder="Bio"
+            rows={2}
+            value={profile.bio ?? ""}
+            onChange={(event) => {
+              setProfileNotice(null);
+              setProfileDraft({ ...profile, bio: event.target.value });
+            }}
+          />
+          <div className="flex items-center gap-2 sm:col-span-2">
+            <button
+              className="rounded-lg border px-3 py-1.5 text-sm disabled:opacity-50"
+              disabled={saveProfile.isPending || profileDraft === null}
+              type="submit"
+            >
+              Save details
+            </button>
+            {profileNotice && <span className="text-sm text-gray-500">{profileNotice}</span>}
+          </div>
+        </form>
+      </section>
+
+      <section className="mb-6 rounded-lg border p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+          {t("account.email")}
+        </h3>
+        <p className="text-sm">
+          {user.email}{" "}
+          {user.emailVerified ? (
+            <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-700">
+              {t("account.verified")}
+            </span>
+          ) : (
+            <>
+              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-700">
+                {t("account.notVerified")}
+              </span>
+              <button
+                className="ml-2 text-blue-600 hover:underline"
+                type="button"
+                disabled={pending}
+                onClick={() => void resendVerification()}
+              >
+                {t("account.resendVerification")}
+              </button>
+            </>
+          )}
+        </p>
+        {verifyNotice && <p className="mt-2 text-sm text-gray-500">{verifyNotice}</p>}
+        {!isAnonymous && <SecondaryEmails />}
+      </section>
+
+      <section className="rounded-lg border p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+          {t("account.changePassword")}
+        </h3>
+        <form className="flex max-w-sm flex-col gap-2" onSubmit={savePassword}>
+          <input
+            className="rounded-lg border px-3 py-1.5 text-sm"
+            type="password"
+            required
+            placeholder={t("account.currentPassword")}
+            value={currentPassword}
+            onChange={(event) => setCurrentPassword(event.target.value)}
+          />
+          <input
+            className="rounded-lg border px-3 py-1.5 text-sm"
+            type="password"
+            required
+            minLength={8}
+            placeholder={t("auth.newPassword")}
+            value={newPassword}
+            onChange={(event) => setNewPassword(event.target.value)}
+          />
+          <button
+            className="self-start rounded-lg bg-gray-800 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+            disabled={pending}
+            type="submit"
+          >
+            {t("account.changePassword")}
+          </button>
+          {passwordError && <p className="text-sm text-red-600">{passwordError}</p>}
+          {passwordNotice && <p className="text-sm text-green-700">{passwordNotice}</p>}
+        </form>
+      </section>
+
+      <SessionsSection currentToken={session.data?.session.token} />
+
+      <ApiTokensSection />
+
+      <section className="mt-6 rounded-lg border p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+          Email preferences
+        </h3>
+        <div className="flex flex-col gap-2 text-sm">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={prefs.data?.emailPrefs.notifications !== false}
+              onChange={(event) => setPrefs.mutate({ notifications: event.target.checked })}
+            />
+            Notification emails (mentions, invitations accepted, activity)
+          </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={prefs.data?.emailPrefs.product !== false}
+              onChange={(event) => setPrefs.mutate({ product: event.target.checked })}
+            />
+            Product news & announcements
+          </label>
+          <p className="text-xs text-gray-400">
+            Security emails (password reset, verification) are always delivered.
+          </p>
+        </div>
+      </section>
+
+      <section className="mt-6 rounded-lg border border-red-200 p-4">
+        <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-red-500">
+          Danger zone
+        </h3>
+        <p className="mb-3 text-sm text-gray-500">
+          Deleting your account removes workspaces where you are the only member. If you are the
+          last owner of a shared workspace, transfer ownership first.
+        </p>
+        <form
+          className="flex max-w-sm flex-wrap items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!window.confirm("Really delete your account? This cannot be undone.")) return;
+            setDeleteError(null);
+            void deleteUser({ password: deletePassword }).then((result) => {
+              if (result.error) setDeleteError(result.error.message ?? "deletion failed");
+              else queryClient.clear();
+            });
+          }}
+        >
+          <input
+            className="rounded-lg border px-3 py-1.5 text-sm"
+            type="password"
+            required
+            placeholder={t("account.currentPassword")}
+            value={deletePassword}
+            onChange={(event) => setDeletePassword(event.target.value)}
+          />
+          <button
+            className="rounded-lg border border-red-300 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50"
+            type="submit"
+          >
+            Delete my account
+          </button>
+        </form>
+        {deleteError && <p className="mt-2 text-sm text-red-600">{deleteError}</p>}
+      </section>
+    </div>
+  );
+}

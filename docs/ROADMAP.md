@@ -1,0 +1,802 @@
+# Roadmap — future features
+
+**Living document.** This file collects future features and design gems as
+they emerge from working conversations, so nothing is lost between sessions.
+Rules of maintenance:
+
+- [MIGRATION.md](../MIGRATION.md) stays the source of truth for *legacy
+  parity*; this file is the source of truth for *what comes next*.
+- Every idea lands here first (even one-liners, in the backlog section);
+  promoted ideas get a milestone number and a design section.
+- When a milestone ships, flip its status here **and** update the relevant
+  deep-dive doc (e.g. [AI.md](AI.md)); when a risk workstream is addressed,
+  update both this file and the "Honest risks" section of AI.md.
+
+## At a glance
+
+| # | Feature | Status | Notes |
+|---|---|---|---|
+| M21 | Template catalog (68 legacy models) + gallery | ✅ | `@simitless/templates` (open) + workspace gallery |
+| M32 | Platform landing page w/ template demos | ⬜ | follows M21 |
+| M35 | Integrated AI assistant (build-with-AI, ask-your-data) | ✅ #40 | [AI.md](AI.md) Phase 1 |
+| M36 | AI in the builder (NL→formula, import mapping, schema autocomplete) | ✅ #41 | [AI.md](AI.md) Phase 2 |
+| M37 | **The learning system** (NN/Bayesian app builder) | ⬜ | section below — the long-term gem |
+| M38 | Agents as users (AI workflow step, scoped tokens) | ✅ #43 | [AI.md](AI.md) Phase 4 |
+| M39 | External data connectors (pull/sync for aggregation & analysis) | ✅ P1 | section below — http-json shipped; scheduled sync backlog |
+| M40 | Charting engine upgrade (Apache ECharts) | ✅ #42 | section below |
+| M41 | App locking, auditability & certification path | ✅ #44 | section below |
+| R1–R4 | AI risk workstreams (scoped tokens, injection, metering, bias) | ⬜ | section below |
+| M42 | Global search (⌘K palette + cross-workspace endpoint) | ✅ #45 | promoted from the backlog |
+| M48 | **External end-user accounts (app portals)** | ⬜ | section below — the market-expanding gem |
+| M49 | Custom domains (portals at app.customer.com) | ⬜ | section below — pairs with M48 |
+| M57 | **Guided workflow wizards** (the real legacy workflow feature) | ✅ P1 | section below — runner + editor + run journal shipped; visual editor joins M45 |
+| M58 | Per-record multilingual content (`i18n.<lang>.<field>`) | ✅ P1 | section below |
+| M59 | Field-kind conversion (data migration matrix) | ✅ | shipped — see section below |
+| — | Component-audit backlog | ideas | section below; promote items as needed |
+| — | Legacy-review backlog B13–B26 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+
+---
+
+## M48 — External end-user accounts (app portals)
+
+_Added 2026-07-18. The gap that lost real prospects: they didn't want internal
+tools, they wanted to build apps for **their own external users** who sign up
+and see only their own data. This moves Simitless from "internal-tools builder"
+(Airtable-like) into the **customer-portal / membership-app** market (Softr,
+Glide, Stacker, Bubble) — a strategic expansion, likely a premium/commercial
+capability._
+
+### The core new concept: a second class of identity
+
+Today all identities are **makers** (platform `users` → workspace `members`,
+counted as seats, with maker roles viewer<member<admin<owner). An app portal
+needs **end-users**: customers of the app the maker built, who are NOT workspace
+members, don't count as seats, never see the admin surface, and only touch their
+own rows.
+
+- New `app_users` (end-user) identity, scoped to a workspace/app, with its own
+  auth — **separate namespace and token audience from maker sessions and from
+  M38 API tokens** (an end-user token must grant zero platform access).
+- Do **not** reuse the member role system (seat/permission confusion). Extends
+  the M26 "open apps" primitive (public read + open submit) from anonymous into
+  **authenticated, personalized** public apps.
+
+### Row-level security (the hard part)
+
+End-users must see/edit only their own data. Postgres-native RLS is impractical
+for the shared JSONB multi-tenant model, so enforce at the **query layer**:
+
+- Mark a type "user-owned"; pick its **owner field**. On end-user create, stamp
+  `owner = current end-user`. On read/update/delete, inject
+  `WHERE data->>ownerField = :endUserId` server-side (never trust client
+  filters — classic IDOR risk, re-check ownership on every access).
+- Beyond ownership: **relationship visibility** ("rows where customer = me"),
+  **org/team scoping** (end-users belong to an org, see the org's rows), and
+  maker-defined **visibility rules** (a filter expression evaluated per
+  end-user — reuses the existing filter→SQL engine). Field ACL already lets the
+  maker hide internal fields from end-users.
+
+### Auth methods & sign-up modes
+
+- Email/password + **email verification**, **magic link / passwordless**
+  (low-friction consumer apps), **OAuth** social (Google/Apple…), later
+  **OIDC/SSO** federation (BYO auth for B2B portals).
+- Sign-up modes the maker picks per app: **open self-signup** (with captcha +
+  rate limiting against bots), **invite-only**, or **approval/moderated**.
+
+### Maker experience (no-code)
+
+Per-app: enable end-user accounts → choose auth methods + sign-up mode → mark
+user-owned types + owner fields + visibility rules → pick the **portal view**
+end-users see (ties into the M44 AppViewPlugin work — a "portal" app view) →
+an end-user management screen (list/invite/suspend/export).
+
+### Security & compliance
+
+Token isolation (end-user ≠ maker ≠ API token); server-side row enforcement on
+every path; captcha + rate limit on public signup; email verification;
+per-end-user **field ACL**; and **GDPR for end-users as data subjects** —
+self-service data export/delete, consent, since the maker is now a data
+controller over their customers.
+
+### Pricing implication
+
+End-users are **not seats** — they're app consumers. Price by **MAU** (monthly
+active end-users) like Softr/Glide/Memberstack: a generous included MAU
+allowance per paid tier, metered beyond. Feeds the tariff model (a new axis) and
+is a natural Business/commercial gate.
+
+### Phasing
+
+1. **MVP portal:** end-user table + email/password + magic link; user-owned
+   type + owner field + ownership filter; a basic portal view (login → my rows);
+   open/invite/approval signup with captcha + email verify + rate limit. Unlocks
+   the "customer portal" use case alone.
+2. **Richer access:** OAuth social login; org/team scoping; maker visibility
+   rules; end-user roles; GDPR self-service export/delete.
+3. **Enterprise/white-label:** OIDC/SSO federation; **custom domains (M49)**;
+   per-portal branding (commercial); webhooks on end-user events.
+
+## M49 — Custom domains (portals at app.customer.com)
+
+_Discussed but never built; do after the base is solid, pairs with M48._ A
+portal really wants to live at the maker's own domain, not `simitless.com/open/…`.
+
+- Per-app/workspace custom domain mapping; automated TLS (Caddy already fronts
+  the prod stack — extend its on-demand TLS), domain-verification (CNAME/TXT).
+- Implications to handle: **cookie/session scoping** per domain (end-user auth
+  from M48), CSP, and the per-app SMTP sender domain (M22) aligning with the
+  custom domain (SPF/DKIM). White-label branding pairs here (commercial).
+
+---
+
+## M37 — The learning app-builder (NN / Bayesian)
+
+*The original Simitless vision: an AI — not an LLM — that **learns** how apps
+are built and assists or automates the building. Historically blocked by
+data scarcity. Everything gathered about it lives here.*
+
+### Why it becomes possible now
+
+1. **The representation is right.** A Simitless app is a small, discrete,
+   strongly-typed graph: types over a **52-kind field vocabulary**, 21 view
+   kinds, relations, formulas. That is orders of magnitude more learnable
+   than source code — classical ML (Bayesian networks, small NNs) works on
+   exactly this kind of object. A whole real app fits in ~10³ tokens.
+2. **LLMs can be the data factory.** The historical blocker — never enough
+   training data — lifts: an LLM can synthesize thousands of plausible,
+   labeled app definitions per domain (M35's generator doubles as the
+   corpus builder). Real usage then corrects the synthetic prior.
+
+### Data strategy
+
+- **Seed corpus**: the M21 template catalog (~100 real, battle-tested legacy
+  models) — ground truth for what real users actually build.
+- **Synthetic corpus**: LLM-generated definitions per domain/industry,
+  validated by the import schema (invalid samples rejected for free).
+- **Telemetry corpus** (opt-in, anonymized): schema-level signals only —
+  kind co-occurrence, field naming, relation patterns, view choices,
+  which AI suggestions get accepted/edited/rejected. **Never user data.**
+- Canonicalization: definitions normalized (stable field ordering, names
+  lowercased/lemmatized, ids stripped) so models see structure, not noise.
+
+### Concrete, buildable models (cheap, offline, self-host friendly)
+
+- **Field-suggestion model**: P(next field kind + name | table name, fields
+  so far). Start with n-gram/Naive-Bayes baseline over kind sequences, then
+  a Bayesian network over (table-name tokens × kind co-occurrence), then a
+  tiny transformer if warranted. Powers "suggest fields" in the designer at
+  zero latency, zero API cost.
+- **Template retrieval**: embed definitions; "describe your business" →
+  nearest templates. Works as soon as M21 lands.
+- **Schema critic**: learned patterns flag anti-patterns — select fields
+  that should be relations, unrelated tables, empty-heavy fields.
+- **Evaluation**: held-out field-completion accuracy against the real
+  corpus; accept-rate of suggestions in production as the online metric.
+
+### Architecture: LLM as teacher, small model as student
+
+The LLM (M35) handles open-ended generation; the trained model handles the
+high-frequency, low-latency in-builder suggestions. Every accepted/edited
+LLM generation becomes a labeled training example. Over time the student
+absorbs more of the traffic and cost-per-generated-app trends toward zero.
+The student ships **with** the platform: offline, private, no API key — a
+real differentiator for self-hosters and a moat nobody generating raw code
+can copy (they have no structured corpus).
+
+### Risks / guardrails
+
+Synthetic-data bias (textbook apps) — keep real telemetry in the loop;
+cold start — seed with M21 + synthetic only until opt-in volume exists;
+drift — retrain on a schedule, version the model artifact like a migration.
+
+---
+
+## M39 — External data connectors (aggregation & analysis)
+
+Bring outside data into normal Simitless tables so everything already built
+(formulas, dashboards, views, workflows, ask-your-data AI) applies to it.
+
+**Shipped (P1, this milestone):**
+- `ConnectorPlugin` SDK extension point (`kind`, `label`, `fetchRows(config)`)
+  on the same `PluginRegistry` as field types / views / exporters.
+- `@simitless/connector-http` — the **http-json** connector: fetches a JSON
+  array (optional `arrayPath` dot-selector), SSRF-guarded (blocks localhost,
+  loopback, private, link-local and `.internal`/`.local` hosts), 15 s timeout.
+- `connectors` data-plane table + migration `0015_connectors.sql`; routes
+  under `/workspaces/:w/applications/:a/connectors` (list / create / delete /
+  `:id/sync`), admin-gated, app-access enforced.
+- **Sync**: source keys → field ids by case-insensitive **name** match, then
+  the normal `prepareEntryData` + `validateEntryData` path; appends as new
+  records (MAX 2000/sync), returns `{fetched, inserted, failed, errors}`.
+- UI: a **Data connectors** section in the type schema drawer (kind picker,
+  URL + array-path inputs, connector list with *Sync now* + delete).
+
+**Backlog (P2+):** scheduled sync via the croner scheduler; upsert-by-key &
+mirror modes; CSV-by-URL / RSS / iCal / read-only SQL connectors; write-only
+credential secrets; synced-table read-only flagging; M36 auto-mapping.
+
+_Original design notes:_
+
+- **Pull connectors v1**: generic REST/JSON (URL + JSONPath-style record
+  selector), CSV-by-URL, RSS/Atom, iCal. v2: read-only SQL (Postgres/MySQL),
+  S3/bucket file drops, Google Sheets.
+- **Sync engine**: scheduled via the existing croner scheduler (per-minute
+  scanner + Redis dedup already handle multi-instance); modes *append*,
+  *upsert by key field*, *mirror* (delete vanished rows, off by default).
+- **Mapping UI**: reuse the CSV import column→field mapping; M36 later
+  auto-suggests the mapping.
+- **Secrets**: connector credentials stored like per-app SMTP credentials
+  (write-only, never echoed).
+- **SDK**: connectors as a plugin extension point (`ConnectorPlugin`:
+  `test`, `fetchBatch`, cursor state) so third parties can add sources.
+- Synced tables are flagged read-only-from-sync (manual columns allowed
+  beside synced ones — that's the aggregation/annotation workflow).
+
+## M40 — Charting engine upgrade (Apache ECharts) — ✅ shipped (#42)
+
+Shipped as designed: single-engine swap behind the unchanged widget
+config; `EChart` wrapper (modular imports, resize, dark-theme sync);
+dashboards route lazy-split; graph types grown 3→10 (bar, hbar, line,
+area, pie, donut, rose, funnel, treemap, gauge). Still open for later:
+per-widget size presets, zoom/brush/export toolbox, and 2-D types
+(heatmap, sankey, scatter) once the stats endpoint can group by two
+fields. Original rationale kept below.
+
+Before: recharts 2.15, used in exactly one file (`DashboardsPage.tsx`),
+three chart types (bar/line/pie) at fixed size. The graphing system was
+the platform's thinnest feature relative to legacy ambitions.
+
+Decision (2026-07-17): **swap the engine to Apache ECharts rather than
+offering both.** Rationale: the widget config schema (`graphType`, `agg`,
+`groupBy`…) is engine-neutral and stays stable; maintaining two renderers
+doubles surface for zero user value; recharts' composable-React advantage
+is irrelevant since our charts are config-driven, which is exactly
+ECharts' model (option object in, chart out).
+
+What ECharts unlocks: many more chart types (stacked/area, scatter,
+heatmap, treemap, sunburst, sankey, gauge, radar, candlestick, calendar,
+geo/choropleth), built-in zoom/brush/toolbox/export-PNG, canvas rendering
+for large series, theming (dark mode), SSR-free tree-shakeable modular
+imports, Apache-2.0 license. Cost: bundle weight (mitigate: modular import
++ lazy route chunk — dashboards are already a separate page), imperative
+API (mitigate: one small `<EChart option={…}>` wrapper component).
+
+Plan: wrapper component + port the three existing types 1:1, then add
+stacked bar, area, scatter, heatmap, gauge as new `graphType` values; add
+per-widget size presets; dark-theme sync with the existing theme toggle.
+
+## M41 — App locking, auditability & certification path — ✅ shipped (#44)
+
+Shipped as designed (differences from the sketch: the history chain is
+per-workspace, since history rows don't carry an app id — still
+tamper-evident, noted in the bundle; Ed25519 signing of attestations and
+the no-hard-delete *retention* toggle independent of full-lock remain
+open follow-ups, as does the per-jurisdiction certification process
+itself — 🔒 pro). Original design kept below.
+
+For regulated domains (accounting, medical, quality management) an app must
+be **provably unchanged** and its data **provably untampered**. Design
+sketch (2026-07-17):
+
+- **App lock**: owner freezes the configuration (schema, formulas,
+  workflows, ACL, views). Locked apps reject every config write; unlocking
+  is itself an audited, owner-only event. Levels: `schema-lock` (structure
+  only) and `full-lock` (config + workflow + ACL).
+- **Configuration digest**: canonicalize the app definition (the M24
+  export format, stable ordering, ids normalized) → SHA-256 → the app's
+  **configuration fingerprint**, displayed in settings and stamped into
+  every export. Any drift is detectable by recomputing the digest.
+- **Attestation record**: on lock, store `{definition digest, platform
+  version, plugin versions, locker, timestamp}`; optionally signed with an
+  instance Ed25519 key so third parties can verify offline.
+- **Tamper-evident history**: extend `entries_history` with hash chaining
+  (each row stores `hash(prev_hash + row_content)`) → an append-only chain
+  whose head can be notarized/exported periodically. Combined with a
+  no-hard-delete retention mode per app.
+- **Audit bundle export**: one archive = definition + digest + attestation
+  + chain head + platform version manifest — what you hand an auditor.
+- **Certification path**: the platform provides the *technical evidence*;
+  actual certification (e.g. France NF203/NF525 for cash-register/
+  accounting software, Germany GoBD, or a future SOC-2 style trust report
+  for hosted) is a per-jurisdiction process built on these primitives.
+  Likely a 🔒 pro service on top of open primitives.
+
+## R1–R4 — AI risk workstreams (tracked from [AI.md](AI.md) §4)
+
+| # | Risk | Mitigation workstream | Status |
+|---|---|---|---|
+| R1 | Tokens carry full user access | **Scoped tokens**: per-workspace + read-only scopes on `api_tokens`, enforced in `requireUser`; UI scope picker. Precedes any hosted "connect your agent" marketing. | ✅ M38 (#43): per-workspace + read-only scopes enforced everywhere; UI picker + badges |
+| R2 | Prompt injection via record data | Assistant prompts must wrap record content in data-only framing; no raw HTML into prompts; tool allow-list per assistant feature; "ask" endpoints never write. Red-team checklist before hosted launch. | 🚧 M35 shipped the framing (data-only DATA section, read-only ask, ACL scrub); red-team pass still open |
+| R3 | AI cost control | BYO key externalizes it for self-host; hosted metered credits need billing integration | 🔒 pro repo |
+| R4 | Synthetic-data bias (M37) | Real telemetry weighted above synthetic in training; eval against the M21 real-app corpus only | ⬜ (with M37) |
+
+## M43 — UX parity shell — ✅ first pass shipped (#46), follow-ups open
+
+The legacy IA (mapped 2026-07-18 from `layout.html`, `header*`,
+`breadCrumbs`, `editDrawer`/`editApp`, `appType`) layers everything over
+the data screen: left global nav drawer, breadcrumbs + per-app [⋮]
+shortcut menu, right slide-in edit panels driven by `?edit=` query
+params, record detail as a centered modal (`?type=&data=`).
+
+Shipped in the first pass: explicit light theme base (bug fix),
+breadcrumbs, left drawer (tables + app menu), right edit drawers for
+schema/documents/email/settings.
+
+**UX follow-ups** (in legacy-fidelity order):
+1. Record detail as a centered modal over the table (deep-linkable query
+   param) in addition to the full page.
+2. Deep-linkable drawers (`?edit=schema|settings|…` via router search
+   params) — legacy behaviour, shareable/bookmarkable.
+3. Breadcrumb [⋮] shortcut menu (app hub) + type-level crumb.
+4. Workspace settings as an edit drawer over the workspace page.
+5. Per-app colors (legacy `appColors` dynamic CSS) — the customCss
+   mechanism already exists; add a color picker preset.
+6. Configurable app main views (legacy `AppViewsConfig`: lists, sun,
+   mobile, dash, puzzle, tab, accordion, buttons) — the app's landing
+   arrangement, distinct from per-table views.
+7. Global left drawer for account/workspace nav (legacy headerContent)
+   if the header row gets crowded.
+8. **UI fidelity pass** (user directive 2026-07-18): reproduce legacy
+   control choices — dropdowns where legacy used dropdowns, the
+   display-options selector for types, button order/grouping in
+   toolbars and menus. The legacy UI was deliberately crafted to keep
+   cognitive load low; treat its layouts as the spec (see
+   docs/ARCHITECTURE.md correspondence map). Started in M43b: view
+   picker strip → dropdown, data actions grouped under one menu.
+
+## M44 — Everything-is-a-plugin (SDK extension-point completion)
+
+Direction set 2026-07-18 by the user: *most elements should be plugins —
+app main views, dashboards, workflows, documents, emails, even export —
+swappable and expandable through open source.* Today only field kinds
+(52), table views (21) and stats panels ride the plugin SDK; the rest is
+core-hardcoded. Target extension points, phased by value:
+
+**Phase 1 (unblocks the workflow story + export variety):**
+- `WorkflowActionPlugin` / `WorkflowTriggerPlugin` — the engine's action
+  switch becomes a registry; built-ins (createEntry, updateEntry,
+  webhook, ai) ship as plugins; each plugin brings its config editor for
+  the workflow UI. Opens: email-action, Slack/Matrix, connector-sync…
+- ✅ **`ExporterPlugin` shipped (#49)** — server contract + registry;
+  `@simitless/exporters` ships CSV + JSON (table & app scope, platform
+  zips per-table when no `exportApp`); routes take `?format=`; the Data
+  menu lists formats from `/meta/exporters`. A new format (XLSX, a feed,
+  a push to another platform) is now a standalone package — the "multiple
+  export systems" the user asked for. (PDF stays entry-scoped via doc
+  templates; an entry-scope exporter hook is a later add.)
+
+**Phase 2:**
+- `WidgetPlugin` (dashboards) — stat/graph as built-ins; custom widget
+  kinds (markdown, iframe, pivot) become possible.
+- `DocumentRendererPlugin` — the {{fieldId}} template engine as default.
+- `EmailTransportPlugin` — SMTP as default; SES/Mailgun/Postmark later.
+
+**Phase 3:**
+- ✅ **`AppViewPlugin` shipped (#48)** — legacy `AppViewsConfig` parity:
+  all 10 kinds (lists, sun, mobile, data, type, dash, puzzle, tab,
+  accordion, buttons) in `@simitless/app-views`, keyed by kind so third
+  parties can add/replace. `applications.main_view` stores the choice;
+  the app landing renders the configured view. (M43 follow-up 6 done.)
+- `ImporterPlugin` (CSV today; Airtable/Notion/Excel) + `ConnectorPlugin`
+  (M39) on the same registry.
+
+Loading stays build-time (self-hosters add packages to the workspace);
+runtime/marketplace loading of untrusted plugins remains backlog #11.
+
+## M56 — Custom roles + granular rights engine — ✅ shipped P1 (Option A)
+
+**Shipped:** the additive capability-grants model (Option A below).
+- Shared capability registry in `@simitless/core` (`CAPABILITIES`, per-role
+  floors `ROLE_CAPABILITIES`, `effectiveCapabilities(role, grants)`); 18
+  capabilities across workspace / app / data scopes, 2 of them commercial
+  (billing, selling — declared but hidden in the open UI and never enforced by
+  an open guard).
+- `custom_roles` table + `workspace_members.custom_role_id`
+  (control migration `0013_custom_roles.sql`). A custom role = a named set of
+  extra capabilities on top of a chosen **base role**; effective set is always
+  a superset of the base role's (additive — never a reduction).
+- `requireWorkspaceMember` resolves `request.capabilities`; new
+  `requireCapability(key)` guard factory. Representative guards migrated from
+  bare-role to capability checks (member management → `workspace.manageMembers`,
+  workspace edit/delete → `workspace.edit`/`workspace.delete`, app edit/delete
+  → `app.edit`/`app.delete`) — behaviour-preserving for members without a
+  custom role.
+- Roles CRUD routes + member assignment; `/meta/capabilities`; a **Custom
+  roles** admin panel in workspace settings (capability grid by scope) + a
+  per-member custom-role dropdown. 6 resolver unit tests.
+- Verified live: a plain member is denied `app.edit`; granting an "App Manager"
+  custom role (base member + `app.edit`) lets them edit the app, while
+  `app.delete` stays denied — granular, additive, exactly as legacy `rightsPanel`.
+
+**Backlog (P2+):** per-type / per-app scoped capability overrides (legacy had
+per-type rights panels); wire the remaining `requireRole` guards that would
+benefit from finer control (schema/dashboard/workflow edit are member-level
+today); a capability audit view. Billing/selling capabilities activate with the
+commercial layer.
+
+_Original design note:_
+
+The last item of the [PARITY-AUDIT](PARITY-AUDIT.md) fill. It
+reshapes the core role model, so it wanted an explicit decision rather than an
+autonomous refactor. After M51–M55 the platform already has a deep,
+multi-layer permission model: 4 workspace roles (viewer<member<admin<owner),
+per-app allow-list (`restrictedTo`), field ACL, **type-level ACL** (M53c),
+**owner-based RLS** (M55) and data licences. Legacy additionally had **named
+custom roles** that bundle **granular capability toggles** (view/edit workspace,
+manage rights, create apps, edit billing/selling, delete…) at workspace and app
+scope.
+
+Two ways to close the gap:
+
+- **Option A — Capability grants, additive (recommended).** Keep the 4 built-in
+  roles as the floor and add an optional `roles` table (control plane) +
+  `member.customRoleId`. A custom role is a named set of boolean capabilities;
+  the effective capability = built-in-role floor OR any granted capability.
+  Enforcement reads capabilities instead of bare role rank at each guard
+  (`requireCapability("app.create")` etc.). Non-breaking: existing rows keep
+  working (no custom role = today's behaviour). Billing/selling capabilities are
+  🔒 commercial and only appear when the commercial layer is present.
+  Effort: medium — one migration, a capability registry, a roles admin UI, and a
+  sweep replacing `requireRole` with `requireCapability` where finer control
+  matters.
+
+- **Option B — Full RBAC replacement.** Replace the 4 fixed roles with fully
+  user-defined roles everywhere. Maximum fidelity, but a breaking change to the
+  model, the seed data, every guard and the members UI. Higher risk, larger blast
+  radius, and most real workspaces never needed more than the 4 roles + ACLs.
+
+**Recommendation:** Option A. It captures the legacy granularity people actually
+used (per-capability grants) without destabilising the model that M18/M26/M53c/M55
+already layer on. Decide the scope (which capabilities to expose first) before
+building.
+
+## M49 — Custom domains — ✅ shipped P1
+
+Serve an application (its portal / open page) from a customer's own hostname —
+the natural pairing with M48 external portals and the resale story.
+
+**Shipped:**
+- `custom_domains` control table (migration `0014`) + `modules/domains.ts`:
+  hostname normalise/validate (strips scheme/port/path, rejects
+  internal/loopback names), a challenge token, and **ownership verification**
+  by either a **DNS TXT** record (`_simitless-challenge.<domain>`) or an
+  **HTTP well-known** file (`/.well-known/simitless-domain-challenge`),
+  SSRF-guarded against private/loopback hosts.
+- App-scoped routes (claim / list / verify / delete; claim + verify gated by the
+  M56 `app.edit` capability) + a **public** `GET /api/public/domain` that
+  resolves the request `Host` (or `?host=` / `?domain=`) to `{workspaceId,
+  appId}` for **verified** domains only, **404** otherwise.
+- App-settings **Custom domains** UI (add → both challenge methods shown →
+  Verify → verified/pending badge → remove).
+- 7 unit tests (incl. the HTTP happy path against a local server).
+
+**Deployment (not app code):** TLS termination + Host-preserving reverse proxy.
+Because the public resolver 404s unknown hosts, it doubles as a proxy on-demand-
+TLS `ask` endpoint (Caddy `on_demand_tls` recipe in
+[OPERATIONS.md](OPERATIONS.md)) so certificates are only issued for verified
+custom domains.
+
+**Backlog (P2+):** periodic re-verification + auto-expiry of stale domains;
+apex/CNAME guidance; workspace-wide (multi-app) domains; a one-click DNS check
+in the UI (currently the owner clicks Verify).
+
+## M50 — Permissions / constraints / licences parity audit (2026-07-18 findings)
+
+Cross-referenced the legacy rights model + `appType*Constraints` + `app/licence`
+against the new codebase. Results:
+
+**Migrated ✅**
+- Workspace roles viewer<member<admin<owner (M18) — `requireRole`, viewers
+  read-only.
+- App access allow-list (`restrictedTo` + `requireAppAccess`, M26).
+- **Field-level ACL** (`config.acl.read/write` = min role, enforced on every
+  read+write via `scrubEntryData`/`lockedFieldErrors`; designer UI in
+  SchemaPanel) — M18.
+- **Ownership tracing**: `entries.created_by` stamped on create,
+  `entries_history.changed_by` per change (attribution). M13/M17.
+- **Transformation templates** = **document templates** (`doc_templates`,
+  `renderDocTemplate`, {{tag}} + barcodes, PDF/print, M25) — same feature.
+- Field constraints: `required`, `minLength`/`maxLength`, per-kind `validate()`,
+  save-time transforms (M18/M11b).
+
+**Gaps ⬜ (promote as needed; fit the M45-queue "types/apps + settings" pass)**
+- **Type-level permission override** — legacy had per-type rights (rightsPanel
+  when `type.override`); new side has only workspace-role + app-restrictedTo +
+  field-ACL, no per-**type** ACL. *(add: `config.acl` on object types too)*
+- **Owner-based row permissions** — `created_by` is stored but never gates
+  access (a maker can't be restricted to "edit only rows you created"). Legacy
+  had data-level ownership rights. **Folds into the M48 row-level-security
+  work** — build the RLS layer once, use it for makers and portal end-users.
+- **Data licences** — legacy `app/licence` (per-app / per-type content-licensing
+  texts) was **not** migrated. *(add: a licence text field on app + type, shown
+  on public/shared surfaces.)*
+- **Richer constraints** — `unique`, regex/pattern, conditional (required-if),
+  and **object/type-level** constraints (min children, relationship cardinality
+  — legacy `appTypeObjectConstraints`). Only basic field constraints exist.
+  *(overlaps the "data-quality rules" backlog item.)*
+
+## M45 — Workflows: visual editor + the n8n question
+
+Decision (2026-07-18 analysis): **keep the native engine, make it
+pluggable (M44 P1), build the visual editor, and BRIDGE to n8n rather
+than embed it.**
+
+- Embedding n8n is off the table for an open-source platform: n8n is
+  fair-code (Sustainable Use License, not OSI), embedding/white-labeling
+  requires a paid agreement, and multi-tenant hosting of it is an
+  enterprise feature. A hard dependency would compromise both the AGPL
+  story and self-hosting simplicity (per-workspace n8n containers).
+- Node-RED (Apache-2.0) is embeddable but brings a foreign runtime and
+  IoT-shaped UX; Windmill/Activepieces have similar licensing or
+  operational caveats. None integrates with entry-level triggers,
+  {{fieldId}} templates, field ACL, quotas and audit the way the native
+  engine already does.
+- **Bridge instead**: the outbound `webhook` action + inbound webhooks
+  (promoted from backlog #4 into this milestone) + REST/MCP make n8n a
+  first-class *optional sidecar*: Simitless trigger → n8n webhook → any
+  of n8n's 400 nodes → writes back via inbound webhook or REST token.
+  Power users get n8n; the platform stays self-contained.
+- **Visual editor** (legacy parity — the legacy steps editor was itself
+  unfinished): a canvas/steps UI over trigger → action chains, likely
+  react-flow (MIT), rendering each step's plugin config editor; the M36
+  NL→workflow drafter plugs in as "draft, then refine visually".
+
+## M57 — Guided workflow wizards (legacy workflows, re-read from source) — ✅ P1 shipped
+
+_From the 2026-07 legacy source review ([LEGACY-COVERAGE.md](LEGACY-COVERAGE.md)
+§4). Legacy "workflows" were **human-guided wizards** — a person is walked
+through an ordered sequence of forms — not automations. Only the `manual`
+trigger and `create`/`edit` steps were ever live. The new automation engine
+already exceeds everything legacy shipped; this milestone builds the part that
+never got re-created._
+
+**Shipped (P1):** `wizards` + `wizard_runs` tables (migration 0026);
+create/edit steps with silent creates, per-step field selection and prefill
+wiring (`def` literals / `prev` copies from an earlier step's record);
+definition-time validation (unique step ids, edit targets must be earlier
+create steps of the same type); run journal with strict in-order advance
+(records go through the ordinary entry routes — single enforcement point —
+and advance verifies existence + type before journalling); cancel keeps the
+position; viewers can't start; runner + steps editor in the Workflows page
+(welcome → stepper on EntryFormPanel → exit text); pure-logic unit tests +
+an e2e spec over the full flow. **Still open (P2):** resume-from-runs-list
+UI, per-wizard start/cancel capability grants (M56 P2), the M45 visual
+editor rendering wizards, richer step kinds (notify/email once those are
+plugin actions).
+
+Spec references: `legacy/simitless-pro/src/imports/tools/workflowConfig.js`,
+`imports/workflow/` (runner, `workflow_run` collection).
+
+- **Definition**: a wizard = welcome text → ordered steps → exit text. Step
+  kinds v1: `create` (fill a new record of type X; optional `silent` auto-run
+  with defaults) and `edit` (edit fields of a record chosen or produced
+  earlier). Each step declares which fields it shows.
+- **Variable wiring** (the clever part of the legacy model): a step input can
+  come from the wizard defaults (`src: def`) or a previous step's output
+  (`src: prev`); legacy also had sibling constraints
+  (`requireMatchSiblingInherited`, `requireSiblingSet`) and helpers
+  (`getFromEarlierSteps`, `getLastDefinedValue`) — port the semantics, not the
+  code.
+- **Validation gate**: "validate to next step" — the step's record must pass
+  uniqueness/constraint validation before advancing (reuse the entry
+  validation pipeline).
+- **Run journal**: a `workflow_runs` row per execution — `execOrder[]`,
+  per-step output (created/edited entry ids), done/doneBy timestamps;
+  cancelling keeps the current position so a run can resume.
+- **Rights**: view/start/cancel per wizard (M56 capabilities).
+- UI: a "Run" button per wizard; full-screen stepper rendering the normal
+  entry form scoped to the step's fields. The M45 visual editor renders
+  wizards and automations side by side.
+
+## M58 — Per-record multilingual content — ✅ P1 shipped
+
+_Legacy stored translatable **data** as `i18n.<lang>.<field>` on each record,
+with a resolution chain (requested lang → app default → any) and a separate
+"editing language" switch + per-field completeness colouring
+(green/amber/red). The new platform translates the UI (12 locales) but data
+had no language dimension._
+
+Spec references: `legacy/simitless-pro/src/imports/db/` (i18n resolution),
+`components/client/translationSwitch.js`, `tools/client/validationColors/`.
+
+**Shipped (P1):** sibling `entries.i18n` jsonb (migration 0027, lang →
+fieldId → value) so filters/search/formulas over the default-language `data`
+are untouched; `config.i18n: true` marks a field translatable (schema-panel
+checkbox on text-family kinds); app declares `config.contentLangs` (chips in
+app settings). Writes validate patch semantics (declared langs only,
+translatable fields only, values through the field's own validator, null
+clears) and obey field write-ACL; reads scrub translations with the same
+field read-ACL as data. Entry page: Translations section with per-language
+tabs + completeness colouring (green/amber/grey) and default-fallback hints.
+Public open pages resolve `?lang=` server-side (declared langs only, blank
+translations fall back) and the open-app meta reports `contentLangs` for a
+visitor switcher. Unit tests (merge/resolve/scrub) + e2e (store/patch/clear,
+refusals, public resolution, ACL scrub). The public page's visitor-facing
+language switcher shipped with the B25 follow-up: a pill row on open apps
+(shown only when the app declares content languages), explicit choice >
+`?lang=` in the URL > the UI language when declared; the choice is written
+back to `?lang=` so links stay shareable. **Still open (P2):** per-record
+translation of select option labels; translated tsvector (search stays
+default-language, as legacy); portal (M48) language preference; exports
+carrying translations.
+
+## M59 — Field-kind conversion (data migration) — ✅ shipped
+
+_Legacy `data/dataMigration/` shipped an N×N converter matrix over ~20 storage
+kinds with per-conversion args (number format, join separator, radix, cutOff)
+and lossy-conversion warnings. Before this, changing a field's kind kept raw
+values uninterpreted._
+
+Spec references: `legacy/simitless-pro/src/imports/data/dataMigration/`.
+
+**Shipped:** `POST types/:id/convert` — dry-run preview (counts +
+before/after samples) then a batched sweep (500/batch, per-row history via
+the hash-chained audit log) that flips the kind only after the data is
+converted. No hand-written N×N table: keep the value if the target kind
+validates it as-is, else round-trip source `toText` → target `deserialize` →
+validate; anything else is dropped and *counted as lossy up front* (the UI
+requires a confirmation when drops > 0). Computed, file and reference kinds
+are excluded on both sides (their values aren't plain data). Generic config
+(required/unique/readOnly/acl/default) survives; kind-specific config is
+reset. Converting **into a select-family kind seeds its options list from the
+data** (distinct values, capped at 100, split per item for multi-valued
+kinds) — without this, a fresh select config has no options and every value
+would drop. Schema-panel UI: kind picker → Preview → Convert (preview shows
+the seeded options). Unit tests over the conversion matrix + an e2e spec
+(lossy text→number, text→select seeding, dry-run isolation, refusals).
+**Still open:** per-conversion args (number format, join separator, radix)
+as target-kind options; converting file fields (needs storage-object
+deletion, which legacy did).
+
+## Legacy-review backlog (B13–B26, 2026-07 source review)
+
+Smaller gaps from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md); each cites its
+legacy spec files. Promote to milestones as needed.
+
+- ~~**B13 — Media pipeline & preview**~~ — ✅ shipped: client-side image
+  downscale (2500×1600 @ 0.75, legacy constants) + thumbnail upload wrapped
+  around the shared `uploadFile` context (no plugin changes needed; gif/svg
+  and failed pipelines pass through untouched); `thumb` stored beside the
+  file meta, rendered in image cells, and **signed** like the main url for
+  public viewers; full-screen preview overlay (image/PDF iframe/audio/
+  video/Office Online embed/download card, Esc to close) opened by file
+  cells via a `simitless:preview-file` DOM event so plugins never import
+  app components. Legacy refs: `tools/uploadZone/client/uploadFile.js`,
+  `lib/fileTools.js`, `components/client/filePreview.js`. Open: multi-file
+  arrow navigation, video poster thumbnails (legacy had the same TODO).
+- ~~**B14 — Singleton views**~~ — ✅ shipped: `@simitless/view-singleton`
+  registers `panel` (one record as a compact inline box) and `fullcontent`
+  (one record fills the page like a document, first field as title). Both
+  render the first record and *say so* when more exist (legacy hid that).
+  View-kind lock test now 23 kinds.
+- **B15 — Type/app option sweep** — 🟡 core shipped: the **per-type public
+  create link** (legacy `linkcreate` / `?createRecord=<secret>`) — a
+  server-minted secret URL (rotate/revoke in the schema panel) that lets
+  anyone submit one kind of record through the full validation/quota/unique
+  pipeline, attributed to nobody; public page at `/create/:ws/:secret`.
+  Still open: the remaining legacy per-type display options (openScreen,
+  popMode, noTitleMenu cascade… `editTypeDetails.js` ~40 keys) and app
+  flags (market, guest capture) — best done as a UI-fidelity pass on the
+  live app.
+- ~~**B16 — Brand-colour theming**~~ — ✅ shipped: `appColorsDefinition.js` +
+  `contrastColor.js` ported (`apps/web/src/appColors.ts`, Chromath replaced
+  with ~60 lines of colour math, YIQ-175 contrast rule kept) — one brand
+  colour → 65 CSS custom properties with the **legacy variable names**, so
+  old custom CSS keeps working; scoped to `.app-brand` on the app, open and
+  portal pages, with a small set of accent overrides so the app visibly
+  wears its colour. Unit-tested (palette shape, contrast rule, step
+  monotonicity).
+- ~~**B17 — Perspective depth**~~ — ✅ shipped: the display-kind override
+  already rode `perspective.viewKind`; added the legacy `?ppv=` deep link —
+  applying a perspective writes it to the URL (shareable), and a `?ppv=`
+  link is honoured on load, beating the table default.
+- **B18 — Bulk actions II** — 🟡 shipped: bulk doc-template render (one
+  printable page, page break per record, cap 200 — the legacy bulk
+  print/PDF) and client-side CSV of the selection, both in the bulk bar.
+  Still open: select-all-matching-filter (selection is page-scoped today)
+  and webmail deep links (the SMTP bulk email already covers the send).
+- ~~**B19 — Import wizard II**~~ — ✅ shipped: per-column converter
+  settings (comma-decimal numbers incl. thousands separators, D/M/Y and
+  M/D/Y dates → ISO, custom list separators) applied before the plugin
+  deserializers; nested-table import with a **parent column** (matched by
+  parent display label or raw id, unresolved rows become row errors) or
+  one searched parent for the whole file. Legacy ref: `data/dataImport/`.
+- ~~**B20 — Search-hit highlighting**~~ — ✅ shipped: query tokens
+  highlighted (<mark>) in the ⌘K palette results; prefix token matching
+  mirrors the tsvector search (legacy's English-only Snowball stemming
+  deliberately dropped). Legacy ref: `tools/client/highlightSearch.js`.
+- **B21 — Position tracking** — 🟡 in-form slice shipped: geo inputs get
+  a 📍 track toggle (10s–5min interval, high-accuracy, visible errors)
+  that keeps the field updated with the device position while the form is
+  open. The legacy background "centrale" (keeps recording rows across
+  navigation, per-record trail) stays open.
+  Legacy ref: `tools/client/trackingCentrale/`.
+- ~~**B22 — Account surface**~~ — ✅ shipped: active-sessions screen
+  (device label, IP, sign-in time; per-session revoke + "sign out all
+  others", via Better Auth's core session endpoints); avatar with the
+  legacy chain upload → Gravatar (`d=404`, SHA-256) → initials-on-colour,
+  stored as a small inline data URI in `users.image` (no storage driver
+  needed) and shown in member lists; secondary emails (control migration
+  0018) with mailed verification links, resend, remove, and
+  promote-to-primary (addresses swap; password login follows the
+  primary). Login *with* a secondary address is deliberately out — one
+  login identity, verified alternates. Legacy refs: `user/`,
+  `tools/client/avatar/`.
+- **B23 — Retention & hygiene crons** — 🟡 shipped: daily retention sweep
+  (04:22, the legacy hour), OFF by default, opt-in via
+  `HISTORY_RETENTION_DAYS` (entry-history snapshots; legacy kept 180d) and
+  `ACTIONS_RETENTION_DAYS` (activity log). Pruning removes the hash
+  chain's oldest links — documented as a deliberate operator choice.
+  Still open: dormant-account mark-then-delete with warning email (needs
+  an email-template + undeletable-flag design pass). Legacy refs:
+  `db/server/crons`, `security/accounts/server/usersAutoDeletion.js`.
+- ~~**B24 — Notification depth**~~ — ✅ shipped: `severity`
+  (info/success/critical, control migration 0017) with bell accents;
+  same-day dedup (legacy `tooOften`: identical unread user+kind+title
+  today → skipped, reading re-arms); email only when the recipient has no
+  live socket (the bell already shows it) except criticals, which always
+  email; invitation **merge-on-reinvite** (pending invite updated — new
+  role/token/expiry — instead of stacking duplicates with live stale
+  tokens). Legacy refs: `workflow/notifications/`, `security/invitations`.
+- ~~**B25 — Public-page SEO & legal**~~ — ✅ shipped. The SPA has no SSR,
+  so scrapers get server HTML: Caddy routes `/robots.txt`, `/sitemap.xml`
+  and — for link-preview bot user agents — the public page paths to the
+  server's meta pages (title/description/canonical/hreflang/OG/Twitter/
+  JSON-LD + readable fallback body); browsers keep the SPA, which sets the
+  same head tags client-side for JS-running crawlers. The sitemap lists
+  every open app across all data databases (per content language when M58
+  langs are set). URL language schema implemented as decided (2026-07-26):
+  private routes never carry a locale; public routes (`/welcome`,
+  `/p/:token`, `/open/…`, `/create/…`, `/portal/…`) accept an optional
+  leading locale segment — it selects the language, is stripped before
+  routing, and locale-less URLs stay valid and detect. Canonical/hreflang
+  only ever point at explicit-locale variants (locale-less = x-default).
+  Auto T&C (legacy `app/legal`): `/open/…/legal` composes operator,
+  access modality, data licence and external terms live from the app;
+  linked from the public page footer. The licence *compat* matrix
+  (mperm/compat/pperm) shipped in the follow-up chunk: ported to
+  `licences.ts` (`canRelicense`/`relicenseWarning`, unit-tested against
+  the catalogue) and surfaced as a warning when a table's licence
+  override would relicense app-licensed data. Still open: per-record
+  sitemap entries. Legacy refs: `tools/seoBuilder.js`,
+  `db/server/sitemap`, `app/legal`, `app/licence/licences.js`.
+- ~~**B26 — Ops niceties**~~ — ✅ shipped: unexpected 5xx errors are
+  recorded (control migration 0019) and browsable in /admin with stack
+  traces + clear; webhook calls across every data plane get their own
+  /admin table (status/error per call, clear); the shell polls the
+  server's build identity (`/api/health` version+sha) every 5 min and
+  shows an "update available" banner on change — hidden tabs reload
+  themselves after a random ≤5 min stagger, visible tabs are never
+  forced. Legacy ref: `tools/deployDate/`.
+
+Suggestions from a full pass over the platform; unnumbered until promoted.
+Roughly priority-ordered:
+
+1. ~~**Global search**~~ — ✅ shipped as **M42** (#45): cross-workspace
+   `/api/search` (apps/tables by name, records via tsvector, scope/ACL
+   aware) + ⌘K palette in the header.
+2. **Scheduled backups & one-click restore** — zip/definition exports
+   exist; add cron-driven export to S3 + restore flow. Self-host trust.
+3. **OpenAPI spec + docs** — generate from the zod route schemas; unlocks
+   client generation and makes the token/MCP story credible to devs.
+4. **Inbound webhooks** — per-app secret URL that creates/updates entries
+   (the inverse of the existing outbound webhook action). Cheap, huge for
+   integrations (works with Zapier/n8n/IFTTT immediately).
+5. **Embeddable widgets** — perspective shares (`/p/:token`) already exist;
+   add an iframe/JS-snippet embed mode + public *form* embed (open apps
+   with `openSubmit` already accept public submissions).
+6. **SSO for self-host** — OIDC (Better Auth has plugins) → enterprise
+   self-host adoption; SAML later. Pairs with the M30 admin package.
+7. **Import from competitors** — Airtable/Notion/Excel importers mapping
+   to definitions; M36's AI mapping makes these much easier.
+8. **Data-quality rules** — unique constraints, required-if conditions,
+   regex validators as field-config options enforced server-side.
+9. **Rate limiting / abuse protection** — especially for open apps and
+   public shares before any hosted relaunch.
+10. **PWA/offline shell** — installable app, offline read cache; full
+    offline writes (CRDT) is a research-sized follow-up, don't start there.
+11. **Plugin marketplace / third-party plugin loading** — the SDK exists;
+    needs a manifest format, sandbox policy, and a registry story.
+12. **Realtime co-editing depth** — cell-level presence and merge instead
+    of whole-record soft locks (current TTL locks are fine for v1).

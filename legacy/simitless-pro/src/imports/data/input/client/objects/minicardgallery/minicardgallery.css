@@ -1,0 +1,17 @@
+
+.card.card-view .card-img-top.card-img-hover{
+  opacity: 1;
+}
+.card.card-view:hover .card-img-top.card-img-hover,
+.card.card-view.active .card-img-top.card-img-hover{
+  opacity: 0.4;
+}
+
+
+.card.card-view .card-img-overlay.card-img-hover{
+  opacity: 0.1;
+}
+.card.card-view:hover .card-img-overlay.card-img-hover,
+.card.card-view.active .card-img-overlay.card-img-hover{
+  opacity: 1;
+}

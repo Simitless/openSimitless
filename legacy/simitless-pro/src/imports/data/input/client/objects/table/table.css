@@ -1,0 +1,113 @@
+
+/* fix background colors of sticky buttons */
+.table-striped tbody tr:nth-of-type(even) th.btnColumn {
+    background-color: rgb(255, 255, 255);
+}
+.table-striped tbody tr:nth-of-type(odd) th.btnColumn {
+    background-color: rgb(242, 242, 242);
+}
+.table-hover tbody tr:hover th.btnColumn {
+    background-color: rgb(236, 236, 236);
+}
+.table-hover tbody tr.table-active th.btnColumn  {
+    /* background-color: rgba(0,0,0,0.075) */
+}
+
+.btnColumn {
+  width: 40px;
+  white-space: nowrap;
+}
+
+th.btnColumn.text-left {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+}
+
+th.btnColumn.text-right {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+}
+
+.table.table-data th, .table.table-data td {
+  max-width: max(20vw, 300px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.table.table-data td .datafield.datafield-inline .inline-control {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+
+/***************************** stickyTableHead ****************************/
+
+/* .table-stickyTop {
+  position: relative;
+}
+
+.table-stickyTop table.table-header {
+  position: sticky;
+  top: 0;
+  opacity: 1;
+  overflow-x: auto;
+  height: 40px;
+  margin-bottom: 0;
+}
+
+.table-responsive.table-scrollTop-header {
+  transform: rotateX(180deg);
+  overflow-x: auto;
+}
+.table-responsive.table-scrollTop table.table-header {
+  transform: rotateX(180deg);
+} */
+
+
+/**************************** make a split edit button ***************************/
+.btn.btn-splitEditButton {
+  position: relative;
+  top: 0;
+  left: 0;
+  height: 31px;
+  width: 41px;
+  background-image: linear-gradient(-45deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 48%, rgb(170, 178, 189) 50%, rgba(0,0,0,0) 52%, rgba(0,0,0,0) 100%) !important;
+  /*border: 0;*/
+}
+
+.btn.btn-splitEditButton.smallZoom {    max-height: 25px; max-width: 35px; margin: -5px auto -5px;  }
+.btn.btn-splitEditButton.smallZoom i { transform: scale(0.8) !important; }
+.btn.btn-splitEditButton.smallerZoom {  max-height: 20px; max-width: 30px; margin: -5px auto -5px;  }
+.btn.btn-splitEditButton.smallerZoom i { transform: scale(0.7) !important; }
+.btn.btn-splitEditButton.tinyZoom {     max-height: 15px; max-width: 25px; margin: -5px auto -5px;  }
+.btn.btn-splitEditButton.tinyZoom i { transform: scale(0.6) !important; }
+
+.btn.btn-splitEditButton:active, .btn.btn-splitEditButton:target {
+  background-image: linear-gradient(-45deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 48%, rgb(232, 232, 232) 50%, rgba(0,0,0,0) 52%, rgba(0,0,0,0) 100%) !important;
+}
+
+.btn.btn-splitEditButton .btn-first-icon{ position: absolute; top: 2px; left: 1px; }
+.btn.btn-splitEditButton .btn-second-icon{ position: absolute; bottom: 3px; right: 0px; }
+
+.record-row {
+  /* position: relative;  relative in table breaks inline dropdowns*/
+}
+
+.record-row-color-display-left{
+  position: absolute;
+  top: 0;
+  left: 0px;
+  width: 3px;
+  height: 100%;
+}
+
+.btn.btn-inline-table-sm {
+  font-size: 0.65rem;
+}
+
+/* table.table-data td .btn {
+  display: flex;
+} */

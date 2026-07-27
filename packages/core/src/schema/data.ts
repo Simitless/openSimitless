@@ -7,14 +7,49 @@
  * Partitioning of `entries` and its generated `search` tsvector column are
  * expressed there in raw SQL; these definitions are for query building.
  */
-import { integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 export const applications = pgTable("applications", {
   id: uuid("id").primaryKey().defaultRandom(),
   workspaceId: uuid("workspace_id").notNull(),
   slug: text("slug").notNull(),
+  /** Prior slugs kept for redirects when the slug is changed (legacy `pastid`). */
+  pastSlugs: jsonb("past_slugs").notNull().default([]),
   name: text("name").notNull(),
   icon: jsonb("icon"),
+  /** Per-app SMTP {host, port, user, pass} — emails from records sent as the user (M22). */
+  smtp: jsonb("smtp"),
+  /** Publicly reachable at /open/:ws/:appId (legacy open apps). */
+  open: boolean("open").notNull().default(false),
+  openPassphrase: text("open_passphrase"),
+  /** Guests may submit new records through the public page. */
+  openSubmit: boolean("open_submit").notNull().default(false),
+  /** NULL = all members; array of user ids = only they (+ admins). */
+  restrictedTo: jsonb("restricted_to"),
+  /** Per-app stylesheet injected into the app + public pages (M27). */
+  customCss: text("custom_css"),
+  /** M41 lock attestation: {level, digest, lockedBy, lockedAt, platformVersion, sha}. */
+  lockState: jsonb("lock_state"),
+  /** M44 app main view: {kind, config} — the landing arrangement; NULL = "lists". */
+  mainView: jsonb("main_view"),
+  /** M52 app-edition options bag: description, brandColor, hide* toggles,
+   * termsUrl, welcomeMessage, collectUserData, passphraseSensitive. NULL = defaults. */
+  config: jsonb("config"),
+  /** Category labels for grouping/filtering a workspace's app list (array of strings). */
+  labels: jsonb("labels").notNull().default([]),
+  /** Who created the app (audit + the per-user app cap). NULL for pre-M-labels rows. */
+  createdBy: uuid("created_by"),
+  /** Who last modified the app (legacy `modby`). */
+  updatedBy: uuid("updated_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -33,6 +68,10 @@ export const types = pgTable("types", {
   name: text("name").notNull(),
   config: jsonb("config").notNull().default({}),
   sortOrder: integer("sort_order").notNull().default(0),
+  /** Who created this type/field (legacy `by`). */
+  createdBy: uuid("created_by"),
+  /** Who last modified this type/field (legacy `modby`). */
+  updatedBy: uuid("updated_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -48,8 +87,250 @@ export const entries = pgTable("entries", {
   workspaceId: uuid("workspace_id").notNull(),
   appId: uuid("app_id").notNull(),
   typeId: uuid("type_id").notNull(),
+  /** Parent entry for records of nested tables (API-enforced integrity). */
+  parentId: uuid("parent_id"),
   data: jsonb("data").notNull().default({}),
+  /**
+   * M58 per-record multilingual content (legacy `i18n.<lang>.<field>`):
+   * translations of translatable fields, keyed lang → fieldId → value.
+   * `data` keeps the app's default-language values, so filters, search and
+   * formulas are untouched by translation.
+   */
+  i18n: jsonb("i18n").notNull().default({}),
   createdBy: uuid("created_by"),
+  /** Who last modified the row (legacy `modby`); NULL until first update. */
+  updatedBy: uuid("updated_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Saved views over a type: view kind + display config + filters. */
+export const perspectives = pgTable("perspectives", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  appId: uuid("app_id").notNull(),
+  typeId: uuid("type_id").notNull(),
+  name: text("name").notNull(),
+  viewKind: text("view_kind").notNull().default("table"),
+  config: jsonb("config").notNull().default({}),
+  /** Opens by default for its table (legacy defaultPerspective). */
+  isDefault: boolean("is_default").notNull().default(false),
+  /** Owner (legacy `by`); NULL for pre-ownership perspectives (visible to all). */
+  createdBy: uuid("created_by"),
+  /** Shared to every workspace member (legacy `public`), not just the owner. */
+  isShared: boolean("is_shared").notNull().default(false),
+  /** Who last modified the perspective (legacy `modby`). */
+  updatedBy: uuid("updated_by"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Document templates (legacy transformmodels): HTML rendered per record. */
+export const docTemplates = pgTable("doc_templates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  appId: uuid("app_id").notNull(),
+  typeId: uuid("type_id").notNull(),
+  name: text("name").notNull(),
+  body: text("body").notNull().default(""),
+  /** Who created the template (legacy `by`). */
+  createdBy: uuid("created_by"),
+  /** Who last modified the template (legacy `modby`). */
+  updatedBy: uuid("updated_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Audit trail: snapshot of an entry's data before each write. */
+export const entriesHistory = pgTable("entries_history", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  entryId: uuid("entry_id").notNull(),
+  typeId: uuid("type_id").notNull(),
+  action: text("action").notNull(),
+  data: jsonb("data").notNull(),
+  changedBy: uuid("changed_by"),
+  /** M41 tamper-evidence: sha256(prev chain_hash || row), chained per workspace. */
+  chainHash: text("chain_hash"),
+  changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Configuration version trail: a snapshot of the app's portable definition on
+ * every config write. What entries_history is to record data, this is to the
+ * app's configuration — diff, restore, and (with chain_hash) tamper evidence.
+ */
+export const configHistory = pgTable("config_history", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  appId: uuid("app_id").notNull(),
+  /** What triggered it, e.g. "type.created", "workflow.updated". */
+  action: text("action").notNull(),
+  /** Canonical digest of `definition` (same function as the M41 attestation). */
+  digest: text("digest").notNull(),
+  definition: jsonb("definition").notNull(),
+  changedBy: uuid("changed_by"),
+  /** sha256(previous chain_hash || row), chained per app. */
+  chainHash: text("chain_hash"),
+  changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Outbound webhook results (legacy webhookslogs). */
+export const webhooksLog = pgTable("webhooks_log", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  appId: uuid("app_id").notNull(),
+  workflowName: text("workflow_name").notNull(),
+  url: text("url").notNull(),
+  status: integer("status"),
+  error: text("error"),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Per-user vote records; the entry's field value stores the aggregate. */
+export const entryVotes = pgTable(
+  "entry_votes",
+  {
+    workspaceId: uuid("workspace_id").notNull(),
+    entryId: uuid("entry_id").notNull(),
+    fieldId: uuid("field_id").notNull(),
+    userId: uuid("user_id").notNull(),
+    value: integer("value").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.entryId, table.fieldId, table.userId] }),
+  ],
+);
+
+/** Workflow definitions: a trigger fires a list of actions. */
+export const workflows = pgTable("workflows", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  appId: uuid("app_id").notNull(),
+  name: text("name").notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+  trigger: jsonb("trigger").notNull().default({ kind: "manual" }),
+  actions: jsonb("actions").notNull().default([]),
+  /** Who last modified the workflow (legacy `modby`). */
+  /** Who created this (legacy `by`). */
+  createdBy: uuid("created_by"),
+  updatedBy: uuid("updated_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * M57 guided wizards — the *actual* legacy workflow feature (human-guided
+ * ordered form steps), distinct from the automation `workflows` above.
+ * Steps live inline as an ordered jsonb array (see `wizardStepSchema`).
+ */
+export const wizards = pgTable("wizards", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  appId: uuid("app_id").notNull(),
+  name: text("name").notNull(),
+  /** Legacy `workflow.active`: inactive wizards can't be started. */
+  enabled: boolean("enabled").notNull().default(true),
+  /** Shown before the first step (legacy welcome text). */
+  welcomeText: text("welcome_text"),
+  /** Shown after the last step (legacy exit text). */
+  exitText: text("exit_text"),
+  steps: jsonb("steps").notNull().default([]),
+  createdBy: uuid("created_by"),
+  updatedBy: uuid("updated_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * One execution of a wizard (legacy `workflow_run`): the journal of which
+ * steps ran, what they produced, and where the runner currently is.
+ * Cancelling keeps `currentStep` (legacy behaviour) so the journal stays
+ * honest about where the run stopped.
+ */
+export const wizardRuns = pgTable("wizard_runs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  appId: uuid("app_id").notNull(),
+  wizardId: uuid("wizard_id").notNull(),
+  status: text("status").notNull().default("active"), // active | done | cancelled
+  /** Index into the wizard's steps array of the next step to run. */
+  currentStep: integer("current_step").notNull().default(0),
+  /** Journal: [{stepId, entryId, doneBy, doneAt}] in execution order. */
+  execOrder: jsonb("exec_order").notNull().default([]),
+  startedBy: uuid("started_by"),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+});
+
+/** M39 external data connectors: pull rows from an external source into a type. */
+export const connectors = pgTable("connectors", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  appId: uuid("app_id").notNull(),
+  typeId: uuid("type_id").notNull(),
+  /** ConnectorPlugin kind, e.g. "http-json". */
+  kind: text("kind").notNull(),
+  /** Source config (url, arrayPath, …) — interpreted by the plugin. */
+  config: jsonb("config").notNull().default({}),
+  lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+  /** Who created this (legacy `by`). */
+  createdBy: uuid("created_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Who last changed it (legacy `mod_by`). */
+  updatedBy: uuid("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Workspace credentials (API keys for enrichment fields and connectors).
+ *
+ * WORKSPACE-scoped, not app-scoped: one INSEE key serves every app. The
+ * secret is encrypted at rest (AES-256-GCM, see modules/credentials.ts) and
+ * is NEVER returned by any route — configs reference it by NAME
+ * (`{secret:INSEE_KEY}`), so exports, templates, config history and the
+ * certification digest carry only the name.
+ */
+export const credentials = pgTable("credentials", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  /** Reference name used in configs, e.g. "INSEE_KEY". Unique per workspace. */
+  name: text("name").notNull(),
+  /** AES-256-GCM: base64(iv).base64(tag).base64(ciphertext). */
+  ciphertext: text("ciphertext").notNull(),
+  /** Last 4 characters in clear, so the UI can show "••••abcd". */
+  hint: text("hint").notNull().default(""),
+  /**
+   * Additional keys for the same service: `[{ciphertext, hint}, …]`. With a
+   * rate limit configured, the pool spills or round-robins across the primary
+   * key + these, so one saturated key does not stall every fetch.
+   */
+  extraCiphertexts: jsonb("extra_ciphertexts").notNull().default([]),
+  /**
+   * `{max, windowSeconds, strategy: "spill"|"roundrobin"}` — at most `max`
+   * uses per key per window; requests beyond every key's allowance queue.
+   * Null = unlimited (the service's own limits are trusted).
+   */
+  rateLimit: jsonb("rate_limit"),
+  createdBy: uuid("created_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedBy: uuid("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Dashboards: a list of widgets (stat cards and graphs) stored as JSONB. */
+export const dashboards = pgTable("dashboards", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull(),
+  appId: uuid("app_id").notNull(),
+  name: text("name").notNull(),
+  widgets: jsonb("widgets").notNull().default([]),
+  /** Who last modified the dashboard (legacy `modby`). */
+  /** Who created this (legacy `by`). */
+  createdBy: uuid("created_by"),
+  updatedBy: uuid("updated_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

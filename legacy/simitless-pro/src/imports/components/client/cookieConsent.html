@@ -1,0 +1,10 @@
+<template name="cookieConsent">
+  {{#unless Session.get 'hideCookie'}}
+    <div id="cookie-consent" class="alert alert-info cookie-policy-bottom cookiePopup text-center event_doubleClickhideTCAlert">
+      <!-- <a href="#" class="float-right event_hideTCAlert"><i class="fas fa-times fa-lg fa-fw"></i></a> -->
+      <i class="float-left fas fa-info-circle fa-lg fa-fw"></i>
+      <small>{{{Locale.translate 'cookie_notice'}}}</small>
+      <a href="#" class="btn btn-light event_hideTCAlert text-success float-right" name="hideTCAlert"><i class="fas fa-check fa-lg"></i></a>
+    </div>
+  {{/unless}}
+</template>

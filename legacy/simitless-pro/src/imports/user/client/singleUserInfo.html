@@ -1,0 +1,118 @@
+<!-- userId -->
+<template name="singleUserInfo">
+	{{#if Template.subscriptionsReady}}
+		{{#let user=(Users.get userId) isAdminView=(SystemRoles.isInSystemRole Meteor.user 'simitless-userprofiles')}}
+			<!-- <div class="col-sm-8"></div> -->
+			{{#if user.profile.name}}
+        <h3>{{Locale.translate 'user_profile_of'}} <i>{{user.profile.name}}</i></h3>
+			{{else}}
+				<h3>{{Locale.translate 'user_profile_of'}} <i>{{user.username}}</i> <small>{{#if user.status.online}}<i class="fas fa-circle text-success"></i>{{else}}<i class="fas fa-square text-muted"></i>{{/if}}</small></h3>
+			{{/if}}
+      <div class="float-left mr-3 ml-1">
+        {{> avatar user=user class="centerImage mb-3" size="extra-large"}}
+      </div>
+      {{#if user.profile.name}}
+        {{#if isAdminView}}<p class="text-muted mb-0 text-smaller">{{user.username}} ({{user._id}})</p>{{/if}}
+      {{else}}
+        {{#if isAdminView}}<p class="text-muted mb-0 text-smaller">{{user._id}}</p>{{/if}}
+      {{/if}}
+      <p class="mb-0 text-small">{{#if user.status.online}}<span class="badge badge-success">{{Locale.translate 'online'}}</span>{{else}}<span class="badge badge-secondary">{{Locale.translate 'offline'}}</span>{{/if}} {{#if user.status.lastLogin}} {{formatDate user.status.lastLogin.date 'stamp'}} {{/if}}</p>
+			<p class="mb-0 text-small">{{Locale.translate 'user_member_since'}} {{formatDate user.profile.on 'lll'}} ({{formatDate user.profile.on 'stamp'}})</p>
+
+			{{#if isAdminView}}
+				{{#if user.profile.lang}}<span class="float-right">{{user.profile.lang}} {{user.profile.langs}}</span>{{/if}}
+				{{#if user.profile.employer}}<br><b>{{Locale.translate 'user_affiliation'}}</b>&nbsp;{{user.profile.employer}}{{/if}}
+        {{#if user.profile.position}}<br><b>{{Locale.translate 'user_position'}}</b>&nbsp;{{user.profile.position}}{{/if}}
+				{{#if user.profile.bio}}<br><b>{{Locale.translate 'user_bio'}}</b>&nbsp;{{user.profile.bio}}{{/if}}
+
+				<p>
+          <b>{{Locale.translate 'user_emails'}}</b>
+  				<ul class="list-unstyled">
+  					{{#each email in user.emails}}
+  						<li>
+                {{email.address}}
+                {{#if email.verified}}<i class="fas fa-check text-success"></i>{{else}}<i class="fas fa-exclamation-circle text-danger"></i>{{/if}}
+  						</li>
+  					{{/each}}
+  				</ul>
+        </p>
+			{{/if}}
+
+			{{#if SystemRoles.isInSystemRole Meteor.user 'simitless-distrib'}}
+				{{#if user.distrib.active}}
+					<form class="event_saveDistributor">
+						<div class="form-row">
+							<div class="form-group col-sm-4">
+								<label for="distrib-periods" class="text-small">Periods</label>
+								<input class="form-control" type="number" id="distrib-periods" name="periods" min="0" max="12" step="1" value="{{user.distrib.periods}}">
+							</div>
+							<div class="form-group col-sm-4">
+								<label for="distrib-rate" class="text-small">Rate %</label>
+								<input class="form-control" type="number" id="distrib-rate" name="rate" min="0" max="50" step="1" value="{{user.distrib.rate}}">
+							</div>
+							<div class="col-sm-2 pt-2">
+								<button type="submit" class="btn btn-primary mt-4 w-100">Save</button>
+							</div>
+							<div class="col-sm-2 pt-2">
+								<a class="btn btn-outline-danger mt-4 w-100 event_endDistributor">End</a>
+							</div>
+						</div>
+					</form>
+					<!-- user.distrib.periods
+					user.distrib.rate
+					user.distrib.active
+					user.distrib.start
+					user.distrib.change
+					user.distrib.end -->
+				{{else}}
+					<a href="#" class="event_enableDistributor float-right">
+						<i class="fas fa-user-chart fa-lg fa-fw"></i>
+						Enable this user as a reseller
+					</a>
+				{{/if}}
+			{{/if}}
+
+  		{{#if isAdminView}}
+  			{{#let userApps=(getUserApps user)}}
+  				{{#if has userApps}}
+						<div class="table-responsive"> <!-- table-scrollTop -->
+		        	<table class="table table-striped table-bordered table-sm">
+								<thead>
+									<tr>
+                    <th>{{Locale.translate 'user_ws_name'}}</th>
+										<th>{{Locale.translate 'user_app_name'}}</th>
+										<th>{{Locale.translate 'user_created'}}</th>
+									</tr>
+								</thead>
+								<tbody>
+									{{#each app in userApps}}
+                    {{#if SystemRoles.hasRight 'view' 'app' app._id Meteor.user 456}}
+  										<tr>
+  											<td title="{{ws._id}}">
+                          {{#if SystemRoles.hasRight 'view' 'org' app.orgId Meteor.user 455}}
+                            <a href="/{{user.profile.lang}}/w/{{app.orgId}}" tabindex="-1" target="_blank" rel="noopener">
+                              {{Workspaces.getName app.orgId}}
+                            </a>
+                          {{else}}
+                            {{Workspaces.getName app.orgId}}
+                          {{/if}}
+                        </td>
+                        <td title="{{_id}}">
+                          <a href="/{{user.profile.lang}}/a/{{app.urlid}}" tabindex="-1" target="_blank" rel="noopener">
+                            {{Locale.field app 'name' app}}
+                          </a>
+                        </td>
+  											<td title="Last Modified {{formatDate app.mod 'lll'}}">{{formatDate app.on 'lll'}}</td>
+  										</tr>
+                    {{/if}}
+									{{/each}}
+								</tbody>
+							</table>
+			      </div>
+  				{{/if}}
+  			{{/let}}
+  		{{/if}}
+    {{/let}}
+
+	{{/if}}
+</template>

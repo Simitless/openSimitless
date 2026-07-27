@@ -1,0 +1,592 @@
+<!-- Context: loads context from url (appUrlId) -->
+<template name="importData">
+  {{#checkAppAccess}}
+    {{#let app=Applications.current dataImport=getDataImport}}
+      {{#if app}}
+        {{#if SystemRoles.hasRight 'create' 'data' app._id Meteor.user 77}}
+          {{#let type=(Types.get dataImport.typeId)}}
+            {{#if type}}
+              {{#if SystemRoles.hasRight 'create' 'data' type._id Meteor.user 195}}
+                {{> importDataNavigation app=app dataImport=dataImport}}
+              {{else}}
+                <div class="delay delay10s">
+                  {{> noaccess section=(Locale.translate 'section_title_data_import') rights="data-create" objectType='type' objectId=type._id}}
+                </div>
+              {{/if}}
+            {{else}}
+              {{! <!-- no type set -->}}
+              {{> importDataNavigation app=app dataImport=dataImport}}
+            {{/if}}
+          {{/let}}
+        {{else}}
+          <div class="delay delay10s">
+            {{> noaccess section=(Locale.translate 'section_title_data_import') rights="data-create" objectType='application' objectId=app._id}}
+          </div>
+        {{/if}}
+      {{else}}
+        {{> loadingSentence id=37}}
+      {{/if}}
+    {{/let}}
+  {{/checkAppAccess}}
+</template>
+
+<!-- app, dataImport -->
+<template name="importDataNavigation">
+  {{#unless either (equalValue dataImport.tab 'from') dataImport.complete dataImport.processing}}
+    <a href="#" class="float-right text-danger event_cancelImport">
+      <small>{{Locale.translate 'app_import_cancel'}}</small> <i class="fas fa-times fa-lg"></i>
+    </a>
+  {{/unless}}
+  {{#let disabledNext=(isDisabledTab (nextTab dataImport) dataImport) isCloseToOver=(maybeOverQuota dataImport Workspaces.current)}}
+    <div class="circleNav">
+      <div class="board">
+        <div class="board-inner">
+          <ul class="nav nav-tabs">
+            <div class="liner liner-4"></div>
+            <li class="nav-item mb-4 {{#if dataImport.deduplicate}}col-2 offset-1{{else}}col-3{{/if}}">
+              <a href="#" class="nav-link mb-5 non-clickable {{#if equalValue dataImport.tab 'from'}}active{{else}}disabled{{/if}}">
+                <span class="round-tabs steps">
+                  <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/cloud.png" class="{{#unless equalValue dataImport.tab 'from'}}greyscale{{/unless}}">
+                  <p>{{{Locale.translate 'app_import_from'}}}</p>
+                </span>
+              </a>
+            </li>
+            <li class="nav-item mb-4 {{#if dataImport.deduplicate}}col-2{{else}}col-3{{/if}}">
+              <a href="#" class="nav-link mb-5 {{#if equalValue dataImport.tab 'to'}}active{{else}}{{#unless both (equalValue 'from' dataImport.tab) (not disabledNext)}}disabled{{/unless}}{{/if}} {{#if both (equalValue 'from' dataImport.tab) (not disabledNext)}}event_goToNextTab{{else}}non-clickable{{/if}}">
+                <span class="round-tabs context">
+                  <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/data.png" class="{{#unless equalValue dataImport.tab 'to'}}{{#unless both (equalValue 'from' dataImport.tab) (not disabledNext)}}greyscale{{/unless}}{{/unless}}">
+                  <p>{{{Locale.translate 'app_import_to'}}}</p>
+                </span>
+              </a>
+            </li>
+            <li class="nav-item mb-4 {{#if dataImport.deduplicate}}col-2{{else}}col-3{{/if}}">
+              <a href="#" class="nav-link mb-5 {{#if equalValue dataImport.tab 'settings'}}active{{else}}{{#unless both (equalValue 'to' dataImport.tab) (not disabledNext)}}disabled{{/unless}}{{/if}} {{#if both (equalValue 'to' dataImport.tab) (not disabledNext)}}event_goToNextTab{{else}}non-clickable{{/if}}">
+                <span class="round-tabs title">
+                  <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/gear.png" class="{{#unless equalValue dataImport.tab 'settings'}}{{#unless both (equalValue 'to' dataImport.tab) (not disabledNext)}}greyscale{{/unless}}{{/unless}}">
+                  <p>{{{Locale.translate 'app_import_settings'}}}</p>
+                </span>
+              </a>
+            </li>
+            {{#if dataImport.deduplicate}}
+              <li class="nav-item col-2">
+                <a href="#" class="nav-link mb-5 {{#if equalValue dataImport.tab 'duplicate'}}active{{else}} {{#unless both (equalValue 'settings' dataImport.tab) (not disabledNext)}}disabled{{/unless}}{{/if}} {{#if both (equalValue 'settings' dataImport.tab) (not disabledNext)}}event_goToNextTab{{else}}non-clickable{{/if}}">
+                  <span class="round-tabs title">
+                    <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/duplicate.png" class="{{#unless equalValue dataImport.tab 'duplicate'}}{{#unless both (equalValue 'settings' dataImport.tab) (not disabledNext)}}greyscale{{/unless}}{{/unless}}">
+                    <p>{{{Locale.translate 'app_import_duplicate'}}}</p>
+                  </span>
+                </a>
+              </li>
+            {{/if}}
+            <li class="nav-item mb-4 {{#if dataImport.deduplicate}}col-2{{else}}col-3{{/if}}">
+              <a href="#" class="nav-link mb-5 {{#if equalValue dataImport.tab 'proceed'}}active{{else}}{{#unless both (equalValue 'settings' dataImport.tab) (not disabledNext)}}disabled{{/unless}}{{/if}} {{#if both (equalValue 'settings' dataImport.tab) (not disabledNext)}}event_goToNextTab{{else}}non-clickable{{/if}}">
+                <span class="round-tabs activate">
+                  <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/done.png" class="{{#unless equalValue dataImport.tab 'proceed'}}{{#unless both (equalValue 'settings' dataImport.tab) (not disabledNext)}}greyscale{{/unless}}{{/unless}}">
+                  <p>{{{Locale.translate 'app_import_proceed'}}}</p>
+                </span>
+              </a>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    {{#unless equalValue dataImport.tab 'proceed'}}
+      <a href="#" class="btn btn-outline-info float-right mt-1 mb-1 {{#if disabledNext}}disabled{{else}}event_goToNextTab{{/if}} {{#unless disabledNext}}{{#if isCloseToOver}}btn-outline-warning{{else}}btn-outline-info{{/if}}{{else}}btn-outline-info{{/unless}}">
+        {{Locale.translate 'app_import_next_step'}} <i class="fas fa-caret-right"></i>
+      </a>
+    {{/unless}}
+    {{#if equalValue dataImport.tab 'from'}}
+      {{> importDataFrom app=app dataImport=dataImport}}
+    {{else}}
+      {{#if equalValue dataImport.tab 'to'}}
+        {{> importDataTo app=app dataImport=dataImport}}
+      {{else}}
+        {{#if equalValue dataImport.tab 'settings'}}
+          {{> importDataSettings app=app dataImport=dataImport isCloseToOver=isCloseToOver}}
+        {{else}}
+          {{#if equalValue dataImport.tab 'duplicate'}}
+            {{> importDataDuplicates app=app dataImport=dataImport isCloseToOver=isCloseToOver}}
+          {{else}}
+            {{#if equalValue dataImport.tab 'proceed'}}
+              {{> importDataProceed app=app dataImport=dataImport isCloseToOver=isCloseToOver}}
+            {{/if}}
+          {{/if}}
+        {{/if}}
+      {{/if}}
+    {{/if}}
+    {{#unless equalValue dataImport.tab 'proceed'}}
+      <a href="#" class="btn float-right mt-1 mb-1 {{#if disabledNext}}disabled{{else}}event_goToNextTab{{/if}} {{#unless disabledNext}}{{#if isCloseToOver}}btn-outline-warning{{else}}btn-outline-info{{/if}}{{else}}btn-outline-info{{/unless}}">
+        {{Locale.translate 'app_import_next_step'}} <i class="fas fa-caret-right"></i>
+      </a>
+    {{/unless}}
+  {{/let}}
+</template>
+
+
+<!-- context: app, dataImport -->
+<template name="importDataFrom">
+  <p class="text-large">{{Locale.translate 'app_import_where_from'}}</p>
+
+  <div class="row mt-3 mb-3">
+    <div class="text-center col-sm-3 offset-sm-3 col-6">
+      <a href="#" class="btn btn-outline-secondary btn-sq-lg btn-wrap event_useFile {{#if equalValue dataImport.from 'file'}}active{{/if}}">
+        <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/folder.png" style="height: 110px;">
+        {{Locale.translate 'app_import_from_local'}}
+      </a>
+    </div>
+    <div class="text-center col-sm-3 col-6">
+      <a href="#" class="btn btn-outline-secondary btn-sq-lg btn-wrap event_useText {{#if equalValue dataImport.from 'text'}}active{{/if}}">
+        <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/textfield.png" style="height: initial; margin: 21px auto 22px;">
+        {{Locale.translate 'app_import_from_text'}}
+      </a>
+    </div>
+    <!-- <div class="text-center col-4">
+      <a href="#" class="btn btn-outline-secondary btn-sq-lg btn-wrap event_useUrl {{#if equalValue dataImport.from 'url'}}active{{/if}} disabled" disabled="disabled">
+        <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/network.png" style="height: 110px;">
+        {{Locale.translate 'app_import_from_url'}}
+      </a>
+    </div> -->
+  </div>
+  <div class="row">
+    {{#if equalValue dataImport.from 'file'}}
+      <div class="col-md-8 offset-md-2">
+        <div class="alert {{#if dataImport.file}}alert-default{{else}}alert-success{{/if}} text-center target_shakeOnClick" style="height: 80px; padding-top: 30px; position: relative; margin: 0;">
+          {{Locale.translate 'upload_click_or_drag_file'}}
+          <br><small>(*.csv, *.txt)</small>
+          <input type="file" class="clickable event_loadFileArea" accept=".csv,.txt,text/plain,text/x-csv,text/csv,application/csv,application/x-csv,text/csv,text/comma-separated-values,text/x-comma-separated-values,text/tab-separated-values" style="position: absolute; top: 0px; left: 0px; right: 0px; bottom: 0px; width: 100%; opacity: 0;">
+          <!-- TODO multiple="multiple" -->
+        </div>
+        <p class="text-center">{{dataImport.file.name}}</p>
+      </div>
+    {{/if}}
+
+    {{#if equalValue dataImport.from 'text'}}
+      <div class="col-md-10 offset-md-1">
+        <textarea class="form-control event_textContent target_shakeOnClick" rows="15" placeholder="{{Locale.translate 'app_import_text_placeholder'}}">{{dataImport.content}}</textarea>
+      </div>
+    {{/if}}
+
+    {{#if equalValue dataImport.from 'url'}}
+      <div class="col-md-6 offset-md-3 mt-5 mb-5">
+        <input type="url" class="form-control event_urlContent target_shakeOnClick" placeholder="{{Locale.translate 'app_import_url_placeholder'}}">
+      </div>
+    {{/if}}
+
+  </div>
+  <div class="row mt-3 mb-3">
+    <p class="text-center text-small col-sm-8 offset-sm-2"><i class="fas fa-exclamation-triangle fa-lg"></i>  {{Locale.translate 'app_import_local_warning'}}</p>
+  </div>
+</template>
+
+<!-- context: app, dataImport -->
+<template name="importDataTo">
+    <p class="text-large">{{Locale.translate 'app_import_where_to'}}</p>
+    {{#transition wrap="true" in="zoomIn" out="bounceOut"}}
+      {{#if SystemRoles.hasRight 'view' 'type' app._id Meteor.user 78}}
+        {{> dataImportTypeSelectCardPiles app=app types=(Types.getAll app.datatypes) dataImport=dataImport}}
+      {{/if}}
+    {{/transition}}
+</template>
+
+<!-- context: app, types, dataImport -->
+<template name="dataImportTypeSelectCardPiles">
+  {{#let subTypesExtended=(getTypeExtendedSub instance.typeExtended.get)}}
+    {{#if has subTypesExtended}}
+      {{> dataImportTypeSelectCardPiles app=app types=subTypesExtended dataImport=dataImport}}
+    {{/if}}
+  {{/let}}
+  <div class="cardPiles text-center" style="height: auto;">
+    {{#each type in types}}
+      {{#if SystemRoles.hasRight 'view' 'type' type._id Meteor.user 79}}
+        {{#if SystemRoles.hasRight 'view' 'data' type._id Meteor.user 80}}
+          {{#if instance.typeExtended.get}}
+            {{#if equalValue instance.typeExtended.get type._id}}
+              <img loading="lazy" src="//{{Meteor.settings.public.servers.assets}}/img/2/arrow.png" style="transform: rotateZ(8deg); display: block; margin: auto; height: 100px;">
+              {{> dataImportTypeSelectCardStack app=app type=type extend=extendCallback selected=true dataImport=dataImport}}
+            {{/if}}
+          {{else}}
+            {{> dataImportTypeSelectCardStack app=app type=type extend=extendCallback dataImport=dataImport}}
+          {{/if}}
+        {{/if}}
+      {{/if}}
+    {{/each}}
+    {{> dataImportTypeCardStackCreateNew app=app dataImport=dataImport}}
+  </div>
+</template>
+
+<!-- context: app, type, selected, dataImport -->
+<template name="dataImportTypeSelectCardStack">
+  <div class="cardStack {{#if selected}}cardStack-selected{{/if}}" id="cardStack_{{type._id}}">
+    <a href="#" class="clickable {{#if Router.isConnected}}event_selectData{{else}}disabled{{/if}}">
+      <h4><i class="{{SystemFields.getIconName type.as}}"></i> {{Locale.field type 'name' app}}</h4>
+    </a>
+    <div class="btn-group mr-2">
+      <a href="#" class="btn {{#if Router.isConnected}}event_selectData{{else}}disabled{{/if}} {{#if equalValue dataImport.typeId type._id}}btn-info active{{else}}btn-outline-secondary{{/if}}">
+        <i class="fas fa-cloud-upload fa-lg"></i> {{#if equalValue dataImport.typeId type._id}}{{Locale.translate 'app_import_selected'}}{{else}}{{Locale.translate 'app_import_select'}}{{/if}}
+      </a>
+    </div>
+    {{#let typeDesc=(Locale.field type 'desc' app)}}
+      {{#if typeDesc}}
+        <div style="margin: 10px;">{{> tooltip tip=typeDesc}}</div>
+      {{/if}}
+    {{/let}}
+    {{#if has (Types.getSubObjects type)}}
+      <a href="#" class="import-type-icon-top-right event_extendType" title="{{Locale.translate 'graph_extend_sub'}} {{#if hasSelectedChild graph.typeId type._id}}{{Locale.translate 'graph_sub_selected'}}{{/if}}" style="{{#if hasSelectedChild graph.typeId type._id}}color: #ed5565;{{else}}color: #3886bd;{{/if}}">
+        <i class="far fa-external-link-square fa-2x icon-toggle-off"></i>
+        <i class="far fa-external-link-square fa-rotate-180 fa-2x icon-toggle-on"></i>
+      </a>
+    {{/if}}
+    {{#if type.licence}}
+      <a class="import-type-icon-bottom-right" title="{{Locale.translate 'graph_copyright_info'}}" href="{{Router.currentLocale}}/a/{{app.urlid}}{{#if type}}/type/{{type._id}}{{/if}}/license">
+        <i class="fas fa-copyright" style="color: #ea5455;"></i>
+      </a>
+    {{/if}}
+  </div>
+</template>
+
+<!-- context: app, dataImport -->
+<template name="dataImportTypeCardStackCreateNew">
+  <form class="cardStack {{#if Router.isConnected}}event_createType{{else}}disabled{{/if}}">
+    <h4 class="input-group">
+      <div class="input-group-prepend">
+        <a href="#" class="btn btn-outline-secondary event_editTypePopup" style="padding: 5px;"><i class="{{SystemFields.getIconName dataImport.newType.as}} fa-fw fa-lg"></i></a>
+      </div>
+      <input class="form-control event_changeNewNameType" name="typeName" placeholder="{{Locale.translate 'data_obj_label_placeholder'}}" title="{{Locale.translate 'data_obj_label_tooltip'}}" style="padding: 0 5px; margin:0; font-weight: bold;" required="required">
+    </h4>
+    <div class="btn-group mr-2">
+      <button type="submit" class="btn {{#if dataImport.newType.name}}btn-info active{{else}}btn-outline-secondary{{/if}} {{#unless Router.isConnected}}disabled{{/unless}}" style="margin: auto;">
+        {{#if dataImport.newType.name}}{{Locale.translate 'app_import_created'}} {{else}}<i class="fas fa-plus fa-lg"></i> <i class="fas fa-database fa-lg"></i> {{Locale.translate 'app_import_create'}}{{/if}}
+      </button>
+    </div>
+    {{#unless dataImport.newType.name}}<div class="mt-2 mb-2 text-smaller">{{Locale.translate 'app_import_create_legend'}}</div>{{/unless}}
+  </form>
+</template>
+
+<!-- app dataImport isCloseToOver -->
+<template name="importDataSettings">
+  <p class="text-large">{{Locale.translate 'app_import_settings_note'}}</p>
+  {{#let results=getPreviewResults type=(Types.get dataImport.typeId)}}
+    {{#let workspace=Workspaces.current}}
+      {{#let newQuotaUse=(quotaUseFromSettings dataImport results)}}
+        <p class="text-center">
+          {{{Locale.translate 'app_import_current_data_use' obj_usage=(formatIntLocale workspace.billing.objUsage) current_quotas=(formatIntLocale (Quotas.dataQuotas workspace.billing))}}}
+          <small><a href="{{Router.currentLocale}}/w/{{workspace.urlid}}/?edit=workspace.plan&objectquota={{mult 10 (ceil (div (mult 1.1 (sum workspace.billing.objUsage (additionalQuota dataImport newQuotaUse))) 10000))}}&back=/a/{{app.urlid}}{{#if dataImport.typeId}}/type/{{dataImport.typeId}}{{/if}}/import&backTitle={{Router.getCurrentRouteDisplayName}}" style="font-weight: normal;"><i class="fal fa-credit-card"></i> {{Locale.translate 'app_import_manage_plan'}}</a></small>
+          <br>
+          {{#if isCloseToOver}}
+            {{{Locale.translate 'app_import_importing_will_use' smart_count=(formatIntLocale newQuotaUse) type_name=(either (Locale.field type 'name' app) dataImport.newType.name) class="text-danger" additional_use=(formatIntLocale (additionalQuota dataImport newQuotaUse))}}}
+            <br>
+            <small class="text-danger">{{Locale.translate 'app_import_warning_over_quota'}}</small>
+          {{else}}
+            {{{Locale.translate 'app_import_importing_will_use' smart_count=(formatIntLocale newQuotaUse) type_name=(either (Locale.field type 'name' app) dataImport.newType.name) class="text-success" additional_use=(formatIntLocale (additionalQuota dataImport newQuotaUse))}}}
+          {{/if}}
+        </p>
+      {{/let}}
+      <div class="clearfix mt-2 mb-2">
+        <div class="btn-toolbar mt-2 mb-2" role="toolbar">
+          <div class="btn-group btn-group-sm mr-1" role="group">
+            <a href="#" class="btn btn-outline-secondary event_showOptions {{#if instance.showOptions.get}}active{{/if}}"><i class="fal fa-cogs fa-lg"></i> {{Locale.translate 'app_import_advanced_options'}} {{#if instance.showOptions.get}}<i class="fas fa-caret-up"></i>{{else}}<i class="fas fa-caret-down"></i>{{/if}}</a>
+          </div>
+          <div class="btn-group btn-group-sm mr-1" role="group">
+            <a href="#" class="btn btn-outline-secondary {{#if either (has columnMapKeys) (has dataImport.newSub)}}event_clearFields{{else}}disabled{{/if}}"><i class="fas fa-times fa-lg"></i> {{Locale.translate 'app_import_clear_fields'}}</a>
+            <a href="#" class="btn {{#if (moreThan (lengthOf results.meta.fields) (sum (lengthOf columnMapKeys) (lengthOf dataImport.newSub))) }}event_createAllFields {{#if either (has columnMapKeys) (has dataImport.newSub)}}btn-outline-secondary{{else}}btn-success{{/if}}{{else}}btn-outline-secondary disabled{{/if}}"><i class="fas fa-magic fa-lg"></i>
+              {{#if either (has columnMapKeys) (has dataImport.newSub)}}
+                {{Locale.translate 'app_import_create_all_missing_fields'}}
+              {{else}}
+                {{Locale.translate 'app_import_create_all_fields'}}
+              {{/if}}
+            </a>
+            <a href="#" class="btn btn-outline-secondary {{#if has dataImport.newSub}}event_clearCreatedFields{{else}}disabled{{/if}}"><i class="fas fa-eraser fa-lg"></i> {{Locale.translate 'app_import_clear_new_fields'}}</a>
+          </div>
+        </div>
+
+        {{#if instance.showOptions.get}}
+          <div class="glowBox primary spaced row" style="position: absolute; z-index: 5;">
+            <dl class="col-md-6 dl-spaced">
+              <dt>{{Locale.translate 'app_import_quote_char'}} {{> tooltip tip=(Locale.translate 'app_import_quote_char_tooltip')}}</dt>
+              <dd><input type="text" class="form-control event_changeQuote" value="{{dataImport.quoteChar}}" placeholder="{{Locale.translate 'app_import_default_delimiter'}}"></dd>
+              <dt>{{Locale.translate 'app_import_line_separator'}} {{> tooltip tip=(Locale.translate 'app_import_line_separator_tooltip')}}</dt>
+              <dd>
+                <select type="text" class="form-control event_changeNewLine">
+                  <!-- List of encodings from specs https://encoding.spec.whatwg.org/#utf-8 -->
+                  <option {{valueIsSelected dataImport.newline ""}}>{{Locale.translate 'app_import_auto'}}</option>
+                  <option {{valueIsSelected dataImport.newline "\r"}}>\r</option>
+                  <option {{valueIsSelected dataImport.newline "\n"}}>\n</option>
+                  <option {{valueIsSelected dataImport.newline "\r\n"}}>\r\n</option>
+                </select>
+              </dd>
+              <dt>{{Locale.translate 'app_import_delimiter'}} {{> tooltip tip=(Locale.translate 'app_import_delimiter_tooltip')}}</dt>
+              <dd>
+                <input type="text" class="form-control event_changeDelimiter" value="{{dataImport.delimiter}}" placeholder="{{Locale.translate 'app_import_auto'}}" maxlength="1">
+                <div class="text-small text-right w-100"><a href="#" class="event_useTab">{{Locale.translate 'app_import_tab'}}</a></div>
+              </dd>
+            </dl>
+            <dl class="col-md-6 dl-spaced">
+              <dt>{{Locale.translate 'app_import_fist_line_header'}} {{> tooltip tip=(Locale.translate 'app_import_fist_line_header_tooltip')}}</dt>
+              <dd>
+                <a href="#" class="event_toggleUseHeader">
+                  <i class="{{#if isParsing}}fas fa-pulse fa-spinner{{else}}{{#if dataImport.header}}far fa-check-square{{else}}far fa-square{{/if}}{{/if}}"></i>
+                </a>
+              </dd>
+              <!-- <dt>{{Locale.translate 'app_import_deduplicate'}} {{> tooltip tip=(Locale.translate 'app_import_deduplicate_tooltip')}}</dt>
+              <dd style="padding-top: 10px;"><a href="#" class="disabled event_toggleDeduplication"><i class="{{#if isParsing}}fas fa-pulse fa-spinner{{else}}{{#if dataImport.deduplicate}}far fa-check-square{{else}}far fa-square{{/if}}{{/if}}"></i></a></dd> -->
+              <dt>{{Locale.translate 'app_import_comments'}} {{> tooltip tip=(Locale.translate 'app_import_comments_tooltip')}}</dt>
+              <dd><input type="text" class="form-control event_changeCommentPrefix" value="{{dataImport.comments}}" placeholder="{{Locale.translate 'app_import_none'}}"></dd>
+              <dt>{{Locale.translate 'app_import_encoding'}} {{> tooltip tip=(Locale.translate 'app_import_encoding_tooltip')}}</dt>
+              <dd>
+                <select type="text" class="form-control event_changeEncoding">
+                  <!-- List of encodings from specs https://encoding.spec.whatwg.org/#utf-8 -->
+                  <option {{valueIsSelected dataImport.encoding ""}}>UTF-8</option>
+                  <option {{valueIsSelected dataImport.encoding "866"}}>IBM866</option>
+                  <option {{valueIsSelected dataImport.encoding "iso-8859-2"}}>ISO-8859-2 (latin 2)</option>
+                  <option {{valueIsSelected dataImport.encoding "iso-8859-3"}}>ISO-8859-3 (latin 3)</option>
+                  <option {{valueIsSelected dataImport.encoding "iso-8859-4"}}>ISO-8859-4 (latin 4)</option>
+                  <option {{valueIsSelected dataImport.encoding "iso-8859-5"}}>ISO-8859-5 (cyrillic)</option>
+                  <option {{valueIsSelected dataImport.encoding "iso-8859-6"}}>ISO-8859-6 (arabic)</option>
+                  <option {{valueIsSelected dataImport.encoding "iso-8859-7"}}>ISO-8859-7 (greek)</option>
+                  <option {{valueIsSelected dataImport.encoding "iso-8859-8"}}>ISO-8859-8 (hebrew)</option>
+                  <option {{valueIsSelected dataImport.encoding "iso-8859-8-i"}}>ISO-8859-8-I	(logical)</option>
+                  <option {{valueIsSelected dataImport.encoding "iso-8859-10"}}>ISO-8859-10 (latin 6)</option>
+                  <option {{valueIsSelected dataImport.encoding "iso-8859-13"}}>ISO-8859-13</option>
+                  <option {{valueIsSelected dataImport.encoding "iso-8859-14"}}>ISO-8859-14</option>
+                  <option {{valueIsSelected dataImport.encoding "iso-8859-15"}}>ISO-8859-15 (l9)</option>
+                  <option {{valueIsSelected dataImport.encoding "iso-8859-16"}}>ISO-8859-16</option>
+                  <option {{valueIsSelected dataImport.encoding "koi8-r"}}>KOI8-R</option>
+                  <option {{valueIsSelected dataImport.encoding "koi8-u"}}>KOI8-U</option>
+                  <option {{valueIsSelected dataImport.encoding "x-mac-roman"}}>macintosh</option>
+                  <option {{valueIsSelected dataImport.encoding "iso-8859-11"}}>windows-874 (iso-8859-11)</option>
+                  <option {{valueIsSelected dataImport.encoding "windows-1250"}}>windows-1250</option>
+                  <option {{valueIsSelected dataImport.encoding "windows-1251"}}>windows-1251</option>
+                  <option {{valueIsSelected dataImport.encoding "iso-8859-1"}}>windows-1252 (iso-8859-1)</option>
+                  <option {{valueIsSelected dataImport.encoding "windows-1253"}}>windows-1253</option>
+                  <option {{valueIsSelected dataImport.encoding "iso-8859-9"}}>windows-1254 (iso-8859-9)</option>
+                  <option {{valueIsSelected dataImport.encoding "windows-1255"}}>windows-1255</option>
+                  <option {{valueIsSelected dataImport.encoding "windows-1256"}}>windows-1256</option>
+                  <option {{valueIsSelected dataImport.encoding "windows-1257"}}>windows-1257</option>
+                  <option {{valueIsSelected dataImport.encoding "windows-1258"}}>windows-1258</option>
+                  <option {{valueIsSelected dataImport.encoding "x-mac-cyrillic"}}>x-mac-cyrillic (x-mac-ukrainian)</option>
+                  <option {{valueIsSelected dataImport.encoding "iso-ir-58"}}>GBK (Chinese Simplified / iso-ir-58)</option>
+                  <option {{valueIsSelected dataImport.encoding "gb18030"}}>gb18030 (Chinese Simplified)</option>
+                  <option {{valueIsSelected dataImport.encoding "x-x-big5"}}>Big5 (Chinese Traditional)</option>
+                  <option {{valueIsSelected dataImport.encoding "x-euc-jp"}}>EUC-JP (Japanese)</option>
+                  <option {{valueIsSelected dataImport.encoding "iso-2022-jp"}}>ISO-2022-JP (Japanese)</option>
+                  <option {{valueIsSelected dataImport.encoding "ms_kanji"}}>Shift_JIS (Kanji)</option>
+                  <option {{valueIsSelected dataImport.encoding "iso-ir-149"}}>EUC-KR (Korean)</option>
+                  <option {{valueIsSelected dataImport.encoding "iso-2022-cn"}}>iso-2022-cn (replacement)</option>
+                  <option {{valueIsSelected dataImport.encoding "utf-16be"}}>UTF-16BE</option>
+                  <option {{valueIsSelected dataImport.encoding "utf-16le"}}>UTF-16LE</option>
+                  <option {{valueIsSelected dataImport.encoding "x-user-defined"}}>x-user-defined</option>
+                </select>
+              </dd>
+            </dl>
+          </div>
+        {{/if}}
+      </div>
+    {{/let}}
+    {{#if isParsing}}
+      <p class="text-center"><i class="fas fa-spinner fa-pulse fa-2x"></i></p>
+    {{else}}
+      {{#let columns=instance.columnsDefs.get}}
+        <div class="card target_import_{{either dataImport.typeId dataImport.appId}} responsive-wrapper-headcol">
+          <div class="table-responsive table-scrollTop">
+            <table class="table">
+              <thead>
+                <tr style="background: #F6BB42;">
+                  <th class="headcol" style="background: linear-gradient(to right, rgba(246, 187, 66,1) 0%,rgba(246, 187, 66,0) 100%);">#</th>
+                  {{#if results.meta.fields}}
+                    {{#each column in columns}}<th>{{column.source}}</th>{{/each}}
+                  {{else}}
+                    {{#each columns}}<th>{{sum @index 1}}</th>{{/each}}
+                  {{/if}}
+                </tr>
+                <tr>
+                  <th style="vertical-align: middle;">
+                    <i class="fas fa-cloud-upload fa-lg fa-fw text-muted" title="{{Locale.translate 'app_import_where_to'}}"></i>
+                    {{#if has type.prts}}
+                      {{> importParentSelection app=app type=type dataImport=dataImport}}
+                    {{/if}}
+                  </th>
+                  {{#let importableTypes=(importableSubTypes type)}}
+                    {{#each column in columns}}
+                      {{> importTableSelection typeId=column._id title=column.source column=column columnsDefs=instance.columnsDefs app=app type=type importableSubTypes=importableTypes dataImport=dataImport}}
+                    {{/each}}
+                  {{/let}}
+                </tr>
+              </thead>
+              <tbody>
+                {{#each row in results.data}}
+                  <tr>
+                    <th class="headcol">{{sum @index 1}}</th>
+                    {{#each column in columns}}
+                      {{#if either (hasValue column._id) (valFrom dataImport.newSub column.source)}}
+                        {{#let value=(valFrom row column.source)}}
+                          {{> importDataValuePreview value=value parsedValue=(column.converterFunction value column.converterOptions)}}
+                        {{/let}}
+                      {{else}}
+                        <td class="text-discreet">{{valFrom row column.source}}</td>
+                      {{/if}}
+                    {{/each}}
+                  </tr>
+                {{/each}}
+              </tbody>
+            </table>
+          </div>
+          {{#if results.meta.truncated}}
+            <div class="card-footer text-center"><a href="#" class="event_loadMore"><small>{{Locale.translate 'app_import_preview_more'}}</small></a></div>
+          {{/if}}
+        </div>
+      {{/let}}
+    {{/if}}
+  {{/let}}
+</template>
+
+<!-- app type dataImport -->
+<template name="importDataValuePreview">
+  {{#if equalValue value parsedValue}}
+    <td>{{value}}</td>
+  {{else}}
+    <td><span class="clickable" title="{{Locale.translate 'app_import_original_value'}} {{value}}">{{parsedValue}}</span></td>
+  {{/if}}
+</template>
+
+<!-- app type dataImport -->
+<template name="importParentSelection">
+  <a href="#" class="btn btn-sm {{#if hasValue dataImport.parentId}}btn-info{{else}}{{#if hasValue dataImport.parentColumn}}btn-outline-info{{else}}btn-danger{{/if}}{{/if}} event_selectParentRecord mt-2" title="{{Locale.translate 'app_import_select_global_parent'}}">
+    <i class='far fa-brackets fa-fw'></i>
+  </a>
+</template>
+
+
+<!-- typeId title app type column columnsDefs dataImport importableSubTypes -->
+<template name="importTableSelection">
+  <!-- TODO edit column.converterOptions based on the option list from column.converter.args -->
+  <th>
+    {{#if hasValue typeId}}
+      <a href="#" class="btn btn-success event_selectTypeTo">
+        {{#let selectType=(getImportableColumn importableSubTypes typeId)}}
+          <i class='{{SystemFields.getIconName selectType.as}} fa-fw'></i>
+          {{#let unit=(Locale.field selectType 'unit' app)}}
+            {{Locale.field selectType 'name' app}} {{#if unit}}<small>{{unit}}</small>{{/if}}
+          {{/let}}
+        {{/let}}
+      </a>
+    {{else}}
+      {{#if hasValue (valFrom dataImport.newSub title)}}
+        <a href="#" class="btn btn-primary event_selectTypeTo">
+          {{#let selectType=(valFrom dataImport.newSub title)}}
+            <i class="fas fa-plus fa-fw"></i> {{selectType.name}} <i class='{{SystemFields.getIconName selectType.as}} fa-fw'></i>
+          {{/let}}
+        </a>
+      {{else}}
+        {{#if equalValue dataImport.parentColumn title}}
+          <a href="#" class="btn btn-info event_selectTypeTo">
+            <i class='far fa-brackets fa-fw'></i> {{Locale.translate 'app_import_use_as_parent'}}
+          </a>
+        {{else}}
+          <a href="#" class="btn btn-outline-secondary event_selectTypeTo">
+            <i class='fas fa-ban fa-fw'></i> {{Locale.translate 'app_import_do_not_import'}}
+          </a>
+        {{/if}}
+      {{/if}}
+    {{/if}}
+
+    {{#if has column.converter.args}}
+      <a href="#" class="btn btn-outline-secondary event_openSettings mt-1" title="Settings">
+        <i class='fas fa-cog fa-lg'></i>
+      </a>
+    {{/if}}
+  </th>
+</template>
+
+<!-- Context: typeId type title dataImport importableSubTypes -->
+<template name="columnSelectionPopup">
+  <h5 class="text-center">{{Locale.translate 'app_import_where_to'}}</h5>
+  <ul class="list-group" style="margin: 0 30px 20px;">
+    <li class="list-group-item {{#unless either (hasValue typeId) (hasValue (valFrom dataImport.newSub title)) (equalValue dataImport.parentColumn title)}}active{{/unless}} clickable event_selectValue">
+      <i class="fas fa-ban fa-fw"></i> {{Locale.translate 'app_import_do_not_import'}}
+    </li>
+    <li class="list-group-item {{#if hasValue (valFrom dataImport.newSub title)}}active{{/if}} clickable event_selectCreateNew">
+      {{#let newTypeName=(valFrom (valFrom dataImport.newSub title) 'name')}}
+        <i class="fas fa-plus fa-fw"></i> {{Locale.translate 'app_import_create_new_field'}} {{#if newTypeName}}({{newTypeName}}){{/if}}
+      {{/let}}
+    </li>
+    {{#each selectType in importableSubTypes}}
+      {{#with selectType=selectType typeId=typeId title=title}}
+        <li class="list-group-item {{#if equalValue typeId selectType._id}}active{{else}}list-group-item-success bg-success text-white{{/if}} clickable event_selectValue">
+          <i class="{{SystemFields.getIconName selectType.as}} fa-fw"></i>
+          {{Locale.field selectType 'name' app}}
+        </li>
+      {{/with}}
+    {{/each}}
+    {{#if has type.prts}}
+      <li class="list-group-item {{#if equalValue dataImport.parentColumn title}}active{{else}}list-group-item-info bg-info text-white{{/if}} clickable event_selectAsParent">
+        <i class="far fa-brackets fa-fw"></i> {{Locale.translate 'app_import_use_as_parent'}}
+      </li>
+    {{/if}}
+  </ul>
+</template>
+
+
+<!-- Context: app, dataImport -->
+<template name="importDataProceed">
+  {{#let newQuotaUse=(quotaUseFromSettings dataImport getPreviewResults) type=(Types.get dataImport.typeId)}}
+    {{#unless dataImport.complete}}
+      {{#let workspace=Workspaces.current}}
+        <div class="row">
+          {{#if dataImport.processing}}
+            <div class="col-md-6 offset-sm-3 mt-3 mb-3">
+                {{#let progress=(mult (div countImported (max countImported newQuotaUse)) 100) readCount=(mult (div countRead (max countRead newQuotaUse)) 100)}}
+                  <div class="progress progress-striped active">
+                    <div class="progress-bar bg-success" role="progressbar" aria-valuenow="{{countImported}}" aria-valuemin="0" aria-valuemax="{{max countImported newQuotaUse}}" style="width: {{progress}}%"></div>
+                    <div class="progress-bar bg-warning bg-striped" role="progressbar" aria-valuenow="{{sub countRead countImported}}" aria-valuemin="0" aria-valuemax="{{max countImported newQuotaUse}}" style="width: {{sub readCount progress}}%">
+                      <span class="sr-only">{{{Locale.translate 'app_import_progress_runnnig' count_read=(sub countRead countImported) read_count=(readCount)}}}</span>
+                    </div>
+                  </div>
+                  <p class="text-small text-center mt-3 mb-3">
+                    {{{Locale.translate 'app_import_progress_done' count_imported=countImported progress=(round progress)}}}
+                    {{Locale.translate 'app_import_progress_processing'}}
+                    <i class="fas fa-pulse fa-spinner"></i>
+                  </p>
+                  <p class="text-center"><a href="#" class="btn btn-sm btn-danger event_abortImport">{{Locale.translate 'app_import_abort'}}</a></p>
+                {{/let}}
+            </div>
+          {{else}}
+            <div class="col-md-12 text-center mt-3 mb-3">
+              {{#if moreThan newQuotaUse 0}}
+                {{#if isCloseToOver}}
+                  <a href="#" class="btn btn-lg btn-warning event_importData">
+                    <i class="far fa-arrow-circle-right"></i> {{{Locale.translate 'app_import_run_it_too_much' smart_count=(formatIntLocale (round (div (sub (Quotas.dataQuotas workspace.billing) workspace.billing.objUsage) (sum (Quotas.typeTheoreticalQuotaUse dataImport.typeId) (lengthOf dataImport.newSub))))) new_quota=(formatIntLocale newQuotaUse) type_name=(either (Locale.field type 'name' app) dataImport.newType.name)}}}
+                  </a>
+                {{else}}
+                  <a href="#" class="btn btn-lg btn-success event_importData">
+                    <i class="far fa-arrow-circle-right"></i> {{{Locale.translate 'app_import_run_it_good' smart_count=(formatIntLocale newQuotaUse) type_name=(either (Locale.field type 'name' app) dataImport.newType.name)}}}
+                  </a>
+                {{/if}}
+              {{else}}
+                <a href="#" class="btn btn-small btn-outline-danger event_cancelImport text-danger"><i class="fas fa-times fa-lg"></i> {{Locale.translate 'app_import_run_nothing'}}</a>
+              {{/if}}
+            </div>
+          {{/if}}
+        </div>
+      {{/let}}
+    {{else}}
+      <!-- TODO import summary once complete -->
+      <div class="row mt-3 mb-3">
+        <div class="col-sm-6 offset-sm-3">
+          <div class="alert alert-info text-center">
+            {{{Locale.translate 'app_import_done' count_imported=(formatIntLocale countImported) type_name=(either (Locale.field type 'name' app) dataImport.newType.name)}}}
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <div class="col-md-6 offset-md-3 text-center">
+          <a href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}" class="btn btn-success">
+            {{{Locale.translate 'app_import_go_see_data' type_name=(either (Locale.field type 'name' app) dataImport.newType.name)}}}
+          </a>
+          <br>
+          <a href="#" class="event_resetImport text-info">
+            {{{Locale.translate 'app_import_new'}}}
+          </a>
+        </div>
+      </div>
+    {{/unless}}
+  {{/let}}
+</template>

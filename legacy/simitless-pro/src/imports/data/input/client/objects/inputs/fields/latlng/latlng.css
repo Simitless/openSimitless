@@ -1,0 +1,13 @@
+.direction-indicator {
+  /* color: black;
+  position: absolute;
+  left: calc(50% - 6px);
+  top: calc(50% - 9px); */
+  text-align: center;
+  vertical-align: middle;
+  width: 20px;
+}
+
+.direction-indicator-margin {
+  margin: 5px;
+}

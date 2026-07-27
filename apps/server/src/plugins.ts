@@ -5,11 +5,27 @@
  * later phase.
  */
 import { PluginRegistry } from "@simitless/plugin-sdk";
+import { registerFormulaFunctions } from "@simitless/field-calculation";
+import fieldBarcode from "@simitless/field-barcode";
 import fieldBoolean from "@simitless/field-boolean";
+import fieldFiles from "@simitless/field-files";
+import fieldGeo from "@simitless/field-geo";
+import fieldIdentifier from "@simitless/field-identifier";
+import fieldOrder from "@simitless/field-order";
+import fieldPostal from "@simitless/field-postal";
+import fieldRelation from "@simitless/field-relation";
+import fieldRichtext from "@simitless/field-richtext";
+import fieldSlider from "@simitless/field-slider";
+import fieldTimezone from "@simitless/field-timezone";
+import fieldUser from "@simitless/field-user";
+import fieldVotes from "@simitless/field-votes";
+import fieldWeb from "@simitless/field-web";
+import fieldCalculation from "@simitless/field-calculation";
 import fieldColor from "@simitless/field-color";
 import fieldDatetime from "@simitless/field-datetime";
 import fieldDuration from "@simitless/field-duration";
 import fieldEmail from "@simitless/field-email";
+import fieldEnrichment from "@simitless/field-enrichment";
 import fieldMoney from "@simitless/field-money";
 import fieldNumber from "@simitless/field-number";
 import fieldRating from "@simitless/field-rating";
@@ -18,14 +34,20 @@ import fieldTags from "@simitless/field-tags";
 import fieldText from "@simitless/field-text";
 import fieldTextblock from "@simitless/field-textblock";
 import fieldUrl from "@simitless/field-url";
+import exporters from "@simitless/exporters";
+import connectorHttp from "@simitless/connector-http";
 
 export const registry = new PluginRegistry();
+
+registry.register(exporters);
+registry.register(connectorHttp);
 
 for (const plugin of [
   fieldText,
   fieldTextblock,
   fieldNumber,
   fieldEmail,
+  fieldEnrichment,
   fieldUrl,
   fieldBoolean,
   fieldDatetime,
@@ -35,6 +57,29 @@ for (const plugin of [
   fieldRating,
   fieldMoney,
   fieldColor,
+  fieldCalculation,
+  fieldGeo,
+  fieldFiles,
+  fieldBarcode,
+  fieldRelation,
+  fieldUser,
+  fieldIdentifier,
+  fieldOrder,
+  fieldPostal,
+  fieldRichtext,
+  fieldSlider,
+  fieldTimezone,
+  fieldVotes,
+  fieldWeb,
 ]) {
   registry.register(plugin);
 }
+
+/**
+ * Formula functions contributed by plugins (`PluginManifest.functions`) are
+ * pushed into the calculation plugin's library once every manifest is loaded,
+ * so an addon can ship domain functions — accounting, GIS, scientific — without
+ * editing core. Registration throws on a name collision, which fails boot
+ * loudly rather than silently changing what `sum()` means in existing apps.
+ */
+registerFormulaFunctions(registry.listFunctions());

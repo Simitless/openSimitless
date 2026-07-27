@@ -1,0 +1,14 @@
+
+
+<template name="appColors">
+  {{#let app=Applications.current}}
+    {{#if hasValue app.color}}
+      {{{definePrimaries app.color}}}
+    {{/if}}
+    {{#if hasValue app.css}}
+      <style>
+        {{app.css}}
+      </style>
+    {{/if}}
+  {{/let}}
+</template>

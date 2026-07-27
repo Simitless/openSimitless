@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "name": "Contractor Project Tracker",
+  "icon": "📋",
+  "types": [
+    {
+      "id": "WKFGhwYjRhiaG3eyX",
+      "parentId": null,
+      "kind": "object",
+      "name": "Project",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "jpw9Qzp5ZBmQBqqzn",
+      "parentId": "WKFGhwYjRhiaG3eyX",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "HrXd9MT5AQ4wLugFz",
+      "parentId": "WKFGhwYjRhiaG3eyX",
+      "kind": "textblock",
+      "name": "Description",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "AZpmoEda5soTvAjZt",
+      "parentId": "WKFGhwYjRhiaG3eyX",
+      "kind": "date",
+      "name": "Start Date",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "zwDE5e9haYTpM2vFA",
+      "parentId": "WKFGhwYjRhiaG3eyX",
+      "kind": "date",
+      "name": "Due Date",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "9hGqCPrhEnmvb8DSJ",
+      "parentId": "WKFGhwYjRhiaG3eyX",
+      "kind": "object",
+      "name": "Task",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "JyeYRB6CGWY7rMyXx",
+      "parentId": "9hGqCPrhEnmvb8DSJ",
+      "kind": "text",
+      "name": "Short Description",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "aDgLZsugoGvgDtYm5",
+      "parentId": "9hGqCPrhEnmvb8DSJ",
+      "kind": "textblock",
+      "name": "Details",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "vCCQgoQ6Y6vqCXWf6",
+      "parentId": "9hGqCPrhEnmvb8DSJ",
+      "kind": "duration",
+      "name": "Duration estimate",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "kSNzwpvYgNKbnPvRg",
+      "parentId": "9hGqCPrhEnmvb8DSJ",
+      "kind": "dropdownselect",
+      "name": "Status",
+      "config": {
+        "defaultValue": "Awaiting",
+        "options": [
+          "awaiting",
+          "started",
+          "completed"
+        ]
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "P78xyFvwzrQqucxkr",
+      "parentId": "WKFGhwYjRhiaG3eyX",
+      "kind": "objectselect",
+      "name": "Contractor",
+      "config": {
+        "targetTypeId": "9LysZhR2s6g4hQkLA"
+      },
+      "sortOrder": 5
+    },
+    {
+      "id": "9LysZhR2s6g4hQkLA",
+      "parentId": null,
+      "kind": "object",
+      "name": "Contractor",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "gv5p99EyFeQXQfN5J",
+      "parentId": "9LysZhR2s6g4hQkLA",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "ZxBDuWyaqqfkN6cWG",
+      "parentId": "9LysZhR2s6g4hQkLA",
+      "kind": "email",
+      "name": "E-mail address",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "XTfLvrLhFfErGJmeb",
+      "parentId": "9LysZhR2s6g4hQkLA",
+      "kind": "text",
+      "name": "Phone Number",
+      "config": {},
+      "sortOrder": 2
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "Collect and track the project data of all your contractors. This works as well for employees and freelancers."
+  }
+}

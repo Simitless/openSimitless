@@ -8,26 +8,65 @@ const validate = (kind: string, value: unknown, config: Record<string, unknown> 
 };
 
 describe("field-type registry", () => {
-  it("registers all 17 built-in kinds", () => {
+  it("registers all 56 built-in kinds", () => {
     expect(registry.listFieldTypes().map((f) => f.kind).sort()).toEqual(
       [
+        "audio",
+        "barcode",
+        "button",
+        "buttonselect",
+        "calculation",
+        "carouselselect",
+        "categoriestags",
         "checkbox",
+        "indexselect",
+        "multinamedselect",
+        "multiselect",
+        "namedlink",
+        "namedselect",
+        "objectselect",
+        "objectsuggest",
+        "startend",
+        "userselect",
+        "userstags",
+        "valuesuggest",
+        "webcontent",
+        "checkicon",
         "color",
+        "cumulvote",
         "date",
         "datetime",
         "dropdownselect",
         "duration",
         "email",
+        "enrichment",
+        "file",
+        "geoshape",
+        "identicode",
+        "identitext",
+        "image",
+        "latlng",
+        "latlngmap",
+        "video",
         "money",
         "number",
+        "order",
+        "postal",
         "rating",
+        "richtext",
+        "slider",
         "tags",
+        "tel",
+        "parcel",
+        "password",
         "text",
         "textblock",
         "time",
+        "timezone",
         "toggle",
         "url",
         "valueselect",
+        "voting",
       ].sort(),
     );
   });
@@ -37,6 +76,10 @@ describe("validators", () => {
   it.each([
     ["email", "a@b.co", {}, true],
     ["email", "not-an-email", {}, false],
+    ["tel", "+33 6 12 34 56 78", {}, true],
+    ["tel", "not a phone", {}, false],
+    ["parcel", "1Z999AA10123456784", {}, true],
+    ["password", "hunter2", {}, true],
     ["url", "https://simitless.com", {}, true],
     ["url", "ftp://x", {}, false],
     ["checkbox", true, {}, true],
@@ -58,8 +101,50 @@ describe("validators", () => {
     ["money", "12", {}, false],
     ["color", "#a1b2c3", {}, true],
     ["color", "red", {}, false],
+    ["slider", 50, { min: 0, max: 100 }, true],
+    ["slider", 150, { min: 0, max: 100 }, false],
+    ["postal", "75011", {}, true],
+    ["postal", "x", {}, false],
+    ["timezone", "Europe/Paris", {}, true],
+    ["timezone", "Mars/Olympus", {}, false],
+    ["voting", 1, {}, true],
+    ["voting", 2, {}, false],
+    ["cumulvote", -7, {}, true],
+    ["latlng", { lat: 48.85, lng: 2.35 }, {}, true],
+    ["latlng", { lat: 120, lng: 0 }, {}, false],
+    ["richtext", "<p>ok</p>", {}, true],
+    ["identicode", "INV-ABC123", {}, true],
+    ["identicode", "", {}, false],
+    ["startend", { start: "2026-07-01T09:00", end: "2026-07-01T10:00" }, {}, true],
+    ["startend", { start: "2026-07-01T10:00", end: "2026-07-01T09:00" }, {}, false],
+    ["namedselect", "a", { options: ["a | Label A", "b | Label B"] }, true],
+    ["namedselect", "c", { options: ["a | Label A"] }, false],
+    ["multinamedselect", ["a", "b"], { options: ["a | A", "b | B"] }, true],
+    ["indexselect", 1, { options: ["x", "y"] }, true],
+    ["indexselect", 2, { options: ["x", "y"] }, false],
+    ["valuesuggest", "anything", {}, true],
+    ["webcontent", "https://example.com", {}, true],
+    ["webcontent", "javascript:alert(1)", {}, false],
+    ["namedlink", { url: "https://a.co", name: "A" }, {}, true],
+    ["namedlink", { url: "ftp://a.co", name: "A" }, {}, false],
   ])("%s(%j) valid=%j", (kind, value, config, expected) => {
     expect(validate(kind as string, value, config as Record<string, unknown>).ok).toBe(expected);
+  });
+
+  it("normalizes on write (sanitize, clamp)", () => {
+    const richtext = registry.getFieldType("richtext")!;
+    expect(richtext.normalize?.('<p>hi</p><script>alert(1)</script>', {})).toBe("<p>hi</p>");
+    const slider = registry.getFieldType("slider")!;
+    expect(slider.normalize?.(500, { min: 0, max: 100 })).toBe(100);
+    const postal = registry.getFieldType("postal")!;
+    expect(postal.normalize?.(" 75011 ", {})).toBe("75011");
+  });
+
+  it("generates defaults for identifiers", () => {
+    const identicode = registry.getFieldType("identicode")!;
+    const generated = identicode.generateDefault?.({ prefix: "INV-" });
+    expect(String(generated)).toMatch(/^INV-[A-Z0-9]+-[A-Z0-9]{4}$/);
+    expect(identicode.validate(generated, {}).ok).toBe(true);
   });
 
   it("deserializes imported values", () => {

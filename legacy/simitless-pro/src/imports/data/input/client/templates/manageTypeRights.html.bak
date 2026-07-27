@@ -1,0 +1,14 @@
+<!-- app type-->
+<template name="manageTypeRights">
+  {{#with reactiveType}}
+    <div class="row">
+      <div class="col-md-12 form-group" style="margin-bottom: 10px;">
+        <a href="#" title='{{Locale.translate 'type_edit_override_tooltip'}}'
+          class="form-control btn btn-outline-secondary event_toggleTypeOverride {{#if override}}active{{/if}}"><i class="far fa-lock fa-fw"></i> {{#if override}}{{Locale.translate 'type_edit_override_enabled'}}{{else}}{{Locale.translate 'type_edit_override_disabled'}}{{/if}}</a>
+      </div>
+    </div>
+    {{#if override}}
+      {{> rightsPanel app=app object=this objectType="type"}}
+    {{/if}}
+  {{/with}}
+</template>

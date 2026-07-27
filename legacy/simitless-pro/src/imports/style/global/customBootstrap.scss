@@ -1,0 +1,92 @@
+// $enable-gradients: true;
+
+
+// Brand Colors
+$blue: #2a2d43;
+$indigo: #330d3f;
+$purple: #6f5988;
+$pink: #c5559a;
+$red: #b10f2e;
+$orange: #f59f00;
+$yellow: #ffbf46;
+$green: #4ca518;//#2a6209;
+$teal: #0fada0;
+$cyan: #3269d1;
+
+$white: #ffffff;
+$gray-100: #f4f2f7;
+$gray-200: #e0dae7;
+$gray-300: #d6cedf;
+$gray-400: #c1b5cf;
+$gray-500: #a290b6;
+$gray-600: #826e97;
+$gray-700: #5b496f;
+$gray-800: #3c304a;
+$gray-900: #1e1825;
+$black: #000000;
+
+$grays: (
+  100: $gray-100,
+  200: $gray-200,
+  300: $gray-300,
+  400: $gray-400,
+  500: $gray-500,
+  600: $gray-600,
+  700: $gray-700,
+  800: $gray-800,
+  900: $gray-900
+);
+
+$theme-colors: (
+  simitless: $blue,
+  simitless-light: $purple,
+  simitless-purple: $indigo,
+  simitless-orange: $yellow,
+  primary: $blue,
+  secondary: #5A5D87,
+  success: $green,
+  info: $cyan,
+  warning: $orange,
+  danger: $red,
+  light: $gray-100,
+  dark: $gray-800,
+  note: $pink
+);
+
+$colors: (
+  blue: $blue,
+  indigo: $indigo,
+  purple: $purple,
+  pink: $pink,
+  red: $red,
+  orange: $orange,
+  yellow: $yellow,
+  green: $green,
+  teal: $teal,
+  cyan: $cyan,
+  white: $white,
+  gray: $gray-600,
+  gray-dark: $gray-800
+);
+
+
+.footerSection .navbar-dark .navbar-nav .nav-link:focus, .navbar-dark .navbar-nav .nav-link:hover {
+    color: hsla(0,0%,100%,.5);
+}
+
+.footerSection .navbar-dark .navbar-nav .nav-link {
+    color: hsla(0,0%,100%,.75);
+}
+// $simpur: #61477D;
+//
+// $theme-colors: (
+//  "primary": $simpur,
+//  "simitless": $simpur,
+//  "simitless-light": #907EA4,
+//  "simitless-purple": #350a63,
+//  "simitless-orange": #FAB400,
+//  "dark": #2a2d43
+// );
+
+
+// #907EA4 Chromath.lighten('#61477D', 0.3).toHexString()

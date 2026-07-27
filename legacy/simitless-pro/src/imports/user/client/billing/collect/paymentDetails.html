@@ -1,0 +1,41 @@
+<!-- workspace, action.updatePaymentMethod(pmid), action.closeUpdate -->
+<template name="paymentDetails">
+  <h3 class="text-center">{{{Locale.translate 'bill_set_payment_details_for' ws_name=(either workspace.name (Locale.translate 'ws_name_placeholder'))}}}</h3>
+  <hr>
+  <p class="text-small text-center">
+    {{{Locale.translate 'pay_agreement'}}}
+  </p>
+  <hr>
+  <!-- <ul class="nav nav-pills nav-justified m-3">
+    {{#each availablepaymentMethods workspace}}
+      <li class="nav-item">
+        <a class="nav-link {{#if equalValue instance.activeTab.get this}}active{{/if}} event_goToTab" href="#" data-toggle="tab">
+          {{Locale.translate (concat 'pay_' this)}}
+        </a>
+      </li>
+    {{/each}}
+  </ul>
+  <hr> -->
+  {{#if instance.loading.get}}
+    {{> loadingSentence id=51}}
+  {{else}}
+    {{#if equalValue instance.activeTab.get 'card'}}
+      {{> cardCollection workspace=workspace setupIntentSecret=instance.client_secret.get action=action stripe=instance.stripe elements=instance.elements}}
+    {{else}}
+      {{#if equalValue instance.activeTab.get 'sepa'}}
+        {{> ibanCollection workspace=workspace setupIntentSecret=instance.client_secret.get action=action stripe=instance.stripe elements=instance.elements}}
+      {{else}}
+        {{#if equalValue instance.activeTab.get 'payreq'}}
+          {{Locale.translate 'pay_payreq'}} - {{Locale.translate 'working_on_it'}}
+        {{else}}
+          {{#if equalValue instance.activeTab.get 'ach'}}
+            {{Locale.translate 'pay_ach'}} - {{Locale.translate 'working_on_it'}}
+          {{/if}}
+        {{/if}}
+      {{/if}}
+    {{/if}}
+  {{/if}}
+  <button id="cancelPayment" class="event_cancelPayment btn btn-outline-danger float-left" style="margin-top: -38px;">
+    {{Locale.translate 'button_cancel'}}
+  </button>
+</template>

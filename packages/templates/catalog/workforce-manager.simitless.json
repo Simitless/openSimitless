@@ -1,0 +1,302 @@
+{
+  "version": 1,
+  "name": "Workforce Manager",
+  "icon": "🧑‍💼",
+  "types": [
+    {
+      "id": "eEKWxJXC5Yct2Xno9",
+      "parentId": null,
+      "kind": "object",
+      "name": "Employee",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "yC99t4qKaxeD5STmH",
+      "parentId": "eEKWxJXC5Yct2Xno9",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "SYxK8sxQvN3zvAeCK",
+      "parentId": "eEKWxJXC5Yct2Xno9",
+      "kind": "objectselect",
+      "name": "Position",
+      "config": {
+        "required": true,
+        "targetTypeId": "qXfAKEt3rfmhi2cZW"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "BL5P38JmniKMrS5Fw",
+      "parentId": "eEKWxJXC5Yct2Xno9",
+      "kind": "text",
+      "name": "Location",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "YsBHjrxbyxux4GG5L",
+      "parentId": "eEKWxJXC5Yct2Xno9",
+      "kind": "namedselect",
+      "name": "Status",
+      "config": {
+        "required": true,
+        "options": [
+          "employed",
+          "suspended",
+          "left"
+        ]
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "AKQYaYAh9zwnvQQjB",
+      "parentId": "eEKWxJXC5Yct2Xno9",
+      "kind": "image",
+      "name": "Photo",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "SbSJTycW7dMtfzvZv",
+      "parentId": "eEKWxJXC5Yct2Xno9",
+      "kind": "date",
+      "name": "Start date",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 5
+    },
+    {
+      "id": "F9jQEcp7osdr7ziiA",
+      "parentId": "eEKWxJXC5Yct2Xno9",
+      "kind": "date",
+      "name": "End date",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "su9y3CtvoZRr9xJNB",
+      "parentId": "eEKWxJXC5Yct2Xno9",
+      "kind": "objectselect",
+      "name": "Departement",
+      "config": {
+        "required": true,
+        "targetTypeId": "aFPa8X6Ro22NqkBgi"
+      },
+      "sortOrder": 7
+    },
+    {
+      "id": "nkijaq5bqmH5An4JA",
+      "parentId": "eEKWxJXC5Yct2Xno9",
+      "kind": "objectselect",
+      "name": "Reports to",
+      "config": {
+        "targetTypeId": "eEKWxJXC5Yct2Xno9"
+      },
+      "sortOrder": 8
+    },
+    {
+      "id": "nr8x4dEs89h5PYF5K",
+      "parentId": "eEKWxJXC5Yct2Xno9",
+      "kind": "email",
+      "name": "Email address",
+      "config": {},
+      "sortOrder": 9
+    },
+    {
+      "id": "CknoaEcjJT9uEyXQG",
+      "parentId": "eEKWxJXC5Yct2Xno9",
+      "kind": "text",
+      "name": "Phone Number",
+      "config": {},
+      "sortOrder": 10
+    },
+    {
+      "id": "WmngxLDHK8QBZSRTW",
+      "parentId": "eEKWxJXC5Yct2Xno9",
+      "kind": "toggle",
+      "name": "Role",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 11
+    },
+    {
+      "id": "26CJWoy5vWYv4RtxG",
+      "parentId": "eEKWxJXC5Yct2Xno9",
+      "kind": "number",
+      "name": "Time",
+      "config": {
+        "defaultValue": 1
+      },
+      "sortOrder": 12
+    },
+    {
+      "id": "Z5xQd2SB2Ep3HcoLH",
+      "parentId": "eEKWxJXC5Yct2Xno9",
+      "kind": "date",
+      "name": "Date of birth",
+      "config": {},
+      "sortOrder": 13
+    },
+    {
+      "id": "aFPa8X6Ro22NqkBgi",
+      "parentId": null,
+      "kind": "object",
+      "name": "Department",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "ht3gkjSqQQzCwXbAL",
+      "parentId": "aFPa8X6Ro22NqkBgi",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "NyGLdcQ4J5Br2gqj2",
+      "parentId": "aFPa8X6Ro22NqkBgi",
+      "kind": "objectselect",
+      "name": "Head",
+      "config": {
+        "targetTypeId": "eEKWxJXC5Yct2Xno9"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "GePAwSgseqcxXugeD",
+      "parentId": "aFPa8X6Ro22NqkBgi",
+      "kind": "number",
+      "name": "Full Time Headcount",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "kCtiYsQqNRtkPfKS6",
+      "parentId": "aFPa8X6Ro22NqkBgi",
+      "kind": "number",
+      "name": "Team size",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "qXfAKEt3rfmhi2cZW",
+      "parentId": null,
+      "kind": "object",
+      "name": "Position",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "yjQaFNGpx9kiTevPS",
+      "parentId": "qXfAKEt3rfmhi2cZW",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "i64xic3JHzouuHJ2p",
+      "parentId": "qXfAKEt3rfmhi2cZW",
+      "kind": "objectselect",
+      "name": "Department",
+      "config": {
+        "required": true,
+        "targetTypeId": "aFPa8X6Ro22NqkBgi"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "gbyEvY2DbGeEHRzrd",
+      "parentId": "qXfAKEt3rfmhi2cZW",
+      "kind": "textblock",
+      "name": "Missions principales",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "zFHNfcCgxnPTsyY53",
+      "parentId": "qXfAKEt3rfmhi2cZW",
+      "kind": "toggle",
+      "name": "Role",
+      "config": {
+        "required": true,
+        "defaultValue": false
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "tyQBczQstWWzePyiQ",
+      "parentId": "qXfAKEt3rfmhi2cZW",
+      "kind": "textblock",
+      "name": "Activités et Tâches",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "nyQDJ6LnGGc8aKFyF",
+      "parentId": "qXfAKEt3rfmhi2cZW",
+      "kind": "textblock",
+      "name": "Moyens et Prérogatives",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "QBgFM9nHxRRkkc6AR",
+      "parentId": "qXfAKEt3rfmhi2cZW",
+      "kind": "textblock",
+      "name": "Relations Internes et Externes",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "Y5G45wMhCi9BhL7sD",
+      "parentId": "qXfAKEt3rfmhi2cZW",
+      "kind": "textblock",
+      "name": "Compétences Nécessaires",
+      "config": {},
+      "sortOrder": 7
+    },
+    {
+      "id": "Grry5umRFqvfxeCPh",
+      "parentId": "qXfAKEt3rfmhi2cZW",
+      "kind": "textblock",
+      "name": "Expérience Professionnelle",
+      "config": {},
+      "sortOrder": 8
+    },
+    {
+      "id": "YCZmzTCf65L25J9N6",
+      "parentId": "qXfAKEt3rfmhi2cZW",
+      "kind": "textblock",
+      "name": "Formations ou Diplômes Requis",
+      "config": {},
+      "sortOrder": 9
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "A workforce management tool that lets you define positions and departments in your company. You can then assign jobs to employees and record information in order to manage their employment information and your company's workforce as a whole."
+  }
+}

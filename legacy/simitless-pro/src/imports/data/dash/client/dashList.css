@@ -1,0 +1,31 @@
+.noDashText {
+  background-image: url('//assets.simitless.net/img/icons/dashboardsBackground.png');
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  height: 420px;
+  /*padding-top: 200px;*/
+  text-align: center;
+}
+
+.noDashText p {
+  font-family:  monospace, sans-serif;
+  font-size: 2em;
+  font-weight: 700;
+  color: var(--simitless-purple);
+  text-shadow: 2px 8px 8px #777;
+}
+
+.noDashText a {
+  margin-top: 125px;
+}
+
+@media screen and (max-width: 480px) {
+  .noDashText {
+    height: 300px;
+  }
+
+  .noDashText a {
+    margin-top: 80px;
+  }
+}

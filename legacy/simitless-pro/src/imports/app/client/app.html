@@ -1,0 +1,30 @@
+<!-- context: app -->
+<template name="app">
+	{{#if SystemRoles.hasRight 'view' 'app' app._id Meteor.user 1}}
+		{{#let viewDetails=(AppViewsConfig.getView app.view.code)}}
+			{{#if viewDetails.template}}
+				{{> templateImport template=viewDetails.template import=(concat 'view.' viewDetails.template) data=(viewContext app)}}
+			{{/if}}
+		{{/let}}
+	{{else}}
+		<!-- add launching page and products buttons -->
+		{{#if Accounts.isSignedUp}}
+			{{#if containsValue app.reqUsr Meteor.user._id}}
+				<a href="#" class="btn btn-success btn-sm float-right disabled"><i class="fas fa-user-plus"></i> {{Locale.translate 'app_join_requested'}}</a>
+			{{else}}
+				<a href="#" class="btn btn-success btn-sm float-right event_joinApp"><i class="fas fa-user-plus"></i> {{Locale.translate 'app_request_access'}}</a>
+			{{/if}}
+		{{/if}}
+
+		{{#if LandingsPublished.appHasPages}}
+			<div class="col-md-12 text-center">
+				<a class="btn btn-info btn-lg" href="{{Router.currentLocale}}/l/{{app.urlid}}/">{{Locale.translate 'app_view_view_landing_page'}}</a>
+			</div>
+		{{/if}}
+
+		<div class="col-md-12">
+			{{> templateImport template='productlist' import='template.productList' data=(makeObject app=app)}}
+		</div>
+	{{/if}}
+	{{> licenceSnippet app=app}}
+</template>

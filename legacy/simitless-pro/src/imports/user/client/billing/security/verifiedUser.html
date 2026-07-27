@@ -1,0 +1,12 @@
+<template name="ensureVerifiedUser">
+  {{#if Users.isCurrentUnverified}}
+    <div class="alert alert-success">{{Locale.translate 'bill_no_email_address'}}</div>
+    <p class="text-center">
+      {{{Locale.translate 'bill_go_check_your_emails_or' email=(Users.getCurrentEmail)}}}
+      <a href="{{Router.currentLocale}}/user/security/email" class="event_prefillEmail">{{Locale.translate 'bill_send_again_verif'}}</a>,
+      <small>{{Locale.translate 'bill_leave_open'}}</small>
+    </p>
+  {{else}}
+    {{> UI.contentBlock}}
+  {{/if}}
+</template>

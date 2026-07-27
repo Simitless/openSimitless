@@ -1,0 +1,7 @@
+<template name="progressDataMigration">
+  <div class="progress progress-striped active" style="margin:0;">
+    <div class="progress-bar bg-primary" role="progressbar" aria-valuenow="{{type.processing.progress}}" aria-valuemin="0" aria-valuemax="100" style="width: {{type.processing.progress}}%;">
+      {{Locale.translate 'data_migration_notice' progress=type.processing.progress}}
+    </div>
+  </div>
+</template>

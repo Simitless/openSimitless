@@ -1,0 +1,9 @@
+h3.dataTitle {
+  margin: 10px 25px 0 0;
+  display: inline-block;
+  vertical-align: top;
+}
+
+.btn-group.bottomSpaceOptions {
+  margin-bottom: 10px;
+}

@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "name": "Room Booking",
+  "icon": "📅",
+  "types": [
+    {
+      "id": "WFQnDKZbtKyb8ztyR",
+      "parentId": null,
+      "kind": "object",
+      "name": "Room",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "22RaaAcuA3eYEiPH6",
+      "parentId": "WFQnDKZbtKyb8ztyR",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "eqorBx9Xu3QXxbpSh",
+      "parentId": "WFQnDKZbtKyb8ztyR",
+      "kind": "object",
+      "name": "Booking",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "hG6eaz69W5oJz5Jpw",
+      "parentId": "eqorBx9Xu3QXxbpSh",
+      "kind": "text",
+      "name": "Event",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "GSTyCpRXRcM26kKR5",
+      "parentId": "eqorBx9Xu3QXxbpSh",
+      "kind": "startend",
+      "name": "Date",
+      "config": {
+        "required": true,
+        "defaultValue": "today"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "hpLaXuQhyn58NuN6J",
+      "parentId": "eqorBx9Xu3QXxbpSh",
+      "kind": "text",
+      "name": "Booking person",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "DBdE5MM6YjNXbMjkz",
+      "parentId": "eqorBx9Xu3QXxbpSh",
+      "kind": "color",
+      "name": "Color",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "rTgPrEiGLQDHffYNQ",
+      "parentId": "WFQnDKZbtKyb8ztyR",
+      "kind": "color",
+      "name": "Color",
+      "config": {},
+      "sortOrder": 2
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "This tool lets you manage room booking through a simple calendar for each room you manage."
+  }
+}

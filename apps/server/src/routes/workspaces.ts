@@ -1,11 +1,49 @@
 import type { FastifyInstance } from "fastify";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, ne, or, sql } from "drizzle-orm";
+import { z } from "zod";
 import { controlSchema, createWorkspaceSchema } from "@simitless/core";
-import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import {
+  currentUserId,
+  requireCapability,
+  requireUser,
+  requireWorkspaceMember,
+} from "../auth/session";
 import { controlDb } from "../db/control";
+import { logAction } from "../modules/audit";
+import { purgeWorkspace } from "../modules/purge";
+import { nextPastSlugs } from "../modules/slugs";
 import { bus } from "../realtime";
 
 const { workspaces, workspaceMembers, workspaceDatabases } = controlSchema;
+
+const updateWorkspaceSchema = z.object({
+  name: z.string().min(1).max(200).optional(),
+  slug: z
+    .string()
+    .min(1)
+    .max(100)
+    .regex(/^[a-z0-9-]+$/)
+    .optional(),
+  /** Emoji or `img:` placeholder ref shown next to the workspace name. */
+  icon: z.string().max(16).nullable().optional(),
+  /** Uploaded custom icon image URL (overrides `icon` when set). */
+  iconUrl: z.string().max(500).nullable().optional(),
+  /** Legacy workspace profile fields (all stored in `settings`). */
+  postalAddress: z.string().max(500).nullable().optional(),
+  website: z.string().max(300).nullable().optional(),
+  supportContact: z.string().max(300).nullable().optional(),
+  defaultLanguage: z.string().max(16).nullable().optional(),
+});
+
+/** Keys merged into the workspace `settings` JSONB rather than table columns. */
+const SETTINGS_KEYS = [
+  "icon",
+  "iconUrl",
+  "postalAddress",
+  "website",
+  "supportContact",
+  "defaultLanguage",
+] as const;
 
 export default async function workspaceRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
@@ -19,7 +57,11 @@ export default async function workspaceRoutes(app: FastifyInstance) {
       .innerJoin(workspaceMembers, eq(workspaceMembers.workspaceId, workspaces.id))
       .where(eq(workspaceMembers.userId, currentUserId(request)))
       .orderBy(desc(workspaces.createdAt));
-    return rows.map((row) => ({ ...row.workspace, role: row.role }));
+    // M38: a workspace-scoped token only ever sees its own workspace.
+    const scope = request.tokenScope?.workspaceId;
+    return rows
+      .filter((row) => !scope || row.workspace.id === scope)
+      .map((row) => ({ ...row.workspace, role: row.role }));
   });
 
   app.get("/workspaces/:workspaceId", async (request, reply) => {
@@ -34,6 +76,9 @@ export default async function workspaceRoutes(app: FastifyInstance) {
   });
 
   app.post("/workspaces", async (request, reply) => {
+    // M38: a workspace-scoped token stays inside its workspace.
+    if (request.tokenScope?.workspaceId)
+      return reply.code(403).send({ error: "this token is scoped to one workspace" });
     const body = createWorkspaceSchema.parse(request.body);
     const userId = currentUserId(request);
 
@@ -52,4 +97,91 @@ export default async function workspaceRoutes(app: FastifyInstance) {
     bus.publish({ scope: "workspaces", action: "created", workspaceId: workspace.id });
     return reply.code(201).send(workspace);
   });
+
+  app.patch(
+    "/workspaces/:workspaceId",
+    { preHandler: requireCapability("workspace.edit") },
+    async (request, reply) => {
+      const { workspaceId } = request.params as { workspaceId: string };
+      const body = updateWorkspaceSchema.parse(request.body);
+      if (Object.keys(body).length === 0)
+        return reply.code(400).send({ error: "nothing to update" });
+      const columns: Record<string, unknown> = {};
+      const settingsUpdates: Record<string, unknown> = {};
+      for (const [key, value] of Object.entries(body)) {
+        if ((SETTINGS_KEYS as readonly string[]).includes(key)) settingsUpdates[key] = value;
+        else columns[key] = value;
+      }
+      // Slug change (legacy re-urlid): enforce uniqueness against every other
+      // workspace's current AND past slugs, and retain the old slug for redirects.
+      if (body.slug !== undefined) {
+        const [current] = await controlDb
+          .select({ slug: workspaces.slug, pastSlugs: workspaces.pastSlugs })
+          .from(workspaces)
+          .where(eq(workspaces.id, workspaceId))
+          .limit(1);
+        if (!current) return reply.code(404).send({ error: "workspace not found" });
+        if (body.slug === current.slug) {
+          delete columns.slug; // no-op change
+        } else {
+          const [taken] = await controlDb
+            .select({ id: workspaces.id })
+            .from(workspaces)
+            .where(
+              and(
+                ne(workspaces.id, workspaceId),
+                or(
+                  eq(workspaces.slug, body.slug),
+                  sql`${workspaces.pastSlugs} @> ${JSON.stringify([body.slug])}::jsonb`,
+                ),
+              ),
+            )
+            .limit(1);
+          if (taken) return reply.code(409).send({ error: "that slug is already taken" });
+          columns.pastSlugs = nextPastSlugs(current.slug, current.pastSlugs, body.slug);
+        }
+      }
+      // Merge into the settings JSONB atomically (jsonb `||`) so concurrent
+      // profile/icon PATCHes can't drop one another's update.
+      let settingsPatch: Record<string, unknown> = {};
+      if (Object.keys(settingsUpdates).length > 0) {
+        settingsPatch = {
+          settings: sql`coalesce(${workspaces.settings}, '{}'::jsonb) || ${JSON.stringify(settingsUpdates)}::jsonb`,
+        };
+      }
+      const [updated] = await controlDb
+        .update(workspaces)
+        .set({ ...columns, ...settingsPatch })
+        .where(eq(workspaces.id, workspaceId))
+        .returning();
+      if (!updated) return reply.code(404).send({ error: "workspace not found" });
+      logAction({
+        userId: currentUserId(request),
+        workspaceId,
+        kind: "workspace.updated",
+        detail: body,
+      });
+      bus.publish({ scope: "workspaces", action: "updated", workspaceId });
+      return updated;
+    },
+  );
+
+  /** Owner-only. Purges the workspace's data-plane rows, then the control rows (cascade). */
+  app.delete(
+    "/workspaces/:workspaceId",
+    { preHandler: requireCapability("workspace.delete") },
+    async (request, reply) => {
+      const { workspaceId } = request.params as { workspaceId: string };
+      const [existing] = await controlDb
+        .select({ id: workspaces.id })
+        .from(workspaces)
+        .where(eq(workspaces.id, workspaceId))
+        .limit(1);
+      if (!existing) return reply.code(404).send({ error: "workspace not found" });
+      await purgeWorkspace(workspaceId);
+      logAction({ userId: currentUserId(request), workspaceId, kind: "workspace.deleted" });
+      bus.publish({ scope: "workspaces", action: "deleted", workspaceId });
+      return reply.code(204).send();
+    },
+  );
 }

@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "name": "Projects Tracker",
+  "icon": "📋",
+  "types": [
+    {
+      "id": "9PvwXz2zjueLzTy7m",
+      "parentId": null,
+      "kind": "object",
+      "name": "Project",
+      "config": {
+        "pageSize": 4
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "nH3hKAkdbNkJ7Jg9S",
+      "parentId": "9PvwXz2zjueLzTy7m",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "eXge7JncQdbKjpxvc",
+      "parentId": "9PvwXz2zjueLzTy7m",
+      "kind": "dropdownselect",
+      "name": "Category",
+      "config": {
+        "options": [
+          "manage",
+          "maintain",
+          "develop"
+        ]
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "YLgd2ox6uf9BQGt2J",
+      "parentId": "9PvwXz2zjueLzTy7m",
+      "kind": "userselect",
+      "name": "Assigned To",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "r57diQoaPKE9bZRDX",
+      "parentId": "9PvwXz2zjueLzTy7m",
+      "kind": "date",
+      "name": "Estimated Start",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "4DwpFYtDfxDpndGzL",
+      "parentId": "9PvwXz2zjueLzTy7m",
+      "kind": "date",
+      "name": "Estimated End",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "cNwecgg7hbrsuQfoE",
+      "parentId": "9PvwXz2zjueLzTy7m",
+      "kind": "startend",
+      "name": "Estimated Scheduling",
+      "config": {
+        "defaultValue": "today"
+      },
+      "sortOrder": 5
+    },
+    {
+      "id": "KdBqgmKDGbotuA4Ep",
+      "parentId": "9PvwXz2zjueLzTy7m",
+      "kind": "duration",
+      "name": "Estimated Work",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "d5DknGrub6CimrbHx",
+      "parentId": "9PvwXz2zjueLzTy7m",
+      "kind": "date",
+      "name": "Actual Start",
+      "config": {},
+      "sortOrder": 7
+    },
+    {
+      "id": "L8GmHCFpXEH7A9o8p",
+      "parentId": "9PvwXz2zjueLzTy7m",
+      "kind": "date",
+      "name": "Actual Finish",
+      "config": {},
+      "sortOrder": 8
+    },
+    {
+      "id": "tpN7sSNR7ezfCZcv7",
+      "parentId": "9PvwXz2zjueLzTy7m",
+      "kind": "startend",
+      "name": "Actual Scheduling",
+      "config": {
+        "defaultValue": "today"
+      },
+      "sortOrder": 9
+    },
+    {
+      "id": "yGzPeC7kuYktxkguo",
+      "parentId": "9PvwXz2zjueLzTy7m",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 10
+    },
+    {
+      "id": "Em64e5Ki4Yx4RFyNb",
+      "parentId": "9PvwXz2zjueLzTy7m",
+      "kind": "duration",
+      "name": "Actual work duration",
+      "config": {},
+      "sortOrder": 11
+    },
+    {
+      "id": "SjryrjKBys8mNRQGv",
+      "parentId": "9PvwXz2zjueLzTy7m",
+      "kind": "dropdownselect",
+      "name": "Stage",
+      "config": {
+        "defaultValue": "idea",
+        "options": [
+          "idea",
+          "planning",
+          "realisation",
+          "reporting",
+          "closed"
+        ]
+      },
+      "sortOrder": 12
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "This application lets you track project status at a global level."
+  }
+}

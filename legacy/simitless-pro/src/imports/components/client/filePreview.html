@@ -1,0 +1,200 @@
+
+<!-- could use http://filepreviews.io/docs/pricing.html later but it costs 49/month for 1000 files  -->
+<!-- Context: file {key, name, type (MIME), lastModified, url, size, displ (added from record) }, inline, previewPriority, siblingNav, options (maxWidth, maxHeight) -->
+<template name="filePreview">
+  {{#if s.startsWith file.type "image/"}}
+    {{#if inline}}
+      <a href="#" class="event_previewPopup imagePreview text-center">
+        <img loading="lazy" src="{{FileTools.getSignedUrl (getThumbnailKey file)}}">
+        <!-- style="max-width: {{either options.maxWidth '300px'}}; max-height: {{either options.maxHeight '300px'}};" -->
+      </a>
+    {{else}}
+      <a href="#" class="{{#if previewPriority}}event_previewPopup{{else}}event_downloadFile{{/if}} imagePreview">
+        <img loading="lazy" src="{{FileTools.getSignedUrl file.key}}" style="max-width: {{either options.maxWidth '100%'}}; max-height: {{either options.maxHeight '800px'}}; display: block; margin: 0 auto -5px;">
+      </a>
+    {{/if}}
+  {{else}}
+    {{#if FileTools.isFileOfType file.key "pdf"}}
+      {{#if inline}}
+        <a href="#" class="event_previewPopup">
+          <i class="{{FileTools.getIcon file.key}} fa-lg"></i>
+          {{file.name}}
+        </a>
+      {{else}}
+        <iframe src="{{FileTools.getSignedUrl file.key}}" frameborder="0" style="width: 100%; height: 800px;"></iframe>
+      {{/if}}
+    {{else}}
+      {{#if FileTools.isFileOfType file.key FileTools.officeExtensions}}
+        {{#if inline}}
+          <a href="#" class="event_previewPopup">
+            <i class="{{FileTools.getIcon file.key}} fa-lg"></i>
+            {{file.name}}
+          </a>
+        {{else}}
+          <iframe src='https://view.officeapps.live.com/op/embed.aspx?src={{encodeURIComponent (FileTools.getSignedUrl file.key)}}' frameborder="0" style="width: 100%; height: 500px;">{{Locale.translate 'preview_ms_office'}}</iframe>
+        {{/if}}
+        {{!-- <!--  based on recomendation by http://stackoverflow.com/questions/27957766/how-to-render-word-documentdoc-docx-in-browser-using-javascript --> --}}
+      {{else}}
+        {{#if s.startsWith file.type "audio/"}}
+          {{#if inline}}
+            {{#if instance.showPlayer.get}}
+              <a href="#" class="event_toggleAudioPlayer" style="margin: auto 3px;;"><i class="fas fa-stop"></i></a>
+              <span class="target_audioElement text-center">
+                <i class="fas fa-spinner fa-pulse text-center"></i>
+              </span>
+            {{else}}
+              <a href="#" class="event_toggleAudioPlayer"><i class="fas fa-play"></i> {{file.name}}, <i>{{FileTools.formatFileSize file.size}}</i></a>
+            {{/if}}
+          {{else}}
+            <div class="w-100">
+              {{#if instance.showPlayer.get}}
+                <a href="#" class="event_toggleAudioPlayer"><i class="fas fa-stop" style="position: relative; top: -10px;"></i></a>
+                <span class="target_audioElement text-center d-inline-block">
+                  <i class="fas fa-spinner fa-pulse text-center"></i>
+                </span>
+              {{else}}
+                <a href="#" class="event_toggleAudioPlayer"><i class="fas fa-play"></i> {{file.name}}, <i>{{FileTools.formatFileSize file.size}}</i></a>
+              {{/if}}
+            </div>
+          {{/if}}
+        {{else}}
+          {{#if s.startsWith file.type "video/"}}
+            {{#if inline}}
+              <a href="#" class="event_previewPopup"><i class="fas fa-play"></i> {{file.name}}, <i>{{FileTools.formatFileSize file.size}}</i></a>
+            {{else}}
+              {{#if instance.showPlayer.get}}
+                <span class="target_videoElement text-center d-block">
+                  <i class="fas fa-spinner fa-pulse text-center"></i>
+                </span>
+                <a href="#" class="event_toggleVideoPlayer d-block"><i class="fas fa-stop"></i> {{Locale.translate 'player_close'}}</a>
+              {{else}}
+                <a href="#" class="event_toggleVideoPlayer"><i class="fas fa-play"></i> {{file.name}}, <i>{{FileTools.formatFileSize file.size}}</i></a>
+              {{/if}}
+            {{/if}}
+          {{else}}
+            {{#if s.startsWith file.type "text/"}}<!-- {{#if FileTools.isFileOfType file.key textExtensions}} -->
+              {{#if inline}}
+                <a href="#" class="event_previewPopup">
+                  <i class="{{FileTools.getIcon file.key}} fa-lg"></i>
+                  {{file.name}}
+                </a>
+              {{else}}
+                <iframe src="{{FileTools.getSignedUrl file.key}}" type="{{file.type}}" frameborder="0" style="width: 100%; height: 500px;"></iframe>
+              {{/if}}
+            {{else}}
+              <!-- No preview available -->
+              {{#if inline}}
+                <a href="#" class="event_downloadFile" target="_blank" rel="noopener"
+                  title="{{FileTools.getFileName file.key}} - {{FileTools.formatFileSize file.size}}">
+                  <i class="{{FileTools.getIcon file.key}} fa-lg"></i>
+                  {{file.name}}
+                </a>
+              {{else}}
+                <p class="text-center">{{file.name}}, <i>{{FileTools.formatFileSize file.size}}</i></p>
+              {{/if}}
+            {{/if}}
+          {{/if}}
+        {{/if}}
+      {{/if}}
+    {{/if}}
+    {{#unless inline}}
+      <a href="#" class="float-right event_downloadFile mr-2 ml-2" title="{{Locale.translate 'preview_get_file' title=file.name}}">
+        <i class="fas fa-download fa-lg"></i>
+      </a>
+    {{/unless}}
+  {{/if}}
+</template>
+
+<!--  file {key, name, type (MIME), lastModified, url, size, displ (added from record) }, inline, siblingNav -->
+<template name="popupPreview">
+  <!-- {{log popupPreview siblingNav}} -->
+  <div class="previewImagePopup-backdrop toblur blur"></div>
+  <div class="previewImagePopup event_keyboardNav">
+    {{#let signedUrl=(FileTools.getSignedUrl file.key)}}
+      {{#if signedUrl}}
+        {{#if s.startsWith file.type "image/"}}
+          {{#if hasPreviousImage file siblingNav}}
+            <a href="#" class="previousImagePopup event_previousImage">
+              <i class="fas fa-chevron-left fa-3x"></i>
+            </a>
+          {{else}}
+            {{#if instance.isRepeat.get}}
+              <a href="#" class="previousImagePopup event_previousImage">
+                <i class="fas fa-chevron-double-right fa-3x"></i>
+              </a>
+            {{/if}}
+          {{/if}}
+          {{#if hasNextImage file siblingNav}}
+            <a href="#" class="nextImagePopup event_nextImage">
+              <i class="fas fa-chevron-right fa-3x"></i>
+            </a>
+          {{else}}
+            {{#if instance.isRepeat.get}}
+              <a href="#" class="nextImagePopup event_nextImage">
+                <i class="fas fa-chevron-double-left fa-3x"></i>
+              </a>
+            {{/if}}
+          {{/if}}
+
+          {{#if has siblingNav 1}}
+            <div class="autoImagePreview">
+              {{#if instance.isPlaying.get}}
+                <div class="timeLeft text-muted">
+                  {{#if moreThan instance.playingInterval.get 2}}
+                    {{max instance.remainingTillNext.get 1}}/
+                  {{/if}}
+                  {{instance.playingInterval.get}}s
+                </div>
+                <div class="stackButtons">
+                  <button type="button" class="slowerImagePopup event_playImageSlower">
+                    <i class="fas fa-tachometer-slow fa-3x"></i>
+                  </button>
+                  <button type="button" class="fasterImagePopup event_playImageFaster">
+                    <i class="fas fa-tachometer-fast fa-3x"></i>
+                  </button>
+                </div>
+              {{/if}}
+              <button type="button" class="playImagePopup event_playImage">
+                {{#if instance.isPlaying.get}}
+                  <i class="fas fa-pause fa-3x"></i>
+                {{else}}
+                  <i class="fas fa-play fa-3x"></i>
+                {{/if}}
+              </button>
+              <button type="button" class="loopImagePopup event_loopPlayImage {{#if instance.isRepeat.get}}active{{/if}}">
+                <i class="fas fa-repeat fa-3x"></i>
+              </button>
+            </div>
+          {{/if}}
+          <img loading="lazy" class="imagePreview" src="{{signedUrl}}">
+        {{else}}
+          {{#if FileTools.isFileOfType file.key FileTools.officeExtensions}}
+            <iframe width="100%" height="100%" src="https://view.officeapps.live.com/op/embed.aspx?src={{encodeURIComponent signedUrl}}" frameborder="0" allowfullscreen></iframe>
+          {{else}}
+            <iframe width="100%" height="100%" src="{{signedUrl}}" frameborder="0" allowfullscreen></iframe>
+          {{/if}}
+        {{/if}}
+      {{else}}
+      <div class="w-100 text-center mt-3 mb-3">
+        <i class="fas fa-spinner fa-pulse fa-5x"></i>
+      </div>
+      {{/if}}
+    {{/let}}
+  </div>
+  {{#if file}}
+    <button type="button" class="imageDownload event_downloadFile mr-2 ml-2 pb-1"
+      title="{{Locale.translate 'preview_get_file' title=file.name}}"
+      download="{{file.name}}">
+      <i class="fas fa-download fa-xs"></i>
+    </button>
+    <p class="imageSummary text-smaller text-center text-muted">
+      {{FileTools.formatFileSize file.size}}
+      {{#if moreThan siblingNav.length 0}}
+        <span class="ml-2">{{fileIndex file siblingNav}}/{{siblingNav.length}}</span>
+      {{/if}}
+    </p>
+    <p class="imageLegend text-smaller text-center text-muted">
+      {{#if hasValue file.displ}}{{file.displ}}{{/if}}
+    </p>
+  {{/if}}
+</template>

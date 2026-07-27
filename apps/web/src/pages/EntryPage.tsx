@@ -1,0 +1,494 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { useState } from "react";
+import { api, OBJECT_KIND } from "../api";
+import EntriesTable from "../components/EntriesTable";
+import EntryFormPanel from "../components/EntryFormPanel";
+import { buildCellContext, buildInputContext } from "../fieldContext";
+import { useT } from "../i18n";
+import { effectiveLicenceId } from "../licences";
+import { LicenceBadge } from "../components/LicenceControls";
+import { clientRegistry } from "../plugins";
+import { useEntryLock } from "../useEntryLock";
+
+const VOTE_KINDS = new Set(["voting", "cumulvote"]);
+
+/** Audit trail with one-click restore of any snapshot. */
+function HistorySection({
+  workspaceId,
+  appId,
+  entryId,
+}: {
+  workspaceId: string;
+  appId: string;
+  entryId: string;
+}) {
+  const queryClient = useQueryClient();
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const history = useQuery({
+    queryKey: ["entries", workspaceId, appId, "history", entryId],
+    queryFn: () => api.entryHistory(workspaceId, appId, entryId),
+    enabled: open,
+  });
+  const restore = useMutation({
+    mutationFn: (historyId: string) => api.restoreEntry(workspaceId, appId, entryId, historyId),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId] }),
+  });
+
+  return (
+    <section className="mb-6">
+      <button
+        className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500 hover:text-gray-700"
+        type="button"
+        onClick={() => setOpen((previous) => !previous)}
+      >
+        {open ? "▾" : "▸"} {t("entry.history")}
+      </button>
+      {open && (
+        <ul className="divide-y rounded-lg border text-sm">
+          {(history.data ?? []).map((event) => (
+            <li key={event.id} className="flex items-center justify-between px-3 py-2">
+              <span>
+                <span className="font-medium">{event.action}</span>
+                <span className="ml-2 text-gray-400">
+                  {new Date(event.changedAt).toLocaleString()} · {event.changedByLabel}
+                </span>
+              </span>
+              {["updated", "restored"].includes(event.action) && (
+                <button
+                  className="text-blue-600 hover:underline"
+                  type="button"
+                  onClick={() => restore.mutate(event.id)}
+                >
+                  {t("entry.restore")}
+                </button>
+              )}
+            </li>
+          ))}
+          {history.data?.length === 0 && (
+            <li className="px-3 py-2 text-gray-400">{t("entry.noHistory")}</li>
+          )}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/**
+ * M58 translations editor (legacy translationSwitch): one tab per declared
+ * content language, editing translations of translatable fields. The tab
+ * shows completeness (legacy validationColors: green all / amber some /
+ * grey none). Blank translations fall back to the default at display time.
+ */
+function TranslationsSection({
+  workspaceId,
+  appId,
+  entryId,
+  entry,
+  fields,
+  contentLangs,
+}: {
+  workspaceId: string;
+  appId: string;
+  entryId: string;
+  entry: { data: Record<string, unknown>; i18n?: Record<string, Record<string, unknown>> };
+  fields: { id: string; name: string; kind: string; config: Record<string, unknown> }[];
+  contentLangs: string[];
+}) {
+  const queryClient = useQueryClient();
+  const translatable = fields.filter((field) => field.config.i18n === true);
+  const [lang, setLang] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Record<string, unknown> | null>(null);
+  const save = useMutation({
+    mutationFn: (patch: Record<string, unknown>) =>
+      api.updateEntry(workspaceId, appId, entryId, {}, { [lang!]: patch }),
+    onSuccess: () => {
+      setDraft(null);
+      void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId] });
+    },
+  });
+  if (contentLangs.length === 0 || translatable.length === 0) return null;
+
+  const stored = lang ? (entry.i18n?.[lang] ?? {}) : {};
+  const values = draft ?? stored;
+
+  return (
+    <section className="mb-6">
+      <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">
+        Translations
+      </h3>
+      <div className="mb-2 flex flex-wrap gap-1.5">
+        {contentLangs.map((code) => {
+          const filled = translatable.filter((field) => {
+            const value = entry.i18n?.[code]?.[field.id];
+            return value !== undefined && value !== null && value !== "";
+          }).length;
+          const tone =
+            filled === translatable.length
+              ? "border-green-400 bg-green-50 text-green-800"
+              : filled > 0
+                ? "border-amber-400 bg-amber-50 text-amber-800"
+                : "text-gray-500";
+          return (
+            <button
+              key={code}
+              type="button"
+              className={`rounded-full border px-2.5 py-0.5 text-xs ${
+                lang === code ? "ring-2 ring-indigo-300" : ""
+              } ${tone}`}
+              title={`${filled}/${translatable.length} fields translated`}
+              onClick={() => {
+                setLang(lang === code ? null : code);
+                setDraft(null);
+                save.reset();
+              }}
+            >
+              {code} {filled}/{translatable.length}
+            </button>
+          );
+        })}
+      </div>
+      {lang && (
+        <div className="rounded-lg border bg-indigo-50/30 p-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {translatable.map((field) => {
+              const fieldType = clientRegistry.getFieldType(field.kind);
+              const Input = fieldType?.Input;
+              const fallback = entry.data[field.id];
+              return (
+                <label key={field.id} className="block text-sm">
+                  <span className="text-gray-500">
+                    {field.name} <span className="text-gray-400">({lang})</span>
+                  </span>
+                  <div className="mt-1">
+                    {Input ? (
+                      <Input
+                        value={values[field.id]}
+                        config={field.config}
+                        onChange={(value) =>
+                          setDraft((previous) => {
+                            const next = { ...(previous ?? stored) };
+                            if (value === null || value === undefined) delete next[field.id];
+                            else next[field.id] = value;
+                            return next;
+                          })
+                        }
+                      />
+                    ) : (
+                      <span className="text-gray-400">unsupported: {field.kind}</span>
+                    )}
+                  </div>
+                  {(values[field.id] === undefined ||
+                    values[field.id] === null ||
+                    values[field.id] === "") && (
+                    <p className="mt-0.5 truncate text-xs text-gray-400">
+                      shows default: {String(fallback ?? "—")}
+                    </p>
+                  )}
+                </label>
+              );
+            })}
+          </div>
+          <div className="mt-3 flex items-center gap-3">
+            <button
+              className="rounded bg-indigo-600 px-4 py-1.5 text-sm text-white disabled:opacity-50"
+              type="button"
+              disabled={save.isPending || draft === null}
+              onClick={() => {
+                // Cleared fields must be explicit nulls so the server deletes them.
+                const patch: Record<string, unknown> = {};
+                for (const field of translatable) {
+                  patch[field.id] = (draft ?? stored)[field.id] ?? null;
+                }
+                save.mutate(patch);
+              }}
+            >
+              Save translations
+            </button>
+            {draft !== null && (
+              <button
+                className="text-sm text-gray-500 hover:underline"
+                type="button"
+                onClick={() => setDraft(null)}
+              >
+                Discard
+              </button>
+            )}
+            {save.isError && <span className="text-sm text-red-600">{save.error.message}</span>}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Entry detail view (legacy panel/fullcontent): fields, sub-records, backlinks. */
+export default function EntryPage() {
+  const { workspaceId, appId, entryId } = useParams({
+    from: "/w/$workspaceId/a/$appId/e/$entryId",
+  });
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const t = useT();
+  const [editing, setEditing] = useState(false);
+
+  const detail = useQuery({
+    queryKey: ["entries", workspaceId, appId, "detail", entryId],
+    queryFn: () => api.entry(workspaceId, appId, entryId),
+  });
+  const types = useQuery({
+    queryKey: ["types", workspaceId, appId],
+    queryFn: () => api.types(workspaceId, appId),
+  });
+  const backlinks = useQuery({
+    queryKey: ["entries", workspaceId, appId, "backlinks", entryId],
+    queryFn: () => api.backlinks(workspaceId, appId, entryId),
+  });
+  const applications = useQuery({
+    queryKey: ["applications", workspaceId],
+    queryFn: () => api.applications(workspaceId),
+  });
+
+  const lock = useEntryLock(workspaceId, appId, editing ? entryId : null);
+
+  const docTemplates = useQuery({
+    queryKey: ["doc-templates", workspaceId, appId, detail.data?.entry.typeId],
+    queryFn: () => api.docTemplates(workspaceId, appId, detail.data!.entry.typeId),
+    enabled: Boolean(detail.data?.entry.typeId),
+  });
+
+  const vote = useMutation({
+    mutationFn: ({ fieldId, value }: { fieldId: string; value: number }) =>
+      api.castVote(workspaceId, appId, entryId, fieldId, value),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId] }),
+  });
+
+  const update = useMutation({
+    mutationFn: (data: Record<string, unknown>) =>
+      api.updateEntry(workspaceId, appId, entryId, data),
+    onSuccess: () => {
+      setEditing(false);
+      void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId] });
+    },
+  });
+  const remove = useMutation({
+    mutationFn: () => api.deleteEntry(workspaceId, appId, entryId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId] });
+      void navigate({ to: "/w/$workspaceId/a/$appId", params: { workspaceId, appId } });
+    },
+  });
+
+  const entry = detail.data?.entry;
+  const table = types.data?.find((node) => node.id === entry?.typeId);
+  const fields = (types.data ?? []).filter(
+    (node) => node.parentId === entry?.typeId && node.kind !== OBJECT_KIND,
+  );
+  const subTables = (types.data ?? []).filter(
+    (node) => node.parentId === entry?.typeId && node.kind === OBJECT_KIND,
+  );
+  const cellContext = buildCellContext(detail.data?.refs, detail.data?.users);
+
+  if (detail.isLoading || types.isLoading)
+    return <p className="text-gray-400">{t("shell.loading")}</p>;
+  if (!entry || !table)
+    return <p className="text-red-600">{detail.error?.message ?? t("entry.notFound")}</p>;
+
+  const titleField = fields.find((field) => field.kind === "text");
+  const title =
+    (titleField && typeof entry.data[titleField.id] === "string"
+      ? (entry.data[titleField.id] as string)
+      : null) ?? `#${entry.id.slice(0, 8)}`;
+
+  const appConfig = applications.data?.find((candidate) => candidate.id === appId)?.config;
+  const licenceId = effectiveLicenceId(
+    appConfig?.licence,
+    table.config.licence as string | undefined,
+  );
+
+  return (
+    <div className="mx-auto max-w-4xl">
+      <div className="mb-4 flex items-baseline justify-between">
+        <div>
+          <Link
+            className="text-sm text-blue-600 hover:underline"
+            to="/w/$workspaceId/a/$appId"
+            params={{ workspaceId, appId }}
+          >
+            ← {table.name}
+          </Link>
+          <h2
+            className="text-xl font-semibold"
+            style={
+              typeof table.config.color === "string" ? { color: table.config.color } : undefined
+            }
+          >
+            {title}
+          </h2>
+        </div>
+        <div className="flex gap-3 text-sm">
+          {(docTemplates.data ?? []).map((template) => (
+            <a
+              key={template.id}
+              className="text-blue-600 hover:underline"
+              href={api.documentUrl(workspaceId, appId, entryId, template.id)}
+              target="_blank"
+              rel="noreferrer"
+              title="open as printable document"
+            >
+              📄 {template.name}
+            </a>
+          ))}
+          <a
+            className="text-blue-600 hover:underline"
+            href={`/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/export.pdf`}
+          >
+            PDF ↓
+          </a>
+          <button
+            className="text-blue-600 hover:underline"
+            type="button"
+            onClick={() => setEditing((previous) => !previous)}
+          >
+            {editing ? t("entry.cancelEdit") : t("entry.edit")}
+          </button>
+          <button
+            className="text-red-500 hover:underline"
+            type="button"
+            onClick={() => remove.mutate()}
+          >
+            {t("entry.delete")}
+          </button>
+        </div>
+      </div>
+
+      {editing && lock.lockedByOther && (
+        <p className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          {t("entry.lockWarning")}
+        </p>
+      )}
+      {editing ? (
+        <EntryFormPanel
+          fields={fields}
+          initial={entry.data}
+          pending={update.isPending}
+          error={update.error}
+          onSave={(data) => update.mutate(data)}
+          onCancel={() => setEditing(false)}
+          context={buildInputContext(workspaceId, appId)}
+          lockScope={{ workspaceId, appId, entryId }}
+        />
+      ) : (
+        <dl className="mb-6 grid grid-cols-1 gap-x-8 gap-y-3 rounded-lg border p-4 sm:grid-cols-2">
+          {fields.map((field) => {
+            const fieldType = clientRegistry.getFieldType(field.kind);
+            const Cell = fieldType?.Cell;
+            return (
+              <div key={field.id}>
+                <dt className="text-xs uppercase tracking-wide text-gray-400">{field.name}</dt>
+                <dd className="mt-0.5">
+                  {Cell ? (
+                    <Cell value={entry.data[field.id]} config={field.config} context={cellContext} />
+                  ) : (
+                    <span className="text-gray-400">({field.kind})</span>
+                  )}
+                  {VOTE_KINDS.has(field.kind) && (
+                    <span className="ml-2 inline-flex gap-1">
+                      <button
+                        type="button"
+                        className="rounded-full border px-2 text-sm hover:bg-green-50"
+                        title="Vote up"
+                        onClick={() => vote.mutate({ fieldId: field.id, value: 1 })}
+                      >
+                        👍
+                      </button>
+                      <button
+                        type="button"
+                        className="rounded-full border px-2 text-sm hover:bg-red-50"
+                        title="Vote down"
+                        onClick={() => vote.mutate({ fieldId: field.id, value: -1 })}
+                      >
+                        👎
+                      </button>
+                    </span>
+                  )}
+                </dd>
+              </div>
+            );
+          })}
+          {fields.length === 0 && <p className="text-gray-400">{t("entry.noFields")}</p>}
+        </dl>
+      )}
+
+      {subTables.map((subTable) => {
+        const subFields = (types.data ?? []).filter(
+          (node) => node.parentId === subTable.id && node.kind !== OBJECT_KIND,
+        );
+        return (
+          <section key={subTable.id} className="mb-6">
+            <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">
+              {subTable.name}
+            </h3>
+            <EntriesTable
+              workspaceId={workspaceId}
+              appId={appId}
+              table={subTable}
+              fields={subFields}
+              parentId={entry.id}
+            />
+          </section>
+        );
+      })}
+
+      <TranslationsSection
+        workspaceId={workspaceId}
+        appId={appId}
+        entryId={entryId}
+        entry={entry}
+        fields={fields}
+        contentLangs={
+          Array.isArray(appConfig?.contentLangs) ? (appConfig.contentLangs as string[]) : []
+        }
+      />
+
+      {licenceId && (
+        <p className="mb-4 text-right">
+          <LicenceBadge id={licenceId} />
+        </p>
+      )}
+
+      <HistorySection workspaceId={workspaceId} appId={appId} entryId={entryId} />
+
+      {(backlinks.data ?? []).length > 0 && (
+        <section className="mb-6">
+          <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">
+            {t("entry.referencedBy")}
+          </h3>
+          {(backlinks.data ?? []).map((group) => (
+            <div key={group.fieldId} className="mb-2">
+              <p className="text-xs text-gray-400">
+                {group.tableName} · {group.fieldName}
+              </p>
+              <ul className="flex flex-wrap gap-2">
+                {group.entries.map((reference) => (
+                  <li key={reference.id}>
+                    <Link
+                      className="rounded-full bg-indigo-50 px-3 py-1 text-sm text-indigo-800 hover:bg-indigo-100"
+                      to="/w/$workspaceId/a/$appId/e/$entryId"
+                      params={{ workspaceId, appId, entryId: reference.id }}
+                    >
+                      {reference.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      )}
+    </div>
+  );
+}

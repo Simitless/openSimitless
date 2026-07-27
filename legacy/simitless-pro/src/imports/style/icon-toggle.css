@@ -1,0 +1,6 @@
+.icon-toggle-on, .cardStack-selected .icon-toggle-off{
+  display: none !important;
+}
+.icon-toggle-off, .cardStack-selected .icon-toggle-on{
+  display: inherit !important;
+}

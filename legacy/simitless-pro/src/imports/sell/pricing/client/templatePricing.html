@@ -1,0 +1,100 @@
+<template name="templatePricing">
+  {{#let templateApps=getTemplateApps templateAppsCount=getTemplateAppsCount}}
+    {{#if moreThan (either (Router.getQueryParam 'tsk') 0) 0}}
+      <a href="#" class="btn float-left m-1 btn-outline-info event_previousModels" style="position: absolute; left: -40px">
+        <i class="fas fa-lg fa-caret-left"></i>
+      </a>
+    {{/if}}
+    {{#unless moreThan currentCount templateAppsCount}}
+      <!-- {{#if lessThan (either (Router.getQueryParam 'tsk') 0) maxPage}} -->
+        <a href="#" class="btn float-right m-1 btn-outline-info event_loadMoreModels" style="position: absolute; right: -40px;">
+          <i class="fas fa-lg fa-caret-right"></i>
+        </a>
+      <!-- {{/if}} -->
+    {{/unless}}
+
+    <div class="card-deck mt-3 mb-3 text-center">
+      {{#each appModel in templateApps}}
+        <div class="card mb-4 box-shadow">
+          <div class="card-header" title="{{Locale.translate 'pricing_usage' smart_count=appModel.modelUse}}" style="min-height: 250px;">
+            <h4 class="my-0 font-weight-normal text-info text-wrap" style="min-height: 150px;">
+              <img loading="lazy" src="{{Applications.appIcon appModel}}" class="mildFaded" style="max-height: 150px; max-width: 150px; position: sticky; top: 0px;"><br>
+              <span style="position: sticky; bottom: 5px;">{{Locale.field appModel 'name' appModel}}</span>
+            </h4>
+          </div>
+          <div class="card-body">
+            {{#let estimate=(getModelEstimates appModel)}}
+              <h3 class="card-title pricing-card-title">
+                {{#let userMonthly=(div (div estimate.price estimate.frequency) estimate.expUsers) monthly=(div estimate.price estimate.frequency)}}
+                  {{#if moreThan userMonthly 3}}
+                    <span class="text-note" title="{{formatPrice estimate.currency monthly}} {{Locale.translate 'ws_per_1_month_short'}}">
+                      {{formatPrice estimate.currency userMonthly}}
+                    </span>
+                    <small class="text-muted text-small">{{Locale.translate 'ws_monthly_user'}}</small>
+                  {{else}}
+                    {{#if equalValue userMonthly 0}}
+                      {{Locale.translate 'bill_free'}}
+                    {{else}}
+                      <span class="text-note" title="{{formatPrice estimate.currency userMonthly}} {{Locale.translate 'ws_monthly_user'}}">
+                        {{formatPrice estimate.currency monthly}}
+                      </span>
+                      <small class="text-muted text-small">{{Locale.translate 'ws_per_1_month_short'}}</small>
+                    {{/if}}
+                  {{/if}}
+                {{/let}}
+              </h3>
+              {{#if moreThan estimate.price 0}}
+                <p class="text-muted">
+                  {{Locale.translate 'ws_billed'}} {{formatPrice estimate.currency estimate.price}}
+                  <small>
+                    {{{Locale.translate (concat 'ws_per_' estimate.frequency '_month_short')}}}
+                  </small>
+                </p>
+              {{else}}
+                <!-- {{#if moreThan estimate.frequency 1}} -->
+                  <p class="text-muted">{{Locale.translate 'ws_limunlim'}}</p>
+                <!-- {{/if}} -->
+              {{/if}}
+              <ul class="list-unstyled mt-3 mb-4">
+                <li>
+                  {{{formatIntLocale estimate.objectquota}}} <abbr title="{{Locale.translate 'ws_data_quota_use_expl'}}" data-toggle="tooltip">{{Locale.translate 'ws_data_point'}}</abbr>
+                </li>
+                <li>
+                  {{{FileTools.formatFileSize estimate.filesquota}}} <abbr title="{{Locale.translate 'ws_file_storage_use_expl'}}" data-toggle="tooltip">{{Locale.translate 'ws_file_storage'}}</abbr>
+                </li>
+                <li>
+                  {{{formatIntLocale estimate.userquota}}} <abbr title="{{Locale.translate 'ws_users_sessions_use_expl'}}" data-toggle="tooltip">{{Locale.translate 'ws_user_sessions' smart_count=estimate.userquota}}</abbr>
+                  {{#if moreThan estimate.expUsers 1}}
+                    (~{{formatIntLocale estimate.expUsers}} {{Locale.translate 'ws_user_users' smart_count=estimate.expUsers}})
+                  {{/if}}
+                </li>
+              </ul>
+
+              {{#if equalValue estimate.price 0}}
+                <a class="btn btn-lg btn-block btn-outline-primary"
+                  href="{{Router.currentLocale}}/a/{{appModel.urlid}}">
+                  Sign up for free
+                </a>
+              {{else}}
+                <a class="btn btn-lg btn-block btn-primary"
+                  href="{{Router.currentLocale}}/a/{{appModel.urlid}}">
+                  {{Locale.translate 'give_it_a_try'}}
+                </a>
+              {{/if}}
+
+              {{#unless equalValue estimate.price 0}}
+                <h6 class="text-small text-bold mt-3">{{Locale.translate 'ws_optionalServices'}}</h6>
+                <ul class="list-unstyled text-small">
+                  <li>{{Locale.translate 'ws_supportServices'}} {{Locale.translate 'ws_price_from'}} {{formatPrice estimate.currency 40}}{{Locale.translate 'ws_per_h'}}</li>
+                  <li>{{Locale.translate 'ws_setupService'}} {{Locale.translate 'ws_price_from'}} {{formatPrice estimate.currency 139}}{{Locale.translate 'ws_per_u'}} = {{formatPrice estimate.currency (mult estimate.expUsers 139)}}</li>
+                  <li>{{Locale.translate 'ws_ask_quote'}}</li>
+                  <li>{{Locale.translate 'ws_flex_prices'}}</li>
+                </ul>
+              {{/unless}}
+            {{/let}}
+          </div>
+        </div>
+      {{/each}}
+    </div>
+  {{/let}}
+</template>

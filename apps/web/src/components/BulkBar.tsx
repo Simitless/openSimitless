@@ -1,0 +1,287 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import type { FieldInputContext } from "@simitless/plugin-sdk/client";
+import { api, type Entry, type TypeNode } from "../api";
+import { clientRegistry } from "../plugins";
+
+/** Bulk actions over selected rows (legacy bulk edit + editEmailSend). */
+export default function BulkBar({
+  workspaceId,
+  appId,
+  tableId,
+  fields,
+  selected,
+  rows = [],
+  onDone,
+  inputContext,
+}: {
+  workspaceId: string;
+  appId: string;
+  tableId: string;
+  fields: TypeNode[];
+  selected: string[];
+  /** The selected entries' data (for mailto/copy address helpers). */
+  rows?: Entry[];
+  onDone: () => void;
+  inputContext: FieldInputContext;
+}) {
+  const queryClient = useQueryClient();
+  const [mode, setMode] = useState<"idle" | "set" | "email">("idle");
+  const [fieldId, setFieldId] = useState("");
+  const [value, setValue] = useState<unknown>(undefined);
+  const [emailFieldId, setEmailFieldId] = useState("");
+  const [subject, setSubject] = useState("");
+  const [body, setBody] = useState("");
+  const [asHtml, setAsHtml] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+
+  const selectedAddresses = rows
+    .map((row) => row.data[emailFieldId])
+    .filter((address): address is string => typeof address === "string" && address.includes("@"));
+
+  // B18: templates of this table power "render the selection as documents".
+  const docTemplates = useQuery({
+    queryKey: ["doc-templates", workspaceId, appId, tableId],
+    queryFn: () => api.docTemplates(workspaceId, appId, tableId),
+  });
+
+  /** B18 (legacy CSV of selection): client-side — the rows are already here. */
+  const downloadSelectionCsv = () => {
+    const escape = (value: unknown) => {
+      const text =
+        value === null || value === undefined
+          ? ""
+          : typeof value === "object"
+            ? JSON.stringify(value)
+            : String(value);
+      return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+    };
+    const lines = [
+      fields.map((field) => escape(field.name)).join(","),
+      ...rows.map((row) => fields.map((field) => escape(row.data[field.id])).join(",")),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `selection-${selected.length}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, tableId] });
+
+  const bulkDelete = useMutation({
+    mutationFn: () => api.bulkDelete(workspaceId, appId, selected),
+    onSuccess: ({ deleted }) => {
+      setResult(`${deleted} deleted`);
+      void invalidate();
+      onDone();
+    },
+  });
+  const bulkSet = useMutation({
+    mutationFn: () => api.bulkUpdate(workspaceId, appId, selected, { [fieldId]: value ?? null }),
+    onSuccess: ({ updated, failed }) => {
+      setResult(`${updated} updated${failed > 0 ? `, ${failed} failed validation` : ""}`);
+      setMode("idle");
+      void invalidate();
+    },
+  });
+  const bulkEmail = useMutation({
+    mutationFn: () =>
+      api.emailEntries(workspaceId, appId, {
+        ids: selected,
+        emailFieldId,
+        subject,
+        body,
+        html: asHtml,
+      }),
+    onSuccess: ({ sent, skipped, failed, via }) => {
+      const parts = [
+        `${sent} sent${via === "app-smtp" ? " as you (app SMTP, incl. your copy)" : ""}`,
+      ];
+      if (skipped > 0) parts.push(`${skipped} skipped (no address)`);
+      if (failed && failed > 0) parts.push(`${failed} failed`);
+      setResult(parts.join(", "));
+      setMode("idle");
+    },
+  });
+
+  const setField = fields.find((field) => field.id === fieldId);
+  const SetInput = setField ? clientRegistry.getFieldType(setField.kind)?.Input : undefined;
+  const emailFields = fields.filter((field) => field.kind === "email");
+
+  return (
+    <div className="mb-3 rounded-lg border bg-indigo-50/50 px-3 py-2 text-sm">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="font-medium">{selected.length} selected</span>
+        <button
+          className="text-red-600 hover:underline"
+          type="button"
+          onClick={() => bulkDelete.mutate()}
+        >
+          Delete
+        </button>
+        <button
+          className="text-blue-600 hover:underline"
+          type="button"
+          onClick={() => setMode(mode === "set" ? "idle" : "set")}
+        >
+          Set field…
+        </button>
+        {emailFields.length > 0 && (
+          <button
+            className="text-blue-600 hover:underline"
+            type="button"
+            onClick={() => {
+              setEmailFieldId(emailFields[0]!.id);
+              setMode(mode === "email" ? "idle" : "email");
+            }}
+          >
+            Email…
+          </button>
+        )}
+        <button
+          className="text-blue-600 hover:underline"
+          type="button"
+          title="Download the selected rows as CSV (legacy export of selection)"
+          onClick={downloadSelectionCsv}
+        >
+          CSV ↓
+        </button>
+        {(docTemplates.data ?? []).map((template) => (
+          <a
+            key={template.id}
+            className="text-blue-600 hover:underline"
+            title="Render every selected record through this template — one printable page, page break per record (legacy bulk print/PDF)"
+            href={`/api/workspaces/${workspaceId}/applications/${appId}/doc-templates/${template.id}/bulk?entryIds=${selected.join(",")}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            📄 {template.name} ×{selected.length}
+          </a>
+        ))}
+        <button className="ml-auto text-gray-500 hover:underline" type="button" onClick={onDone}>
+          Clear selection
+        </button>
+      </div>
+
+      {mode === "set" && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <select
+            className="rounded border px-2 py-1"
+            value={fieldId}
+            onChange={(event) => {
+              setFieldId(event.target.value);
+              setValue(undefined);
+            }}
+          >
+            <option value="">field…</option>
+            {fields
+              .filter((field) => field.kind !== "calculation")
+              .map((field) => (
+                <option key={field.id} value={field.id}>
+                  {field.name}
+                </option>
+              ))}
+          </select>
+          {setField && SetInput && (
+            <SetInput
+              value={value}
+              onChange={setValue}
+              config={setField.config}
+              context={inputContext}
+            />
+          )}
+          <button
+            className="rounded bg-blue-600 px-3 py-1 text-white disabled:opacity-50"
+            disabled={!fieldId || bulkSet.isPending}
+            type="button"
+            onClick={() => bulkSet.mutate()}
+          >
+            Apply to {selected.length}
+          </button>
+        </div>
+      )}
+
+      {mode === "email" && (
+        <div className="mt-2 space-y-2">
+          <div className="flex flex-wrap gap-2">
+            <select
+              className="rounded border px-2 py-1"
+              value={emailFieldId}
+              onChange={(event) => setEmailFieldId(event.target.value)}
+            >
+              {emailFields.map((field) => (
+                <option key={field.id} value={field.id}>
+                  to: {field.name}
+                </option>
+              ))}
+            </select>
+            <input
+              className="flex-1 rounded border px-2 py-1"
+              placeholder="Subject — {{fieldId}} placeholders allowed"
+              value={subject}
+              onChange={(event) => setSubject(event.target.value)}
+            />
+          </div>
+          <textarea
+            className="w-full rounded border px-2 py-1 font-mono"
+            rows={4}
+            placeholder={asHtml ? "<p>Rich <strong>HTML</strong> body…</p>" : "Body"}
+            value={body}
+            onChange={(event) => setBody(event.target.value)}
+          />
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              className="rounded bg-blue-600 px-3 py-1 text-white disabled:opacity-50"
+              disabled={!subject.trim() || !body.trim() || bulkEmail.isPending}
+              type="button"
+              onClick={() => bulkEmail.mutate()}
+            >
+              Send to {selected.length}
+            </button>
+            <label className="flex items-center gap-1 text-xs text-gray-500">
+              <input
+                type="checkbox"
+                checked={asHtml}
+                onChange={(event) => setAsHtml(event.target.checked)}
+              />
+              HTML body
+            </label>
+            {/* Legacy fallbacks for users without SMTP: own mail app / clipboard. */}
+            {selectedAddresses.length > 0 && (
+              <>
+                <a
+                  className="text-blue-600 hover:underline"
+                  href={`mailto:?bcc=${encodeURIComponent(selectedAddresses.join(","))}&subject=${encodeURIComponent(subject)}`}
+                >
+                  Open in mail app
+                </a>
+                <button
+                  className="text-blue-600 hover:underline"
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard
+                      .writeText(selectedAddresses.join("; "))
+                      .then(() => setResult(`${selectedAddresses.length} addresses copied`));
+                  }}
+                >
+                  Copy addresses
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {result && <p className="mt-1 text-green-700">{result}</p>}
+      {(bulkDelete.error ?? bulkSet.error ?? bulkEmail.error) && (
+        <p className="mt-1 text-red-600">
+          {(bulkDelete.error ?? bulkSet.error ?? bulkEmail.error)?.message}
+        </p>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,28 @@
+import { Template } from 'meteor/templating';
+import { Locale } from '/imports/locales/';
+import { Router } from '/imports/router/';
+import { ReactiveVar } from '/imports/tools/extendedReactiveVars.js';
+import '/imports/app/client/edition/newType.js';
+import './dataTypeSelector.html';
+
+Template.dataTypeSelector.events({
+  'click .event_createTypePopup': function(event, template){
+    stopEvent(event, template, this);
+    if(template.data.parent || template.data.next){
+      const reactiveContext = new ReactiveVar(template.data);
+      template.autorun(()=>{ reactiveContext.set(Template.currentData())});
+      const { Popups } = await import('/imports/tools/client/popups/');
+      await Popups.template(Template.newType, {
+        data: ()=>{
+          const context = reactiveContext.get();
+          const options = {
+            app: context.app
+          };
+          if(context.parent) options.data.parent = context.parent;
+          if(context.next) options.data.next = context.next;
+          return options;
+        }, width: "medium"
+      });
+    }
+  },
+});

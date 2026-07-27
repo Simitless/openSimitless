@@ -1,0 +1,82 @@
+<!-- Context: app type perspective overrideVar btnClass dropClass-->
+<template name="perspectivesManagement">
+  <div class="btn-group dropdown" role="group">
+    <a href="#" class="btn btn-outline-secondary {{#if btnClass}}{{btnClass}}{{/if}}  dropdown-toggle no-caret" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false">
+      <i class="fas fa-telescope fa-lg"></i> <i class="fas fa-caret-down"></i>
+    </a>
+    <div class="dropdown-menu{{#if dropClass}} {{dropClass}}{{/if}}" style="{{#if dropdownStyle}}{{dropdownStyle}}{{/if}}">
+      <h6 class="dropdown-header"><i class="fas fa-telescope fa-lg fa-fw"></i> {{Locale.translate 'perspective'}}</h6>
+      <div class="dropdown-divider"></div>
+      {{#each item in (SavedPerspectives.getPrivateUserSearch type._id)}}
+        {{> loadPerspectiveItem app=app type=type perspective=perspective overrideVar=overrideVar item=item selfOnly=true}}
+      {{else}}
+        {{#if has (SavedPerspectives.getUserSearch type._id)}}
+          <h6 class="dropdown-header">{{Locale.translate 'perspective_all_public'}}</h6>
+        {{else}}
+          <h6 class="dropdown-header">{{Locale.translate 'perspective_no_saved'}}</h6>
+        {{/if}}
+      {{/each}}
+      <div class="dropdown-divider"></div>
+      <a href="#" class="dropdown-item event_savePerspective"><i class="far fa-save fa-lg fa-fw"></i> {{Locale.translate 'perspective_save_current'}}</a>
+      <div class="dropdown-divider"></div>
+      <a href="#" class="dropdown-item event_defaultPerspective"><i class="fas fa-eraser fa-lg fa-fw"></i> {{Locale.translate 'perspective_restaure_default'}}</a>
+      <a href="#" class="dropdown-item event_clearPerspective"><i class="far fa-eraser fa-lg fa-fw"></i> {{Locale.translate 'perspective_clear_all_settings'}}</a>
+      <div class="dropdown-divider"></div>
+      <a href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}/?edit=perspective" class="dropdown-item"><i class="fas fa-wrench text-warning fa-lg fa-fw"></i> {{Locale.translate 'perspective_manage'}}</a>
+      {{> publicPerspectives app=app type=type perspective=perspective overrideVar=overrideVar}}
+    </div>
+  </div>
+
+  {{#if s.startsWith (Router.getQueryParam 'edit') 'perspective'}}
+    {{> templateImport template='perspectiveDrawer' import='template.perspectiveDrawer' data=(makeObject app=app type=type perspective=perspective overrideVar=overrideVar)}}
+  {{/if}}
+</template>
+
+<!-- Context: app type perspective overrideVar item selfOnly notdropdown-->
+<template name="loadPerspectiveItem">
+  <a href="{{Router.currentLocale}}/a/{{app.urlid}}/type/{{type._id}}?ppv={{item._id}}" class="{{#unless notdropdown}}dropdown-item {{/unless}}event_loadPerspective" style="margin-right: 120px;">
+    <span class="float-right ml-2">
+      {{#let perspectiveEditor=(either (equalValue item.by Meteor.user._id) (SystemRoles.hasRight 'edit' 'type' item.typeId Meteor.user 214))}}
+        {{#if perspectiveEditor}}
+          <a href="#" class="event_goToUrl"><i class="fal fa-wrench text-warning fa-lg fa-fw"></i></a>
+        {{/if}}
+        {{#if either (both (equalValue item.by Meteor.user._id) selfOnly (not item.public)) (both item.public (SystemRoles.hasRight 'edit' 'type' item.typeId Meteor.user 213) (not selfOnly))}}
+          <a href="#" class="{{#if Router.isConnected}}event_setDefaultSearch{{else}}disabled{{/if}}
+            {{#if item.default}}
+              {{#if both (equalValue item.by Meteor.user._id) (not item.public)}}
+                text-primary
+              {{else}}
+                text-success
+              {{/if}}
+            {{else}}
+              text-muted
+            {{/if}}" title="{{Locale.translate 'perspective_toggle_tooltip'}}"><i class="fas fa-thumbtack fa-lg fa-fw"></i></a>
+        {{else}}
+          <i class="fas fa-empty fa-lg fa-fw"></i>
+        {{/if}}
+        {{#if perspectiveEditor}}
+          <a href="#" class="{{#if Router.isConnected}}event_sharePerspective{{else}}disabled{{/if}} {{#if item.public}}text-success{{else}}text-muted{{/if}}" title="{{#if item.public}}{{Locale.translate 'perspective_disable_shared_perspective'}}{{else}}{{Locale.translate 'perspective_enable_shared_perspective'}}{{/if}}"><i class="fas fa-share-alt fa-lg fa-fw"></i></a>
+        {{else}}
+          <i class="fas fa-empty fa-lg fa-fw"></i>
+        {{/if}}
+        {{#unless item.public}}
+          <a href="#" class="{{#if Router.isConnected}}event_deletePerspective{{else}}disabled{{/if}} text-danger" title="{{Locale.translate 'perspective_delete_saved'}} {{item.name}}"><i class="fas fa-trash fa-lg fa-fw"></i></a>
+        {{/unless}}
+      {{/let}}
+    </span>
+    {{item.name}}
+  </a>
+</template>
+
+<!-- Context: app type perspective overrideVar -->
+<template name="publicPerspectives">
+  {{#let appSearches=(SavedPerspectives.getPublicSearch type._id)}}
+    {{#if has appSearches}}
+      <div class="dropdown-divider"></div>
+      <h6 class="dropdown-header">{{Locale.translate 'perspective_shared_perspective'}}</h6>
+      {{#each item in appSearches}}
+        {{> loadPerspectiveItem app=app type=type perspective=perspective overrideVar=overrideVar item=item selfOnly=false}}
+      {{/each}}
+    {{/if}}
+  {{/let}}
+</template>

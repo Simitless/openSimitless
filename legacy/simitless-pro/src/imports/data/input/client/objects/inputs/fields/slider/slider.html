@@ -1,0 +1,88 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_slider">
+  {{#if editable}}
+    {{#if inline}}
+      <span title="{{value}}">
+        <input id="{{fieldId}}" name="{{fieldId}}" type="range" class="inline-control event_dataValue"
+          min="{{type.opts.min}}" max="{{type.opts.max}}"
+          placeholder="{{#if type.defVal}}{{type.defVal}} ({{Locale.translate 'type_edit_default_value'}}){{/if}}"
+          value="{{value}}">
+      </span>
+    {{else}}
+      <div class="input-group">
+        <div class="input-group-prepend invisible-addon"><span class="input-group-text">{{value}}</span></div>
+        <input id="{{fieldId}}" name="{{fieldId}}" type="range" class="form-control event_dataValue"
+          style="{{style}}" min="{{type.opts.min}}" max="{{type.opts.max}}"
+          placeholder="{{#if type.defVal}}{{type.defVal}} ({{Locale.translate 'type_edit_default_value'}}){{/if}}"
+          value="{{value}}">
+      </div>
+    {{/if}}
+  {{else}}
+    {{#if hasValue value}}
+      {{#let percentage=(mult (div (sub value type.opts.min) (sub type.opts.max type.opts.min)) 100)}}
+        <div class="progress w-100">
+          <div id="{{fieldId}}" name="{{fieldId}}" class="progress-bar {{#if moreThan value type.opts.max}}bg-danger{{/if}}" style="min-width: {{min 100 percentage}}%" role="progressbar"
+              aria-valuenow="{{value}}" aria-valuemin="{{type.opts.min}}" aria-valuemax="{{type.opts.max}}">
+              {{#if hasValue value}}
+                <span class="w-100 text-small text-center">{{value}} {{Locale.field type 'unit' app}}</span>
+              {{/if}}
+          </div>
+        </div>
+      {{/let}}
+    {{else}}
+      <input id="{{fieldId}}" name="{{fieldId}}" type="text" class="{{#if inline}}inline-control{{else}}form-control{{/if}} readonly pseudoValid" value="" readonly style="box-shadow: none; text-shadow: inherit; cursor: text;">
+    {{/if}}
+  {{/if}}
+</template>
+
+<template name="search_slider">
+  <div class="input-group">
+    <div class="input-group-prepend invisible-addon"><span class="input-group-text">{{filterVal}}</span></div>
+    <input type="range" class="form-control {{#unless ro}}event_searchValue{{/unless}}" readonly="{{#if ro}}readonly{{/if}}"
+      style="{{style}}" min="{{type.opts.min}}" max="{{type.opts.max}}"
+      value="{{filterVal}}">
+  </div>
+</template>
+
+<template name="edit_slider">
+  <div class="input-group">
+    <div class="input-group-prepend invisible-addon"><a href="#" class="btn btn-outline-secondary event_typeDefaultValue"><i class="fas fa-times"></i></a></div>
+    <input id="{{fieldId}}" name="{{fieldId}}" class="form-control event_typeDefaultValue" type="range" value="{{type.defVal}}" min="{{type.opts.min}}" max="{{type.opts.max}}">
+    <div class="input-group-append invisible-addon"><span class="input-group-text">{{type.defVal}}</span></div>
+  </div>
+</template>
+
+<!-- context: type, app -->
+<template name="settings_slider">
+    <div class="input-group">
+      <label>{{Locale.translate 'data_fields_rating_range'}} <i class="far fa-question-circle" style="color: grey;" title="{{Locale.translate 'data_fields_min_max_slider'}}"></i></label>
+      <div class="row">
+        <div class="col-md-6">
+          <div class="input-group">
+            {{#let fieldId=(concat 'setMin_' type._id)}}
+              {{> fieldLockerTag fieldId=fieldId}}
+              <span class="input-group-prepend"><span class="input-group-text">{{Locale.translate 'data_fields_rating_min'}}</span></span>
+              <input id="{{fieldId}}" name="{{fieldId}}"
+                type="number" class="form-control event_setMin"
+                min="{{minNum}}" max="{{maxNum type.opts.max}}"
+                readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+                value="{{throttleLockValue fieldId type.opts.min}}">
+            {{/let}}
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="input-group">
+            {{#let fieldId=(concat 'setMax_' type._id)}}
+              {{> fieldLockerTag fieldId=fieldId}}
+              <span class="input-group-prepend"><span class="input-group-text">{{Locale.translate 'data_fields_rating_max'}}</span></span>
+              <input id="{{fieldId}}" name="{{fieldId}}"
+                type="number" class="form-control event_setMax"
+                min="{{minNum type.opts.min}}" max="{{maxNum}}"
+                readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+                value="{{throttleLockValue fieldId type.opts.max}}">
+            {{/let}}
+          </div>
+        </div>
+      </div>
+    </div>
+</template>

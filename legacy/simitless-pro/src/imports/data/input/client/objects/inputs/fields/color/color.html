@@ -1,0 +1,24 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_color">
+  {{#if editable}}
+    <input id="{{fieldId}}" name="{{fieldId}}" type="text"
+      class="{{#if inline}}inline-control{{else}}form-control{{/if}} render_colorpicker event_dataValue"
+      style="{{style}} {{#if hasValue value}}background: linear-gradient({{value}},{{value}}), url('//{{Meteor.settings.public.servers.assets}}/img/utils/transparent.png'); background-repeat: repeat; color: {{getContrastYIQ value}} !important;{{/if}} {{#if inline}}{{#if hasValue value}}min-width: min(50vw, {{mult (lengthOf value) 10}}px);{{/if}}{{/if}}"
+      placeholder="{{#if both parent._id type.defVal}}{{type.defVal}} ({{Locale.translate 'defaultWord'}}){{/if}}"
+      value="{{throttleLockValue fieldId value}}" title="{{value}}">
+  {{else}}
+    <input type="text" class="{{#if inline}}inline-control{{else}}form-control{{/if}} rounded readonly" value="{{value}}" title="{{value}}" readonly
+      style="box-shadow: none; text-shadow: inherit; cursor: text; {{#if hasValue value}}background: linear-gradient({{value}},{{value}}), url('//{{Meteor.settings.public.servers.assets}}/img/utils/transparent.png'); background-repeat: repeat; color: {{getContrastYIQ value}};{{/if}}  {{#if inline}}{{#if hasValue value}}min-width: min(50vw, {{mult (lengthOf value) 10}}px);{{/if}}{{/if}}">
+  {{/if}}
+</template>
+
+<template name="search_color">
+  <input type="text" class="form-control {{#unless ro}}render_colorpicker event_searchValue{{/unless}}" readonly="{{#if ro}}readonly{{/if}}" value="{{filterVal}}">
+</template>
+
+<template name="edit_color">
+  <input id="{{fieldId}}" name="{{fieldId}}"
+    class="form-control render_colorpicker event_typeDefaultValue"
+    type="text" value="{{throttleLockValue fieldId type.defVal}}"
+    style="{{#if type.defVal}}background: linear-gradient({{type.defVal}},{{type.defVal}}), url('//{{Meteor.settings.public.servers.assets}}/img/utils/transparent.png'); background-repeat: repeat; color: {{getContrastYIQ type.defVal}};{{/if}}">
+</template>

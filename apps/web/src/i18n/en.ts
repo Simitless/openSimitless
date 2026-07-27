@@ -1,0 +1,206 @@
+/** English UI strings. Keys are dot-namespaced by surface. */
+export const en = {
+  // Shell / chrome
+  "shell.signOut": "Sign out",
+  "shell.loading": "Loading…",
+  "shell.notifications": "Notifications",
+  "shell.markAllRead": "Mark all read",
+  "shell.noNotifications": "No notifications.",
+
+  // Auth
+  "auth.signInTitle": "Sign in to your account",
+  "auth.signUpTitle": "Create your account",
+  "auth.forgotTitle": "Reset your password",
+  "auth.name": "Name",
+  "auth.email": "Email",
+  "auth.password": "Password (min. 8 characters)",
+  "auth.signIn": "Sign in",
+  "auth.signUp": "Create account",
+  "auth.sendResetLink": "Send reset link",
+  "auth.resetSent": "If that address has an account, a reset link is on its way.",
+  "auth.toSignUp": "No account yet? Create one",
+  "auth.toSignIn": "Already have an account? Sign in",
+  "auth.forgotLink": "Forgot your password?",
+  "auth.newPasswordTitle": "Choose a new password",
+  "auth.newPassword": "New password (min. 8 characters)",
+  "auth.setNewPassword": "Set new password",
+  "auth.resetDone": "Your password has been updated. You can sign in with it now.",
+  "auth.goToSignIn": "Go to sign in",
+  "auth.invalidResetLink": "This reset link is invalid or incomplete.",
+
+  // Workspaces list
+  "workspaces.title": "Your workspaces",
+  "workspaces.newPlaceholder": "New workspace name",
+  "workspaces.create": "Create",
+  "workspaces.welcomeTitle": "Welcome to Simitless!",
+  "workspaces.welcomeBody":
+    "A workspace holds your apps, their data and the people you share them with. Create your first workspace to get started — you can rename it any time.",
+
+  // Workspace page
+  "workspace.apps": "apps",
+  "workspace.settings": "Settings",
+  "workspace.noApps": "No apps yet — create one below.",
+  "workspace.searchApps": "Search apps…",
+  "workspace.allLabels": "All",
+  "workspace.noAppsMatch": "No apps match.",
+  "workspace.newAppPlaceholder": "New app name",
+  "workspace.create": "Create",
+
+  // Members
+  "members.title": "Members",
+  "members.you": "(you)",
+  "members.online": "online",
+  "members.offline": "offline",
+  "members.leave": "Leave",
+  "members.remove": "Remove",
+  "members.leaveConfirm": "Leave this workspace?",
+  "members.removeConfirm": "Remove {name} from the workspace?",
+  "members.pending": "Pending invitations",
+  "members.revoke": "Revoke",
+  "members.invite": "Invite",
+  "members.role.viewer": "viewer",
+  "members.role.member": "member",
+  "members.role.admin": "admin",
+  "members.role.owner": "owner",
+
+  // Workspace settings
+  "wsSettings.title": "Workspace settings",
+  "wsSettings.general": "General",
+  "wsSettings.rename": "Rename",
+  "wsSettings.saved": "Saved.",
+  "wsSettings.profile": "Profile",
+  "wsSettings.postalAddress": "Main postal address",
+  "wsSettings.website": "Website address",
+  "wsSettings.supportContact": "Support contact",
+  "wsSettings.defaultLanguage": "Default language",
+  "wsSettings.saveProfile": "Save profile",
+  "wsSettings.yourRole": "Your role:",
+  "wsSettings.danger": "Danger zone",
+  "wsSettings.dangerBody":
+    "Deleting a workspace permanently removes all its applications, records and history.",
+  "wsSettings.delete": "Delete this workspace",
+  "wsSettings.deleteConfirm": 'Really delete "{name}" and ALL of its data? This cannot be undone.',
+  "wsSettings.notFound": "Workspace not found.",
+
+  // Account settings
+  "account.title": "Account settings",
+  "account.profile": "Profile",
+  "account.saveName": "Save name",
+  "account.nameSaved": "Name updated.",
+  "account.email": "Email",
+  "account.verified": "verified",
+  "account.notVerified": "not verified",
+  "account.resendVerification": "Resend verification email",
+  "account.verificationSent": "Verification email sent.",
+  "account.changePassword": "Change password",
+  "account.currentPassword": "Current password",
+  "account.passwordChanged": "Password changed. Other sessions were signed out.",
+
+  // App page chrome
+  "app.dashboards": "Dashboards",
+  "app.workflows": "Workflows",
+  "app.newTablePlaceholder": "New data type name",
+  "app.addTable": "Add data type",
+  "app.noTables": "No data types yet — add one to define your data.",
+  "app.schema": "Schema",
+  "app.import": "Import",
+  "app.export": "Export CSV",
+
+  // Entry page
+  "entry.edit": "Edit",
+  "entry.cancelEdit": "Cancel edit",
+  "entry.delete": "Delete",
+  "entry.save": "Save",
+  "entry.cancel": "Cancel",
+  "entry.history": "History",
+  "entry.noHistory": "No recorded changes.",
+  "entry.restore": "Restore this version",
+  "entry.referencedBy": "Referenced by",
+  "entry.noFields": "No fields.",
+  "entry.notFound": "Entry not found.",
+  "entry.lockWarning":
+    "Someone else is editing this record right now — saving may overwrite their changes.",
+
+  // Onboarding tour
+  "tour.title": "Quick tour",
+  "tour.step1": "Data types and fields live in the Schema panel — design your data there.",
+  "tour.step2": "Records appear in the middle: add, search, filter and switch views.",
+  "tour.step3": "Dashboards chart your data; Workflows automate it.",
+  "tour.step4": "Invite teammates from the workspace page — roles control what they can do.",
+  "tour.done": "Got it",
+
+  // Theme & language
+  "theme.toggle": "Theme",
+  "theme.light": "Light",
+  "theme.dark": "Dark",
+  "theme.system": "System",
+  "lang.label": "Language",
+  "lang.suggest": "Continue in {language}?",
+  "lang.switch": "Switch",
+  "lang.keep": "No thanks",
+
+  // Anonymous accounts (M31)
+  "auth.tryAnonymous": "Just try it — no account needed",
+  "account.claimTitle": "Claim your account",
+  "account.claimBody": "You're using a guest account. Add an email and password to keep your data and sign in from anywhere.",
+  "account.claim": "Create my account",
+
+  // AI assistant (M35)
+  "ai.buildTitle": "Build with AI",
+  "ai.promptPlaceholder": "Describe the app you need — data types, fields, relations…",
+  "ai.generate": "Generate",
+  "ai.generating": "Thinking…",
+  "ai.previewTitle": "Proposed app",
+  "ai.previewHint": "nothing is created yet — review the schema first",
+  "ai.create": "Create this app",
+  "ai.discard": "Discard",
+  "ai.notConfigured": "AI is not configured for this workspace.",
+  "ai.configureLink": "Configure a provider in the workspace settings.",
+  "ai.askTitle": "Ask AI",
+  "ai.askPlaceholder": "Ask a question about this data type's records…",
+  "ai.askButton": "Ask",
+  "ai.askRecords": "Based on the {count} most recent records.",
+  "ai.fields": "fields",
+  "ai.settingsTitle": "AI provider",
+  "ai.provider": "Provider",
+  "ai.model": "Model",
+  "ai.baseUrl": "Endpoint URL",
+  "ai.apiKey": "API key (blank keeps the stored one)",
+  "ai.save": "Save",
+  "ai.clear": "Remove configuration",
+  "ai.configured": "Configured: {provider} — {model}",
+
+  // Builder AI (M36)
+  "ai.suggestFields": "Suggest fields",
+  "ai.suggestNone": "No new suggestions.",
+  "ai.add": "Add",
+  "ai.formulaTitle": "Formula from a description",
+  "ai.formulaPlaceholder": "e.g. price with 20% VAT, rounded to 2 decimals",
+  "ai.formulaFieldName": "New field name",
+  "ai.addCalculation": "Add calculation field",
+  "ai.suggestMapping": "Suggest mapping",
+  "ai.draftTitle": "Draft a workflow with AI",
+  "ai.draftPlaceholder": "e.g. when a record is created, POST it to my webhook",
+  "ai.draftButton": "Draft",
+  "ai.draftCreated": "Draft created disabled — review it, then enable.",
+
+  // Global search (M42)
+  "search.title": "Search",
+  "search.placeholder": "Search apps, data types and records…",
+  "search.noResults": "No results.",
+  "search.hint": "Type at least 2 characters.",
+
+  // UX shell (M43)
+  "app.tables": "Data types",
+  "app.appMenu": "App",
+  "app.documents": "Documents",
+  "app.email": "Email",
+  "app.exportZip": "Export (.zip)",
+  "app.terms": "Terms & Conditions",
+  "app.dataLicence": "Data licence",
+
+  // App main views (M44)
+  "app.home": "Home",
+} as const;
+
+export type TranslationKey = keyof typeof en;

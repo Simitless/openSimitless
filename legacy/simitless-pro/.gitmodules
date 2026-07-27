@@ -1,0 +1,9 @@
+[submodule "src/imports/open/simitless"]
+	path = src/imports/open/simitless
+	url = git@gitlab.com:simitless/simitless.git
+[submodule "assets/Font-Awesome-Pro"]
+	path = assets/Font-Awesome-Pro
+	url = git@github.com:FortAwesome/Font-Awesome-Pro.git
+[submodule "assets/Font-Awesome"]
+	path = assets/Font-Awesome
+	url = git@github.com:FortAwesome/Font-Awesome.git

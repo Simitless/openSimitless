@@ -1,0 +1,22 @@
+<!-- In: app, currentVal, optional parentType, update.fn | Out: type(object) -->
+<template name="typeSelection">
+  <div class="row">
+    <div class="col-12 form-group" style="margin: 10px 0;">
+      <select type="text" class="form-control event_setValue"
+        style="{{#if hasValue currentVal}}{{cssValidInput 'valid'}}{{else}}{{cssValidInput 'error'}}{{/if}}">
+        <option value=""></option>
+        {{#if parentType}}
+          {{#each type in (Types.getAll parentType.sub)}}
+            {{#if SystemFields.isFieldType type.as "object"}}
+              <option value="{{type._id}}" selected="{{equalValue currentVal type._id}}">{{Locale.field type 'name' app}}</option>
+            {{/if}}
+          {{/each}}
+        {{else}}
+          {{#each type in (Types.getAll app.datatypes)}}
+            <option value="{{type._id}}" selected="{{equalValue currentVal type._id}}">{{Locale.field type 'name' app}}</option>
+          {{/each}}
+        {{/if}}
+      </select>
+    </div>
+  </div>
+</template>

@@ -1,0 +1,33 @@
+.noProductText {
+  background-image: url('//assets.simitless.net/img/icons/productsBackground.png');
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  height: 420px;
+  /*padding-top: 200px;*/
+  text-align: center;
+  margin: auto;
+}
+
+.noProductText p {
+  font-family:  monospace, sans-serif;
+  font-size: 2em;
+  font-weight: 700;
+  color: var(--simitless-purple);
+  text-shadow: 2px 8px 8px #777;
+  padding-top: 75px;
+}
+
+.noProductText a {
+  margin-top: 75px;
+}
+
+@media screen and (max-width: 480px) {
+  .noProductText {
+    height: 300px;
+  }
+
+  .noProductText a {
+    margin-top: 80px;
+  }
+}

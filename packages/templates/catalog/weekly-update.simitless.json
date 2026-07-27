@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "name": "Weekly update",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "ZqJSvD2eaTdnJjtGf",
+      "parentId": null,
+      "kind": "object",
+      "name": "Update",
+      "config": {
+        "pageSize": 20
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "9CAkxSwGxmEnRshCe",
+      "parentId": "ZqJSvD2eaTdnJjtGf",
+      "kind": "textblock",
+      "name": "Main objectives",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "fhQ3q7sgWS9YGeWbm",
+      "parentId": "ZqJSvD2eaTdnJjtGf",
+      "kind": "textblock",
+      "name": "Concerns",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "RtNyMhte6LK3abYxC",
+      "parentId": "ZqJSvD2eaTdnJjtGf",
+      "kind": "textblock",
+      "name": "Plans for next week",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "R5c7rZhyczNFaWDSR",
+      "parentId": "ZqJSvD2eaTdnJjtGf",
+      "kind": "date",
+      "name": "Week starting",
+      "config": {
+        "required": true,
+        "defaultValue": "today"
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "5mJBk9nHjQngN3MKQ",
+      "parentId": "ZqJSvD2eaTdnJjtGf",
+      "kind": "textblock",
+      "name": "What has been done",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "DBNSaHShi6Rj7Zomj",
+      "parentId": "ZqJSvD2eaTdnJjtGf",
+      "kind": "userselect",
+      "name": "Equipier",
+      "config": {
+        "defaultValue": "current"
+      },
+      "sortOrder": 5
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "A weekly update system to collect updates from each team member and organize the team progress and follow-ups as well as optimize internal team communication"
+  }
+}

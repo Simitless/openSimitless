@@ -1,0 +1,104 @@
+
+/*.footerSection {}*/ /* BUG the first CSS class of this file seems to be ignored... not sure why*/
+
+html {
+	position: relative;
+	min-height: 100%;
+	height: auto;
+	/* Prevent scroll on narrow devices */
+	/* overflow-x: hidden;  */
+}
+body{
+	top: 0;
+ 	left: 0;
+ 	position: relative;
+ 	min-height: 100vh;
+	/* Prevent scroll on narrow devices */
+	/* overflow-x: hidden;  */
+}
+
+.footerSection {
+	border-radius: 0;
+	position: sticky;
+	bottom: -150px;
+	left: -10px;
+	height: 50px;
+	width: 100vw;
+	z-index: 200;
+}
+
+.footerSection .collapse.navbar-collapse {
+	margin-right: 10px;
+}
+
+.footerSection.fixedFooter {
+  /* position: fixed; */
+	/* background-color: rgba(247, 247, 247, 1); */
+	border-radius: 0;
+	bottom: 6px;
+	height: 50px;
+	width: 100vw;
+	z-index: 200;
+	margin-top: 120px;
+}
+
+@media (max-width: 767px) {
+	.footerSection.fixedFooter {
+	  bottom: -15px;
+		position: relative;
+	}
+}
+
+.navbar-footer {
+	margin-bottom:0;
+	border-radius: 0;
+}
+
+/* .footerSection .navbar.navbar-light {
+   background-color: whitesmoke;
+ }*/
+
+.navbarBrand {
+	float: left;
+	text-decoration: none;
+}
+
+.navbarBrand:hover {
+	text-decoration: none;
+}
+
+.navbarBrand:visited {
+	text-decoration: none;
+}
+
+.navbarBrand > span {
+	font-size: 2.5em;
+	vertical-align: middle;
+}
+
+.footerLogo{
+  margin-top: -105px;
+  max-height: 150px;
+  /* max-width:90%; */
+  /* background-image: radial-gradient(ellipse farthest-corner at center, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0) 70%); */
+	/* radial-gradient(ellipse farthest-corner at bottom , rgb(250, 250, 250, .5) 15%, rgba(0, 0, 255, 0) 45%);*/
+}
+
+/* @media screen and (max-width: 480px) {
+   .footerLogo{
+     background-image: radial-gradient(ellipse farthest-corner at center, rgba(255, 255, 255, 0.7) 0%, rgba(0, 0, 255, 0) 60%);
+ 		 radial-gradient(ellipse farthest-corner at bottom , var(--grey-800) 30%, rgba(0, 0, 255, 0) 75%);
+   }
+ }*/
+
+
+.fixedButtonMobileFooter {
+	position: absolute;
+	left: 0;
+	right: 0;
+	z-index: 1000;
+	color: white;
+	margin: auto;
+	font-size: x-large;
+	text-align: center;
+}

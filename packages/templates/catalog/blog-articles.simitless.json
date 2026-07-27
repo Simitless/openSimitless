@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "name": "Blog Articles",
+  "icon": "📚",
+  "types": [
+    {
+      "id": "wEeYXFSSDXyTvynje",
+      "parentId": null,
+      "kind": "object",
+      "name": "Article",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "2vDGN2cnnMbY8txWr",
+      "parentId": "wEeYXFSSDXyTvynje",
+      "kind": "order",
+      "name": "Order",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "caezrpzTjxEhZGqzN",
+      "parentId": "wEeYXFSSDXyTvynje",
+      "kind": "text",
+      "name": "Title",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "vXMWBjKm4xjkynJGW",
+      "parentId": "wEeYXFSSDXyTvynje",
+      "kind": "object",
+      "name": "Illustrations",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "hGoAmeztAee8Cx6gZ",
+      "parentId": "vXMWBjKm4xjkynJGW",
+      "kind": "text",
+      "name": "Alt Text",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "w4FGWBctYtW9KN6gQ",
+      "parentId": "vXMWBjKm4xjkynJGW",
+      "kind": "image",
+      "name": "Image",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "vLJHukxPChGNQnhD3",
+      "parentId": "vXMWBjKm4xjkynJGW",
+      "kind": "url",
+      "name": "Origin",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "5YoYhg7TfCmaA3gq8",
+      "parentId": "vXMWBjKm4xjkynJGW",
+      "kind": "text",
+      "name": "Credits",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "y4wb6PGjNYf2jsn7g",
+      "parentId": "wEeYXFSSDXyTvynje",
+      "kind": "textblock",
+      "name": "Ideas",
+      "config": {
+        "defaultValue": "##situation initiale\n\n##problème\n###interne\n###externe\n###philosophique\n\n##développement\n###idée de solution\n###cheminement\n###réalisation\n\n##situation de fin\n\n##future"
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "yHCaFAnbq8DzuFFL9",
+      "parentId": "wEeYXFSSDXyTvynje",
+      "kind": "richtext",
+      "name": "Content",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "R4LikqBGazDm6Apvk",
+      "parentId": "wEeYXFSSDXyTvynje",
+      "kind": "textblock",
+      "name": "Sources",
+      "config": {},
+      "sortOrder": 5
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "This app enables you to organize and structure the writing process of the articles for your blog the way that suits your writing method and style. It lets you manage the publication order, the title, insert illustrations, add a notepad to jot down ideas, etc. The app comes with a rich text editor for when you are ready to move from the structuring and organizing phase to proper writing."
+  }
+}

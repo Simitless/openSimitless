@@ -1,0 +1,92 @@
+<!-- context: app, product  -->
+<template name="productEditorPubli">
+  {{#checklogged}}
+    {{#if (valFrom (valFrom (Workspaces.get app.orgId) 'seller') 'stripe_user_id')}} {{! if workspace is sales enabled}}
+      <div class="row m-3">
+        {{#if has product.stripe}}
+          {{#if product.avail}}
+            <a href="#" class="btn btn-lg btn-danger event_toggleAvailable m-auto"><i class="fas fa-fire-extinguisher fa-fw fa-lg"></i> {{Locale.translate 'prod_remove_from_market'}}</a>
+          {{else}}
+            <a href="#" class="btn btn-lg btn-success event_toggleAvailable m-auto"><i class="fas fa-fire-smoke fa-fw fa-lg"></i> {{Locale.translate 'prod_publish_to_market'}}</a>
+            <!-- {{#if hasActiveCustomers}}
+              <br><a href="#" class="btn btn-lg btn-danger event_unSubscribeEverybody">Close the product down<br>(unsubscribe everybody)</a>
+            {{/if}} -->
+          {{/if}}
+        {{else}}
+          <a class="btn btn-lg btn-outline-secondary m-auto" href="{{Router.currentLocale}}/a/{{app.urlid}}/product/{{product._id}}/edit/pricing"><i class="fal fa-money-bill-alt fa-fw fa-lg"></i> {{Locale.translate 'prod_create_new_price_point'}}</a>
+          {{> tooltip tip=(Locale.translate 'prod_create_new_price_point_tooltip')}}
+        {{/if}}
+        <br>
+      </div>
+    {{else}}
+      {{#let workspace=(Workspaces.get app.orgId)}}
+        {{#if workspace}}
+          {{#if SystemRoles.hasRight 'selling' 'org' workspace._id Meteor.user 229}}
+            <div class="text-center m-3">
+              {{{Locale.translate 'prod_enable_stripe'}}}
+            </div>
+            <div class="text-center mb-5">
+              <a href="{{Router.currentLocale}}/w/{{workspace.urlid}}/?edit=workspace.selling" class="btn btn-success m-auto">
+                <i class="fas fa-fire-smoke fa-fw fa-pull-left"></i> {{Locale.translate 'prod_go_stripe_connection_page'}}
+              </a>
+            </div>
+          {{else}}
+            <div class="text-center m-3">
+              {{Locale.translate 'prod_request_admin_enable'}}
+              <!-- TODO add a link to notify the app admin -->
+            </div>
+          {{/if}}
+        {{/if}}
+      {{/let}}
+    {{/if}}
+
+    <div class="form-group row">
+      {{#let fieldId=(concat 'desc_' product._id)}}
+        <label class="col-md-2 col-form-label text-right" for="{{fieldId}}">
+          {{Locale.translate 'prod_short_description'}} {{> tooltip tip=(Locale.translate 'prod_short_description_tooltip')}}
+          {{> translationSwitch object=product field='desc' app=app newLine=true}}
+        </label>
+        <div class="col-md-8">
+          {{> fieldLockerTag fieldId=fieldId}}
+          <input id="{{fieldId}}" name="{{fieldId}}"
+            type="text" class="form-control event_editProductDescription"
+            placeholder="{{Locale.translate 'prod_short_description_placeholder'}}"
+            readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+            value="{{throttleLockValue fieldId (Locale.field product 'desc' app (Locale.currentEditLanguage app))}}">
+        </div>
+      {{/let}}
+    </div>
+
+    <div class="form-group row">
+      <label class="col-md-2 col-form-label text-right">{{Locale.translate 'prod_image'}} {{> tooltip tip=(Locale.translate 'prod_image_tooltip')}}</label>
+      <div class="col-md-3 text-center">
+				{{#if product.icon}}
+          <div class="float-left overlay">
+            <a href="#" class="event_deleteIcon"><i class="fas fa-times fa-lg text-danger"></i></a>
+            {{FileTools.formatFileSize (sum product.icon.size) (valFrom (firstItem product.icon.tn) size)}}
+          </div>
+        {{/if}}
+				<img loading="lazy" class="img-responsive rounded" src="{{Products.getIcon product}}" style="max-width: 100%; max-height:100px; margin-bottom: 15px; width: auto; height: auto;">
+			</div>
+			<div class="col-md-5">
+        {{> uploadZone (uploadArguments product)}}
+      </div>
+    </div>
+
+    <div class="form-group row">
+      {{#let fieldId=(concat 'desc_' product._id)}}
+        <label class="col-md-2 col-form-label text-right" for="{{fieldId}}">
+          {{Locale.translate 'prod_full_description'}} {{> tooltip tip=(Locale.translate 'prod_full_description_tooltip')}}
+          {{> translationSwitch object=product field="full" app=app newLine=true}}
+        </label>
+        <div class="col-md-8">
+          {{> fieldLockerTag fieldId=fieldId}}
+          <textarea id="{{fieldId}}" name="{{fieldId}}"
+            class="form-control event_editProductFullDetails" rows="15"
+            readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+            placeholder="{{Locale.translate 'prod_full_description_placeholder'}}.">{{throttleLockValue fieldId (Locale.field product 'full' app (Locale.currentEditLanguage app))}}</textarea>
+        </div>
+      {{/let}}
+    </div>
+  {{/checklogged}}
+</template>

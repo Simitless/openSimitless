@@ -1,0 +1,19 @@
+// $ simitless-primary-light:         #FBC43C;//#feb400; //orange
+// $ simitless-secondary-light:       #61477D;//#350a63; //purple
+
+// $ simitless-primary:        #feb400; //orange
+// $ simitless-secondary:      #350a63; //purple
+
+
+// $ gray-base: #000;
+// $ gray-darker: lighten(#000, 13.5%); // #222
+// $ gray-dark: lighten(#000, 20%); // #333
+// $ gray: lighten(#000, 33.5%); // #555
+// $ gray-light: lighten(#000, 46.7%); // #777
+// $ gray-lighter: lighten(#000, 93.5%); // #eee
+
+// $ brand-primary: #61477D;
+// $ brand-success: #3d8b3d;
+// $ brand-info: #5b9fde;
+// $ brand-warning: #ec971f;
+// $ brand-danger: #c9302c;

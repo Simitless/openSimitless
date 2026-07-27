@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "name": "Simple Sales Pipeline",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "SzWC9scbbeuKQCiaw",
+      "parentId": null,
+      "kind": "object",
+      "name": "Lead",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "rApFjKXTwbCZDJEYr",
+      "parentId": "SzWC9scbbeuKQCiaw",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "qMGRDMEvdC4YSMyeu",
+      "parentId": "SzWC9scbbeuKQCiaw",
+      "kind": "email",
+      "name": "E-mail address",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "W9gDjBqRpAMLt6euM",
+      "parentId": "SzWC9scbbeuKQCiaw",
+      "kind": "text",
+      "name": "Phone Number",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "fJkwnRpcnuuSWh735",
+      "parentId": "SzWC9scbbeuKQCiaw",
+      "kind": "userselect",
+      "name": "Sales Rep",
+      "config": {
+        "options": [
+          "Andy Bernard",
+          "John Casey",
+          "Derek Wilton",
+          "Jim Halpert",
+          "Dwight Schrute",
+          "Tim Canterbury",
+          "Darren Miller"
+        ]
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "ytdNKtFupQ6YESA2m",
+      "parentId": "SzWC9scbbeuKQCiaw",
+      "kind": "dropdownselect",
+      "name": "Contact",
+      "config": {
+        "options": [
+          "callagain",
+          "emailsent",
+          "notanswering",
+          "reached"
+        ]
+      },
+      "sortOrder": 4
+    },
+    {
+      "id": "mFuAr6SuPFjCRvZk5",
+      "parentId": "SzWC9scbbeuKQCiaw",
+      "kind": "dropdownselect",
+      "name": "Proposal",
+      "config": {
+        "options": [
+          "negociation",
+          "approved",
+          "stuck"
+        ]
+      },
+      "sortOrder": 5
+    },
+    {
+      "id": "kxGaXirdeB6Ph3hBp",
+      "parentId": "SzWC9scbbeuKQCiaw",
+      "kind": "dropdownselect",
+      "name": "Contract",
+      "config": {
+        "options": [
+          "draft",
+          "sent",
+          "signed"
+        ]
+      },
+      "sortOrder": 6
+    },
+    {
+      "id": "vjvhsuXcsrM3rAme8",
+      "parentId": "SzWC9scbbeuKQCiaw",
+      "kind": "dropdownselect",
+      "name": "Payment",
+      "config": {
+        "options": [
+          "to request",
+          "pending",
+          "paid"
+        ]
+      },
+      "sortOrder": 7
+    },
+    {
+      "id": "Xf8vMberTFt5a2HcF",
+      "parentId": "SzWC9scbbeuKQCiaw",
+      "kind": "textblock",
+      "name": "Location",
+      "config": {},
+      "sortOrder": 8
+    },
+    {
+      "id": "bfvkN7aY43yc9Ht57",
+      "parentId": "SzWC9scbbeuKQCiaw",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 9
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "type",
+    "config": {}
+  },
+  "config": {
+    "description": "Enables you to manage a simple sales pipeline. You can modify the app to define your own steps and statuses. This lets you systemize your team approach to following up on deals."
+  }
+}

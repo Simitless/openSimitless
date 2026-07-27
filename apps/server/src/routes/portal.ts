@@ -1,0 +1,358 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { controlSchema, dataSchema } from "@simitless/core";
+import { auth } from "../auth/auth";
+import { currentUserId, requireUser } from "../auth/session";
+import { env } from "../config";
+import { controlDb } from "../db/control";
+import { dataDbForWorkspace } from "../db/routing";
+import { sendMail } from "../modules/email";
+import { rateLimit } from "../modules/rateLimit";
+import { prepareEntryData } from "../modules/entries/prepare";
+import { uniqueConstraintErrors } from "../modules/entries/unique";
+import { signConfigFileUrls, signFileUrlsInRows } from "../modules/fileUrls";
+import { validateEntryData, type FieldRow } from "../modules/entries/validate";
+import { readOnlyFieldErrors, scrubEntryData } from "../modules/entries/acl";
+import { registry } from "../plugins";
+import { bus } from "../realtime";
+
+const { appGrants, users } = controlSchema;
+const { applications, entries, types } = dataSchema;
+
+/**
+ * Per-IP sign-up rate limit (public endpoint abuse guard). Set high enough that
+ * a classroom behind one school NAT can all sign up at once. Backed by the
+ * shared store, so the limit holds across API instances and restarts.
+ */
+const SIGNUP_WINDOW_MS = 60 * 60 * 1000;
+const SIGNUP_MAX = 50;
+async function signupRateLimited(ip: string): Promise<boolean> {
+  const { limited } = await rateLimit(`portal-signup:${ip}`, SIGNUP_WINDOW_MS, SIGNUP_MAX);
+  return limited;
+}
+
+/**
+ * Whether portal sign-up can use the out-of-band ("check your inbox") flow.
+ *
+ * That flow is the secure default: the response is identical for a new and an
+ * existing email, so the public endpoint stops being an account-existence
+ * oracle. It only works if we can actually deliver mail — without SMTP the
+ * verification link would never arrive and nobody could ever complete sign-up,
+ * so we fall back to instant sign-up (which does leak existence) and warn the
+ * app maker in the UI. See GET /portal/:ws/:app/signup-mode.
+ */
+function outOfBandSignup(): boolean {
+  return Boolean(env.SMTP_URL);
+}
+
+/**
+ * Courtesy notice when someone tries to sign up with an email that already has
+ * an account: tell THEM (over email, out of band) rather than telling the
+ * caller — that is what keeps the endpoint response identical either way.
+ */
+async function sendExistingAccountNotice(
+  email: string,
+  name: string,
+  appName: string,
+): Promise<void> {
+  await sendMail({
+    to: email,
+    subject: `Your ${appName} account`,
+    text:
+      `Hello ${name || ""},\n\n` +
+      `Someone (probably you) tried to sign up for ${appName} with this email ` +
+      `address, but an account already exists for it.\n\n` +
+      `You can simply log in instead. If you have forgotten your password, use ` +
+      `the password-reset link on the login page.\n\n` +
+      `If this wasn't you, no action is needed — no account was created or changed.`,
+  });
+}
+
+/** Whether the (portal) user has verified their email. */
+async function isEmailVerified(userId: string): Promise<boolean> {
+  const [row] = await controlDb
+    .select({ verified: users.emailVerified })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return row?.verified === true;
+}
+
+const signupSchema = z.object({
+  name: z.string().min(1).max(200),
+  email: z.email(),
+  password: z.string().min(8).max(200),
+});
+const entrySchema = z.object({ typeId: z.uuid(), data: z.record(z.string(), z.unknown()) });
+
+/** The application row (data plane) if it exists in this workspace. */
+async function loadApp(workspaceId: string, appId: string) {
+  const { db } = await dataDbForWorkspace(workspaceId);
+  const [app] = await db
+    .select({ id: applications.id, name: applications.name, config: applications.config })
+    .from(applications)
+    .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
+    .limit(1);
+  return { db, app };
+}
+
+/** A root, portal-exposed table (its config.portal is true). */
+async function portalTable(
+  db: Awaited<ReturnType<typeof dataDbForWorkspace>>["db"],
+  workspaceId: string,
+  appId: string,
+  typeId: string,
+) {
+  const [type] = await db
+    .select({ id: types.id, parentId: types.parentId, config: types.config })
+    .from(types)
+    .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId), eq(types.id, typeId)))
+    .limit(1);
+  const config = (type?.config ?? {}) as { portal?: boolean };
+  if (!type || type.parentId !== null || config.portal !== true) return null;
+  return type;
+}
+
+async function fieldsOfType(
+  db: Awaited<ReturnType<typeof dataDbForWorkspace>>["db"],
+  workspaceId: string,
+  typeId: string,
+): Promise<FieldRow[]> {
+  return db
+    .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+    .from(types)
+    .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)));
+}
+
+/** preHandler (after requireUser): 403 unless the user holds a portal grant. */
+async function requirePortalAccess(request: FastifyRequest, reply: FastifyReply) {
+  const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+  const [grant] = await controlDb
+    .select({ id: appGrants.id })
+    .from(appGrants)
+    .where(
+      and(
+        eq(appGrants.userId, currentUserId(request)),
+        eq(appGrants.workspaceId, workspaceId),
+        eq(appGrants.appId, appId),
+      ),
+    )
+    .limit(1);
+  if (!grant) return reply.code(403).send({ error: "no portal access to this app" });
+}
+
+export default async function portalRoutes(app: FastifyInstance) {
+  /**
+   * Public portal sign-up. Creates a Better Auth account (audited password/
+   * session/verification) that is NOT a workspace member, plus an app_grant.
+   * Only allowed when the app enables it (`config.portalSignup`). Isolation:
+   * the new user reaches nothing but this app's /portal routes.
+   */
+  app.post("/portal/:workspaceId/:appId/signup", async (request, reply) => {
+    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+    if (await signupRateLimited(request.ip))
+      return reply.code(429).send({ error: "too many sign-ups — please try again later" });
+    const body = signupSchema.parse(request.body);
+    const { app: application } = await loadApp(workspaceId, appId);
+    const config = (application?.config ?? {}) as { portalSignup?: boolean };
+    if (!application || config.portalSignup !== true)
+      return reply.code(404).send({ error: "this app does not accept sign-ups" });
+
+    // Create the account via Better Auth; asResponse gives us the session cookie.
+    const response = await auth.api.signUpEmail({
+      body: { email: body.email, password: body.password, name: body.name },
+      asResponse: true,
+    });
+
+    if (outOfBandSignup()) {
+      // SECURE PATH. Every outcome returns the SAME neutral 202 with no session
+      // cookie, so a new email and an already-registered one are
+      // indistinguishable to the caller — the enumeration oracle is closed.
+      // Better Auth already mailed the verification link (sendOnSignUp); an
+      // existing account instead gets a "you already have an account" notice so
+      // a legitimate user who forgot isn't left stuck.
+      if (response.ok) {
+        const result = (await response.json().catch(() => ({}))) as { user?: { id?: string } };
+        const userId = result.user?.id;
+        if (userId) {
+          await controlDb
+            .insert(appGrants)
+            .values({ userId, workspaceId, appId })
+            .onConflictDoNothing();
+        }
+      } else {
+        await response.json().catch(() => ({}));
+        // Best-effort courtesy notice; never surfaced in the response.
+        void sendExistingAccountNotice(body.email, body.name, application.name).catch(() => {});
+      }
+      return reply.code(202).send({ ok: true, pending: true, name: body.name });
+    }
+
+    // FALLBACK PATH (no SMTP configured): instant sign-up, because a
+    // verification link would never arrive and nobody could complete sign-up.
+    // This DOES leak account existence (status + Set-Cookie differ); the maker
+    // UI warns about it via /signup-mode. Configure SMTP to close it.
+    if (!response.ok) {
+      await response.json().catch(() => ({}));
+      return reply.code(400).send({ error: "could not complete sign-up" });
+    }
+    const result = (await response.json()) as { user?: { id?: string } };
+    const userId = result.user?.id;
+    if (!userId) return reply.code(500).send({ error: "sign-up returned no user" });
+
+    await controlDb.insert(appGrants).values({ userId, workspaceId, appId }).onConflictDoNothing();
+
+    for (const cookie of response.headers.getSetCookie()) reply.header("set-cookie", cookie);
+    return reply.code(201).send({ ok: true, name: body.name });
+  });
+
+  /**
+   * How sign-up behaves here — read by the portal page (to show "check your
+   * inbox" vs. log straight in) and by the maker's app settings (to warn that
+   * portal sign-up is running in the less-secure instant mode). Public: it
+   * reveals only a deployment-wide capability, never anything per-account.
+   */
+  app.get("/portal/:workspaceId/:appId/signup-mode", async () => ({
+    mode: outOfBandSignup() ? "verify-email" : "instant",
+  }));
+
+  // Everything below requires a session + a portal grant for this app.
+  app.register(async (portal) => {
+    portal.addHook("preHandler", requireUser);
+    portal.addHook("preHandler", requirePortalAccess);
+
+    /** Data routes additionally require a verified email (not /me). */
+    const requireVerified = async (request: FastifyRequest, reply: FastifyReply) => {
+      if (!(await isEmailVerified(currentUserId(request))))
+        return reply.code(403).send({ error: "please verify your email first", needsVerification: true });
+    };
+
+    /** Who am I + what this portal app exposes to me (tables + their fields). */
+    portal.get("/portal/:workspaceId/:appId/me", async (request) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const { db, app: application } = await loadApp(workspaceId, appId);
+      const rows = await db
+        .select({ id: types.id, parentId: types.parentId, kind: types.kind, name: types.name, config: types.config })
+        .from(types)
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId)));
+      const tables = rows
+        .filter((row) => row.parentId === null && (row.config as { portal?: boolean }).portal === true)
+        .map((table) => ({
+          id: table.id,
+          name: table.name,
+          fields: rows
+            .filter((field) => field.parentId === table.id && field.kind !== "object")
+            .map((field) => ({ id: field.id, kind: field.kind, name: field.name, config: field.config })),
+        }));
+      return {
+        appName: application?.name ?? "App",
+        // Portal users are not workspace members — sign the branding image URL.
+        appConfig: (signConfigFileUrls(application?.config, Date.now() / 1000) as Record<string, unknown> | null) ?? {},
+        // Portal data access requires a verified email; the page shows a notice
+        // and hides the tables until then.
+        verified: await isEmailVerified(currentUserId(request)),
+        tables,
+      };
+    });
+
+    /** My own records in a portal table (row-level security: created_by = me). */
+    portal.get("/portal/:workspaceId/:appId/entries", { preHandler: requireVerified }, async (request, reply) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const { typeId } = request.query as { typeId?: string };
+      if (!typeId) return reply.code(400).send({ error: "typeId is required" });
+      const { db } = await loadApp(workspaceId, appId);
+      if (!(await portalTable(db, workspaceId, appId, typeId)))
+        return reply.code(403).send({ error: "not a portal table" });
+      const fields = await fieldsOfType(db, workspaceId, typeId);
+      const rows = await db
+        .select()
+        .from(entries)
+        .where(
+          and(
+            eq(entries.workspaceId, workspaceId),
+            eq(entries.appId, appId),
+            eq(entries.typeId, typeId),
+            eq(entries.createdBy, currentUserId(request)),
+          ),
+        );
+      // Portal users see the data as a viewer (field ACL applies). They are not
+      // workspace members, so sign any /files image URLs so they can load them.
+      const scrubbed = rows.map((row) => ({
+        ...row,
+        data: scrubEntryData(fields, row.data as Record<string, unknown>, "viewer"),
+      }));
+      return signFileUrlsInRows(scrubbed, Date.now() / 1000);
+    });
+
+    /** Submit one of my records to a portal table. */
+    portal.post("/portal/:workspaceId/:appId/entries", { preHandler: requireVerified }, async (request, reply) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const body = entrySchema.parse(request.body);
+      const { db } = await loadApp(workspaceId, appId);
+      if (!(await portalTable(db, workspaceId, appId, body.typeId)))
+        return reply.code(403).send({ error: "not a portal table" });
+      const fields = await fieldsOfType(db, workspaceId, body.typeId);
+      const data = prepareEntryData(fields, body.data, registry, { isCreate: true });
+      const errors = validateEntryData(fields, data, registry);
+      if (errors.length > 0) return reply.code(422).send({ errors });
+      const uniqueErrors = await uniqueConstraintErrors(db, workspaceId, body.typeId, fields, data);
+      if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
+      const [entry] = await db
+        .insert(entries)
+        .values({ workspaceId, appId, typeId: body.typeId, data, createdBy: currentUserId(request) })
+        .returning();
+      if (!entry) throw new Error("insert returned no row");
+      bus.publish({ scope: "entries", action: "created", workspaceId, appId, typeId: body.typeId, id: entry.id });
+      return reply.code(201).send(entry);
+    });
+
+    /** Update one of my own records. */
+    portal.patch("/portal/:workspaceId/:appId/entries/:entryId", { preHandler: requireVerified }, async (request, reply) => {
+      const { workspaceId, appId, entryId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        entryId: string;
+      };
+      const body = z.object({ data: z.record(z.string(), z.unknown()) }).parse(request.body);
+      const { db } = await loadApp(workspaceId, appId);
+      const [existing] = await db
+        .select()
+        .from(entries)
+        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+        .limit(1);
+      if (!existing) return reply.code(404).send({ error: "record not found" });
+      if (existing.createdBy !== currentUserId(request))
+        return reply.code(403).send({ error: "you can only edit records you created" });
+      if (!(await portalTable(db, workspaceId, appId, existing.typeId)))
+        return reply.code(403).send({ error: "not a portal table" });
+      const fields = await fieldsOfType(db, workspaceId, existing.typeId);
+      const roErrors = readOnlyFieldErrors(fields, existing.data as Record<string, unknown>, body.data);
+      if (roErrors.length > 0) return reply.code(403).send({ errors: roErrors });
+      const merged = prepareEntryData(
+        fields,
+        { ...(existing.data as Record<string, unknown>), ...body.data },
+        registry,
+        { isCreate: false },
+      );
+      const errors = validateEntryData(fields, merged, registry);
+      if (errors.length > 0) return reply.code(422).send({ errors });
+      const uniqueErrors = await uniqueConstraintErrors(
+        db,
+        workspaceId,
+        existing.typeId,
+        fields,
+        merged,
+        entryId,
+      );
+      if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
+      const [updated] = await db
+        .update(entries)
+        .set({ data: merged, updatedAt: new Date() })
+        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+        .returning();
+      bus.publish({ scope: "entries", action: "updated", workspaceId, appId, typeId: existing.typeId, id: entryId });
+      return updated;
+    });
+  });
+}

@@ -1,0 +1,63 @@
+
+<!-- Context: type, app, sortable, parentType -->
+<template name="editAppTypeItem">
+	<li class="li-branch {{#if sortable}}{{#if parentType}}sortableBranch_{{parentType._id}}{{else}}sortableBranch{{/if}}{{/if}}">
+		{{#if SystemRoles.hasRight 'edit' 'type' type._id Meteor.user 13}}
+			<div id="{{#if equalValue type._id (Router.getParam 'typeId')}}treeTarget_{{type._id}}{{/if}}" class="a-branch"> {{!-- <!-- {{#if isCurrentRoute type._id}}currentRouteColor{{/if}}   {{#if equalValue type._id (Router.getParam 'typeId')}}currentRouteColor{{/if}}   --> -- }}
+				<a href="#" title="#{{sum type.order 1}} - {{SystemFields.getName type.as}}" class="{{SystemFields.getIconName type.as}} fa-fw fa-lg event_editTypePopup" tabindex="-1"></a>
+				{{#if has type.prts}}<a href="#" class="event_toggleDisplayAsField" title="{{parseOutHTML (Locale.translate 'type_edit_use_as_display' type_name=(Locale.field type 'name' app))}}" style="{{#if isDisplayField type}}color: purple;{{else}}color: lightgrey;{{/if}}" tabindex="-1"><i class="fas fa-thumbtack fa-fw fa-lg"></i></a> {{/if}}
+				{{> translationSwitch object=type field='name' app=app muted=true small=true}}
+				{{#let value=(Locale.field type 'name' app (Locale.currentEditLanguage app)) fieldId=(concat 'typename_' type._id)}}
+					{{> fieldLockerTag fieldId=fieldId}}
+					<input id="{{fieldId}}" name="{{fieldId}}"
+						type="text" class="in-branch event_changeName" value="{{throttleLockValue fieldId value}}"
+						placeholder="{{Locale.translate 'type_edit_must_have_name'}}"
+						data-lang="{{Locale.currentEditLanguage app}}" data-type="{{type._id}}" data-value="{{value}}"
+						readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+						style="width:120px;{{#unless hasValue value}}{{cssValidInput 'error'}}{{/unless}}">
+				{{/let}}
+				{{#if both (SystemFields.isFieldType type.as 'object') (not (has type.displ))}}<a href="#" class="text-danger vibrateAlwaysY" title="{{Locale.translate 'type_edit_no_displ'}}" tabindex="-1"><i class="fas fa-exclamation-triangle fa-fw fa-lg"></i></a> {{/if}}
+				<a href="#" class="hoveronly orangehover event_goToTypeEdit clickable" title="{{Locale.translate 'type_edit_settings'}}" tabindex="-1"><i class="fal fa-wrench fa-fw fa-lg"></i></a>
+				{{#if type.override}}<a href="#" class="hoveronly event_goToUsersEdit" title="{{Locale.translate 'type_edit_override'}}" style="color: purple;" tabindex="-1"><i class="far fa-lock fa-fw fa-lg"></i></a> {{/if}}
+				{{#if type.calc}}<a href="#" class="hoveronly event_goToCalcEdit" title="{{Locale.translate 'type_edit_calculated'}}" style="color: purple;" tabindex="-1"><i class="fas fa-superscript fa-fw fa-lg"></i></a> {{/if}}
+				{{#if type.initcalc}}<a href="#" class="hoveronly event_goToCalcEdit" title="{{Locale.translate 'type_edit_initcalculated'}}" style="color: purple;" tabindex="-1"><i class="fas fa-subscript fa-fw fa-lg"></i></a> {{/if}}
+				{{#if type.manualcalc}}<a href="#" class="hoveronly event_goToCalcEdit" title="{{Locale.translate 'type_edit_manualcalculated'}}" style="color: purple;" tabindex="-1"><i class="far fa-abacus fa-fw fa-lg"></i></a> {{/if}}
+				{{#unless type.undel}}<a href="#" class="hoveronly {{#if Router.isConnected}}event_deleteType{{else}}disabled{{/if}} redhover" title="{{Locale.translate 'type_edit_delete_type'}}" tabindex="-1"><i class="far fa-trash fa-fw fa-lg"></i></a> {{/unless}}
+				{{#if sortable}}
+					{{#if has type.prts}}<a href="#" class="hoveronly handle_moveField movable text-light d-none d-sm-inline-block" title="{{Locale.translate 'type_edit_change_order'}}" tabindex="-1"><i class="fas fa-arrows fa-fw fa-lg text-muted"></i></a> {{/if}}
+				{{/if}}
+			</div>
+			{{#if isLink type.as}}
+				<ul>
+					<li class="li-branch">
+						<div class="a-branch">
+							<select class="event_linkSubNodeSelected {{#unless hasValue type.link}}btn-danger{{/unless}}" style="background-color: transparent; border: 0;">
+								{{#unless hasValue type.link}}<option selected="selected" value=""></option>{{/unless}}
+								{{#each availType in (Types.getAllWithSubTypesObjectsDeep app.datatypes)}}
+									<option selected="{{equalValue availType._id type.link}}" value="{{availType._id}}" style="color: black;">{{Types.fullNameFromId app availType._id}}</option>
+								{{/each}}
+							</select>
+						</div>
+					</li>
+				</ul>
+			{{/if}}
+
+			{{#if SystemFields.isFieldType type.as 'object'}}
+				<ul class="sortableList_{{type._id}}">
+					{{#each subType in (Types.getAll type.sub)}}
+						{{> editAppTypeItem parentType=type type=subType app=app sortable=(moreThan type.sub.length 1)}}
+					{{/each}}
+					{{#if SystemRoles.hasRight 'create' 'type' app._id Meteor.user 410}}
+						<li class="li-branch">
+							<div class="a-branch" style="margin-top: 4px; padding: 0;">
+								<a href="#" class="btn btn-outline-secondary btn-sm {{#if Router.isConnected}}event_createTypePopup{{else}}disabled{{/if}}" title="{{Locale.translate 'type_edit_subtype_create_tooltip'}}">
+									<i class="fas fa-plus"></i>
+								</a>
+							</div>
+						</li>
+					{{/if}}
+				</ul>
+			{{/if}}
+		{{/if}}
+	</li>
+</template>

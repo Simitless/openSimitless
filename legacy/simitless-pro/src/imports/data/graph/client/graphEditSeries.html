@@ -1,0 +1,99 @@
+<!-- context: app, graph, series -->
+<template name="graphEditColumns">
+  <p>{{Locale.translate 'graph_define_series_title'}} {{> tooltip tip=(Locale.translate 'graph_define_series_tooltip')}} ({{Locale.translate 'graph_max_series' num=(maxNumSeries graph.graphType)}})</p>
+  <div class="row">
+    <ol class="list-group col-md-6 offset-md-3">
+      {{#each serie in series}}
+        {{> graphEditSerieOfGraph app=app graph=graph serie=serie}}
+      {{/each}}
+    </ol>
+  </div>
+  {{#unless hasEnoughSeries graph series}}
+    <div class="row">
+      <form class="form {{#if Router.isConnected}}event_createNewSeries{{else}}disabled{{/if}} col-md-8 offset-md-2">
+        <div class="row">
+          {{#each serie in (seriesFor graph.graphType)}}
+            {{> graphEditSelect app=app graph=graph serie=serie}}
+          {{/each}}
+        </div>
+        <div class="row">
+          <div class="form-group col-md-6">
+            <label class="col-form-label" for="dataCacheType">
+              {{Locale.translate 'graph_data_caching'}}
+              {{> tooltip tip=(Locale.translate 'graph_data_caching_tooltip')}}
+            </label>
+            <select name="dataCacheType" class="form-control" required>
+              <option value="dynamic" title="{{Locale.translate 'graph_dynamic_tooltip'}}">{{Locale.translate 'graph_dynamic'}}</option>
+              <option value="cache" title="{{Locale.translate 'graph_static_all_tooltip'}}">{{Locale.translate 'graph_static_all'}}</option>
+              <option value="page" title="{{Locale.translate 'graph_static_page_tooltip'}}">{{Locale.translate 'graph_static_page'}}</option>
+            </select>
+          </div>
+          <div class="form-group col-md-6">
+            <label class="col-form-label" for="seriesName">{{Locale.translate 'graph_name_series'}} <i class="fas fa-asterisk fa-fw text-muted" title="{{Locale.translate 'graph_name_series_tooltip'}}"></i></label>
+            <input name="seriesName" type="text" class="form-control" placeholder="{{Locale.translate 'graph_series_name_type_here'}}" required>
+          </div>
+        </div>
+        <div class="row">
+          <div class="form-group col-md-12 text-center">
+            <button type="submit" class="btn btn-success target_submitButton">{{Locale.translate 'graph_add_series'}}</button>
+          </div>
+        </div>
+      </form>
+      <div class="row">
+        {{#if has series}}
+          <div class="text-center">
+            <a href="{{Router.currentLocale}}/a/{{app.urlid}}/graph/{{graph._id}}/edit/settings" class="btn btn-primary">
+              {{Locale.translate 'graph_done_graph'}} <i class="fas fa-caret-right"></i>
+            </a>
+          </div>
+        {{/if}}
+      </div>
+    </div>
+  {{/unless}}
+
+  <div class="row">
+    <div class="offset-md-3 col-md-6">
+      {{#if has series}}
+        {{> graphRender app=app graph=graph graphSeries=series}}
+      {{else}}
+        <div class="noSeriesText">
+          <p>{{Locale.translate 'graph_need_to_define_series'}}</p>
+        </div>
+      {{/if}}
+    </div>
+  </div>
+</template>
+
+<template name="graphEditSerieOfGraph">
+  <li class="list-group-item">
+    <strong>{{serie.key}}</strong> <small>{{{serieSourcesFormat serie graph.graphType app}}} - {{Locale.translate (cachingLanguageKey serie.cache)}}</small>
+    <a href="#" class="{{#if Router.isConnected}}event_deleteSerie{{else}}disabled{{/if}}"><i class="fas fa-trash fa-lg float-right text-danger"></i></a>
+  </li>
+</template>
+
+<!-- Context: app, graph, serie -->
+<template name="graphEditSelect">
+  <div class="form-group col-md-6">
+    <label for="series_{{serie.code}}" class="col-form-label">{{Locale.translate (concat 'graph_series_' serie.code)}}</label>
+    <select name="series_{{serie.code}}" class="form-control" required>
+      {{#let types=(columnsOfType graph.columns serie.dataTypes)}}
+        {{#if has types}}
+          <optgroup label="{{Locale.translate 'graph_label_data'}}">
+            {{#each type in types}}
+              <option value="{{type._id}}">{{Locale.field type 'name' app}}</option>
+            {{/each}}
+          </optgroup>
+        {{/if}}
+      {{/let}}
+      {{#let metaData=(SystemFields.getMetaTypesAs serie.dataTypes)}}
+        {{#if has metaData}}
+          <optgroup label="{{Locale.translate 'graph_label_metadata'}}">
+            {{#each meta in metaData}}
+              <option value="{{meta._id}}">{{meta.name}}</option>
+            {{/each}}
+          </optgroup>
+        {{/if}}
+      {{/let}}
+    </select>
+  </div>
+</template>

@@ -1,0 +1,14 @@
+<template name="checkAppEditAccess">
+  {{#if both Applications.currentId Meteor.user}}
+    {{#if SystemRoles.hasRight 'edit' 'app' Applications.currentId Meteor.user 3}}
+      {{#if both instance.subscription.get (not instance.subscription.get.ready)}}
+        {{> loadingSentence id=5}}
+      {{/if}}
+      {{> UI.contentBlock}}
+    {{else}}{{#if Accounts.isSignedUp}}
+      {{> noaccess section=(Locale.translate 'section_title_app') rights="app-edit" objectType='application' objectId=Applications.currentId}}
+    {{else}}
+      {{> loginButton id='LB2'}}
+    {{/if}}{{/if}}
+  {{/if}}
+</template>

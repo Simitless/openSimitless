@@ -1,0 +1,292 @@
+{
+  "version": 1,
+  "name": "Small Library Manager",
+  "icon": "📚",
+  "types": [
+    {
+      "id": "LzMru3RdCd349QrHA",
+      "parentId": null,
+      "kind": "object",
+      "name": "User",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "QFF3pNg3fF2hXtctD",
+      "parentId": "LzMru3RdCd349QrHA",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "d6Ha2ytW4XCiJb8FC",
+      "parentId": "LzMru3RdCd349QrHA",
+      "kind": "date",
+      "name": "Date of birth",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "PGvYWXL4mhLS6CdJE",
+      "parentId": "LzMru3RdCd349QrHA",
+      "kind": "textblock",
+      "name": "Address",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "cTNhYoKiE9EvewNEA",
+      "parentId": "LzMru3RdCd349QrHA",
+      "kind": "email",
+      "name": "Email address",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "99GtieLNXGazQC9ve",
+      "parentId": "LzMru3RdCd349QrHA",
+      "kind": "date",
+      "name": "Registration date",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "245uG2xBvYfKta7KF",
+      "parentId": "LzMru3RdCd349QrHA",
+      "kind": "text",
+      "name": "City",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "Homjoh3pepTrbsyK5",
+      "parentId": null,
+      "kind": "object",
+      "name": "Books",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "zotMaiwmk6AkBWRf6",
+      "parentId": "Homjoh3pepTrbsyK5",
+      "kind": "text",
+      "name": "Title",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "foANWgNxb4horZCCJ",
+      "parentId": "Homjoh3pepTrbsyK5",
+      "kind": "multiselect",
+      "name": "Author",
+      "config": {
+        "targetTypeId": "kLQwm6NRNPKhasfZx"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "YurPJQTrtMMgHCtcu",
+      "parentId": "Homjoh3pepTrbsyK5",
+      "kind": "number",
+      "name": "Year of publishing",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "v4AmHhrjjfeBrPx9W",
+      "parentId": "Homjoh3pepTrbsyK5",
+      "kind": "objectselect",
+      "name": "Editor",
+      "config": {
+        "targetTypeId": "mCYQpywAwNs64JQEg"
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "XgxuAp3Sd4vnMSgy4",
+      "parentId": "Homjoh3pepTrbsyK5",
+      "kind": "number",
+      "name": "Number of pages",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "t9frBP7Fnr9zMkicv",
+      "parentId": "Homjoh3pepTrbsyK5",
+      "kind": "identitext",
+      "name": "ISBN",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "vxkMffshAnJSfgRmw",
+      "parentId": "Homjoh3pepTrbsyK5",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 6
+    },
+    {
+      "id": "a6spH5jpiHF4pWF3X",
+      "parentId": "Homjoh3pepTrbsyK5",
+      "kind": "identitext",
+      "name": "Reference",
+      "config": {},
+      "sortOrder": 7
+    },
+    {
+      "id": "DGCy6uCezgoHLicT4",
+      "parentId": "Homjoh3pepTrbsyK5",
+      "kind": "object",
+      "name": "Borrowing",
+      "config": {},
+      "sortOrder": 8
+    },
+    {
+      "id": "YwbzyYodycFboNYek",
+      "parentId": "DGCy6uCezgoHLicT4",
+      "kind": "objectselect",
+      "name": "Person",
+      "config": {
+        "required": true,
+        "targetTypeId": "LzMru3RdCd349QrHA"
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "RtmjHCxtoni6DkEh2",
+      "parentId": "DGCy6uCezgoHLicT4",
+      "kind": "date",
+      "name": "Borrowing date",
+      "config": {
+        "defaultValue": "today"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "9eXL3wCWQbommQTWG",
+      "parentId": "DGCy6uCezgoHLicT4",
+      "kind": "date",
+      "name": "Return before",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "7s79fWaxvhQiZGNXz",
+      "parentId": "DGCy6uCezgoHLicT4",
+      "kind": "checkbox",
+      "name": "Returned",
+      "config": {
+        "defaultValue": false
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "k8LFLCMeNt7rqSuC5",
+      "parentId": "DGCy6uCezgoHLicT4",
+      "kind": "date",
+      "name": "Return date",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "kLQwm6NRNPKhasfZx",
+      "parentId": null,
+      "kind": "object",
+      "name": "Author",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "SaQqxfiSBTj4Triku",
+      "parentId": "kLQwm6NRNPKhasfZx",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "TBFdTeWBtCRjHKeKJ",
+      "parentId": "kLQwm6NRNPKhasfZx",
+      "kind": "url",
+      "name": "Website",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "DSncczH4G3bHKJfvu",
+      "parentId": "kLQwm6NRNPKhasfZx",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "mCYQpywAwNs64JQEg",
+      "parentId": null,
+      "kind": "object",
+      "name": "Editeur",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "JYH2YYcxEYCrQca9H",
+      "parentId": "mCYQpywAwNs64JQEg",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "gX8JztBzXuLT3CBTn",
+      "parentId": "mCYQpywAwNs64JQEg",
+      "kind": "text",
+      "name": "Phone",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "wwHrrd5nESsu5wKTx",
+      "parentId": "mCYQpywAwNs64JQEg",
+      "kind": "text",
+      "name": "City, Country",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "E9RchdLECSZNXhB78",
+      "parentId": "mCYQpywAwNs64JQEg",
+      "kind": "email",
+      "name": "E-mail",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "oWrAeSb6kKQ8H6RvJ",
+      "parentId": "mCYQpywAwNs64JQEg",
+      "kind": "url",
+      "name": "Website",
+      "config": {},
+      "sortOrder": 4
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "puzzle",
+    "config": {}
+  },
+  "config": {
+    "description": "Library management application. List the books, the members, authors and editors and record borrowing and returns."
+  }
+}

@@ -1,0 +1,148 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_multinamedselect">
+  {{#if editable}}
+    {{#let labelsObject=(makeObject i18n=type.labels) valSelectedId=(concat app._id "-" type._id "-" parent._id "-selected") disabled=(not (FilterTools.isValueAvailable parent type null))}}
+      <div class="dropdown">
+        <button class="btn btn-outline-secondary w-100 dropdown-toggle" type="button" id="{{valSelectedId}}"
+          data-toggle="dropdown" data-boundary="{{#if inline}}window{{/if}}" aria-haspopup="true" aria-expanded="false">
+          {{#each val in value}}
+            <span class="badge badge-secondary">{{either (Locale.field labelsObject val app) val ""}}</span>
+          {{/each}}
+          <!-- {{#unless type.opts.hideDefault}}{{#if hasValue value}}{{#if equalValue value type.defVal}}<small> ({{Locale.translate 'defaultWord'}})</small>{{/if}}{{/if}}{{/unless}} -->
+        </button>
+        <div class="dropdown-menu" aria-labelledby="{{valSelectedId}}" style="padding: 0;">
+          <!-- {{#unless equalValue value null}}
+            {{#unless disabled}}
+              {{#let valId=(concat app._id '-' type._id '-' parent._id '-')}}
+                <button id="{{valId}}" name="{{valId}}"
+                  class="dropdown-item event_dataToggleValue {{#if equalValue value null}}active text-bold text-underline{{/if}}">
+                  <i class="fas fa-times"></i> {{Locale.translate 'data_no_value'}}
+                  {{#unless type.opts.hideDefault}}{{#if equalValue null type.defVal}}<small> ({{Locale.translate 'defaultWord'}})</small>{{/if}}{{/unless}}
+                </button>
+              {{/let}}
+            {{/unless}}
+          {{/unless}} -->
+          {{#each val in type.values}}
+            {{#with app=app val=val value=value labelsObject=labelsObject valId=(concat app._id "-" type._id "-" parent._id "-" (s.dasherize val))  disabled=(not (FilterTools.isValueAvailable parent type val))}}
+              <button id="{{valId}}" name="{{valId}}"
+                class="dropdown-item {{#unless disabled}}event_dataToggleValue{{else}}disabled{{/unless}} {{#if containsValue value val}}active text-bold text-underline{{/if}}"
+                title="{{val}}" value="{{val}}" disabled="{{disabled}}">
+                {{#if containsValue value val}}<i class="fal fa-check-square fa-lg fa-fw"></i>{{else}}<i class="fal fa-square fa-lg fa-fw"></i>{{/if}}
+                {{either (Locale.field labelsObject val app) val}}
+              </button>
+            {{/with}}
+          {{/each}}
+          <h6 class="dropdown-item text-center">
+            <a href="#" class="btn btn-outline-secondary btn-sm event_selectAllValues"><i class="far fa-check-square fa-fw"></i> {{Locale.translate 'data_select_all'}}</a>&nbsp;
+            <a href="#" class="btn btn-outline-secondary btn-sm event_selectNoValues"><i class="far fa-square fa-fw"></i> {{Locale.translate 'data_clear_all'}}</a>
+          </h6>
+        </div>
+      </div>
+    {{/let}}
+  {{else}}
+    {{#let valId=(concat app._id "-" type._id "-" parent._id "-readonly-" (s.dasherize value))}}
+      <div id="{{valId}}" name="{{valId}}"
+        class="{{#if inline}}inline-control rounded{{else}}form-control{{/if}} readonly"  title="{{value}}"
+        style="box-shadow: none; text-shadow: inherit; cursor: text; {{#if both inline (hasValue value)}}min-width: min(50vw, {{mult (lengthOf value) 10}}px);{{/if}}">
+        {{#each val in value}}
+          <span class="badge badge-secondary mr-1">{{either (Locale.field labelsObject val app) val ""}}</span>
+        {{/each}}
+      </div>
+    {{/let}}
+  {{/if}}
+</template>
+
+<template name="search_multinamedselect">
+  <select class="form-control {{#unless ro}}event_searchValue{{/unless}}" readonly="{{#if ro}}readonly{{/if}}">
+    <option value="" selected="{{#if exists filterVal}}{{#if equalValue '' filterVal}}selected{{/if}}{{else}}selected{{/if}}"></option>
+    {{#let labelsObject=(makeObject i18n=type.labels)}}
+      {{#each val in filterType.values}}
+        <option value="{{val}}" selected="{{#if equalValue val filterVal}}selected{{/if}}">
+          {{either (Locale.field labelsObject val app) val}}
+        </option>
+      {{/each}}
+    {{/let}}
+  </select>
+</template>
+
+<template name="edit_multinamedselect">
+  <!-- <select id="{{fieldId}}" name="{{fieldId}}" class="form-control event_typeDefaultValue" title="Select the default value here" style="min-width: 197px;" multiple="multiple"> -->
+  {{#let labelsObject=(makeObject i18n=type.labels)}}
+    <div class="dropdown">
+      <button class="btn btn-outline-secondary w-100 dropdown-toggle" type="button" id="{{valSelectedId}}"
+        data-toggle="dropdown" data-boundary="{{#if inline}}window{{/if}}" aria-haspopup="true" aria-expanded="false">
+        {{#each val in type.defVal}}
+          <span class="badge badge-secondary">{{either (Locale.field labelsObject val app) val ""}}</span>
+        {{/each}}
+        <!-- {{#unless type.opts.hideDefault}}{{#if hasValue value}}{{#if equalValue value type.defVal}}<small> ({{Locale.translate 'defaultWord'}})</small>{{/if}}{{/if}}{{/unless}} -->
+      </button>
+      <div class="dropdown-menu" aria-labelledby="{{valSelectedId}}" style="padding: 0;">
+        {{#each val in type.values}}
+          {{#let valId=(concat app._id "-" type._id "-" parent._id "-" (s.dasherize val))  disabled=(not (FilterTools.isValueAvailable parent type val))}}
+            <button id="{{valId}}" name="{{valId}}"
+              class="dropdown-item {{#unless disabled}}event_toggleDefaultValue{{else}}disabled{{/unless}} {{#if containsValue type.defVal val}}active text-bold text-underline{{/if}}"
+              title="{{val}}" value="{{val}}" disabled="{{disabled}}">
+              {{#if containsValue type.defVal val}}<i class="fal fa-check-square fa-lg fa-fw"></i>{{else}}<i class="fal fa-square fa-lg fa-fw"></i>{{/if}}
+              {{either (Locale.field labelsObject val app) val}}
+            </button>
+          {{/let}}
+        {{/each}}
+      </div>
+    </div>
+  {{/let}}
+</template>
+<!-- {{#if equalValue val type.defVal}}<small> ({{Locale.translate 'defaultWord'}})</small>{{/if}} -->
+
+<!-- context: type, app -->
+<template name="settings_multinamedselect">
+  <label>{{Locale.translate 'data_fields_vs_manage_values'}}</label>
+  <a href="#" class="btn btn-outline-secondary btn-sm float-right mb-1 mt-1 {{#if Router.isConnected}}event_importValues{{else}}disabled{{/if}}">
+    <i class="fas fa-upload fa-fw"></i> {{Locale.translate 'data_fields_vs_bulk_import'}}
+  </a>
+  {{#if hasValue type.values}}
+    <a href="#" class="btn btn-outline-secondary btn-sm float-right mr-2 mb-1 mt-1 {{#if Router.isConnected}}event_exportValues{{else}}disabled{{/if}}">
+      <i class="fas fa-copy fa-fw"></i>
+    </a>
+  {{/if}}
+  <div class="clearfix"></div>
+  <ul class="list-group sortableValues mb-1" id="{{type._id}}-values" style="border: 1px #ccc; overflow: auto;">
+    {{#let labelsObject=(makeObject i18n=type.labels)}}
+      {{#each value in type.values}}
+        {{#with app=app type=type value=value labelsObject=labelsObject fieldId=(concat app._id "-" type._id "-" @index) languageFilled=(languageFilledStatus app type value) label=(Locale.field labelsObject value app (Locale.currentEditLanguage app))}}
+          <li value="{{value}}" class="list-group-item sortableValue">
+            <a href="#" class="{{#if Router.isConnected}}event_deleteSelectedValue{{else}}disabled{{/if}} float-right text-danger"><i class="fas fa-trash fa-fw"></i></a>
+            <a href="#" class="hoveronly handle_moveValue text-muted movable" title="{{Locale.translate 'data_fields_vs_change_value_order'}}"><i class="fas fa-arrows fa-fw"></i></a>
+
+            {{> translationSwitch object=labelsObject field=value app=app small=true muted=true}} {{! <!-- object=type field="name"  --> }}
+            <input id="{{fieldId}}" name="{{fieldId}}" type="text" style="{{languageFilled}}"
+              value="{{throttleLockValue fieldId label}}" class="form-control w-50 d-inline ml-2 mr-2 event_valueNamechanged"
+              readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}">
+            {{value}}
+            {{#if equalValue value ../type.defVal}}<span class="badge">{{Locale.translate 'defaultWord'}}</span>{{/if}}
+          </li>
+        {{/with}}
+      {{/each}}
+    {{/let}}
+  </ul>
+  <form class="form-inline event_newValue">
+    <div class="form-group w-100">
+      <div class="input-group w-100">
+        <input id="newValue" class="form-control" value="" placeholder="{{Locale.translate 'data_fields_vs_add_value'}}">
+        <span class="input-group-append">
+          <button type="submit" class="btn btn-outline-secondary w-100" title="{{Locale.translate 'data_fields_vs_add_one'}}">
+            <i class="fas fa-plus fa-fw"></i>
+          </button>
+        </span>
+      </div>
+    </div>
+  </form>
+
+  <div class="form-group mt-2">
+    <i class="far fa-star fa-lg fa-fw mr-2 {{#if type.opts.hideDefault}}text-success{{else}}text-muted{{/if}}"></i>
+    <div class="switch d-inline">
+      <input id="hideDefault_{{type._id}}" class="switch switch-sm event_setHideDefault" type="checkbox" checked="{{type.opts.hideDefault}}">
+      <label for="hideDefault_{{type._id}}" class="{{#unless type.opts.hideDefault}}text-muted{{/unless}}">{{Locale.translate 'type_edit_hideDefault'}}</label>
+      {{> tooltip tip=(Locale.translate 'type_edit_hideDefault_tooltip')}}
+    </div>
+  </div>
+</template>

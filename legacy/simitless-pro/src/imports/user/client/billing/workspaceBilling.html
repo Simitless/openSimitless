@@ -1,0 +1,353 @@
+<!-- workspace collapsableView-->
+<template name="workspaceBilling">
+  <div class="card mb-3">
+    <div class="card-header {{#unless either (not collapsableView) workspace.newBilling}}collapsed{{/unless}} d-block no-underline {{#if collapsableView}}clickable{{/if}}" data-toggle="{{#if collapsableView}}collapse{{/if}}" href="#billing-{{workspace._id}}-body" aria-expanded="true" aria-controls="billing-{{workspace._id}}-body" id="billing-{{workspace._id}}-heading">
+      <div class="float-right">
+        {{#let estimatedCost=(Quotas.estimatedCost workspace.billing)}}
+          <span class="badge badge-dark float-right">
+            {{#if moreThan estimatedCost 0}}
+              {{formatPrice workspace.billing.currency estimatedCost}} {{Locale.translate (concat 'ws_per_' workspace.billing.frequency '_month_short')}} {{Locale.translate 'bill_HT'}}
+            {{else}}
+              {{Locale.translate 'bill_free'}}
+            {{/if}}
+          </span>
+          {{#if moreThan estimatedCost 0}}
+            {{#if workspace.residence.inferred}}
+              {{#if VATrates.hasVAT workspace.residence.inferred}}
+                {{#unless workspace.VAT.valid}}
+                  <br>
+                  <span class="badge badge-dark float-right" style="background-color: #B9B9B9;">
+                    <i>{{Locale.translate 'bill_vat_included_at' VATcountry=workspace.residence.inferred VATrate=(VATrates.getVATrate workspace.residence.inferred)}}</i>
+                    <b>{{formatPrice workspace.billing.currency (mult estimatedCost (sum 1 (div (VATrates.getVATrate workspace.residence.inferred) 100)))}}</b>
+                  </span>
+                {{/unless}}
+              {{/if}}
+            {{/if}}
+            <br><a href="#" class="event_cancelSubscription float-right text-muted"><small>{{Locale.translate 'bill_cancel_plan'}}</small></a>
+          {{/if}}
+        {{/let}}
+      </div>
+      <h4>
+        <a href="{{Router.currentLocale}}/w/{{workspace.urlid}}/?edit=workspace.plan"><i class="fas fa-archive fa-fw"></i>  {{workspace.name}}  </a>
+        {{#if workspace.newBilling}}<i class="fas fa-certificate fa-lg fa-fw text-success {{#if collapsableView}}blink{{/if}}"></i>{{/if}}
+        {{#let stripeSub=(firstItem workspace.stripe.subscriptions.data)}}
+          <small>
+            {{#if equalValue stripeSub.status "trialing"}} <span class="text-success">{{Locale.translate 'bill_trial_active'}}</span>{{/if}}
+            {{#if equalValue stripeSub.status "active"}} <span class="text-success">{{Locale.translate 'bill_active'}}</span>{{/if}}
+            {{#if equalValue stripeSub.status "canceled"}} <span class="text-danger">{{Locale.translate 'bill_canceled'}}</span>{{/if}}
+            {{#if equalValue stripeSub.status "past_due"}} <span class="text-warning">{{Locale.translate 'bill_past_due'}}</span>{{/if}}
+            {{#if equalValue stripeSub.status "unpaid"}} <span class="text-warning">{{Locale.translate 'bill_unpaid'}}</span>{{/if}}
+          </small>
+        {{/let}}
+      </h4>
+      {{#if collapsableView}}<i class="fas fa-chevron-up fa-auto-rotate float-right mr-3"></i>{{/if}}
+      <small>
+        {{#if workspace.stripe.balance}}
+          {{Locale.translate 'bill_balance_standing'}} {{{formatBalance workspace.stripe.currency workspace.stripe.balance}}}
+        {{/if}}
+        {{#if workspace.stripe.delinquent}}<b><span class="text-danger">{{Locale.translate 'bill_last_charge_failed_overdue'}}</span></b>{{/if}}
+        {{#if workspace.stripe.discount}}
+          <i>
+            {{#if workspace.stripe.discount.coupon.amount_off}}
+              {{Locale.translate 'bill_discount_applied'}} {{formatPrice workspace.stripe.discount.coupon.currency workspace.stripe.discount.coupon.amount_off}}
+            {{/if}}
+            {{#if workspace.stripe.discount.coupon.percent_off}}
+              {{Locale.translate 'bill_discount_applied'}} {{workspace.stripe.discount.coupon.percent_off}}%
+            {{/if}}
+            {{#if equalValue workspace.stripe.discount.coupon.duration 'repeating'}}
+              {{Locale.translate 'bill_for_duration' duration=workspace.stripe.discount.coupon.duration_in_months}}
+            {{else}}
+              {{#if equalValue workspace.stripe.discount.coupon.duration 'once'}}
+                {{Locale.translate 'bill_one_month'}}
+              {{else}}
+                {{#if equalValue workspace.stripe.discount.coupon.duration 'forever'}}
+                  {{Locale.translate 'bill_forever'}}
+                {{/if}}
+              {{/if}}
+            {{/if}}
+          </i>
+        {{/if}}
+      </small>
+    </div>
+    <div id="billing-{{workspace._id}}-body" class="{{#if collapsableView}}collapse {{#if workspace.newBilling}}show{{/if}}{{/if}}" aria-labelledby="billing-{{workspace._id}}-heading">
+      <ul class="list-group list-group-flush">
+        <li class="list-group-item">
+          <div class="row">
+            <div class="col-md-6">
+              <b>{{Locale.translate 'bill_usage'}}</b>
+              <p>
+                {{#if workspace.appIds}}
+                  {{Locale.translate 'bill_application' smart_count=(formatIntLocale workspace.appIds.length)}}
+                {{else}}
+                  {{Locale.translate 'bill_application' smart_count=0}}
+                {{/if}} – {{Locale.translate 'bill_product' smart_count=(formatIntLocale numberOfProducts)}} – {{Locale.translate 'bill_user' smart_count=(formatIntLocale (lengthOf (SystemRoles.findUsersInRole "org-view" _id makeObject)))}}<br>
+                <ul class="ml-3 pl-1 text-small">
+                  <li>{{{Locale.translate 'bill_user_sessions' peakUsrs=(formatIntLocale workspace.billing.peakUsrs) userquota=(formatIntLocale (Quotas.sessionsQuotas workspace.billing)) percentUse=(formatPercentUse workspace.billing.peakUsrs (Quotas.sessionsQuotas workspace.billing))}}}</li>
+                  <li>{{{Locale.translate 'bill_file_usage' fileUsage=(FileTools.formatFileSize workspace.billing.fileUsage) filequota=(FileTools.formatFileSize (Quotas.filesQuotas workspace.billing)) percentUse=(formatPercentUse workspace.billing.fileUsage (Quotas.filesQuotas workspace.billing))}}}</li>
+                  <li>{{{Locale.translate 'bill_data_usage' objUsage=(formatIntLocale workspace.billing.objUsage) objectquota=(formatIntLocale (Quotas.dataQuotas workspace.billing)) percentUse=(formatPercentUse workspace.billing.objUsage (Quotas.dataQuotas workspace.billing))}}}</li>
+                </ul>
+              </p>
+            </div>
+            {{#if has workspace.stripe.subscriptions.data}}
+              <div class="col-md-6">
+                <b>{{Locale.translate 'bill_current_plan'}}</b>
+                <p>
+                  {{#each subscription in workspace.stripe.subscriptions.data}}
+                    Since {{formatDate subscription.start "s#lll"}}
+                    <ul class="pl-3 pl-1 text-small">
+                      {{#each subscriptionItem in subscription.items.data}}
+                        <li id="{{subscriptionItem.id}}" title="{{subscriptionItem.plan.nickname}}">
+                          {{#let product=(Quotas.getStripePlan subscriptionItem.plan.product)}}
+                            {{subscriptionItem.quantity}}
+                            × {{Locale.translate (either product.nameKey 'plan_legacy')}}
+                            = {{#if product}}
+                              {{formatPrice workspace.billing.currency (div (Quotas.applyTiers subscriptionItem.quantity (valFrom (_.findWhere product.plans (makeObject id=subscriptionItem.plan.id)) 'tiers') ) 100)}}
+                            {{else}}
+                              {{formatPrice workspace.billing.currency subscriptionItem.quantity}}
+                            {{/if}}
+                          {{/let}}
+                        </li>
+                      {{/each}}
+                    </ul>
+                  {{/each}}
+                </p>
+              </div>
+            {{/if}}
+          </div>
+        </li>
+        <li class="list-group-item">
+          <div class="row">
+            <div class="col-md-6">
+              {{> VATresidence workspace=workspace}}
+              {{#if equalValue (valFrom (VATrates.getVATRegion workspace.residence.inferred) 'group') 'EU'}}
+                {{#let stripeSub=(firstItem workspace.stripe.subscriptions.data)}}
+                  <a href="#" class="btn {{#if either workspace.VAT (equalValue stripeSub.status 'trialing') (equalValue stripeSub.status 'active')}}btn-sm btn-outline-secondary{{else}}btn-success{{/if}} event_changeVAT mb-1" title="{{Locale.translate 'bill_update_tax_number'}}">
+                    <i class="fas fa-briefcase fa-lg fa-fw"></i>
+                  </a>
+                {{/let}}
+                <small>
+                  {{#if workspace.VAT}}
+                    {{Locale.translate 'bill_eu_vat_number'}} {{workspace.VAT.countryCode}}{{workspace.VAT.vatNumber}} <a href="#" class="event_removeVAT"><i class="far fa-trash-alt fa-lg"></i></a>
+                  {{else}}
+                    {{Locale.translate 'bill_no_vat_number'}}
+                  {{/if}}
+                </small>
+              {{/if}}
+            </div>
+            <div class="col-md-6">
+              <b>{{Locale.translate 'bill_address'}}</b>
+              <a href="#" class="btn {{#if either workspace.address (not workspace.newBilling)}}btn-sm btn-outline-secondary{{else}}btn-success{{/if}} event_changeAddress mb-1" title="{{Locale.translate 'bill_address'}}">
+                <i class="fas fa-file-invoice fa-lg fa-fw"></i>
+              </a>
+              {{#if workspace.address}}
+                <p class="text-small">
+                  {{workspace.address.name}} <a href="#" class="event_removeAddress"><i class="far fa-trash-alt fa-lg"></i></a><br>
+                  {{workspace.address.line1}}<br>
+                  {{#if workspace.address.line2}}{{workspace.address.line2}}<br>{{/if}}
+                  {{workspace.address.postal_code}} {{workspace.address.city}} {{workspace.address.state}}<br>
+                  {{workspace.address.country}} ({{workspace.residence.billing}})<br>
+                </p>
+              {{else}}
+                <br>{{Locale.translate 'bill_no_address'}}
+              {{/if}}
+            </div>
+          </div>
+        </li>
+        <!-- {{#if both workspace.stripe (moreThan (Quotas.estimatedCost workspace.newBilling) 0) (not (equalValue workspace.billing.currency workspace.newBilling.currency))}}
+          <li class="list-group-item text-center mt-2 mb-2">
+            <a href="#" class="btn btn-success event_processPayment">
+              <i class="far fa-exchange fa-lg fa-fw"></i>
+              {{{Locale.translate 'bill_change_currency' bill_currency=workspace.billing.currency bill_symbol=(CurrenciesConfig.getCurrencySymbol workspace.billing.currency) new_bill_currency=workspace.newBilling.currency new_bill_symbol=(CurrenciesConfig.getCurrencySymbol workspace.newBilling.currency)}}}
+            </a>
+            <a href="#" class="btn {{#if Users.isCurrentUnverified}}btn-link text-danger{{else}}btn-danger{{/if}} event_cancelPlanChange">{{Locale.translate 'bill_cancel_change'}}</a>
+            {{#if has workspace.paymentMethods}}
+              <br>{{Locale.translate 'bill_card_details_will_reset'}}
+            {{/if}}
+          </li>
+        {{else}} -->
+          {{#if either (has workspace.paymentMethods) (moreThan (Quotas.estimatedCost workspace.billing) 0) (moreThan (Quotas.estimatedCost workspace.newBilling) 0)}}
+            {{#unless Users.isCurrentUnverified}}
+              <li class="list-group-item">
+                <a href="#" class="float-right btn btn-outline-secondary btn-sm event_applyVoucher" title="{{Locale.translate 'bill_apply_a_voucher'}}" style="color: grey;">
+                  <i class="fas fa-ticket-alt fa-lg"></i>
+                </a>
+                <b>{{Locale.translate 'pay_method'}}</b>
+                <a href="#"
+                  class="btn {{#if either (has workspace.paymentMethods) (not workspace.newBilling) (not workspace.residence.declared)}}btn-sm btn-outline-secondary{{else}}btn-success{{/if}} event_changePayCard mb-1"
+                  title="{{Locale.translate 'bill_update_payment_card'}} {{#unless has workspace.paymentMethods}} - {{Locale.translate 'bill_no_payment_card_set'}}{{/unless}}">
+                  <i class="fal fa-credit-card fa-lg fa-fw"></i>
+                  <i class="fal fa-plus fa-lg fa-fw"></i>
+                  {{#unless has workspace.paymentMethods}}
+                    {{{Locale.translate 'bill_set_payment_details_for' ws_name=(either workspace.name (Locale.translate 'ws_name_placeholder'))}}}
+                  {{/unless}}
+                </a><br>
+                {{#if workspace.stripe.discount.coupon}}
+                  <small class="{{#if has workspace.paymentMethods}}float-right{{/if}} text-muted mt-2">
+                    {{#with coupon=workspace.stripe.discount.coupon}}
+                      <i class="fas fa-ticket-alt fa-lg"></i><b>{{id}}</b>
+                        {{#if coupon.amount_off}}{{Locale.translate 'bill_discount_amount' discount=(formatPrice coupon.currency coupon.amount_off)}}{{/if}}
+                        {{#if coupon.percent_off}}{{Locale.translate 'bill_discount_percent' discount=coupon.percent_off}}{{/if}}
+                        {{#if equalValue coupon.duration 'repeating'}}
+                          {{Locale.translate 'bill_for_duration' duration=coupon.duration_in_months}}
+                        {{else}}
+                          {{#if equalValue coupon.duration 'once'}}
+                            {{Locale.translate 'bill_one_month'}}
+                          {{else}}
+                            {{#if equalValue coupon.duration 'forever'}}
+                              {{Locale.translate 'bill_forever'}}
+                            {{/if}}
+                          {{/if}}
+                        {{/if}}
+                    {{/with}}
+                  </small>
+                {{/if}}
+                {{#if has workspace.paymentMethods}}
+                  {{#each paymentMethod in workspace.paymentMethods}}
+                    {{{formatPaymentMethod paymentMethod}}}
+                    {{#if equalValue paymentMethod.id workspace.stripe.invoice_settings.default_payment_method}}
+                      <b>{{Locale.translate 'defaultWord'}}</b>
+                    {{else}}
+                      {{#with workspace=workspace paymentMethod=paymentMethod}}
+                        <a href="#" class="event_setDefaultPayCard text-small">
+                          {{Locale.translate 'setDefault'}}
+                        </a>
+                      {{/with}}
+                    {{/if}}
+                    {{#if either (equalValue (Quotas.estimatedCost workspace.billing) 0) (has workspace.paymentMethods 1)}}
+                      {{#with workspace=workspace paymentMethod=paymentMethod}}
+                        <a href="#" class="event_removePayCard">
+                          <i class="far fa-sm fa-trash-alt"></i>
+                        </a>
+                      {{/with}}
+                    {{/if}}
+                    <br>
+                  {{/each}}
+                {{/if}}
+              </li>
+            {{/unless}}
+          {{/if}}
+
+          {{#if workspace.newBilling}}
+            <li class="list-group-item" style="border: 4px solid #3bafda; border-radius: 0.25 rem;">
+              <h4>
+                <a href="{{Router.currentLocale}}/w/{{workspace.urlid}}/?edit=workspace.plan" title="{{Locale.translate 'bill_change_plan_by' user_name=(Users.getName workspace.newBilling.by)}}">{{Locale.translate 'bill_change_plan'}}</a>
+                <span class="badge badge-dark float-right" style="background-color: var(--purple);">
+                  {{#if moreThan (Quotas.estimatedCost workspace.newBilling) 0}}
+                    {{Locale.translate 'bill_new_price'}} {{/if}}
+                  {{formatPrice workspace.newBilling.currency (Quotas.estimatedCost workspace.newBilling)}}
+                  {{#if VATrates.hasVAT workspace.residence.inferred}}{{Locale.translate 'bill_HT'}}{{/if}}
+                </span>
+              </h4>
+              <h5>{{Locale.translate 'bill_new_plan'}}</h5>
+              <ul>
+                {{#each plan in (Quotas.getStripePlans workspace.newBilling.currency workspace.newBilling.frequency)}}
+                  {{#if plan}}
+                    {{#let quantity=(Quotas.getPlanQuantity plan workspace.newBilling)}}
+                      <li class="{{#if equalValue quantity 0}}text-muted{{/if}}">
+                        {{quantity}} × {{Quotas.getPlanObjectName plan}}  = {{formatPrice workspace.newBilling.currency (div (Quotas.applyTiers quantity plan.tiers) 100)}}
+                      </li>
+                    {{/let}}
+                  {{/if}}
+                {{/each}}
+              </ul>
+              {{#if moreThan (Quotas.estimatedCost workspace.newBilling) 0}}
+                {{#unless workspace.residence.inferred}}
+                  <div>
+                    <u>{{#if VATrates.isEUVAT workspace.residence.inferred}}{{Locale.translate 'bill_tax_eu_vat'}}{{else}}{{Locale.translate 'bill_tax'}}{{/if}}</u>
+                    <b> {{Locale.translate 'bill_no_country_defined'}}</b> {{Locale.translate 'bill_set_payment_card'}}
+                  </div>
+                {{else}}
+                  {{#if VATrates.hasVAT workspace.residence.inferred}}
+                    <div>
+                      <small class="text-muted">
+                        <i class="fas fa-briefcase fa-lg fa-fw"></i>
+                        <u>
+                          {{#if VATrates.isEUVAT workspace.residence.inferred}}{{Locale.translate 'bill_tax_eu_vat'}}{{else}}{{Locale.translate 'bill_tax'}}{{/if}}
+                        </u> <span style="{{#if VAT.valid}}color: lightgrey;{{/if}}"><b>
+                          {{VATrates.getCountryName workspace.residence.inferred}}
+                        </b> @ <i>
+                          {{VATrates.getVATrate workspace.residence.inferred}} %
+                        </i>: {{formatPrice workspace.newBilling.currency (mult (Quotas.estimatedCost workspace.newBilling) (div (VATrates.getVATrate workspace.residence.inferred) 100))}}
+                        </span>
+                        {{#if workspace.VAT.valid}} – {{{Locale.translate 'bill_reverse_charge'}}}{{/if}}
+                      </small>
+                    </div>
+                  {{/if}}
+                {{/unless}}
+              {{/if}}
+              {{#if workspace.stripe.discount.coupon}}
+                {{#with coupon=workspace.stripe.discount.coupon}}
+                  <small class="text-muted">
+                    <i class="fas fa-ticket-alt fa-lg fa-fw"></i>
+                    {{#if coupon.amount_off}}{{Locale.translate 'bill_discount_amount' discount=(formatPrice coupon.currency coupon.amount_off)}}{{/if}}
+                    {{#if coupon.percent_off}}{{Locale.translate 'bill_discount_percent' discount=coupon.percent_off}}{{/if}}
+                    {{#if equalValue coupon.duration 'repeating'}}
+                      {{Locale.translate 'bill_for_duration' duration=coupon.duration_in_months}}
+                    {{else}}
+                      {{#if equalValue coupon.duration 'once'}}
+                        {{Locale.translate 'bill_one_month'}}
+                      {{else}}
+                        {{#if equalValue coupon.duration 'forever'}}
+                          {{Locale.translate 'bill_forever'}}
+                        {{/if}}
+                      {{/if}}
+                    {{/if}}
+                  </small>
+                {{/with}}
+              {{/if}}
+              <div class="text-center mt-1">
+                {{#ensureVerifiedUser}}
+                  {{#let billingAmount=(Quotas.estimatedCost workspace.newBilling)}}
+                    {{#let VATbillingAmount=(mult billingAmount (sum 1 (div (VATrates.getVATrate workspace.residence.inferred) 100)))}}
+                      {{#let dontApplyVAT=(VATrates.getVATthresholdNotMet workspace.residence.inferred)}}
+                        {{#let totalAmount=(ifThenValue (either workspace.VAT.valid dontApplyVAT) billingAmount VATbillingAmount)}}
+                          <a href="#" class="btn
+                            {{#if either (both (has workspace.paymentMethods) (hasValue workspace.address)) (both (not (moreThan totalAmount 0)) (not (equalValue workspace.newBilling.currency workspace.billing.currency)))}}btn-success event_processPayment{{else}}btn-outline-secondary {{#if moreThan (Quotas.estimatedCost workspace.newBilling) 0}}disabled{{/if}}{{/if}}"
+                             disabled="{{#if both (not (has workspace.paymentMethods)) (moreThan totalAmount 0)}}disabled{{/if}}">
+                            <i class="fal fa-credit-card fa-lg"></i>
+                            {{#if moreThan totalAmount 0}}{{Locale.translate 'bill_apply_change_pay'}} {{else}}{{Locale.translate 'bill_apply_change'}} {{/if}}
+                            <span class="badge badge-pill badge-secondary float-right mt-1 ml-2">
+                              {{#if workspace.stripe.discount.coupon}}
+                                {{#if workspace.stripe.discount.coupon.amount_off}}
+                                  {{formatPrice workspace.newBilling.currency (max (sub totalAmount workspace.stripe.discount.coupon.amount_off) 0)}}
+                                {{else}}
+                                  {{#if workspace.stripe.discount.coupon.percent_off}}
+                                    {{formatPrice workspace.newBilling.currency (sub totalAmount (div (mult totalAmount workspace.stripe.discount.coupon.percent_off) 100))}}
+                                  {{else}}
+                                    {{formatPrice workspace.newBilling.currency totalAmount}}
+                                  {{/if}}
+                                {{/if}}
+                                {{#unless equalValue workspace.stripe.discount.coupon.duration 'forever'}}
+                                  <s>
+                                    {{formatPrice workspace.newBilling.currency totalAmount}}
+                                  </s>
+                                {{/unless}}
+                              {{else}}
+                                {{formatPrice workspace.newBilling.currency totalAmount}}
+                              {{/if}}
+                              {{#if VATrates.hasVAT workspace.residence.inferred}}
+                                {{#unless dontApplyVAT}}
+                                 {{Locale.translate 'bill_TTC'}}
+                                {{/unless}}
+                              {{/if}}
+                            </span>
+                          </a>
+                        {{/let}}
+                      {{/let}}
+                    {{/let}}
+                  {{/let}}
+                  <a href="#" class="btn btn-link text-danger event_cancelPlanChange">{{Locale.translate 'bill_cancel_change'}}</a>
+                {{/ensureVerifiedUser}}
+              </div>
+            </li>
+          {{/if}}
+        <!-- {{/if}} -->
+        {{#if workspace.stripe}}
+          <li class="list-group-item p-0">
+            {{> invoiceSummary customerId=workspace.stripe.id}}
+          </li>
+        {{/if}}
+      </ul>
+    </div>
+  </div>
+</template>

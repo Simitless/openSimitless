@@ -1,0 +1,23 @@
+<!-- app type parent listItAll search dataContent hideFilters selectMode selected selectCallbacks -->
+<template name="audiolist">
+  <!-- <div class="row">
+    <div class="col-md-6 offset-md-3">
+      <audio controls class="w-100">
+        <source src="" type=''>
+      </audio>
+      <ul class="list-group" id="playlist">
+        {{#each file in instance.playlist.get}}
+          <li class="list-group-item">
+            <a href="JCole-WarmUp/Intro.mp3">{{@index}}. {{file.name}}</a>
+          </li>
+        {{/each}}
+      </ul>
+    </div>
+  </div> -->
+  {{> table}}
+</template>
+
+<!-- context: type, app -->
+<template name="settings_audiolist">
+  {{> settings_table}}
+</template>

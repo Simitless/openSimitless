@@ -1,0 +1,72 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_identicode">
+  {{#if inline}}
+    {{#unless either type.opts.nobar (s.isBlank value)}}
+      <canvas id="{{instance.canvasId}}" class="indendicode-smallCode printable-barcode" style="max-width: 90vw;"></canvas>
+    {{else}}
+      <input id="{{fieldId}}" name="{{fieldId}}" type="text"
+        class="{{#if inline}}inline-control{{else}}form-control{{/if}} readonly pseudoValid"
+        value="{{value}}" title="{{value}}" readonly style="box-shadow: none; text-shadow: inherit; cursor: text; {{#if inline}}{{#if hasValue value}}min-width: min(50vw, {{mult (lengthOf value) 10}}px);{{/if}}{{/if}}">
+    {{/unless}}
+    {{#if editable}}
+      <input id="{{fieldId}}" name="{{fieldId}}" type="number" step="1"
+        class="inline-control event_dataValue"
+        placeholder="{{#if both parent._id type.defVal}}{{type.defVal}} ({{Locale.translate 'defaultWord'}}){{/if}}"
+        value="{{throttleLockValue fieldId value}}"
+        style="{{#if hasValue value}}min-width: {{mult (lengthOf (concat value)) 10}}px;{{/if}}"
+        min="{{minNum}}" max="{{maxNum}}">
+    <!-- {{else}}
+      <span class="pl-1">{{value}}</span> -->
+    {{/if}}
+  {{else}}
+    <div class="input-group">
+      {{#if editable}}
+        <input id="{{fieldId}}" name="{{fieldId}}" type="number"
+        class="form-control event_dataValue" style="{{style}}"
+        placeholder="{{#if both parent._id type.defVal}}{{type.defVal}} ({{Locale.translate 'defaultWord'}}){{/if}}"
+        step="1" min="{{minNum}}" max="{{maxNum}}"
+        value="{{throttleLockValue fieldId value}}">
+      {{else}}
+        <input type="text" class="form-control readonly" value="{{value}}" readonly style="box-shadow: none; text-shadow: inherit; cursor: text;">
+      {{/if}}
+      {{#unless either type.opts.nobar (s.isBlank value)}}
+        <div class="input-group-append">
+          <canvas id="{{instance.canvasId}}" class="identicode-barcode printable-barcode" style="max-width: 90vw;"></canvas>
+        </div>
+      {{/unless}}
+    </div>
+  {{/if}}
+</template>
+
+<template name="search_identicode">
+  <input type="number" class="form-control {{#unless ro}}event_searchValue{{/unless}}" readonly="{{#if ro}}readonly{{/if}}" step="1" min="{{minNum}}" max="{{maxNum}}" value="{{filterVal}}">
+</template>
+
+<template name="edit_identicode">
+  <input id="{{fieldId}}" name="{{fieldId}}" class="form-control event_typeDefaultValue"
+    type="number" step="1" min="{{minNum}}" max="{{maxNum}}"
+    value="{{throttleLockValue fieldId type.defVal}}">
+</template>
+
+
+<template name="settings_identicode">
+  {{#if has type.prts 1}}
+    {{> openHistory collectionId='type' objectId=(type._id)	fieldIds='opts' class="float-right mr-2 ml-2 historyLink"}}
+    <div class="clearfix"></div>
+    <div class="form-group">
+      <i class="far fa-fa-circle-notch fa-lg fa-fw mr-2 {{#if type.opts.globalIncr}}text-success{{/if}}"></i>
+      <div class="switch d-inline">
+        <input id="globalIncr_{{type._id}}" class="switch switch-sm event_setGlobalIncr" type="checkbox" checked="{{type.opts.globalIncr}}">
+        <label for="globalIncr_{{type._id}}" class="{{#unless type.opts.globalIncr}}text-muted{{/unless}}">{{Locale.translate 'type_edit_globalIncr'}}</label>
+      </div>
+    </div>
+  {{/if}}
+
+  <div class="form-group">
+    <i class="fal fa-barcode-scan fa-lg fa-fw mr-2 {{#if type.opts.nobar}}text-danger{{/if}}"></i>
+    <div class="switch d-inline">
+      <input id="nobar_{{type._id}}" class="switch switch-sm event_setNobar" type="checkbox" checked="{{type.opts.nobar}}">
+      <label for="nobar_{{type._id}}" class="{{#unless type.opts.nobar}}text-muted{{/unless}}">{{Locale.translate 'type_edit_nobar'}}</label>
+    </div>
+  </div>
+</template>

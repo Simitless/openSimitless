@@ -1,0 +1,84 @@
+<!-- Context: dashId or nothing (loads from url dashId param if nothing) -->
+<template name="dashEditLoader">
+  {{#if instance.initialLoadComplete.get}}
+    {{#let dash=(dashData dashId)}}
+      {{#if dash}}
+        {{> dashEdit dash=dash app=(Applications.get dash.appId)}}
+      {{else}}
+        {{> templateImport template='error404' import='error404' data=(makeObject id=2)}}
+      {{/if}}
+    {{/let}}
+  {{else}}
+    {{> loadingSentence id=7}}
+  {{/if}}
+</template>
+
+<!-- Context: dash, app -->
+<template name="dashEdit">
+  {{#checkAppAccess}}
+    <h2 title="{{Locale.translate 'created_on_date_by_user' date=(formatDate dash.on 'lll') user=(Users.getName dash.by)}}, {{Locale.translate 'last_modified_on_date_by_user' date=(formatDate dash.mod 'lll') user=(Users.getName dash.modby)}}">
+      {{#let fieldId=(concat 'dashname_' dash._id)}}
+        {{> fieldLockerTag fieldId=fieldId}}
+        <input id="{{fieldId}}" name="{{fieldId}}" class="event_editDashName"
+          value="{{throttleLockValue fieldId dash.name}}"
+          readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}">
+      {{/let}}
+      <a href="#" class="{{#if Router.isConnected}}event_deleteDash{{else}}disabled{{/if}}"><i class="fas fa-trash fa-2x text-danger text-small"></i></a>
+      <a role="button" href="{{Router.currentLocale}}/a/{{app.urlid}}/dashboard/{{dash._id}}" class="btn btn-success float-right" style="margin: 10px auto;" title="{{Locale.translate 'close_editing_mode'}}"><i class="fas fa-check fa-fw"></i> <b>{{Locale.translate 'dash_close'}}</b></a>
+    </h2>
+
+    <div class="row">
+      {{#each graph in (graphFromDash dash)}}
+        {{#let series=(seriesFromGraphId graph._id)}}
+          {{> graphDashEdit app=app dash=dash graph=graph series=series}}
+        {{/let}}
+      {{/each}}
+    </div>
+    <div class="row">
+      <div class="col-md-6 offset-md-3 mt-3">
+        <div class="card">
+          <div class="card-header">{{Locale.translate 'dash_add_graph_to_dash'}}</div>
+          <div class="card-body">
+            <ul class="list-group mb-0">
+              {{#if graphListPublicationLoaded}}
+                {{#each graph in (graphsNotInDash dash)}}
+                  {{> addGraphToDash dash=dash graph=graph}}
+                {{else}}
+                  <li class="list-group-item text-center">{{Locale.translate 'dash_all_graph_used'}} <a href="#" class="btn btn-primary btn-sm event_createGraph"><i class="fas fa-plus"></i> {{Locale.translate 'graph_create_graph'}}</a></li>
+                {{/each}}
+                <!-- <li class="list-group-item text-center col-md-4"><a href="{{Router.currentLocale}}/a/{{app.urlid}}">Search for data to define a graph</a></li> -->
+                {{#if hasMoreGraphs dash}}
+                  <li class="list-group-item text-center col-md-4"><a href="#" class="{{#if Router.isConnected}}event_loadMoreGraphs{{else}}disabled{{/if}}">{{Locale.translate 'show_more'}}</a></li>
+                {{/if}}
+              {{else}}
+                {{> loadingSentence id=8}}
+              {{/if}}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  {{/checkAppAccess}}
+</template>
+
+<!-- Context: app, graph, series, dash -->
+<template name="graphDashEdit">
+  <div class="col-md-6">
+    <div class="float-right">
+      {{#if SystemRoles.hasRight "edit" "landing,dash" graph.appId Meteor.user 110}}
+        <a href="{{Router.currentLocale}}/a/{{app.urlid}}/graph/{{graph._id}}/edit"><i class="fal fa-wrench fa-lg fa-fw text-warning"></i></a>
+      {{/if}}
+      <a href="#" class="event_removeGraphFromDash"><i class="fas fa-times text-danger"></i></a>
+    </div>
+    <h3 title="{{Locale.translate 'created_on_date_by_user' date=(formatDate graph.on 'lll') user=(Users.getName graph.by)}}, {{Locale.translate 'last_modified_on_date_by_user' date=(formatDate graph.mod 'lll') user=(Users.getName graph.modby)}}">
+      {{graph.title}}
+    </h3>
+    {{> graphRender app=app graph=graph graphSeries=series}}
+  </div>
+</template>
+
+<template name="addGraphToDash">
+  <li class="list-group-item col-md-4 event_addGraphToDash" title="{{Locale.translate 'created_on_date' date=(formatDate graph.on 'lll')}}, {{Locale.translate 'last_modified_on_date' date=(formatDate graph.mod 'lll')}}" style="cursor:pointer;">
+    <small><i class="fas fa-plus"></i></small> {{Locale.translate 'dash_add_graph_to_dash_short'}} <i>{{graph.title}}</i>
+  </li>
+</template>

@@ -1,0 +1,41 @@
+<!-- workspaces, selectedWorkspace -->
+<template name="selectWorkspace">
+  <h3><i class="fas fa-archive float-left mr-2"></i> {{Locale.translate 'ws_model_select_create'}}</h3>
+  <p class="text-muted text-small"><i class="fas fa-lg fa-info-circle"></i> {{{Locale.translate 'ws_model_select_explain'}}}</p>
+  <div class="clearfix"></div>
+  <div class="list-group">
+    {{#each workspace in workspaces}}
+      {{#with workspace=workspace}}
+        {{#if SystemRoles.hasRight 'create' 'app' workspace._id Meteor.user 468}}
+          <div class="list-group-item">
+            <span class="text-small float-right text-muted" title="{{Locale.translate 'created_on_date_by_user' date=(formatDate workspace.on 'llll') user=(Users.getName workspace.billUsr)}}">{{formatDate workspace.on 'lll'}}</span>
+            <img src="{{Workspaces.getIcon workspace}}" class="float-left mr-2" style="max-width: 100px;">
+            <b>{{either workspace.name (Locale.translate 'ws_name_placeholder')}}</b>
+            <span class="text-muted"><a href="{{Router.currentLocale}}/w/{{workspace.urlid}}/" class="btn btn-sm btn-link text-muted" target="_blank" rel="noopener" title="{{Locale.translate 'ws_model_view' obj_name=(either workspace.name (Locale.translate 'ws_name_placeholder'))}}"><i class="far fa-external-link"></i></a></span>
+
+            <li class="m-1 d-inline-block text-small text-muted">
+              {{#each appId in workspace.appIds}}
+                {{#if SystemRoles.hasRight 'view' 'app' appId Meteor.user 467}}
+                  {{#let app=(Applications.get appId)}}
+                    <ul class="m-0 p-0">
+                      <a href="{{Router.currentLocale}}/a/{{app.urlid}}/" class="btn btn-sm btn-link text-muted" target="_blank" rel="noopener" title="{{Locale.translate 'ws_model_use' obj_name=(Locale.field app 'name' app)}}">{{Locale.field app 'name' app}} <i class="far fa-sm fa-external-link"></i></a>
+                    </ul>
+                  {{/let}}
+                {{/if}}
+              {{/each}}
+            </li>
+            <div class="float-right">
+              <a href="#" class="btn btn-sm btn-success event_selectWorkspace"><i class="fas fa-check fa-lg"></i> {{Locale.translate 'ws_model_use' obj_name=(either workspace.name (Locale.translate 'ws_name_placeholder'))}}</a>
+            </div>
+          </div>
+        {{/if}}
+      {{/with}}
+    {{/each}}
+    <div class="list-group-item">
+      <i class="fas fa-archive fa-lg"></i>
+      <div class="float-right">
+        <a href="#" class="btn btn-sm btn-outline-success event_newWorkspace"><i class="fas fa-plus fa-lg"></i> {{Locale.translate 'ws_new_workspace'}}</a>
+      </div>
+    </div>
+  </div>
+</template>

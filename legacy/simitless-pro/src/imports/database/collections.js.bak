@@ -1,0 +1,4 @@
+import { Mongo } from 'meteor/mongo';
+
+// Units = new Mongo.Collection('units');
+// Messages = new Mongo.Collection("messages");

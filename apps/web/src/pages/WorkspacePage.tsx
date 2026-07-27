@@ -1,11 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, slugify } from "../api";
+import { useSession } from "../auth-client";
+import BuildWithAiPanel from "../components/BuildWithAiPanel";
+import MembersPanel from "../components/MembersPanel";
+import TemplateGallery from "../components/TemplateGallery";
+import { EntityIcon } from "../icons";
+import { useT } from "../i18n";
 
 export default function WorkspacePage() {
   const { workspaceId } = useParams({ from: "/w/$workspaceId" });
   const queryClient = useQueryClient();
+  const session = useSession();
+  const t = useT();
 
   const workspaces = useQuery({ queryKey: ["workspaces"], queryFn: api.workspaces });
   const workspace = workspaces.data?.find((candidate) => candidate.id === workspaceId);
@@ -13,6 +21,27 @@ export default function WorkspacePage() {
   const applications = useQuery({
     queryKey: ["applications", workspaceId],
     queryFn: () => api.applications(workspaceId),
+  });
+
+  /** App-count usage, so we can warn before creation starts failing. */
+  const appUsage = useQuery({
+    queryKey: ["app-usage", workspaceId],
+    queryFn: () => api.appUsage(workspaceId),
+  });
+
+  // Category labels (M-labels): filter the list by label, and free-text search
+  // by name — a workspace with many apps needs both.
+  const [labelFilter, setLabelFilter] = useState<string | null>(null);
+  const [appSearch, setAppSearch] = useState("");
+  const allApps = applications.data ?? [];
+  const allLabels = [...new Set(allApps.flatMap((application) => application.labels ?? []))].sort(
+    (a, b) => a.localeCompare(b),
+  );
+  const search = appSearch.trim().toLowerCase();
+  const visibleApps = allApps.filter((application) => {
+    if (labelFilter && !(application.labels ?? []).includes(labelFilter)) return false;
+    if (search && !application.name.toLowerCase().includes(search)) return false;
+    return true;
   });
 
   const [name, setName] = useState("");
@@ -23,27 +52,130 @@ export default function WorkspacePage() {
       void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] });
     },
   });
+  const navigate = useNavigate();
+  const importApp = useMutation({
+    mutationFn: (definition: unknown) => api.importApplication(workspaceId, definition),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] }),
+  });
+  const pickDefinitionFile = () => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "application/json,.json";
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      void file.text().then((text) => {
+        try {
+          importApp.mutate(JSON.parse(text));
+        } catch {
+          window.alert("That file is not valid JSON.");
+        }
+      });
+    };
+    input.click();
+  };
 
   return (
     <div className="mx-auto max-w-2xl">
-      <h2 className="mb-4 text-lg font-semibold">{workspace?.name ?? "Workspace"} — apps</h2>
+      <div className="mb-4 flex items-baseline justify-between">
+        <h2 className="text-lg font-semibold">
+          {workspace?.name ?? "Workspace"} — {t("workspace.apps")}
+        </h2>
+        <Link
+          className="text-sm text-blue-600 hover:underline"
+          to="/w/$workspaceId/settings"
+          params={{ workspaceId }}
+        >
+          {t("workspace.settings")}
+        </Link>
+      </div>
+      {/* Search + label filter appear only once there are enough apps to need them. */}
+      {(allApps.length > 5 || allLabels.length > 0) && (
+        <div className="mb-3 space-y-2">
+          {allApps.length > 5 && (
+            <input
+              className="w-full rounded border px-3 py-1.5 text-sm"
+              placeholder={t("workspace.searchApps")}
+              value={appSearch}
+              onChange={(event) => setAppSearch(event.target.value)}
+            />
+          )}
+          {allLabels.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                className={`rounded-full border px-2.5 py-0.5 text-xs ${
+                  labelFilter === null ? "border-blue-500 bg-blue-50 text-blue-700" : "text-gray-500"
+                }`}
+                onClick={() => setLabelFilter(null)}
+              >
+                {t("workspace.allLabels")}
+              </button>
+              {allLabels.map((label) => (
+                <button
+                  key={label}
+                  type="button"
+                  className={`rounded-full border px-2.5 py-0.5 text-xs ${
+                    labelFilter === label
+                      ? "border-blue-500 bg-blue-50 text-blue-700"
+                      : "text-gray-500"
+                  }`}
+                  onClick={() => setLabelFilter(labelFilter === label ? null : label)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       <ul className="mb-4 divide-y rounded-lg border">
-        {(applications.data ?? []).map((application) => (
+        {visibleApps.map((application) => (
           <li key={application.id}>
             <Link
               className="flex justify-between px-4 py-3 hover:bg-gray-50"
               to="/w/$workspaceId/a/$appId"
               params={{ workspaceId, appId: application.id }}
             >
-              <span className="font-medium">{application.name}</span>
+              <span className="flex items-center gap-2 font-medium">
+                <EntityIcon icon={application.icon} imageUrl={application.config?.iconUrl} size={22} />
+                {application.name}
+                {(application.labels ?? []).map((label) => (
+                  <span
+                    key={label}
+                    className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-normal text-gray-600 dark:bg-gray-800 dark:text-gray-300"
+                  >
+                    {label}
+                  </span>
+                ))}
+              </span>
               <span className="text-sm text-gray-400">/{application.slug}</span>
             </Link>
           </li>
         ))}
-        {applications.data?.length === 0 && (
-          <li className="px-4 py-3 text-gray-400">No apps yet — create one below.</li>
+        {allApps.length === 0 && (
+          <li className="px-4 py-3 text-gray-400">{t("workspace.noApps")}</li>
+        )}
+        {allApps.length > 0 && visibleApps.length === 0 && (
+          <li className="px-4 py-3 text-gray-400">{t("workspace.noAppsMatch")}</li>
         )}
       </ul>
+      {/* Quota warning: nudge at 80%, hard notice once full. */}
+      {appUsage.data && appUsage.data.quota > 0 &&
+        appUsage.data.total >= Math.floor(appUsage.data.quota * 0.8) && (
+          <p
+            className={`mb-3 rounded border p-2 text-xs ${
+              appUsage.data.total >= appUsage.data.quota
+                ? "border-red-300 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200"
+                : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+            }`}
+          >
+            {appUsage.data.total >= appUsage.data.quota
+              ? `⚠️ App limit reached (${appUsage.data.total}/${appUsage.data.quota}). Delete an app, or ask an admin to raise the limit in workspace settings.`
+              : `${appUsage.data.total} of ${appUsage.data.quota} apps used.`}
+          </p>
+        )}
 
       <form
         className="flex gap-2"
@@ -54,7 +186,7 @@ export default function WorkspacePage() {
       >
         <input
           className="flex-1 rounded-lg border px-3 py-2"
-          placeholder="New app name"
+          placeholder={t("workspace.newAppPlaceholder")}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
@@ -63,10 +195,42 @@ export default function WorkspacePage() {
           disabled={create.isPending}
           type="submit"
         >
-          Create
+          {t("workspace.create")}
+        </button>
+        <button
+          className="rounded-lg border px-4 py-2 disabled:opacity-50"
+          disabled={importApp.isPending}
+          type="button"
+          title="Create an app from an exported .simitless.json definition"
+          onClick={pickDefinitionFile}
+        >
+          Import .json
         </button>
       </form>
       {create.isError && <p className="mt-2 text-sm text-red-600">{create.error.message}</p>}
+      {importApp.isError && <p className="mt-2 text-sm text-red-600">{importApp.error.message}</p>}
+
+      <TemplateGallery
+        workspaceId={workspaceId}
+        onCreated={(application) => {
+          void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] });
+          void navigate({
+            to: "/w/$workspaceId/a/$appId",
+            params: { workspaceId, appId: application.id },
+          });
+        }}
+      />
+
+      <BuildWithAiPanel
+        workspaceId={workspaceId}
+        isAdmin={workspace?.role === "admin" || workspace?.role === "owner"}
+      />
+
+      <MembersPanel
+        workspaceId={workspaceId}
+        myRole={workspace?.role}
+        myUserId={session.data?.user.id}
+      />
     </div>
   );
 }

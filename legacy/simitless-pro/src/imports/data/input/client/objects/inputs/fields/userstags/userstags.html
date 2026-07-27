@@ -1,0 +1,138 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, set}-->
+<template name="data_userstags">
+  {{#if editable}}
+    {{#if inline}}
+      <div class="inline-control">
+        {{#each userId in value}}<span class="badge badge-secondary mb-1" title="{{Users.getUsername userId}}">{{Users.getName userId}}</span>&thinsp;{{/each}}
+      </div>
+    {{else}}
+      {{#if instance.newValueInput.get}}
+        {{> singleSelectUserWrapperToArray app=app type=type new=true parent=parent inline=inline editable=editable callbacks=(inputAction instance kickback type parent array)}}
+      {{else}}
+        {{#if hasValue instance.existingValueEdit.get}}
+          {{> singleSelectUserWrapperToArray app=app type=type value=instance.existingValueEdit.get parent=parent inline=inline editable=editable callbacks=(editAction instance kickback type parent instance.existingValueEdit.get value)}}
+        {{/if}}
+      {{/if}}
+      <div class="float-right mb-2">
+        {{#unless moreThan value.length (sub type.opts.maxtags 1)}}
+          <a href="#" class="btn btn-sm btn-outline-secondary event_addValuePopover">
+            <i class="far fa-user-plus fa-fw fa-lg"></i>
+          </a>
+        {{/unless}}
+        {{#if hasValue value}}
+          <a href="#" class="btn btn-sm btn-outline-secondary event_clearTags">
+            <i class="far fa-trash fa-fw fa-lg"></i>
+          </a>
+        {{/if}}
+      </div>
+      <ul id="{{fieldId}}" name="{{fieldId}}" class="list-inline mr-1 ml-1 sortableListUserList">
+        {{#if TypeCheck.isArray value}}
+          {{#each userId in value}}
+            {{#with userId=userId value=value parent=parent type=type}}
+              <li class="list-inline-item badge {{tagClass parent type userId}} mr-1 ml-1 sortableTag">
+                {{#if has value 1}}<span class="text-light handle_moveTag movable"><i class="fas fa-arrows"></i></span>{{/if}}
+                <a href="#" class="text-white event_editValue" title="{{Users.getUsername userId}}">
+                  {{Users.getName userId}}
+                </a>
+                <a href="#" class="text-white event_removeValue" style="margin-left: 2px;"><i class="fas fa-times"></i></a>
+              </li>
+            {{/with}}
+          {{/each}}
+        {{/if}}
+      </ul>
+    {{/if}}
+  {{else}}
+    {{#if inline}}
+      <div class="inline-control">
+        {{#each userId in value}}<span class="badge badge-secondary mb-1" title="{{Users.getUsername userId}}">{{Users.getName userId}}</span>&thinsp;{{/each}}
+      </div>
+    {{else}}
+      <span class="{{#if inline}}inline-control{{else}}form-control{{/if}} readonly" readonly
+        style="box-shadow: none; text-shadow: inherit; cursor: text;">
+        {{#if TypeCheck.isArray value}}
+          {{#each userId in value}}<span class="badge badge-secondary" title="{{Users.getUsername userId}}">{{Users.getName userId}}</span> {{/each}}
+        {{/if}}
+      </span>
+    {{/if}}
+  {{/if}}
+</template>
+
+<!--  app, type, value, new, parent, inline, editable, callbacks -->
+<template name="singleSelectUserWrapperToArray">
+  <div class="tagPopover glowBox primary">
+    <form class="input-group tagEmbeddedField event_validateValue">
+      {{> data_userselect app=app type=type value=value parent=parent inline=inline editable=editable kickback=(getCallbacks instance)}}
+      <div class="input-group-append">
+        <button type="submit" class="btn btn-outline-secondary {{#if instance.isValid.get}}text-success{{else}}disabled{{/if}}">
+          <i class="fas fa-check"></i>
+        </button>
+        {{#unless new}}
+          <a href="#" class="btn btn-outline-secondary event_deleteValue">
+            <i class="far fa-trash text-danger"></i>
+          </a>
+        {{/unless}}
+        <a href="#" class="btn btn-outline-secondary event_dismissEditPopover">
+          <i class="fas fa-times"></i>
+        </a>
+      </div>
+    </form>
+  </div>
+</template>
+
+<template name="edit_userstags">
+  {{#if instance.newValueInput.get}}
+    {{> singleSelectUserWrapperToArray app=app type=type new=true inline=false editable=true callbacks=(inputAction instance type array)}}
+  {{else}}
+    {{#if hasValue instance.existingValueEdit.get}}
+      {{> singleSelectUserWrapperToArray app=app type=type value=instance.existingValueEdit.get inline=false editable=true callbacks=(editAction instance type instance.existingValueEdit.get value)}}
+    {{/if}}
+  {{/if}}
+  <div class="float-right mb-2">
+    {{#unless moreThan type.defVal.length (sub type.opts.maxtags 1)}}
+      <a href="#" class="btn btn-sm btn-outline-secondary event_addValuePopover">
+        <i class="far fa-user-plus fa-fw fa-lg"></i>
+      </a>
+    {{/unless}}
+    {{#if hasValue type.defVal}}
+      <a href="#" class="btn btn-sm btn-outline-secondary event_clearTags">
+        <i class="far fa-trash fa-fw fa-lg"></i>
+      </a>
+    {{/if}}
+  </div>
+  <ul id="{{fieldId}}" name="{{fieldId}}" class="list-inline mr-1 ml-1 sortableListUserList">
+    {{#if TypeCheck.isArray type.defVal}}
+      {{#each userId in type.defVal}}
+        {{#with userId=userId value=type.defVal type=type}}
+          <li class="list-inline-item badge {{tagClass type userId}} mr-1 ml-1 sortableTag">
+            {{#if has value 1}}<span class="text-light handle_moveTag movable"><i class="fas fa-arrows"></i></span>{{/if}}
+            <a href="#" class="text-white event_editValue" title="{{Users.getUsername userId}}">
+              {{Users.getName userId}}
+            </a>
+            <a href="#" class="text-white event_removeValue" style="margin-left: 2px;"><i class="fas fa-times"></i></a>
+          </li>
+        {{/with}}
+      {{/each}}
+    {{/if}}
+  </ul>
+</template>
+
+<template name="search_userstags">
+  <input type="text" class="form-control {{#unless ro}}event_searchValue{{/unless}}" readonly="{{#if ro}}readonly{{/if}}" value="{{filterVal}}">
+</template>
+
+<!-- context: type, app -->
+<template name="settings_userstags">
+  <div class="mt-2 mb-2">
+    <label>{{Locale.translate 'options'}} {{> tooltip tip=(Locale.translate 'data_field_userstags_options_tooltip')}}</label>
+    <div class="input-group">
+      {{#let fieldId=(concat 'maxtags_' type._id)}}
+        {{> fieldLockerTag fieldId=fieldId}}
+        <span class="input-group-prepend"><span class="input-group-text">{{Locale.translate 'data_fields_userstags_maxtags'}} {{> tooltip tip=(Locale.translate 'data_fields_userstags_maxtags_tooltip')}}</span></span>
+        <input id="{{fieldId}}" name="{{fieldId}}"
+          type="number" class="form-control event_setMaxTags" min="1" max="500"
+          readonly="{{#if EditLocks.isLocked fieldId}}readonly{{/if}}"
+          value="{{throttleLockValue fieldId (either type.opts.maxtags 100)}}" placeholder="100">
+      {{/let}}
+    </div>
+  </div>
+</template>

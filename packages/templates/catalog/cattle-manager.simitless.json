@@ -1,0 +1,148 @@
+{
+  "version": 1,
+  "name": "Cattle Management",
+  "icon": "📦",
+  "types": [
+    {
+      "id": "ZMEmRSuMdaNCwkbuP",
+      "parentId": null,
+      "kind": "object",
+      "name": "Cattle",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "4znrPaqmo5WmxYKfb",
+      "parentId": "ZMEmRSuMdaNCwkbuP",
+      "kind": "text",
+      "name": "Reference",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "a8DmXAqdJpjkhtNvk",
+      "parentId": "ZMEmRSuMdaNCwkbuP",
+      "kind": "valueselect",
+      "name": "Gender",
+      "config": {
+        "options": [
+          "Male",
+          "Female"
+        ]
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "Fd4umi4Fu9Qw9LyXT",
+      "parentId": "ZMEmRSuMdaNCwkbuP",
+      "kind": "valueselect",
+      "name": "Breed",
+      "config": {
+        "options": [
+          "Charolais",
+          "Black Angus",
+          "Blonde d'Aquitaine",
+          "Camargue",
+          "Gascon cattle",
+          "Limousin",
+          "Lourdais",
+          "Maine Anjou",
+          "Normande Cattle",
+          "Parthenais",
+          "Pie Rouge des Plaines"
+        ]
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "xsCQQB8niwHK3CmYj",
+      "parentId": "ZMEmRSuMdaNCwkbuP",
+      "kind": "date",
+      "name": "Date of birth",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "HJtgfKwxufb7w3SN8",
+      "parentId": "ZMEmRSuMdaNCwkbuP",
+      "kind": "number",
+      "name": "Weight",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "3eHgCK3xDSyMsBkoW",
+      "parentId": "ZMEmRSuMdaNCwkbuP",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 5
+    },
+    {
+      "id": "i8qy8zJdi6QmhjTjX",
+      "parentId": "ZMEmRSuMdaNCwkbuP",
+      "kind": "objectselect",
+      "name": "Current pasture",
+      "config": {
+        "targetTypeId": "MRPmqER4eN5i6asb6"
+      },
+      "sortOrder": 6
+    },
+    {
+      "id": "MRPmqER4eN5i6asb6",
+      "parentId": null,
+      "kind": "object",
+      "name": "Pastures",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "SxtXmMk79iM8sEPhq",
+      "parentId": "MRPmqER4eN5i6asb6",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "gFbGhxxPNY59sNCkS",
+      "parentId": "MRPmqER4eN5i6asb6",
+      "kind": "number",
+      "name": "Surface",
+      "config": {
+        "unit": "m²"
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "y5h2nh8yc8avcX2aB",
+      "parentId": "MRPmqER4eN5i6asb6",
+      "kind": "textblock",
+      "name": "Notes",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "mTicdktZeHXfWJhqP",
+      "parentId": "MRPmqER4eN5i6asb6",
+      "kind": "text",
+      "name": "Location",
+      "config": {},
+      "sortOrder": 3
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "sun",
+    "config": {}
+  },
+  "config": {
+    "description": "An simple app for tracking and managing your livestock and pastures."
+  }
+}

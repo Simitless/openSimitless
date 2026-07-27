@@ -1,0 +1,453 @@
+import type { FastifyInstance } from "fastify";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { z } from "zod";
+import { dataSchema, entryDataSchema } from "@simitless/core";
+import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import { controlDb } from "../db/control";
+import { requireAppAccess } from "../auth/appAccess";
+import { dataDbForWorkspace } from "../db/routing";
+import { asAppSmtp, sendViaAppSmtp, type AppMail } from "../modules/appSmtp";
+import { sanitizeTemplateBody } from "../modules/docTemplates";
+import {
+  canReadField,
+  lockedFieldErrors,
+  readOnlyFieldErrors,
+  ownRowsOnly,
+  typeAccessDenied,
+} from "../modules/entries/acl";
+import { fillTemplate } from "../modules/entries/emailTemplate";
+import { recordEntryHistory } from "../modules/audit";
+import { sendMail } from "../modules/email";
+import { controlSchema } from "@simitless/core";
+import { acquireLock, lockHolder, releaseLock } from "../modules/entries/locks";
+import {
+  acquireFieldLock,
+  fieldLocksForEntry,
+  releaseFieldLock,
+} from "../modules/entries/fieldLocks";
+import { roleAtLeast } from "../auth/roles";
+import { prepareEntryData } from "../modules/entries/prepare";
+import { validateEntryData, type FieldRow } from "../modules/entries/validate";
+import { registry } from "../plugins";
+import { bus } from "../realtime";
+import { appLockGuard } from "../modules/appLock";
+
+const { applications, entries, entryVotes, types } = dataSchema;
+
+const VOTE_KINDS = new Set(["voting", "cumulvote"]);
+const MAX_BULK = 500;
+
+const bulkUpdateSchema = z.object({
+  ids: z.array(z.uuid()).min(1).max(MAX_BULK),
+  data: entryDataSchema,
+});
+const bulkDeleteSchema = z.object({ ids: z.array(z.uuid()).min(1).max(MAX_BULK) });
+const voteSchema = z.object({ value: z.number().int().min(-1).max(1) });
+const emailSchema = z.object({
+  ids: z.array(z.uuid()).min(1).max(100),
+  emailFieldId: z.uuid(),
+  subject: z.string().min(1).max(500),
+  body: z.string().min(1).max(50_000),
+  /** Treat the body as rich HTML (sanitized; plain-text fallback derived). */
+  html: z.boolean().default(false),
+});
+
+async function fieldsOfType(
+  db: Awaited<ReturnType<typeof dataDbForWorkspace>>["db"],
+  workspaceId: string,
+  typeId: string,
+): Promise<FieldRow[]> {
+  return db
+    .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+    .from(types)
+    .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)));
+}
+
+/**
+ * Whether an entry actually lives in this workspace + app. Edit locks are keyed
+ * globally by bare entryId, so without this a member could lock/enumerate locks
+ * on another workspace's entry by passing its id — blocking its editors and
+ * leaking holder ids. Every lock route binds entryId to the access-checked URL.
+ */
+async function entryInApp(workspaceId: string, appId: string, entryId: string): Promise<boolean> {
+  const { db } = await dataDbForWorkspace(workspaceId);
+  const [row] = await db
+    .select({ id: entries.id })
+    .from(entries)
+    .where(
+      and(eq(entries.workspaceId, workspaceId), eq(entries.appId, appId), eq(entries.id, entryId)),
+    )
+    .limit(1);
+  return Boolean(row);
+}
+
+
+export default async function collabRoutes(app: FastifyInstance) {
+  app.addHook("preHandler", requireUser);
+  app.addHook("preHandler", requireWorkspaceMember);
+  app.addHook("preHandler", requireAppAccess);
+  app.addHook("preHandler", appLockGuard("data-delete", { only: ["/bulk-delete"] }));
+
+  /** Online members (connected sockets). */
+  app.get("/workspaces/:workspaceId/presence", async (request) => {
+    const { workspaceId } = request.params as { workspaceId: string };
+    return { online: bus.onlineUserIds(workspaceId) };
+  });
+
+  // ---- soft edit locks -----------------------------------------------------
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/entries/:entryId/lock",
+    async (request, reply) => {
+      const { workspaceId, appId, entryId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        entryId: string;
+      };
+      if (!(await entryInApp(workspaceId, appId, entryId)))
+        return reply.code(404).send({ error: "entry not found" });
+      return acquireLock(entryId, currentUserId(request));
+    },
+  );
+  app.delete(
+    "/workspaces/:workspaceId/applications/:appId/entries/:entryId/lock",
+    async (request, reply) => {
+      const { workspaceId, appId, entryId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        entryId: string;
+      };
+      if (!(await entryInApp(workspaceId, appId, entryId)))
+        return reply.code(404).send({ error: "entry not found" });
+      await releaseLock(entryId, currentUserId(request));
+      return reply.code(204).send();
+    },
+  );
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/entries/:entryId/lock",
+    async (request, reply) => {
+      const { workspaceId, appId, entryId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        entryId: string;
+      };
+      if (!(await entryInApp(workspaceId, appId, entryId)))
+        return reply.code(404).send({ error: "entry not found" });
+      return { holderId: await lockHolder(entryId) };
+    },
+  );
+
+  // ---- field-level edit locks (legacy fieldLocker) -------------------------
+  // Ephemeral per (entry × field) presence. Broadcast over the realtime bus so
+  // peers see holders live; the actual write stays ACL/validation-enforced.
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/entries/:entryId/field-locks",
+    async (request, reply) => {
+      const { workspaceId, appId, entryId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        entryId: string;
+      };
+      if (!(await entryInApp(workspaceId, appId, entryId)))
+        return reply.code(404).send({ error: "entry not found" });
+      return { locks: await fieldLocksForEntry(entryId) };
+    },
+  );
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/entries/:entryId/fields/:fieldId/lock",
+    async (request, reply) => {
+      const { workspaceId, appId, entryId, fieldId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        entryId: string;
+        fieldId: string;
+      };
+      // Viewers never hold edit locks (they can't write anyway); this also stops
+      // a read-only visitor from blocking editors.
+      if (!roleAtLeast(currentRole(request), "member"))
+        return reply.code(403).send({ error: "viewers cannot lock fields" });
+      if (!(await entryInApp(workspaceId, appId, entryId)))
+        return reply.code(404).send({ error: "entry not found" });
+      const result = await acquireFieldLock(entryId, fieldId, currentUserId(request));
+      if (result.acquired) {
+        bus.publish({
+          scope: "locks",
+          action: "updated",
+          workspaceId,
+          appId,
+          entryId,
+          fieldId,
+          holderId: result.holderId,
+        });
+      }
+      return result;
+    },
+  );
+  app.delete(
+    "/workspaces/:workspaceId/applications/:appId/entries/:entryId/fields/:fieldId/lock",
+    async (request, reply) => {
+      const { workspaceId, appId, entryId, fieldId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        entryId: string;
+        fieldId: string;
+      };
+      if (!(await entryInApp(workspaceId, appId, entryId)))
+        return reply.code(404).send({ error: "entry not found" });
+      await releaseFieldLock(entryId, fieldId, currentUserId(request));
+      bus.publish({ scope: "locks", action: "deleted", workspaceId, appId, entryId, fieldId });
+      return reply.code(204).send();
+    },
+  );
+
+  // ---- per-user votes (aggregate stored on the entry) -----------------------
+  app.put(
+    "/workspaces/:workspaceId/applications/:appId/entries/:entryId/votes/:fieldId",
+    async (request, reply) => {
+      const { workspaceId, appId, entryId, fieldId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        entryId: string;
+        fieldId: string;
+      };
+      const { value } = voteSchema.parse(request.body);
+      const userId = currentUserId(request);
+      const role = currentRole(request);
+      const { db } = await dataDbForWorkspace(workspaceId);
+
+      const [field] = await db
+        .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+        .from(types)
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.id, fieldId)))
+        .limit(1);
+      if (!field || !VOTE_KINDS.has(field.kind))
+        return reply.code(400).send({ error: "not a vote field" });
+      const [entry] = await db
+        .select({ typeId: entries.typeId, data: entries.data, createdBy: entries.createdBy })
+        .from(entries)
+        .where(
+          and(
+            eq(entries.workspaceId, workspaceId),
+            eq(entries.appId, appId),
+            eq(entries.id, entryId),
+          ),
+        )
+        .limit(1);
+      if (!entry) return reply.code(404).send({ error: "entry not found" });
+      // Voting is a read-action: you may vote on any record you can SEE. Enforce
+      // type read-access, row-level visibility, and field read-ACL (a hidden
+      // field can't be voted on). Voting across users' rows is intended, so
+      // row-level WRITE is deliberately not applied here.
+      const [typeNode] = await db
+        .select({ config: types.config })
+        .from(types)
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.id, entry.typeId)))
+        .limit(1);
+      const typeCfg = typeNode?.config;
+      if (typeAccessDenied(typeCfg, role, "read"))
+        return reply.code(403).send({ error: "you don't have access to this data type" });
+      if (ownRowsOnly(typeCfg, role, "read") && entry.createdBy !== userId)
+        return reply.code(403).send({ error: "you don't have access to this record" });
+      if (!canReadField(field as FieldRow, role))
+        return reply.code(403).send({ error: "you don't have access to this field" });
+
+      await db
+        .insert(entryVotes)
+        .values({ workspaceId, entryId, fieldId, userId, value })
+        .onConflictDoUpdate({
+          target: [entryVotes.workspaceId, entryVotes.entryId, entryVotes.fieldId, entryVotes.userId],
+          set: { value, updatedAt: new Date() },
+        });
+
+      const [aggregate] = await db
+        .select({ total: sql<number>`coalesce(sum(value), 0)::int` })
+        .from(entryVotes)
+        .where(
+          and(
+            eq(entryVotes.workspaceId, workspaceId),
+            eq(entryVotes.entryId, entryId),
+            eq(entryVotes.fieldId, fieldId),
+          ),
+        );
+      const total = aggregate?.total ?? 0;
+      const data = { ...(entry.data as Record<string, unknown>), [fieldId]: total };
+      await db
+        .update(entries)
+        .set({ data, updatedAt: new Date() })
+        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)));
+      bus.publish({ scope: "entries", action: "updated", workspaceId, appId, typeId: entry.typeId, id: entryId });
+      return { total, myVote: value };
+    },
+  );
+
+  // ---- bulk operations -------------------------------------------------------
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/entries/bulk-update",
+    async (request, reply) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const body = bulkUpdateSchema.parse(request.body);
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const rows = await db
+        .select()
+        .from(entries)
+        .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.id, body.ids)));
+
+      const fieldsByType = new Map<string, FieldRow[]>();
+      let updated = 0;
+      const errors: { id: string; messages: string[] }[] = [];
+      for (const row of rows) {
+        let fields = fieldsByType.get(row.typeId);
+        if (!fields) {
+          fields = await fieldsOfType(db, workspaceId, row.typeId);
+          fieldsByType.set(row.typeId, fields);
+        }
+        const aclErrors = [
+          ...lockedFieldErrors(
+            fields,
+            row.data as Record<string, unknown>,
+            body.data,
+            currentRole(request),
+          ),
+          ...readOnlyFieldErrors(fields, row.data as Record<string, unknown>, body.data),
+        ];
+        if (aclErrors.length > 0) {
+          errors.push({ id: row.id, messages: aclErrors.map((error) => error.message) });
+          continue;
+        }
+        const merged = prepareEntryData(
+          fields,
+          { ...(row.data as Record<string, unknown>), ...body.data },
+          registry,
+          { isCreate: false },
+        );
+        const validation = validateEntryData(fields, merged, registry);
+        if (validation.length > 0) {
+          errors.push({ id: row.id, messages: validation.map((error) => error.message) });
+          continue;
+        }
+        await db
+          .update(entries)
+          .set({ data: merged, updatedAt: new Date() })
+          .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, row.id)));
+        recordEntryHistory(db, {
+          workspaceId,
+          entryId: row.id,
+          typeId: row.typeId,
+          action: "updated",
+          data: row.data as Record<string, unknown>,
+          changedBy: currentUserId(request),
+        });
+        updated++;
+      }
+      bus.publish({ scope: "entries", action: "updated", workspaceId, appId });
+      return reply.send({ updated, failed: errors.length, errors: errors.slice(0, 20) });
+    },
+  );
+
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/entries/bulk-delete",
+    async (request) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const body = bulkDeleteSchema.parse(request.body);
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const deleted = await db
+        .delete(entries)
+        .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.id, body.ids)))
+        .returning({ id: entries.id, typeId: entries.typeId, data: entries.data });
+      for (const gone of deleted) {
+        recordEntryHistory(db, {
+          workspaceId,
+          entryId: gone.id,
+          typeId: gone.typeId,
+          action: "deleted",
+          data: gone.data as Record<string, unknown>,
+          changedBy: currentUserId(request),
+        });
+      }
+      bus.publish({ scope: "entries", action: "deleted", workspaceId, appId });
+      return { deleted: deleted.length };
+    },
+  );
+
+  /**
+   * Bulk email (legacy editEmailSend): templated per entry, sent to its email
+   * field. When the app has its own SMTP configured (M22), mails go through
+   * that server AS the acting user (their name/address, reply-to them) with a
+   * self-copy confirmation — the legacy CRM-style customer emailing. Without
+   * app SMTP it falls back to the platform transport.
+   */
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/entries/email",
+    async (request, reply) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const body = emailSchema.parse(request.body);
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const rows = await db
+        .select()
+        .from(entries)
+        .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.id, body.ids)));
+
+      const fieldsByType = new Map<string, FieldRow[]>();
+      const mails: AppMail[] = [];
+      let skipped = 0;
+      for (const row of rows) {
+        let fields = fieldsByType.get(row.typeId);
+        if (!fields) {
+          fields = await fieldsOfType(db, workspaceId, row.typeId);
+          fieldsByType.set(row.typeId, fields);
+        }
+        const data = row.data as Record<string, unknown>;
+        const to = data[body.emailFieldId];
+        if (typeof to !== "string" || !to.includes("@")) {
+          skipped++;
+          continue;
+        }
+        const filledBody = fillTemplate(body.body, fields, data, registry);
+        mails.push({
+          to,
+          subject: fillTemplate(body.subject, fields, data, registry),
+          text: body.html ? filledBody.replaceAll(/<[^>]+>/g, "") : filledBody,
+          ...(body.html ? { html: sanitizeTemplateBody(filledBody) } : {}),
+        });
+      }
+
+      const [application] = await db
+        .select({ smtp: applications.smtp })
+        .from(applications)
+        .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
+        .limit(1);
+      const smtp = application && asAppSmtp(application.smtp);
+
+      if (smtp) {
+        const [sender] = await controlDb
+          .select({ name: controlSchema.users.name, email: controlSchema.users.email })
+          .from(controlSchema.users)
+          .where(eq(controlSchema.users.id, currentUserId(request)))
+          .limit(1);
+        if (!sender) return reply.code(400).send({ error: "user not found" });
+        if (mails.length > 0) {
+          // Legacy behavior: a discreet self-copy closes the batch.
+          mails.push({
+            to: sender.email,
+            subject: `[copy] ${body.subject}`,
+            text: `Copy of the email sent to ${mails.length} recipient(s):\n\n${body.body}`,
+          });
+        }
+        try {
+          const { sent, errors } = await sendViaAppSmtp(smtp, sender, mails);
+          return { sent, skipped, failed: errors.length, errors: errors.slice(0, 10), via: "app-smtp" };
+        } catch (error) {
+          return reply
+            .code(502)
+            .send({ error: error instanceof Error ? error.message : String(error) });
+        }
+      }
+
+      let sent = 0;
+      for (const mail of mails) {
+        await sendMail(mail);
+        sent++;
+      }
+      return { sent, skipped, failed: 0, via: "platform" };
+    },
+  );
+}

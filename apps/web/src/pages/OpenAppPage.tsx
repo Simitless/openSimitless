@@ -1,0 +1,277 @@
+import { appColorsCss } from "../appColors";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useParams } from "@tanstack/react-router";
+import { useState } from "react";
+import { api, OBJECT_KIND, type TypeNode } from "../api";
+import EntryFormPanel from "../components/EntryFormPanel";
+import { useSession } from "../auth-client";
+import { effectiveContentLang } from "../contentLang";
+import { LOCALES, useI18n } from "../i18n";
+import { clientRegistry } from "../plugins";
+import { buildCellContext } from "../fieldContext";
+import { usePageMeta } from "../seo";
+
+/**
+ * Public app page (legacy open apps): read-only tables behind an optional
+ * passphrase, guest submissions when enabled, and a request-to-join button
+ * for signed-in visitors.
+ */
+export default function OpenAppPage() {
+  const { workspaceId, appId } = useParams({ from: "/open/$workspaceId/$appId" });
+  const queryClient = useQueryClient();
+  const session = useSession();
+  const [passphrase, setPassphrase] = useState("");
+  const [unlocked, setUnlocked] = useState<string | undefined>(undefined);
+  const [tableId, setTableId] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [joinNote, setJoinNote] = useState<string | null>(null);
+
+  const { language } = useI18n();
+
+  const app = useQuery({
+    queryKey: ["open", workspaceId, appId, unlocked],
+    queryFn: () => api.openApp(workspaceId, appId, unlocked),
+    retry: false,
+  });
+  usePageMeta(
+    app.data ? `${app.data.name} — Simitless` : null,
+    (app.data as { config?: { description?: string | null } } | undefined)?.config?.description ??
+      null,
+    language,
+  );
+  const table = app.data?.tables.find((candidate) => candidate.id === tableId) ?? app.data?.tables[0];
+
+  // M58 P2 visitor language switcher: ?lang= in the URL seeds the choice
+  // (the B25 locale prefix also lands here via the UI language fallback).
+  const [chosenLang, setChosenLang] = useState<string | null>(null);
+  const urlLang =
+    typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("lang");
+  const contentLangs = app.data?.contentLangs ?? [];
+  const contentLang = effectiveContentLang(urlLang, chosenLang, language, contentLangs);
+  const pickLang = (lang: string) => {
+    setChosenLang(lang);
+    const url = new URL(window.location.href);
+    if (lang) url.searchParams.set("lang", lang);
+    else url.searchParams.delete("lang");
+    window.history.replaceState(null, "", url);
+  };
+
+  const rows = useQuery({
+    queryKey: ["open", workspaceId, appId, "entries", table?.id, unlocked, contentLang],
+    queryFn: () => api.openEntries(workspaceId, appId, table!.id, unlocked, contentLang),
+    enabled: Boolean(table),
+    retry: false,
+  });
+  const submit = useMutation({
+    mutationFn: (data: Record<string, unknown>) =>
+      api.openSubmit(workspaceId, appId, { typeId: table!.id, data, passphrase: unlocked }),
+    onSuccess: () => {
+      setSubmitting(false);
+      void queryClient.invalidateQueries({ queryKey: ["open", workspaceId, appId] });
+    },
+  });
+  const join = useMutation({
+    mutationFn: () => api.requestJoin(workspaceId, "via public app page"),
+    onSuccess: () => setJoinNote("Request sent — an admin will review it."),
+  });
+
+  const needsPassphrase =
+    app.isError && (app.error as { status?: number } | undefined)?.status === 401;
+
+  if (needsPassphrase || (app.isError && unlocked === undefined && app.error.message.includes("passphrase"))) {
+    return (
+      <div className="mx-auto mt-24 max-w-sm rounded-xl border p-8 font-sans">
+        <h1 className="mb-3 text-xl font-bold">This app is protected</h1>
+        <form
+          className="flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setUnlocked(passphrase);
+          }}
+        >
+          <input
+            className="flex-1 rounded-lg border px-3 py-2"
+            type="password"
+            placeholder="Passphrase"
+            value={passphrase}
+            onChange={(event) => setPassphrase(event.target.value)}
+          />
+          <button className="rounded-lg bg-blue-600 px-4 py-2 text-white" type="submit">
+            Open
+          </button>
+        </form>
+      </div>
+    );
+  }
+  if (app.isError)
+    return <p className="mx-auto mt-24 max-w-md text-center text-red-600">{app.error.message}</p>;
+  if (!app.data) return <p className="mx-auto mt-24 max-w-md text-center text-gray-400">Loading…</p>;
+
+  const fields = (table?.fields ?? []) as TypeNode[];
+  const visibleFields = fields.filter((field) => field.kind !== OBJECT_KIND).slice(0, 6);
+  const cellContext = buildCellContext(rows.data?.refs, undefined);
+
+  const openBrand =
+    (app.data as { config?: { brandColor?: string | null } }).config?.brandColor ?? null;
+  return (
+    <div className={`mx-auto max-w-4xl px-4 py-8 font-sans ${openBrand ? "app-brand" : ""}`}>
+      {(app.data as { customCss?: string | null }).customCss && (
+        <style>{(app.data as { customCss?: string }).customCss}</style>
+      )}
+      {openBrand && <style>{appColorsCss(openBrand)}</style>}
+      {openBrand && <div className="mb-3 h-1 rounded" style={{ backgroundColor: openBrand }} />}
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+        <h1
+          className="text-2xl font-bold"
+          style={(() => {
+            const brand = (app.data as { config?: { brandColor?: string | null } }).config?.brandColor;
+            return brand ? { color: brand } : undefined;
+          })()}
+        >
+          {app.data.icon && <span className="mr-1">{String(app.data.icon)}</span>}
+          {app.data.name}
+        </h1>
+        {session.data ? (
+          <span className="text-sm">
+            {joinNote ?? (
+              <button
+                className="text-blue-600 hover:underline"
+                type="button"
+                onClick={() => join.mutate()}
+              >
+                Request to join this workspace
+              </button>
+            )}
+          </span>
+        ) : (
+          <a className="text-sm text-blue-600 hover:underline" href="/">
+            Sign in to request access
+          </a>
+        )}
+      </div>
+
+      {(() => {
+        const config = (app.data as {
+          config?: { welcomeMessage?: string | null; description?: string | null };
+        }).config;
+        const message = config?.welcomeMessage || config?.description;
+        return message ? (
+          <p className="mb-4 whitespace-pre-line text-gray-600 dark:text-gray-300">{message}</p>
+        ) : null;
+      })()}
+
+      {contentLangs.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-1 text-sm">
+          <span className="mr-1 text-gray-400" title="Content language">
+            🌐
+          </span>
+          <button
+            className={`rounded px-2 py-0.5 ${contentLang === null ? "bg-gray-800 text-white" : "text-gray-500 hover:underline"}`}
+            type="button"
+            onClick={() => pickLang("")}
+          >
+            default
+          </button>
+          {contentLangs.map((lang) => (
+            <button
+              key={lang}
+              className={`rounded px-2 py-0.5 ${contentLang === lang ? "bg-gray-800 text-white" : "text-gray-500 hover:underline"}`}
+              type="button"
+              onClick={() => pickLang(lang)}
+            >
+              {(LOCALES as Record<string, string>)[lang] ?? lang}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="mb-4 flex flex-wrap gap-2">
+        {app.data.tables.map((candidate) => (
+          <button
+            key={candidate.id}
+            type="button"
+            className={`rounded-lg px-3 py-1.5 text-sm ${
+              table?.id === candidate.id ? "bg-gray-800 text-white" : "border hover:bg-gray-50"
+            }`}
+            onClick={() => setTableId(candidate.id)}
+          >
+            {candidate.name}
+          </button>
+        ))}
+      </div>
+
+      {app.data.openSubmit && table && (
+        <div className="mb-4">
+          {submitting ? (
+            <EntryFormPanel
+              fields={fields}
+              initial={{}}
+              pending={submit.isPending}
+              error={submit.error}
+              onSave={(data) => submit.mutate(data)}
+              onCancel={() => setSubmitting(false)}
+            />
+          ) : (
+            <button
+              className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white"
+              type="button"
+              onClick={() => setSubmitting(true)}
+            >
+              + Submit an entry
+            </button>
+          )}
+          {submit.isSuccess && !submitting && (
+            <span className="ml-3 text-sm text-green-700">Thanks — your entry was recorded.</span>
+          )}
+        </div>
+      )}
+
+      <div className="overflow-x-auto rounded-lg border">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-400">
+              {visibleFields.map((field) => (
+                <th key={field.id} className="px-3 py-2">
+                  {field.name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {(rows.data?.entries ?? []).map((entry) => (
+              <tr key={entry.id}>
+                {visibleFields.map((field) => {
+                  const Cell = clientRegistry.getFieldType(field.kind)?.Cell;
+                  return (
+                    <td key={field.id} className="px-3 py-2">
+                      {Cell ? (
+                        <Cell value={entry.data[field.id]} config={field.config} context={cellContext} />
+                      ) : null}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+            {rows.data?.entries.length === 0 && (
+              <tr>
+                <td className="px-3 py-3 text-gray-400" colSpan={visibleFields.length || 1}>
+                  No records yet.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 text-xs text-gray-400">
+        Public read-only view · powered by Simitless ·{" "}
+        <Link
+          className="hover:underline"
+          to="/open/$workspaceId/$appId/legal"
+          params={{ workspaceId, appId }}
+        >
+          Terms &amp; data licence
+        </Link>
+      </p>
+    </div>
+  );
+}

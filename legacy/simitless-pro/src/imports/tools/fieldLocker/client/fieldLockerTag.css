@@ -1,0 +1,153 @@
+/* .wrapLock {
+  position: relative;
+  border-color: blue;
+}
+
+.wrapLock span.lockerName {
+  position: absolute;
+  right: 5px;
+  top: -15px;
+  font-size: 12px;
+  background-color: yellow;
+  color: red;
+  height: 15px;
+  padding: 0 5px;
+  border-radius: 4px;
+} */
+
+.locktab {
+  padding: 0 5px;
+  font-size: x-small;
+  position: absolute;
+  bottom: -24px;
+  right: 14px;
+  z-index: 1060;
+  display: block;
+  max-width: 276px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: center;
+  text-align: start;
+  text-decoration: none;
+  text-shadow: none;
+  text-transform: none;
+  letter-spacing: normal;
+  word-break: normal;
+  word-spacing: normal;
+  white-space: normal;
+  line-break: auto;
+  word-wrap: break-word;
+  background-color: #fff;
+  background-clip: padding-box;
+  border: 1px solid rgba(0,0,0,.2);
+  border-radius: .3rem;
+  margin-bottom: .5rem;
+}
+/* .locktab.top {
+  margin-top: 0px;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.locktab.hightop {
+  margin-top: -50px;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.locktab.right {
+  margin-left: 0px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.locktab.bottom {
+  margin-top: 0px;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.locktab.left {
+  margin-left: 0px;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+} */
+
+.locktab .locktab-content {
+  padding: 0 0 0 5px;
+  color: white;
+}
+/*
+.locktab > .arrow,
+.locktab > .arrow:after {
+  position: absolute;
+  display: block;
+  width: 0;
+  height: 0;
+  border-color: transparent;
+  border-style: solid;
+}
+.locktab > .arrow {
+  border-width: 11px;
+}
+.locktab > .arrow:after {
+  content: "";
+  border-width: 10px;
+}
+.locktab.top > .arrow {
+  bottom: -11px;
+  left: 50%;
+  margin-left: -11px;
+  border-top-color: #999;
+  border-top-color: rgba(0, 0, 0, .25);
+  border-bottom-width: 0;
+}
+.locktab.top > .arrow:after {
+  bottom: 1px;
+  margin-left: -10px;
+  content: " ";
+  border-top-color: #fff;
+  border-bottom-width: 0;
+}
+.locktab.right > .arrow {
+  top: 50%;
+  left: -11px;
+  margin-top: -11px;
+  border-right-color: #999;
+  border-right-color: rgba(0, 0, 0, .25);
+  border-left-width: 0;
+}
+.locktab.right > .arrow:after {
+  bottom: -10px;
+  left: 1px;
+  content: " ";
+  border-right-color: #fff;
+  border-left-width: 0;
+}
+.locktab.bottom > .arrow {
+  top: -11px;
+  left: 50%;
+  margin-left: -11px;
+  border-top-width: 0;
+  border-bottom-color: #999;
+  border-bottom-color: rgba(0, 0, 0, .25);
+}
+.locktab.bottom > .arrow:after {
+  top: 1px;
+  margin-left: -10px;
+  content: " ";
+  border-top-width: 0;
+  border-bottom-color: #fff;
+}
+.locktab.left > .arrow {
+  top: 50%;
+  right: -11px;
+  margin-top: -11px;
+  border-right-width: 0;
+  border-left-color: #999;
+  border-left-color: rgba(0, 0, 0, .25);
+}
+.locktab.left > .arrow:after {
+  right: 1px;
+  bottom: -10px;
+  content: " ";
+  border-right-width: 0;
+  border-left-color: #fff;
+}*/

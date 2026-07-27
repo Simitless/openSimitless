@@ -1,0 +1,43 @@
+<!--  app, type, value, parent, inline, editable, kickback{add, remove, update}-->
+<template name="data_url">
+  {{#if editable}}
+    <div class="{{#if inline}}inline-control{{else}}input-group{{/if}}">
+      <input id="{{fieldId}}" name="{{fieldId}}" type="url"
+        class="{{#unless inline}}form-control{{/unless}} event_dataValue {{#if hasValue value}}pseudoValid{{/if}}"
+        placeholder="{{#if both parent._id type.defVal}}{{type.defVal}} ({{Locale.translate 'defaultWord'}}){{else}}https://...{{/if}}" style="{{#if inline}}{{#if hasValue value}}min-width: min(50vw, {{mult (lengthOf value) 10}}px);{{/if}}{{/if}}"
+        value="{{throttleLockValue fieldId value}}">
+      <div class="{{#unless input}}input-group-append{{/unless}}">
+        <a href="{{websiteProtocol value}}" class="btn btn-outline-secondary {{#if inline}}btn-sm{{/if}} {{#unless value}}disabled{{/unless}}" tabindex="-1" target="_blank" rel="noopener">
+          <i class="far fa-external-link fa-fw text-primary" title="{{Locale.translate 'data_fields_go_to_website'}}"></i>
+        </a>
+      </div>
+    </div>
+  {{else}}
+    {{#unless both inline (not (hasValue value))}}
+      <a class="{{#if inline}}inline-control{{else}}form-control{{/if}} readonly pseudoValid"
+          href="{{websiteProtocol value}}" readonly
+          style="box-shadow: none; text-shadow: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; {{#if inline}}max-width: 300px; display: block;{{/if}}"
+          target="_blank" rel="noopener"
+          title="{{value}}">
+        <i class="far fa-external-link noprint text-primary float-right" style="margin: 5px;"></i>
+        {{value}}
+      </a>
+    {{/unless}}
+  {{/if}}
+</template>
+
+<template name="search_url">
+  <input type="url" class="form-control {{#unless ro}}event_searchValue{{/unless}}" readonly="{{#if ro}}readonly{{/if}}" value="{{filterVal}}">
+</template>
+
+<template name="edit_url">
+  <div class="input-group">
+    <input id="{{fieldId}}" name="{{fieldId}}"
+      class="form-control event_typeDefaultValue {{#if hasValue type.defVal}}pseudoValid{{/if}}" type="url"
+      placeholder="https://..."
+      value="{{throttleLockValue fieldId type.defVal}}">
+    <div class="input-group-append">
+      <a href="{{websiteProtocol type.defVal}}" class="btn btn-outline-secondary {{#unless hasValue type.defVal}}disabled{{/unless}}" tabindex="-1" target="_blank" rel="noopener"><i class="far fa-external-link"></i></a>
+    </div>
+  </div>
+</template>

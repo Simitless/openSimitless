@@ -1,0 +1,41 @@
+<!-- Context: graphId or nothing (loads from url graphId param if nothing) -->
+<template name="graphViewLoader">
+  {{#if instance.initialLoadComplete.get}}
+    {{#let graph=(graphData graphId)}}
+      {{#if graph}}
+        {{> graphView graph=graph app=(Applications.get graph.appId) series=(seriesData graph._id)}}
+      {{else}}
+        {{> templateImport template='error404' import='error404' data=(makeObject id=3)}}
+      {{/if}}
+    {{/let}}
+  {{else}}
+    {{> loadingSentence id=13}}
+  {{/if}}
+</template>
+
+<!-- Context: app, graph, series -->
+<template name="graphView">
+  {{#checkAppAccess}}
+    {{#if SystemRoles.hasRight "edit" "landing,dash" app._id Meteor.user 121}}
+      <a href="{{Router.currentLocale}}/a/{{app.urlid}}/graph/{{graph._id}}/edit" class="float-right" title="{{Locale.translate 'graph_edit'}}">
+        <i class="fal fa-wrench fa-lg fa-fw text-warning"></i>
+      </a>
+    {{/if}}
+    <h3 title="{{Locale.translate 'created_on_date_by_user' date=(formatDate graph.on 'lll') user=(Users.getName graph.by)}}, {{Locale.translate 'last_modified_on_date_by_user' date=(formatDate graph.mod 'lll') user=(Users.getName graph.modby)}}">
+      {{graph.title}}
+    </h3>
+    {{> graphLicence app=app graph=graph series=series}}
+    {{#if has series}}
+      {{> graphRender app=app graph=graph graphSeries=series}}
+    {{else}}
+      <div class="noSeriesText">
+        {{#if SystemRoles.hasRight 'edit' 'landing,dash' app._id Meteor.user 122}}
+          <p>You need to define series for the graph.</p>
+          <a href="{{Router.currentLocale}}/a/{{app.urlid}}/graph/{{graph._id}}/edit/series" class="btn btn-primary">{{Locale.translate 'graph_manage_series'}}</a>
+        {{else}}
+          <p>{{Locale.translate 'graph_no_series_defined'}}</p>
+        {{/if}}
+      </div>
+    {{/if}}
+  {{/checkAppAccess}}
+</template>

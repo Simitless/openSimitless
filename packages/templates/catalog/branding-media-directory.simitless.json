@@ -1,0 +1,189 @@
+{
+  "version": 1,
+  "name": "Branding Media Directory",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "kDXM2wfmvaHfDTmWY",
+      "parentId": null,
+      "kind": "object",
+      "name": "Logo",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "hiqSAa2bYDEjAQMwj",
+      "parentId": "kDXM2wfmvaHfDTmWY",
+      "kind": "text",
+      "name": "Description",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "xR8G9RhBmARFdX6Ap",
+      "parentId": "kDXM2wfmvaHfDTmWY",
+      "kind": "image",
+      "name": "File",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "8e5KJ7zY7spSYRCrp",
+      "parentId": "kDXM2wfmvaHfDTmWY",
+      "kind": "textblock",
+      "name": "Usage",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "w7wo6GsBKzjfd7sJe",
+      "parentId": null,
+      "kind": "object",
+      "name": "Color",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "dGnmTTuENSbL97LxP",
+      "parentId": "w7wo6GsBKzjfd7sJe",
+      "kind": "text",
+      "name": "Description",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "BQkgjAuPiQkuw8zog",
+      "parentId": "w7wo6GsBKzjfd7sJe",
+      "kind": "color",
+      "name": "Color",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "RMwPWdCkEZEgwsC69",
+      "parentId": "w7wo6GsBKzjfd7sJe",
+      "kind": "textblock",
+      "name": "Usage",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "JWdx5Egb6SKJP24pF",
+      "parentId": null,
+      "kind": "object",
+      "name": "Illustration",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "zJqPb8Pk7s68YjbJi",
+      "parentId": "JWdx5Egb6SKJP24pF",
+      "kind": "text",
+      "name": "Description",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "WBgL3phRBzkEpebaX",
+      "parentId": "JWdx5Egb6SKJP24pF",
+      "kind": "image",
+      "name": "Illustration",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 1
+    },
+    {
+      "id": "sBZesXCqyBgNPEpQA",
+      "parentId": "JWdx5Egb6SKJP24pF",
+      "kind": "textblock",
+      "name": "Usage",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "ZkxyhF9XMm4gNgTC2",
+      "parentId": null,
+      "kind": "object",
+      "name": "Text",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "QpxuczpEtzh9Wdjsf",
+      "parentId": "ZkxyhF9XMm4gNgTC2",
+      "kind": "text",
+      "name": "Description",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "fraXXtyZrLcEhKihE",
+      "parentId": "ZkxyhF9XMm4gNgTC2",
+      "kind": "richtext",
+      "name": "Text",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "TABWr86KELN4XQXj5",
+      "parentId": "ZkxyhF9XMm4gNgTC2",
+      "kind": "textblock",
+      "name": "Usage",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "Cj42BoCFWk5jDwcGi",
+      "parentId": null,
+      "kind": "object",
+      "name": "Other element",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "mzJmKTgBwEFNpX7B4",
+      "parentId": "Cj42BoCFWk5jDwcGi",
+      "kind": "text",
+      "name": "Description",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "6Z8c7hAJ7J2N48f7S",
+      "parentId": "Cj42BoCFWk5jDwcGi",
+      "kind": "url",
+      "name": "Link",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "roTtgek9Tc3jW3XiA",
+      "parentId": "Cj42BoCFWk5jDwcGi",
+      "kind": "textblock",
+      "name": "Usage",
+      "config": {},
+      "sortOrder": 2
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "puzzle",
+    "config": {}
+  },
+  "config": {
+    "description": "Centralize your branding information so that everybody in your organization has access to the same high-quality materials."
+  }
+}

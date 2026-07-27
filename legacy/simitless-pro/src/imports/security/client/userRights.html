@@ -1,0 +1,60 @@
+<!-- context:
+  user/userId/userEmail="invited@user.com"
+  object, objectType: "workspace"/"application"/"type"/"data"/"product"
+  groups=["app","landing", "product","workflow", "type", "data", "self", "simitless"]
+  mode="default"/"invite"/"user"
+  appLevel = true/undefined
+  product = product description (only when in "product" mode)
+  currentRoleEdit = role being edited in object roleGroup (only in "default" mode, null for directAccess)
+-->
+
+<template name="userRights">
+  {{#checkloggedNotGuest}}
+    {{#let groupDetails=(SystemRoles.getGroupsDetails groups) userForRights=(either userId user userEmail)}}
+      {{#each groupDetail in groupDetails}}
+        {{#if either (moreThan groupDetails.length 1) appLevel}}
+          <dl class="row mb-0">
+            <dt class="col-sm-6">
+              <i class="{{groupDetail.icon}} fa-fw" style="{{#if rwindow.screen 'gt' 'small'}}color: {{groupDetail.color}};{{/if}}"></i>
+              <!-- title="{{Locale.translate (concat 'right_mode_access_rights_' mode)}} access rights {{#if user}}({{user.profile.name}}){{/if}}" -->
+              {{#if equalValue groupDetail.group 'type'}}
+                {{#if type}}
+                  {{{Locale.translate 'data_rights_type' type_name=(Locale.field type 'name' app)}}}
+                {{else}}
+                  {{Locale.translate (concat 'role_group_name_' groupDetail.group)}}
+                {{/if}}
+              {{else}}
+                {{Locale.translate (concat 'role_group_name_' groupDetail.group)}}
+              {{/if}}
+            </dt>
+            <dd class="col-sm-6">
+              {{#each right in (SystemRoles.getRolesOfType groupDetail.group)}}
+                {{#unless both (either (equalValue objectType 'data') (equalValue objectType 'self')) right.objectOnly (not (SystemFields.isFieldType object.as 'object'))}}
+                  {{> userRightsToggle mode=mode right=right group=groupDetail object=object objectType=objectType user=userForRights appLevel=appLevel product=product currentRoleEdit=currentRoleEdit}}
+                {{/unless}}
+              {{/each}}
+            </dd>
+          </dl>
+        {{else}}
+          <div>
+            {{#each right in (SystemRoles.getRolesOfType groupDetail.group)}}
+              {{#unless both (either (equalValue objectType 'data') (equalValue objectType 'self')) right.objectOnly (not (SystemFields.isFieldType object.as 'object'))}}
+                {{> userRightsToggle mode=mode right=right group=groupDetail object=object objectType=objectType user=userForRights appLevel=appLevel product=product currentRoleEdit=currentRoleEdit}}
+              {{/unless}}
+            {{/each}}
+          </div>
+        {{/if}}
+      {{/each}}
+    {{/let}}
+  {{/checkloggedNotGuest}}
+</template>
+
+<!-- context: mode, right, group, object, user, appLevel, product, currentRoleEdit-->
+<template name="userRightsToggle">
+  <a href="#" class="event_toggle{{s.capitalize mode}}Right" data-toggledRight="{{right.code}}">
+    <i class="{{right.icon}} fa-fw"
+      style="color: {{#if hasRights mode right.code group.group object user product currentRoleEdit}}{{#if lockedRights right.code user}}black{{else}}{{group.color}}{{/if}}{{else}}lightgrey{{/if}};"
+      title="{{#if hasRights mode right.code group.group object user product currentRoleEdit}}{{Locale.translate 'role_prefix_can' role_text=(Locale.translate (concat 'role_text_' right.code))}}{{else}}{{Locale.translate 'role_prefix_cannot' role_text=(Locale.translate (concat 'role_text_' right.code))}}{{/if}}">
+    </i>
+  </a>
+</template>

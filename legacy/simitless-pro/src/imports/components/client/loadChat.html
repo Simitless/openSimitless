@@ -1,0 +1,7 @@
+<template name="loadChat">
+  {{#unless either Applications.current.noChat isChatLoaded}}
+    <a href="#" class="chatLoadButton noPrint event_loadChat" title="{{Locale.translate 'open_chat'}}">
+  		<i class="fal fa-comments"></i>
+  	</a>
+  {{/unless}}
+</template>

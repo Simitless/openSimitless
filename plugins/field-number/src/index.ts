@@ -10,6 +10,27 @@ interface NumberConfig extends FieldConfig {
   min?: number;
   max?: number;
   integer?: boolean;
+  /** Value transform applied on save (legacy transforms). */
+  transform?: "round" | "floor" | "ceil" | "abs";
+  /** Decimal places for the round transform. */
+  precision?: number;
+}
+
+function applyTransform(value: number, config: NumberConfig): number {
+  switch (config.transform) {
+    case "round": {
+      const factor = 10 ** (config.precision ?? 0);
+      return Math.round(value * factor) / factor;
+    }
+    case "floor":
+      return Math.floor(value);
+    case "ceil":
+      return Math.ceil(value);
+    case "abs":
+      return Math.abs(value);
+    default:
+      return value;
+  }
 }
 
 export default definePlugin({
@@ -35,6 +56,11 @@ export default definePlugin({
         if (typeof raw === "number") return raw;
         const parsed = Number(String(raw).replace(",", "."));
         return Number.isFinite(parsed) ? parsed : null;
+      },
+      normalize(value: FieldValue, config: NumberConfig) {
+        return typeof value === "number" && Number.isFinite(value)
+          ? applyTransform(value, config)
+          : value;
       },
       toText(value) {
         return typeof value === "number" ? String(value) : "";

@@ -1,0 +1,208 @@
+import type { TranslationKey } from "./en";
+
+/** French UI strings (vocabulary aligned with the legacy Simitless FR files). */
+export const fr: Record<TranslationKey, string> = {
+  // Shell / chrome
+  "shell.signOut": "Se déconnecter",
+  "shell.loading": "Chargement…",
+  "shell.notifications": "Notifications",
+  "shell.markAllRead": "Tout marquer comme lu",
+  "shell.noNotifications": "Aucune notification.",
+
+  // Auth
+  "auth.signInTitle": "Connectez-vous à votre compte",
+  "auth.signUpTitle": "Créez votre compte",
+  "auth.forgotTitle": "Réinitialiser votre mot de passe",
+  "auth.name": "Nom",
+  "auth.email": "E-mail",
+  "auth.password": "Mot de passe (8 caractères min.)",
+  "auth.signIn": "Se connecter",
+  "auth.signUp": "Créer le compte",
+  "auth.sendResetLink": "Envoyer le lien de réinitialisation",
+  "auth.resetSent": "Si cette adresse possède un compte, un lien de réinitialisation est en route.",
+  "auth.toSignUp": "Pas encore de compte ? Créez-en un",
+  "auth.toSignIn": "Déjà un compte ? Connectez-vous",
+  "auth.forgotLink": "Mot de passe oublié ?",
+  "auth.newPasswordTitle": "Choisissez un nouveau mot de passe",
+  "auth.newPassword": "Nouveau mot de passe (8 caractères min.)",
+  "auth.setNewPassword": "Définir le nouveau mot de passe",
+  "auth.resetDone": "Votre mot de passe a été mis à jour. Vous pouvez maintenant vous connecter.",
+  "auth.goToSignIn": "Aller à la connexion",
+  "auth.invalidResetLink": "Ce lien de réinitialisation est invalide ou incomplet.",
+
+  // Workspaces list
+  "workspaces.title": "Vos espaces de travail",
+  "workspaces.newPlaceholder": "Nom du nouvel espace",
+  "workspaces.create": "Créer",
+  "workspaces.welcomeTitle": "Bienvenue sur Simitless !",
+  "workspaces.welcomeBody":
+    "Un espace de travail regroupe vos applications, leurs données et les personnes avec qui vous les partagez. Créez votre premier espace pour commencer — vous pourrez le renommer à tout moment.",
+
+  // Workspace page
+  "workspace.apps": "applications",
+  "workspace.settings": "Paramètres",
+  "workspace.noApps": "Aucune application — créez-en une ci-dessous.",
+  "workspace.searchApps": "Rechercher des applications…",
+  "workspace.allLabels": "Toutes",
+  "workspace.noAppsMatch": "Aucune application ne correspond.",
+  "workspace.newAppPlaceholder": "Nom de la nouvelle application",
+  "workspace.create": "Créer",
+
+  // Members
+  "members.title": "Membres",
+  "members.you": "(vous)",
+  "members.online": "en ligne",
+  "members.offline": "hors ligne",
+  "members.leave": "Quitter",
+  "members.remove": "Retirer",
+  "members.leaveConfirm": "Quitter cet espace de travail ?",
+  "members.removeConfirm": "Retirer {name} de l'espace de travail ?",
+  "members.pending": "Invitations en attente",
+  "members.revoke": "Révoquer",
+  "members.invite": "Inviter",
+  "members.role.viewer": "lecteur",
+  "members.role.member": "membre",
+  "members.role.admin": "admin",
+  "members.role.owner": "propriétaire",
+
+  // Workspace settings
+  "wsSettings.title": "Paramètres de l'espace de travail",
+  "wsSettings.general": "Général",
+  "wsSettings.rename": "Renommer",
+  "wsSettings.saved": "Enregistré.",
+  "wsSettings.profile": "Profil",
+  "wsSettings.postalAddress": "Adresse postale principale",
+  "wsSettings.website": "Adresse du site web",
+  "wsSettings.supportContact": "Contact support",
+  "wsSettings.defaultLanguage": "Langue par défaut",
+  "wsSettings.saveProfile": "Enregistrer le profil",
+  "wsSettings.yourRole": "Votre rôle :",
+  "wsSettings.danger": "Zone de danger",
+  "wsSettings.dangerBody":
+    "Supprimer un espace de travail efface définitivement toutes ses applications, données et historiques.",
+  "wsSettings.delete": "Supprimer cet espace de travail",
+  "wsSettings.deleteConfirm":
+    'Vraiment supprimer « {name} » et TOUTES ses données ? Cette action est irréversible.',
+  "wsSettings.notFound": "Espace de travail introuvable.",
+
+  // Account settings
+  "account.title": "Paramètres du compte",
+  "account.profile": "Profil",
+  "account.saveName": "Enregistrer le nom",
+  "account.nameSaved": "Nom mis à jour.",
+  "account.email": "E-mail",
+  "account.verified": "vérifié",
+  "account.notVerified": "non vérifié",
+  "account.resendVerification": "Renvoyer l'e-mail de vérification",
+  "account.verificationSent": "E-mail de vérification envoyé.",
+  "account.changePassword": "Changer de mot de passe",
+  "account.currentPassword": "Mot de passe actuel",
+  "account.passwordChanged": "Mot de passe modifié. Les autres sessions ont été déconnectées.",
+
+  // App page chrome
+  "app.dashboards": "Tableaux de bord",
+  "app.workflows": "Automatisations",
+  "app.newTablePlaceholder": "Nom du nouveau type de données",
+  "app.addTable": "Ajouter un type de données",
+  "app.noTables": "Aucun type de données — ajoutez-en un pour définir vos données.",
+  "app.schema": "Schéma",
+  "app.import": "Importer",
+  "app.export": "Exporter en CSV",
+
+  // Entry page
+  "entry.edit": "Modifier",
+  "entry.cancelEdit": "Annuler la modification",
+  "entry.delete": "Supprimer",
+  "entry.save": "Enregistrer",
+  "entry.cancel": "Annuler",
+  "entry.history": "Historique",
+  "entry.noHistory": "Aucune modification enregistrée.",
+  "entry.restore": "Restaurer cette version",
+  "entry.referencedBy": "Référencé par",
+  "entry.noFields": "Aucun champ.",
+  "entry.notFound": "Fiche introuvable.",
+  "entry.lockWarning":
+    "Quelqu'un d'autre modifie cette fiche en ce moment — enregistrer pourrait écraser ses changements.",
+
+  // Onboarding tour
+  "tour.title": "Visite rapide",
+  "tour.step1": "Les types de données et les champs vivent dans le panneau Schéma — concevez-y vos données.",
+  "tour.step2": "Les fiches s'affichent au centre : ajoutez, cherchez, filtrez et changez de vue.",
+  "tour.step3": "Les tableaux de bord visualisent vos données ; les automatisations les font vivre.",
+  "tour.step4":
+    "Invitez des collègues depuis la page de l'espace — les rôles contrôlent leurs droits.",
+  "tour.done": "Compris",
+
+  // Theme & language
+  "theme.toggle": "Thème",
+  "theme.light": "Clair",
+  "theme.dark": "Sombre",
+  "theme.system": "Système",
+  "lang.label": "Langue",
+  "lang.suggest": "Continuer en {language} ?",
+  "lang.switch": "Changer",
+  "lang.keep": "Non merci",
+
+  // Anonymous accounts (M31)
+  "auth.tryAnonymous": "Essayer sans compte",
+  "account.claimTitle": "Enregistrer votre compte",
+  "account.claimBody": "Vous utilisez un compte invité. Ajoutez un e-mail et un mot de passe pour conserver vos données et vous connecter de partout.",
+  "account.claim": "Créer mon compte",
+
+  // AI assistant (M35)
+  "ai.buildTitle": "Construire avec l'IA",
+  "ai.promptPlaceholder": "Décrivez l'application qu'il vous faut — types de données, champs, relations…",
+  "ai.generate": "Générer",
+  "ai.generating": "Réflexion…",
+  "ai.previewTitle": "Application proposée",
+  "ai.previewHint": "rien n'est encore créé — vérifiez d'abord le schéma",
+  "ai.create": "Créer cette application",
+  "ai.discard": "Abandonner",
+  "ai.notConfigured": "L'IA n'est pas configurée pour cet espace de travail.",
+  "ai.configureLink": "Configurez un fournisseur dans les réglages de l'espace.",
+  "ai.askTitle": "Demander à l'IA",
+  "ai.askPlaceholder": "Posez une question sur les fiches de ce type de données…",
+  "ai.askButton": "Demander",
+  "ai.askRecords": "D'après les {count} fiches les plus récentes.",
+  "ai.fields": "champs",
+  "ai.settingsTitle": "Fournisseur d'IA",
+  "ai.provider": "Fournisseur",
+  "ai.model": "Modèle",
+  "ai.baseUrl": "URL du point d'accès",
+  "ai.apiKey": "Clé API (vide : la clé enregistrée est conservée)",
+  "ai.save": "Enregistrer",
+  "ai.clear": "Supprimer la configuration",
+  "ai.configured": "Configuré : {provider} — {model}",
+
+  // Builder AI (M36)
+  "ai.suggestFields": "Suggérer des champs",
+  "ai.suggestNone": "Aucune nouvelle suggestion.",
+  "ai.add": "Ajouter",
+  "ai.formulaTitle": "Formule à partir d'une description",
+  "ai.formulaPlaceholder": "p. ex. prix avec TVA à 20 %, arrondi à 2 décimales",
+  "ai.formulaFieldName": "Nom du nouveau champ",
+  "ai.addCalculation": "Ajouter le champ calculé",
+  "ai.suggestMapping": "Suggérer la correspondance",
+  "ai.draftTitle": "Rédiger un workflow avec l'IA",
+  "ai.draftPlaceholder": "p. ex. quand une fiche est créée, l'envoyer à mon webhook",
+  "ai.draftButton": "Rédiger",
+  "ai.draftCreated": "Brouillon créé désactivé — relisez-le, puis activez-le.",
+
+  // Global search (M42)
+  "search.title": "Rechercher",
+  "search.placeholder": "Rechercher applications, types de données et fiches…",
+  "search.noResults": "Aucun résultat.",
+  "search.hint": "Saisissez au moins 2 caractères.",
+
+  // UX shell (M43)
+  "app.tables": "Types de données",
+  "app.appMenu": "Application",
+  "app.documents": "Documents",
+  "app.email": "E-mail",
+  "app.exportZip": "Exporter (.zip)",
+  "app.terms": "Conditions générales",
+  "app.dataLicence": "Licence des données",
+
+  // App main views (M44)
+  "app.home": "Accueil",
+};

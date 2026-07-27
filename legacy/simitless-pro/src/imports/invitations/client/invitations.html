@@ -1,0 +1,63 @@
+
+<!-- context: NONE (uses Meteor.user) -->
+<template name="invitations">
+	{{#checkloggedNotGuest}}
+		<div class="float-right">
+			<form class="input-group form-search event_reclaimInvitation" style="width: 450px; max-width:100%;">
+				<input type="text" name="code" class="form-control search-query" placeholder="{{Locale.translate 'invite_code_placeholder'}}" value="{{#if Router.getQueryParam 'code'}}{{Router.getQueryParam 'code'}}{{/if}}">
+				<span class="input-group-append">
+					<button type="submit" class="btn btn-simitless {{#if Router.getQueryParam 'code'}}vibrateAlwaysY{{/if}}">{{Locale.translate 'invite_reclaim'}}
+						{{> tooltip tip=(Locale.translate 'invite_reclaim_tooltip')}}
+					</button>
+				</span>
+			</form>
+		</div>
+		<h2>{{Locale.translate 'invite_title'}}</h2>
+		{{#if instance.subscription.ready}}
+			<div class="tiled-wall">
+				{{#each invitation in getInvitations}}
+					{{> invitationEnveloppe invitation=invitation}}
+				{{else}}
+					{{#if Router.getQueryParam 'code'}}
+						<div>{{Locale.translate 'invite_click_reclaim'}}</div>
+					{{else}}
+						<div>{{Locale.translate 'invite_no_invite'}}</div>
+					{{/if}}
+				{{/each}}
+			</div>
+		{{else}}
+			{{> loadingSentence id=49}}
+		{{/if}}
+	{{/checkloggedNotGuest}}
+</template>
+
+<!-- context: invitation  -->
+<template name="invitationEnveloppe">
+	<div class="clearfix">
+		<div class="envelope">
+		  <div class="lid"></div>
+		  <div class="letter">
+				<p class="text-center">
+					<a href="#" class="btn btn-sm btn-success btn-sm event_acceptInvitation"><i class="fas fa-user-plus"></i> {{Locale.translate 'invite_accept'}}</a>
+					<a href="#" class="btn btn-sm btn-danger btn-sm event_rejectInvitation"><i class="fas fa-user-times"></i> {{Locale.translate 'invite_reject'}}</a>
+				</p>
+				<p title="{{Locale.translate 'rights_sent_on_date' (formatDate invitation.date 'lll')}}">{{{Locale.translate 'invite_hi' email=invitation.email}}}</p>
+				<div class="clearfix"></div>
+				<p>
+					{{#if invitation.orgId}}
+						{{#let workspace=(Workspaces.get invitation.orgId)}}
+							{{{Locale.translate 'invite_text' name=workspace.name}}}
+						{{/let}}
+					{{/if}}
+					{{#if invitation.appId}}
+						{{#let app=(Applications.get invitation.appId)}}
+							{{{Locale.translate 'invite_text' name=(Locale.field app 'name' app)}}}
+						{{/let}}
+					{{/if}}
+				</p>
+			</div>
+		  <div class="left-corner"></div>
+		  <div class="right-corner"></div>
+		</div>
+	</div>
+</template>

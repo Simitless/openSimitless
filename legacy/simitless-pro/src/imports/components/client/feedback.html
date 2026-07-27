@@ -1,0 +1,59 @@
+<template name="feedbackform">
+	<!-- <button class="close event_closeFeedback" data-dismiss="alert">&times;</button> -->
+	<form id="feedbackform">
+		<!-- Form Name -->
+		<legend>{{Locale.translate 'feedback_title'}}</legend>
+
+		<!-- Text input-->
+		<div class="form-group m-1">
+			<label for="feedbackname">{{Locale.translate 'feedback_name'}} {{> tooltip tip=(Locale.translate 'feedback_name_tooltip') }}</label>
+			<input id="feedbackname" name="feedbackname" type="text" placeholder="{{Locale.translate 'feedback_name_placeholder'}}" class="form-control" value="{{namePrefill}}" data-hj-whitelist>
+		</div>
+
+		<!-- Prepended text-->
+		<div class="form-group m-1">
+			<label for="feedbackemail">{{Locale.translate 'feedback_email'}} {{> tooltip tip=(Locale.translate 'feedback_email_tooltip')}}</label>
+			<div class="input-group">
+				<span class="input-group-prepend"><span class="input-group-text">@</span></span>
+				<input id="feedbackemail" name="feedbackemail" class="form-control" placeholder="{{Locale.translate 'feedback_email_placeholder'}}" type="email" value="{{emailPrefill}}" required="" data-hj-whitelist>
+			</div>
+		</div>
+
+		<!-- Select Basic -->
+		<div class="form-group m-1">
+			<label for="feedbackcategory">{{Locale.translate 'feedback_category'}}</label>
+			<select id="feedbackcategory" name="feedbackcategory" class="form-control">
+				<option value="love">{{Locale.translate 'feedback_category_love'}}</option>
+				<option value="improve">{{Locale.translate 'feedback_category_improve'}}</option>
+				<option value="bug">{{Locale.translate 'feedback_category_bug'}}</option>
+				<option value="stuck">{{Locale.translate 'feedback_category_stuck'}}</option>
+				<option value="lost">{{Locale.translate 'feedback_category_lost'}}</option>
+				<option value="other">{{Locale.translate 'feedback_category_other'}}</option>
+			</select>
+		</div>
+
+		<!-- Textarea -->
+		<div class="form-group m-1">
+			<label for="feedbacktext"> {{Locale.translate 'feedback_text'}}</label>
+			<textarea class="form-control" id="feedbacktext" name="feedbacktext" rows="10" data-hj-whitelist></textarea>
+		</div>
+
+		<!-- Multiple Checkboxes -->
+		<div class="form-group m-1">
+			<label for="feedbackoptions">{{Locale.translate 'feedback_options'}}</label>
+			<div class="form-check">
+				<input class="form-check-input" type="checkbox" name="feedbackoptions" id="feedbackoptions-0" value="critical">
+				<label class="form-check-label" for="feedbackoptions-0">{{Locale.translate 'feedback_flag_critical'}}</label>
+			</div>
+			<div class="form-check">
+				<input class="form-check-input" type="checkbox" checked name="feedbackoptions" id="feedbackoptions-1" value="appstate">
+				<label class="form-check-label" for="feedbackoptions-1">{{{Locale.translate 'feedback_details'}}}</label>
+			</div>
+		</div>
+
+		<!-- Button -->
+		<div class="form-group m-1">
+			<input type="submit" id="feedbacksubmit" name="feedbacksubmit" class="btn btn-success" value="{{Locale.translate 'feedback_send'}}">
+		</div>
+	</form>
+</template>

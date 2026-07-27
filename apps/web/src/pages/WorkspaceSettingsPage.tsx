@@ -1,0 +1,317 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { useState } from "react";
+import { api } from "../api";
+import { useSession } from "../auth-client";
+import AiProviderSection from "../components/AiProviderSection";
+import CredentialsPanel from "../components/CredentialsPanel";
+import MembersPanel from "../components/MembersPanel";
+import RolesPanel from "../components/RolesPanel";
+import { IconPicker, type IconValue } from "../icons";
+import { LOCALES, useT } from "../i18n";
+
+/** Pending join requests with approve/reject (M26, legacy requestJoinWorkspace). */
+function JoinRequestsPanel({ workspaceId }: { workspaceId: string }) {
+  const queryClient = useQueryClient();
+  const requests = useQuery({
+    queryKey: ["workspaces", workspaceId, "join-requests"],
+    queryFn: () => api.joinRequests(workspaceId),
+  });
+  const decide = useMutation({
+    mutationFn: ({ id, decision }: { id: string; decision: "approve" | "reject" }) =>
+      api.decideJoinRequest(workspaceId, id, decision),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["workspaces", workspaceId] }),
+  });
+  if (!requests.data || requests.data.length === 0) return null;
+  return (
+    <section className="mt-6 rounded-lg border border-amber-200 p-4">
+      <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-amber-600">
+        Join requests
+      </h3>
+      <ul className="divide-y text-sm">
+        {requests.data.map((joinRequest) => (
+          <li key={joinRequest.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span>
+              {joinRequest.name || joinRequest.email}
+              <span className="ml-2 text-gray-400">{joinRequest.email}</span>
+              {joinRequest.message && (
+                <span className="ml-2 text-gray-500">— “{joinRequest.message}”</span>
+              )}
+            </span>
+            <span className="flex gap-2">
+              <button
+                className="rounded-lg bg-green-600 px-3 py-1 text-white"
+                type="button"
+                onClick={() => decide.mutate({ id: joinRequest.id, decision: "approve" })}
+              >
+                Approve
+              </button>
+              <button
+                className="rounded-lg border px-3 py-1 text-red-600"
+                type="button"
+                onClick={() => decide.mutate({ id: joinRequest.id, decision: "reject" })}
+              >
+                Reject
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Workspace settings: rename (admin+), member roles, danger zone (owner). */
+export default function WorkspaceSettingsPage() {
+  const { workspaceId } = useParams({ from: "/w/$workspaceId/settings" });
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const session = useSession();
+  const t = useT();
+
+  const workspaces = useQuery({ queryKey: ["workspaces"], queryFn: api.workspaces });
+  const workspace = workspaces.data?.find((candidate) => candidate.id === workspaceId);
+  const myRole = workspace?.role ?? "member";
+  const isAdmin = myRole === "admin" || myRole === "owner";
+
+  const [name, setName] = useState<string | null>(null);
+  const [slug, setSlug] = useState<string | null>(null);
+  const [iconVal, setIconVal] = useState<IconValue | null>(null);
+  const effectiveIcon: IconValue = iconVal ?? {
+    icon: workspace?.settings?.icon ?? null,
+    imageUrl: workspace?.settings?.iconUrl ?? null,
+  };
+  const rename = useMutation({
+    mutationFn: () =>
+      api.updateWorkspace(workspaceId, {
+        name: (name ?? "").trim() || undefined,
+        // Only send the slug when the user actually edited it.
+        slug: slug !== null ? slug.trim() : undefined,
+        icon: (effectiveIcon.icon ?? "").trim() || null,
+        iconUrl: effectiveIcon.imageUrl,
+      }),
+    onSuccess: () => {
+      setSlug(null);
+      void queryClient.invalidateQueries({ queryKey: ["workspaces"] });
+    },
+  });
+  const remove = useMutation({
+    mutationFn: () => api.deleteWorkspace(workspaceId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["workspaces"] });
+      void navigate({ to: "/" });
+    },
+  });
+
+  // Workspace profile (legacy: address, website, support contact, default language).
+  const [profile, setProfile] = useState<{
+    postalAddress?: string;
+    website?: string;
+    supportContact?: string;
+    defaultLanguage?: string;
+  } | null>(null);
+  const settings = workspace?.settings ?? {};
+  const profileValue = <K extends keyof NonNullable<typeof profile>>(key: K): string =>
+    profile?.[key] ?? (settings as Record<string, string | undefined>)[key] ?? "";
+  const saveProfile = useMutation({
+    mutationFn: () =>
+      api.updateWorkspace(workspaceId, {
+        postalAddress: profileValue("postalAddress").trim() || null,
+        website: profileValue("website").trim() || null,
+        supportContact: profileValue("supportContact").trim() || null,
+        defaultLanguage: profileValue("defaultLanguage").trim() || null,
+      }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["workspaces"] }),
+  });
+
+  if (workspaces.isLoading) return <p className="text-gray-400">{t("shell.loading")}</p>;
+  if (!workspace) return <p className="text-red-600">{t("wsSettings.notFound")}</p>;
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <Link
+        className="text-sm text-blue-600 hover:underline"
+        to="/w/$workspaceId"
+        params={{ workspaceId }}
+      >
+        ← {workspace.name}
+      </Link>
+      <h2 className="mb-6 text-xl font-semibold">{t("wsSettings.title")}</h2>
+
+      <section className="mb-6 rounded-lg border p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+          {t("wsSettings.general")}
+        </h3>
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            rename.mutate();
+          }}
+        >
+          <IconPicker
+            category="workspace"
+            workspaceId={workspaceId}
+            value={effectiveIcon}
+            disabled={!isAdmin}
+            onChange={setIconVal}
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              className="rounded-lg border px-3 py-1.5 text-sm disabled:bg-gray-50"
+              value={name ?? workspace.name}
+              disabled={!isAdmin}
+              onChange={(event) => setName(event.target.value)}
+            />
+            <button
+              className="rounded-lg bg-gray-800 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+              disabled={!isAdmin || rename.isPending}
+              type="submit"
+            >
+              {t("wsSettings.rename")}
+            </button>
+            {rename.isSuccess && <span className="text-sm text-gray-500">{t("wsSettings.saved")}</span>}
+            {rename.isError && <span className="text-sm text-red-600">{rename.error.message}</span>}
+          </div>
+          {/* Editable slug (legacy urlid): old slugs keep resolving via past_slugs. */}
+          <label className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
+            <span className="text-gray-400">/</span>
+            <input
+              className="rounded-lg border px-3 py-1.5 text-sm lowercase disabled:bg-gray-50"
+              value={slug ?? workspace.slug}
+              disabled={!isAdmin}
+              spellCheck={false}
+              onChange={(event) =>
+                setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))
+              }
+            />
+            <span className="text-xs text-gray-400">URL name — lowercase, letters, numbers, dashes</span>
+          </label>
+        </form>
+        <p className="mt-2 text-xs text-gray-400">
+          {t("wsSettings.yourRole")} <span className="font-medium">{myRole}</span>
+        </p>
+      </section>
+
+      <section className="mb-6 rounded-lg border p-4">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+          {t("wsSettings.profile")}
+        </h3>
+        <form
+          className="grid gap-3 sm:grid-cols-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            saveProfile.mutate();
+          }}
+        >
+          <label className="flex flex-col gap-1 text-sm sm:col-span-2">
+            <span className="text-gray-500">{t("wsSettings.postalAddress")}</span>
+            <textarea
+              className="rounded-lg border px-3 py-1.5 text-sm disabled:bg-gray-50"
+              rows={2}
+              disabled={!isAdmin}
+              value={profileValue("postalAddress")}
+              onChange={(event) =>
+                setProfile((prev) => ({ ...prev, postalAddress: event.target.value }))
+              }
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="text-gray-500">{t("wsSettings.website")}</span>
+            <input
+              className="rounded-lg border px-3 py-1.5 text-sm disabled:bg-gray-50"
+              type="url"
+              placeholder="https://…"
+              disabled={!isAdmin}
+              value={profileValue("website")}
+              onChange={(event) =>
+                setProfile((prev) => ({ ...prev, website: event.target.value }))
+              }
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="text-gray-500">{t("wsSettings.supportContact")}</span>
+            <input
+              className="rounded-lg border px-3 py-1.5 text-sm disabled:bg-gray-50"
+              placeholder="support@…"
+              disabled={!isAdmin}
+              value={profileValue("supportContact")}
+              onChange={(event) =>
+                setProfile((prev) => ({ ...prev, supportContact: event.target.value }))
+              }
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="text-gray-500">{t("wsSettings.defaultLanguage")}</span>
+            <select
+              className="rounded-lg border px-3 py-1.5 text-sm disabled:bg-gray-50"
+              disabled={!isAdmin}
+              value={profileValue("defaultLanguage")}
+              onChange={(event) =>
+                setProfile((prev) => ({ ...prev, defaultLanguage: event.target.value }))
+              }
+            >
+              <option value="">—</option>
+              {Object.entries(LOCALES).map(([code, label]) => (
+                <option key={code} value={code}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="flex items-center gap-2 sm:col-span-2">
+            <button
+              className="rounded-lg bg-gray-800 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+              disabled={!isAdmin || saveProfile.isPending}
+              type="submit"
+            >
+              {t("wsSettings.saveProfile")}
+            </button>
+            {saveProfile.isSuccess && (
+              <span className="text-sm text-gray-500">{t("wsSettings.saved")}</span>
+            )}
+            {saveProfile.isError && (
+              <span className="text-sm text-red-600">{saveProfile.error.message}</span>
+            )}
+          </div>
+        </form>
+      </section>
+
+      {isAdmin && <AiProviderSection workspaceId={workspaceId} />}
+
+      {isAdmin && <CredentialsPanel workspaceId={workspaceId} />}
+
+      {isAdmin && <JoinRequestsPanel workspaceId={workspaceId} />}
+
+      {isAdmin && <RolesPanel workspaceId={workspaceId} />}
+
+      <MembersPanel
+        workspaceId={workspaceId}
+        myRole={myRole}
+        myUserId={session.data?.user.id}
+      />
+
+      {myRole === "owner" && (
+        <section className="mt-6 rounded-lg border border-red-200 p-4">
+          <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-red-500">
+            {t("wsSettings.danger")}
+          </h3>
+          <p className="mb-3 text-sm text-gray-500">{t("wsSettings.dangerBody")}</p>
+          <button
+            className="rounded-lg border border-red-300 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
+            disabled={remove.isPending}
+            type="button"
+            onClick={() => {
+              if (window.confirm(t("wsSettings.deleteConfirm", { name: workspace.name })))
+                remove.mutate();
+            }}
+          >
+            {t("wsSettings.delete")}
+          </button>
+          {remove.isError && <p className="mt-2 text-sm text-red-600">{remove.error.message}</p>}
+        </section>
+      )}
+    </div>
+  );
+}

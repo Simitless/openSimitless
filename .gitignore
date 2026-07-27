@@ -6,3 +6,6 @@ dist/
 !.env.example
 *.log
 .DS_Store
+uploads/
+tests/e2e/test-results/
+tests/e2e/playwright-report/

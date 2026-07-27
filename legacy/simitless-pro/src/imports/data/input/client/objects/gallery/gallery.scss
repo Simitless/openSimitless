@@ -1,0 +1,147 @@
+
+// inspired from https://codepen.io/ferry/pen/ZYVwxz
+
+// Accordion Height
+$a-height: 50vh;
+
+// Page Title
+.gallery-accordion {
+  width:100%;
+  height: $a-height;
+  overflow:hidden;
+
+  ul.gallery-list {
+    width:100%;
+    display:table;
+    table-layout:fixed;
+    margin:0;
+    padding:0;
+
+    li.gallery-image {
+      display:table-cell;
+      vertical-align:bottom;
+      position: relative;
+      width: 10%;
+      height: $a-height;
+      background-repeat:no-repeat;
+      background-size: cover;
+      background-position:center center;
+      transition:all 500ms ease;
+
+      div {
+        display:inline-flex;
+        overflow:hidden;
+        width:100%;
+
+        div.gallery-tile {
+          display:block;
+          height: $a-height;
+          width:100%;
+          position:relative;
+          z-index:3;
+          vertical-align:bottom;
+          padding:15px 20px;
+          box-sizing:border-box;
+          color:#fff;
+          text-decoration:none;
+          transition:all 200ms ease;
+          // border: 1px solid black;
+
+          *.gallery-text {
+            margin: 0 10px;
+            width:100%;
+            text-overflow:ellipsis;
+            position:relative;
+            z-index:5;
+            white-space:nowrap;
+            overflow:visible;
+            transform:translateX(-15px);
+            transition:all 400ms ease;
+          }
+
+          h2.gallery-text {
+            opacity: 0.5;
+            text-overflow:clip;
+            font-size:18px;
+
+            * {
+              color: white;
+            }
+
+            span.hoverOnly {
+              display: none;
+            }
+          }
+
+          p.gallery-text {
+            opacity: 0;
+            font-size:13.5px;
+            max-height: 100%;
+            overflow-x: hidden;
+            overflow-y: auto;
+            max-width: 100%;
+            margin-top: 5px;
+            padding-bottom: 15px;
+          }
+
+          a.gallery-expand {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+          }
+        }
+      }
+    }
+
+    &:hover li {
+      width:8%;
+      div.gallery-tile {
+        h2.gallery-text, *.gallery-text {
+          opacity: 0 !important;
+          transform:translateX(-30px);
+        }
+      }
+    }
+    &:hover li:hover {
+      width:60%;
+      div.gallery-tile {
+        background:rgba(150,150,150,.7);
+        h2.gallery-text{
+          font-size:24px;
+          a.gallery-selected .fa-check-square {
+            opacity: 1 !important;
+          }
+          span.hoverOnly {
+            display: inline;
+          }
+        }
+        *.gallery-text {
+          opacity: 1 !important;
+          transform:translateX(0);
+          overflow: initial;
+        }
+      }
+    }
+  }
+}
+
+// Stack items
+@media screen and (max-width: 600px) {
+  // IE gets fussy if this isn't here
+  .gallery-accordion {
+    height:auto;
+    ul.gallery-list,ul.gallery-list:hover {
+      li.gallery-image,li.gallery-image:hover {
+        position:relative;
+        display:table;
+        table-layout:fixed;
+        width:100%;
+        transition:none;
+        *.gallery-text {
+          opacity: 1 !important;
+          transform:translateX(0);
+        }
+      }
+    }
+  }
+}

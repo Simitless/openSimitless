@@ -1,0 +1,133 @@
+.filterBlock {
+  color: #3bafda;
+  display: inline-block;
+}
+
+.filterBlock.filterBlock-block {
+  display: block;
+}
+
+.filterBlock * {
+  color: #3bafda;
+}
+
+/* .filterBlock div.input-group a.btn.btn-outline-secondary.input-group-prepend,
+.filterBlock div.input-group a.btn.btn-outline-secondary.input-group-append {
+  background-color: white; */
+  /* #3bafda; */
+  /* color: white !important; */
+/* } */
+
+.filter-key {
+  min-width: 75px;
+}
+
+
+.input-group input.form-control.textSearchField {
+  width: 300px;
+  max-width: 100%;
+}
+
+@media (max-width: 768px) {
+  .filterBlock {
+    display: block;
+  }
+
+  .input-group input.form-control.textSearchField {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+
+/* inspired from https://codepen.io/nickpettit/pen/Lksar */
+
+.loadingGlowingBar {
+  display: block;
+  float: left;
+  margin-bottom: -2px;
+  width: 100%;
+  height: 0px;
+  margin-right: 10px;
+  box-shadow: inset 0px 0px 10px 1px rgba(203, 155, 255,0.4),
+    0px 0px 20px rgba(203, 155, 255,0.1);
+  animation: loadingGlowingBar-pulse 0.75s alternate infinite;
+}
+
+@keyframes loadingGlowingBar-pulse {
+  0% {
+    background: rgba(255,255,255,1);
+    box-shadow: inset 0px 0px 10px 2px rgba(203, 155, 255,0.5),
+                      0px 0px 40px 2px rgba(53, 10, 99,1);
+  }
+  100% {
+    background: rgba(255,255,255,0);
+    box-shadow: inset 0px 0px 10px 2px rgba(203, 155, 255,0.5),
+                      0px 0px 30px 2px rgba(53, 10, 99,0.3);
+  }
+}
+
+
+/*/////////////////////////////////////////////////// inline-controls ////////////////////////////////////////////////////////////////*/
+
+table input, table input.inline-control,
+table textarea, table textarea.inline-control,
+table select, table select.inline-control,
+table a.inline-control,
+table div.inline-control,
+div.inline-control,
+table *.inline-control {
+  background-color: transparent;
+  border: 0;
+  box-shadow: none;
+  text-decoration: none;
+  /* min-width: 175px; */
+  /*width: 100%;*/
+  white-space: nowrap;
+  outline: none;
+  padding: 2px 5px;
+  /*display: block;*/
+  /*display: inline-flex !important;*/
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+
+.datafield {
+    min-height: 30px;
+}
+
+table input *, table input.inline-control *,
+table textarea *, table textarea.inline-control *,
+table select *, table select.inline-control *,
+table a.inline-control *, table div.inline-control button, div.inline-control button,
+table div.inline-control input.form-control,
+div.inline-control input.form-control,
+.datafield input.inline-control {
+  background-color: transparent;
+  box-shadow: none;
+  outline: none;
+  display: inline;
+  border: 0;
+  text-decoration: none;
+	/* min-width: 100%;*/
+}
+
+.datafield.datafield-inline {
+  display: inline;
+}
+
+.datafield.datafield-inline>* {
+  display: inline-flex;
+}
+
+table div.inline-control button .fas,
+div.inline-control button .fas,
+table div.inline-control button .far,
+div.inline-control button .far
+table div.inline-control button .fal,
+div.inline-control button .fal,
+table div.inline-control button .fab,
+div.inline-control button .fab {
+  margin: 0px 1px;
+}

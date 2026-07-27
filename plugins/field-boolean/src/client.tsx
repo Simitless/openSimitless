@@ -20,10 +20,25 @@ function checkboxKind(kind: string): FieldTypeClientPlugin {
         {value === true ? "✓" : value === false ? "—" : ""}
       </span>
     ),
+    Stats: ({ values, total }) => {
+      const yes = values.filter((value) => value === true).length;
+      const no = values.filter((value) => value === false).length;
+      const percent = yes + no > 0 ? Math.round((yes / (yes + no)) * 100) : 0;
+      return (
+        <div className="text-xs">
+          <p className="text-gray-600">
+            ✓ {yes} · — {no} · {total - yes - no} empty
+          </p>
+          <div className="mt-1 flex h-2 w-32 overflow-hidden rounded bg-gray-200">
+            <span className="bg-green-500" style={{ width: `${percent}%` }} />
+          </div>
+        </div>
+      );
+    },
   };
 }
 
 export default defineClientPlugin({
   name: "@simitless/field-boolean",
-  fieldTypes: [checkboxKind("checkbox"), checkboxKind("toggle")],
+  fieldTypes: [checkboxKind("checkbox"), checkboxKind("toggle"), checkboxKind("checkicon")],
 });

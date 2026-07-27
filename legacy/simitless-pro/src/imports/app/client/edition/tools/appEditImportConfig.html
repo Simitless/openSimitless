@@ -1,0 +1,297 @@
+<!-- app meta structure files -->
+<template name="appEditImportConfig">
+  <h3>Import / Restore app structure</h3>
+  <div class="clearfix"></div>
+
+  <form class="importSelectionForm event_importSettingsFromFile">
+    <div style="max-height: calc(90vh - 100px);overflow: auto;">
+      <ul class="list-group">
+        <li class="list-group-item form-check">
+          <input id="import_select_all" type="checkbox" checked class="event_toggleAll">
+          <label class="form-check-label" for="import_select_all">Select All</label>
+        </li>
+        {{#if has structure.application}}
+          <li class="list-group-item form-check">
+            <ul style="list-style: none; padding-left: 0;">
+              {{#let app=structure.application}}
+                <li title="{{app._id}}" class="form-check pl-0">
+                  <input id="{{app._id}}" type="checkbox" name="importable" value="application._id" checked class="event_toggleOne">
+                  <label class="form-check-label" for="{{app._id}}">
+                    {{Locale.translate 'collection_name_application'}} "{{Locale.field app 'name' app}}"
+                  </label>
+                  <ul style="list-style: none; ">
+                    <!-- App content -->
+                    <li class="form-check"><input type="checkbox" name="importable" value="application" checked class="event_toggleOne">
+                      App Settings
+                    </li>
+                    <!-- Types & data -->
+                    {{#if app.datatypes}}
+                      <li class="form-check">
+                        <input id="{{app._id}}_types" type="checkbox" name="importable" value="application.datatypes" checked class="event_toggleOne">
+                        <label class="form-check-label" for="{{app._id}}_types">
+                          {{Locale.translate 'collection_name_type'}}
+                        </label>
+                        <ul style="list-style: none;">
+                          {{> appEditImportConfigType meta=meta structure=structure files=files typeIds=app.datatypes}}
+                        </ul>
+                      </li>
+                    {{/if}}
+
+                    <!-- graphs -->
+                    <!-- graphSeries -->
+                    {{#if has structure.graphs}}
+                      <li class="form-check">
+                        <input id="{{app._id}}_graphs" type="checkbox" checked class="event_toggleOne">
+                        <label class="form-check-label" for="{{app._id}}_graphs">
+                          {{Locale.translate 'collection_name_graphs'}}
+                        </label>
+                        <ul style="list-style: none;">
+                          {{#each item in structure.graphs}}
+                            <li class="form-check">
+                              <input id="{{item._id}}" name="importable" value="graphs.{{item._id}}" type="checkbox" checked class="event_toggleOne">
+                              <label class="form-check-label" for="{{item._id}}">{{either item.name '-'}}</label>
+                              <ul style="list-style: none;">
+                                {{#if has structure.graphSeries}}
+                                  <li class="form-check">
+                                    <input id="{{item._id}}" name="importable" value="graphSeries.{{item._id}}" type="checkbox" checked class="event_toggleOne">
+                                    <label class="form-check-label" for="{{item._id}}">{{Locale.translate 'collection_name_graphseries'}}</label>
+                                    <ul style="list-style: none;">
+                                      {{#let series=(_.where structure.graphSeries (makeObject wfId=item._id))}}
+                                        <!-- included by default, most step rely on others  -->
+                                        {{#each serie in series}}
+                                          <li>{{either serie.title '-'}}</li>
+                                        {{/each}}
+                                      {{/let}}
+                                    </ul>
+                                  </li>
+                                {{/if}}
+                              </ul>
+                            </li>
+                          {{/each}}
+                        </ul>
+                      </li>
+                    {{/if}}
+
+                    <!-- dashboards -->
+                    {{#if has structure.dashboards}}
+                      <li class="form-check">
+                        <input id="{{app._id}}_dashboards" type="checkbox" checked class="event_toggleOne">
+                        <label class="form-check-label" for="{{app._id}}_dashboards">
+                          {{Locale.translate 'collection_name_dashboards'}}
+                        </label>
+                        <ul style="list-style: none;">
+                          {{#each item in structure.dashboards}}
+                            <li class="form-check">
+                              <input id="{{item._id}}" name="importable" value="dashboards.{{item._id}}" type="checkbox" checked class="event_toggleOne">
+                              <label class="form-check-label" for="{{item._id}}">{{either item.name '-'}}</label>
+                            </li>
+                          {{/each}}
+                        </ul>
+                      </li>
+                    {{/if}}
+
+                    <!-- Workflows -->
+                    <!-- WorkflowSteps -->
+                    <!-- WorkflowRun -->
+                    {{#if has structure.workflows}}
+                      <li class="form-check">
+                        <input id="{{app._id}}_workflows" type="checkbox" checked class="event_toggleOne">
+                        <label class="form-check-label" for="{{app._id}}_workflows">
+                          {{Locale.translate 'collection_name_workflows'}}
+                        </label>
+                        <ul style="list-style: none;">
+                          {{#each item in structure.workflows}}
+                            <li class="form-check">
+                              <input id="{{item._id}}" name="importable" value="workflows.{{item._id}}" type="checkbox" checked class="event_toggleOne">
+                              <label class="form-check-label" for="{{item._id}}">{{either item.name '-'}}</label>
+                              <ul style="list-style: none;">
+                                {{#if has structure.workflowSteps}}
+                                  <li class="form-check">
+                                    <input id="{{item._id}}" name="importable" value="workflowSteps.{{item._id}}" type="checkbox" checked class="event_toggleOne">
+                                    <label class="form-check-label" for="{{item._id}}">{{Locale.translate 'collection_name_workflowsteps'}}</label>
+                                    <ul style="list-style: none;">
+                                      {{#let steps=(_.where structure.workflowSteps (makeObject wfId=item._id))}}
+                                        <!-- included by default, most step rely on others  -->
+                                        {{#each step in steps}}
+                                          <li>{{either step.name '-'}}</li>
+                                        {{/each}}
+                                      {{/let}}
+                                    </ul>
+                                  </li>
+                                {{/if}}
+                                {{#if has structure.workflowRun}}
+                                  <li class="form-check">
+                                    <input id="{{item._id}}" name="importable" value="workflowRun.{{item._id}}" type="checkbox" checked class="event_toggleOne">
+                                    <label class="form-check-label" for="{{item._id}}">{{Locale.translate 'collection_name_workflowrun'}} ({{lengthOf (_.where structure.workflowRun (makeObject wfId=item._id))}})</label>
+                                  </li>
+                                {{/if}}
+                              </ul>
+                            </li>
+                          {{/each}}
+                        </ul>
+                      </li>
+                    {{/if}}
+
+                    {{#if has structure.landings}}
+                      <li class="form-check">
+                        <input id="{{app._id}}_landings" type="checkbox" checked class="event_toggleOne">
+                        <label class="form-check-label" for="{{app._id}}_landings">
+                          {{Locale.translate 'collection_name_landings'}}
+                        </label>
+                        <ul style="list-style: none;">
+                          {{#each landing in structure.landings}}
+                            <li class="form-check">
+                              <input id="{{landing._id}}" name="importable" value="landings.{{landing._id}}" type="checkbox" checked class="event_toggleOne">
+                              <label class="form-check-label" for="{{landing._id}}">{{Locale.field landing 'title' app}}</label>
+                              <ul style="list-style: none;">
+                                {{#if has structure.landingsPublished}}
+                                  {{#let publishedPages=(_.where structure.landingsPublished (makeObject landingId=landing._id))}}
+                                    <!-- included by default, most step rely on others  -->
+                                    {{#each page in publishedPages}}
+                                      <li>
+                                        <input id="{{page._id}}" name="importable" value="landingsPublished.{{page._id}}" type="checkbox" checked class="event_toggleOne">
+                                        <label class="form-check-label" for="{{page._id}}">{{Locale.translate 'collection_name_landingspublished'}}</label>
+                                      </li>
+                                    {{/each}}
+                                  {{/let}}
+                                {{/if}}
+                              </ul>
+                            </li>
+                          {{/each}}
+                        </ul>
+                      </li>
+                    {{/if}}
+
+                    <!-- products -->
+                    {{#if has structure.products}}
+                      <li class="form-check">
+                        <input id="{{app._id}}_products" type="checkbox" checked class="event_toggleOne">
+                        <label class="form-check-label" for="{{app._id}}_products">
+                          {{Locale.translate 'collection_name_products'}}
+                        </label>
+                        <ul style="list-style: none;">
+                          {{#each item in structure.products}}
+                            <li class="form-check">
+                              <input id="{{item._id}}" name="importable" value="products.{{item._id}}" type="checkbox" checked class="event_toggleOne">
+                              <label class="form-check-label" for="{{item._id}}">{{either item.name '-'}}</label>
+                            </li>
+                          {{/each}}
+                        </ul>
+                      </li>
+                    {{/if}}
+
+                  </ul>
+                </li>
+              {{/let}}
+            </ul>
+          </li>
+          <li class="list-group-item-danger text-small p-3 form-check">
+            <label class="form-check-label">
+              {{#unless equalValue app._id structure.application._id}}
+                <p class="mb-0">
+                  The content from this file comes from another app. Importing content will just be added alongside existing content.
+                </p>
+              {{/unless}}
+              {{#if has app.datatypes}}
+                <p class="mb-0">
+                  Continuing may override some or all settings from the existing app and restore the settings from the file you uploaded.
+                  Please tick the box here to confirm.
+                  <input type="checkbox" id="confirm_override_{{app._id}}" name="confirm_override" value="true" class="float-right ml-2 mt-1 target_noToggle" required>
+                </p>
+              {{/if}}
+            </label>
+          </li>
+        {{else}}
+          Nothing to import in this file.
+        {{/if}}
+      </ul>
+      <input type="submit" class="btn btn-success float-right mt-3" value="Import">
+    </div>
+  </form>
+</template>
+
+<!-- meta structure files typeIds -->
+<template name="appEditImportConfigType">
+  {{#each typeId in typeIds}}
+    {{#let type=(valFrom structure.types typeId)}}
+      <li class="form-check" title="{{type._id}}">
+        <input id="{{type._id}}" name="importable" value="types.{{type._id}}" type="checkbox" checked class="event_toggleOne">
+        <label class="form-check-label" for="{{type._id}}">
+          [{{sum type.order 1}}] {{Locale.field type 'name'}}
+          <small class="text-muted"><i><i class="{{SystemFields.getIconName type.as}} fa-fw"></i> {{Locale.translate (concat 'fields_name_' type.as)}}</i></small>
+          <!-- TODO add link details when it's a link -->
+        </label>
+        <ul style="list-style: none;">
+          {{#if has type.sub}}
+            {{> appEditImportConfigType meta=meta structure=structure files=files typeIds=type.sub}}
+          {{/if}}
+
+          {{#if SystemFields.isFieldType type.as 'file'}}
+            <li class="form-check">
+              <!-- <input id="{{type._id}}_file" type="checkbox" checked class="event_toggleOne"> -->
+              <label class="form-check-label" for="{{type._id}}_data">
+                <i>
+                  [{{Locale.translate 'collection_name_file'}}]
+                  {{countFiles files (concat 'files/types/' type._id)}}
+                </i>
+              </label>
+            </li>
+          {{/if}}
+
+          {{#let dataOfType=(valFrom structure.data type._id)}}
+            {{#if has dataOfType}}
+              <li class="form-check">
+                <input id="{{type._id}}_data" name="importable" value="data.{{type._id}}" type="checkbox" checked class="event_toggleOne">
+                <label class="form-check-label" for="{{type._id}}_data">
+                  <i>
+                    [{{Locale.translate 'collection_name_data'}}]
+                    {{lengthOf dataOfType}} records
+                  </i>
+                </label>
+              </li>
+            {{/if}}
+            <!-- TODO if has files in this data, add them here -->
+
+            {{#let dataPerspectives=(valFrom structure.dataPerspectives type._id)}}
+              {{#if has dataPerspectives}}
+                <li class="form-check">
+                  <input id="{{type._id}}_perspectives" type="checkbox" checked class="event_toggleOne">
+                  <label class="form-check-label" for="{{type._id}}_perspectives">
+                    <i>[{{Locale.translate 'collection_name_dataperspectives'}}]</i>
+                  </label>
+                  <ul style="list-style: none;">
+                    {{#each item in dataPerspectives}}
+                      <li class="form-check">
+                        <input id="{{item._id}}" name="importable" value="dataPerspectives.{{type._id}}" type="checkbox" checked class="event_toggleOne">
+                        <label class="form-check-label" for="{{item._id}}">{{item.name}}</label>
+                      </li>
+                    {{/each}}
+                  </ul>
+                </li>
+              {{/if}}
+            {{/let}}
+
+            {{#let transformModels=(valFrom structure.transformModels type._id)}}
+              {{#if has transformModels}}
+                <li class="form-check">
+                  <input id="{{type._id}}_transformModels" type="checkbox" checked class="event_toggleOne">
+                  <label class="form-check-label" for="{{type._id}}_transformModels">
+                    <i>[{{Locale.translate 'collection_name_transformmodels'}}]</i>
+                  </label>
+                  <ul style="list-style: none;">
+                    {{#each item in transformModels}}
+                      <li class="form-check">
+                        <input id="{{item._id}}" name="importable" value="transformModels.{{type._id}}" type="checkbox" checked class="event_toggleOne">
+                        <label class="form-check-label" for="{{item._id}}">{{item.name}}</label>
+                      </li>
+                    {{/each}}
+                  </ul>
+                </li>
+              {{/if}}
+            {{/let}}
+          {{/let}}
+        </ul>
+      </li>
+    {{/let}}
+  {{/each}}
+</template>

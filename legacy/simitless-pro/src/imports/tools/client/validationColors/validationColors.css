@@ -1,0 +1,61 @@
+.validation_error, .contained_validation_error input, .contained_validation_error .selectize-input {
+  border-color: rgba(250, 50, 10, 0.8);
+  box-shadow: 0 1px 1px rgba(250, 50, 10, 0.8) inset, 0 0px 10px rgba(250, 50, 10, 0.8);
+  outline: 0 none;
+}
+
+.validation_warn, .contained_validation_warn input, .contained_validation_warn .selectize-input {
+  border-color: rgba(250, 200, 50, 0.8);
+  box-shadow: 0 1px 1px rgba(250, 200, 50, 0.8) inset, 0 0px 10px rgba(250, 200, 50, 0.8);
+  outline: 0 none;
+}
+
+.validation_valid, .contained_validation_valid input, .contained_validation_valid .selectize-input {
+  border-color: rgba(20, 175, 100, 0.8);
+  box-shadow: 0 1px 1px rgba(20, 175, 100, 0.8) inset, 0 0px 10px rgba(20, 175, 100, 0.8);
+  outline: 0 none;
+}
+
+.form-control.pseudoValid:valid:required {
+  border-color: rgba(20, 175, 100, 0.8);
+  box-shadow: 0 1px 1px rgba(20, 175, 100, 0.8) inset, 0 0px 10px rgba(20, 175, 100, 0.8);
+  outline: 0 none;
+}
+
+.form-control.pseudoValid:invalid {
+  border-color: rgba(250, 50, 10, 0.8);
+  box-shadow: 0 1px 1px rgba(250, 50, 10, 0.8) inset, 0 0px 10px rgba(250, 50, 10, 0.8);
+  outline: 0 none;
+}
+
+
+/*
+.validation_error, .contained_validation_error input, .contained_validation_error .selectize-input {
+  border-color: rgba(250, 50, 10, 0.8) !important;
+  box-shadow: 0 1px 1px rgba(250, 50, 10, 0.8) inset, 0 0px 10px rgba(250, 50, 10, 0.8) !important;
+  outline: 0 none !important;
+}
+
+.validation_warn, .contained_validation_warn input, .contained_validation_warn .selectize-input {
+  border-color: rgba(250, 200, 50, 0.8) !important;
+  box-shadow: 0 1px 1px rgba(250, 200, 50, 0.8) inset, 0 0px 10px rgba(250, 200, 50, 0.8) !important;
+  outline: 0 none !important;
+}
+
+.validation_valid, .contained_validation_valid input, .contained_validation_valid .selectize-input {
+  border-color: rgba(20, 175, 100, 0.8) !important;
+  box-shadow: 0 1px 1px rgba(20, 175, 100, 0.8) inset, 0 0px 10px rgba(20, 175, 100, 0.8) !important;
+  outline: 0 none !important;
+}
+
+input.form-control.pseudoValid:valid:required {
+  border-color: rgba(20, 175, 100, 0.8) !important;
+  box-shadow: 0 1px 1px rgba(20, 175, 100, 0.8) inset, 0 0px 10px rgba(20, 175, 100, 0.8) !important;
+  outline: 0 none !important;
+}
+
+input.form-control.pseudoValid:invalid {
+  border-color: rgba(250, 50, 10, 0.8) !important;
+  box-shadow: 0 1px 1px rgba(250, 50, 10, 0.8) inset, 0 0px 10px rgba(250, 50, 10, 0.8) !important;
+  outline: 0 none !important;
+}*/

@@ -16,3 +16,31 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo run typecheck test build
+
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: simitless
+          POSTGRES_PASSWORD: simitless
+          POSTGRES_DB: simitless_control
+        ports: ['5433:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Create data database
+        run: |
+          PGPASSWORD=simitless psql -h localhost -p 5433 -U simitless -d simitless_control             -c 'CREATE DATABASE simitless_data;'
+      - run: pnpm --filter @simitless/e2e exec playwright install --with-deps chromium
+      - run: pnpm --filter @simitless/e2e run e2e
+        env:
+          CI: 'true'

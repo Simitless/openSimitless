@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "name": "Hardware tracker",
+  "icon": "🗂️",
+  "types": [
+    {
+      "id": "yftsJs7y63hbC5oBC",
+      "parentId": null,
+      "kind": "object",
+      "name": "User",
+      "config": {},
+      "sortOrder": 0
+    },
+    {
+      "id": "4kohtSZGe7mT7dQvq",
+      "parentId": "yftsJs7y63hbC5oBC",
+      "kind": "text",
+      "name": "Name",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "dfZEx8jDzcDGYApKQ",
+      "parentId": "yftsJs7y63hbC5oBC",
+      "kind": "text",
+      "name": "Location",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "ZgwzjPgNFxSxMwhw8",
+      "parentId": "yftsJs7y63hbC5oBC",
+      "kind": "text",
+      "name": "Phone",
+      "config": {},
+      "sortOrder": 2
+    },
+    {
+      "id": "uiAWtR2eeREZi2myd",
+      "parentId": "yftsJs7y63hbC5oBC",
+      "kind": "email",
+      "name": "Email address",
+      "config": {},
+      "sortOrder": 3
+    },
+    {
+      "id": "Esf8b9KanTtrzkty4",
+      "parentId": null,
+      "kind": "object",
+      "name": "Device",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "RaFkeQ4gf2a5dryMq",
+      "parentId": "Esf8b9KanTtrzkty4",
+      "kind": "valueselect",
+      "name": "OS",
+      "config": {
+        "options": [
+          "Windows XP",
+          "Windows 7",
+          "Windows 8",
+          "Windows 10"
+        ]
+      },
+      "sortOrder": 0
+    },
+    {
+      "id": "7BSEcoAyRETLECwej",
+      "parentId": "Esf8b9KanTtrzkty4",
+      "kind": "text",
+      "name": "Processor",
+      "config": {},
+      "sortOrder": 1
+    },
+    {
+      "id": "2ggxXayYorpYTmbLc",
+      "parentId": "Esf8b9KanTtrzkty4",
+      "kind": "valueselect",
+      "name": "RAM",
+      "config": {
+        "options": [
+          "2",
+          "4",
+          "6",
+          "8",
+          "12",
+          "16",
+          "32",
+          "64"
+        ]
+      },
+      "sortOrder": 2
+    },
+    {
+      "id": "rWhy6mRj8JS8coH8T",
+      "parentId": "Esf8b9KanTtrzkty4",
+      "kind": "text",
+      "name": "Identifier",
+      "config": {
+        "required": true
+      },
+      "sortOrder": 3
+    },
+    {
+      "id": "8XeLPovden8JDxX4i",
+      "parentId": "Esf8b9KanTtrzkty4",
+      "kind": "textblock",
+      "name": "Tech Specs",
+      "config": {},
+      "sortOrder": 4
+    },
+    {
+      "id": "tkE8WeHvkYeQCSmhQ",
+      "parentId": "Esf8b9KanTtrzkty4",
+      "kind": "valueselect",
+      "name": "HD",
+      "config": {
+        "options": [
+          "40GB",
+          "80GB",
+          "160GB",
+          "240GB",
+          "320GB",
+          "480GB",
+          "1TB",
+          "2TB",
+          "3TB",
+          "4TB",
+          "6TB",
+          "8TB",
+          "16TB"
+        ]
+      },
+      "sortOrder": 5
+    },
+    {
+      "id": "9XSLaifnYC8JuHyKr",
+      "parentId": "Esf8b9KanTtrzkty4",
+      "kind": "date",
+      "name": "Last maintenance",
+      "config": {
+        "defaultValue": "today"
+      },
+      "sortOrder": 6
+    },
+    {
+      "id": "9ax4AkKs6j3ZyXQeL",
+      "parentId": "Esf8b9KanTtrzkty4",
+      "kind": "objectselect",
+      "name": "User",
+      "config": {
+        "targetTypeId": "yftsJs7y63hbC5oBC"
+      },
+      "sortOrder": 7
+    },
+    {
+      "id": "XWCeMzMetDPZz8Et9",
+      "parentId": "Esf8b9KanTtrzkty4",
+      "kind": "date",
+      "name": "Next maintenance",
+      "config": {},
+      "sortOrder": 8
+    }
+  ],
+  "perspectives": [],
+  "dashboards": [],
+  "workflows": [],
+  "mainView": {
+    "kind": "lists",
+    "config": {}
+  },
+  "config": {
+    "description": "Collect and track information about your hardware, its overall state, its location, etc."
+  }
+}

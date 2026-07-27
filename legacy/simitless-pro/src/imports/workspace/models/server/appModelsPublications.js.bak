@@ -1,0 +1,23 @@
+import { Meteor } from 'meteor/meteor';
+import { SimLog } from '/imports/tools/simlog.js';
+import {check, Match} from '/imports/security/extendCheck.js';
+
+Meteor.publish("app.models" ,function(skip, limit){
+  try{
+    SimLog.path({skip, limit});
+    check(limit,Match.Maybe(Match.Integer));
+    check(skip, Match.Maybe(Match.Integer));
+
+    const filters = {fields: {i18n: 1, lang: 1, unit: 1, icon: 1, _id: 1, model: 1, urlid:1}};
+    if(limit !== null && typeof limit != 'undefined') filters.limit = limit;
+    if(skip !== null && typeof skip != 'undefined') filters.skip = skip;
+
+    return Applications.find({model:true}, filters );
+
+  }catch(error){
+    error.origin = this._name;
+    error.args = arguments;
+    SimLog.catch(error);
+    this.ready();
+  }
+});
