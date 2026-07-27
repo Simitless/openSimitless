@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { registry } from "../../plugins";
 import {
+  applyConvertArgs,
   collectOptionItems,
   convertValue,
   emptyStats,
@@ -98,5 +99,32 @@ describe("convertValue (M59 field-kind conversion)", () => {
     expect(stats.converted).toBe(8);
     expect(stats.dropped).toBe(1);
     expect(stats.samples).toHaveLength(5);
+  });
+});
+
+describe("applyConvertArgs (M59 P2, legacy format/joint/radix)", () => {
+  it("decimal comma with thousands separators", () => {
+    expect(applyConvertArgs("1 234,56", { decimalComma: true })).toBe("1234.56");
+    expect(applyConvertArgs("1.234,56", { decimalComma: true })).toBe("1234.56");
+    expect(applyConvertArgs("12 345", { decimalComma: true })).toBe("12345");
+    expect(applyConvertArgs("already 1.5", { decimalComma: true })).toBe("already 1.5");
+  });
+
+  it("custom separator normalises to comma lists", () => {
+    expect(applyConvertArgs("a | b | c", { separator: "|" })).toBe("a, b, c");
+    expect(applyConvertArgs("a;b", { separator: ";" })).toBe("a, b");
+    expect(applyConvertArgs("no separator here", { separator: "|" })).toBe("no separator here");
+  });
+
+  it("radix parses whole numbers into base 10, refusing out-of-base digits", () => {
+    expect(applyConvertArgs("ff", { radix: 16 })).toBe("255");
+    expect(applyConvertArgs("-101", { radix: 2 })).toBe("-5");
+    expect(applyConvertArgs("129", { radix: 8 })).toBe("129"); // 9 not octal → untouched
+    expect(applyConvertArgs("zz", { radix: 16 })).toBe("zz");
+  });
+
+  it("no args or empty args → identity", () => {
+    expect(applyConvertArgs("x, y", undefined)).toBe("x, y");
+    expect(applyConvertArgs("1,5", {})).toBe("1,5");
   });
 });

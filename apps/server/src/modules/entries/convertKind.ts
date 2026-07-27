@@ -48,6 +48,52 @@ export const OPTION_SEEDED_KINDS: Record<string, { multi: boolean }> = {
 
 export const MAX_SEEDED_OPTIONS = 100;
 
+/**
+ * M59 P2 — per-conversion arguments (legacy dataMigration format/joint/
+ * radix): text-level transforms applied between the source's `toText` and
+ * the target's parser, so European numbers, custom-separated lists and
+ * non-decimal integers convert without a manual cleanup pass.
+ */
+export interface ConvertArgs {
+  /** "1 234,56" / "1.234,56" → "1234.56" before numeric parsing. */
+  decimalComma?: boolean;
+  /** Treat this string as the list separator: split on it, normalise to ", ". */
+  separator?: string;
+  /** Parse whole numbers in this base (2–36), emit base-10. */
+  radix?: number;
+}
+
+export function applyConvertArgs(text: string, args: ConvertArgs | undefined): string {
+  if (!args) return text;
+  let out = text;
+  if (args.radix && args.radix >= 2 && args.radix <= 36 && args.radix !== 10) {
+    const trimmed = out.trim().toLowerCase();
+    const negative = trimmed.startsWith("-");
+    const digits = negative ? trimmed.slice(1) : trimmed;
+    if (/^[0-9a-z]+$/.test(digits)) {
+      const parsed = parseInt(digits, args.radix);
+      // parseInt tolerates out-of-base digits by truncating — round-trip to
+      // be sure every digit belonged to the base before trusting the result.
+      if (!Number.isNaN(parsed) && parsed.toString(args.radix) === digits.replace(/^0+(?=.)/, ""))
+        out = `${negative ? "-" : ""}${parsed}`;
+    }
+  }
+  if (args.decimalComma) {
+    const trimmed = out.trim();
+    if (/^-?[\d .]+,\d+$/.test(trimmed)) out = trimmed.replaceAll(/[ .]/g, "").replace(",", ".");
+    else if (/^-?[\d ]+$/.test(trimmed) && trimmed.includes(" "))
+      out = trimmed.replaceAll(" ", "");
+  }
+  if (args.separator && args.separator !== "," && out.includes(args.separator)) {
+    out = out
+      .split(args.separator)
+      .map((item) => item.trim())
+      .filter((item) => item !== "")
+      .join(", ");
+  }
+  return out;
+}
+
 /** Fold one value's option items into the seed set (respecting the cap). */
 export function collectOptionItems(
   seed: Set<string>,
@@ -56,9 +102,11 @@ export function collectOptionItems(
   sourceConfig: FieldConfig,
   value: unknown,
   multi: boolean,
+  args?: ConvertArgs,
 ): void {
   if (value === undefined || value === null) return;
-  const text = registry.getFieldType(sourceKind)?.toText?.(value as FieldValue, sourceConfig) ?? "";
+  const raw = registry.getFieldType(sourceKind)?.toText?.(value as FieldValue, sourceConfig) ?? "";
+  const text = applyConvertArgs(raw, args);
   const items = multi ? text.split(/[,;]/) : [text];
   for (const item of items) {
     const trimmed = item.trim();
@@ -80,19 +128,22 @@ export function convertValue(
   targetKind: string,
   targetConfig: FieldConfig,
   value: unknown,
+  args?: ConvertArgs,
 ): ConvertOutcome {
   if (value === undefined || value === null) return { value: null, lossy: false };
   const source = registry.getFieldType(sourceKind);
   const target = registry.getFieldType(targetKind);
   if (!source || !target) return { value: null, lossy: true };
 
-  // 1. The target accepts the stored value as-is (same storage shape).
-  if (target.validate(value as FieldValue, targetConfig).ok) {
+  // 1. The target accepts the stored value as-is (same storage shape) — but
+  // explicit args force the text path (a comma-decimal STRING would pass a
+  // text target untransformed).
+  if (!args && target.validate(value as FieldValue, targetConfig).ok) {
     return { value: value as FieldValue, lossy: false };
   }
 
-  // 2. Text round-trip: source's human text, target's parser.
-  const text = source.toText?.(value as FieldValue, sourceConfig) ?? "";
+  // 2. Text round-trip: source's human text (arg-transformed), target's parser.
+  const text = applyConvertArgs(source.toText?.(value as FieldValue, sourceConfig) ?? "", args);
   if (text.trim() === "") return { value: null, lossy: true };
   if (target.deserialize) {
     const parsed = target.deserialize(text, targetConfig);
@@ -106,6 +157,10 @@ export function convertValue(
   } else if (target.validate(text, targetConfig).ok) {
     // No parser, but the target accepts the text form (text-family kinds).
     return { value: text, lossy: false };
+  }
+  // Args forced the text path; if that failed, as-is acceptance still counts.
+  if (args && target.validate(value as FieldValue, targetConfig).ok) {
+    return { value: value as FieldValue, lossy: false };
   }
   return { value: null, lossy: true };
 }
