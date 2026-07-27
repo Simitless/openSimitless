@@ -8,6 +8,7 @@
     "e2e:ui": "playwright test --ui"
   },
   "devDependencies": {
-    "@playwright/test": "^1.50.0"
+    "@playwright/test": "^1.50.0",
+    "postgres": "^3.4.5"
   }
 }

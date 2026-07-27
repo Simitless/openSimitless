@@ -1297,16 +1297,40 @@ export const api = {
     ),
   /** How sign-up behaves on this deployment: "verify-email" (secure) or "instant". */
   portalSignupMode: (workspaceId: string, appId: string) =>
-    request<{ mode: "verify-email" | "instant" }>(
+    request<{ mode: "verify-email" | "instant"; magicLink: boolean }>(
       `/api/portal/${workspaceId}/${appId}/signup-mode`,
     ),
+  /** Passwordless sign-in: always a neutral 202 ("check your inbox"). */
+  portalMagicLink: (workspaceId: string, appId: string, input: { email: string; name?: string }) =>
+    request<{ ok: boolean; pending: boolean }>(
+      `/api/portal/${workspaceId}/${appId}/magic-link`,
+      json(input),
+    ),
+  /** Claim portal access after a magic-link sign-in (signup-enabled apps). */
+  portalClaim: (workspaceId: string, appId: string) =>
+    request<{ ok: boolean }>(`/api/portal/${workspaceId}/${appId}/claim`, json({})),
   portalMe: (workspaceId: string, appId: string) =>
     request<{
       appName: string;
       appConfig: AppConfig;
       verified: boolean;
-      tables: { id: string; name: string; fields: TypeNode[] }[];
+      tables: {
+        id: string;
+        name: string;
+        access: "own" | "filter" | "all";
+        submit: boolean;
+        fields: TypeNode[];
+      }[];
     }>(`/api/portal/${workspaceId}/${appId}/me`),
+  // Maker side (admin+): who holds portal access, and revoking it.
+  portalUsers: (workspaceId: string, appId: string) =>
+    request<
+      { userId: string; name: string; email: string; emailVerified: boolean; grantedAt: string }[]
+    >(`/api/workspaces/${workspaceId}/applications/${appId}/portal-users`),
+  revokePortalUser: (workspaceId: string, appId: string, userId: string) =>
+    request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/portal-users/${userId}`, {
+      method: "DELETE",
+    }),
   portalEntries: (workspaceId: string, appId: string, typeId: string) =>
     request<Entry[]>(`/api/portal/${workspaceId}/${appId}/entries?typeId=${typeId}`),
   portalCreateEntry: (

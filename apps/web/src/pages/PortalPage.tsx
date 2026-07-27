@@ -1,7 +1,7 @@
 import { appColorsCss } from "../appColors";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, type Entry, type TypeNode } from "../api";
 import { authClient, useSession } from "../auth-client";
 import { buildInputContext } from "../fieldContext";
@@ -9,7 +9,7 @@ import { clientRegistry } from "../plugins";
 
 /** Sign-up / log-in card for external portal users. */
 function PortalAuth({ workspaceId, appId }: { workspaceId: string; appId: string }) {
-  const [mode, setMode] = useState<"signup" | "login">("signup");
+  const [mode, setMode] = useState<"signup" | "login" | "magic">("signup");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -17,12 +17,24 @@ function PortalAuth({ workspaceId, appId }: { workspaceId: string; appId: string
   const [pending, setPending] = useState(false);
   /** Set after an out-of-band sign-up: no session yet, check your inbox. */
   const [checkInbox, setCheckInbox] = useState(false);
+  // Passwordless is offered only when the deployment can actually send email.
+  const signupMode = useQuery({
+    queryKey: ["portal", workspaceId, appId, "signup-mode"],
+    queryFn: () => api.portalSignupMode(workspaceId, appId),
+  });
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
     setPending(true);
     try {
+      if (mode === "magic") {
+        // Always the same neutral answer — the inbox knows the rest.
+        await api.portalMagicLink(workspaceId, appId, { email, name: name || undefined });
+        setCheckInbox(true);
+        setPending(false);
+        return;
+      }
       if (mode === "signup") {
         const result = await api.portalSignup(workspaceId, appId, { name, email, password });
         if (result.pending) {
@@ -52,7 +64,7 @@ function PortalAuth({ workspaceId, appId }: { workspaceId: string; appId: string
         <h2 className="mb-2 text-lg font-medium">Check your inbox</h2>
         <p className="text-sm text-gray-600 dark:text-gray-300">
           If <span className="font-medium">{email}</span> can be used here, we have sent it a
-          link to finish setting up your account. Follow the link to log in.
+          link. Follow the link to log in.
         </p>
         <button
           type="button"
@@ -87,13 +99,13 @@ function PortalAuth({ workspaceId, appId }: { workspaceId: string; appId: string
         </button>
       </div>
       <form className="flex flex-col gap-2" onSubmit={submit}>
-        {mode === "signup" && (
+        {(mode === "signup" || mode === "magic") && (
           <input
             className="rounded-lg border px-3 py-1.5 text-sm"
             placeholder="Your name"
             value={name}
             onChange={(event) => setName(event.target.value)}
-            required
+            required={mode === "signup"}
           />
         )}
         <input
@@ -104,21 +116,41 @@ function PortalAuth({ workspaceId, appId }: { workspaceId: string; appId: string
           onChange={(event) => setEmail(event.target.value)}
           required
         />
-        <input
-          className="rounded-lg border px-3 py-1.5 text-sm"
-          type="password"
-          placeholder="Password (8+ characters)"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          required
-        />
+        {mode !== "magic" && (
+          <input
+            className="rounded-lg border px-3 py-1.5 text-sm"
+            type="password"
+            placeholder="Password (8+ characters)"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            required
+          />
+        )}
         <button
           className="mt-1 rounded-lg bg-blue-600 px-3 py-1.5 text-sm text-white disabled:opacity-50"
           type="submit"
           disabled={pending}
         >
-          {mode === "signup" ? "Create account" : "Log in"}
+          {mode === "signup" ? "Create account" : mode === "magic" ? "Email me a link" : "Log in"}
         </button>
+        {signupMode.data?.magicLink && mode !== "magic" && (
+          <button
+            type="button"
+            className="text-left text-xs text-blue-600 hover:underline"
+            onClick={() => setMode("magic")}
+          >
+            No password? Email me a sign-in link instead
+          </button>
+        )}
+        {mode === "magic" && (
+          <button
+            type="button"
+            className="text-left text-xs text-gray-500 hover:underline"
+            onClick={() => setMode("login")}
+          >
+            Use a password instead
+          </button>
+        )}
         {error && <p className="text-sm text-red-600">{error}</p>}
       </form>
     </div>
@@ -133,7 +165,13 @@ function PortalTable({
 }: {
   workspaceId: string;
   appId: string;
-  table: { id: string; name: string; fields: TypeNode[] };
+  table: {
+    id: string;
+    name: string;
+    access: "own" | "filter" | "all";
+    submit: boolean;
+    fields: TypeNode[];
+  };
 }) {
   const queryClient = useQueryClient();
   const [adding, setAdding] = useState(false);
@@ -200,13 +238,15 @@ function PortalTable({
     <section className="mb-8">
       <div className="mb-2 flex items-center justify-between">
         <h2 className="text-lg font-semibold">{table.name}</h2>
-        <button
-          className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm text-white"
-          type="button"
-          onClick={() => setAdding((previous) => !previous)}
-        >
-          {adding ? "Cancel" : "Add"}
-        </button>
+        {table.submit && (
+          <button
+            className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm text-white"
+            type="button"
+            onClick={() => setAdding((previous) => !previous)}
+          >
+            {adding ? "Cancel" : "Add"}
+          </button>
+        )}
       </div>
 
       {adding && (
@@ -294,16 +334,18 @@ function PortalTable({
                     );
                   })}
                   <td className="whitespace-nowrap px-3 py-2 text-right">
-                    <button
-                      className="text-xs text-blue-600 hover:underline"
-                      type="button"
-                      onClick={() => {
-                        setEditDraft(entry.data);
-                        setEditingId(entry.id);
-                      }}
-                    >
-                      Edit
-                    </button>
+                    {table.submit && table.access === "own" && (
+                      <button
+                        className="text-xs text-blue-600 hover:underline"
+                        type="button"
+                        onClick={() => {
+                          setEditDraft(entry.data);
+                          setEditingId(entry.id);
+                        }}
+                      >
+                        Edit
+                      </button>
+                    )}
                   </td>
                 </tr>
               ),
@@ -311,7 +353,7 @@ function PortalTable({
             {(entries.data ?? []).length === 0 && (
               <tr>
                 <td className="px-3 py-4 text-gray-400" colSpan={table.fields.length + 1}>
-                  You haven't added anything yet.
+                  {table.access === "own" ? "You haven't added anything yet." : "Nothing here yet."}
                 </td>
               </tr>
             )}
@@ -326,6 +368,7 @@ function PortalTable({
 export default function PortalPage() {
   const { workspaceId, appId } = useParams({ from: "/portal/$workspaceId/$appId" });
   const session = useSession();
+  const queryClient = useQueryClient();
 
   const me = useQuery({
     queryKey: ["portal", workspaceId, appId, "me"],
@@ -333,6 +376,20 @@ export default function PortalPage() {
     enabled: Boolean(session.data),
     retry: false,
   });
+
+  // A magic-link sign-in lands here with a session but no grant yet: claim it
+  // once (succeeds only for signup-enabled apps), then reload the portal.
+  const [claimAttempted, setClaimAttempted] = useState(false);
+  useEffect(() => {
+    if (!session.data || !me.isError || claimAttempted) return;
+    setClaimAttempted(true);
+    api
+      .portalClaim(workspaceId, appId)
+      .then(() =>
+        queryClient.invalidateQueries({ queryKey: ["portal", workspaceId, appId, "me"] }),
+      )
+      .catch(() => {});
+  }, [session.data, me.isError, claimAttempted, workspaceId, appId, queryClient]);
 
   if (session.isPending) return <p className="p-8 text-gray-400">Loading…</p>;
 

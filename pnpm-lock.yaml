@@ -1233,6 +1233,9 @@ importers:
       '@playwright/test':
         specifier: ^1.50.0
         version: 1.61.1
+      postgres:
+        specifier: ^3.4.5
+        version: 3.4.9
 
 packages:
 
