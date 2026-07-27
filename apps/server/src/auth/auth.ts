@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { anonymous } from "better-auth/plugins";
+import { anonymous, magicLink } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import { controlSchema, newId } from "@simitless/core";
 import { env } from "../config";
@@ -28,6 +28,22 @@ export const auth = betterAuth({
           .update(workspaces)
           .set({ createdBy: newUser.user.id })
           .where(eq(workspaces.createdBy, anonymousUser.user.id));
+      },
+    }),
+    // M48 P2 passwordless sign-in: requested via the portal routes (which add
+    // their own rate limit and a neutral response); verifying a link marks the
+    // email verified, which is exactly the portal's data-access gate.
+    magicLink({
+      sendMagicLink: async ({ email, url }) => {
+        const { sendMail } = await import("../modules/email");
+        await sendMail({
+          to: email,
+          subject: "Your sign-in link",
+          text:
+            `Follow this link to sign in:\n\n${url}\n\n` +
+            `The link expires in a few minutes and can be used once. ` +
+            `If you didn't request it, you can ignore this email.`,
+        });
       },
     }),
   ],

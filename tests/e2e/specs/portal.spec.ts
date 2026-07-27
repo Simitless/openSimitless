@@ -1,0 +1,197 @@
+import { expect, test, request as pwRequest } from "@playwright/test";
+import postgres from "postgres";
+import { addMember, API_BASE, createField, entryPath, freshApp, signUp } from "./helpers";
+
+/**
+ * M48 external end-user portals — phase 1 (signup, own-rows security) and
+ * phase 2 (claim after magic-link sign-in, maker visibility rules with
+ * {{me.*}} substitution, submit gating, portal-user management).
+ */
+
+const portalPath = (workspaceId: string, appId: string) => `/portal/${workspaceId}/${appId}`;
+
+/**
+ * Portal data routes require a verified email, but without SMTP the
+ * verification link only ever reaches the server log — so the suite flips the
+ * flag directly in the control database (same URL locally and in CI).
+ */
+const CONTROL_DB =
+  process.env.CONTROL_DATABASE_URL ??
+  "postgres://simitless:simitless@localhost:5433/simitless_control";
+async function markEmailVerified(email: string): Promise<void> {
+  const sql = postgres(CONTROL_DB, { onnotice: () => {} });
+  try {
+    await sql`UPDATE users SET email_verified = true WHERE email = ${email}`;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** Maker fixture: portal-enabled app with Name + Customer email fields. */
+async function portalApp() {
+  const maker = await freshApp();
+  const name = await createField(maker.api, maker.workspaceId, maker.appId, maker.tableId, "text", "Name");
+  const email = await createField(maker.api, maker.workspaceId, maker.appId, maker.tableId, "text", "Customer email");
+  const enabled = await maker.api.patch(
+    `/api/workspaces/${maker.workspaceId}/applications/${maker.appId}`,
+    { data: { config: { portalSignup: true } } },
+  );
+  expect(enabled.ok(), await enabled.text()).toBeTruthy();
+  return { ...maker, nameField: name.id, emailField: email.id };
+}
+
+async function setPortalConfig(
+  maker: Awaited<ReturnType<typeof portalApp>>,
+  portalAccess: Record<string, unknown> | undefined,
+) {
+  const res = await maker.api.patch(
+    `/api/workspaces/${maker.workspaceId}/applications/${maker.appId}/types/${maker.tableId}`,
+    { data: { config: { portal: true, portalAccess } } },
+  );
+  expect(res.ok(), await res.text()).toBeTruthy();
+}
+
+test("visibility rules: filter with {{me.email}}, all, and submit gating", async () => {
+  const maker = await portalApp();
+  const { workspaceId, appId, tableId, nameField, emailField } = maker;
+
+  // A platform user claims portal access (the magic-link landing flow).
+  const visitor = await signUp();
+  await markEmailVerified(visitor.email);
+  const claimed = await visitor.api.post(`/api${portalPath(workspaceId, appId)}/claim`, { data: {} });
+  expect(claimed.status(), await claimed.text()).toBe(201);
+  // Claiming twice is idempotent.
+  expect((await visitor.api.post(`/api${portalPath(workspaceId, appId)}/claim`, { data: {} })).status()).toBe(200);
+
+  // The maker files two records; one belongs to the visitor by email.
+  await maker.api.post(entryPath(workspaceId, appId), {
+    data: { typeId: tableId, data: { [nameField]: "Visitor order", [emailField]: visitor.email } },
+  });
+  await maker.api.post(entryPath(workspaceId, appId), {
+    data: { typeId: tableId, data: { [nameField]: "Someone else's", [emailField]: "other@example.com" } },
+  });
+
+  // Rule: rows whose Customer email equals the signed-in user's email.
+  await setPortalConfig(maker, {
+    mode: "filter",
+    filters: [{ fieldId: emailField, op: "eq", value: "{{me.email}}" }],
+  });
+  const filtered = await visitor.api.get(
+    `/api${portalPath(workspaceId, appId)}/entries?typeId=${tableId}`,
+  );
+  expect(filtered.ok(), await filtered.text()).toBeTruthy();
+  const filteredRows = (await filtered.json()) as { data: Record<string, unknown> }[];
+  expect(filteredRows).toHaveLength(1);
+  expect(filteredRows[0]?.data[nameField]).toBe("Visitor order");
+
+  // "all" publishes every row.
+  await setPortalConfig(maker, { mode: "all" });
+  const all = (await (
+    await visitor.api.get(`/api${portalPath(workspaceId, appId)}/entries?typeId=${tableId}`)
+  ).json()) as unknown[];
+  expect(all).toHaveLength(2);
+
+  // submit: false turns off both create and edit.
+  await setPortalConfig(maker, { mode: "all", submit: false });
+  const refused = await visitor.api.post(`/api${portalPath(workspaceId, appId)}/entries`, {
+    data: { typeId: tableId, data: { [nameField]: "nope" } },
+  });
+  expect(refused.status()).toBe(403);
+
+  // /me reports the access mode + submit flag for the page to adapt.
+  const me = (await (
+    await visitor.api.get(`/api${portalPath(workspaceId, appId)}/me`)
+  ).json()) as { tables: { id: string; access: string; submit: boolean }[] };
+  expect(me.tables[0]).toMatchObject({ id: tableId, access: "all", submit: false });
+});
+
+test("default own-rows security still holds between two portal users", async () => {
+  const maker = await portalApp();
+  const { workspaceId, appId, tableId, nameField } = maker;
+  await setPortalConfig(maker, undefined);
+
+  const signupPortalUser = async (label: string) => {
+    const api = await pwRequest.newContext({
+      baseURL: API_BASE,
+      extraHTTPHeaders: { Origin: "http://localhost:5173" },
+    });
+    const email = `portal-${label}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+    const res = await api.post(`/api${portalPath(workspaceId, appId)}/signup`, {
+      data: { name: label, email, password: "a-strong-password-1" },
+    });
+    expect(res.status(), await res.text()).toBe(201); // instant mode (no SMTP)
+    await markEmailVerified(email);
+    return { api, email };
+  };
+  const alice = await signupPortalUser("alice");
+  const bob = await signupPortalUser("bob");
+
+  const created = await alice.api.post(`/api${portalPath(workspaceId, appId)}/entries`, {
+    data: { typeId: tableId, data: { [nameField]: "Alice's record" } },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const entryId = ((await created.json()) as { id: string }).id;
+
+  const aliceRows = (await (
+    await alice.api.get(`/api${portalPath(workspaceId, appId)}/entries?typeId=${tableId}`)
+  ).json()) as unknown[];
+  expect(aliceRows).toHaveLength(1);
+  const bobRows = (await (
+    await bob.api.get(`/api${portalPath(workspaceId, appId)}/entries?typeId=${tableId}`)
+  ).json()) as unknown[];
+  expect(bobRows).toHaveLength(0);
+  // Bob cannot edit Alice's record either (IDOR guard).
+  const stolen = await bob.api.patch(
+    `/api${portalPath(workspaceId, appId)}/entries/${entryId}`,
+    { data: { data: { [nameField]: "hijack" } } },
+  );
+  expect(stolen.status()).toBe(403);
+
+  // Maker-side management: list shows both users; a plain member may not look.
+  const listed = await maker.api.get(
+    `/api/workspaces/${workspaceId}/applications/${appId}/portal-users`,
+  );
+  expect(listed.ok(), await listed.text()).toBeTruthy();
+  const users = (await listed.json()) as { email: string; userId: string }[];
+  expect(users.map((u) => u.email)).toEqual(
+    expect.arrayContaining([alice.email, bob.email]),
+  );
+  const member = await addMember(maker.api, workspaceId, "member");
+  expect(
+    (await member.api.get(`/api/workspaces/${workspaceId}/applications/${appId}/portal-users`)).status(),
+  ).toBe(403);
+
+  // Revoking Bob shuts his portal out; his platform account is untouched.
+  const bobId = users.find((u) => u.email === bob.email)?.userId;
+  const revoked = await maker.api.delete(
+    `/api/workspaces/${workspaceId}/applications/${appId}/portal-users/${bobId}`,
+  );
+  expect(revoked.status()).toBe(204);
+  expect((await bob.api.get(`/api${portalPath(workspaceId, appId)}/me`)).status()).toBe(403);
+});
+
+test("magic-link requests always answer the same neutral 202", async () => {
+  const maker = await portalApp();
+  const { workspaceId, appId } = maker;
+  const anonymous = await pwRequest.newContext({ baseURL: API_BASE });
+
+  // Unknown email on a signup-enabled app.
+  const unknown = await anonymous.post(`/api${portalPath(workspaceId, appId)}/magic-link`, {
+    data: { email: `ghost-${Date.now()}@example.com` },
+  });
+  expect(unknown.status(), await unknown.text()).toBe(202);
+
+  // Sign-ups off: same answer, no oracle about the app's configuration.
+  await maker.api.patch(`/api/workspaces/${workspaceId}/applications/${appId}`, {
+    data: { config: { portalSignup: false } },
+  });
+  const closed = await anonymous.post(`/api${portalPath(workspaceId, appId)}/magic-link`, {
+    data: { email: `ghost-${Date.now()}@example.com` },
+  });
+  expect(closed.status(), await closed.text()).toBe(202);
+  // And with sign-ups off, a fresh session cannot claim access.
+  const visitor = await signUp();
+  expect(
+    (await visitor.api.post(`/api${portalPath(workspaceId, appId)}/claim`, { data: {} })).status(),
+  ).toBe(403);
+});

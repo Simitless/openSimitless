@@ -436,6 +436,133 @@ function KindConverter({
  * kind of record. Rotating mints a new secret (the old link dies); revoking
  * kills it outright.
  */
+/** M48 P2: what external portal users may see/do in a portal-visible table. */
+interface PortalAccessValue {
+  mode?: "own" | "filter" | "all";
+  filters?: { fieldId: string; op: string; value?: unknown }[];
+  submit?: boolean;
+}
+
+const PORTAL_FILTER_OPS = [
+  { op: "eq", label: "equals" },
+  { op: "neq", label: "is not" },
+  { op: "contains", label: "contains" },
+  { op: "notEmpty", label: "is not empty" },
+  { op: "empty", label: "is empty" },
+];
+
+function PortalAccessEditor({
+  fields,
+  value,
+  onChange,
+}: {
+  fields: { id: string; name: string }[];
+  value: PortalAccessValue;
+  onChange: (next: PortalAccessValue) => void;
+}) {
+  const mode = value.mode ?? "own";
+  const filters = value.filters ?? [];
+  const patch = (next: Partial<PortalAccessValue>) => onChange({ ...value, ...next });
+  const setFilter = (index: number, next: Partial<{ fieldId: string; op: string; value?: unknown }>) =>
+    patch({
+      filters: filters.map((filter, i) => (i === index ? { ...filter, ...next } : filter)),
+    });
+
+  return (
+    <div className="mt-2 rounded-lg border border-indigo-100 bg-indigo-50/40 p-3 text-sm">
+      <div className="flex flex-wrap items-center gap-4">
+        <label className="flex items-center gap-1 text-gray-600">
+          portal users see
+          <select
+            className="rounded-lg border px-2 py-1.5"
+            value={mode}
+            onChange={(event) =>
+              patch({ mode: event.target.value as PortalAccessValue["mode"] })
+            }
+          >
+            <option value="own">only their own records</option>
+            <option value="filter">records matching rules…</option>
+            <option value="all">all records</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-1 text-gray-600">
+          <input
+            type="checkbox"
+            checked={value.submit !== false}
+            onChange={(event) => patch({ submit: event.target.checked ? undefined : false })}
+          />
+          accept submissions
+        </label>
+      </div>
+      {mode === "filter" && (
+        <div className="mt-2 flex flex-col gap-1.5">
+          {filters.map((filter, index) => (
+            <div key={index} className="flex flex-wrap items-center gap-1.5">
+              <select
+                className="rounded-lg border px-2 py-1"
+                value={filter.fieldId}
+                onChange={(event) => setFilter(index, { fieldId: event.target.value })}
+              >
+                {fields.map((field) => (
+                  <option key={field.id} value={field.id}>
+                    {field.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="rounded-lg border px-2 py-1"
+                value={filter.op}
+                onChange={(event) => setFilter(index, { op: event.target.value })}
+              >
+                {PORTAL_FILTER_OPS.map((candidate) => (
+                  <option key={candidate.op} value={candidate.op}>
+                    {candidate.label}
+                  </option>
+                ))}
+              </select>
+              {filter.op !== "empty" && filter.op !== "notEmpty" && (
+                <input
+                  className="rounded-lg border px-2 py-1"
+                  placeholder="value or {{me.email}}"
+                  value={typeof filter.value === "string" ? filter.value : String(filter.value ?? "")}
+                  onChange={(event) => setFilter(index, { value: event.target.value })}
+                />
+              )}
+              <button
+                type="button"
+                className="text-xs text-red-500 hover:underline"
+                onClick={() => patch({ filters: filters.filter((_, i) => i !== index) })}
+              >
+                remove
+              </button>
+            </div>
+          ))}
+          <div>
+            <button
+              type="button"
+              className="text-xs text-indigo-600 hover:underline"
+              disabled={fields.length === 0}
+              onClick={() =>
+                patch({
+                  filters: [...filters, { fieldId: fields[0]?.id ?? "", op: "eq", value: "{{me.email}}" }],
+                })
+              }
+            >
+              + add rule
+            </button>
+          </div>
+          <p className="text-xs text-gray-400">
+            Rules combine with AND. Values may reference the signed-in user:{" "}
+            <code>{"{{me.email}}"}</code>, <code>{"{{me.name}}"}</code>, <code>{"{{me.id}}"}</code>.
+            The classic setup: an email field <em>equals</em> <code>{"{{me.email}}"}</code> shows
+            each customer the rows a maker filed under their address.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function CreateLinkControl({
   workspaceId,
   appId,
@@ -1175,6 +1302,15 @@ export default function SchemaPanel({
             portal-visible (external users)
           </label>
         </div>
+        {table.config.portal === true && (
+          <PortalAccessEditor
+            fields={fields
+              .filter((field) => field.kind !== "object")
+              .map((field) => ({ id: field.id, name: field.name }))}
+            value={(table.config.portalAccess as PortalAccessValue | undefined) ?? {}}
+            onChange={(portalAccess) => patchTypeConfig.mutate({ portalAccess })}
+          />
+        )}
         <p className="mt-1 text-xs text-gray-400">
           Overrides app-level access for this table's records; the colour tints its title.
           Own-records limits apply to members and viewers; admins always see everything.

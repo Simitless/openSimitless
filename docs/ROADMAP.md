@@ -27,7 +27,7 @@ Rules of maintenance:
 | M41 | App locking, auditability & certification path | ✅ #44 | section below |
 | R1–R4 | AI risk workstreams (scoped tokens, injection, metering, bias) | ⬜ | section below |
 | M42 | Global search (⌘K palette + cross-workspace endpoint) | ✅ #45 | promoted from the backlog |
-| M48 | **External end-user accounts (app portals)** | ⬜ | section below — the market-expanding gem |
+| M48 | **External end-user accounts (app portals)** | ✅ P1+P2 | section below — MVP portal + visibility rules/magic link shipped |
 | M49 | Custom domains (portals at app.customer.com) | ⬜ | section below — pairs with M48 |
 | M57 | **Guided workflow wizards** (the real legacy workflow feature) | ✅ P1 | section below — runner + editor + run journal shipped; visual editor joins M45 |
 | M58 | Per-record multilingual content (`i18n.<lang>.<field>`) | ✅ P1 | section below |
@@ -108,12 +108,18 @@ is a natural Business/commercial gate.
 
 ### Phasing
 
-1. **MVP portal:** end-user table + email/password + magic link; user-owned
-   type + owner field + ownership filter; a basic portal view (login → my rows);
-   open/invite/approval signup with captcha + email verify + rate limit. Unlocks
-   the "customer portal" use case alone.
-2. **Richer access:** OAuth social login; org/team scoping; maker visibility
-   rules; end-user roles; GDPR self-service export/delete.
+1. ~~**MVP portal**~~ — ✅ shipped: portal sign-up (email/password, out-of-band
+   verify when SMTP is set, rate-limited, enumeration-safe), app grants
+   (isolated from maker roles/seats), portal-visible tables, own-rows
+   row-level security, portal page with per-field inputs.
+2. **Richer access** — ✅ P2 shipped: **magic-link passwordless sign-in**
+   (Better Auth plugin; portal-scoped request route with neutral responses +
+   `/claim` on landing), **maker visibility rules** per table
+   (`portalAccess`: own rows / filter with `{{me.email}}`/`{{me.id}}`/
+   `{{me.name}}` substitution / all rows, plus a submissions toggle — all
+   enforced server-side), and an **end-user management screen** (list +
+   revoke in app settings). Still open: OAuth social login; org/team
+   scoping; end-user roles; GDPR self-service export/delete.
 3. **Enterprise/white-label:** OIDC/SSO federation; **custom domains (M49)**;
    per-portal branding (commercial); webhooks on end-user events.
 

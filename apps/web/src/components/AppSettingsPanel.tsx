@@ -758,11 +758,67 @@ function PortalSection({
           <a className="text-blue-600 hover:underline" href={portalUrl} target="_blank" rel="noreferrer">
             {portalUrl}
           </a>
-          . External users only see records they create, in tables you mark as{" "}
-          <span className="font-medium">portal-visible</span> (in the schema editor).
+          . External users see tables you mark as{" "}
+          <span className="font-medium">portal-visible</span> in the schema editor — by default
+          only records they created; each table can instead expose rows matching rules (e.g. an
+          email field equal to <code>{"{{me.email}}"}</code>) or all rows.
         </p>
       )}
       {save.isError && <p className="text-red-600">{save.error.message}</p>}
+      <PortalUsersList workspaceId={workspaceId} appId={application.id} />
+    </div>
+  );
+}
+
+/** Who signed up for this app's portal (admin+), with revoke. */
+function PortalUsersList({ workspaceId, appId }: { workspaceId: string; appId: string }) {
+  const queryClient = useQueryClient();
+  const portalUsers = useQuery({
+    queryKey: ["portal-users", workspaceId, appId],
+    queryFn: () => api.portalUsers(workspaceId, appId),
+  });
+  const revoke = useMutation({
+    mutationFn: (userId: string) => api.revokePortalUser(workspaceId, appId, userId),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["portal-users", workspaceId, appId] }),
+  });
+  if (!portalUsers.data || portalUsers.data.length === 0) return null;
+  return (
+    <div className="mt-3">
+      <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-400">
+        Portal users ({portalUsers.data.length})
+      </p>
+      <ul className="divide-y rounded-lg border text-xs">
+        {portalUsers.data.map((portalUser) => (
+          <li
+            key={portalUser.userId}
+            className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5"
+          >
+            <span>
+              {portalUser.name || portalUser.email}
+              <span className="ml-2 text-gray-400">{portalUser.email}</span>
+              {!portalUser.emailVerified && (
+                <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-amber-700">
+                  unverified
+                </span>
+              )}
+            </span>
+            <button
+              type="button"
+              className="text-red-500 hover:underline"
+              onClick={() => {
+                if (window.confirm(`Revoke portal access for ${portalUser.email}?`))
+                  revoke.mutate(portalUser.userId);
+              }}
+            >
+              Revoke
+            </button>
+          </li>
+        ))}
+        {revoke.isError && (
+          <li className="px-3 py-1.5 text-red-600">{revoke.error.message}</li>
+        )}
+      </ul>
     </div>
   );
 }
