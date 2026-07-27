@@ -552,8 +552,9 @@ export default function EntriesTable({
   // B18 P2 (select-all-matching): when the whole page is selected but more
   // rows match the filter, offer widening the selection to every matching id.
   // Must be declared before the early return to satisfy the Rules of Hooks.
+  const selectedSet = new Set(selected);
   const wholePageSelected =
-    pageRows.length > 0 && pageRows.every((row) => selected.includes(row.id));
+    pageRows.length > 0 && pageRows.every((row) => selectedSet.has(row.id));
   const selectAllMatching = useMutation({
     mutationFn: () =>
       api.entryIds(
