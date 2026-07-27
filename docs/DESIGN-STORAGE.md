@@ -49,10 +49,78 @@ Measured at 2,000,000 rows (`pnpm --filter @simitless/server bench:entries`):
 | sort, deep page (`OFFSET 100000`) | 922 ms | 165 ms |
 | `count(*)` of a filtered set | 189 ms | 192 ms |
 
-Legacy handled this volume comfortably because it created an index per field.
 Two rows above are **not** an indexing problem and no option in this document
 fixes them — deep pagination needs keyset paging, and `count(*)` needs an
 estimate or no count. They are called out again in §8.
+
+## 2b. What legacy actually did (checked, not remembered)
+
+I asserted earlier — in the roadmap, in the benchmark script and in §2 of the
+first draft of this document — that legacy "created an index per field". **That
+is wrong.** Reading `legacy/simitless-pro` shows something more interesting.
+
+**A collection per object type, created lazily.**
+`DataManager.getCollection(typeId)` returns `new Mongo.Collection('data_' +
+typeId)`, built on first access, for any type whose kind is an object — so
+sub-tables get their own collection too. History is parallel:
+`data_history_<typeId>`. Deleting a type calls `_dropCollection()`. Schema
+lived apart, in a single `types` collection, with ~26 static indexes.
+
+**The indexes each data collection got** (`dataManager.js:44-55`), built inside
+`Meteor.defer` so they were off the request path:
+
+```
+orgId, appId, typeId, on, mod, modBy, by, modby,
+{mod: -1}, {mod: -1, override: 1}, override,
+{"$**": "text"}          ← wildcard TEXT index over every string field
+```
+
+**There are no per-field indexes**, and it was not an oversight — the intent is
+recorded twice, verbatim, at `dataManager.js:42` and `:80`:
+
+```js
+// TODO const type = Types.findOne({_id: typeId}); (especially text fields,
+// but then need to handle field type deletion)
+```
+
+So the feature was wanted, and stalled on exactly the problem this design has
+to solve: **the lifecycle of an index when the field it indexes is changed or
+deleted.**
+
+### What that changes
+
+| | legacy | platform today | this proposal |
+|---|---|---|---|
+| storage unit | collection per type | one shared `entries` table | table per type |
+| metadata indexes | ~11 per collection | scope btree | per table |
+| free-text | `$**` text index | `search` tsvector GIN | unchanged |
+| per-field indexes | **none** (TODO) | none | **new capability** |
+| index lifecycle | drop with collection | n/a | must handle field delete/convert |
+
+Three consequences worth stating plainly:
+
+1. **Option C is a restoration, not an invention.** Table per type *is* what
+   legacy had, which is a strong argument for it: it ran a real product at 2M+
+   rows for years.
+2. **Per-field indexes are new.** They are not parity, so they need their own
+   justification rather than "legacy did it" — which §2's measurements supply
+   (410 ms → 0.0 ms on a single-type table of 2M rows).
+3. **Legacy's "seamless filtering" was mostly collection scoping plus the text
+   index, not per-field indexes.** The default list sorts by modification date,
+   which `{mod: -1}` served; free-text search was served by `$**`; arbitrary
+   per-field filtering fell back to a collection scan of *that table only*.
+   This is inference from the code, not something the code states — but it fits
+   what is there, and it means the 2M-row experience was a scan over one
+   table's documents rather than an index lookup.
+
+One more thing legacy shares with us: Mongo stores field names in every
+document, and legacy used raw type ids as document keys, so it paid the same
+per-row key cost §4 measures. The short internal names elsewhere in that
+codebase (`ro`, `displ`, `prts`, `mod`) were the same instinct applied by hand.
+
+Two details worth copying outright: indexes were built **deferred, off the
+request path**, and there was a `doNotIndex` escape hatch for paths that did
+not want the cost.
 
 ## 3. The three options, measured
 
@@ -268,8 +336,12 @@ rejected.
 
 ## 10. Questions I want answered before building
 
-1. **Index every field, or only marked ones?** Legacy indexed everything and it
-   worked; that is a real data point against my more cautious instinct.
+1. **Index every field, or only marked ones?** My earlier framing of this
+   question was based on a false premise — legacy did *not* index every field
+   (§2b), so there is no precedent either way. The real question is whether the
+   index lifecycle on field delete/convert is simpler if we index everything
+   (uniform, no state to track) or only marked fields (fewer indexes, but a
+   flag to keep honest through conversions). Legacy stalled on precisely this.
 2. **Is schema-per-workspace worth it**, or is a flat namespace with prefixed
    table names simpler to operate? Schemas give clean dump/restore; prefixes
    give one fewer concept.
