@@ -39,6 +39,14 @@ const envSchema = z.object({
   DORMANT_ACCOUNT_DAYS: z.coerce.number().default(0),
   DORMANT_DELETE_GRACE_DAYS: z.coerce.number().default(60),
   /**
+   * M61 demo reaper: reclaim guest-only workspaces idle this many days
+   * (0 = never). The landing page mints a real workspace per one-click demo
+   * from an anonymous session, so without this the catalog only grows —
+   * which is why it is a prerequisite for per-type storage, not a nicety.
+   * Only ever touches workspaces whose sole member is a guest account.
+   */
+  DEMO_REAP_IDLE_DAYS: z.coerce.number().default(30),
+  /**
    * M49 P2 custom-domain re-verification. Verified domains are re-challenged
    * daily; one that keeps failing for this many days loses its verified state
    * and stops resolving (and stops being a trusted origin). 0 disables the

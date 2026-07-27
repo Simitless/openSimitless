@@ -32,6 +32,8 @@ backups and scaling. Development setup lives in the root README.
 | `ACTIONS_RETENTION_DAYS` | `0` | `> 0` prunes `user_actions` rows older than N days. `0` = keep forever. |
 | `DORMANT_ACCOUNT_DAYS` | `0` | `> 0` warns accounts dormant for N days, then **deletes** them after the grace period. `0` = never. |
 | `DORMANT_DELETE_GRACE_DAYS` | `60` | Days between the dormancy warning email and deletion. |
+| `DEMO_REAP_IDLE_DAYS` | `30` | Reclaim guest-only workspaces (one-click template demos) idle this long. `0` = never. Never touches a workspace with a signed-up member or more than one member. |
+| `DOMAIN_RECHECK_GRACE_DAYS` | `7` | Days a custom domain may keep failing its challenge before losing verified status. `0` = record failures, never expire. |
 | `MAX_ENTRIES_PER_WORKSPACE` | `0` | Per-workspace entry quota; `0` = unlimited. |
 | `MAX_APPS_PER_WORKSPACE` | `0` | Per-workspace application quota; `0` = unlimited. |
 | `MAX_APPS_PER_USER` | `0` | Apps one user may create in a workspace; `0` = unlimited. |
@@ -66,6 +68,8 @@ Four jobs run in-process (croner), started at boot:
 | Workspace backups | 03:40 daily | `BACKUP_KEEP_DAILY > 0` |
 | Retention sweep | 04:22 daily | `HISTORY_RETENTION_DAYS > 0` or `ACTIONS_RETENTION_DAYS > 0` |
 | Dormant accounts | 04:52 daily | `DORMANT_ACCOUNT_DAYS > 0` |
+| Custom-domain re-verification | 02:15 daily | always (expiry needs `DOMAIN_RECHECK_GRACE_DAYS > 0`) |
+| Demo reaper | 01:35 daily | `DEMO_REAP_IDLE_DAYS > 0` (default 30) |
 
 **Multi-instance:** with `REDIS_URL` set, instances contend for a per-minute
 lock before the workflow scan, so a scheduled workflow fires **once across the
@@ -78,6 +82,26 @@ the chain is hash-linked (M41), so pruning removes its oldest links: what
 remains stays internally consistent but its first row no longer has a stored
 parent. `ACTIONS_RETENTION_DAYS` prunes `user_actions` the same way. Both are
 off by default; turning them on is a deliberate choice, not hygiene.
+
+**The demo reaper deletes workspaces.** The landing page mints a real
+workspace and a real app for every one-click template demo, from an anonymous
+guest session — deliberately, because the demo has to be the actual product.
+The reaper reclaims those once they have been idle for
+`DEMO_REAP_IDLE_DAYS` (default 30), purging the workspace and then removing
+guest accounts left owning nothing.
+
+It is deliberately conservative about what it will touch. A workspace with
+**any signed-up member** is never reclaimed, however long it has been quiet —
+someone made an account, so it is theirs. Neither is a workspace with more than
+one member, even if all of them are guests: more than one person turning up is
+a collaboration, not a demo. Idleness is measured from the newest signal
+available (workspace creation, or the owner's last session), and a future
+timestamp from clock skew never reads as idle. Set `DEMO_REAP_IDLE_DAYS=0` to
+disable it entirely.
+
+Workspaces are purged one at a time rather than in one transaction: dropping
+many relations at once exceeds `max_locks_per_transaction`, and one failure
+must not roll back the rest of the sweep.
 
 **Dormant accounts delete users.** With `DORMANT_ACCOUNT_DAYS` set, an account
 with no activity for that long is emailed a warning, then deleted
