@@ -3,6 +3,7 @@ import { z } from "zod";
 import { controlSchema } from "@simitless/core";
 import { controlDb } from "../db/control";
 import { decryptSecret } from "./credentials";
+import { aiBudgetError, recordAiUsage, usageOf, type AiCallContext, type TokenUsage } from "./aiUsage";
 import { registry } from "../plugins";
 
 const { workspaces } = controlSchema;
@@ -110,8 +111,18 @@ export function buildChatRequest(
   };
 }
 
-/** One completion, provider-agnostic; returns the assistant text. */
-export async function chatComplete(config: AiConfig, input: ChatInput): Promise<string> {
+/**
+ * One completion, provider-agnostic; returns the assistant text and whatever
+ * token counts the provider reported.
+ *
+ * Not exported: every caller goes through `runAi` so a new AI feature cannot
+ * be added that skips the budget check or the usage record. Exported for
+ * tests only via `__chatCompleteForTests`.
+ */
+async function chatComplete(
+  config: AiConfig,
+  input: ChatInput,
+): Promise<{ text: string; usage: TokenUsage }> {
   const { url, headers, body } = buildChatRequest(config, input);
   const response = await fetch(url, {
     method: "POST",
@@ -126,17 +137,41 @@ export async function chatComplete(config: AiConfig, input: ChatInput): Promise<
     });
   }
   const payload = (await response.json()) as Record<string, unknown>;
+  const usage = usageOf(payload);
   if (config.provider === "anthropic") {
     const content = payload.content as { type?: string; text?: string }[] | undefined;
     const text = content?.find((block) => block.type === "text")?.text;
     if (typeof text !== "string") throw new Error("empty response from AI provider");
-    return text;
+    return { text, usage };
   }
   const choices = payload.choices as { message?: { content?: unknown } }[] | undefined;
   const text = choices?.[0]?.message?.content;
   if (typeof text !== "string") throw new Error("empty response from AI provider");
+  return { text, usage };
+}
+
+/**
+ * The only way to reach a provider: refuses when the workspace is over
+ * budget, runs the completion, then records what it cost.
+ *
+ * The budget is checked *before* the request — refusing after spending the
+ * tokens would be theatre — and the usage row is written even when a budget
+ * is not configured, so an operator has the numbers to set one.
+ */
+export async function runAi(
+  config: AiConfig,
+  input: ChatInput,
+  context: Omit<AiCallContext, "model">,
+): Promise<string> {
+  const refusal = await aiBudgetError(context);
+  if (refusal) throw Object.assign(new Error(refusal), { statusCode: 429 });
+  const { text, usage } = await chatComplete(config, input);
+  await recordAiUsage({ ...context, model: config.model }, usage);
   return text;
 }
+
+/** Test seam — production code must use `runAi`. */
+export const __chatCompleteForTests = chatComplete;
 
 /**
  * Extract the first JSON object from a completion — tolerates markdown

@@ -5,7 +5,7 @@ import { bus } from "../../realtime";
 import { registry } from "../../plugins";
 import { prepareEntryData } from "../entries/prepare";
 import { validateEntryData, type FieldRow } from "../entries/validate";
-import { aiConfigOf, AI_STEP_SYSTEM, chatComplete } from "../ai";
+import { aiConfigOf, AI_STEP_SYSTEM, runAi } from "../ai";
 
 const { entries, types, workflows } = dataSchema;
 
@@ -202,11 +202,19 @@ async function runAction(
         console.warn(`[workflows] "${workflowNameForLog}": AI step skipped — no provider configured`);
         return;
       }
-      const answer = await chatComplete(aiConfig, {
-        system: AI_STEP_SYSTEM,
-        user: resolveTemplateString(prompt, context.data),
-        maxTokens: 1024,
-      });
+      // Counted and budgeted like any other AI call — this one fires per
+      // matching record write, so it is the easiest to run up a bill with.
+      // A refusal (over budget) throws, and the engine logs it like any
+      // other failing action rather than taking the workflow down.
+      const answer = await runAi(
+        aiConfig,
+        {
+          system: AI_STEP_SYSTEM,
+          user: resolveTemplateString(prompt, context.data),
+          maxTokens: 1024,
+        },
+        { workspaceId: context.workspaceId, userId: null, feature: "workflow" },
+      );
       const merged = { ...context.data, [targetFieldId]: answer.trim() };
       await db
         .update(entries)

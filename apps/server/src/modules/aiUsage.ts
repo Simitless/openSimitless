@@ -1,0 +1,139 @@
+import { and, eq, gte, sql } from "drizzle-orm";
+import { controlSchema } from "@simitless/core";
+import { env } from "../config";
+import { controlDb } from "../db/control";
+import { rateLimit } from "./rateLimit";
+
+const { aiUsage } = controlSchema;
+
+/**
+ * AI usage accounting and budgets.
+ *
+ * Every AI path used to be unbounded: any workspace member could call the
+ * assistant endpoints as often as they liked, the workflow AI step fires once
+ * per matching record write, and the provider's own token counts were parsed
+ * and thrown away. On a BYO key that is someone's invoice; on a hosted plan it
+ * is the product's margin. Two independent guards, both opt-in through the
+ * environment like every other limit:
+ *
+ * - `AI_CALLS_PER_HOUR_PER_USER` — bounds a runaway loop or a stuck retry
+ *   quickly, before it can spend much.
+ * - `AI_TOKENS_PER_DAY_PER_WORKSPACE` — bounds the *cost*, which is what the
+ *   bill is actually made of, across everyone in the workspace.
+ *
+ * Usage is recorded per call whether or not a budget is configured: an
+ * operator who has never set a limit still gets the numbers needed to choose
+ * one, and `/admin` shows them.
+ */
+
+/** What a provider reported for one completion. */
+export interface TokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
+const asCount = (value: unknown): number =>
+  typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
+
+/**
+ * Read the token counts out of a completion response. Anthropic reports
+ * `usage.{input_tokens,output_tokens}`; OpenAI-compatible endpoints report
+ * `usage.{prompt_tokens,completion_tokens}` — and a local Ollama/vLLM may
+ * report neither, which is fine: the call is still counted, at zero tokens.
+ */
+export function usageOf(payload: unknown): TokenUsage {
+  const usage = (payload as { usage?: Record<string, unknown> } | null)?.usage;
+  if (!usage) return { inputTokens: 0, outputTokens: 0 };
+  return {
+    inputTokens: asCount(usage.input_tokens ?? usage.prompt_tokens),
+    outputTokens: asCount(usage.output_tokens ?? usage.completion_tokens),
+  };
+}
+
+export interface AiCallContext {
+  workspaceId: string;
+  /** Null for a workflow step: the platform is acting, not a person. */
+  userId: string | null;
+  /** Which surface spent this — "ask", "generate-app", "workflow"… */
+  feature: string;
+  model: string;
+}
+
+/** Persist one call's usage. Never throws: accounting must not fail a feature. */
+export async function recordAiUsage(context: AiCallContext, usage: TokenUsage): Promise<void> {
+  try {
+    await controlDb.insert(aiUsage).values({
+      workspaceId: context.workspaceId,
+      userId: context.userId,
+      feature: context.feature,
+      model: context.model,
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+    });
+  } catch (error) {
+    console.error("[ai] could not record usage:", (error as Error).message);
+  }
+}
+
+/** Tokens a workspace has spent since `since`. */
+export async function tokensSince(workspaceId: string, since: Date): Promise<number> {
+  const [row] = (await controlDb
+    .select({
+      total: sql<number>`coalesce(sum(${aiUsage.inputTokens} + ${aiUsage.outputTokens}), 0)::int`,
+    })
+    .from(aiUsage)
+    .where(and(eq(aiUsage.workspaceId, workspaceId), gte(aiUsage.at, since)))) as {
+    total: number;
+  }[];
+  return row?.total ?? 0;
+}
+
+export function startOfDay(now = new Date()): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
+
+/**
+ * Whether this call is allowed. Returns a caller-facing message when it is
+ * not, or null to proceed.
+ *
+ * Deliberately checked BEFORE the provider request: refusing after spending
+ * the tokens would defeat the purpose.
+ */
+export async function aiBudgetError(
+  context: Pick<AiCallContext, "workspaceId" | "userId">,
+  now = new Date(),
+): Promise<string | null> {
+  if (env.AI_CALLS_PER_HOUR_PER_USER > 0 && context.userId) {
+    const { limited } = await rateLimit(
+      `ai-calls:${context.userId}`,
+      60 * 60 * 1000,
+      env.AI_CALLS_PER_HOUR_PER_USER,
+    );
+    if (limited)
+      return `too many AI requests in the last hour (limit ${env.AI_CALLS_PER_HOUR_PER_USER}) — try again later`;
+  }
+
+  if (env.AI_TOKENS_PER_DAY_PER_WORKSPACE > 0) {
+    const spent = await tokensSince(context.workspaceId, startOfDay(now));
+    if (spent >= env.AI_TOKENS_PER_DAY_PER_WORKSPACE)
+      return `this workspace has reached today's AI budget (${env.AI_TOKENS_PER_DAY_PER_WORKSPACE.toLocaleString("en")} tokens) — it resets at midnight UTC`;
+  }
+
+  return null;
+}
+
+/** Per-workspace totals for the admin screen, newest window first. */
+export async function aiUsageByWorkspace(since: Date): Promise<
+  { workspaceId: string; calls: number; inputTokens: number; outputTokens: number }[]
+> {
+  return controlDb
+    .select({
+      workspaceId: aiUsage.workspaceId,
+      calls: sql<number>`count(*)::int`,
+      inputTokens: sql<number>`coalesce(sum(${aiUsage.inputTokens}), 0)::int`,
+      outputTokens: sql<number>`coalesce(sum(${aiUsage.outputTokens}), 0)::int`,
+    })
+    .from(aiUsage)
+    .where(gte(aiUsage.at, since))
+    .groupBy(aiUsage.workspaceId);
+}

@@ -296,6 +296,26 @@ export const workspaceDatabases = pgTable("workspace_databases", {
 });
 
 /**
+ * AI usage accounting: one row per completion, whatever paid for it. Kept in
+ * the control plane because the provider configuration lives there too, and
+ * because budgets are a platform concern rather than app data.
+ */
+export const aiUsage = pgTable("ai_usage", {
+  id: text("id").primaryKey().$defaultFn(() => newId("aiUsage")),
+  workspaceId: text("workspace_id")
+    .notNull()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  /** NULL when the platform itself spent it (a workflow AI step). */
+  userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
+  /** Which surface: ask, generate-app, formula, suggest-fields, csv-mapping, workflow… */
+  feature: text("feature").notNull(),
+  model: text("model").notNull().default(""),
+  inputTokens: integer("input_tokens").notNull().default(0),
+  outputTokens: integer("output_tokens").notNull().default(0),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
  * Scheduled workspace backups: one row per snapshot taken (or attempted).
  * The archive itself lives in backup storage (S3 or BACKUPS_DIR) at
  * `location`; the row is the catalog the settings screen lists and the
