@@ -754,9 +754,13 @@ legacy spec files. Promote to milestones as needed.
   only ever point at explicit-locale variants (locale-less = x-default).
   Auto T&C (legacy `app/legal`): `/open/…/legal` composes operator,
   access modality, data licence and external terms live from the app;
-  linked from the public page footer. Still open: licence *compat* matrix
-  (mperm/compat/pperm), per-record sitemap entries. Legacy refs:
-  `tools/seoBuilder.js`, `db/server/sitemap`, `app/legal`.
+  linked from the public page footer. The licence *compat* matrix
+  (mperm/compat/pperm) shipped in the follow-up chunk: ported to
+  `licences.ts` (`canRelicense`/`relicenseWarning`, unit-tested against
+  the catalogue) and surfaced as a warning when a table's licence
+  override would relicense app-licensed data. Still open: per-record
+  sitemap entries. Legacy refs: `tools/seoBuilder.js`,
+  `db/server/sitemap`, `app/legal`, `app/licence/licences.js`.
 - ~~**B26 — Ops niceties**~~ — ✅ shipped: unexpected 5xx errors are
   recorded (control migration 0019) and browsable in /admin with stack
   traces + clear; webhook calls across every data plane get their own

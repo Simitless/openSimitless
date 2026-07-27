@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, type TypeNode } from "../api";
 import { clientRegistry } from "../plugins";
 import AiSchemaTools from "./AiSchemaTools";
+import { relicenseWarning } from "../licences";
 import { LicencePicker } from "./LicenceControls";
 
 /** M39: external data connectors that pull rows into this table on demand. */
@@ -467,6 +468,18 @@ export default function SchemaPanel({
     isError: patchTypeConfig.isError,
     error: patchTypeConfig.error,
   };
+  // B25 P2: warn when the override would relicense app-licensed data.
+  const applicationsForLicence = useQuery({
+    queryKey: ["applications", workspaceId],
+    queryFn: () => api.applications(workspaceId),
+  });
+  const appLicence =
+    applicationsForLicence.data?.find((candidate) => candidate.id === appId)?.config?.licence ??
+    null;
+  const licenceWarning = relicenseWarning(
+    appLicence,
+    (table.config.licence as string | undefined) ?? null,
+  );
   const typeAcl = (table.config.acl ?? {}) as { read?: string; write?: string };
   const setTypeAcl = (key: "read" | "write", role: string) => {
     const next = { ...typeAcl, ...(role ? { [key]: role } : {}) };
@@ -1050,6 +1063,9 @@ export default function SchemaPanel({
             inheritLabel="— inherit app default —"
           />
         </label>
+        {licenceWarning && (
+          <p className="mt-1 max-w-lg text-xs text-amber-700">⚠ {licenceWarning}</p>
+        )}
         {setLicence.isError && (
           <p className="mt-1 text-sm text-red-600">{setLicence.error?.message}</p>
         )}
