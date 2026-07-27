@@ -1110,6 +1110,11 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/wizards/${wizardId}/runs`,
       json({}),
     ),
+  resumeWizardRun: (workspaceId: string, appId: string, wizardId: string, runId: string) =>
+    request<WizardRun>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/wizards/${wizardId}/runs/${runId}/resume`,
+      json({}),
+    ),
   advanceWizardRun: (
     workspaceId: string,
     appId: string,

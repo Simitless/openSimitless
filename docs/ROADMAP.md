@@ -560,10 +560,14 @@ create steps of the same type); run journal with strict in-order advance
 and advance verifies existence + type before journalling); cancel keeps the
 position; viewers can't start; runner + steps editor in the Workflows page
 (welcome → stepper on EntryFormPanel → exit text); pure-logic unit tests +
-an e2e spec over the full flow. **Still open (P2):** resume-from-runs-list
-UI, per-wizard start/cancel capability grants (M56 P2), the M45 visual
-editor rendering wizards, richer step kinds (notify/email once those are
-plugin actions).
+an e2e spec over the full flow. Resume-from-runs-list shipped in the P2
+follow-up: a per-wizard Runs panel (status, kept position, records
+touched, timestamps) where active runs reopen at their position and
+cancelled runs re-activate first via `POST …/runs/:id/resume`
+(cancelled-only, viewer-refused — done runs stay done). **Still open
+(P2):** per-wizard start/cancel capability grants (M56 P2), the M45
+visual editor rendering wizards, richer step kinds (notify/email once
+those are plugin actions).
 
 Spec references: `legacy/simitless-pro/src/imports/tools/workflowConfig.js`,
 `imports/workflow/` (runner, `workflow_run` collection).
