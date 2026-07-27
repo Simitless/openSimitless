@@ -1,3 +1,4 @@
+import { ENTITY_ID_SUFFIX_PATTERN } from "@simitless/plugin-sdk";
 import { z } from "zod";
 
 /**
@@ -13,8 +14,9 @@ import { z } from "zod";
  * b-tree indexes on a mutualized instance — and remain convertible to a
  * plain UUID if a subsystem ever needs one.
  *
- * Legacy compatibility: rows created before the switch keep bare-UUID ids
- * (still valid text keys); validators accept both forms forever. Secrets
+ * STRICT since 2026-07-27: bare UUIDs are NOT accepted — the switch landed
+ * pre-launch with no data to keep, and a UUID escape hatch would blunt the
+ * whole point (any uuid would pass any entity's validator). Secrets
  * (`sim_` API tokens, share tokens, create-link secrets) are a separate
  * concept — bearer strings, not identifiers — and never use this registry.
  *
@@ -62,8 +64,9 @@ export type IdEntity = keyof typeof ID_PREFIXES;
 
 // Crockford base32, lowercase (the TypeID alphabet).
 const ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";
-const SUFFIX_RE = /^[0-7][0-9a-hjkmnp-tv-z]{25}$/;
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// The id SHAPE is defined once, in the plugin SDK (contract surface for
+// plugins validating reference values); this module derives from it.
+const SUFFIX_RE = new RegExp(`^${ENTITY_ID_SUFFIX_PATTERN}$`);
 
 /** UUIDv7 as 16 bytes: 48-bit unix-ms timestamp, then version/variant/random. */
 function uuidv7Bytes(now = Date.now()): Uint8Array {
@@ -95,7 +98,7 @@ export function newId(entity: IdEntity, now?: number): string {
   return `${ID_PREFIXES[entity]}_${encodeSuffix(uuidv7Bytes(now))}`;
 }
 
-/** The entity an id claims to be, or null (bare-UUID legacy ids, garbage). */
+/** The entity an id claims to be, or null (unregistered prefix, garbage). */
 export function entityOf(id: string): IdEntity | null {
   const underscore = id.lastIndexOf("_");
   if (underscore === -1) return null;
@@ -106,10 +109,9 @@ export function entityOf(id: string): IdEntity | null {
   return match && SUFFIX_RE.test(id.slice(underscore + 1)) ? match[0] : null;
 }
 
-/** Structurally valid id of the given entity (or a legacy bare UUID). */
+/** Structurally valid id of the given entity. */
 export function isId(entity: IdEntity, value: unknown): boolean {
   if (typeof value !== "string") return false;
-  if (UUID_RE.test(value)) return true; // pre-switch rows keep their uuids
   return (
     value.startsWith(`${ID_PREFIXES[entity]}_`) &&
     SUFFIX_RE.test(value.slice(ID_PREFIXES[entity].length + 1))
@@ -117,9 +119,9 @@ export function isId(entity: IdEntity, value: unknown): boolean {
 }
 
 /**
- * Zod schema for route inputs: accepts the entity's typed id or a legacy
- * bare UUID; rejects other entities' ids with a message that says what was
- * received and what belongs there — the error an LLM (or a human) can act on.
+ * Zod schema for route inputs: accepts exactly the entity's typed id, and
+ * rejects other entities' ids with a message that says what was received
+ * and what belongs there — the error an LLM (or a human) can act on.
  */
 export function idSchema(entity: IdEntity) {
   return z.string().superRefine((value, ctx) => {
@@ -129,14 +131,12 @@ export function idSchema(entity: IdEntity) {
       code: "custom",
       message: claimed
         ? `expected a ${entity} id (${ID_PREFIXES[entity]}_…) but received a ${claimed} id (${ID_PREFIXES[claimed]}_…)`
-        : `expected a ${entity} id (${ID_PREFIXES[entity]}_…) or a legacy UUID`,
+        : `expected a ${entity} id (${ID_PREFIXES[entity]}_…)`,
     });
   });
 }
 
-/** Any registered typed id or legacy UUID — for polymorphic slots. */
-export const anyIdSchema = z
-  .string()
-  .refine((value) => UUID_RE.test(value) || entityOf(value) !== null, {
-    message: "expected a typed id (prefix_…) or a legacy UUID",
-  });
+/** Any registered typed id — for polymorphic slots. */
+export const anyIdSchema = z.string().refine((value) => entityOf(value) !== null, {
+  message: "expected a typed id (prefix_…)",
+});

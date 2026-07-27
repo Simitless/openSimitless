@@ -310,3 +310,17 @@ export {
   safePatternTest,
   safeRegexInputLimit,
 } from "./safeRegex";
+
+/**
+ * The ONE definition of what an entity id looks like (docs/IDS.md): a
+ * TypeID — short lowercase prefix, underscore, 26-char Crockford-base32
+ * UUIDv7 suffix (first char ≤ "7" per the spec's two leading zero bits).
+ * Lives in the plugin SDK because plugins validate reference values (user
+ * ids, record ids), so the id *shape* is contract surface; the registry of
+ * prefixes and the semantic validators live in @simitless/core, which
+ * derives them from these patterns. Embed `ENTITY_ID_PATTERN` when
+ * composing larger regexes (e.g. template placeholders).
+ */
+export const ENTITY_ID_SUFFIX_PATTERN = "[0-7][0-9a-hjkmnp-tv-z]{25}";
+export const ENTITY_ID_PATTERN = `[a-z]{2,4}_${ENTITY_ID_SUFFIX_PATTERN}`;
+export const ENTITY_ID_RE = new RegExp(`^${ENTITY_ID_PATTERN}$`);

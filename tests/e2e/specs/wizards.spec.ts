@@ -181,12 +181,21 @@ test("cancel keeps the journal position; viewers cannot start runs", async () =>
   expect(state.status).toBe("cancelled");
   expect(state.currentStep, "cancel keeps the position (legacy behaviour)").toBe(1);
 
-  // A cancelled run refuses further steps.
+  // A cancelled run refuses further steps (well-formed but nonexistent id).
   const after = await api.post(
+    `${wizardsPath(workspaceId, appId)}/${wizard.id}/runs/${run.id}/advance`,
+    { data: { stepId: "s2", entryId: `rec_${"0".repeat(26)}` } },
+  );
+  expect([404, 409]).toContain(after.status());
+
+  // Strict typed ids: a bare uuid (or a wrong-entity id) fails validation
+  // with a teaching message, before any semantic check.
+  const badId = await api.post(
     `${wizardsPath(workspaceId, appId)}/${wizard.id}/runs/${run.id}/advance`,
     { data: { stepId: "s2", entryId: "00000000-0000-0000-0000-000000000000" } },
   );
-  expect([404, 409]).toContain(after.status());
+  expect(badId.status()).toBe(400);
+  expect(await badId.text()).toContain("expected a entry id (rec_");
 
   const viewer = await addMember(api, workspaceId, "viewer");
   const denied = await viewer.api.post(

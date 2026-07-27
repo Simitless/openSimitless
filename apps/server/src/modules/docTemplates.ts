@@ -3,12 +3,20 @@ import { DOMImplementation, XMLSerializer } from "@xmldom/xmldom";
 import JsBarcode from "jsbarcode";
 import sanitizeHtml from "sanitize-html";
 import { dataSchema, OBJECT_KIND } from "@simitless/core";
-import type { PluginRegistry } from "@simitless/plugin-sdk";
+import { ENTITY_ID_PATTERN, type PluginRegistry } from "@simitless/plugin-sdk";
 import type { DataDb } from "../db/routing";
 import { RELATION_KINDS } from "./entries/display";
 import type { FieldRow } from "./entries/validate";
 
 const { docTemplates, entries, types } = dataSchema;
+
+// Placeholder tags carry entity ids; the id shape comes from the one shared
+// definition (docs/IDS.md) rather than a local regex.
+const FIELD_TAG_RE = new RegExp(`\\{\\{(${ENTITY_ID_PATTERN})\\}\\}`, "g");
+const EACH_TAG_RE = new RegExp(
+  `\\{\\{#each:(${ENTITY_ID_PATTERN}):(${ENTITY_ID_PATTERN})\\}\\}`,
+  "g",
+);
 
 /**
  * Document templates (legacy transformmodels/renderModel): user-authored HTML
@@ -154,7 +162,7 @@ export async function renderDocTemplate(
 
   // Nested blocks first (their bodies may themselves contain field tags).
   let html = template.body;
-  const eachTags = [...html.matchAll(/\{\{#each:((?:[a-z]{2,4}_[0-9a-hjkmnp-tv-z]{26}|[0-9a-f-]{36})):((?:[a-z]{2,4}_[0-9a-hjkmnp-tv-z]{26}|[0-9a-f-]{36}))\}\}/g)];
+  const eachTags = [...html.matchAll(EACH_TAG_RE)];
   for (const match of eachTags) {
     const [tag, containerId, subTemplateId] = match as unknown as [string, string, string];
     const [subTemplate] = await db
@@ -201,7 +209,7 @@ export async function renderDocTemplate(
   }
 
   // Field tags.
-  html = html.replaceAll(/\{\{((?:[a-z]{2,4}_[0-9a-hjkmnp-tv-z]{26}|[0-9a-f-]{36}))\}\}/g, (tag, fieldId: string) => {
+  html = html.replaceAll(FIELD_TAG_RE, (tag, fieldId: string) => {
     const field = fields.find((candidate) => candidate.id === fieldId);
     return field ? valueHtml(field, data[field.id], registry) : tag;
   });
