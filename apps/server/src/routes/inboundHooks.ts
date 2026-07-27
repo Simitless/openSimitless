@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { dataSchema, idSchema, OBJECT_KIND } from "@simitless/core";
+import { dataSchema, OBJECT_KIND } from "@simitless/core";
 import { requireAppAccess } from "../auth/appAccess";
 import {
   currentUserId,

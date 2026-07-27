@@ -49,7 +49,9 @@ export default function RolesPanel({ workspaceId }: { workspaceId: string }) {
 
   const capList = caps.data ?? [];
   const byScope = capList.reduce<Record<string, CapabilityDef[]>>((acc, cap) => {
-    (acc[cap.scope] ??= []).push(cap);
+    const scope = acc[cap.scope] ?? [];
+    scope.push(cap);
+    acc[cap.scope] = scope;
     return acc;
   }, {});
 

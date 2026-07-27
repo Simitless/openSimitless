@@ -18,6 +18,7 @@ jobs:
       # Fast and independent of the build, so it fails in seconds rather than
       # after three minutes of typechecking.
       - run: pnpm format:check
+      - run: pnpm lint
       - run: pnpm turbo run typecheck test build
 
   e2e:

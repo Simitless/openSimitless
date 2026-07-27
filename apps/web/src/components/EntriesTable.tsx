@@ -494,9 +494,12 @@ export default function EntriesTable({
 
   // Report the view state up so "Save as perspective" can persist sort / hidden
   // columns / group / page size (they live here, not in EntriesArea).
+  // The stringified deps are deliberate: sort/hidden/metaCols are new array
+  // identities every render, so depending on them directly would report the
+  // view on every render. Comparing serialised contents fires on real changes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: deps compared by value, see above
   useEffect(() => {
     onViewChange?.({ sort, hidden, metaCols, groupBy, pageSize: pageSizeOverride });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     onViewChange,
     JSON.stringify(sort),
@@ -508,6 +511,9 @@ export default function EntriesTable({
   const treeKey = JSON.stringify(filterTree ?? null);
   const hasTree = Boolean(filterTree && filterTree.conditions.length > 0);
   // Reset to the first page whenever the query shape changes.
+  // These are watch triggers, not values the effect reads — `setPage(0)` uses
+  // none of them. Listing them is the whole mechanism.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: deps are triggers, see above
   useEffect(() => {
     setPage(0);
   }, [query, JSON.stringify(filters), filterMatch, treeKey, JSON.stringify(sort), pageSize]);

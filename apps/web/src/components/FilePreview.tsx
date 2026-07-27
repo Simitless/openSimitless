@@ -108,6 +108,9 @@ export default function FilePreviewHost() {
       return { ...current, index: (current.index + delta + count) % count };
     });
 
+  // `step` updates through the functional form of setSession, so it reads no
+  // stale state and need not re-register the listener on every render.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: step cannot go stale, see above
   useEffect(() => {
     if (!session) return;
     const onKey = (event: KeyboardEvent) => {

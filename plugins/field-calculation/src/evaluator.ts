@@ -894,7 +894,9 @@ export function evaluateFormulaTraced(
   }
   const visit = (node: FormulaNode, path: number[]): void => {
     steps[path.join(".")] = evaluateFormula(node, data, ctx);
-    childrenOf(node).forEach((child, index) => visit(child, [...path, index]));
+    childrenOf(node).forEach((child, index) => {
+      visit(child, [...path, index]);
+    });
   };
   visit(root, []);
   return { value: steps[""] ?? null, steps };

@@ -72,7 +72,7 @@ test("a deleted field can be restored from an earlier version", async () => {
 });
 
 test("restore refuses to strand records unless forced", async () => {
-  const { api, workspaceId, appId, tableId } = await freshApp();
+  const { api, workspaceId, appId } = await freshApp();
   const path = `/api/workspaces/${workspaceId}/applications/${appId}/config-history`;
   // Snapshot taken BEFORE a second table exists.
   const early = (await settledVersions(api, path))[0]!;

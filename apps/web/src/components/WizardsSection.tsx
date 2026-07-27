@@ -122,12 +122,15 @@ function StepRunner({
 
   // Silent create steps (legacy silent:true): run from wiring, no form.
   const firedSilent = useRef(false);
+  // Fires once when the step becomes ready. The ref guards re-entry, and
+  // depending on create.mutate or initial would re-run this every render —
+  // each run being a record creation.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fires once by design, see above
   useEffect(() => {
     if (step.silent && step.kind === "create" && ready && !firedSilent.current) {
       firedSilent.current = true;
       create.mutate(initial);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
   const pending = advancePending || create.isPending || update.isPending;

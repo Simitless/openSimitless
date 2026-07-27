@@ -191,7 +191,7 @@ export default async function wizardRoutes(app: FastifyInstance) {
     "/workspaces/:workspaceId/applications/:appId/wizards/:wizardId/runs/:runId/advance",
     { schema: { zodBody: advanceSchema } },
     async (request, reply) => {
-      const { workspaceId, appId, wizardId, runId } = request.params as {
+      const { workspaceId, wizardId, runId } = request.params as {
         workspaceId: string;
         appId: string;
         wizardId: string;

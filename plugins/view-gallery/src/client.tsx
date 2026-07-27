@@ -1,6 +1,5 @@
 import {
   defineClientPlugin,
-  type FieldLike,
   type ViewConfigEditorProps,
   type ViewPlugin,
   type ViewProps,

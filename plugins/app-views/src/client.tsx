@@ -226,7 +226,7 @@ function MobileView({ context }: AppViewProps) {
 
 // ---- 4. data (embed one table) ---------------------------------------------
 
-function DataView({ config, context }: AppViewProps) {
+function SingleTableView({ config, context }: AppViewProps) {
   const typeId = resolveTypeId(config, context.tables);
   if (!typeId) return <p className="text-gray-400">No table to show.</p>;
   return <div>{context.renderTable(typeId)}</div>;
@@ -373,7 +373,13 @@ const appViews: AppViewPlugin[] = [
   { kind: "lists", name: "Lists", icon: "▤", View: ListsView },
   { kind: "sun", name: "Sun", icon: "☀️", View: SunView },
   { kind: "mobile", name: "Mobile tiles", icon: "▦", View: MobileView },
-  { kind: "data", name: "Single table", icon: "🗂", View: DataView, ConfigEditor: PickTableEditor },
+  {
+    kind: "data",
+    name: "Single table",
+    icon: "🗂",
+    View: SingleTableView,
+    ConfigEditor: PickTableEditor,
+  },
   {
     kind: "type",
     name: "Focused table",

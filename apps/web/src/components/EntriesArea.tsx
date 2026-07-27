@@ -485,6 +485,10 @@ export default function EntriesArea({
   // table's default perspective. A ppv for another table simply isn't in this
   // table's list and falls through to the default.
   const appliedDefault = useRef(false);
+  // Applies the deep link or default exactly once, when the perspectives first
+  // arrive. Adding applyPerspective (a new closure each render) would re-run it
+  // and stomp on whatever the user has selected since.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once by design, see above
   useEffect(() => {
     if (appliedDefault.current || !perspectives.data) return;
     appliedDefault.current = true;

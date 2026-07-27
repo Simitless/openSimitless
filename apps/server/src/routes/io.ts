@@ -430,7 +430,10 @@ export default async function ioRoutes(app: FastifyInstance) {
             continue;
           const key = String(value);
           let seen = seenInBatch.get(field.id);
-          if (!seen) seenInBatch.set(field.id, (seen = new Set()));
+          if (!seen) {
+            seen = new Set();
+            seenInBatch.set(field.id, seen);
+          }
           if (seen.has(key)) {
             messages.push(`"${field.name}" must be unique — duplicated within the import`);
           } else {

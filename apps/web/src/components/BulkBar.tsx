@@ -54,7 +54,7 @@ export default function BulkBar({
 
   /** B18 (legacy CSV of selection): client-side — the rows are already here. */
   const downloadSelectionCsv = () => {
-    const escape = (value: unknown) => {
+    const escapeCsv = (value: unknown) => {
       const text =
         value === null || value === undefined
           ? ""
@@ -64,8 +64,8 @@ export default function BulkBar({
       return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
     };
     const lines = [
-      fields.map((field) => escape(field.name)).join(","),
-      ...rows.map((row) => fields.map((field) => escape(row.data[field.id])).join(",")),
+      fields.map((field) => escapeCsv(field.name)).join(","),
+      ...rows.map((row) => fields.map((field) => escapeCsv(row.data[field.id])).join(",")),
     ];
     const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
