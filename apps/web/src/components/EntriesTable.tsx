@@ -549,6 +549,20 @@ export default function EntriesTable({
     onSuccess: () => void invalidate(),
   });
 
+  // B18 P2 (select-all-matching): when the whole page is selected but more
+  // rows match the filter, offer widening the selection to every matching id.
+  // Must be declared before the early return to satisfy the Rules of Hooks.
+  const wholePageSelected =
+    pageRows.length > 0 && pageRows.every((row) => selected.includes(row.id));
+  const selectAllMatching = useMutation({
+    mutationFn: () =>
+      api.entryIds(
+        workspaceId, appId, table.id, query || undefined, filters, parentId,
+        filterMatch, filterTree,
+      ),
+    onSuccess: ({ ids }) => setSelected(ids),
+  });
+
   if (fields.length === 0) {
     return <p className="text-sm text-gray-400">Add a field above to start entering data.</p>;
   }
@@ -581,19 +595,6 @@ export default function EntriesTable({
       }
     }
   }
-
-  // B18 P2 (select-all-matching): when the whole page is selected but more
-  // rows match the filter, offer widening the selection to every matching id.
-  const wholePageSelected =
-    pageRows.length > 0 && pageRows.every((row) => selected.includes(row.id));
-  const selectAllMatching = useMutation({
-    mutationFn: () =>
-      api.entryIds(
-        workspaceId, appId, table.id, query || undefined, filters, parentId,
-        filterMatch, filterTree,
-      ),
-    onSuccess: ({ ids }) => setSelected(ids),
-  });
 
   return (
     <div>
