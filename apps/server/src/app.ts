@@ -10,6 +10,7 @@ import { controlSchema } from "@simitless/core";
 import { auth } from "./auth/auth";
 import { env } from "./config";
 import { bus, loadWorkspaceIds } from "./realtime";
+import { clearRecordedRoutes, recordRoute } from "./modules/openapi";
 import { authorizeCollabJoin } from "./modules/collabAuth";
 import { verifyFileSig } from "./modules/fileUrls";
 import adminRoutes from "./routes/admin";
@@ -46,6 +47,12 @@ import workspaceRoutes from "./routes/workspaces";
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({ logger: true });
+
+  // Record every route registration so the OpenAPI document describes what the
+  // server actually serves (see modules/openapi). Must be added before the
+  // route registrations below.
+  clearRecordedRoutes();
+  app.addHook("onRoute", recordRoute);
 
   await app.register(cors, {
     origin: env.CORS_ORIGIN.split(","),

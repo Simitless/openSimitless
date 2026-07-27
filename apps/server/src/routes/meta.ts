@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { OPEN_CAPABILITIES } from "@simitless/core";
 import { registry } from "../plugins";
+import { buildOpenApiDocument } from "../modules/openapi";
 
 export default async function metaRoutes(app: FastifyInstance) {
   app.get("/health", async () => ({
@@ -10,6 +11,24 @@ export default async function metaRoutes(app: FastifyInstance) {
     version: process.env.npm_package_version ?? "dev",
     sha: process.env.GIT_SHA ?? null,
   }));
+
+  /**
+   * The machine-readable API contract (OpenAPI 3.1), derived from the routes
+   * this server actually serves. Public: it describes the shape of the API,
+   * never any data, and a client generator or MCP tool needs it before it can
+   * authenticate.
+   */
+  app.get("/openapi.json", async (request, reply) => {
+    reply.header("Content-Type", "application/json; charset=utf-8");
+    const forwardedProto = (request.headers["x-forwarded-proto"] as string | undefined)
+      ?.split(",")[0]
+      ?.trim();
+    const origin = `${forwardedProto ?? request.protocol}://${request.headers.host ?? "localhost"}`;
+    return buildOpenApiDocument({
+      version: process.env.npm_package_version ?? "dev",
+      serverUrl: origin,
+    });
+  });
 
   /** Field types available on this deployment (from the plugin registry). */
   app.get("/meta/field-types", async () => {

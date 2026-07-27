@@ -133,7 +133,17 @@ export default async function typeRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAppAccess);
   app.addHook("preHandler", appLockGuard("schema"));
 
-  app.get("/workspaces/:workspaceId/applications/:appId/types", async (request) => {
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/types",
+    {
+      schema: {
+        summary: "List an app's schema tree",
+        description:
+          "Every node of the app: tables (`kind: \"object\"`, `parentId: null`), their " +
+          "fields, and nested sub-tables. A field's `parentId` is the table it belongs to.",
+      },
+    },
+    async (request) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
     const { db } = await dataDbForWorkspace(workspaceId);
     return db
@@ -141,9 +151,22 @@ export default async function typeRoutes(app: FastifyInstance) {
       .from(types)
       .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId)))
       .orderBy(asc(types.sortOrder), asc(types.createdAt));
-  });
+    },
+  );
 
-  app.post("/workspaces/:workspaceId/applications/:appId/types", requireSchemaEdit, async (request, reply) => {
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/types",
+    {
+      ...requireSchemaEdit,
+      schema: {
+        summary: "Add a table or a field",
+        description:
+          'Omit `parentId` for a top-level table (`kind: "object"`); set it to a table id to ' +
+          "add a field to that table, or to nest a sub-table.",
+        zodBody: createTypeSchema,
+      },
+    },
+    async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
     const body = createTypeSchema.parse(request.body);
 
@@ -177,7 +200,8 @@ export default async function typeRoutes(app: FastifyInstance) {
     bus.publish({ scope: "types", action: "created", workspaceId, appId, id: type.id });
     recordConfigHistory(db, { workspaceId, appId, action: "type.created", changedBy: currentUserId(request) });
     return reply.code(201).send(type);
-  });
+    },
+  );
 
   app.patch(
     "/workspaces/:workspaceId/applications/:appId/types/:typeId",

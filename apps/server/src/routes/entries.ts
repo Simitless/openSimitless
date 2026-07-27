@@ -685,7 +685,18 @@ export default async function entryRoutes(app: FastifyInstance) {
     },
   );
 
-  app.post("/workspaces/:workspaceId/applications/:appId/entries", async (request, reply) => {
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/entries",
+    {
+      schema: {
+        summary: "Create a record",
+        description:
+          "Values are keyed by field id and validated by each field kind's plugin. " +
+          "Formulas, defaults and unique constraints are applied server-side.",
+        zodBody: createEntrySchema,
+      },
+    },
+    async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
     const body = createEntrySchema.parse(request.body);
     const connection = await dataDbForWorkspace(workspaceId);
@@ -804,10 +815,18 @@ export default async function entryRoutes(app: FastifyInstance) {
       detail: { appId, typeId: body.typeId, entryId: entry.id },
     });
     return reply.code(201).send(entry);
-  });
+    },
+  );
 
   app.patch(
     "/workspaces/:workspaceId/applications/:appId/entries/:entryId",
+    {
+      schema: {
+        summary: "Update a record",
+        description: "Partial update: only the field ids present in `data` are changed.",
+        zodBody: updateEntrySchema,
+      },
+    },
     async (request, reply) => {
       const { workspaceId, appId, entryId } = request.params as {
         workspaceId: string;

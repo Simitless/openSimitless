@@ -48,6 +48,22 @@ Auth is Better Auth (email/password + cookie sessions) mounted at
 `/api/auth/*`; create an account from the web app's sign-up form. All
 workspace routes require a session and workspace membership.
 
+### The API
+
+The whole platform is reachable over HTTP — the web app uses nothing else.
+`GET /api/openapi.json` serves an OpenAPI 3.1 description of this
+deployment, generated from the routes the server actually serves, so it is
+never out of date. Feed it to a client generator, an HTTP client, or an
+agent toolchain:
+
+```sh
+curl -s localhost:3001/api/openapi.json | jq '.paths | keys'
+```
+
+Authenticate with a session cookie or a personal `sim_…` token
+(`Authorization: Bearer sim_…`, mintable from the account page and scopable
+to one workspace and/or read-only).
+
 ### Tests
 
 ```sh

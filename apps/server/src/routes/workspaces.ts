@@ -50,7 +50,10 @@ export default async function workspaceRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireWorkspaceMember);
 
   /** Workspaces the current user is a member of. */
-  app.get("/workspaces", async (request) => {
+  app.get(
+    "/workspaces",
+    { schema: { summary: "List the workspaces the caller belongs to" } },
+    async (request) => {
     const rows = await controlDb
       .select({ workspace: workspaces, role: workspaceMembers.role })
       .from(workspaces)
@@ -62,7 +65,8 @@ export default async function workspaceRoutes(app: FastifyInstance) {
     return rows
       .filter((row) => !scope || row.workspace.id === scope)
       .map((row) => ({ ...row.workspace, role: row.role }));
-  });
+    },
+  );
 
   app.get("/workspaces/:workspaceId", async (request, reply) => {
     const { workspaceId } = request.params as { workspaceId: string };
@@ -75,7 +79,17 @@ export default async function workspaceRoutes(app: FastifyInstance) {
     return workspace;
   });
 
-  app.post("/workspaces", async (request, reply) => {
+  app.post(
+    "/workspaces",
+    {
+      schema: {
+        summary: "Create a workspace",
+        description:
+          "The caller becomes its owner. Rate-limited per address (see OPERATIONS.md).",
+        zodBody: createWorkspaceSchema,
+      },
+    },
+    async (request, reply) => {
     // M38: a workspace-scoped token stays inside its workspace.
     if (request.tokenScope?.workspaceId)
       return reply.code(403).send({ error: "this token is scoped to one workspace" });
@@ -96,7 +110,8 @@ export default async function workspaceRoutes(app: FastifyInstance) {
 
     bus.publish({ scope: "workspaces", action: "created", workspaceId: workspace.id });
     return reply.code(201).send(workspace);
-  });
+    },
+  );
 
   app.patch(
     "/workspaces/:workspaceId",
