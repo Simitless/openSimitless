@@ -154,11 +154,13 @@ dedicated service-account *users* remain a possible refinement.
   the draft validator only checks that referenced tables exist. Human
   approval before a draft becomes a workflow is therefore load-bearing, not
   a formality. A red-team pass is still open (R2).
-- **Cost control**: no metering or throttling exists on any AI path today —
-  the six endpoints and the workflow AI step are unbounded for any workspace
-  member, and provider token counts are discarded rather than recorded. BYO
-  key externalizes the *bill* for self-hosters but not the exposure; hosted
-  credits need metering before launch (🔒).
+- ~~**Cost control**~~ — ✅ metered: every completion records its provider
+  token counts in `ai_usage` (workspace, user, feature, model), and two
+  optional budgets — calls per hour per user, tokens per day per workspace —
+  are enforced *before* the provider request. `runAi` is the only path to a
+  provider, so a new AI feature cannot skip either. Hosted metered credits
+  still need the billing integration (🔒), but the platform now produces the
+  numbers it would bill from.
 - ~~**Secret at rest**~~ — ✅ closed: the workspace AI key is now AES-256-GCM
   encrypted under `CREDENTIALS_SECRET` like every other stored secret; a value
   that will not decrypt reads as "no key" rather than being sent to a provider.

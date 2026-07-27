@@ -99,6 +99,14 @@ const envSchema = z.object({
   RATE_LIMIT_SIGNUP_PER_HOUR: z.coerce.number().default(50),
   RATE_LIMIT_WORKSPACES_PER_HOUR: z.coerce.number().default(30),
   RATE_LIMIT_PUBLIC_PER_MINUTE: z.coerce.number().default(120),
+  /**
+   * AI budgets. Usage is always recorded; these bound what it can cost.
+   * Both default to off — the provider key is the operator's, so the
+   * platform does not presume a ceiling — but an operator who sets one gets
+   * it enforced before the provider request, not after.
+   */
+  AI_CALLS_PER_HOUR_PER_USER: z.coerce.number().default(0),
+  AI_TOKENS_PER_DAY_PER_WORKSPACE: z.coerce.number().default(0),
 });
 
 export const env = envSchema.parse(process.env);

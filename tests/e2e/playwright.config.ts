@@ -34,6 +34,10 @@ export default defineConfig({
         RATE_LIMIT_SIGNUP_PER_HOUR: "100000",
         RATE_LIMIT_WORKSPACES_PER_HOUR: "100000",
         RATE_LIMIT_PUBLIC_PER_MINUTE: "100000",
+        // Small on purpose: `ai-budgets.spec.ts` proves the refusal. The
+        // bucket is keyed by user id and every test signs up a fresh one, so
+        // this cannot leak into another spec.
+        AI_CALLS_PER_HOUR_PER_USER: "2",
       },
     },
     {

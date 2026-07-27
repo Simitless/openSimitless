@@ -41,6 +41,7 @@ export const ID_PREFIXES = {
   errorLog: "elg",
   workspaceDatabase: "wdb",
   workspaceBackup: "bak",
+  aiUsage: "aiu",
   customDomain: "dom",
   // data plane
   application: "app",

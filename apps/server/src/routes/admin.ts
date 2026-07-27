@@ -6,6 +6,7 @@ import { requireUser } from "../auth/session";
 import { env } from "../config";
 import { controlDb } from "../db/control";
 import { allDataDatabaseUrls, dataConnectionFor } from "../db/routing";
+import { aiUsageByWorkspace } from "../modules/aiUsage";
 
 const adminEmails = new Set(
   env.ADMIN_EMAILS.split(",")
@@ -122,6 +123,39 @@ export default async function adminRoutes(app: FastifyInstance) {
       deleted += gone.length;
     }
     return { deleted };
+  });
+
+  /**
+   * AI spend per workspace over a window (default 30 days). The numbers an
+   * operator needs before choosing a budget — and the first place to look
+   * when a provider bill jumps.
+   */
+  app.get("/admin/ai-usage", async (request) => {
+    const { days } = request.query as { days?: string };
+    const window = Math.min(Math.max(Number(days) || 30, 1), 365);
+    const since = new Date(Date.now() - window * 24 * 3600 * 1000);
+    const rows = await aiUsageByWorkspace(since);
+    const names = new Map(
+      (
+        await controlDb
+          .select({ id: controlSchema.workspaces.id, name: controlSchema.workspaces.name })
+          .from(controlSchema.workspaces)
+      ).map((workspace) => [workspace.id, workspace.name]),
+    );
+    return {
+      since: since.toISOString(),
+      budgets: {
+        callsPerHourPerUser: env.AI_CALLS_PER_HOUR_PER_USER || null,
+        tokensPerDayPerWorkspace: env.AI_TOKENS_PER_DAY_PER_WORKSPACE || null,
+      },
+      workspaces: rows
+        .map((row) => ({
+          ...row,
+          name: names.get(row.workspaceId) ?? "(deleted)",
+          totalTokens: row.inputTokens + row.outputTokens,
+        }))
+        .sort((a, b) => b.totalTokens - a.totalTokens),
+    };
   });
 
   app.get("/admin/activity", async () => {

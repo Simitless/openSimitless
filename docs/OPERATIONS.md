@@ -40,6 +40,8 @@ backups and scaling. Development setup lives in the root README.
 | `TRUST_PROXY` | unset | Trust `X-Forwarded-For` when behind a reverse proxy: `1` (one hop — Caddy/nginx on the same host), `true` (whole chain), or a comma-separated list of trusted addresses/CIDRs. **Required for the per-IP limits below to mean anything** — see §Abuse protection. |
 | `RATE_LIMIT_SIGNUP_PER_HOUR` | `50` | Accounts one address may mint per hour (sign-up, guest sign-in, magic link). `0` = off. |
 | `RATE_LIMIT_WORKSPACES_PER_HOUR` | `30` | Workspaces one address may create per hour. `0` = off. |
+| `AI_CALLS_PER_HOUR_PER_USER` | `0` | AI requests one user may make per hour across every AI feature. `0` = unlimited. |
+| `AI_TOKENS_PER_DAY_PER_WORKSPACE` | `0` | Tokens (input + output) a workspace may spend per UTC day. `0` = unlimited. |
 | `RATE_LIMIT_PUBLIC_PER_MINUTE` | `120` | Requests one address may make per minute to the unauthenticated read surfaces (open apps, shared views, create links, the template catalogue, portals). `0` = off. |
 | `BACKUP_KEEP_DAILY` | `0` | `> 0` arms the nightly per-workspace snapshot sweep (03:40) and keeps the newest N snapshots. `0` = sweep off (manual backups still work). |
 | `BACKUP_KEEP_WEEKLY` | `0` | Additionally keep the newest snapshot of each of the last M ISO weeks. |
@@ -118,6 +120,29 @@ Two settings decide whether any of this works in production:
 Quotas complement these: `MAX_APPS_PER_USER_PER_HOUR` (always on),
 `MAX_ENTRIES_PER_WORKSPACE`, `MAX_APPS_PER_WORKSPACE`,
 `MAX_STORAGE_MB_PER_WORKSPACE`.
+
+## AI spend
+
+Every completion is recorded in `ai_usage` (workspace, user, feature, model,
+input/output tokens) — including the workflow AI step, which fires once per
+matching record write and is the easiest way to run up a bill without
+noticing. Recording happens whether or not a budget is set, so an operator
+has real numbers before choosing one; `GET /api/admin/ai-usage?days=30`
+reports spend per workspace, biggest first.
+
+Two optional budgets, both checked **before** the provider request (refusing
+afterwards would already have spent the tokens):
+
+- `AI_CALLS_PER_HOUR_PER_USER` — bounds a runaway loop or a stuck retry
+  quickly, while it is still cheap.
+- `AI_TOKENS_PER_DAY_PER_WORKSPACE` — bounds the actual cost across everyone
+  in the workspace; resets at midnight UTC, which the refusal message says.
+
+Both default to off: the provider key belongs to the operator, so the
+platform does not presume a ceiling. A refusal returns **429** with the
+reason. Note that the *provider* is what charges you — these limits bound
+usage, they cannot cap a bill you have already incurred, so set them
+alongside a spend cap in the provider's own console.
 
 ## Monitoring
 
