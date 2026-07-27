@@ -64,6 +64,28 @@ Authenticate with a session cookie or a personal `sim_…` token
 (`Authorization: Bearer sim_…`, mintable from the account page and scopable
 to one workspace and/or read-only).
 
+### Formatting
+
+[Biome](https://biomejs.dev) formats the TypeScript and JavaScript sources —
+one Rust binary, no plugin chain, and it checks the whole repo in well under
+a second. CI runs `format:check` first, so a formatting failure is reported
+in seconds rather than after the typecheck.
+
+```sh
+pnpm format         # rewrite anything that isn't formatted
+pnpm format:check   # what CI runs — passes only when nothing would change
+```
+
+`biome.json` sets the house style (100 columns, two-space indent, double
+quotes, trailing commas). The template catalogue under
+`packages/templates/catalog/` is shipped data rather than source and is left
+alone, as is `legacy/`.
+
+The linter (`pnpm lint`) is deliberately not enabled yet: turning the
+recommended rules on today reports several hundred findings, mostly
+accessibility work and `!` non-null assertions, which is a backlog to work
+through rather than a gate to bolt on. See ROADMAP.md.
+
 ### Tests
 
 ```sh

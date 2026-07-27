@@ -895,3 +895,21 @@ artifact the API/MCP/LLM story needs — in progress next.
     needs a manifest format, sandbox policy, and a registry story.
 12. **Realtime co-editing depth** — cell-level presence and merge instead
     of whole-record soft locks (current TTL locks are fine for v1).
+13. **Enable the Biome linter** — Biome formats the sources and CI enforces
+    it (`pnpm format:check`), but the linter is off. Turning the recommended
+    rules on today reports **119 errors and 216 warnings**, and the shape of
+    that backlog is what makes it a project rather than a switch:
+    - 195 `noNonNullAssertion` warnings — mostly `!` in tests, where it is
+      the honest thing to write. This rule should probably stay off.
+    - 76 accessibility errors — `noAutofocus` (29), `useKeyWithClickEvents`
+      (17), `noStaticElementInteractions` (14), `useMediaCaption` (7),
+      `noLabelWithoutControl` (6), `useSemanticElements` (3). Real UX debt in
+      the web app, and the reason to enable the linter at all.
+    - 31 React correctness findings — `noArrayIndexKey` (17),
+      `useExhaustiveDependencies` (13), `useJsxKeyInIterable` (1). These can
+      be genuine stale-render bugs and are worth reading one by one.
+    - a short tail of dead code and small suspicious patterns (5 unused
+      imports/variables, 2 `noAssignInExpressions`, 2 shadowed globals).
+    Suggested order: fix the tail, then the React group, then take the a11y
+    work as its own milestone; enable rule groups in `biome.json` as each
+    reaches zero so CI can hold the line behind you.
