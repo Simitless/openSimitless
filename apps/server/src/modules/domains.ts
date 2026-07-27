@@ -1,6 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { resolveTxt } from "node:dns/promises";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
+import { Cron } from "croner";
 import { assertPublicHost } from "@simitless/connector-http";
+import { controlSchema } from "@simitless/core";
+import { env } from "../config";
+import { controlDb } from "../db/control";
 
 /** The well-known path a domain owner serves to prove control over HTTP. */
 export const CHALLENGE_PATH = "/.well-known/simitless-domain-challenge";
@@ -97,4 +102,142 @@ export async function verifyDomainOwnership(
   }
 
   return { ok: false, method: null, detail: errors.join("; ") };
+}
+
+const { customDomains } = controlSchema;
+const DAY_MS = 86_400_000;
+
+/** How long a domain has been failing its challenge, in whole days. */
+export function failingDays(failedAt: Date | null, now: number): number {
+  if (!failedAt) return 0;
+  return Math.floor((now - failedAt.getTime()) / DAY_MS);
+}
+
+/**
+ * Should a domain that is currently failing lose its verified state?
+ * `graceDays <= 0` keeps it verified indefinitely (the failure is still
+ * recorded, so the owner can see it) — an explicit opt-out for operators who
+ * would rather a DNS outage never take a customer's domain down.
+ */
+export function shouldExpire(failedAt: Date | null, now: number, graceDays: number): boolean {
+  if (!failedAt || graceDays <= 0) return false;
+  return failingDays(failedAt, now) >= graceDays;
+}
+
+export interface RecheckSummary {
+  checked: number;
+  ok: number;
+  failing: number;
+  expired: number;
+}
+
+/**
+ * Re-challenge every verified domain and expire the ones that have been
+ * failing past the grace window.
+ *
+ * The threat this closes: a hostname verified once stays trusted forever. Let
+ * the registration lapse, and whoever registers the name next points it here
+ * and inherits a live app plus — because the public resolver doubles as the
+ * on-demand-TLS `ask` endpoint — a valid certificate for it. Re-verification
+ * catches that, and the challenge token is per-domain and stored, so control
+ * of the DNS alone is not enough to forge a pass.
+ */
+export async function runDomainRecheck(now = Date.now()): Promise<RecheckSummary> {
+  const rows = await controlDb
+    .select()
+    .from(customDomains)
+    .where(isNotNull(customDomains.verifiedAt))
+    .orderBy(asc(customDomains.lastCheckedAt));
+
+  const summary: RecheckSummary = { checked: 0, ok: 0, failing: 0, expired: 0 };
+  for (const row of rows) {
+    summary.checked++;
+    const result = await verifyDomainOwnership(row.domain, row.verificationToken);
+    if (result.ok) {
+      summary.ok++;
+      await controlDb
+        .update(customDomains)
+        .set({
+          lastCheckedAt: new Date(now),
+          verificationFailedAt: null,
+          lastCheckError: null,
+        })
+        .where(eq(customDomains.id, row.id));
+      continue;
+    }
+
+    const failedAt = row.verificationFailedAt ?? new Date(now);
+    const expire = shouldExpire(failedAt, now, env.DOMAIN_RECHECK_GRACE_DAYS);
+    if (expire) summary.expired++;
+    else summary.failing++;
+    await controlDb
+      .update(customDomains)
+      .set({
+        lastCheckedAt: new Date(now),
+        verificationFailedAt: failedAt,
+        lastCheckError: result.detail.slice(0, 500),
+        // Losing verifiedAt is what actually revokes trust: the public
+        // resolver 404s, so the app stops serving on that host and the proxy
+        // stops being told to issue certificates for it.
+        ...(expire ? { verifiedAt: null } : {}),
+      })
+      .where(eq(customDomains.id, row.id));
+  }
+  return summary;
+}
+
+let job: Cron | null = null;
+
+/** Arm the daily re-verification sweep (02:15, clear of the backup window). */
+export function startDomainRecheck(): void {
+  if (job) return;
+  job = new Cron("15 2 * * *", async () => {
+    try {
+      const { checked, ok, failing, expired } = await runDomainRecheck();
+      console.log(
+        `[domains] rechecked ${checked}: ${ok} ok, ${failing} failing, ${expired} expired`,
+      );
+    } catch (error) {
+      console.error("[domains] recheck failed:", error);
+    }
+  });
+}
+
+export function stopDomainRecheck(): void {
+  job?.stop();
+  job = null;
+}
+
+/**
+ * Hostnames currently allowed to carry a session, newest verification first.
+ * Used to derive the trusted origins — an expired or deleted domain drops out
+ * on the next refresh.
+ */
+export async function verifiedDomains(): Promise<string[]> {
+  const rows = await controlDb
+    .select({ domain: customDomains.domain })
+    .from(customDomains)
+    .where(isNotNull(customDomains.verifiedAt));
+  return rows.map((row) => row.domain);
+}
+
+/** Is this hostname a verified custom domain of this app? */
+export async function isVerifiedDomainOf(
+  domain: string,
+  workspaceId: string,
+  appId: string,
+): Promise<boolean> {
+  const [row] = await controlDb
+    .select({ id: customDomains.id })
+    .from(customDomains)
+    .where(
+      and(
+        eq(customDomains.domain, domain),
+        eq(customDomains.workspaceId, workspaceId),
+        eq(customDomains.appId, appId),
+        isNotNull(customDomains.verifiedAt),
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
 }

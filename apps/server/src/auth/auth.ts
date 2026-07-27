@@ -50,7 +50,15 @@ export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
   basePath: "/api/auth",
   secret: env.BETTER_AUTH_SECRET,
-  trustedOrigins: env.CORS_ORIGIN.split(","),
+  // Resolved per request rather than fixed at boot: a portal on a customer's
+  // own hostname (M49) is an origin nobody could have listed in the
+  // environment, and an expired or deleted domain has to lose that trust
+  // without a restart. Cookies stay host-only regardless — see
+  // modules/domainOrigins.ts for why that matters.
+  trustedOrigins: async () => {
+    const { allowedOrigins } = await import("../modules/domainOrigins");
+    return allowedOrigins();
+  },
   emailAndPassword: {
     enabled: true,
     sendResetPassword: async ({ user, url }) => {

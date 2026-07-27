@@ -362,6 +362,12 @@ export interface CustomDomain {
   domain: string;
   verificationToken: string;
   verifiedAt: string | null;
+  /** M49 P2 re-verification: set while the daily challenge is failing. */
+  verificationFailedAt: string | null;
+  lastCheckedAt: string | null;
+  lastCheckError: string | null;
+  /** Days until a failing domain loses its verified state (null = not failing). */
+  expiresInDays: number | null;
 }
 
 export interface DomainInstructions {

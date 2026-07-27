@@ -4,10 +4,13 @@ import { z } from "zod";
 import { controlSchema } from "@simitless/core";
 import { requireAppAccess } from "../auth/appAccess";
 import { requireCapability, requireUser, requireWorkspaceMember } from "../auth/session";
+import { env } from "../config";
 import { controlDb } from "../db/control";
+import { invalidateOriginCache } from "../modules/domainOrigins";
 import {
   CHALLENGE_PATH,
   CHALLENGE_TXT_PREFIX,
+  failingDays,
   newVerificationToken,
   normaliseDomain,
   verifyDomainOwnership,
@@ -67,10 +70,22 @@ export default async function domainRoutes(app: FastifyInstance) {
 
     scoped.get("/workspaces/:workspaceId/applications/:appId/domains", async (request) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-      return controlDb
+      const rows = await controlDb
         .select()
         .from(customDomains)
         .where(and(eq(customDomains.workspaceId, workspaceId), eq(customDomains.appId, appId)));
+      // Surface how long a failing domain has left, so the owner sees the
+      // deadline rather than discovering expiry when the app goes dark.
+      const now = Date.now();
+      const grace = env.DOMAIN_RECHECK_GRACE_DAYS;
+      return rows.map((row) => ({
+        ...row,
+        failingDays: failingDays(row.verificationFailedAt, now),
+        expiresInDays:
+          row.verificationFailedAt && grace > 0
+            ? Math.max(0, grace - failingDays(row.verificationFailedAt, now))
+            : null,
+      }));
     });
 
     scoped.post(
@@ -136,14 +151,33 @@ export default async function domainRoutes(app: FastifyInstance) {
           )
           .limit(1);
         if (!row) return reply.code(404).send({ error: "domain not found" });
-        if (row.verifiedAt) return { verified: true, method: "already" };
 
+        // Always re-challenge, even when already verified: this is also how an
+        // owner clears a failing state after fixing DNS, without waiting for
+        // the nightly sweep.
         const result = await verifyDomainOwnership(row.domain, row.verificationToken);
-        if (!result.ok) return reply.code(400).send({ verified: false, detail: result.detail });
+        if (!result.ok) {
+          await controlDb
+            .update(customDomains)
+            .set({
+              lastCheckedAt: new Date(),
+              verificationFailedAt: row.verificationFailedAt ?? new Date(),
+              lastCheckError: result.detail.slice(0, 500),
+            })
+            .where(eq(customDomains.id, domainId));
+          invalidateOriginCache();
+          return reply.code(400).send({ verified: false, detail: result.detail });
+        }
         await controlDb
           .update(customDomains)
-          .set({ verifiedAt: new Date() })
+          .set({
+            verifiedAt: row.verifiedAt ?? new Date(),
+            lastCheckedAt: new Date(),
+            verificationFailedAt: null,
+            lastCheckError: null,
+          })
           .where(eq(customDomains.id, domainId));
+        invalidateOriginCache();
         return { verified: true, method: result.method };
       },
     );
@@ -166,6 +200,7 @@ export default async function domainRoutes(app: FastifyInstance) {
               eq(customDomains.id, domainId),
             ),
           );
+        invalidateOriginCache();
         return reply.code(204).send();
       },
     );
