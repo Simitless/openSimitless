@@ -824,8 +824,12 @@ Roughly priority-ordered:
 1. ~~**Global search**~~ — ✅ shipped as **M42** (#45): cross-workspace
    `/api/search` (apps/tables by name, records via tsvector, scope/ACL
    aware) + ⌘K palette in the header.
-2. **Scheduled backups & one-click restore** — zip/definition exports
-   exist; add cron-driven export to S3 + restore flow. Self-host trust.
+2. ~~**Scheduled backups & one-click restore**~~ — ✅ shipped: nightly
+   per-workspace snapshots (definitions + entries + files manifest, one
+   zip to S3/`BACKUPS_DIR`), opt-in via `BACKUP_KEEP_DAILY`/`_WEEKLY`
+   rotation, "back up now" + download + restore-as-new-app (full id
+   remap incl. entries) in workspace settings, last-backup status in
+   `/admin`. See OPERATIONS.md §Backups.
 3. **OpenAPI spec + docs** — generate from the zod route schemas; unlocks
    client generation and makes the token/MCP story credible to devs.
 4. **Inbound webhooks** — per-app secret URL that creates/updates entries

@@ -56,6 +56,20 @@ export interface AppConfig {
   contentLangs?: string[];
 }
 
+/** One workspace backup snapshot (or failed attempt) in the catalog. */
+export interface WorkspaceBackup {
+  id: string;
+  workspaceId: string;
+  status: "ok" | "error";
+  trigger: "scheduled" | "manual";
+  location: string | null;
+  bytes: number;
+  appCount: number;
+  entryCount: number;
+  error: string | null;
+  takenAt: string;
+}
+
 export interface TypeNode {
   id: string;
   workspaceId: string;
@@ -627,6 +641,22 @@ export const api = {
     request<void>(`/api/workspaces/${workspaceId}/applications/${appId}`, { method: "DELETE" }),
   importApplication: (workspaceId: string, definition: unknown) =>
     request<Application>(`/api/workspaces/${workspaceId}/applications/import`, json(definition)),
+  // Workspace backups & one-click restore (admin+).
+  backups: (workspaceId: string) =>
+    request<WorkspaceBackup[]>(`/api/workspaces/${workspaceId}/backups`),
+  takeBackup: (workspaceId: string) =>
+    request<WorkspaceBackup>(`/api/workspaces/${workspaceId}/backups`, json({})),
+  backupManifest: (workspaceId: string, backupId: string) =>
+    request<{
+      takenAt: string;
+      apps: { id: string; name: string; slug: string; entryCount: number }[];
+      files: string[];
+    }>(`/api/workspaces/${workspaceId}/backups/${backupId}/manifest`),
+  restoreBackup: (workspaceId: string, backupId: string, appId: string) =>
+    request<Application & { restoredEntries: number }>(
+      `/api/workspaces/${workspaceId}/backups/${backupId}/restore`,
+      json({ appId }),
+    ),
   // M21 template catalog.
   templates: () => request<TemplateSummary[]>(`/api/templates`),
   templateDefinition: (slug: string) => request<unknown>(`/api/templates/${slug}`),

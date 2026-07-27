@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api } from "../api";
 import { useSession } from "../auth-client";
 import AiProviderSection from "../components/AiProviderSection";
+import BackupsPanel from "../components/BackupsPanel";
 import CredentialsPanel from "../components/CredentialsPanel";
 import MembersPanel from "../components/MembersPanel";
 import RolesPanel from "../components/RolesPanel";
@@ -285,6 +286,8 @@ export default function WorkspaceSettingsPage() {
       {isAdmin && <JoinRequestsPanel workspaceId={workspaceId} />}
 
       {isAdmin && <RolesPanel workspaceId={workspaceId} />}
+
+      {isAdmin && <BackupsPanel workspaceId={workspaceId} />}
 
       <MembersPanel
         workspaceId={workspaceId}

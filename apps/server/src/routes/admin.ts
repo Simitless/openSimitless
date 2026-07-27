@@ -226,9 +226,25 @@ export default async function adminRoutes(app: FastifyInstance) {
         .groupBy(dataSchema.entries.workspaceId);
       for (const row of counts) usage.set(row.workspaceId, row.total);
     }
+    // Last backup per workspace (newest row wins — ok or error, so a
+    // workspace whose backups started failing is visible, not hidden).
+    const lastBackups = new Map<string, { takenAt: Date; status: string }>();
+    const backupRows = await controlDb
+      .select({
+        workspaceId: controlSchema.workspaceBackups.workspaceId,
+        takenAt: controlSchema.workspaceBackups.takenAt,
+        status: controlSchema.workspaceBackups.status,
+      })
+      .from(controlSchema.workspaceBackups)
+      .orderBy(desc(controlSchema.workspaceBackups.takenAt));
+    for (const row of backupRows)
+      if (!lastBackups.has(row.workspaceId))
+        lastBackups.set(row.workspaceId, { takenAt: row.takenAt, status: row.status });
     return rows.map((row) => ({
       ...row,
       entryCount: usage.get(row.id) ?? 0,
+      lastBackupAt: lastBackups.get(row.id)?.takenAt ?? null,
+      lastBackupStatus: lastBackups.get(row.id)?.status ?? null,
       quotaEntries:
         typeof (row.settings as { quotaEntries?: unknown })?.quotaEntries === "number"
           ? ((row.settings as { quotaEntries: number }).quotaEntries)

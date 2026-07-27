@@ -55,6 +55,8 @@ interface AdminWorkspace {
   memberCount: number;
   entryCount: number;
   quotaEntries: number | null;
+  lastBackupAt: string | null;
+  lastBackupStatus: "ok" | "error" | null;
 }
 
 interface AdminError {
@@ -281,6 +283,7 @@ function ManagementSections() {
               <th className="px-3 py-2">Name</th>
               <th className="px-3 py-2">Members</th>
               <th className="px-3 py-2">Entries</th>
+              <th className="px-3 py-2">Last backup</th>
               <th className="px-3 py-2">Quota override</th>
               <th className="px-3 py-2" />
             </tr>
@@ -291,6 +294,16 @@ function ManagementSections() {
                 <td className="px-3 py-2 font-medium">{workspace.name}</td>
                 <td className="px-3 py-2 tabular-nums">{workspace.memberCount}</td>
                 <td className="px-3 py-2 tabular-nums">{workspace.entryCount}</td>
+                <td className="px-3 py-2 text-xs">
+                  {workspace.lastBackupAt ? (
+                    <span className={workspace.lastBackupStatus === "ok" ? "text-gray-500" : "text-red-600"}>
+                      {new Date(workspace.lastBackupAt).toLocaleString()}
+                      {workspace.lastBackupStatus !== "ok" && " (failed)"}
+                    </span>
+                  ) : (
+                    <span className="text-gray-300">never</span>
+                  )}
+                </td>
                 <td className="px-3 py-2">
                   <input
                     className="w-24 rounded border px-2 py-1 tabular-nums"

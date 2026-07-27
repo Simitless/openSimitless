@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { and, desc, eq, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { idSchema, newId, controlSchema, createApplicationSchema, dataSchema, OBJECT_KIND } from "@simitless/core";
+import { idSchema, controlSchema, createApplicationSchema, dataSchema } from "@simitless/core";
 import { registry } from "../plugins";
 import { appQuotaError, appUsage } from "../modules/quota";
 import { configChainSummary, recordConfigHistory } from "../modules/configHistory";
@@ -25,64 +25,23 @@ import { appLockOf, appLockSchema, asAppLock, lockBlocks } from "../modules/appL
 import { canonicalDigest } from "../modules/certify";
 import { purgeApp } from "../modules/purge";
 import { nextPastSlugs } from "../modules/slugs";
-import { remapIdsInJson } from "../modules/remapIds";
+import {
+  appConfigPatchSchema,
+  buildAppDefinition,
+  collectDefinitionIdMap,
+  definitionGraphError,
+  definitionSchema,
+  insertAppFromDefinition,
+  remapDefinition,
+} from "../modules/appBundle";
 import { bus } from "../realtime";
 
-const { applications, dashboards, perspectives, types, workflows } = dataSchema;
+const { applications, types } = dataSchema;
 
-/** How much identity data an open app collects from guests. */
-const collectFieldSchema = z.enum(["off", "optional", "required"]);
-
-/**
- * A user-supplied URL that the UI will render as a link or image source. Only
- * http(s) or same-origin relative URLs are allowed — this blocks stored XSS via
- * `javascript:`/`data:` schemes (termsUrl becomes an <a href>, iconUrl an <img
- * src>). Empty/absent is fine.
- */
-const safeUrl = (max: number) =>
-  z
-    .string()
-    .max(max)
-    .nullable()
-    .refine((v) => v === null || v === "" || /^https?:\/\//i.test(v) || v.startsWith("/"), {
-      message: "must be an http(s) or relative URL",
-    });
-
-/** M52: the app-edition options bag. A PATCH merges these into `config`. */
-const appConfigPatchSchema = z
-  .object({
-    description: z.string().max(2000).nullable(),
-    // Rendered into a colour swatch / inline style — keep to a safe charset so
-    // it can't break out of the style context.
-    brandColor: z
-      .string()
-      .max(32)
-      .regex(/^[#a-zA-Z0-9(),.%\s-]*$/, "invalid colour")
-      .nullable(),
-    /** Uploaded custom app-icon image URL (overrides the emoji/placeholder). */
-    iconUrl: safeUrl(500),
-    hideBreadcrumbs: z.boolean(),
-    hideFooter: z.boolean(),
-    useAppIcon: z.boolean(),
-    termsUrl: safeUrl(500),
-    welcomeMessage: z.string().max(2000).nullable(),
-    collectUserData: z.object({
-      name: collectFieldSchema,
-      email: collectFieldSchema,
-      phone: collectFieldSchema,
-    }),
-    passphraseSensitive: z.boolean(),
-    /** M53: default data-licence id (see the web-side licence catalogue). */
-    licence: z.string().max(64).nullable(),
-    /** M48: allow external end-users to sign up for a portal to this app. */
-    portalSignup: z.boolean(),
-    /** M58: content languages records can carry translations for. */
-    contentLangs: z.array(z.string().min(2).max(10)).max(24),
-  })
-  .partial()
-  // strip (not strict): an app exported by a NEWER build carrying an extra
-  // config key must import/clone by dropping the unknown key, not failing whole.
-  .strip();
+// The portable-definition machinery (schemas, build, validate, remap,
+// instantiate) lives in modules/appBundle so backup restore and the AI app
+// generator share one implementation. Re-exported for existing importers.
+export { definitionSchema } from "../modules/appBundle";
 
 const updateApplicationSchema = z.object({
   name: z.string().min(1).max(200).optional(),
@@ -132,37 +91,6 @@ const updateApplicationSchema = z.object({
 export function hashPassphrase(passphrase: string): string {
   return `sha256:${createHmac("sha256", env.BETTER_AUTH_SECRET).update(passphrase).digest("hex")}`;
 }
-
-/** Portable app definition (M24 export/import; the M21 template mechanic). */
-export const definitionSchema = z.object({
-  version: z.literal(1),
-  name: z.string().min(1).max(200),
-  icon: z.string().max(16).nullable().optional(),
-  /** Category labels travel with the app so a clone/template keeps them. */
-  labels: z.array(z.string().min(1).max(40)).max(20).default([]),
-  types: z
-    .array(
-      z.object({
-        id: z.string(),
-        parentId: z.string().nullable(),
-        kind: z.string().max(100),
-        name: z.string().max(300),
-        config: z.record(z.string(), z.unknown()).default({}),
-        sortOrder: z.number().int().default(0),
-      }),
-    )
-    .max(2000),
-  perspectives: z.array(z.record(z.string(), z.unknown())).max(500).default([]),
-  dashboards: z.array(z.record(z.string(), z.unknown())).max(200).default([]),
-  workflows: z.array(z.record(z.string(), z.unknown())).max(200).default([]),
-  /** M44 app main view; any typeId/dashboardId inside is id-remapped on import. */
-  mainView: z
-    .object({ kind: z.string().max(50), config: z.record(z.string(), z.unknown()).default({}) })
-    .nullable()
-    .default(null),
-  /** M52 app-edition options bag (description, branding, landing). */
-  config: appConfigPatchSchema.nullable().default(null),
-});
 
 const smtpSchema = z.object({
   host: z.string().max(300),
@@ -335,43 +263,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
     },
   );
 
-  /** The portable definition + its application row (export, digests, bundles). */
-  type AppDb = Awaited<ReturnType<typeof dataDbForWorkspace>>["db"];
-  const buildDefinition = async (db: AppDb, workspaceId: string, appId: string) => {
-    const [application] = await db
-      .select()
-      .from(applications)
-      .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
-      .limit(1);
-    if (!application) return null;
-    const where = (table: { workspaceId: unknown; appId: unknown }) =>
-      and(eq(table.workspaceId as never, workspaceId), eq(table.appId as never, appId));
-    const [typeRows, perspectiveRows, dashboardRows, workflowRows] = await Promise.all([
-      db.select().from(types).where(where(types)),
-      db.select().from(perspectives).where(where(perspectives)),
-      db.select().from(dashboards).where(where(dashboards)),
-      db.select().from(workflows).where(where(workflows)),
-    ]);
-    const strip = <T extends { workspaceId?: unknown; appId?: unknown; createdAt?: unknown; updatedAt?: unknown }>(
-      row: T,
-    ) => {
-      const { workspaceId: _ws, appId: _app, createdAt: _c, updatedAt: _u, ...rest } = row;
-      return rest;
-    };
-    const definition = {
-      version: 1 as const,
-      name: application.name,
-      icon: (application.icon as string | null) ?? null,
-      labels: (application.labels as string[] | null) ?? [],
-      types: typeRows.map(strip),
-      perspectives: perspectiveRows.map(strip),
-      dashboards: dashboardRows.map(strip),
-      workflows: workflowRows.map(strip),
-      mainView: (application.mainView as { kind: string; config: Record<string, unknown> } | null) ?? null,
-      config: (application.config as Record<string, unknown> | null) ?? null,
-    };
-    return { application, definition };
-  };
+  const buildDefinition = buildAppDefinition;
 
   /** Portable JSON definition: schema tree + perspectives/dashboards/workflows (no entries). */
   app.get(
@@ -530,7 +422,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
   /**
    * Create a new app from a definition (legacy importApplication /
    * createAppFromModel — the template-instantiation mechanic M21 builds on).
-   * Every id in the definition is remapped to a fresh UUID, including ids
+   * Every id in the definition is remapped to a fresh typed id, including ids
    * embedded in configs, filters and formula/template strings.
    */
   app.post(
@@ -542,100 +434,21 @@ export default async function applicationRoutes(app: FastifyInstance) {
     const { workspaceId } = request.params as { workspaceId: string };
     const definition = definitionSchema.parse(request.body);
 
-    // Validate the type graph before doing anything: a hand-crafted (non-export)
-    // definition could carry unknown field kinds or a cyclic/self parent chain
-    // that the schema designer/renderer then chokes on.
-    const nodeById = new Map(definition.types.map((node) => [node.id, node]));
-    for (const node of definition.types) {
-      if (node.kind !== OBJECT_KIND && !registry.getFieldType(node.kind))
-        return reply.code(400).send({ error: `unknown field kind "${node.kind}"` });
-      if (node.parentId !== null && !nodeById.has(node.parentId))
-        return reply.code(400).send({ error: `type "${node.name}" references a missing parent` });
-    }
-    // Walk each node's parent chain; a cycle (or self-parent) is rejected.
-    for (const start of definition.types) {
-      const seen = new Set<string>();
-      let cursor: string | null = start.id;
-      while (cursor !== null) {
-        if (seen.has(cursor))
-          return reply.code(400).send({ error: "the type hierarchy contains a cycle" });
-        seen.add(cursor);
-        cursor = nodeById.get(cursor)?.parentId ?? null;
-      }
-    }
+    const graphError = definitionGraphError(definition, registry);
+    if (graphError) return reply.code(400).send({ error: graphError });
 
     const { db } = await dataDbForWorkspace(workspaceId);
 
     const quotaError = await appQuotaError(db, workspaceId, currentUserId(request));
     if (quotaError) return reply.code(403).send({ error: quotaError });
 
-    // One string-level pass remaps every occurrence of the old ids, covering
-    // configs, {{fieldId}} templates and formulas alike.
-    const idMap = new Map<string, string>();
-    const remapId = (oldId: string, entity: "type" | "perspective" | "dashboard" | "workflow") => {
-      let next = idMap.get(oldId);
-      if (!next) {
-        next = newId(entity);
-        idMap.set(oldId, next);
-      }
-      return next;
-    };
-    for (const node of definition.types) remapId(node.id, "type");
-    for (const row of definition.perspectives)
-      if (typeof row.id === "string") remapId(row.id, "perspective");
-    for (const row of definition.dashboards)
-      if (typeof row.id === "string") remapId(row.id, "dashboard");
-    for (const row of definition.workflows)
-      if (typeof row.id === "string") remapId(row.id, "workflow");
-    const serialized = remapIdsInJson(JSON.stringify(definition), idMap);
-    const remapped = definitionSchema.parse(JSON.parse(serialized));
-
-    const slug = `${remapped.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "app"}-${crypto.randomUUID().slice(0, 8)}`;
-    // All-or-nothing: a bad definition must not leave an orphan app behind.
-    const application = await db.transaction(async (tx) => {
-      const [created] = await tx
-        .insert(applications)
-        .values({
-          workspaceId,
-          name: remapped.name,
-          slug,
-          icon: remapped.icon ?? null,
-          labels: remapped.labels ?? [],
-          createdBy: currentUserId(request),
-          mainView: remapped.mainView ?? null,
-          config: remapped.config ?? null,
-        })
-        .returning();
-      if (!created) throw new Error("insert returned no row");
-
-      if (remapped.types.length > 0) {
-        await tx.insert(types).values(
-          remapped.types.map((node) => ({
-            id: node.id,
-            workspaceId,
-            appId: created.id,
-            parentId: node.parentId,
-            kind: node.kind,
-            name: node.name,
-            config: node.config,
-            sortOrder: node.sortOrder,
-          })),
-        );
-      }
-      const insertRows = async (
-        table: typeof perspectives | typeof dashboards | typeof workflows,
-        rows: Record<string, unknown>[],
-      ) => {
-        if (rows.length === 0) return;
-        await tx
-          .insert(table)
-          .values(rows.map((row) => ({ ...row, workspaceId, appId: created.id })) as never);
-      };
-      await insertRows(perspectives, remapped.perspectives);
-      await insertRows(dashboards, remapped.dashboards);
-      await insertRows(workflows, remapped.workflows);
-      return created;
-    });
+    const remapped = remapDefinition(definition, collectDefinitionIdMap(definition));
+    const application = await insertAppFromDefinition(
+      db,
+      workspaceId,
+      currentUserId(request),
+      remapped,
+    );
 
     logAction({
       userId: currentUserId(request),

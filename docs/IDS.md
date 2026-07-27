@@ -36,6 +36,7 @@ b-tree-friendly on a mutualized instance.
 | emailLog | `eml` | | dashboard | `dsh` |
 | errorLog | `elg` | | opaque fallback | `oid` |
 | workspaceDatabase | `wdb` | | customDomain | `dom` |
+| workspaceBackup | `bak` | | | |
 
 Rules:
 
