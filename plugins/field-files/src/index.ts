@@ -11,7 +11,7 @@ export interface FileMeta {
   name: string;
   size: number;
   mime: string;
-  /** B13: small thumbnail stored beside images (legacy `tn`). */
+  /** B13: small thumbnail beside images, or a poster frame for videos. */
   thumb?: { url: string; width: number; height: number };
 }
 

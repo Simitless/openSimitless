@@ -73,6 +73,51 @@ function drawToBlob(
   });
 }
 
+/**
+ * B13 P2 — a poster frame for a video (legacy generated poster thumbs):
+ * loads the file locally, seeks a moment in, captures one frame into a
+ * THUMB_SIZE-bounded JPEG. Returns null when the browser can't decode the
+ * codec — a missing poster must never fail the upload.
+ */
+export async function videoPosterFile(file: File): Promise<File | null> {
+  if (!file.type.startsWith("video/")) return null;
+  const url = URL.createObjectURL(file);
+  try {
+    const video = document.createElement("video");
+    video.muted = true;
+    video.preload = "auto";
+    video.src = url;
+    await new Promise<void>((resolve, reject) => {
+      video.onloadeddata = () => resolve();
+      video.onerror = () => reject(new Error("video not decodable"));
+    });
+    // A frame slightly in — first frames are often black.
+    video.currentTime = Math.min(0.5, (video.duration || 1) / 2);
+    await new Promise<void>((resolve) => {
+      video.onseeked = () => resolve();
+      setTimeout(resolve, 2000); // some containers never fire seeked
+    });
+    const box = fitWithin(video.videoWidth, video.videoHeight, THUMB_SIZE, THUMB_SIZE);
+    if (box.width === 0 || box.height === 0) return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = box.width;
+    canvas.height = box.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(video, 0, 0, box.width, box.height);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", IMAGE_QUALITY),
+    );
+    if (!blob) return null;
+    const stem = file.name.replace(/\.[^.]+$/, "");
+    return new File([blob], `${stem}.poster.jpg`, { type: "image/jpeg" });
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export interface PreparedImage {
   /** The (possibly downscaled) file to upload as the main image. */
   main: File;
