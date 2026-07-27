@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { createWorkflowSchema, dataSchema, updateWorkflowSchema } from "@simitless/core";
 import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { requireAppAccess } from "../auth/appAccess";
@@ -16,6 +16,36 @@ export default async function workflowRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireWorkspaceMember);
   app.addHook("preHandler", requireAppAccess);
   app.addHook("preHandler", appLockGuard("config", { except: ["/run"] }));
+
+  /**
+   * This app's webhook traffic — outbound calls from workflow actions AND
+   * inbound deliveries — newest first.
+   *
+   * The log existed but only a *platform* admin could read it, which left the
+   * person who actually configured the integration unable to see why it was
+   * failing. A refused destination (R2 SSRF guard) shows up here with no
+   * status and the reason, which is the difference between "my webhook is
+   * broken" and "my webhook points somewhere it may not go".
+   */
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/webhook-logs",
+    { schema: { summary: "Recent webhook calls for this app (outbound and inbound)" } },
+    async (request) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const { db } = await dataDbForWorkspace(workspaceId);
+      return db
+        .select()
+        .from(dataSchema.webhooksLog)
+        .where(
+          and(
+            eq(dataSchema.webhooksLog.workspaceId, workspaceId),
+            eq(dataSchema.webhooksLog.appId, appId),
+          ),
+        )
+        .orderBy(desc(dataSchema.webhooksLog.at))
+        .limit(100);
+    },
+  );
 
   app.get("/workspaces/:workspaceId/applications/:appId/workflows", async (request) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };

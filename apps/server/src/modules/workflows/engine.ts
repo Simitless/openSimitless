@@ -5,6 +5,7 @@ import { bus } from "../../realtime";
 import { registry } from "../../plugins";
 import { prepareEntryData } from "../entries/prepare";
 import { validateEntryData, type FieldRow } from "../entries/validate";
+import { assertPublicUrl } from "@simitless/connector-http";
 import { aiConfigOf, AI_STEP_SYSTEM, runAi } from "../ai";
 
 const { entries, types, workflows } = dataSchema;
@@ -157,6 +158,29 @@ async function runAction(
     case "webhook": {
       const url = typeof action.config.url === "string" ? action.config.url : null;
       if (!url || !/^https?:\/\//.test(url)) return;
+      // R2 red-team finding: this action posted to ANY http(s) URL. On a
+      // mutualized host that turns every workspace admin — and every
+      // AI-drafted workflow a human waves through — into a probe of the
+      // internal network, with the response status logged back to them.
+      // The connector plugin already had the audited guard (private ranges,
+      // loopback, cloud-metadata link-local, DNS rebinding); it applies here
+      // for exactly the same reason.
+      try {
+        await assertPublicUrl(url);
+      } catch (error) {
+        void db
+          .insert(dataSchema.webhooksLog)
+          .values({
+            workspaceId: context.workspaceId,
+            appId: context.appId,
+            workflowName: workflowNameForLog,
+            url,
+            status: null,
+            error: `refused: ${(error as Error).message}`,
+          })
+          .catch(() => {});
+        return;
+      }
       const log = (status: number | null, error?: string) =>
         void db
           .insert(dataSchema.webhooksLog)
@@ -215,7 +239,36 @@ async function runAction(
         },
         { workspaceId: context.workspaceId, userId: null, feature: "workflow" },
       );
-      const merged = { ...context.data, [targetFieldId]: answer.trim() };
+      // R2 red-team finding: the model's answer used to be written straight
+      // into the record. Record content reaches the prompt, so an attacker
+      // who can type into a field can steer that answer — and it landed
+      // without the validation, normalisation and sanitisation every other
+      // write goes through (unsanitized HTML into a richtext target, or a
+      // value of the wrong shape that later breaks filters and exports).
+      // Run it through the ordinary pipeline; if it does not survive, keep
+      // the record as it was and log why.
+      const fields = (await db
+        .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+        .from(types)
+        .where(
+          and(eq(types.workspaceId, context.workspaceId), eq(types.parentId, context.typeId)),
+        )) as FieldRow[];
+      const candidate = prepareEntryData(
+        fields,
+        { ...context.data, [targetFieldId]: answer.trim() },
+        registry,
+        { isCreate: false },
+      );
+      const invalid = validateEntryData(fields, candidate, registry);
+      if (invalid.length > 0) {
+        console.warn(
+          `[workflows] "${workflowNameForLog}": AI answer rejected by field validation — ${invalid
+            .map((issue) => issue.message)
+            .join("; ")}`,
+        );
+        return;
+      }
+      const merged = candidate;
       await db
         .update(entries)
         .set({ data: merged, updatedAt: new Date() })
