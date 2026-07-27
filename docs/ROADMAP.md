@@ -37,6 +37,7 @@ Rules of maintenance:
 | M57 | **Guided workflow wizards** (the real legacy workflow feature) | ✅ P1 | section below — runner + editor + run journal shipped; visual editor joins M45 |
 | M58 | Per-record multilingual content (`i18n.<lang>.<field>`) | ✅ P1 | section below |
 | M59 | Field-kind conversion (data migration matrix) | ✅ | shipped — see section below |
+| M61 | **Record storage rework** (table per type, short keys, workspace schemas) | 📋 | design for review: [DESIGN-STORAGE.md](DESIGN-STORAGE.md) |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
 
