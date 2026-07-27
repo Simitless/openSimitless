@@ -74,3 +74,110 @@ export function effectiveLicenceId(
 ): string | null {
   return typeLicence ?? appLicence ?? null;
 }
+
+// ---------------------------------------------------------------------------
+// Compatibility matrix (legacy `licences.js` mperm/compat/pperm), B25 P2.
+// ---------------------------------------------------------------------------
+
+interface LicenceCompat {
+  /** Data under this licence may be re-published under these (legacy mperm). */
+  relicensableTo: string[];
+  /** Equivalent licences — either direction is fine (legacy compat). */
+  equivalentTo: string[];
+  /** Data under these licences may be pulled *into* this one (legacy pperm). */
+  mayTakeFrom: string[];
+}
+
+/** Legacy codes mapped to catalogue ids (legacy also misspells gnufdl as gnudfl). */
+export const LICENCE_COMPAT: Record<string, LicenceCompat> = {
+  "public-domain": {
+    relicensableTo: ["open-licence", "cc-by", "cc-by-nc", "cc-by-nc-nd", "cc-by-nd", "cc-by-nc-sa", "cc-by-sa", "gfdl", "lal", "sdl-nc"],
+    equivalentTo: ["cc0"],
+    mayTakeFrom: [],
+  },
+  "open-licence": {
+    relicensableTo: ["cc-by", "cc-by-nc", "cc-by-nc-nd", "cc-by-nd", "cc-by-nc-sa", "cc-by-sa", "gfdl", "lal", "sdl-nc"],
+    equivalentTo: ["cc-by"],
+    mayTakeFrom: ["cc0"],
+  },
+  cc0: {
+    relicensableTo: ["cc-by", "cc-by-nc", "cc-by-nc-nd", "cc-by-nd", "cc-by-nc-sa", "cc-by-sa", "gfdl", "lal", "sdl-nc"],
+    equivalentTo: ["public-domain"],
+    mayTakeFrom: [],
+  },
+  "cc-by": {
+    relicensableTo: ["cc-by-nc", "cc-by-nc-nd", "cc-by-nd", "cc-by-nc-sa", "cc-by-sa", "gfdl", "lal", "sdl-nc"],
+    equivalentTo: ["public-domain"],
+    mayTakeFrom: ["cc0"],
+  },
+  "cc-by-nc": {
+    relicensableTo: ["cc-by-nc", "cc-by-nc-nd", "cc-by-nd", "cc-by-nc-sa", "cc-by-sa", "gfdl", "lal", "sdl-nc"],
+    equivalentTo: [],
+    mayTakeFrom: ["cc-by", "cc0", "open-licence"],
+  },
+  "cc-by-nc-nd": {
+    relicensableTo: ["cc-by-nc-nd", "cc-by-nd", "cc-by-nc-sa", "cc-by-sa", "gfdl", "lal", "sdl-nc"],
+    equivalentTo: [],
+    mayTakeFrom: ["cc-by", "cc0", "cc-by-nc", "open-licence"],
+  },
+  "cc-by-nd": {
+    relicensableTo: ["cc-by", "cc-by-nc", "cc-by-nc-nd", "cc-by-nc-sa", "cc-by-sa", "gfdl", "lal", "sdl-nc"],
+    equivalentTo: [],
+    mayTakeFrom: ["cc-by", "open-licence", "cc0"],
+  },
+  "cc-by-nc-sa": {
+    relicensableTo: ["cc-by", "cc-by-nc", "cc-by-nc-nd", "cc-by-nd", "cc-by-sa", "gfdl", "lal", "sdl-nc"],
+    equivalentTo: ["cc0"],
+    mayTakeFrom: ["cc-by", "open-licence", "cc0"],
+  },
+  "cc-by-sa": {
+    relicensableTo: ["cc-by", "cc-by-nc", "cc-by-nc-nd", "cc-by-nd", "cc-by-nc-sa", "gfdl", "lal", "sdl-nc"],
+    equivalentTo: ["cc0"],
+    mayTakeFrom: ["cc-by", "open-licence", "cc0"],
+  },
+  gfdl: {
+    relicensableTo: ["cc-by", "cc-by-nc", "cc-by-nc-nd", "cc-by-nd", "cc-by-nc-sa", "cc-by-sa", "lal", "sdl-nc"],
+    equivalentTo: ["cc-by-sa", "lal"],
+    mayTakeFrom: ["cc-by", "open-licence", "cc0"],
+  },
+  lal: {
+    relicensableTo: ["cc-by-nc", "cc-by-nc-nd", "cc-by-nd", "cc-by-nc-sa", "cc-by-sa", "sdl-nc"],
+    equivalentTo: ["gfdl", "cc-by-sa"],
+    mayTakeFrom: ["cc-by", "open-licence", "cc0"],
+  },
+  sdl: {
+    relicensableTo: ["sdl-nc"],
+    equivalentTo: [],
+    mayTakeFrom: ["cc-by", "cc-by-nc", "cc-by-nc-nd", "cc-by-nd", "cc-by-nc-sa", "cc-by-sa", "gfdl", "lal"],
+  },
+  "sdl-nc": {
+    relicensableTo: [],
+    equivalentTo: [],
+    mayTakeFrom: ["cc-by", "cc-by-nc", "cc-by-nc-nd", "cc-by-nd", "cc-by-nc-sa", "cc-by-sa", "gfdl", "lal", "sdl"],
+  },
+};
+
+/** May data currently under `from` be (re)published under `to`? */
+export function canRelicense(
+  from: string | null | undefined,
+  to: string | null | undefined,
+): boolean {
+  if (!from || !to || from === to) return true; // unknown side → nothing to check
+  const compat = LICENCE_COMPAT[from];
+  if (!compat) return true;
+  return compat.relicensableTo.includes(to) || compat.equivalentTo.includes(to);
+}
+
+/**
+ * Human warning when a table override would publish app-licensed data under
+ * an incompatible licence; null when the combination is fine.
+ */
+export function relicenseWarning(
+  appLicence: string | null | undefined,
+  typeLicence: string | null | undefined,
+): string | null {
+  if (!appLicence || !typeLicence || canRelicense(appLicence, typeLicence)) return null;
+  const from = getLicence(appLicence)?.label ?? appLicence;
+  const to = getLicence(typeLicence)?.label ?? typeLicence;
+  return `${from} data cannot normally be re-published under ${to} — make sure you hold the rights to relicense this table's records.`;
+}

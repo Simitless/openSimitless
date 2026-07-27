@@ -12,7 +12,9 @@ import { api } from "./api";
 import AuthForm from "./AuthForm";
 import { signOut, useSession } from "./auth-client";
 import { isLanguage, LOCALES, translateIn, useI18n } from "./i18n";
+import { applyLocalePrefix } from "./seo";
 import { useTheme } from "./theme";
+import { useUpdateAvailable } from "./useUpdateCheck";
 import Breadcrumbs from "./components/Breadcrumbs";
 import FilePreviewHost from "./components/FilePreview";
 import NotificationBell from "./components/NotificationBell";
@@ -25,6 +27,7 @@ import { lazyRouteComponent } from "@tanstack/react-router";
 import EntryPage from "./pages/EntryPage";
 import InvitePage from "./pages/InvitePage";
 import OpenAppPage from "./pages/OpenAppPage";
+import OpenLegalPage from "./pages/OpenLegalPage";
 import PortalPage from "./pages/PortalPage";
 import PublicPerspectivePage from "./pages/PublicPerspectivePage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
@@ -141,11 +144,30 @@ function LanguageSync() {
   );
 }
 
+/** B26: a deploy happened under this tab — offer a reload, never force one. */
+function UpdateBanner() {
+  const available = useUpdateAvailable();
+  if (!available) return null;
+  return (
+    <div className="border-b bg-amber-50 px-4 py-2 text-center text-sm text-amber-900">
+      A new version of Simitless is available.{" "}
+      <button
+        className="mx-1 font-semibold underline"
+        type="button"
+        onClick={() => window.location.reload()}
+      >
+        Reload
+      </button>
+    </div>
+  );
+}
+
 function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => void }) {
   useRealtimeInvalidation();
   const { t } = useI18n();
   return (
     <div className="min-h-screen font-sans">
+      <UpdateBanner />
       <LanguageSync />
       <FilePreviewHost />
       <header className="mb-6 border-b">
@@ -237,6 +259,13 @@ const openAppRoute = createRoute({
   component: OpenAppPage,
 });
 
+/** B25 auto T&C for open apps (legacy app/legal). */
+const openLegalRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/open/$workspaceId/$appId/legal",
+  component: OpenLegalPage,
+});
+
 const portalRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/portal/$workspaceId/$appId",
@@ -283,6 +312,7 @@ const routeTree = rootRoute.addChildren([
   entryRoute,
   publicPerspectiveRoute,
   openAppRoute,
+  openLegalRoute,
   createLinkRoute,
   portalRoute,
   resetPasswordRoute,
@@ -291,6 +321,10 @@ const routeTree = rootRoute.addChildren([
   adminRoute,
   workspaceSettingsRoute,
 ]);
+
+// B25: a leading locale segment on public URLs selects the language and is
+// stripped before the router reads the location.
+applyLocalePrefix();
 
 export const router = createRouter({ routeTree });
 

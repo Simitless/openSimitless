@@ -1,7 +1,8 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { dataSchema, entryDataSchema, OBJECT_KIND } from "@simitless/core";
+import { controlSchema, dataSchema, entryDataSchema, OBJECT_KIND } from "@simitless/core";
+import { controlDb } from "../db/control";
 import { dataDbForWorkspace, type DataDb } from "../db/routing";
 import { scrubEntryData } from "../modules/entries/acl";
 import { contentLangsOf, resolveEntryData } from "../modules/entries/i18n";
@@ -113,6 +114,52 @@ export default async function openRoutes(app: FastifyInstance) {
         name: table.name,
         fields: nodes.filter((node) => node.parentId === table.id && node.kind !== OBJECT_KIND),
       })),
+    };
+  });
+
+  /**
+   * B25 auto T&C (legacy app/legal): the composable facts a legal page
+   * needs — who operates the app, how it is accessed, under which data
+   * licence — same passphrase gate as the app itself.
+   */
+  app.get("/open/:workspaceId/:appId/legal", async (request, reply) => {
+    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+    const { passphrase } = request.query as { passphrase?: string };
+    const { db } = await dataDbForWorkspace(workspaceId);
+    const application = await loadOpenApp(db, workspaceId, appId, reply, passphrase);
+    if (!application) return;
+    const config = (application.config ?? {}) as {
+      description?: string;
+      licence?: string | null;
+      termsUrl?: string | null;
+    };
+    const [workspace] = await controlDb
+      .select({ name: controlSchema.workspaces.name })
+      .from(controlSchema.workspaces)
+      .where(eq(controlSchema.workspaces.id, workspaceId))
+      .limit(1);
+    const [owner] = await controlDb
+      .select({ name: controlSchema.users.name })
+      .from(controlSchema.workspaceMembers)
+      .innerJoin(
+        controlSchema.users,
+        eq(controlSchema.users.id, controlSchema.workspaceMembers.userId),
+      )
+      .where(
+        and(
+          eq(controlSchema.workspaceMembers.workspaceId, workspaceId),
+          eq(controlSchema.workspaceMembers.role, "owner"),
+        ),
+      )
+      .limit(1);
+    return {
+      appName: application.name,
+      description: config.description ?? null,
+      workspaceName: workspace?.name ?? null,
+      operatorName: owner?.name || null,
+      licence: config.licence ?? null,
+      termsUrl: config.termsUrl ?? null,
+      openSubmit: application.openSubmit,
     };
   });
 

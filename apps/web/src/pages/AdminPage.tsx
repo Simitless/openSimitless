@@ -54,6 +54,177 @@ interface AdminWorkspace {
   quotaEntries: number | null;
 }
 
+interface AdminError {
+  id: string;
+  method: string;
+  path: string;
+  message: string;
+  stack: string | null;
+  userId: string | null;
+  at: string;
+}
+
+interface AdminWebhookCall {
+  id: string;
+  workspaceId: string;
+  appId: string;
+  workflowName: string;
+  url: string;
+  status: number | null;
+  error: string | null;
+  at: string;
+}
+
+/** B26 ops screens: server error log + webhook call log. */
+function OpsSections() {
+  const queryClient = useQueryClient();
+  const [openStack, setOpenStack] = useState<string | null>(null);
+  const errors = useQuery({
+    queryKey: ["admin", "errors"],
+    queryFn: () => fetchJson<AdminError[]>("/api/admin/errors"),
+  });
+  const webhooks = useQuery({
+    queryKey: ["admin", "webhooks"],
+    queryFn: () => fetchJson<AdminWebhookCall[]>("/api/admin/webhook-logs"),
+  });
+  const clearErrors = useMutation({
+    mutationFn: () => fetchJson<{ deleted: number }>("/api/admin/errors", { method: "DELETE" }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["admin", "errors"] }),
+  });
+  const clearWebhooks = useMutation({
+    mutationFn: () =>
+      fetchJson<{ deleted: number }>("/api/admin/webhook-logs", { method: "DELETE" }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["admin", "webhooks"] }),
+  });
+
+  return (
+    <>
+      <div className="mb-2 mt-8 flex items-baseline justify-between">
+        <h3 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
+          Server errors
+        </h3>
+        {(errors.data?.length ?? 0) > 0 && (
+          <button
+            className="text-sm text-red-500 hover:underline"
+            type="button"
+            disabled={clearErrors.isPending}
+            onClick={() => clearErrors.mutate()}
+          >
+            Clear
+          </button>
+        )}
+      </div>
+      <div className="overflow-x-auto rounded-lg border">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-400">
+              <th className="px-3 py-2">When</th>
+              <th className="px-3 py-2">Request</th>
+              <th className="px-3 py-2">Message</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {(errors.data ?? []).map((error) => (
+              <tr key={error.id} className="align-top">
+                <td className="whitespace-nowrap px-3 py-2 text-gray-400">
+                  {new Date(error.at).toLocaleString()}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">
+                  {error.method} {error.path}
+                </td>
+                <td className="px-3 py-2">
+                  {error.message}
+                  {error.stack && (
+                    <>
+                      {" "}
+                      <button
+                        className="text-xs text-blue-600 hover:underline"
+                        type="button"
+                        onClick={() =>
+                          setOpenStack((current) => (current === error.id ? null : error.id))
+                        }
+                      >
+                        {openStack === error.id ? "hide stack" : "stack"}
+                      </button>
+                      {openStack === error.id && (
+                        <pre className="mt-1 overflow-x-auto rounded bg-gray-50 p-2 text-xs text-gray-600">
+                          {error.stack}
+                        </pre>
+                      )}
+                    </>
+                  )}
+                </td>
+              </tr>
+            ))}
+            {errors.data?.length === 0 && (
+              <tr>
+                <td className="px-3 py-3 text-gray-400" colSpan={3}>
+                  No server errors recorded. Good.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="mb-2 mt-8 flex items-baseline justify-between">
+        <h3 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
+          Webhook calls
+        </h3>
+        {(webhooks.data?.length ?? 0) > 0 && (
+          <button
+            className="text-sm text-red-500 hover:underline"
+            type="button"
+            disabled={clearWebhooks.isPending}
+            onClick={() => clearWebhooks.mutate()}
+          >
+            Clear
+          </button>
+        )}
+      </div>
+      <div className="overflow-x-auto rounded-lg border">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-400">
+              <th className="px-3 py-2">When</th>
+              <th className="px-3 py-2">Workflow</th>
+              <th className="px-3 py-2">URL</th>
+              <th className="px-3 py-2">Status</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {(webhooks.data ?? []).map((call) => (
+              <tr key={call.id}>
+                <td className="whitespace-nowrap px-3 py-2 text-gray-400">
+                  {new Date(call.at).toLocaleString()}
+                </td>
+                <td className="px-3 py-2">{call.workflowName}</td>
+                <td className="max-w-64 truncate px-3 py-2 font-mono text-xs">{call.url}</td>
+                <td className="px-3 py-2">
+                  {call.error ? (
+                    <span className="text-red-600" title={call.error}>
+                      {call.status ?? "error"}
+                    </span>
+                  ) : (
+                    <span className="text-green-700">{call.status}</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+            {webhooks.data?.length === 0 && (
+              <tr>
+                <td className="px-3 py-3 text-gray-400" colSpan={4}>
+                  No webhook calls logged.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
 /** Self-hosted management (M30): accounts, workspaces, per-workspace quotas. */
 function ManagementSections() {
   const queryClient = useQueryClient();
@@ -245,23 +416,9 @@ export default function AdminPage() {
         ))}
       </div>
 
-      <div className="mb-8">
-        <button
-          className="rounded-lg border px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50"
-          type="button"
-          onClick={() => {
-            void fetch("/api/admin/webhook-logs", { method: "DELETE" })
-              .then((response) => response.json())
-              .then((result: { deleted: number }) =>
-                window.alert(`${result.deleted} webhook log rows deleted`),
-              );
-          }}
-        >
-          Clear webhook logs
-        </button>
-      </div>
-
       <ManagementSections />
+
+      <OpsSections />
 
       <h3 className="mb-2 mt-8 text-sm font-semibold uppercase tracking-wide text-gray-500">
         Recent activity

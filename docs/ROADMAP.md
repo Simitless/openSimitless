@@ -612,10 +612,14 @@ tabs + completeness colouring (green/amber/grey) and default-fallback hints.
 Public open pages resolve `?lang=` server-side (declared langs only, blank
 translations fall back) and the open-app meta reports `contentLangs` for a
 visitor switcher. Unit tests (merge/resolve/scrub) + e2e (store/patch/clear,
-refusals, public resolution, ACL scrub). **Still open (P2):** the public
-page's visitor-facing language switcher UI; per-record translation of select
-option labels; translated tsvector (search stays default-language, as
-legacy); portal (M48) language preference; exports carrying translations.
+refusals, public resolution, ACL scrub). The public page's visitor-facing
+language switcher shipped with the B25 follow-up: a pill row on open apps
+(shown only when the app declares content languages), explicit choice >
+`?lang=` in the URL > the UI language when declared; the choice is written
+back to `?lang=` so links stay shareable. **Still open (P2):** per-record
+translation of select option labels; translated tsvector (search stays
+default-language, as legacy); portal (M48) language preference; exports
+carrying translations.
 
 ## M59 — Field-kind conversion (data migration) — ✅ shipped
 
@@ -735,21 +739,36 @@ legacy spec files. Promote to milestones as needed.
   email; invitation **merge-on-reinvite** (pending invite updated — new
   role/token/expiry — instead of stacking duplicates with live stale
   tokens). Legacy refs: `workflow/notifications/`, `security/invitations`.
-- **B25 — Public-page SEO & legal**: OpenGraph/JSON-LD/sitemap/hreflang for
-  public shares & portals (`tools/seoBuilder.js`, `db/server/sitemap`);
-  auto-generated T&C page from app licences (`app/legal`). Includes the URL
-  language schema decision (2026-07-26): private app routes never carry a
-  locale (preference-chain: device choice → account locale → browser → en,
-  shipped); **public** routes (`/welcome`, `/p/:token`, `/open/…`,
-  `/portal/…`) reserve an optional leading locale segment (`/fr/p/:token`),
-  locale-less URLs stay valid and detect — so partial adoption is by design,
-  split by surface, not by app. hreflang/canonical only ever point at the
-  explicit-locale variants. When M58 gives apps content languages, the
-  segment selects content language where available and UI language
-  otherwise.
-- **B26 — Ops niceties**: error-log & webhook-log admin screens; "update
-  available" indicator with staggered reload on deploy
-  (`tools/deployDate/`).
+- ~~**B25 — Public-page SEO & legal**~~ — ✅ shipped. The SPA has no SSR,
+  so scrapers get server HTML: Caddy routes `/robots.txt`, `/sitemap.xml`
+  and — for link-preview bot user agents — the public page paths to the
+  server's meta pages (title/description/canonical/hreflang/OG/Twitter/
+  JSON-LD + readable fallback body); browsers keep the SPA, which sets the
+  same head tags client-side for JS-running crawlers. The sitemap lists
+  every open app across all data databases (per content language when M58
+  langs are set). URL language schema implemented as decided (2026-07-26):
+  private routes never carry a locale; public routes (`/welcome`,
+  `/p/:token`, `/open/…`, `/create/…`, `/portal/…`) accept an optional
+  leading locale segment — it selects the language, is stripped before
+  routing, and locale-less URLs stay valid and detect. Canonical/hreflang
+  only ever point at explicit-locale variants (locale-less = x-default).
+  Auto T&C (legacy `app/legal`): `/open/…/legal` composes operator,
+  access modality, data licence and external terms live from the app;
+  linked from the public page footer. The licence *compat* matrix
+  (mperm/compat/pperm) shipped in the follow-up chunk: ported to
+  `licences.ts` (`canRelicense`/`relicenseWarning`, unit-tested against
+  the catalogue) and surfaced as a warning when a table's licence
+  override would relicense app-licensed data. Still open: per-record
+  sitemap entries. Legacy refs: `tools/seoBuilder.js`,
+  `db/server/sitemap`, `app/legal`, `app/licence/licences.js`.
+- ~~**B26 — Ops niceties**~~ — ✅ shipped: unexpected 5xx errors are
+  recorded (control migration 0019) and browsable in /admin with stack
+  traces + clear; webhook calls across every data plane get their own
+  /admin table (status/error per call, clear); the shell polls the
+  server's build identity (`/api/health` version+sha) every 5 min and
+  shows an "update available" banner on change — hidden tabs reload
+  themselves after a random ≤5 min stagger, visible tabs are never
+  forced. Legacy ref: `tools/deployDate/`.
 
 Suggestions from a full pass over the platform; unnumbered until promoted.
 Roughly priority-ordered:

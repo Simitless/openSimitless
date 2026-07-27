@@ -462,13 +462,34 @@ export const api = {
       name: string;
       icon?: string | null;
       openSubmit: boolean;
+      /** M58: languages visitors can switch the content to. */
+      contentLangs?: string[];
       tables: { id: string; name: string; fields: TypeNode[] }[];
     }>(
       `/api/open/${workspaceId}/${appId}${passphrase ? `?passphrase=${encodeURIComponent(passphrase)}` : ""}`,
     ),
-  openEntries: (workspaceId: string, appId: string, typeId: string, passphrase?: string) =>
+  /** B25 auto T&C facts for an open app. */
+  openLegal: (workspaceId: string, appId: string, passphrase?: string) =>
+    request<{
+      appName: string;
+      description: string | null;
+      workspaceName: string | null;
+      operatorName: string | null;
+      licence: string | null;
+      termsUrl: string | null;
+      openSubmit: boolean;
+    }>(
+      `/api/open/${workspaceId}/${appId}/legal${passphrase ? `?passphrase=${encodeURIComponent(passphrase)}` : ""}`,
+    ),
+  openEntries: (
+    workspaceId: string,
+    appId: string,
+    typeId: string,
+    passphrase?: string,
+    lang?: string | null,
+  ) =>
     request<{ entries: { id: string; data: Record<string, unknown> }[]; refs: Record<string, string> }>(
-      `/api/open/${workspaceId}/${appId}/entries?typeId=${typeId}${passphrase ? `&passphrase=${encodeURIComponent(passphrase)}` : ""}`,
+      `/api/open/${workspaceId}/${appId}/entries?typeId=${typeId}${passphrase ? `&passphrase=${encodeURIComponent(passphrase)}` : ""}${lang ? `&lang=${encodeURIComponent(lang)}` : ""}`,
     ),
   openSubmit: (
     workspaceId: string,

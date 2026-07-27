@@ -1,12 +1,15 @@
 import { appColorsCss } from "../appColors";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, OBJECT_KIND, type TypeNode } from "../api";
 import EntryFormPanel from "../components/EntryFormPanel";
 import { useSession } from "../auth-client";
+import { effectiveContentLang } from "../contentLang";
+import { LOCALES, useI18n } from "../i18n";
 import { clientRegistry } from "../plugins";
 import { buildCellContext } from "../fieldContext";
+import { usePageMeta } from "../seo";
 
 /**
  * Public app page (legacy open apps): read-only tables behind an optional
@@ -23,15 +26,39 @@ export default function OpenAppPage() {
   const [submitting, setSubmitting] = useState(false);
   const [joinNote, setJoinNote] = useState<string | null>(null);
 
+  const { language } = useI18n();
+
   const app = useQuery({
     queryKey: ["open", workspaceId, appId, unlocked],
     queryFn: () => api.openApp(workspaceId, appId, unlocked),
     retry: false,
   });
+  usePageMeta(
+    app.data ? `${app.data.name} — Simitless` : null,
+    (app.data as { config?: { description?: string | null } } | undefined)?.config?.description ??
+      null,
+    language,
+  );
   const table = app.data?.tables.find((candidate) => candidate.id === tableId) ?? app.data?.tables[0];
+
+  // M58 P2 visitor language switcher: ?lang= in the URL seeds the choice
+  // (the B25 locale prefix also lands here via the UI language fallback).
+  const [chosenLang, setChosenLang] = useState<string | null>(null);
+  const urlLang =
+    typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("lang");
+  const contentLangs = app.data?.contentLangs ?? [];
+  const contentLang = effectiveContentLang(urlLang, chosenLang, language, contentLangs);
+  const pickLang = (lang: string) => {
+    setChosenLang(lang);
+    const url = new URL(window.location.href);
+    if (lang) url.searchParams.set("lang", lang);
+    else url.searchParams.delete("lang");
+    window.history.replaceState(null, "", url);
+  };
+
   const rows = useQuery({
-    queryKey: ["open", workspaceId, appId, "entries", table?.id, unlocked],
-    queryFn: () => api.openEntries(workspaceId, appId, table!.id, unlocked),
+    queryKey: ["open", workspaceId, appId, "entries", table?.id, unlocked, contentLang],
+    queryFn: () => api.openEntries(workspaceId, appId, table!.id, unlocked, contentLang),
     enabled: Boolean(table),
     retry: false,
   });
@@ -133,6 +160,31 @@ export default function OpenAppPage() {
         ) : null;
       })()}
 
+      {contentLangs.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-1 text-sm">
+          <span className="mr-1 text-gray-400" title="Content language">
+            🌐
+          </span>
+          <button
+            className={`rounded px-2 py-0.5 ${contentLang === null ? "bg-gray-800 text-white" : "text-gray-500 hover:underline"}`}
+            type="button"
+            onClick={() => pickLang("")}
+          >
+            default
+          </button>
+          {contentLangs.map((lang) => (
+            <button
+              key={lang}
+              className={`rounded px-2 py-0.5 ${contentLang === lang ? "bg-gray-800 text-white" : "text-gray-500 hover:underline"}`}
+              type="button"
+              onClick={() => pickLang(lang)}
+            >
+              {(LOCALES as Record<string, string>)[lang] ?? lang}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="mb-4 flex flex-wrap gap-2">
         {app.data.tables.map((candidate) => (
           <button
@@ -210,7 +262,16 @@ export default function OpenAppPage() {
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-xs text-gray-400">Public read-only view · powered by Simitless</p>
+      <p className="mt-3 text-xs text-gray-400">
+        Public read-only view · powered by Simitless ·{" "}
+        <Link
+          className="hover:underline"
+          to="/open/$workspaceId/$appId/legal"
+          params={{ workspaceId, appId }}
+        >
+          Terms &amp; data licence
+        </Link>
+      </p>
     </div>
   );
 }

@@ -2,7 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { api, type TypeNode } from "../api";
 import { buildCellContext } from "../fieldContext";
+import { useI18n } from "../i18n";
 import { clientRegistry } from "../plugins";
+import { usePageMeta } from "../seo";
 
 /**
  * Public read-only perspective (legacy publications). Reached by share
@@ -10,11 +12,17 @@ import { clientRegistry } from "../plugins";
  */
 export default function PublicPerspectivePage() {
   const { token } = useParams({ from: "/p/$token" });
+  const { language } = useI18n();
   const bundle = useQuery({
     queryKey: ["public", token],
     queryFn: () => api.publicPerspective(token),
     retry: false,
   });
+  usePageMeta(
+    bundle.data ? `${bundle.data.name || bundle.data.tableName} — Simitless` : null,
+    "A read-only view shared from a Simitless application.",
+    language,
+  );
 
   if (bundle.isLoading) return <p className="p-8 text-gray-400">Loading…</p>;
   if (bundle.isError || !bundle.data)
