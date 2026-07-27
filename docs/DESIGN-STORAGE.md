@@ -1,9 +1,10 @@
 # Design for review — how record data is stored
 
-**Status: proposal. Nothing here is built.** This is the foundation the rest of
-the platform sits on, so it is written to be argued with. Every number below
-was measured on Postgres 16 in this repo, and the last section says how to
-reproduce each one.
+**Status: reviewed and decided; nothing is built yet.** This is the foundation
+the rest of the platform sits on, so it was written to be argued with. The
+decisions taken in review are collected in §10; the sections above record the
+evidence behind them. Every number was measured on Postgres 16 in this repo,
+and §11 says how to reproduce each one.
 
 The question: today every record in a data-plane database lives in one
 `entries` table, discriminated by `type_id`, with values in a JSONB `data`
@@ -238,6 +239,63 @@ Sequential is collision-free by construction, shortest possible, and stable.
 The field id stays the public identifier everywhere — API, formulas,
 perspectives, templates; only the storage encoding changes.
 
+## 4b. Why values stay JSONB rather than becoming real columns
+
+Once each type has its own table, real typed columns become *possible*, so the
+question has to be answered rather than assumed. **Decision: keep JSONB.**
+
+The worry that motivated checking was planner statistics — a JSONB expression
+being opaque where a column is not. Measured on 500k rows with 1% skew:
+
+| | estimated rows | actual | plan |
+|---|---|---|---|
+| JSONB, no expression index | 3,126 | 5,000 | parallel seq scan, 24 ms |
+| JSONB **+ expression index** | **5,333** | 5,000 | index scan, 3.6 ms |
+| real column | 5,250 | 5,000 | index-only scan, 2.5 ms |
+
+Postgres keeps statistics on expression indexes, so estimate quality is
+effectively the same as a column's (7% vs 5% error). **Where columns genuinely
+win is the index-only scan** — 2.5 ms vs 3.6 ms, roughly 30%, because the value
+is in the index and the heap is never visited. That is the honest case for
+columns, and it is real.
+
+It is outweighed by a hard failure mode. Postgres allows 1,600 columns per
+table **including every column ever dropped**; slots are never reclaimed
+without recreating the table. Simulating ordinary maker behaviour — add a
+field, delete it, repeat:
+
+```
+after 1,599 add/drop cycles:
+ERROR:  tables can have at most 1600 columns
+```
+
+That table has zero live fields beyond its primary key and can never accept
+another one. In a product whose whole point is fiddling with fields, that is a
+wall a curious user can hit by experimenting, and the only repair is rebuilding
+the table and copying the data.
+
+Three further reasons it would not be a clean swap even without that:
+
+- **M59 kind conversion** becomes `ALTER COLUMN TYPE` — an `ACCESS EXCLUSIVE`
+  lock rewriting the whole table. As JSONB it is an `UPDATE`: batchable, and it
+  does not lock readers out.
+- **Plugin field kinds would need a storage contract.** Every plugin would have
+  to declare a Postgres type plus a migration path when it changes one — a new
+  SDK obligation and a versioning hazard for third-party plugins, working
+  against M44.
+- **It would be a hybrid regardless.** Tags and multi-relations are not
+  scalars, and M58 i18n (`i18n.<lang>.<fieldId>`) is nested by construction.
+  Those stay JSONB either way.
+
+The storage argument is largely spent by §4 as well: short keys already take
+the same data from 144 MB to 74 MB, which is most of what dropping key
+repetition would have bought.
+
+If a specific hot field ever needs an index-only scan,
+`GENERATED ALWAYS AS (…) STORED` gives a real typed column derived from the
+JSONB — worth knowing exists, not worth doing pre-emptively, and it inherits
+the same slot-churn ceiling for whichever fields it is applied to.
+
 ## 5. What this means for indexes
 
 With one table per type, an index is ordinary:
@@ -253,10 +311,26 @@ regex-guarded expression**, not `((data->>'a')::numeric)` — the bare cast
 refuses to *build* if any row holds a non-numeric string. Filters and sorts now
 emit exactly that guarded expression, so a single index serves both.
 
-Open question for review: create indexes for **every** field, as legacy did, or
-only for fields the maker marks filterable/sortable? Legacy's answer was
-simpler and worked. Mine would be: index on first use plus an explicit toggle,
-built with `CREATE INDEX CONCURRENTLY` off the request path.
+**Decided: index on demand, and let an advanced maker decide too.** An index is
+created the first time a field is actually filtered or sorted on, and the field
+editor carries a toggle so someone designing an app can mark a field indexed up
+front — automatic for people who do not know what an index is, controllable for
+people who do.
+
+That makes indexing state visible, which is a UI requirement rather than a
+detail: the field editor shows whether a field is indexed, and **whether the
+index is still building**. `CREATE INDEX CONCURRENTLY` on a large table takes
+seconds, so "indexing…" is a real state a maker can observe, not an instant
+flag.
+
+Lifecycle — the thing legacy stalled on:
+
+- field deleted → drop its indexes in the same operation
+- field kind converted (M59) → drop and rebuild with the new expression; the
+  conversion already rewrites every value, so this adds no new class of work
+- always `CONCURRENTLY`, always off the request path, mirroring legacy's
+  `Meteor.defer`, with an explicit opt-out for bulk paths (import, restore)
+  exactly like legacy's `doNotIndex`
 
 ## 6. Workspace isolation
 
@@ -272,9 +346,23 @@ precisely the case Option B fails and Option C handles. Schema-per-workspace
 gives isolation inside the shared database and a clean promotion path out of
 it.
 
-**Proposal:** schema per workspace always; `workspace_databases.database_url`
+**Decided:** schema per workspace always; `workspace_databases.database_url`
 selects which server that schema lives on; promoting a workspace is
 dump-schema → restore-elsewhere → flip the routing row.
+
+**Ceiling: 10,000 tables per database**, past which a workspace is moved to its
+own server. With history kept as one table per workspace (below) rather than
+one per type, that is ~10,000 real tables — comfortably more than most
+workspaces will ever hold, even across several apps. The number is a starting
+point chosen for operational headroom, not a measured limit: query planning is
+demonstrably fine at 5,000 tables (0.25 ms), so the real constraint will be
+`pg_dump` duration, autovacuum scheduling and relcache memory. Those three want
+measuring before step 3 lands.
+
+**History stays one table per workspace, not one per type.** It is append-only,
+rarely read, and never filtered per field, so it gains nothing from per-type
+splitting — and splitting it would double both the catalog and the DDL
+lifecycle for no benefit. It keeps its `type_id` column.
 
 ## 7. What breaks
 
@@ -290,12 +378,25 @@ scoped by workspace or app but not by type — and each needs a decision:
 | `modules/entries/unique.ts` | uniqueness within a type | *simpler* — a real unique index becomes possible |
 | relation resolution / `enrich.ts` | ids across tables | resolve per target table |
 
-**The id → table problem** deserves its own decision. Several routes take an
-entry id without a type (`/entries/:entryId`). Options: a small
-`entry_index(id, type_id)` table per workspace schema (one tiny btree lookup,
-keeps URLs stable); or require the type in the path (breaks existing links and
-the API); or encode the type into the entry id (abuses the id scheme). I lean
-to the index table and would like it challenged.
+**The id → table problem — decided: require the `typeId`.** Several routes take
+an entry id without a type (`/entries/:entryId`), and with per-type tables that
+is not enough to know where to look. Measured:
+
+| approach | DB time | round trips | storage | write cost |
+|---|---|---|---|---|
+| `typeId` supplied | **0.04 ms** | 1 | none | none |
+| `entry_index(id, type_id)` | 0.28 ms | 2 | 72 MB per 750k records | a second write per insert |
+| fan-out over 15 tables | 1.7 ms | 1 | none | none |
+
+An earlier draft proposed `entry_index` to keep URLs stable. **That premise was
+wrong: there are no users, so there are no URLs to keep stable**, and the index
+table is worse on every axis — ~96 bytes per record, a second write on every
+insert and delete, and a second round trip. It is dropped from the design.
+
+This is safe because nothing internal is left holding a bare id: relation
+fields declare `targetTypeId` in their config, and backlinks already query on
+it (`routes/entries.ts:589`), so every internal path that has a record id also
+knows its table.
 
 Operational rules that fall out of §3's lock findings: **create and drop tables
 in batches, never thousands in one transaction** — this applies to workspace
@@ -310,10 +411,16 @@ Stated plainly so it is not assumed away:
 - **`count(*)`.** 189 ms → 192 ms. Unchanged, because the matching set must be
   counted however it is reached. Needs an estimate, a cached counter, or
   dropping the total from big lists.
-- **Demo churn.** One-click demos create real apps; under Option C that is real
-  DDL and permanent catalog growth. Needs either a reaper for abandoned demo
-  workspaces or a separate unindexed sandbox path. **This is a prerequisite,
-  not a follow-up.**
+- **Demo churn.** One-click demos create real apps from anonymous sessions;
+  under Option C that is real DDL and permanent catalog growth. **Decided:
+  demo apps get the same treatment as any other app, plus a reaper** — a
+  scheduled sweep that finds guest/demo workspaces with no sign-in and no
+  writes for N days and drops their schema, in batches (see the lock ceiling
+  in §3B). Same cron shape as the backup and dormant-account sweeps already
+  running. The alternative — a second, unindexed storage path for demos —
+  would mean two record-storage code paths forever, which is too high a price
+  for demo traffic. **The reaper is a prerequisite, not a follow-up:** without
+  it the catalog only grows.
 
 ## 9. Sequencing
 
@@ -324,32 +431,37 @@ compatibility window — the migrations are simply rewritten.
    immediate ~2× storage win).
 2. Schema per workspace, still one `entries` table inside it — isolates the
    routing/naming work from the table-shape work.
-3. Table per type + the table-name resolver + the `entry_index`, with the
-   cross-type sites from §7 reworked.
-4. Index management: create on mark-filterable, `CONCURRENTLY`, drop with the
-   field.
-5. Keyset pagination and the count strategy.
-6. Re-run `bench:entries` against the real shape and publish the numbers.
+3. The demo/guest **reaper** — before anything creates tables per type, or the
+   catalog starts growing without a way back.
+4. Table per type + the table-name resolver, `typeId` required on the entry
+   routes, and the cross-type sites from §7 reworked. History stays one table.
+5. Index management: on-demand creation, the field-editor toggle and indexing
+   state, `CONCURRENTLY`, dropped with the field, rebuilt on conversion.
+6. Keyset pagination and the count strategy.
+7. Re-run `bench:entries` against the real shape and publish the numbers.
 
-Steps 1 and 2 are independently useful and safe to land even if step 3 is
-rejected.
+Steps 1 and 2 are independently useful and safe to land even if step 4 is
+rejected. Step 3 gates step 4.
 
-## 10. Questions I want answered before building
+## 10. Decisions
 
-1. **Index every field, or only marked ones?** My earlier framing of this
-   question was based on a false premise — legacy did *not* index every field
-   (§2b), so there is no precedent either way. The real question is whether the
-   index lifecycle on field delete/convert is simpler if we index everything
-   (uniform, no state to track) or only marked fields (fewer indexes, but a
-   flag to keep honest through conversions). Legacy stalled on precisely this.
-2. **Is schema-per-workspace worth it**, or is a flat namespace with prefixed
-   table names simpler to operate? Schemas give clean dump/restore; prefixes
-   give one fewer concept.
-3. **`entry_index`, or change the URLs?** I lean to keeping URLs stable.
-4. **Ceiling on tables per database** before we force a workspace onto its own
-   server — needs a number, and I do not have one yet.
-5. **Do demo apps get the full treatment?** If not, they need a second storage
-   path, which is a real cost of Option C.
+Settled in review (2026-07-27):
+
+| # | question | decision |
+|---|---|---|
+| 1 | index every field, or only marked? | **On demand** — indexed on first filter/sort, plus a field-editor toggle and visible indexing state. Automatic for novices, controllable for technical makers. |
+| 2 | schema per workspace, or prefixed names? | **Schema per workspace.** |
+| 3 | `entry_index`, or `typeId` in the route? | **`typeId` required.** `entry_index` dropped — it was justified by URL stability, and there are no URLs yet. |
+| 4 | ceiling on tables per database | **10,000**, then move the workspace to its own server. History as one table per workspace keeps that budget for real tables. |
+| 5 | do demo apps get the full treatment? | **Yes, plus a reaper** that drops abandoned guest/demo schemas. Prerequisite, not follow-up. |
+| — | JSONB or real columns? | **JSONB** (§4b) — expression indexes match a column's planner estimates; columns bring a 1,600-slot ceiling that ordinary field churn can exhaust. |
+
+Still genuinely open, and deliberately not guessed:
+
+- **What actually breaks first at scale in a shared database.** Planning is
+  fine at 5,000 tables; the limit will be `pg_dump` duration, autovacuum
+  scheduling or relcache memory. The 10,000 ceiling is operational headroom,
+  not a measured cliff. Measure those three before step 4 lands.
 
 ## 11. Reproducing the measurements
 
@@ -363,3 +475,10 @@ rejected.
   statement each, not one transaction), `EXPLAIN (ANALYZE, SUMMARY)` one of them.
 - Storage keys (§4): two tables, same rows and values, long vs short JSONB
   keys, compare `pg_total_relation_size`.
+- Columns vs JSONB statistics (§4b): a skewed column, `ANALYZE`, then compare
+  `EXPLAIN ANALYZE` estimated vs actual rows with no index, with an expression
+  index, and against a real column.
+- The column ceiling (§4b): loop `ALTER TABLE … ADD COLUMN` / `DROP COLUMN`
+  1,599 times, then try to add one more.
+- id → table (§7): time a direct primary-key lookup, an `entry_index` hop pair,
+  and a `UNION ALL` fan-out across 15 tables.
