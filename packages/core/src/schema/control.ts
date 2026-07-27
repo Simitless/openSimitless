@@ -8,7 +8,9 @@
  * drizzle adapter) and must be kept in sync with the SQL migrations.
  */
 import {
+  bigint,
   boolean,
+  integer,
   jsonb,
   pgTable,
   primaryKey,
@@ -291,6 +293,32 @@ export const workspaceDatabases = pgTable("workspace_databases", {
   databaseUrl: text("database_url"),
   note: text("note"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Scheduled workspace backups: one row per snapshot taken (or attempted).
+ * The archive itself lives in backup storage (S3 or BACKUPS_DIR) at
+ * `location`; the row is the catalog the settings screen lists and the
+ * rotation sweep prunes. Failed attempts keep a row too (status "error")
+ * so operators can see a workspace whose backups are silently failing.
+ */
+export const workspaceBackups = pgTable("workspace_backups", {
+  id: text("id").primaryKey().$defaultFn(() => newId("workspaceBackup")),
+  workspaceId: text("workspace_id")
+    .notNull()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  /** "ok" | "error". */
+  status: text("status").notNull(),
+  /** "scheduled" (cron sweep) or "manual" (settings button). */
+  trigger: text("trigger").notNull().default("scheduled"),
+  /** Storage key of the zip archive; NULL when the attempt failed. */
+  location: text("location"),
+  bytes: bigint("bytes", { mode: "number" }).notNull().default(0),
+  /** What the snapshot covers, for the list UI. */
+  appCount: integer("app_count").notNull().default(0),
+  entryCount: integer("entry_count").notNull().default(0),
+  error: text("error"),
+  takenAt: timestamp("taken_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 /**

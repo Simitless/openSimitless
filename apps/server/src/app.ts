@@ -15,6 +15,7 @@ import { verifyFileSig } from "./modules/fileUrls";
 import adminRoutes from "./routes/admin";
 import aiRoutes, { aiAppRoutes } from "./routes/ai";
 import applicationRoutes from "./routes/applications";
+import backupRoutes from "./routes/backups";
 import collabRoutes from "./routes/collab";
 import configHistoryRoutes from "./routes/configHistory";
 import dashboardRoutes from "./routes/dashboards";
@@ -221,6 +222,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(metaRoutes, { prefix: "/api" });
   await app.register(workspaceRoutes, { prefix: "/api" });
   await app.register(applicationRoutes, { prefix: "/api" });
+  await app.register(backupRoutes, { prefix: "/api" });
   await app.register(typeRoutes, { prefix: "/api" });
   await app.register(entryRoutes, { prefix: "/api" });
   await app.register(perspectiveRoutes, { prefix: "/api" });

@@ -28,6 +28,9 @@ backups and scaling. Development setup lives in the root README.
 | `MAX_APPS_PER_USER` | `0` | Apps one user may create in a workspace; `0` = unlimited. |
 | `MAX_APPS_PER_USER_PER_HOUR` | `30` | Apps one user may create per hour (anti-runaway); `0` = off. |
 | `ADMIN_EMAILS` | empty | Comma-separated emails allowed on `/api/admin` + `/admin`. |
+| `BACKUP_KEEP_DAILY` | `0` | `> 0` arms the nightly per-workspace snapshot sweep (03:40) and keeps the newest N snapshots. `0` = sweep off (manual backups still work). |
+| `BACKUP_KEEP_WEEKLY` | `0` | Additionally keep the newest snapshot of each of the last M ISO weeks. |
+| `BACKUPS_DIR` | `./backups` | Archive root for the local driver; with `S3_BUCKET` set, archives go to `backups/` keys instead. |
 
 ## File storage
 
@@ -164,6 +167,28 @@ tar czf uploads-$(date +%F).tar.gz "$UPLOADS_DIR"
 
 Restore order: control DB → data DB(s) → uploads. Migrations are idempotent and
 run at boot (`schema_migrations` table per database).
+
+### Application-level snapshots (built in)
+
+Independent of the database dumps above, the platform can snapshot each
+workspace's *content* — every app's portable definition plus all entry rows
+(data, translations, lineage) and a manifest of referenced upload files — as
+one zip per workspace, stored under `BACKUPS_DIR` (or `backups/` keys on S3).
+
+- **Schedule**: set `BACKUP_KEEP_DAILY` (and optionally `BACKUP_KEEP_WEEKLY`)
+  to arm the nightly sweep; rotation deletes what the policy no longer keeps.
+- **Manual**: workspace admins have a "Back up now" button in workspace
+  settings (`POST /api/workspaces/:id/backups`), plus archive download.
+- **Restore**: from the same screen, any app inside a snapshot can be
+  restored **as a new app** — never in place. All ids (types, perspectives,
+  dashboards, workflows, *and entries*) are remapped, so relation values,
+  formulas and templates follow, and the copy can coexist with the original.
+- **Files**: archives do not copy uploads (they already live in durable
+  storage and restores land in the same workspace, so stored URLs keep
+  resolving); the manifest's `files` list names what to archive alongside
+  if you want a fully self-contained copy.
+- **Visibility**: `/admin` shows last-backup time and status per workspace;
+  failed attempts are kept as catalog rows with the error message.
 
 ## Admin
 

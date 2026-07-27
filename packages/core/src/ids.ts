@@ -40,6 +40,7 @@ export const ID_PREFIXES = {
   emailLog: "eml",
   errorLog: "elg",
   workspaceDatabase: "wdb",
+  workspaceBackup: "bak",
   customDomain: "dom",
   // data plane
   application: "app",

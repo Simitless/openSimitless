@@ -38,6 +38,15 @@ const envSchema = z.object({
    */
   DORMANT_ACCOUNT_DAYS: z.coerce.number().default(0),
   DORMANT_DELETE_GRACE_DAYS: z.coerce.number().default(60),
+  /**
+   * Scheduled workspace backups: keep the newest N daily snapshots
+   * (0 = scheduled backups off; manual "back up now" always works) and,
+   * beyond those, the newest snapshot of each of the last M weeks.
+   */
+  BACKUP_KEEP_DAILY: z.coerce.number().default(0),
+  BACKUP_KEEP_WEEKLY: z.coerce.number().default(0),
+  /** Backup archive root for the local driver (S3 uses backups/ keys). */
+  BACKUPS_DIR: z.string().default("./backups"),
   /** S3-compatible storage: setting S3_BUCKET switches the file driver to S3. */
   S3_BUCKET: z.string().optional(),
   S3_REGION: z.string().default("auto"),

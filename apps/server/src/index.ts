@@ -5,6 +5,7 @@ import { controlSql } from "./db/control";
 import { migrateAll } from "./db/migrate";
 import { closeDataConnections } from "./db/routing";
 import { startWorkflowScheduler, stopWorkflowScheduler } from "./modules/workflows/scheduler";
+import { startBackups, stopBackups } from "./modules/backups";
 import { startDormancy, stopDormancy } from "./modules/dormancy";
 import { startRetention, stopRetention } from "./modules/retention";
 import { registry } from "./plugins";
@@ -38,11 +39,13 @@ async function main() {
   startWorkflowScheduler();
   startRetention();
   startDormancy();
+  startBackups();
 
   const shutdown = async () => {
     stopWorkflowScheduler();
-  stopRetention();
+    stopRetention();
     stopDormancy();
+    stopBackups();
     await app.close();
     await closeDataConnections();
     await controlSql.end();
