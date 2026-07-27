@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { authClient, useSession } from "../auth-client";
@@ -8,7 +8,11 @@ import { useI18n } from "../i18n";
 import { clientRegistry } from "../plugins";
 import { usePageMeta } from "../seo";
 
-/** Real starter templates (M21) with their branded icons — public catalogue. */
+/**
+ * Real starter templates (M21) with their branded icons. Each card opens the
+ * template's demo page (M32), where the visitor can see its tables and fields
+ * and turn it into a working app in one click.
+ */
 function TemplateShowcase() {
   const templates = useQuery({ queryKey: ["templates"], queryFn: api.templates });
   const list = templates.data ?? [];
@@ -18,9 +22,11 @@ function TemplateShowcase() {
     <div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {featured.map((template) => (
-          <div
+          <Link
             key={template.slug}
-            className="flex items-center gap-3 rounded-xl border p-3"
+            to="/templates/$slug"
+            params={{ slug: template.slug }}
+            className="flex items-center gap-3 rounded-xl border p-3 transition hover:border-blue-400 hover:bg-blue-50/40 dark:hover:bg-blue-950/20"
             title={template.description}
           >
             <img
@@ -35,11 +41,13 @@ function TemplateShowcase() {
                 {template.tables} data type{template.tables > 1 ? "s" : ""}
               </span>
             </span>
-          </div>
+          </Link>
         ))}
       </div>
       <p className="mt-4 text-center text-sm text-gray-400">
-        …and {list.length - featured.length} more ready-to-use templates.
+        <Link className="text-blue-600 hover:underline" to="/templates">
+          Browse all {list.length} templates →
+        </Link>
       </p>
     </div>
   );

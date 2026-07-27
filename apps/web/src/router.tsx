@@ -32,6 +32,8 @@ import OpenLegalPage from "./pages/OpenLegalPage";
 import PortalPage from "./pages/PortalPage";
 import PublicPerspectivePage from "./pages/PublicPerspectivePage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
+import TemplateDemoPage from "./pages/TemplateDemoPage";
+import TemplatesPage from "./pages/TemplatesPage";
 import WorkflowsPage from "./pages/WorkflowsPage";
 import WorkspacePage from "./pages/WorkspacePage";
 import WorkspacesPage from "./pages/WorkspacesPage";
@@ -55,6 +57,7 @@ function AuthedShell() {
   // tables show files too).
   if (
     pathname.startsWith("/welcome") ||
+    pathname.startsWith("/templates") ||
     pathname.startsWith("/p/") ||
     pathname.startsWith("/open/") ||
     pathname.startsWith("/create/") ||
@@ -327,6 +330,19 @@ const welcomeRoute = createRoute({
   component: LandingPage,
 });
 
+/** M32 public template catalogue + one demo page per template. */
+const templatesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/templates",
+  component: TemplatesPage,
+});
+
+const templateDemoRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/templates/$slug",
+  component: TemplateDemoPage,
+});
+
 const accountRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/account",
@@ -360,6 +376,8 @@ const routeTree = rootRoute.addChildren([
   portalRoute,
   resetPasswordRoute,
   welcomeRoute,
+  templatesRoute,
+  templateDemoRoute,
   accountRoute,
   adminRoute,
   workspaceSettingsRoute,

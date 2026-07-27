@@ -4,9 +4,11 @@ import { controlSchema, dataSchema } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
 import { allDataDatabaseUrls, dataConnectionFor, dataDbForWorkspace } from "../db/routing";
+import { getTemplateDefinition, getTemplateIconPath, listTemplates } from "@simitless/templates";
 import { contentLangsOf } from "../modules/entries/i18n";
 import { signConfigFileUrls } from "../modules/fileUrls";
 import { metaPage, SITE_LOCALES, sitemapXml } from "../modules/seo";
+import { previewSummary, templatePreview } from "../modules/templatePreview";
 
 const { perspectiveShares } = controlSchema;
 const { applications, perspectives, types } = dataSchema;
@@ -42,10 +44,19 @@ export default async function seoRoutes(app: FastifyInstance) {
     ].join("\n");
   });
 
-  /** Every open app (across all data databases) + the landing page. */
+  /** Every open app (across all data databases) + the public marketing pages. */
   app.get("/sitemap.xml", async (_request, reply) => {
     const origin = siteOrigin();
-    const urls = [{ loc: `${origin}/welcome`, locales: SITE_LOCALES }];
+    const urls = [
+      { loc: `${origin}/welcome`, locales: SITE_LOCALES },
+      // M32: the template catalogue and one demo page per template — the
+      // platform's indexable surface ("free CRM template", …).
+      { loc: `${origin}/templates`, locales: SITE_LOCALES },
+      ...listTemplates().map((template) => ({
+        loc: `${origin}/templates/${template.slug}`,
+        locales: SITE_LOCALES,
+      })),
+    ];
     for (const url of await allDataDatabaseUrls()) {
       const { db } = dataConnectionFor(url);
       const rows = await db
@@ -166,6 +177,27 @@ export default async function seoRoutes(app: FastifyInstance) {
     image: null,
     locales: SITE_LOCALES,
   }));
+
+  metaRoute("/templates", async () => ({
+    title: "Application templates — Simitless",
+    description: `${listTemplates().length} ready-made data applications you can open and adapt: CRM, inventory, projects, events and more — no code required.`,
+    image: null,
+    locales: SITE_LOCALES,
+  }));
+
+  /** One indexable card per template, described from its own definition. */
+  metaRoute("/templates/:slug", async (params) => {
+    const slug = params.slug!;
+    const definition = getTemplateDefinition(slug);
+    if (!definition) return null;
+    const preview = templatePreview(definition);
+    return {
+      title: `${preview.name} template — Simitless`,
+      description: previewSummary(preview),
+      image: getTemplateIconPath(slug) ? `${siteOrigin()}/api/templates/${slug}/icon` : null,
+      locales: SITE_LOCALES,
+    };
+  });
 
   metaRoute("/open/:workspaceId/:appId", (params) =>
     openAppMeta(params.workspaceId!, params.appId!),

@@ -325,6 +325,27 @@ export interface TemplateSummary {
   english: boolean;
 }
 
+/** M32: a template's structure, for the public demo page. */
+export interface TemplatePreview {
+  slug: string;
+  name: string;
+  icon: string | null;
+  description: string | null;
+  tables: {
+    name: string;
+    fields: { name: string; kind: string; required: boolean }[];
+    subTables: { name: string; fieldCount: number }[];
+  }[];
+  views: string[];
+  counts: {
+    tables: number;
+    fields: number;
+    perspectives: number;
+    dashboards: number;
+    workflows: number;
+  };
+}
+
 /** One recorded state of an app's configuration. */
 export interface ConfigVersion {
   id: string;
@@ -660,6 +681,9 @@ export const api = {
   // M21 template catalog.
   templates: () => request<TemplateSummary[]>(`/api/templates`),
   templateDefinition: (slug: string) => request<unknown>(`/api/templates/${slug}`),
+  /** M32 public demo: what the template contains (tables, fields, extras). */
+  templatePreview: (slug: string) =>
+    request<TemplatePreview>(`/api/templates/${slug}/preview`),
   setDefaultPerspective: (workspaceId: string, appId: string, perspectiveId: string) =>
     request<{ id: string; isDefault: boolean }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/perspectives/${perspectiveId}/default`,
