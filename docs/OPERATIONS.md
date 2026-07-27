@@ -369,3 +369,53 @@ https:// {
 
 The `ask` endpoint returns `{"matched":true,…}` only for verified domains, so
 certificates are never issued for unclaimed hosts.
+
+### Re-verification and expiry (P2)
+
+Verification is **not permanent**. A daily sweep (02:15) re-runs the challenge
+against every verified domain.
+
+- Passing → `last_checked_at` moves; nothing else changes.
+- Failing → the first failure is recorded in `verification_failed_at` and the
+  reason in `last_check_error`. The domain **keeps working** for
+  `DOMAIN_RECHECK_GRACE_DAYS` (default 7), so a DNS blip does not take a
+  customer's site off the air. App settings shows the countdown.
+- Still failing at the end of the grace window → `verified_at` is cleared. The
+  public resolver 404s, the app stops answering on that host, and the `ask`
+  endpoint stops authorising certificates for it.
+
+Set `DOMAIN_RECHECK_GRACE_DAYS=0` to record failures but never expire.
+
+**Why this exists.** Ownership is a fact about the present, not about the day
+someone clicked Verify. If a customer lets `acme.com` lapse and a stranger
+registers it, a permanent verification would keep serving that customer's
+application on a hostname the stranger now controls — and the on-demand-TLS
+recipe above would hand them a valid certificate for it, which is a
+ready-made phishing page for the customer's own users. Re-verification closes
+that: the challenge token is per-domain and stored, so controlling the DNS is
+not by itself enough to keep (or regain) a pass.
+
+An owner who has just fixed their DNS does not have to wait for the sweep —
+**Re-check** in App settings runs the same challenge immediately.
+
+### Sessions on custom domains
+
+Custom domains are **origins**, so they must be allowed to make credentialed
+requests. The allow-list used by CORS and by Better Auth's `trustedOrigins` is
+therefore computed as the configured `CORS_ORIGIN` entries **plus every
+verified custom domain**, refreshed on a 60-second TTL. Expiring or deleting a
+domain withdraws its access without a restart; the management routes drop the
+cache immediately.
+
+Two properties this deliberately keeps:
+
+- **Cookies stay host-only.** No `Domain=` attribute is ever set, so a session
+  minted on `shop.acme.com` cannot be replayed on the platform's own host, nor
+  on any other customer's domain. Two portals on two customer hostnames are
+  two separate sessions — which is what you want when the hostname belongs to
+  someone else.
+- **Origins match exactly.** The list holds full origins, never wildcards or
+  suffixes, so trusting `shop.acme.com` never implies trusting `acme.com` or
+  `evil-shop.acme.com`. In particular the CORS origin is never reflected:
+  with `credentials: true`, reflecting an arbitrary origin would let any site
+  on the internet make authenticated calls as a signed-in visitor.

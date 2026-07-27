@@ -395,5 +395,16 @@ export const customDomains = pgTable("custom_domains", {
   /** Random challenge proving control of the domain. */
   verificationToken: text("verification_token").notNull(),
   verifiedAt: timestamp("verified_at", { withTimezone: true }),
+  /** Last time the periodic re-check ran against this domain, pass or fail. */
+  lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+  /**
+   * When the challenge STARTED failing, cleared on the next success. A domain
+   * that keeps failing past the grace window loses `verifiedAt` — otherwise a
+   * hostname stays trusted long after its owner stopped pointing it here, and
+   * whoever picks the name up next inherits that trust.
+   */
+  verificationFailedAt: timestamp("verification_failed_at", { withTimezone: true }),
+  /** Why the last check failed, for the owner to act on. */
+  lastCheckError: text("last_check_error"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
