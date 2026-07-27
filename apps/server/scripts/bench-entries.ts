@@ -1,8 +1,9 @@
 /**
  * Entry-filter benchmark (ROADMAP item 14).
  *
- * Legacy Simitless handled 2M+ rows in one table with seamless filtering,
- * because it created an index per field. This platform ships three static
+ * Legacy Simitless handled 2M+ rows per table comfortably with a collection
+ * per type (it did NOT index individual fields — see docs/DESIGN-STORAGE.md
+ * §2b). This platform puts every type in one table and ships three static
  * indexes on `entries`: a btree on (workspace_id, app_id, type_id, updated_at),
  * a GIN on `data jsonb_path_ops`, and a GIN on the `search` tsvector. The GIN
  * serves containment (`@>`), but the filter compiler emits `data->>'<fieldId>'`

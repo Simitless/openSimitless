@@ -1026,10 +1026,13 @@ artifact the API/MCP/LLM story needs — in progress next.
       *stateful* children — is worth watching for in review instead.
     - **`noNonNullAssertion` (195 warnings)** — mostly `!` in tests, where
       `expect(rows[0]!.data)` is the honest thing to write. Leave off.
-14. **Per-field indexes for entry filters (a capability legacy had)** — 🟡
-    measured; the fix is designed but not built. Legacy Simitless handled
-    **2M+ rows in one table with seamless filtering** because it created an
-    index per field. This platform ships three static indexes on `entries`
+14. **Per-field indexes for entry filters** — 🟡 measured; the fix is designed
+    but not built. Legacy handled **2M+ rows per table** with a **collection
+    per type** — it did *not* index individual fields (verified in
+    `legacy/simitless-pro`; the TODO wanting them is still in the source). So
+    the capability actually lost is per-type storage, and per-field indexes are
+    new — see [DESIGN-STORAGE.md](DESIGN-STORAGE.md) §2b.
+    This platform ships three static indexes on `entries`
     (scope btree, GIN on `data jsonb_path_ops`, GIN on `search`). The GIN
     serves containment (`@>`), but filters compile to `data->>'<fieldId>'`
     comparisons and sorts to `lower(data->>'<fieldId>')`, which it cannot
