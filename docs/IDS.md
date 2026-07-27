@@ -46,9 +46,11 @@ Rules:
   Bearer strings someone can *use* — `sim_…` API tokens, perspective share
   tokens, create-link secrets, verification tokens — are **secrets**, keep
   their own conventions, and never join this registry.
-- **Legacy bare UUIDs stay valid forever.** Rows created before the switch
-  keep their uuid ids (the columns are `text`); every validator accepts both
-  forms. New rows always get typed ids.
+- **Strict — bare UUIDs are not accepted.** The switch landed pre-launch with
+  no rows to keep, and an escape hatch would blunt the whole point: any uuid
+  would satisfy any entity's validator. `isId`, `idSchema` and `anyIdSchema`
+  all reject a bare uuid. A database created before the switch has to be
+  recreated, not migrated in place.
 - **Validation at the boundary.** Route inputs use `idSchema("entity")`,
   which produces errors like *"expected a type id (typ_…) but received a
   application id (app_…)"* — written to teach the caller (human or LLM).

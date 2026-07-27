@@ -12,17 +12,26 @@ backups and scaling. Development setup lives in the root README.
 | `CORS_ORIGIN` | `http://localhost:5173` | Comma-separated allowed origins. |
 | `CONTROL_DATABASE_URL` | dev localhost | Control-plane Postgres (users, workspaces, routing). |
 | `DATA_DATABASE_URL` | dev localhost | Default shared data-plane Postgres. |
-| `BETTER_AUTH_URL` / `BETTER_AUTH_SECRET` | — | Auth base URL + signing secret (**required** in prod). |
+| `BETTER_AUTH_URL` | `http://localhost:3001` | Auth base URL — set to the public API origin in prod. |
+| `BETTER_AUTH_SECRET` | dev placeholder | Session/token signing secret. **Required in production** — the server refuses to boot with the dev default. |
+| `CREDENTIALS_SECRET` | falls back to `BETTER_AUTH_SECRET` | Encrypts stored workspace credentials (AES-256-GCM). **Set it explicitly**: if it is unset and you rotate `BETTER_AUTH_SECRET`, every stored credential becomes undecryptable. |
 | `WEB_URL` | `http://localhost:5173` | Public web app URL used in email links. |
 | `SMTP_URL` | unset | `smtp://user:pass@host:587`; unset = emails logged only. Every send is recorded in `email_log`. |
 | `EMAIL_FROM` | `Simitless <no-reply@localhost>` | From header. |
 | `UPLOADS_DIR` | `./uploads` | Local file-storage root (when S3 is off). |
 | `S3_BUCKET` | unset | Setting this switches file storage to S3. |
-| `S3_ENDPOINT` | AWS | S3-compatible endpoint (MinIO, R2, Scaleway…). |
-| `S3_REGION` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | — | S3 credentials. |
+| `S3_ENDPOINT` | `https://s3.amazonaws.com` | S3-compatible endpoint (MinIO, R2, Scaleway…). |
+| `S3_REGION` | `auto` | S3 region. |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | — | S3 credentials. |
 | `S3_SIGNED_URL_TTL` | `3600` | Presigned GET lifetime (seconds). |
-| `REDIS_URL` | unset | Shared edit-lock store for multi-instance deployments. |
+| `MAX_STORAGE_MB_PER_WORKSPACE` | `0` | Per-workspace upload cap in MB (local driver); `0` = unlimited. |
+| `REDIS_URL` | unset | Shared store for **edit locks, rate-limit counters and scheduler dedup** across instances. Without it each process counts alone — see §Scaling. |
 | `SENTRY_DSN` | unset | Enables Sentry error monitoring. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | unset | OTLP traces endpoint (e.g. `http://localhost:4318/v1/traces`); enables OpenTelemetry auto-instrumentation of http/fastify/pg. |
+| `HISTORY_RETENTION_DAYS` | `0` | `> 0` prunes entry-history snapshots older than N days. `0` = keep forever. **Destroys audit history** — see §Scheduled jobs. |
+| `ACTIONS_RETENTION_DAYS` | `0` | `> 0` prunes `user_actions` rows older than N days. `0` = keep forever. |
+| `DORMANT_ACCOUNT_DAYS` | `0` | `> 0` warns accounts dormant for N days, then **deletes** them after the grace period. `0` = never. |
+| `DORMANT_DELETE_GRACE_DAYS` | `60` | Days between the dormancy warning email and deletion. |
 | `MAX_ENTRIES_PER_WORKSPACE` | `0` | Per-workspace entry quota; `0` = unlimited. |
 | `MAX_APPS_PER_WORKSPACE` | `0` | Per-workspace application quota; `0` = unlimited. |
 | `MAX_APPS_PER_USER` | `0` | Apps one user may create in a workspace; `0` = unlimited. |
@@ -41,25 +50,55 @@ backups and scaling. Development setup lives in the root README.
   302-redirects to a fresh presigned GET on every request, so stored links never
   expire and workspace membership is enforced. Works with any S3-compatible store.
 
-## Scheduled workflows
+## Scheduled jobs
 
-Workflows with trigger kind `schedule` and a `cron` expression are evaluated
-every minute in-process (croner). Single-instance semantics: when running
-multiple API instances, pin the scheduler to one instance (e.g. only set it up
-where a `SCHEDULER=1` role applies) or accept duplicate fires — deduplication
-across instances is not built in.
+Four jobs run in-process (croner), started at boot:
+
+| Job | When | Armed by |
+| --- | --- | --- |
+| Scheduled workflows | every minute | workflows with trigger kind `schedule` + a `cron` expression |
+| Workspace backups | 03:40 daily | `BACKUP_KEEP_DAILY > 0` |
+| Retention sweep | 04:22 daily | `HISTORY_RETENTION_DAYS > 0` or `ACTIONS_RETENTION_DAYS > 0` |
+| Dormant accounts | 04:52 daily | `DORMANT_ACCOUNT_DAYS > 0` |
+
+**Multi-instance:** with `REDIS_URL` set, instances contend for a per-minute
+lock before the workflow scan, so a scheduled workflow fires **once across the
+fleet**; if Redis is unreachable the scan proceeds (better to double-fire than
+never fire). Without Redis, run a single instance or accept duplicate fires.
+
+**Retention deletes audit history.** `HISTORY_RETENTION_DAYS` prunes
+`entries_history` — the same trail §History & audit describes as durable, and
+the chain is hash-linked (M41), so pruning removes its oldest links: what
+remains stays internally consistent but its first row no longer has a stored
+parent. `ACTIONS_RETENTION_DAYS` prunes `user_actions` the same way. Both are
+off by default; turning them on is a deliberate choice, not hygiene.
+
+**Dormant accounts delete users.** With `DORMANT_ACCOUNT_DAYS` set, an account
+with no activity for that long is emailed a warning, then deleted
+`DORMANT_DELETE_GRACE_DAYS` later (default 60), following the same ownership
+rules as self-deletion — a sole member's workspaces go with the account. Mark
+an account `undeletable` in `/admin` to exempt it.
 
 ## Monitoring
 
 - Fastify logs JSON to stdout — ship with your platform's log collector.
+- `GET /api/health` returns `{ok, version, sha}` — the load-balancer probe, and
+  the build identity the web app compares against to offer a reload.
 - `SENTRY_DSN` enables Sentry capture of unhandled errors.
+- `OTEL_EXPORTER_OTLP_ENDPOINT` enables OpenTelemetry traces with automatic
+  http/fastify/pg instrumentation.
+- Unhandled 5xx responses are also recorded in the `error_log` table and shown
+  in `/admin` (with a clear-all action).
 - Delivery/audit trails inside the product: `email_log`, `webhooks_log`,
-  `user_actions`, `entries_history`.
+  `user_actions`, `entries_history`, `config_history`.
 
 ## Scaling
 
-- **Multiple API instances:** set `REDIS_URL` so soft edit locks **and
-  field-level edit locks** are shared across instances. WS presence and the Yjs
+- **Multiple API instances:** set `REDIS_URL`. It backs three shared stores at
+  once: soft edit locks **and field-level edit locks**, the rate-limit counters
+  (portal sign-up, per-user app creation), and scheduler dedup. Without it each
+  process keeps its own counters, so a per-hour limit becomes "per hour, per
+  instance" — the case an abuser exploits. WS presence and the Yjs
   collaboration rooms remain per-instance (best-effort) — pin collaborative
   editing to one instance, or accept per-instance rooms. Postgres does the rest.
 - **Data-plane growth:** any workspace can move to its own Postgres — insert its
@@ -121,6 +160,14 @@ workspace settings (admin+), stored under `workspaces.settings.ai`:
 | `baseUrl` | for `openai-compatible`: the base URL **up to and including `/v1`** |
 | `model` | the model name the endpoint expects |
 | `apiKey` | write-only, never echoed back; **optional** — omit it for a local server that needs no auth |
+
+⚠️ **Known gap:** unlike per-app SMTP passwords and workspace credentials —
+both encrypted at rest with `CREDENTIALS_SECRET` — the AI `apiKey` is currently
+stored **unencrypted** in `workspaces.settings.ai`. It is never returned by the
+API (reads expose only `hasKey`), but anyone with control-database access can
+read it. Encrypting it is queued with the abuse-protection work; until then,
+prefer a locally-hosted provider that needs no key, or a key scoped to this
+deployment and rotatable.
 
 **For full sovereignty, point `openai-compatible` at a model you host.** Nothing
 then leaves the instance: the records sent as context, the prompts and the
@@ -192,11 +239,35 @@ one zip per workspace, stored under `BACKUPS_DIR` (or `backups/` keys on S3).
 
 ## Admin
 
-Add your account's email to `ADMIN_EMAILS` and open `/admin` in the web app:
-platform totals (users, workspaces, apps, entries, emails), effective ops
-configuration (storage/locks/monitoring drivers, quota) and the recent
-`user_actions` feed. The API endpoints are `GET /api/admin/stats`,
-`/api/admin/activity`, `/api/admin/emails`.
+Add your account's email to `ADMIN_EMAILS` (comma-separated) and open `/admin`
+in the web app. Platform admin is deployment-level: it is **not** a workspace
+role, and it spans every workspace and data plane.
+
+The screens:
+
+- **Overview** — totals (users, workspaces, apps, entries, emails), the
+  effective ops configuration (storage/locks/monitoring drivers, quota), and a
+  90-day trend from the daily stats snapshot.
+- **Ops** — the server error log (with clear-all) and the webhook-call log
+  across every data plane (with clear-all).
+- **Management** — every account (with workspace counts, verification and
+  dormancy state) with force-delete and an `undeletable` toggle that exempts an
+  account from the dormancy sweep; every workspace with member and entry counts,
+  **last backup time and status**, a per-workspace entry-quota override, and
+  force-delete (a full purge).
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/admin/stats` · `/stats/history` | totals; 90-day daily history |
+| `GET /api/admin/activity` · `/emails` | `user_actions` feed; `email_log` |
+| `GET`/`DELETE /api/admin/errors` | server error log |
+| `GET`/`DELETE /api/admin/webhook-logs` | webhook calls, all data planes |
+| `GET /api/admin/users` · `PATCH /users/:id/protect` · `DELETE /users/:id` | accounts |
+| `GET /api/admin/workspaces` · `PATCH /workspaces/:id/quota` · `DELETE /workspaces/:id` | workspaces |
+| `POST /api/admin/broadcast` | email every user, honouring the product opt-out |
+
+`POST /api/admin/broadcast` and `GET /api/admin/stats/history` have no UI — they
+are API-only.
 
 ## Custom domains (M49)
 

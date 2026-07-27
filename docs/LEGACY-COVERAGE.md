@@ -58,7 +58,7 @@ stats, converters.
 | Sort/group/columns/pagination, keyboard nav | ✅ | |
 | Stats (14 types incl. deviation, domainDistrib, timeDistrib) | ✅ | per-kind Stats panels |
 | Perspectives (saved limit/sort/text/filter/columns/group/display-override; public+private defaults; ownership transfer on delete; `?ppv=` URL load) | ✅ | **B17 shipped** — applying a perspective already restored view kind/filters/table state; now the URL carries `?ppv=` (shareable deep link, honoured on load, beats the default) |
-| Bulk actions | 🟡 | select/bulk edit/delete/email ✅; **B18 shipped** bulk doc-template render (print/PDF) + CSV of selection; select-all-matching-filter still open |
+| Bulk actions | ✅ | select/bulk edit/delete/email ✅; **B18 shipped** bulk doc-template render (print/PDF) + CSV of selection; **B18 P2 shipped** select-all-matching (`idsOnly` returns every matching id + total, capped, then acts on the whole match set) |
 | Graphs/dashboards | ✅ | ECharts 10 types (M40) vs legacy nvd3 6; legacy series cache modes 🚫 (server aggregates); pin-graph-to-landing follows landings (M32) |
 
 ## 3. Formulas & calculated fields — ❗ corrected before this review
@@ -93,7 +93,7 @@ commented out; their settings templates are empty stubs).
 | CSV import wizard (PapaParse streaming, per-column converter settings, parent column, quota estimate) | 🟡 | import + mapping + per-row errors + AI mapping ✅; **fuzzy auto-mapping** was exact-match only — **code: legacy `tools/likeliness.js` Levenshtein ported** (`apps/web/src/fuzzyMatch.ts`) so near-miss headers map; **B19 shipped** per-column converters (comma decimals, D/M/Y dates, custom separators) + parent-column/global-parent nested import. Dedupe/URL-source were "Coming Soon" stubs in legacy too 🚫 |
 | Export | ✅ | CSV + JSON + zip app export via `ExporterPlugin` (legacy was CSV-only); PDF sheets; doc templates |
 | `.simitless.zip` app export/import with ID substitution | ✅ | M24 JSON/zip round-trip with id remapping |
-| Transform models (document templates: `{#type:id#}`, nested loops, barcode tags; print/PDF/rich) | ✅ | `doc_templates` + renderers (M25); nested-loop sub-templates 🟡 → **B18** covers bulk render |
+| Transform models (document templates: `{#type:id#}`, nested loops, barcode tags; print/PDF/rich) | ✅ | `doc_templates` + renderers (M25), including nested `{{#each:container:template}}` loops over sub-tables *and* relation fields (depth-capped); **B18** added bulk render |
 | Full-text search (Mongo `$text` + score sort), Snowball stem highlight, fuzzy Levenshtein | ✅/🟡 | tsvector + websearch + ⌘K global search ✅; **B20 shipped** hit highlighting in the palette |
 | Editing conveniences (throttled inputs vs remote overwrite, field locks, quick edit) | ✅ | |
 | Per-record positions tracking (`trackingCentrale` background GPS into a field at an interval) | ✅ | **B21 shipped** the in-form toggle + the background centrale (P2): cross-navigation record tracking with floating pill, wake lock, reload-resume, sign-out stop |
@@ -104,7 +104,7 @@ commented out; their settings templates are empty stubs).
 | --- | --- | --- |
 | Email/password + verification + reset, error masking against enumeration | ✅ | Better Auth |
 | Anonymous guests + guest→account merge | ✅ | M31 claim-by-sign-up |
-| OAuth (9 providers declared, **handler commented out** — never live) | 🚫/⬜ | legacy never shipped it; OIDC/social login tracked for portals (M48 P2) and self-host SSO (B6) |
+| OAuth (9 providers declared, **handler commented out** — never live) | 🚫/⬜ | legacy never shipped it. M48 P2 has since landed as visibility rules + **magic-link** sign-in, so social/OIDC login now needs its own number: portal social login (M48 P3) and self-host SSO (B6) |
 | 2FA / lockout | n/a | legacy had **none** (source-confirmed); new side inherits Better Auth options → B6 |
 | Rights engine (30+ right codes, role groups, per-object override cascade data→type→app→org, defaults, locked-admin guards) | ✅ | M56 capability grants + role floors + type ACL + row-level security + field ACL; per-type/per-app **scoped** custom-role overrides remain M56 P2 |
 | Billing-user transfer handshake | 🔒 | commercial |
@@ -131,8 +131,8 @@ commented out; their settings templates are empty stubs).
 | --- | --- | --- |
 | App options (open, market, passProtect, guest capture, per-app SMTP, custom CSS, white-label flags) | 🟡 | open/openSubmit/passphrase/custom CSS ✅; remaining flags with the display-options sweep → **B15** |
 | Model/template system (catalog, quotas, tags/jobs wizard) | ✅/🔒 | M21 template gallery; model marketplace economics commercial |
-| Landing pages (sections, live chart embed, publish) | ⬜ | M32 (existing) |
-| **Per-record multilingual content** (`i18n.<lang>.<field>` on data + resolution chain + edit-language switch + completeness colouring) | ❗→✅ | **code: M58 P1 shipped** — sibling `entries.i18n` map, translatable-field flag, app content languages, per-language tabs w/ completeness colouring, `?lang=` resolution on public pages, ACL-scrubbed like data; visitor switcher UI + export carry-through remain M58 P2 |
+| Landing pages (sections, live chart embed, publish) | ⬜ | *user-authored* landing pages — needs its own backlog number now that M32 has shipped as the **platform** landing + template catalogue |
+| **Per-record multilingual content** (`i18n.<lang>.<field>` on data + resolution chain + edit-language switch + completeness colouring) | ❗→✅ | **code: M58 P1 shipped** — sibling `entries.i18n` map, translatable-field flag, app content languages, per-language tabs w/ completeness colouring, `?lang=` resolution on public pages, ACL-scrubbed like data; **M58 P2 also shipped**: `?lang=` visitor switcher on public pages and translations flattened into extra export columns |
 | SSR SEO (OpenGraph/JSON-LD/sitemap/hreflang/robots) | ✅ | **B25 shipped**: server-rendered meta pages for link bots (Caddy-routed), robots.txt + sitemap.xml of open apps, client head tags, optional locale URL segment on public routes |
 | Language handling (browser detect, profile lang + suggest-to-switch, locale-prefixed URLs) | ❗→✅/🟡 | browser detect existed; profile locale was write-only (emails) — **code: account-locale sync** (adopt silently on fresh devices, one-time suggest banner in the *suggested* language on conflict, never forced). Locale in URLs is deliberately **not** ported to private app routes (a shared link would force the sharer's language on the recipient); public surfaces get an optional locale segment with B25 (hreflang) and app content availability joins M58 |
 | Legal: licences catalogue (13 codes + compat matrix), auto-generated T&C | ✅ | data licences shipped (M50-gap closed); **B25 shipped** the auto T&C page for open apps + the compat matrix (relicensing warning on table overrides) |
@@ -153,16 +153,22 @@ The user owns the legacy copyright; code taken directly is tracked here:
 | --- | --- |
 | `tools/likeliness.js` (Levenshtein fuzzy match) | `apps/web/src/fuzzyMatch.ts` (ported to TS; per-word matching fixed — see file header) |
 | `tools/systemfields.js` field semantics (tel/parcel/password) | `plugins/field-text/src/index.ts` |
-| `appColors.js` palette generator | pending — B16 will port it verbatim |
-| `workflowConfig.js` step/variable-wiring model | pending — M57 spec basis |
+| `appColors.js` palette generator | `apps/web/src/appColors.ts` (+ tests) — B16 shipped |
+| `workflowConfig.js` step/variable-wiring model | spec basis only (no code copied) — landed as `modules/wizards.ts` + `wizardStepSchema` in M57 |
 
-## What this review changed in code (this branch)
+## What this review changed in code (highlights)
 
 1. **Configurable record labels** — `config.displayFields` (legacy `displ`),
    honoured by every label site + schema-panel picker + tests.
 2. **Three missing field kinds** — `tel`, `parcel`, `password` (registry test
    now locks 56 kinds).
 3. **Fuzzy CSV auto-mapping** — legacy Levenshtein port + tests.
+
+The review then drove the whole B13–B26 series (media pipeline & preview,
+singleton views, per-type option sweep, app-colour palette, webmail deep
+links, secondary emails, retention & dormancy, notification severities, SEO
+surface, ops screens…), plus M57 wizards, M58 per-record i18n and M59 kind
+conversion — each recorded inline above with a **code:** note.
 
 Everything else above carries an M-number (major) or B-number (backlog) in
 [ROADMAP.md](ROADMAP.md) with the legacy file paths as the spec reference.

@@ -25,15 +25,20 @@ Rules of maintenance:
 | M39 | External data connectors (pull/sync for aggregation & analysis) | ✅ P1 | section below — http-json shipped; scheduled sync backlog |
 | M40 | Charting engine upgrade (Apache ECharts) | ✅ #42 | section below |
 | M41 | App locking, auditability & certification path | ✅ #44 | section below |
-| R1–R4 | AI risk workstreams (scoped tokens, injection, metering, bias) | ⬜ | section below |
+| R1–R4 | AI risk workstreams (scoped tokens, injection, metering, bias) | 🟡 | section below — R1 ✅ (#43); R2 framing shipped, red-team open; R3 commercial; R4 with M37 |
 | M42 | Global search (⌘K palette + cross-workspace endpoint) | ✅ #45 | promoted from the backlog |
+| M43 | UX parity shell (breadcrumbs, tour, responsive pass) | ✅ P1 | section below — follow-ups open |
+| M44 | Everything-is-a-plugin (SDK extension-point completion) | 🟡 | section below — field/view/app-view/exporter/connector contracts shipped; workflow actions, widgets, documents, email transports open |
+| M45 | Workflows: visual editor + the n8n question | ⬜ | section below — native engine kept, bridge not embed |
 | M48 | **External end-user accounts (app portals)** | ✅ P1+P2 | section below — MVP portal + visibility rules/magic link shipped |
-| M49 | Custom domains (portals at app.customer.com) | ⬜ | section below — pairs with M48 |
+| M49 | Custom domains (portals at app.customer.com) | ✅ P1 | section below — verified domains + public resolver; re-verification P2 |
+| M50 | Permissions / constraints / licences parity audit | ✅ | section below — findings folded into M56 + field ACL |
+| M56 | Custom roles + granular rights engine | ✅ P1 | section below — additive capabilities (Option A) |
 | M57 | **Guided workflow wizards** (the real legacy workflow feature) | ✅ P1 | section below — runner + editor + run journal shipped; visual editor joins M45 |
 | M58 | Per-record multilingual content (`i18n.<lang>.<field>`) | ✅ P1 | section below |
 | M59 | Field-kind conversion (data migration matrix) | ✅ | shipped — see section below |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
-| — | Legacy-review backlog B13–B26 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
 
 ---
 
@@ -123,17 +128,6 @@ is a natural Business/commercial gate.
 3. **Enterprise/white-label:** OIDC/SSO federation; **custom domains (M49)**;
    per-portal branding (commercial); webhooks on end-user events.
 
-## M49 — Custom domains (portals at app.customer.com)
-
-_Discussed but never built; do after the base is solid, pairs with M48._ A
-portal really wants to live at the maker's own domain, not `simitless.com/open/…`.
-
-- Per-app/workspace custom domain mapping; automated TLS (Caddy already fronts
-  the prod stack — extend its on-demand TLS), domain-verification (CNAME/TXT).
-- Implications to handle: **cookie/session scoping** per domain (end-user auth
-  from M48), CSP, and the per-app SMTP sender domain (M22) aligning with the
-  custom domain (SPF/DKIM). White-label branding pairs here (commercial).
-
 ---
 
 ## M37 — The learning app-builder (NN / Bayesian)
@@ -145,7 +139,7 @@ data scarcity. Everything gathered about it lives here.*
 ### Why it becomes possible now
 
 1. **The representation is right.** A Simitless app is a small, discrete,
-   strongly-typed graph: types over a **52-kind field vocabulary**, 21 view
+   strongly-typed graph: types over a **56-kind field vocabulary**, 23 view
    kinds, relations, formulas. That is orders of magnitude more learnable
    than source code — classical ML (Bayesian networks, small NNs) works on
    exactly this kind of object. A whole real app fits in ~10³ tokens.
@@ -156,7 +150,7 @@ data scarcity. Everything gathered about it lives here.*
 
 ### Data strategy
 
-- **Seed corpus**: the M21 template catalog (~100 real, battle-tested legacy
+- **Seed corpus**: the M21 template catalog (68 real, battle-tested legacy
   models) — ground truth for what real users actually build.
 - **Synthetic corpus**: LLM-generated definitions per domain/industry,
   validated by the import schema (invalid samples rejected for free).
@@ -355,9 +349,10 @@ schema/documents/email/settings.
 
 Direction set 2026-07-18 by the user: *most elements should be plugins —
 app main views, dashboards, workflows, documents, emails, even export —
-swappable and expandable through open source.* Today only field kinds
-(52), table views (21) and stats panels ride the plugin SDK; the rest is
-core-hardcoded. Target extension points, phased by value:
+swappable and expandable through open source.* When this was written only
+field kinds (56), table views (23) and stats panels rode the plugin SDK;
+app views, exporters and connectors have since joined them. Remaining
+extension points, phased by value:
 
 **Phase 1 (unblocks the workflow story + export variety):**
 - `WorkflowActionPlugin` / `WorkflowTriggerPlugin` — the engine's action
@@ -485,7 +480,11 @@ custom domains.
 
 **Backlog (P2+):** periodic re-verification + auto-expiry of stale domains;
 apex/CNAME guidance; workspace-wide (multi-app) domains; a one-click DNS check
-in the UI (currently the owner clicks Verify).
+in the UI (currently the owner clicks Verify). Still to think through when
+portals move onto customer domains: **cookie/session scoping** per domain
+(M48 end-user auth), CSP, and aligning the per-app SMTP sender domain (M22)
+with the custom domain (SPF/DKIM). White-label branding pairs here
+(commercial).
 
 ## M50 — Permissions / constraints / licences parity audit (2026-07-18 findings)
 
@@ -670,7 +669,7 @@ radix, list targets get the separator) and honoured by both the dry-run
 preview and the option seeding. **Still open:** converting file fields
 (needs storage-object deletion, which legacy did).
 
-## Legacy-review backlog (B13–B26, 2026-07 source review)
+## Legacy-review backlog (B13–B28, 2026-07 source review)
 
 Smaller gaps from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md); each cites its
 legacy spec files. Promote to milestones as needed.
@@ -813,6 +812,16 @@ legacy spec files. Promote to milestones as needed.
   shows an "update available" banner on change — hidden tabs reload
   themselves after a random ≤5 min stagger, visible tabs are never
   forced. Legacy ref: `tools/deployDate/`.
+- **B27 — User-authored landing pages** — legacy let a *maker* publish a
+  landing page for their own app (sections, a live chart embed, publish
+  toggle). Distinct from M32, which shipped the **platform's** landing and
+  template catalogue; this one is per-app marketing by the app's owner, and
+  pairs naturally with M49 custom domains and the M44 `WidgetPlugin` work
+  (a landing section is a widget). Legacy refs: `sell/landing`,
+  `app/client/views/`.
+- **B28 — Portal social login (M48 P3)** — OAuth/OIDC sign-in for *portal
+  end-users* (Better Auth has the plugins). The M48 P2 label is consumed by
+  visibility rules + magic link; self-host maker SSO stays B6.
 
 **Platform decision (2026-07-27): typed identifiers everywhere.** Every
 entity id is a TypeID (`app_01h4…`: prefix + base32 UUIDv7) — chosen for
@@ -825,7 +834,12 @@ share/create-link secrets) are a separate concept and keep their own
 conventions.
 
 Suggestions from a full pass over the platform; unnumbered until promoted.
-Roughly priority-ordered:
+Roughly priority-ordered.
+
+**Agreed order (2026-07-27):** #9 rate limiting & abuse protection first —
+M32's public "try this template" button and M48's portal sign-up both mint
+accounts from unauthenticated requests, so the guard belongs with the doors
+we just opened — then #3 OpenAPI, the artifact the API/MCP/LLM story needs.
 
 1. ~~**Global search**~~ — ✅ shipped as **M42** (#45): cross-workspace
    `/api/search` (apps/tables by name, records via tsvector, scope/ACL

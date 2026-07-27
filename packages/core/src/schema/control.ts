@@ -20,7 +20,7 @@ import {
 import { newId } from "../ids";
 
 // ---------------------------------------------------------------------------
-// Auth (Better Auth core schema; ids are UUIDs via advanced.database.generateId)
+// Auth (Better Auth core schema; ids are typed ids via advanced.database.generateId)
 // ---------------------------------------------------------------------------
 
 export const users = pgTable("users", {
