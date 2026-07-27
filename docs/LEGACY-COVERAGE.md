@@ -35,12 +35,12 @@ stats, converters.
 | tags, categoriestags, userstags, userselect | ✅ | |
 | checkbox, checkicon, toggle | ✅ | |
 | latlng, latlngmap | ✅ | + `geoshape` (M28) exceeds legacy (server geocoder was commented out there) |
-| file, image, audio, video | ✅ | upload/serving/presign; **B13 shipped** the legacy client-side image downscale + thumbnail pipeline (`uploadZone` port, same 2500×1600/0.75 constants) and the full-screen preview overlay (PDF/Office/audio/video); video poster thumbnails remain the same TODO legacy had |
+| file, image, audio, video | ✅ | upload/serving/presign; **B13 shipped** the legacy client-side image downscale + thumbnail pipeline (`uploadZone` port, same 2500×1600/0.75 constants), the full-screen preview overlay (PDF/Office/audio/video), and — P2 — captured video poster frames (closing the TODO legacy itself never did) |
 | objectselect, multiselect (+ objectsuggest) | ✅ | |
 | color, barcode, button, namedlink | ✅ | barcode adds camera scan (exceeds) |
 | calculation | ✅ | tree-stored formulas, 286 functions, per-node trace, init/manual modes — exceeds legacy (last-10-runs `CalculationHistory` replaced by on-demand trace; `calcExplain` prose → builder shows per-node values) |
 | Per-field UX (history drawer, stats popup, quick edit, recalculate, conflict banner, fieldLocker) | ✅ | history+restore, stats panels, edit locks, presence |
-| **Field-kind conversion** (`data/dataMigration/` — N×N converter matrix over 20 storeAs kinds, lossy flags, format/joint/radix args) | ❗→✅ | **code: M59 shipped** — dry-run preview, batched history-recorded sweep, kind flipped after data; matrix derived from plugin `toText`/`deserialize`/`validate` instead of a hand-written table; lossy drops counted and confirmed. Per-conversion args + file-field conversion remain open (see M59 notes) |
+| **Field-kind conversion** (`data/dataMigration/` — N×N converter matrix over 20 storeAs kinds, lossy flags, format/joint/radix args) | ❗→✅ | **code: M59 shipped** — dry-run preview, batched history-recorded sweep, kind flipped after data; matrix derived from plugin `toText`/`deserialize`/`validate` instead of a hand-written table; lossy drops counted and confirmed; P2 added the format/joint/radix conversion args. File-field conversion remains open (see M59 notes) |
 | Capability metadata (canBeMain, inlinable, wide, bulkEditable, importable…) | ✅/🚫 | expressed structurally (plugin hooks, view configs) rather than as a flags table |
 
 ## 2. Views & display (`systemfields` object kinds, `workspace/client/views/`)
@@ -96,7 +96,7 @@ commented out; their settings templates are empty stubs).
 | Transform models (document templates: `{#type:id#}`, nested loops, barcode tags; print/PDF/rich) | ✅ | `doc_templates` + renderers (M25); nested-loop sub-templates 🟡 → **B18** covers bulk render |
 | Full-text search (Mongo `$text` + score sort), Snowball stem highlight, fuzzy Levenshtein | ✅/🟡 | tsvector + websearch + ⌘K global search ✅; **B20 shipped** hit highlighting in the palette |
 | Editing conveniences (throttled inputs vs remote overwrite, field locks, quick edit) | ✅ | |
-| Per-record positions tracking (`trackingCentrale` background GPS into a field at an interval) | 🟡 | **B21 shipped** the in-form tracking toggle on geo inputs; the background cross-navigation centrale stays open |
+| Per-record positions tracking (`trackingCentrale` background GPS into a field at an interval) | ✅ | **B21 shipped** the in-form toggle + the background centrale (P2): cross-navigation record tracking with floating pill, wake lock, reload-resume, sign-out stop |
 
 ## 6. Accounts & security (`security/`)
 
@@ -111,7 +111,7 @@ commented out; their settings templates are empty stubs).
 | Sessions list + logout-other-clients, multi-email per account | ✅ | **B22 shipped**: sessions screen (device, IP, revoke each / all others) + secondary emails with verification and promote-to-primary; login stays on the primary |
 | Avatar (upload + Gravatar), referral codes | ✅/🔒 | **B22 shipped** avatar (upload → Gravatar → initials); referrals commercial |
 | Concurrent-session quota + waiting room (+10% peak tolerance, org-billing alerts) | 🔒 | seat quotas are commercial; entry/storage quotas exist |
-| Dormant-account retention crons (mark @10 months, delete +2, warning email) | ⬜ | still open (B23 P2 — needs warning-email + undeletable-flag design) |
+| Dormant-account retention crons (mark @10 months, delete +2, warning email) | ✅ | **B23 P2 shipped**: opt-in daily sweep — warn by email, grace period, delete via the normal ownership-safe path; `undeletable` admin flag |
 | DDP rate limit (25 calls/s/connection) | 🟡 | per-credential limiter + AI rate limits exist; a global API limiter → backlog #9 |
 | `runAdminCode` server eval, geoip via third party, Tawk/Hotjar embeds | 🚫 | deliberately not ported |
 
@@ -137,8 +137,8 @@ commented out; their settings templates are empty stubs).
 | Language handling (browser detect, profile lang + suggest-to-switch, locale-prefixed URLs) | ❗→✅/🟡 | browser detect existed; profile locale was write-only (emails) — **code: account-locale sync** (adopt silently on fresh devices, one-time suggest banner in the *suggested* language on conflict, never forced). Locale in URLs is deliberately **not** ported to private app routes (a shared link would force the sharer's language on the recipient); public surfaces get an optional locale segment with B25 (hreflang) and app content availability joins M58 |
 | Legal: licences catalogue (13 codes + compat matrix), auto-generated T&C | ✅ | data licences shipped (M50-gap closed); **B25 shipped** the auto T&C page for open apps + the compat matrix (relicensing warning on table overrides) |
 | Admin backoffice (20 screens: stats, day stats, sessions+perf, prospects, models, errors, webhooks, mailing, invoices) | ✅/🔒 | /admin stats/users/workspaces/emails ✅; **B26 shipped** error-log (5xx capture, control migration 0019) + webhook-log screens; prospects/invoices/mailing commercial |
-| File preview (PDF iframe, **Office Online embed**, audio/video players, keyboard nav) | ✅ | **B13 shipped** — overlay with all four inline modes + download card, Esc close; multi-file arrow nav open |
-| Retention crons (history cleanup @6 months, quota divergence repair, day stats, HistorySessions purge) | 🟡 | purge on delete ✅; **B23 shipped** opt-in daily retention (history + activity log); dormant-account cycle still open |
+| File preview (PDF iframe, **Office Online embed**, audio/video players, keyboard nav) | ✅ | **B13 shipped** — overlay with all four inline modes + download card, Esc close; P2 added multi-file ←/→ navigation over gallery sets |
+| Retention crons (history cleanup @6 months, quota divergence repair, day stats, HistorySessions purge) | ✅ | purge on delete ✅; **B23 shipped** opt-in daily retention (history + activity log) + the dormant-account cycle (P2 follow-up) |
 | PWA install prompt, forced-reload on deploy, DDP progress bar, QR-of-page popup, social share, WordPress contextual help, info-collect bot, print stylesheet | 🟡/🚫 | PWA = backlog #10; **B26 shipped** deploy-reload (update banner + staggered hidden-tab reload); print CSS ✅ (doc templates); the rest 🚫 (era-specific chrome) |
 | Utility layer (uniqueColor, contrastColor, sanitizeHtml, deepDiff, dotted paths, reactive vars, timesync, SSR renderer…) | ✅/🚫 | equivalents exist where needed (sanitize-html, structured history diffs); Meteor-specific plumbing 🚫 |
 | Stripe billing, VAT engine, resale pricing, plans-from-Stripe-metadata | 🔒 | commercial repo, unchanged decision |

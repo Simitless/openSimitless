@@ -153,6 +153,8 @@ export default async function adminRoutes(app: FastifyInstance) {
         emailVerified: controlSchema.users.emailVerified,
         locale: controlSchema.users.locale,
         createdAt: controlSchema.users.createdAt,
+        undeletable: controlSchema.users.undeletable,
+        dormantNotifiedAt: controlSchema.users.dormantNotifiedAt,
         workspaceCount: count(controlSchema.workspaceMembers.workspaceId),
       })
       .from(controlSchema.users)
@@ -164,6 +166,19 @@ export default async function adminRoutes(app: FastifyInstance) {
       .orderBy(desc(controlSchema.users.createdAt))
       .limit(500);
     return rows;
+  });
+
+  /** B23 P2: protect an account from the dormant sweep (legacy undeletable). */
+  app.patch("/admin/users/:userId/protect", async (request, reply) => {
+    const { userId } = request.params as { userId: string };
+    const { undeletable } = protectSchema.parse(request.body);
+    const updated = await controlDb
+      .update(controlSchema.users)
+      .set({ undeletable, ...(undeletable ? { dormantNotifiedAt: null } : {}) })
+      .where(eq(controlSchema.users.id, userId))
+      .returning({ id: controlSchema.users.id });
+    if (updated.length === 0) return reply.code(404).send({ error: "user not found" });
+    return { ok: true, undeletable };
   });
 
   /** Force-delete an account (same ownership rules as self-deletion). */
@@ -291,6 +306,8 @@ const broadcastSchema = z.object({
   /** HTML fragment; template layout wraps it. */
   body: z.string().min(1).max(50_000),
 });
+
+const protectSchema = z.object({ undeletable: z.boolean() });
 
 const quotaSchema = z.object({
   /** Entries allowed in the workspace; null clears the override. */

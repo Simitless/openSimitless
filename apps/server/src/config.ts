@@ -32,6 +32,12 @@ const envSchema = z.object({
   /** B23 retention (days; 0 = keep forever). Legacy kept history 180 days. */
   HISTORY_RETENTION_DAYS: z.coerce.number().default(0),
   ACTIONS_RETENTION_DAYS: z.coerce.number().default(0),
+  /**
+   * B23 P2 dormant accounts (days; 0 = never). Legacy marked at ~10 months
+   * and deleted 2 months after the warning email.
+   */
+  DORMANT_ACCOUNT_DAYS: z.coerce.number().default(0),
+  DORMANT_DELETE_GRACE_DAYS: z.coerce.number().default(60),
   /** S3-compatible storage: setting S3_BUCKET switches the file driver to S3. */
   S3_BUCKET: z.string().optional(),
   S3_REGION: z.string().default("auto"),

@@ -237,7 +237,18 @@ export default async function typeRoutes(app: FastifyInstance) {
         typeId: string;
       };
       const body = z
-        .object({ kind: z.string().min(1), dryRun: z.boolean().default(false) })
+        .object({
+          kind: z.string().min(1),
+          dryRun: z.boolean().default(false),
+          /** M59 P2 per-conversion args (legacy format/joint/radix). */
+          args: z
+            .object({
+              decimalComma: z.boolean().optional(),
+              separator: z.string().min(1).max(10).optional(),
+              radix: z.number().int().min(2).max(36).optional(),
+            })
+            .optional(),
+        })
         .parse(request.body);
       const { db } = await dataDbForWorkspace(workspaceId);
 
@@ -301,6 +312,7 @@ export default async function typeRoutes(app: FastifyInstance) {
               sourceConfig,
               (row.data as Record<string, unknown>)[typeId],
               seeded.multi,
+              body.args,
             );
           }
           if (rows.length < BATCH) break;
@@ -334,6 +346,7 @@ export default async function typeRoutes(app: FastifyInstance) {
             body.kind,
             targetConfig,
             before,
+            body.args,
           );
           tallyConversion(stats, before, outcome);
           if (body.dryRun) continue;

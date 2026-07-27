@@ -14,6 +14,7 @@ import { signOut, useSession } from "./auth-client";
 import { isLanguage, LOCALES, translateIn, useI18n } from "./i18n";
 import { applyLocalePrefix } from "./seo";
 import { useTheme } from "./theme";
+import { trackingCentrale, useBackgroundTracking } from "./tracking";
 import { useUpdateAvailable } from "./useUpdateCheck";
 import Breadcrumbs from "./components/Breadcrumbs";
 import FilePreviewHost from "./components/FilePreview";
@@ -63,6 +64,7 @@ function AuthedShell() {
     return (
       <>
         <FilePreviewHost />
+        <TrackingPill />
         <Outlet />
       </>
     );
@@ -75,6 +77,7 @@ function AuthedShell() {
     return <AuthForm />;
   }
   return <Shell userName={session.data.user.name || session.data.user.email} onSignOut={() => {
+    trackingCentrale.stop(); // a signed-out session must not keep writing positions
     void signOut().then(() => queryClient.clear());
   }} />;
 }
@@ -144,6 +147,45 @@ function LanguageSync() {
   );
 }
 
+/**
+ * B21 P2 — the centrale's floating pill (legacy positionTrackingButton):
+ * shows what's being position-tracked, from anywhere in the app, with
+ * reopen + stop. SPA navigation (not a reload) so tracking survives.
+ */
+function TrackingPill() {
+  const tracking = useBackgroundTracking();
+  if (!tracking) return null;
+  return (
+    <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full border border-red-300 bg-white px-3 py-1.5 text-sm shadow-lg dark:bg-gray-900">
+      <span className="size-2 animate-pulse rounded-full bg-red-500" title="Position tracking active" />
+      <button
+        className="max-w-48 truncate font-medium hover:underline"
+        type="button"
+        title="Reopen the tracked record"
+        onClick={() => router.history.push(tracking.path)}
+      >
+        {tracking.label}
+      </button>
+      <span className="tabular-nums text-xs text-gray-400">
+        {tracking.points} fix{tracking.points === 1 ? "" : "es"}
+        {tracking.lastAt ? ` · ${new Date(tracking.lastAt).toLocaleTimeString()}` : ""}
+      </span>
+      {tracking.lastError && (
+        <span className="text-xs text-red-600" title={tracking.lastError}>
+          ⚠
+        </span>
+      )}
+      <button
+        className="text-xs text-red-600 hover:underline"
+        type="button"
+        onClick={() => trackingCentrale.stop()}
+      >
+        Stop
+      </button>
+    </div>
+  );
+}
+
 /** B26: a deploy happened under this tab — offer a reload, never force one. */
 function UpdateBanner() {
   const available = useUpdateAvailable();
@@ -170,6 +212,7 @@ function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => voi
       <UpdateBanner />
       <LanguageSync />
       <FilePreviewHost />
+      <TrackingPill />
       <header className="mb-6 border-b">
         <div className="mx-auto flex max-w-5xl flex-wrap items-baseline justify-between gap-y-2 px-4 py-4 sm:px-6">
           <Link to="/" className="text-xl font-bold">

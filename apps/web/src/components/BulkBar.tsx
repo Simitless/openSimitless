@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { FieldInputContext } from "@simitless/plugin-sdk/client";
 import { api, type Entry, type TypeNode } from "../api";
 import { clientRegistry } from "../plugins";
+import { webmailLinks } from "../webmail";
 
 /** Bulk actions over selected rows (legacy bulk edit + editEmailSend). */
 export default function BulkBar({
@@ -38,6 +39,12 @@ export default function BulkBar({
   const selectedAddresses = rows
     .map((row) => row.data[emailFieldId])
     .filter((address): address is string => typeof address === "string" && address.includes("@"));
+
+  // B18 P2: an all-matching selection reaches beyond the loaded page, so
+  // actions that need the row DATA client-side only cover what's loaded —
+  // they hide rather than silently operate on a subset. Server-side actions
+  // (delete / set field / email) work on the full id list.
+  const rowsCoverSelection = rows.length === selected.length;
 
   // B18: templates of this table power "render the selection as documents".
   const docTemplates = useQuery({
@@ -142,15 +149,18 @@ export default function BulkBar({
             Email…
           </button>
         )}
-        <button
-          className="text-blue-600 hover:underline"
-          type="button"
-          title="Download the selected rows as CSV (legacy export of selection)"
-          onClick={downloadSelectionCsv}
-        >
-          CSV ↓
-        </button>
-        {(docTemplates.data ?? []).map((template) => (
+        {rowsCoverSelection && (
+          <button
+            className="text-blue-600 hover:underline"
+            type="button"
+            title="Download the selected rows as CSV (legacy export of selection)"
+            onClick={downloadSelectionCsv}
+          >
+            CSV ↓
+          </button>
+        )}
+        {selected.length <= 200 &&
+          (docTemplates.data ?? []).map((template) => (
           <a
             key={template.id}
             className="text-blue-600 hover:underline"
@@ -250,8 +260,8 @@ export default function BulkBar({
               />
               HTML body
             </label>
-            {/* Legacy fallbacks for users without SMTP: own mail app / clipboard. */}
-            {selectedAddresses.length > 0 && (
+            {/* Legacy fallbacks for users without SMTP: own mail app / webmail / clipboard. */}
+            {rowsCoverSelection && selectedAddresses.length > 0 && (
               <>
                 <a
                   className="text-blue-600 hover:underline"
@@ -259,6 +269,18 @@ export default function BulkBar({
                 >
                   Open in mail app
                 </a>
+                {webmailLinks({ addresses: selectedAddresses, subject }).map((link) => (
+                  <a
+                    key={link.name}
+                    className="text-blue-600 hover:underline"
+                    href={link.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={`Compose in ${link.name} (recipients in bcc)`}
+                  >
+                    {link.name}
+                  </a>
+                ))}
                 <button
                   className="text-blue-600 hover:underline"
                   type="button"

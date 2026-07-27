@@ -155,6 +155,48 @@ export function translateOptionLabels(
  * must not read its translations either (same rule `scrubEntryData` applies
  * to the default-language data).
  */
+/**
+ * M58 P2 — flatten translations into synthetic export columns: each
+ * translatable field gets one extra "Name (lang)" column per declared
+ * content language, valued from the row's (already-scrubbed) i18n map.
+ * With no declared languages or no translatable fields, everything passes
+ * through untouched.
+ */
+export function withTranslationColumns(
+  fields: FieldRow[],
+  rows: { data: Record<string, unknown>; i18n?: EntryI18n }[],
+  contentLangs: string[],
+): { fields: FieldRow[]; rows: { data: Record<string, unknown> }[] } {
+  const translatable = fields.filter(
+    (field) => (field.config as { i18n?: boolean } | null)?.i18n === true,
+  );
+  if (contentLangs.length === 0 || translatable.length === 0)
+    return { fields, rows: rows.map(({ data }) => ({ data })) };
+  const extra: FieldRow[] = contentLangs.flatMap((lang) =>
+    translatable.map((field) => ({
+      id: `${field.id}@${lang}`,
+      kind: field.kind,
+      name: `${field.name} (${lang})`,
+      config: field.config,
+    })),
+  );
+  return {
+    fields: [...fields, ...extra],
+    rows: rows.map((row) => ({
+      data: {
+        ...row.data,
+        ...Object.fromEntries(
+          contentLangs.flatMap((lang) =>
+            translatable
+              .map((field) => [`${field.id}@${lang}`, row.i18n?.[lang]?.[field.id]] as const)
+              .filter(([, value]) => value !== undefined && value !== null && value !== ""),
+          ),
+        ),
+      },
+    })),
+  };
+}
+
 export function scrubI18n(i18n: unknown, fields: FieldRow[], role: string | undefined): EntryI18n {
   const readable = new Set(
     fields.filter((field) => canReadField(field, role)).map((field) => field.id),

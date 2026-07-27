@@ -84,7 +84,18 @@ function fileCell(kind: string) {
         </a>
       );
     if (kind === "audio") return <audio controls preload="none" className="h-8" src={meta.url} />;
-    if (kind === "video") return <video controls preload="none" className="h-16 rounded" src={meta.url} />;
+    if (kind === "video")
+      // B13 P2 poster: the captured frame when one was uploaded, else let the
+      // browser fetch just enough metadata to paint the first frame.
+      return (
+        <video
+          controls
+          preload={meta.thumb ? "none" : "metadata"}
+          poster={meta.thumb?.url}
+          className="h-16 rounded"
+          src={meta.url}
+        />
+      );
     return (
       <a
         className="text-blue-600 hover:underline"

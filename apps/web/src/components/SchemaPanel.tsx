@@ -288,16 +288,30 @@ function KindConverter({
   onConverted: () => void;
 }) {
   const [target, setTarget] = useState("");
+  // M59 P2 args (legacy format/joint/radix), sent with preview AND convert.
+  const [decimalComma, setDecimalComma] = useState(false);
+  const [separator, setSeparator] = useState("");
+  const [radix, setRadix] = useState("");
+  const args = (() => {
+    const built = {
+      ...(decimalComma ? { decimalComma: true } : {}),
+      ...(separator.trim() ? { separator: separator.trim() } : {}),
+      ...(radix && Number(radix) >= 2 ? { radix: Number(radix) } : {}),
+    };
+    return Object.keys(built).length > 0 ? built : undefined;
+  })();
   const preview = useMutation({
     mutationFn: () =>
-      api.convertFieldKind(workspaceId, appId, field.id, { kind: target, dryRun: true }),
+      api.convertFieldKind(workspaceId, appId, field.id, { kind: target, dryRun: true, args }),
   });
   const convert = useMutation({
-    mutationFn: () => api.convertFieldKind(workspaceId, appId, field.id, { kind: target }),
+    mutationFn: () => api.convertFieldKind(workspaceId, appId, field.id, { kind: target, args }),
     onSuccess: onConverted,
   });
   if (UNCONVERTIBLE.has(field.kind)) return null;
   const result = preview.data;
+  const NUMERIC_TARGETS = new Set(["number", "money", "slider", "duration", "rating"]);
+  const LIST_TARGETS = new Set(["tags", "categoriestags", "multinamedselect"]);
   return (
     <div className="mt-3 border-t pt-2 text-sm">
       <div className="flex flex-wrap items-center gap-2 text-gray-500">
@@ -320,6 +334,46 @@ function KindConverter({
               </option>
             ))}
         </select>
+        {target && NUMERIC_TARGETS.has(target) && (
+          <label
+            className="flex items-center gap-1 text-xs"
+            title="Treat comma as the decimal separator (1 234,56 → 1234.56) — legacy number format"
+          >
+            <input
+              type="checkbox"
+              checked={decimalComma}
+              onChange={(event) => {
+                setDecimalComma(event.target.checked);
+                preview.reset();
+              }}
+            />
+            comma decimals
+          </label>
+        )}
+        {target && NUMERIC_TARGETS.has(target) && (
+          <input
+            className="w-16 rounded border px-2 py-1 text-xs"
+            placeholder="radix"
+            title="Parse whole numbers in this base (2–36, e.g. 16 for hex) — legacy radix"
+            value={radix}
+            onChange={(event) => {
+              setRadix(event.target.value.replaceAll(/\D/g, ""));
+              preview.reset();
+            }}
+          />
+        )}
+        {target && LIST_TARGETS.has(target) && (
+          <input
+            className="w-20 rounded border px-2 py-1 text-xs"
+            placeholder="separator"
+            title="Split list items on this string instead of commas — legacy joint"
+            value={separator}
+            onChange={(event) => {
+              setSeparator(event.target.value);
+              preview.reset();
+            }}
+          />
+        )}
         <button
           className="rounded-lg border px-3 py-1 disabled:opacity-50"
           type="button"

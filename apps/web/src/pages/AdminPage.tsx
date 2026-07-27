@@ -42,6 +42,9 @@ interface AdminUser {
   locale: string;
   createdAt: string;
   workspaceCount: number;
+  /** B23 P2: excluded from the dormant-account sweep. */
+  undeletable?: boolean;
+  dormantNotifiedAt?: string | null;
 }
 
 interface AdminWorkspace {
@@ -247,6 +250,14 @@ function ManagementSections() {
       fetchJson<{ ok: boolean }>(`/api/admin/workspaces/${workspaceId}`, { method: "DELETE" }),
     onSuccess: () => void invalidate(),
   });
+  const protect = useMutation({
+    mutationFn: ({ userId, undeletable }: { userId: string; undeletable: boolean }) =>
+      fetchJson<{ ok: boolean }>(`/api/admin/users/${userId}/protect`, {
+        method: "PATCH",
+        body: JSON.stringify({ undeletable }),
+      }),
+    onSuccess: () => void invalidate(),
+  });
   const setQuota = useMutation({
     mutationFn: ({ workspaceId, quotaEntries }: { workspaceId: string; quotaEntries: number | null }) =>
       fetchJson<{ ok: boolean }>(`/api/admin/workspaces/${workspaceId}/quota`, {
@@ -256,7 +267,7 @@ function ManagementSections() {
     onSuccess: () => void invalidate(),
   });
   const [quotaDrafts, setQuotaDrafts] = useState<Record<string, string>>({});
-  const anyError = deleteUser.error ?? deleteWorkspace.error ?? setQuota.error;
+  const anyError = deleteUser.error ?? deleteWorkspace.error ?? setQuota.error ?? protect.error;
 
   return (
     <>
@@ -331,6 +342,9 @@ function ManagementSections() {
               <th className="px-3 py-2">Locale</th>
               <th className="px-3 py-2">Workspaces</th>
               <th className="px-3 py-2">Since</th>
+              <th className="px-3 py-2" title="Protected accounts are never swept by the dormant-account cycle">
+                Protected
+              </th>
               <th className="px-3 py-2" />
             </tr>
           </thead>
@@ -341,11 +355,28 @@ function ManagementSections() {
                 <td className="px-3 py-2">
                   {user.email}
                   {!user.emailVerified && <span className="ml-1 text-xs text-amber-600">unverified</span>}
+                  {user.dormantNotifiedAt && (
+                    <span
+                      className="ml-1 text-xs text-orange-600"
+                      title={`Dormancy warning sent ${new Date(user.dormantNotifiedAt).toLocaleDateString()}`}
+                    >
+                      dormant
+                    </span>
+                  )}
                 </td>
                 <td className="px-3 py-2">{user.locale}</td>
                 <td className="px-3 py-2 tabular-nums">{user.workspaceCount}</td>
                 <td className="whitespace-nowrap px-3 py-2 text-gray-400">
                   {new Date(user.createdAt).toLocaleDateString()}
+                </td>
+                <td className="px-3 py-2">
+                  <input
+                    type="checkbox"
+                    checked={user.undeletable === true}
+                    onChange={(event) =>
+                      protect.mutate({ userId: user.id, undeletable: event.target.checked })
+                    }
+                  />
                 </td>
                 <td className="px-3 py-2 text-right">
                   <button

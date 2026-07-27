@@ -531,7 +531,12 @@ export const api = {
     workspaceId: string,
     appId: string,
     typeId: string,
-    input: { kind: string; dryRun?: boolean },
+    input: {
+      kind: string;
+      dryRun?: boolean;
+      /** M59 P2 per-conversion args (legacy format/joint/radix). */
+      args?: { decimalComma?: boolean; separator?: string; radix?: number };
+    },
   ) =>
     request<{
       dryRun: boolean;
@@ -870,6 +875,32 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/entries?${params}`,
     );
   },
+  /** B18 P2: ids of EVERY row matching the current query (select-all-matching). */
+  entryIds: (
+    workspaceId: string,
+    appId: string,
+    typeId: string,
+    q?: string,
+    filters?: EntryFilter[],
+    parentId?: string,
+    match?: "all" | "any",
+    filterTree?: FilterTree,
+    limit?: number,
+  ) => {
+    const params = new URLSearchParams({ typeId, idsOnly: "1" });
+    if (q) params.set("q", q);
+    if (filterTree && filterTree.conditions.length > 0) {
+      params.set("filterTree", JSON.stringify(filterTree));
+    } else {
+      if (filters && filters.length > 0) params.set("filters", JSON.stringify(filters));
+      if (match === "any") params.set("match", "any");
+    }
+    if (parentId) params.set("parentId", parentId);
+    if (limit) params.set("limit", String(limit));
+    return request<{ ids: string[]; total: number }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries?${params}`,
+    );
+  },
   entriesLookup: (workspaceId: string, appId: string, typeId: string, q: string) => {
     const params = new URLSearchParams({ typeId });
     if (q) params.set("q", q);
@@ -1108,6 +1139,11 @@ export const api = {
   startWizardRun: (workspaceId: string, appId: string, wizardId: string) =>
     request<WizardRun>(
       `/api/workspaces/${workspaceId}/applications/${appId}/wizards/${wizardId}/runs`,
+      json({}),
+    ),
+  resumeWizardRun: (workspaceId: string, appId: string, wizardId: string, runId: string) =>
+    request<WizardRun>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/wizards/${wizardId}/runs/${runId}/resume`,
       json({}),
     ),
   advanceWizardRun: (

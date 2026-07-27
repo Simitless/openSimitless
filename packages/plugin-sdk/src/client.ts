@@ -15,8 +15,9 @@ export interface UploadedFile {
   name: string;
   size: number;
   mime: string;
-  /** B13: small thumbnail uploaded alongside images (legacy `tn`). */
-  thumb?: { url: string; width: number; height: number };
+  /** B13: small thumbnail uploaded alongside images — or a captured poster
+   * frame for videos (no dimensions known then). Legacy `tn`. */
+  thumb?: { url: string; width?: number; height?: number };
   width?: number;
   height?: number;
 }

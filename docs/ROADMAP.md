@@ -560,10 +560,14 @@ create steps of the same type); run journal with strict in-order advance
 and advance verifies existence + type before journalling); cancel keeps the
 position; viewers can't start; runner + steps editor in the Workflows page
 (welcome → stepper on EntryFormPanel → exit text); pure-logic unit tests +
-an e2e spec over the full flow. **Still open (P2):** resume-from-runs-list
-UI, per-wizard start/cancel capability grants (M56 P2), the M45 visual
-editor rendering wizards, richer step kinds (notify/email once those are
-plugin actions).
+an e2e spec over the full flow. Resume-from-runs-list shipped in the P2
+follow-up: a per-wizard Runs panel (status, kept position, records
+touched, timestamps) where active runs reopen at their position and
+cancelled runs re-activate first via `POST …/runs/:id/resume`
+(cancelled-only, viewer-refused — done runs stay done). **Still open
+(P2):** per-wizard start/cancel capability grants (M56 P2), the M45
+visual editor rendering wizards, richer step kinds (notify/email once
+those are plugin actions).
 
 Spec references: `legacy/simitless-pro/src/imports/tools/workflowConfig.js`,
 `imports/workflow/` (runner, `workflow_run` collection).
@@ -616,14 +620,15 @@ refusals, public resolution, ACL scrub). The public page's visitor-facing
 language switcher shipped with the B25 follow-up: a pill row on open apps
 (shown only when the app declares content languages), explicit choice >
 `?lang=` in the URL > the UI language when declared; the choice is written
-back to `?lang=` so links stay shareable. Select-option label
-translations shipped in the P2 follow-up: select-family fields may carry
-`config.optionLabels[lang][value]` (edited per language next to the
-field in the schema panel); the public read path displays stored values
-as their translated labels — display-only, stored values and the submit
-form keep the default-language options. **Still open (P2):** translated
-tsvector (search stays default-language, as legacy); portal (M48)
-language preference; exports carrying translations.
+back to `?lang=` so links stay shareable. Two P2 follow-ups shipped:
+exports append one "Field (lang)" column per translatable field and
+declared language (ACL-scrubbed; blanks stay blank); select-family
+fields may carry `config.optionLabels[lang][value]` (edited per
+language next to the field in the schema panel) and the public read path
+displays stored values as their translated labels — display-only, stored
+values and the submit form keep the default-language options. **Still
+open (P2):** translated tsvector (search stays default-language, as
+legacy); portal (M48) language preference.
 
 ## M59 — Field-kind conversion (data migration) — ✅ shipped
 
@@ -649,9 +654,15 @@ kinds) — without this, a fresh select config has no options and every value
 would drop. Schema-panel UI: kind picker → Preview → Convert (preview shows
 the seeded options). Unit tests over the conversion matrix + an e2e spec
 (lossy text→number, text→select seeding, dry-run isolation, refusals).
-**Still open:** per-conversion args (number format, join separator, radix)
-as target-kind options; converting file fields (needs storage-object
-deletion, which legacy did).
+Per-conversion args shipped in the P2 follow-up (legacy format/joint/
+radix): comma-decimal numbers incl. thousands separators, a custom list
+separator normalised before parsing, and whole-number radix (2–36,
+round-trip-verified so out-of-base digits never mis-parse) — applied
+between the source's `toText` and the target's parser, offered
+contextually in the converter UI (numeric targets get comma-decimals +
+radix, list targets get the separator) and honoured by both the dry-run
+preview and the option seeding. **Still open:** converting file fields
+(needs storage-object deletion, which legacy did).
 
 ## Legacy-review backlog (B13–B26, 2026-07 source review)
 
@@ -666,9 +677,15 @@ legacy spec files. Promote to milestones as needed.
   public viewers; full-screen preview overlay (image/PDF iframe/audio/
   video/Office Online embed/download card, Esc to close) opened by file
   cells via a `simitless:preview-file` DOM event so plugins never import
-  app components. Legacy refs: `tools/uploadZone/client/uploadFile.js`,
-  `lib/fileTools.js`, `components/client/filePreview.js`. Open: multi-file
-  arrow navigation, video poster thumbnails (legacy had the same TODO).
+  app components. The P2 follow-up closed the two leftovers: the preview
+  event optionally carries a `gallery` set — gallery views get a ⤢
+  corner button opening the overlay over ALL their images, with ‹ ›
+  buttons, a position counter and ←/→ keyboard navigation — and video
+  uploads now capture a poster frame client-side (canvas, THUMB_SIZE
+  JPEG, upload-never-fails posture) stored as the file's `thumb`; cells
+  use it as the `<video poster>`, falling back to `preload="metadata"`.
+  Legacy refs: `tools/uploadZone/client/uploadFile.js`,
+  `lib/fileTools.js`, `components/client/filePreview.js`.
 - ~~**B14 — Singleton views**~~ — ✅ shipped: `@simitless/view-singleton`
   registers `panel` (one record as a compact inline box) and `fullcontent`
   (one record fills the page like a document, first field as title). Both
@@ -698,8 +715,15 @@ legacy spec files. Promote to milestones as needed.
 - **B18 — Bulk actions II** — 🟡 shipped: bulk doc-template render (one
   printable page, page break per record, cap 200 — the legacy bulk
   print/PDF) and client-side CSV of the selection, both in the bulk bar.
-  Still open: select-all-matching-filter (selection is page-scoped today)
-  and webmail deep links (the SMTP bulk email already covers the send).
+  Select-all-matching shipped in the P2 follow-up: with the whole page
+  selected a banner offers "select all N matching" — `idsOnly=1` on the
+  entries list returns every matching id (same filters/search/row-ACL,
+  capped at 2,000) to drive the id-based bulk actions (delete / set field
+  / email); client-side helpers that need row data (CSV, mail-app links)
+  hide rather than silently cover a subset, and doc links keep their
+  200-record server cap. Webmail deep links also shipped (legacy
+  `defaultEmailButtons`, modernised to Gmail/Outlook/Yahoo compose URLs;
+  recipients in bcc).
 - ~~**B19 — Import wizard II**~~ — ✅ shipped: per-column converter
   settings (comma-decimal numbers incl. thousands separators, D/M/Y and
   M/D/Y dates → ISO, custom list separators) applied before the plugin
@@ -710,12 +734,16 @@ legacy spec files. Promote to milestones as needed.
   highlighted (<mark>) in the ⌘K palette results; prefix token matching
   mirrors the tsvector search (legacy's English-only Snowball stemming
   deliberately dropped). Legacy ref: `tools/client/highlightSearch.js`.
-- **B21 — Position tracking** — 🟡 in-form slice shipped: geo inputs get
-  a 📍 track toggle (10s–5min interval, high-accuracy, visible errors)
-  that keeps the field updated with the device position while the form is
-  open. The legacy background "centrale" (keeps recording rows across
-  navigation, per-record trail) stays open.
-  Legacy ref: `tools/client/trackingCentrale/`.
+- ~~**B21 — Position tracking**~~ — ✅ shipped. In-form slice: geo inputs
+  get a 📍 track toggle (10s–5min interval, high-accuracy, visible
+  errors) while the form is open. Background centrale (P2 follow-up): a
+  record page's geo field gets "🛰 track in background" — a module-level
+  singleton keeps updating THAT record's field at the chosen interval
+  (30s–15min) across SPA navigation, with a floating pill (reopen the
+  record / fix count / last time / stop), best-effort wake lock,
+  reload-resume via localStorage, self-stop after 3 consecutive update
+  failures, and a hard stop on sign-out. Legacy ref:
+  `tools/client/trackingCentrale/`.
 - ~~**B22 — Account surface**~~ — ✅ shipped: active-sessions screen
   (device label, IP, sign-in time; per-session revoke + "sign out all
   others", via Better Auth's core session endpoints); avatar with the
@@ -727,14 +755,20 @@ legacy spec files. Promote to milestones as needed.
   primary). Login *with* a secondary address is deliberately out — one
   login identity, verified alternates. Legacy refs: `user/`,
   `tools/client/avatar/`.
-- **B23 — Retention & hygiene crons** — 🟡 shipped: daily retention sweep
-  (04:22, the legacy hour), OFF by default, opt-in via
+- ~~**B23 — Retention & hygiene crons**~~ — ✅ shipped: daily retention
+  sweep (04:22, the legacy hour), OFF by default, opt-in via
   `HISTORY_RETENTION_DAYS` (entry-history snapshots; legacy kept 180d) and
   `ACTIONS_RETENTION_DAYS` (activity log). Pruning removes the hash
   chain's oldest links — documented as a deliberate operator choice.
-  Still open: dormant-account mark-then-delete with warning email (needs
-  an email-template + undeletable-flag design pass). Legacy refs:
-  `db/server/crons`, `security/accounts/server/usersAutoDeletion.js`.
+  Dormant-account cycle shipped in the P2 follow-up (04:52 sweep, OFF by
+  default): after `DORMANT_ACCOUNT_DAYS` without activity (freshest of
+  account update / session touch) a warning email is sent — flag set only
+  after a successful send — then deletion `DORMANT_DELETE_GRACE_DAYS`
+  later via the ordinary account-deletion path (last owners of shared
+  workspaces are skipped, never forced). Signing back in clears the mark;
+  `undeletable` accounts (control migration 0020, admin "Protected"
+  checkbox) are never swept. Legacy refs: `db/server/crons`,
+  `security/accounts/server/usersAutoDeletion.js`.
 - ~~**B24 — Notification depth**~~ — ✅ shipped: `severity`
   (info/success/critical, control migration 0017) with bell accents;
   same-day dedup (legacy `tooOften`: identical unread user+kind+title

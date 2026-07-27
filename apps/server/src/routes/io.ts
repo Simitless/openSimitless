@@ -13,6 +13,7 @@ import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from 
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { ownRowsOnly } from "../modules/entries/acl";
+import { contentLangsOf, scrubI18n, withTranslationColumns } from "../modules/entries/i18n";
 import { entryReadAccess } from "../modules/entries/read";
 import { rowsToEntryData } from "../modules/entries/csv";
 import { displayValueOf } from "../modules/entries/display";
@@ -100,7 +101,7 @@ export default async function ioRoutes(app: FastifyInstance) {
     if (access.denied) return reply.code(403).send({ error: "you don't have access to this data type" });
 
     const rows = await db
-      .select({ data: entries.data })
+      .select({ data: entries.data, i18n: entries.i18n })
       .from(entries)
       .where(
         and(
@@ -113,10 +114,27 @@ export default async function ioRoutes(app: FastifyInstance) {
       .orderBy(desc(entries.updatedAt))
       .limit(10_000);
 
+    // M58 P2: exports carry translations as extra per-language columns.
+    const [appRow] = await db
+      .select({ config: dataSchema.applications.config })
+      .from(dataSchema.applications)
+      .where(
+        and(eq(dataSchema.applications.workspaceId, workspaceId), eq(dataSchema.applications.id, appId)),
+      )
+      .limit(1);
+    const merged = withTranslationColumns(
+      fields,
+      rows.map((row) => ({
+        data: access.scrub(row.data as Record<string, unknown>),
+        i18n: scrubI18n(row.i18n, fields, currentRole(request)),
+      })),
+      contentLangsOf(appRow?.config),
+    );
+
     const result = await exporter.exportTable({
       tableName: table.name,
-      fields: asExportFields(fields),
-      rows: rows.map((row) => ({ data: access.scrub(row.data as Record<string, unknown>) })),
+      fields: asExportFields(merged.fields),
+      rows: merged.rows,
       toText,
     });
     return sendExport(reply, result, `export-${table.name}`);
@@ -136,10 +154,15 @@ export default async function ioRoutes(app: FastifyInstance) {
       .from(types)
       .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId)));
     const [application] = await db
-      .select({ name: dataSchema.applications.name, slug: dataSchema.applications.slug })
+      .select({
+        name: dataSchema.applications.name,
+        slug: dataSchema.applications.slug,
+        config: dataSchema.applications.config,
+      })
       .from(dataSchema.applications)
       .where(and(eq(dataSchema.applications.workspaceId, workspaceId), eq(dataSchema.applications.id, appId)))
       .limit(1);
+    const contentLangs = contentLangsOf(application?.config);
     const tableNodes = allNodes.filter((node) => node.kind === OBJECT_KIND);
 
     const role = currentRole(r.request);
@@ -154,7 +177,7 @@ export default async function ioRoutes(app: FastifyInstance) {
       const access = entryReadAccess(table.config, fields, role, userId);
       if (access.denied) continue;
       const rows = await db
-        .select({ data: entries.data })
+        .select({ data: entries.data, i18n: entries.i18n })
         .from(entries)
         .where(
           and(
@@ -166,10 +189,18 @@ export default async function ioRoutes(app: FastifyInstance) {
         )
         .orderBy(desc(entries.updatedAt))
         .limit(10_000);
+      const merged = withTranslationColumns(
+        fields,
+        rows.map((row) => ({
+          data: access.scrub(row.data as Record<string, unknown>),
+          i18n: scrubI18n(row.i18n, fields, role),
+        })),
+        contentLangs,
+      );
       tableInputs.push({
         tableName: table.name,
-        fields: asExportFields(fields),
-        rows: rows.map((row) => ({ data: access.scrub(row.data as Record<string, unknown>) })),
+        fields: asExportFields(merged.fields),
+        rows: merged.rows,
         toText,
       });
     }

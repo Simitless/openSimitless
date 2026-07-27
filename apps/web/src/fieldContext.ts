@@ -1,6 +1,6 @@
 import type { FieldCellContext, FieldInputContext, UploadedFile } from "@simitless/plugin-sdk/client";
 import { api } from "./api";
-import { prepareImage } from "./imageTools";
+import { prepareImage, videoPosterFile } from "./imageTools";
 
 /**
  * B13 image pipeline: oversized images are downscaled client-side before
@@ -9,6 +9,19 @@ import { prepareImage } from "./imageTools";
  * needs to know about it. Non-images (and gif/svg) upload untouched.
  */
 async function uploadWithThumbnail(workspaceId: string, file: File): Promise<UploadedFile> {
+  // B13 P2: videos get a captured poster frame as their thumb, so lists and
+  // cells can show a real image without fetching video bytes.
+  if (file.type.startsWith("video/")) {
+    const main = await api.uploadFile(workspaceId, file);
+    try {
+      const poster = await videoPosterFile(file);
+      if (!poster) return main;
+      const thumb = await api.uploadFile(workspaceId, poster);
+      return { ...main, thumb: { url: thumb.url } };
+    } catch {
+      return main; // a missing poster must never fail the upload
+    }
+  }
   const prepared = await prepareImage(file);
   const main = await api.uploadFile(workspaceId, prepared.main);
   if (!prepared.thumbnail) return main;
