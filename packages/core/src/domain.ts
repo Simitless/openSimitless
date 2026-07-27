@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { idSchema } from "./ids";
 
 export const slugSchema = z
   .string()
@@ -17,7 +18,7 @@ export const createApplicationSchema = z.object({
 });
 
 export const createTypeSchema = z.object({
-  parentId: z.uuid().nullish(),
+  parentId: idSchema("type").nullish(),
   kind: z.string().min(1).max(64),
   name: z.string().min(1).max(200),
   config: z.record(z.string(), z.unknown()).default({}),
@@ -39,8 +40,8 @@ export const entryI18nSchema = z.record(
 );
 
 export const createEntrySchema = z.object({
-  typeId: z.uuid(),
-  parentId: z.uuid().optional(),
+  typeId: idSchema("type"),
+  parentId: idSchema("entry").optional(),
   data: entryDataSchema,
   i18n: entryI18nSchema.optional(),
 });
@@ -52,7 +53,7 @@ export const updateEntrySchema = z.object({
 });
 
 export const filterSchema = z.object({
-  fieldId: z.uuid(),
+  fieldId: idSchema("type"),
   op: z.string().min(1).max(32),
   value: z.unknown().optional(),
 });
@@ -89,9 +90,9 @@ export const isFilterGroup = (
 
 export const perspectiveConfigSchema = z
   .object({
-    visibleFieldIds: z.array(z.uuid()).optional(),
-    groupByFieldId: z.uuid().optional(),
-    dateFieldId: z.uuid().optional(),
+    visibleFieldIds: z.array(idSchema("type")).optional(),
+    groupByFieldId: idSchema("type").optional(),
+    dateFieldId: idSchema("type").optional(),
     filters: z.array(filterSchema).optional(),
     /** How the filters combine: "all" (AND, default) or "any" (OR). */
     filterMatch: z.enum(["all", "any"]).optional(),
@@ -101,7 +102,7 @@ export const perspectiveConfigSchema = z
   .loose();
 
 export const createPerspectiveSchema = z.object({
-  typeId: z.uuid(),
+  typeId: idSchema("type"),
   name: z.string().min(1).max(200),
   viewKind: z.string().min(1).max(64).default("table"),
   config: perspectiveConfigSchema.default({}),
@@ -117,12 +118,12 @@ export const dashboardWidgetSchema = z.object({
   id: z.string().min(1),
   kind: z.enum(["stat", "graph"]),
   title: z.string().max(200).default(""),
-  typeId: z.uuid(),
+  typeId: idSchema("type"),
   config: z
     .object({
       agg: z.enum(["count", "sum", "avg", "min", "max"]).default("count"),
-      fieldId: z.uuid().optional(),
-      groupByFieldId: z.uuid().optional(),
+      fieldId: idSchema("type").optional(),
+      groupByFieldId: idSchema("type").optional(),
       /** M40 (ECharts): all types render from the same 1-D grouped stats. */
       graphType: z
         .enum(["bar", "hbar", "line", "area", "pie", "donut", "rose", "funnel", "treemap", "gauge"])
@@ -144,7 +145,7 @@ export const updateDashboardSchema = z.object({
 
 export const workflowTriggerSchema = z.object({
   kind: z.enum(["manual", "entryCreated", "entryUpdated", "schedule"]),
-  typeId: z.uuid().optional(),
+  typeId: idSchema("type").optional(),
   /** schedule: 5/6-field cron expression, evaluated every minute (M20). */
   cron: z.string().max(100).optional(),
 });
@@ -154,13 +155,13 @@ export const workflowActionSchema = z.object({
   config: z
     .object({
       /** createEntry: target type; data template values may use {{fieldId}} placeholders. */
-      typeId: z.uuid().optional(),
+      typeId: idSchema("type").optional(),
       data: z.record(z.string(), z.unknown()).optional(),
       /** webhook: POST target. */
       url: z.string().optional(),
       /** ai (M38): prompt template ({{fieldId}} substituted) → answer written to targetFieldId. */
       prompt: z.string().max(4000).optional(),
-      targetFieldId: z.uuid().optional(),
+      targetFieldId: idSchema("type").optional(),
     })
     .loose()
     .default({}),
@@ -188,7 +189,7 @@ export const updateWorkflowSchema = z.object({
  */
 export const wizardPrefillSchema = z.union([
   z.object({ src: z.literal("def"), value: z.unknown() }),
-  z.object({ src: z.literal("prev"), stepId: z.string().min(1), fieldId: z.uuid() }),
+  z.object({ src: z.literal("prev"), stepId: z.string().min(1), fieldId: idSchema("type") }),
 ]);
 
 export const wizardStepSchema = z.object({
@@ -196,14 +197,14 @@ export const wizardStepSchema = z.object({
   id: z.string().min(1).max(40),
   kind: z.enum(["create", "edit"]),
   title: z.string().max(200).optional(),
-  typeId: z.uuid(),
+  typeId: idSchema("type"),
   /** Field ids shown on the form; empty = every field of the type. */
-  fields: z.array(z.uuid()).default([]),
+  fields: z.array(idSchema("type")).default([]),
   /** create only: run without a form, from prefill values (legacy silent). */
   silent: z.boolean().optional(),
   /** edit only: which earlier step produced the record to edit. */
   targetStepId: z.string().min(1).optional(),
-  prefill: z.record(z.uuid(), wizardPrefillSchema).default({}),
+  prefill: z.record(idSchema("type"), wizardPrefillSchema).default({}),
 });
 
 export type WizardStep = z.infer<typeof wizardStepSchema>;
@@ -219,9 +220,9 @@ export const createWizardSchema = z.object({
 export const updateWizardSchema = createWizardSchema.partial();
 
 export const importRowsSchema = z.object({
-  typeId: z.uuid(),
+  typeId: idSchema("type"),
   /** columns[i] is the target fieldId for CSV column i, or null to skip. */
-  columns: z.array(z.uuid().nullable()),
+  columns: z.array(idSchema("type").nullable()),
   rows: z.array(z.array(z.string())),
   /** B19: per-column converter settings, aligned with `columns`. */
   columnOptions: z
@@ -236,7 +237,7 @@ export const importRowsSchema = z.object({
     )
     .optional(),
   /** B19 nested-table import: one parent record for every row… */
-  parentId: z.uuid().optional(),
+  parentId: idSchema("entry").optional(),
   /** …or the index of the CSV column naming each row's parent. */
   parentColumn: z.number().int().min(0).optional(),
 });

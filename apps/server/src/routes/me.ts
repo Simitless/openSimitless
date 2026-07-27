@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { controlSchema } from "@simitless/core";
+import { idSchema, controlSchema } from "@simitless/core";
 import { currentUserId, hashApiToken, requireUser } from "../auth/session";
 import { controlDb } from "../db/control";
 import { env } from "../config";
@@ -14,7 +14,7 @@ const { apiTokens, userEmails, users } = controlSchema;
 const createTokenSchema = z.object({
   name: z.string().min(1).max(100),
   /** M38 scopes: omit workspaceId for all-workspace access. */
-  workspaceId: z.uuid().nullable().optional(),
+  workspaceId: idSchema("workspace").nullable().optional(),
   readOnly: z.boolean().default(false),
 });
 

@@ -166,7 +166,7 @@ export function appGenerationSystem(): string {
     "Rules:",
     '- kind "object" = a table. parentId null = top-level table; parentId = another object id nests it as a sub-table.',
     "- every other kind is a field; its parentId is the table it belongs to.",
-    '- ids are placeholders ("t1", "f2"…): unique strings, referenced by targetTypeId and inside {{id}} formula tokens. They are remapped to UUIDs on import.',
+    '- ids are placeholders ("t1", "f2"…): unique strings, referenced by targetTypeId and inside {{id}} formula tokens. They are remapped to typed ids on import.',
     "- prefer 2-4 tables with 4-8 well-chosen fields each; use relations (objectselect/multiselect) between tables and a calculation field where it adds value.",
     "- name fields in the user's language.",
     "",

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { createWorkflowSchema, dataSchema } from "@simitless/core";
+import { idSchema, createWorkflowSchema, dataSchema } from "@simitless/core";
 import { evaluateFormula, functionNames } from "@simitless/field-calculation";
 import { requireAppAccess } from "../auth/appAccess";
 import { roleAtLeast } from "../auth/roles";
@@ -44,16 +44,16 @@ const putConfigSchema = aiConfigSchema.extend({
 
 const generateSchema = z.object({ prompt: z.string().min(1).max(4000) });
 const askSchema = z.object({
-  typeId: z.string().uuid(),
+  typeId: idSchema("type"),
   question: z.string().min(1).max(2000),
 });
 const formulaSchema = z.object({
-  typeId: z.string().uuid(),
+  typeId: idSchema("type"),
   description: z.string().min(1).max(1000),
 });
-const suggestFieldsSchema = z.object({ typeId: z.string().uuid() });
+const suggestFieldsSchema = z.object({ typeId: idSchema("type") });
 const csvMappingSchema = z.object({
-  typeId: z.string().uuid(),
+  typeId: idSchema("type"),
   header: z.array(z.string().max(300)).min(1).max(200),
   sample: z.array(z.array(z.string().max(500))).max(5).default([]),
 });

@@ -1,11 +1,10 @@
 import type { FastifyInstance } from "fastify";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { controlSchema, OPEN_CAPABILITIES, roleAtLeast, ROLES } from "@simitless/core";
+import { idSchema, controlSchema, OPEN_CAPABILITIES, roleAtLeast, ROLES } from "@simitless/core";
 import type { Role } from "@simitless/core";
 import { controlDb } from "../db/control";
-import {
-  currentRole,
+import {  currentRole,
   currentUserId,
   hasCapability,
   requireCapability,
@@ -128,7 +127,7 @@ export default async function roleRoutes(app: FastifyInstance) {
         userId: string;
       };
       const { customRoleId } = z
-        .object({ customRoleId: z.uuid().nullable() })
+        .object({ customRoleId: idSchema("customRole").nullable() })
         .parse(request.body);
       // A caller must not elevate their own privileges by assigning themselves a
       // powerful role. Owners already hold every capability without one.

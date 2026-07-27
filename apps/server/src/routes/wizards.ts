@@ -1,8 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import {
-  createWizardSchema,
+import {  idSchema, createWizardSchema,
   dataSchema,
   updateWizardSchema,
   type WizardStep,
@@ -19,7 +18,7 @@ const { entries, wizards, wizardRuns } = dataSchema;
 
 const advanceSchema = z.object({
   stepId: z.string().min(1),
-  entryId: z.uuid().optional(),
+  entryId: idSchema("entry").optional(),
 });
 
 /**

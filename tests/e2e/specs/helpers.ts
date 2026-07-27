@@ -6,7 +6,9 @@ export const API_BASE = "http://localhost:3001";
 let counter = 0;
 function unique(prefix: string): string {
   counter += 1;
-  return `${prefix}-${Date.now()}-${counter}`;
+  // A random component too: parallel workers each start counter=0 and can
+  // land on the same millisecond, which collided on unique emails.
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${counter}`;
 }
 
 function slugify(name: string): string {
