@@ -127,7 +127,10 @@ export function referencedFiles(workspaceId: string, rows: { data: unknown }[]):
   const prefixes = [`/files/${workspaceId}/`, `/api/workspaces/${workspaceId}/files/`];
   const names = new Set<string>();
   const visit = (value: unknown): void => {
-    if (Array.isArray(value)) return value.forEach(visit);
+    if (Array.isArray(value)) {
+      value.forEach(visit);
+      return;
+    }
     if (value === null || typeof value !== "object") return;
     const url = (value as { url?: unknown }).url;
     if (typeof url === "string") {

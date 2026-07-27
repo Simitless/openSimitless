@@ -54,7 +54,6 @@ function ChildList({
 function TreeNode({
   entry,
   fields,
-  config,
   renderCell,
   onEdit,
   context,

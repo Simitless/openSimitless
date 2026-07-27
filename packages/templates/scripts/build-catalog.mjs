@@ -182,7 +182,9 @@ for (const app of data.apps) {
     // their children up into the parent table (the new model has no section
     // concept — nesting means a real sub-table).
     if (hasChildren && (t.as === "panel" || t.as === "parcel" || t.as === "fullcontent")) {
-      (t.sub || []).forEach((childId, i) => walk(childId, parentId, order + i));
+      (t.sub || []).forEach((childId, i) => {
+        walk(childId, parentId, order + i);
+      });
       return;
     }
     // Any container (has a `sub` array) is a table — even when legacy typed it
@@ -197,7 +199,9 @@ for (const app of data.apps) {
         config: t.pageSize ? { pageSize: Number(t.pageSize) || undefined } : {},
         sortOrder: order,
       });
-      (t.sub || []).forEach((childId, i) => walk(childId, t._id, i));
+      (t.sub || []).forEach((childId, i) => {
+        walk(childId, t._id, i);
+      });
       return;
     }
     const kind = KIND[t.as];
@@ -238,7 +242,9 @@ for (const app of data.apps) {
     fieldCount++;
   }
 
-  (app.datatypes || []).forEach((tid, i) => walk(tid, null, i));
+  (app.datatypes || []).forEach((tid, i) => {
+    walk(tid, null, i);
+  });
 
   // Screen: must have a name, at least one table and at least one field.
   if (!name || tableCount === 0 || fieldCount === 0) {

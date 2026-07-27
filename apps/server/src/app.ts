@@ -237,7 +237,9 @@ export async function buildApp(): Promise<FastifyInstance> {
       });
       const response = await auth.handler(webRequest);
       reply.status(response.status);
-      response.headers.forEach((value, key) => reply.header(key, value));
+      response.headers.forEach((value, key) => {
+        reply.header(key, value);
+      });
       return reply.send(response.body ? await response.text() : null);
     },
   });

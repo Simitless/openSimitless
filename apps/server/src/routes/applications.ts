@@ -37,7 +37,7 @@ import {
 } from "../modules/appBundle";
 import { bus } from "../realtime";
 
-const { applications, types } = dataSchema;
+const { applications } = dataSchema;
 
 // The portable-definition machinery (schemas, build, validate, remap,
 // instantiate) lives in modules/appBundle so backup restore and the AI app

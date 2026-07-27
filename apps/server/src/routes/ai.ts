@@ -177,7 +177,7 @@ export default async function aiRoutes(app: FastifyInstance) {
         { system: appGenerationSystem(), user: prompt, maxTokens: 8192 },
         { workspaceId, userId: currentUserId(request), feature: "generate-app" },
       );
-      let definition;
+      let definition: z.infer<typeof definitionSchema>;
       try {
         definition = definitionSchema.parse(extractJson(text));
       } catch (error) {
@@ -436,7 +436,7 @@ export async function aiAppRoutes(app: FastifyInstance) {
         { system: workflowSystem(tables, fieldsByTable), user: description, maxTokens: 2048 },
         { workspaceId, userId: currentUserId(request), feature: "workflow-draft" },
       );
-      let workflow;
+      let workflow: z.infer<typeof createWorkflowSchema>;
       try {
         workflow = createWorkflowSchema.parse(extractJson(text));
       } catch (error) {

@@ -251,7 +251,7 @@ export default async function entryRoutes(app: FastifyInstance) {
     // Nested filter tree (legacy dataFilter groups) takes precedence; otherwise
     // fall back to the flat filters + match combiner.
     if (query.filterTree) {
-      let tree;
+      let tree: z.infer<typeof filterTreeSchema>;
       try {
         tree = filterTreeSchema.parse(JSON.parse(query.filterTree));
       } catch {
@@ -263,7 +263,7 @@ export default async function entryRoutes(app: FastifyInstance) {
       if (errors.length > 0) return reply.code(400).send({ error: errors.join("; ") });
       if (condition) conditions.push(condition);
     } else if (query.filters) {
-      let parsed;
+      let parsed: z.infer<typeof filterListSchema>;
       try {
         parsed = filterListSchema.parse(JSON.parse(query.filters));
       } catch {

@@ -58,6 +58,9 @@ function PlainRichText({ value, onChange }: FieldInputProps) {
  */
 function CollabRichText({ value, onChange, context }: FieldInputProps) {
   const collab = context!.collab!;
+  // Keyed on the room on purpose: a new room must get a new document. Dropping
+  // the dep would reuse one document across rooms and cross their content.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fresh doc per room, see above
   const ydoc = useMemo(() => new Y.Doc(), [collab.room]);
   const provider = useMemo(
     () =>
@@ -85,6 +88,9 @@ function CollabRichText({ value, onChange, context }: FieldInputProps) {
   );
 
   // Seed the shared doc from the stored HTML the first time the room is opened.
+  // Seeds from the stored value once per room. Depending on `value` would
+  // re-seed as the user types, fighting the collaborative document.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: seeds once per room, see above
   useEffect(() => {
     if (!editor) return;
     const seedIfEmpty = (synced: boolean) => {

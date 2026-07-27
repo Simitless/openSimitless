@@ -153,22 +153,20 @@ function MapView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
               </button>
             </Popup>
           );
-          return shape.type === "Polygon" ? (
-            <Polygon
+          // One keyed element either way — a closed shape draws filled, an
+          // open one as a line.
+          const Shape = shape.type === "Polygon" ? Polygon : Polyline;
+          return (
+            <Shape
               key={`${entry.id}-${field.id}`}
               positions={shape.points}
-              pathOptions={{ color: "#7c3aed", fillOpacity: 0.25 }}
+              pathOptions={{
+                color: "#7c3aed",
+                ...(shape.type === "Polygon" ? { fillOpacity: 0.25 } : {}),
+              }}
             >
               {popup}
-            </Polygon>
-          ) : (
-            <Polyline
-              key={`${entry.id}-${field.id}`}
-              positions={shape.points}
-              pathOptions={{ color: "#7c3aed" }}
-            >
-              {popup}
-            </Polyline>
+            </Shape>
           );
         })}
       </MapContainer>

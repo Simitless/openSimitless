@@ -81,10 +81,32 @@ quotes, trailing commas). The template catalogue under
 `packages/templates/catalog/` is shipped data rather than source and is left
 alone, as is `legacy/`.
 
-The linter (`pnpm lint`) is deliberately not enabled yet: turning the
-recommended rules on today reports several hundred findings, mostly
-accessibility work and `!` non-null assertions, which is a backlog to work
-through rather than a gate to bolt on. See ROADMAP.md.
+### Linting
+
+```sh
+pnpm lint           # also what CI runs, right after format:check
+```
+
+The linter runs an explicit allow-list of rules rather than Biome's
+recommended preset, and every enabled rule is at **zero findings** — so CI can
+fail on a new one. Enabling a rule is a deliberate act: bring it to zero
+first, then add it to `biome.json`.
+
+Currently enforced: unused imports / variables / parameters, `noVoidTypeReturn`,
+`useExhaustiveDependencies`, `useJsxKeyInIterable`, `noImplicitAnyLet`,
+`noAssignInExpressions`, `noShadowRestrictedNames`, `useIterableCallbackReturn`.
+
+Where a hook's dependencies are deliberately partial — a run-once effect, or
+deps compared by serialised value because the identities change every render —
+there is a `biome-ignore` comment giving the reason. Note that the directive
+must sit on the line *immediately* above the code; put prose on the lines
+above that, or the suppression silently does nothing (Biome reports it as
+`suppressions/unused`).
+
+Not yet enabled, with counts, rationale and a suggested order: ROADMAP.md
+item 13. The short version is that the accessibility rules (76 findings) are
+real product work deserving their own milestone, and `noNonNullAssertion`
+(195, mostly `!` in tests) should stay off.
 
 ### Tests
 
