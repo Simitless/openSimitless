@@ -698,8 +698,14 @@ legacy spec files. Promote to milestones as needed.
 - **B18 — Bulk actions II** — 🟡 shipped: bulk doc-template render (one
   printable page, page break per record, cap 200 — the legacy bulk
   print/PDF) and client-side CSV of the selection, both in the bulk bar.
-  Still open: select-all-matching-filter (selection is page-scoped today)
-  and webmail deep links (the SMTP bulk email already covers the send).
+  Select-all-matching shipped in the P2 follow-up: with the whole page
+  selected a banner offers "select all N matching" — `idsOnly=1` on the
+  entries list returns every matching id (same filters/search/row-ACL,
+  capped at 2,000) to drive the id-based bulk actions (delete / set field
+  / email); client-side helpers that need row data (CSV, mail-app links)
+  hide rather than silently cover a subset, and doc links keep their
+  200-record server cap. Still open: webmail deep links (the SMTP bulk
+  email already covers the send).
 - ~~**B19 — Import wizard II**~~ — ✅ shipped: per-column converter
   settings (comma-decimal numbers incl. thousands separators, D/M/Y and
   M/D/Y dates → ISO, custom list separators) applied before the plugin

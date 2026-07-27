@@ -870,6 +870,32 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/entries?${params}`,
     );
   },
+  /** B18 P2: ids of EVERY row matching the current query (select-all-matching). */
+  entryIds: (
+    workspaceId: string,
+    appId: string,
+    typeId: string,
+    q?: string,
+    filters?: EntryFilter[],
+    parentId?: string,
+    match?: "all" | "any",
+    filterTree?: FilterTree,
+    limit?: number,
+  ) => {
+    const params = new URLSearchParams({ typeId, idsOnly: "1" });
+    if (q) params.set("q", q);
+    if (filterTree && filterTree.conditions.length > 0) {
+      params.set("filterTree", JSON.stringify(filterTree));
+    } else {
+      if (filters && filters.length > 0) params.set("filters", JSON.stringify(filters));
+      if (match === "any") params.set("match", "any");
+    }
+    if (parentId) params.set("parentId", parentId);
+    if (limit) params.set("limit", String(limit));
+    return request<{ ids: string[]; total: number }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries?${params}`,
+    );
+  },
   entriesLookup: (workspaceId: string, appId: string, typeId: string, q: string) => {
     const params = new URLSearchParams({ typeId });
     if (q) params.set("q", q);
