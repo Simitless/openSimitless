@@ -26,6 +26,15 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
       cwd: "../..",
+      // The suite signs up ~80 accounts and creates ~50 workspaces, all from
+      // one address — exactly the shape the production abuse limits exist to
+      // stop. Raise them here so the tests exercise features rather than the
+      // limiter; the limiter has its own tests (`app.rateLimit.test.ts`).
+      env: {
+        RATE_LIMIT_SIGNUP_PER_HOUR: "100000",
+        RATE_LIMIT_WORKSPACES_PER_HOUR: "100000",
+        RATE_LIMIT_PUBLIC_PER_MINUTE: "100000",
+      },
     },
     {
       command: "pnpm --filter @simitless/web dev",

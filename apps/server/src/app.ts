@@ -45,8 +45,22 @@ import wizardRoutes from "./routes/wizards";
 import typeRoutes from "./routes/types";
 import workspaceRoutes from "./routes/workspaces";
 
+/**
+ * How to read `X-Forwarded-For`, from `TRUST_PROXY`: unset = trust nobody,
+ * a number = that many proxy hops, `true` = the whole chain, anything else =
+ * a comma-separated list of trusted addresses/CIDRs. Every per-IP limit
+ * depends on this being right for the deployment (see modules/rateLimit).
+ */
+function trustProxyOption(): boolean | number | string[] {
+  const raw = env.TRUST_PROXY.trim();
+  if (raw === "") return false;
+  if (raw === "true") return true;
+  if (/^\d+$/.test(raw)) return Number(raw);
+  return raw.split(",").map((entry) => entry.trim()).filter(Boolean);
+}
+
 export async function buildApp(): Promise<FastifyInstance> {
-  const app = Fastify({ logger: true });
+  const app = Fastify({ logger: true, trustProxy: trustProxyOption() });
 
   // Record every route registration so the OpenAPI document describes what the
   // server actually serves (see modules/openapi). Must be added before the
@@ -119,6 +133,37 @@ export async function buildApp(): Promise<FastifyInstance> {
     },
   });
 
+  /**
+   * A per-IP budget over the unauthenticated read surfaces — open apps,
+   * shared views, create-link forms, the public template catalogue and the
+   * domain resolver. These hit Postgres without a session to bound them, so
+   * they are what a scraper or a cheap denial-of-service reaches for. The
+   * default is generous enough that a human browsing a public app (or a
+   * link-preview bot) never notices.
+   *
+   * Deliberately NOT covered: `/api/auth/*` (its minting paths have their own
+   * tighter limit above, and session reads must stay unthrottled) and
+   * `/files/*` (already authorised per request, and one page can legitimately
+   * pull dozens of images).
+   */
+  const PUBLIC_PREFIXES = [
+    "/api/open/",
+    "/api/public/",
+    "/api/create/",
+    "/api/templates",
+    "/api/portal/",
+  ];
+  app.addHook("onRequest", async (request, reply) => {
+    const path = request.url.split("?")[0] ?? "";
+    if (!PUBLIC_PREFIXES.some((prefix) => path.startsWith(prefix))) return;
+    const limited = await tooManyRequests(request, reply, {
+      bucket: "public-read",
+      windowMs: MINUTE_MS,
+      max: env.RATE_LIMIT_PUBLIC_PER_MINUTE,
+    });
+    if (limited) return reply;
+  });
+
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof ZodError) {
       return reply.code(400).send({ error: "validation failed", issues: error.issues });
@@ -149,6 +194,34 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.route({
     method: ["GET", "POST"],
     url: "/api/auth/*",
+    /**
+     * Account-minting endpoints are the platform's cheapest abuse surface:
+     * every call creates a real user row, and M32's public "try this template"
+     * button plus M48's portal sign-up both invite unauthenticated callers to
+     * use them. Better Auth has its own limiter, but it only arms itself in
+     * production and counts in per-process memory — so this one runs in every
+     * environment and shares Redis across instances when configured.
+     *
+     * Only the minting paths are limited; reads like `/get-session` fire on
+     * every page load and must not be throttled.
+     */
+    async preHandler(request, reply) {
+      const path = request.url.split("?")[0] ?? "";
+      const mints =
+        path.includes("/sign-up") ||
+        path.includes("/sign-in/anonymous") ||
+        path.includes("/sign-in/magic-link");
+      if (!mints) return;
+      const limited = await tooManyRequests(request, reply, {
+        bucket: "auth-mint",
+        windowMs: HOUR_MS,
+        max: env.RATE_LIMIT_SIGNUP_PER_HOUR,
+        message: "too many accounts created from this address — please try again later",
+      });
+      // Returning the reply tells Fastify the response is handled and stops
+      // the lifecycle before the auth handler runs.
+      if (limited) return reply;
+    },
     async handler(request, reply) {
       const url = new URL(request.url, env.BETTER_AUTH_URL);
       const webRequest = new Request(url.toString(), {
