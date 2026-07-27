@@ -612,10 +612,14 @@ tabs + completeness colouring (green/amber/grey) and default-fallback hints.
 Public open pages resolve `?lang=` server-side (declared langs only, blank
 translations fall back) and the open-app meta reports `contentLangs` for a
 visitor switcher. Unit tests (merge/resolve/scrub) + e2e (store/patch/clear,
-refusals, public resolution, ACL scrub). **Still open (P2):** the public
-page's visitor-facing language switcher UI; per-record translation of select
-option labels; translated tsvector (search stays default-language, as
-legacy); portal (M48) language preference; exports carrying translations.
+refusals, public resolution, ACL scrub). The public page's visitor-facing
+language switcher shipped with the B25 follow-up: a pill row on open apps
+(shown only when the app declares content languages), explicit choice >
+`?lang=` in the URL > the UI language when declared; the choice is written
+back to `?lang=` so links stay shareable. **Still open (P2):** per-record
+translation of select option labels; translated tsvector (search stays
+default-language, as legacy); portal (M48) language preference; exports
+carrying translations.
 
 ## M59 — Field-kind conversion (data migration) — ✅ shipped
 
