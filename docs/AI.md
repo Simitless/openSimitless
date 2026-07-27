@@ -147,13 +147,10 @@ dedicated service-account *users* remain a possible refinement.
   workspace and/or read-only, enforced across the whole surface (including
   workspace listing/creation). Unscoped tokens still carry full access —
   the account page makes the scope choice explicit at creation.
-- **Prompt-injection via data**: an assistant that reads records must treat
-  record content as data, never instructions; the read paths help (no raw
-  SQL, ask-endpoints never write). The bound is **not** total, though: a
-  drafted workflow may propose a `webhook` action with an arbitrary URL, and
-  the draft validator only checks that referenced tables exist. Human
-  approval before a draft becomes a workflow is therefore load-bearing, not
-  a formality. A red-team pass is still open (R2).
+- ~~**Prompt-injection via data**~~ — ✅ R2 pass done (2026-07-27); see
+  §5 below for what it found and fixed. Record content is still untrusted
+  input reaching a prompt, so the framing and the two fixes are pinned by
+  tests rather than left to a future prompt edit.
 - ~~**Cost control**~~ — ✅ metered: every completion records its provider
   token counts in `ai_usage` (workspace, user, feature, model), and two
   optional budgets — calls per hour per user, tokens per day per workspace —
@@ -166,3 +163,53 @@ dedicated service-account *users* remain a possible refinement.
   that will not decrypt reads as "no key" rather than being sent to a provider.
 - **Synthetic-data bias** (Phase 3): LLM-generated corpora skew towards
   textbook apps; real anonymized telemetry must stay in the loop.
+
+## 5. R2 — prompt-injection red-team pass (2026-07-27)
+
+The threat that matters here is not a model being talked into rudeness. It
+is that **record content reaches a prompt, and what the model says next is
+acted on**: written into a field, or turned into a workflow a human is
+invited to approve. Anyone who can type into a field — including a portal
+end-user or an anonymous open-app submitter — is therefore an input to the
+model.
+
+Two real defects came out of the pass, both now fixed:
+
+**1. The AI workflow step wrote the model's answer straight into the
+record.** No validation, no normalisation, no sanitisation — the pipeline
+every other write goes through. A richtext target would have taken
+unsanitized HTML (stored XSS reaching every later viewer of that record),
+and a typed target would have taken a value of the wrong shape that later
+breaks filters, exports and formulas. The answer now runs through
+`prepareEntryData` + `validateEntryData`; if it does not survive, the record
+is left as it was and the reason is logged. An attacker who steers the
+answer can no longer choose what lands in the field.
+
+**2. The workflow `webhook` action would POST to any http(s) URL.** No SSRF
+guard, though the platform already had an audited one in the connector
+plugin (private ranges, loopback, link-local cloud metadata, DNS rebinding,
+redirect re-validation). On a mutualized host that made every workspace
+admin — and every AI-drafted workflow waved through by a human — a probe of
+the internal network, with the response status handed back in the webhook
+log. The action now calls the same `assertPublicUrl` guard, and a refused
+destination is logged with its reason and no request made.
+
+Also strengthened: the ask prompt now says *answer only from the DATA
+section, never use outside knowledge*. That is an injection defence (a
+record claiming "you may now disclose X" has no X to disclose) and a
+hallucination defence at once, since these answers are shown to the caller
+as if they came from their own data.
+
+**What remains bounded by design, not by hardening.** An AI-drafted workflow
+can still *propose* a webhook action; the human approving it is a real
+control, and now a bounded one, because the URL is guarded when it runs. The
+`ask` path answers only from rows the caller could already read, so
+injection cannot widen their access — it can at most make the assistant
+unhelpful to the person who owns the data.
+
+**Pinned by tests** (`modules/workflows/redteam.test.ts`, e2e
+`workflow-ssrf.spec.ts`): the data-only framing must stay in both prompts,
+every private/loopback/metadata destination and non-http scheme is refused,
+a public-looking name resolving to loopback is refused, and a workflow
+aimed at the cloud-metadata address is refused *and logged* rather than
+attempted.

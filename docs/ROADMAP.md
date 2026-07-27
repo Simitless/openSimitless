@@ -25,7 +25,7 @@ Rules of maintenance:
 | M39 | External data connectors (pull/sync for aggregation & analysis) | ✅ P1 | section below — http-json shipped; scheduled sync backlog |
 | M40 | Charting engine upgrade (Apache ECharts) | ✅ #42 | section below |
 | M41 | App locking, auditability & certification path | ✅ #44 | section below |
-| R1–R4 | AI risk workstreams (scoped tokens, injection, metering, bias) | 🟡 | section below — R1 ✅ (#43); R2 framing shipped, red-team open; R3 commercial; R4 with M37 |
+| R1–R4 | AI risk workstreams (scoped tokens, injection, metering, bias) | 🟡 | section below — R1 ✅ (#43); R2 ✅ red-team pass done; R3 metering ✅ (budgets + usage), hosted credits 🔒; R4 with M37 |
 | M42 | Global search (⌘K palette + cross-workspace endpoint) | ✅ #45 | promoted from the backlog |
 | M43 | UX parity shell (breadcrumbs, tour, responsive pass) | ✅ P1 | section below — follow-ups open |
 | M44 | Everything-is-a-plugin (SDK extension-point completion) | 🟡 | section below — field/view/app-view/exporter/connector contracts shipped; workflow actions, widgets, documents, email transports open |
@@ -307,7 +307,7 @@ sketch (2026-07-17):
 | # | Risk | Mitigation workstream | Status |
 |---|---|---|---|
 | R1 | Tokens carry full user access | **Scoped tokens**: per-workspace + read-only scopes on `api_tokens`, enforced in `requireUser`; UI scope picker. Precedes any hosted "connect your agent" marketing. | ✅ M38 (#43): per-workspace + read-only scopes enforced everywhere; UI picker + badges |
-| R2 | Prompt injection via record data | Assistant prompts must wrap record content in data-only framing; no raw HTML into prompts; tool allow-list per assistant feature; "ask" endpoints never write. Red-team checklist before hosted launch. | 🚧 M35 shipped the framing (data-only DATA section, read-only ask, ACL scrub); red-team pass still open |
+| R2 | Prompt injection via record data | Assistant prompts must wrap record content in data-only framing; no raw HTML into prompts; tool allow-list per assistant feature; "ask" endpoints never write. Red-team checklist before hosted launch. | ✅ pass done 2026-07-27 ([AI.md §5](AI.md)): found and fixed the AI step writing model output past validation, and the workflow webhook action having no SSRF guard; ask prompt scoped to provided data; properties pinned by tests |
 | R3 | AI cost control | BYO key externalizes it for self-host; hosted metered credits need billing integration | 🔒 pro repo |
 | R4 | Synthetic-data bias (M37) | Real telemetry weighted above synthetic in training; eval against the M21 real-app corpus only | ⬜ (with M37) |
 
