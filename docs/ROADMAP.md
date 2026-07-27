@@ -836,10 +836,11 @@ conventions.
 Suggestions from a full pass over the platform; unnumbered until promoted.
 Roughly priority-ordered.
 
-**Agreed order (2026-07-27):** #9 rate limiting & abuse protection first —
-M32's public "try this template" button and M48's portal sign-up both mint
-accounts from unauthenticated requests, so the guard belongs with the doors
-we just opened — then #3 OpenAPI, the artifact the API/MCP/LLM story needs.
+**Agreed order (2026-07-27):** #9 rate limiting & abuse protection first
+(✅ shipped — M32's public "try this template" button and M48's portal
+sign-up both mint accounts from unauthenticated requests, so the guard
+belonged with the doors we had just opened), then **#3 OpenAPI**, the
+artifact the API/MCP/LLM story needs — in progress next.
 
 1. ~~**Global search**~~ — ✅ shipped as **M42** (#45): cross-workspace
    `/api/search` (apps/tables by name, records via tsvector, scope/ACL
@@ -864,8 +865,13 @@ we just opened — then #3 OpenAPI, the artifact the API/MCP/LLM story needs.
    to definitions; M36's AI mapping makes these much easier.
 8. **Data-quality rules** — unique constraints, required-if conditions,
    regex validators as field-config options enforced server-side.
-9. **Rate limiting / abuse protection** — especially for open apps and
-   public shares before any hosted relaunch.
+9. ~~**Rate limiting / abuse protection**~~ — ✅ shipped: per-IP limits on
+   account minting (sign-up / guest / magic link), workspace creation and
+   the unauthenticated read surfaces, all on by default and Redis-shared
+   across instances, returning 429 + `Retry-After`; `TRUST_PROXY` so the
+   real client address is visible behind a proxy; and the workspace AI
+   provider key encrypted at rest like every other stored secret. See
+   OPERATIONS.md §Abuse protection.
 10. **PWA/offline shell** — installable app, offline read cache; full
     offline writes (CRDT) is a research-sized follow-up, don't start there.
 11. **Plugin marketplace / third-party plugin loading** — the SDK exists;

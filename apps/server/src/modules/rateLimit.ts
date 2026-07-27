@@ -68,3 +68,42 @@ const store: RateLimitStore = env.REDIS_URL ? redisStore(env.REDIS_URL) : memory
 export function rateLimit(key: string, windowMs: number, max: number): Promise<RateLimitResult> {
   return store.hit(key, windowMs, max);
 }
+
+/**
+ * Enforce one limit inside a route: records the hit and, when the caller is
+ * over budget, sends **429** with a `Retry-After` header and returns true so
+ * the handler can `return`.
+ *
+ * `max <= 0` disables the limit (the env convention across the platform).
+ *
+ * Buckets are keyed by client IP, which is only meaningful if the server can
+ * see the real one — see `TRUST_PROXY`. Behind an unconfigured proxy every
+ * request shares the proxy's address, so a limit meant per visitor would
+ * throttle everyone together; that is a deployment error, not a reason to
+ * skip the limit, so we still enforce it and let the misconfiguration show.
+ */
+export async function tooManyRequests(
+  request: { ip: string },
+  reply: {
+    header: (name: string, value: string | number) => unknown;
+    code: (status: number) => { send: (body: unknown) => unknown };
+  },
+  options: { bucket: string; windowMs: number; max: number; message?: string },
+): Promise<boolean> {
+  if (options.max <= 0) return false;
+  const { limited } = await rateLimit(
+    `${options.bucket}:${request.ip}`,
+    options.windowMs,
+    options.max,
+  );
+  if (!limited) return false;
+  reply.header("Retry-After", Math.ceil(options.windowMs / 1000));
+  reply.code(429).send({
+    error: options.message ?? "too many requests — please try again later",
+  });
+  return true;
+}
+
+/** Windows used by the abuse-protection limits, so the units stay in one place. */
+export const HOUR_MS = 60 * 60 * 1000;
+export const MINUTE_MS = 60 * 1000;

@@ -8,8 +8,10 @@ import {
   requireUser,
   requireWorkspaceMember,
 } from "../auth/session";
+import { env } from "../config";
 import { controlDb } from "../db/control";
 import { logAction } from "../modules/audit";
+import { HOUR_MS, tooManyRequests } from "../modules/rateLimit";
 import { purgeWorkspace } from "../modules/purge";
 import { nextPastSlugs } from "../modules/slugs";
 import { bus } from "../realtime";
@@ -79,6 +81,20 @@ export default async function workspaceRoutes(app: FastifyInstance) {
     // M38: a workspace-scoped token stays inside its workspace.
     if (request.tokenScope?.workspaceId)
       return reply.code(403).send({ error: "this token is scoped to one workspace" });
+    // Every workspace writes to the control plane AND provisions a data-plane
+    // routing row, and an account is free to obtain (guest sign-in), so the
+    // per-user app cap does not bound this: a fresh guest resets it. Limit by
+    // address as well, which is what a mint-and-create loop cannot rotate
+    // cheaply.
+    if (
+      await tooManyRequests(request, reply, {
+        bucket: "workspace-create",
+        windowMs: HOUR_MS,
+        max: env.RATE_LIMIT_WORKSPACES_PER_HOUR,
+        message: "too many workspaces created from this address — please try again later",
+      })
+    )
+      return reply;
     const body = createWorkspaceSchema.parse(request.body);
     const userId = currentUserId(request);
 

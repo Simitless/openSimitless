@@ -78,10 +78,10 @@ field-ACL-scrubbed, framed as data-not-instructions). As designed:
 - **Provider strategy**: BYO key (Anthropic/OpenAI) per workspace, or a
   local OpenAI-compatible endpoint (Ollama/vLLM) for self-hosters — no data
   leaves the instance unless the operator configures it. The key is
-  write-only (reads return `hasKey`, never the value) but, unlike app-SMTP
-  passwords and workspace credentials, is **not yet encrypted at rest** —
-  see the risk table in §4. Hosted-pro can resell metered credits (🔒
-  billing side stays private).
+  write-only (reads return `hasKey`, never the value) and encrypted at rest
+  under `CREDENTIALS_SECRET`, like app-SMTP passwords and workspace
+  credentials. Hosted-pro can resell metered credits (🔒 billing side stays
+  private).
   **Sovereign deployments** point the `openai-compatible` provider at
   self-hosted open-weight models (the Apache-2.0 **Mistral** line is a natural
   EU-origin fit) — prompts, record context and completions all stay inside the
@@ -159,9 +159,8 @@ dedicated service-account *users* remain a possible refinement.
   member, and provider token counts are discarded rather than recorded. BYO
   key externalizes the *bill* for self-hosters but not the exposure; hosted
   credits need metering before launch (🔒).
-- **Secret at rest**: the workspace AI key is stored unencrypted in
-  `workspaces.settings.ai` while comparable secrets (app SMTP, workspace
-  credentials) are AES-256-GCM encrypted with `CREDENTIALS_SECRET`.
-  Queued with the abuse-protection work.
+- ~~**Secret at rest**~~ — ✅ closed: the workspace AI key is now AES-256-GCM
+  encrypted under `CREDENTIALS_SECRET` like every other stored secret; a value
+  that will not decrypt reads as "no key" rather than being sent to a provider.
 - **Synthetic-data bias** (Phase 3): LLM-generated corpora skew towards
   textbook apps; real anonymized telemetry must stay in the loop.

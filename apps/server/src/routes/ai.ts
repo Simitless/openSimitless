@@ -14,6 +14,7 @@ import {
 } from "../auth/session";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
+import { encryptSecret } from "../modules/credentials";
 import { controlSchema } from "@simitless/core";
 import {
   aiConfigOf,
@@ -91,8 +92,12 @@ export default async function aiRoutes(app: FastifyInstance) {
     async (request) => {
       const { workspaceId } = request.params as { workspaceId: string };
       const body = putConfigSchema.parse(request.body);
+      // aiConfigOf decrypts, so a blank submitted key carries the previous one
+      // forward in plaintext here and is re-encrypted below — which also
+      // upgrades any row still holding a pre-encryption plaintext key.
       const previous = await aiConfigOf(workspaceId);
-      const config = { ...body, apiKey: body.apiKey || previous?.apiKey || "" };
+      const apiKey = body.apiKey || previous?.apiKey || "";
+      const config = { ...body, apiKey };
       const [row] = await controlDb
         .select({ settings: workspaces.settings })
         .from(workspaces)
@@ -100,7 +105,12 @@ export default async function aiRoutes(app: FastifyInstance) {
         .limit(1);
       await controlDb
         .update(workspaces)
-        .set({ settings: { ...((row?.settings ?? {}) as Record<string, unknown>), ai: config } })
+        .set({
+          settings: {
+            ...((row?.settings ?? {}) as Record<string, unknown>),
+            ai: { ...config, apiKey: apiKey === "" ? "" : encryptSecret(apiKey) },
+          },
+        })
         .where(eq(workspaces.id, workspaceId));
       logAction({
         userId: currentUserId(request),
