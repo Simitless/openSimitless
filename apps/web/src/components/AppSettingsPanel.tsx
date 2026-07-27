@@ -950,23 +950,35 @@ function CustomDomainsSection({
           <li key={entry.id} className="rounded-lg border px-2 py-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{entry.domain}</span>
-              {entry.verifiedAt ? (
+              {entry.verifiedAt && !entry.verificationFailedAt && (
                 <span className="rounded bg-green-100 px-1.5 py-0.5 text-xs text-green-700">
                   ✓ verified
                 </span>
-              ) : (
-                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-700">
-                  pending
+              )}
+              {/* Verified but the daily re-check is failing: still live, on a
+                  countdown. This is the state worth shouting about — silence
+                  here means the app goes dark without warning. */}
+              {entry.verifiedAt && entry.verificationFailedAt && (
+                <span className="rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-700">
+                  ⚠ check failing
+                  {typeof entry.expiresInDays === "number"
+                    ? ` — expires in ${entry.expiresInDays}d`
+                    : ""}
                 </span>
               )}
               {!entry.verifiedAt && (
+                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-700">
+                  {entry.verificationFailedAt ? "expired" : "pending"}
+                </span>
+              )}
+              {(!entry.verifiedAt || entry.verificationFailedAt) && (
                 <button
                   className="rounded border px-2 py-0.5 text-xs text-blue-600 hover:bg-blue-50 disabled:opacity-50"
                   type="button"
                   disabled={verify.isPending}
                   onClick={() => verify.mutate(entry.id)}
                 >
-                  Verify
+                  {entry.verifiedAt ? "Re-check" : "Verify"}
                 </button>
               )}
               <button
@@ -977,7 +989,7 @@ function CustomDomainsSection({
                 Remove
               </button>
             </div>
-            {!entry.verifiedAt && (
+            {(!entry.verifiedAt || entry.verificationFailedAt) && (
               <div className="mt-1 text-xs text-gray-500">
                 <div>
                   DNS TXT <code>_simitless-challenge.{entry.domain}</code> ={" "}
@@ -986,6 +998,9 @@ function CustomDomainsSection({
                 <div>
                   or HTTP <code>/.well-known/simitless-domain-challenge</code> returning that token
                 </div>
+                {entry.lastCheckError && (
+                  <div className="mt-0.5 text-red-600">Last check: {entry.lastCheckError}</div>
+                )}
               </div>
             )}
           </li>

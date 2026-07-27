@@ -39,6 +39,15 @@ const envSchema = z.object({
   DORMANT_ACCOUNT_DAYS: z.coerce.number().default(0),
   DORMANT_DELETE_GRACE_DAYS: z.coerce.number().default(60),
   /**
+   * M49 P2 custom-domain re-verification. Verified domains are re-challenged
+   * daily; one that keeps failing for this many days loses its verified state
+   * and stops resolving (and stops being a trusted origin). 0 disables the
+   * expiry, but the sweep still records the failure for the owner to see.
+   * The grace window exists so a transient DNS blip cannot take a live
+   * customer domain off the air.
+   */
+  DOMAIN_RECHECK_GRACE_DAYS: z.coerce.number().default(7),
+  /**
    * Scheduled workspace backups: keep the newest N daily snapshots
    * (0 = scheduled backups off; manual "back up now" always works) and,
    * beyond those, the newest snapshot of each of the last M weeks.

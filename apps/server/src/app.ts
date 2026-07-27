@@ -10,6 +10,7 @@ import { controlSchema } from "@simitless/core";
 import { auth } from "./auth/auth";
 import { env } from "./config";
 import { bus, loadWorkspaceIds } from "./realtime";
+import { isAllowedOrigin } from "./modules/domainOrigins";
 import { clearRecordedRoutes, recordRoute } from "./modules/openapi";
 import { HOUR_MS, MINUTE_MS, tooManyRequests } from "./modules/rateLimit";
 import { authorizeCollabJoin } from "./modules/collabAuth";
@@ -74,7 +75,19 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.addHook("onRoute", recordRoute);
 
   await app.register(cors, {
-    origin: env.CORS_ORIGIN.split(","),
+    // Same allow-list Better Auth trusts: the configured origins plus every
+    // verified custom domain, refreshed on a short TTL so revoking a domain
+    // withdraws its access without a restart. Never `true`/reflect-any —
+    // `credentials: true` with a reflected origin would let any site on the
+    // internet make authenticated calls on a visitor's behalf.
+    origin: (origin, callback) => {
+      // Same-origin and non-browser callers send no Origin header.
+      if (!origin) return callback(null, true);
+      isAllowedOrigin(origin).then(
+        (allowed) => callback(null, allowed),
+        (error) => callback(error as Error, false),
+      );
+    },
     credentials: true,
   });
   await app.register(websocket);

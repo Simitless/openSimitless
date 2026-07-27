@@ -31,12 +31,13 @@ Rules of maintenance:
 | M44 | Everything-is-a-plugin (SDK extension-point completion) | 🟡 | section below — field/view/app-view/exporter/connector contracts shipped; workflow actions, widgets, documents, email transports open |
 | M45 | Workflows: visual editor + the n8n question | ⬜ | section below — native engine kept, bridge not embed |
 | M48 | **External end-user accounts (app portals)** | ✅ P1+P2 | section below — MVP portal + visibility rules/magic link shipped |
-| M49 | Custom domains (portals at app.customer.com) | ✅ P1 | section below — verified domains + public resolver; re-verification P2 |
+| M49 | Custom domains (portals at app.customer.com) | ✅ P1+P2 | section below — verified domains + public resolver; re-verification/expiry + per-domain session scoping shipped |
 | M50 | Permissions / constraints / licences parity audit | ✅ | section below — findings folded into M56 + field ACL |
 | M56 | Custom roles + granular rights engine | ✅ P1 | section below — additive capabilities (Option A) |
 | M57 | **Guided workflow wizards** (the real legacy workflow feature) | ✅ P1 | section below — runner + editor + run journal shipped; visual editor joins M45 |
 | M58 | Per-record multilingual content (`i18n.<lang>.<field>`) | ✅ P1 | section below |
 | M59 | Field-kind conversion (data migration matrix) | ✅ | shipped — see section below |
+| M60 | **Notebook pages** (Notion-like docs inside an app) | ⬜ | section below — proposal, not yet designed-in-detail |
 | M61 | **Record storage rework** (table per type, short keys, workspace schemas) | 📐 | design **reviewed and decided**, not built: [DESIGN-STORAGE.md](DESIGN-STORAGE.md) §10 |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
@@ -453,7 +454,7 @@ used (per-capability grants) without destabilising the model that M18/M26/M53c/M
 already layer on. Decide the scope (which capabilities to expose first) before
 building.
 
-## M49 — Custom domains — ✅ shipped P1
+## M49 — Custom domains — ✅ shipped P1+P2
 
 Serve an application (its portal / open page) from a customer's own hostname —
 the natural pairing with M48 external portals and the resale story.
@@ -479,13 +480,114 @@ TLS `ask` endpoint (Caddy `on_demand_tls` recipe in
 [OPERATIONS.md](OPERATIONS.md)) so certificates are only issued for verified
 custom domains.
 
-**Backlog (P2+):** periodic re-verification + auto-expiry of stale domains;
-apex/CNAME guidance; workspace-wide (multi-app) domains; a one-click DNS check
-in the UI (currently the owner clicks Verify). Still to think through when
-portals move onto customer domains: **cookie/session scoping** per domain
-(M48 end-user auth), CSP, and aligning the per-app SMTP sender domain (M22)
-with the custom domain (SPF/DKIM). White-label branding pairs here
+**Shipped (P2):** **periodic re-verification + auto-expiry** — a daily sweep
+re-runs the challenge against every verified domain; a failure is recorded with
+its reason and the domain keeps working for `DOMAIN_RECHECK_GRACE_DAYS`
+(default 7) before losing `verified_at`, at which point it stops resolving and
+stops being authorised for certificates. Closes the case where a lapsed
+registration leaves a hostname permanently trusted for whoever registers it
+next. **Cookie/session scoping** is settled too: the CORS + `trustedOrigins`
+allow-list is now computed from the verified domains (60s TTL, invalidated on
+change) instead of a static env list, and cookies stay **host-only** — a
+session on one customer's hostname is not replayable on the platform's host or
+on another customer's. Origins match exactly; nothing is reflected or
+wildcarded. See OPERATIONS.md §Custom domains.
+
+**Backlog (P3+):** apex/CNAME guidance; workspace-wide (multi-app) domains; a
+one-click DNS check in the UI (currently the owner clicks Verify/Re-check);
+notifying the owner by email when a domain starts failing rather than only
+showing it in App settings; CSP; and aligning the per-app SMTP sender domain
+(M22) with the custom domain (SPF/DKIM). White-label branding pairs here
 (commercial).
+
+## M60 — Notebook pages (Notion-like documents inside an app)
+
+_Proposed 2026-07-27. An app today is tables, views, dashboards and workflows —
+structured data with no place to put prose. Every real app has prose around it:
+what this app is for, how to fill this table, the runbook, the meeting notes,
+the customer-facing help page. Today that lives in someone else's Notion, which
+means the context and the data drift apart._
+
+### The core idea: a page is a record
+
+Do **not** add a parallel document store. A notebook page is an **entry of a
+built-in type kind** (`kind: "page"`) with a title and a rich-text body. That
+single decision inherits, for free, machinery that would otherwise all need
+rebuilding for documents:
+
+- **versioning** — `entries_history` already snapshots every change, hash-linked (M41)
+- **collaboration** — `field-richtext` is already TipTap + Yjs with multi-cursor
+- **sanitisation** — the richtext field already sanitises HTML server-side on write
+- **translations** — M58 per-record i18n makes a page multilingual with no new work
+- **permissions** — workspace roles, M56 capabilities and field ACL apply unchanged
+- **backups / export / import** — pages travel inside the app definition and snapshots
+- **search** — the `search` tsvector puts pages in the ⌘K palette next to records
+- **workflows** — "when a page changes" is just an `entryUpdated` trigger
+
+### Embeds are the feature
+
+Prose that can only sit *beside* the data is a wiki; prose that can *contain*
+live data is what makes Notion useful. The plugin contract already exposes the
+exact hooks needed — `AppViewContext.renderTable(typeId)` and
+`renderDashboard(dashboardId)` (see `packages/plugin-sdk/src/client.ts`) — so an
+embed is a TipTap node holding `{kind, id}` and rendered through the host:
+
+| embed | renders |
+|---|---|
+| `table` | a live table view, filterable in place |
+| `perspective` | a saved view — the filtered/sorted slice the author meant |
+| `dashboard` / `widget` | a chart or a stat, live |
+| `record` | one record's fields inline |
+| `page` | a link with hover preview, and a backlink on the target |
+
+**Security note, decided now rather than later:** an embed must be resolved
+**server-side against the current viewer's permissions**, never trusted from
+the stored document. A page authored by an admin can reference a table the
+reader may not see, and a page is shareable (below) — so the embed node is a
+*request* to render, and the answer is "not visible to you" whenever the
+ordinary ACL says so. Getting this wrong turns a docs feature into a data leak.
+
+### Where pages appear
+
+- A **Pages** section in the app sidebar, tree-structured (a page's `parentId`
+  is another page — the nesting already exists on entries).
+- A **`notebook` app main view** (M44 AppViewPlugin), so a wiki can *be* the
+  app's landing screen rather than a side panel — the natural front page for a
+  handbook-shaped app.
+- **Shareable** through the primitives that already exist: open apps (public
+  read) make a public help centre or changelog; portal visibility rules (M48)
+  make a customer-facing knowledge base scoped per end-user. This is arguably
+  the commercial hook — "your app comes with its own documentation site".
+
+### Phasing
+
+1. **P1 — pages** — the `page` type kind, tree navigation, rich-text body
+   reusing the existing editor, `table`/`perspective`/`record` embeds with
+   server-side ACL resolution, search integration.
+2. **P2 — sharing & collaboration** — public/portal page publishing, comments
+   (the collab module already has field locks and votes to build on), backlinks
+   and `@`-mentions of records and pages.
+3. **P3 — authoring depth** — dashboard/widget embeds, page templates
+   (`doc_templates` is adjacent and may merge), AI drafting ("write the
+   how-to for this table" — pages also become corpus for ask-your-data), and
+   only if genuinely needed, a block-level model instead of one document body.
+
+### Open questions for the design discussion
+
+- **One body or blocks?** P1 assumes a single rich-text body per page, which is
+  far cheaper and reuses the shipped editor. A block model buys per-block
+  permissions, per-block comments and drag-reorder — real, but a different
+  size of project. Decide before P2, not during.
+- **Does `doc_templates` merge into this?** Both are "a body with placeholders
+  rendered against records". Two overlapping concepts would be a smell.
+- **Storage interaction with the per-type storage rework** (backlog item 14): a
+  page body is large text in a JSONB field. If entries move to per-type
+  partitions, pages get their own partition, which suits them — but confirm
+  TOAST behaviour rather than assume it.
+- **Does a page count against the entry quota?** Probably yes for simplicity,
+  but it makes documentation compete with data for a paid limit, which reads
+  badly. Worth an explicit decision.
+
 
 ## M50 — Permissions / constraints / licences parity audit (2026-07-18 findings)
 
@@ -924,3 +1026,21 @@ artifact the API/MCP/LLM story needs — in progress next.
       *stateful* children — is worth watching for in review instead.
     - **`noNonNullAssertion` (195 warnings)** — mostly `!` in tests, where
       `expect(rows[0]!.data)` is the honest thing to write. Leave off.
+14. **Per-field indexes for entry filters (a capability legacy had)** — legacy
+    Simitless was exercised to **2M+ rows in one table with seamless
+    filtering**, because it created indexes dynamically per field. The
+    successor does not: the data plane ships `entries_scope_idx`
+    (workspace/app/type + updated_at), a GIN `entries_data_idx` on
+    `data jsonb_path_ops`, and a GIN full-text index. That GIN serves
+    containment (`@>`), but the filter compiler emits `data->>'<fieldId>'`
+    comparisons (`modules/entries/filters.ts`), which it **cannot** serve — so
+    equality, range, `ILIKE` and `ORDER BY` on a specific field fall back to a
+    sequential scan.
+    Nobody has measured where that starts to hurt, and small workspaces will
+    never notice; the point is that a proven capability was lost rather than
+    deliberately dropped. Likely shape: an expression index per filtered/sorted
+    field, `CREATE INDEX CONCURRENTLY` off the request path, created when a
+    field is marked filterable (or on first use), dropped with the field, and
+    per data-plane database. Wants a benchmark first — generate a few million
+    rows and measure — so the fix is aimed at the real bottleneck rather than
+    at a plausible one.
