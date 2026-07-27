@@ -265,6 +265,83 @@ function WizardRunner({
   );
 }
 
+// ------------------------------------------------------------- runs list ----
+
+/**
+ * M57 P2 — resume from the runs journal: active runs reopen at their kept
+ * position, cancelled runs re-activate first (the cancel tooltip always
+ * promised this), done/history rows just document what happened.
+ */
+function RunsList({
+  workspaceId,
+  appId,
+  wizard,
+  onResume,
+}: {
+  workspaceId: string;
+  appId: string;
+  wizard: Wizard;
+  onResume: (run: WizardRun) => void;
+}) {
+  const queryClient = useQueryClient();
+  const runs = useQuery({
+    queryKey: ["wizard-runs", workspaceId, appId, wizard.id],
+    queryFn: () => api.wizardRuns(workspaceId, appId, wizard.id),
+  });
+  const resume = useMutation({
+    mutationFn: (run: WizardRun) =>
+      run.status === "cancelled"
+        ? api.resumeWizardRun(workspaceId, appId, wizard.id, run.id)
+        : Promise.resolve(run),
+    onSuccess: (run) => {
+      void queryClient.invalidateQueries({ queryKey: ["wizard-runs", workspaceId, appId, wizard.id] });
+      onResume(run);
+    },
+  });
+  const badge = (status: WizardRun["status"]) =>
+    status === "active"
+      ? "bg-indigo-50 text-indigo-700"
+      : status === "done"
+        ? "bg-green-50 text-green-700"
+        : "bg-gray-100 text-gray-500";
+
+  if (runs.isPending) return <p className="mt-2 text-xs text-gray-400">Loading runs…</p>;
+  if ((runs.data ?? []).length === 0)
+    return <p className="mt-2 text-xs text-gray-400">No runs yet.</p>;
+  return (
+    <ul className="mt-2 w-full divide-y rounded border bg-white/60 text-xs">
+      {(runs.data ?? []).map((run) => (
+        <li key={run.id} className="flex flex-wrap items-center gap-2 px-2 py-1.5">
+          <span className={`rounded-full px-2 py-0.5 ${badge(run.status)}`}>{run.status}</span>
+          <span className="tabular-nums text-gray-500">
+            step {Math.min(run.currentStep + 1, wizard.steps.length)}/{wizard.steps.length}
+          </span>
+          <span className="text-gray-400">
+            started {new Date(run.startedAt).toLocaleString()}
+            {run.finishedAt ? ` · ended ${new Date(run.finishedAt).toLocaleString()}` : ""}
+          </span>
+          <span className="tabular-nums text-gray-400">
+            {run.execOrder.filter((line) => line.entryId).length} record(s)
+          </span>
+          {run.status !== "done" && wizard.enabled && (
+            <button
+              className="ml-auto text-indigo-600 hover:underline"
+              type="button"
+              disabled={resume.isPending}
+              onClick={() => resume.mutate(run)}
+            >
+              {run.status === "active" ? "Resume" : "Reopen"}
+            </button>
+          )}
+        </li>
+      ))}
+      {resume.isError && (
+        <li className="px-2 py-1.5 text-red-600">{(resume.error as Error).message}</li>
+      )}
+    </ul>
+  );
+}
+
 // ---------------------------------------------------------------- editor ----
 
 function StepEditor({
@@ -641,6 +718,7 @@ export default function WizardsSection({
   const [name, setName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [running, setRunning] = useState<{ wizard: Wizard; run: WizardRun } | null>(null);
+  const [runsOpenId, setRunsOpenId] = useState<string | null>(null);
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["wizards", workspaceId, appId] });
@@ -722,6 +800,13 @@ export default function WizardsSection({
             >
               Edit
             </button>
+            <button
+              className="text-gray-500 hover:underline"
+              type="button"
+              onClick={() => setRunsOpenId((current) => (current === wizard.id ? null : wizard.id))}
+            >
+              {runsOpenId === wizard.id ? "Hide runs" : "Runs"}
+            </button>
             <label className="flex items-center gap-1 text-xs text-gray-500">
               <input
                 type="checkbox"
@@ -737,6 +822,14 @@ export default function WizardsSection({
             >
               delete
             </button>
+            {runsOpenId === wizard.id && (
+              <RunsList
+                workspaceId={workspaceId}
+                appId={appId}
+                wizard={wizard}
+                onResume={(run) => setRunning({ wizard, run })}
+              />
+            )}
           </li>
         ))}
         {wizards.length === 0 && <li className="text-sm text-gray-400">No wizards yet.</li>}
