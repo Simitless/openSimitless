@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import webPackage from "../package.json";
 import { clientRegistry } from "./plugins";
 
 describe("client plugin registry", () => {
@@ -37,13 +38,28 @@ describe("client plugin registry", () => {
     );
   });
 
-  it("has a client half for every server field kind that renders", () => {
-    // 41 server kinds; every one of them ships Input + Cell client halves.
-    const kinds = ["text", "calculation", "objectselect", "userselect", "latlngmap", "barcode"];
-    for (const kind of kinds) {
-      const fieldType = clientRegistry.getFieldType(kind);
-      expect(fieldType?.Input, kind).toBeTruthy();
-      expect(fieldType?.Cell, kind).toBeTruthy();
+  /**
+   * Every field package the web app depends on must actually be REGISTERED,
+   * not merely imported: `enrichment` shipped a client half that was imported
+   * and then left out of the registration list, so the kind rendered nothing.
+   * Deriving the expectation from package.json (rather than from the same
+   * array plugins.ts registers) is what makes this catch that class of bug.
+   */
+  it("registers the client half of every field plugin the app depends on", async () => {
+    const packages = Object.keys(webPackage.dependencies).filter((name) =>
+      name.startsWith("@simitless/field-"),
+    );
+    expect(packages.length).toBeGreaterThan(20);
+    for (const name of packages) {
+      const manifest = (await import(/* @vite-ignore */ `${name}/client`)).default as {
+        fieldTypes?: { kind: string }[];
+      };
+      for (const { kind } of manifest.fieldTypes ?? []) {
+        const fieldType = clientRegistry.getFieldType(kind);
+        expect(fieldType, `${name} ships "${kind}" but it is not registered`).toBeTruthy();
+        expect(fieldType?.Input, kind).toBeTruthy();
+        expect(fieldType?.Cell, kind).toBeTruthy();
+      }
     }
   });
 });

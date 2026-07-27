@@ -1,7 +1,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import { dataSchema } from "@simitless/core";
 import type { DataDb } from "../db/routing";
-import { buildAppDefinition } from "./appDefinition";
+import { buildAppDefinition } from "./appBundle";
 import { canonicalDigest, configChainHashOf } from "./certify";
 
 const { configHistory } = dataSchema;

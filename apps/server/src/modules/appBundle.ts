@@ -102,7 +102,19 @@ export const definitionSchema = z.object({
 
 export type AppDefinition = z.infer<typeof definitionSchema>;
 
-/** The portable definition + its application row (export, digests, bundles). */
+/**
+ * Build an app's portable definition (no entries) + its application row.
+ *
+ * This one projection backs export, template creation, the M41 certification
+ * digest, config-history snapshots and backup archives — so "what counts as
+ * the app's configuration" has a single definition rather than one per
+ * feature. Keep it that way: a second copy silently drifts, and every digest
+ * computed from it stops agreeing.
+ *
+ * Rows keep their real ids: a config-history snapshot must be restorable onto
+ * the same app without breaking the entry data that references those field ids
+ * (the import path is what remaps ids, when cloning into a NEW app).
+ */
 export async function buildAppDefinition(db: DataDb, workspaceId: string, appId: string) {
   const [application] = await db
     .select()
