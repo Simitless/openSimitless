@@ -861,9 +861,14 @@ artifact the API/MCP/LLM story needs — in progress next.
    **P2**: attach schemas to the remaining route groups (the document already
    lists every endpoint; detail is what grows), and publish a rendered
    reference page.
-4. **Inbound webhooks** — per-app secret URL that creates/updates entries
-   (the inverse of the existing outbound webhook action). Cheap, huge for
-   integrations (works with Zapier/n8n/IFTTT immediately).
+4. ~~**Inbound webhooks**~~ — ✅ shipped: a per-table secret URL
+   (`POST /api/hooks/:workspaceId/:secret`) that external systems deliver
+   JSON to. The maker maps incoming keys — dot-paths included, so nested
+   third-party payloads need no reshaping — to field ids, and may name a
+   **match field** so repeated deliveries update one record instead of
+   piling up duplicates. Unmapped keys are ignored (a sender adding fields
+   must not break the integration), every delivery is written to the webhook
+   log next to the outbound calls, and rotating or revoking kills the URL.
 5. **Embeddable widgets** — perspective shares (`/p/:token`) already exist;
    add an iframe/JS-snippet embed mode + public *form* embed (open apps
    with `openSubmit` already accept public submissions).
