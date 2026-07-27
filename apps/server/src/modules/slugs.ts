@@ -14,7 +14,11 @@ export function pastSlugsOf(value: unknown): string[] {
  * de-duplicate, and drop the incoming slug from the history (in case it was a
  * former slug being re-adopted).
  */
-export function nextPastSlugs(currentSlug: string, currentPast: unknown, newSlug: string): string[] {
+export function nextPastSlugs(
+  currentSlug: string,
+  currentPast: unknown,
+  newSlug: string,
+): string[] {
   const past = pastSlugsOf(currentPast);
   if (newSlug === currentSlug) return past;
   return Array.from(new Set([...past, currentSlug])).filter((slug) => slug !== newSlug);

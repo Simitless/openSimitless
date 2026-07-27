@@ -261,7 +261,13 @@ function ManagementSections() {
     onSuccess: () => void invalidate(),
   });
   const setQuota = useMutation({
-    mutationFn: ({ workspaceId, quotaEntries }: { workspaceId: string; quotaEntries: number | null }) =>
+    mutationFn: ({
+      workspaceId,
+      quotaEntries,
+    }: {
+      workspaceId: string;
+      quotaEntries: number | null;
+    }) =>
       fetchJson<{ ok: boolean }>(`/api/admin/workspaces/${workspaceId}/quota`, {
         method: "PATCH",
         body: JSON.stringify({ quotaEntries }),
@@ -296,7 +302,11 @@ function ManagementSections() {
                 <td className="px-3 py-2 tabular-nums">{workspace.entryCount}</td>
                 <td className="px-3 py-2 text-xs">
                   {workspace.lastBackupAt ? (
-                    <span className={workspace.lastBackupStatus === "ok" ? "text-gray-500" : "text-red-600"}>
+                    <span
+                      className={
+                        workspace.lastBackupStatus === "ok" ? "text-gray-500" : "text-red-600"
+                      }
+                    >
                       {new Date(workspace.lastBackupAt).toLocaleString()}
                       {workspace.lastBackupStatus !== "ok" && " (failed)"}
                     </span>
@@ -355,7 +365,10 @@ function ManagementSections() {
               <th className="px-3 py-2">Locale</th>
               <th className="px-3 py-2">Workspaces</th>
               <th className="px-3 py-2">Since</th>
-              <th className="px-3 py-2" title="Protected accounts are never swept by the dormant-account cycle">
+              <th
+                className="px-3 py-2"
+                title="Protected accounts are never swept by the dormant-account cycle"
+              >
                 Protected
               </th>
               <th className="px-3 py-2" />
@@ -367,7 +380,9 @@ function ManagementSections() {
                 <td className="px-3 py-2 font-medium">{user.name || "—"}</td>
                 <td className="px-3 py-2">
                   {user.email}
-                  {!user.emailVerified && <span className="ml-1 text-xs text-amber-600">unverified</span>}
+                  {!user.emailVerified && (
+                    <span className="ml-1 text-xs text-amber-600">unverified</span>
+                  )}
                   {user.dormantNotifiedAt && (
                     <span
                       className="ml-1 text-xs text-orange-600"
@@ -396,7 +411,11 @@ function ManagementSections() {
                     className="text-red-500 hover:underline"
                     type="button"
                     onClick={() => {
-                      if (window.confirm(`Delete the account ${user.email}? Sole-member workspaces are purged with it.`))
+                      if (
+                        window.confirm(
+                          `Delete the account ${user.email}? Sole-member workspaces are purged with it.`,
+                        )
+                      )
                         deleteUser.mutate(user.id);
                     }}
                   >

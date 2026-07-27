@@ -256,7 +256,9 @@ function countConditions(node: FilterNode): number {
     : 1;
 }
 /** Flatten a single-level all/any group back to the legacy flat filters shape. */
-function flattenTree(tree: FilterTree): { filters: EntryFilter[]; filterMatch: "all" | "any" } | null {
+function flattenTree(
+  tree: FilterTree,
+): { filters: EntryFilter[]; filterMatch: "all" | "any" } | null {
   if (tree.conditions.some((node) => isFilterGroup(node))) return null;
   return { filters: tree.conditions as EntryFilter[], filterMatch: tree.match };
 }
@@ -318,11 +320,28 @@ export default function EntriesArea({
 
   const pageSize = (table.config?.pageSize as number | undefined) || undefined;
   const resolved = useQuery({
-    queryKey: ["entries", workspaceId, appId, table.id, "resolved", JSON.stringify(filterTree), pageSize],
+    queryKey: [
+      "entries",
+      workspaceId,
+      appId,
+      table.id,
+      "resolved",
+      JSON.stringify(filterTree),
+      pageSize,
+    ],
     queryFn: () =>
       api.entriesResolved(
-        workspaceId, appId, table.id, undefined, undefined, undefined, pageSize, undefined,
-        undefined, undefined, filterTree,
+        workspaceId,
+        appId,
+        table.id,
+        undefined,
+        undefined,
+        undefined,
+        pageSize,
+        undefined,
+        undefined,
+        undefined,
+        filterTree,
       ),
     enabled: viewKind !== "table" || statsOpen,
   });
@@ -351,7 +370,12 @@ export default function EntriesArea({
         typeId: table.id,
         name: name.trim() || `${table.name} ${viewKind}`,
         viewKind,
-        config: { ...viewConfig, filterTree, ...(flattenTree(filterTree) ?? {}), table: tableViewRef.current },
+        config: {
+          ...viewConfig,
+          filterTree,
+          ...(flattenTree(filterTree) ?? {}),
+          table: tableViewRef.current,
+        },
       }),
     onSuccess: (created) => {
       setActivePerspectiveId(created.id);
@@ -360,8 +384,7 @@ export default function EntriesArea({
   });
 
   const deletePerspective = useMutation({
-    mutationFn: (perspectiveId: string) =>
-      api.deletePerspective(workspaceId, appId, perspectiveId),
+    mutationFn: (perspectiveId: string) => api.deletePerspective(workspaceId, appId, perspectiveId),
     onSuccess: (_result, perspectiveId) => {
       if (activePerspectiveId === perspectiveId) setActivePerspectiveId(null);
       void queryClient.invalidateQueries({ queryKey: ["perspectives", workspaceId, appId] });
@@ -375,7 +398,12 @@ export default function EntriesArea({
       api.updatePerspective(workspaceId, appId, perspectiveId, {
         name,
         viewKind,
-        config: { ...viewConfig, filterTree, ...(flattenTree(filterTree) ?? {}), table: tableViewRef.current },
+        config: {
+          ...viewConfig,
+          filterTree,
+          ...(flattenTree(filterTree) ?? {}),
+          table: tableViewRef.current,
+        },
       }),
     onSuccess: (_result, { perspectiveId }) => {
       setActivePerspectiveId(perspectiveId);
@@ -664,7 +692,10 @@ export default function EntriesArea({
         {/* Perspectives — saved filter/sort/view combos (legacy telescope). */}
         <Dropdown
           label={
-            <span className="inline-flex items-center gap-1.5" title="Perspectives — saved views of this data">
+            <span
+              className="inline-flex items-center gap-1.5"
+              title="Perspectives — saved views of this data"
+            >
               🔭
               <span>
                 {activePerspectiveId

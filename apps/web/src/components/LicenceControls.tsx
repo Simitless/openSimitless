@@ -1,9 +1,4 @@
-import {
-  getLicence,
-  LICENCE_GROUP_LABELS,
-  LICENCES,
-  type LicenceGroup,
-} from "../licences";
+import { getLicence, LICENCE_GROUP_LABELS, LICENCES, type LicenceGroup } from "../licences";
 
 /** Grouped <select> over the licence catalogue. `value`/onChange use the id. */
 export function LicencePicker({
@@ -39,7 +34,13 @@ export function LicencePicker({
 }
 
 /** Compact licence indicator: label linking to the deed, or plain text. */
-export function LicenceBadge({ id, className }: { id: string | null | undefined; className?: string }) {
+export function LicenceBadge({
+  id,
+  className,
+}: {
+  id: string | null | undefined;
+  className?: string;
+}) {
   const licence = getLicence(id);
   if (!licence) return null;
   const base = "text-xs text-gray-500";

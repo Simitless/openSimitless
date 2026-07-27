@@ -37,8 +37,7 @@ export type NodePath = number[];
 /** An empty slot the author still has to fill. Prints as `null`, so it parses back. */
 const EMPTY: FormulaNode = { kind: "literal", value: null };
 
-const isEmptySlot = (node: FormulaNode): boolean =>
-  node.kind === "literal" && node.value === null;
+const isEmptySlot = (node: FormulaNode): boolean => node.kind === "literal" && node.value === null;
 
 export function getAt(root: FormulaNode, path: NodePath): FormulaNode {
   let node = root;
@@ -72,9 +71,18 @@ export function replaceAt(root: FormulaNode, path: NodePath, next: FormulaNode):
 /** Sensible starting arguments when a function is picked from the catalogue. */
 const DEFAULT_ARGS: Record<string, FormulaNode[]> = {
   parent: [{ kind: "literal", value: "" }],
-  ref: [{ kind: "literal", value: "" }, { kind: "literal", value: "" }],
-  refs: [{ kind: "literal", value: "" }, { kind: "literal", value: "" }],
-  backlinks: [{ kind: "literal", value: "" }, { kind: "literal", value: "" }],
+  ref: [
+    { kind: "literal", value: "" },
+    { kind: "literal", value: "" },
+  ],
+  refs: [
+    { kind: "literal", value: "" },
+    { kind: "literal", value: "" },
+  ],
+  backlinks: [
+    { kind: "literal", value: "" },
+    { kind: "literal", value: "" },
+  ],
   if: [EMPTY, EMPTY, EMPTY],
   ifs: [EMPTY, EMPTY, EMPTY],
   iferror: [EMPTY, EMPTY],
@@ -145,7 +153,11 @@ function NodePicker({
             if (event.key === "Escape") onClose();
           }}
         />
-        <button type="button" className="text-xs text-gray-400 hover:text-gray-600" onClick={onClose}>
+        <button
+          type="button"
+          className="text-xs text-gray-400 hover:text-gray-600"
+          onClick={onClose}
+        >
           ✕
         </button>
       </div>
@@ -170,7 +182,9 @@ function NodePicker({
 
       {matchingFields.length > 0 && (
         <div className="mb-2">
-          <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-400">Fields</p>
+          <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-400">
+            Fields
+          </p>
           <div className="flex flex-wrap gap-1">
             {matchingFields.map((field) => (
               <button
@@ -188,7 +202,9 @@ function NodePicker({
       )}
 
       <div className="mb-2">
-        <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-400">Operators</p>
+        <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-400">
+          Operators
+        </p>
         <div className="flex flex-wrap gap-1">
           {OPERATORS.map((op) => (
             <button
@@ -267,7 +283,10 @@ function NodeView({
 
   if (node.kind === "literal") {
     return (
-      <span className={`${shared} ${isEmptySlot(node) ? "border-dashed text-gray-400" : "bg-gray-50"}`} onClick={select}>
+      <span
+        className={`${shared} ${isEmptySlot(node) ? "border-dashed text-gray-400" : "bg-gray-50"}`}
+        onClick={select}
+      >
         {isEmptySlot(node) ? "＋ pick…" : node.value === null ? "null" : JSON.stringify(node.value)}
         {badge}
       </span>
@@ -285,7 +304,14 @@ function NodeView({
     return (
       <span className={`${shared} bg-white`} onClick={select}>
         −(
-        <NodeView node={node.operand} path={[...path, 0]} fields={fields} selected={selected} onSelect={onSelect} trace={trace} />
+        <NodeView
+          node={node.operand}
+          path={[...path, 0]}
+          fields={fields}
+          selected={selected}
+          onSelect={onSelect}
+          trace={trace}
+        />
         ){badge}
       </span>
     );
@@ -293,20 +319,45 @@ function NodeView({
   if (node.kind === "binary") {
     return (
       <span className={`${shared} inline-flex items-center gap-1 bg-white`} onClick={select}>
-        <NodeView node={node.left} path={[...path, 0]} fields={fields} selected={selected} onSelect={onSelect} trace={trace} />
+        <NodeView
+          node={node.left}
+          path={[...path, 0]}
+          fields={fields}
+          selected={selected}
+          onSelect={onSelect}
+          trace={trace}
+        />
         <span className="font-mono text-gray-500">{node.op}</span>
-        <NodeView node={node.right} path={[...path, 1]} fields={fields} selected={selected} onSelect={onSelect} trace={trace} />
+        <NodeView
+          node={node.right}
+          path={[...path, 1]}
+          fields={fields}
+          selected={selected}
+          onSelect={onSelect}
+          trace={trace}
+        />
         {badge}
       </span>
     );
   }
   return (
-    <span className={`${shared} inline-flex flex-wrap items-center gap-1 bg-blue-50/40`} onClick={select} title={signatureOf(node.name)}>
+    <span
+      className={`${shared} inline-flex flex-wrap items-center gap-1 bg-blue-50/40`}
+      onClick={select}
+      title={signatureOf(node.name)}
+    >
       <span className="font-mono text-blue-800">{node.name}(</span>
       {node.args.map((arg, index) => (
         <span key={index} className="inline-flex items-center gap-1">
           {index > 0 && <span className="text-gray-400">,</span>}
-          <NodeView node={arg} path={[...path, index]} fields={fields} selected={selected} onSelect={onSelect} trace={trace} />
+          <NodeView
+            node={arg}
+            path={[...path, index]}
+            fields={fields}
+            selected={selected}
+            onSelect={onSelect}
+            trace={trace}
+          />
         </span>
       ))}
       <span className="font-mono text-blue-800">)</span>
@@ -349,20 +400,27 @@ export function FormulaBuilder({
   return (
     <div className="relative">
       <div className="rounded-lg border bg-white p-2 leading-7">
-        <NodeView node={root} path={[]} fields={fields} selected={selected} onSelect={select} trace={trace} />
+        <NodeView
+          node={root}
+          path={[]}
+          fields={fields}
+          selected={selected}
+          onSelect={select}
+          trace={trace}
+        />
       </div>
 
       {selected && selectedNode && (
         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-500">
-          <span className="font-medium">{isEmptySlot(selectedNode) ? "Empty slot" : "Selected node"}</span>
+          <span className="font-medium">
+            {isEmptySlot(selectedNode) ? "Empty slot" : "Selected node"}
+          </span>
           {selectedNode.kind === "call" && (
             <>
               <button
                 type="button"
                 className="rounded border px-2 py-0.5 hover:bg-gray-50"
-                onClick={() =>
-                  put({ ...selectedNode, args: [...selectedNode.args, { ...EMPTY }] })
-                }
+                onClick={() => put({ ...selectedNode, args: [...selectedNode.args, { ...EMPTY }] })}
               >
                 + argument
               </button>
@@ -472,7 +530,9 @@ export function CalculationConfigEditor({
     setTraceError(null);
     try {
       const payload =
-        stored !== null ? { tree: { v: FORMULA_AST_VERSION, root: stored.root } } : { formula: storedText };
+        stored !== null
+          ? { tree: { v: FORMULA_AST_VERSION, root: stored.root } }
+          : { formula: storedText };
       setTrace(await traceFn(payload));
     } catch (error) {
       setTraceError(error instanceof Error ? error.message : String(error));
@@ -546,7 +606,7 @@ export function CalculationConfigEditor({
           <textarea
             className="w-full rounded border px-2 py-1 font-mono text-xs"
             rows={3}
-            placeholder='round({{fieldId}} * 1.2, 2)'
+            placeholder="round({{fieldId}} * 1.2, 2)"
             value={text ?? storedText}
             onChange={(event) => applyText(event.target.value)}
           />

@@ -285,7 +285,8 @@ export function expandSpanOccurrences(
     if (cursor > rangeEnd) break;
     if (until && cursor > until) break;
     const occurrenceEnd = new Date(cursor.getTime() + duration);
-    if (occurrenceEnd >= rangeStart) occurrences.push({ start: new Date(cursor), end: occurrenceEnd });
+    if (occurrenceEnd >= rangeStart)
+      occurrences.push({ start: new Date(cursor), end: occurrenceEnd });
     switch (rule.freq) {
       case "daily":
         cursor.setDate(cursor.getDate() + interval);

@@ -47,7 +47,11 @@ function WidgetForm({
         setTitle("");
       }}
     >
-      <select className="rounded border px-2 py-1" value={kind} onChange={(event) => setKind(event.target.value as "stat" | "graph")}>
+      <select
+        className="rounded border px-2 py-1"
+        value={kind}
+        onChange={(event) => setKind(event.target.value as "stat" | "graph")}
+      >
         <option value="stat">Stat</option>
         <option value="graph">Graph</option>
       </select>
@@ -57,14 +61,22 @@ function WidgetForm({
         value={title}
         onChange={(event) => setTitle(event.target.value)}
       />
-      <select className="rounded border px-2 py-1" value={typeId} onChange={(event) => setTypeId(event.target.value)}>
+      <select
+        className="rounded border px-2 py-1"
+        value={typeId}
+        onChange={(event) => setTypeId(event.target.value)}
+      >
         {tables.map((table) => (
           <option key={table.id} value={table.id}>
             {table.name}
           </option>
         ))}
       </select>
-      <select className="rounded border px-2 py-1" value={agg} onChange={(event) => setAgg(event.target.value as DashboardWidget["config"]["agg"])}>
+      <select
+        className="rounded border px-2 py-1"
+        value={agg}
+        onChange={(event) => setAgg(event.target.value as DashboardWidget["config"]["agg"])}
+      >
         {["count", "sum", "avg", "min", "max"].map((candidate) => (
           <option key={candidate} value={candidate}>
             {candidate}
@@ -72,7 +84,11 @@ function WidgetForm({
         ))}
       </select>
       {agg !== "count" && (
-        <select className="rounded border px-2 py-1" value={fieldId} onChange={(event) => setFieldId(event.target.value)}>
+        <select
+          className="rounded border px-2 py-1"
+          value={fieldId}
+          onChange={(event) => setFieldId(event.target.value)}
+        >
           <option value="">field…</option>
           {numericFields.map((field) => (
             <option key={field.id} value={field.id}>
@@ -83,7 +99,11 @@ function WidgetForm({
       )}
       {kind === "graph" && (
         <>
-          <select className="rounded border px-2 py-1" value={groupBy} onChange={(event) => setGroupBy(event.target.value)}>
+          <select
+            className="rounded border px-2 py-1"
+            value={groupBy}
+            onChange={(event) => setGroupBy(event.target.value)}
+          >
             <option value="">group by…</option>
             {allFields.map((field) => (
               <option key={field.id} value={field.id}>
@@ -211,7 +231,9 @@ export default function DashboardsPage() {
                   className="absolute right-2 top-2 z-10 text-sm text-gray-300 hover:text-red-500"
                   type="button"
                   onClick={() =>
-                    update.mutate(dashboard.widgets.filter((candidate) => candidate.id !== widget.id))
+                    update.mutate(
+                      dashboard.widgets.filter((candidate) => candidate.id !== widget.id),
+                    )
                   }
                 >
                   ×

@@ -1,8 +1,4 @@
-import {
-  defineClientPlugin,
-  type FieldLike,
-  type ViewProps,
-} from "@simitless/plugin-sdk/client";
+import { defineClientPlugin, type FieldLike, type ViewProps } from "@simitless/plugin-sdk/client";
 
 function visibleFields(fields: FieldLike[], config: Record<string, unknown>): FieldLike[] {
   const ids = Array.isArray(config.visibleFieldIds) ? (config.visibleFieldIds as string[]) : null;

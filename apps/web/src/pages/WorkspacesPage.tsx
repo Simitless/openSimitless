@@ -40,7 +40,11 @@ export default function WorkspacesPage() {
               params={{ workspaceId: workspace.id }}
             >
               <span className="flex items-center gap-2 font-medium">
-                <EntityIcon icon={workspace.settings?.icon} imageUrl={workspace.settings?.iconUrl} size={22} />
+                <EntityIcon
+                  icon={workspace.settings?.icon}
+                  imageUrl={workspace.settings?.iconUrl}
+                  size={22}
+                />
                 {workspace.name}
               </span>
               <span className="text-sm text-gray-400">{workspace.role}</span>

@@ -133,7 +133,8 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Experimente sem conta",
   "account.claimTitle": "Reivindique a sua conta",
-  "account.claimBody": "Está a usar uma conta de convidado. Adicione um e-mail e uma palavra-passe para manter os seus dados e iniciar sessão em qualquer lugar.",
+  "account.claimBody":
+    "Está a usar uma conta de convidado. Adicione um e-mail e uma palavra-passe para manter os seus dados e iniciar sessão em qualquer lugar.",
   "account.claim": "Criar a minha conta",
 
   // AI assistant (M35)

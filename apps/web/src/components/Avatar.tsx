@@ -20,8 +20,7 @@ export function initialsOf(name?: string | null, email?: string | null): string 
 /** Deterministic hue so a user keeps their colour everywhere. */
 export function hueOf(seed: string): number {
   let hash = 0;
-  for (let index = 0; index < seed.length; index++)
-    hash = (hash * 31 + seed.charCodeAt(index)) | 0;
+  for (let index = 0; index < seed.length; index++) hash = (hash * 31 + seed.charCodeAt(index)) | 0;
   return ((hash % 360) + 360) % 360;
 }
 

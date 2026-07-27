@@ -75,7 +75,8 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "wsSettings.dangerBody":
     "Das Löschen eines Arbeitsbereichs entfernt alle Apps, Datensätze und Verläufe unwiderruflich.",
   "wsSettings.delete": "Diesen Arbeitsbereich löschen",
-  "wsSettings.deleteConfirm": "„{name}“ und ALLE Daten wirklich löschen? Das lässt sich nicht rückgängig machen.",
+  "wsSettings.deleteConfirm":
+    "„{name}“ und ALLE Daten wirklich löschen? Das lässt sich nicht rückgängig machen.",
   "wsSettings.notFound": "Arbeitsbereich nicht gefunden.",
 
   "account.title": "Kontoeinstellungen",
@@ -116,9 +117,11 @@ export const de: Partial<Record<TranslationKey, string>> = {
 
   "tour.title": "Kurze Tour",
   "tour.step1": "Tabellen und Felder finden Sie im Schema-Bereich — gestalten Sie dort Ihre Daten.",
-  "tour.step2": "Datensätze erscheinen in der Mitte: hinzufügen, suchen, filtern, Ansicht wechseln.",
+  "tour.step2":
+    "Datensätze erscheinen in der Mitte: hinzufügen, suchen, filtern, Ansicht wechseln.",
   "tour.step3": "Dashboards visualisieren Ihre Daten; Automatisierungen erledigen die Arbeit.",
-  "tour.step4": "Laden Sie Kolleginnen und Kollegen über die Arbeitsbereich-Seite ein — Rollen steuern die Rechte.",
+  "tour.step4":
+    "Laden Sie Kolleginnen und Kollegen über die Arbeitsbereich-Seite ein — Rollen steuern die Rechte.",
   "tour.done": "Verstanden",
 
   "theme.toggle": "Design",
@@ -133,12 +136,14 @@ export const de: Partial<Record<TranslationKey, string>> = {
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Einfach ausprobieren — ohne Konto",
   "account.claimTitle": "Konto übernehmen",
-  "account.claimBody": "Sie nutzen ein Gastkonto. Hinterlegen Sie E-Mail und Passwort, um Ihre Daten zu behalten und sich überall anzumelden.",
+  "account.claimBody":
+    "Sie nutzen ein Gastkonto. Hinterlegen Sie E-Mail und Passwort, um Ihre Daten zu behalten und sich überall anzumelden.",
   "account.claim": "Mein Konto erstellen",
 
   // AI assistant (M35)
   "ai.buildTitle": "Mit KI bauen",
-  "ai.promptPlaceholder": "Beschreiben Sie die App, die Sie brauchen — Tabellen, Felder, Beziehungen…",
+  "ai.promptPlaceholder":
+    "Beschreiben Sie die App, die Sie brauchen — Tabellen, Felder, Beziehungen…",
   "ai.generate": "Generieren",
   "ai.generating": "Denke nach…",
   "ai.previewTitle": "Vorgeschlagene App",

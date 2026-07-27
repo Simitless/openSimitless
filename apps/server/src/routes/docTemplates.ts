@@ -6,7 +6,8 @@ import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/sess
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction } from "../modules/audit";
-import {  docTemplatesOf,
+import {
+  docTemplatesOf,
   renderDocTemplate,
   sanitizeTemplateBody,
   templateContainers,
@@ -133,7 +134,12 @@ export default async function docTemplateRoutes(app: FastifyInstance) {
       };
       const { db } = await dataDbForWorkspace(workspaceId);
       const [template] = await db
-        .select({ id: docTemplates.id, typeId: docTemplates.typeId, name: docTemplates.name, body: docTemplates.body })
+        .select({
+          id: docTemplates.id,
+          typeId: docTemplates.typeId,
+          name: docTemplates.name,
+          body: docTemplates.body,
+        })
         .from(docTemplates)
         .where(and(eq(docTemplates.workspaceId, workspaceId), eq(docTemplates.id, templateId)))
         .limit(1);
@@ -166,7 +172,12 @@ export default async function docTemplateRoutes(app: FastifyInstance) {
       if (ids.length === 0) return reply.code(400).send({ error: "entryIds is required" });
       const { db } = await dataDbForWorkspace(workspaceId);
       const [template] = await db
-        .select({ id: docTemplates.id, typeId: docTemplates.typeId, name: docTemplates.name, body: docTemplates.body })
+        .select({
+          id: docTemplates.id,
+          typeId: docTemplates.typeId,
+          name: docTemplates.name,
+          body: docTemplates.body,
+        })
         .from(docTemplates)
         .where(and(eq(docTemplates.workspaceId, workspaceId), eq(docTemplates.id, templateId)))
         .limit(1);

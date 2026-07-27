@@ -38,7 +38,8 @@ export default function CredentialsPanel({ workspaceId }: { workspaceId: string 
         }
       : null;
 
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["credentials", workspaceId] });
+  const refresh = () =>
+    void queryClient.invalidateQueries({ queryKey: ["credentials", workspaceId] });
   const create = useMutation({
     mutationFn: () =>
       api.createCredential(workspaceId, {
@@ -75,8 +76,8 @@ export default function CredentialsPanel({ workspaceId }: { workspaceId: string 
         API credentials
       </h3>
       <p className="mb-3 text-sm text-gray-500">
-        Keys for enrichment fields and connectors. Stored encrypted, never shown again after
-        saving; reference one from a field's URL or headers as{" "}
+        Keys for enrichment fields and connectors. Stored encrypted, never shown again after saving;
+        reference one from a field's URL or headers as{" "}
         <code className="text-xs">{"{secret:NAME}"}</code>.
       </p>
 
@@ -139,7 +140,11 @@ export default function CredentialsPanel({ workspaceId }: { workspaceId: string 
                   type="button"
                   className="text-xs text-red-500 hover:underline"
                   onClick={() => {
-                    if (window.confirm(`Delete "${credential.name}"? Fields referencing it will fail to fetch.`))
+                    if (
+                      window.confirm(
+                        `Delete "${credential.name}"? Fields referencing it will fail to fetch.`,
+                      )
+                    )
                       remove.mutate(credential.id);
                   }}
                 >

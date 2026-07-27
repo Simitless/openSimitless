@@ -54,11 +54,11 @@ function GanttView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
   const startField = fields.find((field) => field.id === config.startFieldId);
   const endField = fields.find((field) => field.id === config.endFieldId);
   if (!startField || !endField) {
-    return <p className="text-sm text-gray-400">Pick start and end date fields to use the gantt view.</p>;
+    return (
+      <p className="text-sm text-gray-400">Pick start and end date fields to use the gantt view.</p>
+    );
   }
-  const titleField = fields.find(
-    (field) => field.id !== startField.id && field.id !== endField.id,
-  );
+  const titleField = fields.find((field) => field.id !== startField.id && field.id !== endField.id);
 
   const spans = entries
     .map((entry) => ({
@@ -72,7 +72,8 @@ function GanttView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
     )
     .sort((a, b) => a.start - b.start);
 
-  if (spans.length === 0) return <p className="text-gray-400">No entries with a valid date range.</p>;
+  if (spans.length === 0)
+    return <p className="text-gray-400">No entries with a valid date range.</p>;
 
   const windowStart = Math.min(...spans.map((span) => span.start)) - DAY;
   const windowEnd = Math.max(...spans.map((span) => span.end)) + DAY;
@@ -93,7 +94,9 @@ function GanttView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
           return (
             <div key={entry.id} className="flex items-center gap-2">
               <span className="w-40 shrink-0 truncate text-sm">
-                {titleField ? renderCell(titleField, entry.data[titleField.id]) : entry.id.slice(0, 8)}
+                {titleField
+                  ? renderCell(titleField, entry.data[titleField.id])
+                  : entry.id.slice(0, 8)}
               </span>
               <div className="relative h-6 flex-1 rounded bg-gray-50">
                 <button

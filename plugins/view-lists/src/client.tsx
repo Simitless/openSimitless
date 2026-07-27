@@ -120,7 +120,11 @@ function ChecklistView({ entries, fields, config, renderCell, onEdit }: ViewProp
 }
 
 const views: ViewPlugin[] = [
-  { kind: "bulletlist", name: "List", View: makeListView("bulletlist", () => <span className="text-gray-300">•</span>) },
+  {
+    kind: "bulletlist",
+    name: "List",
+    View: makeListView("bulletlist", () => <span className="text-gray-300">•</span>),
+  },
   {
     kind: "indexlist",
     name: "Indexed list",

@@ -38,8 +38,8 @@ const FORMULAS = [
   "{{f-a}} >= 1 = false",
   'concat(upper({{f-name}}), " x", round({{f-price}} * 1.196, 2))',
   'if({{f-price}} >= 100, "premium", "budget")',
-  'iferror({{f-a}} / {{f-b}}, 0)',
-  'ifs({{f-q}} > 0, {{f-t}} / {{f-q}}, true, 0)',
+  "iferror({{f-a}} / {{f-b}}, 0)",
+  "ifs({{f-q}} > 0, {{f-t}} / {{f-q}}, true, 0)",
   'sum(backlinks("f-order", "f-total"))',
   'sumif(backlinks("f-order", "f-total"), ">", 100)',
   'parent("f-name") & " / " & ref("f-rel", "f-code")',
@@ -50,8 +50,15 @@ const FORMULAS = [
 ];
 
 const data = {
-  "f-price": 100, "f-qty": 3, "f-a": 6, "f-b": 2, "f-q": 0, "f-t": 9,
-  "f-name": "drill", "f-scores": [1, 2, 3], "f-rel": null,
+  "f-price": 100,
+  "f-qty": 3,
+  "f-a": 6,
+  "f-b": 2,
+  "f-q": 0,
+  "f-t": 9,
+  "f-name": "drill",
+  "f-scores": [1, 2, 3],
+  "f-rel": null,
 };
 
 describe("text ⇄ tree round-trip", () => {
@@ -112,7 +119,9 @@ describe("validation of stored trees", () => {
 
   it("accepts a well-formed tree and rejects a wrong version", () => {
     expect(validateFormulaAst(ok).root).toEqual({ kind: "literal", value: 1 });
-    expect(() => validateFormulaAst({ v: 2, root: ok.root })).toThrow(/unsupported formula version/);
+    expect(() => validateFormulaAst({ v: 2, root: ok.root })).toThrow(
+      /unsupported formula version/,
+    );
     expect(() => validateFormulaAst("nope")).toThrow(/must be an object/);
   });
 
@@ -173,8 +182,9 @@ describe("validation of stored trees", () => {
   });
 
   it("degrades to #ERR rather than throwing out of evaluateFormula", () => {
-    expect(String(evaluateFormula({ v: 9, root: { kind: "literal", value: 1 } }, data)))
-      .toContain("#ERR");
+    expect(String(evaluateFormula({ v: 9, root: { kind: "literal", value: 1 } }, data))).toContain(
+      "#ERR",
+    );
   });
 });
 
@@ -222,10 +232,10 @@ describe("field config", () => {
 describe("traced evaluation", () => {
   it("records every subtree's value under its path", async () => {
     const { evaluateFormulaTraced } = await import("./evaluator");
-    const { value, steps } = evaluateFormulaTraced(
-      "round({{f-price}} * {{f-qty}} + 1, 0)",
-      { "f-price": 100, "f-qty": 3 },
-    );
+    const { value, steps } = evaluateFormulaTraced("round({{f-price}} * {{f-qty}} + 1, 0)", {
+      "f-price": 100,
+      "f-qty": 3,
+    });
     expect(value).toBe(301);
     expect(steps[""]).toBe(301); // root
     expect(steps["0"]).toBe(301); // the + expression
@@ -237,10 +247,7 @@ describe("traced evaluation", () => {
 
   it("localises an error to the node that produced it", async () => {
     const { evaluateFormulaTraced } = await import("./evaluator");
-    const { value, steps } = evaluateFormulaTraced(
-      "1 + nope({{f-qty}})",
-      { "f-qty": 3 },
-    );
+    const { value, steps } = evaluateFormulaTraced("1 + nope({{f-qty}})", { "f-qty": 3 });
     expect(String(value)).toContain("#ERR");
     expect(String(steps["1"]), "the failing call is marked").toContain("#ERR");
     expect(steps["1.0"], "…but its healthy argument still shows its value").toBe(3);
@@ -249,10 +256,7 @@ describe("traced evaluation", () => {
 
   it("shows both branches of a guarded expression", async () => {
     const { evaluateFormulaTraced } = await import("./evaluator");
-    const { value, steps } = evaluateFormulaTraced(
-      "iferror(nope(1), 42)",
-      {},
-    );
+    const { value, steps } = evaluateFormulaTraced("iferror(nope(1), 42)", {});
     expect(value).toBe(42);
     expect(String(steps["0"]), "the contained error stays visible").toContain("#ERR");
     expect(steps["1"]).toBe(42);

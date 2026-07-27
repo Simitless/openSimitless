@@ -38,10 +38,7 @@ export function recordConfigHistory(
       .select({ digest: configHistory.digest, chainHash: configHistory.chainHash })
       .from(configHistory)
       .where(
-        and(
-          eq(configHistory.workspaceId, input.workspaceId),
-          eq(configHistory.appId, input.appId),
-        ),
+        and(eq(configHistory.workspaceId, input.workspaceId), eq(configHistory.appId, input.appId)),
       )
       .orderBy(desc(configHistory.changedAt))
       .limit(1);
@@ -57,16 +54,14 @@ export function recordConfigHistory(
       definition: built.definition as unknown as Record<string, unknown>,
       changedBy: input.changedBy,
     };
-    await db
-      .insert(configHistory)
-      .values({
-        ...row,
-        chainHash: configChainHashOf(previous?.chainHash ?? null, {
-          appId: input.appId,
-          action: input.action,
-          digest,
-        }),
-      });
+    await db.insert(configHistory).values({
+      ...row,
+      chainHash: configChainHashOf(previous?.chainHash ?? null, {
+        appId: input.appId,
+        action: input.action,
+        digest,
+      }),
+    });
   })().catch((error) => console.error("[audit] config history failed:", error));
 }
 

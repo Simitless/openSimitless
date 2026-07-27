@@ -1,9 +1,5 @@
 import { useState } from "react";
-import {
-  defineClientPlugin,
-  type EntryLike,
-  type ViewProps,
-} from "@simitless/plugin-sdk/client";
+import { defineClientPlugin, type EntryLike, type ViewProps } from "@simitless/plugin-sdk/client";
 
 /**
  * Hierarchy views over nested records (legacy tree/folder): each entry
@@ -42,11 +38,7 @@ function ChildList({
         return (
           <li key={child.id} className="py-0.5 text-sm">
             <span className="mr-1 text-gray-300">{depthLabel}</span>
-            <button
-              type="button"
-              className="hover:underline"
-              onClick={() => onEdit(child.id)}
-            >
+            <button type="button" className="hover:underline" onClick={() => onEdit(child.id)}>
               {typeof firstValue === "string" && firstValue !== ""
                 ? firstValue.slice(0, 80)
                 : `#${child.id.slice(0, 8)}`}

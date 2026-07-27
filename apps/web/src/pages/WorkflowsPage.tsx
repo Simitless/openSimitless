@@ -229,7 +229,11 @@ export default function WorkflowsPage() {
                   Run
                 </button>
               )}
-              <button className="text-blue-600 hover:underline" type="button" onClick={() => openEdit(workflow)}>
+              <button
+                className="text-blue-600 hover:underline"
+                type="button"
+                onClick={() => openEdit(workflow)}
+              >
                 Edit
               </button>
               <button

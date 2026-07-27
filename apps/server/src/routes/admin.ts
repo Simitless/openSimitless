@@ -33,9 +33,7 @@ export default async function adminRoutes(app: FastifyInstance) {
 
   app.get("/admin/stats", async () => {
     const [users] = await controlDb.select({ total: count() }).from(controlSchema.users);
-    const [workspaces] = await controlDb
-      .select({ total: count() })
-      .from(controlSchema.workspaces);
+    const [workspaces] = await controlDb.select({ total: count() }).from(controlSchema.workspaces);
     const [emails] = await controlDb.select({ total: count() }).from(controlSchema.emailLog);
 
     let entriesTotal = 0;
@@ -207,16 +205,17 @@ export default async function adminRoutes(app: FastifyInstance) {
     "/admin/users/:userId/protect",
     { schema: { zodBody: protectSchema } },
     async (request, reply) => {
-    const { userId } = request.params as { userId: string };
-    const { undeletable } = protectSchema.parse(request.body);
-    const updated = await controlDb
-      .update(controlSchema.users)
-      .set({ undeletable, ...(undeletable ? { dormantNotifiedAt: null } : {}) })
-      .where(eq(controlSchema.users.id, userId))
-      .returning({ id: controlSchema.users.id });
-    if (updated.length === 0) return reply.code(404).send({ error: "user not found" });
-    return { ok: true, undeletable };
-  });
+      const { userId } = request.params as { userId: string };
+      const { undeletable } = protectSchema.parse(request.body);
+      const updated = await controlDb
+        .update(controlSchema.users)
+        .set({ undeletable, ...(undeletable ? { dormantNotifiedAt: null } : {}) })
+        .where(eq(controlSchema.users.id, userId))
+        .returning({ id: controlSchema.users.id });
+      if (updated.length === 0) return reply.code(404).send({ error: "user not found" });
+      return { ok: true, undeletable };
+    },
+  );
 
   /** Force-delete an account (same ownership rules as self-deletion). */
   app.delete("/admin/users/:userId", async (request, reply) => {
@@ -284,7 +283,7 @@ export default async function adminRoutes(app: FastifyInstance) {
       lastBackupStatus: lastBackups.get(row.id)?.status ?? null,
       quotaEntries:
         typeof (row.settings as { quotaEntries?: unknown })?.quotaEntries === "number"
-          ? ((row.settings as { quotaEntries: number }).quotaEntries)
+          ? (row.settings as { quotaEntries: number }).quotaEntries
           : null,
       settings: undefined,
     }));
@@ -295,25 +294,26 @@ export default async function adminRoutes(app: FastifyInstance) {
     "/admin/workspaces/:workspaceId/quota",
     { schema: { zodBody: quotaSchema } },
     async (request, reply) => {
-    const { workspaceId } = request.params as { workspaceId: string };
-    const { quotaEntries } = quotaSchema.parse(request.body);
-    const [workspace] = await controlDb
-      .select({ settings: controlSchema.workspaces.settings })
-      .from(controlSchema.workspaces)
-      .where(eq(controlSchema.workspaces.id, workspaceId))
-      .limit(1);
-    if (!workspace) return reply.code(404).send({ error: "workspace not found" });
-    const settings = { ...((workspace.settings ?? {}) as Record<string, unknown>) };
-    if (quotaEntries === null) delete settings.quotaEntries;
-    else settings.quotaEntries = quotaEntries;
-    await controlDb
-      .update(controlSchema.workspaces)
-      .set({ settings })
-      .where(eq(controlSchema.workspaces.id, workspaceId));
-    const { invalidateQuotaCache } = await import("../modules/quota");
-    invalidateQuotaCache(workspaceId);
-    return { ok: true, quotaEntries };
-  });
+      const { workspaceId } = request.params as { workspaceId: string };
+      const { quotaEntries } = quotaSchema.parse(request.body);
+      const [workspace] = await controlDb
+        .select({ settings: controlSchema.workspaces.settings })
+        .from(controlSchema.workspaces)
+        .where(eq(controlSchema.workspaces.id, workspaceId))
+        .limit(1);
+      if (!workspace) return reply.code(404).send({ error: "workspace not found" });
+      const settings = { ...((workspace.settings ?? {}) as Record<string, unknown>) };
+      if (quotaEntries === null) delete settings.quotaEntries;
+      else settings.quotaEntries = quotaEntries;
+      await controlDb
+        .update(controlSchema.workspaces)
+        .set({ settings })
+        .where(eq(controlSchema.workspaces.id, workspaceId));
+      const { invalidateQuotaCache } = await import("../modules/quota");
+      invalidateQuotaCache(workspaceId);
+      return { ok: true, quotaEntries };
+    },
+  );
 
   /** Force-delete a workspace (full purge). */
   app.delete("/admin/workspaces/:workspaceId", async (request, reply) => {

@@ -3,8 +3,24 @@ import { definePlugin, invalid, valid, type FieldValue } from "@simitless/plugin
 
 const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   allowedTags: [
-    "p", "br", "strong", "em", "u", "s", "a", "ul", "ol", "li",
-    "h1", "h2", "h3", "h4", "blockquote", "pre", "code", "hr",
+    "p",
+    "br",
+    "strong",
+    "em",
+    "u",
+    "s",
+    "a",
+    "ul",
+    "ol",
+    "li",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "blockquote",
+    "pre",
+    "code",
+    "hr",
   ],
   allowedAttributes: {
     a: ["href", "target", "rel"],

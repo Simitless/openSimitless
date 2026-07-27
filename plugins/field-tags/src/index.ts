@@ -48,7 +48,9 @@ export default definePlugin({
         const options = Array.isArray(config.options) ? config.options : [];
         if (!value.every((tag) => typeof tag === "string" && options.includes(tag)))
           return invalid(
-            options.length > 0 ? "every item must be a configured category" : "no categories configured",
+            options.length > 0
+              ? "every item must be a configured category"
+              : "no categories configured",
           );
         return valid;
       },

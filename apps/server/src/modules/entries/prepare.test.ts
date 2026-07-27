@@ -31,7 +31,9 @@ describe("calculation modes", () => {
     expect(run(fields, { "f-price": 10 }, { isCreate: true })["f-total"]).toBe(20);
     expect(run(fields, { "f-price": 10, "f-total": 99 }, { isCreate: false })["f-total"]).toBe(20);
     expect(
-      run(fields, { "f-price": 10, "f-total": 99 }, { isCreate: false, phase: "recalculate" })["f-total"],
+      run(fields, { "f-price": 10, "f-total": 99 }, { isCreate: false, phase: "recalculate" })[
+        "f-total"
+      ],
     ).toBe(20);
   });
 
@@ -42,7 +44,9 @@ describe("calculation modes", () => {
     expect(run(fields, { "f-price": 500, "f-total": 99 }, { isCreate: false })["f-total"]).toBe(99);
     // …and an explicit recalculation (it must not destroy corrections).
     expect(
-      run(fields, { "f-price": 500, "f-total": 99 }, { isCreate: false, phase: "recalculate" })["f-total"],
+      run(fields, { "f-price": 500, "f-total": 99 }, { isCreate: false, phase: "recalculate" })[
+        "f-total"
+      ],
     ).toBe(99);
   });
 
@@ -65,7 +69,9 @@ describe("read-only fields", () => {
   it("refuses a change, allows an unchanged echo and untouched siblings", () => {
     const previous = { "f-serial": "SN-1", "f-note": "a" };
     expect(readOnlyFieldErrors(fields, previous, { "f-serial": "SN-2" })).toHaveLength(1);
-    expect(readOnlyFieldErrors(fields, previous, { "f-serial": "SN-1", "f-note": "b" })).toEqual([]);
+    expect(readOnlyFieldErrors(fields, previous, { "f-serial": "SN-1", "f-note": "b" })).toEqual(
+      [],
+    );
     expect(readOnlyFieldErrors(fields, previous, { "f-note": "b" })).toEqual([]);
   });
 

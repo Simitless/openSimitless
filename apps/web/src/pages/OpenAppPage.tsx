@@ -39,7 +39,8 @@ export default function OpenAppPage() {
       null,
     language,
   );
-  const table = app.data?.tables.find((candidate) => candidate.id === tableId) ?? app.data?.tables[0];
+  const table =
+    app.data?.tables.find((candidate) => candidate.id === tableId) ?? app.data?.tables[0];
 
   // M58 P2 visitor language switcher: ?lang= in the URL seeds the choice
   // (the B25 locale prefix also lands here via the UI language fallback).
@@ -78,7 +79,10 @@ export default function OpenAppPage() {
   const needsPassphrase =
     app.isError && (app.error as { status?: number } | undefined)?.status === 401;
 
-  if (needsPassphrase || (app.isError && unlocked === undefined && app.error.message.includes("passphrase"))) {
+  if (
+    needsPassphrase ||
+    (app.isError && unlocked === undefined && app.error.message.includes("passphrase"))
+  ) {
     return (
       <div className="mx-auto mt-24 max-w-sm rounded-xl border p-8 font-sans">
         <h1 className="mb-3 text-xl font-bold">This app is protected</h1>
@@ -105,7 +109,8 @@ export default function OpenAppPage() {
   }
   if (app.isError)
     return <p className="mx-auto mt-24 max-w-md text-center text-red-600">{app.error.message}</p>;
-  if (!app.data) return <p className="mx-auto mt-24 max-w-md text-center text-gray-400">Loading…</p>;
+  if (!app.data)
+    return <p className="mx-auto mt-24 max-w-md text-center text-gray-400">Loading…</p>;
 
   const fields = (table?.fields ?? []) as TypeNode[];
   const visibleFields = fields.filter((field) => field.kind !== OBJECT_KIND).slice(0, 6);
@@ -124,7 +129,8 @@ export default function OpenAppPage() {
         <h1
           className="text-2xl font-bold"
           style={(() => {
-            const brand = (app.data as { config?: { brandColor?: string | null } }).config?.brandColor;
+            const brand = (app.data as { config?: { brandColor?: string | null } }).config
+              ?.brandColor;
             return brand ? { color: brand } : undefined;
           })()}
         >
@@ -151,9 +157,11 @@ export default function OpenAppPage() {
       </div>
 
       {(() => {
-        const config = (app.data as {
-          config?: { welcomeMessage?: string | null; description?: string | null };
-        }).config;
+        const config = (
+          app.data as {
+            config?: { welcomeMessage?: string | null; description?: string | null };
+          }
+        ).config;
         const message = config?.welcomeMessage || config?.description;
         return message ? (
           <p className="mb-4 whitespace-pre-line text-gray-600 dark:text-gray-300">{message}</p>
@@ -245,7 +253,11 @@ export default function OpenAppPage() {
                   return (
                     <td key={field.id} className="px-3 py-2">
                       {Cell ? (
-                        <Cell value={entry.data[field.id]} config={field.config} context={cellContext} />
+                        <Cell
+                          value={entry.data[field.id]}
+                          config={field.config}
+                          context={cellContext}
+                        />
                       ) : null}
                     </td>
                   );

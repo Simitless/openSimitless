@@ -132,7 +132,10 @@ const NamedOptionsEditor = ({ config, onChange }: FieldConfigEditorProps) => (
       onChange={(event) =>
         onChange({
           ...config,
-          options: event.target.value.split("\n").map((line) => line.trim()).filter(Boolean),
+          options: event.target.value
+            .split("\n")
+            .map((line) => line.trim())
+            .filter(Boolean),
         })
       }
     />

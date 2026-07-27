@@ -170,8 +170,7 @@ export interface FilterGroup {
 }
 export type FilterTree = FilterGroup;
 /** True when a node is a group rather than a leaf condition. */
-export const isFilterGroup = (node: FilterNode): node is FilterGroup =>
-  "conditions" in node;
+export const isFilterGroup = (node: FilterNode): node is FilterGroup => "conditions" in node;
 
 export interface Perspective {
   id: string;
@@ -467,19 +466,12 @@ export const api = {
   /** App count vs. the quota in force (quota 0 = unlimited). */
   // Configuration history (config counterpart of entry history).
   configHistory: (workspaceId: string, appId: string) =>
-    request<ConfigVersion[]>(
-      `/api/workspaces/${workspaceId}/applications/${appId}/config-history`,
-    ),
+    request<ConfigVersion[]>(`/api/workspaces/${workspaceId}/applications/${appId}/config-history`),
   configVersion: (workspaceId: string, appId: string, versionId: string) =>
     request<ConfigVersion & { definition: Record<string, unknown> }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/config-history/${versionId}`,
     ),
-  restoreConfigVersion: (
-    workspaceId: string,
-    appId: string,
-    versionId: string,
-    force = false,
-  ) =>
+  restoreConfigVersion: (workspaceId: string, appId: string, versionId: string, force = false) =>
     request<{ restored: boolean; digest: string }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/config-history/${versionId}/restore${force ? "?force=true" : ""}`,
       { method: "POST" },
@@ -523,14 +515,18 @@ export const api = {
     passphrase?: string,
     lang?: string | null,
   ) =>
-    request<{ entries: { id: string; data: Record<string, unknown> }[]; refs: Record<string, string> }>(
+    request<{
+      entries: { id: string; data: Record<string, unknown> }[];
+      refs: Record<string, string>;
+    }>(
       `/api/open/${workspaceId}/${appId}/entries?typeId=${typeId}${passphrase ? `&passphrase=${encodeURIComponent(passphrase)}` : ""}${lang ? `&lang=${encodeURIComponent(lang)}` : ""}`,
     ),
   openSubmit: (
     workspaceId: string,
     appId: string,
     input: { typeId: string; data: Record<string, unknown>; passphrase?: string },
-  ) => request<{ id: string; ok: boolean }>(`/api/open/${workspaceId}/${appId}/entries`, json(input)),
+  ) =>
+    request<{ id: string; ok: boolean }>(`/api/open/${workspaceId}/${appId}/entries`, json(input)),
   requestJoin: (workspaceId: string, message?: string) =>
     request<{ id: string; status: string }>(
       `/api/workspaces/${workspaceId}/join-requests`,
@@ -538,7 +534,14 @@ export const api = {
     ),
   joinRequests: (workspaceId: string) =>
     request<
-      { id: string; userId: string; message: string; createdAt: string; name: string; email: string }[]
+      {
+        id: string;
+        userId: string;
+        message: string;
+        createdAt: string;
+        name: string;
+        email: string;
+      }[]
     >(`/api/workspaces/${workspaceId}/join-requests`),
   decideJoinRequest: (
     workspaceId: string,
@@ -583,10 +586,7 @@ export const api = {
       samples: { before: unknown; after: unknown }[];
       /** Select-family targets: the options list seeded from the data. */
       options?: string[];
-    }>(
-      `/api/workspaces/${workspaceId}/applications/${appId}/types/${typeId}/convert`,
-      json(input),
-    ),
+    }>(`/api/workspaces/${workspaceId}/applications/${appId}/types/${typeId}/convert`, json(input)),
   mintCreateLink: (workspaceId: string, appId: string, typeId: string) =>
     request<{ secret: string; url: string }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/types/${typeId}/create-link`,
@@ -598,9 +598,7 @@ export const api = {
       { method: "DELETE" },
     ),
   createLinkMeta: (workspaceId: string, secret: string) =>
-    request<{ tableName: string; fields: TypeNode[] }>(
-      `/api/create-link/${workspaceId}/${secret}`,
-    ),
+    request<{ tableName: string; fields: TypeNode[] }>(`/api/create-link/${workspaceId}/${secret}`),
   createLinkSubmit: (workspaceId: string, secret: string, data: Record<string, unknown>) =>
     request<{ ok: boolean }>(`/api/create-link/${workspaceId}/${secret}`, json({ data })),
   docTemplates: (workspaceId: string, appId: string, typeId?: string) =>
@@ -682,8 +680,7 @@ export const api = {
   templates: () => request<TemplateSummary[]>(`/api/templates`),
   templateDefinition: (slug: string) => request<unknown>(`/api/templates/${slug}`),
   /** M32 public demo: what the template contains (tables, fields, extras). */
-  templatePreview: (slug: string) =>
-    request<TemplatePreview>(`/api/templates/${slug}/preview`),
+  templatePreview: (slug: string) => request<TemplatePreview>(`/api/templates/${slug}/preview`),
   setDefaultPerspective: (workspaceId: string, appId: string, perspectiveId: string) =>
     request<{ id: string; isDefault: boolean }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/perspectives/${perspectiveId}/default`,
@@ -752,25 +749,28 @@ export const api = {
       json(body),
     ),
   appSmtp: (workspaceId: string, appId: string) =>
-    request<{ configured: boolean; host?: string; port?: number; user?: string; hasPassword?: boolean }>(
-      `/api/workspaces/${workspaceId}/applications/${appId}/smtp`,
-    ),
+    request<{
+      configured: boolean;
+      host?: string;
+      port?: number;
+      user?: string;
+      hasPassword?: boolean;
+    }>(`/api/workspaces/${workspaceId}/applications/${appId}/smtp`),
   setAppSmtp: (
     workspaceId: string,
     appId: string,
     input: { host: string; port: number; user: string; pass: string },
   ) =>
-    request<{ configured: boolean }>(
-      `/api/workspaces/${workspaceId}/applications/${appId}/smtp`,
-      { method: "PUT", body: JSON.stringify(input) },
-    ),
+    request<{ configured: boolean }>(`/api/workspaces/${workspaceId}/applications/${appId}/smtp`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
   testAppSmtp: (workspaceId: string, appId: string) =>
     request<{ ok: boolean }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/smtp/test`,
       json({}),
     ),
-  aiStatus: (workspaceId: string) =>
-    request<AiStatus>(`/api/workspaces/${workspaceId}/ai`),
+  aiStatus: (workspaceId: string) => request<AiStatus>(`/api/workspaces/${workspaceId}/ai`),
   setAiConfig: (
     workspaceId: string,
     input: { provider: string; model: string; baseUrl?: string; apiKey?: string },
@@ -1050,7 +1050,10 @@ export const api = {
   dashboards: (workspaceId: string, appId: string) =>
     request<Dashboard[]>(`/api/workspaces/${workspaceId}/applications/${appId}/dashboards`),
   createDashboard: (workspaceId: string, appId: string, input: { name: string }) =>
-    request<Dashboard>(`/api/workspaces/${workspaceId}/applications/${appId}/dashboards`, json(input)),
+    request<Dashboard>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/dashboards`,
+      json(input),
+    ),
   updateDashboard: (
     workspaceId: string,
     appId: string,
@@ -1089,8 +1092,7 @@ export const api = {
     `/api/workspaces/${workspaceId}/applications/${appId}/export?typeId=${typeId}&format=${format}`,
   exportAppUrl: (workspaceId: string, appId: string, format = "csv") =>
     `/api/workspaces/${workspaceId}/applications/${appId}/export-app?format=${format}`,
-  exporters: () =>
-    request<{ kind: string; label: string; app: boolean }[]>(`/api/meta/exporters`),
+  exporters: () => request<{ kind: string; label: string; app: boolean }[]>(`/api/meta/exporters`),
 
   // M49 custom domains.
   domains: (workspaceId: string, appId: string) =>
@@ -1106,10 +1108,9 @@ export const api = {
       json({}),
     ),
   deleteDomain: (workspaceId: string, appId: string, domainId: string) =>
-    request<void>(
-      `/api/workspaces/${workspaceId}/applications/${appId}/domains/${domainId}`,
-      { method: "DELETE" },
-    ),
+    request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/domains/${domainId}`, {
+      method: "DELETE",
+    }),
 
   // M39 external data connectors.
   connectorKinds: () => request<{ kind: string; label: string }[]>(`/api/meta/connectors`),
@@ -1140,7 +1141,11 @@ export const api = {
       columns: (string | null)[];
       rows: string[][];
       /** B19: per-column converter settings, aligned with columns. */
-      columnOptions?: ({ decimalComma?: boolean; dateFormat?: "dmy" | "mdy"; split?: string } | null)[];
+      columnOptions?: ({
+        decimalComma?: boolean;
+        dateFormat?: "dmy" | "mdy";
+        split?: string;
+      } | null)[];
       parentId?: string;
       parentColumn?: number;
     },
@@ -1157,8 +1162,16 @@ export const api = {
     appId: string,
     input: Omit<Workflow, "id" | "enabled"> & { enabled?: boolean },
   ) =>
-    request<Workflow>(`/api/workspaces/${workspaceId}/applications/${appId}/workflows`, json(input)),
-  updateWorkflow: (workspaceId: string, appId: string, workflowId: string, input: Partial<Workflow>) =>
+    request<Workflow>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/workflows`,
+      json(input),
+    ),
+  updateWorkflow: (
+    workspaceId: string,
+    appId: string,
+    workflowId: string,
+    input: Partial<Workflow>,
+  ) =>
     request<Workflow>(
       `/api/workspaces/${workspaceId}/applications/${appId}/workflows/${workflowId}`,
       { method: "PATCH", body: JSON.stringify(input) },
@@ -1227,17 +1240,16 @@ export const api = {
   makePrimaryEmail: (emailId: string) =>
     request<{ ok: boolean; primary: string }>(`/api/me/emails/${emailId}/primary`, json({})),
 
-  members: (workspaceId: string) =>
-    request<Member[]>(`/api/workspaces/${workspaceId}/members`),
+  members: (workspaceId: string) => request<Member[]>(`/api/workspaces/${workspaceId}/members`),
   invitations: (workspaceId: string) =>
     request<Invitation[]>(`/api/workspaces/${workspaceId}/invitations`),
   invite: (workspaceId: string, input: { email: string; role?: string }) =>
     request<Invitation>(`/api/workspaces/${workspaceId}/invitations`, json(input)),
   setMemberRole: (workspaceId: string, userId: string, role: string) =>
-    request<{ userId: string; role: string }>(
-      `/api/workspaces/${workspaceId}/members/${userId}`,
-      { method: "PATCH", body: JSON.stringify({ role }) },
-    ),
+    request<{ userId: string; role: string }>(`/api/workspaces/${workspaceId}/members/${userId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ role }),
+    }),
   removeMember: (workspaceId: string, userId: string) =>
     request<void>(`/api/workspaces/${workspaceId}/members/${userId}`, { method: "DELETE" }),
 
@@ -1277,8 +1289,7 @@ export const api = {
   notifications: () => request<Notification[]>("/api/notifications"),
   markNotificationRead: (notificationId: string) =>
     request<{ ok: boolean }>(`/api/notifications/${notificationId}/read`, json({})),
-  markAllNotificationsRead: () =>
-    request<{ ok: boolean }>("/api/notifications/read-all", json({})),
+  markAllNotificationsRead: () => request<{ ok: boolean }>("/api/notifications/read-all", json({})),
 
   entryHistory: (workspaceId: string, appId: string, entryId: string) =>
     request<
@@ -1303,10 +1314,9 @@ export const api = {
       json({}),
     ),
   releaseLock: (workspaceId: string, appId: string, entryId: string) =>
-    request<void>(
-      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/lock`,
-      { method: "DELETE" },
-    ),
+    request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/lock`, {
+      method: "DELETE",
+    }),
   // M48 external end-user portals.
   portalSignup: (
     workspaceId: string,
@@ -1413,10 +1423,7 @@ export const api = {
       skipped: number;
       failed?: number;
       via?: "app-smtp" | "platform";
-    }>(
-      `/api/workspaces/${workspaceId}/applications/${appId}/entries/email`,
-      json(input),
-    ),
+    }>(`/api/workspaces/${workspaceId}/applications/${appId}/entries/email`, json(input)),
 
   deleteEntry: (workspaceId: string, appId: string, entryId: string) =>
     request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}`, {

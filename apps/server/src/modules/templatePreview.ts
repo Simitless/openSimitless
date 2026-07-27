@@ -101,12 +101,10 @@ export function templatePreview(definition: unknown): TemplatePreview {
             kind: str(field.kind, "text"),
             required: (field.config as { required?: unknown } | null)?.required === true,
           })),
-        subTables: children
-          .filter(isTable)
-          .map((sub) => ({
-            name: str(sub.name, "Untitled"),
-            fieldCount: childrenOf(sub.id).filter((child) => !isTable(child)).length,
-          })),
+        subTables: children.filter(isTable).map((sub) => ({
+          name: str(sub.name, "Untitled"),
+          fieldCount: childrenOf(sub.id).filter((child) => !isTable(child)).length,
+        })),
       };
     });
 

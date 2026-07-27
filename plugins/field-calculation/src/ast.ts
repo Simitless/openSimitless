@@ -53,8 +53,19 @@ export interface FormulaAst {
  * comparisons. `&` is string concatenation.
  */
 export const PRECEDENCE: Record<string, number> = {
-  "=": 1, "!=": 1, ">": 2, ">=": 2, "<": 2, "<=": 2,
-  "&": 3, "+": 4, "-": 4, "*": 5, "/": 5, "%": 5, "^": 6,
+  "=": 1,
+  "!=": 1,
+  ">": 2,
+  ">=": 2,
+  "<": 2,
+  "<=": 2,
+  "&": 3,
+  "+": 4,
+  "-": 4,
+  "*": 5,
+  "/": 5,
+  "%": 5,
+  "^": 6,
 };
 
 /** `^` is right-associative: 2^3^2 is 2^(3^2), as in Excel and maths. */
@@ -99,7 +110,8 @@ function checkId(raw: Record<string, unknown>, at: string): string | undefined {
  */
 function checkNode(raw: unknown, depth: number, counter: { n: number }, at: string): FormulaNode {
   if (depth > MAX_DEPTH) throw new FormulaAstError(`formula nests deeper than ${MAX_DEPTH} levels`);
-  if (++counter.n > MAX_NODES) throw new FormulaAstError(`formula has more than ${MAX_NODES} nodes`);
+  if (++counter.n > MAX_NODES)
+    throw new FormulaAstError(`formula has more than ${MAX_NODES} nodes`);
   if (!isRecord(raw)) throw new FormulaAstError(`${at}: expected a node object`);
   const id = checkId(raw, at);
 
@@ -112,7 +124,9 @@ function checkNode(raw: unknown, depth: number, counter: { n: number }, at: stri
         typeof value !== "boolean" &&
         !(typeof value === "number" && Number.isFinite(value))
       ) {
-        throw new FormulaAstError(`${at}: literal must be a string, finite number, boolean or null`);
+        throw new FormulaAstError(
+          `${at}: literal must be a string, finite number, boolean or null`,
+        );
       }
       return { kind: "literal", value: value as FormulaLiteral, ...(id ? { id } : {}) };
     }
@@ -217,7 +231,9 @@ export function printFormula(node: FormulaNode): string {
     case "call":
       return `${node.name}(${node.args.map((arg) => printFormula(arg)).join(", ")})`;
     case "unary":
-      return isAtomic(node.operand) ? `-${printFormula(node.operand)}` : `-(${printFormula(node.operand)})`;
+      return isAtomic(node.operand)
+        ? `-${printFormula(node.operand)}`
+        : `-(${printFormula(node.operand)})`;
     case "binary": {
       const precedence = PRECEDENCE[node.op] ?? 0;
       const rightAssociative = RIGHT_ASSOCIATIVE.has(node.op);
@@ -429,7 +445,6 @@ function parse(tokens: Token[]): Node {
   if (position < tokens.length) throw new Error("unexpected trailing tokens");
   return root;
 }
-
 
 const parseCache = new Map<string, FormulaNode>();
 

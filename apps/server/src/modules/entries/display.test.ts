@@ -20,11 +20,7 @@ describe("displayValueOf (M10 entry labels)", () => {
   });
 
   it("honours configured label fields in order (legacy displ)", () => {
-    const fields = [
-      field("f-first", "text"),
-      field("f-last", "text"),
-      field("f-note", "text"),
-    ];
+    const fields = [field("f-first", "text"), field("f-last", "text"), field("f-note", "text")];
     const data = { "f-first": "Ada", "f-last": "Lovelace", "f-note": "note" };
     expect(
       displayValueOf(fields, data, registry, "e-1", { displayFields: ["f-last", "f-first"] }),
@@ -35,13 +31,9 @@ describe("displayValueOf (M10 entry labels)", () => {
     const fields = [field("f-name", "text"), field("f-code", "text")];
     // A field id that no longer exists is ignored, not an error.
     expect(
-      displayValueOf(
-        fields,
-        { "f-name": "Widget" },
-        registry,
-        "e-1",
-        { displayFields: ["f-gone", "f-name"] },
-      ),
+      displayValueOf(fields, { "f-name": "Widget" }, registry, "e-1", {
+        displayFields: ["f-gone", "f-name"],
+      }),
     ).toBe("Widget");
     // Every configured field empty on this row: heuristic label, not "".
     expect(

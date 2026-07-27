@@ -10,7 +10,10 @@ test("sign up and create a workspace, app, table, field and record", async ({ pa
 
   await page.goto("/");
   await page.getByRole("button", { name: /create one|créez-en un/i }).click();
-  await page.getByPlaceholder(/name|nom/i).first().fill("E2E User");
+  await page
+    .getByPlaceholder(/name|nom/i)
+    .first()
+    .fill("E2E User");
   await page.getByPlaceholder(/email|e-mail/i).fill(email);
   await page.getByPlaceholder(/password|mot de passe/i).fill("a-strong-password-1");
   await page.getByRole("button", { name: /create account|créer le compte/i }).click();
@@ -38,7 +41,10 @@ test("sign up and create a workspace, app, table, field and record", async ({ pa
 
   // Add a text field through the schema drawer (the 🛠 toolbar button).
   await page.getByTitle(/fields, settings & access rights/i).click();
-  await page.getByPlaceholder(/^field name$/i).first().fill("Title");
+  await page
+    .getByPlaceholder(/^field name$/i)
+    .first()
+    .fill("Title");
   await page.getByRole("button", { name: /add field/i }).click();
   await expect(page.getByText(/title\s*\(text\)/i)).toBeVisible();
   // Escape closes the drawer so the data area is clickable again.

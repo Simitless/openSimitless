@@ -46,7 +46,11 @@ export { parseFormula } from "./ast";
 // ---------------------------------------------------------------------------
 
 const UNIT_MS: Record<string, number> = {
-  second: 1000, minute: 60_000, hour: 3_600_000, day: 86_400_000, week: 604_800_000,
+  second: 1000,
+  minute: 60_000,
+  hour: 3_600_000,
+  day: 86_400_000,
+  week: 604_800_000,
 };
 
 /** Node alias for evaluation code; the canonical type lives in ./ast.ts. */
@@ -57,30 +61,145 @@ type Node = FormulaNode;
 // Scores average word polarity in [-1, 1]; negators flip the next hit.
 // ---------------------------------------------------------------------------
 const POSITIVE_WORDS = new Set([
-  "good", "great", "excellent", "amazing", "awesome", "love", "loved", "like", "liked",
-  "happy", "wonderful", "fantastic", "perfect", "best", "nice", "super", "cool",
-  "beautiful", "brilliant", "delighted", "pleased", "positive", "win", "success",
-  "successful", "easy", "helpful", "fast", "reliable", "recommend", "thanks", "thank",
-  "bon", "bonne", "excellente", "genial", "génial", "super", "adore", "aime",
-  "heureux", "heureuse", "merveilleux", "fantastique", "parfait", "parfaite",
-  "meilleur", "meilleure", "beau", "belle", "bravo", "merci", "agreable", "agréable",
-  "facile", "utile", "rapide", "fiable", "recommande", "reussi", "réussi",
+  "good",
+  "great",
+  "excellent",
+  "amazing",
+  "awesome",
+  "love",
+  "loved",
+  "like",
+  "liked",
+  "happy",
+  "wonderful",
+  "fantastic",
+  "perfect",
+  "best",
+  "nice",
+  "super",
+  "cool",
+  "beautiful",
+  "brilliant",
+  "delighted",
+  "pleased",
+  "positive",
+  "win",
+  "success",
+  "successful",
+  "easy",
+  "helpful",
+  "fast",
+  "reliable",
+  "recommend",
+  "thanks",
+  "thank",
+  "bon",
+  "bonne",
+  "excellente",
+  "genial",
+  "génial",
+  "super",
+  "adore",
+  "aime",
+  "heureux",
+  "heureuse",
+  "merveilleux",
+  "fantastique",
+  "parfait",
+  "parfaite",
+  "meilleur",
+  "meilleure",
+  "beau",
+  "belle",
+  "bravo",
+  "merci",
+  "agreable",
+  "agréable",
+  "facile",
+  "utile",
+  "rapide",
+  "fiable",
+  "recommande",
+  "reussi",
+  "réussi",
 ]);
 const NEGATIVE_WORDS = new Set([
-  "bad", "terrible", "awful", "horrible", "hate", "hated", "dislike", "sad", "angry",
-  "worst", "poor", "broken", "bug", "buggy", "slow", "fail", "failed", "failure",
-  "wrong", "problem", "problems", "issue", "issues", "difficult", "hard", "annoying",
-  "disappointed", "disappointing", "negative", "useless", "expensive", "ugly",
-  "mauvais", "mauvaise", "terrible", "affreux", "horrible", "deteste", "déteste",
-  "triste", "fache", "fâché", "pire", "casse", "cassé", "lent", "lente", "echec",
-  "échec", "erreur", "probleme", "problème", "problemes", "problèmes", "difficile",
-  "penible", "pénible", "decu", "déçu", "decevant", "décevant", "inutile", "cher",
-  "chere", "chère", "moche", "nul", "nulle",
+  "bad",
+  "terrible",
+  "awful",
+  "horrible",
+  "hate",
+  "hated",
+  "dislike",
+  "sad",
+  "angry",
+  "worst",
+  "poor",
+  "broken",
+  "bug",
+  "buggy",
+  "slow",
+  "fail",
+  "failed",
+  "failure",
+  "wrong",
+  "problem",
+  "problems",
+  "issue",
+  "issues",
+  "difficult",
+  "hard",
+  "annoying",
+  "disappointed",
+  "disappointing",
+  "negative",
+  "useless",
+  "expensive",
+  "ugly",
+  "mauvais",
+  "mauvaise",
+  "terrible",
+  "affreux",
+  "horrible",
+  "deteste",
+  "déteste",
+  "triste",
+  "fache",
+  "fâché",
+  "pire",
+  "casse",
+  "cassé",
+  "lent",
+  "lente",
+  "echec",
+  "échec",
+  "erreur",
+  "probleme",
+  "problème",
+  "problemes",
+  "problèmes",
+  "difficile",
+  "penible",
+  "pénible",
+  "decu",
+  "déçu",
+  "decevant",
+  "décevant",
+  "inutile",
+  "cher",
+  "chere",
+  "chère",
+  "moche",
+  "nul",
+  "nulle",
 ]);
 const NEGATORS = new Set(["not", "no", "never", "ne", "pas", "jamais", "non", "n'est"]);
 
 function sentimentScore(text: string): number {
-  const words = text.toLowerCase().split(/[^\p{L}']+/u).filter(Boolean);
+  const words = text
+    .toLowerCase()
+    .split(/[^\p{L}']+/u)
+    .filter(Boolean);
   let score = 0;
   let hits = 0;
   for (let index = 0; index < words.length; index++) {
@@ -128,8 +247,12 @@ const CORE_FUNCTIONS: Record<string, FormulaFn> = {
     return score > 0.1 ? "positive" : score < -0.1 ? "negative" : "neutral";
   },
   slugify: (value) =>
-    str(value).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
-      .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
+    str(value)
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, ""),
   // numbers
   abs: (value) => Math.abs(num(value)),
   round: (value, digits) => {
@@ -154,7 +277,10 @@ const CORE_FUNCTIONS: Record<string, FormulaFn> = {
   or: (...args) => args.some(bool),
   not: (value) => !bool(value),
   isempty: (value) =>
-    value === undefined || value === null || str(value) === "" || (Array.isArray(value) && value.length === 0),
+    value === undefined ||
+    value === null ||
+    str(value) === "" ||
+    (Array.isArray(value) && value.length === 0),
   coalesce: (...args) =>
     args.find((value) => value !== undefined && value !== null && str(value) !== "") ?? null,
   // dates
@@ -194,16 +320,21 @@ const CORE_FUNCTIONS: Record<string, FormulaFn> = {
       .map((char) => (char === char.toUpperCase() ? char.toLowerCase() : char.toUpperCase()))
       .join(""),
   chars: (value) => [...str(value)],
-  countchar: (value, needle) =>
-    str(needle) === "" ? 0 : str(value).split(str(needle)).length - 1,
+  countchar: (value, needle) => (str(needle) === "" ? 0 : str(value).split(str(needle)).length - 1),
   escapehtml: (value) =>
     str(value)
-      .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;").replaceAll("'", "&#39;"),
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#39;"),
   unescapehtml: (value) =>
     str(value)
-      .replaceAll("&amp;", "&").replaceAll("&lt;", "<").replaceAll("&gt;", ">")
-      .replaceAll("&quot;", '"').replaceAll("&#39;", "'"),
+      .replaceAll("&amp;", "&")
+      .replaceAll("&lt;", "<")
+      .replaceAll("&gt;", ">")
+      .replaceAll("&quot;", '"')
+      .replaceAll("&#39;", "'"),
   insertinstring: (value, index, insert) => {
     const text = str(value);
     const at = Math.max(0, Math.min(text.length, num(index)));
@@ -231,7 +362,9 @@ const CORE_FUNCTIONS: Record<string, FormulaFn> = {
     if (text.length >= target) return text;
     const total = target - text.length;
     const left = Math.floor(total / 2);
-    return fill.repeat(left).slice(0, left) + text + fill.repeat(total - left).slice(0, total - left);
+    return (
+      fill.repeat(left).slice(0, left) + text + fill.repeat(total - left).slice(0, total - left)
+    );
   },
   lpad: (value, length, padding) => str(value).padStart(num(length), str(padding ?? " ") || " "),
   rpad: (value, length, padding) => str(value).padEnd(num(length), str(padding ?? " ") || " "),
@@ -257,15 +390,16 @@ const CORE_FUNCTIONS: Record<string, FormulaFn> = {
   words: (value, delimiter) =>
     str(value).trim() === ""
       ? []
-      : str(value).trim().split(delimiter === undefined ? /\s+/ : str(delimiter)),
+      : str(value)
+          .trim()
+          .split(delimiter === undefined ? /\s+/ : str(delimiter)),
   initials: (value) =>
     str(value)
       .split(/\s+/)
       .filter(Boolean)
       .map((word) => word[0]!.toUpperCase())
       .join(""),
-  titleize: (value) =>
-    str(value).replaceAll(/(?:^|\s)\S/g, (char) => char.toUpperCase()),
+  titleize: (value) => str(value).replaceAll(/(?:^|\s)\S/g, (char) => char.toUpperCase()),
   camelize: (value) =>
     str(value).replaceAll(/[-_\s]+(.)?/g, (_, char: string | undefined) =>
       char ? char.toUpperCase() : "",
@@ -296,14 +430,19 @@ const CORE_FUNCTIONS: Record<string, FormulaFn> = {
   },
   predecessor: (value) => {
     const text = str(value);
-    return text === "" ? "" : text.slice(0, -1) + String.fromCharCode(text.charCodeAt(text.length - 1) - 1);
+    return text === ""
+      ? ""
+      : text.slice(0, -1) + String.fromCharCode(text.charCodeAt(text.length - 1) - 1);
   },
   successor: (value) => {
     const text = str(value);
-    return text === "" ? "" : text.slice(0, -1) + String.fromCharCode(text.charCodeAt(text.length - 1) + 1);
+    return text === ""
+      ? ""
+      : text.slice(0, -1) + String.fromCharCode(text.charCodeAt(text.length - 1) + 1);
   },
   levenshtein: (a, b) => {
-    const s = str(a), t = str(b);
+    const s = str(a),
+      t = str(b);
     const previous = Array.from({ length: t.length + 1 }, (_, i) => i);
     for (let i = 0; i < s.length; i++) {
       let diagonal = previous[0]!;
@@ -336,8 +475,10 @@ const CORE_FUNCTIONS: Record<string, FormulaFn> = {
   cbrt: (value) => Math.cbrt(num(value)),
   square: (value) => num(value) ** 2,
   cube: (value) => num(value) ** 3,
-  ceilto: (value, step) => (num(step) === 0 ? num(value) : Math.ceil(num(value) / num(step)) * num(step)),
-  floorto: (value, step) => (num(step) === 0 ? num(value) : Math.floor(num(value) / num(step)) * num(step)),
+  ceilto: (value, step) =>
+    num(step) === 0 ? num(value) : Math.ceil(num(value) / num(step)) * num(step),
+  floorto: (value, step) =>
+    num(step) === 0 ? num(value) : Math.floor(num(value) / num(step)) * num(step),
 
   // ---- logic / type checks ----
   xor: (a, b) => bool(a) !== bool(b),
@@ -376,8 +517,9 @@ const CORE_FUNCTIONS: Record<string, FormulaFn> = {
     const d = date(value);
     if (Number.isNaN(d.getTime())) return "";
     return new Intl.DateTimeFormat("en", {
-      dateStyle: (["short", "medium", "long", "full"].includes(str(style)) ? str(style) : "medium") as
-        | "short" | "medium" | "long" | "full",
+      dateStyle: (["short", "medium", "long", "full"].includes(str(style))
+        ? str(style)
+        : "medium") as "short" | "medium" | "long" | "full",
     }).format(d);
   },
   age: (value) => {
@@ -431,10 +573,12 @@ const CORE_FUNCTIONS: Record<string, FormulaFn> = {
         ? { lat: candidate.lat, lng: candidate.lng }
         : null;
     };
-    const p1 = pointOf(a), p2 = pointOf(b);
+    const p1 = pointOf(a),
+      p2 = pointOf(b);
     if (!p1 || !p2) return null;
     const rad = (deg: number) => (deg * Math.PI) / 180;
-    const dLat = rad(p2.lat - p1.lat), dLng = rad(p2.lng - p1.lng);
+    const dLat = rad(p2.lat - p1.lat),
+      dLng = rad(p2.lng - p1.lng);
     const h =
       Math.sin(dLat / 2) ** 2 +
       Math.cos(rad(p1.lat)) * Math.cos(rad(p2.lat)) * Math.sin(dLng / 2) ** 2;
@@ -498,15 +642,7 @@ export const FUNCTIONS: Record<string, FormulaFn> = {
 };
 
 /** Names the evaluator handles itself; a plugin must not shadow them. */
-const RESERVED_NAMES = new Set([
-  "parent",
-  "ref",
-  "refs",
-  "backlinks",
-  "iferror",
-  "iserror",
-  "ifs",
-]);
+const RESERVED_NAMES = new Set(["parent", "ref", "refs", "backlinks", "iferror", "iserror", "ifs"]);
 
 /** Help text for plugin-contributed functions, exposed to the AI prompt/UI. */
 const pluginHelp = new Map<string, NonNullable<FormulaFunctionPlugin["help"]>>();
@@ -599,19 +735,32 @@ function evaluateNode(node: Node, env: EvalEnv): Value {
         // `&` always concatenates, whatever the operand types — that is the
         // whole reason it exists next to `+`, which adds when both sides are
         // numbers.
-        case "&": return str(left) + str(right);
-        case "^": return num(left) ** num(right);
-        case "-": return num(left) - num(right);
-        case "*": return num(left) * num(right);
-        case "/": return num(right) === 0 ? null : num(left) / num(right);
-        case "%": return num(right) === 0 ? null : num(left) % num(right);
-        case "=": return str(left) === str(right);
-        case "!=": return str(left) !== str(right);
-        case ">": return num(left) > num(right);
-        case ">=": return num(left) >= num(right);
-        case "<": return num(left) < num(right);
-        case "<=": return num(left) <= num(right);
-        default: throw new Error(`unknown operator ${node.op}`);
+        case "&":
+          return str(left) + str(right);
+        case "^":
+          return num(left) ** num(right);
+        case "-":
+          return num(left) - num(right);
+        case "*":
+          return num(left) * num(right);
+        case "/":
+          return num(right) === 0 ? null : num(left) / num(right);
+        case "%":
+          return num(right) === 0 ? null : num(left) % num(right);
+        case "=":
+          return str(left) === str(right);
+        case "!=":
+          return str(left) !== str(right);
+        case ">":
+          return num(left) > num(right);
+        case ">=":
+          return num(left) >= num(right);
+        case "<":
+          return num(left) < num(right);
+        case "<=":
+          return num(left) <= num(right);
+        default:
+          throw new Error(`unknown operator ${node.op}`);
       }
     }
     case "call": {

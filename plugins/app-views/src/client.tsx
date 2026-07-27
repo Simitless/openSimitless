@@ -17,13 +17,7 @@ import {
 
 // ---- shared helpers --------------------------------------------------------
 
-function TableCard({
-  table,
-  onClick,
-}: {
-  table: AppTableSummary;
-  onClick: () => void;
-}) {
+function TableCard({ table, onClick }: { table: AppTableSummary; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -65,7 +59,10 @@ function resolveTypeId(config: Record<string, unknown>, tables: AppTableSummary[
 }
 
 /** Resolve the configured panel typeIds, falling back to all tables. */
-function resolvePanels(config: Record<string, unknown>, tables: AppTableSummary[]): AppTableSummary[] {
+function resolvePanels(
+  config: Record<string, unknown>,
+  tables: AppTableSummary[],
+): AppTableSummary[] {
   const ids = Array.isArray(config.panels) ? (config.panels as string[]) : null;
   if (!ids || ids.length === 0) return tables;
   const byId = new Map(tables.map((table) => [table.id, table]));
@@ -152,9 +149,7 @@ function ListsView({ context }: AppViewProps) {
           {context.tables.map((table) => (
             <TableCard key={table.id} table={table} onClick={() => context.openTable(table.id)} />
           ))}
-          {context.tables.length === 0 && (
-            <p className="text-gray-400">No tables yet.</p>
-          )}
+          {context.tables.length === 0 && <p className="text-gray-400">No tables yet.</p>}
         </div>
       </div>
       <div className="rounded-lg border p-4">
@@ -207,7 +202,12 @@ function MobileView({ context }: AppViewProps) {
   return (
     <div className="mx-auto grid max-w-md grid-cols-2 gap-3 sm:grid-cols-3">
       {context.tables.map((table) => (
-        <button key={table.id} type="button" className={tile} onClick={() => context.openTable(table.id)}>
+        <button
+          key={table.id}
+          type="button"
+          className={tile}
+          onClick={() => context.openTable(table.id)}
+        >
           <span className="text-3xl">{table.icon || "🗂"}</span>
           <span className="px-1 text-sm font-medium">{table.name}</span>
         </button>
@@ -253,12 +253,17 @@ function TypeView({ config, context }: AppViewProps) {
 
 function DashView({ config, context }: AppViewProps) {
   const id = typeof config.dashboardId === "string" ? config.dashboardId : null;
-  const dashboardId = (id && context.dashboards.some((d) => d.id === id) ? id : context.dashboards[0]?.id) ?? null;
+  const dashboardId =
+    (id && context.dashboards.some((d) => d.id === id) ? id : context.dashboards[0]?.id) ?? null;
   if (!dashboardId)
     return (
       <div className="text-gray-400">
         No dashboard yet.{" "}
-        <button className="text-blue-600 hover:underline" type="button" onClick={context.openDashboards}>
+        <button
+          className="text-blue-600 hover:underline"
+          type="button"
+          onClick={context.openDashboards}
+        >
           Create one
         </button>
       </div>
@@ -369,11 +374,35 @@ const appViews: AppViewPlugin[] = [
   { kind: "sun", name: "Sun", icon: "☀️", View: SunView },
   { kind: "mobile", name: "Mobile tiles", icon: "▦", View: MobileView },
   { kind: "data", name: "Single table", icon: "🗂", View: DataView, ConfigEditor: PickTableEditor },
-  { kind: "type", name: "Focused table", icon: "🔍", View: TypeView, ConfigEditor: PickTableEditor },
-  { kind: "dash", name: "Dashboard", icon: "📊", View: DashView, ConfigEditor: PickDashboardEditor },
-  { kind: "puzzle", name: "Puzzle grid", icon: "🧩", View: PuzzleView, ConfigEditor: PickPanelsEditor },
+  {
+    kind: "type",
+    name: "Focused table",
+    icon: "🔍",
+    View: TypeView,
+    ConfigEditor: PickTableEditor,
+  },
+  {
+    kind: "dash",
+    name: "Dashboard",
+    icon: "📊",
+    View: DashView,
+    ConfigEditor: PickDashboardEditor,
+  },
+  {
+    kind: "puzzle",
+    name: "Puzzle grid",
+    icon: "🧩",
+    View: PuzzleView,
+    ConfigEditor: PickPanelsEditor,
+  },
   { kind: "tab", name: "Tabs", icon: "🗂", View: TabView, ConfigEditor: PickPanelsEditor },
-  { kind: "accordion", name: "Accordion", icon: "☰", View: AccordionView, ConfigEditor: PickPanelsEditor },
+  {
+    kind: "accordion",
+    name: "Accordion",
+    icon: "☰",
+    View: AccordionView,
+    ConfigEditor: PickPanelsEditor,
+  },
   { kind: "buttons", name: "Buttons", icon: "⬛", View: ButtonsView },
 ];
 

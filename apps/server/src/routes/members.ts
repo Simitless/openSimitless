@@ -77,84 +77,84 @@ export default async function memberRoutes(app: FastifyInstance) {
         },
       },
       async (request, reply) => {
-      const { workspaceId } = request.params as { workspaceId: string };
-      const body = inviteSchema.parse(request.body);
-      const inviterId = currentUserId(request);
-      // Only owners may hand out the owner role.
-      if (body.role === "owner" && !roleAtLeast(currentRole(request), "owner"))
-        return reply.code(403).send({ error: "only an owner can invite another owner" });
+        const { workspaceId } = request.params as { workspaceId: string };
+        const body = inviteSchema.parse(request.body);
+        const inviterId = currentUserId(request);
+        // Only owners may hand out the owner role.
+        if (body.role === "owner" && !roleAtLeast(currentRole(request), "owner"))
+          return reply.code(403).send({ error: "only an owner can invite another owner" });
 
-      const [workspace] = await controlDb
-        .select({ name: workspaces.name })
-        .from(workspaces)
-        .where(eq(workspaces.id, workspaceId))
-        .limit(1);
-      const [inviter] = await controlDb
-        .select({ name: users.name, email: users.email })
-        .from(users)
-        .where(eq(users.id, inviterId))
-        .limit(1);
+        const [workspace] = await controlDb
+          .select({ name: workspaces.name })
+          .from(workspaces)
+          .where(eq(workspaces.id, workspaceId))
+          .limit(1);
+        const [inviter] = await controlDb
+          .select({ name: users.name, email: users.email })
+          .from(users)
+          .where(eq(users.id, inviterId))
+          .limit(1);
 
-      const token = crypto.randomUUID();
-      const expiresAt = new Date(Date.now() + INVITATION_TTL_DAYS * 24 * 3600 * 1000);
-      // B24 (legacy merge-on-reinvite): re-inviting a pending address updates
-      // the existing invitation — new role, fresh token and expiry — instead
-      // of stacking duplicates whose stale tokens all still work.
-      const [pending] = await controlDb
-        .select({ id: invitations.id })
-        .from(invitations)
-        .where(
-          and(
-            eq(invitations.workspaceId, workspaceId),
-            eq(invitations.email, body.email.toLowerCase()),
-            isNull(invitations.acceptedAt),
-          ),
-        )
-        .limit(1);
-      const [invitation] = pending
-        ? await controlDb
-            .update(invitations)
-            .set({ role: body.role, token, invitedBy: inviterId, expiresAt })
-            .where(eq(invitations.id, pending.id))
-            .returning()
-        : await controlDb
-            .insert(invitations)
-            .values({
-              workspaceId,
-              email: body.email.toLowerCase(),
-              role: body.role,
-              token,
-              invitedBy: inviterId,
-              expiresAt,
-            })
-            .returning();
+        const token = crypto.randomUUID();
+        const expiresAt = new Date(Date.now() + INVITATION_TTL_DAYS * 24 * 3600 * 1000);
+        // B24 (legacy merge-on-reinvite): re-inviting a pending address updates
+        // the existing invitation — new role, fresh token and expiry — instead
+        // of stacking duplicates whose stale tokens all still work.
+        const [pending] = await controlDb
+          .select({ id: invitations.id })
+          .from(invitations)
+          .where(
+            and(
+              eq(invitations.workspaceId, workspaceId),
+              eq(invitations.email, body.email.toLowerCase()),
+              isNull(invitations.acceptedAt),
+            ),
+          )
+          .limit(1);
+        const [invitation] = pending
+          ? await controlDb
+              .update(invitations)
+              .set({ role: body.role, token, invitedBy: inviterId, expiresAt })
+              .where(eq(invitations.id, pending.id))
+              .returning()
+          : await controlDb
+              .insert(invitations)
+              .values({
+                workspaceId,
+                email: body.email.toLowerCase(),
+                role: body.role,
+                token,
+                invitedBy: inviterId,
+                expiresAt,
+              })
+              .returning();
 
-      const acceptUrl = `${env.WEB_URL}/invite/${token}`;
-      // Localized template; invitees with an account get their own language.
-      const [invitee] = await controlDb
-        .select({ id: users.id, locale: users.locale })
-        .from(users)
-        .where(eq(users.email, body.email.toLowerCase()))
-        .limit(1);
-      await sendTemplated(
-        "invitation",
-        { id: invitee?.id, email: body.email, locale: invitee?.locale ?? "en" },
-        {
-          workspaceName: workspace?.name ?? "a workspace",
-          inviterName: inviter?.name || inviter?.email || "Someone",
-          acceptUrl,
-        },
-      );
-      if (invitee) {
-        await notifyUser({
-          userId: invitee.id,
-          kind: "invitation",
-          title: `You were invited to "${workspace?.name ?? "a workspace"}"`,
-          link: `/invite/${token}`,
-        });
-      }
+        const acceptUrl = `${env.WEB_URL}/invite/${token}`;
+        // Localized template; invitees with an account get their own language.
+        const [invitee] = await controlDb
+          .select({ id: users.id, locale: users.locale })
+          .from(users)
+          .where(eq(users.email, body.email.toLowerCase()))
+          .limit(1);
+        await sendTemplated(
+          "invitation",
+          { id: invitee?.id, email: body.email, locale: invitee?.locale ?? "en" },
+          {
+            workspaceName: workspace?.name ?? "a workspace",
+            inviterName: inviter?.name || inviter?.email || "Someone",
+            acceptUrl,
+          },
+        );
+        if (invitee) {
+          await notifyUser({
+            userId: invitee.id,
+            kind: "invitation",
+            title: `You were invited to "${workspace?.name ?? "a workspace"}"`,
+            link: `/invite/${token}`,
+          });
+        }
 
-      return reply.code(201).send({ id: invitation?.id, email: body.email, role: body.role });
+        return reply.code(201).send({ id: invitation?.id, email: body.email, role: body.role });
       },
     );
 
@@ -195,10 +195,7 @@ export default async function memberRoutes(app: FastifyInstance) {
           .select({ role: workspaceMembers.role })
           .from(workspaceMembers)
           .where(
-            and(
-              eq(workspaceMembers.workspaceId, workspaceId),
-              eq(workspaceMembers.userId, userId),
-            ),
+            and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId)),
           )
           .limit(1);
         if (!target) return reply.code(404).send({ error: "member not found" });
@@ -224,10 +221,7 @@ export default async function memberRoutes(app: FastifyInstance) {
           .update(workspaceMembers)
           .set({ role })
           .where(
-            and(
-              eq(workspaceMembers.workspaceId, workspaceId),
-              eq(workspaceMembers.userId, userId),
-            ),
+            and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId)),
           );
         logAction({
           userId: currentUserId(request),
@@ -241,62 +235,50 @@ export default async function memberRoutes(app: FastifyInstance) {
     );
 
     /** Remove a member. Admins remove others; anyone may remove themselves (leave). */
-    scoped.delete(
-      "/workspaces/:workspaceId/members/:userId",
-      async (request, reply) => {
-        const { workspaceId, userId } = request.params as {
-          workspaceId: string;
-          userId: string;
-        };
-        const self = userId === currentUserId(request);
-        if (!self && !roleAtLeast(currentRole(request), "admin"))
-          return reply.code(403).send({ error: "requires the admin role" });
+    scoped.delete("/workspaces/:workspaceId/members/:userId", async (request, reply) => {
+      const { workspaceId, userId } = request.params as {
+        workspaceId: string;
+        userId: string;
+      };
+      const self = userId === currentUserId(request);
+      if (!self && !roleAtLeast(currentRole(request), "admin"))
+        return reply.code(403).send({ error: "requires the admin role" });
 
-        const [target] = await controlDb
-          .select({ role: workspaceMembers.role })
+      const [target] = await controlDb
+        .select({ role: workspaceMembers.role })
+        .from(workspaceMembers)
+        .where(
+          and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId)),
+        )
+        .limit(1);
+      if (!target) return reply.code(404).send({ error: "member not found" });
+      if (!self && target.role === "owner" && !roleAtLeast(currentRole(request), "owner"))
+        return reply.code(403).send({ error: "only an owner can remove an owner" });
+      if (target.role === "owner") {
+        const owners = await controlDb
+          .select({ userId: workspaceMembers.userId })
           .from(workspaceMembers)
           .where(
-            and(
-              eq(workspaceMembers.workspaceId, workspaceId),
-              eq(workspaceMembers.userId, userId),
-            ),
-          )
-          .limit(1);
-        if (!target) return reply.code(404).send({ error: "member not found" });
-        if (!self && target.role === "owner" && !roleAtLeast(currentRole(request), "owner"))
-          return reply.code(403).send({ error: "only an owner can remove an owner" });
-        if (target.role === "owner") {
-          const owners = await controlDb
-            .select({ userId: workspaceMembers.userId })
-            .from(workspaceMembers)
-            .where(
-              and(
-                eq(workspaceMembers.workspaceId, workspaceId),
-                eq(workspaceMembers.role, "owner"),
-              ),
-            );
-          if (owners.length <= 1)
-            return reply.code(400).send({ error: "a workspace needs at least one owner" });
-        }
-
-        await controlDb
-          .delete(workspaceMembers)
-          .where(
-            and(
-              eq(workspaceMembers.workspaceId, workspaceId),
-              eq(workspaceMembers.userId, userId),
-            ),
+            and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.role, "owner")),
           );
-        logAction({
-          userId: currentUserId(request),
-          workspaceId,
-          kind: self ? "member.left" : "member.removed",
-          detail: { memberId: userId },
-        });
-        bus.publish({ scope: "workspaces", action: "updated", workspaceId });
-        return reply.code(204).send();
-      },
-    );
+        if (owners.length <= 1)
+          return reply.code(400).send({ error: "a workspace needs at least one owner" });
+      }
+
+      await controlDb
+        .delete(workspaceMembers)
+        .where(
+          and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId)),
+        );
+      logAction({
+        userId: currentUserId(request),
+        workspaceId,
+        kind: self ? "member.left" : "member.removed",
+        detail: { memberId: userId },
+      });
+      bus.publish({ scope: "workspaces", action: "updated", workspaceId });
+      return reply.code(204).send();
+    });
   });
 
   // ---- user-scoped: accept invitations, notifications --------------------

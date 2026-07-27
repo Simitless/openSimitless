@@ -9,13 +9,7 @@ function formatBytes(bytes: number): string {
 }
 
 /** The apps inside one snapshot, each restorable as a new app. */
-function SnapshotApps({
-  workspaceId,
-  backup,
-}: {
-  workspaceId: string;
-  backup: WorkspaceBackup;
-}) {
+function SnapshotApps({ workspaceId, backup }: { workspaceId: string; backup: WorkspaceBackup }) {
   const queryClient = useQueryClient();
   const manifest = useQuery({
     queryKey: ["workspaces", workspaceId, "backups", backup.id, "manifest"],
@@ -64,9 +58,7 @@ function SnapshotApps({
           )}
         </li>
       ))}
-      {restore.isError && (
-        <li className="px-3 py-2 text-red-600">{restore.error.message}</li>
-      )}
+      {restore.isError && <li className="px-3 py-2 text-red-600">{restore.error.message}</li>}
     </ul>
   );
 }
@@ -104,8 +96,8 @@ export default function BackupsPanel({ workspaceId }: { workspaceId: string }) {
         </button>
       </div>
       <p className="mb-3 text-xs text-gray-400">
-        Snapshots of every app’s configuration and records. Restoring creates a new app — it
-        never overwrites existing data.
+        Snapshots of every app’s configuration and records. Restoring creates a new app — it never
+        overwrites existing data.
       </p>
       {take.isError && <p className="mb-2 text-sm text-red-600">{take.error.message}</p>}
       {backups.data && backups.data.length === 0 && (
@@ -151,9 +143,7 @@ export default function BackupsPanel({ workspaceId }: { workspaceId: string }) {
                 </span>
               )}
             </div>
-            {openId === backup.id && (
-              <SnapshotApps workspaceId={workspaceId} backup={backup} />
-            )}
+            {openId === backup.id && <SnapshotApps workspaceId={workspaceId} backup={backup} />}
           </li>
         ))}
       </ul>

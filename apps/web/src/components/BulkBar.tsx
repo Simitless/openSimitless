@@ -161,17 +161,17 @@ export default function BulkBar({
         )}
         {selected.length <= 200 &&
           (docTemplates.data ?? []).map((template) => (
-          <a
-            key={template.id}
-            className="text-blue-600 hover:underline"
-            title="Render every selected record through this template — one printable page, page break per record (legacy bulk print/PDF)"
-            href={`/api/workspaces/${workspaceId}/applications/${appId}/doc-templates/${template.id}/bulk?entryIds=${selected.join(",")}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            📄 {template.name} ×{selected.length}
-          </a>
-        ))}
+            <a
+              key={template.id}
+              className="text-blue-600 hover:underline"
+              title="Render every selected record through this template — one printable page, page break per record (legacy bulk print/PDF)"
+              href={`/api/workspaces/${workspaceId}/applications/${appId}/doc-templates/${template.id}/bulk?entryIds=${selected.join(",")}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              📄 {template.name} ×{selected.length}
+            </a>
+          ))}
         <button className="ml-auto text-gray-500 hover:underline" type="button" onClick={onDone}>
           Clear selection
         </button>

@@ -456,7 +456,11 @@ export default function EntryPage() {
                 <dt className="text-xs uppercase tracking-wide text-gray-400">{field.name}</dt>
                 <dd className="mt-0.5">
                   {Cell ? (
-                    <Cell value={entry.data[field.id]} config={field.config} context={cellContext} />
+                    <Cell
+                      value={entry.data[field.id]}
+                      config={field.config}
+                      context={cellContext}
+                    />
                   ) : (
                     <span className="text-gray-400">({field.kind})</span>
                   )}

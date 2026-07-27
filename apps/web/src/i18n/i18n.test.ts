@@ -23,9 +23,7 @@ describe("i18n dictionaries", () => {
   it("every locale translates every english key (full dictionaries)", () => {
     for (const locale of locales) {
       if (locale === "en") continue;
-      const missing = Object.keys(en).filter(
-        (key) => !(key in DICTIONARIES[locale]),
-      );
+      const missing = Object.keys(en).filter((key) => !(key in DICTIONARIES[locale]));
       expect(missing, `${locale} is missing keys`).toEqual([]);
     }
   });

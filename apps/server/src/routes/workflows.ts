@@ -64,18 +64,24 @@ export default async function workflowRoutes(app: FastifyInstance) {
     "/workspaces/:workspaceId/applications/:appId/workflows",
     { schema: { zodBody: createWorkflowSchema } },
     async (request, reply) => {
-    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-    const body = createWorkflowSchema.parse(request.body);
-    const { db } = await dataDbForWorkspace(workspaceId);
-    const [workflow] = await db
-      .insert(workflows)
-      .values({ workspaceId, appId, ...body, createdBy: currentUserId(request) })
-      .returning();
-    if (!workflow) throw new Error("insert returned no row");
-    bus.publish({ scope: "workflows", action: "created", workspaceId, appId });
-    recordConfigHistory(db, { workspaceId, appId, action: "workflow.created", changedBy: currentUserId(request) });
-    return reply.code(201).send(workflow);
-  });
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const body = createWorkflowSchema.parse(request.body);
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [workflow] = await db
+        .insert(workflows)
+        .values({ workspaceId, appId, ...body, createdBy: currentUserId(request) })
+        .returning();
+      if (!workflow) throw new Error("insert returned no row");
+      bus.publish({ scope: "workflows", action: "created", workspaceId, appId });
+      recordConfigHistory(db, {
+        workspaceId,
+        appId,
+        action: "workflow.created",
+        changedBy: currentUserId(request),
+      });
+      return reply.code(201).send(workflow);
+    },
+  );
 
   app.patch(
     "/workspaces/:workspaceId/applications/:appId/workflows/:workflowId",
@@ -95,7 +101,12 @@ export default async function workflowRoutes(app: FastifyInstance) {
         .returning();
       if (!updated) return reply.code(404).send({ error: "workflow not found" });
       bus.publish({ scope: "workflows", action: "updated", workspaceId, appId });
-      recordConfigHistory(db, { workspaceId, appId, action: "workflow.updated", changedBy: currentUserId(request) });
+      recordConfigHistory(db, {
+        workspaceId,
+        appId,
+        action: "workflow.updated",
+        changedBy: currentUserId(request),
+      });
       return updated;
     },
   );
@@ -115,7 +126,12 @@ export default async function workflowRoutes(app: FastifyInstance) {
         .returning({ id: workflows.id });
       if (deleted.length === 0) return reply.code(404).send({ error: "workflow not found" });
       bus.publish({ scope: "workflows", action: "deleted", workspaceId, appId });
-      recordConfigHistory(db, { workspaceId, appId, action: "workflow.deleted", changedBy: currentUserId(request) });
+      recordConfigHistory(db, {
+        workspaceId,
+        appId,
+        action: "workflow.deleted",
+        changedBy: currentUserId(request),
+      });
       return reply.code(204).send();
     },
   );

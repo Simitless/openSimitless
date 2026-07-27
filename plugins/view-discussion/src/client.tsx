@@ -30,7 +30,9 @@ function BodyFieldEditor({ config, onChange, fields }: ViewConfigEditorProps) {
         <select
           className="rounded border px-2 py-1"
           value={typeof config.bodyFieldId === "string" ? config.bodyFieldId : ""}
-          onChange={(event) => onChange({ ...config, bodyFieldId: event.target.value || undefined })}
+          onChange={(event) =>
+            onChange({ ...config, bodyFieldId: event.target.value || undefined })
+          }
         >
           <option value="">—</option>
           {textFields(fields).map((field) => (
@@ -64,7 +66,11 @@ function BodyFieldEditor({ config, onChange, fields }: ViewConfigEditorProps) {
 function relativeTime(iso: string): string {
   const seconds = (Date.now() - new Date(iso).getTime()) / 1000;
   const units: [number, Intl.RelativeTimeFormatUnit][] = [
-    [31536000, "year"], [2592000, "month"], [86400, "day"], [3600, "hour"], [60, "minute"],
+    [31536000, "year"],
+    [2592000, "month"],
+    [86400, "day"],
+    [3600, "hour"],
+    [60, "minute"],
   ];
   for (const [size, unit] of units) {
     if (Math.abs(seconds) >= size)
@@ -112,7 +118,11 @@ function DiscussionView({ entries, fields, config, renderCell, onEdit, context }
         <p className="mb-1 text-xs text-gray-400">
           <span className="font-semibold text-gray-600">{memberLabel(entry.createdBy)}</span> ·{" "}
           {relativeTime(entry.createdAt)} ·{" "}
-          <button type="button" className="text-blue-600 hover:underline" onClick={() => onEdit(entry.id)}>
+          <button
+            type="button"
+            className="text-blue-600 hover:underline"
+            onClick={() => onEdit(entry.id)}
+          >
             edit
           </button>
         </p>
@@ -138,5 +148,7 @@ function DiscussionView({ entries, fields, config, renderCell, onEdit, context }
 
 export default defineClientPlugin({
   name: "@simitless/view-discussion",
-  views: [{ kind: "discussion", name: "Discussion", View: DiscussionView, ConfigEditor: BodyFieldEditor }],
+  views: [
+    { kind: "discussion", name: "Discussion", View: DiscussionView, ConfigEditor: BodyFieldEditor },
+  ],
 });

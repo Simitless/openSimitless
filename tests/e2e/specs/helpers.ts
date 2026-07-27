@@ -66,10 +66,14 @@ export async function createTable(
   appId: string,
   name = unique("Table"),
 ) {
-  return postJson<{ id: string }>(api, `/api/workspaces/${workspaceId}/applications/${appId}/types`, {
-    kind: "object",
-    name,
-  });
+  return postJson<{ id: string }>(
+    api,
+    `/api/workspaces/${workspaceId}/applications/${appId}/types`,
+    {
+      kind: "object",
+      name,
+    },
+  );
 }
 
 /** Add a field to a table; pass config for e.g. `{ unique: true }`. */
@@ -82,12 +86,16 @@ export async function createField(
   name: string,
   config: Record<string, unknown> = {},
 ) {
-  return postJson<{ id: string }>(api, `/api/workspaces/${workspaceId}/applications/${appId}/types`, {
-    parentId: typeId,
-    kind,
-    name,
-    config,
-  });
+  return postJson<{ id: string }>(
+    api,
+    `/api/workspaces/${workspaceId}/applications/${appId}/types`,
+    {
+      parentId: typeId,
+      kind,
+      name,
+      config,
+    },
+  );
 }
 
 export function entryPath(workspaceId: string, appId: string): string {
@@ -114,10 +122,7 @@ export async function addMember(
   const invited = await owner.post(`/api/workspaces/${workspaceId}/invitations`, {
     data: { email: invitee.email, role },
   });
-  expect(
-    invited.ok(),
-    `invite failed: ${invited.status()} ${await invited.text()}`,
-  ).toBeTruthy();
+  expect(invited.ok(), `invite failed: ${invited.status()} ${await invited.text()}`).toBeTruthy();
 
   // The invitee reads their own notification to recover the accept token.
   const notifications = await invitee.api.get("/api/notifications");

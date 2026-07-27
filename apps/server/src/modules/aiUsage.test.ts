@@ -24,9 +24,10 @@ describe("usageOf", () => {
   });
 
   it("ignores nonsense rather than storing it", () => {
-    expect(
-      usageOf({ usage: { input_tokens: -5, output_tokens: "many" } }),
-    ).toEqual({ inputTokens: 0, outputTokens: 0 });
+    expect(usageOf({ usage: { input_tokens: -5, output_tokens: "many" } })).toEqual({
+      inputTokens: 0,
+      outputTokens: 0,
+    });
     expect(usageOf({ usage: { input_tokens: 10.6 } }).inputTokens).toBe(11);
   });
 });

@@ -46,9 +46,7 @@ export default async function backupRoutes(app: FastifyInstance) {
     const [row] = await controlDb
       .select()
       .from(workspaceBackups)
-      .where(
-        and(eq(workspaceBackups.workspaceId, workspaceId), eq(workspaceBackups.id, backupId)),
-      )
+      .where(and(eq(workspaceBackups.workspaceId, workspaceId), eq(workspaceBackups.id, backupId)))
       .limit(1);
     return row ?? null;
   };
@@ -75,8 +73,7 @@ export default async function backupRoutes(app: FastifyInstance) {
       kind: "backup.taken",
       detail: { backupId: row.id, status: row.status },
     });
-    if (row.status !== "ok")
-      return reply.code(500).send({ error: row.error ?? "backup failed" });
+    if (row.status !== "ok") return reply.code(500).send({ error: row.error ?? "backup failed" });
     return reply.code(201).send(row);
   });
 

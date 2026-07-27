@@ -9,7 +9,12 @@ const validate = (kind: string, value: unknown, config: Record<string, unknown> 
 
 describe("field-type registry", () => {
   it("registers all 56 built-in kinds", () => {
-    expect(registry.listFieldTypes().map((f) => f.kind).sort()).toEqual(
+    expect(
+      registry
+        .listFieldTypes()
+        .map((f) => f.kind)
+        .sort(),
+    ).toEqual(
       [
         "audio",
         "barcode",
@@ -133,7 +138,7 @@ describe("validators", () => {
 
   it("normalizes on write (sanitize, clamp)", () => {
     const richtext = registry.getFieldType("richtext")!;
-    expect(richtext.normalize?.('<p>hi</p><script>alert(1)</script>', {})).toBe("<p>hi</p>");
+    expect(richtext.normalize?.("<p>hi</p><script>alert(1)</script>", {})).toBe("<p>hi</p>");
     const slider = registry.getFieldType("slider")!;
     expect(slider.normalize?.(500, { min: 0, max: 100 })).toBe(100);
     const postal = registry.getFieldType("postal")!;

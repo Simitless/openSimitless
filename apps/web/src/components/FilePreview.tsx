@@ -29,12 +29,9 @@ export function normalizePreviewDetail(detail: unknown): {
   const single = detail as (PreviewFile & { gallery?: unknown; index?: unknown }) | null;
   if (!single || typeof single.url !== "string") return null;
   if (Array.isArray(single.gallery) && single.gallery.length > 0) {
-    const files = (single.gallery as PreviewFile[]).filter(
-      (file) => typeof file?.url === "string",
-    );
+    const files = (single.gallery as PreviewFile[]).filter((file) => typeof file?.url === "string");
     const index = typeof single.index === "number" ? single.index : 0;
-    if (files.length > 0)
-      return { files, index: Math.min(Math.max(index, 0), files.length - 1) };
+    if (files.length > 0) return { files, index: Math.min(Math.max(index, 0), files.length - 1) };
   }
   const { gallery: _gallery, index: _index, ...file } = single;
   return { files: [file], index: 0 };
@@ -59,7 +56,9 @@ function PreviewBody({ file }: { file: PreviewFile }) {
         />
       );
     case "pdf":
-      return <iframe className="h-[80vh] w-full rounded bg-white" src={file.url} title={file.name} />;
+      return (
+        <iframe className="h-[80vh] w-full rounded bg-white" src={file.url} title={file.name} />
+      );
     case "audio":
       return <audio controls autoPlay className="w-96 max-w-full" src={file.url} />;
     case "video":

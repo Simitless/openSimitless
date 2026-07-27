@@ -70,8 +70,7 @@ export default function ImportPanel({
     queryFn: () => api.aiStatus(workspaceId),
   });
   const suggestMapping = useMutation({
-    mutationFn: () =>
-      api.aiCsvMapping(workspaceId, appId, table.id, header, rows.slice(0, 3)),
+    mutationFn: () => api.aiCsvMapping(workspaceId, appId, table.id, header, rows.slice(0, 3)),
     onSuccess: (proposal) => setColumns(proposal.columns),
   });
 
@@ -102,7 +101,11 @@ export default function ImportPanel({
           exact.map((mapped, index) => {
             if (mapped) return mapped;
             const candidates = fields.filter((field) => !taken.has(field.id));
-            const fuzzy = mostSimilar((first ?? [])[index] ?? "", candidates, (field) => field.name);
+            const fuzzy = mostSimilar(
+              (first ?? [])[index] ?? "",
+              candidates,
+              (field) => field.name,
+            );
             if (fuzzy) taken.add(fuzzy.id);
             return fuzzy?.id ?? null;
           }),
@@ -170,12 +173,17 @@ export default function ImportPanel({
                         const option = columnOptions[index] ?? {};
                         if (NUMERIC_KINDS.has(kind))
                           return (
-                            <label className="mt-1 flex items-center gap-1 text-xs font-normal text-gray-500" title="Parse comma-decimal numbers like 1 234,56">
+                            <label
+                              className="mt-1 flex items-center gap-1 text-xs font-normal text-gray-500"
+                              title="Parse comma-decimal numbers like 1 234,56"
+                            >
                               <input
                                 type="checkbox"
                                 checked={option.decimalComma === true}
                                 onChange={(event) =>
-                                  setOption(index, { decimalComma: event.target.checked || undefined })
+                                  setOption(index, {
+                                    decimalComma: event.target.checked || undefined,
+                                  })
                                 }
                               />
                               1.234,56
@@ -189,7 +197,8 @@ export default function ImportPanel({
                               value={option.dateFormat ?? ""}
                               onChange={(event) =>
                                 setOption(index, {
-                                  dateFormat: (event.target.value || undefined) as ColumnOption["dateFormat"],
+                                  dateFormat: (event.target.value ||
+                                    undefined) as ColumnOption["dateFormat"],
                                 })
                               }
                             >

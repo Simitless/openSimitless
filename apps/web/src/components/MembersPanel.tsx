@@ -45,8 +45,7 @@ export default function MembersPanel({
 
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("member");
-  const invalidate = () =>
-    queryClient.invalidateQueries({ queryKey: ["workspaces", workspaceId] });
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["workspaces", workspaceId] });
 
   const invite = useMutation({
     mutationFn: () => api.invite(workspaceId, { email: email.trim(), role }),

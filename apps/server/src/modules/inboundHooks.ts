@@ -71,10 +71,7 @@ export function valueAtPath(payload: unknown, path: string): unknown {
  * Stripe added a property would be worse than useless. Mapped keys the sender
  * omitted are simply absent, so an update leaves those fields alone.
  */
-export function mapPayload(
-  payload: unknown,
-  map: Record<string, string>,
-): Record<string, unknown> {
+export function mapPayload(payload: unknown, map: Record<string, string>): Record<string, unknown> {
   const data: Record<string, unknown> = {};
   for (const [path, fieldId] of Object.entries(map)) {
     const value = valueAtPath(payload, path);

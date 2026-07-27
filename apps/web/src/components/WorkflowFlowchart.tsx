@@ -128,7 +128,9 @@ function ActionEditor({
           />
           <select
             className="rounded border px-2 py-1"
-            value={typeof action.config.targetFieldId === "string" ? action.config.targetFieldId : ""}
+            value={
+              typeof action.config.targetFieldId === "string" ? action.config.targetFieldId : ""
+            }
             onChange={(event) => setConfig({ targetFieldId: event.target.value || undefined })}
           >
             <option value="">answer field…</option>

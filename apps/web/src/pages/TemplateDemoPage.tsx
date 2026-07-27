@@ -259,8 +259,8 @@ export default function TemplateDemoPage() {
             </table>
           </div>
           <p className="mt-2 text-xs text-gray-400">
-            Columns are the template’s real fields; the rows are placeholders — templates ship
-            the structure, you bring the data.
+            Columns are the template’s real fields; the rows are placeholders — templates ship the
+            structure, you bring the data.
           </p>
 
           {table.subTables.length > 0 && (

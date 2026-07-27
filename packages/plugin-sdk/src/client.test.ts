@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  ClientPluginRegistry,
-  expandSpanOccurrences,
-  type AppViewPlugin,
-} from "./client";
+import { ClientPluginRegistry, expandSpanOccurrences, type AppViewPlugin } from "./client";
 
 const noopView = (() => null) as unknown as AppViewPlugin["View"];
 
@@ -19,7 +15,12 @@ describe("ClientPluginRegistry app views (M44)", () => {
     });
     expect(registry.getAppView("sun")?.name).toBe("Sun");
     expect(registry.getAppView("missing")).toBeUndefined();
-    expect(registry.listAppViews().map((view) => view.kind).sort()).toEqual(["lists", "sun"]);
+    expect(
+      registry
+        .listAppViews()
+        .map((view) => view.kind)
+        .sort(),
+    ).toEqual(["lists", "sun"]);
   });
 
   it("rejects a duplicate app-view kind", () => {

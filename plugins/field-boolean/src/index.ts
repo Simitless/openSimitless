@@ -21,7 +21,9 @@ function booleanKind(kind: string, name: string): FieldTypePlugin {
     },
     deserialize(raw) {
       if (typeof raw === "boolean") return raw;
-      const text = String(raw ?? "").trim().toLowerCase();
+      const text = String(raw ?? "")
+        .trim()
+        .toLowerCase();
       if (["true", "yes", "1", "y", "oui"].includes(text)) return true;
       if (["false", "no", "0", "n", "non"].includes(text)) return false;
       return null;

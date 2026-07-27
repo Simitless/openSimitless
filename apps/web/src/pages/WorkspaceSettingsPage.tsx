@@ -21,8 +21,7 @@ function JoinRequestsPanel({ workspaceId }: { workspaceId: string }) {
   const decide = useMutation({
     mutationFn: ({ id, decision }: { id: string; decision: "approve" | "reject" }) =>
       api.decideJoinRequest(workspaceId, id, decision),
-    onSuccess: () =>
-      void queryClient.invalidateQueries({ queryKey: ["workspaces", workspaceId] }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["workspaces", workspaceId] }),
   });
   if (!requests.data || requests.data.length === 0) return null;
   return (
@@ -32,7 +31,10 @@ function JoinRequestsPanel({ workspaceId }: { workspaceId: string }) {
       </h3>
       <ul className="divide-y text-sm">
         {requests.data.map((joinRequest) => (
-          <li key={joinRequest.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+          <li
+            key={joinRequest.id}
+            className="flex flex-wrap items-center justify-between gap-2 py-2"
+          >
             <span>
               {joinRequest.name || joinRequest.email}
               <span className="ml-2 text-gray-400">{joinRequest.email}</span>
@@ -172,7 +174,9 @@ export default function WorkspaceSettingsPage() {
             >
               {t("wsSettings.rename")}
             </button>
-            {rename.isSuccess && <span className="text-sm text-gray-500">{t("wsSettings.saved")}</span>}
+            {rename.isSuccess && (
+              <span className="text-sm text-gray-500">{t("wsSettings.saved")}</span>
+            )}
             {rename.isError && <span className="text-sm text-red-600">{rename.error.message}</span>}
           </div>
           {/* Editable slug (legacy urlid): old slugs keep resolving via past_slugs. */}
@@ -187,7 +191,9 @@ export default function WorkspaceSettingsPage() {
                 setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))
               }
             />
-            <span className="text-xs text-gray-400">URL name — lowercase, letters, numbers, dashes</span>
+            <span className="text-xs text-gray-400">
+              URL name — lowercase, letters, numbers, dashes
+            </span>
           </label>
         </form>
         <p className="mt-2 text-xs text-gray-400">
@@ -226,9 +232,7 @@ export default function WorkspaceSettingsPage() {
               placeholder="https://…"
               disabled={!isAdmin}
               value={profileValue("website")}
-              onChange={(event) =>
-                setProfile((prev) => ({ ...prev, website: event.target.value }))
-              }
+              onChange={(event) => setProfile((prev) => ({ ...prev, website: event.target.value }))}
             />
           </label>
           <label className="flex flex-col gap-1 text-sm">
@@ -289,11 +293,7 @@ export default function WorkspaceSettingsPage() {
 
       {isAdmin && <BackupsPanel workspaceId={workspaceId} />}
 
-      <MembersPanel
-        workspaceId={workspaceId}
-        myRole={myRole}
-        myUserId={session.data?.user.id}
-      />
+      <MembersPanel workspaceId={workspaceId} myRole={myRole} myUserId={session.data?.user.id} />
 
       {myRole === "owner" && (
         <section className="mt-6 rounded-lg border border-red-200 p-4">

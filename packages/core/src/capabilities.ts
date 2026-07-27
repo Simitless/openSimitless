@@ -29,28 +29,110 @@ export interface CapabilityDef {
 
 export const CAPABILITIES = [
   // Workspace scope
-  { key: "workspace.view", scope: "workspace", label: "View workspace", description: "See the workspace, its apps and members." },
-  { key: "workspace.edit", scope: "workspace", label: "Edit workspace", description: "Change the workspace profile and settings." },
-  { key: "workspace.manageMembers", scope: "workspace", label: "Manage members & rights", description: "Invite, remove and change the roles of members." },
-  { key: "workspace.createApp", scope: "workspace", label: "Create apps", description: "Create new applications in the workspace." },
-  { key: "workspace.delete", scope: "workspace", label: "Delete workspace", description: "Permanently delete the whole workspace." },
-  { key: "workspace.billing", scope: "workspace", label: "Manage billing", description: "View and change billing and the subscription.", commercial: true },
-  { key: "workspace.selling", scope: "workspace", label: "Manage selling", description: "Configure resale of apps and revenue.", commercial: true },
+  {
+    key: "workspace.view",
+    scope: "workspace",
+    label: "View workspace",
+    description: "See the workspace, its apps and members.",
+  },
+  {
+    key: "workspace.edit",
+    scope: "workspace",
+    label: "Edit workspace",
+    description: "Change the workspace profile and settings.",
+  },
+  {
+    key: "workspace.manageMembers",
+    scope: "workspace",
+    label: "Manage members & rights",
+    description: "Invite, remove and change the roles of members.",
+  },
+  {
+    key: "workspace.createApp",
+    scope: "workspace",
+    label: "Create apps",
+    description: "Create new applications in the workspace.",
+  },
+  {
+    key: "workspace.delete",
+    scope: "workspace",
+    label: "Delete workspace",
+    description: "Permanently delete the whole workspace.",
+  },
+  {
+    key: "workspace.billing",
+    scope: "workspace",
+    label: "Manage billing",
+    description: "View and change billing and the subscription.",
+    commercial: true,
+  },
+  {
+    key: "workspace.selling",
+    scope: "workspace",
+    label: "Manage selling",
+    description: "Configure resale of apps and revenue.",
+    commercial: true,
+  },
 
   // App scope
-  { key: "app.edit", scope: "app", label: "Edit app settings", description: "Rename, brand and configure an application." },
-  { key: "app.delete", scope: "app", label: "Delete app", description: "Delete an application and its data." },
-  { key: "schema.edit", scope: "app", label: "Edit schema", description: "Add, edit and remove tables, fields and their settings." },
-  { key: "dashboard.edit", scope: "app", label: "Edit dashboards", description: "Create and edit dashboards and graphs." },
-  { key: "workflow.edit", scope: "app", label: "Edit automations", description: "Create and edit workflows and automations." },
+  {
+    key: "app.edit",
+    scope: "app",
+    label: "Edit app settings",
+    description: "Rename, brand and configure an application.",
+  },
+  {
+    key: "app.delete",
+    scope: "app",
+    label: "Delete app",
+    description: "Delete an application and its data.",
+  },
+  {
+    key: "schema.edit",
+    scope: "app",
+    label: "Edit schema",
+    description: "Add, edit and remove tables, fields and their settings.",
+  },
+  {
+    key: "dashboard.edit",
+    scope: "app",
+    label: "Edit dashboards",
+    description: "Create and edit dashboards and graphs.",
+  },
+  {
+    key: "workflow.edit",
+    scope: "app",
+    label: "Edit automations",
+    description: "Create and edit workflows and automations.",
+  },
 
   // Data scope
-  { key: "data.view", scope: "data", label: "View records", description: "Read records in the app's tables." },
+  {
+    key: "data.view",
+    scope: "data",
+    label: "View records",
+    description: "Read records in the app's tables.",
+  },
   { key: "data.create", scope: "data", label: "Create records", description: "Add new records." },
-  { key: "data.edit", scope: "data", label: "Edit records", description: "Modify existing records." },
+  {
+    key: "data.edit",
+    scope: "data",
+    label: "Edit records",
+    description: "Modify existing records.",
+  },
   { key: "data.delete", scope: "data", label: "Delete records", description: "Delete records." },
-  { key: "data.import", scope: "data", label: "Import data", description: "Bulk-import records (CSV, connectors)." },
-  { key: "data.export", scope: "data", label: "Export data", description: "Export records and app definitions." },
+  {
+    key: "data.import",
+    scope: "data",
+    label: "Import data",
+    description: "Bulk-import records (CSV, connectors).",
+  },
+  {
+    key: "data.export",
+    scope: "data",
+    label: "Export data",
+    description: "Export records and app definitions.",
+  },
 ] as const satisfies readonly CapabilityDef[];
 
 export type CapabilityKey = (typeof CAPABILITIES)[number]["key"];
@@ -59,9 +141,7 @@ export type CapabilityKey = (typeof CAPABILITIES)[number]["key"];
 export const CAPABILITY_KEYS: readonly string[] = CAPABILITIES.map((c) => c.key);
 
 /** Capabilities available to configure in the open platform UI (hides 🔒 ones). */
-export const OPEN_CAPABILITIES = CAPABILITIES.filter(
-  (c) => !("commercial" in c && c.commercial),
-);
+export const OPEN_CAPABILITIES = CAPABILITIES.filter((c) => !("commercial" in c && c.commercial));
 
 // --- Role floors ---------------------------------------------------------
 

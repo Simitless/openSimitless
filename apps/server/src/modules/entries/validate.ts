@@ -22,8 +22,12 @@ export interface Condition {
 }
 
 function isEmpty(value: unknown): boolean {
-  return value === undefined || value === null || value === "" ||
-    (Array.isArray(value) && value.length === 0);
+  return (
+    value === undefined ||
+    value === null ||
+    value === "" ||
+    (Array.isArray(value) && value.length === 0)
+  );
 }
 
 /** Evaluate one condition against an entry's data (used by requiredIf). */
@@ -44,7 +48,9 @@ export function conditionHolds(condition: Condition, data: Record<string, unknow
     case "lt":
       return typeof actual === "number" && typeof expected === "number" && actual < expected;
     case "contains":
-      return typeof actual === "string" && typeof expected === "string" && actual.includes(expected);
+      return (
+        typeof actual === "string" && typeof expected === "string" && actual.includes(expected)
+      );
     default:
       return false;
   }
@@ -108,7 +114,10 @@ export function validateEntryData(
     const pattern = config.pattern as string | undefined;
     if (typeof pattern === "string" && pattern !== "" && typeof value === "string") {
       if (!safePatternTest(pattern, value)) {
-        errors.push({ fieldId: field.id, message: `"${field.name}" does not match the required format` });
+        errors.push({
+          fieldId: field.id,
+          message: `"${field.name}" does not match the required format`,
+        });
       }
     }
   }

@@ -3,7 +3,12 @@ import type { FastifyInstance } from "fastify";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { dataSchema, entryDataSchema, OBJECT_KIND } from "@simitless/core";
-import { currentUserId, requireCapability, requireUser, requireWorkspaceMember } from "../auth/session";
+import {
+  currentUserId,
+  requireCapability,
+  requireUser,
+  requireWorkspaceMember,
+} from "../auth/session";
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace, type DataDb } from "../db/routing";
 import { entryQuotaError } from "../modules/quota";
@@ -67,7 +72,12 @@ export default async function createLinkRoutes(app: FastifyInstance) {
         };
         const { db } = await dataDbForWorkspace(workspaceId);
         const [table] = await db
-          .select({ id: types.id, kind: types.kind, parentId: types.parentId, config: types.config })
+          .select({
+            id: types.id,
+            kind: types.kind,
+            parentId: types.parentId,
+            config: types.config,
+          })
           .from(types)
           .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
           .limit(1);
@@ -149,36 +159,39 @@ export default async function createLinkRoutes(app: FastifyInstance) {
     "/create-link/:workspaceId/:secret",
     { schema: { zodBody: submitSchema } },
     async (request, reply) => {
-    const { workspaceId, secret } = request.params as { workspaceId: string; secret: string };
-    const body = submitSchema.parse(request.body);
-    const { db } = await dataDbForWorkspace(workspaceId);
-    const table = await tableBySecret(db, workspaceId, secret);
-    if (!table) return reply.code(404).send({ error: "this link is not valid any more" });
+      const { workspaceId, secret } = request.params as { workspaceId: string; secret: string };
+      const body = submitSchema.parse(request.body);
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const table = await tableBySecret(db, workspaceId, secret);
+      if (!table) return reply.code(404).send({ error: "this link is not valid any more" });
 
-    const quotaError = await entryQuotaError(db, workspaceId, 1);
-    if (quotaError) return reply.code(403).send({ error: quotaError });
+      const quotaError = await entryQuotaError(db, workspaceId, 1);
+      if (quotaError) return reply.code(403).send({ error: quotaError });
 
-    const fields = (await db
-      .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
-      .from(types)
-      .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, table.id)))) as FieldRow[];
-    const data = prepareEntryData(fields, body.data, registry, { isCreate: true });
-    const errors = validateEntryData(fields, data, registry);
-    if (errors.length > 0) return reply.code(422).send({ errors });
-    const uniqueErrors = await uniqueConstraintErrors(db, workspaceId, table.id, fields, data);
-    if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
+      const fields = (await db
+        .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+        .from(types)
+        .where(
+          and(eq(types.workspaceId, workspaceId), eq(types.parentId, table.id)),
+        )) as FieldRow[];
+      const data = prepareEntryData(fields, body.data, registry, { isCreate: true });
+      const errors = validateEntryData(fields, data, registry);
+      if (errors.length > 0) return reply.code(422).send({ errors });
+      const uniqueErrors = await uniqueConstraintErrors(db, workspaceId, table.id, fields, data);
+      if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
 
-    const [created] = await db
-      .insert(entries)
-      .values({ workspaceId, appId: table.appId, typeId: table.id, data, createdBy: null })
-      .returning({ id: entries.id });
-    bus.publish({
-      scope: "entries",
-      action: "created",
-      workspaceId,
-      appId: table.appId,
-      typeId: table.id,
-    });
-    return reply.code(201).send({ id: created?.id, ok: true });
-  });
+      const [created] = await db
+        .insert(entries)
+        .values({ workspaceId, appId: table.appId, typeId: table.id, data, createdBy: null })
+        .returning({ id: entries.id });
+      bus.publish({
+        scope: "entries",
+        action: "created",
+        workspaceId,
+        appId: table.appId,
+        typeId: table.id,
+      });
+      return reply.code(201).send({ id: created?.id, ok: true });
+    },
+  );
 }

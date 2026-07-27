@@ -48,7 +48,12 @@ describe("buildChatRequest", () => {
 
   it("builds an openai-compatible request with system role and optional bearer", () => {
     const request = buildChatRequest(
-      { provider: "openai-compatible", model: "llama3.1", baseUrl: "http://localhost:11434/v1/", apiKey: "" },
+      {
+        provider: "openai-compatible",
+        model: "llama3.1",
+        baseUrl: "http://localhost:11434/v1/",
+        apiKey: "",
+      },
       input,
     );
     expect(request.url).toBe("http://localhost:11434/v1/chat/completions");

@@ -111,7 +111,10 @@ export default async function seoRoutes(app: FastifyInstance) {
 
   async function shareMeta(token: string): Promise<AppMeta | null> {
     const [share] = await controlDb
-      .select({ workspaceId: perspectiveShares.workspaceId, perspectiveId: perspectiveShares.perspectiveId })
+      .select({
+        workspaceId: perspectiveShares.workspaceId,
+        perspectiveId: perspectiveShares.perspectiveId,
+      })
       .from(perspectiveShares)
       .where(eq(perspectiveShares.token, token))
       .limit(1);

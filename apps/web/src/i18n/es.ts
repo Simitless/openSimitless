@@ -118,7 +118,8 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "tour.step1": "Las tablas y los campos viven en el panel Esquema — diseña ahí tus datos.",
   "tour.step2": "Los registros aparecen en el centro: añade, busca, filtra y cambia de vista.",
   "tour.step3": "Los paneles grafican tus datos; las automatizaciones los ponen a trabajar.",
-  "tour.step4": "Invita a tu equipo desde la página del espacio — los roles controlan sus permisos.",
+  "tour.step4":
+    "Invita a tu equipo desde la página del espacio — los roles controlan sus permisos.",
   "tour.done": "Entendido",
 
   "theme.toggle": "Tema",
@@ -133,7 +134,8 @@ export const es: Partial<Record<TranslationKey, string>> = {
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Pruébalo sin cuenta",
   "account.claimTitle": "Reclama tu cuenta",
-  "account.claimBody": "Estás usando una cuenta de invitado. Añade un correo y una contraseña para conservar tus datos e iniciar sesión desde cualquier lugar.",
+  "account.claimBody":
+    "Estás usando una cuenta de invitado. Añade un correo y una contraseña para conservar tus datos e iniciar sesión desde cualquier lugar.",
   "account.claim": "Crear mi cuenta",
 
   // AI assistant (M35)

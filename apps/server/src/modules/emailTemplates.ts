@@ -147,7 +147,13 @@ export interface UserEmailProfile {
 export async function emailProfileOf(userId: string): Promise<UserEmailProfile | null> {
   const { users } = controlSchema;
   const [user] = await controlDb
-    .select({ id: users.id, email: users.email, name: users.name, locale: users.locale, emailPrefs: users.emailPrefs })
+    .select({
+      id: users.id,
+      email: users.email,
+      name: users.name,
+      locale: users.locale,
+      emailPrefs: users.emailPrefs,
+    })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
@@ -166,10 +172,7 @@ export async function sendTemplated(
 ): Promise<boolean> {
   const template = EMAIL_TEMPLATES[templateName];
   if (!template) throw new Error(`unknown email template "${String(templateName)}"`);
-  if (
-    template.category !== "system" &&
-    recipient.emailPrefs?.[template.category] === false
-  ) {
+  if (template.category !== "system" && recipient.emailPrefs?.[template.category] === false) {
     return false;
   }
   const locale: Locale = recipient.locale === "fr" ? "fr" : "en";

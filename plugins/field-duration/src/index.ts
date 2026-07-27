@@ -20,10 +20,7 @@ export default definePlugin({
         // Accept "HH:MM", "HH:MM:SS" or plain seconds.
         const text = String(raw ?? "").trim();
         const clock = text.match(/^(\d+):(\d{2})(?::(\d{2}))?$/);
-        if (clock)
-          return (
-            Number(clock[1]) * 3600 + Number(clock[2]) * 60 + Number(clock[3] ?? 0)
-          );
+        if (clock) return Number(clock[1]) * 3600 + Number(clock[2]) * 60 + Number(clock[3] ?? 0);
         const seconds = Number(text);
         return Number.isFinite(seconds) ? seconds : null;
       },

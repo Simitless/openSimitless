@@ -142,7 +142,8 @@ export const en = {
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Just try it — no account needed",
   "account.claimTitle": "Claim your account",
-  "account.claimBody": "You're using a guest account. Add an email and password to keep your data and sign in from anywhere.",
+  "account.claimBody":
+    "You're using a guest account. Add an email and password to keep your data and sign in from anywhere.",
   "account.claim": "Create my account",
 
   // AI assistant (M35)

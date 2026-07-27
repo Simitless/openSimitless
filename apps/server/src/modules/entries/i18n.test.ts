@@ -52,13 +52,7 @@ describe("M58 per-record content i18n", () => {
     expect(badLang.errors).toHaveLength(1);
     expect(badLang.i18n).toEqual({});
 
-    const notTranslatable = mergeI18nPatch(
-      {},
-      { fr: { "f-price": 12 } },
-      fields,
-      registry,
-      ["fr"],
-    );
+    const notTranslatable = mergeI18nPatch({}, { fr: { "f-price": 12 } }, fields, registry, ["fr"]);
     expect(notTranslatable.errors[0]?.message).toContain("not translatable");
 
     const invalid = mergeI18nPatch({}, { fr: { "f-name": 42 } }, fields, registry, ["fr"]);

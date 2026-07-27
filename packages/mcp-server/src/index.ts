@@ -79,7 +79,13 @@ server.tool(
 server.tool(
   "create_workspace",
   "Create a new workspace.",
-  { name: z.string().min(1).max(200), slug: z.string().regex(/^[a-z0-9-]+$/).max(100) },
+  {
+    name: z.string().min(1).max(200),
+    slug: z
+      .string()
+      .regex(/^[a-z0-9-]+$/)
+      .max(100),
+  },
   async ({ name, slug }) =>
     asText(await api("/workspaces", { method: "POST", body: JSON.stringify({ name, slug }) })),
 );
@@ -90,7 +96,10 @@ server.tool(
   {
     workspaceId: z.string().uuid(),
     name: z.string().min(1).max(200),
-    slug: z.string().regex(/^[a-z0-9-]+$/).max(100),
+    slug: z
+      .string()
+      .regex(/^[a-z0-9-]+$/)
+      .max(100),
   },
   async ({ workspaceId, name, slug }) =>
     asText(
@@ -162,9 +171,7 @@ server.tool(
     if (filters) params.set("filters", JSON.stringify(filters));
     if (parentId) params.set("parentId", parentId);
     if (limit) params.set("limit", String(limit));
-    return asText(
-      await api(`/workspaces/${workspaceId}/applications/${appId}/entries?${params}`),
-    );
+    return asText(await api(`/workspaces/${workspaceId}/applications/${appId}/entries?${params}`));
   },
 );
 

@@ -50,15 +50,13 @@ export default defineClientPlugin({
       // Legacy duration stats: total, average, min/max.
       Stats: ({ values, total }) => {
         const durations = values.filter((value): value is number => typeof value === "number");
-        if (durations.length === 0)
-          return <span className="text-xs text-gray-400">no values</span>;
+        if (durations.length === 0) return <span className="text-xs text-gray-400">no values</span>;
         const sum = durations.reduce((a, b) => a + b, 0);
         return (
           <div className="text-xs">
             <p className="tabular-nums text-gray-600">
-              n={durations.length}/{total} · Σ {format(sum)} · avg{" "}
-              {format(sum / durations.length)} · min {format(Math.min(...durations))} · max{" "}
-              {format(Math.max(...durations))}
+              n={durations.length}/{total} · Σ {format(sum)} · avg {format(sum / durations.length)}{" "}
+              · min {format(Math.min(...durations))} · max {format(Math.max(...durations))}
             </p>
           </div>
         );

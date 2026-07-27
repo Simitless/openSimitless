@@ -2,12 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { controlSchema } from "@simitless/core";
-import {
-  currentUserId,
-  requireRole,
-  requireUser,
-  requireWorkspaceMember,
-} from "../auth/session";
+import { currentUserId, requireRole, requireUser, requireWorkspaceMember } from "../auth/session";
 import { controlDb } from "../db/control";
 import { logAction } from "../modules/audit";
 import { notifyUser } from "../modules/notify";
@@ -30,64 +25,65 @@ export default async function joinRequestRoutes(app: FastifyInstance) {
         schema: { summary: "Ask to join a workspace", zodBody: requestSchema },
       },
       async (request, reply) => {
-      const { workspaceId } = request.params as { workspaceId: string };
-      const body = requestSchema.parse(request.body ?? {});
-      const userId = currentUserId(request);
+        const { workspaceId } = request.params as { workspaceId: string };
+        const body = requestSchema.parse(request.body ?? {});
+        const userId = currentUserId(request);
 
-      const [workspace] = await controlDb
-        .select({ id: workspaces.id, name: workspaces.name })
-        .from(workspaces)
-        .where(eq(workspaces.id, workspaceId))
-        .limit(1);
-      if (!workspace) return reply.code(404).send({ error: "workspace not found" });
-      const [member] = await controlDb
-        .select({ userId: workspaceMembers.userId })
-        .from(workspaceMembers)
-        .where(
-          and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId)),
-        )
-        .limit(1);
-      if (member) return reply.code(400).send({ error: "you are already a member" });
+        const [workspace] = await controlDb
+          .select({ id: workspaces.id, name: workspaces.name })
+          .from(workspaces)
+          .where(eq(workspaces.id, workspaceId))
+          .limit(1);
+        if (!workspace) return reply.code(404).send({ error: "workspace not found" });
+        const [member] = await controlDb
+          .select({ userId: workspaceMembers.userId })
+          .from(workspaceMembers)
+          .where(
+            and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId)),
+          )
+          .limit(1);
+        if (member) return reply.code(400).send({ error: "you are already a member" });
 
-      const [existing] = await controlDb
-        .select({ id: joinRequests.id })
-        .from(joinRequests)
-        .where(
-          and(
-            eq(joinRequests.workspaceId, workspaceId),
-            eq(joinRequests.userId, userId),
-            eq(joinRequests.status, "pending"),
-          ),
-        )
-        .limit(1);
-      if (existing) return { id: existing.id, status: "pending" };
+        const [existing] = await controlDb
+          .select({ id: joinRequests.id })
+          .from(joinRequests)
+          .where(
+            and(
+              eq(joinRequests.workspaceId, workspaceId),
+              eq(joinRequests.userId, userId),
+              eq(joinRequests.status, "pending"),
+            ),
+          )
+          .limit(1);
+        if (existing) return { id: existing.id, status: "pending" };
 
-      const [created] = await controlDb
-        .insert(joinRequests)
-        .values({ workspaceId, userId, message: body.message })
-        .returning();
+        const [created] = await controlDb
+          .insert(joinRequests)
+          .values({ workspaceId, userId, message: body.message })
+          .returning();
 
-      // Nudge the people who can decide.
-      const [requester] = await controlDb
-        .select({ name: users.name, email: users.email })
-        .from(users)
-        .where(eq(users.id, userId))
-        .limit(1);
-      const deciders = await controlDb
-        .select({ userId: workspaceMembers.userId, role: workspaceMembers.role })
-        .from(workspaceMembers)
-        .where(eq(workspaceMembers.workspaceId, workspaceId));
-      for (const decider of deciders) {
-        if (decider.role !== "admin" && decider.role !== "owner") continue;
-        await notifyUser({
-          userId: decider.userId,
-          kind: "join-request",
-          title: `${requester?.name || requester?.email || "Someone"} asked to join "${workspace.name}"`,
-          link: `/w/${workspaceId}/settings`,
-        });
-      }
-      return reply.code(201).send({ id: created?.id, status: "pending" });
-    });
+        // Nudge the people who can decide.
+        const [requester] = await controlDb
+          .select({ name: users.name, email: users.email })
+          .from(users)
+          .where(eq(users.id, userId))
+          .limit(1);
+        const deciders = await controlDb
+          .select({ userId: workspaceMembers.userId, role: workspaceMembers.role })
+          .from(workspaceMembers)
+          .where(eq(workspaceMembers.workspaceId, workspaceId));
+        for (const decider of deciders) {
+          if (decider.role !== "admin" && decider.role !== "owner") continue;
+          await notifyUser({
+            userId: decider.userId,
+            kind: "join-request",
+            title: `${requester?.name || requester?.email || "Someone"} asked to join "${workspace.name}"`,
+            link: `/w/${workspaceId}/settings`,
+          });
+        }
+        return reply.code(201).send({ id: created?.id, status: "pending" });
+      },
+    );
   });
 
   // Reviewing is member-guarded, admin+.

@@ -41,9 +41,9 @@ export default function TemplatesPage() {
           Start from a ready-made app
         </h1>
         <p className="mx-auto mt-3 max-w-2xl text-gray-500 dark:text-gray-400">
-          {list.length > 0 ? `${list.length} templates` : "Templates"} covering the everyday
-          jobs people build spreadsheets for. Open one to see exactly what is inside — then
-          make it yours in a click.
+          {list.length > 0 ? `${list.length} templates` : "Templates"} covering the everyday jobs
+          people build spreadsheets for. Open one to see exactly what is inside — then make it yours
+          in a click.
         </p>
         <input
           className="mx-auto mt-6 block w-full max-w-md rounded-lg border px-4 py-2"

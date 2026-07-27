@@ -82,7 +82,7 @@ export const fr: Record<TranslationKey, string> = {
     "Supprimer un espace de travail efface définitivement toutes ses applications, données et historiques.",
   "wsSettings.delete": "Supprimer cet espace de travail",
   "wsSettings.deleteConfirm":
-    'Vraiment supprimer « {name} » et TOUTES ses données ? Cette action est irréversible.',
+    "Vraiment supprimer « {name} » et TOUTES ses données ? Cette action est irréversible.",
   "wsSettings.notFound": "Espace de travail introuvable.",
 
   // Account settings
@@ -126,9 +126,11 @@ export const fr: Record<TranslationKey, string> = {
 
   // Onboarding tour
   "tour.title": "Visite rapide",
-  "tour.step1": "Les types de données et les champs vivent dans le panneau Schéma — concevez-y vos données.",
+  "tour.step1":
+    "Les types de données et les champs vivent dans le panneau Schéma — concevez-y vos données.",
   "tour.step2": "Les fiches s'affichent au centre : ajoutez, cherchez, filtrez et changez de vue.",
-  "tour.step3": "Les tableaux de bord visualisent vos données ; les automatisations les font vivre.",
+  "tour.step3":
+    "Les tableaux de bord visualisent vos données ; les automatisations les font vivre.",
   "tour.step4":
     "Invitez des collègues depuis la page de l'espace — les rôles contrôlent leurs droits.",
   "tour.done": "Compris",
@@ -146,12 +148,14 @@ export const fr: Record<TranslationKey, string> = {
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Essayer sans compte",
   "account.claimTitle": "Enregistrer votre compte",
-  "account.claimBody": "Vous utilisez un compte invité. Ajoutez un e-mail et un mot de passe pour conserver vos données et vous connecter de partout.",
+  "account.claimBody":
+    "Vous utilisez un compte invité. Ajoutez un e-mail et un mot de passe pour conserver vos données et vous connecter de partout.",
   "account.claim": "Créer mon compte",
 
   // AI assistant (M35)
   "ai.buildTitle": "Construire avec l'IA",
-  "ai.promptPlaceholder": "Décrivez l'application qu'il vous faut — types de données, champs, relations…",
+  "ai.promptPlaceholder":
+    "Décrivez l'application qu'il vous faut — types de données, champs, relations…",
   "ai.generate": "Générer",
   "ai.generating": "Réflexion…",
   "ai.previewTitle": "Application proposée",

@@ -1,8 +1,4 @@
-import {
-  defineClientPlugin,
-  type FieldLike,
-  type ViewProps,
-} from "@simitless/plugin-sdk/client";
+import { defineClientPlugin, type FieldLike, type ViewProps } from "@simitless/plugin-sdk/client";
 
 /**
  * B14 — the two legacy singleton display kinds:
@@ -52,10 +48,18 @@ function PanelView({ entries, fields, config, renderCell, onEdit, onDelete }: Vi
           ))}
         </dl>
         <div className="mt-3 flex justify-end gap-3 text-sm">
-          <button className="text-blue-600 hover:underline" type="button" onClick={() => onEdit(entry.id)}>
+          <button
+            className="text-blue-600 hover:underline"
+            type="button"
+            onClick={() => onEdit(entry.id)}
+          >
             Edit
           </button>
-          <button className="text-red-500 hover:underline" type="button" onClick={() => onDelete(entry.id)}>
+          <button
+            className="text-red-500 hover:underline"
+            type="button"
+            onClick={() => onDelete(entry.id)}
+          >
             Delete
           </button>
         </div>
@@ -74,9 +78,7 @@ function FullContentView({ entries, fields, config, renderCell, onEdit }: ViewPr
   return (
     <article className="mx-auto max-w-3xl">
       {title && (
-        <h2 className="mb-4 text-2xl font-semibold">
-          {renderCell(title, entry.data[title.id])}
-        </h2>
+        <h2 className="mb-4 text-2xl font-semibold">{renderCell(title, entry.data[title.id])}</h2>
       )}
       <div className="space-y-6">
         {body.map((field) => (
@@ -89,7 +91,11 @@ function FullContentView({ entries, fields, config, renderCell, onEdit }: ViewPr
         ))}
       </div>
       <p className="mt-6 text-right text-sm">
-        <button className="text-blue-600 hover:underline" type="button" onClick={() => onEdit(entry.id)}>
+        <button
+          className="text-blue-600 hover:underline"
+          type="button"
+          onClick={() => onEdit(entry.id)}
+        >
           Edit this page
         </button>
       </p>

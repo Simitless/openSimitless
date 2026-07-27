@@ -25,7 +25,9 @@ function selectKind(kind: string, name: string): FieldTypePlugin {
       if (typeof value !== "string") return invalid("expected a string");
       const options = config.options ?? [];
       if (!options.includes(value))
-        return invalid(options.length > 0 ? "not one of the configured options" : "no options configured");
+        return invalid(
+          options.length > 0 ? "not one of the configured options" : "no options configured",
+        );
       return valid;
     },
     deserialize(raw, config: SelectConfig) {

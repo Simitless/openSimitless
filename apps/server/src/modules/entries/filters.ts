@@ -39,9 +39,7 @@ function conditionForFilter(
       };
     case "neq":
       return {
-        condition: isNumber
-          ? sql`${numeric} <> ${value}`
-          : sql`${text} <> ${String(value ?? "")}`,
+        condition: isNumber ? sql`${numeric} <> ${value}` : sql`${text} <> ${String(value ?? "")}`,
       };
     case "contains":
       return { condition: sql`${text} ILIKE ${"%" + String(value ?? "") + "%"}` };

@@ -51,10 +51,7 @@ export function useUpdateAvailable(): boolean {
     let timeout: number | null = null;
     const arm = () => {
       if (document.hidden && timeout === null)
-        timeout = window.setTimeout(
-          () => window.location.reload(),
-          Math.random() * MAX_STAGGER_MS,
-        );
+        timeout = window.setTimeout(() => window.location.reload(), Math.random() * MAX_STAGGER_MS);
       else if (!document.hidden && timeout !== null) {
         window.clearTimeout(timeout);
         timeout = null;

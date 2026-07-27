@@ -1,9 +1,4 @@
-import {
-  definePlugin,
-  invalid,
-  valid,
-  type FieldValue,
-} from "@simitless/plugin-sdk";
+import { definePlugin, invalid, valid, type FieldValue } from "@simitless/plugin-sdk";
 
 const HTTPISH = /^https?:\/\//i;
 
@@ -68,7 +63,8 @@ export default definePlugin({
         // Accept "name | url" or a bare URL from CSV imports.
         const text = String(raw ?? "").trim();
         const parts = text.split("|").map((part) => part.trim());
-        if (parts.length === 2 && HTTPISH.test(parts[1]!)) return { name: parts[0]!, url: parts[1]! };
+        if (parts.length === 2 && HTTPISH.test(parts[1]!))
+          return { name: parts[0]!, url: parts[1]! };
         if (HTTPISH.test(text)) return { name: text.replace(HTTPISH, ""), url: text };
         return null;
       },

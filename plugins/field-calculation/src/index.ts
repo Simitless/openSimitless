@@ -29,7 +29,11 @@ export default definePlugin({
       operators: ["eq", "neq", "contains", "gt", "gte", "lt", "lte", "empty", "notEmpty"],
       // Values are server-computed; nothing user-supplied to validate.
       validate: () => valid,
-      compute(data: Record<string, FieldValue>, config: CalculationConfig, context?: ComputeContext) {
+      compute(
+        data: Record<string, FieldValue>,
+        config: CalculationConfig,
+        context?: ComputeContext,
+      ) {
         const formula = formulaOf(config);
         if (formula === null) return null;
         return evaluateFormula(formula, data, context);

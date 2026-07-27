@@ -102,7 +102,10 @@ export default async function publicRoutes(app: FastifyInstance) {
           .orderBy(desc(entries.updatedAt))
           .limit(200);
 
-    const { entryIds, userIds } = collectRefIds(fields, rows as { data: Record<string, unknown> }[]);
+    const { entryIds, userIds } = collectRefIds(
+      fields,
+      rows as { data: Record<string, unknown> }[],
+    );
     const refs: Record<string, string> = {};
     if (entryIds.length > 0) {
       // Labels only — resolved with the same display logic as members see.

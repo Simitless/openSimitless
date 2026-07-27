@@ -13,7 +13,9 @@ import { createField, entryPath, freshApp } from "./helpers";
  * EntriesTable markup and may need a small pass if labels change. The API-level
  * setup is stable; the browser assertions are the part to sanity-check first.
  */
-test.fixme("a saved perspective restores sort, hidden columns and group-by", async ({ browser }) => {
+test.fixme("a saved perspective restores sort, hidden columns and group-by", async ({
+  browser,
+}) => {
   // Seed a table with two fields and a handful of records via the API.
   const { api, workspaceId, appId, tableId } = await freshApp();
   const title = await createField(api, workspaceId, appId, tableId, "text", "Title");
@@ -34,10 +36,16 @@ test.fixme("a saved perspective restores sort, hidden columns and group-by", asy
   await page.goto(`/workspaces/${workspaceId}/applications/${appId}`);
 
   // Group by Priority (server-ordered) and hide the Title column.
-  await page.getByLabel(/group by/i).selectOption({ label: "Priority" }).catch(async () => {
-    // Fallback: some builds render group-by as a plain select without a label.
-    await page.locator("select").filter({ hasText: /group/i }).selectOption({ label: "Priority" });
-  });
+  await page
+    .getByLabel(/group by/i)
+    .selectOption({ label: "Priority" })
+    .catch(async () => {
+      // Fallback: some builds render group-by as a plain select without a label.
+      await page
+        .locator("select")
+        .filter({ hasText: /group/i })
+        .selectOption({ label: "Priority" });
+    });
   await page.getByRole("button", { name: /columns/i }).click();
   await page.getByRole("checkbox", { name: "Title" }).uncheck();
   await page.keyboard.press("Escape");

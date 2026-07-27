@@ -3,7 +3,16 @@ import { isRiskyRegex, safePatternTest } from "./safeRegex";
 
 describe("safeRegex ReDoS guard", () => {
   it("flags classic catastrophic-backtracking shapes", () => {
-    for (const p of ["(a+)+$", "(a*)*", "(a+)*", "(.*)*", "(.+)+", "(\\d+)+", "(a|a)+", "(ab|a)*"]) {
+    for (const p of [
+      "(a+)+$",
+      "(a*)*",
+      "(a+)*",
+      "(.*)*",
+      "(.+)+",
+      "(\\d+)+",
+      "(a|a)+",
+      "(ab|a)*",
+    ]) {
       expect(isRiskyRegex(p), p).toBe(true);
     }
   });

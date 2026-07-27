@@ -10,11 +10,7 @@ import {
 } from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction } from "../modules/audit";
-import {
-  CREDENTIAL_NAME_RE,
-  encryptSecret,
-  MAX_SECRET_LENGTH,
-} from "../modules/credentials";
+import { CREDENTIAL_NAME_RE, encryptSecret, MAX_SECRET_LENGTH } from "../modules/credentials";
 
 const { credentials } = dataSchema;
 
@@ -99,76 +95,78 @@ export default async function credentialRoutes(app: FastifyInstance) {
     "/workspaces/:workspaceId/credentials",
     { schema: { zodBody: createSchema } },
     async (request, reply) => {
-    const { workspaceId } = request.params as { workspaceId: string };
-    const body = createSchema.parse(request.body);
-    const { db } = await dataDbForWorkspace(workspaceId);
-    const [existing] = await db
-      .select({ id: credentials.id })
-      .from(credentials)
-      .where(and(eq(credentials.workspaceId, workspaceId), eq(credentials.name, body.name)))
-      .limit(1);
-    if (existing) {
-      return reply
-        .code(409)
-        .send({ error: `a credential named "${body.name}" already exists — rotate it instead` });
-    }
-    const [row] = await db
-      .insert(credentials)
-      .values({
+      const { workspaceId } = request.params as { workspaceId: string };
+      const body = createSchema.parse(request.body);
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [existing] = await db
+        .select({ id: credentials.id })
+        .from(credentials)
+        .where(and(eq(credentials.workspaceId, workspaceId), eq(credentials.name, body.name)))
+        .limit(1);
+      if (existing) {
+        return reply
+          .code(409)
+          .send({ error: `a credential named "${body.name}" already exists — rotate it instead` });
+      }
+      const [row] = await db
+        .insert(credentials)
+        .values({
+          workspaceId,
+          name: body.name,
+          ciphertext: encryptSecret(body.secret),
+          hint: hintOf(body.secret),
+          extraCiphertexts: encryptExtras(body.extraSecrets ?? []),
+          rateLimit: body.rateLimit ?? null,
+          createdBy: currentUserId(request),
+        })
+        .returning({ id: credentials.id, name: credentials.name, hint: credentials.hint });
+      // The audit trail records THAT a key changed, never any part of its value.
+      logAction({
+        userId: currentUserId(request),
         workspaceId,
-        name: body.name,
-        ciphertext: encryptSecret(body.secret),
-        hint: hintOf(body.secret),
-        extraCiphertexts: encryptExtras(body.extraSecrets ?? []),
-        rateLimit: body.rateLimit ?? null,
-        createdBy: currentUserId(request),
-      })
-      .returning({ id: credentials.id, name: credentials.name, hint: credentials.hint });
-    // The audit trail records THAT a key changed, never any part of its value.
-    logAction({
-      userId: currentUserId(request),
-      workspaceId,
-      kind: "credential.created",
-      detail: { name: body.name },
-    });
-    return reply.code(201).send(row);
-  });
+        kind: "credential.created",
+        detail: { name: body.name },
+      });
+      return reply.code(201).send(row);
+    },
+  );
 
   /** Rotation/settings: overwrite in place, same name, so configs keep working. */
   app.put(
     "/workspaces/:workspaceId/credentials/:credentialId",
     { schema: { zodBody: updateSchema } },
     async (request, reply) => {
-    const { workspaceId, credentialId } = request.params as {
-      workspaceId: string;
-      credentialId: string;
-    };
-    const body = updateSchema.parse(request.body);
-    const { db } = await dataDbForWorkspace(workspaceId);
-    const [row] = await db
-      .update(credentials)
-      .set({
-        ...(body.secret !== undefined
-          ? { ciphertext: encryptSecret(body.secret), hint: hintOf(body.secret) }
-          : {}),
-        ...(body.extraSecrets !== undefined
-          ? { extraCiphertexts: encryptExtras(body.extraSecrets) }
-          : {}),
-        ...(body.rateLimit !== undefined ? { rateLimit: body.rateLimit } : {}),
-        updatedBy: currentUserId(request),
-        updatedAt: new Date(),
-      })
-      .where(and(eq(credentials.workspaceId, workspaceId), eq(credentials.id, credentialId)))
-      .returning({ id: credentials.id, name: credentials.name, hint: credentials.hint });
-    if (!row) return reply.code(404).send({ error: "credential not found" });
-    logAction({
-      userId: currentUserId(request),
-      workspaceId,
-      kind: "credential.rotated",
-      detail: { name: row.name },
-    });
-    return row;
-  });
+      const { workspaceId, credentialId } = request.params as {
+        workspaceId: string;
+        credentialId: string;
+      };
+      const body = updateSchema.parse(request.body);
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [row] = await db
+        .update(credentials)
+        .set({
+          ...(body.secret !== undefined
+            ? { ciphertext: encryptSecret(body.secret), hint: hintOf(body.secret) }
+            : {}),
+          ...(body.extraSecrets !== undefined
+            ? { extraCiphertexts: encryptExtras(body.extraSecrets) }
+            : {}),
+          ...(body.rateLimit !== undefined ? { rateLimit: body.rateLimit } : {}),
+          updatedBy: currentUserId(request),
+          updatedAt: new Date(),
+        })
+        .where(and(eq(credentials.workspaceId, workspaceId), eq(credentials.id, credentialId)))
+        .returning({ id: credentials.id, name: credentials.name, hint: credentials.hint });
+      if (!row) return reply.code(404).send({ error: "credential not found" });
+      logAction({
+        userId: currentUserId(request),
+        workspaceId,
+        kind: "credential.rotated",
+        detail: { name: row.name },
+      });
+      return row;
+    },
+  );
 
   app.delete("/workspaces/:workspaceId/credentials/:credentialId", async (request, reply) => {
     const { workspaceId, credentialId } = request.params as {

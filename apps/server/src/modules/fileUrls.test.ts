@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  signConfigFileUrls,
-  signFileUrl,
-  signFileUrlsInRows,
-  verifyFileSig,
-} from "./fileUrls";
+import { signConfigFileUrls, signFileUrl, signFileUrlsInRows, verifyFileSig } from "./fileUrls";
 
 const now = 1_700_000_000;
 

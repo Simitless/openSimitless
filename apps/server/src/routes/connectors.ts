@@ -41,21 +41,22 @@ export default async function connectorRoutes(app: FastifyInstance) {
     "/workspaces/:workspaceId/applications/:appId/connectors",
     { preHandler: requireRole("admin") },
     async (request, reply) => {
-    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-    const { typeId } = request.query as { typeId?: string };
-    if (!typeId) return reply.code(400).send({ error: "typeId is required" });
-    const { db } = await dataDbForWorkspace(workspaceId);
-    return db
-      .select()
-      .from(connectors)
-      .where(
-        and(
-          eq(connectors.workspaceId, workspaceId),
-          eq(connectors.appId, appId),
-          eq(connectors.typeId, typeId),
-        ),
-      );
-  });
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const { typeId } = request.query as { typeId?: string };
+      if (!typeId) return reply.code(400).send({ error: "typeId is required" });
+      const { db } = await dataDbForWorkspace(workspaceId);
+      return db
+        .select()
+        .from(connectors)
+        .where(
+          and(
+            eq(connectors.workspaceId, workspaceId),
+            eq(connectors.appId, appId),
+            eq(connectors.typeId, typeId),
+          ),
+        );
+    },
+  );
 
   /** Add a connector (admin+ — it configures an external data pull). */
   app.post(
@@ -141,7 +142,8 @@ export default async function connectorRoutes(app: FastifyInstance) {
         .limit(1);
       if (!connector) return reply.code(404).send({ error: "connector not found" });
       const plugin = registry.getConnector(connector.kind);
-      if (!plugin) return reply.code(400).send({ error: `unknown connector kind "${connector.kind}"` });
+      if (!plugin)
+        return reply.code(400).send({ error: `unknown connector kind "${connector.kind}"` });
 
       let rows: Record<string, unknown>[];
       try {
@@ -181,7 +183,13 @@ export default async function connectorRoutes(app: FastifyInstance) {
         .update(connectors)
         .set({ lastSyncAt: new Date() })
         .where(eq(connectors.id, connectorId));
-      bus.publish({ scope: "entries", action: "created", workspaceId, appId, typeId: connector.typeId });
+      bus.publish({
+        scope: "entries",
+        action: "created",
+        workspaceId,
+        appId,
+        typeId: connector.typeId,
+      });
       return {
         fetched: rows.length,
         inserted,

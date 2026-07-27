@@ -198,9 +198,8 @@ test("cancel keeps the journal position; viewers cannot start runs", async () =>
   expect(await badId.text()).toContain("expected a entry id (rec_");
 
   const viewer = await addMember(api, workspaceId, "viewer");
-  const denied = await viewer.api.post(
-    `${wizardsPath(workspaceId, appId)}/${wizard.id}/runs`,
-    { data: {} },
-  );
+  const denied = await viewer.api.post(`${wizardsPath(workspaceId, appId)}/${wizard.id}/runs`, {
+    data: {},
+  });
   expect(denied.status()).toBe(403);
 });

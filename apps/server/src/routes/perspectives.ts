@@ -8,12 +8,7 @@ import {
   roleAtLeast,
   updatePerspectiveSchema,
 } from "@simitless/core";
-import {
-  currentRole,
-  currentUserId,
-  requireUser,
-  requireWorkspaceMember,
-} from "../auth/session";
+import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { controlDb } from "../db/control";
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
@@ -139,17 +134,23 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
       if (!target) return reply.code(404).send({ error: "perspective not found" });
       // Setting the table's default-for-everyone is owner-or-admin, not any member.
       if (!canManagePerspective(request, target.createdBy))
-        return reply.code(403).send({ error: "only the owner or an admin can set the default view" });
+        return reply
+          .code(403)
+          .send({ error: "only the owner or an admin can set the default view" });
       // Toggle off when already default; otherwise move the flag.
       await db
         .update(perspectives)
         .set({ isDefault: false })
-        .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.typeId, target.typeId)));
+        .where(
+          and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.typeId, target.typeId)),
+        );
       if (!target.isDefault) {
         await db
           .update(perspectives)
           .set({ isDefault: true, updatedAt: new Date() })
-          .where(and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.id, perspectiveId)));
+          .where(
+            and(eq(perspectives.workspaceId, workspaceId), eq(perspectives.id, perspectiveId)),
+          );
       }
       bus.publish({ scope: "perspectives", action: "updated", workspaceId, appId });
       return { id: perspectiveId, isDefault: !target.isDefault };

@@ -24,7 +24,13 @@ const TOLERANCE = 1e-10;
 const growth = (rate: number, periods: number): number => (1 + rate) ** periods;
 
 /** Future value of a series — the shared kernel of pmt/fv/pv/nper. */
-function futureValue(rate: number, periods: number, payment: number, present: number, type: number) {
+function futureValue(
+  rate: number,
+  periods: number,
+  payment: number,
+  present: number,
+  type: number,
+) {
   if (rate === 0) return -(present + payment * periods);
   const factor = growth(rate, periods);
   return -(present * factor + (payment * (1 + rate * type) * (factor - 1)) / rate);
@@ -130,10 +136,19 @@ export const FINANCE_FUNCTIONS: FormulaMap = {
   /** ppmt(rate, per, nper, pv, fv?, type?) — the principal part of payment `per`. */
   ppmt: (rate, per, nper, pv, fv, type) => {
     const payment = FINANCE_FUNCTIONS.pmt!(
-      num(rate), num(nper), num(pv), num(fv ?? 0), num(type ?? 0),
+      num(rate),
+      num(nper),
+      num(pv),
+      num(fv ?? 0),
+      num(type ?? 0),
     ) as number | null;
     const interest = FINANCE_FUNCTIONS.ipmt!(
-      num(rate), num(per), num(nper), num(pv), num(fv ?? 0), num(type ?? 0),
+      num(rate),
+      num(per),
+      num(nper),
+      num(pv),
+      num(fv ?? 0),
+      num(type ?? 0),
     ) as number | null;
     return payment === null || interest === null ? null : payment - interest;
   },
@@ -202,8 +217,7 @@ export const FINANCE_FUNCTIONS: FormulaMap = {
   },
 
   /** sln(cost, salvage, life) — straight-line depreciation per period. */
-  sln: (cost, salvage, life) =>
-    num(life) === 0 ? null : (num(cost) - num(salvage)) / num(life),
+  sln: (cost, salvage, life) => (num(life) === 0 ? null : (num(cost) - num(salvage)) / num(life)),
 
   /** syd(cost, salvage, life, per) — sum-of-years'-digits depreciation. */
   syd: (cost, salvage, life, per) => {

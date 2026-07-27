@@ -7,14 +7,16 @@ export const CHALLENGE_PATH = "/.well-known/simitless-domain-challenge";
 /** The DNS TXT record name (prefixed onto the domain) for the DNS method. */
 export const CHALLENGE_TXT_PREFIX = "_simitless-challenge";
 
-const HOSTNAME_RE =
-  /^(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))+$/;
+const HOSTNAME_RE = /^(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))+$/;
 
 /** Normalise + validate a user-supplied hostname. Returns null if invalid. */
 export function normaliseDomain(input: string): string | null {
   let host = input.trim().toLowerCase();
   // Tolerate a pasted URL.
-  host = host.replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/:\d+$/, "");
+  host = host
+    .replace(/^https?:\/\//, "")
+    .replace(/\/.*$/, "")
+    .replace(/:\d+$/, "");
   if (host.length > 253 || !HOSTNAME_RE.test(host)) return null;
   // Never accept loopback / obviously-internal names — a custom domain must be
   // a real public host, and this avoids the verifier hitting internal hosts.

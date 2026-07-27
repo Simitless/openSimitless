@@ -50,7 +50,9 @@ export function chainHashOf(
   previous: string | null,
   input: { entryId: string; action: string; data: Record<string, unknown> },
 ): string {
-  return sha256(`${previous ?? "genesis"}|${input.entryId}|${input.action}|${stableStringify(input.data)}`);
+  return sha256(
+    `${previous ?? "genesis"}|${input.entryId}|${input.action}|${stableStringify(input.data)}`,
+  );
 }
 
 /**

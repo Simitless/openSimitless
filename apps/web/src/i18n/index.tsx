@@ -101,8 +101,7 @@ export function translateIn(
 ): string {
   let text: string = DICTIONARIES[language][key] ?? en[key] ?? key;
   if (params)
-    for (const [name, value] of Object.entries(params))
-      text = text.replaceAll(`{${name}}`, value);
+    for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, value);
   return text;
 }
 

@@ -99,10 +99,7 @@ export default function TemplateGallery({
                   }}
                 />
               ) : null}
-              <span
-                className="text-lg"
-                style={template.image ? { display: "none" } : undefined}
-              >
+              <span className="text-lg" style={template.image ? { display: "none" } : undefined}>
                 {template.icon}
               </span>
               {template.name}

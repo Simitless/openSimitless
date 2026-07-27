@@ -44,8 +44,7 @@ export default definePlugin({
       validate(value: FieldValue, config: NumberConfig) {
         if (typeof value !== "number" || !Number.isFinite(value))
           return invalid("expected a finite number");
-        if (config.integer && !Number.isInteger(value))
-          return invalid("expected an integer");
+        if (config.integer && !Number.isInteger(value)) return invalid("expected an integer");
         if (config.min !== undefined && value < config.min)
           return invalid(`must be >= ${config.min}`);
         if (config.max !== undefined && value > config.max)

@@ -84,7 +84,12 @@ async function recompute(
   // (a) direct children — their formulas may use parent(...).
   candidates.push(
     ...(await db
-      .select({ id: entries.id, typeId: entries.typeId, parentId: entries.parentId, data: entries.data })
+      .select({
+        id: entries.id,
+        typeId: entries.typeId,
+        parentId: entries.parentId,
+        data: entries.data,
+      })
       .from(entries)
       .where(and(eq(entries.workspaceId, workspaceId), eq(entries.parentId, event.entryId)))
       .limit(MAX_RECOMPUTE_ROWS)),
@@ -106,7 +111,12 @@ async function recompute(
     if (!field.parentId || candidates.length >= MAX_RECOMPUTE_ROWS) break;
     candidates.push(
       ...(await db
-        .select({ id: entries.id, typeId: entries.typeId, parentId: entries.parentId, data: entries.data })
+        .select({
+          id: entries.id,
+          typeId: entries.typeId,
+          parentId: entries.parentId,
+          data: entries.data,
+        })
         .from(entries)
         .where(
           and(
@@ -140,7 +150,12 @@ async function recompute(
     if (referencedIds.size > 0) {
       candidates.push(
         ...(await db
-          .select({ id: entries.id, typeId: entries.typeId, parentId: entries.parentId, data: entries.data })
+          .select({
+            id: entries.id,
+            typeId: entries.typeId,
+            parentId: entries.parentId,
+            data: entries.data,
+          })
           .from(entries)
           .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.id, [...referencedIds])))
           .limit(MAX_RECOMPUTE_ROWS - candidates.length)),

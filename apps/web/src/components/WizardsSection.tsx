@@ -137,8 +137,8 @@ function StepRunner({
   if (step.kind === "edit" && !targetEntryId)
     return (
       <p className="text-sm text-red-600">
-        This step edits the record of step “{step.targetStepId}”, which produced nothing —
-        the wizard definition needs fixing.
+        This step edits the record of step “{step.targetStepId}”, which produced nothing — the
+        wizard definition needs fixing.
       </p>
     );
   if (step.silent && step.kind === "create")
@@ -153,7 +153,9 @@ function StepRunner({
     <div>
       <p className="mb-1 text-sm font-medium">
         Step {stepIndex + 1} of {wizard.steps.length}
-        {step.title ? ` — ${step.title}` : ` — ${step.kind === "create" ? "New" : "Edit"} ${typeName}`}
+        {step.title
+          ? ` — ${step.title}`
+          : ` — ${step.kind === "create" ? "New" : "Edit"} ${typeName}`}
       </p>
       <EntryFormPanel
         fields={fields}
@@ -294,7 +296,9 @@ function RunsList({
         ? api.resumeWizardRun(workspaceId, appId, wizard.id, run.id)
         : Promise.resolve(run),
     onSuccess: (run) => {
-      void queryClient.invalidateQueries({ queryKey: ["wizard-runs", workspaceId, appId, wizard.id] });
+      void queryClient.invalidateQueries({
+        queryKey: ["wizard-runs", workspaceId, appId, wizard.id],
+      });
       onResume(run);
     },
   });
@@ -382,7 +386,9 @@ function StepEditor({
         <select
           className="rounded border px-2 py-1"
           value={step.typeId}
-          onChange={(event) => onChange({ ...step, typeId: event.target.value, fields: [], prefill: {} })}
+          onChange={(event) =>
+            onChange({ ...step, typeId: event.target.value, fields: [], prefill: {} })
+          }
         >
           {tables.map((table) => (
             <option key={table.id} value={table.id}>
@@ -394,7 +400,9 @@ function StepEditor({
           <select
             className="rounded border px-2 py-1"
             value={step.targetStepId ?? ""}
-            onChange={(event) => onChange({ ...step, targetStepId: event.target.value || undefined })}
+            onChange={(event) =>
+              onChange({ ...step, targetStepId: event.target.value || undefined })
+            }
           >
             <option value="">…record from step</option>
             {earlierCreates.map((s) => (
@@ -405,7 +413,10 @@ function StepEditor({
           </select>
         )}
         {step.kind === "create" && (
-          <label className="flex items-center gap-1 text-xs text-gray-500" title="Runs without a form, from the wired values only (legacy silent step)">
+          <label
+            className="flex items-center gap-1 text-xs text-gray-500"
+            title="Runs without a form, from the wired values only (legacy silent step)"
+          >
             <input
               type="checkbox"
               checked={step.silent === true}
@@ -539,17 +550,22 @@ function PrefillEditor({
                     setPrefill(fieldId, { ...prefill, fieldId: event.target.value })
                   }
                 >
-                  {valueFields(types, earlier.find((s) => s.id === prefill.stepId)?.typeId ?? "").map(
-                    (sourceField) => (
-                      <option key={sourceField.id} value={sourceField.id}>
-                        {sourceField.name}
-                      </option>
-                    ),
-                  )}
+                  {valueFields(
+                    types,
+                    earlier.find((s) => s.id === prefill.stepId)?.typeId ?? "",
+                  ).map((sourceField) => (
+                    <option key={sourceField.id} value={sourceField.id}>
+                      {sourceField.name}
+                    </option>
+                  ))}
                 </select>
               </>
             )}
-            <button className="text-red-600 hover:underline" type="button" onClick={() => setPrefill(fieldId, null)}>
+            <button
+              className="text-red-600 hover:underline"
+              type="button"
+              onClick={() => setPrefill(fieldId, null)}
+            >
               ×
             </button>
           </div>
@@ -780,7 +796,10 @@ export default function WizardsSection({
 
       <ul className="space-y-2">
         {wizards.map((wizard) => (
-          <li key={wizard.id} className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
+          <li
+            key={wizard.id}
+            className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm"
+          >
             <span className="font-medium">{wizard.name}</span>
             <span className="text-xs text-gray-400">
               {wizard.steps.length} step{wizard.steps.length === 1 ? "" : "s"}

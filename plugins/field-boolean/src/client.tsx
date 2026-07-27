@@ -1,7 +1,4 @@
-import {
-  defineClientPlugin,
-  type FieldTypeClientPlugin,
-} from "@simitless/plugin-sdk/client";
+import { defineClientPlugin, type FieldTypeClientPlugin } from "@simitless/plugin-sdk/client";
 
 function checkboxKind(kind: string): FieldTypeClientPlugin {
   return {

@@ -43,7 +43,10 @@ export default defineClientPlugin({
         return (
           <span className="flex flex-wrap items-center gap-1">
             {tags.map((tag) => (
-              <span key={tag} className="flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-sm">
+              <span
+                key={tag}
+                className="flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-sm"
+              >
                 {tag}
                 <button
                   type="button"

@@ -96,7 +96,9 @@ export function createTrackingCentrale(deps: Deps) {
     // Best-effort wake lock (legacy did the same) — unsupported is fine.
     try {
       (
-        navigator as { wakeLock?: { request: (kind: string) => Promise<{ release?: () => Promise<void> }> } }
+        navigator as {
+          wakeLock?: { request: (kind: string) => Promise<{ release?: () => Promise<void> }> };
+        }
       ).wakeLock
         ?.request("screen")
         .then((lock) => {

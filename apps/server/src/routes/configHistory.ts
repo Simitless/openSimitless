@@ -2,7 +2,12 @@ import type { FastifyInstance } from "fastify";
 import { and, desc, eq, getTableColumns, inArray, notInArray, sql } from "drizzle-orm";
 import { dataSchema, OBJECT_KIND } from "@simitless/core";
 import { requireAppAccess } from "../auth/appAccess";
-import { currentUserId, requireCapability, requireUser, requireWorkspaceMember } from "../auth/session";
+import {
+  currentUserId,
+  requireCapability,
+  requireUser,
+  requireWorkspaceMember,
+} from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
 import { appLockGuard } from "../modules/appLock";
 import { buildAppDefinition } from "../modules/appBundle";

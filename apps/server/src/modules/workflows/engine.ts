@@ -11,15 +11,13 @@ import { aiConfigOf, AI_STEP_SYSTEM, runAi } from "../ai";
 const { entries, types, workflows } = dataSchema;
 
 /** Load a type's field rows (for workflow-write validation). */
-async function fieldsOfType(
-  db: DataDb,
-  workspaceId: string,
-  typeId: string,
-): Promise<FieldRow[]> {
+async function fieldsOfType(db: DataDb, workspaceId: string, typeId: string): Promise<FieldRow[]> {
   return db
     .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
     .from(types)
-    .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId))) as Promise<FieldRow[]>;
+    .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId))) as Promise<
+    FieldRow[]
+  >;
 }
 
 export interface WorkflowContext {
@@ -42,10 +40,7 @@ interface WorkflowRow {
 }
 
 /** {{fieldId}} substitution for a single string template. */
-export function resolveTemplateString(
-  template: string,
-  source: Record<string, unknown>,
-): string {
+export function resolveTemplateString(template: string, source: Record<string, unknown>): string {
   return template.replaceAll(/\{\{([^}]+)\}\}/g, (_, fieldId: string) => {
     const replacement = source[fieldId.trim()];
     return replacement === undefined || replacement === null ? "" : String(replacement);
@@ -142,9 +137,7 @@ async function runAction(
       await db
         .update(entries)
         .set({ data: merged, updatedAt: new Date() })
-        .where(
-          and(eq(entries.workspaceId, context.workspaceId), eq(entries.id, context.entryId)),
-        );
+        .where(and(eq(entries.workspaceId, context.workspaceId), eq(entries.id, context.entryId)));
       bus.publish({
         scope: "entries",
         action: "updated",
@@ -223,7 +216,9 @@ async function runAction(
       if (!prompt || !targetFieldId) return;
       const aiConfig = await aiConfigOf(context.workspaceId);
       if (!aiConfig) {
-        console.warn(`[workflows] "${workflowNameForLog}": AI step skipped — no provider configured`);
+        console.warn(
+          `[workflows] "${workflowNameForLog}": AI step skipped — no provider configured`,
+        );
         return;
       }
       // Counted and budgeted like any other AI call — this one fires per

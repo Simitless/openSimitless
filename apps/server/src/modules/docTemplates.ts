@@ -35,7 +35,15 @@ const EACH_TAG_RE = new RegExp(
 
 const TEMPLATE_SANITIZE: sanitizeHtml.IOptions = {
   allowedTags: sanitizeHtml.defaults.allowedTags.concat([
-    "img", "h1", "h2", "style", "section", "header", "footer", "figure", "figcaption",
+    "img",
+    "h1",
+    "h2",
+    "style",
+    "section",
+    "header",
+    "footer",
+    "figure",
+    "figcaption",
   ]),
   allowedAttributes: {
     "*": ["style", "class", "width", "height", "align"],
@@ -157,7 +165,9 @@ export async function renderDocTemplate(
   const fields = (await db
     .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
     .from(types)
-    .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, entry.typeId)))) as FieldRow[];
+    .where(
+      and(eq(types.workspaceId, workspaceId), eq(types.parentId, entry.typeId)),
+    )) as FieldRow[];
   const data = entry.data as Record<string, unknown>;
 
   // Nested blocks first (their bodies may themselves contain field tags).
@@ -166,7 +176,12 @@ export async function renderDocTemplate(
   for (const match of eachTags) {
     const [tag, containerId, subTemplateId] = match as unknown as [string, string, string];
     const [subTemplate] = await db
-      .select({ id: docTemplates.id, typeId: docTemplates.typeId, name: docTemplates.name, body: docTemplates.body })
+      .select({
+        id: docTemplates.id,
+        typeId: docTemplates.typeId,
+        name: docTemplates.name,
+        body: docTemplates.body,
+      })
       .from(docTemplates)
       .where(and(eq(docTemplates.workspaceId, workspaceId), eq(docTemplates.id, subTemplateId)))
       .limit(1);
@@ -241,7 +256,12 @@ export async function docTemplatesOf(
   const conditions = [eq(docTemplates.workspaceId, workspaceId), eq(docTemplates.appId, appId)];
   if (typeId) conditions.push(eq(docTemplates.typeId, typeId));
   return db
-    .select({ id: docTemplates.id, typeId: docTemplates.typeId, name: docTemplates.name, body: docTemplates.body })
+    .select({
+      id: docTemplates.id,
+      typeId: docTemplates.typeId,
+      name: docTemplates.name,
+      body: docTemplates.body,
+    })
     .from(docTemplates)
     .where(and(...conditions));
 }

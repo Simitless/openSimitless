@@ -86,7 +86,11 @@ function CalendarView({ entries, fields, config, renderCell, onEdit }: ViewProps
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
-        <button className="rounded border px-2 py-1 text-sm" type="button" onClick={() => shift(-1)}>
+        <button
+          className="rounded border px-2 py-1 text-sm"
+          type="button"
+          onClick={() => shift(-1)}
+        >
           ←
         </button>
         <h4 className="font-medium">{monthLabel(cursor.year, cursor.month)}</h4>
@@ -126,5 +130,7 @@ function CalendarView({ entries, fields, config, renderCell, onEdit }: ViewProps
 
 export default defineClientPlugin({
   name: "@simitless/view-calendar",
-  views: [{ kind: "calendar", name: "Calendar", View: CalendarView, ConfigEditor: DateFieldEditor }],
+  views: [
+    { kind: "calendar", name: "Calendar", View: CalendarView, ConfigEditor: DateFieldEditor },
+  ],
 });

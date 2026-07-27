@@ -81,9 +81,7 @@ async function scan(): Promise<void> {
           depth: 1, // scheduled runs never cascade into event workflows
         },
         connection,
-      ).catch((error) =>
-        console.error(`[workflows] scheduled "${workflow.name}" failed:`, error),
-      );
+      ).catch((error) => console.error(`[workflows] scheduled "${workflow.name}" failed:`, error));
     }
   }
 }

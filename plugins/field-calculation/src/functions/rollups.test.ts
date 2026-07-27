@@ -69,7 +69,7 @@ describe("conditional rollups", () => {
 describe("shaping and ordering", () => {
   it("plucks and sorts, tolerating scalars where a key is expected", () => {
     expect(run('pluck({{f-totals}}, "anything")')).toEqual([50, 150, 250]);
-    expect(run('sortby({{f-status}})')).toEqual(["due", "paid", "paid"]);
+    expect(run("sortby({{f-status}})")).toEqual(["due", "paid", "paid"]);
     expect(run('sortby({{f-totals}}, "", "desc")')).toEqual([250, 150, 50]);
   });
 
@@ -79,8 +79,9 @@ describe("shaping and ordering", () => {
     expect(evaluateFormula('pluck({{f-rows}}, "f-label")', objects)).toEqual(["a", "b", "c"]);
     expect(evaluateFormula('getfield(maxby({{f-rows}}, "f-total"), "f-label")', objects)).toBe("c");
     expect(evaluateFormula('getfield(minby({{f-rows}}, "f-total"), "f-label")', objects)).toBe("a");
-    expect(evaluateFormula('pluck(sortby({{f-rows}}, "f-total", "desc"), "f-label")', objects))
-      .toEqual(["c", "b", "a"]);
+    expect(
+      evaluateFormula('pluck(sortby({{f-rows}}, "f-total", "desc"), "f-label")', objects),
+    ).toEqual(["c", "b", "a"]);
   });
 
   it("returns null from maxby/minby on an empty list", () => {

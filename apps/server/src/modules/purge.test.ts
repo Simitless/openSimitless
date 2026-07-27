@@ -22,10 +22,7 @@ import { dataSchema } from "@simitless/core";
  * also listed in the destructuring at the top of each function) is NOT enough,
  * or the check would pass while the delete is missing.
  */
-const purgeSource = readFileSync(
-  join(dirname(fileURLToPath(import.meta.url)), "purge.ts"),
-  "utf8",
-);
+const purgeSource = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "purge.ts"), "utf8");
 
 /** Drizzle export names for every table in the data plane. */
 const dataTables = Object.entries(dataSchema)
@@ -63,12 +60,15 @@ describe("purge covers every data-plane table", () => {
     "credentials",
   ]);
 
-  it.each(dataTables.filter((table) => !workspaceScopedOnly.has(table)))("purgeApp deletes from %s", (table) => {
-    expect(
-      deletesFrom(scopeBody("purgeApp"), table),
-      `purgeApp never calls .delete(${table}) — deleting an app would leave its rows behind`,
-    ).toBe(true);
-  });
+  it.each(dataTables.filter((table) => !workspaceScopedOnly.has(table)))(
+    "purgeApp deletes from %s",
+    (table) => {
+      expect(
+        deletesFrom(scopeBody("purgeApp"), table),
+        `purgeApp never calls .delete(${table}) — deleting an app would leave its rows behind`,
+      ).toBe(true);
+    },
+  );
 
   it.each(dataTables)("purgeWorkspace deletes from %s", (table) => {
     expect(

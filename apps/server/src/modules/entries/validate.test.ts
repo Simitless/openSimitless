@@ -16,9 +16,7 @@ const fields: FieldRow[] = [
 
 describe("validateEntryData", () => {
   it("accepts a valid payload", () => {
-    expect(validateEntryData(fields, { "f-name": "Drill", "f-price": 12.5 }, registry)).toEqual(
-      [],
-    );
+    expect(validateEntryData(fields, { "f-name": "Drill", "f-price": 12.5 }, registry)).toEqual([]);
   });
 
   it("reports missing required fields", () => {
@@ -44,7 +42,7 @@ describe("validateEntryData", () => {
       { id: "f-alien", kind: "alien", name: "Alien", config: {} },
     ];
     const errors = validateEntryData(withUnknown, { "f-name": "x", "f-alien": 1 }, registry);
-    expect(errors.some((error) => error.message.includes('unknown field kind'))).toBe(true);
+    expect(errors.some((error) => error.message.includes("unknown field kind"))).toBe(true);
   });
 
   it("enforces a regex pattern on string values", () => {
@@ -52,7 +50,9 @@ describe("validateEntryData", () => {
       { id: "f-name", kind: "text", name: "Name", config: { required: true } },
       { id: "f-code", kind: "text", name: "Code", config: { pattern: "^[A-Z]{3}$" } },
     ];
-    expect(validateEntryData(withPattern, { "f-name": "x", "f-code": "ABC" }, registry)).toEqual([]);
+    expect(validateEntryData(withPattern, { "f-name": "x", "f-code": "ABC" }, registry)).toEqual(
+      [],
+    );
     const bad = validateEntryData(withPattern, { "f-name": "x", "f-code": "ab" }, registry);
     expect(bad).toHaveLength(1);
     expect(bad[0]?.fieldId).toBe("f-code");

@@ -30,10 +30,7 @@ test("config writes create versions; unchanged writes do not", async () => {
   const path = `/api/workspaces/${workspaceId}/applications/${appId}/config-history`;
 
   await createField(api, workspaceId, appId, tableId, "text", "Title");
-  const versions = await settledVersions<{ id: string; action: string; digest: string }>(
-    api,
-    path,
-  );
+  const versions = await settledVersions<{ id: string; action: string; digest: string }>(api, path);
   expect(versions.length, "creating the app + table + field records versions").toBeGreaterThan(1);
   // Newest first, and each version is chained.
   expect(versions[0]?.action).toBe("type.created");
@@ -56,17 +53,16 @@ test("a deleted field can be restored from an earlier version", async () => {
   const withField = (await settledVersions(api, path))[0]!;
 
   await api.delete(`/api/workspaces/${workspaceId}/applications/${appId}/types/${doomed.id}`);
-  const afterDelete = await api.get(
-    `/api/workspaces/${workspaceId}/applications/${appId}/types`,
-  );
+  const afterDelete = await api.get(`/api/workspaces/${workspaceId}/applications/${appId}/types`);
   expect(JSON.stringify(await afterDelete.json())).not.toContain("Important");
 
   const restored = await api.post(`${path}/${withField.id}/restore`);
-  expect(restored.ok(), `restore failed: ${restored.status()} ${await restored.text()}`).toBeTruthy();
+  expect(
+    restored.ok(),
+    `restore failed: ${restored.status()} ${await restored.text()}`,
+  ).toBeTruthy();
 
-  const afterRestore = await api.get(
-    `/api/workspaces/${workspaceId}/applications/${appId}/types`,
-  );
+  const afterRestore = await api.get(`/api/workspaces/${workspaceId}/applications/${appId}/types`);
   const nodes = (await afterRestore.json()) as { id: string; name: string }[];
   const back = nodes.find((node) => node.name === "Important");
   expect(back, "the field returns").toBeTruthy();

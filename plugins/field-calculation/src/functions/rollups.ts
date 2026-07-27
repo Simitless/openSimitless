@@ -142,18 +142,12 @@ export const ROLLUP_FUNCTIONS: FormulaMap = {
 
   /** any(list) / any(list, op, value) — true when at least one matches. */
   any: (list, first, second) =>
-    first === undefined
-      ? arr(list).some(bool)
-      : arr(list).some(predicateFrom(first, second)),
+    first === undefined ? arr(list).some(bool) : arr(list).some(predicateFrom(first, second)),
   /** every(list) / every(list, op, value) — true when all match; true if empty. */
   every: (list, first, second) =>
-    first === undefined
-      ? arr(list).every(bool)
-      : arr(list).every(predicateFrom(first, second)),
+    first === undefined ? arr(list).every(bool) : arr(list).every(predicateFrom(first, second)),
   none: (list, first, second) =>
-    first === undefined
-      ? !arr(list).some(bool)
-      : !arr(list).some(predicateFrom(first, second)),
+    first === undefined ? !arr(list).some(bool) : !arr(list).some(predicateFrom(first, second)),
 
   /** sequence(count, start?, step?) — [start, start+step, …]. */
   sequence: (count, start, step) => {

@@ -37,9 +37,7 @@ test("labels are saved, de-duplicated and survive export/import", async () => {
   expect(labels).toEqual(["HR", "Client work"]);
 
   // Export carries them; importing the definition creates an app that keeps them.
-  const exported = await api.get(
-    `/api/workspaces/${workspaceId}/applications/${appId}/definition`,
-  );
+  const exported = await api.get(`/api/workspaces/${workspaceId}/applications/${appId}/definition`);
   expect(exported.ok()).toBeTruthy();
   const definition = (await exported.json()) as Record<string, unknown>;
   expect(definition.labels).toEqual(["HR", "Client work"]);

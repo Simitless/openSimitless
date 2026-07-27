@@ -1,7 +1,9 @@
 import type { FastifyInstance } from "fastify";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import {  idSchema, createWizardSchema,
+import {
+  idSchema,
+  createWizardSchema,
   dataSchema,
   updateWizardSchema,
   type WizardStep,

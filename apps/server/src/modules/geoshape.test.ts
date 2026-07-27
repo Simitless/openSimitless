@@ -19,7 +19,13 @@ describe("geoshape field (M28, legacy leaflet-draw)", () => {
     expect(plugin.validate(square as never, {}).ok).toBe(true);
     expect(
       plugin.validate(
-        { type: "LineString", coordinates: [[2.3, 48.85], [2.4, 48.9]] } as never,
+        {
+          type: "LineString",
+          coordinates: [
+            [2.3, 48.85],
+            [2.4, 48.9],
+          ],
+        } as never,
         {},
       ).ok,
     ).toBe(true);
@@ -28,12 +34,28 @@ describe("geoshape field (M28, legacy leaflet-draw)", () => {
   it("rejects malformed shapes", () => {
     expect(plugin.validate({ type: "Circle", coordinates: [] } as never, {}).ok).toBe(false);
     expect(
-      plugin.validate({ type: "Polygon", coordinates: [[[2.3, 48.85], [2.4, 48.85]]] } as never, {})
-        .ok,
+      plugin.validate(
+        {
+          type: "Polygon",
+          coordinates: [
+            [
+              [2.3, 48.85],
+              [2.4, 48.85],
+            ],
+          ],
+        } as never,
+        {},
+      ).ok,
     ).toBe(false); // a polygon needs 3+ points
     expect(
       plugin.validate(
-        { type: "LineString", coordinates: [[200, 48.85], [2.4, 48.9]] } as never,
+        {
+          type: "LineString",
+          coordinates: [
+            [200, 48.85],
+            [2.4, 48.9],
+          ],
+        } as never,
         {},
       ).ok,
     ).toBe(false); // lng out of range

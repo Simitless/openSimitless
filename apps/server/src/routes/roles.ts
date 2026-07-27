@@ -4,7 +4,8 @@ import { z } from "zod";
 import { idSchema, controlSchema, OPEN_CAPABILITIES, roleAtLeast, ROLES } from "@simitless/core";
 import type { Role } from "@simitless/core";
 import { controlDb } from "../db/control";
-import {  currentRole,
+import {
+  currentRole,
   currentUserId,
   hasCapability,
   requireCapability,
@@ -54,10 +55,7 @@ export default async function roleRoutes(app: FastifyInstance) {
   /** List the workspace's custom roles. Any member may read them. */
   app.get("/workspaces/:workspaceId/roles", async (request) => {
     const { workspaceId } = request.params as { workspaceId: string };
-    return controlDb
-      .select()
-      .from(customRoles)
-      .where(eq(customRoles.workspaceId, workspaceId));
+    return controlDb.select().from(customRoles).where(eq(customRoles.workspaceId, workspaceId));
   });
 
   app.post(
@@ -175,10 +173,7 @@ export default async function roleRoutes(app: FastifyInstance) {
         .update(workspaceMembers)
         .set({ customRoleId })
         .where(
-          and(
-            eq(workspaceMembers.workspaceId, workspaceId),
-            eq(workspaceMembers.userId, userId),
-          ),
+          and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId)),
         )
         .returning();
       if (!updated) return reply.code(404).send({ error: "member not found" });

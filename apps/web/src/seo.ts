@@ -45,10 +45,7 @@ export function applyLocalePrefix(): void {
   window.history.replaceState(null, "", path + window.location.search + window.location.hash);
 }
 
-export function hreflangEntries(
-  origin: string,
-  path: string,
-): { lang: string; href: string }[] {
+export function hreflangEntries(origin: string, path: string): { lang: string; href: string }[] {
   return [
     ...Object.keys(LOCALES).map((lang) => ({ lang, href: `${origin}/${lang}${path}` })),
     { lang: "x-default", href: `${origin}${path}` },
@@ -88,8 +85,7 @@ export function applyPublicMeta(input: {
   add("meta", { property: "og:site_name", content: "Simitless" });
   add("meta", { property: "og:type", content: "website" });
   add("meta", { property: "og:title", content: input.title });
-  if (input.description)
-    add("meta", { property: "og:description", content: input.description });
+  if (input.description) add("meta", { property: "og:description", content: input.description });
   add("meta", { property: "og:url", content: canonical });
 }
 

@@ -65,9 +65,7 @@ export type EntryFilter = z.infer<typeof filterSchema>;
  * all (AND) or any (OR). Groups may nest arbitrarily, enabling expressions
  * like `(A AND B) OR (C AND (D OR E))`.
  */
-export type FilterNode =
-  | EntryFilter
-  | { match: "all" | "any"; conditions: FilterNode[] };
+export type FilterNode = EntryFilter | { match: "all" | "any"; conditions: FilterNode[] };
 export const filterNodeSchema: z.ZodType<FilterNode> = z.lazy(() =>
   z.union([
     filterSchema,
