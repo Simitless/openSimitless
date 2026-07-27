@@ -38,6 +38,7 @@ Rules of maintenance:
 | M58 | Per-record multilingual content (`i18n.<lang>.<field>`) | ✅ P1 | section below |
 | M59 | Field-kind conversion (data migration matrix) | ✅ | shipped — see section below |
 | M60 | **Notebook pages** (Notion-like docs inside an app) | ⬜ | section below — proposal, not yet designed-in-detail |
+| M61 | **Record storage rework** (table per type, short keys, workspace schemas) | 📐 | design **reviewed and decided**, not built: [DESIGN-STORAGE.md](DESIGN-STORAGE.md) §10 |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
 
