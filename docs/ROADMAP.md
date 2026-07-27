@@ -706,12 +706,16 @@ legacy spec files. Promote to milestones as needed.
   highlighted (<mark>) in the ⌘K palette results; prefix token matching
   mirrors the tsvector search (legacy's English-only Snowball stemming
   deliberately dropped). Legacy ref: `tools/client/highlightSearch.js`.
-- **B21 — Position tracking** — 🟡 in-form slice shipped: geo inputs get
-  a 📍 track toggle (10s–5min interval, high-accuracy, visible errors)
-  that keeps the field updated with the device position while the form is
-  open. The legacy background "centrale" (keeps recording rows across
-  navigation, per-record trail) stays open.
-  Legacy ref: `tools/client/trackingCentrale/`.
+- ~~**B21 — Position tracking**~~ — ✅ shipped. In-form slice: geo inputs
+  get a 📍 track toggle (10s–5min interval, high-accuracy, visible
+  errors) while the form is open. Background centrale (P2 follow-up): a
+  record page's geo field gets "🛰 track in background" — a module-level
+  singleton keeps updating THAT record's field at the chosen interval
+  (30s–15min) across SPA navigation, with a floating pill (reopen the
+  record / fix count / last time / stop), best-effort wake lock,
+  reload-resume via localStorage, self-stop after 3 consecutive update
+  failures, and a hard stop on sign-out. Legacy ref:
+  `tools/client/trackingCentrale/`.
 - ~~**B22 — Account surface**~~ — ✅ shipped: active-sessions screen
   (device label, IP, sign-in time; per-session revoke + "sign out all
   others", via Better Auth's core session endpoints); avatar with the
