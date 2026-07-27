@@ -86,8 +86,7 @@ export default async function workspaceRoutes(app: FastifyInstance) {
     {
       schema: {
         summary: "Create a workspace",
-        description:
-          "The caller becomes its owner. Rate-limited per address (see OPERATIONS.md).",
+        description: "The caller becomes its owner. Rate-limited per address (see OPERATIONS.md).",
         zodBody: createWorkspaceSchema,
       },
     },
@@ -131,7 +130,14 @@ export default async function workspaceRoutes(app: FastifyInstance) {
 
   app.patch(
     "/workspaces/:workspaceId",
-    { preHandler: requireCapability("workspace.edit") },
+    {
+      preHandler: requireCapability("workspace.edit"),
+      schema: {
+        summary: "Update a workspace",
+        description: "Partial update; settings keys are merged into the settings object.",
+        zodBody: updateWorkspaceSchema,
+      },
+    },
     async (request, reply) => {
       const { workspaceId } = request.params as { workspaceId: string };
       const body = updateWorkspaceSchema.parse(request.body);

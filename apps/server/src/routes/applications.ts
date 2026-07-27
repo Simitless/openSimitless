@@ -100,6 +100,8 @@ const smtpSchema = z.object({
   pass: z.string().max(300).default(""),
 });
 
+const lockBodySchema = z.object({ level: z.enum(["schema", "full"]) });
+
 export default async function applicationRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
@@ -143,7 +145,14 @@ export default async function applicationRoutes(app: FastifyInstance) {
     // Admin floor by default; an admin can grant "Create apps" to a member
     // through a custom role (M56 additive capabilities), which is the legacy
     // per-capability rights model.
-    { preHandler: requireCapability("workspace.createApp") },
+    {
+      preHandler: requireCapability("workspace.createApp"),
+      schema: {
+        summary: "Create an application",
+        description: "An empty app; add tables and fields through the types endpoints.",
+        zodBody: createApplicationSchema,
+      },
+    },
     async (request, reply) => {
     const { workspaceId } = request.params as { workspaceId: string };
     const body = createApplicationSchema.parse(request.body);
@@ -167,7 +176,14 @@ export default async function applicationRoutes(app: FastifyInstance) {
   /** Rename / re-slug / icon (legacy updateAppName/updateAppIcon). Admin+. */
   app.patch(
     "/workspaces/:workspaceId/applications/:appId",
-    { preHandler: [requireAppAccess, requireCapability("app.edit")] },
+    {
+      preHandler: [requireAppAccess, requireCapability("app.edit")],
+      schema: {
+        summary: "Update an application",
+        description: "Partial update. A submitted `openPassphrase` is hashed before storage.",
+        zodBody: updateApplicationSchema,
+      },
+    },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = updateApplicationSchema.parse(request.body);
@@ -286,10 +302,18 @@ export default async function applicationRoutes(app: FastifyInstance) {
   /** Freeze the configuration (owner). The attestation is the certificate. */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/lock",
-    { preHandler: requireRole("owner") },
+    {
+      preHandler: requireRole("owner"),
+      schema: {
+        summary: "Lock an application",
+        description:
+          "`schema` freezes the structure and lets records keep changing; `full` freezes both.",
+        zodBody: lockBodySchema,
+      },
+    },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-      const { level } = z.object({ level: z.enum(["schema", "full"]) }).parse(request.body);
+      const { level } = lockBodySchema.parse(request.body);
       const { db } = await dataDbForWorkspace(workspaceId);
       const built = await buildDefinition(db, workspaceId, appId);
       if (!built) return reply.code(404).send({ error: "application not found" });
@@ -429,7 +453,16 @@ export default async function applicationRoutes(app: FastifyInstance) {
     "/workspaces/:workspaceId/applications/import",
     // Importing/instantiating a template creates an app — same gate and quota
     // as creating one directly (it was open to any member, and uncapped).
-    { preHandler: requireCapability("workspace.createApp") },
+    {
+      preHandler: requireCapability("workspace.createApp"),
+      schema: {
+        summary: "Import an application definition",
+        description:
+          "The body is a full app definition (as produced by the export endpoint). " +
+          "Ids are remapped, so importing never collides with the source app.",
+        zodBody: definitionSchema,
+      },
+    },
     async (request, reply) => {
     const { workspaceId } = request.params as { workspaceId: string };
     const definition = definitionSchema.parse(request.body);
@@ -487,7 +520,14 @@ export default async function applicationRoutes(app: FastifyInstance) {
   /** Save or clear (empty host) the app's SMTP settings (admin+). */
   app.put(
     "/workspaces/:workspaceId/applications/:appId/smtp",
-    { preHandler: requireRole("admin") },
+    {
+      preHandler: requireRole("admin"),
+      schema: {
+        summary: "Set the application's SMTP settings",
+        description: "A blank password keeps the stored one.",
+        zodBody: smtpSchema,
+      },
+    },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = smtpSchema.parse(request.body);

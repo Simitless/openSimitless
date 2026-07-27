@@ -252,7 +252,10 @@ export default async function openRoutes(app: FastifyInstance) {
   });
 
   /** Guest submission (legacy public data collection). */
-  app.post("/open/:workspaceId/:appId/entries", async (request, reply) => {
+  app.post(
+    "/open/:workspaceId/:appId/entries",
+    { schema: { zodBody: submitSchema } },
+    async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
     const body = submitSchema.parse(request.body);
     const { db } = await dataDbForWorkspace(workspaceId);

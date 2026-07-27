@@ -54,6 +54,7 @@ export default async function docTemplateRoutes(app: FastifyInstance) {
 
   app.post(
     "/workspaces/:workspaceId/applications/:appId/doc-templates",
+    { schema: { zodBody: createTemplateSchema } },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = createTemplateSchema.parse(request.body);
@@ -81,6 +82,7 @@ export default async function docTemplateRoutes(app: FastifyInstance) {
 
   app.patch(
     "/workspaces/:workspaceId/applications/:appId/doc-templates/:templateId",
+    { schema: { zodBody: updateTemplateSchema } },
     async (request, reply) => {
       const { workspaceId, templateId } = request.params as {
         workspaceId: string;

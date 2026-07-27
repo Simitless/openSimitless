@@ -52,6 +52,7 @@ export default async function wizardRoutes(app: FastifyInstance) {
 
   app.post(
     "/workspaces/:workspaceId/applications/:appId/wizards",
+    { schema: { zodBody: createWizardSchema } },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = createWizardSchema.parse(request.body);
@@ -76,6 +77,7 @@ export default async function wizardRoutes(app: FastifyInstance) {
 
   app.patch(
     "/workspaces/:workspaceId/applications/:appId/wizards/:wizardId",
+    { schema: { zodBody: updateWizardSchema } },
     async (request, reply) => {
       const { workspaceId, appId, wizardId } = request.params as {
         workspaceId: string;
@@ -185,6 +187,7 @@ export default async function wizardRoutes(app: FastifyInstance) {
    */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/wizards/:wizardId/runs/:runId/advance",
+    { schema: { zodBody: advanceSchema } },
     async (request, reply) => {
       const { workspaceId, appId, wizardId, runId } = request.params as {
         workspaceId: string;

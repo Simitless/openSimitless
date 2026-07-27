@@ -119,6 +119,7 @@ export default async function backupRoutes(app: FastifyInstance) {
    */
   app.post(
     "/workspaces/:workspaceId/backups/:backupId/restore",
+    { schema: { zodBody: restoreSchema } },
     async (request, reply) => {
       const { workspaceId, backupId } = request.params as {
         workspaceId: string;

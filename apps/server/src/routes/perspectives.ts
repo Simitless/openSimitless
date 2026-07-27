@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { and, asc, eq, isNull, or } from "drizzle-orm";
+import { z } from "zod";
 import {
   controlSchema,
   createPerspectiveSchema,
@@ -21,6 +22,8 @@ import { appLockGuard } from "../modules/appLock";
 
 const { perspectives } = dataSchema;
 const { perspectiveShares } = controlSchema;
+
+const sharedBodySchema = z.object({ shared: z.boolean().optional() });
 
 /**
  * A perspective is managed by its creator, by any admin (who curates shared
@@ -69,6 +72,7 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
 
   app.post(
     "/workspaces/:workspaceId/applications/:appId/perspectives",
+    { schema: { zodBody: createPerspectiveSchema } },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = createPerspectiveSchema.parse(request.body);
@@ -85,6 +89,7 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
 
   app.patch(
     "/workspaces/:workspaceId/applications/:appId/perspectives/:perspectiveId",
+    { schema: { zodBody: updatePerspectiveSchema } },
     async (request, reply) => {
       const { workspaceId, appId, perspectiveId } = request.params as {
         workspaceId: string;
@@ -158,13 +163,20 @@ export default async function perspectiveRoutes(app: FastifyInstance) {
    */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/perspectives/:perspectiveId/shared",
+    {
+      schema: {
+        summary: "Share or unshare a perspective",
+        description: "Only the perspective's owner (or an admin) may change this.",
+        zodBody: sharedBodySchema,
+      },
+    },
     async (request, reply) => {
       const { workspaceId, appId, perspectiveId } = request.params as {
         workspaceId: string;
         appId: string;
         perspectiveId: string;
       };
-      const { shared } = (request.body ?? {}) as { shared?: boolean };
+      const { shared } = sharedBodySchema.parse(request.body ?? {});
       const { db } = await dataDbForWorkspace(workspaceId);
       const [target] = await db
         .select({ createdBy: perspectives.createdBy })

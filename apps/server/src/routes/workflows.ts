@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { and, asc, desc, eq } from "drizzle-orm";
+import { z } from "zod";
 import { createWorkflowSchema, dataSchema, updateWorkflowSchema } from "@simitless/core";
 import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { requireAppAccess } from "../auth/appAccess";
@@ -10,6 +11,8 @@ import { bus } from "../realtime";
 import { appLockGuard } from "../modules/appLock";
 
 const { entries, workflows } = dataSchema;
+
+const runBodySchema = z.object({ entryId: z.string().optional() });
 
 export default async function workflowRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
@@ -57,7 +60,10 @@ export default async function workflowRoutes(app: FastifyInstance) {
       .orderBy(asc(workflows.createdAt));
   });
 
-  app.post("/workspaces/:workspaceId/applications/:appId/workflows", async (request, reply) => {
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/workflows",
+    { schema: { zodBody: createWorkflowSchema } },
+    async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
     const body = createWorkflowSchema.parse(request.body);
     const { db } = await dataDbForWorkspace(workspaceId);
@@ -73,6 +79,7 @@ export default async function workflowRoutes(app: FastifyInstance) {
 
   app.patch(
     "/workspaces/:workspaceId/applications/:appId/workflows/:workflowId",
+    { schema: { zodBody: updateWorkflowSchema } },
     async (request, reply) => {
       const { workspaceId, appId, workflowId } = request.params as {
         workspaceId: string;
@@ -116,13 +123,21 @@ export default async function workflowRoutes(app: FastifyInstance) {
   /** Manual trigger (legacy wf_trigger_name_manual), optionally with a context entry. */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/workflows/:workflowId/run",
+    {
+      schema: {
+        summary: "Run a workflow now",
+        description:
+          "Runs the workflow outside its trigger. Pass `entryId` to run it against one record.",
+        zodBody: runBodySchema,
+      },
+    },
     async (request, reply) => {
       const { workspaceId, appId, workflowId } = request.params as {
         workspaceId: string;
         appId: string;
         workflowId: string;
       };
-      const { entryId } = (request.body ?? {}) as { entryId?: string };
+      const { entryId } = runBodySchema.parse(request.body ?? {});
       const connection = await dataDbForWorkspace(workspaceId);
       const [workflow] = await connection.db
         .select()

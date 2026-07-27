@@ -88,7 +88,15 @@ export default async function aiRoutes(app: FastifyInstance) {
   /** Save the provider config (admin+). Blank apiKey keeps the stored one. */
   app.put(
     "/workspaces/:workspaceId/ai",
-    { preHandler: requireRole("admin") },
+    {
+      preHandler: requireRole("admin"),
+      schema: {
+        summary: "Set the workspace AI configuration",
+        description:
+          "A blank `apiKey` keeps the stored one. Keys are encrypted at rest and never read back.",
+        zodBody: putConfigSchema,
+      },
+    },
     async (request) => {
       const { workspaceId } = request.params as { workspaceId: string };
       const body = putConfigSchema.parse(request.body);
@@ -144,7 +152,10 @@ export default async function aiRoutes(app: FastifyInstance) {
    * written — the client previews the schema and applies it through the
    * ordinary import endpoint, so the actual write is audit-logged there.
    */
-  app.post("/workspaces/:workspaceId/ai/generate-app", async (request, reply) => {
+  app.post(
+    "/workspaces/:workspaceId/ai/generate-app",
+    { schema: { zodBody: generateSchema } },
+    async (request, reply) => {
     const { workspaceId } = request.params as { workspaceId: string };
     const { prompt } = generateSchema.parse(request.body);
     const config = await aiConfigOf(workspaceId);
@@ -181,6 +192,7 @@ export async function aiAppRoutes(app: FastifyInstance) {
 
   app.post(
     "/workspaces/:workspaceId/applications/:appId/ai/ask",
+    { schema: { zodBody: askSchema } },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const { typeId, question } = askSchema.parse(request.body);
@@ -267,7 +279,10 @@ export async function aiAppRoutes(app: FastifyInstance) {
   };
 
   /** NL → formula, dry-evaluated against dummy data before it is returned. */
-  app.post("/workspaces/:workspaceId/applications/:appId/ai/formula", async (request, reply) => {
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/ai/formula",
+    { schema: { zodBody: formulaSchema } },
+    async (request, reply) => {
     const { workspaceId } = request.params as { workspaceId: string; appId: string };
     const { typeId, description } = formulaSchema.parse(request.body);
     const config = await requireConfig(workspaceId);
@@ -290,6 +305,7 @@ export async function aiAppRoutes(app: FastifyInstance) {
   /** Suggest additional fields; invalid kinds and duplicates are dropped. */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/ai/suggest-fields",
+    { schema: { zodBody: suggestFieldsSchema } },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const { typeId } = suggestFieldsSchema.parse(request.body);
@@ -339,6 +355,7 @@ export async function aiAppRoutes(app: FastifyInstance) {
   /** CSV header (+ sample rows) → column-to-fieldId mapping proposal. */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/ai/csv-mapping",
+    { schema: { zodBody: csvMappingSchema } },
     async (request, reply) => {
       const { workspaceId } = request.params as { workspaceId: string; appId: string };
       const { typeId, header, sample } = csvMappingSchema.parse(request.body);
@@ -374,7 +391,10 @@ export async function aiAppRoutes(app: FastifyInstance) {
   );
 
   /** NL → workflow draft, validated by the real schema. Nothing is created. */
-  app.post("/workspaces/:workspaceId/applications/:appId/ai/workflow", async (request, reply) => {
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/ai/workflow",
+    { schema: { zodBody: workflowDraftSchema } },
+    async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
     const { description } = workflowDraftSchema.parse(request.body);
     const config = await requireConfig(workspaceId);

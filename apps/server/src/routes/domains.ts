@@ -15,6 +15,8 @@ import {
 
 const { customDomains } = controlSchema;
 
+const domainBodySchema = z.object({ domain: z.string().min(1) });
+
 /** How the owner should prove control — returned with a claimed domain. */
 function instructionsFor(domain: string, token: string) {
   return {
@@ -78,10 +80,18 @@ export default async function domainRoutes(app: FastifyInstance) {
 
     scoped.post(
       "/workspaces/:workspaceId/applications/:appId/domains",
-      { preHandler: requireCapability("app.edit") },
+      {
+        preHandler: requireCapability("app.edit"),
+        schema: {
+          summary: "Attach a custom domain to an application",
+          description:
+            "Returns the DNS record to create; the domain stays unverified until it resolves.",
+          zodBody: domainBodySchema,
+        },
+      },
       async (request, reply) => {
         const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-        const { domain: rawDomain } = z.object({ domain: z.string().min(1) }).parse(request.body);
+        const { domain: rawDomain } = domainBodySchema.parse(request.body);
         const domain = normaliseDomain(rawDomain);
         if (!domain) return reply.code(400).send({ error: "invalid domain name" });
 

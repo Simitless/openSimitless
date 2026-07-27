@@ -60,6 +60,19 @@ const traceBodySchema = z.object({
   entryId: z.string().optional(),
 });
 
+const convertBodySchema = z.object({
+  kind: z.string().min(1),
+  dryRun: z.boolean().default(false),
+  /** M59 P2 per-conversion args (legacy format/joint/radix). */
+  args: z
+    .object({
+      decimalComma: z.boolean().optional(),
+      separator: z.string().min(1).max(10).optional(),
+      radix: z.number().int().min(2).max(36).optional(),
+    })
+    .optional(),
+});
+
 /** Schema mutation (create/edit/remove tables & fields) is an admin capability. */
 const requireSchemaEdit = { preHandler: requireCapability("schema.edit") };
 
@@ -139,7 +152,7 @@ export default async function typeRoutes(app: FastifyInstance) {
       schema: {
         summary: "List an app's schema tree",
         description:
-          "Every node of the app: tables (`kind: \"object\"`, `parentId: null`), their " +
+          'Every node of the app: tables (`kind: "object"`, `parentId: null`), their ' +
           "fields, and nested sub-tables. A field's `parentId` is the table it belongs to.",
       },
     },
@@ -205,7 +218,15 @@ export default async function typeRoutes(app: FastifyInstance) {
 
   app.patch(
     "/workspaces/:workspaceId/applications/:appId/types/:typeId",
-    requireSchemaEdit,
+    {
+      ...requireSchemaEdit,
+      schema: {
+        summary: "Update a table or a field",
+        description:
+          "Partial update. A changed default or formula is validated against the field's own kind.",
+        zodBody: updateTypeSchema,
+      },
+    },
     async (request, reply) => {
       const { workspaceId, appId, typeId } = request.params as {
         workspaceId: string;
@@ -253,7 +274,16 @@ export default async function typeRoutes(app: FastifyInstance) {
    */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/types/:typeId/convert",
-    requireSchemaEdit,
+    {
+      ...requireSchemaEdit,
+      schema: {
+        summary: "Convert a field to another kind",
+        description:
+          "With `dryRun` the conversion is only reported, not applied — the UI shows what " +
+          "would change and how many values cannot be converted.",
+        zodBody: convertBodySchema,
+      },
+    },
     async (request, reply) => {
       const { workspaceId, appId, typeId } = request.params as {
         workspaceId: string;
@@ -494,7 +524,15 @@ export default async function typeRoutes(app: FastifyInstance) {
    */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/types/:typeId/formula-trace",
-    requireSchemaEdit,
+    {
+      ...requireSchemaEdit,
+      schema: {
+        summary: "Trace a formula",
+        description:
+          "Evaluates a formula against one record and returns each step, for the formula editor.",
+        zodBody: traceBodySchema,
+      },
+    },
     async (request, reply) => {
       const { workspaceId, appId, typeId } = request.params as {
         workspaceId: string;
