@@ -37,6 +37,7 @@ Rules of maintenance:
 | M57 | **Guided workflow wizards** (the real legacy workflow feature) | ✅ P1 | section below — runner + editor + run journal shipped; visual editor joins M45 |
 | M58 | Per-record multilingual content (`i18n.<lang>.<field>`) | ✅ P1 | section below |
 | M59 | Field-kind conversion (data migration matrix) | ✅ | shipped — see section below |
+| M60 | **Notebook pages** (Notion-like docs inside an app) | ⬜ | section below — proposal, not yet designed-in-detail |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
 
@@ -497,6 +498,95 @@ notifying the owner by email when a domain starts failing rather than only
 showing it in App settings; CSP; and aligning the per-app SMTP sender domain
 (M22) with the custom domain (SPF/DKIM). White-label branding pairs here
 (commercial).
+
+## M60 — Notebook pages (Notion-like documents inside an app)
+
+_Proposed 2026-07-27. An app today is tables, views, dashboards and workflows —
+structured data with no place to put prose. Every real app has prose around it:
+what this app is for, how to fill this table, the runbook, the meeting notes,
+the customer-facing help page. Today that lives in someone else's Notion, which
+means the context and the data drift apart._
+
+### The core idea: a page is a record
+
+Do **not** add a parallel document store. A notebook page is an **entry of a
+built-in type kind** (`kind: "page"`) with a title and a rich-text body. That
+single decision inherits, for free, machinery that would otherwise all need
+rebuilding for documents:
+
+- **versioning** — `entries_history` already snapshots every change, hash-linked (M41)
+- **collaboration** — `field-richtext` is already TipTap + Yjs with multi-cursor
+- **sanitisation** — the richtext field already sanitises HTML server-side on write
+- **translations** — M58 per-record i18n makes a page multilingual with no new work
+- **permissions** — workspace roles, M56 capabilities and field ACL apply unchanged
+- **backups / export / import** — pages travel inside the app definition and snapshots
+- **search** — the `search` tsvector puts pages in the ⌘K palette next to records
+- **workflows** — "when a page changes" is just an `entryUpdated` trigger
+
+### Embeds are the feature
+
+Prose that can only sit *beside* the data is a wiki; prose that can *contain*
+live data is what makes Notion useful. The plugin contract already exposes the
+exact hooks needed — `AppViewContext.renderTable(typeId)` and
+`renderDashboard(dashboardId)` (see `packages/plugin-sdk/src/client.ts`) — so an
+embed is a TipTap node holding `{kind, id}` and rendered through the host:
+
+| embed | renders |
+|---|---|
+| `table` | a live table view, filterable in place |
+| `perspective` | a saved view — the filtered/sorted slice the author meant |
+| `dashboard` / `widget` | a chart or a stat, live |
+| `record` | one record's fields inline |
+| `page` | a link with hover preview, and a backlink on the target |
+
+**Security note, decided now rather than later:** an embed must be resolved
+**server-side against the current viewer's permissions**, never trusted from
+the stored document. A page authored by an admin can reference a table the
+reader may not see, and a page is shareable (below) — so the embed node is a
+*request* to render, and the answer is "not visible to you" whenever the
+ordinary ACL says so. Getting this wrong turns a docs feature into a data leak.
+
+### Where pages appear
+
+- A **Pages** section in the app sidebar, tree-structured (a page's `parentId`
+  is another page — the nesting already exists on entries).
+- A **`notebook` app main view** (M44 AppViewPlugin), so a wiki can *be* the
+  app's landing screen rather than a side panel — the natural front page for a
+  handbook-shaped app.
+- **Shareable** through the primitives that already exist: open apps (public
+  read) make a public help centre or changelog; portal visibility rules (M48)
+  make a customer-facing knowledge base scoped per end-user. This is arguably
+  the commercial hook — "your app comes with its own documentation site".
+
+### Phasing
+
+1. **P1 — pages** — the `page` type kind, tree navigation, rich-text body
+   reusing the existing editor, `table`/`perspective`/`record` embeds with
+   server-side ACL resolution, search integration.
+2. **P2 — sharing & collaboration** — public/portal page publishing, comments
+   (the collab module already has field locks and votes to build on), backlinks
+   and `@`-mentions of records and pages.
+3. **P3 — authoring depth** — dashboard/widget embeds, page templates
+   (`doc_templates` is adjacent and may merge), AI drafting ("write the
+   how-to for this table" — pages also become corpus for ask-your-data), and
+   only if genuinely needed, a block-level model instead of one document body.
+
+### Open questions for the design discussion
+
+- **One body or blocks?** P1 assumes a single rich-text body per page, which is
+  far cheaper and reuses the shipped editor. A block model buys per-block
+  permissions, per-block comments and drag-reorder — real, but a different
+  size of project. Decide before P2, not during.
+- **Does `doc_templates` merge into this?** Both are "a body with placeholders
+  rendered against records". Two overlapping concepts would be a smell.
+- **Storage interaction with the per-type storage rework** (backlog item 14): a
+  page body is large text in a JSONB field. If entries move to per-type
+  partitions, pages get their own partition, which suits them — but confirm
+  TOAST behaviour rather than assume it.
+- **Does a page count against the entry quota?** Probably yes for simplicity,
+  but it makes documentation compete with data for a paid limit, which reads
+  badly. Worth an explicit decision.
+
 
 ## M50 — Permissions / constraints / licences parity audit (2026-07-18 findings)
 
