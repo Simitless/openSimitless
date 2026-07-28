@@ -548,7 +548,7 @@ Steps 3 and 5 — values by storage key, and table per type — **do** still nee
 the sweep, for the reasons in the table. This correction narrows it, it does
 not remove it.
 
-### Measured before starting step 5 (2026-07-28): the cross-type surface is larger than §7 says, and one decision needs revisiting
+### Measured before starting step 5 (2026-07-28): the cross-type surface, and why it is smaller than it looks
 
 §7 estimated **21 cross-type query sites**. Classifying every `entries`
 statement in the server by whether it is scoped to a single type gives:
@@ -558,54 +558,46 @@ statement in the server by whether it is scoped to a single type gives:
 | single-type (a table-per-type query, straightforwardly) | **46** |
 | cross-type (needs a fan-out, a union, or a type lookup) | **35** |
 
-35 rather than 21, and the shape matters more than the count: three of them are
-in `resolveComputeContext`, which runs on **every entry write** because that is
-what feeds computed fields.
+35 rather than 21, and three of them are in `resolveComputeContext`, which runs
+on **every entry write** because that is what feeds computed fields:
 
 ```ts
-// parent — by entry id alone. Which table?
+// parent — by entry id alone
 .from(entries).where(and(eq(entries.workspaceId, ws), eq(entries.id, parentId)))
 
 // relation targets — ids that may span several types at once
 .from(entries).where(and(eq(entries.workspaceId, ws), inArray(entries.id, wanted)))
 ```
 
-Backlinks are fine: that loop already iterates the *referencing fields*, and
-each one names its owning type, so under table-per-type it gets faster rather
-than slower. The problem is narrower and sharper than "cross-type queries are
-hard":
+I raised this as a decision to take, on the reading that an entry id with no
+type in hand needs either a fan-out over every table or an id → type lookup —
+which is what `entry_index` would have been, and §10 Q3 dropped `entry_index`.
 
-**Two hot-path reads look an entry up by id with no type in hand.** Today that
-is one indexed query. Under table-per-type it is either a fan-out over every
-table in the workspace, or a lookup that maps an entry id to its type.
+**That was wrong: neither of them needs a lookup, because the schema already
+knows the answer in both cases.**
 
-That is exactly what `entry_index` would have provided — and §10 Q3 dropped it,
-**on the stated grounds that its only justification was URL stability and there
-are no URLs yet**. That reasoning was sound for the reason given and is
-incomplete: under table-per-type the same table has a second, load-bearing job
-that has nothing to do with URLs.
+- **Parent.** An entry's `parentId` points at an entry of *its own type's parent
+  type*, and that is `types.parentId` — one row in the schema, already loaded
+  wherever the type is. Nothing per-record is required.
+- **Relation targets.** Every relation kind (`objectselect`, `objectsuggest`,
+  `multiselect`) records `config.targetTypeId`, so each relation field already
+  names the table its values live in. Group the wanted ids by field rather than
+  pooling them into one set, and each group queries exactly one table.
 
-So step 5 needs one of these decided before it is built:
+So `entry_index` stays dropped, no `parent_type_id` column is added, and
+relation values stay bare ids. **Nothing is denormalised**, which also settles
+the trade-off that prompted the question: a copied type id would go stale the
+day a table is re-parented, whereas deriving it from `types` cannot.
 
-1. **Reinstate `entry_index`** (id → typeId, workspace-scoped). Measured when it
-   was proposed: 0.28 ms across two round trips and ~72 MB per 750k records,
-   against 0.04 ms for today's direct lookup. Pays that on every parent and
-   relation resolution.
-2. **Carry the type beside the id in relation values** — store
-   `{typeId, entryId}` rather than a bare id. No extra table and no extra round
-   trip, and relation fields already record `targetTypeId` in their config, so
-   the information exists at write time. Costs a value-shape migration for
-   every relation field, and it does not solve `parentId`, which is a column.
-3. **Add `parent_type_id` beside `parent_id`**, and accept option 2 for
-   relations. Narrowest change; two mechanisms instead of one.
+The one real cost, stated rather than buried: `resolveComputeContext` currently
+pools every relation field's ids into a single `inArray` query, and becomes one
+query per distinct target type. That is bounded by the number of relation fields
+on the type — typically one or two, never by the number of tables in the
+workspace — so it is a small constant on the write path rather than a fan-out.
 
-My recommendation is **2 + 3**: keep the type with the reference wherever a
-reference is stored, rather than reintroducing a lookup table whose cost is paid
-on the write path. It is also the option that stays correct if a workspace's
-data is ever split across databases, which `entry_index` would not be.
-
-This is recorded rather than chosen unilaterally, because it reverses part of a
-decision taken in review.
+Backlinks need no change at all: that loop already iterates the *referencing
+fields*, each of which names its owning type, so under table-per-type it gets
+faster.
 
 ## 10. Decisions
 
@@ -615,7 +607,7 @@ Settled in review (2026-07-27):
 |---|---|---|
 | 1 | index every field, or only marked? | **On demand** — indexed on first filter/sort, plus a field-editor toggle and visible indexing state. Automatic for novices, controllable for technical makers. |
 | 2 | schema per workspace, or prefixed names? | **Schema per workspace.** |
-| 3 | `entry_index`, or `typeId` in the route? | **`typeId` required.** `entry_index` dropped — it was justified by URL stability, and there are no URLs yet. |
+| 3 | `entry_index`, or `typeId` in the route? | **`typeId` required.** `entry_index` dropped — justified by URL stability, and there are no URLs yet. Re-examined for table-per-type (§9b) and still dropped: the parent's type comes from `types.parentId` and a relation's target from `config.targetTypeId`, so no id → type lookup is needed. |
 | 4 | ceiling on tables per database | **10,000**, then move the workspace to its own server. History as one table per workspace keeps that budget for real tables. |
 | 5 | do demo apps get the full treatment? | **Yes, plus a reaper** that drops abandoned guest/demo schemas. Prerequisite, not follow-up. |
 | — | JSONB or real columns? | **JSONB** (§4b) — expression indexes match a column's planner estimates; columns bring a 1,600-slot ceiling that ordinary field churn can exhaust. |
