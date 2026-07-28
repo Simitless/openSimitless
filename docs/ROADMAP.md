@@ -782,6 +782,23 @@ throws it away at the field boundary — `FieldValue = unknown`, `FieldConfig`
 carries an index signature, and there are 41 hand-written runtime narrowings
 across the plugins._
 
+### Shipped ahead of the rest: the formula catalogue
+
+Independent of M61 — it lives entirely inside `field-calculation` and never
+touches the record-data path — so it went first.
+
+All 285 callable names now declare argument types, arity and a return type in
+`signatures.ts`, in a compact spelling (`"text, number? -> text"`) that fails
+the build on a typo. The evaluator enforces them: arity everywhere including
+the lazy special forms, argument types wherever coercion would otherwise invent
+an answer, and results against what was declared. `returnTypeOf()` reads a
+formula's type from its root, which is what `resultKind` is derived from.
+Plugin-contributed functions may declare a signature and get the same checks.
+
+Leniency is unchanged and deliberately so — `sum("3", 4)` is still 7, and a
+blank cell is never a type error. What changed is that `round("abc")` says so
+instead of answering 0.
+
 ### P1 — the declaration
 
 Each kind declares its value schema, its config schema and its hooks in one

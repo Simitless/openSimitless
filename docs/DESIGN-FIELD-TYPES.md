@@ -153,15 +153,26 @@ kind changed, something has to know. Pinning also makes the failure visible:
 converting the source field leaves `resultKind` stale, which is a detectable
 inconsistency rather than silently wrong data.
 
-One honest gap: **`field-calculation` cannot fill `resultKind` automatically
-today.** The function catalogue is deliberately data-only and carries no return
-types (`plugins/field-calculation/src/catalog.ts` — names and signatures for
-the picker, nothing else), and the coercion helpers in `values.ts` are typed
-`Value = unknown` by design, because formulas coerce rather than type-error so
-non-programmers get `sum("3", 4) === 7`. So either the catalogue gains a return
-type per function — worth doing on its own merits, the editor could then reject
-`upper(sum(…))` while authoring — or the maker declares the result kind on the
-field. That choice belongs to this work, not before it.
+This left one gap when the design was written: **`field-calculation` could not
+fill `resultKind` automatically**, because the function catalogue was
+deliberately data-only and carried no return types, and the coercion helpers in
+`values.ts` are `Value = unknown` by design (formulas coerce rather than
+type-error, so non-programmers get `sum("3", 4) === 7`). The choice was
+therefore between teaching the catalogue return types and making the maker
+declare the kind by hand.
+
+**Decided and done: the catalogue declares them.** `signatures.ts` gives all
+285 callable names a machine-readable shape — argument types, arity and a
+return type — and `returnTypeOf()` reads a formula's type from the function at
+its root, asking both branches of an `if` and answering `"any"` when they
+disagree. So a calculation field's `resultKind` is derived, not typed in.
+
+Two things came with it that were not the point but are worth recording. The
+same declarations let the evaluator check arguments and results, which turned
+`round("abc") === 0` and `sqrt(-1) === null` — wrong answers indistinguishable
+from right ones — into errors that name the function. And the check is applied
+to plugin-contributed functions too, so the SDK gained an optional `signature`
+field: an addon that declares one is treated exactly like a built-in.
 
 **The crucial part is that the schema is a runtime object, not just a type.** A
 plugin that merely *declared* `validate(value: number)` would be lying: the

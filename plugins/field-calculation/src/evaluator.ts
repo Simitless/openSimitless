@@ -30,6 +30,8 @@ import {
   type FormulaNode,
 } from "./ast";
 import { arr, bool, date, num, str, type FormulaFn, type Value } from "./values";
+import { guardFunction } from "./guard";
+import { arityOf, parseSignature, signatureFor, type FormulaSignature } from "./signatures";
 import { DATE_FUNCTIONS, isoDate, isoDateTime, isoWeek } from "./functions/dates";
 import { ENCODING_FUNCTIONS } from "./functions/encoding";
 import { FINANCE_FUNCTIONS } from "./functions/finance";
@@ -55,6 +57,27 @@ const UNIT_MS: Record<string, number> = {
 
 /** Node alias for evaluation code; the canonical type lives in ./ast.ts. */
 type Node = FormulaNode;
+
+/**
+ * Arity check applied before a call is entered.
+ *
+ * Registry functions are already guarded by their own wrapper, but the lazy
+ * special forms never pass through it — they are handled inline so their
+ * arguments stay unevaluated. This gives them the same errors.
+ */
+function checkCallArity(name: string, given: number): void {
+  const signature = signatureFor(name);
+  if (!signature) return; // unknown names are reported by the lookup below
+  const { min, max } = arityOf(signature);
+  if (given < min) {
+    throw new Error(
+      `${name}() needs ${min === max ? "" : "at least "}${min} argument${min === 1 ? "" : "s"}, got ${given}`,
+    );
+  }
+  if (given > max) {
+    throw new Error(`${name}() takes at most ${max} argument${max === 1 ? "" : "s"}, got ${given}`);
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Sentiment (tiny lexicon, EN + FR) — parity with the legacy sentiment fns.
@@ -631,7 +654,7 @@ const CORE_FUNCTIONS: Record<string, FormulaFn> = {
  * the function picker and the NL→formula prompt (which reads `Object.keys`)
  * pick up addon functions with no extra wiring.
  */
-export const FUNCTIONS: Record<string, FormulaFn> = {
+export const FUNCTIONS: Record<string, FormulaFn> = guardAll({
   ...CORE_FUNCTIONS,
   ...TEXT_FUNCTIONS,
   ...MATH_FUNCTIONS,
@@ -639,13 +662,46 @@ export const FUNCTIONS: Record<string, FormulaFn> = {
   ...ROLLUP_FUNCTIONS,
   ...FINANCE_FUNCTIONS,
   ...ENCODING_FUNCTIONS,
-};
+});
+
+/**
+ * Wrap every function in the check derived from its declared signature.
+ *
+ * A function with no signature is a bug in `signatures.ts`, not a function to
+ * wave through: it would be the one call in the library that still fails
+ * silently. `signatures.test.ts` pins both directions of that correspondence,
+ * so this throw is a backstop rather than the mechanism.
+ */
+function guardAll(functions: Record<string, FormulaFn>): Record<string, FormulaFn> {
+  const guarded: Record<string, FormulaFn> = {};
+  for (const [name, fn] of Object.entries(functions)) {
+    const signature = signatureFor(name);
+    if (!signature) throw new Error(`formula function "${name}" has no declared signature`);
+    guarded[name] = guardFunction(name, fn, signature);
+  }
+  return guarded;
+}
 
 /** Names the evaluator handles itself; a plugin must not shadow them. */
 const RESERVED_NAMES = new Set(["parent", "ref", "refs", "backlinks", "iferror", "iserror", "ifs"]);
 
 /** Help text for plugin-contributed functions, exposed to the AI prompt/UI. */
 const pluginHelp = new Map<string, NonNullable<FormulaFunctionPlugin["help"]>>();
+
+/**
+ * Signatures declared by addon functions.
+ *
+ * Kept beside the built-in table rather than written into it: that one is a
+ * frozen record of this package's own library, and an addon loaded at boot
+ * should not be able to edit it.
+ */
+const pluginSignatures = new Map<string, FormulaSignature>();
+
+/** The declared shape of any callable name, addon functions included. */
+export function signatureOfFunction(name: string): FormulaSignature | undefined {
+  const lower = name.toLowerCase();
+  return signatureFor(lower) ?? pluginSignatures.get(lower);
+}
 
 /**
  * Add functions contributed through `PluginManifest.functions`.
@@ -666,16 +722,25 @@ export function registerFormulaFunctions(functions: FormulaFunctionPlugin[]): vo
     if (name in FUNCTIONS) {
       throw new Error(`Formula function "${name}" already exists`);
     }
-    const [min, max] = definition.arity ?? [];
-    FUNCTIONS[name] = (...args) => {
-      if (min !== undefined && args.length < min) {
-        throw new Error(`${name}() needs at least ${min} argument(s)`);
-      }
-      if (max !== undefined && args.length > max) {
-        throw new Error(`${name}() takes at most ${max} argument(s)`);
-      }
-      return definition.fn(...args);
-    };
+    // A declared signature carries the arity and more, so it takes over the
+    // whole check — an addon function then behaves exactly like a built-in,
+    // including argument and result types. `arity` remains for functions
+    // written before signatures existed.
+    if (definition.signature) {
+      pluginSignatures.set(name, parseSignature(definition.signature));
+      FUNCTIONS[name] = guardFunction(name, definition.fn, pluginSignatures.get(name)!);
+    } else {
+      const [min, max] = definition.arity ?? [];
+      FUNCTIONS[name] = (...args) => {
+        if (min !== undefined && args.length < min) {
+          throw new Error(`${name}() needs at least ${min} argument(s)`);
+        }
+        if (max !== undefined && args.length > max) {
+          throw new Error(`${name}() takes at most ${max} argument(s)`);
+        }
+        return definition.fn(...args);
+      };
+    }
     if (definition.help) pluginHelp.set(name, definition.help);
   }
 }
@@ -764,6 +829,13 @@ function evaluateNode(node: Node, env: EvalEnv): Value {
       }
     }
     case "call": {
+      // The special forms below read `node.args[0]!` directly, so a call
+      // written with too few arguments used to reach `evaluateNode(undefined)`
+      // and surface as a TypeError about reading a property of undefined.
+      // Check the declared arity first, for the same message a registry
+      // function would give.
+      checkCallArity(node.name, node.args.length);
+
       // ---- lazy special forms ----
       // These CANNOT be ordinary registry entries: arguments are evaluated
       // eagerly before a function is entered, so `iferror(1/0, 0)` would blow
