@@ -83,6 +83,20 @@ const CASES: Case[] = [
     index: `CREATE INDEX bench_ix_name_lower ON bench_entries (lower(data->>'${F.name}'))`,
   },
   {
+    // The same position as the case above, reached by cursor instead of by
+    // offset. `OFFSET 100000` makes the database walk and discard 100,000 rows
+    // whether or not an index exists — that walk is what the index cannot
+    // remove. A keyset predicate turns it into a seek, so the cost stops
+    // depending on how deep the page is.
+    //
+    // The literal below stands in for a real cursor: 'm' is mid-alphabet for
+    // the generated names, so this lands in comparable territory rather than
+    // at the start of the index.
+    name: "sort by a text field, deep page (cursor)",
+    sql: `SELECT id FROM bench_entries WHERE ${scope()} AND lower(data->>'${F.name}') > 'm' ORDER BY lower(data->>'${F.name}') ASC NULLS LAST, updated_at DESC, id DESC LIMIT 50`,
+    index: `CREATE INDEX bench_ix_name_lower ON bench_entries (lower(data->>'${F.name}'))`,
+  },
+  {
     name: "filter + sort together",
     sql: `SELECT id FROM bench_entries WHERE ${scope()} AND data->>'${F.status}' = 'active' ORDER BY lower(data->>'${F.name}') ASC NULLS LAST LIMIT 50`,
     index: `CREATE INDEX bench_ix_status_name ON bench_entries ((data->>'${F.status}'), lower(data->>'${F.name}'))`,
