@@ -4,15 +4,20 @@
  *
  * Deliberately DATA ONLY, with no import of the function library: the client
  * bundle needs the list but must not pull in the implementations (the encoding
- * group uses `node:crypto`). The server-side test in `catalog.test.ts` asserts
- * this list and the registered `FUNCTIONS` map stay in lockstep, so the picker
- * cannot silently lag the library.
+ * group uses `node:crypto`). `./signatures` is data too, and importing it keeps
+ * that property. The server-side test in `catalog.test.ts` asserts this list
+ * and the registered `FUNCTIONS` map stay in lockstep, so the picker cannot
+ * silently lag the library.
  *
- * Signatures are given for functions whose argument shape is not obvious from
- * the name; the picker falls back to `name(…)` otherwise. Cross-entry and
- * error forms carry signatures always, because their quoted-id arguments are
- * the thing people get wrong.
+ * Prose signatures are given for functions whose argument shape is not obvious
+ * from the name, or where the types alone would mislead — which index base is
+ * in play, what `sumif`'s two spellings mean. Everything else renders its
+ * declared types instead, which is a great deal more than the `name(…)` this
+ * used to fall back to. Cross-entry and error forms carry prose always, because
+ * their quoted-id arguments are the thing people get wrong.
  */
+
+import { signatureFor } from "./signatures";
 
 export interface FunctionCategory {
   key: string;
@@ -442,9 +447,28 @@ export const FUNCTION_SIGNATURES: Record<string, string> = {
   rangearray: "rangearray(from, to, step)",
 };
 
-/** Signature for the picker: the curated one, or a generic fallback. */
+/**
+ * Signature for the picker: the curated prose, or one rendered from the
+ * declared types.
+ *
+ * The curated entries stay first — they say things types cannot, like which
+ * functions are 1-based and what `sumif`'s two spellings mean. But they cover
+ * about a quarter of the library, and the rest used to fall back to `name(…)`,
+ * which tells an author nothing at all. Now the fallback at least says how many
+ * arguments of what sort, and what comes back.
+ */
 export function signatureOf(name: string): string {
-  return FUNCTION_SIGNATURES[name] ?? `${name}(…)`;
+  const curated = FUNCTION_SIGNATURES[name];
+  if (curated) return curated;
+  const declared = signatureFor(name);
+  if (!declared) return `${name}(…)`;
+  const parameters = [
+    ...declared.args.map((type, index) =>
+      index >= declared.args.length - declared.optional ? `${type}?` : type,
+    ),
+    ...(declared.rest ? [`…${declared.rest}`] : []),
+  ];
+  return `${name}(${parameters.join(", ")}) → ${declared.returns}`;
 }
 
 /** Every catalogued name, for coverage checks and autocomplete. */

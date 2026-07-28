@@ -89,6 +89,26 @@ describe("plugin-contributed functions", () => {
   });
 
   /**
+   * A declared signature gets an addon the same treatment as a built-in:
+   * argument types and results checked, not just how many arguments arrived.
+   * Without one, only `arity` applies — which is what the test above covers,
+   * and what functions written before signatures existed keep.
+   */
+  it("checks types too when an addon declares a signature", () => {
+    add("vatde", { name: "vatde", signature: "number -> number", fn: (a) => Number(a) * 1.19 });
+    expect(run("vatde(100)")).toBeCloseTo(119, 6);
+    // Arity, from the signature rather than a separate `arity` field.
+    expect(String(run("vatde()"))).toMatch(/vatde\(\) needs 1 argument, got 0/);
+    // The part `arity` alone could never do.
+    expect(String(run('vatde("not a number")'))).toMatch(/argument 1 must be a number/);
+  });
+
+  it("reports an addon whose result contradicts what it declared", () => {
+    add("liar", { name: "liar", signature: "number -> number", fn: () => "surprise" });
+    expect(String(run("liar(1)"))).toMatch(/liar\(\) was expected to return a number/);
+  });
+
+  /**
    * Refusing collisions is the important part: silently shadowing `sum` would
    * change every stored value in apps the addon's author has never seen.
    */
