@@ -1,14 +1,15 @@
-import type { FastifyInstance } from "fastify";
-import { and, eq, ilike, inArray, sql } from "drizzle-orm";
-import { z } from "zod";
 import { controlSchema, dataSchema } from "@simitless/core";
+import { and, eq, ilike, inArray, sql } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { roleAtLeast } from "../auth/roles";
 import { currentUserId, requireUser } from "../auth/session";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { ownRowsOnly, scrubEntryData, typeAccessDenied } from "../modules/entries/acl";
-import { prefixTsquery } from "../modules/entries/tsquery";
 import { displayValueOf } from "../modules/entries/display";
+import { fromStorage } from "../modules/entries/storageEncoding";
+import { prefixTsquery } from "../modules/entries/tsquery";
 import type { FieldRow } from "../modules/entries/validate";
 import { registry } from "../plugins";
 
@@ -164,11 +165,7 @@ export default async function searchRoutes(app: FastifyInstance) {
         }
         if (typeAccessDenied(typeCfg, membership.role, "read")) continue;
         if (ownRowsOnly(typeCfg, membership.role, "read") && row.createdBy !== userId) continue;
-        const scrubbed = scrubEntryData(
-          fields,
-          row.data as Record<string, unknown>,
-          membership.role,
-        );
+        const scrubbed = scrubEntryData(fields, fromStorage(fields, row.data), membership.role);
         // Oracle suppression: the full-row tsvector may have matched on a field
         // this role can't read. Keep the hit only if the query term appears in
         // the readable (scrubbed) values; otherwise the match was hidden-only.

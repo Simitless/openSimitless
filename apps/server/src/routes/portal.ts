@@ -1,7 +1,7 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { controlSchema, dataSchema, idSchema } from "@simitless/core";
 import { and, eq } from "drizzle-orm";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { idSchema, controlSchema, dataSchema } from "@simitless/core";
 import { auth } from "../auth/auth";
 import { currentUserId, requireRole, requireUser, requireWorkspaceMember } from "../auth/session";
 import { env } from "../config";
@@ -9,14 +9,15 @@ import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction } from "../modules/audit";
 import { sendMail } from "../modules/email";
-import { translateFilters } from "../modules/entries/filters";
-import { portalAccessOf, substituteMeTokens, type PortalIdentity } from "../modules/portalAccess";
-import { rateLimit } from "../modules/rateLimit";
-import { prepareEntryData } from "../modules/entries/prepare";
-import { uniqueConstraintErrors } from "../modules/entries/unique";
-import { signConfigFileUrls, signFileUrlsInRows } from "../modules/fileUrls";
-import { validateEntryData, type FieldRow } from "../modules/entries/validate";
 import { readOnlyFieldErrors, scrubEntryData } from "../modules/entries/acl";
+import { translateFilters } from "../modules/entries/filters";
+import { prepareEntryData } from "../modules/entries/prepare";
+import { fromStorage, toStorage } from "../modules/entries/storageEncoding";
+import { uniqueConstraintErrors } from "../modules/entries/unique";
+import { type FieldRow, validateEntryData } from "../modules/entries/validate";
+import { signConfigFileUrls, signFileUrlsInRows } from "../modules/fileUrls";
+import { type PortalIdentity, portalAccessOf, substituteMeTokens } from "../modules/portalAccess";
+import { rateLimit } from "../modules/rateLimit";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
@@ -471,7 +472,7 @@ export default async function portalRoutes(app: FastifyInstance) {
         // workspace members, so sign any /files image URLs so they can load them.
         const scrubbed = rows.map((row) => ({
           ...row,
-          data: scrubEntryData(fields, row.data as Record<string, unknown>, "viewer"),
+          data: scrubEntryData(fields, fromStorage(fields, row.data), "viewer"),
         }));
         return signFileUrlsInRows(scrubbed, Date.now() / 1000);
       },
@@ -514,7 +515,7 @@ export default async function portalRoutes(app: FastifyInstance) {
             workspaceId,
             appId,
             typeId: body.typeId,
-            data,
+            data: toStorage(fields, data),
             createdBy: currentUserId(request),
           })
           .returning();
@@ -527,7 +528,7 @@ export default async function portalRoutes(app: FastifyInstance) {
           typeId: body.typeId,
           id: entry.id,
         });
-        return reply.code(201).send(entry);
+        return reply.code(201).send({ ...entry, data: fromStorage(fields, entry.data) });
       },
     );
 
@@ -562,15 +563,11 @@ export default async function portalRoutes(app: FastifyInstance) {
         if (!portalAccessOf(table.config).submit)
           return reply.code(403).send({ error: "this table does not accept submissions" });
         const fields = await fieldsOfType(db, workspaceId, existing.typeId);
-        const roErrors = readOnlyFieldErrors(
-          fields,
-          existing.data as Record<string, unknown>,
-          body.data,
-        );
+        const roErrors = readOnlyFieldErrors(fields, fromStorage(fields, existing.data), body.data);
         if (roErrors.length > 0) return reply.code(403).send({ errors: roErrors });
         const merged = prepareEntryData(
           fields,
-          { ...(existing.data as Record<string, unknown>), ...body.data },
+          { ...fromStorage(fields, existing.data), ...body.data },
           registry,
           { isCreate: false },
         );
@@ -587,7 +584,7 @@ export default async function portalRoutes(app: FastifyInstance) {
         if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
         const [updated] = await db
           .update(entries)
-          .set({ data: merged, updatedAt: new Date() })
+          .set({ data: toStorage(fields, merged), updatedAt: new Date() })
           .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
           .returning();
         bus.publish({
@@ -598,7 +595,8 @@ export default async function portalRoutes(app: FastifyInstance) {
           typeId: existing.typeId,
           id: entryId,
         });
-        return updated;
+        if (!updated) throw new Error("update returned no row");
+        return { ...updated, data: fromStorage(fields, updated.data) };
       },
     );
   });

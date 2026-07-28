@@ -1,21 +1,22 @@
 import { randomBytes } from "node:crypto";
-import type { FastifyInstance } from "fastify";
-import { and, eq, sql } from "drizzle-orm";
-import { z } from "zod";
 import { dataSchema, entryDataSchema, OBJECT_KIND } from "@simitless/core";
+import { and, eq, sql } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { requireAppAccess } from "../auth/appAccess";
 import {
   currentUserId,
   requireCapability,
   requireUser,
   requireWorkspaceMember,
 } from "../auth/session";
-import { requireAppAccess } from "../auth/appAccess";
-import { dataDbForWorkspace, type DataDb } from "../db/routing";
-import { entryQuotaError } from "../modules/quota";
-import { prepareEntryData } from "../modules/entries/prepare";
-import { uniqueConstraintErrors } from "../modules/entries/unique";
-import { validateEntryData, type FieldRow } from "../modules/entries/validate";
+import { type DataDb, dataDbForWorkspace } from "../db/routing";
 import { recordConfigHistory } from "../modules/configHistory";
+import { prepareEntryData } from "../modules/entries/prepare";
+import { toStorage } from "../modules/entries/storageEncoding";
+import { uniqueConstraintErrors } from "../modules/entries/unique";
+import { type FieldRow, validateEntryData } from "../modules/entries/validate";
+import { entryQuotaError } from "../modules/quota";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
@@ -201,7 +202,13 @@ export default async function createLinkRoutes(app: FastifyInstance) {
 
       const [created] = await db
         .insert(entries)
-        .values({ workspaceId, appId: table.appId, typeId: table.id, data, createdBy: null })
+        .values({
+          workspaceId,
+          appId: table.appId,
+          typeId: table.id,
+          data: toStorage(fields, data),
+          createdBy: null,
+        })
         .returning({ id: entries.id });
       bus.publish({
         scope: "entries",

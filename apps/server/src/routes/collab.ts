@@ -1,36 +1,36 @@
-import type { FastifyInstance } from "fastify";
+import { controlSchema, dataSchema, entryDataSchema, idSchema } from "@simitless/core";
 import { and, eq, inArray, sql } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { idSchema, dataSchema, entryDataSchema } from "@simitless/core";
+import { requireAppAccess } from "../auth/appAccess";
+import { roleAtLeast } from "../auth/roles";
 import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { controlDb } from "../db/control";
-import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
-import { asAppSmtp, sendViaAppSmtp, type AppMail } from "../modules/appSmtp";
+import { appLockGuard } from "../modules/appLock";
+import { type AppMail, asAppSmtp, sendViaAppSmtp } from "../modules/appSmtp";
+import { recordEntryHistory } from "../modules/audit";
 import { sanitizeTemplateBody } from "../modules/docTemplates";
+import { sendMail } from "../modules/email";
 import {
   canReadField,
   lockedFieldErrors,
-  readOnlyFieldErrors,
   ownRowsOnly,
+  readOnlyFieldErrors,
   typeAccessDenied,
 } from "../modules/entries/acl";
 import { fillTemplate } from "../modules/entries/emailTemplate";
-import { recordEntryHistory } from "../modules/audit";
-import { sendMail } from "../modules/email";
-import { controlSchema } from "@simitless/core";
-import { acquireLock, lockHolder, releaseLock } from "../modules/entries/locks";
 import {
   acquireFieldLock,
   fieldLocksForEntry,
   releaseFieldLock,
 } from "../modules/entries/fieldLocks";
-import { roleAtLeast } from "../auth/roles";
+import { acquireLock, lockHolder, releaseLock } from "../modules/entries/locks";
 import { prepareEntryData } from "../modules/entries/prepare";
-import { validateEntryData, type FieldRow } from "../modules/entries/validate";
+import { fromStorage, toStorage } from "../modules/entries/storageEncoding";
+import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
-import { appLockGuard } from "../modules/appLock";
 
 const { applications, entries, entryVotes, types } = dataSchema;
 
@@ -287,10 +287,13 @@ export default async function collabRoutes(app: FastifyInstance) {
           ),
         );
       const total = aggregate?.total ?? 0;
-      const data = { ...(entry.data as Record<string, unknown>), [fieldId]: total };
+      // The vote tally is written back into the record, so it has to go under
+      // the entry's own type's storage key for that field.
+      const voteFields = await fieldsOfType(db, workspaceId, entry.typeId);
+      const data = { ...fromStorage(voteFields, entry.data), [fieldId]: total };
       await db
         .update(entries)
-        .set({ data, updatedAt: new Date() })
+        .set({ data: toStorage(voteFields, data), updatedAt: new Date() })
         .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)));
       bus.publish({
         scope: "entries",
@@ -329,11 +332,11 @@ export default async function collabRoutes(app: FastifyInstance) {
         const aclErrors = [
           ...lockedFieldErrors(
             fields,
-            row.data as Record<string, unknown>,
+            fromStorage(fields, row.data),
             body.data,
             currentRole(request),
           ),
-          ...readOnlyFieldErrors(fields, row.data as Record<string, unknown>, body.data),
+          ...readOnlyFieldErrors(fields, fromStorage(fields, row.data), body.data),
         ];
         if (aclErrors.length > 0) {
           errors.push({ id: row.id, messages: aclErrors.map((error) => error.message) });
@@ -341,7 +344,7 @@ export default async function collabRoutes(app: FastifyInstance) {
         }
         const merged = prepareEntryData(
           fields,
-          { ...(row.data as Record<string, unknown>), ...body.data },
+          { ...fromStorage(fields, row.data), ...body.data },
           registry,
           { isCreate: false },
         );
@@ -352,14 +355,14 @@ export default async function collabRoutes(app: FastifyInstance) {
         }
         await db
           .update(entries)
-          .set({ data: merged, updatedAt: new Date() })
+          .set({ data: toStorage(fields, merged), updatedAt: new Date() })
           .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, row.id)));
         recordEntryHistory(db, {
           workspaceId,
           entryId: row.id,
           typeId: row.typeId,
           action: "updated",
-          data: row.data as Record<string, unknown>,
+          data: row.data,
           changedBy: currentUserId(request),
         });
         updated++;
@@ -386,7 +389,7 @@ export default async function collabRoutes(app: FastifyInstance) {
           entryId: gone.id,
           typeId: gone.typeId,
           action: "deleted",
-          data: gone.data as Record<string, unknown>,
+          data: gone.data,
           changedBy: currentUserId(request),
         });
       }
@@ -423,7 +426,7 @@ export default async function collabRoutes(app: FastifyInstance) {
           fields = await fieldsOfType(db, workspaceId, row.typeId);
           fieldsByType.set(row.typeId, fields);
         }
-        const data = row.data as Record<string, unknown>;
+        const data = fromStorage(fields, row.data);
         const to = data[body.emailFieldId];
         if (typeof to !== "string" || !to.includes("@")) {
           skipped++;

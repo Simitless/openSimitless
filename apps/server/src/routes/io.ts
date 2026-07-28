@@ -1,25 +1,26 @@
-import type { FastifyInstance, FastifyReply } from "fastify";
-import { and, desc, eq } from "drizzle-orm";
-import { zipSync, strToU8 } from "fflate";
-import PDFDocument from "pdfkit";
+import { dataSchema, importRowsSchema, OBJECT_KIND } from "@simitless/core";
 import type {
   ExportField,
   ExportResult,
   ExportTableInput,
   FieldConfig,
 } from "@simitless/plugin-sdk";
-import { dataSchema, importRowsSchema, OBJECT_KIND } from "@simitless/core";
-import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import { and, desc, eq } from "drizzle-orm";
+import type { FastifyInstance, FastifyReply } from "fastify";
+import { strToU8, zipSync } from "fflate";
+import PDFDocument from "pdfkit";
 import { requireAppAccess } from "../auth/appAccess";
+import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
 import { ownRowsOnly } from "../modules/entries/acl";
-import { contentLangsOf, scrubI18n, withTranslationColumns } from "../modules/entries/i18n";
-import { entryReadAccess } from "../modules/entries/read";
 import { rowsToEntryData } from "../modules/entries/csv";
 import { displayValueOf } from "../modules/entries/display";
+import { contentLangsOf, scrubI18n, withTranslationColumns } from "../modules/entries/i18n";
 import { prepareEntryData } from "../modules/entries/prepare";
+import { entryReadAccess } from "../modules/entries/read";
+import { fromStorage, i18nFromStorage, toStorage } from "../modules/entries/storageEncoding";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
-import { validateEntryData, type FieldRow } from "../modules/entries/validate";
+import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { entryQuotaError } from "../modules/quota";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
@@ -135,8 +136,8 @@ export default async function ioRoutes(app: FastifyInstance) {
     const merged = withTranslationColumns(
       fields,
       rows.map((row) => ({
-        data: access.scrub(row.data as Record<string, unknown>),
-        i18n: scrubI18n(row.i18n, fields, currentRole(request)),
+        data: access.scrub(fromStorage(fields, row.data)),
+        i18n: scrubI18n(i18nFromStorage(fields, row.i18n), fields, currentRole(request)),
       })),
       contentLangsOf(appRow?.config),
     );
@@ -207,8 +208,8 @@ export default async function ioRoutes(app: FastifyInstance) {
       const merged = withTranslationColumns(
         fields,
         rows.map((row) => ({
-          data: access.scrub(row.data as Record<string, unknown>),
-          i18n: scrubI18n(row.i18n, fields, role),
+          data: access.scrub(fromStorage(fields, row.data)),
+          i18n: scrubI18n(i18nFromStorage(fields, row.i18n), fields, role),
         })),
         contentLangs,
       );
@@ -301,7 +302,7 @@ export default async function ioRoutes(app: FastifyInstance) {
         entry.createdBy !== currentUserId(request)
       )
         return reply.code(403).send({ error: "you don't have access to this record" });
-      const data = access.scrub(entry.data as Record<string, unknown>);
+      const data = access.scrub(fromStorage(fields, entry.data));
 
       const document = new PDFDocument({ margin: 50 });
       const chunks: Buffer[] = [];
@@ -412,7 +413,9 @@ export default async function ioRoutes(app: FastifyInstance) {
           parentLabelToId.set(parent.id, parent.id);
           const label = displayValueOf(
             parentFields,
-            parent.data as Record<string, unknown>,
+            // The parent belongs to the PARENT table, so its values decode with
+            // that table's keys — not the table being imported into.
+            fromStorage(parentFields, parent.data),
             registry,
             parent.id,
             (parentConfig?.config ?? {}) as Record<string, unknown>,
@@ -491,7 +494,7 @@ export default async function ioRoutes(app: FastifyInstance) {
             appId,
             typeId: body.typeId,
             parentId,
-            data,
+            data: toStorage(fields, data),
             createdBy: userId,
           })),
         );

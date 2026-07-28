@@ -1,5 +1,5 @@
+import { controlSchema, dataSchema, type StoredData } from "@simitless/core";
 import { desc, eq } from "drizzle-orm";
-import { controlSchema, dataSchema } from "@simitless/core";
 import { controlDb } from "../db/control";
 import type { DataDb } from "../db/routing";
 import { chainHashOf } from "./certify";
@@ -21,7 +21,14 @@ export function recordEntryHistory(
     entryId: string;
     typeId: string;
     action: "created" | "updated" | "deleted" | "restored";
-    data: Record<string, unknown>;
+    /**
+     * The record's values in their STORED form (keyed by storage key), not
+     * translated. History is an internal audit trail always read back with the
+     * type in hand, and a bulk delete spans several types at once — translating
+     * here would mean a field lookup per row on exactly the path that least
+     * wants one. The rollback route translates when it reads.
+     */
+    data: StoredData;
     changedBy: string | null;
   },
 ): void {

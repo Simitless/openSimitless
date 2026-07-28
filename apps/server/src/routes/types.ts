@@ -1,28 +1,26 @@
-import type { FastifyInstance } from "fastify";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { createTypeSchema, dataSchema, OBJECT_KIND, updateTypeSchema } from "@simitless/core";
+import {
+  type CalculationConfig,
+  evaluateFormulaTraced,
+  normalizeCalculationConfig,
+  readFormulaAst,
+} from "@simitless/field-calculation";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { requireAppAccess } from "../auth/appAccess";
 import {
   currentUserId,
   requireCapability,
   requireUser,
   requireWorkspaceMember,
 } from "../auth/session";
-import { requireAppAccess } from "../auth/appAccess";
-import { dataDbForWorkspace } from "../db/routing";
-import {
-  evaluateFormulaTraced,
-  normalizeCalculationConfig,
-  readFormulaAst,
-  type CalculationConfig,
-} from "@simitless/field-calculation";
-import { z } from "zod";
 import type { DataDb } from "../db/routing";
-import { needsComputeContext, resolveComputeContext } from "../modules/entries/computeContext";
-import type { FieldRow } from "../modules/entries/validate";
-import { issueStorageKey } from "../modules/entries/issueStorageKey";
-import { registry } from "../plugins";
-import { recordConfigHistory } from "../modules/configHistory";
+import { dataDbForWorkspace } from "../db/routing";
+import { appLockGuard } from "../modules/appLock";
 import { recordEntryHistory } from "../modules/audit";
+import { recordConfigHistory } from "../modules/configHistory";
+import { needsComputeContext, resolveComputeContext } from "../modules/entries/computeContext";
 import {
   collectOptionItems,
   convertValue,
@@ -31,8 +29,11 @@ import {
   tallyConversion,
   UNCONVERTIBLE_KINDS,
 } from "../modules/entries/convertKind";
+import { issueStorageKey } from "../modules/entries/issueStorageKey";
+import { fromStorage, storageKeyOf, toStorage } from "../modules/entries/storageEncoding";
+import type { FieldRow } from "../modules/entries/validate";
+import { registry } from "../plugins";
 import { bus } from "../realtime";
-import { appLockGuard } from "../modules/appLock";
 
 const { types, entries } = dataSchema;
 
@@ -353,6 +354,11 @@ export default async function typeRoutes(app: FastifyInstance) {
             "computed, file and reference fields cannot be converted — their values aren't plain data",
         });
 
+      // The records being converted belong to the field's OWN table, so their
+      // values are keyed by that table's storage keys — not by anything derived
+      // from the field under conversion.
+      const parentFields = await fieldRowsOf(db, workspaceId, field.parentId);
+
       const sourceConfig = (field.config ?? {}) as Record<string, unknown>;
       // The target starts from a clean config: source-kind options (select
       // choices, transforms, formats) would be nonsense under the new kind.
@@ -381,7 +387,7 @@ export default async function typeRoutes(app: FastifyInstance) {
               and(
                 eq(entries.workspaceId, workspaceId),
                 eq(entries.typeId, field.parentId),
-                sql`${entries.data} ? ${typeId}`,
+                sql`${entries.data} ? ${storageKeyOf(field)}`,
                 seedCursor ? sql`${entries.id} > ${seedCursor}` : undefined,
               ),
             )
@@ -393,7 +399,7 @@ export default async function typeRoutes(app: FastifyInstance) {
               registry,
               field.kind,
               sourceConfig,
-              (row.data as Record<string, unknown>)[typeId],
+              fromStorage(parentFields, row.data)[typeId],
               seeded.multi,
               body.args,
             );
@@ -413,14 +419,14 @@ export default async function typeRoutes(app: FastifyInstance) {
             and(
               eq(entries.workspaceId, workspaceId),
               eq(entries.typeId, field.parentId),
-              sql`${entries.data} ? ${typeId}`,
+              sql`${entries.data} ? ${storageKeyOf(field)}`,
               cursor ? sql`${entries.id} > ${cursor}` : undefined,
             ),
           )
           .orderBy(asc(entries.id))
           .limit(BATCH);
         for (const row of rows) {
-          const data = row.data as Record<string, unknown>;
+          const data = fromStorage(parentFields, row.data);
           const before = data[typeId];
           const outcome = convertValue(
             registry,
@@ -440,14 +446,14 @@ export default async function typeRoutes(app: FastifyInstance) {
           else next[typeId] = outcome.value;
           await db
             .update(entries)
-            .set({ data: next, updatedAt: new Date() })
+            .set({ data: toStorage(parentFields, next), updatedAt: new Date() })
             .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, row.id)));
           recordEntryHistory(db, {
             workspaceId,
             entryId: row.id,
             typeId: field.parentId,
             action: "updated",
-            data: next,
+            data: toStorage(parentFields, next),
             changedBy: currentUserId(request),
           });
         }
@@ -604,7 +610,7 @@ export default async function typeRoutes(app: FastifyInstance) {
           )
           .limit(1);
         if (!row) return reply.code(404).send({ error: "entry not found in this table" });
-        data = row.data as Record<string, unknown>;
+        data = fromStorage(fields, row.data);
         entryId = row.id;
         parentId = row.parentId;
       } else {
@@ -623,7 +629,7 @@ export default async function typeRoutes(app: FastifyInstance) {
           .orderBy(desc(entries.updatedAt))
           .limit(1);
         if (latest) {
-          data = latest.data as Record<string, unknown>;
+          data = fromStorage(fields, latest.data);
           entryId = latest.id;
           parentId = latest.parentId;
         } else {

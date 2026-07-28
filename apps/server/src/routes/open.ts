@@ -1,16 +1,17 @@
-import type { FastifyInstance, FastifyReply } from "fastify";
+import { controlSchema, dataSchema, entryDataSchema, idSchema, OBJECT_KIND } from "@simitless/core";
 import { and, desc, eq, isNull } from "drizzle-orm";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
-import { idSchema, controlSchema, dataSchema, entryDataSchema, OBJECT_KIND } from "@simitless/core";
 import { controlDb } from "../db/control";
-import { dataDbForWorkspace, type DataDb } from "../db/routing";
+import { type DataDb, dataDbForWorkspace } from "../db/routing";
 import { scrubEntryData } from "../modules/entries/acl";
-import { contentLangsOf, resolveEntryData, translateOptionLabels } from "../modules/entries/i18n";
 import { collectRefIds, displayValueOf } from "../modules/entries/display";
+import { contentLangsOf, resolveEntryData, translateOptionLabels } from "../modules/entries/i18n";
 import { prepareEntryData } from "../modules/entries/prepare";
+import { fromStorage, i18nFromStorage, toStorage } from "../modules/entries/storageEncoding";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
+import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { signConfigFileUrls, signFileUrlsInRows } from "../modules/fileUrls";
-import { validateEntryData, type FieldRow } from "../modules/entries/validate";
 import { entryQuotaError } from "../modules/quota";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
@@ -208,8 +209,8 @@ export default async function openRoutes(app: FastifyInstance) {
       id: row.id,
       data: translateOptionLabels(
         resolveEntryData(
-          scrubEntryData(fields, row.data as Record<string, unknown>, "viewer"),
-          row.i18n,
+          scrubEntryData(fields, fromStorage(fields, row.data), "viewer"),
+          i18nFromStorage(fields, row.i18n),
           contentLang,
           fields,
         ),
@@ -253,7 +254,7 @@ export default async function openRoutes(app: FastifyInstance) {
         }
         refs[reference.id] = displayValueOf(
           referenceFields,
-          reference.data as Record<string, unknown>,
+          fromStorage(fields, reference.data),
           registry,
           reference.id,
           configByType.get(reference.typeId),
@@ -309,7 +310,13 @@ export default async function openRoutes(app: FastifyInstance) {
 
       const [entry] = await db
         .insert(entries)
-        .values({ workspaceId, appId, typeId: body.typeId, data, createdBy: null })
+        .values({
+          workspaceId,
+          appId,
+          typeId: body.typeId,
+          data: toStorage(fields, data),
+          createdBy: null,
+        })
         .returning({ id: entries.id });
       bus.publish({ scope: "entries", action: "created", workspaceId, appId, typeId: body.typeId });
       return reply.code(201).send({ id: entry?.id, ok: true });

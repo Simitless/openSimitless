@@ -1,13 +1,13 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { controlSchema, dataSchema, type StoredData, type StoredI18n } from "@simitless/core";
 import { AwsClient } from "aws4fetch";
 import { Cron } from "croner";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { strToU8, unzipSync, zipSync } from "fflate";
-import { controlSchema, dataSchema } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
-import { dataDbForWorkspace, type DataDb } from "../db/routing";
+import { type DataDb, dataDbForWorkspace } from "../db/routing";
 import { buildAppDefinition } from "./appBundle";
 
 const { workspaceBackups } = controlSchema;
@@ -108,8 +108,14 @@ export interface SnapshotEntry {
   id: string;
   typeId: string;
   parentId: string | null;
-  data: Record<string, unknown>;
-  i18n: Record<string, unknown>;
+  /**
+   * Stored form (keyed by storage key), matching the row. The snapshot ships
+   * the app definition beside it, and every field there carries its
+   * `storageKey`, so a restore has what it needs to read or remap these
+   * without a second source of truth.
+   */
+  data: StoredData;
+  i18n: StoredI18n;
   createdBy: string | null;
   updatedBy: string | null;
   createdAt: string;
@@ -178,8 +184,8 @@ export async function buildWorkspaceSnapshot(
       .where(and(eq(entries.workspaceId, workspaceId), eq(entries.appId, app.id)));
     const snapshotEntries: SnapshotEntry[] = rows.map((row) => ({
       ...row,
-      data: row.data as Record<string, unknown>,
-      i18n: row.i18n as Record<string, unknown>,
+      data: row.data,
+      i18n: row.i18n,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     }));

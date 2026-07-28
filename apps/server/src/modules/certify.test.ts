@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { type AppLock, lockBlocks } from "./appLock";
 import { canonicalDigest, chainHashOf, stableStringify } from "./certify";
-import { lockBlocks, type AppLock } from "./appLock";
+import { asStored } from "./entries/storageEncoding";
 
 describe("stableStringify", () => {
   it("is invariant to object key order, recursively", () => {
@@ -40,7 +41,7 @@ describe("canonicalDigest", () => {
 });
 
 describe("chainHashOf", () => {
-  const row = { entryId: "e1", action: "created", data: { f: 1 } };
+  const row = { entryId: "e1", action: "created", data: asStored({ f: 1 }) };
 
   it("links to the previous hash", () => {
     const first = chainHashOf(null, row);
@@ -50,7 +51,9 @@ describe("chainHashOf", () => {
   });
 
   it("any change to the row changes the link", () => {
-    expect(chainHashOf(null, row)).not.toBe(chainHashOf(null, { ...row, data: { f: 2 } }));
+    expect(chainHashOf(null, row)).not.toBe(
+      chainHashOf(null, { ...row, data: asStored({ f: 2 }) }),
+    );
   });
 });
 
