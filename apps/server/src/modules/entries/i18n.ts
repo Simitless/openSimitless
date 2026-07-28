@@ -85,7 +85,7 @@ export function mergeI18nPatch(
  */
 export function resolveEntryData(
   data: Record<string, unknown>,
-  i18n: unknown,
+  i18n: Record<string, Record<string, unknown>> | null | undefined,
   lang: string | undefined,
   fields: FieldRow[],
 ): Record<string, unknown> {
@@ -197,12 +197,25 @@ export function withTranslationColumns(
   };
 }
 
-export function scrubI18n(i18n: unknown, fields: FieldRow[], role: string | undefined): EntryI18n {
+/**
+ * Hide translations of fields the role cannot read.
+ *
+ * Takes the **application shape** (keyed by field id), not the stored one. The
+ * parameter used to be `unknown`, which would have let a caller pass the raw
+ * column straight through once values moved to storage keys — the compiler
+ * would have been silent and every translation would have come back under a
+ * key no client recognises.
+ */
+export function scrubI18n(
+  i18n: EntryI18n,
+  fields: FieldRow[],
+  role: string | undefined,
+): EntryI18n {
   const readable = new Set(
     fields.filter((field) => canReadField(field, role)).map((field) => field.id),
   );
   const scrubbed: EntryI18n = {};
-  for (const [lang, values] of Object.entries((i18n as EntryI18n | null) ?? {})) {
+  for (const [lang, values] of Object.entries(i18n ?? {})) {
     const kept = Object.fromEntries(
       Object.entries(values).filter(([fieldId]) => readable.has(fieldId)),
     );

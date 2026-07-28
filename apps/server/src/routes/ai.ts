@@ -1,8 +1,8 @@
-import type { FastifyInstance } from "fastify";
-import { and, desc, eq } from "drizzle-orm";
-import { z } from "zod";
-import { idSchema, createWorkflowSchema, dataSchema } from "@simitless/core";
+import { controlSchema, createWorkflowSchema, dataSchema, idSchema } from "@simitless/core";
 import { evaluateFormula, functionNames } from "@simitless/field-calculation";
+import { and, desc, eq } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
 import { roleAtLeast } from "../auth/roles";
 import {
@@ -14,25 +14,25 @@ import {
 } from "../auth/session";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
-import { encryptSecret } from "../modules/credentials";
-import { controlSchema } from "@simitless/core";
 import {
+  ASK_SYSTEM,
   aiConfigOf,
   aiConfigSchema,
   appGenerationSystem,
-  ASK_SYSTEM,
-  runAi,
   csvMappingSystem,
   extractJson,
   type FieldSummary,
   formulaSystem,
+  runAi,
   suggestFieldsSystem,
   workflowSystem,
 } from "../modules/ai";
-import { registry } from "../plugins";
 import { logAction } from "../modules/audit";
+import { encryptSecret } from "../modules/credentials";
 import { scrubEntryData } from "../modules/entries/acl";
+import { fromStorage } from "../modules/entries/storageEncoding";
 import type { FieldRow } from "../modules/entries/validate";
+import { registry } from "../plugins";
 import { definitionSchema } from "./applications";
 
 const { workspaces } = controlSchema;
@@ -242,7 +242,7 @@ export async function aiAppRoutes(app: FastifyInstance) {
         .orderBy(desc(entries.createdAt))
         .limit(100);
       const named = rows.map((row) => {
-        const data = scrubEntryData(fields, row.data as Record<string, unknown>, role);
+        const data = scrubEntryData(fields, fromStorage(fields, row.data), role);
         const record: Record<string, unknown> = {};
         for (const field of fields) {
           if (field.id in data) record[field.name] = data[field.id];

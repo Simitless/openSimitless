@@ -6,4 +6,4 @@
  * M56: the canonical definitions now live in @simitless/core (shared with the
  * capability registry). Re-exported here for existing server imports.
  */
-export { ROLES, roleAtLeast, type Role } from "@simitless/core";
+export { ROLES, type Role, roleAtLeast } from "@simitless/core";

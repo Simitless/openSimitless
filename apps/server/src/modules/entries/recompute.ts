@@ -1,11 +1,12 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
-import { dataSchema } from "@simitless/core";
+import { dataSchema, type StoredData } from "@simitless/core";
 import type { PluginRegistry } from "@simitless/plugin-sdk";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { DataConnection } from "../../db/routing";
 import { bus } from "../../realtime";
 import { needsComputeContext, resolveComputeContext } from "./computeContext";
 import { RELATION_KINDS } from "./display";
 import { prepareEntryData } from "./prepare";
+import { fromStorage, storageKeyOf, toStorage } from "./storageEncoding";
 import type { FieldRow } from "./validate";
 
 const { entries, types } = dataSchema;
@@ -85,7 +86,8 @@ async function recompute(
   };
 
   // Candidate rows whose computed fields may depend on the written entry.
-  const candidates: { id: string; typeId: string; parentId: string | null; data: unknown }[] = [];
+  const candidates: { id: string; typeId: string; parentId: string | null; data: StoredData }[] =
+    [];
 
   // (a) direct children — their formulas may use parent(...).
   candidates.push(
@@ -103,7 +105,13 @@ async function recompute(
 
   // (b) rows referencing it through relation fields targeting its table.
   const relationFields = await db
-    .select({ id: types.id, kind: types.kind, parentId: types.parentId })
+    // storageKey is required: the predicate below reaches into `data`.
+    .select({
+      id: types.id,
+      kind: types.kind,
+      parentId: types.parentId,
+      storageKey: types.storageKey,
+    })
     .from(types)
     .where(
       and(
@@ -129,8 +137,8 @@ async function recompute(
             eq(entries.workspaceId, workspaceId),
             eq(entries.typeId, field.parentId),
             field.kind === "multiselect"
-              ? sql`data->${field.id} @> ${JSON.stringify([event.entryId])}::jsonb`
-              : sql`data->>${field.id} = ${event.entryId}`,
+              ? sql`data->${storageKeyOf(field)} @> ${JSON.stringify([event.entryId])}::jsonb`
+              : sql`data->>${storageKeyOf(field)} = ${event.entryId}`,
           ),
         )
         .limit(MAX_RECOMPUTE_ROWS - candidates.length)),
@@ -148,7 +156,7 @@ async function recompute(
     const referencedIds = new Set<string>();
     for (const field of ownFields) {
       if (!RELATION_KINDS.has(field.kind)) continue;
-      const value = (written.data as Record<string, unknown>)[field.id];
+      const value = fromStorage(ownFields, written.data)[field.id];
       for (const id of Array.isArray(value) ? value : [value]) {
         if (typeof id === "string") referencedIds.add(id);
       }
@@ -177,7 +185,7 @@ async function recompute(
     const fields = await fieldsOf(candidate.typeId);
     if (!needsComputeContext(fields)) continue;
 
-    const currentData = candidate.data as Record<string, unknown>;
+    const currentData = fromStorage(fields, candidate.data);
     const computeContext = await resolveComputeContext(
       db,
       workspaceId,
@@ -194,7 +202,7 @@ async function recompute(
 
     await db
       .update(entries)
-      .set({ data: recomputed, updatedAt: new Date() })
+      .set({ data: toStorage(fields, recomputed), updatedAt: new Date() })
       .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, candidate.id)));
     bus.publish({
       scope: "entries",

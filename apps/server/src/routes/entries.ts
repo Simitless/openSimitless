@@ -1,7 +1,5 @@
-import type { FastifyInstance } from "fastify";
-import { and, desc, eq, getTableColumns, or, sql, type SQL } from "drizzle-orm";
-import { z } from "zod";
 import {
+  controlSchema,
   createEntrySchema,
   dataSchema,
   filterSchema,
@@ -10,40 +8,47 @@ import {
   roleAtLeast,
   updateEntrySchema,
 } from "@simitless/core";
-import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import { and, desc, eq, getTableColumns, inArray, or, type SQL, sql } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
+import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction, recordEntryHistory } from "../modules/audit";
 import {
   canReadField,
   lockedFieldErrors,
-  readOnlyFieldErrors,
   ownRowsOnly,
+  readOnlyFieldErrors,
   scrubEntryData,
   typeAccessDenied,
 } from "../modules/entries/acl";
-import { entryQuotaError } from "../modules/quota";
 import { needsComputeContext, resolveComputeContext } from "../modules/entries/computeContext";
 import { collectRefIds, displayValueOf, RELATION_KINDS } from "../modules/entries/display";
-import { prefixTsquery } from "../modules/entries/tsquery";
-import { contentLangsOf, mergeI18nPatch, scrubI18n } from "../modules/entries/i18n";
+import { scheduleEnrichment } from "../modules/entries/enrich";
 import { translateFilters, translateFilterTree } from "../modules/entries/filters";
-import { prepareEntryData } from "../modules/entries/prepare";
-import { storageKeyOf } from "../modules/entries/storageEncoding";
+import { contentLangsOf, mergeI18nPatch, scrubI18n } from "../modules/entries/i18n";
 import {
   decodeCursor,
   encodeCursor,
   keysetCondition,
   type SortKey,
 } from "../modules/entries/keyset";
-import { scheduleEnrichment } from "../modules/entries/enrich";
+import { prepareEntryData } from "../modules/entries/prepare";
 import { scheduleRecompute } from "../modules/entries/recompute";
-import { triggerWorkflows } from "../modules/workflows/engine";
-import { validateEntryData, type FieldError, type FieldRow } from "../modules/entries/validate";
+import {
+  fromStorage,
+  i18nFromStorage,
+  i18nToStorage,
+  storageKeyOf,
+  toStorage,
+} from "../modules/entries/storageEncoding";
+import { prefixTsquery } from "../modules/entries/tsquery";
 import { enforceUniqueInTx, uniqueConstraintErrors } from "../modules/entries/unique";
-import { controlDb } from "../db/control";
-import { controlSchema } from "@simitless/core";
-import { inArray } from "drizzle-orm";
+import { type FieldError, type FieldRow, validateEntryData } from "../modules/entries/validate";
+import { entryQuotaError } from "../modules/quota";
+import { triggerWorkflows } from "../modules/workflows/engine";
 
 const filterListSchema = z.array(filterSchema);
 
@@ -58,10 +63,11 @@ const NUMERIC_SORT_KINDS = new Set([
   "cumulvote",
   "order",
 ]);
+
+import { appLockGuard } from "../modules/appLock";
 import { boundedCount } from "../modules/entries/boundedCount";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
-import { appLockGuard } from "../modules/appLock";
 
 const { entries, types } = dataSchema;
 
@@ -164,7 +170,7 @@ async function labelEntries(
     }
     if (typeAccessDenied(config, role, "read")) continue;
     if (ownRowsOnly(config, role, "read") && row.createdBy !== userId) continue;
-    const visible = scrubEntryData(fields, row.data as Record<string, unknown>, role);
+    const visible = scrubEntryData(fields, fromStorage(fields, row.data), role);
     labels[row.id] = displayValueOf(
       fields,
       visible,
@@ -260,7 +266,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         // hidden fields. Acceptable — correctness beats speed here — but if a
         // large table is searched often by such a role, add an expression index
         // for that field set.
-        const parts = readable.map((f) => sql`coalesce(data->>${f.id}, '')`);
+        const parts = readable.map((f) => sql`coalesce(data->>${storageKeyOf(f)}, '')`);
         const doc = sql.join(parts, sql`, `);
         conditions.push(
           sql`to_tsvector('simple', concat_ws(' ', ${doc})) @@ websearch_to_tsquery('simple', ${query.q})`,
@@ -414,8 +420,8 @@ export default async function entryRoutes(app: FastifyInstance) {
       for (let index = 0; index < keys.length; index++) delete rest[`__k${index}`];
       return {
         ...rest,
-        data: scrubEntryData(fields, row.data as Record<string, unknown>, role),
-        i18n: scrubI18n(row.i18n, fields, role),
+        data: scrubEntryData(fields, fromStorage(fields, row.data), role),
+        i18n: scrubI18n(i18nFromStorage(fields, row.i18n), fields, role),
       };
     });
 
@@ -482,7 +488,7 @@ export default async function entryRoutes(app: FastifyInstance) {
       id: row.id,
       label: displayValueOf(
         fields,
-        scrubEntryData(fields, row.data as Record<string, unknown>, role),
+        scrubEntryData(fields, fromStorage(fields, row.data), role),
         registry,
         row.id,
         lookupConfig,
@@ -513,8 +519,8 @@ export default async function entryRoutes(app: FastifyInstance) {
       const fields = await fieldsOfType(db, workspaceId, entry.typeId);
       const scrubbed = {
         ...entry,
-        data: scrubEntryData(fields, entry.data as Record<string, unknown>, currentRole(request)),
-        i18n: scrubI18n(entry.i18n, fields, currentRole(request)),
+        data: scrubEntryData(fields, fromStorage(fields, entry.data), currentRole(request)),
+        i18n: scrubI18n(i18nFromStorage(fields, entry.i18n), fields, currentRole(request)),
       };
       const { entryIds, userIds } = collectRefIds(fields, [
         scrubbed as { data: Record<string, unknown> },
@@ -555,7 +561,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         action: row.action,
         changedAt: row.changedAt,
         changedByLabel: row.changedBy ? (users[row.changedBy] ?? "?") : "system",
-        data: scrubEntryData(fields, row.data as Record<string, unknown>, role),
+        data: scrubEntryData(fields, fromStorage(fields, row.data), role),
       }));
     },
   );
@@ -594,19 +600,14 @@ export default async function entryRoutes(app: FastifyInstance) {
       const fields = await fieldsOfType(db, workspaceId, existing.typeId);
       const aclErrors = lockedFieldErrors(
         fields,
-        existing.data as Record<string, unknown>,
-        snapshot.data as Record<string, unknown>,
+        fromStorage(fields, existing.data),
+        fromStorage(fields, snapshot.data),
         currentRole(request),
       );
       if (aclErrors.length > 0) return reply.code(403).send({ errors: aclErrors });
-      const restored = prepareEntryData(
-        fields,
-        snapshot.data as Record<string, unknown>,
-        registry,
-        {
-          isCreate: false,
-        },
-      );
+      const restored = prepareEntryData(fields, fromStorage(fields, snapshot.data), registry, {
+        isCreate: false,
+      });
       // Re-validate: constraints (required/pattern/unique) may have been added
       // since the snapshot, so a historic value could now be invalid.
       const restoreErrors = validateEntryData(fields, restored, registry);
@@ -625,12 +626,16 @@ export default async function entryRoutes(app: FastifyInstance) {
         entryId,
         typeId: existing.typeId,
         action: "restored",
-        data: existing.data as Record<string, unknown>,
+        data: existing.data,
         changedBy: currentUserId(request),
       });
       const [updated] = await db
         .update(entries)
-        .set({ data: restored, updatedBy: currentUserId(request), updatedAt: new Date() })
+        .set({
+          data: toStorage(fields, restored),
+          updatedBy: currentUserId(request),
+          updatedAt: new Date(),
+        })
         .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
         .returning();
       bus.publish({
@@ -669,6 +674,8 @@ export default async function entryRoutes(app: FastifyInstance) {
           kind: types.kind,
           name: types.name,
           parentId: types.parentId,
+          // Required: the predicate below reaches into `data` by storage key.
+          storageKey: types.storageKey,
         })
         .from(types)
         .where(
@@ -691,8 +698,8 @@ export default async function entryRoutes(app: FastifyInstance) {
               eq(entries.workspaceId, workspaceId),
               eq(entries.typeId, field.parentId),
               field.kind === "multiselect"
-                ? sql`data->${field.id} @> ${JSON.stringify([entryId])}::jsonb`
-                : sql`data->>${field.id} = ${entryId}`,
+                ? sql`data->${storageKeyOf(field)} @> ${JSON.stringify([entryId])}::jsonb`
+                : sql`data->>${storageKeyOf(field)} = ${entryId}`,
             ),
           )
           .limit(50);
@@ -713,7 +720,7 @@ export default async function entryRoutes(app: FastifyInstance) {
             id: match.id,
             label: displayValueOf(
               sourceFields,
-              match.data as Record<string, unknown>,
+              fromStorage(sourceFields, match.data),
               registry,
               match.id,
               sourceConfig,
@@ -750,7 +757,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         .limit(1000);
       let updated = 0;
       for (const row of rows) {
-        const currentData = row.data as Record<string, unknown>;
+        const currentData = fromStorage(fields, row.data);
         const computeContext = needsComputeContext(fields)
           ? await resolveComputeContext(db, workspaceId, fields, currentData, row.parentId, {
               entryId: row.id,
@@ -769,7 +776,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         if (JSON.stringify(recomputed) === JSON.stringify(currentData)) continue;
         await db
           .update(entries)
-          .set({ data: recomputed, updatedAt: new Date() })
+          .set({ data: toStorage(fields, recomputed), updatedAt: new Date() })
           .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, row.id)));
         updated++;
       }
@@ -884,13 +891,19 @@ export default async function entryRoutes(app: FastifyInstance) {
             appId,
             typeId: body.typeId,
             parentId: body.parentId ?? null,
-            data,
-            i18n,
+            data: toStorage(fields, data),
+            i18n: i18nToStorage(fields, i18n),
             createdBy: currentUserId(request),
           })
           .returning();
         if (!row) throw new Error("insert returned no row");
-        return { entry: row };
+        return {
+          entry: {
+            ...row,
+            data: fromStorage(fields, row.data),
+            i18n: i18nFromStorage(fields, row.i18n),
+          },
+        };
       });
       if ("uniqueErrors" in created) return reply.code(422).send({ errors: created.uniqueErrors });
       const entry = created.entry;
@@ -925,7 +938,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         entryId: entry.id,
         typeId: body.typeId,
         action: "created",
-        data,
+        data: toStorage(fields, data),
         changedBy: currentUserId(request),
       });
       logAction({
@@ -975,18 +988,14 @@ export default async function entryRoutes(app: FastifyInstance) {
       const fields = await fieldsOfType(db, workspaceId, existing.typeId);
       const aclErrors = lockedFieldErrors(
         fields,
-        existing.data as Record<string, unknown>,
+        fromStorage(fields, existing.data),
         body.data,
         currentRole(request),
       );
       if (aclErrors.length > 0) return reply.code(403).send({ errors: aclErrors });
-      const roErrors = readOnlyFieldErrors(
-        fields,
-        existing.data as Record<string, unknown>,
-        body.data,
-      );
+      const roErrors = readOnlyFieldErrors(fields, fromStorage(fields, existing.data), body.data);
       if (roErrors.length > 0) return reply.code(403).send({ errors: roErrors });
-      const mergedInput = { ...(existing.data as Record<string, unknown>), ...body.data };
+      const mergedInput = { ...fromStorage(fields, existing.data), ...body.data };
       const computeContext = needsComputeContext(fields)
         ? await resolveComputeContext(db, workspaceId, fields, mergedInput, existing.parentId, {
             entryId,
@@ -1001,7 +1010,7 @@ export default async function entryRoutes(app: FastifyInstance) {
       const errors = validateEntryData(fields, merged, registry);
       if (errors.length > 0) return reply.code(422).send({ errors });
 
-      let nextI18n = existing.i18n as Record<string, Record<string, unknown>>;
+      let nextI18n = i18nFromStorage(fields, existing.i18n);
       if (body.i18n) {
         const mergedI18n = await mergedI18nOrErrors(
           db,
@@ -1031,14 +1040,21 @@ export default async function entryRoutes(app: FastifyInstance) {
         const [row] = await tx
           .update(entries)
           .set({
-            data: merged,
-            i18n: nextI18n ?? {},
+            data: toStorage(fields, merged),
+            i18n: i18nToStorage(fields, nextI18n ?? {}),
             updatedBy: currentUserId(request),
             updatedAt: new Date(),
           })
           .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
           .returning();
-        return { updated: row };
+        if (!row) throw new Error("update returned no row");
+        return {
+          updated: {
+            ...row,
+            data: fromStorage(fields, row.data),
+            i18n: i18nFromStorage(fields, row.i18n),
+          },
+        };
       });
       if ("uniqueErrors" in result) return reply.code(422).send({ errors: result.uniqueErrors });
       const updated = result.updated;
@@ -1068,7 +1084,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         entryId,
         typeId: existing.typeId,
         action: "updated",
-        data: existing.data as Record<string, unknown>, // snapshot BEFORE the change
+        data: existing.data, // snapshot BEFORE the change
         changedBy: currentUserId(request),
       });
       return updated;
@@ -1146,7 +1162,7 @@ export default async function entryRoutes(app: FastifyInstance) {
           entryId: gone.id,
           typeId: gone.typeId,
           action: "deleted",
-          data: gone.data as Record<string, unknown>,
+          data: gone.data,
           changedBy: currentUserId(request),
         });
       }

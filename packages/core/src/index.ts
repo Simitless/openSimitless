@@ -1,5 +1,6 @@
-export * as controlSchema from "./schema/control";
-export * as dataSchema from "./schema/data";
-export * from "./domain";
 export * from "./capabilities";
+export * from "./domain";
 export * from "./ids";
+export * as controlSchema from "./schema/control";
+export type { StoredData, StoredI18n } from "./schema/data";
+export * as dataSchema from "./schema/data";

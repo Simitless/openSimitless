@@ -1,15 +1,16 @@
-import { and, eq, sql } from "drizzle-orm";
-import { dataSchema } from "@simitless/core";
 import { atPath, safeFetchText } from "@simitless/connector-http";
+import { dataSchema } from "@simitless/core";
 import {
-  pendingEnrichment,
   type EnrichedValue,
   type EnrichmentConfig,
+  pendingEnrichment,
 } from "@simitless/field-enrichment";
+import { and, eq, sql } from "drizzle-orm";
 import type { DataConnection } from "../../db/routing";
-import { secretRefsIn, substituteSecrets } from "../credentials";
-import { acquireSecrets } from "../credentialPool";
 import { bus } from "../../realtime";
+import { acquireSecrets } from "../credentialPool";
+import { secretRefsIn, substituteSecrets } from "../credentials";
+import { fromStorage, storageKeyOf } from "./storageEncoding";
 import type { FieldRow } from "./validate";
 
 const { entries, types } = dataSchema;
@@ -70,7 +71,7 @@ export async function enrichEntry(
     .where(and(eq(entries.workspaceId, event.workspaceId), eq(entries.id, event.entryId)))
     .limit(1);
   if (!row) return;
-  const data = row.data as Record<string, unknown>;
+  const data = fromStorage(fields, row.data);
 
   let fetched = 0;
   let changed = false;
@@ -151,7 +152,7 @@ export async function enrichEntry(
     await db
       .update(entries)
       .set({
-        data: sql`jsonb_set(${entries.data}, ${sql.raw(`'{${field.id}}'`)}, ${JSON.stringify(next)}::jsonb)`,
+        data: sql`jsonb_set(${entries.data}, ${sql.raw(`'{${storageKeyOf(field)}}'`)}, ${JSON.stringify(next)}::jsonb)`,
         updatedAt: new Date(),
       })
       .where(and(eq(entries.workspaceId, event.workspaceId), eq(entries.id, event.entryId)));

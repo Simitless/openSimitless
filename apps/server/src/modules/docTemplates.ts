@@ -1,11 +1,12 @@
-import { and, eq, sql } from "drizzle-orm";
-import { DOMImplementation, XMLSerializer } from "@xmldom/xmldom";
-import JsBarcode from "jsbarcode";
-import sanitizeHtml from "sanitize-html";
 import { dataSchema, OBJECT_KIND } from "@simitless/core";
 import { ENTITY_ID_PATTERN, type PluginRegistry } from "@simitless/plugin-sdk";
+import { DOMImplementation, XMLSerializer } from "@xmldom/xmldom";
+import { and, eq, sql } from "drizzle-orm";
+import JsBarcode from "jsbarcode";
+import sanitizeHtml from "sanitize-html";
 import type { DataDb } from "../db/routing";
 import { RELATION_KINDS } from "./entries/display";
+import { fromStorage } from "./entries/storageEncoding";
 import type { FieldRow } from "./entries/validate";
 
 const { docTemplates, entries, types } = dataSchema;
@@ -174,7 +175,7 @@ export async function renderDocTemplate(
     .where(
       and(eq(types.workspaceId, workspaceId), eq(types.parentId, entry.typeId)),
     )) as FieldRow[];
-  const data = entry.data as Record<string, unknown>;
+  const data = fromStorage(fields, entry.data);
 
   // Nested blocks first (their bodies may themselves contain field tags).
   let html = template.body;

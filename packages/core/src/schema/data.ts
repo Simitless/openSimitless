@@ -95,14 +95,24 @@ export const entries = pgTable("entries", {
   typeId: text("type_id").notNull(),
   /** Parent entry for records of nested tables (API-enforced integrity). */
   parentId: text("parent_id"),
-  data: jsonb("data").notNull().default({}),
+  /**
+   * Field values, keyed by each field's short **storage key** — not its field
+   * id. See `storageEncoding.ts` and DESIGN-STORAGE.md §4 for why, and for the
+   * 144MB → 74MB that motivates it.
+   *
+   * The `StoredData` brand is load-bearing rather than documentation: it makes
+   * the compiler, not grep, find every site that reads or writes record values.
+   * A missed *read* is the dangerous one — it reports every field as empty
+   * rather than failing.
+   */
+  data: jsonb("data").notNull().default({}).$type<StoredData>(),
   /**
    * M58 per-record multilingual content (legacy `i18n.<lang>.<field>`):
    * translations of translatable fields, keyed lang → fieldId → value.
    * `data` keeps the app's default-language values, so filters, search and
    * formulas are untouched by translation.
    */
-  i18n: jsonb("i18n").notNull().default({}),
+  i18n: jsonb("i18n").notNull().default({}).$type<StoredI18n>(),
   createdBy: text("created_by"),
   /** Who last modified the row (legacy `modby`); NULL until first update. */
   updatedBy: text("updated_by"),
@@ -161,7 +171,7 @@ export const entriesHistory = pgTable("entries_history", {
   entryId: text("entry_id").notNull(),
   typeId: text("type_id").notNull(),
   action: text("action").notNull(),
-  data: jsonb("data").notNull(),
+  data: jsonb("data").notNull().$type<StoredData>(),
   changedBy: text("changed_by"),
   /** M41 tamper-evidence: sha256(prev chain_hash || row), chained per workspace. */
   chainHash: text("chain_hash"),
@@ -362,3 +372,32 @@ export const dashboards = pgTable("dashboards", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Record values as stored: keyed by each field's short storage key.
+ *
+ * The brand is a **required** member of a unique symbol type, and both parts
+ * matter. An interface gains no implicit index signature, so it will not cast
+ * *to* `Record<string, unknown>`; a required member means it will not accept a
+ * plain object *from* one either. Blocking both directions is the point — a
+ * missed write stores values under the wrong keys, and a missed read reports
+ * every field as empty.
+ *
+ * An interface whose only member is optional is a weak type and casts freely.
+ * That version of this brand caught 2 sites out of 69, which is how this shape
+ * was arrived at.
+ *
+ * Nothing constructs one directly: the server's `storageEncoding` module is the
+ * only place that applies the brand (`toStorage`) or removes it
+ * (`fromStorage`).
+ */
+declare const storedByKey: unique symbol;
+
+export interface StoredData {
+  readonly [storedByKey]: never;
+}
+
+/** The same, one level deeper: language → storage key → value. */
+export interface StoredI18n {
+  readonly [storedByKey]: never;
+}

@@ -1,14 +1,15 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { dataSchema } from "@simitless/core";
-import type { ComputeContext } from "@simitless/plugin-sdk";
 import {
+  type CalculationConfig,
   formulaOf,
   usesBacklinks,
   usesCrossEntryData,
-  type CalculationConfig,
 } from "@simitless/field-calculation";
+import type { ComputeContext } from "@simitless/plugin-sdk";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { DataDb } from "../../db/routing";
 import { RELATION_KINDS } from "./display";
+import { fromStorage, storageKeyOf } from "./storageEncoding";
 import type { FieldRow } from "./validate";
 
 const { entries, types } = dataSchema;
@@ -38,13 +39,37 @@ export async function resolveComputeContext(
 ): Promise<ComputeContext> {
   const context: ComputeContext = {};
 
+  // Every record reached from here belongs to a DIFFERENT type than the one
+  // being written, so it must be decoded with its own type's fields. Using the
+  // writing type's list would compile perfectly and map values to the wrong
+  // fields — silently. Cached because a page of refs is usually one or two
+  // distinct types.
+  const fieldsByType = new Map<string, FieldRow[]>();
+  const fieldsOfType = async (typeId: string): Promise<FieldRow[]> => {
+    let cached = fieldsByType.get(typeId);
+    if (!cached) {
+      cached = (await db
+        .select({
+          id: types.id,
+          kind: types.kind,
+          name: types.name,
+          config: types.config,
+          storageKey: types.storageKey,
+        })
+        .from(types)
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)))) as FieldRow[];
+      fieldsByType.set(typeId, cached);
+    }
+    return cached;
+  };
+
   if (parentId) {
     const [parent] = await db
-      .select({ data: entries.data })
+      .select({ typeId: entries.typeId, data: entries.data })
       .from(entries)
       .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, parentId)))
       .limit(1);
-    if (parent) context.parent = parent.data as Record<string, unknown>;
+    if (parent) context.parent = fromStorage(await fieldsOfType(parent.typeId), parent.data);
   }
 
   const relationFields = fields.filter((field) => RELATION_KINDS.has(field.kind));
@@ -58,10 +83,13 @@ export async function resolveComputeContext(
     }
     if (wantedIds.size > 0) {
       const rows = await db
-        .select({ id: entries.id, data: entries.data })
+        .select({ id: entries.id, typeId: entries.typeId, data: entries.data })
         .from(entries)
         .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.id, [...wantedIds])));
-      const byId = new Map(rows.map((row) => [row.id, row.data as Record<string, unknown>]));
+      const byId = new Map<string, Record<string, unknown>>();
+      for (const row of rows) {
+        byId.set(row.id, fromStorage(await fieldsOfType(row.typeId), row.data));
+      }
       const refs: NonNullable<ComputeContext["refs"]> = {};
       for (const field of relationFields) {
         const value = data[field.id];
@@ -82,7 +110,15 @@ export async function resolveComputeContext(
   // backlinks("relFieldId", …): records elsewhere referencing this entry.
   if (self && usesBacklinksAnywhere(fields)) {
     const referencingFields = await db
-      .select({ id: types.id, kind: types.kind })
+      // `storageKey` is not optional here: the predicate below reaches into
+      // `data`, and without it storageKeyOf falls back to the field id and
+      // matches nothing.
+      .select({
+        id: types.id,
+        kind: types.kind,
+        parentId: types.parentId,
+        storageKey: types.storageKey,
+      })
       .from(types)
       .where(
         and(
@@ -95,21 +131,26 @@ export async function resolveComputeContext(
     const backlinks: NonNullable<ComputeContext["backlinks"]> = {};
     for (const field of referencingFields) {
       const rows = await db
-        .select({ data: entries.data })
+        .select({ typeId: entries.typeId, data: entries.data })
         .from(entries)
         .where(
           and(
             eq(entries.workspaceId, workspaceId),
             field.kind === "multiselect"
-              ? sql`data->${field.id} @> ${JSON.stringify([self.entryId])}::jsonb`
-              : sql`data->>${field.id} = ${self.entryId}`,
+              ? sql`data->${storageKeyOf(field)} @> ${JSON.stringify([self.entryId])}::jsonb`
+              : sql`data->>${storageKeyOf(field)} = ${self.entryId}`,
           ),
         )
         // Deterministic creation order — formulas over backlinks (join, first,
         // …) must not depend on physical row order or id format.
         .orderBy(asc(entries.createdAt), asc(entries.id))
         .limit(200);
-      backlinks[field.id] = rows.map((row) => row.data as Record<string, unknown>);
+      // Each backlinking record belongs to the table that owns the
+      // referencing field, not to the table being written.
+      backlinks[field.id] = [];
+      for (const row of rows) {
+        backlinks[field.id]!.push(fromStorage(await fieldsOfType(row.typeId), row.data));
+      }
     }
     context.backlinks = backlinks;
   }

@@ -1,12 +1,13 @@
-import type { FastifyInstance } from "fastify";
+import { dataSchema, idSchema } from "@simitless/core";
 import { and, eq } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { idSchema, dataSchema } from "@simitless/core";
 import { requireAppAccess } from "../auth/appAccess";
 import { currentUserId, requireRole, requireUser, requireWorkspaceMember } from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
 import { prepareEntryData } from "../modules/entries/prepare";
-import { validateEntryData, type FieldRow } from "../modules/entries/validate";
+import { toStorage } from "../modules/entries/storageEncoding";
+import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
@@ -180,9 +181,13 @@ export default async function connectorRoutes(app: FastifyInstance) {
           if (errors.length < 20) errors.push(validation.map((e) => e.message).join("; "));
           continue;
         }
-        await db
-          .insert(entries)
-          .values({ workspaceId, appId, typeId: connector.typeId, data, createdBy: userId });
+        await db.insert(entries).values({
+          workspaceId,
+          appId,
+          typeId: connector.typeId,
+          data: toStorage(fields, data),
+          createdBy: userId,
+        });
         inserted++;
       }
       await db

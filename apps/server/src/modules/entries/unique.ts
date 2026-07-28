@@ -1,6 +1,7 @@
-import { and, eq, ne, sql } from "drizzle-orm";
 import { dataSchema } from "@simitless/core";
+import { and, eq, ne, sql } from "drizzle-orm";
 import type { dataDbForWorkspace } from "../../db/routing";
+import { storageKeyOf } from "./storageEncoding";
 import type { FieldError, FieldRow } from "./validate";
 
 const { entries } = dataSchema;
@@ -44,8 +45,9 @@ export async function uniqueConstraintErrors(
     const conditions = [
       eq(entries.workspaceId, workspaceId),
       eq(entries.typeId, typeId),
-      // data->>fieldId compared as text covers strings, numbers and booleans.
-      sql`${entries.data} ->> ${field.id} = ${value}`,
+      // The stored key, not the field id — this has to name the same JSONB key
+      // the writers use, or a duplicate simply is not found.
+      sql`${entries.data} ->> ${storageKeyOf(field)} = ${value}`,
     ];
     if (excludeEntryId) conditions.push(ne(entries.id, excludeEntryId));
 
@@ -91,7 +93,7 @@ export async function enforceUniqueInTx(
     const conditions = [
       eq(entries.workspaceId, workspaceId),
       eq(entries.typeId, typeId),
-      sql`${entries.data} ->> ${field.id} = ${value}`,
+      sql`${entries.data} ->> ${storageKeyOf(field)} = ${value}`,
     ];
     if (excludeEntryId) conditions.push(ne(entries.id, excludeEntryId));
 

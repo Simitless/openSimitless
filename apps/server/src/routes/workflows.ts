@@ -1,14 +1,15 @@
-import type { FastifyInstance } from "fastify";
-import { and, asc, desc, eq } from "drizzle-orm";
-import { z } from "zod";
 import { createWorkflowSchema, dataSchema, updateWorkflowSchema } from "@simitless/core";
-import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import { and, asc, desc, eq } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
+import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
-import { runWorkflow } from "../modules/workflows/engine";
-import { recordConfigHistory } from "../modules/configHistory";
-import { bus } from "../realtime";
 import { appLockGuard } from "../modules/appLock";
+import { recordConfigHistory } from "../modules/configHistory";
+import { fromStorage } from "../modules/entries/storageEncoding";
+import { fieldsOfType, runWorkflow } from "../modules/workflows/engine";
+import { bus } from "../realtime";
 
 const { entries, workflows } = dataSchema;
 
@@ -177,10 +178,11 @@ export default async function workflowRoutes(app: FastifyInstance) {
           .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
           .limit(1);
         if (!entry) return reply.code(404).send({ error: "entry not found" });
+        const entryFields = await fieldsOfType(connection.db, workspaceId, entry.typeId);
         context = {
           ...context,
           typeId: entry.typeId,
-          data: entry.data as Record<string, unknown>,
+          data: fromStorage(entryFields, entry.data),
         };
       }
 

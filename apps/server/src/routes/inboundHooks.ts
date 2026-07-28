@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
-import type { FastifyInstance } from "fastify";
+import { dataSchema, OBJECT_KIND, type StoredData } from "@simitless/core";
 import { and, eq, sql } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { dataSchema, OBJECT_KIND } from "@simitless/core";
 import { requireAppAccess } from "../auth/appAccess";
 import {
   currentUserId,
@@ -10,11 +10,12 @@ import {
   requireUser,
   requireWorkspaceMember,
 } from "../auth/session";
-import { dataDbForWorkspace, type DataDb } from "../db/routing";
+import { type DataDb, dataDbForWorkspace } from "../db/routing";
 import { recordConfigHistory } from "../modules/configHistory";
 import { prepareEntryData } from "../modules/entries/prepare";
+import { fromStorage, storageKeyOf, toStorage } from "../modules/entries/storageEncoding";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
-import { validateEntryData, type FieldRow } from "../modules/entries/validate";
+import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import {
   HOOK_SECRET_BYTES,
   inboundHookConfigSchema,
@@ -247,7 +248,7 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
       }
 
       // Upsert: a match value that already exists updates that record.
-      let existing: { id: string; data: unknown } | null = null;
+      let existing: { id: string; data: StoredData } | null = null;
       if (hook.matchFieldId && mapped[hook.matchFieldId] !== undefined) {
         const [found] = await db
           .select({ id: entries.id, data: entries.data })
@@ -256,7 +257,12 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
             and(
               eq(entries.workspaceId, workspaceId),
               eq(entries.typeId, table.id),
-              sql`${entries.data}->>${hook.matchFieldId} = ${String(mapped[hook.matchFieldId])}`,
+              sql`${entries.data}->>${storageKeyOf(
+                fields.find((candidate) => candidate.id === hook.matchFieldId) ?? {
+                  id: hook.matchFieldId,
+                  storageKey: null,
+                },
+              )} = ${String(mapped[hook.matchFieldId])}`,
             ),
           )
           .limit(1);
@@ -271,9 +277,7 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
         }
       }
 
-      const merged = existing
-        ? { ...(existing.data as Record<string, unknown>), ...mapped }
-        : mapped;
+      const merged = existing ? { ...fromStorage(fields, existing.data), ...mapped } : mapped;
       const data = prepareEntryData(fields, merged, registry, { isCreate: !existing });
       const errors = validateEntryData(fields, data, registry);
       if (errors.length > 0) {
@@ -296,7 +300,7 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
       if (existing) {
         await db
           .update(entries)
-          .set({ data, updatedAt: new Date() })
+          .set({ data: toStorage(fields, data), updatedAt: new Date() })
           .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, existing.id)));
         log(200);
         bus.publish({
@@ -316,7 +320,7 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
           workspaceId,
           appId: table.appId,
           typeId: table.id,
-          data,
+          data: toStorage(fields, data),
           createdBy: null,
         })
         .returning({ id: entries.id });

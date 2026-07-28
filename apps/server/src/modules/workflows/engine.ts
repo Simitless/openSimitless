@@ -1,17 +1,22 @@
-import { and, eq } from "drizzle-orm";
-import { dataSchema } from "@simitless/core";
-import type { DataConnection, DataDb } from "../../db/routing";
-import { bus } from "../../realtime";
-import { registry } from "../../plugins";
-import { prepareEntryData } from "../entries/prepare";
-import { validateEntryData, type FieldRow } from "../entries/validate";
 import { assertPublicUrl } from "@simitless/connector-http";
-import { aiConfigOf, AI_STEP_SYSTEM, runAi } from "../ai";
+import { dataSchema } from "@simitless/core";
+import { and, eq } from "drizzle-orm";
+import type { DataConnection, DataDb } from "../../db/routing";
+import { registry } from "../../plugins";
+import { bus } from "../../realtime";
+import { AI_STEP_SYSTEM, aiConfigOf, runAi } from "../ai";
+import { prepareEntryData } from "../entries/prepare";
+import { toStorage } from "../entries/storageEncoding";
+import { type FieldRow, validateEntryData } from "../entries/validate";
 
 const { entries, types, workflows } = dataSchema;
 
 /** Load a type's field rows (for workflow-write validation). */
-async function fieldsOfType(db: DataDb, workspaceId: string, typeId: string): Promise<FieldRow[]> {
+export async function fieldsOfType(
+  db: DataDb,
+  workspaceId: string,
+  typeId: string,
+): Promise<FieldRow[]> {
   return db
     .select({
       id: types.id,
@@ -110,7 +115,7 @@ async function runAction(
           workspaceId: context.workspaceId,
           appId: context.appId,
           typeId: targetTypeId,
-          data,
+          data: toStorage(fields, data),
         })
         .returning({ id: entries.id });
       bus.publish({
@@ -142,7 +147,7 @@ async function runAction(
       }
       await db
         .update(entries)
-        .set({ data: merged, updatedAt: new Date() })
+        .set({ data: toStorage(fields, merged), updatedAt: new Date() })
         .where(and(eq(entries.workspaceId, context.workspaceId), eq(entries.id, context.entryId)));
       bus.publish({
         scope: "entries",
@@ -278,7 +283,7 @@ async function runAction(
       const merged = candidate;
       await db
         .update(entries)
-        .set({ data: merged, updatedAt: new Date() })
+        .set({ data: toStorage(fields, merged), updatedAt: new Date() })
         .where(and(eq(entries.workspaceId, context.workspaceId), eq(entries.id, context.entryId)));
       // Later actions in this workflow see the AI output too.
       context.data = merged;

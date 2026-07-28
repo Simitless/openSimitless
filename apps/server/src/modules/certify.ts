@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { StoredData } from "@simitless/core";
 
 /**
  * M41 certification primitives: a deterministic serialization of any JSON
@@ -48,7 +49,7 @@ export function canonicalDigest(definition: DefinitionLike): string {
 /** One link of the tamper-evident history chain. */
 export function chainHashOf(
   previous: string | null,
-  input: { entryId: string; action: string; data: Record<string, unknown> },
+  input: { entryId: string; action: string; data: StoredData },
 ): string {
   return sha256(
     `${previous ?? "genesis"}|${input.entryId}|${input.action}|${stableStringify(input.data)}`,

@@ -1,14 +1,15 @@
-import type { FastifyInstance } from "fastify";
-import { and, desc, eq, or } from "drizzle-orm";
 import { controlSchema, dataSchema, filterSchema, filterTreeSchema } from "@simitless/core";
+import { and, desc, eq, or } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { collectRefIds, displayValueOf } from "../modules/entries/display";
 import { translateFilters, translateFilterTree } from "../modules/entries/filters";
+import { fromStorage } from "../modules/entries/storageEncoding";
 import type { FieldRow } from "../modules/entries/validate";
-import { registry } from "../plugins";
 import { signFileUrlsInRows } from "../modules/fileUrls";
+import { registry } from "../plugins";
 
 const { perspectiveShares, users } = controlSchema;
 const { entries, perspectives, types } = dataSchema;
@@ -108,10 +109,10 @@ export default async function publicRoutes(app: FastifyInstance) {
           .orderBy(desc(entries.updatedAt))
           .limit(200);
 
-    const { entryIds, userIds } = collectRefIds(
-      fields,
-      rows as { data: Record<string, unknown> }[],
-    );
+    // Translate once, here: everything below — ref collection, file-URL
+    // signing, the response body — speaks field ids.
+    const appRows = rows.map((row) => ({ ...row, data: fromStorage(fields, row.data) }));
+    const { entryIds, userIds } = collectRefIds(fields, appRows);
     const refs: Record<string, string> = {};
     if (entryIds.length > 0) {
       // Labels only — resolved with the same display logic as members see.
@@ -148,7 +149,7 @@ export default async function publicRoutes(app: FastifyInstance) {
         }
         refs[row.id] = displayValueOf(
           refFields,
-          row.data as Record<string, unknown>,
+          fromStorage(fields, row.data),
           registry,
           row.id,
           configByType.get(row.typeId),
@@ -172,7 +173,7 @@ export default async function publicRoutes(app: FastifyInstance) {
       config: perspective.config,
       fields,
       // Public viewers have no session, so sign any /files image URLs.
-      entries: signFileUrlsInRows(rows as { data: Record<string, unknown> }[], Date.now() / 1000),
+      entries: signFileUrlsInRows(appRows, Date.now() / 1000),
       refs,
       users: userLabels,
     };

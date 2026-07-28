@@ -1,14 +1,15 @@
-import type { FastifyInstance } from "fastify";
-import { and, asc, eq, sql } from "drizzle-orm";
 import { createDashboardSchema, dataSchema, updateDashboardSchema } from "@simitless/core";
-import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import { and, asc, eq, sql } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
 import { requireAppAccess } from "../auth/appAccess";
+import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
-import { recordConfigHistory } from "../modules/configHistory";
-import { bus } from "../realtime";
 import { appLockGuard } from "../modules/appLock";
+import { recordConfigHistory } from "../modules/configHistory";
+import { storageKeyOf } from "../modules/entries/storageEncoding";
+import { bus } from "../realtime";
 
-const { dashboards, entries } = dataSchema;
+const { dashboards, entries, types } = dataSchema;
 
 const AGGREGATES = new Set(["count", "sum", "avg", "min", "max"]);
 
@@ -130,14 +131,27 @@ export default async function dashboardRoutes(app: FastifyInstance) {
       eq(entries.typeId, query.typeId),
     );
     // agg is whitelist-validated above; fieldId/groupBy are bound parameters.
+    // They arrive as FIELD ids from the client and have to be resolved to the
+    // stored keys before they can address anything in `data`.
+    const dashFields = await db
+      .select({ id: types.id, storageKey: types.storageKey })
+      .from(types)
+      .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, query.typeId)));
+    const keyOfFieldId = (id: string | undefined): string => {
+      const field = dashFields.find((candidate) => candidate.id === id);
+      return field ? storageKeyOf(field) : (id ?? "");
+    };
     const aggExpr =
       agg === "count"
         ? sql<number>`count(*)::int`
-        : sql<number>`${sql.raw(agg)}((data->>${query.fieldId})::numeric)::float`;
+        : sql<number>`${sql.raw(agg)}((data->>${keyOfFieldId(query.fieldId)})::numeric)::float`;
 
     if (query.groupBy) {
       const rows = await db
-        .select({ key: sql<string>`coalesce(data->>${query.groupBy}, '—')`, value: aggExpr })
+        .select({
+          key: sql<string>`coalesce(data->>${keyOfFieldId(query.groupBy)}, '—')`,
+          value: aggExpr,
+        })
         .from(entries)
         .where(scope)
         .groupBy(sql`1`)

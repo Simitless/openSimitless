@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { FieldRow } from "./validate";
 import {
+  asStored,
   fromStorage,
   i18nFromStorage,
   i18nToStorage,
   storageKeyOf,
   toStorage,
 } from "./storageEncoding";
+import type { FieldRow } from "./validate";
 
 const field = (id: string, storageKey: string | null): FieldRow =>
   ({ id, kind: "text", name: id, config: {}, storageKey }) as unknown as FieldRow;
@@ -29,7 +30,7 @@ describe("record data translates between field ids and storage keys", () => {
       a: "Ada",
       fld_gone: "keep me",
     });
-    expect(fromStorage(FIELDS, { a: "Ada", z: "orphan" })).toEqual({
+    expect(fromStorage(FIELDS, asStored({ a: "Ada", z: "orphan" }))).toEqual({
       fld_name: "Ada",
       z: "orphan",
     });
@@ -39,7 +40,10 @@ describe("record data translates between field ids and storage keys", () => {
     // A database mid-backfill must read and write correctly in both encodings.
     const mixed = [field("fld_new", null), ...FIELDS];
     expect(toStorage(mixed, { fld_new: 1, fld_name: "Ada" })).toEqual({ fld_new: 1, a: "Ada" });
-    expect(fromStorage(mixed, { fld_new: 1, a: "Ada" })).toEqual({ fld_new: 1, fld_name: "Ada" });
+    expect(fromStorage(mixed, asStored({ fld_new: 1, a: "Ada" }))).toEqual({
+      fld_new: 1,
+      fld_name: "Ada",
+    });
   });
 
   it("does not confuse a field id that looks like a storage key", () => {
@@ -48,12 +52,12 @@ describe("record data translates between field ids and storage keys", () => {
     // by pattern, and this pins that.
     const odd = [field("a", "b")];
     expect(toStorage(odd, { a: 1 })).toEqual({ b: 1 });
-    expect(fromStorage(odd, { b: 1 })).toEqual({ a: 1 });
+    expect(fromStorage(odd, asStored({ b: 1 }))).toEqual({ a: 1 });
   });
 
   it("leaves an empty map alone", () => {
     expect(toStorage(FIELDS, {})).toEqual({});
-    expect(fromStorage([], { a: 1 })).toEqual({ a: 1 });
+    expect(fromStorage([], asStored({ a: 1 }))).toEqual({ a: 1 });
   });
 });
 
@@ -71,18 +75,14 @@ describe("translations travel with the data", () => {
 });
 
 describe("storageKeyOf is the single source for SQL expressions", () => {
-  it("still returns the field id, because stored values are still keyed by it", () => {
-    // The chokepoint exists so filters, sorts and indexes cannot drift apart
-    // while the writers are converted. Flipping it before every write path
-    // translates would store some records in one encoding and read them in the
-    // other — silent, and invisible to review.
-    expect(storageKeyOf(FIELDS[0]!)).toBe("fld_name");
-    expect(storageKeyOf(field("fld_new", null))).toBe("fld_new");
+  it("returns the storage key", () => {
+    expect(storageKeyOf(FIELDS[0]!)).toBe("a");
   });
 
-  it("is the only thing that decides the key, for a field with or without one", () => {
-    // Pins that nothing reads `storageKey` directly to build SQL — when the
-    // flip happens it happens here, once.
-    expect(storageKeyOf(field("fld_x", "q"))).toBe(storageKeyOf(field("fld_x", null)));
+  it("falls back to the field id for a field with no key yet", () => {
+    // A field created before keys were issued, or a database mid-backfill:
+    // reads and writes have to stay correct in both encodings rather than
+    // addressing a key that is not there.
+    expect(storageKeyOf(field("fld_new", null))).toBe("fld_new");
   });
 });

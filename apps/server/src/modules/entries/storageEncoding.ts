@@ -1,3 +1,4 @@
+import type { StoredData, StoredI18n } from "@simitless/core";
 import type { FieldRow } from "./validate";
 
 /**
@@ -57,19 +58,13 @@ function remap(
 }
 
 /** Application shape (keyed by field id) → stored shape (keyed by storage key). */
-export function toStorage(
-  fields: FieldRow[],
-  data: Record<string, unknown>,
-): Record<string, unknown> {
-  return remap(data, encodeMap(fields));
+export function toStorage(fields: FieldRow[], data: Record<string, unknown>): StoredData {
+  return remap(data, encodeMap(fields)) as unknown as StoredData;
 }
 
 /** Stored shape → application shape. */
-export function fromStorage(
-  fields: FieldRow[],
-  data: Record<string, unknown>,
-): Record<string, unknown> {
-  return remap(data, decodeMap(fields));
+export function fromStorage(fields: FieldRow[], data: StoredData): Record<string, unknown> {
+  return remap(data as unknown as Record<string, unknown>, decodeMap(fields));
 }
 
 /**
@@ -79,20 +74,22 @@ export function fromStorage(
 export function i18nToStorage(
   fields: FieldRow[],
   i18n: Record<string, Record<string, unknown>>,
-): Record<string, Record<string, unknown>> {
+): StoredI18n {
   const mapping = encodeMap(fields);
   return Object.fromEntries(
     Object.entries(i18n).map(([lang, values]) => [lang, remap(values, mapping)]),
-  );
+  ) as unknown as StoredI18n;
 }
 
 export function i18nFromStorage(
   fields: FieldRow[],
-  i18n: Record<string, Record<string, unknown>>,
+  i18n: StoredI18n,
 ): Record<string, Record<string, unknown>> {
   const mapping = decodeMap(fields);
   return Object.fromEntries(
-    Object.entries(i18n).map(([lang, values]) => [lang, remap(values, mapping)]),
+    Object.entries(i18n as unknown as Record<string, Record<string, unknown>>).map(
+      ([lang, values]) => [lang, remap(values, mapping)],
+    ),
   );
 }
 
@@ -106,17 +103,23 @@ export function i18nFromStorage(
  * disagree and return the wrong rows. One function is what makes that
  * impossible.
  *
- * **It still returns the field id, and that is deliberate.** Stored values are
- * keyed by field id today. Switching to short keys has to be atomic across
- * every write path in the server — a single missed writer would store one
- * record in the old encoding and every read of it would report its fields as
- * empty, which is silent and survives a code review. Establishing the chokepoint
- * first means the flip is this one line plus that sweep, and cannot leave the
- * SQL paths disagreeing with each other in the meantime.
- *
- * The `toStorage`/`fromStorage` translation above is finished and tested; it is
- * the writers that still have to be converted.
+ * Values were keyed by field id until M61 step 3; migration 0030 rewrote the
+ * existing rows and this returns the short key from then on. A field with no
+ * key issued yet falls back to its id, so a database mid-backfill reads and
+ * writes correctly in both encodings.
  */
 export function storageKeyOf(field: Pick<FieldRow, "id" | "storageKey">): string {
-  return field.id;
+  return field.storageKey ?? field.id;
+}
+
+/**
+ * Treat a plain object as stored data.
+ *
+ * For tests and for the two places that read the column through an untyped
+ * shape. Deliberately named to be conspicuous in review: every use is a claim
+ * that the object really is keyed by storage key, which the compiler cannot
+ * check.
+ */
+export function asStored(data: Record<string, unknown>): StoredData {
+  return data as unknown as StoredData;
 }
