@@ -2,6 +2,7 @@ import { and, or, sql, type SQL } from "drizzle-orm";
 import { isFilterGroup, type EntryFilter, type FilterNode, type FilterTree } from "@simitless/core";
 import type { PluginRegistry } from "@simitless/plugin-sdk";
 import type { FieldRow } from "./validate";
+import { storageKeyOf } from "./storageEncoding";
 
 /**
  * The numeric reading of a JSONB field, or NULL when the stored text is not a
@@ -42,7 +43,11 @@ function conditionForFilter(
   if (!plugin || !plugin.operators.includes(filter.op as never))
     return { error: `field "${field.name}" does not support operator "${filter.op}"` };
 
-  const key = filter.fieldId;
+  // The JSONB key, not the field id: values are stored under the field's
+  // short storage key. Every SQL path into `data` goes through storageKeyOf so
+  // filters, sorts and expression indexes cannot drift apart — two of them
+  // disagreeing does not error, it silently returns the wrong rows.
+  const key = storageKeyOf(field);
   const text = sql`data->>${key}`;
   const numeric = numericExpr(key);
   const value = filter.value;
