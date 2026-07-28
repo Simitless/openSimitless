@@ -80,6 +80,7 @@ export async function authorizeCollabJoin(params: {
       kind: types.kind,
       name: types.name,
       config: types.config,
+      storageKey: types.storageKey,
       parentId: types.parentId,
     })
     .from(types)
@@ -89,7 +90,7 @@ export async function authorizeCollabJoin(params: {
 
   // Type-level and row-level write controls, plus the field write-ACL.
   const [typeNode] = await db
-    .select({ config: types.config })
+    .select({ config: types.config, storageKey: types.storageKey })
     .from(types)
     .where(and(eq(types.workspaceId, workspaceId), eq(types.id, entry.typeId)))
     .limit(1);

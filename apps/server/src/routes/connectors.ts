@@ -24,7 +24,13 @@ async function fieldsOfType(
   typeId: string,
 ): Promise<FieldRow[]> {
   return db
-    .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+    .select({
+      id: types.id,
+      kind: types.kind,
+      name: types.name,
+      config: types.config,
+      storageKey: types.storageKey,
+    })
     .from(types)
     .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)));
 }

@@ -163,7 +163,13 @@ export async function renderDocTemplate(
     .limit(1);
   if (!entry) return "<!-- record not found -->";
   const fields = (await db
-    .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+    .select({
+      id: types.id,
+      kind: types.kind,
+      name: types.name,
+      config: types.config,
+      storageKey: types.storageKey,
+    })
     .from(types)
     .where(
       and(eq(types.workspaceId, workspaceId), eq(types.parentId, entry.typeId)),

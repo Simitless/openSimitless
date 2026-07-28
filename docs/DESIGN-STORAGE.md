@@ -1,6 +1,8 @@
 # Design for review — how record data is stored
 
-**Status: reviewed and decided; nothing is built yet.** This is the foundation
+**Status: reviewed and decided; partly built.** Storage keys (§4) and the demo
+reaper are shipped; the encoding switch, workspace schemas and table-per-type
+turned out to share one refactor and are sequenced together in §9b. This is the foundation
 the rest of the platform sits on, so it was written to be argued with. The
 decisions taken in review are collected in §10; the sections above record the
 evidence behind them. Every number was measured on Postgres 16 in this repo,
@@ -408,9 +410,12 @@ Stated plainly so it is not assumed away:
 
 - **Deep pagination.** `OFFSET 100000` still walks the index (922 ms → 165 ms,
   no better than 5.6×). Needs keyset paging — separate piece of work.
-- **`count(*)`.** 189 ms → 192 ms. Unchanged, because the matching set must be
-  counted however it is reached. Needs an estimate, a cached counter, or
-  dropping the total from big lists.
+- **`count(*)`.** 189 ms → 192 ms with an index — unchanged, because the
+  matching set must be counted however it is reached. ✅ **Addressed** by
+  bounding it instead: counting inside a `LIMIT 10001` subquery lets Postgres
+  stop early, measured **126 ms → 7 ms** on 2M rows, and the API reports
+  `totalIsExact: false` so the UI shows "10,000+" rather than a number that
+  reads as a fact.
 - **Demo churn.** One-click demos create real apps from anonymous sessions;
   under Option C that is real DDL and permanent catalog growth. **Decided:
   demo apps get the same treatment as any other app, plus a reaper** — a
@@ -427,21 +432,77 @@ Stated plainly so it is not assumed away:
 There are no users and no data, so there is no backfill, no dual-read and no
 compatibility window — the migrations are simply rewritten.
 
-1. `storage_key` on fields + the resolver (independent of §3; smallest change,
-   immediate ~2× storage win).
-2. Schema per workspace, still one `entries` table inside it — isolates the
-   routing/naming work from the table-shape work.
-3. The demo/guest **reaper** — before anything creates tables per type, or the
-   catalog starts growing without a way back.
-4. Table per type + the table-name resolver, `typeId` required on the entry
-   routes, and the cross-type sites from §7 reworked. History stays one table.
-5. Index management: on-demand creation, the field-editor toggle and indexing
-   state, `CONCURRENTLY`, dropped with the field, rebuilt on conversion.
-6. Keyset pagination and the count strategy.
-7. Re-run `bench:entries` against the real shape and publish the numbers.
+**Revised after starting it (2026-07-27).** The original sequence assumed
+storage keys, workspace schemas and table-per-type were three separable
+changes. Building the first two showed they are not: **all three need the same
+refactor**, and only the parts that avoid it are genuinely independent.
 
-Steps 1 and 2 are independently useful and safe to land even if step 4 is
-rejected. Step 3 gates step 4.
+Shipped, and genuinely independent:
+
+1. ✅ **`storage_key` on every field** — keys issued by all three creation
+   paths (type route, app import, config rollback), never reused. Values are
+   *not* yet written under them; see below.
+2. ✅ **The demo/guest reaper** — must exist before anything creates tables per
+   type, or catalog growth from anonymous demo traffic has no way back.
+
+Blocked on one shared refactor, described in §9b:
+
+3. Values encoded by storage key (the rest of step 1).
+4. Schema per workspace.
+5. Table per type, `typeId` required on the entry routes, cross-type sites
+   from §7 reworked. History stays one table.
+
+Then, and unaffected:
+
+6. Index management: on-demand creation, the field-editor toggle and indexing
+   state, `CONCURRENTLY`, dropped with the field, rebuilt on conversion.
+7. Keyset pagination and the count strategy.
+8. Re-run `bench:entries` against the real shape and publish the numbers.
+
+## 9b. The one refactor steps 3–5 share
+
+Every data query today reaches for a **statically bound table object**: 40
+files do `const { entries, types } = dataSchema`, and `dataDbForWorkspace()`
+hands back a connection that assumes those names resolve. Each of the three
+blocked steps needs that binding to become dynamic, for a different reason:
+
+| step | what it needs the table binding to depend on |
+|---|---|
+| values by storage key | the type's **fields**, to translate keys on read and write |
+| schema per workspace | the **workspace**, to qualify the schema |
+| table per type | the **type**, to pick the table |
+
+Doing them separately means sweeping the same ~70 call sites three times, and
+each sweep carries the same hazard: a site given the wrong context still
+compiles. A wrong `fields` silently maps values to the wrong field; a wrong
+schema silently reads another workspace's data. Both are far worse than a
+crash.
+
+**So they become one change**, and the shape of it is:
+
+`dataDbForWorkspace(workspaceId)` stops returning a bare `db` and returns a
+resolver — the workspace's schema, a `tableFor(typeId)` that yields the
+type's table object, and the field rows needed to translate storage keys.
+Call sites take their tables from the resolver instead of from the module
+import. The static `dataSchema` export stays only for the control plane and
+the migration definitions.
+
+Two things make that tractable rather than reckless:
+
+- **Delete the static export from the data path** so the compiler, not grep,
+  finds every site. This already worked once: branding the stored data type
+  turned "80-ish places, find them yourself" into a list of 69 exact
+  locations across 20 files.
+- **Land it behind the e2e suite**, which exercises record round-trips on
+  every field kind. During step 1 it was the e2e run — not code review — that
+  revealed two of the three field-creation paths were not issuing keys
+  (88 of 126 fields), so the suite demonstrably catches this class of miss.
+
+Estimated at a few hundred edits, nearly all mechanical, but not safely
+scriptable: the context each site needs is exactly what a script cannot infer.
+
+Steps 1 and 2 above are already landed and stand on their own even if the
+combined refactor is deferred or rejected.
 
 ## 10. Decisions
 

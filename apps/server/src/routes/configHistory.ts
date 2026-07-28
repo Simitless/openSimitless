@@ -184,6 +184,9 @@ export default async function configHistoryRoutes(app: FastifyInstance) {
             kind: String(node.kind),
             name: String(node.name),
             config: (node.config ?? {}) as Record<string, unknown>,
+            // M61: a rollback restores the snapshot's storage keys, so values
+            // already written under them keep resolving to the same field.
+            storageKey: (node.storageKey as string | null) ?? null,
             sortOrder: Number(node.sortOrder ?? 0),
             // Keep the original creator from the snapshot; only the modifier changes.
             createdBy: (node.createdBy as string | null) ?? null,

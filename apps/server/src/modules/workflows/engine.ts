@@ -13,7 +13,13 @@ const { entries, types, workflows } = dataSchema;
 /** Load a type's field rows (for workflow-write validation). */
 async function fieldsOfType(db: DataDb, workspaceId: string, typeId: string): Promise<FieldRow[]> {
   return db
-    .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+    .select({
+      id: types.id,
+      kind: types.kind,
+      name: types.name,
+      config: types.config,
+      storageKey: types.storageKey,
+    })
     .from(types)
     .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId))) as Promise<
     FieldRow[]
@@ -243,7 +249,13 @@ async function runAction(
       // Run it through the ordinary pipeline; if it does not survive, keep
       // the record as it was and log why.
       const fields = (await db
-        .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+        .select({
+          id: types.id,
+          kind: types.kind,
+          name: types.name,
+          config: types.config,
+          storageKey: types.storageKey,
+        })
         .from(types)
         .where(
           and(eq(types.workspaceId, context.workspaceId), eq(types.parentId, context.typeId)),

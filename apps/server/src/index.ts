@@ -7,6 +7,7 @@ import { closeDataConnections } from "./db/routing";
 import { startWorkflowScheduler, stopWorkflowScheduler } from "./modules/workflows/scheduler";
 import { startBackups, stopBackups } from "./modules/backups";
 import { startDomainRecheck, stopDomainRecheck } from "./modules/domains";
+import { startReaper, stopReaper } from "./modules/reaper";
 import { startDormancy, stopDormancy } from "./modules/dormancy";
 import { startRetention, stopRetention } from "./modules/retention";
 import { registry } from "./plugins";
@@ -42,6 +43,7 @@ async function main() {
   startDormancy();
   startBackups();
   startDomainRecheck();
+  startReaper();
 
   const shutdown = async () => {
     stopWorkflowScheduler();
@@ -49,6 +51,7 @@ async function main() {
     stopDormancy();
     stopBackups();
     stopDomainRecheck();
+    stopReaper();
     await app.close();
     await closeDataConnections();
     await controlSql.end();

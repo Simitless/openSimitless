@@ -4,6 +4,7 @@ import { dataSchema, newId, OBJECT_KIND } from "@simitless/core";
 import type { PluginRegistry } from "@simitless/plugin-sdk";
 import type { DataDb } from "../db/routing";
 import { remapIdsInJson } from "./remapIds";
+import { nextStorageKey } from "./entries/storageKeys";
 
 const { applications, dashboards, perspectives, types, workflows } = dataSchema;
 
@@ -250,15 +251,33 @@ export async function insertAppFromDefinition(
     if (!created) throw new Error("insert returned no row");
 
     if (remapped.types.length > 0) {
+      // M61: fields need a storage key, and an imported app arrives as a whole
+      // tree rather than one field at a time, so number them here in the same
+      // order the type route would have. The high-water mark goes on each
+      // parent table so later additions carry on from the right place instead
+      // of colliding with a key this import already issued.
+      const issued = new Map<string, number>();
+      const keyed = remapped.types.map((node) => {
+        if (node.kind === OBJECT_KIND || !node.parentId) return { node, storageKey: null };
+        const next = (issued.get(node.parentId) ?? 0) + 1;
+        issued.set(node.parentId, next);
+        return { node, storageKey: nextStorageKey(next - 1) };
+      });
       await tx.insert(types).values(
-        remapped.types.map((node) => ({
+        keyed.map(({ node, storageKey }) => ({
           id: node.id,
           workspaceId,
           appId: created.id,
           parentId: node.parentId,
           kind: node.kind,
           name: node.name,
-          config: node.config,
+          config:
+            issued.has(node.id) && node.config && typeof node.config === "object"
+              ? { ...(node.config as Record<string, unknown>), keyHighWater: issued.get(node.id) }
+              : issued.has(node.id)
+                ? { keyHighWater: issued.get(node.id) }
+                : node.config,
+          storageKey,
           sortOrder: node.sortOrder,
         })),
       );

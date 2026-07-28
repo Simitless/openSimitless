@@ -80,13 +80,19 @@ export default async function ioRoutes(app: FastifyInstance) {
     // Bind the type to the URL's app (a member of app A must not export app B's
     // table by passing its typeId under app A's access-checked URL).
     const [table] = await db
-      .select({ name: types.name, config: types.config })
+      .select({ name: types.name, config: types.config, storageKey: types.storageKey })
       .from(types)
       .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId), eq(types.id, typeId)))
       .limit(1);
     if (!table) return reply.code(404).send({ error: "type not found in this app" });
     const fields = (await db
-      .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+      .select({
+        id: types.id,
+        kind: types.kind,
+        name: types.name,
+        config: types.config,
+        storageKey: types.storageKey,
+      })
       .from(types)
       .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)))) as FieldRow[];
 
@@ -264,12 +270,18 @@ export default async function ioRoutes(app: FastifyInstance) {
         .limit(1);
       if (!entry) return reply.code(404).send({ error: "entry not found" });
       const [table] = await db
-        .select({ name: types.name, config: types.config })
+        .select({ name: types.name, config: types.config, storageKey: types.storageKey })
         .from(types)
         .where(eq(types.id, entry.typeId))
         .limit(1);
       const fields = (await db
-        .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+        .select({
+          id: types.id,
+          kind: types.kind,
+          name: types.name,
+          config: types.config,
+          storageKey: types.storageKey,
+        })
         .from(types)
         .where(
           and(eq(types.workspaceId, workspaceId), eq(types.parentId, entry.typeId)),
@@ -343,7 +355,13 @@ export default async function ioRoutes(app: FastifyInstance) {
       const quotaError = await entryQuotaError(db, workspaceId, body.rows.length);
       if (quotaError) return reply.code(403).send({ error: quotaError });
       const fields = (await db
-        .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+        .select({
+          id: types.id,
+          kind: types.kind,
+          name: types.name,
+          config: types.config,
+          storageKey: types.storageKey,
+        })
         .from(types)
         .where(
           and(eq(types.workspaceId, workspaceId), eq(types.parentId, body.typeId)),
@@ -366,13 +384,19 @@ export default async function ioRoutes(app: FastifyInstance) {
       let parentLabelToId: Map<string, string> | null = null;
       if (isNested && body.parentColumn !== undefined) {
         const parentFields = (await db
-          .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+          .select({
+            id: types.id,
+            kind: types.kind,
+            name: types.name,
+            config: types.config,
+            storageKey: types.storageKey,
+          })
           .from(types)
           .where(
             and(eq(types.workspaceId, workspaceId), eq(types.parentId, targetType.parentId!)),
           )) as FieldRow[];
         const [parentConfig] = await db
-          .select({ config: types.config })
+          .select({ config: types.config, storageKey: types.storageKey })
           .from(types)
           .where(and(eq(types.workspaceId, workspaceId), eq(types.id, targetType.parentId!)))
           .limit(1);

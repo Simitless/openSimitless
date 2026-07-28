@@ -222,7 +222,13 @@ export async function aiAppRoutes(app: FastifyInstance) {
         .limit(1);
       if (!table) return reply.code(404).send({ error: "table not found" });
       const fields = (await db
-        .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+        .select({
+          id: types.id,
+          kind: types.kind,
+          name: types.name,
+          config: types.config,
+          storageKey: types.storageKey,
+        })
         .from(types)
         .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)))) as FieldRow[];
 

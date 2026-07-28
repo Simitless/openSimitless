@@ -99,8 +99,10 @@ export interface ResolvedEntries {
   entries: Entry[];
   refs: Record<string, string>;
   users: Record<string, string>;
-  /** Full count of matching records (respects filters/search) for the paginator. */
+  /** Count of matching records (respects filters/search) for the paginator. */
   total?: number;
+  /** False when the server stopped counting at its cap: the real total is higher. */
+  totalIsExact?: boolean;
 }
 
 export interface BacklinkGroup {

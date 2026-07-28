@@ -4,6 +4,27 @@ import type { PluginRegistry } from "@simitless/plugin-sdk";
 import type { FieldRow } from "./validate";
 
 /**
+ * The numeric reading of a JSONB field, or NULL when the stored text is not a
+ * number.
+ *
+ * A bare `(data->>'x')::numeric` throws `invalid input syntax for type numeric`
+ * the moment *any* row in the scanned set holds a non-numeric string — an
+ * empty string is enough — and that error surfaces as a 500 on an ordinary
+ * filter request. The sort path already guards this (see routes/entries.ts);
+ * filters did not, and they are the easier one to reach: whether a comparison
+ * is numeric is decided by the JSON type of the submitted *value*, not by the
+ * field's kind, so filtering a text field with `{"value": 2024}` casts that
+ * whole column to numeric.
+ *
+ * Non-numeric rows become NULL, so they simply fail the comparison instead of
+ * failing the request. Deliberately identical to the sort expression: one
+ * expression index can then serve both (ROADMAP item 14).
+ */
+export function numericExpr(key: string): SQL {
+  return sql`CASE WHEN (data->>${key}) ~ '^-?[0-9]*\.?[0-9]+([eE][+-]?[0-9]+)?$' THEN (data->>${key})::numeric ELSE NULL END`;
+}
+
+/**
  * Translate ONE leaf filter into a SQL condition over the JSONB `data` column
  * (legacy filterTools.js rebuilt mongo selectors; here we build parameterized
  * SQL fragments). Operators are validated against what the field's plugin
@@ -23,7 +44,7 @@ function conditionForFilter(
 
   const key = filter.fieldId;
   const text = sql`data->>${key}`;
-  const numeric = sql`(data->>${key})::numeric`;
+  const numeric = numericExpr(key);
   const value = filter.value;
   const isNumber = typeof value === "number";
 

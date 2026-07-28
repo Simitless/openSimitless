@@ -38,7 +38,8 @@ Rules of maintenance:
 | M58 | Per-record multilingual content (`i18n.<lang>.<field>`) | ✅ P1 | section below |
 | M59 | Field-kind conversion (data migration matrix) | ✅ | shipped — see section below |
 | M60 | **Notebook pages** (Notion-like docs inside an app) | ⬜ | section below — proposal, not yet designed-in-detail |
-| M61 | **Record storage rework** (table per type, short keys, workspace schemas) | 📐 | design **reviewed and decided**, not built: [DESIGN-STORAGE.md](DESIGN-STORAGE.md) §10 |
+| M61 | **Record storage rework** (table per type, short keys, workspace schemas) | 🟡 | [DESIGN-STORAGE.md](DESIGN-STORAGE.md) decided; step 1 (keys issued) + step 3 (demo reaper) shipped |
+| M62 | **Typed field values** (`defineFieldType`) + data quality | ⬜ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; sequenced after M61's data-path refactor |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
 
@@ -772,6 +773,66 @@ radix, list targets get the separator) and honoured by both the dry-run
 preview and the option seeding. **Still open:** converting file fields
 (needs storage-object deletion, which legacy did).
 
+## M62 — Typed field values (`defineFieldType`) + data quality
+
+_Two halves of one idea, designed together in
+[DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) (decisions in §10, settled
+2026-07-28). Legacy predates TypeScript; this platform has it and currently
+throws it away at the field boundary — `FieldValue = unknown`, `FieldConfig`
+carries an index signature, and there are 41 hand-written runtime narrowings
+across the plugins._
+
+### P1 — the declaration
+
+Each kind declares its value schema, its config schema and its hooks in one
+`defineFieldType` call; both types are **inferred** from the schemas, so a
+plugin author writes no annotations and a mistyped config key becomes a
+compile error instead of a silent `unknown`. Three declaration forms, because
+not every kind can name its type (design §3b): fixed, config-derived, and
+**reference-derived** for kinds whose value comes from another field — those
+pin the resolved kind into their config so the dependency is recorded rather
+than implied.
+
+`Cell` (`{ kind, value }`) **replaces** the raw value on the host's data paths
+rather than sitting beside it. That is the same sweep as M61's §9b refactor,
+so this is sequenced **after** it — two rewrites of the record-data path in
+flight at once is how silent mistakes happen. Then one plugin per commit; the
+registry holds old-style and new-style plugins side by side during the
+transition.
+
+The OpenAPI document gains a component per kind and a discriminated `Cell`
+(design §6), so consumers get a real tagged union. A per-app generated client
+is explicitly **out of scope** — the platform does not generate per-app UIs or
+SDKs, and that limitation is accepted.
+
+### P2 — data quality, surfaced in the table
+
+Typing the values makes it possible to *know* a stored value is wrong; this
+half is what a user does about it. When a maker edits a field's config, values
+that no longer validate are **migrated where possible** — the M59 conversion
+machinery already does exactly this for a kind change, and extends to a config
+change — and where migration cannot preserve meaning, the value is **marked,
+not dropped and not thrown at the reader**.
+
+Shape of the feature:
+
+- an **issue count beside the table** — a quiet indicator, not a modal
+- a **filter in the table header** — "records with issues", so the existing
+  filter/search/sort machinery is the browsing UI rather than a new screen
+- issues listed **per field and per rule**, so "37 records have an invalid
+  email" is one line rather than 37
+- fixes applied with **tools that already exist**: filter to the issue, then
+  bulk edit, convert, or clear
+
+Reads must never throw: `Cell` gets an invalid member carrying the raw value
+and the reason, so a bad value degrades its own cell and nothing else. Same
+lesson as the numeric-cast 500 fixed in #137 — one unparseable row must not
+take down the request.
+
+**Why it belongs with P1:** an invalid-value report is only as good as the
+definition of valid, and today there isn't one. P1 writes the definitions down;
+P2 is what makes them worth having to someone who is not a programmer.
+
 ## Legacy-review backlog (B13–B28, 2026-07 source review)
 
 Smaller gaps from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md); each cites its
@@ -1026,21 +1087,54 @@ artifact the API/MCP/LLM story needs — in progress next.
       *stateful* children — is worth watching for in review instead.
     - **`noNonNullAssertion` (195 warnings)** — mostly `!` in tests, where
       `expect(rows[0]!.data)` is the honest thing to write. Leave off.
-14. **Per-field indexes for entry filters (a capability legacy had)** — legacy
-    Simitless was exercised to **2M+ rows in one table with seamless
-    filtering**, because it created indexes dynamically per field. The
-    successor does not: the data plane ships `entries_scope_idx`
-    (workspace/app/type + updated_at), a GIN `entries_data_idx` on
-    `data jsonb_path_ops`, and a GIN full-text index. That GIN serves
-    containment (`@>`), but the filter compiler emits `data->>'<fieldId>'`
-    comparisons (`modules/entries/filters.ts`), which it **cannot** serve — so
-    equality, range, `ILIKE` and `ORDER BY` on a specific field fall back to a
-    sequential scan.
-    Nobody has measured where that starts to hurt, and small workspaces will
-    never notice; the point is that a proven capability was lost rather than
-    deliberately dropped. Likely shape: an expression index per filtered/sorted
-    field, `CREATE INDEX CONCURRENTLY` off the request path, created when a
-    field is marked filterable (or on first use), dropped with the field, and
-    per data-plane database. Wants a benchmark first — generate a few million
-    rows and measure — so the fix is aimed at the real bottleneck rather than
-    at a plausible one.
+14. **Per-field indexes for entry filters** — 🟡 measured; the fix is designed
+    but not built. Legacy handled **2M+ rows per table** with a **collection
+    per type** — it did *not* index individual fields (verified in
+    `legacy/simitless-pro`; the TODO wanting them is still in the source). So
+    the capability actually lost is per-type storage, and per-field indexes are
+    new — see [DESIGN-STORAGE.md](DESIGN-STORAGE.md) §2b.
+    This platform ships three static indexes on `entries`
+    (scope btree, GIN on `data jsonb_path_ops`, GIN on `search`). The GIN
+    serves containment (`@>`), but filters compile to `data->>'<fieldId>'`
+    comparisons and sorts to `lower(data->>'<fieldId>')`, which it cannot
+    serve — so those operations sequential-scan.
+
+    **Measured** with `pnpm --filter @simitless/server bench:entries`
+    (2,000,000 rows, best of 3, Postgres 16):
+
+    | operation | today | with an expression index |
+    |---|---|---|
+    | `eq` on a text field | 410 ms | 0.0 ms |
+    | sort by a text field, first page | 435 ms | 0.1 ms |
+    | filter + sort together | 249 ms | 0.1 ms |
+    | `contains` (ILIKE `%…%`) | 18 ms | 0.1 ms (GIN trigram) |
+    | numeric range | 1.5 ms | 0.0 ms |
+    | sort, deep page (`OFFSET 100000`) | 922 ms | **165 ms** |
+    | `count(*)` of a filtered set | 189 ms | **192 ms** |
+
+    So the headline is real — common operations go from ~0.4-0.9 s to
+    sub-millisecond — but two of them are **not** an index problem, and
+    shipping indexes alone would leave both:
+
+    - **Deep pagination** only improves 5.6×, because `OFFSET 100000` still
+      walks 100k index entries. The fix is keyset (`WHERE (sort_key, id) >
+      (…)`) pagination, not another index.
+    - **`count(*)` does not improve at all** — the whole matching set has to be
+      counted however it is reached. If a total is needed on big tables it
+      wants an estimate, a cached count, or no count.
+    - Index storage cost measured at **+28%** (1035 MB → 1325 MB for six
+      indexes over 2M rows); each built in 1-4 s.
+
+    **Design constraints found while measuring** (both non-obvious):
+    - `entries` is shared by every app in a data database, so a per-field index
+      must be **partial** — `… WHERE type_id = 'typ_…'` — or every table pays
+      for every other table's fields.
+    - A numeric index must use the **regex-guarded** expression, not
+      `((data->>'x')::numeric)`: the bare cast refuses to build if any row
+      holds a non-numeric string. Filters now emit that same guarded
+      expression (see below), so one index expression serves filter and sort
+      alike.
+
+    **Next**: create the index when a field is marked filterable/sortable,
+    `CREATE INDEX CONCURRENTLY` off the request path, dropped with the field,
+    per data-plane database; plus keyset pagination as its own piece.

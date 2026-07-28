@@ -51,6 +51,7 @@ const NUMERIC_SORT_KINDS = new Set([
   "cumulvote",
   "order",
 ]);
+import { boundedCount } from "../modules/entries/boundedCount";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 import { appLockGuard } from "../modules/appLock";
@@ -61,7 +62,13 @@ type DataDb = Awaited<ReturnType<typeof dataDbForWorkspace>>["db"];
 
 async function fieldsOfType(db: DataDb, workspaceId: string, typeId: string): Promise<FieldRow[]> {
   return db
-    .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+    .select({
+      id: types.id,
+      kind: types.kind,
+      name: types.name,
+      config: types.config,
+      storageKey: types.storageKey,
+    })
     .from(types)
     .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)));
 }
@@ -73,7 +80,7 @@ async function typeConfigOf(
   typeId: string,
 ): Promise<Record<string, unknown>> {
   const [row] = await db
-    .select({ config: types.config })
+    .select({ config: types.config, storageKey: types.storageKey })
     .from(types)
     .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
     .limit(1);
@@ -311,19 +318,20 @@ export default async function entryRoutes(app: FastifyInstance) {
     // shipping row data. Own cap, far above the page-size cap.
     if (query.idsOnly === "1") {
       const cap = Math.min(Number(query.limit) || 2000, 5000);
-      const [idRows, countRow] = await Promise.all([
+      const [idRows, counted] = await Promise.all([
         db
           .select({ id: entries.id })
           .from(entries)
           .where(and(...conditions))
           .orderBy(...orderBys)
           .limit(cap),
-        db
-          .select({ count: sql<number>`count(*)::int` })
-          .from(entries)
-          .where(and(...conditions)),
+        boundedCount(db, conditions),
       ]);
-      return { ids: idRows.map((row) => row.id), total: countRow[0]?.count ?? idRows.length };
+      return {
+        ids: idRows.map((row) => row.id),
+        total: counted.total ?? idRows.length,
+        totalIsExact: counted.exact,
+      };
     }
 
     const role = currentRole(request);
@@ -348,16 +356,20 @@ export default async function entryRoutes(app: FastifyInstance) {
       fields,
       rows as { data: Record<string, unknown> }[],
     );
-    // Full record count for the paginator (respects the same filters/search).
-    const [refs, users, countRow] = await Promise.all([
+    // Record count for the paginator (respects the same filters/search), but
+    // bounded — see boundedCount.
+    const [refs, users, counted] = await Promise.all([
       labelEntries(db, workspaceId, entryIds, role, currentUserId(request)),
       labelUsers(userIds),
-      db
-        .select({ count: sql<number>`count(*)::int` })
-        .from(entries)
-        .where(and(...conditions)),
+      boundedCount(db, conditions),
     ]);
-    return { entries: rows, refs, users, total: countRow[0]?.count ?? rows.length };
+    return {
+      entries: rows,
+      refs,
+      users,
+      total: counted.total ?? rows.length,
+      totalIsExact: counted.exact,
+    };
   });
 
   /** Lightweight lookup for relation pickers: [{id, label}]. */
@@ -726,7 +738,7 @@ export default async function entryRoutes(app: FastifyInstance) {
       // Nesting rules: entries of a nested table require a parent entry of
       // the enclosing table; root-table entries must not carry one.
       const [typeNode] = await db
-        .select({ parentId: types.parentId, config: types.config })
+        .select({ parentId: types.parentId, config: types.config, storageKey: types.storageKey })
         .from(types)
         .where(and(eq(types.workspaceId, workspaceId), eq(types.id, body.typeId)))
         .limit(1);

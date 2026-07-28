@@ -138,7 +138,13 @@ export default async function searchRoutes(app: FastifyInstance) {
         let fields = fieldsByType.get(row.typeId);
         if (!fields) {
           fields = (await db
-            .select({ id: types.id, kind: types.kind, name: types.name, config: types.config })
+            .select({
+              id: types.id,
+              kind: types.kind,
+              name: types.name,
+              config: types.config,
+              storageKey: types.storageKey,
+            })
             .from(types)
             .where(
               and(eq(types.workspaceId, membership.workspaceId), eq(types.parentId, row.typeId)),
@@ -149,7 +155,7 @@ export default async function searchRoutes(app: FastifyInstance) {
         let typeCfg = configByType.get(row.typeId);
         if (typeCfg === undefined) {
           const [node] = await db
-            .select({ config: types.config })
+            .select({ config: types.config, storageKey: types.storageKey })
             .from(types)
             .where(and(eq(types.workspaceId, membership.workspaceId), eq(types.id, row.typeId)))
             .limit(1);
