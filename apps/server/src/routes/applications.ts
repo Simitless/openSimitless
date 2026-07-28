@@ -288,7 +288,8 @@ export default async function applicationRoutes(app: FastifyInstance) {
     { preHandler: [requireAppAccess, requireCapability("app.delete")] },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-      const { db } = await dataDbForWorkspace(workspaceId);
+      const connection = await dataDbForWorkspace(workspaceId);
+      const { db } = connection;
       const [existing] = await db
         .select({ id: applications.id })
         .from(applications)
@@ -297,7 +298,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
       if (!existing) return reply.code(404).send({ error: "application not found" });
       if (lockBlocks(await appLockOf(db, workspaceId, appId), "schema"))
         return reply.code(423).send({ error: "this app is locked — unlock it before deleting" });
-      await purgeApp(db, workspaceId, appId);
+      await purgeApp(connection, workspaceId, appId);
       logAction({
         userId: currentUserId(request),
         workspaceId,
@@ -494,14 +495,15 @@ export default async function applicationRoutes(app: FastifyInstance) {
       const graphError = definitionGraphError(definition, registry);
       if (graphError) return reply.code(400).send({ error: graphError });
 
-      const { db } = await dataDbForWorkspace(workspaceId);
+      const connection = await dataDbForWorkspace(workspaceId);
+      const { db } = connection;
 
       const quotaError = await appQuotaError(db, workspaceId, currentUserId(request));
       if (quotaError) return reply.code(403).send({ error: quotaError });
 
       const remapped = remapDefinition(definition, collectDefinitionIdMap(definition));
       const application = await insertAppFromDefinition(
-        db,
+        connection,
         workspaceId,
         currentUserId(request),
         remapped,

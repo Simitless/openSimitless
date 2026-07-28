@@ -21,12 +21,14 @@ const VOTE_KINDS = new Set(["voting", "cumulvote"]);
 function BackgroundTrackButton({
   workspaceId,
   appId,
+  typeId,
   entryId,
   field,
   recordTitle,
 }: {
   workspaceId: string;
   appId: string;
+  typeId: string;
   entryId: string;
   field: { id: string; name: string };
   recordTitle: string;
@@ -54,10 +56,11 @@ function BackgroundTrackButton({
           trackingCentrale.start({
             workspaceId,
             appId,
+            typeId,
             entryId,
             fieldId: field.id,
             label: `${recordTitle} · ${field.name}`,
-            path: `/w/${workspaceId}/a/${appId}/e/${entryId}`,
+            path: `/w/${workspaceId}/a/${appId}/t/${typeId}/e/${entryId}`,
             intervalSeconds,
           })
         }
@@ -150,6 +153,7 @@ function HistorySection({
 function TranslationsSection({
   workspaceId,
   appId,
+  typeId,
   entryId,
   entry,
   fields,
@@ -157,6 +161,7 @@ function TranslationsSection({
 }: {
   workspaceId: string;
   appId: string;
+  typeId: string;
   entryId: string;
   entry: { data: Record<string, unknown>; i18n?: Record<string, Record<string, unknown>> };
   fields: { id: string; name: string; kind: string; config: Record<string, unknown> }[];
@@ -168,7 +173,7 @@ function TranslationsSection({
   const [draft, setDraft] = useState<Record<string, unknown> | null>(null);
   const save = useMutation({
     mutationFn: (patch: Record<string, unknown>) =>
-      api.updateEntry(workspaceId, appId, entryId, {}, { [lang!]: patch }),
+      api.updateEntry(workspaceId, appId, typeId, entryId, {}, { [lang!]: patch }),
     onSuccess: () => {
       setDraft(null);
       void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId] });
@@ -291,8 +296,8 @@ function TranslationsSection({
 
 /** Entry detail view (legacy panel/fullcontent): fields, sub-records, backlinks. */
 export default function EntryPage() {
-  const { workspaceId, appId, entryId } = useParams({
-    from: "/w/$workspaceId/a/$appId/e/$entryId",
+  const { workspaceId, appId, typeId, entryId } = useParams({
+    from: "/w/$workspaceId/a/$appId/t/$typeId/e/$entryId",
   });
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -301,7 +306,7 @@ export default function EntryPage() {
 
   const detail = useQuery({
     queryKey: ["entries", workspaceId, appId, "detail", entryId],
-    queryFn: () => api.entry(workspaceId, appId, entryId),
+    queryFn: () => api.entry(workspaceId, appId, typeId, entryId),
   });
   const types = useQuery({
     queryKey: ["types", workspaceId, appId],
@@ -309,14 +314,14 @@ export default function EntryPage() {
   });
   const backlinks = useQuery({
     queryKey: ["entries", workspaceId, appId, "backlinks", entryId],
-    queryFn: () => api.backlinks(workspaceId, appId, entryId),
+    queryFn: () => api.backlinks(workspaceId, appId, typeId, entryId),
   });
   const applications = useQuery({
     queryKey: ["applications", workspaceId],
     queryFn: () => api.applications(workspaceId),
   });
 
-  const lock = useEntryLock(workspaceId, appId, editing ? entryId : null);
+  const lock = useEntryLock(workspaceId, appId, typeId, editing ? entryId : null);
 
   const docTemplates = useQuery({
     queryKey: ["doc-templates", workspaceId, appId, detail.data?.entry.typeId],
@@ -326,21 +331,21 @@ export default function EntryPage() {
 
   const vote = useMutation({
     mutationFn: ({ fieldId, value }: { fieldId: string; value: number }) =>
-      api.castVote(workspaceId, appId, entryId, fieldId, value),
+      api.castVote(workspaceId, appId, typeId, entryId, fieldId, value),
     onSuccess: () =>
       void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId] }),
   });
 
   const update = useMutation({
     mutationFn: (data: Record<string, unknown>) =>
-      api.updateEntry(workspaceId, appId, entryId, data),
+      api.updateEntry(workspaceId, appId, typeId, entryId, data),
     onSuccess: () => {
       setEditing(false);
       void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId] });
     },
   });
   const remove = useMutation({
-    mutationFn: () => api.deleteEntry(workspaceId, appId, entryId),
+    mutationFn: () => api.deleteEntry(workspaceId, appId, typeId, entryId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId] });
       void navigate({ to: "/w/$workspaceId/a/$appId", params: { workspaceId, appId } });
@@ -409,7 +414,7 @@ export default function EntryPage() {
           ))}
           <a
             className="text-blue-600 hover:underline"
-            href={`/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/export.pdf`}
+            href={`/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/export.pdf?typeId=${typeId}`}
           >
             PDF ↓
           </a>
@@ -444,7 +449,7 @@ export default function EntryPage() {
           onSave={(data) => update.mutate(data)}
           onCancel={() => setEditing(false)}
           context={buildInputContext(workspaceId, appId)}
-          lockScope={{ workspaceId, appId, entryId }}
+          lockScope={{ workspaceId, appId, typeId, entryId }}
         />
       ) : (
         <dl className="mb-6 grid grid-cols-1 gap-x-8 gap-y-3 rounded-lg border p-4 sm:grid-cols-2">
@@ -468,6 +473,7 @@ export default function EntryPage() {
                     <BackgroundTrackButton
                       workspaceId={workspaceId}
                       appId={appId}
+                      typeId={typeId}
                       entryId={entryId}
                       field={field}
                       recordTitle={title}
@@ -524,6 +530,7 @@ export default function EntryPage() {
       <TranslationsSection
         workspaceId={workspaceId}
         appId={appId}
+        typeId={typeId}
         entryId={entryId}
         entry={entry}
         fields={fields}
@@ -555,8 +562,8 @@ export default function EntryPage() {
                   <li key={reference.id}>
                     <Link
                       className="rounded-full bg-indigo-50 px-3 py-1 text-sm text-indigo-800 hover:bg-indigo-100"
-                      to="/w/$workspaceId/a/$appId/e/$entryId"
-                      params={{ workspaceId, appId, entryId: reference.id }}
+                      to="/w/$workspaceId/a/$appId/t/$typeId/e/$entryId"
+                      params={{ workspaceId, appId, typeId: group.tableId, entryId: reference.id }}
                     >
                       {reference.label}
                     </Link>

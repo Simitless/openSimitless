@@ -6,6 +6,8 @@ import { controlDb } from "../db/control";
 import { type DataDb, dataDbForWorkspace } from "../db/routing";
 import { scrubEntryData } from "../modules/entries/acl";
 import { collectRefIds, displayValueOf } from "../modules/entries/display";
+import { entryTableFor } from "../modules/entries/entryTable";
+import { loadReferencedEntries } from "../modules/entries/typeScope";
 import { contentLangsOf, resolveEntryData, translateOptionLabels } from "../modules/entries/i18n";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { fromStorage, i18nFromStorage, toStorage } from "../modules/entries/storageEncoding";
@@ -17,7 +19,7 @@ import { registry } from "../plugins";
 import { bus } from "../realtime";
 import { hashPassphrase } from "./applications";
 
-const { applications, entries, types } = dataSchema;
+const { applications, types } = dataSchema;
 
 const submitSchema = z.object({
   typeId: idSchema("type"),
@@ -191,19 +193,15 @@ export default async function openRoutes(app: FastifyInstance) {
     // Only declared content languages resolve — a stray ?lang is a no-op.
     const contentLang =
       lang && contentLangsOf(application.config).includes(lang) ? lang : undefined;
+    const table = entryTableFor(typeId);
     const rows = (
       await db
         .select()
-        .from(entries)
+        .from(table)
         .where(
-          and(
-            eq(entries.workspaceId, workspaceId),
-            eq(entries.appId, appId),
-            eq(entries.typeId, typeId),
-            isNull(entries.parentId),
-          ),
+          and(eq(table.workspaceId, workspaceId), eq(table.appId, appId), isNull(table.parentId)),
         )
-        .orderBy(desc(entries.updatedAt))
+        .orderBy(desc(table.updatedAt))
         .limit(100)
     ).map((row) => ({
       id: row.id,
@@ -218,15 +216,14 @@ export default async function openRoutes(app: FastifyInstance) {
         contentLang,
       ),
     }));
-    // Labels for relation values so public cells stay readable.
-    const { entryIds } = collectRefIds(fields, rows);
+    // Labels for relation values so public cells stay readable. Grouped by the
+    // table each relation field targets, so every referenced row is decoded
+    // with its OWN type's fields — reading it with this table's would compile
+    // and map the values to the wrong fields.
+    const { entryIdsByType } = collectRefIds(fields, rows);
     const refs: Record<string, string> = {};
-    if (entryIds.length > 0) {
-      const { inArray } = await import("drizzle-orm");
-      const referenced = await db
-        .select()
-        .from(entries)
-        .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.id, entryIds)));
+    if (entryIdsByType.size > 0) {
+      const referenced = await loadReferencedEntries(db, workspaceId, entryIdsByType);
       const fieldsByType = new Map<string, FieldRow[]>();
       const configByType = new Map<string, Record<string, unknown>>();
       for (const reference of referenced) {
@@ -254,7 +251,7 @@ export default async function openRoutes(app: FastifyInstance) {
         }
         refs[reference.id] = displayValueOf(
           referenceFields,
-          fromStorage(fields, reference.data),
+          fromStorage(referenceFields, reference.data),
           registry,
           reference.id,
           configByType.get(reference.typeId),
@@ -308,16 +305,16 @@ export default async function openRoutes(app: FastifyInstance) {
       const uniqueErrors = await uniqueConstraintErrors(db, workspaceId, body.typeId, fields, data);
       if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
 
+      const submitTable = entryTableFor(body.typeId);
       const [entry] = await db
-        .insert(entries)
+        .insert(submitTable)
         .values({
           workspaceId,
           appId,
-          typeId: body.typeId,
           data: toStorage(fields, data),
           createdBy: null,
         })
-        .returning({ id: entries.id });
+        .returning({ id: submitTable.id });
       bus.publish({ scope: "entries", action: "created", workspaceId, appId, typeId: body.typeId });
       return reply.code(201).send({ id: entry?.id, ok: true });
     },

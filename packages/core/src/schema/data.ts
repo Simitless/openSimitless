@@ -81,44 +81,19 @@ export const types = pgTable("types", {
 });
 
 /**
- * One row per user data record. User field values live in `data`, keyed by
- * field (type) id — short opaque keys so renaming a field never rewrites
- * rows. The table is hash-partitioned by workspace_id (see SQL migration);
- * a generated `search` tsvector column indexes all string values.
+ * Records live in **one table per type**, not here.
+ *
+ * There is deliberately no `entries` export. Every record query names
+ * `entryTableFor(typeId)` (apps/server/src/modules/entries/entryTable.ts), and
+ * removing the shared binding is what made the compiler — rather than grep —
+ * enumerate the 84 statements that had to move (DESIGN-STORAGE.md §9b). It is
+ * left removed for the same reason: a query that reaches for a shared table
+ * cannot be written by accident, because there is nothing to reach for.
+ *
+ * Migration `0031_entries_per_type.sql` moved the rows and dropped the table.
+ * `entries_history` below is unaffected — §6 keeps history as one table per
+ * workspace, `type_id` column and all.
  */
-export const entries = pgTable("entries", {
-  id: text("id")
-    .notNull()
-    .$defaultFn(() => newId("entry")),
-  workspaceId: text("workspace_id").notNull(),
-  appId: text("app_id").notNull(),
-  typeId: text("type_id").notNull(),
-  /** Parent entry for records of nested tables (API-enforced integrity). */
-  parentId: text("parent_id"),
-  /**
-   * Field values, keyed by each field's short **storage key** — not its field
-   * id. See `storageEncoding.ts` and DESIGN-STORAGE.md §4 for why, and for the
-   * 144MB → 74MB that motivates it.
-   *
-   * The `StoredData` brand is load-bearing rather than documentation: it makes
-   * the compiler, not grep, find every site that reads or writes record values.
-   * A missed *read* is the dangerous one — it reports every field as empty
-   * rather than failing.
-   */
-  data: jsonb("data").notNull().default({}).$type<StoredData>(),
-  /**
-   * M58 per-record multilingual content (legacy `i18n.<lang>.<field>`):
-   * translations of translatable fields, keyed lang → fieldId → value.
-   * `data` keeps the app's default-language values, so filters, search and
-   * formulas are untouched by translation.
-   */
-  i18n: jsonb("i18n").notNull().default({}).$type<StoredI18n>(),
-  createdBy: text("created_by"),
-  /** Who last modified the row (legacy `modby`); NULL until first update. */
-  updatedBy: text("updated_by"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
 
 /** Saved views over a type: view kind + display config + filters. */
 export const perspectives = pgTable("perspectives", {

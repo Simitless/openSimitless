@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createField, entryPath, freshApp } from "./helpers";
+import { createField, entryPath, freshApp, oneEntryPath } from "./helpers";
 
 /**
  * Calculation modes (legacy calc / initcalc / manualcalc) and read-only
@@ -25,7 +25,7 @@ test("auto mode (default): recomputes on every write", async () => {
   const entry = (await created.json()) as { id: string; data: Record<string, unknown> };
   expect(entry.data[total]).toBe(20);
 
-  const updated = await api.patch(`${entryPath(workspaceId, appId)}/${entry.id}`, {
+  const updated = await api.patch(oneEntryPath(workspaceId, appId, tableId, entry.id), {
     data: { data: { [price]: 25 } },
   });
   expect(((await updated.json()) as { data: Record<string, unknown> }).data[total]).toBe(50);
@@ -41,14 +41,14 @@ test("init mode: computes at creation, then hand corrections survive everything"
   expect(entry.data[total], "seeded from the formula at creation").toBe(20);
 
   // A hand correction is accepted — the field is editable after creation.
-  const corrected = await api.patch(`${entryPath(workspaceId, appId)}/${entry.id}`, {
+  const corrected = await api.patch(oneEntryPath(workspaceId, appId, tableId, entry.id), {
     data: { data: { [total]: 99 } },
   });
   expect(corrected.ok(), await corrected.text()).toBeTruthy();
   expect(((await corrected.json()) as { data: Record<string, unknown> }).data[total]).toBe(99);
 
   // A dependency change does NOT overwrite the correction…
-  const dependency = await api.patch(`${entryPath(workspaceId, appId)}/${entry.id}`, {
+  const dependency = await api.patch(oneEntryPath(workspaceId, appId, tableId, entry.id), {
     data: { data: { [price]: 500 } },
   });
   expect(((await dependency.json()) as { data: Record<string, unknown> }).data[total]).toBe(99);
@@ -59,7 +59,7 @@ test("init mode: computes at creation, then hand corrections survive everything"
     `/api/workspaces/${workspaceId}/applications/${appId}/types/${tableId}/recalculate`,
     { data: {} },
   );
-  const after = await api.get(`${entryPath(workspaceId, appId)}/${entry.id}`);
+  const after = await api.get(oneEntryPath(workspaceId, appId, tableId, entry.id));
   // The single-entry GET wraps the row: { entry, refs, users }.
   const afterBody = (await after.json()) as { entry: { data: Record<string, unknown> } };
   expect(afterBody.entry.data[total]).toBe(99);
@@ -74,7 +74,7 @@ test("manual mode: only an explicit recalculation computes", async () => {
   const entry = (await created.json()) as { id: string; data: Record<string, unknown> };
   expect(entry.data[total], "not computed at creation").toBeUndefined();
 
-  const edited = await api.patch(`${entryPath(workspaceId, appId)}/${entry.id}`, {
+  const edited = await api.patch(oneEntryPath(workspaceId, appId, tableId, entry.id), {
     data: { data: { [price]: 30 } },
   });
   expect(
@@ -87,7 +87,7 @@ test("manual mode: only an explicit recalculation computes", async () => {
     { data: {} },
   );
   expect(recalc.ok(), await recalc.text()).toBeTruthy();
-  const after = await api.get(`${entryPath(workspaceId, appId)}/${entry.id}`);
+  const after = await api.get(oneEntryPath(workspaceId, appId, tableId, entry.id));
   const afterBody = (await after.json()) as { entry: { data: Record<string, unknown> } };
   expect(afterBody.entry.data[total]).toBe(60);
 });
@@ -106,14 +106,14 @@ test("read-only fields: settable at creation, refused after — even for the own
   const entry = (await created.json()) as { id: string };
 
   // Changing the read-only value is refused — the workspace owner is not exempt.
-  const denied = await api.patch(`${entryPath(workspaceId, appId)}/${entry.id}`, {
+  const denied = await api.patch(oneEntryPath(workspaceId, appId, tableId, entry.id), {
     data: { data: { [serial.id]: "SN-999" } },
   });
   expect(denied.status()).toBe(403);
   expect(await denied.text()).toContain("read-only");
 
   // Echoing the unchanged value back passes (full-row saves must not trip).
-  const echo = await api.patch(`${entryPath(workspaceId, appId)}/${entry.id}`, {
+  const echo = await api.patch(oneEntryPath(workspaceId, appId, tableId, entry.id), {
     data: { data: { [serial.id]: "SN-001", [note.id]: "second" } },
   });
   expect(echo.ok(), await echo.text()).toBeTruthy();

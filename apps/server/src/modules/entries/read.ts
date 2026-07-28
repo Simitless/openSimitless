@@ -1,9 +1,7 @@
 import { eq, type SQL } from "drizzle-orm";
-import { dataSchema } from "@simitless/core";
 import { ownRowsOnly, scrubEntryData, typeAccessDenied } from "./acl";
+import { entryTableFor } from "./entryTable";
 import type { FieldRow } from "./validate";
-
-const { entries } = dataSchema;
 
 /**
  * The three read-side access controls a type carries, resolved once for a role
@@ -19,7 +17,7 @@ const { entries } = dataSchema;
 export interface ReadAccess {
   /** True when the role may not read this type at all → caller returns 403 (or skips the table). */
   denied: boolean;
-  /** Extra SQL predicates to AND into an `entries` query (row-level security). */
+  /** Extra SQL predicates to AND into the type's own table query (row-level security). */
   rowConditions: SQL[];
   /** Remove field-ACL-hidden values from a row's data for this role. */
   scrub: (data: Record<string, unknown>) => Record<string, unknown>;
@@ -29,8 +27,13 @@ export interface ReadAccess {
  * Resolve the read-side access controls for a type + role. `userId` is only
  * consulted when row-level security is active. `fields` are the type's field
  * rows (for the field-ACL scrub).
+ *
+ * `typeId` is what the row-level predicate is built against: with a table per
+ * type, `created_by` belongs to a named table, and a condition built for one
+ * table cannot be spliced into a query over another.
  */
 export function entryReadAccess(
+  typeId: string,
   typeConfig: unknown,
   fields: FieldRow[],
   role: string | undefined,
@@ -38,7 +41,7 @@ export function entryReadAccess(
 ): ReadAccess {
   const rowConditions: SQL[] = [];
   if (ownRowsOnly(typeConfig, role, "read")) {
-    rowConditions.push(eq(entries.createdBy, userId));
+    rowConditions.push(eq(entryTableFor(typeId).createdBy, userId));
   }
   return {
     denied: typeAccessDenied(typeConfig, role, "read"),

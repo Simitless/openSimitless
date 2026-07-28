@@ -88,7 +88,7 @@ function EntryEditorRow({
   onCancel: () => void;
   context?: FieldInputContext;
   /** Editing an existing row → per-field locks (legacy fieldLocker). */
-  lockScope?: { workspaceId: string; appId: string; entryId: string };
+  lockScope?: { workspaceId: string; appId: string; typeId: string; entryId: string };
   /** Empty padding cells to keep the row aligned with shown metadata columns. */
   trailingEmptyCols?: number;
 }) {
@@ -97,6 +97,7 @@ function EntryEditorRow({
   const fieldLocks = useEntryFieldLocks(
     lockScope?.workspaceId ?? "",
     lockScope?.appId ?? "",
+    lockScope?.typeId ?? "",
     lockScope?.entryId ?? null,
   );
 
@@ -581,7 +582,7 @@ export default function EntriesTable({
 
   const update = useMutation({
     mutationFn: ({ entryId, data }: { entryId: string; data: Record<string, unknown> }) =>
-      api.updateEntry(workspaceId, appId, entryId, data),
+      api.updateEntry(workspaceId, appId, table.id, entryId, data),
     onSuccess: () => {
       setEditingId(null);
       void invalidate();
@@ -589,7 +590,7 @@ export default function EntriesTable({
   });
 
   const remove = useMutation({
-    mutationFn: (entryId: string) => api.deleteEntry(workspaceId, appId, entryId),
+    mutationFn: (entryId: string) => api.deleteEntry(workspaceId, appId, table.id, entryId),
     onSuccess: () => void invalidate(),
   });
 
@@ -958,7 +959,7 @@ export default function EntriesTable({
                     error={update.error}
                     onSave={(data) => update.mutate({ entryId: entry.id, data })}
                     onCancel={() => setEditingId(null)}
-                    lockScope={{ workspaceId, appId, entryId: entry.id }}
+                    lockScope={{ workspaceId, appId, typeId: table.id, entryId: entry.id }}
                     trailingEmptyCols={shownMeta.length}
                   />
                 ) : (
@@ -996,8 +997,8 @@ export default function EntriesTable({
                     <td className="whitespace-nowrap px-3 py-2 text-right">
                       <Link
                         className="mr-3 text-sm text-blue-600 hover:underline"
-                        to="/w/$workspaceId/a/$appId/e/$entryId"
-                        params={{ workspaceId, appId, entryId: entry.id }}
+                        to="/w/$workspaceId/a/$appId/t/$typeId/e/$entryId"
+                        params={{ workspaceId, appId, typeId: table.id, entryId: entry.id }}
                       >
                         Open
                       </Link>

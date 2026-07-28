@@ -1,18 +1,20 @@
 # Design for review — how record data is stored
 
-**Status: reviewed and decided; partly built.** Storage keys (§4), the demo
-reaper and **schema per workspace** (§6) are shipped. The encoding switch and
-table-per-type still share the one refactor in §9b — whose premise turned out
-to be partly wrong, corrected there. This is the foundation
-the rest of the platform sits on, so it was written to be argued with. The
-decisions taken in review are collected in §10; the sections above record the
-evidence behind them. Every number was measured on Postgres 16 in this repo,
-and §11 says how to reproduce each one.
+**Status: reviewed, decided, and built** except for index management (§9 item
+6) and the re-benchmark (item 8). Storage keys (§4), the demo reaper, schema
+per workspace (§6), keyset paging and the bounded count (§8), and
+**table per type** (§3, Option C) are all shipped. The refactor §9b said the
+last two shared was smaller than estimated for one of them and larger for the
+other; both corrections are recorded there. This is the foundation the rest of
+the platform sits on, so it was written to be argued with. The decisions taken
+in review are collected in §10; the sections above record the evidence behind
+them. Every number was measured on Postgres 16 in this repo, and §11 says how
+to reproduce each one.
 
-The question: today every record in a data-plane database lives in one
-`entries` table, discriminated by `type_id`, with values in a JSONB `data`
-column keyed by field id. Should it instead be one table per type, as legacy
-had, and what else changes if it is?
+The question this answered: every record in a data-plane database used to live
+in one `entries` table, discriminated by `type_id`, with values in a JSONB
+`data` column keyed by field id. Should it instead be one table per type, as
+legacy had, and what else changes if it is?
 
 ---
 
@@ -402,6 +404,16 @@ fields declare `targetTypeId` in their config, and backlinks already query on
 it (`routes/entries.ts:589`), so every internal path that has a record id also
 knows its table.
 
+**Built as `?typeId=` on every route whose path carries a bare entry id** —
+detail, patch, delete, backlinks, the PDF export, the edit and field locks, the
+vote, the portal update, the collab websocket join — plus a `typeId` field on
+the bulk-update, bulk-delete, email and manual-workflow-run bodies. Two routes
+needed nothing: **history and restore**, because `entries_history` keeps its
+`type_id` column (§6 leaves history as one table per workspace), so a snapshot
+names its own table. On the client the type moved into the record's address
+(`/w/:ws/a/:app/t/:typeId/e/:entryId`); every way in — a table's Open link, ⌘K,
+a backlink chip, a wizard step — already knew which table it was pointing at.
+
 Operational rules that fall out of §3's lock findings: **create and drop tables
 in batches, never thousands in one transaction** — this applies to workspace
 deletion, app deletion and restore.
@@ -455,11 +467,15 @@ Shipped, and genuinely independent:
 4. ✅ **Schema per workspace** — shipped, and it turned out to need none of
    the shared refactor; see the correction in §9b for what it cost instead.
 
-Blocked on one shared refactor, described in §9b:
+Shipped since, through the refactor described in §9b:
 
-3. Values encoded by storage key (the rest of step 1).
-5. Table per type, `typeId` required on the entry routes, cross-type sites
-   from §7 reworked. History stays one table.
+3. ✅ **Values encoded by storage key** (the rest of step 1) — migration 0030.
+5. ✅ **Table per type**, in two parts: **5a** created and dropped a table with
+   each type while nothing read it, so the irreversible DDL landed and was
+   verified on its own; **5b** moved every query onto those tables, required
+   `typeId` on the entry routes, reworked the cross-type sites from §7, and
+   migration 0031 moved the rows and dropped `entries`. History stays one
+   table per workspace.
 
 Then, and unaffected:
 
@@ -606,6 +622,55 @@ workspace — so it is a small constant on the write path rather than a fan-out.
 Backlinks need no change at all: that loop already iterates the *referencing
 fields*, each of which names its owning type, so under table-per-type it gets
 faster.
+
+### Correction (2026-07-28): what step 5b actually cost
+
+The three predictions above held. Two things the estimate missed did not.
+
+**The statement count was 84, not 81, and the split was different.** Removing
+`entries` from `dataSchema` and letting the compiler enumerate the work gave
+30 files. The cross-type surface behaved exactly as predicted — parent from
+`types.parentId`, relation targets from `config.targetTypeId`, backlinks
+unchanged, no `entry_index` — and `resolveComputeContext` is the shape §9b
+describes. What was under-counted is the **workspace- and app-scoped sweeps**:
+quota counts, admin totals, ⌘K, backups, app purge and config rollback. Each is
+now "ask `types` which tables exist, then visit those", which is a new module
+(`entries/typeScope.ts`) rather than a line-for-line swap.
+
+Two of those are worth stating because they are on hot paths:
+
+- **The quota count** runs before *every* record create. Summed one query per
+  table it would cost a workspace's whole table list per insert, so it is one
+  statement adding scalar subqueries — the round-trip count is unchanged.
+- **The app purge** stops deleting rows and starts dropping tables, one
+  statement at a time, per §3B's lock ceiling.
+
+**Step 5a left two paths creating types with no table**, and nothing could
+notice until something read them. `insertAppFromDefinition` (app import, backup
+restore, the AI generator and every one-click template demo) and the config
+rollback both insert `types` rows directly, and neither called
+`createTypeTable`. While no query named those tables the gap was invisible; the
+first read after 5b would have found nothing and reported an empty table. Both
+now create the tables in the same transaction as the rows that declare them,
+which is also what makes an import all-or-nothing rather than half-storage.
+
+The lesson generalises past this milestone: **splitting an irreversible DDL
+change from the code that uses it hides the sites that create schema without
+creating storage.** The split was still right — the DDL landed and was verified
+alone — but "nothing reads it yet" also means "nothing checks it yet", and the
+second half has to go looking.
+
+**Two silent-decode bugs already on `main` were found by the grouping, not by a
+test.** `routes/open.ts` and `routes/public.ts` both decoded a *referenced*
+record with the *reading* type's field list — the first hazard in §9b's list,
+which compiles perfectly and maps values to the wrong fields. Pooling
+referenced ids into one set is what made that possible; grouping them by the
+target table each relation field declares makes the right field list the only
+one in scope. The database check that would have caught them is cheap and is
+now the standard one for this milestone: every JSONB key in every `ent_` table
+must be a `storage_key` (or field id) of a field of *that* table. Across the
+e2e suite's 91 tables and 123 records: zero exceptions, zero object types
+without a table, zero tables without a type.
 
 ## 10. Decisions
 

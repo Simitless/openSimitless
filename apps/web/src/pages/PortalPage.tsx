@@ -197,7 +197,8 @@ function PortalTable({
     },
   });
   const update = useMutation({
-    mutationFn: () => api.portalUpdateEntry(workspaceId, appId, editingId as string, editDraft),
+    mutationFn: () =>
+      api.portalUpdateEntry(workspaceId, appId, table.id, editingId as string, editDraft),
     onSuccess: () => {
       setEditingId(null);
       void invalidate();

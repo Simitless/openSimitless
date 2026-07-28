@@ -162,9 +162,10 @@ test("default own-rows security still holds between two portal users", async () 
   ).json()) as unknown[];
   expect(bobRows).toHaveLength(0);
   // Bob cannot edit Alice's record either (IDOR guard).
-  const stolen = await bob.api.patch(`/api${portalPath(workspaceId, appId)}/entries/${entryId}`, {
-    data: { data: { [nameField]: "hijack" } },
-  });
+  const stolen = await bob.api.patch(
+    `/api${portalPath(workspaceId, appId)}/entries/${entryId}?typeId=${tableId}`,
+    { data: { data: { [nameField]: "hijack" } } },
+  );
   expect(stolen.status()).toBe(403);
 
   // Maker-side management: list shows both users; a plain member may not look.

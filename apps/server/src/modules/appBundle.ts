@@ -1,10 +1,11 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { dataSchema, newId, OBJECT_KIND } from "@simitless/core";
 import type { PluginRegistry } from "@simitless/plugin-sdk";
-import type { DataDb } from "../db/routing";
+import type { DataConnection, DataDb } from "../db/routing";
 import { remapIdsInJson } from "./remapIds";
 import { nextStorageKey } from "./entries/storageKeys";
+import { assertRelationBudget, createTypeTableStatements } from "./entries/typeTables";
 
 const { applications, dashboards, perspectives, types, workflows } = dataSchema;
 
@@ -220,13 +221,25 @@ export function remapDefinition(
 /**
  * Instantiate an (already remapped) definition as a new app.
  * All-or-nothing: a bad definition must not leave an orphan app behind.
+ *
+ * "All of it" now includes the storage: every `kind: "object"` node in the
+ * definition gets its table here, in the same transaction as its `types` row.
+ * An import is the one path that creates a whole tree of tables at once, so it
+ * is also the one that has to check the relation budget as a batch rather than
+ * one table at a time (DESIGN-STORAGE.md §7: create in batches, and refuse
+ * clearly rather than failing somewhere further down).
  */
 export async function insertAppFromDefinition(
-  db: DataDb,
+  connection: DataConnection,
   workspaceId: string,
   userId: string,
   remapped: AppDefinition,
 ) {
+  const { db } = connection;
+  const tableNodes = remapped.types.filter((node) => node.kind === OBJECT_KIND);
+  if (tableNodes.length > 0) {
+    await assertRelationBudget(connection.sql, connection.schema, tableNodes.length);
+  }
   const slug = `${
     remapped.name
       .toLowerCase()
@@ -281,6 +294,14 @@ export async function insertAppFromDefinition(
           sortOrder: node.sortOrder,
         })),
       );
+    }
+    // The tables themselves, inside the same transaction as the rows that
+    // declare them: a failed import must not leave tables behind, and a
+    // committed one must not leave a type with nowhere to store records.
+    for (const node of tableNodes) {
+      for (const statement of createTypeTableStatements(connection.schema, node.id)) {
+        await tx.execute(sql.raw(statement));
+      }
     }
     const insertRows = async (
       table: typeof perspectives | typeof dashboards | typeof workflows,

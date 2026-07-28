@@ -80,7 +80,7 @@ export default function BulkBar({
     queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, tableId] });
 
   const bulkDelete = useMutation({
-    mutationFn: () => api.bulkDelete(workspaceId, appId, selected),
+    mutationFn: () => api.bulkDelete(workspaceId, appId, tableId, selected),
     onSuccess: ({ deleted }) => {
       setResult(`${deleted} deleted`);
       void invalidate();
@@ -88,7 +88,8 @@ export default function BulkBar({
     },
   });
   const bulkSet = useMutation({
-    mutationFn: () => api.bulkUpdate(workspaceId, appId, selected, { [fieldId]: value ?? null }),
+    mutationFn: () =>
+      api.bulkUpdate(workspaceId, appId, tableId, selected, { [fieldId]: value ?? null }),
     onSuccess: ({ updated, failed }) => {
       setResult(`${updated} updated${failed > 0 ? `, ${failed} failed validation` : ""}`);
       setMode("idle");
@@ -98,6 +99,7 @@ export default function BulkBar({
   const bulkEmail = useMutation({
     mutationFn: () =>
       api.emailEntries(workspaceId, appId, {
+        typeId: tableId,
         ids: selected,
         emailFieldId,
         subject,

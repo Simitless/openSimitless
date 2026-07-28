@@ -970,13 +970,16 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/entries-lookup?${params}`,
     );
   },
-  entry: (workspaceId: string, appId: string, entryId: string) =>
+  // A record id alone no longer says which table to read: with one table per
+  // type the server needs the type, and the client always has it (it is looking
+  // at that table). See docs/DESIGN-STORAGE.md §10 Q3.
+  entry: (workspaceId: string, appId: string, typeId: string, entryId: string) =>
     request<{ entry: Entry; refs: Record<string, string>; users: Record<string, string> }>(
-      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}`,
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}?typeId=${typeId}`,
     ),
-  backlinks: (workspaceId: string, appId: string, entryId: string) =>
+  backlinks: (workspaceId: string, appId: string, typeId: string, entryId: string) =>
     request<BacklinkGroup[]>(
-      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/backlinks`,
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/backlinks?typeId=${typeId}`,
     ),
   createEntry: (
     workspaceId: string,
@@ -986,14 +989,18 @@ export const api = {
   updateEntry: (
     workspaceId: string,
     appId: string,
+    typeId: string,
     entryId: string,
     data: Record<string, unknown>,
     i18n?: Record<string, Record<string, unknown>>,
   ) =>
-    request<Entry>(`/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}`, {
-      method: "PATCH",
-      body: JSON.stringify({ data, ...(i18n ? { i18n } : {}) }),
-    }),
+    request<Entry>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}?typeId=${typeId}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ data, ...(i18n ? { i18n } : {}) }),
+      },
+    ),
   perspectives: (workspaceId: string, appId: string, typeId: string) =>
     request<Perspective[]>(
       `/api/workspaces/${workspaceId}/applications/${appId}/perspectives?typeId=${typeId}`,
@@ -1188,10 +1195,16 @@ export const api = {
     request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/workflows/${workflowId}`, {
       method: "DELETE",
     }),
-  runWorkflow: (workspaceId: string, appId: string, workflowId: string, entryId?: string) =>
+  /** `entry` pairs the record with its table — the server needs both to read it. */
+  runWorkflow: (
+    workspaceId: string,
+    appId: string,
+    workflowId: string,
+    entry?: { typeId: string; entryId: string },
+  ) =>
     request<{ ran: boolean }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/workflows/${workflowId}/run`,
-      json(entryId ? { entryId } : {}),
+      json(entry ?? {}),
     ),
 
   wizards: (workspaceId: string, appId: string) =>
@@ -1316,15 +1329,16 @@ export const api = {
     ),
   presence: (workspaceId: string) =>
     request<{ online: string[] }>(`/api/workspaces/${workspaceId}/presence`),
-  acquireLock: (workspaceId: string, appId: string, entryId: string) =>
+  acquireLock: (workspaceId: string, appId: string, typeId: string, entryId: string) =>
     request<{ holderId: string; acquired: boolean }>(
-      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/lock`,
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/lock?typeId=${typeId}`,
       json({}),
     ),
-  releaseLock: (workspaceId: string, appId: string, entryId: string) =>
-    request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/lock`, {
-      method: "DELETE",
-    }),
+  releaseLock: (workspaceId: string, appId: string, typeId: string, entryId: string) =>
+    request<void>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/lock?typeId=${typeId}`,
+      { method: "DELETE" },
+    ),
   // M48 external end-user portals.
   portalSignup: (
     workspaceId: string,
@@ -1383,48 +1397,81 @@ export const api = {
   portalUpdateEntry: (
     workspaceId: string,
     appId: string,
+    typeId: string,
     entryId: string,
     data: Record<string, unknown>,
   ) =>
-    request<Entry>(`/api/portal/${workspaceId}/${appId}/entries/${entryId}`, {
+    request<Entry>(`/api/portal/${workspaceId}/${appId}/entries/${entryId}?typeId=${typeId}`, {
       method: "PATCH",
       body: JSON.stringify({ data }),
     }),
 
   // Field-level edit locks (legacy fieldLocker).
-  entryFieldLocks: (workspaceId: string, appId: string, entryId: string) =>
+  entryFieldLocks: (workspaceId: string, appId: string, typeId: string, entryId: string) =>
     request<{ locks: Record<string, string> }>(
-      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/field-locks`,
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/field-locks?typeId=${typeId}`,
     ),
-  acquireFieldLock: (workspaceId: string, appId: string, entryId: string, fieldId: string) =>
+  acquireFieldLock: (
+    workspaceId: string,
+    appId: string,
+    typeId: string,
+    entryId: string,
+    fieldId: string,
+  ) =>
     request<{ holderId: string; acquired: boolean }>(
-      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/fields/${fieldId}/lock`,
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/fields/${fieldId}/lock?typeId=${typeId}`,
       json({}),
     ),
-  releaseFieldLock: (workspaceId: string, appId: string, entryId: string, fieldId: string) =>
+  releaseFieldLock: (
+    workspaceId: string,
+    appId: string,
+    typeId: string,
+    entryId: string,
+    fieldId: string,
+  ) =>
     request<void>(
-      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/fields/${fieldId}/lock`,
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/fields/${fieldId}/lock?typeId=${typeId}`,
       { method: "DELETE" },
     ),
-  castVote: (workspaceId: string, appId: string, entryId: string, fieldId: string, value: number) =>
+  castVote: (
+    workspaceId: string,
+    appId: string,
+    typeId: string,
+    entryId: string,
+    fieldId: string,
+    value: number,
+  ) =>
     request<{ total: number; myVote: number }>(
-      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/votes/${fieldId}`,
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/votes/${fieldId}?typeId=${typeId}`,
       { method: "PUT", body: JSON.stringify({ value }) },
     ),
-  bulkUpdate: (workspaceId: string, appId: string, ids: string[], data: Record<string, unknown>) =>
+  bulkUpdate: (
+    workspaceId: string,
+    appId: string,
+    typeId: string,
+    ids: string[],
+    data: Record<string, unknown>,
+  ) =>
     request<{ updated: number; failed: number; errors: { id: string; messages: string[] }[] }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/entries/bulk-update`,
-      json({ ids, data }),
+      json({ typeId, ids, data }),
     ),
-  bulkDelete: (workspaceId: string, appId: string, ids: string[]) =>
+  bulkDelete: (workspaceId: string, appId: string, typeId: string, ids: string[]) =>
     request<{ deleted: number }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/entries/bulk-delete`,
-      json({ ids }),
+      json({ typeId, ids }),
     ),
   emailEntries: (
     workspaceId: string,
     appId: string,
-    input: { ids: string[]; emailFieldId: string; subject: string; body: string; html?: boolean },
+    input: {
+      typeId: string;
+      ids: string[];
+      emailFieldId: string;
+      subject: string;
+      body: string;
+      html?: boolean;
+    },
   ) =>
     request<{
       sent: number;
@@ -1433,10 +1480,11 @@ export const api = {
       via?: "app-smtp" | "platform";
     }>(`/api/workspaces/${workspaceId}/applications/${appId}/entries/email`, json(input)),
 
-  deleteEntry: (workspaceId: string, appId: string, entryId: string) =>
-    request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}`, {
-      method: "DELETE",
-    }),
+  deleteEntry: (workspaceId: string, appId: string, typeId: string, entryId: string) =>
+    request<void>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}?typeId=${typeId}`,
+      { method: "DELETE" },
+    ),
 };
 
 /** Container kind in the types tree (mirrors @simitless/core). */

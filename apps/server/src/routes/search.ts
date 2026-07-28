@@ -1,4 +1,4 @@
-import { controlSchema, dataSchema } from "@simitless/core";
+import { controlSchema, dataSchema, type StoredData } from "@simitless/core";
 import { and, eq, ilike, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -8,13 +8,15 @@ import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { ownRowsOnly, scrubEntryData, typeAccessDenied } from "../modules/entries/acl";
 import { displayValueOf } from "../modules/entries/display";
+import { entryTableFor } from "../modules/entries/entryTable";
 import { fromStorage } from "../modules/entries/storageEncoding";
+import { tableTypeIdsOfApps } from "../modules/entries/typeScope";
 import { prefixTsquery } from "../modules/entries/tsquery";
 import type { FieldRow } from "../modules/entries/validate";
 import { registry } from "../plugins";
 
 const { workspaces, workspaceMembers } = controlSchema;
-const { applications, entries, types } = dataSchema;
+const { applications, types } = dataSchema;
 
 const querySchema = z.object({
   q: z.string().min(2).max(200),
@@ -113,23 +115,41 @@ export default async function searchRoutes(app: FastifyInstance) {
         });
       }
 
-      const entryRows = await db
-        .select({
-          id: entries.id,
-          appId: entries.appId,
-          typeId: entries.typeId,
-          data: entries.data,
-          createdBy: entries.createdBy,
-        })
-        .from(entries)
-        .where(
-          and(
-            eq(entries.workspaceId, membership.workspaceId),
-            inArray(entries.appId, visibleIds),
-            entryTsq ? sql`search @@ to_tsquery('simple', ${entryTsq})` : sql`false`,
-          ),
-        )
-        .limit(Math.min(10, limit - hits.length > 0 ? limit - hits.length : 0) || 0);
+      // Records: one query per table of the visible apps rather than one over a
+      // shared table. DESIGN-STORAGE.md §7 listed ⌘K as needing "a UNION ALL
+      // over the workspace's tables, or a search index"; this is the first,
+      // stopped as soon as the page is full so a workspace with many tables
+      // does not visit them all for a query that is already answered.
+      const searchTables = await tableTypeIdsOfApps(db, membership.workspaceId, visibleIds);
+      const entryRows: {
+        id: string;
+        appId: string;
+        typeId: string;
+        data: StoredData;
+        createdBy: string | null;
+      }[] = [];
+      const entryBudget = Math.min(10, Math.max(limit - hits.length, 0));
+      for (const node of searchTables) {
+        if (entryRows.length >= entryBudget || !entryTsq) break;
+        const table = entryTableFor(node.id);
+        const found = await db
+          .select({
+            id: table.id,
+            appId: table.appId,
+            data: table.data,
+            createdBy: table.createdBy,
+          })
+          .from(table)
+          .where(
+            and(
+              eq(table.workspaceId, membership.workspaceId),
+              sql`search @@ to_tsquery('simple', ${entryTsq})`,
+            ),
+          )
+          .limit(entryBudget - entryRows.length);
+        for (const row of found) entryRows.push({ ...row, typeId: node.id });
+      }
+      const tableNameById = new Map(searchTables.map((node) => [node.id, node.name]));
 
       // Labels: field lists fetched once per table, data ACL-scrubbed.
       const fieldsByType = new Map<string, FieldRow[]>();
@@ -176,18 +196,13 @@ export default async function searchRoutes(app: FastifyInstance) {
         // Every query token must appear in the readable text (prefix-friendly
         // substring match); otherwise the tsvector hit was on a hidden field.
         if (!qTokens.every((token) => readableText.includes(token))) continue;
-        const [table] = await db
-          .select({ name: types.name })
-          .from(types)
-          .where(eq(types.id, row.typeId))
-          .limit(1);
         hits.push({
           kind: "entry",
           ...base,
           appId: row.appId,
           appName: appName.get(row.appId) ?? "",
           typeId: row.typeId,
-          tableName: table?.name ?? "",
+          tableName: tableNameById.get(row.typeId) ?? "",
           entryId: row.id,
           label: displayValueOf(
             fields,

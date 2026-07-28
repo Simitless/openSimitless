@@ -7,6 +7,7 @@ import { env } from "../config";
 import { controlDb } from "../db/control";
 import { forEachWorkspace } from "../db/routing";
 import { aiUsageByWorkspace } from "../modules/aiUsage";
+import { countEntriesOfTypes, tableTypeIdsOfWorkspace } from "../modules/entries/typeScope";
 
 const adminEmails = new Set(
   env.ADMIN_EMAILS.split(",")
@@ -38,10 +39,15 @@ export default async function adminRoutes(app: FastifyInstance) {
 
     let entriesTotal = 0;
     let applicationsTotal = 0;
-    await forEachWorkspace(async (_workspaceId, db) => {
-      const [entryCount] = await db.select({ total: count() }).from(dataSchema.entries);
+    await forEachWorkspace(async (workspaceId, db) => {
+      // Summed over the workspace's own tables — one statement per workspace,
+      // not one per table (see countEntriesOfTypes).
+      entriesTotal += await countEntriesOfTypes(
+        db,
+        workspaceId,
+        await tableTypeIdsOfWorkspace(db, workspaceId),
+      );
       const [appCount] = await db.select({ total: count() }).from(dataSchema.applications);
-      entriesTotal += entryCount?.total ?? 0;
       applicationsTotal += appCount?.total ?? 0;
     });
 
@@ -253,8 +259,10 @@ export default async function adminRoutes(app: FastifyInstance) {
     // counts within one rather than grouping across a shared table.
     const usage = new Map<string, number>();
     await forEachWorkspace(async (workspaceId, db) => {
-      const [row] = await db.select({ total: count() }).from(dataSchema.entries);
-      usage.set(workspaceId, row?.total ?? 0);
+      usage.set(
+        workspaceId,
+        await countEntriesOfTypes(db, workspaceId, await tableTypeIdsOfWorkspace(db, workspaceId)),
+      );
     });
     // Last backup per workspace (newest row wins — ok or error, so a
     // workspace whose backups started failing is visible, not hidden).

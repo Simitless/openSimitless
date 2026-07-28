@@ -103,15 +103,10 @@ export async function relationCount(sql: Sql, schema: string): Promise<number> {
  * is §10 Q1's "automatic for novices, controllable for technical users", and
  * they are what this whole change exists to make affordable.
  */
-export async function createTypeTable(sql: Sql, schema: string, typeId: string): Promise<void> {
+export function createTypeTableStatements(schema: string, typeId: string): string[] {
   const table = tableNameForType(typeId);
-  const used = await relationCount(sql, schema);
-  if (used >= MAX_TYPE_TABLES_PER_DATABASE) {
-    throw new Error(
-      `this database is at its relation ceiling (${used}); the workspace needs its own`,
-    );
-  }
-  await sql.unsafe(`
+  return [
+    `
     CREATE TABLE IF NOT EXISTS "${schema}"."${table}" (
       id text NOT NULL,
       workspace_id text NOT NULL,
@@ -126,16 +121,39 @@ export async function createTypeTable(sql: Sql, schema: string, typeId: string):
       updated_at timestamptz NOT NULL DEFAULT now(),
       PRIMARY KEY (workspace_id, id)
     )
-  `);
-  await sql.unsafe(
+  `,
     `CREATE INDEX IF NOT EXISTS "${table}_scope" ON "${schema}"."${table}" (workspace_id, app_id, updated_at DESC)`,
-  );
-  await sql.unsafe(
     `CREATE INDEX IF NOT EXISTS "${table}_data" ON "${schema}"."${table}" USING gin (data jsonb_path_ops)`,
-  );
-  await sql.unsafe(
     `CREATE INDEX IF NOT EXISTS "${table}_search" ON "${schema}"."${table}" USING gin (search)`,
-  );
+  ];
+}
+
+/**
+ * Refuse before the DDL when the database has no room left.
+ *
+ * Separate from the statements so a caller creating a whole app's worth of
+ * tables asks once rather than once per table, and so the check can run
+ * outside the transaction that does the creating.
+ */
+export async function assertRelationBudget(sql: Sql, schema: string, adding = 1): Promise<void> {
+  const used = await relationCount(sql, schema);
+  if (used + adding > MAX_TYPE_TABLES_PER_DATABASE) {
+    throw new Error(
+      `this database is at its relation ceiling (${used}); the workspace needs its own`,
+    );
+  }
+}
+
+export async function createTypeTable(sql: Sql, schema: string, typeId: string): Promise<void> {
+  await assertRelationBudget(sql, schema);
+  for (const statement of createTypeTableStatements(schema, typeId)) {
+    await sql.unsafe(statement);
+  }
+}
+
+/** The statement that drops a type's table. See {@link dropTypeTable}. */
+export function dropTypeTableStatement(schema: string, typeId: string): string {
+  return `DROP TABLE IF EXISTS "${schema}"."${tableNameForType(typeId)}" CASCADE`;
 }
 
 /**
@@ -147,5 +165,5 @@ export async function createTypeTable(sql: Sql, schema: string, typeId: string):
  * go with the type, or the catalog only grows.
  */
 export async function dropTypeTable(sql: Sql, schema: string, typeId: string): Promise<void> {
-  await sql.unsafe(`DROP TABLE IF EXISTS "${schema}"."${tableNameForType(typeId)}" CASCADE`);
+  await sql.unsafe(dropTypeTableStatement(schema, typeId));
 }

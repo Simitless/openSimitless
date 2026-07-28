@@ -196,30 +196,40 @@ server.tool(
 
 server.tool(
   "update_entry",
-  "Update fields of a record (partial data, keyed by field id).",
+  "Update fields of a record (partial data, keyed by field id). typeId is the record's table — records live in one table per type, so an id alone does not say where to look.",
   {
     workspaceId: z.string().uuid(),
     appId: z.string().uuid(),
+    typeId: z.string().uuid(),
     entryId: z.string().uuid(),
     data: z.record(z.string(), z.unknown()),
   },
-  async ({ workspaceId, appId, entryId, data }) =>
+  async ({ workspaceId, appId, typeId, entryId, data }) =>
     asText(
-      await api(`/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}`, {
-        method: "PATCH",
-        body: JSON.stringify({ data }),
-      }),
+      await api(
+        `/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}?typeId=${typeId}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ data }),
+        },
+      ),
     ),
 );
 
 server.tool(
   "delete_entry",
-  "Delete a record (nested children cascade). A pre-delete snapshot lands in the record history.",
-  { workspaceId: z.string().uuid(), appId: z.string().uuid(), entryId: z.string().uuid() },
-  async ({ workspaceId, appId, entryId }) => {
-    await api(`/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}`, {
-      method: "DELETE",
-    });
+  "Delete a record (nested children cascade). A pre-delete snapshot lands in the record history. typeId is the record's table.",
+  {
+    workspaceId: z.string().uuid(),
+    appId: z.string().uuid(),
+    typeId: z.string().uuid(),
+    entryId: z.string().uuid(),
+  },
+  async ({ workspaceId, appId, typeId, entryId }) => {
+    await api(
+      `/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}?typeId=${typeId}`,
+      { method: "DELETE" },
+    );
     return asText({ ok: true });
   },
 );

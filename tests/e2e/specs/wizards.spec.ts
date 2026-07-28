@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addMember, createField, entryPath, freshApp } from "./helpers";
+import { addMember, createField, entryPath, freshApp, oneEntryPath } from "./helpers";
 
 /**
  * M57 guided wizards — the legacy human-guided "workflows": ordered form
@@ -65,7 +65,7 @@ test("a two-step run: create, then edit the created record, journalled", async (
   expect(afterStep1.execOrder[0]).toMatchObject({ stepId: "s1", entryId });
 
   // Step 2 edits the same record, then completes the run.
-  await api.patch(`${entryPath(workspaceId, appId)}/${entryId}`, {
+  await api.patch(oneEntryPath(workspaceId, appId, tableId, entryId), {
     data: { data: { [status]: "reviewed" } },
   });
   const advanced2 = await api.post(
@@ -118,12 +118,14 @@ test("refuses out-of-order steps, wrong-type records, and double completion", as
   );
   expect(outOfOrder.status()).toBe(409);
 
-  // Record of another type.
+  // Record of another type. 404 rather than 400 since M61 step 5b: the step
+  // names the table, and a record of another table simply is not in it — the
+  // refusal is the same, the reason it gives is more literal.
   const badType = await api.post(
     `${wizardsPath(workspaceId, appId)}/${wizard.id}/runs/${run.id}/advance`,
     { data: { stepId: "a", entryId: wrongTypeId } },
   );
-  expect(badType.status()).toBe(400);
+  expect(badType.status()).toBe(404);
 
   // Same step twice: the second attempt is no longer current.
   await api.post(`${wizardsPath(workspaceId, appId)}/${wizard.id}/runs/${run.id}/advance`, {

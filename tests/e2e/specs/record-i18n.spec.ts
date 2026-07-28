@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addMember, createField, entryPath, freshApp } from "./helpers";
+import { addMember, createField, entryPath, freshApp, oneEntryPath } from "./helpers";
 
 /**
  * M58 per-record multilingual content (legacy i18n.<lang>.<field>): data
@@ -34,7 +34,7 @@ test("translations store, patch and clear beside the default data", async () => 
   expect(created.ok(), await created.text()).toBeTruthy();
   const entryId = ((await created.json()) as { id: string }).id;
 
-  const fetched = await api.get(`${entryPath(workspaceId, appId)}/${entryId}`);
+  const fetched = await api.get(oneEntryPath(workspaceId, appId, tableId, entryId));
   const body = (await fetched.json()) as {
     entry: { data: Record<string, unknown>; i18n: Record<string, Record<string, unknown>> };
   };
@@ -42,7 +42,7 @@ test("translations store, patch and clear beside the default data", async () => 
   expect(body.entry.i18n.fr?.[name]).toBe("Chaise");
 
   // Translation-only patch: no data echo needed.
-  const patched = await api.patch(`${entryPath(workspaceId, appId)}/${entryId}`, {
+  const patched = await api.patch(oneEntryPath(workspaceId, appId, tableId, entryId), {
     data: { i18n: { fr: { [name]: "Chaise en bois" } } },
   });
   expect(patched.ok(), await patched.text()).toBeTruthy();
@@ -54,7 +54,7 @@ test("translations store, patch and clear beside the default data", async () => 
   expect(afterPatch.i18n.fr?.[name]).toBe("Chaise en bois");
 
   // Null clears the translation; the empty language disappears.
-  const cleared = await api.patch(`${entryPath(workspaceId, appId)}/${entryId}`, {
+  const cleared = await api.patch(oneEntryPath(workspaceId, appId, tableId, entryId), {
     data: { i18n: { fr: { [name]: null } } },
   });
   const afterClear = (await cleared.json()) as { i18n: Record<string, unknown> };
@@ -68,12 +68,12 @@ test("refusals: undeclared language, untranslatable field", async () => {
   });
   const entryId = ((await created.json()) as { id: string }).id;
 
-  const badLang = await api.patch(`${entryPath(workspaceId, appId)}/${entryId}`, {
+  const badLang = await api.patch(oneEntryPath(workspaceId, appId, tableId, entryId), {
     data: { i18n: { de: { [name]: "Stuhl" } } },
   });
   expect(badLang.status(), "de is not a declared content language").toBe(422);
 
-  const badField = await api.patch(`${entryPath(workspaceId, appId)}/${entryId}`, {
+  const badField = await api.patch(oneEntryPath(workspaceId, appId, tableId, entryId), {
     data: { i18n: { fr: { [price]: 13 } } },
   });
   expect(badField.status(), "price is not translatable").toBe(422);
@@ -133,7 +133,7 @@ test("field ACL hides translations exactly like data", async () => {
   const entryId = ((await created.json()) as { id: string }).id;
 
   const member = await addMember(api, workspaceId, "member");
-  const fetched = await member.api.get(`${entryPath(workspaceId, appId)}/${entryId}`);
+  const fetched = await member.api.get(oneEntryPath(workspaceId, appId, tableId, entryId));
   const body = (await fetched.json()) as {
     entry: { data: Record<string, unknown>; i18n: Record<string, Record<string, unknown>> };
   };

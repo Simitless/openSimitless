@@ -12,6 +12,7 @@ import {
 } from "../auth/session";
 import { type DataDb, dataDbForWorkspace } from "../db/routing";
 import { recordConfigHistory } from "../modules/configHistory";
+import { entryTableFor } from "../modules/entries/entryTable";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { toStorage } from "../modules/entries/storageEncoding";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
@@ -59,7 +60,7 @@ async function tableBySecret(db: DataDb, workspaceId: string, secret: string) {
 }
 
 export default async function createLinkRoutes(app: FastifyInstance) {
-  const { entries, types } = dataSchema;
+  const { types } = dataSchema;
 
   // ---- management (members with schema.edit) ------------------------------
   await app.register(async (scoped) => {
@@ -200,16 +201,16 @@ export default async function createLinkRoutes(app: FastifyInstance) {
       const uniqueErrors = await uniqueConstraintErrors(db, workspaceId, table.id, fields, data);
       if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
 
+      const entryTable = entryTableFor(table.id);
       const [created] = await db
-        .insert(entries)
+        .insert(entryTable)
         .values({
           workspaceId,
           appId: table.appId,
-          typeId: table.id,
           data: toStorage(fields, data),
           createdBy: null,
         })
-        .returning({ id: entries.id });
+        .returning({ id: entryTable.id });
       bus.publish({
         scope: "entries",
         action: "created",

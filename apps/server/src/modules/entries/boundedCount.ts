@@ -1,8 +1,6 @@
 import { and, sql, type SQL } from "drizzle-orm";
-import { dataSchema } from "@simitless/core";
 import type { DataDb } from "../../db/routing";
-
-const { entries } = dataSchema;
+import { entryTableFor } from "./entryTable";
 
 /**
  * How many matches the paginator will count exactly before giving up and
@@ -32,11 +30,15 @@ export interface CountedTotal {
  * the cap the answer becomes "10,000+", which is what the UI should have been
  * showing anyway — nobody paginates to row 47,000.
  */
-export async function boundedCount(db: DataDb, conditions: SQL[]): Promise<CountedTotal> {
+export async function boundedCount(
+  db: DataDb,
+  typeId: string,
+  conditions: SQL[],
+): Promise<CountedTotal> {
   const rows = await db.select({ count: sql<number>`count(*)::int` }).from(
     db
       .select({ one: sql`1` })
-      .from(entries)
+      .from(entryTableFor(typeId))
       .where(and(...conditions))
       .limit(COUNT_CAP + 1)
       .as("capped"),

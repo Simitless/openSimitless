@@ -285,9 +285,17 @@ const inviteRoute = createRoute({
   component: InvitePage,
 });
 
+/**
+ * A record's address carries its table.
+ *
+ * With one table per type the server cannot read a record from its id alone
+ * (docs/DESIGN-STORAGE.md §10 Q3), so the type travels with it. Every way in —
+ * the table's Open link, ⌘K, a backlink chip — already knows which table it is
+ * pointing at.
+ */
 const entryRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/w/$workspaceId/a/$appId/e/$entryId",
+  path: "/w/$workspaceId/a/$appId/t/$typeId/e/$entryId",
   component: EntryPage,
 });
 

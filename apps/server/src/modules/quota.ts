@@ -4,6 +4,7 @@ import { env } from "../config";
 import { controlDb } from "../db/control";
 import type { DataDb } from "../db/routing";
 import { emailProfileOf, sendTemplated } from "./emailTemplates";
+import { countEntriesOfTypes, tableTypeIdsOfWorkspace } from "./entries/typeScope";
 import { rateLimit } from "./rateLimit";
 
 /** One quota alert per workspace per day (legacy quotasExceed* emails). */
@@ -151,11 +152,14 @@ export async function entryQuotaError(
 ): Promise<string | null> {
   const quota = await quotaFor(workspaceId);
   if (quota <= 0) return null;
-  const [row] = await db
-    .select({ total: count() })
-    .from(dataSchema.entries)
-    .where(eq(dataSchema.entries.workspaceId, workspaceId));
-  const total = row?.total ?? 0;
+  // Summed across the workspace's tables — there is no shared one to count.
+  // Deliberately still ONE round trip: this runs before every create, and a
+  // query per table would make the guard cost more than the insert it guards.
+  const total = await countEntriesOfTypes(
+    db,
+    workspaceId,
+    await tableTypeIdsOfWorkspace(db, workspaceId),
+  );
   if (total + adding > quota) {
     alertOwners(workspaceId);
     return `workspace entry quota reached (${total}/${quota})`;

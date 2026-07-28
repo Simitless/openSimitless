@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createField, entryPath, freshApp } from "./helpers";
+import { createField, entryPath, freshApp, oneEntryPath } from "./helpers";
 
 /**
  * Enrichment fields store an external API response with provenance. The
@@ -67,7 +67,7 @@ test("enrichment values cannot be created or forged through the API", async () =
   const entry = (await created.json()) as { id: string };
 
   // Updating the enrichment field is refused outright — implicitly read-only.
-  const forgedUpdate = await api.patch(`${entryPath(workspaceId, appId)}/${entry.id}`, {
+  const forgedUpdate = await api.patch(oneEntryPath(workspaceId, appId, tableId, entry.id), {
     data: {
       data: {
         [geocoded.id]: {

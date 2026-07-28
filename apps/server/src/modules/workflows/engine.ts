@@ -5,11 +5,12 @@ import type { DataConnection, DataDb } from "../../db/routing";
 import { registry } from "../../plugins";
 import { bus } from "../../realtime";
 import { AI_STEP_SYSTEM, aiConfigOf, runAi } from "../ai";
+import { entryTableFor } from "../entries/entryTable";
 import { prepareEntryData } from "../entries/prepare";
 import { toStorage } from "../entries/storageEncoding";
 import { type FieldRow, validateEntryData } from "../entries/validate";
 
-const { entries, types, workflows } = dataSchema;
+const { types, workflows } = dataSchema;
 
 /** Load a type's field rows (for workflow-write validation). */
 export async function fieldsOfType(
@@ -109,15 +110,15 @@ async function runAction(
         );
         break;
       }
+      const targetTable = entryTableFor(targetTypeId);
       const [created] = await db
-        .insert(entries)
+        .insert(targetTable)
         .values({
           workspaceId: context.workspaceId,
           appId: context.appId,
-          typeId: targetTypeId,
           data: toStorage(fields, data),
         })
-        .returning({ id: entries.id });
+        .returning({ id: targetTable.id });
       bus.publish({
         scope: "entries",
         action: "created",
@@ -145,10 +146,16 @@ async function runAction(
         );
         break;
       }
+      const contextTable = entryTableFor(context.typeId);
       await db
-        .update(entries)
+        .update(contextTable)
         .set({ data: toStorage(fields, merged), updatedAt: new Date() })
-        .where(and(eq(entries.workspaceId, context.workspaceId), eq(entries.id, context.entryId)));
+        .where(
+          and(
+            eq(contextTable.workspaceId, context.workspaceId),
+            eq(contextTable.id, context.entryId),
+          ),
+        );
       bus.publish({
         scope: "entries",
         action: "updated",
@@ -281,10 +288,11 @@ async function runAction(
         return;
       }
       const merged = candidate;
+      const aiTable = entryTableFor(context.typeId);
       await db
-        .update(entries)
+        .update(aiTable)
         .set({ data: toStorage(fields, merged), updatedAt: new Date() })
-        .where(and(eq(entries.workspaceId, context.workspaceId), eq(entries.id, context.entryId)));
+        .where(and(eq(aiTable.workspaceId, context.workspaceId), eq(aiTable.id, context.entryId)));
       // Later actions in this workflow see the AI output too.
       context.data = merged;
       bus.publish({

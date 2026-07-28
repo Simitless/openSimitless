@@ -5,11 +5,12 @@ import { and, eq, sql } from "drizzle-orm";
 import JsBarcode from "jsbarcode";
 import sanitizeHtml from "sanitize-html";
 import type { DataDb } from "../db/routing";
-import { RELATION_KINDS } from "./entries/display";
+import { RELATION_KINDS, targetTypeIdOf } from "./entries/display";
+import { entryTableFor } from "./entries/entryTable";
 import { fromStorage } from "./entries/storageEncoding";
 import type { FieldRow } from "./entries/validate";
 
-const { docTemplates, entries, types } = dataSchema;
+const { docTemplates, types } = dataSchema;
 
 // Placeholder tags carry entity ids; the id shape comes from the one shared
 // definition (docs/IDS.md) rather than a local regex.
@@ -147,20 +148,30 @@ export interface DocTemplateRow {
   body: string;
 }
 
-/** Render one template against one entry, resolving nested {{#each}} blocks. */
+/**
+ * Render one template against one entry, resolving nested {{#each}} blocks.
+ *
+ * `typeId` is the record's table, passed rather than looked up: a template
+ * belongs to a table (`doc_templates.type_id`), and each `{{#each}}` names
+ * either a sub-table (the container id IS the child type) or a relation field
+ * (whose config names its target). So the type is known at every level of the
+ * recursion, and the row is read from exactly one table.
+ */
 export async function renderDocTemplate(
   db: DataDb,
   registry: PluginRegistry,
   workspaceId: string,
   template: DocTemplateRow,
+  typeId: string,
   entryId: string,
   depth = 0,
 ): Promise<string> {
   if (depth > MAX_DEPTH) return "<!-- max template depth -->";
+  const entryTable = entryTableFor(typeId);
   const [entry] = await db
     .select()
-    .from(entries)
-    .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+    .from(entryTable)
+    .where(and(eq(entryTable.workspaceId, workspaceId), eq(entryTable.id, entryId)))
     .limit(1);
   if (!entry) return "<!-- record not found -->";
   const fields = (await db
@@ -172,9 +183,7 @@ export async function renderDocTemplate(
       storageKey: types.storageKey,
     })
     .from(types)
-    .where(
-      and(eq(types.workspaceId, workspaceId), eq(types.parentId, entry.typeId)),
-    )) as FieldRow[];
+    .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)))) as FieldRow[];
   const data = fromStorage(fields, entry.data);
 
   // Nested blocks first (their bodies may themselves contain field tags).
@@ -197,35 +206,45 @@ export async function renderDocTemplate(
       continue;
     }
     // Container: a nested sub-table (children) or a relation field (refs).
+    // Either way it names the table the related records live in — the child
+    // type is the container id itself; a relation's is in its config.
     const relationField = fields.find(
       (field) => field.id === containerId && RELATION_KINDS.has(field.kind),
     );
+    let relatedTypeId: string | null = null;
     let relatedIds: string[] = [];
     if (relationField) {
+      relatedTypeId = targetTypeIdOf(relationField);
       const value = data[relationField.id];
       relatedIds = (Array.isArray(value) ? value : [value]).filter(
         (id): id is string => typeof id === "string",
       );
     } else {
+      relatedTypeId = containerId;
+      const childTable = entryTableFor(containerId);
       const children = await db
-        .select({ id: entries.id })
-        .from(entries)
-        .where(
-          and(
-            eq(entries.workspaceId, workspaceId),
-            eq(entries.typeId, containerId),
-            eq(entries.parentId, entryId),
-          ),
-        )
+        .select({ id: childTable.id })
+        .from(childTable)
+        .where(and(eq(childTable.workspaceId, workspaceId), eq(childTable.parentId, entryId)))
         .orderBy(sql`created_at`)
         .limit(MAX_CHILD_ROWS);
       relatedIds = children.map((child) => child.id);
     }
     const parts: string[] = [];
-    for (const relatedId of relatedIds.slice(0, MAX_CHILD_ROWS)) {
-      parts.push(
-        await renderDocTemplate(db, registry, workspaceId, subTemplate, relatedId, depth + 1),
-      );
+    if (relatedTypeId) {
+      for (const relatedId of relatedIds.slice(0, MAX_CHILD_ROWS)) {
+        parts.push(
+          await renderDocTemplate(
+            db,
+            registry,
+            workspaceId,
+            subTemplate,
+            relatedTypeId,
+            relatedId,
+            depth + 1,
+          ),
+        );
+      }
     }
     html = html.replaceAll(tag, parts.join(""));
   }

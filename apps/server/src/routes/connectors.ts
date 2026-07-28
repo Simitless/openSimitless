@@ -5,13 +5,14 @@ import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
 import { currentUserId, requireRole, requireUser, requireWorkspaceMember } from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
+import { entryTableFor } from "../modules/entries/entryTable";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { toStorage } from "../modules/entries/storageEncoding";
 import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
-const { connectors, entries, types } = dataSchema;
+const { connectors, types } = dataSchema;
 
 const createSchema = z.object({
   typeId: idSchema("type"),
@@ -181,10 +182,9 @@ export default async function connectorRoutes(app: FastifyInstance) {
           if (errors.length < 20) errors.push(validation.map((e) => e.message).join("; "));
           continue;
         }
-        await db.insert(entries).values({
+        await db.insert(entryTableFor(connector.typeId)).values({
           workspaceId,
           appId,
-          typeId: connector.typeId,
           data: toStorage(fields, data),
           createdBy: userId,
         });

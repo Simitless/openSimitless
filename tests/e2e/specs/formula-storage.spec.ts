@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createField, entryPath, freshApp } from "./helpers";
+import { createField, entryPath, freshApp, oneEntryPath } from "./helpers";
 
 /**
  * Formulas are stored as a JSON tree, not as text.
@@ -159,7 +159,7 @@ test("a tree-stored backlinks() rollup still gets its context resolved", async (
   await expect
     .poll(
       async () => {
-        const reread = await api.get(`${entryPath(workspaceId, appId)}/${parentId}`);
+        const reread = await api.get(oneEntryPath(workspaceId, appId, tableId, parentId));
         // The single-entry GET wraps the row: { entry, refs, users }.
         const row = (await reread.json()) as { entry?: { data?: Record<string, unknown> } };
         return row.entry?.data?.[total.id];

@@ -12,11 +12,12 @@ import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from 
 import { requireAppAccess } from "../auth/appAccess";
 import { dataDbForWorkspace } from "../db/routing";
 import { recordConfigHistory } from "../modules/configHistory";
+import { entryTableFor } from "../modules/entries/entryTable";
 import { advanceRun, wizardStepErrors, type WizardExecEntry } from "../modules/wizards";
 import { appLockGuard } from "../modules/appLock";
 import { bus } from "../realtime";
 
-const { entries, wizards, wizardRuns } = dataSchema;
+const { wizards, wizardRuns } = dataSchema;
 
 const advanceSchema = z.object({
   stepId: z.string().min(1),
@@ -216,14 +217,17 @@ export default async function wizardRoutes(app: FastifyInstance) {
       const steps = wizard.steps as WizardStep[];
       if (body.entryId) {
         const step = steps[run.currentStep];
+        // The step names the table the reported record must be in, so "does it
+        // exist" and "is it the right type" are one question against one table.
+        if (!step) return reply.code(400).send({ error: "this run has no current step" });
+        const entryTable = entryTableFor(step.typeId);
         const [entry] = await db
-          .select({ id: entries.id, typeId: entries.typeId })
-          .from(entries)
-          .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, body.entryId)))
+          .select({ id: entryTable.id })
+          .from(entryTable)
+          .where(and(eq(entryTable.workspaceId, workspaceId), eq(entryTable.id, body.entryId)))
           .limit(1);
-        if (!entry) return reply.code(404).send({ error: "reported record not found" });
-        if (step && entry.typeId !== step.typeId)
-          return reply.code(400).send({ error: "record is not of the step's type" });
+        if (!entry)
+          return reply.code(404).send({ error: "reported record not found in the step's table" });
       }
 
       const result = advanceRun(

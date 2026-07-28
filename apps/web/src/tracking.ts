@@ -17,6 +17,8 @@ import { api } from "./api";
 export interface TrackingTarget {
   workspaceId: string;
   appId: string;
+  /** The record's table — the update needs it to find the row (M61 step 5b). */
+  typeId: string;
   entryId: string;
   fieldId: string;
   /** Human label for the pill ("Truck 12 · Position"). */
@@ -127,7 +129,9 @@ export function createTrackingCentrale(deps: Deps) {
       const raw = deps.storage?.getItem(STORAGE_KEY);
       if (!raw) return;
       const stored = JSON.parse(raw) as TrackingState;
-      if (stored?.entryId && stored?.fieldId) start(stored);
+      // A session stored before the type was part of the target cannot be
+      // resumed — the update would have no table to write to.
+      if (stored?.typeId && stored?.entryId && stored?.fieldId) start(stored);
     } catch {
       deps.storage?.removeItem(STORAGE_KEY);
     }
@@ -166,7 +170,7 @@ function realGetPosition(): Promise<{ lat: number; lng: number }> {
 export const trackingCentrale = createTrackingCentrale({
   getPosition: realGetPosition,
   updateField: (target, position) =>
-    api.updateEntry(target.workspaceId, target.appId, target.entryId, {
+    api.updateEntry(target.workspaceId, target.appId, target.typeId, target.entryId, {
       [target.fieldId]: position,
     }) as Promise<unknown> as Promise<void>,
   storage: typeof localStorage === "undefined" ? null : localStorage,

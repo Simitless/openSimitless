@@ -7,13 +7,18 @@ import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/sess
 import { dataDbForWorkspace } from "../db/routing";
 import { appLockGuard } from "../modules/appLock";
 import { recordConfigHistory } from "../modules/configHistory";
+import { entryTableFor } from "../modules/entries/entryTable";
 import { fromStorage } from "../modules/entries/storageEncoding";
 import { fieldsOfType, runWorkflow } from "../modules/workflows/engine";
 import { bus } from "../realtime";
 
-const { entries, workflows } = dataSchema;
+const { workflows } = dataSchema;
 
-const runBodySchema = z.object({ entryId: z.string().optional() });
+const runBodySchema = z.object({
+  entryId: z.string().optional(),
+  /** The record's table — required with `entryId`, per DESIGN-STORAGE.md §10 Q3. */
+  typeId: z.string().optional(),
+});
 
 export default async function workflowRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
@@ -154,7 +159,7 @@ export default async function workflowRoutes(app: FastifyInstance) {
         appId: string;
         workflowId: string;
       };
-      const { entryId } = runBodySchema.parse(request.body ?? {});
+      const { entryId, typeId } = runBodySchema.parse(request.body ?? {});
       const connection = await dataDbForWorkspace(workspaceId);
       const [workflow] = await connection.db
         .select()
@@ -172,16 +177,20 @@ export default async function workflowRoutes(app: FastifyInstance) {
         depth: 1, // manual runs also don't cascade
       };
       if (entryId) {
+        // A manual run against a record needs the record's table, which the
+        // client — looking at that table — sends alongside the id.
+        if (!typeId) return reply.code(400).send({ error: "typeId is required with entryId" });
+        const entryTable = entryTableFor(typeId);
         const [entry] = await connection.db
           .select()
-          .from(entries)
-          .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+          .from(entryTable)
+          .where(and(eq(entryTable.workspaceId, workspaceId), eq(entryTable.id, entryId)))
           .limit(1);
         if (!entry) return reply.code(404).send({ error: "entry not found" });
-        const entryFields = await fieldsOfType(connection.db, workspaceId, entry.typeId);
+        const entryFields = await fieldsOfType(connection.db, workspaceId, typeId);
         context = {
           ...context,
-          typeId: entry.typeId,
+          typeId,
           data: fromStorage(entryFields, entry.data),
         };
       }

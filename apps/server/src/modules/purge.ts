@@ -1,8 +1,10 @@
+import { OBJECT_KIND, controlSchema, dataSchema } from "@simitless/core";
 import { and, eq, inArray } from "drizzle-orm";
-import { controlSchema, dataSchema } from "@simitless/core";
 import { controlDb } from "../db/control";
-import { type DataDb } from "../db/routing";
+import { type DataConnection } from "../db/routing";
 import { dropWorkspaceSchema } from "../db/provision";
+import { forgetEntryTable } from "./entries/entryTable";
+import { dropTypeTable } from "./entries/typeTables";
 
 /**
  * Destructive cleanup helpers (M18/M24): deleting an application or a whole
@@ -10,15 +12,30 @@ import { dropWorkspaceSchema } from "../db/provision";
  * order. Control-plane rows cascade from the workspace row.
  */
 
-/** Delete one application and all of its data. */
-export async function purgeApp(db: DataDb, workspaceId: string, appId: string): Promise<void> {
+/**
+ * Delete one application and all of its data.
+ *
+ * Records are no longer rows to delete: each of the app's tables IS a table, so
+ * they are dropped rather than swept. That is why this takes the connection and
+ * not just the `db` — DDL needs the raw client and the schema name.
+ *
+ * Dropped one statement at a time, deliberately. DESIGN-STORAGE.md §3B measured
+ * `DROP` over thousands of relations in one transaction exceeding
+ * `max_locks_per_transaction`, and §7 turned that into a rule: create and drop
+ * tables in batches, never thousands at once.
+ */
+export async function purgeApp(
+  connection: DataConnection,
+  workspaceId: string,
+  appId: string,
+): Promise<void> {
+  const { db, sql, schema } = connection;
   const {
     applications,
     configHistory,
     connectors,
     dashboards,
     docTemplates,
-    entries,
     entriesHistory,
     entryVotes,
     perspectives,
@@ -30,7 +47,7 @@ export async function purgeApp(db: DataDb, workspaceId: string, appId: string): 
   } = dataSchema;
 
   const typeRows = await db
-    .select({ id: types.id })
+    .select({ id: types.id, kind: types.kind })
     .from(types)
     .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId)));
   const typeIds = typeRows.map((row) => row.id);
@@ -49,9 +66,11 @@ export async function purgeApp(db: DataDb, workspaceId: string, appId: string): 
   await db
     .delete(webhooksLog)
     .where(and(eq(webhooksLog.workspaceId, workspaceId), eq(webhooksLog.appId, appId)));
-  await db
-    .delete(entries)
-    .where(and(eq(entries.workspaceId, workspaceId), eq(entries.appId, appId)));
+  for (const row of typeRows) {
+    if (row.kind !== OBJECT_KIND) continue;
+    await dropTypeTable(sql, schema, row.id);
+    forgetEntryTable(row.id);
+  }
 
   const goneShares = await db
     .delete(perspectives)

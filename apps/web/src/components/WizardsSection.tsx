@@ -68,30 +68,37 @@ function StepRunner({
           .filter((field): field is TypeNode => Boolean(field))
       : allFields;
 
-  // Records this step reads: prefill `prev` sources + the edit target.
+  // Records this step reads: prefill `prev` sources + the edit target. Each
+  // arrives with the table it came from — the step that produced it names one
+  // — which is what a per-type read needs (docs/DESIGN-STORAGE.md §10 Q3).
+  const typeOfStep = (stepId: string | undefined): string | null =>
+    stepId ? (wizard.steps.find((candidate) => candidate.id === stepId)?.typeId ?? null) : null;
   const targetEntryId = step.kind === "edit" ? producedEntryId(run, step.targetStepId) : null;
-  const sourceIds = [
-    ...new Set(
-      Object.values(step.prefill)
-        .filter((p): p is Extract<WizardPrefill, { src: "prev" }> => p.src === "prev")
-        .map((p) => producedEntryId(run, p.stepId))
-        .filter((id): id is string => Boolean(id)),
-    ),
-    ...(targetEntryId ? [targetEntryId] : []),
-  ];
+  const targetTypeId = step.kind === "edit" ? typeOfStep(step.targetStepId) : null;
+  const sourceRefs = [
+    ...Object.values(step.prefill)
+      .filter((p): p is Extract<WizardPrefill, { src: "prev" }> => p.src === "prev")
+      .map((p) => ({ entryId: producedEntryId(run, p.stepId), typeId: typeOfStep(p.stepId) })),
+    ...(targetEntryId && targetTypeId ? [{ entryId: targetEntryId, typeId: targetTypeId }] : []),
+  ].filter((ref): ref is { entryId: string; typeId: string } => Boolean(ref.entryId && ref.typeId));
+  const sourceIds = [...new Set(sourceRefs.map((ref) => ref.entryId))];
   const sources = useQuery({
     queryKey: ["wizard-sources", workspaceId, ...sourceIds],
-    enabled: sourceIds.length > 0,
+    enabled: sourceRefs.length > 0,
     queryFn: async () =>
       Object.fromEntries(
         await Promise.all(
-          sourceIds.map(
-            async (id) => [id, (await api.entry(workspaceId, appId, id)).entry.data] as const,
+          sourceRefs.map(
+            async (ref) =>
+              [
+                ref.entryId,
+                (await api.entry(workspaceId, appId, ref.typeId, ref.entryId)).entry.data,
+              ] as const,
           ),
         ),
       ),
   });
-  const ready = sourceIds.length === 0 || sources.data !== undefined;
+  const ready = sourceRefs.length === 0 || sources.data !== undefined;
 
   const initial: Record<string, unknown> = {};
   if (ready) {
@@ -116,7 +123,7 @@ function StepRunner({
   });
   const update = useMutation({
     mutationFn: (data: Record<string, unknown>) =>
-      api.updateEntry(workspaceId, appId, targetEntryId!, data),
+      api.updateEntry(workspaceId, appId, targetTypeId!, targetEntryId!, data),
     onSuccess: () => onProduced(targetEntryId!),
   });
 
@@ -168,8 +175,8 @@ function StepRunner({
         onSave={(data) => (step.kind === "create" ? create.mutate(data) : update.mutate(data))}
         onCancel={onCancelRun}
         context={buildInputContext(workspaceId, appId)}
-        {...(step.kind === "edit" && targetEntryId
-          ? { lockScope: { workspaceId, appId, entryId: targetEntryId } }
+        {...(step.kind === "edit" && targetEntryId && targetTypeId
+          ? { lockScope: { workspaceId, appId, typeId: targetTypeId, entryId: targetEntryId } }
           : {})}
       />
     </div>

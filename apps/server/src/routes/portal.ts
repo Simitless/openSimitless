@@ -10,6 +10,7 @@ import { dataDbForWorkspace } from "../db/routing";
 import { logAction } from "../modules/audit";
 import { sendMail } from "../modules/email";
 import { readOnlyFieldErrors, scrubEntryData } from "../modules/entries/acl";
+import { entryTableFor } from "../modules/entries/entryTable";
 import { translateFilters } from "../modules/entries/filters";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { fromStorage, toStorage } from "../modules/entries/storageEncoding";
@@ -22,7 +23,7 @@ import { registry } from "../plugins";
 import { bus } from "../realtime";
 
 const { appGrants, users } = controlSchema;
-const { applications, entries, types } = dataSchema;
+const { applications, types } = dataSchema;
 
 /**
  * Per-IP sign-up rate limit (public endpoint abuse guard). Set high enough that
@@ -445,13 +446,10 @@ export default async function portalRoutes(app: FastifyInstance) {
         if (!table) return reply.code(403).send({ error: "not a portal table" });
         const fields = await fieldsOfType(db, workspaceId, typeId);
         const access = portalAccessOf(table.config);
-        const conditions = [
-          eq(entries.workspaceId, workspaceId),
-          eq(entries.appId, appId),
-          eq(entries.typeId, typeId),
-        ];
+        const entryTable = entryTableFor(typeId);
+        const conditions = [eq(entryTable.workspaceId, workspaceId), eq(entryTable.appId, appId)];
         if (access.mode === "own") {
-          conditions.push(eq(entries.createdBy, currentUserId(request)));
+          conditions.push(eq(entryTable.createdBy, currentUserId(request)));
         } else if (access.mode === "filter") {
           const me = await portalIdentity(currentUserId(request));
           const translated = translateFilters(
@@ -466,12 +464,15 @@ export default async function portalRoutes(app: FastifyInstance) {
         } // "all": no extra condition — the maker published the table.
         const rows = await db
           .select()
-          .from(entries)
+          .from(entryTable)
           .where(and(...conditions));
         // Portal users see the data as a viewer (field ACL applies). They are not
         // workspace members, so sign any /files image URLs so they can load them.
         const scrubbed = rows.map((row) => ({
           ...row,
+          // `type_id` is no longer a column but is still part of a record on
+          // the wire — it is what the client hands back to edit the row.
+          typeId,
           data: scrubEntryData(fields, fromStorage(fields, row.data), "viewer"),
         }));
         return signFileUrlsInRows(scrubbed, Date.now() / 1000);
@@ -509,12 +510,12 @@ export default async function portalRoutes(app: FastifyInstance) {
           data,
         );
         if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
+        const entryTable = entryTableFor(body.typeId);
         const [entry] = await db
-          .insert(entries)
+          .insert(entryTable)
           .values({
             workspaceId,
             appId,
-            typeId: body.typeId,
             data: toStorage(fields, data),
             createdBy: currentUserId(request),
           })
@@ -528,7 +529,9 @@ export default async function portalRoutes(app: FastifyInstance) {
           typeId: body.typeId,
           id: entry.id,
         });
-        return reply.code(201).send({ ...entry, data: fromStorage(fields, entry.data) });
+        return reply
+          .code(201)
+          .send({ ...entry, typeId: body.typeId, data: fromStorage(fields, entry.data) });
       },
     );
 
@@ -549,20 +552,23 @@ export default async function portalRoutes(app: FastifyInstance) {
           entryId: string;
         };
         const body = portalUpdateSchema.parse(request.body);
+        const { typeId } = request.query as { typeId?: string };
+        if (!typeId) return reply.code(400).send({ error: "typeId query param is required" });
         const { db } = await loadApp(workspaceId, appId);
+        const entryTable = entryTableFor(typeId);
         const [existing] = await db
           .select()
-          .from(entries)
-          .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+          .from(entryTable)
+          .where(and(eq(entryTable.workspaceId, workspaceId), eq(entryTable.id, entryId)))
           .limit(1);
         if (!existing) return reply.code(404).send({ error: "record not found" });
         if (existing.createdBy !== currentUserId(request))
           return reply.code(403).send({ error: "you can only edit records you created" });
-        const table = await portalTable(db, workspaceId, appId, existing.typeId);
+        const table = await portalTable(db, workspaceId, appId, typeId);
         if (!table) return reply.code(403).send({ error: "not a portal table" });
         if (!portalAccessOf(table.config).submit)
           return reply.code(403).send({ error: "this table does not accept submissions" });
-        const fields = await fieldsOfType(db, workspaceId, existing.typeId);
+        const fields = await fieldsOfType(db, workspaceId, typeId);
         const roErrors = readOnlyFieldErrors(fields, fromStorage(fields, existing.data), body.data);
         if (roErrors.length > 0) return reply.code(403).send({ errors: roErrors });
         const merged = prepareEntryData(
@@ -576,27 +582,27 @@ export default async function portalRoutes(app: FastifyInstance) {
         const uniqueErrors = await uniqueConstraintErrors(
           db,
           workspaceId,
-          existing.typeId,
+          typeId,
           fields,
           merged,
           entryId,
         );
         if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
         const [updated] = await db
-          .update(entries)
+          .update(entryTable)
           .set({ data: toStorage(fields, merged), updatedAt: new Date() })
-          .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+          .where(and(eq(entryTable.workspaceId, workspaceId), eq(entryTable.id, entryId)))
           .returning();
         bus.publish({
           scope: "entries",
           action: "updated",
           workspaceId,
           appId,
-          typeId: existing.typeId,
+          typeId,
           id: entryId,
         });
         if (!updated) throw new Error("update returned no row");
-        return { ...updated, data: fromStorage(fields, updated.data) };
+        return { ...updated, typeId, data: fromStorage(fields, updated.data) };
       },
     );
   });

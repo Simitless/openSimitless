@@ -44,11 +44,18 @@ describe("displayValueOf (M10 entry labels)", () => {
   });
 });
 
+const relation = (id: string, kind: string, targetTypeId: string): FieldRow => ({
+  id,
+  kind,
+  name: id,
+  config: { targetTypeId },
+});
+
 describe("collectRefIds (M10 relation/user resolution)", () => {
-  it("splits relation and user references, ignoring other kinds", () => {
+  it("groups relation references by the table they live in, and splits out users", () => {
     const fields = [
-      field("f-rel", "objectselect"),
-      field("f-multi", "multiselect"),
+      relation("f-rel", "objectselect", "typ-a"),
+      relation("f-multi", "multiselect", "typ-b"),
       field("f-user", "userselect"),
       field("f-name", "text"),
     ];
@@ -56,8 +63,18 @@ describe("collectRefIds (M10 relation/user resolution)", () => {
       { data: { "f-rel": "e-1", "f-multi": ["e-2", "e-3"], "f-user": "u-1", "f-name": "x" } },
       { data: { "f-rel": "e-1", "f-user": null } },
     ];
-    const { entryIds, userIds } = collectRefIds(fields, rows);
-    expect(entryIds.sort()).toEqual(["e-1", "e-2", "e-3"]);
+    const { entryIdsByType, userIds } = collectRefIds(fields, rows);
+    expect(entryIdsByType.get("typ-a")).toEqual(["e-1"]);
+    expect(entryIdsByType.get("typ-b")).toEqual(["e-2", "e-3"]);
     expect(userIds).toEqual(["u-1"]);
+  });
+
+  it("skips a relation field with no target table rather than guessing one", () => {
+    // Its values are bare ids with nothing to say where they live. Reading
+    // them out of the wrong table would return nothing and look like an empty
+    // reference; leaving them out says so honestly.
+    const fields = [field("f-orphan", "objectselect")];
+    const { entryIdsByType } = collectRefIds(fields, [{ data: { "f-orphan": "e-9" } }]);
+    expect([...entryIdsByType]).toEqual([]);
   });
 });

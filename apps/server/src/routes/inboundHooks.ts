@@ -12,6 +12,7 @@ import {
 } from "../auth/session";
 import { type DataDb, dataDbForWorkspace } from "../db/routing";
 import { recordConfigHistory } from "../modules/configHistory";
+import { entryTableFor } from "../modules/entries/entryTable";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { fromStorage, storageKeyOf, toStorage } from "../modules/entries/storageEncoding";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
@@ -26,7 +27,7 @@ import { entryQuotaError } from "../modules/quota";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
-const { entries, types, webhooksLog } = dataSchema;
+const { types, webhooksLog } = dataSchema;
 
 /** What the maker configures; the secret itself is never client-chosen. */
 const configureSchema = inboundHookConfigSchema.omit({ secret: true });
@@ -239,6 +240,7 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
           and(eq(types.workspaceId, workspaceId), eq(types.parentId, table.id)),
         )) as FieldRow[];
 
+      const entryTable = entryTableFor(table.id);
       const mapped = mapPayload(payload, hook.map);
       if (Object.keys(mapped).length === 0) {
         log(422, "no mapped field was present in the payload");
@@ -251,13 +253,12 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
       let existing: { id: string; data: StoredData } | null = null;
       if (hook.matchFieldId && mapped[hook.matchFieldId] !== undefined) {
         const [found] = await db
-          .select({ id: entries.id, data: entries.data })
-          .from(entries)
+          .select({ id: entryTable.id, data: entryTable.data })
+          .from(entryTable)
           .where(
             and(
-              eq(entries.workspaceId, workspaceId),
-              eq(entries.typeId, table.id),
-              sql`${entries.data}->>${storageKeyOf(
+              eq(entryTable.workspaceId, workspaceId),
+              sql`${entryTable.data}->>${storageKeyOf(
                 fields.find((candidate) => candidate.id === hook.matchFieldId) ?? {
                   id: hook.matchFieldId,
                   storageKey: null,
@@ -299,9 +300,9 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
 
       if (existing) {
         await db
-          .update(entries)
+          .update(entryTable)
           .set({ data: toStorage(fields, data), updatedAt: new Date() })
-          .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, existing.id)));
+          .where(and(eq(entryTable.workspaceId, workspaceId), eq(entryTable.id, existing.id)));
         log(200);
         bus.publish({
           scope: "entries",
@@ -315,15 +316,14 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
       }
 
       const [created] = await db
-        .insert(entries)
+        .insert(entryTable)
         .values({
           workspaceId,
           appId: table.appId,
-          typeId: table.id,
           data: toStorage(fields, data),
           createdBy: null,
         })
-        .returning({ id: entries.id });
+        .returning({ id: entryTable.id });
       log(201);
       bus.publish({
         scope: "entries",

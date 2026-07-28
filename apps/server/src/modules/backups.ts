@@ -9,9 +9,11 @@ import { env } from "../config";
 import { controlDb } from "../db/control";
 import { type DataDb, dataDbForWorkspace } from "../db/routing";
 import { buildAppDefinition } from "./appBundle";
+import { entryTableFor } from "./entries/entryTable";
+import { tableTypeIdsOfApp } from "./entries/typeScope";
 
 const { workspaceBackups } = controlSchema;
-const { applications, entries } = dataSchema;
+const { applications } = dataSchema;
 
 /**
  * Scheduled workspace backups & restore.
@@ -168,20 +170,30 @@ export async function buildWorkspaceSnapshot(
   for (const app of apps) {
     const built = await buildAppDefinition(db, workspaceId, app.id);
     if (!built) continue;
-    const rows = await db
-      .select({
-        id: entries.id,
-        typeId: entries.typeId,
-        parentId: entries.parentId,
-        data: entries.data,
-        i18n: entries.i18n,
-        createdBy: entries.createdBy,
-        updatedBy: entries.updatedBy,
-        createdAt: entries.createdAt,
-        updatedAt: entries.updatedAt,
-      })
-      .from(entries)
-      .where(and(eq(entries.workspaceId, workspaceId), eq(entries.appId, app.id)));
+    // One read per table of the app. `type_id` is no longer a column, so the
+    // snapshot carries the type each batch came from — restore still writes it
+    // back per type, and an older snapshot reads identically.
+    const rows: (Omit<SnapshotEntry, "createdAt" | "updatedAt"> & {
+      createdAt: Date;
+      updatedAt: Date;
+    })[] = [];
+    for (const typeId of await tableTypeIdsOfApp(db, workspaceId, app.id)) {
+      const table = entryTableFor(typeId);
+      const batch = await db
+        .select({
+          id: table.id,
+          parentId: table.parentId,
+          data: table.data,
+          i18n: table.i18n,
+          createdBy: table.createdBy,
+          updatedBy: table.updatedBy,
+          createdAt: table.createdAt,
+          updatedAt: table.updatedAt,
+        })
+        .from(table)
+        .where(and(eq(table.workspaceId, workspaceId), eq(table.appId, app.id)));
+      for (const row of batch) rows.push({ ...row, typeId });
+    }
     const snapshotEntries: SnapshotEntry[] = rows.map((row) => ({
       ...row,
       data: row.data,

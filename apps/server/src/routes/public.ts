@@ -5,6 +5,8 @@ import { z } from "zod";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { collectRefIds, displayValueOf } from "../modules/entries/display";
+import { entryTableFor } from "../modules/entries/entryTable";
+import { loadReferencedEntries } from "../modules/entries/typeScope";
 import { translateFilters, translateFilterTree } from "../modules/entries/filters";
 import { fromStorage } from "../modules/entries/storageEncoding";
 import type { FieldRow } from "../modules/entries/validate";
@@ -12,7 +14,7 @@ import { signFileUrlsInRows } from "../modules/fileUrls";
 import { registry } from "../plugins";
 
 const { perspectiveShares, users } = controlSchema;
-const { entries, perspectives, types } = dataSchema;
+const { perspectives, types } = dataSchema;
 
 const filterListSchema = z.array(filterSchema);
 
@@ -57,16 +59,14 @@ export default async function publicRoutes(app: FastifyInstance) {
       .where(
         and(eq(types.workspaceId, share.workspaceId), eq(types.parentId, perspective.typeId)),
       )) as FieldRow[];
-    const [table] = await db
+    const [tableNode] = await db
       .select({ name: types.name })
       .from(types)
       .where(eq(types.id, perspective.typeId))
       .limit(1);
 
-    const conditions = [
-      eq(entries.workspaceId, share.workspaceId),
-      eq(entries.typeId, perspective.typeId),
-    ];
+    const table = entryTableFor(perspective.typeId);
+    const conditions = [eq(table.workspaceId, share.workspaceId)];
     const config = perspective.config as {
       filters?: unknown;
       filterTree?: unknown;
@@ -104,27 +104,25 @@ export default async function publicRoutes(app: FastifyInstance) {
       ? []
       : await db
           .select()
-          .from(entries)
+          .from(table)
           .where(and(...conditions))
-          .orderBy(desc(entries.updatedAt))
+          .orderBy(desc(table.updatedAt))
           .limit(200);
 
     // Translate once, here: everything below — ref collection, file-URL
     // signing, the response body — speaks field ids.
     const appRows = rows.map((row) => ({ ...row, data: fromStorage(fields, row.data) }));
-    const { entryIds, userIds } = collectRefIds(fields, appRows);
+    const { entryIdsByType, userIds } = collectRefIds(fields, appRows);
     const refs: Record<string, string> = {};
-    if (entryIds.length > 0) {
-      // Labels only — resolved with the same display logic as members see.
-      const refRows = await db
-        .select()
-        .from(entries)
-        .where(and(eq(entries.workspaceId, share.workspaceId)));
-      const wanted = new Set(entryIds);
+    if (entryIdsByType.size > 0) {
+      // Labels only — resolved with the same display logic as members see, and
+      // read from the table each relation field names. This used to select
+      // EVERY row in the workspace and filter in JS, which a table per type
+      // makes both unnecessary and impossible.
+      const refRows = await loadReferencedEntries(db, share.workspaceId, entryIdsByType);
       const fieldsByType = new Map<string, FieldRow[]>();
       const configByType = new Map<string, Record<string, unknown>>();
       for (const row of refRows) {
-        if (!wanted.has(row.id)) continue;
         let refFields = fieldsByType.get(row.typeId);
         if (!refFields) {
           refFields = (await db
@@ -147,9 +145,10 @@ export default async function publicRoutes(app: FastifyInstance) {
             .limit(1);
           configByType.set(row.typeId, (typeRow?.config ?? {}) as Record<string, unknown>);
         }
+        // Decoded with the REFERENCED type's fields, not the shared page's.
         refs[row.id] = displayValueOf(
           refFields,
-          fromStorage(fields, row.data),
+          fromStorage(refFields, row.data),
           registry,
           row.id,
           configByType.get(row.typeId),
@@ -168,7 +167,7 @@ export default async function publicRoutes(app: FastifyInstance) {
 
     return {
       name: perspective.name,
-      tableName: table?.name ?? "",
+      tableName: tableNode?.name ?? "",
       viewKind: perspective.viewKind,
       config: perspective.config,
       fields,
