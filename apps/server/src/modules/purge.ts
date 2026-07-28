@@ -1,7 +1,8 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { controlSchema, dataSchema } from "@simitless/core";
 import { controlDb } from "../db/control";
-import { dataDbForWorkspace, type DataDb } from "../db/routing";
+import { type DataDb } from "../db/routing";
+import { dropWorkspaceSchema } from "../db/provision";
 
 /**
  * Destructive cleanup helpers (M18/M24): deleting an application or a whole
@@ -95,41 +96,17 @@ export async function purgeApp(db: DataDb, workspaceId: string, appId: string): 
 }
 
 /** Delete a workspace: all data-plane rows, then the control row (cascades). */
+/**
+ * Remove a workspace's data entirely.
+ *
+ * One `DROP SCHEMA … CASCADE` where this used to be fifteen filtered deletes
+ * in dependency order. The point is not speed: a list of tables to clear has
+ * to be kept in step with the schema by hand, and the day someone adds a table
+ * and forgets this function is the day deleting a workspace starts leaving
+ * rows behind. Dropping the schema cannot miss a table that exists.
+ */
 export async function purgeWorkspace(workspaceId: string): Promise<void> {
-  const { db } = await dataDbForWorkspace(workspaceId);
-  const {
-    applications,
-    configHistory,
-    connectors,
-    credentials,
-    dashboards,
-    docTemplates,
-    entries,
-    entriesHistory,
-    entryVotes,
-    perspectives,
-    types,
-    webhooksLog,
-    wizardRuns,
-    wizards,
-    workflows,
-  } = dataSchema;
-  await db.delete(entryVotes).where(eq(entryVotes.workspaceId, workspaceId));
-  // API keys go first — "delete my workspace" must never leave secrets behind.
-  await db.delete(credentials).where(eq(credentials.workspaceId, workspaceId));
-  await db.delete(entriesHistory).where(eq(entriesHistory.workspaceId, workspaceId));
-  await db.delete(webhooksLog).where(eq(webhooksLog.workspaceId, workspaceId));
-  await db.delete(entries).where(eq(entries.workspaceId, workspaceId));
-  await db.delete(perspectives).where(eq(perspectives.workspaceId, workspaceId));
-  await db.delete(dashboards).where(eq(dashboards.workspaceId, workspaceId));
-  await db.delete(connectors).where(eq(connectors.workspaceId, workspaceId));
-  await db.delete(docTemplates).where(eq(docTemplates.workspaceId, workspaceId));
-  await db.delete(configHistory).where(eq(configHistory.workspaceId, workspaceId));
-  await db.delete(workflows).where(eq(workflows.workspaceId, workspaceId));
-  await db.delete(wizardRuns).where(eq(wizardRuns.workspaceId, workspaceId));
-  await db.delete(wizards).where(eq(wizards.workspaceId, workspaceId));
-  await db.delete(types).where(eq(types.workspaceId, workspaceId));
-  await db.delete(applications).where(eq(applications.workspaceId, workspaceId));
+  await dropWorkspaceSchema(workspaceId);
   await controlDb
     .delete(controlSchema.workspaces)
     .where(eq(controlSchema.workspaces.id, workspaceId));

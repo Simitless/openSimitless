@@ -2,7 +2,7 @@ import { buildApp } from "./app";
 import { loadCommercialPlugins } from "./commercial";
 import { env } from "./config";
 import { controlSql } from "./db/control";
-import { migrateAll } from "./db/migrate";
+import { migrateControl } from "./db/migrate";
 import { closeDataConnections } from "./db/routing";
 import { startWorkflowScheduler, stopWorkflowScheduler } from "./modules/workflows/scheduler";
 import { startBackups, stopBackups } from "./modules/backups";
@@ -33,7 +33,10 @@ async function main() {
     process.on("beforeExit", () => void sdk.shutdown().catch(() => {}));
   }
 
-  await migrateAll();
+  // Control plane only. Workspace schemas are migrated by the deploy step
+  // (`db:migrate`), because doing it here would make boot time grow with the
+  // number of tenants — see db/migrate.ts.
+  await migrateControl();
   await loadCommercialPlugins(registry);
 
   const app = await buildApp();

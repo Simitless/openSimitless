@@ -1,8 +1,9 @@
 # Design for review — how record data is stored
 
-**Status: reviewed and decided; partly built.** Storage keys (§4) and the demo
-reaper are shipped; the encoding switch, workspace schemas and table-per-type
-turned out to share one refactor and are sequenced together in §9b. This is the foundation
+**Status: reviewed and decided; partly built.** Storage keys (§4), the demo
+reaper and **schema per workspace** (§6) are shipped. The encoding switch and
+table-per-type still share the one refactor in §9b — whose premise turned out
+to be partly wrong, corrected there. This is the foundation
 the rest of the platform sits on, so it was written to be argued with. The
 decisions taken in review are collected in §10; the sections above record the
 evidence behind them. Every number was measured on Postgres 16 in this repo,
@@ -445,10 +446,12 @@ Shipped, and genuinely independent:
 2. ✅ **The demo/guest reaper** — must exist before anything creates tables per
    type, or catalog growth from anonymous demo traffic has no way back.
 
+4. ✅ **Schema per workspace** — shipped, and it turned out to need none of
+   the shared refactor; see the correction in §9b for what it cost instead.
+
 Blocked on one shared refactor, described in §9b:
 
 3. Values encoded by storage key (the rest of step 1).
-4. Schema per workspace.
 5. Table per type, `typeId` required on the entry routes, cross-type sites
    from §7 reworked. History stays one table.
 
@@ -503,6 +506,47 @@ scriptable: the context each site needs is exactly what a script cannot infer.
 
 Steps 1 and 2 above are already landed and stand on their own even if the
 combined refactor is deferred or rejected.
+
+### Correction (2026-07-28): schema-per-workspace needs none of this
+
+The table above is wrong on its middle row. **Schema per workspace does not
+need the call-site sweep at all**, and it shipped without one.
+
+Drizzle emits table names **unqualified** — `select "id" from "widgets"` — so a
+`search_path` set when a connection opens routes every existing query, with no
+change to any call site. Checked with a probe before any code was written: two
+pools pinned to two schemas, forty interleaved queries, zero crossings.
+
+The hazard that made the sweep look necessary — a pooled connection carrying
+one workspace's `search_path` into another's query — is designed out rather
+than guarded: **the pool is keyed by (schema, url)**, so a connection in
+workspace A's pool is only ever handed A's queries, and nothing mutates a live
+connection's `search_path`.
+
+What it did cost, none of which was in the estimate:
+
+- **Sweeps that scanned a whole database** (retention, workflow scheduler,
+  sitemap, admin totals) became per-workspace loops — 5 sites, and the shape
+  went from O(databases) to O(workspaces).
+- **Connection budget.** A pool per workspace exhausted Postgres's
+  100-connection default on the first full e2e run. Pools are now small, idle
+  connections are returned quickly, the cache is capped at 16 and evicts
+  least-recently-used, and sweeps use a single-use connection per workspace
+  instead of the cache.
+- **Boot time.** Migrating every workspace schema at boot is
+  O(workspaces × migrations) — minutes at 242 workspaces on a dev database.
+  Data migrations moved out of boot into the deploy step; boot migrates the
+  control plane only.
+- **One migration was not schema-relative.** `0028_typeids.sql` converted uuid
+  columns by looping over `information_schema.columns WHERE table_schema =
+  'public'`, which matched nothing in a workspace schema — it reported success
+  and left every id column as uuid. A grep for `public.` did not find it,
+  because it was a bare string literal. `migrations.test.ts` now checks both
+  spellings.
+
+Steps 3 and 5 — values by storage key, and table per type — **do** still need
+the sweep, for the reasons in the table. This correction narrows it, it does
+not remove it.
 
 ## 10. Decisions
 

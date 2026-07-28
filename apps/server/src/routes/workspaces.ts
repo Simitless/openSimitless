@@ -10,6 +10,7 @@ import {
 } from "../auth/session";
 import { env } from "../config";
 import { controlDb } from "../db/control";
+import { provisionWorkspace } from "../db/provision";
 import { logAction } from "../modules/audit";
 import { HOUR_MS, tooManyRequests } from "../modules/rateLimit";
 import { purgeWorkspace } from "../modules/purge";
@@ -122,6 +123,9 @@ export default async function workspaceRoutes(app: FastifyInstance) {
         .values({ workspaceId: workspace.id, userId, role: "owner" });
       // Routing row: NULL database_url = default shared data database.
       await controlDb.insert(workspaceDatabases).values({ workspaceId: workspace.id });
+      // The workspace owns a Postgres schema; build it before anything can try
+      // to write app data into it.
+      await provisionWorkspace(workspace.id);
 
       bus.publish({ scope: "workspaces", action: "created", workspaceId: workspace.id });
       return reply.code(201).send(workspace);

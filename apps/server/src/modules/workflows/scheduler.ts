@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { Redis } from "ioredis";
 import { dataSchema } from "@simitless/core";
 import { env } from "../../config";
-import { allDataDatabaseUrls, dataConnectionFor } from "../../db/routing";
+import { dataDbForWorkspace, forEachWorkspace } from "../../db/routing";
 import { runWorkflow } from "./engine";
 
 const { workflows } = dataSchema;
@@ -60,9 +60,8 @@ async function acquireScanSlot(now: number): Promise<boolean> {
 async function scan(): Promise<void> {
   const now = Date.now();
   if (!(await acquireScanSlot(now))) return;
-  for (const url of await allDataDatabaseUrls()) {
-    const connection = dataConnectionFor(url);
-    const rows = (await connection.db
+  await forEachWorkspace(async (_workspaceId, db) => {
+    const rows = (await db
       .select()
       .from(workflows)
       .where(eq(workflows.enabled, true))) as unknown as ScheduledRow[];
@@ -80,10 +79,13 @@ async function scan(): Promise<void> {
           data: { now: new Date(now).toISOString() },
           depth: 1, // scheduled runs never cascade into event workflows
         },
-        connection,
+        // The sweep's connection is single-use and closed when this workspace
+        // is done; a workflow run outlives that, so it takes the workspace's
+        // pooled connection instead.
+        await dataDbForWorkspace(workflow.workspaceId),
       ).catch((error) => console.error(`[workflows] scheduled "${workflow.name}" failed:`, error));
     }
-  }
+  });
 }
 
 let timer: NodeJS.Timeout | null = null;

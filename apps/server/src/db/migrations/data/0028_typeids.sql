@@ -65,7 +65,7 @@ BEGIN
   FOR fk IN
     SELECT conrelid::regclass AS tbl, conname, pg_get_constraintdef(oid) AS condef
     FROM pg_constraint
-    WHERE contype = 'f' AND connamespace = 'public'::regnamespace
+    WHERE contype = 'f' AND connamespace = current_schema()::regnamespace
   LOOP
     defs := defs || format('ALTER TABLE %s ADD CONSTRAINT %I %s', fk.tbl, fk.conname, fk.condef);
     EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I', fk.tbl, fk.conname);
@@ -74,7 +74,7 @@ BEGIN
   FOR col IN
     SELECT table_name, column_name
     FROM information_schema.columns
-    WHERE table_schema = 'public' AND data_type = 'uuid'
+    WHERE table_schema = current_schema() AND data_type = 'uuid'
   LOOP
     EXECUTE format('ALTER TABLE %I ALTER COLUMN %I DROP DEFAULT', col.table_name, col.column_name);
     EXECUTE format(

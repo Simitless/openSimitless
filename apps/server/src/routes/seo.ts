@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { controlSchema, dataSchema } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
-import { allDataDatabaseUrls, dataConnectionFor, dataDbForWorkspace } from "../db/routing";
+import { dataDbForWorkspace, forEachWorkspace } from "../db/routing";
 import { getTemplateDefinition, getTemplateIconPath, listTemplates } from "@simitless/templates";
 import { contentLangsOf } from "../modules/entries/i18n";
 import { signConfigFileUrls } from "../modules/fileUrls";
@@ -57,8 +57,7 @@ export default async function seoRoutes(app: FastifyInstance) {
         locales: SITE_LOCALES,
       })),
     ];
-    for (const url of await allDataDatabaseUrls()) {
-      const { db } = dataConnectionFor(url);
+    await forEachWorkspace(async (_workspaceId, db) => {
       const rows = await db
         .select({
           id: applications.id,
@@ -76,7 +75,7 @@ export default async function seoRoutes(app: FastifyInstance) {
           locales: contentLangs.length > 0 ? contentLangs : SITE_LOCALES,
         } as (typeof urls)[number]);
       }
-    }
+    });
     reply.header("Content-Type", "application/xml; charset=utf-8");
     return sitemapXml(origin, urls);
   });
