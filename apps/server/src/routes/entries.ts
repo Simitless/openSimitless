@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { and, desc, eq, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import {
   createEntrySchema,
@@ -30,6 +30,12 @@ import { contentLangsOf, mergeI18nPatch, scrubI18n } from "../modules/entries/i1
 import { translateFilters, translateFilterTree } from "../modules/entries/filters";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { storageKeyOf } from "../modules/entries/storageEncoding";
+import {
+  decodeCursor,
+  encodeCursor,
+  keysetCondition,
+  type SortKey,
+} from "../modules/entries/keyset";
 import { scheduleEnrichment } from "../modules/entries/enrich";
 import { scheduleRecompute } from "../modules/entries/recompute";
 import { triggerWorkflows } from "../modules/workflows/engine";
@@ -204,6 +210,11 @@ export default async function entryRoutes(app: FastifyInstance) {
       sort?: string;
       /** Server-side pagination offset (rows to skip). */
       offset?: string;
+      /**
+       * Opaque position from a previous page's `nextCursor`. Supersedes
+       * `offset`, and stays cheap however deep the walk goes.
+       */
+      cursor?: string;
       parentId?: string;
       resolve?: string;
       /** B18 P2 select-all-matching: return only {ids, total} of every match. */
@@ -287,7 +298,12 @@ export default async function entryRoutes(app: FastifyInstance) {
     }
     // Server-side sort (legacy dataSort): ORDER BY the JSONB field values.
     // Numeric-typed fields sort numerically; everything else case-insensitive.
-    const orderBys: SQL[] = [];
+    //
+    // Built as a list of keys rather than raw ORDER BY fragments because the
+    // cursor needs the same expressions: a keyset predicate that is not
+    // byte-identical to the ordering it pages through returns the wrong rows.
+    // One list, used twice, so they cannot drift.
+    const keys: SortKey[] = [];
     if (query.sort) {
       let sortKeys: { fieldId: string; dir: number }[] = [];
       try {
@@ -305,17 +321,42 @@ export default async function entryRoutes(app: FastifyInstance) {
         // JSONB is schemaless, so one legacy/empty value would otherwise make
         // the whole `::numeric` sort throw and 500 the request.
         // The stored JSONB key, matching the filter compiler byte for byte —
-        // one expression index then serves both filtering and sorting.
+        // one expression index then serves both filtering and sorting, and the
+        // cursor's keyset predicate compares the same expression the ORDER BY
+        // sorted on.
         const jsonKey = storageKeyOf(field);
-        const expr = NUMERIC_SORT_KINDS.has(field.kind)
-          ? sql`CASE WHEN (data->>${jsonKey}) ~ '^-?[0-9]*\.?[0-9]+([eE][+-]?[0-9]+)?$' THEN (data->>${jsonKey})::numeric ELSE NULL END`
-          : sql`lower(data->>${jsonKey})`;
-        orderBys.push(key.dir === -1 ? sql`${expr} DESC NULLS LAST` : sql`${expr} ASC NULLS LAST`);
+        const numeric = NUMERIC_SORT_KINDS.has(field.kind);
+        keys.push({
+          expr: numeric
+            ? sql`CASE WHEN (data->>${jsonKey}) ~ '^-?[0-9]*\.?[0-9]+([eE][+-]?[0-9]+)?$' THEN (data->>${jsonKey})::numeric ELSE NULL END`
+            : sql`lower(data->>${jsonKey})`,
+          dir: key.dir === -1 ? -1 : 1,
+          type: numeric ? "numeric" : "text",
+        });
       }
     }
-    orderBys.push(desc(entries.updatedAt)); // recency tiebreaker
-    orderBys.push(desc(entries.id)); // unique final key so paging can't drop/dupe equal-timestamp rows
-    const offset = Math.max(Number(query.offset) || 0, 0);
+    // Recency tiebreaker, then the id — unique and never null, so a page
+    // boundary landing between equal rows can neither repeat nor skip them.
+    // The cursor depends on that last key being unique.
+    keys.push({ expr: sql`${entries.updatedAt}`, dir: -1, type: "timestamptz" });
+    keys.push({ expr: sql`${entries.id}`, dir: -1, type: "text" });
+    const orderBys: SQL[] = keys.map((key) =>
+      key.dir === -1 ? sql`${key.expr} DESC NULLS LAST` : sql`${key.expr} ASC NULLS LAST`,
+    );
+
+    // Cursor paging, when asked for. `offset` still works and is unchanged —
+    // the page-numbered UI depends on being able to jump, which a cursor cannot
+    // do. A cursor is for walking: exports, syncs, "load more", and any client
+    // reading a large table in order.
+    if (query.cursor) {
+      const position = decodeCursor(query.cursor, keys.length);
+      // A cursor taken under one sort and replayed under another would return a
+      // plausible but wrong slice. Refuse rather than answer.
+      if (!position) return reply.code(400).send({ error: "cursor is not valid for this query" });
+      const condition = keysetCondition(keys, position);
+      if (condition) conditions.push(condition);
+    }
+    const offset = query.cursor ? 0 : Math.max(Number(query.offset) || 0, 0);
 
     // B18 P2: ids of every matching row (same access rules, filters, order) —
     // lets "select all N matching" feed the id-based bulk actions without
@@ -339,21 +380,52 @@ export default async function entryRoutes(app: FastifyInstance) {
     }
 
     const role = currentRole(request);
-    const rows = (
-      await db
-        .select()
-        .from(entries)
-        .where(and(...conditions))
-        .orderBy(...orderBys)
-        .limit(limit)
-        .offset(offset)
-    ).map((row) => ({
-      ...row,
-      data: scrubEntryData(fields, row.data as Record<string, unknown>, role),
-      i18n: scrubI18n(row.i18n, fields, role),
-    }));
+    // The sort-key values come back as extra columns rather than being
+    // recomputed in JS: the cursor has to hold exactly what Postgres compared,
+    // and `lower()` and the guarded numeric cast are not something to
+    // reimplement here and hope stays identical.
+    const keyColumns = Object.fromEntries(
+      keys.map((key, index) => [`__k${index}`, sql<string | null>`${key.expr}`]),
+    );
+    const selected = await db
+      .select({ ...getTableColumns(entries), ...keyColumns })
+      .from(entries)
+      .where(and(...conditions))
+      .orderBy(...orderBys)
+      .limit(limit)
+      .offset(offset);
 
-    if (query.resolve !== "refs") return rows;
+    // Only offer a next cursor when the page was full. A short page is the end
+    // of the result set, and handing back a cursor there invites a client to
+    // keep asking for rows that do not exist.
+    const last = selected.at(-1);
+    const nextCursor =
+      last && selected.length === limit
+        ? encodeCursor(
+            keys.map((_, index) => {
+              const value = (last as Record<string, unknown>)[`__k${index}`];
+              return value === null || value === undefined ? null : String(value);
+            }),
+          )
+        : null;
+
+    const rows = selected.map((row) => {
+      const { ...rest } = row as Record<string, unknown>;
+      for (let index = 0; index < keys.length; index++) delete rest[`__k${index}`];
+      return {
+        ...rest,
+        data: scrubEntryData(fields, row.data as Record<string, unknown>, role),
+        i18n: scrubI18n(row.i18n, fields, role),
+      };
+    });
+
+    // The bare-array shape predates cursors and is what most callers still
+    // read, so it stays exactly as it was; the cursor rides in a header for
+    // clients that want it without changing the body's shape.
+    if (query.resolve !== "refs") {
+      if (nextCursor) reply.header("x-next-cursor", nextCursor);
+      return rows;
+    }
 
     // Enriched shape: resolve relation/user references to display labels.
     const { entryIds, userIds } = collectRefIds(
@@ -373,6 +445,8 @@ export default async function entryRoutes(app: FastifyInstance) {
       users,
       total: counted.total ?? rows.length,
       totalIsExact: counted.exact,
+      /** Pass back as `cursor` to get the next page; null at the end. */
+      nextCursor,
     };
   });
 
