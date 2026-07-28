@@ -53,8 +53,9 @@ Measured at 2,000,000 rows (`pnpm --filter @simitless/server bench:entries`):
 | `count(*)` of a filtered set | 189 ms | 192 ms |
 
 Two rows above are **not** an indexing problem and no option in this document
-fixes them — deep pagination needs keyset paging, and `count(*)` needs an
-estimate or no count. They are called out again in §8.
+fixes them — deep pagination needed keyset paging, and `count(*)` needed an
+estimate or no count. Both have since been done, separately from the storage
+work; see §8 for the measured results.
 
 ## 2b. What legacy actually did (checked, not remembered)
 
@@ -409,7 +410,12 @@ deletion, app deletion and restore.
 Stated plainly so it is not assumed away:
 
 - **Deep pagination.** `OFFSET 100000` still walks the index (922 ms → 165 ms,
-  no better than 5.6×). Needs keyset paging — separate piece of work.
+  no better than 5.6×). ✅ **Addressed** by cursor paging: the same position
+  reached with a keyset predicate instead of an offset, measured on 2M rows
+  with the *same* index in place — **209.5 ms → 0.1 ms**. The index was never
+  the problem; the 100,000 discarded rows were, and a cursor turns that walk
+  into a seek. `offset` still works and is unchanged, because a page-numbered
+  UI has to be able to jump and a cursor cannot.
 - **`count(*)`.** 189 ms → 192 ms with an index — unchanged, because the
   matching set must be counted however it is reached. ✅ **Addressed** by
   bounding it instead: counting inside a `LIMIT 10001` subquery lets Postgres
@@ -456,7 +462,9 @@ Then, and unaffected:
 
 6. Index management: on-demand creation, the field-editor toggle and indexing
    state, `CONCURRENTLY`, dropped with the field, rebuilt on conversion.
-7. Keyset pagination and the count strategy.
+7. ✅ **Keyset pagination and the count strategy** — both shipped, both
+   independent of the refactor above. Cursor paging (209.5 ms → 0.1 ms at
+   offset 100,000) and the bounded count (126 ms → 7 ms).
 8. Re-run `bench:entries` against the real shape and publish the numbers.
 
 ## 9b. The one refactor steps 3–5 share
