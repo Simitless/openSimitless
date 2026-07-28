@@ -3,7 +3,7 @@ import { lt } from "drizzle-orm";
 import { controlSchema, dataSchema } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
-import { allDataDatabaseUrls, dataConnectionFor } from "../db/routing";
+import { forEachWorkspace } from "../db/routing";
 
 /**
  * B23 — scheduled retention (legacy History cleanup @07:10 / sessions purge
@@ -33,14 +33,13 @@ export async function runRetentionSweep(now = new Date()): Promise<{
 
   if (env.HISTORY_RETENTION_DAYS > 0) {
     const cutoff = retentionCutoff(now, env.HISTORY_RETENTION_DAYS);
-    for (const url of await allDataDatabaseUrls()) {
-      const { db } = dataConnectionFor(url);
+    await forEachWorkspace(async (_workspaceId, db) => {
       const gone = await db
         .delete(dataSchema.entriesHistory)
         .where(lt(dataSchema.entriesHistory.changedAt, cutoff))
         .returning({ id: dataSchema.entriesHistory.id });
       historyDeleted += gone.length;
-    }
+    });
   }
 
   if (env.ACTIONS_RETENTION_DAYS > 0) {

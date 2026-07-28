@@ -5,7 +5,7 @@ import { controlSchema, dataSchema } from "@simitless/core";
 import { requireUser } from "../auth/session";
 import { env } from "../config";
 import { controlDb } from "../db/control";
-import { allDataDatabaseUrls, dataConnectionFor } from "../db/routing";
+import { forEachWorkspace } from "../db/routing";
 import { aiUsageByWorkspace } from "../modules/aiUsage";
 
 const adminEmails = new Set(
@@ -38,13 +38,12 @@ export default async function adminRoutes(app: FastifyInstance) {
 
     let entriesTotal = 0;
     let applicationsTotal = 0;
-    for (const url of await allDataDatabaseUrls()) {
-      const { db } = dataConnectionFor(url);
+    await forEachWorkspace(async (_workspaceId, db) => {
       const [entryCount] = await db.select({ total: count() }).from(dataSchema.entries);
       const [appCount] = await db.select({ total: count() }).from(dataSchema.applications);
       entriesTotal += entryCount?.total ?? 0;
       applicationsTotal += appCount?.total ?? 0;
-    }
+    });
 
     const stats = {
       users: users?.total ?? 0,
@@ -97,8 +96,7 @@ export default async function adminRoutes(app: FastifyInstance) {
   /** Latest webhook calls across every data plane (legacy webhook log screen). */
   app.get("/admin/webhook-logs", async () => {
     const rows: (typeof dataSchema.webhooksLog.$inferSelect)[] = [];
-    for (const url of await allDataDatabaseUrls()) {
-      const { db } = dataConnectionFor(url);
+    await forEachWorkspace(async (_workspaceId, db) => {
       rows.push(
         ...(await db
           .select()
@@ -106,20 +104,19 @@ export default async function adminRoutes(app: FastifyInstance) {
           .orderBy(desc(dataSchema.webhooksLog.at))
           .limit(100)),
       );
-    }
+    });
     return rows.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, 100);
   });
 
   /** Truncate webhook logs across every data plane (legacy deleteAllWebhookCalls). */
   app.delete("/admin/webhook-logs", async () => {
     let deleted = 0;
-    for (const url of await allDataDatabaseUrls()) {
-      const { db } = dataConnectionFor(url);
+    await forEachWorkspace(async (_workspaceId, db) => {
       const gone = await db
         .delete(dataSchema.webhooksLog)
         .returning({ id: dataSchema.webhooksLog.id });
       deleted += gone.length;
-    }
+    });
     return { deleted };
   });
 
@@ -252,16 +249,13 @@ export default async function adminRoutes(app: FastifyInstance) {
       .groupBy(controlSchema.workspaces.id)
       .orderBy(desc(controlSchema.workspaces.createdAt))
       .limit(500);
-    // Entry usage per workspace, per data plane.
+    // Entry usage per workspace. Each workspace owns a schema now, so this
+    // counts within one rather than grouping across a shared table.
     const usage = new Map<string, number>();
-    for (const url of await allDataDatabaseUrls()) {
-      const { db } = dataConnectionFor(url);
-      const counts = await db
-        .select({ workspaceId: dataSchema.entries.workspaceId, total: count() })
-        .from(dataSchema.entries)
-        .groupBy(dataSchema.entries.workspaceId);
-      for (const row of counts) usage.set(row.workspaceId, row.total);
-    }
+    await forEachWorkspace(async (workspaceId, db) => {
+      const [row] = await db.select({ total: count() }).from(dataSchema.entries);
+      usage.set(workspaceId, row?.total ?? 0);
+    });
     // Last backup per workspace (newest row wins — ok or error, so a
     // workspace whose backups started failing is visible, not hidden).
     const lastBackups = new Map<string, { takenAt: Date; status: string }>();

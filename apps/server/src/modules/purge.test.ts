@@ -7,11 +7,15 @@ import { dataSchema } from "@simitless/core";
 /**
  * Purge coverage.
  *
- * Every data-plane table is workspace-scoped, so deleting an app or a workspace
- * must delete its rows from ALL of them — anything missed leaves orphan data
- * behind (connector configs can embed API keys; a config-history row holds a
- * whole app definition including field ACLs). "Delete my workspace" has to mean
- * it, both for users and for a GDPR request.
+ * Every data-plane table is workspace-scoped, so deleting an app must delete
+ * its rows from ALL of them — anything missed leaves orphan data behind
+ * (connector configs can embed API keys; a config-history row holds a whole app
+ * definition including field ACLs). "Delete this app" has to mean it, both for
+ * users and for a GDPR request.
+ *
+ * Deleting a WORKSPACE is no longer a list at all: it owns a schema, so the
+ * purge drops it. See the test for that below — the guarantee moved from
+ * "someone remembered every table" to "there is nothing left to remember".
  *
  * This is a source-level check rather than a database one: the bug it guards
  * against is a NEW table being added and simply forgotten in purge.ts, which no
@@ -70,11 +74,29 @@ describe("purge covers every data-plane table", () => {
     },
   );
 
-  it.each(dataTables)("purgeWorkspace deletes from %s", (table) => {
+  /**
+   * `purgeWorkspace` no longer has a list to check.
+   *
+   * It used to delete from all fifteen tables in dependency order, and this
+   * test existed because that list had to be kept in step with the schema by
+   * hand — the day someone added a table and forgot it was the day deleting a
+   * workspace started leaving rows behind. A workspace now owns a Postgres
+   * schema, so purging it is one `DROP SCHEMA … CASCADE`, which cannot miss a
+   * table that exists.
+   *
+   * The guarantee is stronger and the check is different: assert that it drops
+   * the schema and does NOT go back to enumerating tables, because a
+   * half-and-half version would be the worst of both.
+   */
+  it("purgeWorkspace drops the schema instead of enumerating tables", () => {
+    const body = scopeBody("purgeWorkspace");
+    expect(body).toMatch(/dropWorkspaceSchema\(/);
+    const enumerated = dataTables.filter((table) => deletesFrom(body, table));
     expect(
-      deletesFrom(scopeBody("purgeWorkspace"), table),
-      `purgeWorkspace never calls .delete(${table}) — deleting a workspace would leave its rows behind`,
-    ).toBe(true);
+      enumerated,
+      "purgeWorkspace deletes individual tables again — the schema drop already covers them, " +
+        "and a partial list is how the old bug worked",
+    ).toEqual([]);
   });
 
   it("detects a missing delete (the guard is not vacuous)", () => {
