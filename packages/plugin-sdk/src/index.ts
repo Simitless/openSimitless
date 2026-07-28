@@ -197,6 +197,18 @@ export interface FormulaFunctionPlugin {
   name: string;
   /** Accepted argument count, `[min, max]`. `max` omitted means variadic. */
   arity?: [min: number, max?: number];
+  /**
+   * Declared types, in the host's signature spelling — `"text, number? -> text"`.
+   *
+   * Optional, and worth giving: with it, the host checks arguments and results
+   * the way it checks its own library, and the function's return type feeds the
+   * result-kind inference a calculation field uses. Without it, only `arity` is
+   * enforced and the result is untyped.
+   *
+   * When both are given the signature wins, since it carries the same
+   * information and more.
+   */
+  signature?: string;
   /** Arguments arrive already evaluated, in order. Throwing yields `#ERR:` in the cell. */
   fn: (...args: FieldValue[]) => FieldValue;
   /** Shown in the function picker and given to the NL→formula AI prompt. */

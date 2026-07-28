@@ -39,7 +39,7 @@ Rules of maintenance:
 | M59 | Field-kind conversion (data migration matrix) | ✅ | shipped — see section below |
 | M60 | **Notebook pages** (Notion-like docs inside an app) | ⬜ | section below — proposal, not yet designed-in-detail |
 | M61 | **Record storage rework** (table per type, short keys, workspace schemas) | 🟡 | [DESIGN-STORAGE.md](DESIGN-STORAGE.md) decided; step 1 (keys issued) + step 3 (demo reaper) shipped |
-| M62 | **Typed field values** (`defineFieldType`) + data quality | ⬜ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; sequenced after M61's data-path refactor |
+| M62 | **Typed field values** (`defineFieldType`) + data quality | 🟡 | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; formula catalogue typed end to end; the rest waits on M61's data-path refactor |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
 
@@ -781,6 +781,23 @@ _Two halves of one idea, designed together in
 throws it away at the field boundary — `FieldValue = unknown`, `FieldConfig`
 carries an index signature, and there are 41 hand-written runtime narrowings
 across the plugins._
+
+### Shipped ahead of the rest: the formula catalogue
+
+Independent of M61 — it lives entirely inside `field-calculation` and never
+touches the record-data path — so it went first.
+
+All 285 callable names now declare argument types, arity and a return type in
+`signatures.ts`, in a compact spelling (`"text, number? -> text"`) that fails
+the build on a typo. The evaluator enforces them: arity everywhere including
+the lazy special forms, argument types wherever coercion would otherwise invent
+an answer, and results against what was declared. `returnTypeOf()` reads a
+formula's type from its root, which is what `resultKind` is derived from.
+Plugin-contributed functions may declare a signature and get the same checks.
+
+Leniency is unchanged and deliberately so — `sum("3", 4)` is still 7, and a
+blank cell is never a type error. What changed is that `round("abc")` says so
+instead of answering 0.
 
 ### P1 — the declaration
 
