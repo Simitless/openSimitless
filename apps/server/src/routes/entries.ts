@@ -29,6 +29,7 @@ import { prefixTsquery } from "../modules/entries/tsquery";
 import { contentLangsOf, mergeI18nPatch, scrubI18n } from "../modules/entries/i18n";
 import { translateFilters, translateFilterTree } from "../modules/entries/filters";
 import { prepareEntryData } from "../modules/entries/prepare";
+import { storageKeyOf } from "../modules/entries/storageEncoding";
 import {
   decodeCursor,
   encodeCursor,
@@ -319,11 +320,16 @@ export default async function entryRoutes(app: FastifyInstance) {
         // Cast to numeric only when the stored text is actually a number —
         // JSONB is schemaless, so one legacy/empty value would otherwise make
         // the whole `::numeric` sort throw and 500 the request.
+        // The stored JSONB key, matching the filter compiler byte for byte —
+        // one expression index then serves both filtering and sorting, and the
+        // cursor's keyset predicate compares the same expression the ORDER BY
+        // sorted on.
+        const jsonKey = storageKeyOf(field);
         const numeric = NUMERIC_SORT_KINDS.has(field.kind);
         keys.push({
           expr: numeric
-            ? sql`CASE WHEN (data->>${key.fieldId}) ~ '^-?[0-9]*\.?[0-9]+([eE][+-]?[0-9]+)?$' THEN (data->>${key.fieldId})::numeric ELSE NULL END`
-            : sql`lower(data->>${key.fieldId})`,
+            ? sql`CASE WHEN (data->>${jsonKey}) ~ '^-?[0-9]*\.?[0-9]+([eE][+-]?[0-9]+)?$' THEN (data->>${jsonKey})::numeric ELSE NULL END`
+            : sql`lower(data->>${jsonKey})`,
           dir: key.dir === -1 ? -1 : 1,
           type: numeric ? "numeric" : "text",
         });
