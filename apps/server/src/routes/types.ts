@@ -34,6 +34,7 @@ import { fromStorage, storageKeyOf, toStorage } from "../modules/entries/storage
 import type { FieldRow } from "../modules/entries/validate";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
+import { createTypeTable, dropTypeTable } from "../modules/entries/typeTables";
 
 const { types, entries } = dataSchema;
 
@@ -203,7 +204,7 @@ export default async function typeRoutes(app: FastifyInstance) {
       const normalized = normalizedConfig(body.kind, body.config);
       if (normalized.error) return reply.code(400).send({ error: `formula: ${normalized.error}` });
 
-      const { db } = await dataDbForWorkspace(workspaceId);
+      const { db, sql: dataSql, schema: dataSchemaName } = await dataDbForWorkspace(workspaceId);
       // M61: a field gets a short storage key for its values in entries.data.
       // Issued from a high-water mark on the parent table rather than from the
       // current field count, so deleting a field never frees its key for the
@@ -228,6 +229,13 @@ export default async function typeRoutes(app: FastifyInstance) {
         })
         .returning();
       if (!type) throw new Error("insert returned no row");
+
+      // A table gets its own relation; a field does not. Created after the row
+      // exists so a failed insert leaves no orphan table, and before the type
+      // is announced so nothing can be told about a table that has no storage.
+      if (type.kind === OBJECT_KIND) {
+        await createTypeTable(dataSql, dataSchemaName, type.id);
+      }
 
       bus.publish({ scope: "types", action: "created", workspaceId, appId, id: type.id });
       recordConfigHistory(db, {
@@ -501,7 +509,7 @@ export default async function typeRoutes(app: FastifyInstance) {
         typeId: string;
       };
       const { force } = request.query as { force?: string };
-      const { db } = await dataDbForWorkspace(workspaceId);
+      const { db, sql: dataSql, schema: dataSchemaName } = await dataDbForWorkspace(workspaceId);
 
       const [node] = await db
         .select({ kind: types.kind })
@@ -537,6 +545,12 @@ export default async function typeRoutes(app: FastifyInstance) {
         .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
         .returning({ id: types.id });
       if (deleted.length === 0) return reply.code(404).send({ error: "type not found" });
+      // The table goes with the type. Legacy recorded this exact lifecycle as
+      // an unsolved TODO twice (DESIGN-STORAGE.md §2b); leaving it undone is
+      // how a catalog only ever grows.
+      if (node.kind === OBJECT_KIND) {
+        await dropTypeTable(dataSql, dataSchemaName, typeId);
+      }
       bus.publish({ scope: "types", action: "deleted", workspaceId, appId, id: typeId });
       recordConfigHistory(db, {
         workspaceId,
