@@ -39,6 +39,7 @@ Rules of maintenance:
 | M59 | Field-kind conversion (data migration matrix) | ✅ | shipped — see section below |
 | M60 | **Notebook pages** (Notion-like docs inside an app) | ⬜ | section below — proposal, not yet designed-in-detail |
 | M61 | **Record storage rework** (table per type, short keys, workspace schemas) | 🟡 | [DESIGN-STORAGE.md](DESIGN-STORAGE.md) decided; step 1 (keys issued) + step 3 (demo reaper) shipped |
+| M62 | **Typed field values** (`defineFieldType`) + data quality | ⬜ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; sequenced after M61's data-path refactor |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
 
@@ -771,6 +772,66 @@ contextually in the converter UI (numeric targets get comma-decimals +
 radix, list targets get the separator) and honoured by both the dry-run
 preview and the option seeding. **Still open:** converting file fields
 (needs storage-object deletion, which legacy did).
+
+## M62 — Typed field values (`defineFieldType`) + data quality
+
+_Two halves of one idea, designed together in
+[DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) (decisions in §10, settled
+2026-07-28). Legacy predates TypeScript; this platform has it and currently
+throws it away at the field boundary — `FieldValue = unknown`, `FieldConfig`
+carries an index signature, and there are 41 hand-written runtime narrowings
+across the plugins._
+
+### P1 — the declaration
+
+Each kind declares its value schema, its config schema and its hooks in one
+`defineFieldType` call; both types are **inferred** from the schemas, so a
+plugin author writes no annotations and a mistyped config key becomes a
+compile error instead of a silent `unknown`. Three declaration forms, because
+not every kind can name its type (design §3b): fixed, config-derived, and
+**reference-derived** for kinds whose value comes from another field — those
+pin the resolved kind into their config so the dependency is recorded rather
+than implied.
+
+`Cell` (`{ kind, value }`) **replaces** the raw value on the host's data paths
+rather than sitting beside it. That is the same sweep as M61's §9b refactor,
+so this is sequenced **after** it — two rewrites of the record-data path in
+flight at once is how silent mistakes happen. Then one plugin per commit; the
+registry holds old-style and new-style plugins side by side during the
+transition.
+
+The OpenAPI document gains a component per kind and a discriminated `Cell`
+(design §6), so consumers get a real tagged union. A per-app generated client
+is explicitly **out of scope** — the platform does not generate per-app UIs or
+SDKs, and that limitation is accepted.
+
+### P2 — data quality, surfaced in the table
+
+Typing the values makes it possible to *know* a stored value is wrong; this
+half is what a user does about it. When a maker edits a field's config, values
+that no longer validate are **migrated where possible** — the M59 conversion
+machinery already does exactly this for a kind change, and extends to a config
+change — and where migration cannot preserve meaning, the value is **marked,
+not dropped and not thrown at the reader**.
+
+Shape of the feature:
+
+- an **issue count beside the table** — a quiet indicator, not a modal
+- a **filter in the table header** — "records with issues", so the existing
+  filter/search/sort machinery is the browsing UI rather than a new screen
+- issues listed **per field and per rule**, so "37 records have an invalid
+  email" is one line rather than 37
+- fixes applied with **tools that already exist**: filter to the issue, then
+  bulk edit, convert, or clear
+
+Reads must never throw: `Cell` gets an invalid member carrying the raw value
+and the reason, so a bad value degrades its own cell and nothing else. Same
+lesson as the numeric-cast 500 fixed in #137 — one unparseable row must not
+take down the request.
+
+**Why it belongs with P1:** an invalid-value report is only as good as the
+definition of valid, and today there isn't one. P1 writes the definitions down;
+P2 is what makes them worth having to someone who is not a programmer.
 
 ## Legacy-review backlog (B13–B28, 2026-07 source review)
 
