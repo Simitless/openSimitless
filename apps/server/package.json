@@ -9,7 +9,8 @@
     "db:migrate": "tsx src/db/migrate.ts",
     "bench:entries": "tsx scripts/bench-entries.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "bench:ceiling": "tsx scripts/bench-ceiling.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.0.1",

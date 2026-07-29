@@ -82,19 +82,55 @@ export async function provisionWorkspace(workspaceId: string): Promise<void> {
 }
 
 /**
+ * How many tables to drop per statement.
+ *
+ * Each `DROP TABLE` locks the table, its indexes **and** its TOAST pair, and
+ * the lock table is `max_locks_per_transaction * max_connections` slots for the
+ * whole cluster — 6,400 on stock settings, shared with every other backend. At
+ * seven relations per type (measured below) a batch of 50 takes ~350 slots,
+ * which leaves the rest of the cluster room to work while a workspace is being
+ * deleted.
+ */
+const DROP_BATCH = 50;
+
+/**
  * Remove a workspace's data entirely.
  *
- * One `DROP SCHEMA … CASCADE` in place of fifteen filtered deletes in
- * dependency order. Beyond being faster, it cannot leave anything behind: a
- * table added to the data plane later is dropped by this without anyone
- * remembering to add it to a list — which is exactly how the old sweep would
- * have started leaking rows.
+ * `DROP SCHEMA … CASCADE` in place of fifteen filtered deletes in dependency
+ * order. Beyond being faster, it cannot leave anything behind: a table added to
+ * the data plane later is dropped by this without anyone remembering to add it
+ * to a list — which is exactly how the old sweep would have started leaking
+ * rows.
  *
- * §3B of the design measured the lock ceiling: `DROP SCHEMA … CASCADE` over
- * ~5,000 relations exceeds `max_locks_per_transaction`. That bounds how large
- * a single workspace's schema may grow before this needs batching, and is why
- * the table-per-type ceiling is 10,000 relations per *database*, not per
- * workspace.
+ * ## Why the tables go first, in batches
+ *
+ * `DROP SCHEMA … CASCADE` is one statement, so it is one transaction, and it
+ * takes a lock on every relation in the schema at once. §3B saw that fail
+ * around 5,000 relations and §7 turned it into a rule — "create and drop tables
+ * in batches, never thousands in one transaction … this applies to workspace
+ * deletion" — but the rule was never applied here.
+ *
+ * Measured on Postgres 16 with stock settings (`bench:ceiling`): the schema of
+ * a workspace with **800 types drops fine, and 1,000 fails** with "out of
+ * shared memory / You might need to increase max_locks_per_transaction". The
+ * arithmetic is exact — the lock table holds 6,400 entries, and a type costs
+ * **seven** relations, not the five `relationCount` counts: the table, its
+ * primary-key index, the three indexes `createTypeTable` creates, plus the
+ * TOAST table and TOAST index its `jsonb` columns get. Those last two live in
+ * `pg_toast`, so they are outside the schema and outside the count, but the
+ * lock manager charges for them all the same. 6,400 / 7 ≈ 914 types.
+ *
+ * That is a **per-workspace** wall, and the 10,000 ceiling it was supposed to
+ * be covered by is per-*database* — so a database well inside its budget could
+ * still hold a workspace that could not be deleted. Since the reaper drops
+ * abandoned demo schemas on a schedule (§8), an undeletable workspace is not an
+ * inconvenience: it is catalog growth with no way back, which is the one thing
+ * the reaper exists to prevent.
+ *
+ * Dropping the tables first, `DROP_BATCH` per statement, removes the wall: the
+ * final `DROP SCHEMA` then has almost nothing left to lock. Measured at 1,400
+ * types (7,000 relations, comfortably past the cliff): 5.6 s, where the single
+ * statement cannot complete at all.
  */
 export async function dropWorkspaceSchema(workspaceId: string): Promise<void> {
   const schema = schemaForWorkspace(workspaceId);
@@ -104,6 +140,22 @@ export async function dropWorkspaceSchema(workspaceId: string): Promise<void> {
   await closeWorkspaceConnections(workspaceId);
   const sql = postgres(url, { max: 1, onnotice: () => {} });
   try {
+    const tables = await sql<{ name: string }[]>`
+      SELECT c.relname AS name
+      FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = ${schema} AND c.relkind = 'r'
+    `;
+    for (let offset = 0; offset < tables.length; offset += DROP_BATCH) {
+      const batch = tables
+        .slice(offset, offset + DROP_BATCH)
+        .map((table) => `"${schema}"."${table.name}"`)
+        .join(", ");
+      await sql.unsafe(`DROP TABLE IF EXISTS ${batch} CASCADE`);
+    }
+    // Everything that is not a table — sequences, views, the schema itself —
+    // and anything created between the listing above and now. Cheap by this
+    // point, and still the thing that guarantees nothing is left behind.
     await sql.unsafe(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
   } finally {
     await sql.end();
