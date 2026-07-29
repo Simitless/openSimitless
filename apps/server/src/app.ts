@@ -291,13 +291,14 @@ export async function buildApp(): Promise<FastifyInstance> {
       socket.close(1008, "authentication required");
       return;
     }
-    const { workspaceId, appId, entryId, fieldId } = (request.query ?? {}) as {
+    const { workspaceId, appId, typeId, entryId, fieldId } = (request.query ?? {}) as {
       workspaceId?: string;
       appId?: string;
+      typeId?: string;
       entryId?: string;
       fieldId?: string;
     };
-    if (!workspaceId || !appId || !entryId || !fieldId) {
+    if (!workspaceId || !appId || !typeId || !entryId || !fieldId) {
       socket.close(1008, "missing collab target");
       return;
     }
@@ -305,6 +306,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       userId: session.user.id,
       workspaceId,
       appId,
+      typeId,
       entryId,
       fieldId,
     });

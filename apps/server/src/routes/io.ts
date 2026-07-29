@@ -17,6 +17,7 @@ import { rowsToEntryData } from "../modules/entries/csv";
 import { displayValueOf } from "../modules/entries/display";
 import { contentLangsOf, scrubI18n, withTranslationColumns } from "../modules/entries/i18n";
 import { prepareEntryData } from "../modules/entries/prepare";
+import { entryTableFor } from "../modules/entries/entryTable";
 import { entryReadAccess } from "../modules/entries/read";
 import { fromStorage, i18nFromStorage, toStorage } from "../modules/entries/storageEncoding";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
@@ -25,7 +26,7 @@ import { entryQuotaError } from "../modules/quota";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
-const { entries, types } = dataSchema;
+const { types } = dataSchema;
 
 const MAX_IMPORT_ROWS = 5000;
 
@@ -100,6 +101,7 @@ export default async function ioRoutes(app: FastifyInstance) {
     // Same read controls as the entries list: type ACL (403), row-level
     // security (created_by filter) and field-ACL scrubbing.
     const access = entryReadAccess(
+      typeId,
       table.config,
       fields,
       currentRole(request),
@@ -108,18 +110,18 @@ export default async function ioRoutes(app: FastifyInstance) {
     if (access.denied)
       return reply.code(403).send({ error: "you don't have access to this data type" });
 
+    const entryTable = entryTableFor(typeId);
     const rows = await db
-      .select({ data: entries.data, i18n: entries.i18n })
-      .from(entries)
+      .select({ data: entryTable.data, i18n: entryTable.i18n })
+      .from(entryTable)
       .where(
         and(
-          eq(entries.workspaceId, workspaceId),
-          eq(entries.appId, appId),
-          eq(entries.typeId, typeId),
+          eq(entryTable.workspaceId, workspaceId),
+          eq(entryTable.appId, appId),
           ...access.rowConditions,
         ),
       )
-      .orderBy(desc(entries.updatedAt))
+      .orderBy(desc(entryTable.updatedAt))
       .limit(10_000);
 
     // M58 P2: exports carry translations as extra per-language columns.
@@ -190,20 +192,20 @@ export default async function ioRoutes(app: FastifyInstance) {
       ) as FieldRow[];
       // Per-table read controls; a type the role may not read is skipped
       // (you export what you can see) rather than failing the whole app export.
-      const access = entryReadAccess(table.config, fields, role, userId);
+      const access = entryReadAccess(table.id, table.config, fields, role, userId);
       if (access.denied) continue;
+      const entryTable = entryTableFor(table.id);
       const rows = await db
-        .select({ data: entries.data, i18n: entries.i18n })
-        .from(entries)
+        .select({ data: entryTable.data, i18n: entryTable.i18n })
+        .from(entryTable)
         .where(
           and(
-            eq(entries.workspaceId, workspaceId),
-            eq(entries.appId, appId),
-            eq(entries.typeId, table.id),
+            eq(entryTable.workspaceId, workspaceId),
+            eq(entryTable.appId, appId),
             ...access.rowConditions,
           ),
         )
-        .orderBy(desc(entries.updatedAt))
+        .orderBy(desc(entryTable.updatedAt))
         .limit(10_000);
       const merged = withTranslationColumns(
         fields,
@@ -263,17 +265,20 @@ export default async function ioRoutes(app: FastifyInstance) {
         workspaceId: string;
         entryId: string;
       };
+      const { typeId } = request.query as { typeId?: string };
+      if (!typeId) return reply.code(400).send({ error: "typeId query param is required" });
       const { db } = await dataDbForWorkspace(workspaceId);
+      const entryTable = entryTableFor(typeId);
       const [entry] = await db
         .select()
-        .from(entries)
-        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+        .from(entryTable)
+        .where(and(eq(entryTable.workspaceId, workspaceId), eq(entryTable.id, entryId)))
         .limit(1);
       if (!entry) return reply.code(404).send({ error: "entry not found" });
       const [table] = await db
         .select({ name: types.name, config: types.config, storageKey: types.storageKey })
         .from(types)
-        .where(eq(types.id, entry.typeId))
+        .where(eq(types.id, typeId))
         .limit(1);
       const fields = (await db
         .select({
@@ -284,12 +289,11 @@ export default async function ioRoutes(app: FastifyInstance) {
           storageKey: types.storageKey,
         })
         .from(types)
-        .where(
-          and(eq(types.workspaceId, workspaceId), eq(types.parentId, entry.typeId)),
-        )) as FieldRow[];
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)))) as FieldRow[];
       // Same read controls as list/detail: type ACL, and row-level security
       // (a restricted member must not print another user's record as PDF).
       const access = entryReadAccess(
+        typeId,
         table?.config,
         fields,
         currentRole(request),
@@ -401,12 +405,11 @@ export default async function ioRoutes(app: FastifyInstance) {
           .from(types)
           .where(and(eq(types.workspaceId, workspaceId), eq(types.id, targetType.parentId!)))
           .limit(1);
+        const parentTable = entryTableFor(targetType.parentId!);
         const parents = await db
-          .select({ id: entries.id, data: entries.data })
-          .from(entries)
-          .where(
-            and(eq(entries.workspaceId, workspaceId), eq(entries.typeId, targetType.parentId!)),
-          );
+          .select({ id: parentTable.id, data: parentTable.data })
+          .from(parentTable)
+          .where(eq(parentTable.workspaceId, workspaceId));
         parentLabelToId = new Map();
         for (const parent of parents) {
           // Raw id always resolves; the display label resolves first-wins.
@@ -488,11 +491,11 @@ export default async function ioRoutes(app: FastifyInstance) {
 
       let imported = 0;
       if (validPayloads.length > 0) {
-        await db.insert(entries).values(
+        const targetTable = entryTableFor(body.typeId);
+        await db.insert(targetTable).values(
           validPayloads.map(({ data, parentId }) => ({
             workspaceId,
             appId,
-            typeId: body.typeId,
             parentId,
             data: toStorage(fields, data),
             createdBy: userId,

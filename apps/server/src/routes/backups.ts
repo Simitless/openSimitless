@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { controlSchema, dataSchema, idSchema, newId } from "@simitless/core";
+import { controlSchema, idSchema, newId } from "@simitless/core";
 import { currentUserId, requireRole, requireUser, requireWorkspaceMember } from "../auth/session";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
@@ -21,13 +21,13 @@ import {
   type SnapshotEntry,
 } from "../modules/backups";
 import { recordConfigHistory } from "../modules/configHistory";
+import { entryTableFor } from "../modules/entries/entryTable";
 import { appQuotaError, entryQuotaError } from "../modules/quota";
 import { remapIdsInJson } from "../modules/remapIds";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
 const { workspaceBackups } = controlSchema;
-const { entries } = dataSchema;
 
 const restoreSchema = z.object({ appId: idSchema("application") });
 
@@ -134,7 +134,8 @@ export default async function backupRoutes(app: FastifyInstance) {
       const graphError = definitionGraphError(definition, registry);
       if (graphError) return reply.code(400).send({ error: graphError });
 
-      const { db } = await dataDbForWorkspace(workspaceId);
+      const connection = await dataDbForWorkspace(workspaceId);
+      const { db } = connection;
       const quotaError = await appQuotaError(db, workspaceId, currentUserId(request));
       if (quotaError) return reply.code(403).send({ error: quotaError });
       const entryQuota = await entryQuotaError(db, workspaceId, bundle.entries.length);
@@ -152,34 +153,44 @@ export default async function backupRoutes(app: FastifyInstance) {
       remapped.name = `${remapped.name.slice(0, 180)} (restored)`;
 
       const application = await insertAppFromDefinition(
-        db,
+        connection,
         workspaceId,
         currentUserId(request),
         remapped,
       );
 
-      // Entry rows keep their lineage (creator, timestamps) from the snapshot.
-      const rows = combined.entries.map((entry) => ({
-        id: entry.id,
-        workspaceId,
-        appId: application.id,
-        typeId: entry.typeId,
-        parentId: entry.parentId,
-        data: entry.data,
-        i18n: entry.i18n,
-        createdBy: entry.createdBy,
-        updatedBy: entry.updatedBy,
-        createdAt: new Date(entry.createdAt),
-        updatedAt: new Date(entry.updatedAt),
-      }));
-      for (let offset = 0; offset < rows.length; offset += 500)
-        await db.insert(entries).values(rows.slice(offset, offset + 500));
+      // Entry rows keep their lineage (creator, timestamps) from the snapshot,
+      // and go back into the table their type owns — grouped first so each
+      // table is written in batches instead of row by row.
+      const byType = new Map<string, Record<string, unknown>[]>();
+      for (const entry of combined.entries) {
+        const row = {
+          id: entry.id,
+          workspaceId,
+          appId: application.id,
+          parentId: entry.parentId,
+          data: entry.data,
+          i18n: entry.i18n,
+          createdBy: entry.createdBy,
+          updatedBy: entry.updatedBy,
+          createdAt: new Date(entry.createdAt),
+          updatedAt: new Date(entry.updatedAt),
+        };
+        byType.set(entry.typeId, [...(byType.get(entry.typeId) ?? []), row]);
+      }
+      let restored = 0;
+      for (const [typeId, typeRows] of byType) {
+        const table = entryTableFor(typeId);
+        for (let offset = 0; offset < typeRows.length; offset += 500)
+          await db.insert(table).values(typeRows.slice(offset, offset + 500) as never);
+        restored += typeRows.length;
+      }
 
       logAction({
         userId: currentUserId(request),
         workspaceId,
         kind: "backup.restored",
-        detail: { backupId, sourceAppId: appId, appId: application.id, entries: rows.length },
+        detail: { backupId, sourceAppId: appId, appId: application.id, entries: restored },
       });
       bus.publish({ scope: "applications", action: "created", workspaceId, id: application.id });
       recordConfigHistory(db, {
@@ -188,7 +199,7 @@ export default async function backupRoutes(app: FastifyInstance) {
         action: "app.restored",
         changedBy: currentUserId(request),
       });
-      return reply.code(201).send({ ...application, restoredEntries: rows.length });
+      return reply.code(201).send({ ...application, restoredEntries: restored });
     },
   );
 }

@@ -45,7 +45,7 @@ test("idsOnly returns every matching id across pages, honouring filters", async 
 
   // The full id list drives an id-based bulk action end to end.
   const deleted = await api.post(`${entryPath(workspaceId, appId)}/bulk-delete`, {
-    data: { ids: open.ids },
+    data: { typeId: tableId, ids: open.ids },
   });
   expect(deleted.ok(), await deleted.text()).toBeTruthy();
   const remaining = (await (await api.get(base)).json()) as { total: number };

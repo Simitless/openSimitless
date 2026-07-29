@@ -13,9 +13,15 @@ import { appLockGuard } from "../modules/appLock";
 import { buildAppDefinition } from "../modules/appBundle";
 import { logAction } from "../modules/audit";
 import { recordConfigHistory } from "../modules/configHistory";
+import { entryTableFor, forgetEntryTable } from "../modules/entries/entryTable";
+import {
+  assertRelationBudget,
+  createTypeTableStatements,
+  dropTypeTableStatement,
+} from "../modules/entries/typeTables";
 import { bus } from "../realtime";
 
-const { applications, configHistory, dashboards, entries, types, workflows } = dataSchema;
+const { applications, configHistory, dashboards, types, workflows } = dataSchema;
 
 /**
  * Configuration history (the config counterpart of entry history): list the
@@ -101,7 +107,8 @@ export default async function configHistoryRoutes(app: FastifyInstance) {
         versionId: string;
       };
       const { force } = request.query as { force?: string };
-      const { db } = await dataDbForWorkspace(workspaceId);
+      const connection = await dataDbForWorkspace(workspaceId);
+      const { db } = connection;
 
       const [version] = await db
         .select()
@@ -143,12 +150,13 @@ export default async function configHistoryRoutes(app: FastifyInstance) {
       const doomedTables = doomed.filter((node) => node.kind === OBJECT_KIND);
       if (doomedTables.length > 0 && force !== "true") {
         const counts = await Promise.all(
-          doomedTables.map(async (table) => {
+          doomedTables.map(async (node) => {
+            const table = entryTableFor(node.id);
             const [row] = await db
               .select({ count: sql<number>`count(*)::int` })
-              .from(entries)
-              .where(and(eq(entries.workspaceId, workspaceId), eq(entries.typeId, table.id)));
-            return { id: table.id, name: table.name, entries: row?.count ?? 0 };
+              .from(table)
+              .where(eq(table.workspaceId, workspaceId));
+            return { id: node.id, name: node.name, entries: row?.count ?? 0 };
           }),
         );
         const withData = counts.filter((table) => table.entries > 0);
@@ -161,20 +169,39 @@ export default async function configHistoryRoutes(app: FastifyInstance) {
         }
       }
 
+      // A rollback can both remove and reintroduce tables, so it moves storage
+      // as well as rows. Budget is checked once, before the transaction, for
+      // the tables the snapshot brings back.
+      const restoredTableIds = snapshotTypes
+        .filter((node) => String(node.kind) === OBJECT_KIND)
+        .map((node) => String(node.id));
+      if (restoredTableIds.length > 0) {
+        await assertRelationBudget(connection.sql, connection.schema, restoredTableIds.length);
+      }
+
       await db.transaction(async (tx) => {
         // 1. Drop what the snapshot doesn't have (fields and tables alike);
-        //    records of removed tables go with them.
+        //    records of removed tables go with them — dropping the table is
+        //    what removes them, in one statement rather than a filtered sweep.
         if (doomed.length > 0) {
           const doomedIds = doomed.map((node) => node.id);
-          await tx
-            .delete(entries)
-            .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.typeId, doomedIds)));
+          for (const node of doomedTables) {
+            await tx.execute(sql.raw(dropTypeTableStatement(connection.schema, node.id)));
+            forgetEntryTable(node.id);
+          }
           await tx
             .delete(types)
             .where(and(eq(types.workspaceId, workspaceId), inArray(types.id, doomedIds)));
         }
 
-        // 2. Upsert the snapshot's types, keeping their original ids.
+        // 2. Upsert the snapshot's types, keeping their original ids. A table
+        //    the snapshot has and the app does not gets its storage back here;
+        //    IF NOT EXISTS makes the ones that survived a no-op.
+        for (const typeId of restoredTableIds) {
+          for (const statement of createTypeTableStatements(connection.schema, typeId)) {
+            await tx.execute(sql.raw(statement));
+          }
+        }
         for (const node of snapshotTypes) {
           const values = {
             id: String(node.id),

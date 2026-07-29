@@ -4,6 +4,7 @@ import { createTrackingCentrale, type TrackingTarget } from "./tracking";
 const TARGET: TrackingTarget = {
   workspaceId: "ws",
   appId: "app",
+  typeId: "typ-1",
   entryId: "rec-1",
   fieldId: "f-pos",
   label: "Truck 12 · Position",

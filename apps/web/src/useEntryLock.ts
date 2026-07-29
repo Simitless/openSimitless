@@ -10,6 +10,7 @@ import { authClient } from "./auth-client";
 export function useEntryLock(
   workspaceId: string,
   appId: string,
+  typeId: string,
   entryId: string | null,
 ): { lockedByOther: boolean; holderId: string | null } {
   const [holderId, setHolderId] = useState<string | null>(null);
@@ -22,7 +23,7 @@ export function useEntryLock(
     let disposed = false;
     const attempt = () => {
       api
-        .acquireLock(workspaceId, appId, entryId)
+        .acquireLock(workspaceId, appId, typeId, entryId)
         .then((lock) => {
           if (disposed) return;
           setHolderId(lock.holderId);
@@ -35,9 +36,9 @@ export function useEntryLock(
     return () => {
       disposed = true;
       window.clearInterval(timer);
-      void api.releaseLock(workspaceId, appId, entryId).catch(() => {});
+      void api.releaseLock(workspaceId, appId, typeId, entryId).catch(() => {});
     };
-  }, [workspaceId, appId, entryId]);
+  }, [workspaceId, appId, typeId, entryId]);
 
   return {
     lockedByOther: !mine && holderId !== null && holderId !== myId,

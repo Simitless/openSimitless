@@ -54,27 +54,73 @@ export function displayValueOf(
 export const RELATION_KINDS = new Set(["objectselect", "objectsuggest", "multiselect"]);
 export const USER_KINDS = new Set(["userselect", "userstags"]);
 
-/** Collect referenced entry ids and user ids from a page of rows. */
+/**
+ * The table a relation field points at.
+ *
+ * Every relation kind records `config.targetTypeId` when the field is created,
+ * so a relation VALUE — a bare entry id — never has to be looked up to find
+ * out where it lives: the field beside it already says. That is what let
+ * DESIGN-STORAGE.md §10 Q3 keep `entry_index` dropped, and what keeps relation
+ * values undenormalised (a copied type id would go stale the day a table is
+ * re-parented; this cannot).
+ *
+ * Null for a relation field whose config predates or lost its target: the
+ * reference is then unresolvable, and the caller shows the raw id rather than
+ * guessing at a table.
+ */
+export function targetTypeIdOf(field: FieldRow): string | null {
+  if (!RELATION_KINDS.has(field.kind)) return null;
+  const target = (field.config as { targetTypeId?: unknown } | null)?.targetTypeId;
+  return typeof target === "string" && target !== "" ? target : null;
+}
+
+/** How many referenced ids one page resolves, per kind of reference. */
+const MAX_REFS = 500;
+
+/**
+ * Referenced ids from a page of rows: entry ids **grouped by the table they
+ * live in**, and user ids.
+ *
+ * Grouped rather than pooled because a pooled set has no table to be read
+ * from. Grouping also removes the quieter hazard the pooled version carried:
+ * every caller then decoded the referenced rows with the *reading* type's
+ * fields, which compiles perfectly and maps values to the wrong fields. With a
+ * group per type, the fields to decode with are never in doubt.
+ */
 export function collectRefIds(
   fields: FieldRow[],
   rows: { data: Record<string, unknown> }[],
-): { entryIds: string[]; userIds: string[] } {
-  const entryIds = new Set<string>();
+): { entryIdsByType: Map<string, string[]>; userIds: string[] } {
+  const byType = new Map<string, Set<string>>();
   const userIds = new Set<string>();
+  let entryCount = 0;
   for (const row of rows) {
     for (const field of fields) {
       const value = row.data[field.id];
       if (value === undefined || value === null) continue;
-      const target = RELATION_KINDS.has(field.kind)
-        ? entryIds
-        : USER_KINDS.has(field.kind)
-          ? userIds
-          : null;
-      if (!target) continue;
+      const targetTypeId = targetTypeIdOf(field);
+      const isUser = USER_KINDS.has(field.kind);
+      if (targetTypeId === null && !isUser) continue;
       for (const id of Array.isArray(value) ? value : [value]) {
-        if (typeof id === "string") target.add(id);
+        if (typeof id !== "string") continue;
+        if (isUser) {
+          if (userIds.size < MAX_REFS) userIds.add(id);
+          continue;
+        }
+        let group = byType.get(targetTypeId!);
+        if (!group) {
+          group = new Set();
+          byType.set(targetTypeId!, group);
+        }
+        if (!group.has(id) && entryCount < MAX_REFS) {
+          group.add(id);
+          entryCount++;
+        }
       }
     }
   }
-  return { entryIds: [...entryIds].slice(0, 500), userIds: [...userIds].slice(0, 500) };
+  return {
+    entryIdsByType: new Map([...byType].map(([typeId, ids]) => [typeId, [...ids]])),
+    userIds: [...userIds],
+  };
 }

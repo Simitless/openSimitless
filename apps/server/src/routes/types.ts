@@ -34,9 +34,10 @@ import { fromStorage, storageKeyOf, toStorage } from "../modules/entries/storage
 import type { FieldRow } from "../modules/entries/validate";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
+import { entryTableFor, forgetEntryTable } from "../modules/entries/entryTable";
 import { createTypeTable, dropTypeTable } from "../modules/entries/typeTables";
 
-const { types, entries } = dataSchema;
+const { types } = dataSchema;
 
 /** A representative value per field kind, for tracing without a real record. */
 function dummyValueFor(kind: string): unknown {
@@ -383,23 +384,25 @@ export default async function typeRoutes(app: FastifyInstance) {
       // the data first (distinct values, capped) — with an empty list every
       // value would drop, making text→select useless. Values beyond the cap
       // stay unmatched and are counted as lossy by the sweep below.
+      // The values being converted all belong to the field's own table, which
+      // is the only one this whole route reads or writes.
+      const table = entryTableFor(field.parentId);
       const seeded = OPTION_SEEDED_KINDS[body.kind];
       if (seeded) {
         const seed = new Set<string>();
         let seedCursor = "";
         for (;;) {
           const rows = await db
-            .select({ id: entries.id, data: entries.data })
-            .from(entries)
+            .select({ id: table.id, data: table.data })
+            .from(table)
             .where(
               and(
-                eq(entries.workspaceId, workspaceId),
-                eq(entries.typeId, field.parentId),
-                sql`${entries.data} ? ${storageKeyOf(field)}`,
-                seedCursor ? sql`${entries.id} > ${seedCursor}` : undefined,
+                eq(table.workspaceId, workspaceId),
+                sql`${table.data} ? ${storageKeyOf(field)}`,
+                seedCursor ? sql`${table.id} > ${seedCursor}` : undefined,
               ),
             )
-            .orderBy(asc(entries.id))
+            .orderBy(asc(table.id))
             .limit(BATCH);
           for (const row of rows) {
             collectOptionItems(
@@ -421,17 +424,16 @@ export default async function typeRoutes(app: FastifyInstance) {
       let cursor = "";
       for (;;) {
         const rows = await db
-          .select({ id: entries.id, data: entries.data })
-          .from(entries)
+          .select({ id: table.id, data: table.data })
+          .from(table)
           .where(
             and(
-              eq(entries.workspaceId, workspaceId),
-              eq(entries.typeId, field.parentId),
-              sql`${entries.data} ? ${storageKeyOf(field)}`,
-              cursor ? sql`${entries.id} > ${cursor}` : undefined,
+              eq(table.workspaceId, workspaceId),
+              sql`${table.data} ? ${storageKeyOf(field)}`,
+              cursor ? sql`${table.id} > ${cursor}` : undefined,
             ),
           )
-          .orderBy(asc(entries.id))
+          .orderBy(asc(table.id))
           .limit(BATCH);
         for (const row of rows) {
           const data = fromStorage(parentFields, row.data);
@@ -453,9 +455,9 @@ export default async function typeRoutes(app: FastifyInstance) {
           if (outcome.value === null) delete next[typeId];
           else next[typeId] = outcome.value;
           await db
-            .update(entries)
+            .update(table)
             .set({ data: toStorage(parentFields, next), updatedAt: new Date() })
-            .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, row.id)));
+            .where(and(eq(table.workspaceId, workspaceId), eq(table.id, row.id)));
           recordEntryHistory(db, {
             workspaceId,
             entryId: row.id,
@@ -523,21 +525,19 @@ export default async function typeRoutes(app: FastifyInstance) {
       // unless ?force=true is passed, and then delete the records too so the
       // outcome is explicit rather than silent data rot.
       if (node.kind === OBJECT_KIND) {
+        const table = entryTableFor(typeId);
         const [{ count } = { count: 0 }] = await db
           .select({ count: sql<number>`count(*)::int` })
-          .from(entries)
-          .where(and(eq(entries.workspaceId, workspaceId), eq(entries.typeId, typeId)));
+          .from(table)
+          .where(eq(table.workspaceId, workspaceId));
         if (count > 0 && force !== "true") {
           return reply.code(409).send({
             error: `this table still holds ${count} record(s); pass ?force=true to delete them with the table`,
             entries: count,
           });
         }
-        if (count > 0) {
-          await db
-            .delete(entries)
-            .where(and(eq(entries.workspaceId, workspaceId), eq(entries.typeId, typeId)));
-        }
+        // No row delete when forced: the table itself goes below, which takes
+        // its rows with it in one statement instead of scanning for them.
       }
 
       const deleted = await db
@@ -550,6 +550,7 @@ export default async function typeRoutes(app: FastifyInstance) {
       // how a catalog only ever grows.
       if (node.kind === OBJECT_KIND) {
         await dropTypeTable(dataSql, dataSchemaName, typeId);
+        forgetEntryTable(typeId);
       }
       bus.publish({ scope: "types", action: "deleted", workspaceId, appId, id: typeId });
       recordConfigHistory(db, {
@@ -610,16 +611,16 @@ export default async function typeRoutes(app: FastifyInstance) {
       let data: Record<string, unknown>;
       let entryId: string | null = null;
       let parentId: string | null = null;
+      const table = entryTableFor(typeId);
       if (body.entryId) {
         const [row] = await db
           .select()
-          .from(entries)
+          .from(table)
           .where(
             and(
-              eq(entries.workspaceId, workspaceId),
-              eq(entries.appId, appId),
-              eq(entries.typeId, typeId),
-              eq(entries.id, body.entryId),
+              eq(table.workspaceId, workspaceId),
+              eq(table.appId, appId),
+              eq(table.id, body.entryId),
             ),
           )
           .limit(1);
@@ -632,15 +633,9 @@ export default async function typeRoutes(app: FastifyInstance) {
         // beats "sample" strings), else dummy values per kind.
         const [latest] = await db
           .select()
-          .from(entries)
-          .where(
-            and(
-              eq(entries.workspaceId, workspaceId),
-              eq(entries.appId, appId),
-              eq(entries.typeId, typeId),
-            ),
-          )
-          .orderBy(desc(entries.updatedAt))
+          .from(table)
+          .where(and(eq(table.workspaceId, workspaceId), eq(table.appId, appId)))
+          .orderBy(desc(table.updatedAt))
           .limit(1);
         if (latest) {
           data = fromStorage(fields, latest.data);
@@ -666,10 +661,11 @@ export default async function typeRoutes(app: FastifyInstance) {
         ? await resolveComputeContext(
             db,
             workspaceId,
+            typeId,
             [draftField, ...fields],
             data,
             parentId,
-            entryId ? { entryId, typeId, appId } : undefined,
+            entryId ? { entryId, appId } : undefined,
           )
         : undefined;
 

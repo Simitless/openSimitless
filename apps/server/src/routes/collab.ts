@@ -25,6 +25,7 @@ import {
   fieldLocksForEntry,
   releaseFieldLock,
 } from "../modules/entries/fieldLocks";
+import { entryTableFor } from "../modules/entries/entryTable";
 import { acquireLock, lockHolder, releaseLock } from "../modules/entries/locks";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { fromStorage, toStorage } from "../modules/entries/storageEncoding";
@@ -32,18 +33,31 @@ import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
-const { applications, entries, entryVotes, types } = dataSchema;
+const { applications, entryVotes, types } = dataSchema;
 
 const VOTE_KINDS = new Set(["voting", "cumulvote"]);
 const MAX_BULK = 500;
 
+/**
+ * Every bulk operation names the table it acts on.
+ *
+ * A bulk action is always launched from one table's view, so the client has
+ * the type in hand; with a table per type the server cannot find the rows
+ * without it, and binding the ids to a table also stops a caller from sweeping
+ * ids it happened to guess from elsewhere.
+ */
 const bulkUpdateSchema = z.object({
+  typeId: idSchema("type"),
   ids: z.array(idSchema("entry")).min(1).max(MAX_BULK),
   data: entryDataSchema,
 });
-const bulkDeleteSchema = z.object({ ids: z.array(idSchema("entry")).min(1).max(MAX_BULK) });
+const bulkDeleteSchema = z.object({
+  typeId: idSchema("type"),
+  ids: z.array(idSchema("entry")).min(1).max(MAX_BULK),
+});
 const voteSchema = z.object({ value: z.number().int().min(-1).max(1) });
 const emailSchema = z.object({
+  typeId: idSchema("type"),
   ids: z.array(idSchema("entry")).min(1).max(100),
   emailFieldId: idSchema("type"),
   subject: z.string().min(1).max(500),
@@ -51,6 +65,15 @@ const emailSchema = z.object({
   /** Treat the body as rich HTML (sanitized; plain-text fallback derived). */
   html: z.boolean().default(false),
 });
+
+/**
+ * The record's table, for the routes whose path carries only an entry id.
+ * DESIGN-STORAGE.md §10 Q3 — the type is required rather than looked up.
+ */
+function requiredTypeId(request: { query: unknown }): string | null {
+  const { typeId } = (request.query ?? {}) as { typeId?: string };
+  return typeof typeId === "string" && typeId !== "" ? typeId : null;
+}
 
 async function fieldsOfType(
   db: Awaited<ReturnType<typeof dataDbForWorkspace>>["db"],
@@ -75,14 +98,18 @@ async function fieldsOfType(
  * on another workspace's entry by passing its id — blocking its editors and
  * leaking holder ids. Every lock route binds entryId to the access-checked URL.
  */
-async function entryInApp(workspaceId: string, appId: string, entryId: string): Promise<boolean> {
+async function entryInApp(
+  workspaceId: string,
+  appId: string,
+  typeId: string,
+  entryId: string,
+): Promise<boolean> {
   const { db } = await dataDbForWorkspace(workspaceId);
+  const table = entryTableFor(typeId);
   const [row] = await db
-    .select({ id: entries.id })
-    .from(entries)
-    .where(
-      and(eq(entries.workspaceId, workspaceId), eq(entries.appId, appId), eq(entries.id, entryId)),
-    )
+    .select({ id: table.id })
+    .from(table)
+    .where(and(eq(table.workspaceId, workspaceId), eq(table.appId, appId), eq(table.id, entryId)))
     .limit(1);
   return Boolean(row);
 }
@@ -108,7 +135,9 @@ export default async function collabRoutes(app: FastifyInstance) {
         appId: string;
         entryId: string;
       };
-      if (!(await entryInApp(workspaceId, appId, entryId)))
+      const typeId = requiredTypeId(request);
+      if (!typeId) return reply.code(400).send({ error: "typeId query param is required" });
+      if (!(await entryInApp(workspaceId, appId, typeId, entryId)))
         return reply.code(404).send({ error: "entry not found" });
       return acquireLock(entryId, currentUserId(request));
     },
@@ -121,7 +150,9 @@ export default async function collabRoutes(app: FastifyInstance) {
         appId: string;
         entryId: string;
       };
-      if (!(await entryInApp(workspaceId, appId, entryId)))
+      const typeId = requiredTypeId(request);
+      if (!typeId) return reply.code(400).send({ error: "typeId query param is required" });
+      if (!(await entryInApp(workspaceId, appId, typeId, entryId)))
         return reply.code(404).send({ error: "entry not found" });
       await releaseLock(entryId, currentUserId(request));
       return reply.code(204).send();
@@ -135,7 +166,9 @@ export default async function collabRoutes(app: FastifyInstance) {
         appId: string;
         entryId: string;
       };
-      if (!(await entryInApp(workspaceId, appId, entryId)))
+      const typeId = requiredTypeId(request);
+      if (!typeId) return reply.code(400).send({ error: "typeId query param is required" });
+      if (!(await entryInApp(workspaceId, appId, typeId, entryId)))
         return reply.code(404).send({ error: "entry not found" });
       return { holderId: await lockHolder(entryId) };
     },
@@ -152,7 +185,9 @@ export default async function collabRoutes(app: FastifyInstance) {
         appId: string;
         entryId: string;
       };
-      if (!(await entryInApp(workspaceId, appId, entryId)))
+      const typeId = requiredTypeId(request);
+      if (!typeId) return reply.code(400).send({ error: "typeId query param is required" });
+      if (!(await entryInApp(workspaceId, appId, typeId, entryId)))
         return reply.code(404).send({ error: "entry not found" });
       return { locks: await fieldLocksForEntry(entryId) };
     },
@@ -171,7 +206,9 @@ export default async function collabRoutes(app: FastifyInstance) {
       // a read-only visitor from blocking editors.
       if (!roleAtLeast(currentRole(request), "member"))
         return reply.code(403).send({ error: "viewers cannot lock fields" });
-      if (!(await entryInApp(workspaceId, appId, entryId)))
+      const typeId = requiredTypeId(request);
+      if (!typeId) return reply.code(400).send({ error: "typeId query param is required" });
+      if (!(await entryInApp(workspaceId, appId, typeId, entryId)))
         return reply.code(404).send({ error: "entry not found" });
       const result = await acquireFieldLock(entryId, fieldId, currentUserId(request));
       if (result.acquired) {
@@ -197,7 +234,9 @@ export default async function collabRoutes(app: FastifyInstance) {
         entryId: string;
         fieldId: string;
       };
-      if (!(await entryInApp(workspaceId, appId, entryId)))
+      const typeId = requiredTypeId(request);
+      if (!typeId) return reply.code(400).send({ error: "typeId query param is required" });
+      if (!(await entryInApp(workspaceId, appId, typeId, entryId)))
         return reply.code(404).send({ error: "entry not found" });
       await releaseFieldLock(entryId, fieldId, currentUserId(request));
       bus.publish({ scope: "locks", action: "deleted", workspaceId, appId, entryId, fieldId });
@@ -217,6 +256,8 @@ export default async function collabRoutes(app: FastifyInstance) {
         fieldId: string;
       };
       const { value } = voteSchema.parse(request.body);
+      const typeId = requiredTypeId(request);
+      if (!typeId) return reply.code(400).send({ error: "typeId query param is required" });
       const userId = currentUserId(request);
       const role = currentRole(request);
       const { db } = await dataDbForWorkspace(workspaceId);
@@ -234,14 +275,15 @@ export default async function collabRoutes(app: FastifyInstance) {
         .limit(1);
       if (!field || !VOTE_KINDS.has(field.kind))
         return reply.code(400).send({ error: "not a vote field" });
+      const entryTable = entryTableFor(typeId);
       const [entry] = await db
-        .select({ typeId: entries.typeId, data: entries.data, createdBy: entries.createdBy })
-        .from(entries)
+        .select({ data: entryTable.data, createdBy: entryTable.createdBy })
+        .from(entryTable)
         .where(
           and(
-            eq(entries.workspaceId, workspaceId),
-            eq(entries.appId, appId),
-            eq(entries.id, entryId),
+            eq(entryTable.workspaceId, workspaceId),
+            eq(entryTable.appId, appId),
+            eq(entryTable.id, entryId),
           ),
         )
         .limit(1);
@@ -253,7 +295,7 @@ export default async function collabRoutes(app: FastifyInstance) {
       const [typeNode] = await db
         .select({ config: types.config, storageKey: types.storageKey })
         .from(types)
-        .where(and(eq(types.workspaceId, workspaceId), eq(types.id, entry.typeId)))
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
         .limit(1);
       const typeCfg = typeNode?.config;
       if (typeAccessDenied(typeCfg, role, "read"))
@@ -289,18 +331,18 @@ export default async function collabRoutes(app: FastifyInstance) {
       const total = aggregate?.total ?? 0;
       // The vote tally is written back into the record, so it has to go under
       // the entry's own type's storage key for that field.
-      const voteFields = await fieldsOfType(db, workspaceId, entry.typeId);
+      const voteFields = await fieldsOfType(db, workspaceId, typeId);
       const data = { ...fromStorage(voteFields, entry.data), [fieldId]: total };
       await db
-        .update(entries)
+        .update(entryTable)
         .set({ data: toStorage(voteFields, data), updatedAt: new Date() })
-        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)));
+        .where(and(eq(entryTable.workspaceId, workspaceId), eq(entryTable.id, entryId)));
       bus.publish({
         scope: "entries",
         action: "updated",
         workspaceId,
         appId,
-        typeId: entry.typeId,
+        typeId,
         id: entryId,
       });
       return { total, myVote: value };
@@ -315,20 +357,18 @@ export default async function collabRoutes(app: FastifyInstance) {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = bulkUpdateSchema.parse(request.body);
       const { db } = await dataDbForWorkspace(workspaceId);
+      const table = entryTableFor(body.typeId);
       const rows = await db
         .select()
-        .from(entries)
-        .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.id, body.ids)));
+        .from(table)
+        .where(and(eq(table.workspaceId, workspaceId), inArray(table.id, body.ids)));
 
-      const fieldsByType = new Map<string, FieldRow[]>();
+      // One table, so one field list — the per-row lookup the shared table
+      // needed is gone along with the type column.
+      const fields = await fieldsOfType(db, workspaceId, body.typeId);
       let updated = 0;
       const errors: { id: string; messages: string[] }[] = [];
       for (const row of rows) {
-        let fields = fieldsByType.get(row.typeId);
-        if (!fields) {
-          fields = await fieldsOfType(db, workspaceId, row.typeId);
-          fieldsByType.set(row.typeId, fields);
-        }
         const aclErrors = [
           ...lockedFieldErrors(
             fields,
@@ -354,13 +394,13 @@ export default async function collabRoutes(app: FastifyInstance) {
           continue;
         }
         await db
-          .update(entries)
+          .update(table)
           .set({ data: toStorage(fields, merged), updatedAt: new Date() })
-          .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, row.id)));
+          .where(and(eq(table.workspaceId, workspaceId), eq(table.id, row.id)));
         recordEntryHistory(db, {
           workspaceId,
           entryId: row.id,
-          typeId: row.typeId,
+          typeId: body.typeId,
           action: "updated",
           data: row.data,
           changedBy: currentUserId(request),
@@ -379,15 +419,16 @@ export default async function collabRoutes(app: FastifyInstance) {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = bulkDeleteSchema.parse(request.body);
       const { db } = await dataDbForWorkspace(workspaceId);
+      const table = entryTableFor(body.typeId);
       const deleted = await db
-        .delete(entries)
-        .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.id, body.ids)))
-        .returning({ id: entries.id, typeId: entries.typeId, data: entries.data });
+        .delete(table)
+        .where(and(eq(table.workspaceId, workspaceId), inArray(table.id, body.ids)))
+        .returning({ id: table.id, data: table.data });
       for (const gone of deleted) {
         recordEntryHistory(db, {
           workspaceId,
           entryId: gone.id,
-          typeId: gone.typeId,
+          typeId: body.typeId,
           action: "deleted",
           data: gone.data,
           changedBy: currentUserId(request),
@@ -412,20 +453,16 @@ export default async function collabRoutes(app: FastifyInstance) {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = emailSchema.parse(request.body);
       const { db } = await dataDbForWorkspace(workspaceId);
+      const table = entryTableFor(body.typeId);
       const rows = await db
         .select()
-        .from(entries)
-        .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.id, body.ids)));
+        .from(table)
+        .where(and(eq(table.workspaceId, workspaceId), inArray(table.id, body.ids)));
 
-      const fieldsByType = new Map<string, FieldRow[]>();
+      const fields = await fieldsOfType(db, workspaceId, body.typeId);
       const mails: AppMail[] = [];
       let skipped = 0;
       for (const row of rows) {
-        let fields = fieldsByType.get(row.typeId);
-        if (!fields) {
-          fields = await fieldsOfType(db, workspaceId, row.typeId);
-          fieldsByType.set(row.typeId, fields);
-        }
         const data = fromStorage(fields, row.data);
         const to = data[body.emailFieldId];
         if (typeof to !== "string" || !to.includes("@")) {

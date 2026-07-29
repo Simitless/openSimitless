@@ -27,6 +27,8 @@ import {
 import { needsComputeContext, resolveComputeContext } from "../modules/entries/computeContext";
 import { collectRefIds, displayValueOf, RELATION_KINDS } from "../modules/entries/display";
 import { scheduleEnrichment } from "../modules/entries/enrich";
+import { entryTableFor } from "../modules/entries/entryTable";
+import { childTableTypeIdsOf, loadReferencedEntries } from "../modules/entries/typeScope";
 import { translateFilters, translateFilterTree } from "../modules/entries/filters";
 import { contentLangsOf, mergeI18nPatch, scrubI18n } from "../modules/entries/i18n";
 import {
@@ -69,9 +71,24 @@ import { boundedCount } from "../modules/entries/boundedCount";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
-const { entries, types } = dataSchema;
+const { types } = dataSchema;
 
 type DataDb = Awaited<ReturnType<typeof dataDbForWorkspace>>["db"];
+
+/**
+ * The record's table, for the routes whose path carries only an entry id.
+ *
+ * DESIGN-STORAGE.md §10 Q3: with a table per type, an id alone does not say
+ * where to look, and the decision was to **require the type** rather than keep
+ * a directory table — measured at 0.04 ms and one round trip against
+ * `entry_index`'s 0.28 ms, two round trips and a second write per insert. Every
+ * caller has it: the client is looking at a table when it opens, edits or
+ * deletes a record.
+ */
+function requiredTypeId(request: { query: unknown }): string | null {
+  const { typeId } = (request.query ?? {}) as { typeId?: string };
+  return typeof typeId === "string" && typeId !== "" ? typeId : null;
+}
 
 async function fieldsOfType(db: DataDb, workspaceId: string, typeId: string): Promise<FieldRow[]> {
   return db
@@ -136,19 +153,23 @@ async function mergedI18nOrErrors(
   return { i18n: merged.i18n };
 }
 
-/** Labels for a set of entries (grouped by type to reuse field lists). */
+/**
+ * Labels for the records a page references, grouped by the table they live in.
+ *
+ * The grouping comes from the relation fields themselves (`config.targetTypeId`)
+ * rather than from the rows, which is what makes this one query per referenced
+ * table instead of a fan-out — and what guarantees each row is decoded with its
+ * own type's fields.
+ */
 async function labelEntries(
   db: DataDb,
   workspaceId: string,
-  ids: string[],
+  idsByType: Map<string, string[]>,
   role: string,
   userId: string,
 ): Promise<Record<string, string>> {
-  if (ids.length === 0) return {};
-  const rows = await db
-    .select()
-    .from(entries)
-    .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.id, ids)));
+  if (idsByType.size === 0) return {};
+  const rows = await loadReferencedEntries(db, workspaceId, idsByType);
   const fieldsByType = new Map<string, FieldRow[]>();
   const configByType = new Map<string, unknown>();
   const labels: Record<string, string> = {};
@@ -234,17 +255,16 @@ export default async function entryRoutes(app: FastifyInstance) {
     if (typeAccessDenied(typeConfig, currentRole(request), "read"))
       return reply.code(403).send({ error: "you don't have access to this data type" });
     const fields = await fieldsOfType(db, workspaceId, query.typeId);
-    const conditions = [
-      eq(entries.workspaceId, workspaceId),
-      eq(entries.appId, appId),
-      eq(entries.typeId, query.typeId),
-    ];
+    // The type's own table. `type_id` is gone as a predicate because it is gone
+    // as a column — the table IS the type.
+    const table = entryTableFor(query.typeId);
+    const conditions = [eq(table.workspaceId, workspaceId), eq(table.appId, appId)];
     // Owner-based row permissions: members see only their own records.
     if (ownRowsOnly(typeConfig, currentRole(request), "read")) {
-      conditions.push(eq(entries.createdBy, currentUserId(request)));
+      conditions.push(eq(table.createdBy, currentUserId(request)));
     }
     if (query.parentId) {
-      conditions.push(eq(entries.parentId, query.parentId));
+      conditions.push(eq(table.parentId, query.parentId));
     }
     if (query.q) {
       const role = currentRole(request);
@@ -344,8 +364,8 @@ export default async function entryRoutes(app: FastifyInstance) {
     // Recency tiebreaker, then the id — unique and never null, so a page
     // boundary landing between equal rows can neither repeat nor skip them.
     // The cursor depends on that last key being unique.
-    keys.push({ expr: sql`${entries.updatedAt}`, dir: -1, type: "timestamptz" });
-    keys.push({ expr: sql`${entries.id}`, dir: -1, type: "text" });
+    keys.push({ expr: sql`${table.updatedAt}`, dir: -1, type: "timestamptz" });
+    keys.push({ expr: sql`${table.id}`, dir: -1, type: "text" });
     const orderBys: SQL[] = keys.map((key) =>
       key.dir === -1 ? sql`${key.expr} DESC NULLS LAST` : sql`${key.expr} ASC NULLS LAST`,
     );
@@ -371,12 +391,12 @@ export default async function entryRoutes(app: FastifyInstance) {
       const cap = Math.min(Number(query.limit) || 2000, 5000);
       const [idRows, counted] = await Promise.all([
         db
-          .select({ id: entries.id })
-          .from(entries)
+          .select({ id: table.id })
+          .from(table)
           .where(and(...conditions))
           .orderBy(...orderBys)
           .limit(cap),
-        boundedCount(db, conditions),
+        boundedCount(db, query.typeId, conditions),
       ]);
       return {
         ids: idRows.map((row) => row.id),
@@ -394,8 +414,8 @@ export default async function entryRoutes(app: FastifyInstance) {
       keys.map((key, index) => [`__k${index}`, sql<string | null>`${key.expr}`]),
     );
     const selected = await db
-      .select({ ...getTableColumns(entries), ...keyColumns })
-      .from(entries)
+      .select({ ...getTableColumns(table), ...keyColumns })
+      .from(table)
       .where(and(...conditions))
       .orderBy(...orderBys)
       .limit(limit)
@@ -420,6 +440,11 @@ export default async function entryRoutes(app: FastifyInstance) {
       for (let index = 0; index < keys.length; index++) delete rest[`__k${index}`];
       return {
         ...rest,
+        // `type_id` stopped being a column, but it never stopped being part of
+        // the record as far as a client is concerned — it is what the client
+        // hands back on the next read, edit or delete. Put back explicitly so
+        // the wire shape is unchanged.
+        typeId: query.typeId,
         data: scrubEntryData(fields, fromStorage(fields, row.data), role),
         i18n: scrubI18n(i18nFromStorage(fields, row.i18n), fields, role),
       };
@@ -434,16 +459,16 @@ export default async function entryRoutes(app: FastifyInstance) {
     }
 
     // Enriched shape: resolve relation/user references to display labels.
-    const { entryIds, userIds } = collectRefIds(
+    const { entryIdsByType, userIds } = collectRefIds(
       fields,
       rows as { data: Record<string, unknown> }[],
     );
     // Record count for the paginator (respects the same filters/search), but
     // bounded — see boundedCount.
     const [refs, users, counted] = await Promise.all([
-      labelEntries(db, workspaceId, entryIds, role, currentUserId(request)),
+      labelEntries(db, workspaceId, entryIdsByType, role, currentUserId(request)),
       labelUsers(userIds),
-      boundedCount(db, conditions),
+      boundedCount(db, query.typeId, conditions),
     ]);
     return {
       entries: rows,
@@ -467,20 +492,17 @@ export default async function entryRoutes(app: FastifyInstance) {
     const lookupConfig = await typeConfigOf(db, workspaceId, query.typeId);
     if (typeAccessDenied(lookupConfig, currentRole(request), "read"))
       return reply.code(403).send({ error: "you don't have access to this data type" });
-    const conditions = [
-      eq(entries.workspaceId, workspaceId),
-      eq(entries.appId, appId),
-      eq(entries.typeId, query.typeId),
-    ];
+    const table = entryTableFor(query.typeId);
+    const conditions = [eq(table.workspaceId, workspaceId), eq(table.appId, appId)];
     if (ownRowsOnly(lookupConfig, currentRole(request), "read"))
-      conditions.push(eq(entries.createdBy, currentUserId(request)));
+      conditions.push(eq(table.createdBy, currentUserId(request)));
     const lookupQuery = query.q ? prefixTsquery(query.q) : null;
     if (lookupQuery) conditions.push(sql`search @@ to_tsquery('simple', ${lookupQuery})`);
     const rows = await db
       .select()
-      .from(entries)
+      .from(table)
       .where(and(...conditions))
-      .orderBy(desc(entries.updatedAt))
+      .orderBy(desc(table.updatedAt))
       .limit(20);
     const fields = await fieldsOfType(db, workspaceId, query.typeId);
     const role = currentRole(request);
@@ -501,14 +523,17 @@ export default async function entryRoutes(app: FastifyInstance) {
     "/workspaces/:workspaceId/applications/:appId/entries/:entryId",
     async (request, reply) => {
       const { workspaceId, entryId } = request.params as { workspaceId: string; entryId: string };
+      const typeId = requiredTypeId(request);
+      if (!typeId) return reply.code(400).send({ error: "typeId query param is required" });
       const { db } = await dataDbForWorkspace(workspaceId);
+      const table = entryTableFor(typeId);
       const [entry] = await db
         .select()
-        .from(entries)
-        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+        .from(table)
+        .where(and(eq(table.workspaceId, workspaceId), eq(table.id, entryId)))
         .limit(1);
       if (!entry) return reply.code(404).send({ error: "entry not found" });
-      const detailConfig = await typeConfigOf(db, workspaceId, entry.typeId);
+      const detailConfig = await typeConfigOf(db, workspaceId, typeId);
       if (typeAccessDenied(detailConfig, currentRole(request), "read"))
         return reply.code(403).send({ error: "you don't have access to this data type" });
       if (
@@ -516,17 +541,18 @@ export default async function entryRoutes(app: FastifyInstance) {
         entry.createdBy !== currentUserId(request)
       )
         return reply.code(403).send({ error: "you can only view records you created" });
-      const fields = await fieldsOfType(db, workspaceId, entry.typeId);
+      const fields = await fieldsOfType(db, workspaceId, typeId);
       const scrubbed = {
         ...entry,
+        typeId,
         data: scrubEntryData(fields, fromStorage(fields, entry.data), currentRole(request)),
         i18n: scrubI18n(i18nFromStorage(fields, entry.i18n), fields, currentRole(request)),
       };
-      const { entryIds, userIds } = collectRefIds(fields, [
+      const { entryIdsByType, userIds } = collectRefIds(fields, [
         scrubbed as { data: Record<string, unknown> },
       ]);
       const [refs, users] = await Promise.all([
-        labelEntries(db, workspaceId, entryIds, currentRole(request), currentUserId(request)),
+        labelEntries(db, workspaceId, entryIdsByType, currentRole(request), currentUserId(request)),
         labelUsers(userIds),
       ]);
       return { entry: scrubbed, refs, users };
@@ -590,14 +616,18 @@ export default async function entryRoutes(app: FastifyInstance) {
         )
         .limit(1);
       if (!snapshot) return reply.code(404).send({ error: "snapshot not found" });
+      // The snapshot names the record's table: `entries_history` keeps its
+      // `type_id` column (§6 — history stays one table per workspace), so this
+      // route needs nothing extra from the caller.
+      const table = entryTableFor(snapshot.typeId);
       const [existing] = await db
         .select()
-        .from(entries)
-        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+        .from(table)
+        .where(and(eq(table.workspaceId, workspaceId), eq(table.id, entryId)))
         .limit(1);
       if (!existing) return reply.code(404).send({ error: "entry no longer exists" });
 
-      const fields = await fieldsOfType(db, workspaceId, existing.typeId);
+      const fields = await fieldsOfType(db, workspaceId, snapshot.typeId);
       const aclErrors = lockedFieldErrors(
         fields,
         fromStorage(fields, existing.data),
@@ -615,7 +645,7 @@ export default async function entryRoutes(app: FastifyInstance) {
       const restoreUnique = await uniqueConstraintErrors(
         db,
         workspaceId,
-        existing.typeId,
+        snapshot.typeId,
         fields,
         restored,
         entryId,
@@ -624,29 +654,41 @@ export default async function entryRoutes(app: FastifyInstance) {
       recordEntryHistory(db, {
         workspaceId,
         entryId,
-        typeId: existing.typeId,
+        typeId: snapshot.typeId,
         action: "restored",
         data: existing.data,
         changedBy: currentUserId(request),
       });
       const [updated] = await db
-        .update(entries)
+        .update(table)
         .set({
           data: toStorage(fields, restored),
           updatedBy: currentUserId(request),
           updatedAt: new Date(),
         })
-        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+        .where(and(eq(table.workspaceId, workspaceId), eq(table.id, entryId)))
         .returning();
       bus.publish({
         scope: "entries",
         action: "updated",
         workspaceId,
         appId,
-        typeId: existing.typeId,
+        typeId: snapshot.typeId,
         id: entryId,
       });
-      return updated;
+      // Decoded on the way out, like every other record response. The row came
+      // back from `.returning()` keyed by storage key, and handing that to a
+      // client is the quiet version of this milestone's mistake — no cast is
+      // involved, so nothing complains; the client just sees keys it has never
+      // heard of and shows an empty record.
+      return (
+        updated && {
+          ...updated,
+          typeId: snapshot.typeId,
+          data: fromStorage(fields, updated.data),
+          i18n: i18nFromStorage(fields, updated.i18n),
+        }
+      );
     },
   );
 
@@ -659,11 +701,14 @@ export default async function entryRoutes(app: FastifyInstance) {
         appId: string;
         entryId: string;
       };
+      const typeId = requiredTypeId(request);
+      if (!typeId) return reply.code(400).send({ error: "typeId query param is required" });
       const { db } = await dataDbForWorkspace(workspaceId);
+      const table = entryTableFor(typeId);
       const [entry] = await db
-        .select({ typeId: entries.typeId })
-        .from(entries)
-        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+        .select({ id: table.id })
+        .from(table)
+        .where(and(eq(table.workspaceId, workspaceId), eq(table.id, entryId)))
         .limit(1);
       if (!entry) return reply.code(404).send({ error: "entry not found" });
 
@@ -683,20 +728,23 @@ export default async function entryRoutes(app: FastifyInstance) {
             eq(types.workspaceId, workspaceId),
             eq(types.appId, appId),
             inArray(types.kind, [...RELATION_KINDS]),
-            sql`config->>'targetTypeId' = ${entry.typeId}`,
+            sql`config->>'targetTypeId' = ${typeId}`,
           ),
         );
 
       const groups = [];
       for (const field of relationFields) {
         if (!field.parentId) continue;
+        // This loop already iterated the *referencing fields*, and each names
+        // the table it belongs to — so backlinks got faster under table-per-
+        // type rather than needing rework (DESIGN-STORAGE.md §9b).
+        const sourceTable = entryTableFor(field.parentId);
         const matches = await db
           .select()
-          .from(entries)
+          .from(sourceTable)
           .where(
             and(
-              eq(entries.workspaceId, workspaceId),
-              eq(entries.typeId, field.parentId),
+              eq(sourceTable.workspaceId, workspaceId),
               field.kind === "multiselect"
                 ? sql`data->${storageKeyOf(field)} @> ${JSON.stringify([entryId])}::jsonb`
                 : sql`data->>${storageKeyOf(field)} = ${entryId}`,
@@ -706,7 +754,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         if (matches.length === 0) continue;
         const sourceFields = await fieldsOfType(db, workspaceId, field.parentId);
         const sourceConfig = await typeConfigOf(db, workspaceId, field.parentId);
-        const [sourceTable] = await db
+        const [sourceType] = await db
           .select({ name: types.name })
           .from(types)
           .where(eq(types.id, field.parentId))
@@ -715,7 +763,7 @@ export default async function entryRoutes(app: FastifyInstance) {
           fieldId: field.id,
           fieldName: field.name,
           tableId: field.parentId,
-          tableName: sourceTable?.name ?? "?",
+          tableName: sourceType?.name ?? "?",
           entries: matches.map((match) => ({
             id: match.id,
             label: displayValueOf(
@@ -744,26 +792,28 @@ export default async function entryRoutes(app: FastifyInstance) {
       const connection = await dataDbForWorkspace(workspaceId);
       const { db } = connection;
       const fields = await fieldsOfType(db, workspaceId, typeId);
+      const table = entryTableFor(typeId);
       const rows = await db
         .select()
-        .from(entries)
-        .where(
-          and(
-            eq(entries.workspaceId, workspaceId),
-            eq(entries.appId, appId),
-            eq(entries.typeId, typeId),
-          ),
-        )
+        .from(table)
+        .where(and(eq(table.workspaceId, workspaceId), eq(table.appId, appId)))
         .limit(1000);
       let updated = 0;
       for (const row of rows) {
         const currentData = fromStorage(fields, row.data);
         const computeContext = needsComputeContext(fields)
-          ? await resolveComputeContext(db, workspaceId, fields, currentData, row.parentId, {
-              entryId: row.id,
+          ? await resolveComputeContext(
+              db,
+              workspaceId,
               typeId,
-              appId,
-            })
+              fields,
+              currentData,
+              row.parentId,
+              {
+                entryId: row.id,
+                appId,
+              },
+            )
           : undefined;
         const recomputed = prepareEntryData(fields, currentData, registry, {
           isCreate: false,
@@ -775,9 +825,9 @@ export default async function entryRoutes(app: FastifyInstance) {
         });
         if (JSON.stringify(recomputed) === JSON.stringify(currentData)) continue;
         await db
-          .update(entries)
+          .update(table)
           .set({ data: toStorage(fields, recomputed), updatedAt: new Date() })
-          .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, row.id)));
+          .where(and(eq(table.workspaceId, workspaceId), eq(table.id, row.id)));
         updated++;
       }
       // Explicit recalculation also force-refreshes enrichment fields — the
@@ -837,14 +887,17 @@ export default async function entryRoutes(app: FastifyInstance) {
       if (typeNode.parentId !== null) {
         if (!body.parentId)
           return reply.code(400).send({ error: "entries of a nested table require parentId" });
+        // The parent belongs to the enclosing TABLE, which `types.parentId`
+        // names — so "does the parent exist" and "is it of the right table"
+        // become the same question, answered by looking in one table.
+        const parentTable = entryTableFor(typeNode.parentId);
         const [parent] = await db
-          .select({ typeId: entries.typeId })
-          .from(entries)
-          .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, body.parentId)))
+          .select({ id: parentTable.id })
+          .from(parentTable)
+          .where(and(eq(parentTable.workspaceId, workspaceId), eq(parentTable.id, body.parentId)))
           .limit(1);
-        if (!parent) return reply.code(404).send({ error: "parent entry not found" });
-        if (parent.typeId !== typeNode.parentId)
-          return reply.code(400).send({ error: "parent entry belongs to the wrong table" });
+        if (!parent)
+          return reply.code(404).send({ error: "parent entry not found in the enclosing table" });
       }
 
       const quotaError = await entryQuotaError(db, workspaceId, 1);
@@ -854,7 +907,14 @@ export default async function entryRoutes(app: FastifyInstance) {
       const aclErrors = lockedFieldErrors(fields, {}, body.data, currentRole(request));
       if (aclErrors.length > 0) return reply.code(403).send({ errors: aclErrors });
       const computeContext = needsComputeContext(fields)
-        ? await resolveComputeContext(db, workspaceId, fields, body.data, body.parentId ?? null)
+        ? await resolveComputeContext(
+            db,
+            workspaceId,
+            body.typeId,
+            fields,
+            body.data,
+            body.parentId ?? null,
+          )
         : undefined;
       const data = prepareEntryData(fields, body.data, registry, {
         isCreate: true,
@@ -881,15 +941,15 @@ export default async function entryRoutes(app: FastifyInstance) {
       // Atomic unique check + insert: the advisory lock inside the transaction
       // serialises concurrent creates of the same value (plain check-then-insert
       // would let both pass).
+      const table = entryTableFor(body.typeId);
       const created = await db.transaction(async (tx) => {
         const uniqueErrors = await enforceUniqueInTx(tx, workspaceId, body.typeId, fields, data);
         if (uniqueErrors.length > 0) return { uniqueErrors };
         const [row] = await tx
-          .insert(entries)
+          .insert(table)
           .values({
             workspaceId,
             appId,
-            typeId: body.typeId,
             parentId: body.parentId ?? null,
             data: toStorage(fields, data),
             i18n: i18nToStorage(fields, i18n),
@@ -900,6 +960,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         return {
           entry: {
             ...row,
+            typeId: body.typeId,
             data: fromStorage(fields, row.data),
             i18n: i18nFromStorage(fields, row.i18n),
           },
@@ -967,16 +1028,19 @@ export default async function entryRoutes(app: FastifyInstance) {
         entryId: string;
       };
       const body = updateEntrySchema.parse(request.body);
+      const typeId = requiredTypeId(request);
+      if (!typeId) return reply.code(400).send({ error: "typeId query param is required" });
       const connection = await dataDbForWorkspace(workspaceId);
       const { db } = connection;
 
+      const table = entryTableFor(typeId);
       const [existing] = await db
         .select()
-        .from(entries)
-        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+        .from(table)
+        .where(and(eq(table.workspaceId, workspaceId), eq(table.id, entryId)))
         .limit(1);
       if (!existing) return reply.code(404).send({ error: "entry not found" });
-      const editConfig = await typeConfigOf(db, workspaceId, existing.typeId);
+      const editConfig = await typeConfigOf(db, workspaceId, typeId);
       if (typeAccessDenied(editConfig, currentRole(request), "write"))
         return reply.code(403).send({ error: "you don't have permission to edit this data type" });
       if (
@@ -985,7 +1049,7 @@ export default async function entryRoutes(app: FastifyInstance) {
       )
         return reply.code(403).send({ error: "you can only edit records you created" });
 
-      const fields = await fieldsOfType(db, workspaceId, existing.typeId);
+      const fields = await fieldsOfType(db, workspaceId, typeId);
       const aclErrors = lockedFieldErrors(
         fields,
         fromStorage(fields, existing.data),
@@ -997,11 +1061,15 @@ export default async function entryRoutes(app: FastifyInstance) {
       if (roErrors.length > 0) return reply.code(403).send({ errors: roErrors });
       const mergedInput = { ...fromStorage(fields, existing.data), ...body.data };
       const computeContext = needsComputeContext(fields)
-        ? await resolveComputeContext(db, workspaceId, fields, mergedInput, existing.parentId, {
-            entryId,
-            typeId: existing.typeId,
-            appId,
-          })
+        ? await resolveComputeContext(
+            db,
+            workspaceId,
+            typeId,
+            fields,
+            mergedInput,
+            existing.parentId,
+            { entryId, appId },
+          )
         : undefined;
       const merged = prepareEntryData(fields, mergedInput, registry, {
         isCreate: false,
@@ -1031,26 +1099,27 @@ export default async function entryRoutes(app: FastifyInstance) {
         const uniqueErrors = await enforceUniqueInTx(
           tx,
           workspaceId,
-          existing.typeId,
+          typeId,
           fields,
           merged,
           entryId,
         );
         if (uniqueErrors.length > 0) return { uniqueErrors };
         const [row] = await tx
-          .update(entries)
+          .update(table)
           .set({
             data: toStorage(fields, merged),
             i18n: i18nToStorage(fields, nextI18n ?? {}),
             updatedBy: currentUserId(request),
             updatedAt: new Date(),
           })
-          .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+          .where(and(eq(table.workspaceId, workspaceId), eq(table.id, entryId)))
           .returning();
         if (!row) throw new Error("update returned no row");
         return {
           updated: {
             ...row,
+            typeId,
             data: fromStorage(fields, row.data),
             i18n: i18nFromStorage(fields, row.i18n),
           },
@@ -1064,25 +1133,25 @@ export default async function entryRoutes(app: FastifyInstance) {
         action: "updated",
         workspaceId,
         appId,
-        typeId: existing.typeId,
+        typeId: typeId,
         id: entryId,
       });
       triggerWorkflows(
         "entryUpdated",
-        { workspaceId, appId, typeId: existing.typeId, entryId, data: merged, depth: 0 },
+        { workspaceId, appId, typeId: typeId, entryId, data: merged, depth: 0 },
         connection,
       );
       scheduleRecompute(connection, registry, {
         workspaceId,
         appId,
-        typeId: existing.typeId,
+        typeId: typeId,
         entryId,
       });
-      scheduleEnrichment(connection, { workspaceId, appId, typeId: existing.typeId, entryId });
+      scheduleEnrichment(connection, { workspaceId, appId, typeId: typeId, entryId });
       recordEntryHistory(db, {
         workspaceId,
         entryId,
-        typeId: existing.typeId,
+        typeId: typeId,
         action: "updated",
         data: existing.data, // snapshot BEFORE the change
         changedBy: currentUserId(request),
@@ -1099,14 +1168,17 @@ export default async function entryRoutes(app: FastifyInstance) {
         appId: string;
         entryId: string;
       };
+      const typeId = requiredTypeId(request);
+      if (!typeId) return reply.code(400).send({ error: "typeId query param is required" });
       const { db } = await dataDbForWorkspace(workspaceId);
+      const table = entryTableFor(typeId);
       const [target] = await db
-        .select({ typeId: entries.typeId, createdBy: entries.createdBy })
-        .from(entries)
-        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, entryId)))
+        .select({ createdBy: table.createdBy })
+        .from(table)
+        .where(and(eq(table.workspaceId, workspaceId), eq(table.id, entryId)))
         .limit(1);
       if (!target) return reply.code(404).send({ error: "entry not found" });
-      const deleteConfig = await typeConfigOf(db, workspaceId, target.typeId);
+      const deleteConfig = await typeConfigOf(db, workspaceId, typeId);
       if (typeAccessDenied(deleteConfig, currentRole(request), "write"))
         return reply
           .code(403)
@@ -1116,61 +1188,92 @@ export default async function entryRoutes(app: FastifyInstance) {
         target.createdBy !== currentUserId(request)
       )
         return reply.code(403).send({ error: "you can only delete records you created" });
+
       // Cascade: nested child records go with their parent (BFS, capped).
-      const toDelete = [entryId];
-      const descendants: { id: string; typeId: string; createdBy: string | null }[] = [];
-      let frontier = [entryId];
-      while (frontier.length > 0 && toDelete.length < 5000) {
-        const children = await db
-          .select({ id: entries.id, typeId: entries.typeId, createdBy: entries.createdBy })
-          .from(entries)
-          .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.parentId, frontier)));
-        frontier = children.map((child) => child.id);
-        descendants.push(...children);
-        toDelete.push(...frontier);
+      //
+      // The walk is over the TYPE tree, not over rows: a child record's type is
+      // a sub-table of its parent's type, so each level of the BFS knows which
+      // tables to look in before it looks. Rows are grouped per table on the
+      // way down, which is also how they are deleted.
+      const doomed = new Map<string, { id: string; createdBy: string | null }[]>();
+      doomed.set(typeId, [{ id: entryId, createdBy: target.createdBy }]);
+      let frontier: { typeId: string; ids: string[] }[] = [{ typeId, ids: [entryId] }];
+      let total = 1;
+      while (frontier.length > 0 && total < 5000) {
+        const next: { typeId: string; ids: string[] }[] = [];
+        for (const level of frontier) {
+          for (const childTypeId of await childTableTypeIdsOf(db, workspaceId, level.typeId)) {
+            const childTable = entryTableFor(childTypeId);
+            const children = await db
+              .select({ id: childTable.id, createdBy: childTable.createdBy })
+              .from(childTable)
+              .where(
+                and(
+                  eq(childTable.workspaceId, workspaceId),
+                  inArray(childTable.parentId, level.ids),
+                ),
+              );
+            if (children.length === 0) continue;
+            doomed.set(childTypeId, [...(doomed.get(childTypeId) ?? []), ...children]);
+            next.push({ typeId: childTypeId, ids: children.map((child) => child.id) });
+            total += children.length;
+          }
+        }
+        frontier = next;
       }
+
       // Row-level security applies to the cascade too: a member must not delete
       // child records created by someone else. Check each descendant against its
       // own type's rowLevel config (cached), and refuse the whole delete rather
       // than partially delete, if any is owned by another user.
       if (!roleAtLeast(currentRole(request), "admin")) {
-        const configCache = new Map<string, unknown>();
-        for (const child of descendants) {
-          let config = configCache.get(child.typeId);
-          if (config === undefined) {
-            config = await typeConfigOf(db, workspaceId, child.typeId);
-            configCache.set(child.typeId, config);
-          }
-          if (
-            ownRowsOnly(config, currentRole(request), "write") &&
-            child.createdBy !== currentUserId(request)
-          ) {
+        for (const [childTypeId, rows] of doomed) {
+          if (childTypeId === typeId) continue;
+          const config = await typeConfigOf(db, workspaceId, childTypeId);
+          if (!ownRowsOnly(config, currentRole(request), "write")) continue;
+          if (rows.some((row) => row.createdBy !== currentUserId(request))) {
             return reply
               .code(403)
               .send({ error: "this record has child records created by another user" });
           }
         }
       }
-      const deleted = await db
-        .delete(entries)
-        .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.id, toDelete)))
-        .returning({ id: entries.id, typeId: entries.typeId, data: entries.data });
-      if (deleted.length === 0) return reply.code(404).send({ error: "entry not found" });
-      for (const gone of deleted) {
-        recordEntryHistory(db, {
-          workspaceId,
-          entryId: gone.id,
-          typeId: gone.typeId,
-          action: "deleted",
-          data: gone.data,
-          changedBy: currentUserId(request),
-        });
+
+      let cascaded = 0;
+      let removedTarget = false;
+      for (const [doomedTypeId, rows] of doomed) {
+        const doomedTable = entryTableFor(doomedTypeId);
+        const gone = await db
+          .delete(doomedTable)
+          .where(
+            and(
+              eq(doomedTable.workspaceId, workspaceId),
+              inArray(
+                doomedTable.id,
+                rows.map((row) => row.id),
+              ),
+            ),
+          )
+          .returning({ id: doomedTable.id, data: doomedTable.data });
+        for (const row of gone) {
+          if (row.id === entryId) removedTarget = true;
+          else cascaded++;
+          recordEntryHistory(db, {
+            workspaceId,
+            entryId: row.id,
+            typeId: doomedTypeId,
+            action: "deleted",
+            data: row.data,
+            changedBy: currentUserId(request),
+          });
+        }
       }
+      if (!removedTarget) return reply.code(404).send({ error: "entry not found" });
       logAction({
         userId: currentUserId(request),
         workspaceId,
         kind: "entry.deleted",
-        detail: { appId, entryId, cascaded: deleted.length - 1 },
+        detail: { appId, entryId, cascaded },
       });
 
       bus.publish({
@@ -1178,7 +1281,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         action: "deleted",
         workspaceId,
         appId,
-        typeId: deleted[0]?.typeId,
+        typeId,
         id: entryId,
       });
       return reply.code(204).send();

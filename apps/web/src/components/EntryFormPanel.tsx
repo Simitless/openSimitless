@@ -44,13 +44,14 @@ export default function EntryFormPanel({
   onCancel: () => void;
   context?: FieldInputContext;
   /** When editing an existing entry: enables per-field locks (legacy fieldLocker). */
-  lockScope?: { workspaceId: string; appId: string; entryId: string };
+  lockScope?: { workspaceId: string; appId: string; typeId: string; entryId: string };
 }) {
   const [data, setData] = useState<Record<string, unknown>>(initial);
   const fieldErrors = error instanceof ApiError ? error.fieldErrors : [];
   const fieldLocks = useEntryFieldLocks(
     lockScope?.workspaceId ?? "",
     lockScope?.appId ?? "",
+    lockScope?.typeId ?? "",
     lockScope?.entryId ?? null,
   );
   const session = authClient.useSession();
@@ -75,6 +76,9 @@ export default function EntryFormPanel({
           params: {
             workspaceId: lockScope.workspaceId,
             appId: lockScope.appId,
+            // The record's table: with a table per type the server cannot find
+            // the row without it, and binding the two is part of the check.
+            typeId: lockScope.typeId,
             entryId: lockScope.entryId,
             fieldId: field.id,
           },

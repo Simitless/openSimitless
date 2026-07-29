@@ -8,16 +8,16 @@ import {
 import type { ComputeContext } from "@simitless/plugin-sdk";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { DataDb } from "../../db/routing";
-import { RELATION_KINDS } from "./display";
+import { RELATION_KINDS, targetTypeIdOf } from "./display";
+import { entryTableFor } from "./entryTable";
 import { fromStorage, storageKeyOf } from "./storageEncoding";
 import type { FieldRow } from "./validate";
 
-const { entries, types } = dataSchema;
+const { types } = dataSchema;
 
 /** Identity of the entry being written, for reverse-reference resolution. */
 export interface ComputeSelf {
   entryId: string;
-  typeId: string;
   appId: string;
 }
 
@@ -27,10 +27,27 @@ export interface ComputeSelf {
  * record(s) (for `ref(...)` / `refs(...)`). Only loaded when at least one
  * calculation field on the type uses cross-entry functions, so ordinary
  * writes stay a single round-trip.
+ *
+ * ## Every id here arrives with a table beside it
+ *
+ * This function looked like the hard case for table-per-type — three lookups
+ * by bare entry id, on the path of every write — and DESIGN-STORAGE.md §9b
+ * records why it was not: the schema already knows each answer.
+ *
+ * - **Parent.** A record's parent belongs to *its own type's parent type*,
+ *   which is one `types.parentId` away. Nothing per-record is needed.
+ * - **Relation targets.** Every relation field declares `config.targetTypeId`,
+ *   so grouping the wanted ids by field rather than pooling them into one set
+ *   gives one query per distinct target table — bounded by the type's relation
+ *   fields, not by the workspace's tables.
+ * - **Backlinks.** The loop already iterates the *referencing fields*, and each
+ *   names its owning table in `parentId`. This got faster, not slower.
  */
 export async function resolveComputeContext(
   db: DataDb,
   workspaceId: string,
+  /** The type being written — every table below hangs off it. */
+  typeId: string,
   fields: FieldRow[],
   data: Record<string, unknown>,
   parentId: string | null,
@@ -45,8 +62,8 @@ export async function resolveComputeContext(
   // fields — silently. Cached because a page of refs is usually one or two
   // distinct types.
   const fieldsByType = new Map<string, FieldRow[]>();
-  const fieldsOfType = async (typeId: string): Promise<FieldRow[]> => {
-    let cached = fieldsByType.get(typeId);
+  const fieldsOfType = async (ofTypeId: string): Promise<FieldRow[]> => {
+    let cached = fieldsByType.get(ofTypeId);
     if (!cached) {
       cached = (await db
         .select({
@@ -57,38 +74,63 @@ export async function resolveComputeContext(
           storageKey: types.storageKey,
         })
         .from(types)
-        .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)))) as FieldRow[];
-      fieldsByType.set(typeId, cached);
+        .where(
+          and(eq(types.workspaceId, workspaceId), eq(types.parentId, ofTypeId)),
+        )) as FieldRow[];
+      fieldsByType.set(ofTypeId, cached);
     }
     return cached;
   };
 
   if (parentId) {
-    const [parent] = await db
-      .select({ typeId: entries.typeId, data: entries.data })
-      .from(entries)
-      .where(and(eq(entries.workspaceId, workspaceId), eq(entries.id, parentId)))
+    // The parent's table comes from the schema, not from the row: a nested
+    // table's `types.parentId` IS the type its parent records belong to.
+    const [ownType] = await db
+      .select({ parentId: types.parentId })
+      .from(types)
+      .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
       .limit(1);
-    if (parent) context.parent = fromStorage(await fieldsOfType(parent.typeId), parent.data);
+    const parentTypeId = ownType?.parentId ?? null;
+    if (parentTypeId) {
+      const parentTable = entryTableFor(parentTypeId);
+      const [parent] = await db
+        .select({ data: parentTable.data })
+        .from(parentTable)
+        .where(and(eq(parentTable.workspaceId, workspaceId), eq(parentTable.id, parentId)))
+        .limit(1);
+      if (parent) context.parent = fromStorage(await fieldsOfType(parentTypeId), parent.data);
+    }
   }
 
   const relationFields = fields.filter((field) => RELATION_KINDS.has(field.kind));
   if (relationFields.length > 0) {
-    const wantedIds = new Set<string>();
+    // Grouped by target table, not pooled: each group is a query against one
+    // table, and each row is decoded with that table's fields.
+    const wantedByType = new Map<string, Set<string>>();
     for (const field of relationFields) {
+      const targetTypeId = targetTypeIdOf(field);
+      if (!targetTypeId) continue;
       const value = data[field.id];
       for (const id of Array.isArray(value) ? value : [value]) {
-        if (typeof id === "string") wantedIds.add(id);
+        if (typeof id !== "string") continue;
+        let group = wantedByType.get(targetTypeId);
+        if (!group) {
+          group = new Set();
+          wantedByType.set(targetTypeId, group);
+        }
+        group.add(id);
       }
     }
-    if (wantedIds.size > 0) {
-      const rows = await db
-        .select({ id: entries.id, typeId: entries.typeId, data: entries.data })
-        .from(entries)
-        .where(and(eq(entries.workspaceId, workspaceId), inArray(entries.id, [...wantedIds])));
+    if (wantedByType.size > 0) {
       const byId = new Map<string, Record<string, unknown>>();
-      for (const row of rows) {
-        byId.set(row.id, fromStorage(await fieldsOfType(row.typeId), row.data));
+      for (const [targetTypeId, ids] of wantedByType) {
+        const table = entryTableFor(targetTypeId);
+        const rows = await db
+          .select({ id: table.id, data: table.data })
+          .from(table)
+          .where(and(eq(table.workspaceId, workspaceId), inArray(table.id, [...ids])));
+        const targetFields = await fieldsOfType(targetTypeId);
+        for (const row of rows) byId.set(row.id, fromStorage(targetFields, row.data));
       }
       const refs: NonNullable<ComputeContext["refs"]> = {};
       for (const field of relationFields) {
@@ -112,7 +154,8 @@ export async function resolveComputeContext(
     const referencingFields = await db
       // `storageKey` is not optional here: the predicate below reaches into
       // `data`, and without it storageKeyOf falls back to the field id and
-      // matches nothing.
+      // matches nothing. `parentId` is not optional either — it names the
+      // table the referencing records live in.
       .select({
         id: types.id,
         kind: types.kind,
@@ -125,17 +168,22 @@ export async function resolveComputeContext(
           eq(types.workspaceId, workspaceId),
           eq(types.appId, self.appId),
           inArray(types.kind, [...RELATION_KINDS]),
-          sql`config->>'targetTypeId' = ${self.typeId}`,
+          sql`config->>'targetTypeId' = ${typeId}`,
         ),
       );
     const backlinks: NonNullable<ComputeContext["backlinks"]> = {};
     for (const field of referencingFields) {
+      if (!field.parentId) continue;
+      // Each backlinking record belongs to the table that owns the referencing
+      // field, not to the table being written — which is also the only table
+      // this query has to read.
+      const sourceTable = entryTableFor(field.parentId);
       const rows = await db
-        .select({ typeId: entries.typeId, data: entries.data })
-        .from(entries)
+        .select({ data: sourceTable.data })
+        .from(sourceTable)
         .where(
           and(
-            eq(entries.workspaceId, workspaceId),
+            eq(sourceTable.workspaceId, workspaceId),
             field.kind === "multiselect"
               ? sql`data->${storageKeyOf(field)} @> ${JSON.stringify([self.entryId])}::jsonb`
               : sql`data->>${storageKeyOf(field)} = ${self.entryId}`,
@@ -143,14 +191,10 @@ export async function resolveComputeContext(
         )
         // Deterministic creation order — formulas over backlinks (join, first,
         // …) must not depend on physical row order or id format.
-        .orderBy(asc(entries.createdAt), asc(entries.id))
+        .orderBy(asc(sourceTable.createdAt), asc(sourceTable.id))
         .limit(200);
-      // Each backlinking record belongs to the table that owns the
-      // referencing field, not to the table being written.
-      backlinks[field.id] = [];
-      for (const row of rows) {
-        backlinks[field.id]!.push(fromStorage(await fieldsOfType(row.typeId), row.data));
-      }
+      const sourceFields = await fieldsOfType(field.parentId);
+      backlinks[field.id] = rows.map((row) => fromStorage(sourceFields, row.data));
     }
     context.backlinks = backlinks;
   }

@@ -6,10 +6,11 @@ import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/sess
 import { dataDbForWorkspace } from "../db/routing";
 import { appLockGuard } from "../modules/appLock";
 import { recordConfigHistory } from "../modules/configHistory";
+import { entryTableFor } from "../modules/entries/entryTable";
 import { storageKeyOf } from "../modules/entries/storageEncoding";
 import { bus } from "../realtime";
 
-const { dashboards, entries, types } = dataSchema;
+const { dashboards, types } = dataSchema;
 
 const AGGREGATES = new Set(["count", "sum", "avg", "min", "max"]);
 
@@ -125,11 +126,8 @@ export default async function dashboardRoutes(app: FastifyInstance) {
       return reply.code(400).send({ error: `${agg} requires fieldId` });
 
     const { db } = await dataDbForWorkspace(workspaceId);
-    const scope = and(
-      eq(entries.workspaceId, workspaceId),
-      eq(entries.appId, appId),
-      eq(entries.typeId, query.typeId),
-    );
+    const table = entryTableFor(query.typeId);
+    const scope = and(eq(table.workspaceId, workspaceId), eq(table.appId, appId));
     // agg is whitelist-validated above; fieldId/groupBy are bound parameters.
     // They arrive as FIELD ids from the client and have to be resolved to the
     // stored keys before they can address anything in `data`.
@@ -152,14 +150,14 @@ export default async function dashboardRoutes(app: FastifyInstance) {
           key: sql<string>`coalesce(data->>${keyOfFieldId(query.groupBy)}, '—')`,
           value: aggExpr,
         })
-        .from(entries)
+        .from(table)
         .where(scope)
         .groupBy(sql`1`)
         .orderBy(sql`2 DESC`)
         .limit(50);
       return rows;
     }
-    const [row] = await db.select({ value: aggExpr }).from(entries).where(scope);
+    const [row] = await db.select({ value: aggExpr }).from(table).where(scope);
     return { value: row?.value ?? 0 };
   });
 }

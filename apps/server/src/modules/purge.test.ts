@@ -49,8 +49,21 @@ describe("purge covers every data-plane table", () => {
     // Sanity: if the schema export shape changes, fail loudly rather than
     // silently checking nothing.
     expect(dataTables.length).toBeGreaterThan(5);
-    expect(dataTables).toContain("entries");
+    expect(dataTables).toContain("entriesHistory");
     expect(dataTables).toContain("configHistory");
+  });
+
+  /**
+   * Records are not in this list, because they are not in `dataSchema`: each
+   * type owns a table, and purging an app DROPS those rather than deleting
+   * rows from a shared one. The list-of-tables check above cannot see them, so
+   * it is checked separately — a purge that forgot this would leave a table
+   * per type behind in the catalog forever, which is the growth the reaper and
+   * the relation ceiling exist to prevent.
+   */
+  it("purgeApp drops each of the app's type tables", () => {
+    const body = scopeBody("purgeApp");
+    expect(body).toMatch(/dropTypeTable\(/);
   });
 
   /**
@@ -102,8 +115,8 @@ describe("purge covers every data-plane table", () => {
   it("detects a missing delete (the guard is not vacuous)", () => {
     // A body that names the table but never deletes from it must NOT pass —
     // this is exactly how the real bug looked.
-    const namedButNotDeleted = "const { configHistory } = dataSchema; await db.delete(entries);";
+    const namedButNotDeleted = "const { configHistory } = dataSchema; await db.delete(wizards);";
     expect(deletesFrom(namedButNotDeleted, "configHistory")).toBe(false);
-    expect(deletesFrom(namedButNotDeleted, "entries")).toBe(true);
+    expect(deletesFrom(namedButNotDeleted, "wizards")).toBe(true);
   });
 });

@@ -103,6 +103,23 @@ export function entryPath(workspaceId: string, appId: string): string {
 }
 
 /**
+ * One record's URL, table included.
+ *
+ * Records live in a table per type (docs/DESIGN-STORAGE.md §3), so an id alone
+ * does not say where to read it from; §10 Q3 settled on requiring the type
+ * rather than keeping a directory table. Every route whose path carries a bare
+ * entry id takes `?typeId=`.
+ */
+export function oneEntryPath(
+  workspaceId: string,
+  appId: string,
+  typeId: string,
+  entryId: string,
+): string {
+  return `${entryPath(workspaceId, appId)}/${entryId}?typeId=${typeId}`;
+}
+
+/**
  * Add a second, LOW-PRIVILEGE user to `workspaceId` and return their API
  * context. This is the piece the unit suite cannot provide: almost every
  * authorization rule (field ACL, row-level security, capability gates) is a

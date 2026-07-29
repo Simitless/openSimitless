@@ -30,13 +30,14 @@ import {
 import { logAction } from "../modules/audit";
 import { encryptSecret } from "../modules/credentials";
 import { scrubEntryData } from "../modules/entries/acl";
+import { entryTableFor } from "../modules/entries/entryTable";
 import { fromStorage } from "../modules/entries/storageEncoding";
 import type { FieldRow } from "../modules/entries/validate";
 import { registry } from "../plugins";
 import { definitionSchema } from "./applications";
 
 const { workspaces } = controlSchema;
-const { entries, types } = dataSchema;
+const { types } = dataSchema;
 
 const putConfigSchema = aiConfigSchema.extend({
   /** Blank keeps the stored key (the UI never has to echo it). */
@@ -235,11 +236,16 @@ export async function aiAppRoutes(app: FastifyInstance) {
       // Latest 100 records, field-ACL-scrubbed for the asking role, keyed by
       // field NAME so the model never has to reason about UUIDs.
       const role = currentRole(request);
+      const entryTable = entryTableFor(typeId);
       const rows = await db
-        .select({ id: entries.id, data: entries.data, createdAt: entries.createdAt })
-        .from(entries)
-        .where(and(eq(entries.workspaceId, workspaceId), eq(entries.typeId, typeId)))
-        .orderBy(desc(entries.createdAt))
+        .select({
+          id: entryTable.id,
+          data: entryTable.data,
+          createdAt: entryTable.createdAt,
+        })
+        .from(entryTable)
+        .where(eq(entryTable.workspaceId, workspaceId))
+        .orderBy(desc(entryTable.createdAt))
         .limit(100);
       const named = rows.map((row) => {
         const data = scrubEntryData(fields, fromStorage(fields, row.data), role);

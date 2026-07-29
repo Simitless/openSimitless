@@ -46,10 +46,15 @@ export default function SearchPalette() {
 
   const go = (hit: NonNullable<typeof results.data>["hits"][number]) => {
     setOpen(false);
-    if (hit.kind === "entry" && hit.entryId) {
+    if (hit.kind === "entry" && hit.entryId && hit.typeId) {
       void navigate({
-        to: "/w/$workspaceId/a/$appId/e/$entryId",
-        params: { workspaceId: hit.workspaceId, appId: hit.appId, entryId: hit.entryId },
+        to: "/w/$workspaceId/a/$appId/t/$typeId/e/$entryId",
+        params: {
+          workspaceId: hit.workspaceId,
+          appId: hit.appId,
+          typeId: hit.typeId,
+          entryId: hit.entryId,
+        },
       });
     } else {
       void navigate({

@@ -431,14 +431,14 @@ export default function EntriesArea({
   });
   const updateEntry = useMutation({
     mutationFn: ({ entryId, data }: { entryId: string; data: Record<string, unknown> }) =>
-      api.updateEntry(workspaceId, appId, entryId, data),
+      api.updateEntry(workspaceId, appId, table.id, entryId, data),
     onSuccess: () => {
       setEditingId(null);
       void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] });
     },
   });
   const deleteEntry = useMutation({
-    mutationFn: (entryId: string) => api.deleteEntry(workspaceId, appId, entryId),
+    mutationFn: (entryId: string) => api.deleteEntry(workspaceId, appId, table.id, entryId),
     onSuccess: () =>
       void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] }),
   });

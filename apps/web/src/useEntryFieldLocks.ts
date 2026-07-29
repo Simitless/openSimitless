@@ -10,14 +10,19 @@ import { authClient } from "./auth-client";
  * `acquire`/`release` are called on focus/blur of each field. Member names are
  * resolved through the already-cached members query.
  */
-export function useEntryFieldLocks(workspaceId: string, appId: string, entryId: string | null) {
+export function useEntryFieldLocks(
+  workspaceId: string,
+  appId: string,
+  typeId: string,
+  entryId: string | null,
+) {
   const queryClient = useQueryClient();
   const session = authClient.useSession();
   const myId = session.data?.user.id ?? null;
 
   const locksQuery = useQuery({
     queryKey: ["locks", workspaceId, appId, entryId],
-    queryFn: () => api.entryFieldLocks(workspaceId, appId, entryId as string),
+    queryFn: () => api.entryFieldLocks(workspaceId, appId, typeId, entryId as string),
     enabled: Boolean(entryId),
     // TTL is 30s server-side; poll a little under that as a safety net beyond
     // the realtime push.
@@ -34,12 +39,12 @@ export function useEntryFieldLocks(workspaceId: string, appId: string, entryId: 
 
   const acquireMut = useMutation({
     mutationFn: (fieldId: string) =>
-      api.acquireFieldLock(workspaceId, appId, entryId as string, fieldId),
+      api.acquireFieldLock(workspaceId, appId, typeId, entryId as string, fieldId),
     onSettled: () => void invalidate(),
   });
   const releaseMut = useMutation({
     mutationFn: (fieldId: string) =>
-      api.releaseFieldLock(workspaceId, appId, entryId as string, fieldId),
+      api.releaseFieldLock(workspaceId, appId, typeId, entryId as string, fieldId),
     onSettled: () => void invalidate(),
   });
 

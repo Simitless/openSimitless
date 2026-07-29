@@ -1,10 +1,8 @@
-import { dataSchema } from "@simitless/core";
 import { and, eq, ne, sql } from "drizzle-orm";
 import type { dataDbForWorkspace } from "../../db/routing";
+import { entryTableFor } from "./entryTable";
 import { storageKeyOf } from "./storageEncoding";
 import type { FieldError, FieldRow } from "./validate";
-
-const { entries } = dataSchema;
 
 type DataDb = Awaited<ReturnType<typeof dataDbForWorkspace>>["db"];
 /** The transaction handle passed to a `db.transaction(async (tx) => …)` callback. */
@@ -41,19 +39,23 @@ export async function uniqueConstraintErrors(
   excludeEntryId?: string,
 ): Promise<FieldError[]> {
   const errors: FieldError[] = [];
+  // Uniqueness is *within a type*, which is now within a table — the whole
+  // check is one table's business, and DESIGN-STORAGE.md §7 notes this is the
+  // one site table-per-type makes simpler rather than harder (a real unique
+  // index becomes possible here, though issuing one is step 6's job).
+  const table = entryTableFor(typeId);
   for (const { field, value } of scalarUniqueFields(fields, data)) {
     const conditions = [
-      eq(entries.workspaceId, workspaceId),
-      eq(entries.typeId, typeId),
+      eq(table.workspaceId, workspaceId),
       // The stored key, not the field id — this has to name the same JSONB key
       // the writers use, or a duplicate simply is not found.
-      sql`${entries.data} ->> ${storageKeyOf(field)} = ${value}`,
+      sql`${table.data} ->> ${storageKeyOf(field)} = ${value}`,
     ];
-    if (excludeEntryId) conditions.push(ne(entries.id, excludeEntryId));
+    if (excludeEntryId) conditions.push(ne(table.id, excludeEntryId));
 
     const [clash] = await db
-      .select({ id: entries.id })
-      .from(entries)
+      .select({ id: table.id })
+      .from(table)
       .where(and(...conditions))
       .limit(1);
     if (clash) {
@@ -85,21 +87,21 @@ export async function enforceUniqueInTx(
   excludeEntryId?: string,
 ): Promise<FieldError[]> {
   const errors: FieldError[] = [];
+  const table = entryTableFor(typeId);
   for (const { field, value } of scalarUniqueFields(fields, data)) {
     // Serialise concurrent writers of this (type, field, value).
     const lockKey = `uniq:${typeId}:${field.id}:${value}`;
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
 
     const conditions = [
-      eq(entries.workspaceId, workspaceId),
-      eq(entries.typeId, typeId),
-      sql`${entries.data} ->> ${storageKeyOf(field)} = ${value}`,
+      eq(table.workspaceId, workspaceId),
+      sql`${table.data} ->> ${storageKeyOf(field)} = ${value}`,
     ];
-    if (excludeEntryId) conditions.push(ne(entries.id, excludeEntryId));
+    if (excludeEntryId) conditions.push(ne(table.id, excludeEntryId));
 
     const [clash] = await tx
-      .select({ id: entries.id })
-      .from(entries)
+      .select({ id: table.id })
+      .from(table)
       .where(and(...conditions))
       .limit(1);
     if (clash) {

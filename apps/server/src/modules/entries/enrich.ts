@@ -10,10 +10,11 @@ import type { DataConnection } from "../../db/routing";
 import { bus } from "../../realtime";
 import { acquireSecrets } from "../credentialPool";
 import { secretRefsIn, substituteSecrets } from "../credentials";
+import { entryTableFor } from "./entryTable";
 import { fromStorage, storageKeyOf } from "./storageEncoding";
 import type { FieldRow } from "./validate";
 
-const { entries, types } = dataSchema;
+const { types } = dataSchema;
 
 /** One fetch per (entry, field) per pass; a row rarely has more than one. */
 const MAX_FETCHES_PER_PASS = 5;
@@ -65,10 +66,11 @@ export async function enrichEntry(
   const enrichmentFields = fields.filter((field) => field.kind === "enrichment");
   if (enrichmentFields.length === 0) return;
 
+  const table = entryTableFor(event.typeId);
   const [row] = await db
-    .select({ data: entries.data })
-    .from(entries)
-    .where(and(eq(entries.workspaceId, event.workspaceId), eq(entries.id, event.entryId)))
+    .select({ data: table.data })
+    .from(table)
+    .where(and(eq(table.workspaceId, event.workspaceId), eq(table.id, event.entryId)))
     .limit(1);
   if (!row) return;
   const data = fromStorage(fields, row.data);
@@ -150,12 +152,12 @@ export async function enrichEntry(
     // Surgical write: set ONLY this key, so a user edit that landed while the
     // fetch was in flight is not clobbered by a stale whole-row update.
     await db
-      .update(entries)
+      .update(table)
       .set({
-        data: sql`jsonb_set(${entries.data}, ${sql.raw(`'{${storageKeyOf(field)}}'`)}, ${JSON.stringify(next)}::jsonb)`,
+        data: sql`jsonb_set(${table.data}, ${sql.raw(`'{${storageKeyOf(field)}}'`)}, ${JSON.stringify(next)}::jsonb)`,
         updatedAt: new Date(),
       })
-      .where(and(eq(entries.workspaceId, event.workspaceId), eq(entries.id, event.entryId)));
+      .where(and(eq(table.workspaceId, event.workspaceId), eq(table.id, event.entryId)));
     changed = true;
   }
 

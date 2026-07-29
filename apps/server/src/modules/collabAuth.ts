@@ -4,9 +4,10 @@ import { controlDb } from "../db/control";
 import { controlSchema } from "@simitless/core";
 import { dataDbForWorkspace } from "../db/routing";
 import { canWriteField, ownRowsOnly, typeAccessDenied } from "./entries/acl";
+import { entryTableFor } from "./entries/entryTable";
 import type { FieldRow } from "./entries/validate";
 
-const { entries, types, applications } = dataSchema;
+const { types, applications } = dataSchema;
 
 /**
  * The Yjs doc name for a field's collab room, derived server-side from the
@@ -31,10 +32,12 @@ export async function authorizeCollabJoin(params: {
   userId: string;
   workspaceId: string;
   appId: string;
+  /** The record's table. Sent by the client, which is editing that table. */
+  typeId: string;
   entryId: string;
   fieldId: string;
 }): Promise<string | null> {
-  const { userId, workspaceId, appId, entryId, fieldId } = params;
+  const { userId, workspaceId, appId, typeId, entryId, fieldId } = params;
 
   // Workspace membership + effective role.
   const [member] = await controlDb
@@ -52,13 +55,14 @@ export async function authorizeCollabJoin(params: {
 
   const { db } = await dataDbForWorkspace(workspaceId);
 
-  // The entry must exist in this workspace + app; capture its type and owner.
+  // The entry must exist in this workspace + app + table; capture its owner.
+  // Binding the record to the claimed table is part of the check rather than a
+  // convenience: a client naming another table simply finds no record there.
+  const table = entryTableFor(typeId);
   const [entry] = await db
-    .select({ typeId: entries.typeId, createdBy: entries.createdBy })
-    .from(entries)
-    .where(
-      and(eq(entries.workspaceId, workspaceId), eq(entries.appId, appId), eq(entries.id, entryId)),
-    )
+    .select({ createdBy: table.createdBy })
+    .from(table)
+    .where(and(eq(table.workspaceId, workspaceId), eq(table.appId, appId), eq(table.id, entryId)))
     .limit(1);
   if (!entry) return null;
 
@@ -86,13 +90,13 @@ export async function authorizeCollabJoin(params: {
     .from(types)
     .where(and(eq(types.workspaceId, workspaceId), eq(types.id, fieldId)))
     .limit(1)) as (FieldRow & { parentId: string | null })[];
-  if (!field || field.parentId !== entry.typeId) return null;
+  if (!field || field.parentId !== typeId) return null;
 
   // Type-level and row-level write controls, plus the field write-ACL.
   const [typeNode] = await db
     .select({ config: types.config, storageKey: types.storageKey })
     .from(types)
-    .where(and(eq(types.workspaceId, workspaceId), eq(types.id, entry.typeId)))
+    .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
     .limit(1);
   if (typeAccessDenied(typeNode?.config, role, "write")) return null;
   if (ownRowsOnly(typeNode?.config, role, "write") && entry.createdBy !== userId) return null;
