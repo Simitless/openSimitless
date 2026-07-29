@@ -620,12 +620,76 @@ Settled in review (2026-07-27):
 | 5 | do demo apps get the full treatment? | **Yes, plus a reaper** that drops abandoned guest/demo schemas. Prerequisite, not follow-up. |
 | — | JSONB or real columns? | **JSONB** (§4b) — expression indexes match a column's planner estimates; columns bring a 1,600-slot ceiling that ordinary field churn can exhaust. |
 
-Still genuinely open, and deliberately not guessed:
+### Answered (2026-07-29): what actually breaks first — none of the three
 
-- **What actually breaks first at scale in a shared database.** Planning is
-  fine at 5,000 tables; the limit will be `pg_dump` duration, autovacuum
-  scheduling or relcache memory. The 10,000 ceiling is operational headroom,
-  not a measured cliff. Measure those three before step 4 lands.
+The question left open above named three candidates and asked for them to be
+measured. Measured (`pnpm --filter @simitless/server bench:ceiling`, Postgres 16,
+stock settings), **all three are comfortably fine at the ceiling and past it**:
+
+| types | relations | `pg_catalog` | `pg_dump --schema-only` | `pg_dump` | relcache/backend | autovac launcher scan | `ANALYZE` all |
+|---|---|---|---|---|---|---|---|
+| 500 | 2,500 | 21 MB | 0.4 s | 0.4 s | 21 MB | 7 ms | 0.4 s |
+| 1,000 | 5,000 | 32 MB | 0.5 s | 0.6 s | 33 MB | 6 ms | 0.5 s |
+| **2,000** | **10,000** ← the ceiling | 53 MB | **1.0 s** | 1.2 s | 50 MB | **12 ms** | 0.8 s |
+| 4,000 | 20,000 | 96 MB | 3.0 s | 2.5 s | 100 MB | 22 ms | 1.4 s |
+
+A 1-second schema dump and a 12 ms launcher scan against a 60-second naptime are
+not limits. Relcache is the only one that grows in a way worth watching — ~5 MB
+per 1,000 relations, and it is **per backend** — but the pool is keyed by
+(schema, url) (§9b), so a backend only ever serves one workspace and therefore
+only caches *that workspace's* relations. At a realistic 20 types per workspace
+that is ~100 relations, well under a megabyte.
+
+**The thing that actually breaks first is deleting a workspace**, and it is a
+lock-table limit, not any of the three:
+
+| types in ONE workspace | relations | `DROP SCHEMA … CASCADE` |
+|---|---|---|
+| 800 | 4,000 | 1.0 s |
+| 1,000 | 5,000 | **fails** — out of shared memory |
+| 1,600 | 8,000 | **fails** |
+
+The arithmetic is exact. The lock table holds
+`max_locks_per_transaction × max_connections` = **6,400** entries, `DROP SCHEMA
+… CASCADE` is one statement and therefore one transaction that locks every
+relation at once, and a type costs **seven** relations rather than the five
+`relationCount` counts — the table, its primary-key index, the three indexes
+`createTypeTable` makes, **plus the TOAST table and TOAST index** its `jsonb`
+columns get. TOAST relations live in `pg_toast`, so they are outside the
+workspace schema and outside the count, but the lock manager charges for them.
+6,400 / 7 ≈ **914 types in one workspace**, and the observed cliff sits between
+800 and 1,000.
+
+Three consequences, in order of how much they matter:
+
+1. **§7's own rule was never applied to workspace deletion.** It says "create
+   and drop tables in batches, never thousands in one transaction — this applies
+   to workspace deletion, app deletion and restore", and `dropWorkspaceSchema`
+   was a single `DROP SCHEMA … CASCADE`. Dropping the tables 50 per statement
+   first removes the wall entirely: 1,400 types drop in 1.7 s, where the single
+   statement cannot complete at all. Done.
+2. **The ceiling is on the wrong axis, and misnamed.**
+   `MAX_TYPE_TABLES_PER_DATABASE` is checked against `relationCount(sql, schema)`,
+   which filters on a single `nspname` — so it is enforced **per workspace
+   schema**, not per database as §6 and §10 Q4 both say. A database holding 50
+   workspaces of 9,000 relations each passes it untouched.
+3. **10,000 was above the wall it was meant to keep us under.** With deletion
+   batched the wall is gone, so the number can stay where it is for
+   catalog-growth reasons — but it was never protecting against the failure it
+   appeared to.
+
+The honest summary: query planning, dumps, autovacuum and relcache all scale
+fine here, and the real constraint on a shared database was a *lock* held by a
+single convenience statement. Nothing in the storage design was wrong; one line
+of it had simply not been implemented.
+
+Still genuinely open:
+
+- **Whether the relation ceiling should be per-database as well as per-schema**,
+  and what the per-database number should be. Nothing measured so far breaks at
+  20,000 relations in one database, so there is no evidence for a specific
+  figure yet — which is why this is left open rather than guessed at a second
+  time.
 
 ## 11. Reproducing the measurements
 
@@ -646,3 +710,12 @@ Still genuinely open, and deliberately not guessed:
   1,599 times, then try to add one more.
 - id → table (§7): time a direct primary-key lookup, an `entry_index` hop pair,
   and a `UNION ALL` fan-out across 15 tables.
+- What breaks first at scale (§10): `pnpm --filter @simitless/server bench:ceiling`
+  — `apps/server/scripts/bench-ceiling.ts`. Builds types with the real
+  `createTypeTable`, so the DDL and the relation count are the shipped ones, and
+  measures `pg_dump`, `pg_catalog` growth, per-backend relcache, the autovacuum
+  launcher scan and `ANALYZE` at each level, then finds the
+  `DROP SCHEMA … CASCADE` cliff in a single schema. `LEVELS=` overrides the
+  ladder; note that going past 2,000 types **in one schema** trips the relation
+  guard, which is why the ladder spreads them across schemas of
+  `TYPES_PER_SCHEMA`.
