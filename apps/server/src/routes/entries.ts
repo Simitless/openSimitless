@@ -28,8 +28,10 @@ import { needsComputeContext, resolveComputeContext } from "../modules/entries/c
 import { collectRefIds, displayValueOf, RELATION_KINDS } from "../modules/entries/display";
 import { scheduleEnrichment } from "../modules/entries/enrich";
 import { entryTableFor } from "../modules/entries/entryTable";
+import { scheduleFieldIndexes } from "../modules/entries/fieldIndexes";
+import { isNumericField, sortExpr } from "../modules/entries/valueExpr";
 import { childTableTypeIdsOf, loadReferencedEntries } from "../modules/entries/typeScope";
-import { translateFilters, translateFilterTree } from "../modules/entries/filters";
+import { filterFieldIds, translateFilters, translateFilterTree } from "../modules/entries/filters";
 import { contentLangsOf, mergeI18nPatch, scrubI18n } from "../modules/entries/i18n";
 import {
   decodeCursor,
@@ -53,18 +55,6 @@ import { entryQuotaError } from "../modules/quota";
 import { triggerWorkflows } from "../modules/workflows/engine";
 
 const filterListSchema = z.array(filterSchema);
-
-/** Field kinds whose JSONB value should sort numerically, not lexically. */
-const NUMERIC_SORT_KINDS = new Set([
-  "number",
-  "money",
-  "rating",
-  "slider",
-  "duration",
-  "voting",
-  "cumulvote",
-  "order",
-]);
 
 import { appLockGuard } from "../modules/appLock";
 import { boundedCount } from "../modules/entries/boundedCount";
@@ -250,7 +240,8 @@ export default async function entryRoutes(app: FastifyInstance) {
     if (!query.typeId) return reply.code(400).send({ error: "typeId query param is required" });
     const limit = Math.min(Number(query.limit) || 50, 200);
 
-    const { db } = await dataDbForWorkspace(workspaceId);
+    const connection = await dataDbForWorkspace(workspaceId);
+    const { db } = connection;
     const typeConfig = await typeConfigOf(db, workspaceId, query.typeId);
     if (typeAccessDenied(typeConfig, currentRole(request), "read"))
       return reply.code(403).send({ error: "you don't have access to this data type" });
@@ -259,6 +250,10 @@ export default async function entryRoutes(app: FastifyInstance) {
     // as a column — the table IS the type.
     const table = entryTableFor(query.typeId);
     const conditions = [eq(table.workspaceId, workspaceId), eq(table.appId, appId)];
+    // Field ids this request filtered or sorted on. §10 Q1 decided indexes are
+    // created "on first filter/sort" — asking for one IS the demand signal, so
+    // the request that would have benefited pays nothing and the next one does.
+    const wanted = new Set<string>();
     // Owner-based row permissions: members see only their own records.
     if (ownRowsOnly(typeConfig, currentRole(request), "read")) {
       conditions.push(eq(table.createdBy, currentUserId(request)));
@@ -304,6 +299,7 @@ export default async function entryRoutes(app: FastifyInstance) {
           .code(400)
           .send({ error: "filterTree must be a JSON {match, conditions[]} group" });
       }
+      for (const fieldId of filterFieldIds(tree)) wanted.add(fieldId);
       const { condition, errors } = translateFilterTree(fields, tree, registry);
       if (errors.length > 0) return reply.code(400).send({ error: errors.join("; ") });
       if (condition) conditions.push(condition);
@@ -316,6 +312,7 @@ export default async function entryRoutes(app: FastifyInstance) {
           .code(400)
           .send({ error: "filters must be a JSON array of {fieldId, op, value}" });
       }
+      for (const fieldId of filterFieldIds(parsed)) wanted.add(fieldId);
       const { conditions: filterConditions, errors } = translateFilters(fields, parsed, registry);
       if (errors.length > 0) return reply.code(400).send({ error: errors.join("; ") });
       // Combine the filter conditions by the requested boolean: ANY = OR, else AND.
@@ -343,22 +340,20 @@ export default async function entryRoutes(app: FastifyInstance) {
       for (const key of sortKeys) {
         const field = fieldsById.get(key.fieldId);
         if (!field) continue;
-        // Cast to numeric only when the stored text is actually a number —
-        // JSONB is schemaless, so one legacy/empty value would otherwise make
-        // the whole `::numeric` sort throw and 500 the request.
-        // The stored JSONB key, matching the filter compiler byte for byte —
-        // one expression index then serves both filtering and sorting, and the
-        // cursor's keyset predicate compares the same expression the ORDER BY
-        // sorted on.
-        const jsonKey = storageKeyOf(field);
-        const numeric = NUMERIC_SORT_KINDS.has(field.kind);
+        // Taken from the shared definition rather than spelled out here. Three
+        // things must agree byte for byte: this ORDER BY, the cursor's keyset
+        // predicate (which compares the same expression), and the expression
+        // index built to serve them. Any two of them disagreeing does not
+        // error — the sort just stops using the index, silently.
+        const numeric = isNumericField(field);
         keys.push({
-          expr: numeric
-            ? sql`CASE WHEN (data->>${jsonKey}) ~ '^-?[0-9]*\.?[0-9]+([eE][+-]?[0-9]+)?$' THEN (data->>${jsonKey})::numeric ELSE NULL END`
-            : sql`lower(data->>${jsonKey})`,
+          expr: sortExpr(field),
           dir: key.dir === -1 ? -1 : 1,
           type: numeric ? "numeric" : "text",
         });
+        // Asking to sort on a field IS the demand signal for an index (§10 Q1:
+        // "indexed on first filter/sort"). Scheduled, never awaited.
+        wanted.add(field.id);
       }
     }
     // Recency tiebreaker, then the id — unique and never null, so a page
@@ -369,6 +364,18 @@ export default async function entryRoutes(app: FastifyInstance) {
     const orderBys: SQL[] = keys.map((key) =>
       key.dir === -1 ? sql`${key.expr} DESC NULLS LAST` : sql`${key.expr} ASC NULLS LAST`,
     );
+
+    // Demand met, off the request path. Scheduled here rather than after the
+    // query so it covers every way out of this route — the id-only branch, the
+    // bare array and the enriched shape alike — and because nothing below waits
+    // on it either way. `scheduleFieldIndexes` no-ops for a field it has
+    // already built in this process.
+    for (const fieldId of wanted) {
+      const field = fields.find((candidate) => candidate.id === fieldId);
+      if (field && field.kind !== OBJECT_KIND) {
+        scheduleFieldIndexes(connection, field, query.typeId);
+      }
+    }
 
     // Cursor paging, when asked for. `offset` still works and is unchanged —
     // the page-numbered UI depends on being able to jump, which a cursor cannot

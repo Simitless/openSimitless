@@ -3,27 +3,12 @@ import { isFilterGroup, type EntryFilter, type FilterNode, type FilterTree } fro
 import type { PluginRegistry } from "@simitless/plugin-sdk";
 import type { FieldRow } from "./validate";
 import { storageKeyOf } from "./storageEncoding";
+// The one definition of every expression that reaches into `data`. A filter and
+// the index built to serve it must parse identically or the index is silently
+// never used, so neither side spells these out for itself.
+import { numericExpr } from "./valueExpr";
 
-/**
- * The numeric reading of a JSONB field, or NULL when the stored text is not a
- * number.
- *
- * A bare `(data->>'x')::numeric` throws `invalid input syntax for type numeric`
- * the moment *any* row in the scanned set holds a non-numeric string — an
- * empty string is enough — and that error surfaces as a 500 on an ordinary
- * filter request. The sort path already guards this (see routes/entries.ts);
- * filters did not, and they are the easier one to reach: whether a comparison
- * is numeric is decided by the JSON type of the submitted *value*, not by the
- * field's kind, so filtering a text field with `{"value": 2024}` casts that
- * whole column to numeric.
- *
- * Non-numeric rows become NULL, so they simply fail the comparison instead of
- * failing the request. Deliberately identical to the sort expression: one
- * expression index can then serve both (ROADMAP item 14).
- */
-export function numericExpr(key: string): SQL {
-  return sql`CASE WHEN (data->>${key}) ~ '^-?[0-9]*\.?[0-9]+([eE][+-]?[0-9]+)?$' THEN (data->>${key})::numeric ELSE NULL END`;
-}
+export { numericExpr } from "./valueExpr";
 
 /**
  * Translate ONE leaf filter into a SQL condition over the JSONB `data` column
@@ -148,4 +133,25 @@ export function translateFilterTree(
   };
 
   return { condition: walk(tree), errors };
+}
+
+/**
+ * Every field id a filter names, flat list or nested tree alike.
+ *
+ * This is the demand signal for an on-demand index (§10 Q1: "indexed on first
+ * filter/sort"). It reports what was *asked for* rather than what translated
+ * successfully — a filter that failed to translate still tells you the maker
+ * cares about that field, and the index is wanted next time it works.
+ */
+export function filterFieldIds(node: FilterNode | FilterNode[]): string[] {
+  const found = new Set<string>();
+  const walk = (current: FilterNode): void => {
+    if (isFilterGroup(current)) {
+      for (const child of current.conditions) walk(child);
+      return;
+    }
+    if (typeof current.fieldId === "string") found.add(current.fieldId);
+  };
+  for (const entry of Array.isArray(node) ? node : [node]) walk(entry);
+  return [...found];
 }
