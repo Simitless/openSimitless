@@ -338,6 +338,57 @@ Lifecycle — the thing legacy stalled on:
   `Meteor.defer`, with an explicit opt-out for bulk paths (import, restore)
   exactly like legacy's `doNotIndex`
 
+### Built (2026-07-29), and two things it turned up
+
+`entries/fieldIndexes.ts`, with the expressions moved into `entries/valueExpr.ts`
+so a query and the index meant to serve it cannot be spelled differently. That
+sharing is the whole design: Postgres matches an expression index to a query by
+comparing parsed expressions, and when they disagree **nothing fails** — the
+index is simply never used and the only symptom is that §2's 410 ms → 0.0 ms
+does not happen. Verified by `EXPLAIN` rather than by inspection: equality on
+text, a range on a number, and sorts on both all reach an `Index Scan`.
+
+Per field, one index if the kind is numeric (the guarded expression serves
+filter and sort alike, which is what §5 above was aiming at) and two otherwise,
+since `data->>'a'` and `lower(data->>'a')` are genuinely different comparisons.
+The trigram index for `contains` is created only where `pg_trgm` is installed,
+because a data migration may not create an extension (§9b's correction) — it
+degrades to absent rather than failing the build.
+
+Nothing about an index is stored. The name derives from the field id and the
+state is read back from `pg_index` and `pg_stat_progress_create_index`, so
+"indexing…" is the build actually in progress rather than a flag someone
+remembered to set.
+
+**An expression index is invisible to the planner until the next `ANALYZE`.**
+Postgres gathers statistics for one only on the analyze that *follows* its
+creation — which is the same mechanism §4b leans on when it says expression
+indexes estimate as well as real columns. Before that the planner has no
+selectivity for `data->>'a' > 5`, guesses a third of the table, and picks a
+sequential scan over the index it was just given: measured on a filter matching
+0.18% of 60,000 rows, a seq scan before the `ANALYZE` and a bitmap index scan
+after. Building an index without analysing is therefore not "most of the
+benefit", it is none of it, and the build now analyses.
+
+**The numeric guard had never worked.** `numericExpr` reads
+`'^-?[0-9]*\.?[0-9]+…'` in the source, but `\.` is not an escape sequence in a
+JS template literal, so it collapsed to `.` — matching *any* character. The
+guard exists precisely so a non-numeric value becomes NULL instead of reaching
+the cast, and with the dot unescaped `1x5` satisfied it, reached
+`(data->>'b')::numeric`, and raised `invalid input syntax for type numeric` —
+the 500 the CASE was written to prevent. Reachable through an ordinary request,
+since whether a comparison is numeric is decided by the submitted value's JSON
+type: filtering a **text** field with a number casts that column. It also made
+the numeric index unbuildable on such data, for the reason §5 gives above. Fixed
+with the escape it always meant to have, and pinned by a test that asserts the
+emitted SQL, since the defect is invisible in the TypeScript.
+
+One smaller thing: `indexed` now survives an M59 kind conversion. The convert
+route rebuilds a field's config from a whitelist of generic options
+(`required`, `unique`, `readOnly`, `acl`, `defaultValue`) and `indexed` was not
+on it, so converting a field silently un-indexed it — whether a maker wants a
+field indexed is a statement about the field, not about its kind.
+
 ## 6. Workspace isolation
 
 The two decisions are coupled, and this is the part I am least sure about.
@@ -479,8 +530,9 @@ Shipped since, through the refactor described in §9b:
 
 Then, and unaffected:
 
-6. Index management: on-demand creation, the field-editor toggle and indexing
-   state, `CONCURRENTLY`, dropped with the field, rebuilt on conversion.
+6. ✅ **Index management** — on-demand creation, the field-editor toggle and
+   indexing state, `CONCURRENTLY`, dropped with the field, rebuilt on
+   conversion. Server side shipped; the field-editor UI follows.
 7. ✅ **Keyset pagination and the count strategy** — both shipped, both
    independent of the refactor above. Cursor paging (209.5 ms → 0.1 ms at
    offset 100,000) and the bounded count (126 ms → 7 ms).
