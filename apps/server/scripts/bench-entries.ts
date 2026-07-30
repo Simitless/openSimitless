@@ -48,6 +48,7 @@ import {
   encodeCursor,
   decodeCursor,
   keysetCondition,
+  orderByFor,
   type SortKey,
 } from "../src/modules/entries/keyset";
 import { createTypeTableStatements, tableNameForType } from "../src/modules/entries/typeTables";
@@ -176,6 +177,11 @@ const CASES: Case[] = [
     sort: NAME,
     deep: "range",
   },
+  // The query the product runs more than any other: open a table, no sort, no
+  // filter, first page. It is served by the `_scope` index — but only since
+  // the ORDER BY stopped saying `NULLS LAST` on columns that cannot be null,
+  // which is an ordering that index does not have.
+  { name: "default order, first page" },
   { name: "default order, deep page (offset)", deep: "offset" },
   { name: "default order, deep page (cursor)", deep: "cursor" },
   {
@@ -220,10 +226,15 @@ function build(testCase: Case, cursor?: string): { conditions: SQL[]; keys: Sort
       expr: sortExpr(testCase.sort),
       dir: 1,
       type: isNumericField(testCase.sort) ? "numeric" : "text",
+      nullable: true,
     });
   }
-  keys.push({ expr: sql`${table.updatedAt}`, dir: -1, type: "timestamptz" });
-  keys.push({ expr: sql`${table.id}`, dir: -1, type: "text" });
+  // `nullable: false` exactly as the route sets it — these are NOT NULL
+  // columns, and it decides both the ORDER BY and whether the predicate can be
+  // seeked with. Measuring them as nullable would measure a query the server
+  // stopped sending.
+  keys.push({ expr: sql`${table.updatedAt}`, dir: -1, type: "timestamptz", nullable: false });
+  keys.push({ expr: sql`${table.id}`, dir: -1, type: "text", nullable: false });
   if (cursor) {
     const position = decodeCursor(cursor, keys.length);
     if (!position) throw new Error(`${testCase.name}: cursor does not match the sort`);
@@ -248,9 +259,7 @@ function build(testCase: Case, cursor?: string): { conditions: SQL[]; keys: Sort
 function pageQuery(db: Db, testCase: Case, cursor?: string) {
   const table = entryTableFor(TYPE_ID);
   const { conditions, keys } = build(testCase, cursor);
-  const orderBys = keys.map((key) =>
-    key.dir === -1 ? sql`${key.expr} DESC NULLS LAST` : sql`${key.expr} ASC NULLS LAST`,
-  );
+  const orderBys = orderByFor(keys);
   // The sort-key values come back as columns, as the route does it, so a cursor
   // carries exactly what Postgres compared rather than a JS re-derivation.
   const keyColumns = Object.fromEntries(

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
-import { decodeCursor, encodeCursor, keysetCondition, type SortKey } from "./keyset";
+import { decodeCursor, encodeCursor, keysetCondition, orderByFor, type SortKey } from "./keyset";
 
 const key = (name: string, dir: 1 | -1, type: SortKey["type"] = "text"): SortKey => ({
   expr: sql.raw(name),
@@ -93,5 +93,60 @@ describe("the keyset predicate", () => {
   it("returns nothing when the cursor does not line up with the keys", () => {
     expect(keysetCondition([key("a", 1)], [])).toBeUndefined();
     expect(keysetCondition([], [])).toBeUndefined();
+  });
+});
+
+describe("keys that cannot be null", () => {
+  const notNull = (name: string, dir: 1 | -1, type: SortKey["type"] = "text"): SortKey => ({
+    expr: sql.raw(name),
+    dir,
+    type,
+    nullable: false,
+  });
+
+  it("drops the null branches, which can never match", () => {
+    const clause = sqlOf(keysetCondition([notNull("updated_at", -1, "timestamptz")], ["t"]));
+    expect(clause).toContain("updated_at < ");
+    expect(clause).not.toContain("IS NULL");
+  });
+
+  it("adds the bound every branch already implies, so the scan can seek", () => {
+    // Without it the predicate is an OR, which Postgres will not turn into an
+    // index condition — the scan starts at the beginning of the index and
+    // discards every row before the cursor, which is the walk the cursor is
+    // supposed to replace. Measured on 500k rows: 75.0 ms → 0.1 ms.
+    const clause = sqlOf(
+      keysetCondition(
+        [notNull("updated_at", -1, "timestamptz"), notNull("id", -1)],
+        ["2026-07-28T00:00:00.000Z", "ent_5"],
+      ),
+    );
+    expect(clause).toContain("updated_at <= ");
+    expect(clause.indexOf("updated_at <= ")).toBeLessThan(clause.indexOf("updated_at < "));
+  });
+
+  it("never adds that bound to a nullable key", () => {
+    // It would exclude the null-keyed rows that sort after every value, and a
+    // page quietly missing rows is worse than a slow page.
+    const clause = sqlOf(keysetCondition([key("name", 1), notNull("id", -1)], ["m", "ent_5"]));
+    expect(clause).not.toContain("name >= ");
+    expect(clause).toContain("name IS NULL");
+  });
+});
+
+describe("the ORDER BY", () => {
+  it("says NULLS LAST only where a null is possible", () => {
+    // Postgres's default for DESC is NULLS FIRST, so `DESC NULLS LAST` is a
+    // different ordering from the `(… updated_at DESC)` index every type's
+    // table carries — and the planner will not use the index for it, even
+    // though the column is NOT NULL and the two can only produce the same
+    // rows. That mismatch cost the default list a sequential scan and a
+    // top-N sort of the whole table.
+    const rendered = orderByFor([
+      key("name", 1),
+      { expr: sql.raw("updated_at"), dir: -1, type: "timestamptz", nullable: false },
+    ]).map((fragment) => dialect.sqlToQuery(fragment).sql.trim());
+    expect(rendered[0]).toBe("name ASC NULLS LAST");
+    expect(rendered[1]).toBe("updated_at DESC");
   });
 });

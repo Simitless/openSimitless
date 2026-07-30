@@ -102,9 +102,20 @@ now larger than the data**. That is the price §5's "index on demand" was
 chosen to avoid paying for every field of every type up front, and it is worth
 restating with a number attached.
 
+**Superseded in part, later the same day.** The table above measures the code
+as it was when the benchmark was rewritten. Finding 1 below led to the ordering
+fix in §8, which changes several of these rows: an unsorted first page goes to
+**0.0 ms** (it is not in the table because the old benchmark never measured the
+product's commonest query), the default-ordering cursor to **0.0 ms**, and `eq`
+on a unique text field *regresses* to 799.9 ms until its expression index
+exists. §8 has the whole comparison; this table stays as the before.
+
 Three things the run found that the old benchmark could not:
 
-1. **Cursor paging does not do what §8 claims.** The full correction is there.
+1. **Cursor paging does not do what §8 claims.** The full correction is there —
+   and chasing it found that the `_scope` index every type's table carries was
+   never usable by any list query, because the ORDER BY asked for
+   `DESC NULLS LAST` and the index is `DESC`. Fixed; §8 has the numbers.
 2. **A generic plan abandons every index.** Every expression reaches `data`
    through a *parameter* — the route sends `data->>$1`, because that is what
    drizzle builds from `` sql`data->>${key}` `` — while the index is on the
@@ -611,10 +622,13 @@ deletion, app deletion and restore.
 Stated plainly so it is not assumed away:
 
 - **Deep pagination.** `OFFSET 100000` still walks the index (922 ms → 165 ms,
-  no better than 5.6×). ⚠️ **Claimed addressed by cursor paging — 209.5 ms →
-  0.1 ms — and that number was measured on a predicate the route does not
-  send.** See the correction below. The cursor is shipped and correct; it is
-  not fast.
+  no better than 5.6×). Cursor paging was claimed to address it at 209.5 ms →
+  0.1 ms, and **that number was measured on a predicate the route does not
+  send** (first correction below). ✅ **Addressed for the default ordering**
+  (second correction): 286.7 ms → 0.0 ms at 2M rows, along with the ordinary
+  first page, which was never using the index either — 356.4 ms → 0.0 ms. 🟡
+  **Still a walk when a field sort is in play**, because that key is nullable;
+  the remaining fix is the two-phase one below.
 - **`count(*)`.** 189 ms → 192 ms with an index — unchanged, because the
   matching set must be counted however it is reached. ✅ **Addressed** by
   bounding it instead: counting inside a `LIMIT 10001` subquery lets Postgres
@@ -669,24 +683,80 @@ as the reason for the shape.
 nothing: the planner did not even choose it, and the predicate stayed a filter
 discarding the same 100,050 rows. So this is not fixed by indexing differently.
 
-Not fixed here, because the fix is a design decision rather than a patch, and
-the options trade against each other:
+Three candidate fixes were listed here, and measuring them answered a bigger
+question than the one asked; see the next subsection.
 
 - **Drop the dead disjuncts.** `updated_at` and `id` are `NOT NULL` columns, so
-  their `IS NULL` branches can never match. Removing them is provably safe and
-  makes the *default* ordering (no field sort, the common case) a candidate for
-  a `ROW` comparison — but only if its keys are given one direction, and they
-  are `DESC, DESC` today, so that much is available.
+  their `IS NULL` branches can never match. ✅ Done below.
 - **Make the sort expression non-nullable** (`coalesce` to a sentinel that
   sorts last), which turns any ordering into a plain `ROW` comparison but
   changes what the index has to be built on and conflates "absent" with the
-  sentinel value.
+  sentinel value. Not done.
 - **Page the nulls separately** — seek through the non-null block, then the
-  `IS NULL` tail — correct and fast, and the most code.
+  `IS NULL` tail — correct and fast, and the most code. Not done; this is what
+  a *field-sorted* cursor still wants.
 
-Until one of them is done, the honest statement is the one at the top of §8:
-`OFFSET` is what deep paging costs, and the cursor's value today is that it
-cannot skip or repeat rows when writes land mid-walk, not that it is faster.
+### Fixed (2026-07-30), and the ordering was hiding something worse
+
+Chasing the first candidate — drop the `IS NULL` branches on keys that cannot
+be null — turned up the reason the *whole default list* was slow, cursor or no
+cursor.
+
+**Every type's table carries `(workspace_id, app_id, updated_at DESC)`, and no
+list query could use it.** Postgres's default for `DESC` is `NULLS FIRST`, so
+`ORDER BY updated_at DESC NULLS LAST` — which is what the route emitted, for
+every key, because a JSONB field genuinely can be null — describes an ordering
+that index does not have. The planner will not use an index for an ordering it
+does not provide, even when the column is `NOT NULL` and the two orderings can
+only ever produce the same rows. So the default page sequential-scanned two
+million rows and top-N sorted them, and the index sat there being maintained by
+every insert and read by nothing.
+
+Measured at 2,000,000 rows, warm, same data, plans from `EXPLAIN (ANALYZE)`:
+
+| query | before | after | plan after |
+|---|---|---|---|
+| first page, no filter, no sort | **356.4 ms** | **0.0 ms** | Index Scan on `_scope` |
+| deep page by cursor (100,000 in) | 286.7 ms | **0.0 ms** | Index Scan on `_scope` |
+| deep page by `OFFSET 100000` | 386.0 ms | 42.8 ms | Index Scan on `_scope` |
+
+The first row is the query this product runs more than any other. It touched
+77,884 buffers and now touches 5.
+
+Three changes, all in `keyset.ts`, and a `SortKey` that now says whether it can
+be null:
+
+1. **`NULLS LAST` only where nulls are possible.** `orderByFor` builds the
+   ORDER BY, so the spelling that has to match the index lives next to the
+   predicate that has to match the ordering.
+2. **No null branches on a key that cannot be null.** Dead weight, and not
+   free — an `OR` is exactly what stops the planner forming an index
+   condition.
+3. **A redundant bound the predicate already implies.** Every branch either
+   compares the first key strictly or ties it, so `k1 >= v1` holds in all of
+   them; AND-ing it changes no result and gives the scan a starting point.
+   **Only for a non-nullable key** — on a nullable one it would also exclude
+   the null-keyed rows that sort last, and a page silently missing rows is
+   worse than a slow page.
+
+**A field-sorted cursor is still a walk** (269.6 ms at 2M): its leading key is
+nullable, so it gets no bound. That is the two-phase option above — seek the
+non-null block, then page the `IS NULL` tail — and it is now the only one of
+the three left.
+
+**What this cost.** With the ordering finally matching, the planner will use
+`_scope` for a filtered query too, walking it in `updated_at` order looking for
+matches. When the filter is *selective* and the field has no expression index
+yet, that walk is longer than the sequential scan it replaced: `eq` on a unique
+text field measured 209.8 ms before and 799.9 ms after. It is transient by
+design — §10 Q1 builds the index on first filter, after which the same query is
+0.0 ms — but it is a real regression for the first request against an
+unindexed field, and worth knowing before someone reports it as one.
+
+Verified for correctness, not only speed: paging an entire 5,000-row table 50
+at a time returns every row exactly once, under the default ordering and under
+a nullable field sort in both directions, with a fifth of the rows holding no
+sort value at all and names repeating every 700 rows to force ties.
 
 ## 9. Sequencing
 
@@ -726,9 +796,12 @@ Then, and unaffected:
    conversion. Server side shipped; the field-editor UI follows.
 7. 🟡 **Keyset pagination and the count strategy** — both shipped, both
    independent of the refactor above. The bounded count does what it claimed
-   (220.8 ms → 14.0 ms re-measured). **Cursor paging does not**: its 0.1 ms was
-   measured on a predicate the route never sends, and the real one is no faster
-   than the `OFFSET` it replaces — see the correction in §8.
+   (220.8 ms → 14.0 ms re-measured). Cursor paging did not: its 0.1 ms was
+   measured on a predicate the route never sends. Now fixed **for the default
+   ordering** — 286.7 ms → 0.0 ms, and the ordinary first page with it,
+   356.4 ms → 0.0 ms, because the `_scope` index had never been usable by any
+   list query. **A field-sorted cursor is still a walk** and wants the
+   two-phase null handling in §8.
 8. ✅ **Re-run `bench:entries` against the real shape and publish the numbers**
    — rewritten to build its queries out of the server's own modules rather than
    restating them, and published in §2. That rewrite is what found item 7's
