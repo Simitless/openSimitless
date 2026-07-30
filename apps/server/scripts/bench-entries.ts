@@ -15,7 +15,7 @@
  *
  * The queries are built by the modules that build them in production —
  * `translateFilters` with the real plugin registry, `sortExpr` for ORDER BY,
- * `keysetCondition` for the cursor, `boundedCount` for the total — and handed
+ * `cursorPlan` for the cursor, `boundedCount` for the total — and handed
  * to `EXPLAIN` through drizzle's own `toSQL()`. The indexes come from
  * `indexesFor`, the table from `createTypeTableStatements`.
  *
@@ -47,7 +47,7 @@ import { translateFilters } from "../src/modules/entries/filters";
 import {
   encodeCursor,
   decodeCursor,
-  keysetCondition,
+  cursorPlan,
   orderByFor,
   type SortKey,
 } from "../src/modules/entries/keyset";
@@ -128,7 +128,7 @@ interface Case {
    * How the deep page is reached.
    *
    * `offset` walks and discards rows. `cursor` is the predicate
-   * `keysetCondition` actually emits. `range` is a bare `k1 > v1` on the first
+   * `cursorPlan` actually emits. `range` is a bare `k1 > v1` on the first
    * sort key — NOT what the route sends, kept because it is what the previous
    * benchmark measured and called a cursor, and the gap between the two rows is
    * the whole of §8's correction.
@@ -248,8 +248,12 @@ function build(testCase: Case, cursor?: string): { conditions: SQL[]; keys: Sort
       const value = position[0];
       if (value !== null && value !== undefined) conditions.push(sql`${first.expr} > ${value}`);
     } else {
-      const condition = keysetCondition(keys, position);
-      if (condition) conditions.push(condition);
+      // `primary` is what the route runs for a page mid-block, which is where
+      // a deep page lands. Its `tail` is a second query, and only at the
+      // boundary where the rows that have a value run out — the walk in §8's
+      // verification hit it once across 101 pages.
+      const plan = cursorPlan(keys, position);
+      if (plan) conditions.push(plan.primary);
     }
   }
   return { conditions, keys };

@@ -34,9 +34,9 @@ import { childTableTypeIdsOf, loadReferencedEntries } from "../modules/entries/t
 import { filterFieldIds, translateFilters, translateFilterTree } from "../modules/entries/filters";
 import { contentLangsOf, mergeI18nPatch, scrubI18n } from "../modules/entries/i18n";
 import {
+  cursorPlan,
   decodeCursor,
   encodeCursor,
-  keysetCondition,
   orderByFor,
   type SortKey,
 } from "../modules/entries/keyset";
@@ -391,13 +391,23 @@ export default async function entryRoutes(app: FastifyInstance) {
     // the page-numbered UI depends on being able to jump, which a cursor cannot
     // do. A cursor is for walking: exports, syncs, "load more", and any client
     // reading a large table in order.
+    //
+    // A nullable sort key splits the ordering into a block of rows that have a
+    // value and a tail of rows that do not, and those are paged separately —
+    // see `cursorPlan`. Everything up to here is the scope and the filters,
+    // which the tail query needs too, so it is captured before the cursor
+    // narrows it.
+    const scoped = [...conditions];
+    let plan: ReturnType<typeof cursorPlan>;
     if (query.cursor) {
       const position = decodeCursor(query.cursor, keys.length);
       // A cursor taken under one sort and replayed under another would return a
       // plausible but wrong slice. Refuse rather than answer.
       if (!position) return reply.code(400).send({ error: "cursor is not valid for this query" });
-      const condition = keysetCondition(keys, position);
-      if (condition) conditions.push(condition);
+      plan = cursorPlan(keys, position);
+      // The id list and the count take the single inclusive predicate: they do
+      // not paginate, so a two-query split would change what they answer.
+      if (plan) conditions.push(plan.inclusive);
     }
     const offset = query.cursor ? 0 : Math.max(Number(query.offset) || 0, 0);
 
@@ -430,13 +440,26 @@ export default async function entryRoutes(app: FastifyInstance) {
     const keyColumns = Object.fromEntries(
       keys.map((key, index) => [`__k${index}`, sql<string | null>`${key.expr}`]),
     );
-    const selected = await db
-      .select({ ...getTableColumns(table), ...keyColumns })
-      .from(table)
-      .where(and(...conditions))
-      .orderBy(...orderBys)
-      .limit(limit)
-      .offset(offset);
+    const page = (where: SQL | undefined, take: number, skip = 0) =>
+      db
+        .select({ ...getTableColumns(table), ...keyColumns })
+        .from(table)
+        .where(where)
+        .orderBy(...orderBys)
+        .limit(take)
+        .offset(skip);
+
+    // One query, unless the walk has just run out of rows that have a value for
+    // the sort field — then the rest of the page comes from the null tail,
+    // which no comparison can reach. `plan.primary` seeks; so does the tail.
+    const selected = plan
+      ? await (async () => {
+          const primary = await page(and(...scoped, plan.primary), limit);
+          if (!plan.tail || primary.length >= limit) return primary;
+          const tail = await page(and(...scoped, plan.tail), limit - primary.length);
+          return [...primary, ...tail];
+        })()
+      : await page(and(...conditions), limit, offset);
 
     // Only offer a next cursor when the page was full. A short page is the end
     // of the result set, and handing back a cursor there invites a client to
