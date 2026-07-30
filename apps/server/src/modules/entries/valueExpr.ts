@@ -36,9 +36,45 @@ export const NUMERIC_SORT_KINDS = new Set([
   "order",
 ]);
 
+/**
+ * A storage key spelled as a SQL **literal**, never a bind parameter.
+ *
+ * This is the difference between an index that works and one that exists.
+ * `` sql`data->>${key}` `` sends `data->>$1`, and an expression index is on
+ * `data->>'a'` — matching the two requires the planner to know what `$1` is,
+ * which it does in a *custom* plan and does not in a *generic* one. Postgres
+ * moves a prepared statement onto a generic plan at its sixth execution, and a
+ * list route is exactly the query that runs a sixth time.
+ *
+ * Measured (DESIGN-STORAGE.md §2, `bench:entries`): forced onto generic plans,
+ * every one of the benchmark's twelve query cases sequential-scanned, and the
+ * `eq` that runs in 0.0 ms took 232.6 ms. Nothing was broken in production, and
+ * the only reason was a driver default — drizzle's postgres-js session sends
+ * everything through `client.unsafe(text, params)`, and postgres.js `unsafe`
+ * defaults to `prepare: false`. Enabling prepared statements, or moving to a
+ * driver that prepares by default, would have silently undone the whole of §5:
+ * indexes that exist, report ready, and are never used.
+ *
+ * A literal cannot drift that way. The key is checked rather than trusted
+ * because the result goes into SQL text — every key is either issued by
+ * `issueStorageKey` (`a`, `b`, … `aa`) or, for a field that predates one, the
+ * field's own TypeID, and nothing else can reach here.
+ *
+ * `fieldIndexes.ts` already did exactly this for DDL, under the same guard,
+ * because an index expression cannot take a parameter at all. Now the query and
+ * the index are built from one spelling instead of two that have to be kept
+ * equivalent.
+ */
+export function keyLiteral(key: string): SQL {
+  if (!/^[a-z]{1,8}$/.test(key) && !/^typ_[a-z0-9]{1,50}$/.test(key)) {
+    throw new Error(`refusing to inline "${key}" into SQL`);
+  }
+  return sql.raw(`'${key}'`);
+}
+
 /** The raw text of a field's value: what equality, ranges and ILIKE compare. */
 export function textExpr(field: Pick<FieldRow, "id" | "storageKey">): SQL {
-  return sql`data->>${storageKeyOf(field)}`;
+  return sql`data->>${keyLiteral(storageKeyOf(field))}`;
 }
 
 /**
@@ -57,7 +93,8 @@ export function textExpr(field: Pick<FieldRow, "id" | "storageKey">): SQL {
  * only one that can be indexed — and using it for filters, sorts and the index
  * means a single index serves all three.
  */
-export function numericExpr(key: string): SQL {
+export function numericExpr(rawKey: string): SQL {
+  const key = keyLiteral(rawKey);
   // `\\.` is deliberate. In a JS template literal `\.` is not an escape
   // sequence, so it collapses to a bare `.` — which in a regex matches ANY
   // character. That is how this guard shipped, and it made the guard admit
@@ -80,7 +117,9 @@ export function numericExpr(key: string): SQL {
  */
 export function sortExpr(field: Pick<FieldRow, "id" | "storageKey" | "kind">): SQL {
   const key = storageKeyOf(field);
-  return NUMERIC_SORT_KINDS.has(field.kind) ? numericExpr(key) : sql`lower(data->>${key})`;
+  return NUMERIC_SORT_KINDS.has(field.kind)
+    ? numericExpr(key)
+    : sql`lower(data->>${keyLiteral(key)})`;
 }
 
 /** Whether this field's values sort and compare as numbers. */

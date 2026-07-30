@@ -132,10 +132,35 @@ Three things the run found that the old benchmark could not:
    either. So every execution is planned with the storage key in hand. Turning
    prepared statements on, or moving to a driver that prepares by default, would
    silently undo the whole of §5 — an index that exists, reports ready, and is
-   never used. **The durable fix is to stop parameterizing the key**: storage
-   keys are `[a-z]{1,8}` and `fieldIndexes.ts` already inlines them into DDL
-   under exactly that guard, so `valueExpr.ts` could inline them into queries
-   too. Not done here; recorded as the next item.
+   never used.
+
+   ✅ **Fixed (2026-07-30): the key is a literal now.** `keyLiteral` in
+   `valueExpr.ts` inlines it under the same guard `fieldIndexes.ts` already used
+   for DDL (`[a-z]{1,8}`, or a TypeID for a field that predates a key), and
+   every SQL path into `data` goes through it — filters, sorts, uniqueness,
+   recompute, the search fallback. Re-measured at 2M with `plan_cache_mode =
+   force_generic_plan`, against the same run's figures above:
+
+   | case, on a generic plan | before | after |
+   |---|---|---|
+   | `eq` on a text field | 232.6 ms, Seq Scan | **0.1 ms, Index Scan** |
+   | sort by a text field, first page | 837.4 ms, Seq Scan | **0.3 ms, Index Scan** |
+   | filter + sort together | 399.1 ms, Seq Scan | **0.7 ms, Index Scan** |
+   | `contains`, selective | 582.1 ms, Seq Scan | **24.0 ms, Bitmap Heap Scan** |
+
+   **What this does and does not fix.** The key was making the index
+   *unmatchable*; that is gone, and an index is now found on a generic plan
+   exactly as on a custom one. What remains is ordinary generic-plan
+   estimation: with the comparison *value* still a parameter — as it should be
+   — Postgres cannot judge selectivity, so on a generic plan it declines the
+   index for a numeric range (770.2 ms, Seq Scan) and bitmaps a
+   low-cardinality `eq` (469.6 ms). Those are the planner making a defensible
+   choice without statistics, not an index it cannot see. Custom-plan
+   performance is unchanged, which is the case production actually runs.
+
+   The two sides now share one spelling instead of two that had to be kept
+   equivalent: `fieldIndexes.inlined` no longer substitutes anything, and
+   asserts there is nothing left to substitute.
 3. **§4's saving is smaller than §4 says**, because the table grew: 608 MB
    keyed by storage key against 919 MB keyed by field id — **34%**, where §4
    measured 49% on a narrower table. The `search` tsvector and `i18n` are the
@@ -806,10 +831,11 @@ Then, and unaffected:
    — rewritten to build its queries out of the server's own modules rather than
    restating them, and published in §2. That rewrite is what found item 7's
    correction, the generic-plan hazard and §4's smaller saving.
-9. **Stop parameterizing the storage key** (§2, finding 2). Today the indexes
-   work only because the driver never prepares a statement; inlining the key —
-   as `fieldIndexes.ts` already does for DDL, under the same guard — would make
-   that a property of the code instead of a default.
+9. ✅ **Stop parameterizing the storage key** (§2, finding 2) — `keyLiteral`,
+   used by every SQL path into `data`. The indexes no longer depend on the
+   driver's `prepare: false` default: forced onto generic plans, an `eq` that
+   sequential-scanned at 232.6 ms now index-scans at 0.1 ms. `fieldIndexes.ts`
+   stopped substituting parameters and now asserts there are none.
 
 ## 9b. The one refactor steps 3–5 share
 

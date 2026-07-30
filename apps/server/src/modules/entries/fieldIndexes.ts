@@ -45,23 +45,27 @@ import type { FieldRow } from "./validate";
 
 const dialect = new PgDialect();
 
-/** Render a drizzle expression as the SQL text an index definition needs. */
+/**
+ * Render a drizzle expression as the SQL text an index definition needs.
+ *
+ * This used to fold the storage key in itself, because an expression index
+ * cannot take a bind parameter and `valueExpr` sent one. `keyLiteral` now
+ * inlines the key on the query side too — for the *opposite* reason, that a
+ * parameterized key costs the index its match under a generic plan — so both
+ * sides are built from one spelling and there is nothing left to substitute.
+ *
+ * The check stays, inverted: any parameter reaching here is a bug that would
+ * otherwise become a syntax error at `CREATE INDEX` time, or worse, an index
+ * whose expression does not match the query it was built for.
+ */
 function inlined(expression: ReturnType<typeof textExpr>): string {
   const query = dialect.sqlToQuery(expression);
-  // Expression indexes cannot take bind parameters, so the storage key — the
-  // only parameter these expressions carry — is folded in. Every parameter here
-  // is a storage key (`a`, `b`, … `aa`) issued by `issueStorageKey`, so the
-  // quoting below is a formality; it is done anyway because the result goes
-  // into DDL, exactly as the schema and table names are checked rather than
-  // trusted.
-  let index = 0;
-  return query.sql.replace(/\$\d+/g, () => {
-    const value = query.params[index++];
-    if (typeof value !== "string" || !/^[a-z]{1,8}$/.test(value)) {
-      throw new Error(`refusing to inline "${String(value)}" into an index expression`);
-    }
-    return `'${value}'`;
-  });
+  if (query.params.length > 0) {
+    throw new Error(
+      `index expression carries ${query.params.length} bind parameter(s): ${query.sql}`,
+    );
+  }
+  return query.sql;
 }
 
 /** What an index on a field is for; also the suffix that names it. */

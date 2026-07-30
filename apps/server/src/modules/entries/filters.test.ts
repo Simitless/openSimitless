@@ -3,21 +3,37 @@ import { registry } from "../../plugins";
 import { translateFilters } from "./filters";
 import type { FieldRow } from "./validate";
 
+// Real ids and real storage keys. The fixtures used to be `f-name`, which no
+// field ever has — and `keyLiteral` refuses to inline anything that is not a
+// key or a TypeID, precisely so a stray value cannot reach SQL text.
 const fields: FieldRow[] = [
-  { id: "f-name", kind: "text", name: "Name", config: {} },
-  { id: "f-price", kind: "number", name: "Price", config: {} },
-  { id: "f-status", kind: "dropdownselect", name: "Status", config: { options: ["a", "b"] } },
+  { id: "typ_01kym9wg83ewntrgwz5vhydrf1", kind: "text", name: "Name", config: {}, storageKey: "a" },
+  {
+    id: "typ_01kym9wg83ewntrgwz5vhydrf2",
+    kind: "number",
+    name: "Price",
+    config: {},
+    storageKey: "b",
+  },
+  {
+    id: "typ_01kym9wg83ewntrgwz5vhydrf3",
+    kind: "dropdownselect",
+    name: "Status",
+    config: { options: ["a", "b"] },
+    storageKey: "c",
+  },
 ];
+const [NAME, PRICE, STATUS] = fields.map((f) => f.id) as [string, string, string];
 
 describe("translateFilters", () => {
   it("builds conditions for supported operators", () => {
     const { conditions, errors } = translateFilters(
       fields,
       [
-        { fieldId: "f-name", op: "contains", value: "drill" },
-        { fieldId: "f-price", op: "gte", value: 10 },
-        { fieldId: "f-price", op: "between", value: [1, 5] },
-        { fieldId: "f-status", op: "notEmpty" },
+        { fieldId: NAME, op: "contains", value: "drill" },
+        { fieldId: PRICE, op: "gte", value: 10 },
+        { fieldId: PRICE, op: "between", value: [1, 5] },
+        { fieldId: STATUS, op: "notEmpty" },
       ],
       registry,
     );
@@ -28,7 +44,7 @@ describe("translateFilters", () => {
   it("rejects operators the field type does not declare", () => {
     const { conditions, errors } = translateFilters(
       fields,
-      [{ fieldId: "f-name", op: "gt", value: "x" }],
+      [{ fieldId: NAME, op: "gt", value: "x" }],
       registry,
     );
     expect(conditions).toHaveLength(0);
@@ -40,7 +56,7 @@ describe("translateFilters", () => {
       fields,
       [
         { fieldId: "ghost", op: "eq", value: 1 },
-        { fieldId: "f-price", op: "between", value: [1] },
+        { fieldId: PRICE, op: "between", value: [1] },
       ],
       registry,
     );
@@ -73,7 +89,7 @@ describe("a numeric filter over values that are not all numbers", () => {
     for (const { op, value } of numericOps) {
       const { conditions, errors } = translateFilters(
         fields,
-        [{ fieldId: "f-price", op, value }],
+        [{ fieldId: PRICE, op, value }],
         registry,
       );
       expect(errors, op).toEqual([]);
@@ -88,7 +104,7 @@ describe("a numeric filter over values that are not all numbers", () => {
     // The reachable case: a number typed into the filter box of a text column.
     const { conditions, errors } = translateFilters(
       fields,
-      [{ fieldId: "f-name", op: "eq", value: 2024 }],
+      [{ fieldId: NAME, op: "eq", value: 2024 }],
       registry,
     );
     expect(errors).toEqual([]);

@@ -29,7 +29,7 @@ import { collectRefIds, displayValueOf, RELATION_KINDS } from "../modules/entrie
 import { scheduleEnrichment } from "../modules/entries/enrich";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { scheduleFieldIndexes } from "../modules/entries/fieldIndexes";
-import { isNumericField, sortExpr } from "../modules/entries/valueExpr";
+import { isNumericField, keyLiteral, sortExpr } from "../modules/entries/valueExpr";
 import { childTableTypeIdsOf, loadReferencedEntries } from "../modules/entries/typeScope";
 import { filterFieldIds, translateFilters, translateFilterTree } from "../modules/entries/filters";
 import { contentLangsOf, mergeI18nPatch, scrubI18n } from "../modules/entries/i18n";
@@ -284,7 +284,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         // hidden fields. Acceptable — correctness beats speed here — but if a
         // large table is searched often by such a role, add an expression index
         // for that field set.
-        const parts = readable.map((f) => sql`coalesce(data->>${storageKeyOf(f)}, '')`);
+        const parts = readable.map((f) => sql`coalesce(data->>${keyLiteral(storageKeyOf(f))}, '')`);
         const doc = sql.join(parts, sql`, `);
         conditions.push(
           sql`to_tsvector('simple', concat_ws(' ', ${doc})) @@ websearch_to_tsquery('simple', ${query.q})`,

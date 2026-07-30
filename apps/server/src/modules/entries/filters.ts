@@ -6,7 +6,7 @@ import { storageKeyOf } from "./storageEncoding";
 // The one definition of every expression that reaches into `data`. A filter and
 // the index built to serve it must parse identically or the index is silently
 // never used, so neither side spells these out for itself.
-import { numericExpr } from "./valueExpr";
+import { keyLiteral, numericExpr } from "./valueExpr";
 
 export { numericExpr } from "./valueExpr";
 
@@ -33,7 +33,10 @@ function conditionForFilter(
   // filters, sorts and expression indexes cannot drift apart — two of them
   // disagreeing does not error, it silently returns the wrong rows.
   const key = storageKeyOf(field);
-  const text = sql`data->>${key}`;
+  // The key is inlined, never bound — see `keyLiteral`. A parameterized key
+  // costs the expression index the moment Postgres switches to a generic plan.
+  const keySql = keyLiteral(key);
+  const text = sql`data->>${keySql}`;
   const numeric = numericExpr(key);
   const value = filter.value;
   const isNumber = typeof value === "number";
@@ -43,7 +46,7 @@ function conditionForFilter(
       return {
         condition:
           typeof value === "boolean"
-            ? sql`(data->${key})::boolean = ${value}`
+            ? sql`(data->${keySql})::boolean = ${value}`
             : isNumber
               ? sql`${numeric} = ${value}`
               : sql`${text} = ${String(value ?? "")}`,
@@ -77,9 +80,9 @@ function conditionForFilter(
       };
     }
     case "empty":
-      return { condition: sql`(NOT (data ? ${key}) OR ${text} = '')` };
+      return { condition: sql`(NOT (data ? ${keySql}) OR ${text} = '')` };
     case "notEmpty":
-      return { condition: sql`(data ? ${key} AND ${text} <> '')` };
+      return { condition: sql`(data ? ${keySql} AND ${text} <> '')` };
     default:
       return { error: `unknown operator "${filter.op}"` };
   }

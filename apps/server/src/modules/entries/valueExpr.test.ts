@@ -47,16 +47,38 @@ describe("one definition, used by query and index alike", () => {
 
   it("sorts a text field case-insensitively, which a filter does not", () => {
     // Genuinely different expressions, hence two indexes for a text field.
-    expect(render(sortExpr(field("text")))).toBe("lower(data->>$1)");
-    expect(render(textExpr(field("text")))).toBe("data->>$1");
+    expect(render(sortExpr(field("text")))).toBe("lower(data->>'a')");
+    expect(render(textExpr(field("text")))).toBe("data->>'a'");
+  });
+
+  it("spells the key as a literal, never as a bind parameter", () => {
+    // `data->>$1` cannot be matched to an index on `data->>'a'` unless the
+    // planner knows what `$1` is — true of a custom plan, false of a generic
+    // one, and Postgres switches at the sixth execution of a prepared
+    // statement. Measured: forced onto generic plans every benchmark case
+    // sequential-scanned (DESIGN-STORAGE.md §2). The literal cannot drift.
+    for (const expression of [
+      textExpr(field("text")),
+      sortExpr(field("text")),
+      sortExpr(field("number")),
+      numericExpr("a"),
+    ]) {
+      expect(dialect.sqlToQuery(expression).params).toEqual([]);
+    }
   });
 
   it("falls back to the field id when no storage key has been issued", () => {
     // Mid-backfill rows are keyed by field id; storageKeyOf handles it, and the
     // expression has to follow or the index would name a key nothing uses.
-    expect(dialect.sqlToQuery(textExpr(field("text", null))).params).toEqual([
-      "typ_01kym9wg83ewntrgwz5vhydrfz",
-    ]);
+    expect(render(textExpr(field("text", null)))).toBe("data->>'typ_01kym9wg83ewntrgwz5vhydrfz'");
+  });
+
+  it("refuses to inline anything that is not a key", () => {
+    // The result goes into SQL text, so it is checked rather than trusted —
+    // the same rule table and schema names follow.
+    for (const bad of ["a'; DROP TABLE entries; --", "A", "", "a b", "aaaaaaaaa"]) {
+      expect(() => textExpr({ id: bad, storageKey: bad }), bad).toThrow(/refusing to inline/);
+    }
   });
 
   it("knows which kinds are numeric", () => {
