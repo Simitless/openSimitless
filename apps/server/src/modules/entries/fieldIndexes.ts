@@ -103,9 +103,12 @@ function indexTarget(index: FieldIndex): string {
  * `lower(data->>'a')` for ordering and prefix matching.
  *
  * `contains` (`ILIKE '%…%'`) wants a third, a GIN trigram index, and gets one
- * only where the `pg_trgm` extension is installed — see `trigramAvailable`.
+ * only where the `pg_trgm` extension is installed. `trigramOpclass` supplies
+ * the operator class already spelled so this connection can resolve it, or
+ * null; passing the name rather than a flag is what keeps the check and the
+ * DDL asking the same question.
  */
-export function indexesFor(field: FieldRow, withTrigram: boolean): FieldIndex[] {
+export function indexesFor(field: FieldRow, trigramOpclass: string | null): FieldIndex[] {
   const key = storageKeyOf(field);
   if (isNumericField(field)) {
     return [
@@ -134,13 +137,13 @@ export function indexesFor(field: FieldRow, withTrigram: boolean): FieldIndex[] 
       opclass: null,
     },
   ];
-  if (withTrigram) {
+  if (trigramOpclass) {
     list.push({
       name: indexName(field.id, "text"),
       purpose: "text",
       expression: inlined(textExpr(field)),
       using: "gin",
-      opclass: "gin_trgm_ops",
+      opclass: trigramOpclass,
     });
   }
   return list;
@@ -166,27 +169,68 @@ export function indexName(fieldId: string, purpose: IndexPurpose): string {
   return name;
 }
 
-/** Is `pg_trgm` installed in this database? Trigram indexes need it. */
-export async function trigramAvailable(sql: Sql): Promise<boolean> {
-  const rows = await sql<{ ok: boolean }[]>`
-    SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm') AS ok
+/**
+ * The trigram operator class, spelled so this connection can actually resolve
+ * it — or null where `pg_trgm` is not installed at all.
+ *
+ * "Is the extension installed?" is the wrong question, and asking it shipped a
+ * silent failure. `pg_extension` is a database-wide catalog, so it answers yes
+ * from any connection; but `CREATE EXTENSION pg_trgm` puts `gin_trgm_ops` in
+ * `public`, and a data connection's `search_path` is the workspace schema
+ * *alone* — `routing.ts` leaves `public` off deliberately, so an unprovisioned
+ * workspace fails loudly instead of silently reading whatever `public` holds.
+ * The unqualified name therefore does not resolve, and the DDL raises
+ * `42704 operator class "gin_trgm_ops" does not exist`.
+ *
+ * That error is worse than the missing index it costs. The trigram index is
+ * built LAST, so the throw skipped the `ANALYZE` that follows the loop — and
+ * without that analyze an expression index is invisible to the planner, which
+ * is not *most* of the benefit but none of it. On a standard install (the
+ * extension in `public`) every text field's indexes were built and then
+ * ignored, reported "ready" by the catalog the whole time.
+ *
+ * So the answer is the *qualified* name, which resolves regardless of the path,
+ * rather than a boolean that degrades a working extension to absent.
+ */
+export async function trigramOpclass(sql: Sql): Promise<string | null> {
+  const rows = await sql<{ schema: string }[]>`
+    SELECT n.nspname AS schema
+      FROM pg_extension e
+      JOIN pg_namespace n ON n.oid = e.extnamespace
+     WHERE e.extname = 'pg_trgm'
   `;
-  return rows[0]?.ok ?? false;
+  const schema = rows[0]?.schema;
+  // The schema comes from the catalog rather than from anything a user typed,
+  // and is quoted anyway because the result goes into DDL.
+  return schema ? `"${schema.replace(/"/g, '""')}".gin_trgm_ops` : null;
 }
 
-export type IndexState = "ready" | "building" | "failed" | "absent";
+export type IndexState = "ready" | "building" | "absent";
 
 /**
  * What Postgres says about this field's indexes right now.
  *
  * `indisvalid` goes true only when a `CONCURRENTLY` build completes, so an
- * index that is present but not valid is either still building or the wreckage
- * of a build that failed. `pg_stat_progress_create_index` tells those apart: a
- * row there means a backend is working on it this instant.
+ * index that is present but not valid is not usable. Whether a backend is
+ * working on it *this instant* comes from `pg_stat_progress_create_index`, and
+ * that is what "indexing…" means — a real state a maker can watch rather than a
+ * flag someone remembered to set. §5 calls that a UI requirement, and it is
+ * only honest if it comes from the thing actually doing the work.
  *
- * "indexing…" is therefore a real state a maker can watch rather than a flag
- * someone remembered to set — §5 calls that a UI requirement, and it is only
- * honest if it comes from the thing actually doing the work.
+ * There used to be a fourth state, `failed`, for an index that is invalid with
+ * no build running. **Postgres cannot support that claim.** `DROP INDEX
+ * CONCURRENTLY` clears `indisvalid` as its first act and then waits for every
+ * open snapshot, so an ordinary drop looks exactly like wreckage — for as long
+ * as the wait takes, which is bounded only by the longest-running reader.
+ * Nor is there another column to tell them apart: a drop's first phase and a
+ * build that died in its second scan both leave `indisvalid = false,
+ * indisready = true`. Measured: unticking "indexed" on a 50k-row table showed
+ * "index failed" for four seconds of a perfectly successful drop.
+ *
+ * So an invalid index reports as `absent`, which is what it means to a maker
+ * either way — there is no index serving this field right now — and is true in
+ * both cases. Both resolve without anyone acting on the message: a drop
+ * finishes, and wreckage is cleared and rebuilt by the next demand.
  */
 export async function indexStatesOf(
   sql: Sql,
@@ -218,7 +262,9 @@ export async function indexStatesOf(
     const found = byField.get(fieldId);
     if (!found || found.length === 0) states.set(fieldId, "absent");
     else if (found.some((row) => row.building)) states.set(fieldId, "building");
-    else if (found.some((row) => !row.valid)) states.set(fieldId, "failed");
+    // Every index the field has must be usable before the field is: a valid
+    // `_v` alongside an invalid `_s` means sorting still falls back to a scan.
+    else if (found.some((row) => !row.valid)) states.set(fieldId, "absent");
     else states.set(fieldId, "ready");
   }
   return states;
@@ -290,26 +336,40 @@ export async function ensureFieldIndexes(
   building.add(guard);
   try {
     const table = tableNameForType(typeId);
-    const withTrigram = await trigramAvailable(sql);
-    for (const index of indexesFor(field, withTrigram)) {
-      // A CONCURRENTLY build that failed leaves an INVALID index behind, and
-      // `IF NOT EXISTS` would then skip it forever — the field would look
-      // indexed and never be. Clear the wreckage first.
-      const [existing] = await sql<{ valid: boolean }[]>`
-        SELECT i.indisvalid AS valid FROM pg_class c
-        JOIN pg_namespace n ON n.oid = c.relnamespace
-        JOIN pg_index i ON i.indexrelid = c.oid
-        WHERE n.nspname = ${schema} AND c.relname = ${index.name}
-      `;
-      if (existing && !existing.valid) {
-        await sql.unsafe(`DROP INDEX CONCURRENTLY IF EXISTS "${schema}"."${index.name}"`);
+    const opclass = await trigramOpclass(sql);
+    // One index failing must not cost the others their statistics.
+    //
+    // Every build below is independent, but the ANALYZE that follows serves all
+    // of them — so letting the first failure propagate meant one broken index
+    // silently disabled every index this field has. That is not hypothetical:
+    // the trigram build is last, and it failed on every standard install until
+    // `trigramOpclass` replaced the extension check. Failures are collected and
+    // rethrown after the analyze instead, so what did build is usable and the
+    // error is still loud.
+    const failures: unknown[] = [];
+    for (const index of indexesFor(field, opclass)) {
+      try {
+        // A CONCURRENTLY build that failed leaves an INVALID index behind, and
+        // `IF NOT EXISTS` would then skip it forever — the field would look
+        // indexed and never be. Clear the wreckage first.
+        const [existing] = await sql<{ valid: boolean }[]>`
+          SELECT i.indisvalid AS valid FROM pg_class c
+          JOIN pg_namespace n ON n.oid = c.relnamespace
+          JOIN pg_index i ON i.indexrelid = c.oid
+          WHERE n.nspname = ${schema} AND c.relname = ${index.name}
+        `;
+        if (existing && !existing.valid) {
+          await sql.unsafe(`DROP INDEX CONCURRENTLY IF EXISTS "${schema}"."${index.name}"`);
+        }
+        // CONCURRENTLY cannot run inside a transaction block, so this goes
+        // through the raw client rather than a drizzle transaction.
+        await sql.unsafe(
+          `CREATE INDEX CONCURRENTLY IF NOT EXISTS "${index.name}" ON "${schema}"."${table}" ` +
+            `${index.using ? `USING ${index.using} ` : ""}${indexTarget(index)}`,
+        );
+      } catch (error) {
+        failures.push(error);
       }
-      // CONCURRENTLY cannot run inside a transaction block, so this goes
-      // through the raw client rather than a drizzle transaction.
-      await sql.unsafe(
-        `CREATE INDEX CONCURRENTLY IF NOT EXISTS "${index.name}" ON "${schema}"."${table}" ` +
-          `${index.using ? `USING ${index.using} ` : ""}${indexTarget(index)}`,
-      );
     }
     // ANALYZE after building, or the index gets built and then ignored.
     //
@@ -324,6 +384,9 @@ export async function ensureFieldIndexes(
     // SHARE UPDATE EXCLUSIVE, so readers and writers are unaffected; and this
     // whole function is off the request path anyway.
     await sql.unsafe(`ANALYZE "${schema}"."${table}"`);
+    // Only a clean run is cached: a field with a failed index must be retried
+    // on the next demand, not remembered as done.
+    if (failures.length > 0) throw failures[0];
     ready.add(guard);
   } finally {
     building.delete(guard);

@@ -77,6 +77,45 @@ test("filtering a field is itself the request for an index (§10 Q1)", async () 
   expect(await waitForState(api, workspaceId, appId, status.id, "ready")).toBe("ready");
 });
 
+test("dropping an index is never reported as a failure while it happens", async () => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const label = await createField(api, workspaceId, appId, tableId, "text", "Label", {
+    indexed: true,
+  });
+  expect(await waitForState(api, workspaceId, appId, label.id, "ready")).toBe("ready");
+
+  // Turning the toggle off drops the indexes. `DROP INDEX CONCURRENTLY` clears
+  // `indisvalid` as its FIRST act and only then waits for open snapshots, so
+  // there is a window — bounded by the longest-running reader, not by anything
+  // this code controls — where the index is present and invalid. Reading that
+  // as "the build failed" is a claim Postgres does not support: a drop's first
+  // phase and a build that died in its second scan are byte-identical in the
+  // catalog (`indisvalid = false, indisready = true`).
+  const patched = await api.patch(
+    `/api/workspaces/${workspaceId}/applications/${appId}/types/${label.id}`,
+    { data: { config: {} } },
+  );
+  expect(patched.ok(), await patched.text()).toBeTruthy();
+
+  // Watch the whole drop. Every state seen has to be one this API can honestly
+  // report; a reintroduced "failed" shows up here rather than in front of a
+  // maker who did nothing wrong.
+  const seen = new Set<string>();
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const states = (await (await api.get(indexPath(workspaceId, appId))).json()) as Record<
+      string,
+      string
+    >;
+    seen.add(states[label.id] ?? "absent");
+    if ((states[label.id] ?? "absent") === "absent") break;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  expect([...seen].sort()).toEqual(
+    [...seen].filter((state) => ["ready", "building", "absent"].includes(state)).sort(),
+  );
+  expect(seen.has("absent")).toBe(true);
+});
+
 test("converting a field's kind rebuilds its indexes on the new expression", async () => {
   const { api, workspaceId, appId, tableId } = await freshApp();
   // Text and number index DIFFERENT expressions, so an index built before the

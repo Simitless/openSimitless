@@ -353,7 +353,8 @@ filter and sort alike, which is what §5 above was aiming at) and two otherwise,
 since `data->>'a'` and `lower(data->>'a')` are genuinely different comparisons.
 The trigram index for `contains` is created only where `pg_trgm` is installed,
 because a data migration may not create an extension (§9b's correction) — it
-degrades to absent rather than failing the build.
+degrades to absent rather than failing the build. The **operator class is
+schema-qualified**; see the correction below for what happens when it is not.
 
 Nothing about an index is stored. The name derives from the field id and the
 state is read back from `pg_index` and `pg_stat_progress_create_index`, so
@@ -388,6 +389,63 @@ route rebuilds a field's config from a whitelist of generic options
 (`required`, `unique`, `readOnly`, `acl`, `defaultValue`) and `indexed` was not
 on it, so converting a field silently un-indexed it — whether a maker wants a
 field indexed is a statement about the field, not about its kind.
+
+### Correction (2026-07-30): building the field editor found three defects above
+
+Written while building the UI half of §5, and every one of them was found by
+running the thing rather than by reading it.
+
+**"Is the extension installed?" was the wrong question, and it cost every text
+index its statistics.** `CREATE EXTENSION pg_trgm` puts `gin_trgm_ops` in
+`public`, and a data connection's `search_path` is the workspace schema *alone*
+— §6's routing leaves `public` off deliberately, so an unprovisioned workspace
+fails loudly instead of silently reading whatever `public` holds. But
+`pg_extension` is a database-wide catalog, so the availability check answered
+yes from a connection that could not resolve the name. The DDL then raised
+`42704 operator class "gin_trgm_ops" does not exist`.
+
+The missing trigram index was the smaller half of the damage. It is built
+**last**, so the throw skipped the `ANALYZE` that follows the loop — and by the
+paragraph above, an expression index without that analyze is not most of the
+benefit but none of it. On any standard install, every text field's indexes were
+built and then ignored, while the catalog reported them "ready" the whole time:
+exactly the silent divergence this section exists to prevent, reintroduced by
+the one check that was allowed to ask a different question than the DDL.
+
+Visible in the database afterwards, which is how it was confirmed: of the tables
+carrying field indexes, the twelve built after the fix have both their trigram
+index and their `ANALYZE`; the three built before it have neither.
+
+Two changes. The availability check now returns the **qualified operator class**
+(`"public".gin_trgm_ops`) rather than a boolean, so the check and the DDL cannot
+ask different questions. And an index that fails no longer costs the others
+their statistics: failures are collected, the `ANALYZE` runs regardless, and the
+error is rethrown after it. One broken index used to silently disable every
+index a field has.
+
+**`failed` was a state Postgres cannot support.** The state machine had four
+values, and the fourth read "present but not valid, with no build running" as
+the wreckage of a build that died. It is equally an ordinary `DROP INDEX
+CONCURRENTLY`, which clears `indisvalid` as its *first* act and then waits for
+every open snapshot — a wait bounded by the longest-running reader, not by
+anything this code controls. Nor is there another column to separate them: a
+drop's first phase and a build that died in its second scan both leave
+`indisvalid = false, indisready = true`.
+
+Measured: unticking "indexed" on a 50k-row table with one open reader showed a
+red **"index failed"** for four seconds of a completely successful drop. So the
+state is gone. An invalid index reports as `absent`, which is true in both cases
+and is what it means to a maker either way — there is no index serving this
+field right now — and both resolve with nobody acting on the message: a drop
+finishes, and wreckage is cleared and rebuilt by the next demand.
+
+**"Indexing…" needed a companion for the other direction.** The readout polls
+while a build is in progress, which is what makes it honest. A *drop* has no
+such signal — `pg_stat_progress_create_index` reports builds only — so turning
+the toggle off left the panel showing "indexed" for a field whose index was
+already gone, the single refetch on save having landed before the concurrent
+drop finished. The field editor now also polls for a bounded window after any
+schema change. Both conditions expire; an idle schema editor makes no requests.
 
 ## 6. Workspace isolation
 

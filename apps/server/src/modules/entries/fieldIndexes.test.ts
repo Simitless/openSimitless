@@ -37,13 +37,13 @@ describe("which indexes a field wants", () => {
   it("gives a numeric field ONE index, serving both filter and sort", () => {
     // The payoff for filters and sorts emitting the same guarded expression
     // (DESIGN-STORAGE.md §5).
-    const indexes = indexesFor(field("number"), false);
+    const indexes = indexesFor(field("number"), null);
     expect(indexes).toHaveLength(1);
     expect(indexes[0]?.expression).toContain("::numeric");
   });
 
   it("gives a text field TWO, because its filter and sort compare differently", () => {
-    const indexes = indexesFor(field("text"), false);
+    const indexes = indexesFor(field("text"), null);
     expect(indexes.map((index) => index.purpose)).toEqual(["value", "sort"]);
     expect(indexes[0]?.expression).toBe("data->>'a'");
     expect(indexes[1]?.expression).toBe("lower(data->>'a')");
@@ -52,14 +52,24 @@ describe("which indexes a field wants", () => {
   it("adds a trigram index for `contains` only where pg_trgm exists", () => {
     // Data migrations may not create extensions, so the index degrades to
     // absent rather than making the whole build fail on a database without it.
-    expect(indexesFor(field("text"), false).map((i) => i.purpose)).not.toContain("text");
-    const withTrigram = indexesFor(field("text"), true);
-    expect(withTrigram.at(-1)).toMatchObject({ using: "gin", opclass: "gin_trgm_ops" });
+    expect(indexesFor(field("text"), null).map((i) => i.purpose)).not.toContain("text");
+    const withTrigram = indexesFor(field("text"), '"public".gin_trgm_ops');
+    expect(withTrigram.at(-1)).toMatchObject({ using: "gin", opclass: '"public".gin_trgm_ops' });
+  });
+
+  it("SCHEMA-QUALIFIES the trigram operator class", () => {
+    // A bare `gin_trgm_ops` is unresolvable on a data connection: `public` is
+    // deliberately off its search_path (routing.ts), and that is where
+    // `CREATE EXTENSION pg_trgm` puts the operator class. The DDL then raises
+    // 42704 — and since the trigram index is built last, that throw used to
+    // skip the ANALYZE the other two indexes depend on to be usable at all.
+    const [trigram] = indexesFor(field("text"), '"ext".gin_trgm_ops').slice(-1);
+    expect(trigram?.opclass).toMatch(/^"[^"]+"\.gin_trgm_ops$/);
   });
 
   it("never emits a bind parameter, which an index cannot take", () => {
     for (const kind of ["text", "number"]) {
-      for (const index of indexesFor(field(kind), true)) {
+      for (const index of indexesFor(field(kind), '"public".gin_trgm_ops')) {
         expect(index.expression, `${kind}/${index.purpose}`).not.toMatch(/\$\d/);
       }
     }

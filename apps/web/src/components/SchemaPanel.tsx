@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { api, type TypeNode } from "../api";
+import { api, type FieldIndexState, type TypeNode } from "../api";
 import { clientRegistry } from "../plugins";
 import AiSchemaTools from "./AiSchemaTools";
 import { relicenseWarning } from "../licences";
@@ -145,6 +145,64 @@ function ConnectorsSection({
 
 /** Kinds whose values are human language, i.e. worth translating (M58). */
 const TRANSLATABLE_KINDS = new Set(["text", "textblock", "richtext", "webcontent"]);
+
+/**
+ * What a field's indexes look like to a maker (M61 §5).
+ *
+ * Two facts, deliberately kept apart. **Requested** is `config.indexed` — what
+ * the maker asked for, which is a statement about the field. **State** is what
+ * Postgres reports about the actual indexes, which is the only thing that says
+ * whether filtering that field is fast right now. They disagree in both
+ * directions and each disagreement is worth seeing:
+ *
+ * - requested but still `building` — the tick took effect, the build is running
+ * - requested and `absent` — scheduled, not started (or the process restarted)
+ * - **not** requested and `ready` — §10 Q1's on-demand build: somebody filtered
+ *   or sorted on this field and the index was created for them. Showing it
+ *   stops a maker ticking a box for something they already have.
+ *
+ * There is no error state, on purpose. An index Postgres has marked invalid is
+ * indistinguishable from one being dropped concurrently, and neither is
+ * something a maker can act on — see `indexStatesOf`.
+ */
+const INDEX_LABELS: Record<
+  FieldIndexState,
+  { chip: string; label: string; hint: string; tone: string }
+> = {
+  ready: {
+    chip: "⚡",
+    label: "indexed",
+    hint: "Filtering and sorting on this field use an index.",
+    tone: "text-green-700",
+  },
+  building: {
+    chip: "◷",
+    label: "indexing…",
+    hint: "Postgres is building the index now. Filters work meanwhile; they are just not fast yet.",
+    tone: "text-amber-600",
+  },
+  absent: {
+    chip: "",
+    label: "not built yet",
+    hint: "No index exists yet. One is built on the first filter or sort, or when you tick “indexed”.",
+    tone: "text-gray-500",
+  },
+};
+
+/**
+ * The one-glyph marker on a field chip, next to `*` for required and `⭑` for
+ * unique. Absent draws nothing: a field nobody has filtered on is the normal
+ * case and does not need a badge saying so.
+ */
+function IndexChip({ state }: { state: FieldIndexState | undefined }) {
+  if (!state || state === "absent") return null;
+  const { chip, label, hint, tone } = INDEX_LABELS[state];
+  return (
+    <span className={`ml-1 ${tone}`} title={`${label} — ${hint}`}>
+      {chip}
+    </span>
+  );
+}
 
 /** Select-family kinds whose option labels can carry translations (M58 P2). */
 const OPTION_LABELLED_KINDS = new Set([
@@ -670,12 +728,45 @@ export default function SchemaPanel({
 }) {
   const queryClient = useQueryClient();
   const fieldTypes = useQuery({ queryKey: ["field-types"], queryFn: api.fieldTypes });
+  /**
+   * The live index state of every field in the app, read from the catalog.
+   *
+   * Polled while a build is running, so "indexing…" resolves on its own — a
+   * maker who ticks the box should not have to reload to learn it finished.
+   *
+   * And polled for a short window after any schema change, because a **drop**
+   * cannot be watched the same way: `pg_stat_progress_create_index` reports
+   * builds only, so turning the toggle off has no in-progress state to observe.
+   * Without the window the readout kept showing "indexed" for a field whose
+   * index was already gone — the one refetch fired on save landing before the
+   * concurrent drop had finished. Both conditions expire, so an idle schema
+   * editor makes no requests.
+   */
+  const [watchIndexesUntil, setWatchIndexesUntil] = useState(0);
+  const indexStates = useQuery({
+    queryKey: ["field-indexes", workspaceId, appId],
+    queryFn: () => api.fieldIndexes(workspaceId, appId),
+    refetchInterval: (query) =>
+      Object.values(query.state.data ?? {}).some((state) => state === "building") ||
+      Date.now() < watchIndexesUntil
+        ? 1500
+        : false,
+  });
+  const indexStateOf = (fieldId: string): FieldIndexState | undefined =>
+    indexStates.data?.[fieldId];
+  const invalidateIndexes = () => {
+    // Long enough for a concurrent drop to clear, which waits on open readers
+    // rather than on anything this code controls; short enough to stop.
+    setWatchIndexesUntil(Date.now() + 30_000);
+    return queryClient.invalidateQueries({ queryKey: ["field-indexes", workspaceId, appId] });
+  };
 
   const [name, setName] = useState("");
   const [kind, setKind] = useState("text");
   const [required, setRequired] = useState(false);
   const [unique, setUnique] = useState(false);
   const [readOnly, setReadOnly] = useState(false);
+  const [indexed, setIndexed] = useState(false);
   const [pattern, setPattern] = useState("");
   const [defaultValue, setDefaultValue] = useState("");
   const [aclWrite, setAclWrite] = useState("");
@@ -736,6 +827,7 @@ export default function SchemaPanel({
           ...(required ? { required: true } : {}),
           ...(unique ? { unique: true } : {}),
           ...(readOnly ? { readOnly: true } : {}),
+          ...(indexed ? { indexed: true } : {}),
           ...(pattern.trim() ? { pattern: pattern.trim() } : {}),
           ...(defaultValue.trim() ? { defaultValue: defaultValue.trim() } : {}),
           ...(Object.keys(acl).length > 0 ? { acl } : {}),
@@ -745,12 +837,14 @@ export default function SchemaPanel({
       setName("");
       setRequired(false);
       setUnique(false);
+      setIndexed(false);
       setPattern("");
       setDefaultValue("");
       setAclWrite("");
       setAclRead("");
       setConfig({});
       void queryClient.invalidateQueries({ queryKey: ["types", workspaceId, appId] });
+      void invalidateIndexes();
     },
   });
 
@@ -845,6 +939,10 @@ export default function SchemaPanel({
     onSuccess: () => {
       setEditingFieldId(null);
       void invalidateTypes();
+      // Ticking "indexed" schedules a build; the state that reports it is a
+      // separate query, so it has to be told to look again. It is also what
+      // starts the poll — the first refetch returns "building".
+      void invalidateIndexes();
     },
   });
   const deleteField = useMutation({
@@ -852,6 +950,7 @@ export default function SchemaPanel({
     onSuccess: () => {
       setEditingFieldId(null);
       void invalidateTypes();
+      void invalidateIndexes();
     },
   });
 
@@ -924,6 +1023,7 @@ export default function SchemaPanel({
                   🔒
                 </span>
               )}
+              <IndexChip state={indexStateOf(field.id)} />
             </button>
           </li>
         ))}
@@ -935,7 +1035,10 @@ export default function SchemaPanel({
           const field = fields.find((candidate) => candidate.id === editingFieldId);
           if (!field) return null;
           return (
-            <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50/40 p-3">
+            <div
+              className="mb-4 rounded-lg border border-blue-200 bg-blue-50/40 p-3"
+              data-testid="field-editor"
+            >
               <p className="mb-2 text-sm font-medium text-gray-600">
                 Edit field <span className="font-semibold">{field.name}</span>{" "}
                 <span className="text-gray-400">({field.kind})</span>
@@ -982,6 +1085,41 @@ export default function SchemaPanel({
                   />
                   read-only
                 </label>
+                <label
+                  className="flex items-center gap-1"
+                  title="Keep an index on this field so filtering and sorting stay fast as the table grows. Built in the background; you can keep working."
+                >
+                  <input
+                    type="checkbox"
+                    data-testid="field-indexed"
+                    checked={efConfig.indexed === true}
+                    onChange={(event) =>
+                      setEfConfig((previous) => ({
+                        ...previous,
+                        indexed: event.target.checked || undefined,
+                      }))
+                    }
+                  />
+                  indexed
+                </label>
+                {(() => {
+                  // The state, next to the tick that asks for it — they are not
+                  // the same fact, and the gap between them is what a maker
+                  // watches after ticking the box.
+                  const state = indexStateOf(field.id);
+                  if (!state) return null;
+                  if (state === "absent" && efConfig.indexed !== true) return null;
+                  const { label, hint, tone } = INDEX_LABELS[state];
+                  return (
+                    <span
+                      className={`text-xs ${tone}`}
+                      data-testid="field-index-state"
+                      title={hint}
+                    >
+                      {label}
+                    </span>
+                  );
+                })()}
                 {TRANSLATABLE_KINDS.has(field.kind) && (
                   <label
                     className="flex items-center gap-1"
@@ -1089,6 +1227,10 @@ export default function SchemaPanel({
                 onConverted={() => {
                   setEditingFieldId(null);
                   void invalidateTypes();
+                  // A conversion drops the field's indexes and rebuilds them
+                  // (a numeric kind indexes a different expression than a text
+                  // one), so the state a moment ago is no longer the state now.
+                  void invalidateIndexes();
                 }}
               />
               <OptionLabelsEditor
@@ -1157,6 +1299,18 @@ export default function SchemaPanel({
             onChange={(event) => setReadOnly(event.target.checked)}
           />
           read-only
+        </label>
+        <label
+          className="flex items-center gap-1 text-sm"
+          title="Keep an index on this field so filtering and sorting stay fast as the table grows. Built in the background; you can keep working."
+        >
+          <input
+            type="checkbox"
+            data-testid="new-field-indexed"
+            checked={indexed}
+            onChange={(event) => setIndexed(event.target.checked)}
+          />
+          indexed
         </label>
         <input
           className="w-32 rounded-lg border px-2 py-1.5 text-sm"

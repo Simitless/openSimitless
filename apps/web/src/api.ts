@@ -81,6 +81,17 @@ export interface TypeNode {
   sortOrder: number;
 }
 
+/**
+ * Whether a field's indexes exist, mirroring the server's `IndexState`.
+ *
+ * `building` is a real state and not a guess: it comes from
+ * `pg_stat_progress_create_index`, so it means a backend is working on the
+ * index this instant. There is deliberately no "failed" — an index Postgres
+ * marked invalid is equally a build that died and a `DROP INDEX CONCURRENTLY`
+ * still waiting on readers, and both mean the same thing here: `absent`.
+ */
+export type FieldIndexState = "ready" | "building" | "absent";
+
 export interface Entry {
   id: string;
   workspaceId: string;
@@ -888,6 +899,17 @@ export const api = {
     request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/types/${typeId}`, {
       method: "DELETE",
     }),
+  /**
+   * What Postgres says about each field's indexes right now, keyed by field id.
+   *
+   * Read from the catalog on every call rather than from anything stored, so
+   * "indexing…" is the build actually in progress. The field editor polls this
+   * while a build is running; see FieldIndexState.
+   */
+  fieldIndexes: (workspaceId: string, appId: string) =>
+    request<Record<string, FieldIndexState>>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/field-indexes`,
+    ),
 
   entries: (
     workspaceId: string,
