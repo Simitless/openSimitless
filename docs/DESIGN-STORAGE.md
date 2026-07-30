@@ -596,7 +596,9 @@ relations in one schema. The constant is now
 brings, so a type costs the seven relations the lock manager charges rather
 than the five that were visible in the schema. At 10,000 that is **~1,428 types
 per workspace**, where the same number previously admitted 2,000. Whether a
-*per-database* ceiling should exist as well is still open below.
+*per-database* ceiling should exist as well is **answered below: no** — nothing
+measured breaks at 56,000 relations in one database, and the wall in the
+vicinity is per transaction rather than per database.
 
 **History stays one table per workspace, not one per type.** It is append-only,
 rarely read, and never filtered per field, so it gains nothing from per-type
@@ -1149,13 +1151,56 @@ The relation column in the ladder above was recorded with the old count, at
 and relcache figures beside it are measurements of the database and are
 unaffected.
 
-Still genuinely open:
+### Answered (2026-07-30): no, there should not be a per-database ceiling
 
-- **Whether the relation ceiling should be per-database as well as per-schema**,
-  and what the per-database number should be. Nothing measured so far breaks at
-  20,000 relations in one database, so there is no evidence for a specific
-  figure yet — which is why this is left open rather than guessed at a second
-  time.
+The question left open was whether the relation ceiling should be per-database
+as well as per-schema, and what the number would be. Measured
+(`bench:ceiling`, `LEVELS=2000,4000,8000`, Postgres 16, stock settings), the
+answer is that **there is no per-database cliff to put a number on**, and the
+one hard wall in the vicinity is not per-database at all.
+
+| types in one database | relations | `pg_catalog` | `pg_dump --schema-only` | `pg_dump` | relcache/backend | autovac scan | `ANALYZE` all |
+|---|---|---|---|---|---|---|---|
+| 2,000 | 10,000 | 59 MB | 4.1 s | 1.6 s | 58 MB | 9 ms | 0.7 s |
+| 4,000 | 20,000 | 101 MB | 2.4 s | 2.7 s | 100 MB | 15 ms | 1.0 s |
+| 8,000 | 40,000 | 187 MB | 5.2 s | 4.9 s | 200 MB | 40 ms | 1.6 s |
+
+That is **56,000 relations** counting the TOAST pair each type brings, four
+times the largest figure previously measured, and everything is linear and
+mild: a five-second schema dump, a 40 ms launcher scan against a 60-second
+naptime, 187 MB of catalog. Nothing fails.
+
+**The wall that does exist is per *transaction*, not per database.** A single
+transaction touching tables one after another dies at **2,502 → 2,503 tables**
+with `out of shared memory` — ~2.56 lock entries per table against a
+6,400-entry pool, because a plain `SELECT` locks the table, its TOAST relation
+and any index it opens. Bisected rather than derived: the formula
+`max_locks_per_transaction × max_connections` gives the pool's *initial* size,
+not a hard limit, which is why `pg_dump` of the whole database succeeded at
+**8,605 tables** — it takes one lock per table rather than two and a half.
+
+So the per-database question resolves into: does anything hold thousands of
+relations across workspaces in one transaction? **No.** `migrateAll` runs each
+schema's migrations in its own transaction (`db/migrate.ts`), the reaper drops
+one workspace at a time in batches, and backups are per workspace. The single
+operation whose cost is genuinely per-database is `pg_dump` of the whole
+database, and its 4.9 s at 8,000 types is an operational duration rather than a
+limit.
+
+**Decision: no per-database relation ceiling.** A second hard refusal would
+guard against nothing that was measured. What is worth watching instead is
+`pg_dump` duration, and it belongs in operations rather than in a constant.
+
+Two things this leaves worth knowing:
+
+- **Relcache is 200 MB per backend at 8,000 types** — but only for a backend
+  that touches every table, which the connection pool prevents by construction:
+  it is keyed by (schema, url), so a backend only ever serves one workspace and
+  caches only that workspace's relations. At a realistic 20 types per workspace
+  that is under a megabyte. The number is the worst case of a design that is
+  not used, not a cost anything pays.
+- **The per-schema ceiling stays**, for the reason it was introduced: the
+  `DROP SCHEMA … CASCADE` wall is real, per workspace, and reachable.
 
 ## 11. Reproducing the measurements
 
@@ -1190,8 +1235,9 @@ Still genuinely open:
   — `apps/server/scripts/bench-ceiling.ts`. Builds types with the real
   `createTypeTable`, so the DDL and the relation count are the shipped ones, and
   measures `pg_dump`, `pg_catalog` growth, per-backend relcache, the autovacuum
-  launcher scan and `ANALYZE` at each level, then finds the
-  `DROP SCHEMA … CASCADE` cliff in a single schema. `LEVELS=` overrides the
-  ladder; note that going past 2,000 types **in one schema** trips the relation
-  guard, which is why the ladder spreads them across schemas of
-  `TYPES_PER_SCHEMA`.
+  launcher scan and `ANALYZE` at each level, then finds two walls by bisection:
+  the `DROP SCHEMA … CASCADE` cliff in a single schema, and how many tables one
+  transaction can touch across the whole database. `LEVELS=` overrides the
+  ladder (`LEVELS=2000,4000,8000` produced the per-database answer in §10);
+  note that going past ~1,428 types **in one schema** trips the relation guard,
+  which is why the ladder spreads them across schemas of `TYPES_PER_SCHEMA`.

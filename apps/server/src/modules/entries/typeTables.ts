@@ -43,9 +43,14 @@ const MAX_IDENTIFIER = 63;
  * recorded that as consequence 2 of the ceiling measurement; this is the half
  * that makes the name match the check.
  *
- * Whether there should *also* be a per-database ceiling, and what number it
- * would take, stays open in §10: nothing measured so far breaks at 20,000
- * relations in one database, so there is no evidence for a figure yet.
+ * There is deliberately **no per-database ceiling beside it**. §10 measured a
+ * database to 56,000 relations — four times what had been tried — and found
+ * `pg_catalog` at 187 MB, a 5.2 s schema dump and a 40 ms autovacuum scan:
+ * linear and mild, with nothing to put a refusal in front of. The hard wall
+ * nearby is the lock table, and it is per *transaction* (2,502 tables), which
+ * no path in this codebase approaches — migrations run one schema per
+ * transaction, the reaper drops one workspace at a time, backups are per
+ * workspace.
  *
  * The number itself is unchanged at 10,000 and is still operational headroom
  * rather than a measured cliff — §3B's `DROP SCHEMA … CASCADE` wall was the
