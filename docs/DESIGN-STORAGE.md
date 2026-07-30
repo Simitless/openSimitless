@@ -60,6 +60,77 @@ fixes them — deep pagination needed keyset paging, and `count(*)` needed an
 estimate or no count. Both have since been done, separately from the storage
 work; see §8 for the measured results.
 
+Those numbers describe the table as it was: one shared `entries`, scoped by
+`type_id`, keyed by full field ids. Re-measured on the shape that shipped
+below.
+
+### Re-measured on the real shape (2026-07-30), and what it caught
+
+§9 item 8. The benchmark was rewritten before it was re-run, because the old
+one measured a table that no longer exists — it built a single `bench_entries`,
+put `type_id` in every predicate, keyed the JSONB by 26-character field ids and
+indexed numbers with the bare `(…)::numeric` cast §5 forbids. It also **wrote
+its own SQL**, which is the more important fault: a benchmark that spells the
+query itself is measuring a query nobody runs, and it fails in the direction
+that flatters, since an expression index matches only an expression spelled the
+same way. It now builds every query out of the modules the server uses —
+`translateFilters` with the real plugin registry, `sortExpr`, `keysetCondition`,
+`boundedCount` — and the table and indexes out of `createTypeTableStatements`
+and `indexesFor`.
+
+Postgres 16, 2,000,000 rows in one type's table, best of 3, same box for both
+columns (so these compare with each other, not with the 2026-07-25 figures
+above):
+
+| case | static indexes only | + per-field indexes | plan |
+|---|---|---|---|
+| `eq` on a text field | 209.8 ms | **0.0 ms** | Index Scan |
+| `eq` on a low-cardinality field (1 in 4) | 251.4 ms | 267.6 ms | Seq Scan — planner declines, correctly |
+| numeric range (1%) | 685.9 ms | **18.5 ms** | Bitmap Heap Scan |
+| `contains` (ILIKE), 1 row in 6 | 503.7 ms | 475.8 ms | Bitmap Heap Scan — trigram used, barely helps |
+| `contains` (ILIKE), selective | 558.2 ms | **19.3 ms** | Bitmap Heap Scan |
+| sort by a text field, first page | 840.6 ms | **0.1 ms** | Index Scan |
+| filter + sort together | 390.6 ms | **0.2 ms** | Index Scan |
+| sort, deep page (`OFFSET 100000`) | 1373.9 ms | 255.7 ms | Index Scan |
+| sort, deep page **by cursor** | 1040.9 ms | 278.2 ms | Index Scan — see §8, this is the finding |
+| `count(*)` of a filtered set | 220.8 ms | 383.5 ms | slower *with* the index |
+| the same count, bounded | 19.6 ms | **14.0 ms** | `LIMIT 10001` subquery |
+
+Building all 13 indexes for 5 fields took 69 s `CONCURRENTLY` and grew the
+table from 1220 MB to 1758 MB — the heap is 608 MB, so **the indexes are
+now larger than the data**. That is the price §5's "index on demand" was
+chosen to avoid paying for every field of every type up front, and it is worth
+restating with a number attached.
+
+Three things the run found that the old benchmark could not:
+
+1. **Cursor paging does not do what §8 claims.** The full correction is there.
+2. **A generic plan abandons every index.** Every expression reaches `data`
+   through a *parameter* — the route sends `data->>$1`, because that is what
+   drizzle builds from `` sql`data->>${key}` `` — while the index is on the
+   literal `data->>'a'`. Matching them needs the planner to know the parameter's
+   value, which a custom plan does and a generic plan does not. Forced onto
+   generic plans (`plan_cache_mode`, via `PREPARE` + `EXPLAIN EXECUTE`, which is
+   the only form that shows a cached plan) **all 12 query cases sequential-scan**:
+   the `eq` that runs in 0.0 ms takes 232.6 ms.
+
+   Nothing is wrong today, and the reason is a driver default rather than a
+   decision: drizzle's postgres-js session sends every query through
+   `client.unsafe(text, params)`, and postgres.js `unsafe` defaults to
+   `prepare: false`. Nothing in `apps/server` calls drizzle's `.prepare()`
+   either. So every execution is planned with the storage key in hand. Turning
+   prepared statements on, or moving to a driver that prepares by default, would
+   silently undo the whole of §5 — an index that exists, reports ready, and is
+   never used. **The durable fix is to stop parameterizing the key**: storage
+   keys are `[a-z]{1,8}` and `fieldIndexes.ts` already inlines them into DDL
+   under exactly that guard, so `valueExpr.ts` could inline them into queries
+   too. Not done here; recorded as the next item.
+3. **§4's saving is smaller than §4 says**, because the table grew: 608 MB
+   keyed by storage key against 919 MB keyed by field id — **34%**, where §4
+   measured 49% on a narrower table. The `search` tsvector and `i18n` are the
+   same size either way, so they dilute what the short keys save. The saving is
+   real and still worth having; the number in §4 is not the number today.
+
 ## 2b. What legacy actually did (checked, not remembered)
 
 I asserted earlier — in the roadmap, in the benchmark script and in §2 of the
@@ -532,12 +603,10 @@ deletion, app deletion and restore.
 Stated plainly so it is not assumed away:
 
 - **Deep pagination.** `OFFSET 100000` still walks the index (922 ms → 165 ms,
-  no better than 5.6×). ✅ **Addressed** by cursor paging: the same position
-  reached with a keyset predicate instead of an offset, measured on 2M rows
-  with the *same* index in place — **209.5 ms → 0.1 ms**. The index was never
-  the problem; the 100,000 discarded rows were, and a cursor turns that walk
-  into a seek. `offset` still works and is unchanged, because a page-numbered
-  UI has to be able to jump and a cursor cannot.
+  no better than 5.6×). ⚠️ **Claimed addressed by cursor paging — 209.5 ms →
+  0.1 ms — and that number was measured on a predicate the route does not
+  send.** See the correction below. The cursor is shipped and correct; it is
+  not fast.
 - **`count(*)`.** 189 ms → 192 ms with an index — unchanged, because the
   matching set must be counted however it is reached. ✅ **Addressed** by
   bounding it instead: counting inside a `LIMIT 10001` subquery lets Postgres
@@ -554,6 +623,62 @@ Stated plainly so it is not assumed away:
   would mean two record-storage code paths forever, which is too high a price
   for demo traffic. **The reaper is a prerequisite, not a follow-up:** without
   it the catalog only grows.
+
+### Correction (2026-07-30): the cursor does not seek
+
+Re-running the benchmark against the real query (§2) put the cursor at
+**278.2 ms** where the offset it replaces takes **255.7 ms**. It is not an
+improvement; at this depth it is slightly worse, because it does the same walk
+*and* evaluates a large `OR` on every row it discards.
+
+The 0.1 ms came from a different query. The old benchmark's "cursor" case was
+`lower(data->>'name') > 'm'`, with a comment saying the literal "stands in for
+a real cursor" — one comparison against the indexed expression, which Postgres
+turns into an `Index Cond` and seeks with. What `keysetCondition` emits is the
+lexicographic form, and it is a `Filter`:
+
+```
+        predicate                             plan          rows discarded    time
+  keysetCondition (what the route sends)   Filter             100,050       223.6 ms
+  lower(data->>'a') > 'person 190040'      Index Cond               0         0.2 ms
+```
+
+Both were measured on the same 200k table with the same index in place, at the
+same position — the second is the first's own first branch, alone.
+
+**Why.** Postgres promotes a predicate to an index condition when it is a
+comparison against the indexed expression. An `OR` of branches is not one, so
+the whole predicate becomes a filter and the scan starts at the beginning of
+the index. Two things put the `OR` there, and both are load-bearing:
+every key carries an `IS NULL` disjunct (a JSONB field is absent on plenty of
+rows, and every key is `NULLS LAST`), and the ties are spelled out
+lexicographically because a `ROW` comparison cannot express per-key directions
+or `NULLS LAST` — which §8's own docblock in `keyset.ts` explains, correctly,
+as the reason for the shape.
+
+**It is not the index's fault.** A composite
+`(lower(data->>'a'), updated_at DESC, id DESC)`, built and analysed, changed
+nothing: the planner did not even choose it, and the predicate stayed a filter
+discarding the same 100,050 rows. So this is not fixed by indexing differently.
+
+Not fixed here, because the fix is a design decision rather than a patch, and
+the options trade against each other:
+
+- **Drop the dead disjuncts.** `updated_at` and `id` are `NOT NULL` columns, so
+  their `IS NULL` branches can never match. Removing them is provably safe and
+  makes the *default* ordering (no field sort, the common case) a candidate for
+  a `ROW` comparison — but only if its keys are given one direction, and they
+  are `DESC, DESC` today, so that much is available.
+- **Make the sort expression non-nullable** (`coalesce` to a sentinel that
+  sorts last), which turns any ordering into a plain `ROW` comparison but
+  changes what the index has to be built on and conflates "absent" with the
+  sentinel value.
+- **Page the nulls separately** — seek through the non-null block, then the
+  `IS NULL` tail — correct and fast, and the most code.
+
+Until one of them is done, the honest statement is the one at the top of §8:
+`OFFSET` is what deep paging costs, and the cursor's value today is that it
+cannot skip or repeat rows when writes land mid-walk, not that it is faster.
 
 ## 9. Sequencing
 
@@ -591,10 +716,19 @@ Then, and unaffected:
 6. ✅ **Index management** — on-demand creation, the field-editor toggle and
    indexing state, `CONCURRENTLY`, dropped with the field, rebuilt on
    conversion. Server side shipped; the field-editor UI follows.
-7. ✅ **Keyset pagination and the count strategy** — both shipped, both
-   independent of the refactor above. Cursor paging (209.5 ms → 0.1 ms at
-   offset 100,000) and the bounded count (126 ms → 7 ms).
-8. Re-run `bench:entries` against the real shape and publish the numbers.
+7. 🟡 **Keyset pagination and the count strategy** — both shipped, both
+   independent of the refactor above. The bounded count does what it claimed
+   (220.8 ms → 14.0 ms re-measured). **Cursor paging does not**: its 0.1 ms was
+   measured on a predicate the route never sends, and the real one is no faster
+   than the `OFFSET` it replaces — see the correction in §8.
+8. ✅ **Re-run `bench:entries` against the real shape and publish the numbers**
+   — rewritten to build its queries out of the server's own modules rather than
+   restating them, and published in §2. That rewrite is what found item 7's
+   correction, the generic-plan hazard and §4's smaller saving.
+9. **Stop parameterizing the storage key** (§2, finding 2). Today the indexes
+   work only because the driver never prepares a statement; inlining the key —
+   as `fieldIndexes.ts` already does for DDL, under the same guard — would make
+   that a property of the code instead of a default.
 
 ## 9b. The one refactor steps 3–5 share
 
@@ -869,7 +1003,17 @@ Still genuinely open:
 ## 11. Reproducing the measurements
 
 - Filter/sort benchmark (§2, §8): `pnpm --filter @simitless/server bench:entries`
-  (`ROWS=200000` for a quick pass) — `apps/server/scripts/bench-entries.ts`.
+  (`ROWS=200000` for a quick pass, `KEEP=1` to leave the schema behind, `KEYS=0`
+  to skip the §4 sizing) — `apps/server/scripts/bench-entries.ts`. Builds one
+  type's table with `createTypeTableStatements`, fills it with rows keyed by
+  storage key, and measures the SQL the server itself produces:
+  `translateFilters` against the real plugin registry, `sortExpr`,
+  `keysetCondition`, `boundedCount`, indexes from `indexesFor`. It reports the
+  same cases three times — on the static indexes alone, with the per-field
+  indexes, and forced onto generic plans via `PREPARE` + `EXPLAIN EXECUTE` —
+  plus the §4 key-encoding sizes. Nothing in it restates an expression the
+  server already defines, which is the point: the previous version wrote its
+  own SQL and consequently published a cursor number no request could produce.
 - Partial-index write cost (§3A): create a table, add N partial indexes whose
   predicates match nothing, time `INSERT … generate_series(1,100000)`.
 - Partition planning (§3B): `CREATE TABLE … PARTITION BY LIST (type_id)` with N
