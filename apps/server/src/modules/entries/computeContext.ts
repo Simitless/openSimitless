@@ -11,6 +11,7 @@ import type { DataDb } from "../../db/routing";
 import { RELATION_KINDS, targetTypeIdOf } from "./display";
 import { entryTableFor } from "./entryTable";
 import { fromStorage, storageKeyOf } from "./storageEncoding";
+import { keyLiteral } from "./valueExpr";
 import type { FieldRow } from "./validate";
 
 const { types } = dataSchema;
@@ -185,8 +186,8 @@ export async function resolveComputeContext(
           and(
             eq(sourceTable.workspaceId, workspaceId),
             field.kind === "multiselect"
-              ? sql`data->${storageKeyOf(field)} @> ${JSON.stringify([self.entryId])}::jsonb`
-              : sql`data->>${storageKeyOf(field)} = ${self.entryId}`,
+              ? sql`data->${keyLiteral(storageKeyOf(field))} @> ${JSON.stringify([self.entryId])}::jsonb`
+              : sql`data->>${keyLiteral(storageKeyOf(field))} = ${self.entryId}`,
           ),
         )
         // Deterministic creation order — formulas over backlinks (join, first,

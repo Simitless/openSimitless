@@ -8,6 +8,7 @@ import { RELATION_KINDS, targetTypeIdOf } from "./display";
 import { entryTableFor } from "./entryTable";
 import { prepareEntryData } from "./prepare";
 import { fromStorage, storageKeyOf, toStorage } from "./storageEncoding";
+import { keyLiteral } from "./valueExpr";
 import { childTableTypeIdsOf } from "./typeScope";
 import type { FieldRow } from "./validate";
 
@@ -135,8 +136,8 @@ async function recompute(
         and(
           eq(sourceTable.workspaceId, workspaceId),
           field.kind === "multiselect"
-            ? sql`data->${storageKeyOf(field)} @> ${JSON.stringify([event.entryId])}::jsonb`
-            : sql`data->>${storageKeyOf(field)} = ${event.entryId}`,
+            ? sql`data->${keyLiteral(storageKeyOf(field))} @> ${JSON.stringify([event.entryId])}::jsonb`
+            : sql`data->>${keyLiteral(storageKeyOf(field))} = ${event.entryId}`,
         ),
       )
       .limit(MAX_RECOMPUTE_ROWS - candidates.length);

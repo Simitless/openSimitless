@@ -2,6 +2,7 @@ import { and, eq, ne, sql } from "drizzle-orm";
 import type { dataDbForWorkspace } from "../../db/routing";
 import { entryTableFor } from "./entryTable";
 import { storageKeyOf } from "./storageEncoding";
+import { keyLiteral } from "./valueExpr";
 import type { FieldError, FieldRow } from "./validate";
 
 type DataDb = Awaited<ReturnType<typeof dataDbForWorkspace>>["db"];
@@ -49,7 +50,7 @@ export async function uniqueConstraintErrors(
       eq(table.workspaceId, workspaceId),
       // The stored key, not the field id — this has to name the same JSONB key
       // the writers use, or a duplicate simply is not found.
-      sql`${table.data} ->> ${storageKeyOf(field)} = ${value}`,
+      sql`${table.data} ->> ${keyLiteral(storageKeyOf(field))} = ${value}`,
     ];
     if (excludeEntryId) conditions.push(ne(table.id, excludeEntryId));
 
@@ -95,7 +96,7 @@ export async function enforceUniqueInTx(
 
     const conditions = [
       eq(table.workspaceId, workspaceId),
-      sql`${table.data} ->> ${storageKeyOf(field)} = ${value}`,
+      sql`${table.data} ->> ${keyLiteral(storageKeyOf(field))} = ${value}`,
     ];
     if (excludeEntryId) conditions.push(ne(table.id, excludeEntryId));
 
