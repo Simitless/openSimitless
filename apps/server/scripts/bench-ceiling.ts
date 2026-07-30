@@ -13,15 +13,16 @@
  *   LEVELS=500,1000,2000        types to reach, cumulatively (default below)
  *
  * The ladder spreads types across schemas of TYPES_PER_SCHEMA, which also keeps
- * each schema well under the relation guard — that guard is enforced per SCHEMA
- * (`relationCount` filters on one `nspname`), despite its name and §6 both
- * saying "per database".
+ * each schema well under the relation guard — enforced per schema, and now
+ * named `MAX_RELATIONS_PER_WORKSPACE_SCHEMA` for it.
  *   TYPES_PER_SCHEMA=20         a plausible workspace, so the shape is realistic
  *
- * Each type costs FIVE relations, which is what the ceiling counts
- * (`relationCount` matches `relkind IN ('r','i')`): the table, its primary-key
- * index, and the three indexes `createTypeTable` creates. So the shipped 10,000
- * ceiling is reached at 2,000 types.
+ * Each type costs SEVEN relations: the table, its primary-key index, the three
+ * indexes `createTypeTable` creates, and the TOAST table and index its `jsonb`
+ * columns get. `relationCount` counts all seven — it missed the TOAST pair when
+ * the levels below were first measured, which is why `relationCount` here
+ * reports more per type than the 5× the original run recorded. The shipped
+ * 10,000 ceiling is reached at ~1,428 types in one schema.
  */
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";

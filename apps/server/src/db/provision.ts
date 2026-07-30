@@ -114,15 +114,18 @@ const DROP_BATCH = 50;
  * a workspace with **800 types drops fine, and 1,000 fails** with "out of
  * shared memory / You might need to increase max_locks_per_transaction". The
  * arithmetic is exact — the lock table holds 6,400 entries, and a type costs
- * **seven** relations, not the five `relationCount` counts: the table, its
- * primary-key index, the three indexes `createTypeTable` creates, plus the
- * TOAST table and TOAST index its `jsonb` columns get. Those last two live in
- * `pg_toast`, so they are outside the schema and outside the count, but the
+ * **seven** relations: the table, its primary-key index, the three indexes
+ * `createTypeTable` creates, plus the TOAST table and TOAST index its `jsonb`
+ * columns get. Those last two live in `pg_toast`, outside the schema, but the
  * lock manager charges for them all the same. 6,400 / 7 ≈ 914 types.
  *
- * That is a **per-workspace** wall, and the 10,000 ceiling it was supposed to
- * be covered by is per-*database* — so a database well inside its budget could
- * still hold a workspace that could not be deleted. Since the reaper drops
+ * `relationCount` used to miss that pair and report five per type; it counts
+ * all seven now, so the budget and this wall are measured in the same unit.
+ *
+ * That is a **per-workspace** wall, and the ceiling it was supposed to be
+ * covered by was described as per-*database* — so a database well inside its
+ * budget could still hold a workspace that could not be deleted. The constant
+ * is now named for the schema it is actually checked against. Since the reaper drops
  * abandoned demo schemas on a schedule (§8), an undeletable workspace is not an
  * inconvenience: it is catalog growth with no way back, which is the one thing
  * the reaper exists to prevent.

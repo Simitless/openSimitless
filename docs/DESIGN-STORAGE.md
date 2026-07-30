@@ -536,14 +536,22 @@ it.
 selects which server that schema lives on; promoting a workspace is
 dump-schema → restore-elsewhere → flip the routing row.
 
-**Ceiling: 10,000 tables per database**, past which a workspace is moved to its
-own server. With history kept as one table per workspace (below) rather than
-one per type, that is ~10,000 real tables — comfortably more than most
-workspaces will ever hold, even across several apps. The number is a starting
-point chosen for operational headroom, not a measured limit: query planning is
-demonstrably fine at 5,000 tables (0.25 ms), so the real constraint will be
-`pg_dump` duration, autovacuum scheduling and relcache memory. Those three want
-measuring before step 3 lands.
+**Ceiling: 10,000 relations per workspace schema**, past which a workspace is
+moved to its own server. The number is a starting point chosen for operational
+headroom, not a measured limit: query planning is demonstrably fine at 5,000
+tables (0.25 ms), so the real constraint will be `pg_dump` duration, autovacuum
+scheduling and relcache memory. Those three were measured after this was
+written; see §10, where all three turn out to be fine and the real wall is
+somewhere else entirely.
+
+**Corrected (2026-07-30).** This paragraph said "10,000 tables per database"
+and the guard never enforced anything of the sort — it has only ever counted
+relations in one schema. The constant is now
+`MAX_RELATIONS_PER_WORKSPACE_SCHEMA`, and it counts the TOAST pair each table
+brings, so a type costs the seven relations the lock manager charges rather
+than the five that were visible in the schema. At 10,000 that is **~1,428 types
+per workspace**, where the same number previously admitted 2,000. Whether a
+*per-database* ceiling should exist as well is still open below.
 
 **History stays one table per workspace, not one per type.** It is append-only,
 rarely read, and never filtered per field, so it gains nothing from per-type
@@ -925,7 +933,7 @@ Settled in review (2026-07-27):
 | 1 | index every field, or only marked? | **On demand** — indexed on first filter/sort, plus a field-editor toggle and visible indexing state. Automatic for novices, controllable for technical makers. |
 | 2 | schema per workspace, or prefixed names? | **Schema per workspace.** |
 | 3 | `entry_index`, or `typeId` in the route? | **`typeId` required.** `entry_index` dropped — justified by URL stability, and there are no URLs yet. Re-examined for table-per-type (§9b) and still dropped: the parent's type comes from `types.parentId` and a relation's target from `config.targetTypeId`, so no id → type lookup is needed. |
-| 4 | ceiling on tables per database | **10,000**, then move the workspace to its own server. History as one table per workspace keeps that budget for real tables. |
+| 4 | ceiling on tables per database | **10,000**, then move the workspace to its own server. History as one table per workspace keeps that budget for real tables. *(Amended 2026-07-30: it is 10,000 relations per workspace **schema** — the only thing ever enforced — and counting TOAST makes that ~1,428 types. A per-database ceiling remains open.)* |
 | 5 | do demo apps get the full treatment? | **Yes, plus a reaper** that drops abandoned guest/demo schemas. Prerequisite, not follow-up. |
 | — | JSONB or real columns? | **JSONB** (§4b) — expression indexes match a column's planner estimates; columns bring a 1,600-slot ceiling that ordinary field churn can exhaust. |
 
@@ -981,7 +989,10 @@ Three consequences, in order of how much they matter:
    `MAX_TYPE_TABLES_PER_DATABASE` is checked against `relationCount(sql, schema)`,
    which filters on a single `nspname` — so it is enforced **per workspace
    schema**, not per database as §6 and §10 Q4 both say. A database holding 50
-   workspaces of 9,000 relations each passes it untouched.
+   workspaces of 9,000 relations each passes it untouched. **Done
+   (2026-07-30):** renamed `MAX_RELATIONS_PER_WORKSPACE_SCHEMA`, which is what
+   was always being checked. The per-database question is separate and still
+   open below.
 3. **10,000 was above the wall it was meant to keep us under.** With deletion
    batched the wall is gone, so the number can stay where it is for
    catalog-growth reasons — but it was never protecting against the failure it
@@ -991,6 +1002,44 @@ The honest summary: query planning, dumps, autovacuum and relcache all scale
 fine here, and the real constraint on a shared database was a *lock* held by a
 single convenience statement. Nothing in the storage design was wrong; one line
 of it had simply not been implemented.
+
+### Follow-up (2026-07-30): the count now charges what the locks do
+
+Consequence 2 is done, and finishing it surfaced the arithmetic above as a
+*code* problem rather than a documentation one. `relationCount` read
+`pg_class` filtered on the workspace's `nspname`, and the TOAST table and its
+index live in `pg_toast` — so the guard counted five relations per type where
+the lock manager charges seven. The measurement that opens this section had
+already established the seven; nothing had propagated it into the count.
+
+Verified against Postgres 16 rather than reasoned about: ten types created by
+the real `createTypeTable` produce 50 relations in the schema, 10 TOAST tables
+and 10 TOAST indexes — 70, exactly 7 each. `relationCount` reaches them through
+`reltoastrelid` and now returns 70.
+
+The same unit error was in the reservation. `assertRelationBudget(…, adding)`
+is in *relations*, and all three callers passed a number of *tables* — app
+import, config rollback and `createTypeTable` itself — so importing an app of
+100 tables reserved room for 100 relations and then created 700. A
+`RELATIONS_PER_TYPE` constant converts at each call site.
+
+Two consequences worth stating, since both change behaviour:
+
+- **The effective budget tightened**, from 2,000 types per workspace to
+  ~1,428, because the same 10,000 now buys seven relations per type instead of
+  five. That is the honest reading of a number that was always meant to bound
+  catalog growth; nothing observed is near either figure. Raising it to 14,000
+  would restore the old type budget exactly, and is a one-constant decision if
+  the type count matters more than the relation count.
+- **The guard now sees per-field indexes**, which it always should have —
+  they are relations in the schema, up to three per indexed field (§5), and a
+  workspace that indexes heavily reaches the ceiling sooner than one that does
+  not. That is the ceiling doing its job rather than a new cost.
+
+The relation column in the ladder above was recorded with the old count, at
+5× types; the same ladder measured today reports 7×. The `pg_catalog`, dump
+and relcache figures beside it are measurements of the database and are
+unaffected.
 
 Still genuinely open:
 

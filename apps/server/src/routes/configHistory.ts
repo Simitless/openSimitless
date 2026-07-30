@@ -18,6 +18,7 @@ import {
   assertRelationBudget,
   createTypeTableStatements,
   dropTypeTableStatement,
+  RELATIONS_PER_TYPE,
 } from "../modules/entries/typeTables";
 import { bus } from "../realtime";
 
@@ -176,7 +177,12 @@ export default async function configHistoryRoutes(app: FastifyInstance) {
         .filter((node) => String(node.kind) === OBJECT_KIND)
         .map((node) => String(node.id));
       if (restoredTableIds.length > 0) {
-        await assertRelationBudget(connection.sql, connection.schema, restoredTableIds.length);
+        // In relations, not tables — see the same conversion in `appBundle.ts`.
+        await assertRelationBudget(
+          connection.sql,
+          connection.schema,
+          restoredTableIds.length * RELATIONS_PER_TYPE,
+        );
       }
 
       await db.transaction(async (tx) => {
