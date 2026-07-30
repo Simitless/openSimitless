@@ -5,7 +5,11 @@ import type { PluginRegistry } from "@simitless/plugin-sdk";
 import type { DataConnection, DataDb } from "../db/routing";
 import { remapIdsInJson } from "./remapIds";
 import { nextStorageKey } from "./entries/storageKeys";
-import { assertRelationBudget, createTypeTableStatements } from "./entries/typeTables";
+import {
+  assertRelationBudget,
+  createTypeTableStatements,
+  RELATIONS_PER_TYPE,
+} from "./entries/typeTables";
 
 const { applications, dashboards, perspectives, types, workflows } = dataSchema;
 
@@ -238,7 +242,14 @@ export async function insertAppFromDefinition(
   const { db } = connection;
   const tableNodes = remapped.types.filter((node) => node.kind === OBJECT_KIND);
   if (tableNodes.length > 0) {
-    await assertRelationBudget(connection.sql, connection.schema, tableNodes.length);
+    // In relations, not tables: the budget counts every relation a type brings,
+    // so reserving one per table let an import of 100 tables through on a
+    // schema with room for 100 relations and 700 to find.
+    await assertRelationBudget(
+      connection.sql,
+      connection.schema,
+      tableNodes.length * RELATIONS_PER_TYPE,
+    );
   }
   const slug = `${
     remapped.name

@@ -33,19 +33,43 @@ import type { Sql } from "postgres";
 const MAX_IDENTIFIER = 63;
 
 /**
- * The relation budget for one database.
+ * The relation budget for one workspace's schema.
  *
- * §10 Q4 settled on 10,000 tables per database, after which a workspace moves
- * to its own. Each type costs two tables plus their indexes, and §3B measured
- * where the real walls are: `DROP SCHEMA … CASCADE` over ~5,000 relations
- * already exceeds `max_locks_per_transaction`, and 5,000 tables produce 20,623
- * relations and 59MB of `pg_catalog`.
+ * **Named for what it does, which is not what it used to say.** This was
+ * `MAX_TYPE_TABLES_PER_DATABASE`, and §6 and §10 Q4 both describe it as a
+ * per-database ceiling — but it has only ever been checked against
+ * `relationCount(sql, schema)`, which filters on one `nspname`. A database
+ * holding fifty workspaces of 9,000 relations each passed it untouched. §10
+ * recorded that as consequence 2 of the ceiling measurement; this is the half
+ * that makes the name match the check.
  *
- * The ceiling is operational headroom, not a measured cliff — §10 leaves "what
- * actually breaks first" open, and it is checked here so the answer is a clear
- * refusal rather than a confusing DDL error somewhere further down.
+ * Whether there should *also* be a per-database ceiling, and what number it
+ * would take, stays open in §10: nothing measured so far breaks at 20,000
+ * relations in one database, so there is no evidence for a figure yet.
+ *
+ * The number itself is unchanged at 10,000 and is still operational headroom
+ * rather than a measured cliff — §3B's `DROP SCHEMA … CASCADE` wall was the
+ * thing it appeared to protect against, and batched dropping removed that
+ * (see `dropWorkspaceSchema`). What changed underneath it is the *count*: now
+ * that `relationCount` charges for the TOAST pair as the lock manager does, a
+ * type costs seven relations rather than five, so the same 10,000 admits
+ * **~1,428 types per workspace** where it used to admit 2,000. That is a
+ * tightening, deliberately, because seven is what a type actually costs; the
+ * budget is one constant away if it should be spent differently.
  */
-export const MAX_TYPE_TABLES_PER_DATABASE = 10_000;
+export const MAX_RELATIONS_PER_WORKSPACE_SCHEMA = 10_000;
+
+/**
+ * What one type costs the catalog: the table, its primary-key index, the three
+ * indexes `createTypeTableStatements` builds, and the TOAST table and index its
+ * `jsonb` columns get.
+ *
+ * Per-field expression indexes are on top of this and are not predictable in
+ * advance (§5 creates them on demand), which is fine — they are counted by
+ * `relationCount` once they exist. This constant is only for reserving space
+ * *before* the DDL runs.
+ */
+export const RELATIONS_PER_TYPE = 7;
 
 function assertTypeId(typeId: string): void {
   // The result is interpolated into DDL. Everything reaching here comes from a
@@ -78,13 +102,46 @@ export function historyTableNameForType(typeId: string): string {
   return `hst_${typeId}`;
 }
 
-/** How many relations the schema already holds, for the ceiling check. */
+/**
+ * How many relations the schema already holds, for the ceiling check.
+ *
+ * **Including the TOAST pair, which does not live in the schema.** A table with
+ * `jsonb` and `tsvector` columns gets a TOAST table and an index on it, and
+ * both live in `pg_toast` — so a query filtered on `nspname = <schema>` cannot
+ * see them, and this one under-reported every type by two relations. §10
+ * measured the difference and `dropWorkspaceSchema` depends on it: the lock
+ * manager charges for TOAST relations like any other, which is why a schema of
+ * 1,000 types could not be dropped in one statement while the count said it
+ * held only 5,000 relations.
+ *
+ * Measured on Postgres 16, ten types created by `createTypeTable`: 50
+ * relations in the schema, plus 10 TOAST tables and 10 TOAST indexes — five
+ * counted where seven are charged.
+ *
+ * Counting them here makes the budget mean the same thing as the constraint it
+ * exists to stay under. It does not need a `relkind` filter of its own: a TOAST
+ * table is `relkind = 't'` and its index `'i'`, and reaching them through
+ * `reltoastrelid` already restricts both to tables in this schema.
+ */
 export async function relationCount(sql: Sql, schema: string): Promise<number> {
   const rows = await sql<{ total: number }[]>`
-    SELECT count(*)::int AS total
-    FROM pg_class c
-    JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE n.nspname = ${schema} AND c.relkind IN ('r', 'i')
+    SELECT (
+      (SELECT count(*)
+         FROM pg_class c
+         JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = ${schema} AND c.relkind IN ('r', 'i'))
+      +
+      (SELECT count(*)
+         FROM pg_class c
+         JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = ${schema} AND c.reltoastrelid <> 0)
+      +
+      (SELECT count(*)
+         FROM pg_class c
+         JOIN pg_namespace n ON n.oid = c.relnamespace
+         JOIN pg_index i ON i.indrelid = c.reltoastrelid
+        WHERE n.nspname = ${schema})
+    )::int AS total
   `;
   return rows[0]?.total ?? 0;
 }
@@ -129,23 +186,27 @@ export function createTypeTableStatements(schema: string, typeId: string): strin
 }
 
 /**
- * Refuse before the DDL when the database has no room left.
+ * Refuse before the DDL when the workspace's schema has no room left.
  *
  * Separate from the statements so a caller creating a whole app's worth of
  * tables asks once rather than once per table, and so the check can run
  * outside the transaction that does the creating.
+ *
+ * `adding` is counted in relations the same way the budget is, so a caller
+ * passing a number of *tables* would under-reserve by the six other relations
+ * each one brings. {@link RELATIONS_PER_TYPE} converts.
  */
 export async function assertRelationBudget(sql: Sql, schema: string, adding = 1): Promise<void> {
   const used = await relationCount(sql, schema);
-  if (used + adding > MAX_TYPE_TABLES_PER_DATABASE) {
+  if (used + adding > MAX_RELATIONS_PER_WORKSPACE_SCHEMA) {
     throw new Error(
-      `this database is at its relation ceiling (${used}); the workspace needs its own`,
+      `this workspace is at its relation ceiling (${used} of ${MAX_RELATIONS_PER_WORKSPACE_SCHEMA}); it needs its own database`,
     );
   }
 }
 
 export async function createTypeTable(sql: Sql, schema: string, typeId: string): Promise<void> {
-  await assertRelationBudget(sql, schema);
+  await assertRelationBudget(sql, schema, RELATIONS_PER_TYPE);
   for (const statement of createTypeTableStatements(schema, typeId)) {
     await sql.unsafe(statement);
   }
