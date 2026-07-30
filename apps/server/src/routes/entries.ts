@@ -229,7 +229,9 @@ export default async function entryRoutes(app: FastifyInstance) {
       offset?: string;
       /**
        * Opaque position from a previous page's `nextCursor`. Supersedes
-       * `offset`, and stays cheap however deep the walk goes.
+       * `offset`. Pages taken this way cannot repeat or skip rows when writes
+       * land mid-walk — but they are NOT cheaper than an offset today; see the
+       * correction in `keyset.ts`.
        */
       cursor?: string;
       parentId?: string;

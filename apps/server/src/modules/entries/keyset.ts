@@ -7,16 +7,28 @@ import { sql, type SQL } from "drizzle-orm";
  * anything, so the cost of a page grows with how deep it is — and an index
  * does not help, because it removes the sort, not the walk.
  *
- * Measured by `pnpm bench:entries` on 2M rows, with the same expression index
- * in place for both:
+ * A cursor is meant to replace "skip 100,000 rows" with "start after this one",
+ * so that a page costs the same at row 2,000,000 as at row 20.
  *
- *     sort, deep page (OFFSET 100000)   209.5 ms
- *     sort, same page by cursor           0.1 ms
+ * ## It does not do that yet, and the number that said otherwise was wrong
  *
- * A cursor replaces "skip 100,000 rows" with "start after this one", which the
- * index satisfies directly, so a page costs the same at row 2,000,000 as at
- * row 20. This was the one item in docs/DESIGN-STORAGE.md §8 that no indexing
- * option could fix.
+ * This docblock used to report 209.5 ms → 0.1 ms from `bench:entries`. That
+ * benchmark's "cursor" case was a hand-written `lower(data->>'name') > 'm'` —
+ * one comparison against the indexed expression — not the predicate below.
+ * Re-measured on 2M rows with the real one (docs/DESIGN-STORAGE.md §8):
+ *
+ *     sort, deep page (OFFSET 100000)   255.7 ms
+ *     sort, same page by cursor         278.2 ms
+ *
+ * The predicate is an OR of branches, and Postgres promotes only a plain
+ * comparison to an index condition, so this becomes a Filter: the scan starts
+ * at the beginning of the index and discards every row before the cursor —
+ * `OFFSET`'s walk, plus the cost of evaluating the OR on each discarded row.
+ * A composite index does not change it; the shape of the predicate has to.
+ *
+ * What the cursor still buys, and why it is not being reverted: a page taken
+ * this way cannot repeat or skip rows when writes land mid-walk, which an
+ * offset cannot promise at any speed. §8 lists the three candidate fixes.
  *
  * ## Why the predicate is spelled out rather than using ROW comparison
  *
