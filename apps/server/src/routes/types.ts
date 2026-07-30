@@ -5,7 +5,7 @@ import {
   normalizeCalculationConfig,
   readFormulaAst,
 } from "@simitless/field-calculation";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
@@ -35,6 +35,13 @@ import type { FieldRow } from "../modules/entries/validate";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 import { entryTableFor, forgetEntryTable } from "../modules/entries/entryTable";
+import {
+  dropFieldIndexes,
+  indexStatesOf,
+  isIndexRequested,
+  scheduleDropFieldIndexes,
+  scheduleFieldIndexes,
+} from "../modules/entries/fieldIndexes";
 import { createTypeTable, dropTypeTable } from "../modules/entries/typeTables";
 
 const { types } = dataSchema;
@@ -169,7 +176,8 @@ export default async function typeRoutes(app: FastifyInstance) {
     },
     async (request) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-      const { db } = await dataDbForWorkspace(workspaceId);
+      const connection = await dataDbForWorkspace(workspaceId);
+      const { db } = connection;
       return db
         .select()
         .from(types)
@@ -177,6 +185,35 @@ export default async function typeRoutes(app: FastifyInstance) {
         .orderBy(asc(types.sortOrder), asc(types.createdAt));
     },
   );
+
+  /**
+   * Indexing state per field, for the field editor (§5).
+   *
+   * Its own endpoint rather than a column on the types listing: that listing is
+   * on every page load, and this is a catalog query only the editor needs. Read
+   * straight from Postgres, so "indexing…" is what is actually happening rather
+   * than a flag someone remembered to set.
+   */
+  app.get("/workspaces/:workspaceId/applications/:appId/field-indexes", async (request) => {
+    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+    const connection = await dataDbForWorkspace(workspaceId);
+    const fields = await connection.db
+      .select({ id: types.id })
+      .from(types)
+      .where(
+        and(
+          eq(types.workspaceId, workspaceId),
+          eq(types.appId, appId),
+          ne(types.kind, OBJECT_KIND),
+        ),
+      );
+    const states = await indexStatesOf(
+      connection.sql,
+      connection.schema,
+      fields.map((field) => field.id),
+    );
+    return Object.fromEntries(states);
+  });
 
   app.post(
     "/workspaces/:workspaceId/applications/:appId/types",
@@ -205,7 +242,8 @@ export default async function typeRoutes(app: FastifyInstance) {
       const normalized = normalizedConfig(body.kind, body.config);
       if (normalized.error) return reply.code(400).send({ error: `formula: ${normalized.error}` });
 
-      const { db, sql: dataSql, schema: dataSchemaName } = await dataDbForWorkspace(workspaceId);
+      const connection = await dataDbForWorkspace(workspaceId);
+      const { db, sql: dataSql, schema: dataSchemaName } = connection;
       // M61: a field gets a short storage key for its values in entries.data.
       // Issued from a high-water mark on the parent table rather than from the
       // current field count, so deleting a field never frees its key for the
@@ -236,6 +274,10 @@ export default async function typeRoutes(app: FastifyInstance) {
       // is announced so nothing can be told about a table that has no storage.
       if (type.kind === OBJECT_KIND) {
         await createTypeTable(dataSql, dataSchemaName, type.id);
+      } else if (type.parentId && isIndexRequested(type)) {
+        // §10 Q1's second half: a maker who knows what an index is can mark the
+        // field indexed up front instead of waiting for the first filter to ask.
+        scheduleFieldIndexes(connection, type as FieldRow, type.parentId);
       }
 
       bus.publish({ scope: "types", action: "created", workspaceId, appId, id: type.id });
@@ -267,7 +309,8 @@ export default async function typeRoutes(app: FastifyInstance) {
         typeId: string;
       };
       const body = updateTypeSchema.parse(request.body);
-      const { db } = await dataDbForWorkspace(workspaceId);
+      const connection = await dataDbForWorkspace(workspaceId);
+      const { db } = connection;
       // Validate a changed default value, and canonicalise a changed formula,
       // against the field's OWN kind — which the patch body does not carry.
       const patch: typeof body = { ...body };
@@ -292,6 +335,16 @@ export default async function typeRoutes(app: FastifyInstance) {
         .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
         .returning();
       if (!updated) return reply.code(404).send({ error: "type not found" });
+      // The toggle is a config key, so it arrives through the ordinary config
+      // patch — turning it on builds, turning it off drops. Both off the
+      // request path; the reply does not wait on a CONCURRENTLY build.
+      if (updated.kind !== OBJECT_KIND && updated.parentId) {
+        if (isIndexRequested(updated)) {
+          scheduleFieldIndexes(connection, updated as FieldRow, updated.parentId);
+        } else if (body.config !== undefined) {
+          scheduleDropFieldIndexes(connection, typeId);
+        }
+      }
       bus.publish({ scope: "types", action: "updated", workspaceId, appId, id: typeId });
       recordConfigHistory(db, {
         workspaceId,
@@ -343,7 +396,8 @@ export default async function typeRoutes(app: FastifyInstance) {
             .optional(),
         })
         .parse(request.body);
-      const { db } = await dataDbForWorkspace(workspaceId);
+      const connection = await dataDbForWorkspace(workspaceId);
+      const { db } = connection;
 
       const [field] = await db
         .select()
@@ -373,7 +427,11 @@ export default async function typeRoutes(app: FastifyInstance) {
       // choices, transforms, formats) would be nonsense under the new kind.
       // Shared generic options survive.
       const targetConfig: Record<string, unknown> = {};
-      for (const key of ["required", "unique", "readOnly", "acl", "defaultValue"]) {
+      // `indexed` belongs with the other generic options: whether a maker wants
+      // this field indexed is a statement about the field, not about its kind,
+      // so a conversion must not silently un-index it. Dropping it here is what
+      // made the rebuild below a no-op.
+      for (const key of ["required", "unique", "readOnly", "acl", "defaultValue", "indexed"]) {
         if (sourceConfig[key] !== undefined) targetConfig[key] = sourceConfig[key];
       }
 
@@ -481,6 +539,18 @@ export default async function typeRoutes(app: FastifyInstance) {
             updatedAt: new Date(),
           })
           .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)));
+        // M59 conversion rewrote every value, and a numeric kind indexes a
+        // DIFFERENT expression than a text one — so an index built before the
+        // conversion is at best stale and at worst indexes an expression no
+        // query emits any more. Drop first (awaited, so the old index is gone
+        // before anything can match against it), then rebuild if the field is
+        // still marked indexed. This is the second half of the lifecycle legacy
+        // recorded as a TODO and never wrote.
+        await dropFieldIndexes(connection, typeId);
+        const converted = { ...field, kind: body.kind, config: targetConfig } as FieldRow;
+        if (isIndexRequested(converted)) {
+          scheduleFieldIndexes(connection, converted, field.parentId);
+        }
         bus.publish({ scope: "types", action: "updated", workspaceId, appId, id: typeId });
         bus.publish({ scope: "entries", action: "updated", workspaceId, appId });
         recordConfigHistory(db, {
@@ -511,7 +581,8 @@ export default async function typeRoutes(app: FastifyInstance) {
         typeId: string;
       };
       const { force } = request.query as { force?: string };
-      const { db, sql: dataSql, schema: dataSchemaName } = await dataDbForWorkspace(workspaceId);
+      const connection = await dataDbForWorkspace(workspaceId);
+      const { db, sql: dataSql, schema: dataSchemaName } = connection;
 
       const [node] = await db
         .select({ kind: types.kind })
@@ -549,8 +620,15 @@ export default async function typeRoutes(app: FastifyInstance) {
       // an unsolved TODO twice (DESIGN-STORAGE.md §2b); leaving it undone is
       // how a catalog only ever grows.
       if (node.kind === OBJECT_KIND) {
+        // The table goes, and its indexes go with it — no separate drop needed.
         await dropTypeTable(dataSql, dataSchemaName, typeId);
         forgetEntryTable(typeId);
+      } else {
+        // A FIELD's indexes have nothing dropping them implicitly. This is the
+        // exact lifecycle legacy stalled on ("but then need to handle field
+        // type deletion", dataManager.js:42 and :80) — an index left behind
+        // here would reference a field that no longer exists, and only grow.
+        scheduleDropFieldIndexes(connection, typeId);
       }
       bus.publish({ scope: "types", action: "deleted", workspaceId, appId, id: typeId });
       recordConfigHistory(db, {
@@ -605,7 +683,8 @@ export default async function typeRoutes(app: FastifyInstance) {
         return reply.code(400).send({ error: "provide a valid formula (tree or text)" });
       }
 
-      const { db } = await dataDbForWorkspace(workspaceId);
+      const connection = await dataDbForWorkspace(workspaceId);
+      const { db } = connection;
       const fields = await fieldRowsOf(db, workspaceId, typeId);
 
       let data: Record<string, unknown>;
