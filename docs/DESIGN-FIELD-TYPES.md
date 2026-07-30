@@ -259,8 +259,10 @@ app's schema:
 
 So the rule is: **type everything the platform knows, describe honestly what it
 cannot.** A record's `data` map stays keyed by field id with `Cell` values —
-which is the truth — rather than being flattened into an object whose keys we
-would have to invent. A consumer who wants concrete per-field types can
+which is the truth *on the wire*, and the only truth a consumer sees; storage
+keys those same values by the field's short `storage_key` and
+`storageEncoding.ts` translates at the edge (DESIGN-STORAGE.md §4) — rather
+than being flattened into an object whose keys we would have to invent. A consumer who wants concrete per-field types can
 generate them from their own app's schema through the types endpoint; the
 platform does not do it for them.
 

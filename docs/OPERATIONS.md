@@ -224,8 +224,10 @@ alone could not. Each row stores the whole definition plus its canonical digest
 write that does not actually change the configuration records no version.
 
 **Restore semantics** (`POST …/config-history/:versionId/restore`, admin):
-ids are preserved rather than remapped — entry data is keyed by field id, so a
-restore that minted new ids would orphan every stored value. Tables added since
+ids are preserved rather than remapped — stored values are keyed by each
+field's storage key, which is issued once per field id and never reused, so a
+restore that minted new ids would hand every field a fresh key and orphan every
+value written under the old one. Tables added since
 the snapshot are removed; if any of them still holds records the call returns
 **409** with the affected tables, and only `?force=true` proceeds (deleting
 those records with them). Perspectives are deliberately **not** restored: they

@@ -35,7 +35,7 @@ added by hand in most app-scoped inserts:
 | `modby` | last-modifier userId | ✅ `updated_by` |
 | `orgId` | workspace id | ✅ `workspace_id` |
 | `appId` | application id | ✅ `app_id` |
-| `typeId` | object-type id | ✅ `type_id` |
+| `typeId` | object-type id | ✅ `type_id` on the config tables; on **record** tables it is the table's own name (`ent_<typeId>`) rather than a column — see below |
 
 `*_history` collections (`types_history`, `data_history_<typeId>`, …) → the new
 `entries_history` table + row-versioning; legacy stored per-collection history
@@ -74,13 +74,19 @@ One doc per object-type **or** field. New folds field options into `config` JSON
 | `quotaUse` (record-count cache) | 🧮 `COUNT(*)` (new returns a live `total`) |
 | `processing` (migration progress) | ⛔ dropped — new migrations are online/transactional |
 
-### user data records — `data_<typeId>` (+ `data_history_<typeId>`) → `entries` (+ `entries_history`)
-Legacy used **one physical collection per type**; new uses a single hash-partitioned `entries` table with a `data` JSONB keyed by field id.
+### user data records — `data_<typeId>` (+ `data_history_<typeId>`) → `ent_<typeId>` (+ `entries_history`)
+Legacy used **one physical collection per type**, and so does the platform since
+M61: `<workspace schema>.ent_<typeId>`, with a `data` JSONB keyed by each
+field's short storage key. It briefly used a single shared `entries` table
+keyed by field id — migration `0031` moved those rows out and dropped it, and
+`type_id` went with it, because the table now *is* the type. See
+[DESIGN-STORAGE.md](DESIGN-STORAGE.md) §3 for why, and §4 for the key change.
 
 | Legacy | New |
 |---|---|
-| `_id`, `typeId`, `appId`, `orgId` | ✅ `id`, `type_id`, `app_id`, `workspace_id` |
-| `<fieldId>` value keys | ✅ `data` JSONB (keyed by field id — same opaque-key design) |
+| `_id`, `appId`, `orgId` | ✅ `id`, `app_id`, `workspace_id` |
+| `typeId` | ✅ the table itself (`ent_<typeId>`) — no column |
+| `<fieldId>` value keys | ✅ `data` JSONB, keyed by the field's `storage_key` (`a`, `b`, … `aa`); the API still speaks field ids, `storageEncoding.ts` translates |
 | `prts` (parent record path) | ✅ `parent_id` (single parent; deeper path 🧮 derived) |
 | `on`,`by`,`mod` | ✅ `created_at`, `created_by`, `updated_at` |
 | `modby` | ✅ `updated_by` |
