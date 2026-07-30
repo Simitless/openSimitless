@@ -37,6 +37,7 @@ import {
   decodeCursor,
   encodeCursor,
   keysetCondition,
+  orderByFor,
   type SortKey,
 } from "../modules/entries/keyset";
 import { prepareEntryData } from "../modules/entries/prepare";
@@ -352,6 +353,9 @@ export default async function entryRoutes(app: FastifyInstance) {
           expr: sortExpr(field),
           dir: key.dir === -1 ? -1 : 1,
           type: numeric ? "numeric" : "text",
+          // A field's value is absent on plenty of rows, so this one really is
+          // nullable: it keeps NULLS LAST and its null branches.
+          nullable: true,
         });
         // Asking to sort on a field IS the demand signal for an index (§10 Q1:
         // "indexed on first filter/sort"). Scheduled, never awaited.
@@ -361,11 +365,15 @@ export default async function entryRoutes(app: FastifyInstance) {
     // Recency tiebreaker, then the id — unique and never null, so a page
     // boundary landing between equal rows can neither repeat nor skip them.
     // The cursor depends on that last key being unique.
-    keys.push({ expr: sql`${table.updatedAt}`, dir: -1, type: "timestamptz" });
-    keys.push({ expr: sql`${table.id}`, dir: -1, type: "text" });
-    const orderBys: SQL[] = keys.map((key) =>
-      key.dir === -1 ? sql`${key.expr} DESC NULLS LAST` : sql`${key.expr} ASC NULLS LAST`,
-    );
+    //
+    // `nullable: false` is load-bearing rather than tidy: both are NOT NULL
+    // columns, and saying so is what lets `ORDER BY updated_at DESC` match the
+    // table's `(workspace_id, app_id, updated_at DESC)` index. Asking for
+    // `DESC NULLS LAST` — which is what this did — describes a different
+    // ordering, so that index was never used for an unsorted list.
+    keys.push({ expr: sql`${table.updatedAt}`, dir: -1, type: "timestamptz", nullable: false });
+    keys.push({ expr: sql`${table.id}`, dir: -1, type: "text", nullable: false });
+    const orderBys: SQL[] = orderByFor(keys);
 
     // Demand met, off the request path. Scheduled here rather than after the
     // query so it covers every way out of this route — the id-only branch, the
