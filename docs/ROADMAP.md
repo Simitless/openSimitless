@@ -1104,8 +1104,16 @@ artifact the API/MCP/LLM story needs — in progress next.
       *stateful* children — is worth watching for in review instead.
     - **`noNonNullAssertion` (195 warnings)** — mostly `!` in tests, where
       `expect(rows[0]!.data)` is the honest thing to write. Leave off.
-14. **Per-field indexes for entry filters** — 🟡 measured; the fix is designed
-    but not built. Legacy handled **2M+ rows per table** with a **collection
+14. **Per-field indexes for entry filters** — ✅ **shipped as M61**; this entry
+    is the investigation that led to it, kept for the measurements. Everything
+    under "Next" below is done: indexes are created on demand on first
+    filter/sort (plus a field-editor toggle), built `CONCURRENTLY` off the
+    request path, dropped with the field and rebuilt on kind conversion; keyset
+    pagination and a bounded count shipped alongside. **The numbers below were
+    measured on the shared `entries` table this platform no longer has** —
+    [DESIGN-STORAGE.md](DESIGN-STORAGE.md) §2 carries the re-measurement on the
+    real per-type shape, along with three corrections the re-run turned up.
+    Legacy handled **2M+ rows per table** with a **collection
     per type** — it did *not* index individual fields (verified in
     `legacy/simitless-pro`; the TODO wanting them is still in the source). So
     the capability actually lost is per-type storage, and per-field indexes are
@@ -1145,7 +1153,8 @@ artifact the API/MCP/LLM story needs — in progress next.
     **Design constraints found while measuring** (both non-obvious):
     - `entries` is shared by every app in a data database, so a per-field index
       must be **partial** — `… WHERE type_id = 'typ_…'` — or every table pays
-      for every other table's fields.
+      for every other table's fields. *This constraint is what M61 removed:
+      with a table per type an index is ordinary and scoped by construction.*
     - A numeric index must use the **regex-guarded** expression, not
       `((data->>'x')::numeric)`: the bare cast refuses to build if any row
       holds a non-numeric string. Filters now emit that same guarded

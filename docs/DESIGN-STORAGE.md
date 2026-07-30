@@ -1,15 +1,24 @@
 # Design for review — how record data is stored
 
-**Status: reviewed, decided, and built** except for index management (§9 item
-6) and the re-benchmark (item 8). Storage keys (§4), the demo reaper, schema
-per workspace (§6), keyset paging and the bounded count (§8), and
-**table per type** (§3, Option C) are all shipped. The refactor §9b said the
-last two shared was smaller than estimated for one of them and larger for the
-other; both corrections are recorded there. This is the foundation the rest of
+**Status: reviewed, decided, and built.** Storage keys (§4), the demo reaper,
+schema per workspace (§6), **table per type** (§3, Option C), per-field index
+management with its field-editor toggle (§5), the bounded count (§8) and the
+re-benchmark (§9 item 8) have all shipped. The refactor §9b said two of the
+steps shared was smaller than estimated for one and larger for the other; both
+corrections are recorded there.
+
+**What is not finished, and is easy to miss because the rest is:** a cursor
+page is only a seek when the sort has no field in it — a *field-sorted* cursor
+still walks, and §8 records the two-phase fix it wants. That is the last open
+item in §9.
+
+Corrections outnumber the original claims in places, and deliberately so: every
+number here was measured on Postgres 16 in this repo, and re-measuring on the
+shape that actually shipped disproved three things this document once asserted
+(§2). §11 says how to reproduce each one. This is the foundation the rest of
 the platform sits on, so it was written to be argued with. The decisions taken
 in review are collected in §10; the sections above record the evidence behind
-them. Every number was measured on Postgres 16 in this repo, and §11 says how
-to reproduce each one.
+them.
 
 The question this answered: every record in a data-plane database used to live
 in one `entries` table, discriminated by `type_id`, with values in a JSONB
@@ -203,7 +212,7 @@ deleted.**
 
 ### What that changes
 
-| | legacy | platform today | this proposal |
+| | legacy | the platform then | this proposal, now shipped |
 |---|---|---|---|
 | storage unit | collection per type | one shared `entries` table | table per type |
 | metadata indexes | ~11 per collection | scope btree | per table |

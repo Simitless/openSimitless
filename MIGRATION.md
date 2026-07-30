@@ -218,7 +218,7 @@ file, array, html. Server-side aggregation for large tables → M20
 | `data/export/` (dataOut) | CSV/JSON export, jsPDF, jszip | ✅ M5/M20 — CSV via plugin toText; app zip export (per-table CSVs, fflate) + entry PDF sheet (pdfkit, field-ACL aware) |
 | `data/input/filterTools.js` | Filter builder (per-field-type operators → queries) | ✅ M4 — plugin-declared operators → parameterized SQL over JSONB (`filters.ts`) + builder UI |
 | `workflows/` | Engine: triggers (manual live; datatrigger/datacheck/pagecheck/filecheck were planned), steps `create`/`edit` with typed in/out variable wiring, step editor UI | ✅ M5 — triggers manual/entryCreated/entryUpdated, actions createEntry/updateEntry/webhook with `{{fieldId}}` templates, one-level cascade guard, editor UI. Legacy typed step-wiring UI simplified to action list; bulk import does not fire triggers |
-| `tools/dataManager` | Legacy dynamic collection accessor | 🚫 replaced by entries table |
+| `tools/dataManager` | Legacy dynamic collection accessor | ✅ M61 — `entries/typeTables.ts` + `entryTable.ts`: a table per type, created and dropped with it, resolved by type id. Between M2 and M61 this was a single shared `entries` table instead |
 | `tools/barcode` (+ zxing, jsbarcode, qrcode) | Barcode scan/generate | ✅ M9+M14 — CODE128/EAN-13 (jsbarcode) + QR (qrcode) via format ConfigEditor; camera scanning (zxing, lazy-loaded) in the Input |
 | `tools/maps` | Leaflet + leaflet-draw | ✅ M9/M13/M28 — OSM embed cell, interactive Leaflet map view, and polygon/line drawing via the `geoshape` kind |
 | `tools/uploadZone` + Slingshot + aws-sdk | Uploads | ✅ M9/M20 — storage driver interface: local disk or S3-compatible (S3_BUCKET switches; presign-redirect route keeps stored URLs permanent + membership-checked) |

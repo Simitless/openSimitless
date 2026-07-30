@@ -26,10 +26,14 @@ database; a row in `workspace_databases` can point any workspace at a
 dedicated Postgres instead (including one the customer hosts). All data
 access resolves through that routing table (`apps/server/src/db/routing.ts`).
 
-**Entries storage.** One `entries` table, hash-partitioned by workspace,
-with user field values in a JSONB column keyed by field id. A generated
-tsvector column provides uniform full-text search across all user schemas.
-Field validation is delegated to field-type plugins via the registry.
+**Entries storage.** A schema per workspace, and inside it **one table per
+object type** (`ent_<typeId>`), with user field values in a JSONB `data`
+column keyed by each field's short **storage key** rather than its 28-character
+id. A generated tsvector column provides uniform full-text search across all
+user schemas, and per-field expression indexes are created on demand the first
+time a field is filtered or sorted on. Field validation is delegated to
+field-type plugins via the registry. The reasoning, the alternatives and the
+measurements are in [docs/DESIGN-STORAGE.md](docs/DESIGN-STORAGE.md).
 
 **Realtime.** All writes flow through the API, which publishes invalidation
 events on `/ws`; clients invalidate their queries on receipt.
