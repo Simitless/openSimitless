@@ -839,6 +839,9 @@ importers:
       react:
         specifier: ^19.0.0
         version: 19.2.7
+      zod:
+        specifier: ^4.0.0
+        version: 4.4.3
     devDependencies:
       '@types/react':
         specifier: ^19.1.0
@@ -898,6 +901,9 @@ importers:
       react:
         specifier: ^19.0.0
         version: 19.2.7
+      zod:
+        specifier: ^4.0.0
+        version: 4.4.3
     devDependencies:
       '@types/react':
         specifier: ^19.1.0
@@ -933,6 +939,9 @@ importers:
       react:
         specifier: ^19.0.0
         version: 19.2.7
+      zod:
+        specifier: ^4.0.0
+        version: 4.4.3
     devDependencies:
       '@types/react':
         specifier: ^19.1.0
@@ -1025,6 +1034,9 @@ importers:
       react:
         specifier: ^19.0.0
         version: 19.2.7
+      zod:
+        specifier: ^4.0.0
+        version: 4.4.3
     devDependencies:
       '@types/react':
         specifier: ^19.1.0

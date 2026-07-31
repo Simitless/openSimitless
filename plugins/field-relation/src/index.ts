@@ -1,17 +1,12 @@
-import {
-  definePlugin,
-  invalid,
-  valid,
-  type FieldConfig,
-  type FieldTypePlugin,
-  type FieldValue,
-} from "@simitless/plugin-sdk";
-import { ENTITY_ID_RE } from "@simitless/plugin-sdk";
+import { defineFieldType, definePlugin, ENTITY_ID_RE, invalid, valid } from "@simitless/plugin-sdk";
+import { z } from "zod";
 
-export interface RelationConfig extends FieldConfig {
+const config = z.object({
   /** The table (object type) referenced entries belong to. */
-  targetTypeId?: string;
-}
+  targetTypeId: z.string().optional(),
+});
+
+export type RelationConfig = z.infer<typeof config>;
 
 /**
  * Relations (legacy objectselect/multiselect/objectsuggest): stored as the
@@ -19,28 +14,34 @@ export interface RelationConfig extends FieldConfig {
  * referential existence is enforced by the entries routes, and backlinks
  * are computed server-side from these fields' configs.
  */
-function relationKind(kind: string, name: string, multiple: boolean): FieldTypePlugin {
-  return {
+function relationKind(kind: string, name: string, multiple: boolean) {
+  // Both halves carry the message: without one on `z.string` a non-string item
+  // reports zod's default ("expected string, received null") instead.
+  const entryId = z
+    .string({ error: "every reference must be an entry id" })
+    .regex(ENTITY_ID_RE, { error: "every reference must be an entry id" });
+  return defineFieldType({
     kind,
     name,
     operators: ["eq", "empty", "notEmpty"],
-    validate(value: FieldValue, config: RelationConfig) {
-      if (typeof config.targetTypeId !== "string") return invalid("no target table configured");
-      if (multiple) {
-        if (!Array.isArray(value)) return invalid("expected a list of references");
-        if (!value.every((id) => typeof id === "string" && ENTITY_ID_RE.test(id)))
-          return invalid("every reference must be an entry id");
-        return valid;
-      }
-      if (typeof value !== "string" || !ENTITY_ID_RE.test(value))
-        return invalid("expected an entry reference");
-      return valid;
+    config,
+    value: multiple
+      ? z.array(entryId, { error: "expected a list of references" })
+      : z.string({ error: "expected an entry reference" }).regex(ENTITY_ID_RE, {
+          error: "expected an entry reference",
+        }),
+    // Whether the field is configured at all is a rule, not a shape: it says
+    // nothing about the value and everything about the field.
+    validate(_value, config) {
+      return typeof config.targetTypeId === "string"
+        ? valid
+        : invalid("no target table configured");
     },
     toText() {
       // Labels live in the referenced entries; resolved at display time.
       return "";
     },
-  };
+  });
 }
 
 export default definePlugin({

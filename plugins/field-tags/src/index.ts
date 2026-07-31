@@ -1,31 +1,34 @@
-import {
-  definePlugin,
-  invalid,
-  valid,
-  type FieldConfig,
-  type FieldValue,
-} from "@simitless/plugin-sdk";
+import { defineFieldType, definePlugin, invalid, valid } from "@simitless/plugin-sdk";
+import { z } from "zod";
 
-interface TagsConfig extends FieldConfig {
-  maxTags?: number;
-}
+const tagsConfig = z.object({ maxTags: z.number().optional() });
+const categoriesConfig = z.object({
+  maxTags: z.number().optional(),
+  options: z.array(z.string()).optional(),
+});
 
 /** Stored as an array of non-empty strings. */
 export default definePlugin({
   name: "@simitless/field-tags",
   version: "0.1.0",
   fieldTypes: [
-    {
+    defineFieldType({
       kind: "tags",
       name: "Tags",
       operators: ["contains", "empty", "notEmpty"],
-      validate(value: FieldValue, config: TagsConfig) {
-        if (!Array.isArray(value)) return invalid("expected an array of tags");
-        if (!value.every((tag) => typeof tag === "string" && tag.trim().length > 0))
+      config: tagsConfig,
+      // The shape — a list of strings — is the schema's business. Whether each
+      // one is non-empty, and how many there may be, are rules: `maxTags` is a
+      // config bound a maker can tighten under values already stored, and a
+      // read must not blank them.
+      value: z.array(z.string({ error: "every tag must be a non-empty string" }), {
+        error: "expected an array of tags",
+      }),
+      validate(value, config) {
+        if (!value.every((tag) => tag.trim().length > 0))
           return invalid("every tag must be a non-empty string");
         const max = config.maxTags ?? 100;
-        if (value.length > max) return invalid(`at most ${max} tags`);
-        return valid;
+        return value.length > max ? invalid(`at most ${max} tags`) : valid;
       },
       deserialize(raw) {
         if (Array.isArray(raw)) return raw.map(String).filter((tag) => tag.trim().length > 0);
@@ -35,35 +38,41 @@ export default definePlugin({
           .filter(Boolean);
       },
       toText(value) {
-        return Array.isArray(value) ? value.join(", ") : "";
+        return value.join(", ");
       },
-    },
-    {
+    }),
+    defineFieldType({
       // Tags constrained to a configured category list (legacy categoriestags).
       kind: "categoriestags",
       name: "Categories",
       operators: ["contains", "empty", "notEmpty"],
-      validate(value: FieldValue, config: TagsConfig & { options?: string[] }) {
-        if (!Array.isArray(value)) return invalid("expected an array of categories");
-        const options = Array.isArray(config.options) ? config.options : [];
-        if (!value.every((tag) => typeof tag === "string" && options.includes(tag)))
-          return invalid(
-            options.length > 0
-              ? "every item must be a configured category"
-              : "no categories configured",
-          );
-        return valid;
+      config: categoriesConfig,
+      value: z.array(z.string({ error: "every item must be a configured category" }), {
+        error: "expected an array of categories",
+      }),
+      // Membership of a configured list is deliberately NOT in the schema:
+      // deleting an option would otherwise blank every stored value that used
+      // it, on every read, rather than merely failing the next write.
+      validate(value, config) {
+        const options = config.options ?? [];
+        return value.every((tag) => options.includes(tag))
+          ? valid
+          : invalid(
+              options.length > 0
+                ? "every item must be a configured category"
+                : "no categories configured",
+            );
       },
-      deserialize(raw, config: TagsConfig & { options?: string[] }) {
-        const options = Array.isArray(config.options) ? config.options : [];
+      deserialize(raw, config) {
+        const options = config.options ?? [];
         return String(raw ?? "")
           .split(/[,;]/)
           .map((tag) => tag.trim())
           .filter((tag) => options.includes(tag));
       },
       toText(value) {
-        return Array.isArray(value) ? value.join(", ") : "";
+        return value.join(", ");
       },
-    },
+    }),
   ],
 });
