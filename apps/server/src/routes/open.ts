@@ -7,10 +7,10 @@ import { type DataDb, dataDbForWorkspace } from "../db/routing";
 import { scrubEntryData } from "../modules/entries/acl";
 import { collectRefIds, displayValueOf } from "../modules/entries/display";
 import { entryTableFor } from "../modules/entries/entryTable";
-import { loadReferencedEntries } from "../modules/entries/typeScope";
 import { contentLangsOf, resolveEntryData, translateOptionLabels } from "../modules/entries/i18n";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { fromStorage, i18nFromStorage, toStorage } from "../modules/entries/storageEncoding";
+import { loadReferencedEntries } from "../modules/entries/typeScope";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
 import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { signConfigFileUrls, signFileUrlsInRows } from "../modules/fileUrls";
@@ -249,9 +249,13 @@ export default async function openRoutes(app: FastifyInstance) {
             .limit(1);
           configByType.set(reference.typeId, (typeRow?.config ?? {}) as Record<string, unknown>);
         }
+        // Scrubbed with the referenced type's own fields: this route already
+        // reads its main rows as a viewer, and a label computed from a hidden
+        // column on the *referenced* type is the same disclosure by another
+        // route. Same fix as `routes/public.ts`.
         refs[reference.id] = displayValueOf(
           referenceFields,
-          fromStorage(referenceFields, reference.data),
+          scrubEntryData(referenceFields, fromStorage(referenceFields, reference.data), "viewer"),
           registry,
           reference.id,
           configByType.get(reference.typeId),

@@ -4,12 +4,14 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
+import { canReadField, scrubEntryData } from "../modules/entries/acl";
 import { collectRefIds, displayValueOf } from "../modules/entries/display";
 import { entryTableFor } from "../modules/entries/entryTable";
-import { loadReferencedEntries } from "../modules/entries/typeScope";
 import { translateFilters, translateFilterTree } from "../modules/entries/filters";
 import { fromStorage } from "../modules/entries/storageEncoding";
+import { loadReferencedEntries } from "../modules/entries/typeScope";
 import type { FieldRow } from "../modules/entries/validate";
+import { toWire } from "../modules/entries/wire";
 import { signFileUrlsInRows } from "../modules/fileUrls";
 import { registry } from "../plugins";
 
@@ -111,8 +113,22 @@ export default async function publicRoutes(app: FastifyInstance) {
 
     // Translate once, here: everything below — ref collection, file-URL
     // signing, the response body — speaks field ids.
-    const appRows = rows.map((row) => ({ ...row, data: fromStorage(fields, row.data) }));
-    const { entryIdsByType, userIds } = collectRefIds(fields, appRows);
+    //
+    // A public link is the widest read surface there is: no session, no
+    // membership, anyone with the URL. It is therefore read as **no role at
+    // all**, which is stricter than a viewer, and the field ACL applies to a
+    // visitor exactly as it applies to a member. It did not before: this route
+    // assembled its response by hand and never scrubbed, so an admin-only
+    // column reached anonymous visitors, values and definition alike.
+    const appRows = rows.map((row) =>
+      toWire(row, { fields, typeId: perspective.typeId, role: undefined }),
+    );
+    // The *filters* still run against every field. A perspective's saved
+    // filter is the maker's configuration executing server-side, not the
+    // visitor's query, so narrowing it to readable fields would change which
+    // rows a shared page shows rather than which columns it exposes.
+    const visibleFields = fields.filter((field) => canReadField(field, undefined));
+    const { entryIdsByType, userIds } = collectRefIds(visibleFields, appRows);
     const refs: Record<string, string> = {};
     if (entryIdsByType.size > 0) {
       // Labels only — resolved with the same display logic as members see, and
@@ -145,10 +161,15 @@ export default async function publicRoutes(app: FastifyInstance) {
             .limit(1);
           configByType.set(row.typeId, (typeRow?.config ?? {}) as Record<string, unknown>);
         }
-        // Decoded with the REFERENCED type's fields, not the shared page's.
+        // Decoded with the REFERENCED type's fields, not the shared page's —
+        // and scrubbed with them too. A label is computed from the referenced
+        // type's display field, so an admin-only column there would otherwise
+        // reach an anonymous visitor as a label even though the column itself
+        // is hidden. The members' path has always scrubbed here; this one did
+        // not.
         refs[row.id] = displayValueOf(
           refFields,
-          fromStorage(refFields, row.data),
+          scrubEntryData(refFields, fromStorage(refFields, row.data), undefined),
           registry,
           row.id,
           configByType.get(row.typeId),
@@ -170,7 +191,7 @@ export default async function publicRoutes(app: FastifyInstance) {
       tableName: tableNode?.name ?? "",
       viewKind: perspective.viewKind,
       config: perspective.config,
-      fields,
+      fields: visibleFields,
       // Public viewers have no session, so sign any /files image URLs.
       entries: signFileUrlsInRows(appRows, Date.now() / 1000),
       refs,
