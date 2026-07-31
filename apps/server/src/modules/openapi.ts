@@ -255,6 +255,8 @@ function fieldTypeComponents(fieldTypes: FieldTypePlugin[]): Record<string, unkn
   const schemas: Record<string, unknown> = {};
   const valueRefs: { $ref: string }[] = [];
   const configRefs: { $ref: string }[] = [];
+  const cellRefs: { $ref: string }[] = [];
+  const cellMapping: Record<string, string> = {};
 
   for (const fieldType of [...fieldTypes].sort((a, b) => a.kind.localeCompare(b.kind))) {
     const typed = fieldType as TypedLike;
@@ -276,14 +278,44 @@ function fieldTypeComponents(fieldTypes: FieldTypePlugin[]): Record<string, unkn
       configRefs.push({ $ref: `#/components/schemas/${name}Config` });
     }
     valueRefs.push({ $ref: `#/components/schemas/${name}Value` });
+
+    // One cell component per kind, describing both states in one schema so the
+    // discriminator stays a single `kind` lookup: a valid cell, and the same
+    // cell carrying `invalid: true` with the unparseable original under `raw`.
+    schemas[`${name}Cell`] = {
+      type: "object",
+      description: `${described} value, tagged with its kind.`,
+      required: ["kind", "value"],
+      properties: {
+        kind: { const: fieldType.kind },
+        value: {
+          anyOf: [{ $ref: `#/components/schemas/${name}Value` }, { type: "null" }],
+        },
+        invalid: { const: true, description: "Present only when the value did not parse." },
+        raw: { description: "What was stored, when `invalid`." },
+        error: { type: "string", description: "Why it did not parse, when `invalid`." },
+      },
+    };
+    cellRefs.push({ $ref: `#/components/schemas/${name}Cell` });
+    cellMapping[fieldType.kind] = `#/components/schemas/${name}Cell`;
   }
 
   schemas.FieldValue = {
     description:
-      "A stored field value. Which shape applies is settled by the owning field's " +
-      "`kind`, read from the types endpoint — the value carries no tag of its own, " +
-      "so this enumerates the possibilities rather than discriminating between them.",
+      "A stored field value, untagged. Enumerates the possibilities rather than " +
+      "discriminating between them — `Cell` is the tagged form and the one responses use.",
     anyOf: valueRefs,
+  };
+  // The discriminated union §6 asked for, now that a value carries its kind.
+  schemas.Cell = {
+    description:
+      "A field's value with its kind attached — what a record's `data` carries. " +
+      "`kind` is the discriminator: switch on it and `value` is narrowed to that " +
+      "kind's schema. A value that did not parse against its kind arrives with " +
+      "`invalid: true`, `value: null`, the original under `raw` and a one-line " +
+      "`error`, so one bad cell degrades itself and the request still succeeds.",
+    oneOf: cellRefs,
+    discriminator: { propertyName: "kind", mapping: cellMapping },
   };
   schemas.FieldConfig = {
     description:
@@ -295,9 +327,13 @@ function fieldTypeComponents(fieldTypes: FieldTypePlugin[]): Record<string, unkn
   // as an anonymous map; naming its values here is the whole point of the tag.
   schemas.EntryData = {
     type: "object",
-    description: "A record's values, keyed by field id.",
+    description:
+      "A record's values, keyed by field id. Responses carry `Cell`s; a request " +
+      "may send either a `Cell` (echoing back what was read) or the bare value.",
     propertyNames: { type: "string" },
-    additionalProperties: { $ref: "#/components/schemas/FieldValue" },
+    additionalProperties: {
+      anyOf: [{ $ref: "#/components/schemas/Cell" }, { $ref: "#/components/schemas/FieldValue" }],
+    },
   };
   return schemas;
 }

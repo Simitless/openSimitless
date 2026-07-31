@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createField, entryPath, freshApp, oneEntryPath } from "./helpers";
+import { createField, dataOf, entryPath, freshApp, oneEntryPath } from "./helpers";
 
 /**
  * Calculation modes (legacy calc / initcalc / manualcalc) and read-only
@@ -23,12 +23,12 @@ test("auto mode (default): recomputes on every write", async () => {
     data: { typeId: tableId, data: { [price]: 10 } },
   });
   const entry = (await created.json()) as { id: string; data: Record<string, unknown> };
-  expect(entry.data[total]).toBe(20);
+  expect(dataOf(entry)[total]).toBe(20);
 
   const updated = await api.patch(oneEntryPath(workspaceId, appId, tableId, entry.id), {
     data: { data: { [price]: 25 } },
   });
-  expect(((await updated.json()) as { data: Record<string, unknown> }).data[total]).toBe(50);
+  expect(dataOf((await updated.json()) as { data: Record<string, unknown> })[total]).toBe(50);
 });
 
 test("init mode: computes at creation, then hand corrections survive everything", async () => {
@@ -38,20 +38,20 @@ test("init mode: computes at creation, then hand corrections survive everything"
     data: { typeId: tableId, data: { [price]: 10 } },
   });
   const entry = (await created.json()) as { id: string; data: Record<string, unknown> };
-  expect(entry.data[total], "seeded from the formula at creation").toBe(20);
+  expect(dataOf(entry)[total], "seeded from the formula at creation").toBe(20);
 
   // A hand correction is accepted — the field is editable after creation.
   const corrected = await api.patch(oneEntryPath(workspaceId, appId, tableId, entry.id), {
     data: { data: { [total]: 99 } },
   });
   expect(corrected.ok(), await corrected.text()).toBeTruthy();
-  expect(((await corrected.json()) as { data: Record<string, unknown> }).data[total]).toBe(99);
+  expect(dataOf((await corrected.json()) as { data: Record<string, unknown> })[total]).toBe(99);
 
   // A dependency change does NOT overwrite the correction…
   const dependency = await api.patch(oneEntryPath(workspaceId, appId, tableId, entry.id), {
     data: { data: { [price]: 500 } },
   });
-  expect(((await dependency.json()) as { data: Record<string, unknown> }).data[total]).toBe(99);
+  expect(dataOf((await dependency.json()) as { data: Record<string, unknown> })[total]).toBe(99);
 
   // …and neither does an explicit recalculation (it would destroy exactly
   // the corrections the mode exists to allow).
@@ -62,7 +62,7 @@ test("init mode: computes at creation, then hand corrections survive everything"
   const after = await api.get(oneEntryPath(workspaceId, appId, tableId, entry.id));
   // The single-entry GET wraps the row: { entry, refs, users }.
   const afterBody = (await after.json()) as { entry: { data: Record<string, unknown> } };
-  expect(afterBody.entry.data[total]).toBe(99);
+  expect(dataOf(afterBody.entry)[total]).toBe(99);
 });
 
 test("manual mode: only an explicit recalculation computes", async () => {
@@ -72,13 +72,13 @@ test("manual mode: only an explicit recalculation computes", async () => {
     data: { typeId: tableId, data: { [price]: 10 } },
   });
   const entry = (await created.json()) as { id: string; data: Record<string, unknown> };
-  expect(entry.data[total], "not computed at creation").toBeUndefined();
+  expect(dataOf(entry)[total], "not computed at creation").toBeUndefined();
 
   const edited = await api.patch(oneEntryPath(workspaceId, appId, tableId, entry.id), {
     data: { data: { [price]: 30 } },
   });
   expect(
-    ((await edited.json()) as { data: Record<string, unknown> }).data[total],
+    dataOf((await edited.json()) as { data: Record<string, unknown> })[total],
     "not computed on ordinary writes either",
   ).toBeUndefined();
 
@@ -89,7 +89,7 @@ test("manual mode: only an explicit recalculation computes", async () => {
   expect(recalc.ok(), await recalc.text()).toBeTruthy();
   const after = await api.get(oneEntryPath(workspaceId, appId, tableId, entry.id));
   const afterBody = (await after.json()) as { entry: { data: Record<string, unknown> } };
-  expect(afterBody.entry.data[total]).toBe(60);
+  expect(dataOf(afterBody.entry)[total]).toBe(60);
 });
 
 test("read-only fields: settable at creation, refused after — even for the owner", async () => {
@@ -117,7 +117,7 @@ test("read-only fields: settable at creation, refused after — even for the own
     data: { data: { [serial.id]: "SN-001", [note.id]: "second" } },
   });
   expect(echo.ok(), await echo.text()).toBeTruthy();
-  const data = ((await echo.json()) as { data: Record<string, unknown> }).data;
+  const data = dataOf((await echo.json()) as { data: Record<string, unknown> });
   expect(data[serial.id]).toBe("SN-001");
   expect(data[note.id]).toBe("second");
 });

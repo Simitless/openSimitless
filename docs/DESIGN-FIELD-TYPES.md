@@ -121,8 +121,38 @@ have to see fields the *requesting user* cannot. A formula summing a salary
 column still sums it for a reader who cannot see the column; scrubbing there
 would make a computed value depend on who asked for it.
 
-Still ahead: the `Cell` wrap itself, which is now a change to one function
-rather than nineteen call sites — which is why the boundary landed first.
+### The wrap (2026-07-31)
+
+`Cell` is on the wire. A record's `data` is `{ [fieldId]: { kind, value } }`,
+and a value that no longer parses against its kind arrives as
+`{ kind, value: null, invalid: true, raw, error }` — Q4's "surface it", so one
+bad cell degrades itself and the request still succeeds. Storage is untouched:
+it stays keyed by short `storage_key` with the bare value, because
+DESIGN-STORAGE.md §4 measured what repeating a key in every JSONB row costs and
+repeating a `kind` in every cell would give that back and more.
+`modules/entries/wire.ts` is where the two meet, and the only place a value is
+wrapped — which is what the boundary commit before it was for.
+
+**Writes take both spellings.** A client that reads a record and sends it back
+sends cells; an integration, a CSV importer or a `curl` sends the bare value.
+`entryDataSchema` unwraps in the one place every write path already goes
+through. An *invalid* cell unwraps to its `raw`, so echoing a record back
+writes the value that would not parse rather than blanking it — otherwise a
+display problem would become data loss.
+
+**§6's discriminator now works, and that is measured rather than assumed.**
+`Cell` is a `oneOf` of 56 per-kind components with
+`discriminator: { propertyName: "kind" }` and a full mapping. The untagged
+`FieldValue` still cannot be a `oneOf` — 56 kinds, 22 distinct shapes — and
+`Cell` can, because every variant pins `kind` to a different constant.
+`app.openapi-components.test.ts` compiles both and shows the first failing and
+the second passing on the same values. 174 named components now.
+
+**Surfacing `invalid` in the UI is P2, not this.** The web client unwraps at
+its API boundary, so every component still reads a bare value. "Data quality,
+surfaced in the table" has a design of its own — an issue count beside the
+table, a filter in the header, per-field-and-rule reporting — and a worse
+version of it here would have been the wrong trade.
 
 The question: legacy predates TypeScript, and this platform has it. Can a field
 kind declare the type it stores, and can that be propagated so a `number` field

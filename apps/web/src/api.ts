@@ -446,7 +446,59 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(response.status, message, fieldErrors);
   }
   if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
+  return unwrapCells(await response.json()) as T;
+}
+
+/**
+ * Turn every `Cell` in a response back into its bare value.
+ *
+ * A record's `data` carries `{ kind, value }` per field since the M62 sweep
+ * (DESIGN-FIELD-TYPES.md §10 Q2). The web app has one job with that today —
+ * render the value — and it reads `data` in a dozen components, passes it
+ * whole to forms, and sends it straight back on save. Unwrapping once here
+ * keeps all of that working and correct, exactly as `toWire` wraps once on the
+ * server; the write schema accepts either spelling, so the round trip is safe.
+ *
+ * An invalid cell unwraps to its `raw`, so a record edited and saved writes
+ * back the value that would not parse rather than blanking it.
+ *
+ * **Surfacing `invalid` in the UI is M62 P2**, not this. That is the whole of
+ * "data quality, surfaced in the table": an issue count beside the table, a
+ * filter in the header, per-field-and-rule reporting. Doing it here would be a
+ * worse version of a feature that has a design.
+ */
+function unwrapCells(body: unknown): unknown {
+  if (Array.isArray(body)) return body.map(unwrapCells);
+  if (body === null || typeof body !== "object") return body;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(body as Record<string, unknown>)) {
+    out[key] = key === "data" || key === "i18n" ? stripCells(value) : unwrapCells(value);
+  }
+  return out;
+}
+
+/** A cell map (or a map of them, for `i18n`) → bare values. */
+function stripCells(value: unknown): unknown {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return value;
+  const out: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    out[key] = isCell(item) ? cellValue(item) : stripCells(item);
+  }
+  return out;
+}
+
+function isCell(value: unknown): value is { kind: string; value: unknown; raw?: unknown } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    typeof (value as { kind?: unknown }).kind === "string" &&
+    "value" in value
+  );
+}
+
+function cellValue(item: { kind: string; value: unknown; raw?: unknown }): unknown {
+  return (item as { invalid?: boolean }).invalid ? item.raw : item.value;
 }
 
 const json = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });

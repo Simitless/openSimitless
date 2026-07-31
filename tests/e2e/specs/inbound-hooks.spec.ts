@@ -1,5 +1,5 @@
-import { expect, test, request as pwRequest } from "@playwright/test";
-import { API_BASE, addMember, createField, entryPath, freshApp } from "./helpers";
+import { expect, request as pwRequest, test } from "@playwright/test";
+import { API_BASE, addMember, createField, dataOf, entryPath, freshApp } from "./helpers";
 
 /**
  * Inbound webhooks: an external system POSTs JSON to a secret URL and a
@@ -63,10 +63,10 @@ test("a mapped payload creates a record; the match field turns repeats into upda
     await api.get(`${entryPath(workspaceId, appId)}?typeId=${tableId}`)
   ).json()) as { data: Record<string, unknown> }[];
   expect(rows).toHaveLength(1);
-  expect(rows[0]!.data[emailField]).toBe("ada@example.com");
-  expect(rows[0]!.data[planField]).toBe("enterprise");
+  expect(dataOf(rows[0]!)[emailField]).toBe("ada@example.com");
+  expect(dataOf(rows[0]!)[planField]).toBe("enterprise");
   // The name arrived only in the first delivery and must survive the update.
-  expect(rows[0]!.data[nameField]).toBe("Ada Lovelace");
+  expect(dataOf(rows[0]!)[nameField]).toBe("Ada Lovelace");
 });
 
 test("refusals: bad payloads, unmapped deliveries, and field validation", async () => {

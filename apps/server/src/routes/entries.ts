@@ -482,6 +482,7 @@ export default async function entryRoutes(app: FastifyInstance) {
       for (let index = 0; index < keys.length; index++) delete rest[`__k${index}`];
       return toWire(rest as StoredRow, {
         fields,
+        registry,
         typeId: listTypeId,
         role,
         withI18n: true,
@@ -582,6 +583,7 @@ export default async function entryRoutes(app: FastifyInstance) {
       const fields = await fieldsOfType(db, workspaceId, typeId);
       const scrubbed = toWire(entry, {
         fields,
+        registry,
         typeId,
         role: currentRole(request),
         withI18n: true,
@@ -723,6 +725,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         updated &&
         toWire(updated, {
           fields,
+          registry,
           typeId: snapshot.typeId,
           role: currentRole(request),
           withI18n: true,
@@ -999,6 +1002,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         return {
           entry: toWire(row, {
             fields,
+            registry,
             typeId: body.typeId,
             role: currentRole(request),
             withI18n: true,
@@ -1158,6 +1162,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         return {
           updated: toWire(row, {
             fields,
+            registry,
             typeId,
             role: currentRole(request),
             withI18n: true,

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addMember, createField, entryPath, freshApp } from "./helpers";
+import { addMember, createField, dataOf, entryPath, freshApp } from "./helpers";
 
 /**
  * Workspace backups & one-click restore: take a snapshot, list the catalog,
@@ -80,12 +80,12 @@ test("snapshot → manifest → restore roundtrip remaps entry references", asyn
   ).json()) as { id: string; data: Record<string, unknown> }[];
   expect(restoredRows).toHaveLength(2);
   for (const item of restoredRows) expect(item.id).toMatch(/^rec_/);
-  const restoredAda = restoredRows.find((item) => item.data[newName!.id] === "Ada");
-  const restoredGrace = restoredRows.find((item) => item.data[newName!.id] === "Grace");
+  const restoredAda = restoredRows.find((item) => dataOf(item)[newName!.id] === "Ada");
+  const restoredGrace = restoredRows.find((item) => dataOf(item)[newName!.id] === "Grace");
   expect(restoredAda && restoredGrace).toBeTruthy();
   // …and the relation value follows the remap: Grace's friend is the NEW Ada.
-  expect(restoredGrace!.data[newFriend!.id]).toBe(restoredAda!.id);
-  expect(restoredGrace!.data[newFriend!.id]).not.toBe(firstId);
+  expect(dataOf(restoredGrace!)[newFriend!.id]).toBe(restoredAda!.id);
+  expect(dataOf(restoredGrace!)[newFriend!.id]).not.toBe(firstId);
 
   // The original app is untouched.
   const originalRows = (await (

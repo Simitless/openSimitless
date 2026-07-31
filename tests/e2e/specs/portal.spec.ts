@@ -1,6 +1,6 @@
-import { expect, test, request as pwRequest } from "@playwright/test";
+import { expect, request as pwRequest, test } from "@playwright/test";
 import postgres from "postgres";
-import { addMember, API_BASE, createField, entryPath, freshApp, signUp } from "./helpers";
+import { API_BASE, addMember, createField, dataOf, entryPath, freshApp, signUp } from "./helpers";
 
 /**
  * M48 external end-user portals — phase 1 (signup, own-rows security) and
@@ -103,7 +103,7 @@ test("visibility rules: filter with {{me.email}}, all, and submit gating", async
   expect(filtered.ok(), await filtered.text()).toBeTruthy();
   const filteredRows = (await filtered.json()) as { data: Record<string, unknown> }[];
   expect(filteredRows).toHaveLength(1);
-  expect(filteredRows[0]?.data[nameField]).toBe("Visitor order");
+  expect(filteredRows[0] && dataOf(filteredRows[0])[nameField]).toBe("Visitor order");
 
   // "all" publishes every row.
   await setPortalConfig(maker, { mode: "all" });

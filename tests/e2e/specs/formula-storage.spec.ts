@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createField, entryPath, freshApp, oneEntryPath } from "./helpers";
+import { createField, dataOf, entryPath, freshApp, oneEntryPath } from "./helpers";
 
 /**
  * Formulas are stored as a JSON tree, not as text.
@@ -57,7 +57,7 @@ test("a formula written as text is stored as a tree", async () => {
   });
   expect(entry.ok(), `create failed: ${entry.status()} ${await entry.text()}`).toBeTruthy();
   const row = (await entry.json()) as { data: Record<string, unknown> };
-  expect(row.data[created.id]).toBe(42);
+  expect(dataOf(row)[created.id]).toBe(42);
 });
 
 test("a tree posted directly computes, with no text spelling at all", async () => {
@@ -88,7 +88,7 @@ test("a tree posted directly computes, with no text spelling at all", async () =
   });
   expect(entry.ok(), `create failed: ${entry.status()} ${await entry.text()}`).toBeTruthy();
   const row = (await entry.json()) as { data: Record<string, unknown> };
-  expect(row.data[created.id]).toBe(7.5);
+  expect(dataOf(row)[created.id]).toBe(7.5);
 });
 
 test("a syntax error is refused at save time, not stored", async () => {
@@ -161,8 +161,8 @@ test("a tree-stored backlinks() rollup still gets its context resolved", async (
       async () => {
         const reread = await api.get(oneEntryPath(workspaceId, appId, tableId, parentId));
         // The single-entry GET wraps the row: { entry, refs, users }.
-        const row = (await reread.json()) as { entry?: { data?: Record<string, unknown> } };
-        return row.entry?.data?.[total.id];
+        const row = (await reread.json()) as { entry?: { data: Record<string, unknown> } };
+        return row.entry ? dataOf(row.entry)[total.id] : undefined;
       },
       { timeout: 15_000, message: "the rollup must see the related rows, not an empty list" },
     )
