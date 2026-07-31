@@ -1,7 +1,7 @@
-import type { FastifyInstance } from "fastify";
 import { OPEN_CAPABILITIES } from "@simitless/core";
-import { registry } from "../plugins";
+import type { FastifyInstance } from "fastify";
 import { buildOpenApiDocument } from "../modules/openapi";
+import { registry } from "../plugins";
 
 export default async function metaRoutes(app: FastifyInstance) {
   app.get("/health", async () => ({
@@ -27,6 +27,10 @@ export default async function metaRoutes(app: FastifyInstance) {
     return buildOpenApiDocument({
       version: process.env.npm_package_version ?? "dev",
       serverUrl: origin,
+      // Per-kind value and config components (DESIGN-FIELD-TYPES.md §6). Read
+      // from the live registry, so a deployment with extra plugins documents
+      // them and one without does not promise them.
+      fieldTypes: registry.listFieldTypes(),
     });
   });
 
