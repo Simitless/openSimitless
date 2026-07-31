@@ -1,37 +1,38 @@
-import {
-  definePlugin,
-  invalid,
-  valid,
-  type FieldConfig,
-  type FieldValue,
-} from "@simitless/plugin-sdk";
+import { defineFieldType, definePlugin, invalid, valid } from "@simitless/plugin-sdk";
+import { z } from "zod";
 
-export interface RatingConfig extends FieldConfig {
-  max?: number;
-}
+const config = z.object({ max: z.number().optional() });
+
+export type RatingConfig = z.infer<typeof config>;
 
 export default definePlugin({
   name: "@simitless/field-rating",
   version: "0.1.0",
   fieldTypes: [
-    {
+    defineFieldType({
       kind: "rating",
       name: "Rating",
       operators: ["eq", "neq", "gt", "gte", "lt", "lte", "empty", "notEmpty"],
-      validate(value: FieldValue, config: RatingConfig) {
-        if (typeof value !== "number" || !Number.isInteger(value))
-          return invalid("expected an integer rating");
+      config,
+      // Both the type and the refinement carry the message the old guard gave:
+      // `typeof value !== "number" || !Number.isInteger(value)` was one check
+      // with one message, and zod's default would split it into two voices.
+      value: z
+        .number({ error: "expected an integer rating" })
+        .int({ error: "expected an integer rating" }),
+      // The range depends on the config, so it is a rule rather than part of
+      // the stored shape — lowering `max` must not blank existing ratings.
+      validate(value, config) {
         const max = config.max ?? 5;
-        if (value < 0 || value > max) return invalid(`must be between 0 and ${max}`);
-        return valid;
+        return value < 0 || value > max ? invalid(`must be between 0 and ${max}`) : valid;
       },
       deserialize(raw) {
         const parsed = Number(raw);
         return Number.isInteger(parsed) ? parsed : null;
       },
       toText(value) {
-        return typeof value === "number" ? `${value}` : "";
+        return `${value}`;
       },
-    },
+    }),
   ],
 });

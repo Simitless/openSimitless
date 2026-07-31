@@ -7,10 +7,15 @@ Every claim about what TypeScript can and cannot do was checked by compiling
 it, and §8 says how to reproduce each check.
 
 **Built so far (2026-07-31):** `defineFieldType` in the plugin SDK, with the
-fixed and config-derived forms of §3b, and `field-number` migrated onto it as
-the first of the 28. What it returns is an ordinary `FieldTypePlugin`, so the
+fixed and config-derived forms of §3b, and **9 of the 28 field plugins**
+migrated onto it — `number`, the three boolean widgets, `email`, `url`,
+`color`, `timezone`, `textblock`, `barcode` and `rating`. That is 11 kinds and
+every value narrowing they contained.
+
+What `defineFieldType` returns is an ordinary `FieldTypePlugin`, so the
 registry holds migrated and unmigrated plugins side by side exactly as §7
-requires. Still ahead: the remaining plugins, `valueOfKind` for the
+requires. Still ahead: the other 19 plugins — the loose ones (`files`, `geo`,
+`enrichment`) are where the design work is — `valueOfKind` for the
 reference-derived form, the `Cell` sweep (§10 Q2), and the OpenAPI components
 (§6).
 

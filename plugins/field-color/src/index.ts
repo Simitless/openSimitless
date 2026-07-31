@@ -1,4 +1,5 @@
-import { definePlugin, invalid, valid, type FieldValue } from "@simitless/plugin-sdk";
+import { defineFieldType, definePlugin } from "@simitless/plugin-sdk";
+import { z } from "zod";
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -7,15 +8,14 @@ export default definePlugin({
   name: "@simitless/field-color",
   version: "0.1.0",
   fieldTypes: [
-    {
+    defineFieldType({
       kind: "color",
       name: "Color",
       operators: ["eq", "neq", "empty", "notEmpty"],
-      validate(value: FieldValue) {
-        if (typeof value !== "string") return invalid("expected a string");
-        if (!HEX_RE.test(value)) return invalid("expected a #RRGGBB color");
-        return valid;
-      },
+      config: z.object({}),
+      value: z
+        .string({ error: "expected a string" })
+        .regex(HEX_RE, { error: "expected a #RRGGBB color" }),
       deserialize(raw) {
         const text = String(raw ?? "").trim();
         if (HEX_RE.test(text)) return text.toLowerCase();
@@ -23,8 +23,8 @@ export default definePlugin({
         return null;
       },
       toText(value) {
-        return typeof value === "string" ? value : "";
+        return value;
       },
-    },
+    }),
   ],
 });
