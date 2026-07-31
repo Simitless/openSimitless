@@ -1,19 +1,24 @@
-import { definePlugin, invalid, valid, type FieldValue } from "@simitless/plugin-sdk";
+import { defineFieldType, definePlugin, invalid, valid } from "@simitless/plugin-sdk";
+import { z } from "zod";
 
 /** Durations are stored as a number of seconds. */
 export default definePlugin({
   name: "@simitless/field-duration",
   version: "0.1.0",
   fieldTypes: [
-    {
+    defineFieldType({
       kind: "duration",
       name: "Duration",
       operators: ["eq", "neq", "gt", "gte", "lt", "lte", "between", "empty", "notEmpty"],
-      validate(value: FieldValue) {
-        if (typeof value !== "number" || !Number.isFinite(value))
-          return invalid("expected a number of seconds");
-        if (value < 0) return invalid("must not be negative");
-        return valid;
+      config: z.object({}),
+      value: z
+        .number({ error: "expected a number of seconds" })
+        .finite({ error: "expected a number of seconds" }),
+      // Not `.nonnegative()` on the schema: a stored negative duration should
+      // still render in an export rather than be blanked by `toText`, and this
+      // is the rule that refuses the write.
+      validate(value) {
+        return value < 0 ? invalid("must not be negative") : valid;
       },
       deserialize(raw) {
         if (typeof raw === "number") return raw;
@@ -25,7 +30,6 @@ export default definePlugin({
         return Number.isFinite(seconds) ? seconds : null;
       },
       toText(value) {
-        if (typeof value !== "number") return "";
         const hours = Math.floor(value / 3600);
         const minutes = Math.floor((value % 3600) / 60);
         const seconds = Math.round(value % 60);
@@ -37,6 +41,6 @@ export default definePlugin({
           .filter(Boolean)
           .join(" ");
       },
-    },
+    }),
   ],
 });
