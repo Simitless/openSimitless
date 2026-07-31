@@ -1,17 +1,14 @@
-import {
-  definePlugin,
-  invalid,
-  valid,
-  type FieldConfig,
-  type FieldValue,
-} from "@simitless/plugin-sdk";
+import { defineFieldType, definePlugin, invalid, valid } from "@simitless/plugin-sdk";
+import { z } from "zod";
 
-interface TextConfig extends FieldConfig {
-  minLength?: number;
-  maxLength?: number;
+const textConfig = z.object({
+  minLength: z.number().optional(),
+  maxLength: z.number().optional(),
   /** Value transform applied on save (legacy transforms). */
-  transform?: "uppercase" | "lowercase" | "capitalize" | "trim" | "slug";
-}
+  transform: z.enum(["uppercase", "lowercase", "capitalize", "trim", "slug"]).optional(),
+});
+
+type TextConfig = z.infer<typeof textConfig>;
 
 function applyTransform(value: string, transform: TextConfig["transform"]): string {
   switch (transform) {
@@ -35,16 +32,23 @@ function applyTransform(value: string, transform: TextConfig["transform"]): stri
   }
 }
 
+/** Every kind here stores a plain string; only the rules around it differ. */
+const string = z.string({ error: "expected a string" });
+
 export default definePlugin({
   name: "@simitless/field-text",
   version: "0.1.0",
   fieldTypes: [
-    {
+    defineFieldType({
       kind: "text",
       name: "Text",
       operators: ["eq", "neq", "contains", "empty", "notEmpty"],
-      validate(value: FieldValue, config: TextConfig) {
-        if (typeof value !== "string") return invalid("expected a string");
+      config: textConfig,
+      value: string,
+      // Length bounds stay here rather than in the schema: the schema is what
+      // every hook parses against, so a bound folded into it would blank an
+      // existing value on read the moment a maker tightened it.
+      validate(value, config) {
         if (config.minLength !== undefined && value.length < config.minLength)
           return invalid(`must be at least ${config.minLength} characters`);
         if (config.maxLength !== undefined && value.length > config.maxLength)
@@ -54,65 +58,61 @@ export default definePlugin({
       deserialize(raw) {
         return raw == null ? "" : String(raw);
       },
-      normalize(value: FieldValue, config: TextConfig) {
-        return typeof value === "string" ? applyTransform(value, config.transform) : value;
+      normalize(value, config) {
+        return applyTransform(value, config.transform);
       },
       toText(value) {
-        return typeof value === "string" ? value : "";
+        return value;
       },
-    },
-    {
+    }),
+    defineFieldType({
       // Legacy `tel` — a phone number. Loose validation on purpose: formats
       // vary worldwide; only obviously non-phone input is refused.
       kind: "tel",
       name: "Phone",
       operators: ["eq", "neq", "contains", "empty", "notEmpty"],
-      validate(value: FieldValue) {
-        if (typeof value !== "string") return invalid("expected a string");
-        if (value !== "" && !/^[+0-9][0-9 ().\/-]{1,29}$/.test(value))
-          return invalid("not a valid phone number");
-        return valid;
-      },
+      config: z.object({}),
+      // The empty string is allowed through, as it was before: an empty cell
+      // is not a malformed phone number.
+      value: string.refine((value) => value === "" || /^[+0-9][0-9 ().\/-]{1,29}$/.test(value), {
+        error: "not a valid phone number",
+      }),
       deserialize(raw) {
         return raw == null ? "" : String(raw).trim();
       },
       toText(value) {
-        return typeof value === "string" ? value : "";
+        return value;
       },
-    },
-    {
+    }),
+    defineFieldType({
       // Legacy `parcel` — a package tracking reference (carrier code).
       kind: "parcel",
       name: "Parcel tracking",
       operators: ["eq", "neq", "contains", "empty", "notEmpty"],
-      validate(value: FieldValue) {
-        if (typeof value !== "string") return invalid("expected a string");
-        return valid;
-      },
+      config: z.object({}),
+      value: string,
       deserialize(raw) {
         return raw == null ? "" : String(raw).trim().toUpperCase();
       },
       toText(value) {
-        return typeof value === "string" ? value : "";
+        return value;
       },
-    },
-    {
+    }),
+    defineFieldType({
       // Legacy `password` — a stored secret shown masked everywhere. The value
       // itself is kept (records legitimately hold e.g. a device passcode), but
       // toText masks it so labels, search refs and exports never spell it out.
       kind: "password",
       name: "Password",
       operators: ["empty", "notEmpty"],
-      validate(value: FieldValue) {
-        if (typeof value !== "string") return invalid("expected a string");
-        return valid;
-      },
+      config: z.object({}),
+      value: string,
       deserialize(raw) {
         return raw == null ? "" : String(raw);
       },
       toText(value) {
-        return typeof value === "string" && value !== "" ? "••••••" : "";
+        return value !== "" ? "••••••" : "";
       },
-    },
+    }),
   ],
 });

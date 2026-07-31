@@ -7,17 +7,24 @@ Every claim about what TypeScript can and cannot do was checked by compiling
 it, and §8 says how to reproduce each check.
 
 **Built so far (2026-07-31):** `defineFieldType` in the plugin SDK, with the
-fixed and config-derived forms of §3b, and **9 of the 28 field plugins**
-migrated onto it — `number`, the three boolean widgets, `email`, `url`,
-`color`, `timezone`, `textblock`, `barcode` and `rating`. That is 11 kinds and
-every value narrowing they contained.
+fixed and config-derived forms of §3b, and **17 of the 28 field plugins**
+migrated onto it — 22 kinds, and every value narrowing they contained.
+
+One rule came out of doing it rather than out of the design: **a refinement
+belongs in the value schema unless `normalize` is what makes it true.** Every
+hook parses against the value schema before it runs, so a schema strict enough
+to reject `" ab1 "` gates the very normalizer whose job is to turn it into
+`"AB1"` — and the write then fails for a value the plugin could accept.
+`field-postal` is where that surfaced; when a check is what `normalize`
+achieves, it goes in `validate`, which runs after.
 
 What `defineFieldType` returns is an ordinary `FieldTypePlugin`, so the
 registry holds migrated and unmigrated plugins side by side exactly as §7
-requires. Still ahead: the other 19 plugins — the loose ones (`files`, `geo`,
-`enrichment`) are where the design work is — `valueOfKind` for the
-reference-derived form, the `Cell` sweep (§10 Q2), and the OpenAPI components
-(§6).
+requires. Still ahead: the other 11 plugins — the loose ones (`files`, `geo`,
+`enrichment`) are where the design work is, and `select`, `tags`, `relation`
+and `user` are the config-derived form's real customers — plus `valueOfKind`
+for the reference-derived form, the `Cell` sweep (§10 Q2), and the OpenAPI
+components (§6).
 
 The question: legacy predates TypeScript, and this platform has it. Can a field
 kind declare the type it stores, and can that be propagated so a `number` field

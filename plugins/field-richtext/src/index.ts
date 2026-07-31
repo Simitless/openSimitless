@@ -1,5 +1,6 @@
 import sanitizeHtml from "sanitize-html";
-import { definePlugin, invalid, valid, type FieldValue } from "@simitless/plugin-sdk";
+import { defineFieldType, definePlugin, invalid, valid } from "@simitless/plugin-sdk";
+import { z } from "zod";
 
 const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   allowedTags: [
@@ -37,27 +38,27 @@ export default definePlugin({
   name: "@simitless/field-richtext",
   version: "0.1.0",
   fieldTypes: [
-    {
+    defineFieldType({
       kind: "richtext",
       name: "Rich text",
       operators: ["contains", "empty", "notEmpty"],
-      validate(value: FieldValue) {
-        if (typeof value !== "string") return invalid("expected an HTML string");
-        if (value.length > 200_000) return invalid("content too large");
-        return valid;
+      config: z.object({}),
+      value: z.string({ error: "expected an HTML string" }),
+      // A size limit refuses a write; it must not stop an oversized document
+      // that is already stored from rendering.
+      validate(value) {
+        return value.length > 200_000 ? invalid("content too large") : valid;
       },
       // Server-side sanitization on every write — the client editor is not trusted.
       normalize(value) {
-        return typeof value === "string" ? sanitize(value) : value;
+        return sanitize(value);
       },
       deserialize(raw) {
         return raw == null ? "" : sanitize(String(raw));
       },
       toText(value) {
-        return typeof value === "string"
-          ? sanitizeHtml(value, { allowedTags: [], allowedAttributes: {} })
-          : "";
+        return sanitizeHtml(value, { allowedTags: [], allowedAttributes: {} });
       },
-    },
+    }),
   ],
 });

@@ -176,6 +176,14 @@ export function defineFieldType<K extends string, VS extends z.ZodType, CS exten
       // is not an error here — it is one `validate` is about to report. Handing
       // it back untouched keeps the message about the value rather than about
       // a normalize that threw on the way past.
+      //
+      // It also decides where a refinement belongs, which caught `field-postal`
+      // during the migration: its `normalize` exists to turn " ab1 " into
+      // "AB1", and a value schema strict enough to reject the untrimmed input
+      // would gate the very normalizer meant to fix it — the write would then
+      // fail for a value the plugin could accept. **A refinement belongs in the
+      // value schema unless `normalize` is what makes it true**; when it is,
+      // the check goes in `validate`, which runs after.
       if (!parsedValue.success) return value;
       return normalize(parsedValue.data as Value, parsedConfig.data as Config) as FieldValue;
     };
