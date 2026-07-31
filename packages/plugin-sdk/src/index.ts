@@ -336,3 +336,4 @@ export {
 export const ENTITY_ID_SUFFIX_PATTERN = "[0-7][0-9a-hjkmnp-tv-z]{25}";
 export const ENTITY_ID_PATTERN = `[a-z]{2,4}_${ENTITY_ID_SUFFIX_PATTERN}`;
 export const ENTITY_ID_RE = new RegExp(`^${ENTITY_ID_PATTERN}$`);
+export { defineFieldType, type TypedFieldType, type TypedFieldTypeSpec } from "./defineFieldType";
