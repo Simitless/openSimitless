@@ -192,9 +192,15 @@ alongside a spend cap in the provider's own console.
   editing to one instance, or accept per-instance rooms. Postgres does the rest.
 - **Data-plane growth:** any workspace can move to its own Postgres — insert its
   URL in `workspace_databases.database_url`, run migrations against the new DB
-  (automatic at boot), copy the workspace's rows across (`entries`, `types`,
-  `applications`, `perspectives`, `dashboards`, `workflows`, `entry_votes`,
-  `entries_history`, `webhooks_log`).
+  (automatic at boot), copy the workspace's rows across. Since M61 the record
+  data is **one table per object type**, not one shared table: copy every
+  `ent_<typeId>` in the workspace's schema (list them with
+  `SELECT tablename FROM pg_tables WHERE schemaname = '<ws schema>' AND
+  tablename LIKE 'ent\_%'`) alongside `types`, `applications`, `perspectives`,
+  `dashboards`, `workflows`, `entry_votes`, `entries_history` and
+  `webhooks_log`. A copy that names a single `entries` table is copying a table
+  that was dropped by migration 0031 and will silently move no records — see
+  [DESIGN-STORAGE.md](DESIGN-STORAGE.md) §3.
 - **Quotas:** `MAX_ENTRIES_PER_WORKSPACE` and `MAX_APPS_PER_WORKSPACE` guard
   runaway workspaces on shared infrastructure. Both accept a per-workspace
   override in `workspaces.settings` (`quotaEntries` / `quotaApps`), so a single

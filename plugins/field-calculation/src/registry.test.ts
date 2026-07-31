@@ -1,6 +1,12 @@
+import { definePlugin, PluginRegistry } from "@simitless/plugin-sdk";
 import { afterEach, describe, expect, it } from "vitest";
-import { PluginRegistry, definePlugin } from "@simitless/plugin-sdk";
-import { evaluateFormula, functionHelp, registerFormulaFunctions, FUNCTIONS } from "./evaluator";
+import {
+  evaluateFormula,
+  FUNCTIONS,
+  functionHelp,
+  functionNames,
+  registerFormulaFunctions,
+} from "./evaluator";
 
 const data = { "f-qty": 0, "f-price": 100, "f-broken": '#ERR: unknown function "nope"' };
 const run = (formula: string) => evaluateFormula(formula, data);
@@ -163,5 +169,23 @@ describe("the assembled library", () => {
       expect(FUNCTIONS[name], name).toBeTypeOf("function");
     }
     expect(Object.keys(FUNCTIONS).length).toBeGreaterThanOrEqual(230);
+  });
+
+  /**
+   * The catalogue's size is quoted in four documents (README, FEATURES,
+   * FORMULA-FUNCTIONS, ARCHITECTURE) and in the roadmap. It had already
+   * drifted by one — the docs said 285 callable names where there were 286 —
+   * which is exactly the kind of number nobody re-counts. Pinning it here
+   * means adding a function fails this test, and whoever adds it updates the
+   * documents in the same commit.
+   */
+  it("has the number of functions the documents claim", () => {
+    const ordinary = Object.keys(FUNCTIONS);
+    const special = functionNames().filter((name) => !ordinary.includes(name));
+    expect(
+      { ordinary: ordinary.length, special: special.length },
+      "update docs/FORMULA-FUNCTIONS.md, docs/FEATURES.md and docs/ARCHITECTURE.md too",
+    ).toEqual({ ordinary: 279, special: 7 });
+    expect(functionNames().length).toBe(286);
   });
 });

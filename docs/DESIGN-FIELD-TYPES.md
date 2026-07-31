@@ -257,7 +257,7 @@ therefore between teaching the catalogue return types and making the maker
 declare the kind by hand.
 
 **Decided and done: the catalogue declares them.** `signatures.ts` gives all
-285 callable names a machine-readable shape — argument types, arity and a
+286 callable names a machine-readable shape — argument types, arity and a
 return type — and `returnTypeOf()` reads a formula's type from the function at
 its root, asking both branches of an `if` and answering `"any"` when they
 disagree. So a calculation field's `resultKind` is derived, not typed in.
