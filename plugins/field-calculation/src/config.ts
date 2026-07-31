@@ -1,6 +1,6 @@
-import type { FieldConfig } from "@simitless/plugin-sdk";
-import { printFormula, FORMULA_AST_VERSION } from "./ast";
-import { parseFormula, type Formula } from "./evaluator";
+import { z } from "zod";
+import { FORMULA_AST_VERSION, printFormula } from "./ast";
+import { type Formula, parseFormula } from "./evaluator";
 
 /**
  * A calculation field's stored configuration.
@@ -20,16 +20,26 @@ import { parseFormula, type Formula } from "./evaluator";
  *  - "manual" — never computed during writes; only when someone explicitly
  *               asks for a recalculation.
  */
-export type CalculationMode = "auto" | "init" | "manual";
+export const CALCULATION_MODES = ["auto", "init", "manual"] as const;
+export type CalculationMode = (typeof CALCULATION_MODES)[number];
 
-export interface CalculationConfig extends FieldConfig {
+/**
+ * Every key is `.catch`-guarded, deliberately. A calculation field's config is
+ * edited while it is live — a half-typed formula, a mode from a newer build —
+ * and none of it decides whether the *stored* value is valid, because the
+ * value is computed rather than supplied. Rejecting the config would stop
+ * writes to the whole row over a formula the maker is still editing.
+ */
+export const calculationConfigSchema = z.looseObject({
   /** The canonical stored formula: `{ v: 1, root: … }`. Unknown here because it comes from JSONB. */
-  tree?: unknown;
+  tree: z.unknown().optional(),
   /** Text spelling. Compatibility fallback, and what the AI generator produces. */
-  formula?: string;
-  /** When to compute. Absent means "auto". */
-  mode?: CalculationMode;
-}
+  formula: z.string().optional().catch(undefined),
+  /** When to compute. Absent — or unrecognised — means "auto". */
+  mode: z.enum(CALCULATION_MODES).optional().catch(undefined),
+});
+
+export type CalculationConfig = z.infer<typeof calculationConfigSchema>;
 
 /** The configured mode, defaulting unknown values to "auto". */
 export function calculationMode(config: CalculationConfig | null | undefined): CalculationMode {

@@ -7,8 +7,9 @@ Every claim about what TypeScript can and cannot do was checked by compiling
 it, and §8 says how to reproduce each check.
 
 **Built so far (2026-07-31):** `defineFieldType` in the plugin SDK, with the
-fixed and config-derived forms of §3b, and **27 of the 28 field plugins**
-migrated onto it — 55 of 56 kinds, and every value narrowing they contained.
+fixed and config-derived forms of §3b, and **all 28 field plugins** migrated
+onto it — 56 kinds, and §1's 41 hand-written value narrowings replaced by
+declarations (§1 records what is left, and why those two are not narrowings).
 
 Three rules came out of doing it rather than out of the design.
 
@@ -63,9 +64,30 @@ degrades to "no suggestions" rather than failing the field.
 
 What `defineFieldType` returns is an ordinary `FieldTypePlugin`, so the
 registry holds migrated and unmigrated plugins side by side exactly as §7
-requires. Still ahead: `field-calculation`, the last one, which needs
-§3b's third form — `valueOfKind`, reading the registry at parse time — and
-then the `Cell` sweep (§10 Q2) and the OpenAPI components (§6).
+requires. ### §3b's third form is not being built, and that is the finding
+
+`field-calculation` was named as the reference-derived form's customer: a value
+whose shape comes from elsewhere, resolved through a `valueOfKind` that reads
+the registry at parse time. With `returnType.ts` shipped the shape *is* now
+knowable — `resultKindOf` reads a formula's root and answers `number`, `text`,
+`boolean`, `datetime` or `tags`.
+
+Deriving the value schema from it would still be wrong, by the second rule
+above. The formula is **maker-editable**: change `sum(…)` to `concat(…)` and
+every number already stored stops parsing — blanking the column on export, on
+search and on every read until a recomputation catches up. Identical to
+deriving a select's schema from its options list, identical answer: what is
+*stored* is `unknown`, and the result kind is advisory.
+
+So `resultKindOf` is now exported rather than parsed against, for the consumers
+that want a declared type without gating a read on it — the conversion matrix,
+P2's data-quality check, and a lookup or rollup wanting to know what it points
+at. The third form stays unbuilt until a kind whose value is **supplied**
+against another field's type asks for it. §3b said it should arrive with the
+first plugin that needs it; having now looked at the only candidate, the answer
+is that none does yet.
+
+Still ahead: the `Cell` sweep (§10 Q2) and the OpenAPI components (§6).
 
 The question: legacy predates TypeScript, and this platform has it. Can a field
 kind declare the type it stores, and can that be propagated so a `number` field
@@ -73,7 +95,10 @@ is known to hold a number?
 
 ---
 
-## 1. What exists today
+## 1. What existed when this was written (2026-07-28)
+
+_Kept in the present tense it was argued in; the header above says where it
+stands now. The starting position was:_
 
 - `FieldValue = unknown` and `FieldConfig` is
   `{ required?: boolean; [key: string]: unknown }`.
@@ -85,6 +110,15 @@ is known to hold a number?
 So the value axis is untyped by construction, and the config axis is worse: the
 index signature means `config.mim` is a valid expression that yields `unknown`.
 A typo in a config key is invisible to the compiler today.
+
+**Where that count stands now.** Grepping the 28 field plugins' `index.ts` for
+`typeof value` / `Array.isArray(value)` finds five hits: three are comments
+recording what the old check *was*, and the other two are `field-select`
+branching on an already-typed `string | string[]` to fold its single and
+multiple kinds together — a discriminated branch, not a narrowing of `unknown`.
+The rest of the platform's `typeof value` checks live in the formula engine
+(`ast.ts`, `evaluator.ts`, `guard.ts`), which works on genuinely dynamic values
+and is not what this section counted.
 
 ## 2. What TypeScript can actually do here
 
