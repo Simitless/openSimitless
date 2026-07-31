@@ -147,22 +147,41 @@ plain environment variables; see `.env.example` and
 ## Writing an addon
 
 ```ts
-import { definePlugin, valid, invalid } from "@simitless/plugin-sdk";
+import { defineFieldType, definePlugin, valid, invalid } from "@simitless/plugin-sdk";
+import { z } from "zod";
 
 export default definePlugin({
   name: "my-org/field-rating",
   version: "0.1.0",
-  fieldTypes: [{
+  fieldTypes: [defineFieldType({
     kind: "rating",
     name: "Rating",
     operators: ["eq", "gt", "lt"],
-    validate: (value) =>
-      typeof value === "number" && value >= 0 && value <= 5
-        ? valid
-        : invalid("expected a rating between 0 and 5"),
-  }],
+    config: z.object({ max: z.number().optional() }),
+    value: z.number({ error: "expected an integer rating" }).int(),
+    // `value` is a number and `config.max` is `number | undefined` — both
+    // inferred from the schemas above, so there is nothing to narrow by hand
+    // and a mistyped config key is a compile error rather than `undefined`.
+    validate(value, config) {
+      const max = config.max ?? 5;
+      return value < 0 || value > max ? invalid(`must be between 0 and ${max}`) : valid;
+    },
+  })],
 });
 ```
+
+The schemas are runtime objects, not just types: the platform parses the value
+and the config against them before each hook, so the type is earned at the
+boundary — a CSV import, a webhook payload, a row written before a field was
+converted. They also become named components in `GET /api/openapi.json`, so a
+kind that declares its shape is a kind API consumers can see the shape of.
+
+One rule is worth knowing before you write the schema: a constraint belongs in
+`value` when a value violating it should read as **absent everywhere**, and
+stays a rule in `validate` when the value still means something to a reader.
+`max` above is a rule because lowering it must not blank the ratings already
+stored. [docs/DESIGN-FIELD-TYPES.md](docs/DESIGN-FIELD-TYPES.md) has the
+reasoning and two more rules like it.
 
 The client half (`./client` export) contributes the React components:
 

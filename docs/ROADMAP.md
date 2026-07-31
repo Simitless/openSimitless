@@ -787,7 +787,7 @@ across the plugins._
 Independent of M61 — it lives entirely inside `field-calculation` and never
 touches the record-data path — so it went first.
 
-All 285 callable names now declare argument types, arity and a return type in
+All 286 callable names now declare argument types, arity and a return type in
 `signatures.ts`, in a compact spelling (`"text, number? -> text"`) that fails
 the build on a typo. The evaluator enforces them: arity everywhere including
 the lazy special forms, argument types wherever coercion would otherwise invent

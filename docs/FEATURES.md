@@ -57,6 +57,13 @@ every legacy field code is covered (verified against source in the 2026-07
 review, [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) — which added the three
 that had been missed: tel, parcel, password).
 
+Since M62 every one of them **declares** what it stores rather than guarding
+it: a zod value schema and a zod config schema per kind, with both hook types
+inferred from them (`defineFieldType`). The platform parses at the boundary, so
+the type is earned rather than asserted, and the same schemas become 112 named
+components in the OpenAPI document —
+[DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md).
+
 | Family | Kinds | Tests |
 | --- | --- | --- |
 | Text | text, textblock, richtext (sanitized), url, email, postal, tel, parcel, password (masked) | Unit `plugins.test.ts` (registry lock: 56 kinds) |
@@ -227,13 +234,18 @@ Design and risks: [AI.md](AI.md).
 
 ## 20. Plugin SDK (`@simitless/plugin-sdk`, MIT)
 
-Server field hooks (validate/deserialize/normalize/generateDefault/compute/
+`defineFieldType` — one declaration per kind carrying a zod value schema, a
+zod config schema and the hooks, with both types **inferred** so a plugin
+author writes no annotations and a mistyped config key is a compile error
+(M62; all 28 built-in field plugins and 56 kinds are on it, and the schemas
+become named components in the OpenAPI document). Server field hooks
+(validate/deserialize/normalize/generateDefault/compute/
 toText/operators), client contract (Input/Cell/ConfigEditor/Stats + contexts),
 `ViewPlugin`, `AppViewPlugin`, `ExporterPlugin`, `ConnectorPlugin`,
 plugin-contributed formula functions, `expandSpanOccurrences`, and the M47
 commercial composition hooks (a closed build injects plugins and a branded
 landing without forking). Unit `index.test.ts`, `client.test.ts`,
-`safeRegex.test.ts`.
+`defineFieldType.test.ts`, `safeRegex.test.ts`.
 
 ---
 
