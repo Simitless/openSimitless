@@ -15,10 +15,10 @@ const HTTPISH = /^https?:\/\//i;
  */
 const namedLinkSchema = z.object(
   {
-    // "required" rather than the whole sentence: `firstIssue` prefixes the
-    // path, so this reads "url: required" and names the missing half.
-    url: z.string({ error: "required" }),
-    name: z.string({ error: "required" }),
+    // Not the whole sentence: `firstIssue` prefixes the path, so this reads
+    // "url: must be a string" and names the offending half.
+    url: z.string({ error: "must be a string" }),
+    name: z.string({ error: "must be a string" }),
   },
   { error: "expected {url, name}" },
 );

@@ -7,8 +7,8 @@ Every claim about what TypeScript can and cannot do was checked by compiling
 it, and §8 says how to reproduce each check.
 
 **Built so far (2026-07-31):** `defineFieldType` in the plugin SDK, with the
-fixed and config-derived forms of §3b, and **24 of the 28 field plugins**
-migrated onto it — 47 of 56 kinds, and every value narrowing they contained.
+fixed and config-derived forms of §3b, and **27 of the 28 field plugins**
+migrated onto it — 55 of 56 kinds, and every value narrowing they contained.
 
 Three rules came out of doing it rather than out of the design.
 
@@ -40,10 +40,17 @@ round: `startend` and `namedlink` export the reader their client views parse
 with (`asStartEnd`, `asNamedLink`), so folding "must be a datetime" or "must be
 http(s)" into the schema would make a slightly-wrong span vanish from the
 calendar rather than merely fail its next write. Their schemas carry the shape
-and the constraints stay rules. `startend` goes further and reads through a
-*looser* recurrence schema than it writes: a frequency nobody recognises is no
-rule at all, but an interval of 0 still describes something a calendar can
-draw.
+and the constraints stay rules — and so do `files`, `geo` and `enrichment`,
+whose readers (`asFileMeta`, `asLatLng`, `asGeoShape`) the file cells and the
+map draw through. `startend` goes further and reads through a *looser*
+recurrence schema than it writes: a frequency nobody recognises is no rule at
+all, but an interval of 0 still describes something a calendar can draw.
+
+These object kinds are also where §7's "loose ones" turned out to be less loose
+than expected. `asFileMeta` was already a *coercing* reader — it filled a
+missing `size` with 0 and dropped a thumbnail without a url — and that is
+`z.number().catch(0)` and `.optional().catch(undefined)` said in one place
+instead of five conditionals. The declaration got shorter, not longer.
 
 Parsing the config before every hook also turned out to fix a reachable crash:
 field configs arrive as `z.record(z.string(), z.unknown())`, so `options` could
@@ -56,11 +63,9 @@ degrades to "no suggestions" rather than failing the field.
 
 What `defineFieldType` returns is an ordinary `FieldTypePlugin`, so the
 registry holds migrated and unmigrated plugins side by side exactly as §7
-requires. Still ahead: the other 4 plugins — the loose ones (`files`, `geo`,
-`enrichment`) are where the design work §7 describes actually is, and
-`calculation` needs `valueOfKind` — plus `valueOfKind` itself for the
-reference-derived form, the `Cell` sweep (§10 Q2), and the OpenAPI
-components (§6).
+requires. Still ahead: `field-calculation`, the last one, which needs
+§3b's third form — `valueOfKind`, reading the registry at parse time — and
+then the `Cell` sweep (§10 Q2) and the OpenAPI components (§6).
 
 The question: legacy predates TypeScript, and this platform has it. Can a field
 kind declare the type it stores, and can that be propagated so a `number` field

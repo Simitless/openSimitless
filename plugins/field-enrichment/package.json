@@ -13,7 +13,8 @@
   },
   "dependencies": {
     "@simitless/field-calculation": "workspace:*",
-    "@simitless/plugin-sdk": "workspace:*"
+    "@simitless/plugin-sdk": "workspace:*",
+    "zod": "^4.0.0"
   },
   "peerDependencies": {
     "react": "^19.0.0"
