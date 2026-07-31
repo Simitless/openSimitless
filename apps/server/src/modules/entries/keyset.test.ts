@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
-import { decodeCursor, encodeCursor, keysetCondition, orderByFor, type SortKey } from "./keyset";
+import {
+  cursorPlan,
+  decodeCursor,
+  encodeCursor,
+  keysetCondition,
+  orderByFor,
+  type SortKey,
+} from "./keyset";
 
 const key = (name: string, dir: 1 | -1, type: SortKey["type"] = "text"): SortKey => ({
   expr: sql.raw(name),
@@ -17,7 +24,7 @@ const key = (name: string, dir: 1 | -1, type: SortKey["type"] = "text"): SortKey
  * below passes against an empty string.
  */
 const dialect = new PgDialect();
-function sqlOf(fragment: ReturnType<typeof keysetCondition>): string {
+function sqlOf(fragment: ReturnType<typeof keysetCondition> | undefined): string {
   if (!fragment) return "";
   return dialect.sqlToQuery(fragment).sql.replaceAll(/\s+/g, " ").trim();
 }
@@ -131,6 +138,56 @@ describe("keys that cannot be null", () => {
     const clause = sqlOf(keysetCondition([key("name", 1), notNull("id", -1)], ["m", "ent_5"]));
     expect(clause).not.toContain("name >= ");
     expect(clause).toContain("name IS NULL");
+  });
+});
+
+describe("the cursor plan", () => {
+  const notNull = (name: string, dir: 1 | -1, type: SortKey["type"] = "text"): SortKey => ({
+    expr: sql.raw(name),
+    dir,
+    type,
+    nullable: false,
+  });
+
+  it("is one query when the leading key cannot be null", () => {
+    const plan = cursorPlan(
+      [notNull("updated_at", -1, "timestamptz"), notNull("id", -1)],
+      ["2026-07-28T00:00:00.000Z", "ent_5"],
+    );
+    expect(plan?.tail).toBeUndefined();
+    expect(sqlOf(plan?.primary)).toBe(sqlOf(plan?.inclusive));
+  });
+
+  it("splits a nullable leading key into a seekable block and its null tail", () => {
+    const plan = cursorPlan([key("name", 1), notNull("id", -1)], ["m", "ent_5"]);
+    // The bound is what makes the first query a seek; it also excludes every
+    // null-keyed row, which is exactly why the tail is a second query.
+    expect(sqlOf(plan?.primary)).toContain("name >= ");
+    expect(sqlOf(plan?.tail)).toBe("name IS NULL");
+    // The inclusive form keeps the nulls in one predicate, for the callers that
+    // cannot run two queries.
+    expect(sqlOf(plan?.inclusive)).not.toContain("name >= ");
+    expect(sqlOf(plan?.inclusive)).toContain("name IS NULL");
+  });
+
+  it("reverses the bound for a descending nullable key", () => {
+    // Nulls sort last in both directions, so the tail is unchanged and only the
+    // comparison flips.
+    const plan = cursorPlan([key("name", -1), notNull("id", -1)], ["m", "ent_5"]);
+    expect(sqlOf(plan?.primary)).toContain("name <= ");
+    expect(sqlOf(plan?.tail)).toBe("name IS NULL");
+  });
+
+  it("is one query again once the walk is inside the tail", () => {
+    // A null leading value means every remaining row has a null key, and
+    // `IS NULL` is an index condition on its own — there is nothing to split.
+    const plan = cursorPlan([key("name", 1), notNull("id", -1)], [null, "ent_5"]);
+    expect(plan?.tail).toBeUndefined();
+    expect(sqlOf(plan?.primary)).toContain("name IS NULL");
+  });
+
+  it("returns nothing when the cursor does not line up with the keys", () => {
+    expect(cursorPlan([key("a", 1)], [])).toBeUndefined();
   });
 });
 

@@ -198,6 +198,11 @@ function seekBound(key: SortKey, value: string | null): SQL | undefined {
   return bound(key, value, key.dir === -1 ? sql`<=` : sql`>=`);
 }
 
+/** The same bound, for a nullable key — safe only alongside {@link CursorPlan}'s tail. */
+function unsafeSeekBound(key: SortKey, value: string): SQL {
+  return bound(key, value, key.dir === -1 ? sql`<=` : sql`>=`);
+}
+
 /**
  * The condition selecting rows that come after the cursor position.
  *
@@ -218,4 +223,59 @@ export function keysetCondition(keys: SortKey[], values: CursorValues): SQL | un
   // walk. See {@link seekBound}.
   const seek = seekBound(keys[0]!, values[0] ?? null);
   return seek ? sql`(${seek} AND ${predicate})` : predicate;
+}
+
+/**
+ * How to fetch the page after a cursor — in one query, or two.
+ *
+ * A nullable leading key splits the ordering into two blocks: every row that
+ * has a value, in order, and then every row that does not (`NULLS LAST`). The
+ * bound that makes a scan seek — `k1 >= v1` — is exactly what cannot be said
+ * about the second block, because a null compares to nothing. Adding it would
+ * make the page fast and silently drop every null-keyed row; leaving it off
+ * makes the predicate an `OR` the planner will not turn into an index
+ * condition, so the scan starts at the beginning of the index and discards
+ * every row before the cursor (measured: 269.6 ms at 2M rows, against the
+ * 251.1 ms `OFFSET` it replaces).
+ *
+ * Neither, then. The two blocks are two queries: seek through the non-null
+ * one, and when it runs out, page the null tail on its own. Both are index
+ * conditions — `k1 >= v1` and `k1 IS NULL` — and each is measured at 0.1 ms
+ * where the single-query form took 228.4 ms (DESIGN-STORAGE.md §8).
+ *
+ * The tail needs no predicate beyond `IS NULL`: the cursor is in the non-null
+ * block, so *every* null-keyed row sorts after it and none has been returned
+ * yet. Once the walk crosses into the tail, the cursor's own leading value is
+ * null, this returns a single query again, and the ordinary lexicographic
+ * predicate pages through the tail on the tiebreakers.
+ */
+export interface CursorPlan {
+  /**
+   * One predicate covering every row after the cursor, tail included.
+   *
+   * Correct but not seekable when the leading key is nullable. For callers that
+   * take a single `WHERE` and do not paginate — the id list and the bounded
+   * count — where splitting into two queries would change what they answer.
+   */
+  inclusive: SQL;
+  /** Rows after the cursor inside the leading key's non-null block. Seekable. */
+  primary: SQL;
+  /** The null tail, when the cursor is still in the non-null block. */
+  tail?: SQL;
+}
+
+export function cursorPlan(keys: SortKey[], values: CursorValues): CursorPlan | undefined {
+  const inclusive = keysetCondition(keys, values);
+  if (!inclusive) return undefined;
+  const first = keys[0]!;
+  const value = values[0] ?? null;
+  // A non-nullable leading key already seeks (`keysetCondition` adds the
+  // bound), and a null leading value means the walk is inside the tail
+  // already — where `k1 IS NULL` is itself an index condition.
+  if (!isNullable(first) || value === null) return { inclusive, primary: inclusive };
+  return {
+    inclusive,
+    primary: sql`(${unsafeSeekBound(first, value)} AND ${inclusive})`,
+    tail: sql`${first.expr} IS NULL`,
+  };
 }

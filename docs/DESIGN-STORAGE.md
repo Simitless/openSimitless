@@ -7,10 +7,9 @@ re-benchmark (§9 item 8) have all shipped. The refactor §9b said two of the
 steps shared was smaller than estimated for one and larger for the other; both
 corrections are recorded there.
 
-**What is not finished, and is easy to miss because the rest is:** a cursor
-page is only a seek when the sort has no field in it — a *field-sorted* cursor
-still walks, and §8 records the two-phase fix it wants. That is the last open
-item in §9.
+Nothing in §9 is outstanding: the last item was a *field-sorted* cursor still
+walking where an unsorted one seeks, and §8 records the two-phase fix that
+closed it.
 
 Corrections outnumber the original claims in places, and deliberately so: every
 number here was measured on Postgres 16 in this repo, and re-measuring on the
@@ -660,9 +659,9 @@ Stated plainly so it is not assumed away:
   0.1 ms, and **that number was measured on a predicate the route does not
   send** (first correction below). ✅ **Addressed for the default ordering**
   (second correction): 286.7 ms → 0.0 ms at 2M rows, along with the ordinary
-  first page, which was never using the index either — 356.4 ms → 0.0 ms. 🟡
-  **Still a walk when a field sort is in play**, because that key is nullable;
-  the remaining fix is the two-phase one below.
+  first page, which was never using the index either — 356.4 ms → 0.0 ms. ✅
+  **And with a field sort too**, once the null tail became its own query:
+  269.6 ms → 0.1 ms.
 - **`count(*)`.** 189 ms → 192 ms with an index — unchanged, because the
   matching set must be counted however it is reached. ✅ **Addressed** by
   bounding it instead: counting inside a `LIMIT 10001` subquery lets Postgres
@@ -727,8 +726,9 @@ question than the one asked; see the next subsection.
   changes what the index has to be built on and conflates "absent" with the
   sentinel value. Not done.
 - **Page the nulls separately** — seek through the non-null block, then the
-  `IS NULL` tail — correct and fast, and the most code. Not done; this is what
-  a *field-sorted* cursor still wants.
+  `IS NULL` tail — correct and fast, and the most code. ✅ Done; this is what a
+  field-sorted cursor needed, and the extra query turns out to be one per walk
+  rather than one per page.
 
 ### Fixed (2026-07-30), and the ordering was hiding something worse
 
@@ -776,7 +776,42 @@ be null:
 **A field-sorted cursor is still a walk** (269.6 ms at 2M): its leading key is
 nullable, so it gets no bound. That is the two-phase option above — seek the
 non-null block, then page the `IS NULL` tail — and it is now the only one of
-the three left.
+the three left. ✅ **Done, same day; see below.**
+
+### Then the two-phase walk, and the field sort seeks too (2026-07-30)
+
+The third candidate, built. A nullable sort key splits the ordering into two
+blocks — every row that has a value, in order, then every row that does not
+(`NULLS LAST`) — and the bound that makes a scan seek is exactly what cannot be
+said about the second block, because a null compares to nothing. So the blocks
+are two queries rather than one predicate:
+
+| what runs | plan | at 2M rows |
+|---|---|---|
+| `k1 >= v1 AND <lexicographic>` | `Index Cond` on the sort index | **0.1 ms**, 1 row discarded |
+| `k1 IS NULL` (the tail) | `Index Cond` on the same index | **0.5 ms**, 0 discarded |
+
+The field-sorted deep page goes **269.6 ms → 0.1 ms**, which is the same figure
+the bare-range reference reached — the number §8 originally published for a
+cursor, now produced by the predicate the route actually sends.
+
+**The second query is rare, not per page.** The tail runs only when the rows
+that have a value run out mid-page. Walking a 5,000-row table 50 at a time —
+one row in five with no value at all — took **102 queries across 101 pages**:
+one extra, at the boundary. Once the walk crosses into the tail the cursor's own
+leading value is null, `cursorPlan` returns a single query again, and
+`k1 IS NULL` is an index condition on its own.
+
+`cursorPlan` returns the split *and* the original single predicate, because two
+callers must not be split: the id list (`idsOnly`) and the bounded count answer
+about a whole result set rather than a page, and running them as two queries
+would change what they answer.
+
+Verified the same way as the ordering fix, since this is where a keyset bug goes
+unnoticed: paging an entire table 50 at a time returns every row exactly once,
+under the default ordering and under a nullable field sort in **both**
+directions, with a fifth of rows holding no sort value and names repeating every
+700 rows to force ties.
 
 **What this cost.** With the ordering finally matching, the planner will use
 `_scope` for a filtered query too, walking it in `updated_at` order looking for
@@ -834,8 +869,8 @@ Then, and unaffected:
    measured on a predicate the route never sends. Now fixed **for the default
    ordering** — 286.7 ms → 0.0 ms, and the ordinary first page with it,
    356.4 ms → 0.0 ms, because the `_scope` index had never been usable by any
-   list query. **A field-sorted cursor is still a walk** and wants the
-   two-phase null handling in §8.
+   list query — and for a field sort too, once the null tail became its own
+   query: 269.6 ms → 0.1 ms. Both corrections are in §8.
 8. ✅ **Re-run `bench:entries` against the real shape and publish the numbers**
    — rewritten to build its queries out of the server's own modules rather than
    restating them, and published in §2. That rewrite is what found item 7's
