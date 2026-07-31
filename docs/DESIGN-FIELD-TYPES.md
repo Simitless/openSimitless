@@ -7,10 +7,10 @@ Every claim about what TypeScript can and cannot do was checked by compiling
 it, and §8 says how to reproduce each check.
 
 **Built so far (2026-07-31):** `defineFieldType` in the plugin SDK, with the
-fixed and config-derived forms of §3b, and **21 of the 28 field plugins**
-migrated onto it — 38 of 56 kinds, and every value narrowing they contained.
+fixed and config-derived forms of §3b, and **24 of the 28 field plugins**
+migrated onto it — 47 of 56 kinds, and every value narrowing they contained.
 
-Two rules came out of doing it rather than out of the design.
+Three rules came out of doing it rather than out of the design.
 
 **A refinement belongs in the value schema unless `normalize` is what makes it
 true.** Every hook parses against the value schema before it runs, so a schema
@@ -31,6 +31,20 @@ for what it is actually for — `multinamedselect` stores a list where
 `namedselect` stores one — and an id's *shape* does belong in the schema,
 because no maker can edit it.
 
+**A constraint belongs in the value schema when a value violating it should
+read as absent everywhere; it stays a rule when the value still means something
+to a reader.** For a scalar kind the whole value is the constraint's subject, so
+the format goes in the schema — `email`, `url`, `date`, `webcontent` all do
+this, and a malformed one reads as empty. The object kinds are the other way
+round: `startend` and `namedlink` export the reader their client views parse
+with (`asStartEnd`, `asNamedLink`), so folding "must be a datetime" or "must be
+http(s)" into the schema would make a slightly-wrong span vanish from the
+calendar rather than merely fail its next write. Their schemas carry the shape
+and the constraints stay rules. `startend` goes further and reads through a
+*looser* recurrence schema than it writes: a frequency nobody recognises is no
+rule at all, but an interval of 0 still describes something a calendar can
+draw.
+
 Parsing the config before every hook also turned out to fix a reachable crash:
 field configs arrive as `z.record(z.string(), z.unknown())`, so `options` could
 be a string, and `namedselect` called `.map` on it straight out of `validate` —
@@ -42,10 +56,10 @@ degrades to "no suggestions" rather than failing the field.
 
 What `defineFieldType` returns is an ordinary `FieldTypePlugin`, so the
 registry holds migrated and unmigrated plugins side by side exactly as §7
-requires. Still ahead: the other 7 plugins — `datetime`, `identifier` and `web`
-are ordinary, and the loose ones (`files`, `geo`, `enrichment`) are where the
-design work is, while `calculation` needs `valueOfKind` — plus `valueOfKind`
-for the reference-derived form, the `Cell` sweep (§10 Q2), and the OpenAPI
+requires. Still ahead: the other 4 plugins — the loose ones (`files`, `geo`,
+`enrichment`) are where the design work §7 describes actually is, and
+`calculation` needs `valueOfKind` — plus `valueOfKind` itself for the
+reference-derived form, the `Cell` sweep (§10 Q2), and the OpenAPI
 components (§6).
 
 The question: legacy predates TypeScript, and this platform has it. Can a field

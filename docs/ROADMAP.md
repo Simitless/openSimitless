@@ -39,7 +39,7 @@ Rules of maintenance:
 | M59 | Field-kind conversion (data migration matrix) | ✅ | shipped — see section below |
 | M60 | **Notebook pages** (Notion-like docs inside an app) | ⬜ | section below — proposal, not yet designed-in-detail |
 | M61 | **Record storage rework** (table per type, short keys, workspace schemas) | ✅ | [DESIGN-STORAGE.md](DESIGN-STORAGE.md) — schema per workspace, storage keys, table per type (5a+5b), per-field indexes with the field-editor toggle, keyset paging and the bounded count, all shipped. Re-benchmarking on the real shape (§2) disproved three of the document's own claims and each was then fixed: the list ORDER BY never matched the index every table carries (356.4 ms → 0.0 ms on the commonest query), a cursor never seeked (269.6 ms → 0.1 ms), and every per-field index would have been abandoned the moment the driver prepared a statement. Open: whether the relation ceiling should also be per-database (§10) |
-| M62 | **Typed field values** (`defineFieldType`) + data quality | 🟡 | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and 21 of the 28 field plugins migrated (38 of 56 kinds); the registry holds migrated and unmigrated plugins side by side. Parsing the config before every hook fixed a reachable 500 on malformed select configs. Ahead: the other 7 plugins — the loose ones (`files`, `geo`, `enrichment`) are where the design work is, `valueOfKind` for reference-derived kinds, the `Cell` sweep, OpenAPI components, then P2's data quality |
+| M62 | **Typed field values** (`defineFieldType`) + data quality | 🟡 | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and 24 of the 28 field plugins migrated (47 of 56 kinds); the registry holds migrated and unmigrated plugins side by side. Parsing the config before every hook fixed a reachable 500 on malformed select configs. Ahead: the other 4 plugins — the loose ones (`files`, `geo`, `enrichment`) are where the design work is, `valueOfKind` for reference-derived kinds, the `Cell` sweep, OpenAPI components, then P2's data quality |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
 
@@ -811,14 +811,17 @@ pin the resolved kind into their config so the dependency is recorded rather
 than implied.
 
 **Where it stands:** `defineFieldType` has shipped with the fixed and
-config-derived forms, and 21 of the 28 plugins (38 of 56 kinds) are on it. Two
+config-derived forms, and 24 of the 28 plugins (47 of 56 kinds) are on it. Three
 rules came out of the doing and are written up in the design's header: a
 refinement belongs in the value schema unless `normalize` is what makes it
-true, and membership of a maker-editable options list is a rule rather than a
+true; membership of a maker-editable options list is a rule rather than a
 shape — deriving the schema from that list would blank stored values on every
-read the moment an option is deleted. Parsing the config before every hook also
-fixed a reachable 500: `options` could arrive as a string and `namedselect`
-called `.map` on it inside `validate`.
+read the moment an option is deleted; and a constraint belongs in the schema
+only when a value violating it should read as absent *everywhere*, which is why
+the object kinds keep theirs as rules and read through a looser schema than
+they write. Parsing the config before every hook also fixed a reachable 500:
+`options` could arrive as a string and `namedselect` called `.map` on it inside
+`validate`.
 
 `Cell` (`{ kind, value }`) **replaces** the raw value on the host's data paths
 rather than sitting beside it. That is the same sweep as M61's §9b refactor,

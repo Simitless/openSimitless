@@ -1,11 +1,5 @@
-import {
-  definePlugin,
-  invalid,
-  valid,
-  type FieldTypePlugin,
-  type FieldValue,
-  type ValidationResult,
-} from "@simitless/plugin-sdk";
+import { defineFieldType, definePlugin, invalid, valid } from "@simitless/plugin-sdk";
+import { z } from "zod";
 
 /**
  * Date/time values are stored as ISO-8601 strings:
@@ -19,31 +13,35 @@ const PATTERNS: Record<string, { re: RegExp; label: string }> = {
   time: { re: /^\d{2}:\d{2}(:\d{2})?$/, label: "HH:MM" },
 };
 
-function validateTemporal(kind: string, value: FieldValue): ValidationResult {
-  if (typeof value !== "string") return invalid("expected a string");
-  const pattern = PATTERNS[kind];
-  if (!pattern) return invalid(`unknown temporal kind ${kind}`);
-  if (!pattern.re.test(value)) return invalid(`expected ${pattern.label}`);
-  if (kind === "time") {
-    const [hours, minutes, seconds] = value.split(":").map(Number);
-    if ((hours ?? 0) > 23 || (minutes ?? 0) > 59 || (seconds ?? 0) > 59)
-      return invalid("not a real time");
-    return valid;
-  }
-  if (Number.isNaN(Date.parse(value))) return invalid("not a real date");
-  return valid;
+/** "25:99" matches the pattern and is not a time; the same for "2026-13-45". */
+function isRealTime(value: string): boolean {
+  const [hours, minutes, seconds] = value.split(":").map(Number);
+  return (hours ?? 0) <= 23 && (minutes ?? 0) <= 59 && (seconds ?? 0) <= 59;
 }
 
-function temporalKind(kind: string, name: string): FieldTypePlugin {
-  return {
+/**
+ * The format is what these kinds store, so it goes in the schema — the same
+ * call `field-email` and `field-url` make, and for the same reason: a value
+ * that is not in the format is not a date, and there is no `normalize` here
+ * whose job it would be to put it in one.
+ */
+function temporalKind(kind: string, name: string) {
+  const pattern = PATTERNS[kind]!;
+  return defineFieldType({
     kind,
     name,
     operators: ["eq", "neq", "gt", "gte", "lt", "lte", "between", "empty", "notEmpty"],
-    validate: (value) => validateTemporal(kind, value),
+    config: z.object({}),
+    value: z
+      .string({ error: "expected a string" })
+      .regex(pattern.re, { error: `expected ${pattern.label}` })
+      .refine((value) => (kind === "time" ? isRealTime(value) : !Number.isNaN(Date.parse(value))), {
+        error: kind === "time" ? "not a real time" : "not a real date",
+      }),
     deserialize(raw) {
       if (raw == null) return null;
       const text = String(raw).trim();
-      if (PATTERNS[kind]?.re.test(text)) return text;
+      if (pattern.re.test(text)) return text;
       if (kind === "time") return null;
       const parsed = new Date(text);
       if (Number.isNaN(parsed.getTime())) return null;
@@ -51,20 +49,76 @@ function temporalKind(kind: string, name: string): FieldTypePlugin {
       return kind === "date" ? iso.slice(0, 10) : iso.slice(0, 16);
     },
     toText(value) {
-      return typeof value === "string" ? value : "";
+      return value;
     },
-  };
+  });
 }
 
 export const RECURRENCE_FREQS = ["daily", "weekly", "monthly", "yearly"] as const;
 export type RecurrenceFreq = (typeof RECURRENCE_FREQS)[number];
 
+const DATETIME_RE = PATTERNS.datetime!.re;
+
 /** Recurrence rule (legacy recurrenceConfig): every `interval` freq until `until`. */
-export interface Recurrence {
-  freq: RecurrenceFreq;
-  interval?: number;
-  until?: string;
-}
+const recurrenceSchema = z.object({
+  freq: z.enum(RECURRENCE_FREQS, {
+    error: "recurrence.freq must be daily|weekly|monthly|yearly",
+  }),
+  interval: z
+    .number({ error: "recurrence.interval must be a number >= 1" })
+    .min(1, { error: "recurrence.interval must be a number >= 1" })
+    .optional(),
+  until: z
+    .string({ error: "recurrence.until must be a date" })
+    .refine((value) => !Number.isNaN(Date.parse(value)), {
+      error: "recurrence.until must be a date",
+    })
+    .optional(),
+});
+
+/**
+ * Event span (legacy startend): {start, end} datetime pair, end >= start, plus
+ * an optional recurrence rule (legacy recurrenceConfig).
+ *
+ * The schema carries the *shape* — two strings and whatever is in
+ * `recurrence` — and every constraint on them stays a rule. `asStartEnd` is
+ * the reader the calendar, agenda and gantt views work through, and it parses
+ * against this schema: fold the datetime format in here and a span stored as
+ * two plain dates disappears from the calendar rather than merely failing its
+ * next write. Same for `recurrence` — a rule nobody recognises should read as
+ * "no recurrence", which is what the hand-written walk did, and still be
+ * reported on the way in, which it also did.
+ *
+ * A constraint belongs in the schema when a value violating it should read as
+ * absent everywhere. For a scalar kind — `email`, `date`, `webcontent` — the
+ * whole value is the constraint's subject, so the format goes in. For these
+ * object kinds one bad part must not void the rest.
+ */
+const spanSchema = z.object(
+  {
+    // "required" rather than the whole sentence: `firstIssue` prefixes the
+    // path, so this reads "start: required" and names the missing half, where
+    // the hand-written walk could only say the shape was wrong.
+    start: z.string({ error: "required" }),
+    end: z.string({ error: "required" }),
+    recurrence: z.unknown().optional(),
+  },
+  { error: "expected {start, end}" },
+);
+
+/**
+ * What a *reader* can make sense of, which is looser than what a writer may
+ * store: a rule with a frequency nobody recognises is no rule at all, but an
+ * interval of 0 or an unparseable `until` still describe something a calendar
+ * can draw. `validate` holds those to the stricter schema above on the way in.
+ */
+const readableRecurrence = z.object({
+  freq: z.enum(RECURRENCE_FREQS),
+  interval: z.number().optional().catch(undefined),
+  until: z.string().optional().catch(undefined),
+});
+
+export type Recurrence = z.infer<typeof recurrenceSchema>;
 
 export interface StartEnd {
   start: string;
@@ -72,24 +126,20 @@ export interface StartEnd {
   recurrence?: Recurrence;
 }
 
-export function asStartEnd(value: FieldValue): StartEnd | null {
-  if (typeof value !== "object" || value === null) return null;
-  const candidate = value as Record<string, unknown>;
-  if (typeof candidate.start !== "string" || typeof candidate.end !== "string") return null;
-  const span: StartEnd = { start: candidate.start, end: candidate.end };
-  const recurrence = candidate.recurrence as Record<string, unknown> | undefined;
-  if (
-    recurrence &&
-    typeof recurrence === "object" &&
-    RECURRENCE_FREQS.includes(recurrence.freq as RecurrenceFreq)
-  ) {
-    span.recurrence = {
-      freq: recurrence.freq as RecurrenceFreq,
-      ...(typeof recurrence.interval === "number" ? { interval: recurrence.interval } : {}),
-      ...(typeof recurrence.until === "string" ? { until: recurrence.until } : {}),
-    };
-  }
-  return span;
+/**
+ * Read a span out of an unknown value, dropping a recurrence rule that does
+ * not parse — one `safeParse` against each declaration rather than a
+ * hand-written walk that could disagree with them.
+ */
+export function asStartEnd(value: unknown): StartEnd | null {
+  const parsed = spanSchema.safeParse(value);
+  if (!parsed.success) return null;
+  const recurrence = readableRecurrence.safeParse(parsed.data.recurrence);
+  return {
+    start: parsed.data.start,
+    end: parsed.data.end,
+    ...(recurrence.success ? { recurrence: recurrence.data } : {}),
+  };
 }
 
 /**
@@ -140,35 +190,21 @@ export function expandOccurrences(
   return occurrences;
 }
 
-/** Event span (legacy startend): {start, end} datetime pair, end >= start,
- * plus an optional recurrence rule (legacy recurrenceConfig). */
-const startend: FieldTypePlugin = {
+const startend = defineFieldType({
   kind: "startend",
   name: "Event (start/end)",
   operators: ["empty", "notEmpty"],
-  validate(value: FieldValue) {
-    const span = asStartEnd(value);
-    if (!span) return invalid("expected {start, end}");
-    for (const part of [span.start, span.end]) {
-      if (!PATTERNS.datetime!.re.test(part) || Number.isNaN(Date.parse(part)))
+  config: z.object({}),
+  value: spanSchema,
+  validate(value) {
+    for (const part of [value.start, value.end]) {
+      if (!DATETIME_RE.test(part) || Number.isNaN(Date.parse(part)))
         return invalid("start/end must be datetimes (YYYY-MM-DDTHH:MM)");
     }
-    if (span.end < span.start) return invalid("end must not be before start");
-    const raw = (value as Record<string, unknown>).recurrence;
-    if (raw !== undefined && raw !== null) {
-      const recurrence = raw as Record<string, unknown>;
-      if (!RECURRENCE_FREQS.includes(recurrence.freq as RecurrenceFreq))
-        return invalid("recurrence.freq must be daily|weekly|monthly|yearly");
-      if (
-        recurrence.interval !== undefined &&
-        (typeof recurrence.interval !== "number" || recurrence.interval < 1)
-      )
-        return invalid("recurrence.interval must be a number >= 1");
-      if (
-        recurrence.until !== undefined &&
-        (typeof recurrence.until !== "string" || Number.isNaN(Date.parse(recurrence.until)))
-      )
-        return invalid("recurrence.until must be a date");
+    if (value.end < value.start) return invalid("end must not be before start");
+    if (value.recurrence !== undefined && value.recurrence !== null) {
+      const parsed = recurrenceSchema.safeParse(value.recurrence);
+      if (!parsed.success) return invalid(parsed.error.issues[0]?.message ?? "invalid recurrence");
     }
     return valid;
   },
@@ -188,7 +224,7 @@ const startend: FieldTypePlugin = {
       : "";
     return `${span.start} → ${span.end}${suffix}`;
   },
-};
+});
 
 export default definePlugin({
   name: "@simitless/field-datetime",

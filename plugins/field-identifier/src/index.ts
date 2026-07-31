@@ -1,50 +1,43 @@
-import {
-  definePlugin,
-  invalid,
-  valid,
-  type FieldConfig,
-  type FieldTypePlugin,
-  type FieldValue,
-} from "@simitless/plugin-sdk";
+import { defineFieldType, definePlugin } from "@simitless/plugin-sdk";
+import { z } from "zod";
 
-export interface IdentifierConfig extends FieldConfig {
-  prefix?: string;
-}
+/**
+ * `.catch` because the prefix decides nothing about whether a value is valid —
+ * it only seeds `generateDefault`. Rejecting the config would stop every write
+ * to a field that was working, which is the `valuesuggest` mistake: an
+ * unreadable config is worth reporting exactly when it decides validity.
+ */
+const config = z.object({ prefix: z.string().optional().catch(undefined) });
 
-function prefixOf(config: IdentifierConfig): string {
-  return typeof config.prefix === "string" ? config.prefix : "";
-}
+export type IdentifierConfig = z.infer<typeof config>;
 
 /**
  * Auto-generated identifiers (legacy identicode/identitext). Values are
  * generated server-side via generateDefault when an entry is created
  * without one; users may also supply their own.
  */
-function identifierKind(
-  kind: string,
-  name: string,
-  generate: (prefix: string) => string,
-): FieldTypePlugin {
-  return {
+function identifierKind(kind: string, name: string, generate: (prefix: string) => string) {
+  return defineFieldType({
     kind,
     name,
     operators: ["eq", "neq", "contains", "empty", "notEmpty"],
-    validate(value: FieldValue) {
-      if (typeof value !== "string" || value.trim().length === 0)
-        return invalid("expected a non-empty string");
-      if (value.length > 64) return invalid("at most 64 characters");
-      return valid;
-    },
-    generateDefault(config: IdentifierConfig) {
-      return generate(prefixOf(config));
+    config,
+    // Both bounds are shape: nothing generates or accepts an identifier
+    // outside them, so no stored value can fall foul of them later.
+    value: z
+      .string({ error: "expected a non-empty string" })
+      .refine((value) => value.trim().length > 0, { error: "expected a non-empty string" })
+      .max(64, { error: "at most 64 characters" }),
+    generateDefault(config) {
+      return generate(config.prefix ?? "");
     },
     deserialize(raw) {
       return raw == null ? null : String(raw).trim();
     },
     toText(value) {
-      return typeof value === "string" ? value : "";
+      return value;
     },
-  };
+  });
 }
 
 export default definePlugin({
