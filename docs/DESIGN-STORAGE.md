@@ -1078,7 +1078,7 @@ Settled in review (2026-07-27):
 | 1 | index every field, or only marked? | **On demand** — indexed on first filter/sort, plus a field-editor toggle and visible indexing state. Automatic for novices, controllable for technical makers. |
 | 2 | schema per workspace, or prefixed names? | **Schema per workspace.** |
 | 3 | `entry_index`, or `typeId` in the route? | **`typeId` required.** `entry_index` dropped — justified by URL stability, and there are no URLs yet. Re-examined for table-per-type (§9b) and still dropped: the parent's type comes from `types.parentId` and a relation's target from `config.targetTypeId`, so no id → type lookup is needed. |
-| 4 | ceiling on tables per database | **10,000**, then move the workspace to its own server. History as one table per workspace keeps that budget for real tables. *(Amended 2026-07-30: it is 10,000 relations per workspace **schema** — the only thing ever enforced — and counting TOAST makes that ~1,428 types. A per-database ceiling remains open.)* |
+| 4 | ceiling on tables per database | **10,000**, then move the workspace to its own server. History as one table per workspace keeps that budget for real tables. *(Amended 2026-07-30: it is 10,000 relations per workspace **schema** — the only thing ever enforced — and counting TOAST makes that ~1,428 types. A per-database ceiling was then measured and **declined**; see below.)* |
 | 5 | do demo apps get the full treatment? | **Yes, plus a reaper** that drops abandoned guest/demo schemas. Prerequisite, not follow-up. |
 | — | JSONB or real columns? | **JSONB** (§4b) — expression indexes match a column's planner estimates; columns bring a 1,600-slot ceiling that ordinary field churn can exhaust. |
 
