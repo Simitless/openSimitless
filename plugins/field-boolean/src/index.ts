@@ -1,24 +1,18 @@
-import {
-  definePlugin,
-  invalid,
-  valid,
-  type FieldTypePlugin,
-  type FieldValue,
-} from "@simitless/plugin-sdk";
+import { defineFieldType, definePlugin } from "@simitless/plugin-sdk";
+import { z } from "zod";
 
 /**
  * Legacy simitless-pro exposed several boolean widgets (checkbox, toggle,
  * checkicon) over the same stored shape. We port checkbox and toggle as
  * distinct kinds sharing one implementation.
  */
-function booleanKind(kind: string, name: string): FieldTypePlugin {
-  return {
+function booleanKind(kind: string, name: string) {
+  return defineFieldType({
     kind,
     name,
     operators: ["eq", "empty", "notEmpty"],
-    validate(value: FieldValue) {
-      return typeof value === "boolean" ? valid : invalid("expected a boolean");
-    },
+    config: z.object({}),
+    value: z.boolean({ error: "expected a boolean" }),
     deserialize(raw) {
       if (typeof raw === "boolean") return raw;
       const text = String(raw ?? "")
@@ -28,10 +22,12 @@ function booleanKind(kind: string, name: string): FieldTypePlugin {
       if (["false", "no", "0", "n", "non"].includes(text)) return false;
       return null;
     },
+    // The value is a boolean by the time this runs, so the third arm the old
+    // version needed for "neither true nor false" is the adapter's job now.
     toText(value) {
-      return value === true ? "yes" : value === false ? "no" : "";
+      return value ? "yes" : "no";
     },
-  };
+  });
 }
 
 export default definePlugin({
