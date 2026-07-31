@@ -204,6 +204,66 @@ async function main() {
         break;
       }
     }
+
+    // ---- is there a wall at DATABASE scale, across workspaces? -----------
+    //
+    // §10's open question. The per-schema wall above is a lock wall, so the
+    // per-database analogue is whatever touches relations belonging to many
+    // workspaces inside ONE transaction. This finds where that breaks, by
+    // bisection rather than by arithmetic — the formula
+    // (`max_locks_per_transaction × max_connections`) is the pool's initial
+    // size, not a hard limit, and a statement's cost in lock entries is not
+    // one per table: a plain SELECT also locks the TOAST relation and any
+    // index it opens.
+    //
+    // Whether anything in the product *does* this is the other half of the
+    // question, and the answer is no — `migrateAll` runs each schema's
+    // migrations in its own transaction (db/migrate.ts), the reaper drops one
+    // workspace at a time in batches, and backups are per workspace. The
+    // exception is `pg_dump` of a whole database, which locks every table it
+    // dumps; it is measured in the ladder above and its headroom is larger,
+    // because it takes one lock per table rather than the ~2.5 a query does.
+    const [{ pool }] = await sql<{ pool: number }[]>`
+      SELECT (
+        (SELECT setting::int FROM pg_settings WHERE name = 'max_locks_per_transaction') *
+        (SELECT setting::int FROM pg_settings WHERE name = 'max_connections')
+      ) AS pool`;
+    const spread = await sql<{ s: string; t: string }[]>`
+      SELECT n.nspname AS s, c.relname AS t FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE c.relkind = 'r' AND n.nspname LIKE 'ws\_%' ORDER BY 1, 2`;
+    console.log(
+      `\nOne transaction across the database (lock pool ≈ ${pool}, ${spread.length} tables):`,
+    );
+    const touch = async (count: number): Promise<boolean> => {
+      const probe = postgres(BENCH_URL, { max: 1, onnotice: () => {} });
+      try {
+        await probe.begin(async (tx) => {
+          for (const table of spread.slice(0, count)) {
+            await tx.unsafe(`SELECT 1 FROM "${table.s}"."${table.t}" LIMIT 0`);
+          }
+        });
+        return true;
+      } catch {
+        return false;
+      } finally {
+        await probe.end();
+      }
+    };
+    if (await touch(spread.length)) {
+      console.log(`  ${spread.length} tables in one transaction — no wall found`);
+    } else {
+      let ok = 0;
+      let bad = spread.length;
+      while (ok + 1 < bad) {
+        const mid = Math.floor((ok + bad) / 2);
+        if (await touch(mid)) ok = mid;
+        else bad = mid;
+      }
+      console.log(
+        `  wall between ${ok} and ${bad} tables — ${(pool / bad).toFixed(2)} lock entries per table`,
+      );
+    }
   } finally {
     await sql.end();
   }
