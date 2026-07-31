@@ -1,21 +1,22 @@
-import {
-  definePlugin,
-  invalid,
-  valid,
-  type FieldTypePlugin,
-  type FieldValue,
-} from "@simitless/plugin-sdk";
+import { defineFieldType, definePlugin, invalid, valid } from "@simitless/plugin-sdk";
+import { z } from "zod";
 
-export interface LatLng {
-  lat: number;
-  lng: number;
-}
+/**
+ * The schema is the shape — two numbers — and the ranges stay rules.
+ * `asLatLng` is what the map cell and the coordinate inputs read through, so a
+ * latitude that drifted out of range should still draw (wrongly, visibly)
+ * rather than make the cell look empty. DESIGN-FIELD-TYPES.md's third rule.
+ */
+const latLngSchema = z.object(
+  { lat: z.number({ error: "must be a number" }), lng: z.number({ error: "must be a number" }) },
+  { error: "expected { lat, lng }" },
+);
 
-export function asLatLng(value: FieldValue): LatLng | null {
-  if (typeof value !== "object" || value === null) return null;
-  const candidate = value as Record<string, unknown>;
-  if (typeof candidate.lat !== "number" || typeof candidate.lng !== "number") return null;
-  return { lat: candidate.lat, lng: candidate.lng };
+export type LatLng = z.infer<typeof latLngSchema>;
+
+export function asLatLng(value: unknown): LatLng | null {
+  const parsed = latLngSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
 }
 
 /**
@@ -24,17 +25,16 @@ export function asLatLng(value: FieldValue): LatLng | null {
  *  - latlngmap: same storage, map preview cell (OSM embed; interactive
  *    Leaflet editing is a later enhancement)
  */
-function geoKind(kind: string, name: string): FieldTypePlugin {
-  return {
+function geoKind(kind: string, name: string) {
+  return defineFieldType({
     kind,
     name,
     operators: ["empty", "notEmpty"],
-    validate(value: FieldValue) {
-      const coords = asLatLng(value);
-      if (!coords) return invalid("expected { lat, lng }");
-      if (!Number.isFinite(coords.lat) || coords.lat < -90 || coords.lat > 90)
-        return invalid("latitude must be between -90 and 90");
-      if (!Number.isFinite(coords.lng) || coords.lng < -180 || coords.lng > 180)
+    config: z.object({}),
+    value: latLngSchema,
+    validate(value) {
+      if (value.lat < -90 || value.lat > 90) return invalid("latitude must be between -90 and 90");
+      if (value.lng < -180 || value.lng > 180)
         return invalid("longitude must be between -180 and 180");
       return valid;
     },
@@ -45,10 +45,9 @@ function geoKind(kind: string, name: string): FieldTypePlugin {
       return { lat: Number(match[1]), lng: Number(match[2]) };
     },
     toText(value) {
-      const coords = asLatLng(value);
-      return coords ? `${coords.lat}, ${coords.lng}` : "";
+      return `${value.lat}, ${value.lng}`;
     },
-  };
+  });
 }
 
 /** GeoJSON-style shape: polygon or line drawn on a map (legacy leaflet-draw). */
@@ -58,12 +57,22 @@ export interface GeoShape {
   coordinates: number[][] | number[][][];
 }
 
-export function asGeoShape(value: FieldValue): GeoShape | null {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
-  const candidate = value as Record<string, unknown>;
-  if (candidate.type !== "Polygon" && candidate.type !== "LineString") return null;
-  if (!Array.isArray(candidate.coordinates)) return null;
-  return { type: candidate.type, coordinates: candidate.coordinates as never };
+/**
+ * Only the outline is declared: `type` and "an array". What is *in* the array
+ * is checked by `validate`, because a shape with one bad vertex should still
+ * be drawn on the map — the editor is how a user fixes it.
+ */
+const geoShapeSchema = z.object(
+  {
+    type: z.enum(["Polygon", "LineString"], { error: "must be Polygon or LineString" }),
+    coordinates: z.array(z.unknown(), { error: "must be a list" }),
+  },
+  { error: "expected a GeoJSON Polygon or LineString" },
+);
+
+export function asGeoShape(value: unknown): GeoShape | null {
+  const parsed = geoShapeSchema.safeParse(value);
+  return parsed.success ? (parsed.data as GeoShape) : null;
 }
 
 /** [lng, lat] pairs of the shape's (outer) ring or line. */
@@ -85,33 +94,31 @@ function validPoint(point: unknown): boolean {
   );
 }
 
-const geoshape: FieldTypePlugin = {
+const geoshape = defineFieldType({
   kind: "geoshape",
   name: "Map shape",
   operators: ["empty", "notEmpty"],
-  validate(value: FieldValue) {
-    const shape = asGeoShape(value);
-    if (!shape) return invalid("expected a GeoJSON Polygon or LineString");
-    const points = shapePoints(shape);
-    const minimum = shape.type === "Polygon" ? 3 : 2;
-    if (points.length < minimum) return invalid(`a ${shape.type} needs at least ${minimum} points`);
+  config: z.object({}),
+  value: geoShapeSchema,
+  validate(value) {
+    const points = shapePoints(value as GeoShape);
+    const minimum = value.type === "Polygon" ? 3 : 2;
+    if (points.length < minimum) return invalid(`a ${value.type} needs at least ${minimum} points`);
     if (points.length > 2000) return invalid("too many points (max 2000)");
     if (!points.every(validPoint)) return invalid("points must be [lng, lat] pairs in range");
     return valid;
   },
   deserialize(raw) {
     try {
-      const shape = asGeoShape(JSON.parse(String(raw ?? "")) as FieldValue);
-      return shape as FieldValue;
+      return asGeoShape(JSON.parse(String(raw ?? "")));
     } catch {
       return null;
     }
   },
   toText(value) {
-    const shape = asGeoShape(value);
-    return shape ? `${shape.type} (${shapePoints(shape).length} pts)` : "";
+    return `${value.type} (${shapePoints(value as GeoShape).length} pts)`;
   },
-};
+});
 
 export default definePlugin({
   name: "@simitless/field-geo",

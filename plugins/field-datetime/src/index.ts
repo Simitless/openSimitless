@@ -96,11 +96,13 @@ const recurrenceSchema = z.object({
  */
 const spanSchema = z.object(
   {
-    // "required" rather than the whole sentence: `firstIssue` prefixes the
-    // path, so this reads "start: required" and names the missing half, where
-    // the hand-written walk could only say the shape was wrong.
-    start: z.string({ error: "required" }),
-    end: z.string({ error: "required" }),
+    // Not the whole sentence: `firstIssue` prefixes the path, so this reads
+    // "start: must be a string" and names the offending half, where the
+    // hand-written walk could only say the shape was wrong. "must be a …"
+    // rather than "required" because the same check catches a key that is
+    // present and mistyped.
+    start: z.string({ error: "must be a string" }),
+    end: z.string({ error: "must be a string" }),
     recurrence: z.unknown().optional(),
   },
   { error: "expected {start, end}" },
