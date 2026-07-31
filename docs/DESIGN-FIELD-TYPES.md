@@ -1,10 +1,18 @@
 # Design for review — typing field values
 
-**Status: decided in review, nothing built yet.** The four open questions in §9
-were answered on 2026-07-28 — see **§10** — and the work is now **M62** in the
-roadmap, sequenced after M61's data-path refactor. Every claim about what
-TypeScript can and cannot do was checked by compiling it, and §8 says how to
-reproduce each check.
+**Status: decided in review; P1 has started.** The four open questions in §9
+were answered on 2026-07-28 — see **§10** — and the work is **M62** in the
+roadmap, sequenced after M61's data-path refactor, which is now complete.
+Every claim about what TypeScript can and cannot do was checked by compiling
+it, and §8 says how to reproduce each check.
+
+**Built so far (2026-07-31):** `defineFieldType` in the plugin SDK, with the
+fixed and config-derived forms of §3b, and `field-number` migrated onto it as
+the first of the 28. What it returns is an ordinary `FieldTypePlugin`, so the
+registry holds migrated and unmigrated plugins side by side exactly as §7
+requires. Still ahead: the remaining plugins, `valueOfKind` for the
+reference-derived form, the `Cell` sweep (§10 Q2), and the OpenAPI components
+(§6).
 
 The question: legacy predates TypeScript, and this platform has it. Can a field
 kind declare the type it stores, and can that be propagated so a `number` field
@@ -295,7 +303,11 @@ platform does not do it for them.
 - Inference through `defineFieldType`: declare the generics as
   `VS extends z.ZodTypeAny` and use `z.infer<VS>` in the hooks. Declaring
   `V` directly and writing `value: z.ZodType<V>` does **not** infer — it was the
-  first thing I tried, and every hook parameter came back `unknown`.
+  first thing I tried, and every hook parameter came back `unknown`. *(As
+  built, the constraint is spelled `z.ZodType`: this repo is on zod 4, where
+  `ZodTypeAny` still resolves but is deprecated in favour of it. The advice is
+  unchanged — what matters is constraining the schema generic and inferring
+  through it.)*
 - What it catches: mistype a config key and call a string method on a number
   field's value; expect `TS2339` on both.
 
