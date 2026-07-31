@@ -87,7 +87,42 @@ against another field's type asks for it. §3b said it should arrive with the
 first plugin that needs it; having now looked at the only candidate, the answer
 is that none does yet.
 
-Still ahead: the `Cell` sweep (§10 Q2) and the OpenAPI components (§6).
+### The sweep's first step found three ACL leaks (2026-07-31)
+
+Q2 makes this a sweep of the host's record-data paths, so the first move was to
+find out how many there are. Nineteen — each one hand-assembling the same three
+steps (put `type_id` back, translate storage keys to field ids, remove fields
+the reader may not see), and **nine of them omitted the third**.
+
+That is not a tidiness observation. Three were reachable disclosures, each
+confirmed against a running server before it was fixed and each now carrying a
+regression spec:
+
+1. **The create and update responses echoed fields the writer cannot read.**
+   A member writing a row got back an admin-only column's value — including one
+   they never sent, arriving from its `defaultValue`. The list, detail and
+   export paths all scrubbed; the write echo was assembled elsewhere.
+2. **A public perspective link exposed admin-only columns to anonymous
+   visitors** — values *and* definitions. This is the widest read surface the
+   platform has: no session, no membership, anyone with the URL.
+3. **A reference label on the guest surfaces leaked a hidden column.** A label
+   is computed from the referenced type's display field, so an admin-only
+   column one table away reached a visitor as a label. The members' path had
+   always scrubbed here; `public.ts` and `open.ts` had not.
+
+`modules/entries/wire.ts` is now the one place a stored row becomes a wire
+record, and it *composes* `scrubEntryData` and `scrubI18n` rather than
+re-deriving them — deliberately, because those two do not agree about unknown
+keys and reimplementing either would have answered that question silently.
+
+The internal paths keep calling `fromStorage` directly and must: `computeContext`,
+`recompute`, `enrich` and the workflow engine hand values to plugin hooks and
+have to see fields the *requesting user* cannot. A formula summing a salary
+column still sums it for a reader who cannot see the column; scrubbing there
+would make a computed value depend on who asked for it.
+
+Still ahead: the `Cell` wrap itself, which is now a change to one function
+rather than nineteen call sites — which is why the boundary landed first.
 
 The question: legacy predates TypeScript, and this platform has it. Can a field
 kind declare the type it stores, and can that be propagated so a `number` field

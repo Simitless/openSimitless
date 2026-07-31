@@ -9,13 +9,14 @@ import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction } from "../modules/audit";
 import { sendMail } from "../modules/email";
-import { readOnlyFieldErrors, scrubEntryData } from "../modules/entries/acl";
+import { readOnlyFieldErrors } from "../modules/entries/acl";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { translateFilters } from "../modules/entries/filters";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { fromStorage, toStorage } from "../modules/entries/storageEncoding";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
 import { type FieldRow, validateEntryData } from "../modules/entries/validate";
+import { toWire } from "../modules/entries/wire";
 import { signConfigFileUrls, signFileUrlsInRows } from "../modules/fileUrls";
 import { type PortalIdentity, portalAccessOf, substituteMeTokens } from "../modules/portalAccess";
 import { rateLimit } from "../modules/rateLimit";
@@ -468,13 +469,9 @@ export default async function portalRoutes(app: FastifyInstance) {
           .where(and(...conditions));
         // Portal users see the data as a viewer (field ACL applies). They are not
         // workspace members, so sign any /files image URLs so they can load them.
-        const scrubbed = rows.map((row) => ({
-          ...row,
-          // `type_id` is no longer a column but is still part of a record on
-          // the wire — it is what the client hands back to edit the row.
-          typeId,
-          data: scrubEntryData(fields, fromStorage(fields, row.data), "viewer"),
-        }));
+        // Portal users are not members: they read as a viewer, so the field
+        // ACL applies to them like anyone else.
+        const scrubbed = rows.map((row) => toWire(row, { fields, typeId, role: "viewer" }));
         return signFileUrlsInRows(scrubbed, Date.now() / 1000);
       },
     );
@@ -529,9 +526,7 @@ export default async function portalRoutes(app: FastifyInstance) {
           typeId: body.typeId,
           id: entry.id,
         });
-        return reply
-          .code(201)
-          .send({ ...entry, typeId: body.typeId, data: fromStorage(fields, entry.data) });
+        return reply.code(201).send(toWire(entry, { fields, typeId: body.typeId, role: "viewer" }));
       },
     );
 
@@ -602,7 +597,7 @@ export default async function portalRoutes(app: FastifyInstance) {
           id: entryId,
         });
         if (!updated) throw new Error("update returned no row");
-        return { ...updated, typeId, data: fromStorage(fields, updated.data) };
+        return toWire(updated, { fields, typeId, role: "viewer" });
       },
     );
   });

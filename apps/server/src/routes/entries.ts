@@ -29,10 +29,8 @@ import { collectRefIds, displayValueOf, RELATION_KINDS } from "../modules/entrie
 import { scheduleEnrichment } from "../modules/entries/enrich";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { scheduleFieldIndexes } from "../modules/entries/fieldIndexes";
-import { isNumericField, keyLiteral, sortExpr } from "../modules/entries/valueExpr";
-import { childTableTypeIdsOf, loadReferencedEntries } from "../modules/entries/typeScope";
 import { filterFieldIds, translateFilters, translateFilterTree } from "../modules/entries/filters";
-import { contentLangsOf, mergeI18nPatch, scrubI18n } from "../modules/entries/i18n";
+import { contentLangsOf, mergeI18nPatch } from "../modules/entries/i18n";
 import {
   cursorPlan,
   decodeCursor,
@@ -50,8 +48,11 @@ import {
   toStorage,
 } from "../modules/entries/storageEncoding";
 import { prefixTsquery } from "../modules/entries/tsquery";
+import { childTableTypeIdsOf, loadReferencedEntries } from "../modules/entries/typeScope";
 import { enforceUniqueInTx, uniqueConstraintErrors } from "../modules/entries/unique";
 import { type FieldError, type FieldRow, validateEntryData } from "../modules/entries/validate";
+import { isNumericField, keyLiteral, sortExpr } from "../modules/entries/valueExpr";
+import { type StoredRow, toWire } from "../modules/entries/wire";
 import { entryQuotaError } from "../modules/quota";
 import { triggerWorkflows } from "../modules/workflows/engine";
 
@@ -241,6 +242,7 @@ export default async function entryRoutes(app: FastifyInstance) {
       idsOnly?: string;
     };
     if (!query.typeId) return reply.code(400).send({ error: "typeId query param is required" });
+    const listTypeId = query.typeId;
     const limit = Math.min(Number(query.limit) || 50, 200);
 
     const connection = await dataDbForWorkspace(workspaceId);
@@ -478,16 +480,12 @@ export default async function entryRoutes(app: FastifyInstance) {
     const rows = selected.map((row) => {
       const { ...rest } = row as Record<string, unknown>;
       for (let index = 0; index < keys.length; index++) delete rest[`__k${index}`];
-      return {
-        ...rest,
-        // `type_id` stopped being a column, but it never stopped being part of
-        // the record as far as a client is concerned — it is what the client
-        // hands back on the next read, edit or delete. Put back explicitly so
-        // the wire shape is unchanged.
-        typeId: query.typeId,
-        data: scrubEntryData(fields, fromStorage(fields, row.data), role),
-        i18n: scrubI18n(i18nFromStorage(fields, row.i18n), fields, role),
-      };
+      return toWire(rest as StoredRow, {
+        fields,
+        typeId: listTypeId,
+        role,
+        withI18n: true,
+      });
     });
 
     // The bare-array shape predates cursors and is what most callers still
@@ -582,12 +580,12 @@ export default async function entryRoutes(app: FastifyInstance) {
       )
         return reply.code(403).send({ error: "you can only view records you created" });
       const fields = await fieldsOfType(db, workspaceId, typeId);
-      const scrubbed = {
-        ...entry,
+      const scrubbed = toWire(entry, {
+        fields,
         typeId,
-        data: scrubEntryData(fields, fromStorage(fields, entry.data), currentRole(request)),
-        i18n: scrubI18n(i18nFromStorage(fields, entry.i18n), fields, currentRole(request)),
-      };
+        role: currentRole(request),
+        withI18n: true,
+      });
       const { entryIdsByType, userIds } = collectRefIds(fields, [
         scrubbed as { data: Record<string, unknown> },
       ]);
@@ -722,12 +720,13 @@ export default async function entryRoutes(app: FastifyInstance) {
       // involved, so nothing complains; the client just sees keys it has never
       // heard of and shows an empty record.
       return (
-        updated && {
-          ...updated,
+        updated &&
+        toWire(updated, {
+          fields,
           typeId: snapshot.typeId,
-          data: fromStorage(fields, updated.data),
-          i18n: i18nFromStorage(fields, updated.i18n),
-        }
+          role: currentRole(request),
+          withI18n: true,
+        })
       );
     },
   );
@@ -998,12 +997,12 @@ export default async function entryRoutes(app: FastifyInstance) {
           .returning();
         if (!row) throw new Error("insert returned no row");
         return {
-          entry: {
-            ...row,
+          entry: toWire(row, {
+            fields,
             typeId: body.typeId,
-            data: fromStorage(fields, row.data),
-            i18n: i18nFromStorage(fields, row.i18n),
-          },
+            role: currentRole(request),
+            withI18n: true,
+          }),
         };
       });
       if ("uniqueErrors" in created) return reply.code(422).send({ errors: created.uniqueErrors });
@@ -1157,12 +1156,12 @@ export default async function entryRoutes(app: FastifyInstance) {
           .returning();
         if (!row) throw new Error("update returned no row");
         return {
-          updated: {
-            ...row,
+          updated: toWire(row, {
+            fields,
             typeId,
-            data: fromStorage(fields, row.data),
-            i18n: i18nFromStorage(fields, row.i18n),
-          },
+            role: currentRole(request),
+            withI18n: true,
+          }),
         };
       });
       if ("uniqueErrors" in result) return reply.code(422).send({ errors: result.uniqueErrors });
