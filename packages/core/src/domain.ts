@@ -17,21 +17,43 @@ export const createApplicationSchema = z.object({
   slug: slugSchema,
 });
 
+/**
+ * A field's configuration, as it arrives on the wire.
+ *
+ * Parsed permissively on purpose: which keys are meaningful depends on `kind`,
+ * which is workspace data, so the owning plugin is what checks the config —
+ * every one of them parses it before each hook (DESIGN-FIELD-TYPES.md §3).
+ * `.meta({ id })` names it in the API document, where the OpenAPI builder
+ * redefines the component as the union of every registered kind's config
+ * schema (§6) — the endpoint that promised nothing now names 56 shapes.
+ */
+export const fieldConfigSchema = z.record(z.string(), z.unknown()).meta({ id: "FieldConfig" });
+
 export const createTypeSchema = z.object({
   parentId: idSchema("type").nullish(),
   kind: z.string().min(1).max(64),
   name: z.string().min(1).max(200),
-  config: z.record(z.string(), z.unknown()).default({}),
+  config: fieldConfigSchema.default({}),
   sortOrder: z.number().int().default(0),
 });
 
 export const updateTypeSchema = z.object({
   name: z.string().min(1).max(200).optional(),
-  config: z.record(z.string(), z.unknown()).optional(),
+  config: fieldConfigSchema.optional(),
   sortOrder: z.number().int().optional(),
 });
 
-export const entryDataSchema = z.record(z.string(), z.unknown());
+/**
+ * A record's values, keyed by field id.
+ *
+ * `.meta({ id })` names it in the API document rather than inlining the same
+ * anonymous map into every entry endpoint; the OpenAPI builder redefines the
+ * component so its values point at `FieldValue`, the union of every registered
+ * kind's value schema (DESIGN-FIELD-TYPES.md §6). Parsing is unchanged: values
+ * are validated per field by the owning plugin, not here, because which shape
+ * applies depends on a field's kind — which is workspace data, not a constant.
+ */
+export const entryDataSchema = z.record(z.string(), z.unknown()).meta({ id: "EntryData" });
 
 /** M58: translations patch, lang → fieldId → value (null clears one). */
 export const entryI18nSchema = z.record(

@@ -39,7 +39,7 @@ Rules of maintenance:
 | M59 | Field-kind conversion (data migration matrix) | ✅ | shipped — see section below |
 | M60 | **Notebook pages** (Notion-like docs inside an app) | ⬜ | section below — proposal, not yet designed-in-detail |
 | M61 | **Record storage rework** (table per type, short keys, workspace schemas) | ✅ | [DESIGN-STORAGE.md](DESIGN-STORAGE.md) — schema per workspace, storage keys, table per type (5a+5b), per-field indexes with the field-editor toggle, keyset paging and the bounded count, all shipped. Re-benchmarking on the real shape (§2) disproved three of the document's own claims and each was then fixed: the list ORDER BY never matched the index every table carries (356.4 ms → 0.0 ms on the commonest query), a cursor never seeked (269.6 ms → 0.1 ms), and every per-field index would have been abandoned the moment the driver prepared a statement. Open: whether the relation ceiling should also be per-database (§10) |
-| M62 | **Typed field values** (`defineFieldType`) + data quality | 🟡 | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. Ahead: the `Cell` sweep, OpenAPI components, then P2's data quality |
+| M62 | **Typed field values** (`defineFieldType`) + data quality | 🟡 | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. Ahead: the `Cell` sweep — which the OpenAPI work showed is what a real tagged union waits on — then P2's data quality |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
 
@@ -836,7 +836,12 @@ registry holds old-style and new-style plugins side by side during the
 transition.
 
 The OpenAPI document gains a component per kind and a discriminated `Cell`
-(design §6), so consumers get a real tagged union. A per-app generated client
+(design §6), so consumers get a real tagged union. The components have shipped —
+56 value and 56 config schemas, `EntryData` on the entry endpoints and
+`FieldConfig` on the type endpoints, 117 named schemas where there was one. The
+discriminator has not, and the reason sharpened the case for the sweep: with no
+`kind` on the wire the union has to be `anyOf`, because 56 kinds share only 22
+distinct value shapes and a `oneOf` would reject every value the API serves. A per-app generated client
 is explicitly **out of scope** — the platform does not generate per-app UIs or
 SDKs, and that limitation is accepted.
 

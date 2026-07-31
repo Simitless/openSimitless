@@ -352,6 +352,33 @@ app's schema:
 - **config shapes per kind** on the type/field endpoints, where today the
   index signature means the document promises nothing at all.
 
+### What shipped, and the one thing that could not (2026-07-31)
+
+The components are in the document: **56 value components and 56 config
+components**, one pair per registered kind, emitted from the schemas the
+migration put there, plus `FieldValue`, `FieldConfig` and `EntryData` — 117
+named schemas where there was one. `EntryData` is referenced from the entry
+endpoints and `FieldConfig` from the type endpoints, so the two places this
+section calls out as promising nothing now name every shape they accept. Route
+schemas tagged `.meta({ id })` are hoisted into `components.schemas` and their
+`$ref`s repointed, so a shape used by five routes is described once.
+
+**The discriminator could not ship, and not for the reason expected.** The plan
+was `oneOf` + `discriminator: { propertyName: "kind" }`, waiting only on the
+§10 Q2 sweep to put a `kind` on the wire. What compiling it showed is that the
+undiscriminated fallback cannot be `oneOf` at all: `oneOf` demands *exactly
+one* member match, and 56 kinds share only **22 distinct value shapes** —
+sixteen store a plain string, four an integer, three a list of strings — while
+`button` and `calculation` accept anything. Every value of every kind matches
+at least two members, so a `oneOf` union rejects the entire API. Measured with
+ajv, not reasoned about: `app.openapi-components.test.ts` keeps both the
+passing `anyOf` and the failing `oneOf` as tests.
+
+So `FieldValue` is `anyOf` — true, and honest that it enumerates rather than
+discriminates. That ambiguity is the sharpest argument for the sweep in this
+document: a tag on the wire is precisely what turns 56 named shapes from a
+catalogue into something a generator can `switch` on.
+
 So the rule is: **type everything the platform knows, describe honestly what it
 cannot.** A record's `data` map stays keyed by field id with `Cell` values —
 which is the truth *on the wire*, and the only truth a consumer sees; storage

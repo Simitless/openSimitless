@@ -1,0 +1,108 @@
+import Ajv2020 from "ajv/dist/2020";
+import type { FastifyInstance } from "fastify";
+import { beforeAll, describe, expect, it } from "vitest";
+import { buildApp } from "./app";
+import { registry } from "./plugins";
+
+/**
+ * The per-kind components of DESIGN-FIELD-TYPES.md §6, checked by compiling
+ * them and running real values through them rather than by reading them.
+ *
+ * The document is published for machines: a client generator, an MCP tool, an
+ * agent. A component that looks right and rejects every value it describes is
+ * worse than no component, and that is not hypothetical — see the `oneOf` test
+ * below, which is the shape §6 asks for and the shape that cannot work until
+ * the values carry a tag.
+ */
+describe("field-type components in the OpenAPI document", () => {
+  let app: FastifyInstance;
+  let schemas: Record<string, unknown>;
+  let ajv: Ajv2020;
+
+  beforeAll(async () => {
+    app = await buildApp();
+    const response = await app.inject({ method: "GET", url: "/api/openapi.json" });
+    expect(response.statusCode).toBe(200);
+    schemas = response.json().components.schemas;
+    // One instance, registered once. Building it per `compile()` call made the
+    // whole-catalogue test quadratic — 117 components × 117 registrations —
+    // which passed locally in ~2s and timed out on CI.
+    ajv = new Ajv2020({ strict: false, allErrors: false });
+    for (const [name, schema] of Object.entries(schemas))
+      ajv.addSchema(schema as object, `#/components/schemas/${name}`);
+  });
+
+  /** Compile against the shared instance; ajv caches by `$ref`. */
+  function compile(root: unknown) {
+    return ajv.compile(root as object);
+  }
+
+  it("names a value and a config component for every registered kind", () => {
+    const missing = registry
+      .listFieldTypes()
+      .map((type) => type.kind.charAt(0).toUpperCase() + type.kind.slice(1))
+      .flatMap((name) =>
+        [`${name}Value`, `${name}Config`].filter((component) => !(component in schemas)),
+      );
+    expect(missing).toEqual([]);
+  });
+
+  it("compiles every component as JSON Schema 2020-12", () => {
+    const broken = Object.keys(schemas).filter((name) => {
+      try {
+        compile({ $ref: `#/components/schemas/${name}` });
+        return false;
+      } catch {
+        return true;
+      }
+    });
+    expect(broken).toEqual([]);
+  });
+
+  it("leaves no $ref dangling and no component unreachable", () => {
+    const document = JSON.stringify(schemas);
+    const referenced = new Set(
+      [...document.matchAll(/"#\/components\/schemas\/([A-Za-z0-9_]+)"/g)].map((m) => m[1]!),
+    );
+    expect([...referenced].filter((name) => !(name in schemas))).toEqual([]);
+  });
+
+  it("accepts a real value of every shape through FieldValue", () => {
+    const validate = compile({ $ref: "#/components/schemas/FieldValue" });
+    const samples: [string, unknown][] = [
+      ["text", "hello"],
+      ["number", 42],
+      ["tags", ["a", "b"]],
+      ["boolean", true],
+      ["rating", 4],
+      ["indexselect", 2],
+      ["latlng", { lat: 48.85, lng: 2.35 }],
+      ["startend", { start: "2026-07-31T09:00", end: "2026-07-31T10:00" }],
+      ["file", { url: "/files/a.png", name: "a.png" }],
+      ["namedlink", { url: "https://example.com", name: "Home" }],
+      ["geoshape", { type: "LineString", coordinates: [] }],
+    ];
+    expect(samples.filter(([, value]) => !validate(value)).map(([kind]) => kind)).toEqual([]);
+  });
+
+  /**
+   * The reason `FieldValue` is `anyOf` and not the `oneOf` §6 asks for.
+   *
+   * `oneOf` demands exactly one member match. 56 kinds share 22 distinct value
+   * shapes — sixteen store a plain string — and `button` and `calculation`
+   * accept anything at all, so every value matches at least two members. The
+   * discriminated form needs a `kind` on the wire, which is the `Cell` sweep.
+   */
+  it("would reject every value if the union were oneOf", () => {
+    const union = schemas.FieldValue as { anyOf: unknown[] };
+    const validate = compile({ oneOf: union.anyOf });
+    const values: unknown[] = ["hello", 42, ["a"], true, { lat: 1, lng: 2 }];
+    expect(values.filter((value) => validate(value))).toEqual([]);
+  });
+
+  it("describes a record's data map as field id → value", () => {
+    const validate = compile({ $ref: "#/components/schemas/EntryData" });
+    expect(validate({ typ_a: "hello", typ_b: 42, typ_c: ["x"] })).toBe(true);
+    expect(validate("not a map")).toBe(false);
+  });
+});

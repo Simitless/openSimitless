@@ -1,6 +1,6 @@
-import { z } from "zod";
 import { ID_PREFIXES, type IdEntity } from "@simitless/core";
-import { ENTITY_ID_PATTERN } from "@simitless/plugin-sdk";
+import { ENTITY_ID_PATTERN, type FieldTypePlugin } from "@simitless/plugin-sdk";
+import { z } from "zod";
 
 /**
  * OpenAPI 3.1 description of this deployment's HTTP API, **derived from the
@@ -165,7 +165,28 @@ export function isDocumentable(route: RecordedRoute): boolean {
 // Document
 // ---------------------------------------------------------------------------
 
-function jsonSchema(schema: z.ZodType): Record<string, unknown> {
+/**
+ * Rewrite zod's `#/$defs/…` references to OpenAPI's component namespace.
+ *
+ * A schema tagged `.meta({ id })` converts to a `$ref` plus a `$defs` entry.
+ * OpenAPI has no `$defs` at the document root, so the entries are hoisted into
+ * `components.schemas` and every reference re-pointed — which means a shape
+ * used by ten routes is described once and named, instead of inlined ten times.
+ */
+function repoint(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(repoint);
+  if (node === null || typeof node !== "object") return node;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+    out[key] =
+      key === "$ref" && typeof value === "string" && value.startsWith("#/$defs/")
+        ? `#/components/schemas/${value.slice("#/$defs/".length)}`
+        : repoint(value);
+  }
+  return out;
+}
+
+function jsonSchema(schema: z.ZodType, defs?: Record<string, unknown>): Record<string, unknown> {
   // `io: "input"` documents what a caller must SEND: fields with defaults are
   // optional on the way in, even though the parsed value always has them.
   const converted = z.toJSONSchema(schema, { io: "input", target: "draft-2020-12" }) as Record<
@@ -173,16 +194,125 @@ function jsonSchema(schema: z.ZodType): Record<string, unknown> {
     unknown
   >;
   delete converted.$schema;
-  return converted;
+  const hoisted = converted.$defs as Record<string, unknown> | undefined;
+  delete converted.$defs;
+  if (hoisted && defs)
+    for (const [name, definition] of Object.entries(hoisted))
+      defs[name] ??= repoint(definition) as Record<string, unknown>;
+  return repoint(converted) as Record<string, unknown>;
+}
+
+// ---------------------------------------------------------------------------
+// Field-type components (DESIGN-FIELD-TYPES.md §6)
+// ---------------------------------------------------------------------------
+
+/**
+ * A field type that was declared with `defineFieldType`, and so carries the
+ * zod schemas the document can describe. Plugins predating the migration — or
+ * third-party ones — simply do not, and get an honest "any" rather than an
+ * invented shape.
+ */
+interface TypedLike extends FieldTypePlugin {
+  configSchema?: z.ZodType;
+  valueSchemaFor?(config: unknown): z.ZodType;
+}
+
+/** `dropdownselect` → `Dropdownselect`, so components read as names. */
+function componentName(kind: string): string {
+  return kind.charAt(0).toUpperCase() + kind.slice(1).replace(/[^A-Za-z0-9]/g, "");
+}
+
+/**
+ * One component per kind for the value it stores and the config it takes, plus
+ * `FieldValue` and `FieldConfig` as the unions of those.
+ *
+ * ## Why the unions are `anyOf`, and what that says about §6
+ *
+ * §6 asks for a **discriminated** union — `oneOf` the per-kind components with
+ * `discriminator: { propertyName: "kind" }`. A discriminator has to name a
+ * property that is actually on the wire, and today a record's `data` is keyed
+ * by field id and holds the bare value with no `kind` beside it. That property
+ * arrives with the `Cell` sweep (§10 Q2).
+ *
+ * The undiscriminated fallback is `anyOf`, not `oneOf`, and the difference is
+ * not stylistic: `oneOf` demands **exactly one** member match, and across 56
+ * kinds there are only 22 distinct value shapes. Sixteen kinds store a plain
+ * string, four an integer, three a list of strings; `button` and `calculation`
+ * accept anything at all, so every value of every kind matches at least two
+ * members. A `oneOf` here would reject the entire API. `anyOf` says the true
+ * thing — a value is one of these shapes — and settles which one by the
+ * owning field's `kind`, read from the types endpoint.
+ *
+ * That ambiguity is the argument for the sweep rather than an argument against
+ * the document: a tag on the wire is what turns 56 named shapes from a
+ * catalogue into something a generator can switch on.
+ *
+ * Config-derived kinds are resolved against an empty config, which is the only
+ * generic answer available — `multinamedselect` stores a list whatever the
+ * options are, and the options are a per-field fact the document cannot know.
+ */
+function fieldTypeComponents(fieldTypes: FieldTypePlugin[]): Record<string, unknown> {
+  const schemas: Record<string, unknown> = {};
+  const valueRefs: { $ref: string }[] = [];
+  const configRefs: { $ref: string }[] = [];
+
+  for (const fieldType of [...fieldTypes].sort((a, b) => a.kind.localeCompare(b.kind))) {
+    const typed = fieldType as TypedLike;
+    const name = componentName(fieldType.kind);
+    const described = `The ${fieldType.name} kind (\`${fieldType.kind}\`)`;
+
+    // A plugin the migration has not reached says so, rather than claiming a
+    // shape nobody declared.
+    const undeclared = { description: `${described}: this plugin declares no schema.` };
+
+    schemas[`${name}Value`] = typed.valueSchemaFor
+      ? { ...jsonSchema(typed.valueSchemaFor({}), schemas), description: `${described} value.` }
+      : undeclared;
+    if (typed.configSchema) {
+      schemas[`${name}Config`] = {
+        ...jsonSchema(typed.configSchema, schemas),
+        description: `${described} configuration.`,
+      };
+      configRefs.push({ $ref: `#/components/schemas/${name}Config` });
+    }
+    valueRefs.push({ $ref: `#/components/schemas/${name}Value` });
+  }
+
+  schemas.FieldValue = {
+    description:
+      "A stored field value. Which shape applies is settled by the owning field's " +
+      "`kind`, read from the types endpoint — the value carries no tag of its own, " +
+      "so this enumerates the possibilities rather than discriminating between them.",
+    anyOf: valueRefs,
+  };
+  schemas.FieldConfig = {
+    description:
+      "A field's configuration. The shape is decided by the `kind` sent alongside it; " +
+      "every kind's configuration is named here, and unknown keys are ignored.",
+    anyOf: configRefs,
+  };
+  // `entryDataSchema` is tagged `.meta({ id: "EntryData" })`, so zod hoists it
+  // as an anonymous map; naming its values here is the whole point of the tag.
+  schemas.EntryData = {
+    type: "object",
+    description: "A record's values, keyed by field id.",
+    propertyNames: { type: "string" },
+    additionalProperties: { $ref: "#/components/schemas/FieldValue" },
+  };
+  return schemas;
 }
 
 export interface OpenApiOptions {
   version: string;
   serverUrl: string;
+  /** Registered field types, for the per-kind components of design §6. */
+  fieldTypes?: FieldTypePlugin[];
 }
 
 export function buildOpenApiDocument(options: OpenApiOptions): Record<string, unknown> {
   const paths: Record<string, Record<string, unknown>> = {};
+  /** Components hoisted out of route schemas tagged with `.meta({ id })`. */
+  const hoisted: Record<string, unknown> = {};
 
   for (const route of recordedRoutes()) {
     if (!isDocumentable(route)) continue;
@@ -201,7 +331,7 @@ export function buildOpenApiDocument(options: OpenApiOptions): Record<string, un
                 status,
                 {
                   description: "Success",
-                  content: { "application/json": { schema: jsonSchema(responseSchema) } },
+                  content: { "application/json": { schema: jsonSchema(responseSchema, hoisted) } },
                 },
               ]),
             )
@@ -216,7 +346,7 @@ export function buildOpenApiDocument(options: OpenApiOptions): Record<string, un
     const params = paramNames(route.url);
     if (params.length > 0) operation.parameters = params.map(parameterFor);
     if (schema?.zodQuery) {
-      const query = jsonSchema(schema.zodQuery);
+      const query = jsonSchema(schema.zodQuery, hoisted);
       const properties = (query.properties ?? {}) as Record<string, Record<string, unknown>>;
       const required = (query.required ?? []) as string[];
       operation.parameters = [
@@ -232,7 +362,7 @@ export function buildOpenApiDocument(options: OpenApiOptions): Record<string, un
     if (schema?.zodBody) {
       operation.requestBody = {
         required: true,
-        content: { "application/json": { schema: jsonSchema(schema.zodBody) } },
+        content: { "application/json": { schema: jsonSchema(schema.zodBody, hoisted) } },
       };
     }
 
@@ -259,6 +389,10 @@ export function buildOpenApiDocument(options: OpenApiOptions): Record<string, un
         apiToken: { type: "http", scheme: "bearer", bearerFormat: "sim_…" },
       },
       schemas: {
+        // Order matters only for readability; explicit definitions win over a
+        // shape hoisted out of a route schema with the same name.
+        ...hoisted,
+        ...(options.fieldTypes ? fieldTypeComponents(options.fieldTypes) : {}),
         Error: {
           type: "object",
           properties: {
