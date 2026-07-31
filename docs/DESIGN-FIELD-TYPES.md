@@ -7,22 +7,44 @@ Every claim about what TypeScript can and cannot do was checked by compiling
 it, and §8 says how to reproduce each check.
 
 **Built so far (2026-07-31):** `defineFieldType` in the plugin SDK, with the
-fixed and config-derived forms of §3b, and **17 of the 28 field plugins**
-migrated onto it — 22 kinds, and every value narrowing they contained.
+fixed and config-derived forms of §3b, and **21 of the 28 field plugins**
+migrated onto it — 38 of 56 kinds, and every value narrowing they contained.
 
-One rule came out of doing it rather than out of the design: **a refinement
-belongs in the value schema unless `normalize` is what makes it true.** Every
-hook parses against the value schema before it runs, so a schema strict enough
-to reject `" ab1 "` gates the very normalizer whose job is to turn it into
-`"AB1"` — and the write then fails for a value the plugin could accept.
-`field-postal` is where that surfaced; when a check is what `normalize`
+Two rules came out of doing it rather than out of the design.
+
+**A refinement belongs in the value schema unless `normalize` is what makes it
+true.** Every hook parses against the value schema before it runs, so a schema
+strict enough to reject `" ab1 "` gates the very normalizer whose job is to
+turn it into `"AB1"` — and the write then fails for a value the plugin could
+accept. `field-postal` is where that surfaced; when a check is what `normalize`
 achieves, it goes in `validate`, which runs after.
+
+**Membership of a maker-editable list is a rule, not a shape.** `select`,
+`tags`, `relation` and `user` look like §3b's config-derived form —
+`value: (config) => z.enum(config.options)` — and mostly are not. The value
+schema is what *every* hook parses against, so deriving it from an options list
+means deleting an option blanks every stored value that used it, on export, on
+search, on every read, instead of merely failing the next write. So the schema
+says what the kind stores (a string, a list of strings, an index) and
+membership stays in `validate`. The config-derived form still earns its keep
+for what it is actually for — `multinamedselect` stores a list where
+`namedselect` stores one — and an id's *shape* does belong in the schema,
+because no maker can edit it.
+
+Parsing the config before every hook also turned out to fix a reachable crash:
+field configs arrive as `z.record(z.string(), z.unknown())`, so `options` could
+be a string, and `namedselect` called `.map` on it straight out of `validate` —
+a 500 on every write to that table and on its CSV export, from one field
+creation. `tests/e2e/specs/field-config-malformed.spec.ts` holds the
+reproduction. The mirror case is why the check is not blanket: `valuesuggest`
+shares the key but never constrains its value by it, so a malformed list
+degrades to "no suggestions" rather than failing the field.
 
 What `defineFieldType` returns is an ordinary `FieldTypePlugin`, so the
 registry holds migrated and unmigrated plugins side by side exactly as §7
-requires. Still ahead: the other 11 plugins — the loose ones (`files`, `geo`,
-`enrichment`) are where the design work is, and `select`, `tags`, `relation`
-and `user` are the config-derived form's real customers — plus `valueOfKind`
+requires. Still ahead: the other 7 plugins — `datetime`, `identifier` and `web`
+are ordinary, and the loose ones (`files`, `geo`, `enrichment`) are where the
+design work is, while `calculation` needs `valueOfKind` — plus `valueOfKind`
 for the reference-derived form, the `Cell` sweep (§10 Q2), and the OpenAPI
 components (§6).
 
