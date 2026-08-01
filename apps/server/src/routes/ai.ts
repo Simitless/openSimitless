@@ -33,6 +33,7 @@ import { scrubEntryData } from "../modules/entries/acl";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { fromStorage } from "../modules/entries/storageEncoding";
 import type { FieldRow } from "../modules/entries/validate";
+import { unsupportedKind, workflowVocabulary } from "../modules/workflows/kinds";
 import { registry } from "../plugins";
 import { definitionSchema } from "./applications";
 
@@ -445,7 +446,11 @@ export async function aiAppRoutes(app: FastifyInstance) {
       );
       const text = await runAi(
         config,
-        { system: workflowSystem(tables, fieldsByTable), user: description, maxTokens: 2048 },
+        {
+          system: workflowSystem(tables, fieldsByTable, workflowVocabulary()),
+          user: description,
+          maxTokens: 2048,
+        },
         { workspaceId, userId: currentUserId(request), feature: "workflow-draft" },
       );
       let workflow: z.infer<typeof createWorkflowSchema>;
@@ -456,6 +461,14 @@ export async function aiAppRoutes(app: FastifyInstance) {
           error: `the model returned an invalid workflow — try rephrasing (${(error as Error).message.slice(0, 150)})`,
         });
       }
+      // The kind is no longer an enum in the schema — the registry is the
+      // authority (M44 P1) — so the draft is checked against it here. Without
+      // this a hallucinated "postToSlack" would come back looking valid and
+      // fail only when the maker pressed Save.
+      const unsupported = unsupportedKind(workflow);
+      if (unsupported)
+        return reply.code(422).send({ error: `the draft ${unsupported} — try rephrasing` });
+
       const validTypeIds = new Set(allTypes.map((node) => node.id));
       if (workflow.trigger.typeId && !validTypeIds.has(workflow.trigger.typeId))
         return reply.code(422).send({ error: "the draft references an unknown table — try again" });

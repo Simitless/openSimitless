@@ -1,10 +1,11 @@
-import { Cron } from "croner";
+import { dataSchema } from "@simitless/core";
+import type { WorkflowEvent } from "@simitless/plugin-sdk";
 import { eq } from "drizzle-orm";
 import { Redis } from "ioredis";
-import { dataSchema } from "@simitless/core";
 import { env } from "../../config";
 import { dataDbForWorkspace, forEachWorkspace } from "../../db/routing";
-import { runWorkflow } from "./engine";
+import { registry } from "../../plugins";
+import { runData, runWorkflow } from "./engine";
 
 const { workflows } = dataSchema;
 
@@ -16,23 +17,12 @@ interface ScheduledRow {
   appId: string;
   name: string;
   enabled: boolean;
-  trigger: { kind: string; typeId?: string; cron?: string };
+  trigger: { kind: string; typeId?: string; cron?: string; [key: string]: unknown };
   actions: { kind: string; config: Record<string, unknown> }[];
 }
 
 /** Last fire time per workflow id, so a scan never double-fires a minute. */
 const lastFired = new Map<string, number>();
-
-/** Exported for tests: does `cronExpression` fire in (since, now]? */
-export function isDue(cronExpression: string, since: number, now: number): boolean {
-  try {
-    const cron = new Cron(cronExpression);
-    const next = cron.nextRun(new Date(since));
-    return next !== null && next.getTime() <= now;
-  } catch {
-    return false; // invalid expression — never fires
-  }
-}
 
 /**
  * Multi-instance dedup (M20b): with Redis configured, only the instance that
@@ -57,6 +47,24 @@ async function acquireScanSlot(now: number): Promise<boolean> {
   }
 }
 
+/**
+ * Should this workflow fire in `(since, now]`? Exported for tests.
+ *
+ * A time-driven trigger is one that can answer "are you due?" — the scan no
+ * longer knows the word "schedule", so a package shipping an
+ * every-other-Tuesday or a business-hours trigger is scanned too, and a
+ * workflow whose kind no plugin claims is quietly never scanned rather than
+ * throwing once a minute.
+ */
+export function dueNow(
+  trigger: { kind: string; [key: string]: unknown },
+  since: number,
+  now: number,
+): boolean {
+  const plugin = registry.getWorkflowTrigger(trigger.kind);
+  return Boolean(plugin?.isDue?.(trigger, { since, now }));
+}
+
 async function scan(): Promise<void> {
   const now = Date.now();
   if (!(await acquireScanSlot(now))) return;
@@ -66,17 +74,24 @@ async function scan(): Promise<void> {
       .from(workflows)
       .where(eq(workflows.enabled, true))) as unknown as ScheduledRow[];
     for (const workflow of rows) {
-      if (workflow.trigger.kind !== "schedule" || !workflow.trigger.cron) continue;
+      const trigger = registry.getWorkflowTrigger(workflow.trigger.kind);
       const since = lastFired.get(workflow.id) ?? now - SCAN_INTERVAL_MS;
-      if (!isDue(workflow.trigger.cron, since, now)) continue;
+      if (!dueNow(workflow.trigger, since, now)) continue;
       lastFired.set(workflow.id, now);
+      const event: WorkflowEvent = {
+        kind: workflow.trigger.kind,
+        at: now,
+        workspaceId: workflow.workspaceId,
+        appId: workflow.appId,
+        typeId: workflow.trigger.typeId,
+      };
       await runWorkflow(
         workflow,
         {
           workspaceId: workflow.workspaceId,
           appId: workflow.appId,
           typeId: workflow.trigger.typeId ?? "",
-          data: { now: new Date(now).toISOString() },
+          data: runData(trigger, workflow.trigger, event, {}),
           depth: 1, // scheduled runs never cascade into event workflows
         },
         // The sweep's connection is single-use and closed when this workspace

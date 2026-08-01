@@ -1,24 +1,43 @@
 import { describe, expect, it } from "vitest";
-import { isDue } from "./scheduler";
+import { dueNow } from "./scheduler";
 
+/**
+ * What the once-a-minute scan decides, against the deployment's real registry.
+ *
+ * This file used to test the scheduler's own `isDue` cron helper, which is now
+ * the `schedule` trigger's (`@simitless/workflow-triggers`, where the same four
+ * cron cases live). The scan's *decision* — which is the part that had no test
+ * — is what is left here: that it asks the registry rather than comparing
+ * `kind` to the string "schedule", and that the kinds which are not time-driven
+ * are passed over rather than fired or thrown on.
+ */
 const at = (iso: string) => new Date(iso).getTime();
+const window = { since: at("2026-07-15T08:59:30"), now: at("2026-07-15T09:00:30") };
 
-describe("scheduled workflows: isDue (M20 cron trigger)", () => {
-  it("fires when a cron time falls inside the window", () => {
-    // Every day at 09:00; window 08:59:30 → 09:00:30.
-    expect(isDue("0 9 * * *", at("2026-07-15T08:59:30"), at("2026-07-15T09:00:30"))).toBe(true);
+describe("the scheduled-workflow scan", () => {
+  it("fires a trigger whose plugin says it is due", () => {
+    expect(dueNow({ kind: "schedule", cron: "0 9 * * *" }, window.since, window.now)).toBe(true);
   });
 
-  it("does not fire outside the window", () => {
-    expect(isDue("0 9 * * *", at("2026-07-15T09:01:00"), at("2026-07-15T09:02:00"))).toBe(false);
+  it("does not fire it outside its window", () => {
+    expect(
+      dueNow(
+        { kind: "schedule", cron: "0 9 * * *" },
+        at("2026-07-15T09:01:00"),
+        at("2026-07-15T09:02:00"),
+      ),
+    ).toBe(false);
   });
 
-  it("every-minute crons are always due for a minute-wide window", () => {
-    expect(isDue("* * * * *", at("2026-07-15T10:00:00"), at("2026-07-15T10:01:00"))).toBe(true);
+  it("never fires the triggers that are not time-driven", () => {
+    for (const kind of ["manual", "entryCreated", "entryUpdated"]) {
+      expect(dueNow({ kind, cron: "* * * * *" }, window.since, window.now), kind).toBe(false);
+    }
   });
 
-  it("invalid expressions never fire", () => {
-    expect(isDue("not a cron", at("2026-07-15T08:00:00"), at("2026-07-15T23:00:00"))).toBe(false);
-    expect(isDue("99 99 * * *", at("2026-07-15T08:00:00"), at("2026-07-15T23:00:00"))).toBe(false);
+  it("passes over a kind no plugin claims instead of throwing every minute", () => {
+    expect(dueNow({ kind: "whenPigsFly", cron: "* * * * *" }, window.since, window.now)).toBe(
+      false,
+    );
   });
 });

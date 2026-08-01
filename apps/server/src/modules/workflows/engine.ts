@@ -1,6 +1,11 @@
 import { assertPublicUrl } from "@simitless/connector-http";
 import { dataSchema } from "@simitless/core";
-import type { ActionWriteResult, WorkflowActionContext } from "@simitless/plugin-sdk";
+import type {
+  ActionWriteResult,
+  WorkflowActionContext,
+  WorkflowEvent,
+  WorkflowTriggerPlugin,
+} from "@simitless/plugin-sdk";
 import { and, eq } from "drizzle-orm";
 import type { DataConnection, DataDb } from "../../db/routing";
 import { registry } from "../../plugins";
@@ -48,7 +53,8 @@ interface WorkflowRow {
   id: string;
   name: string;
   enabled: boolean;
-  trigger: { kind: string; typeId?: string };
+  /** `kind` picks the trigger plugin; the rest of the object is its config. */
+  trigger: { kind: string; typeId?: string; [key: string]: unknown };
   actions: { kind: string; config: Record<string, unknown> }[];
 }
 
@@ -259,6 +265,22 @@ export async function runWorkflow(
   }
 }
 
+/**
+ * Merge what a trigger contributes into a run's placeholders.
+ *
+ * The record's own values win, so a trigger can add `{{now}}` but can never
+ * shadow a field id.
+ */
+export function runData(
+  trigger: WorkflowTriggerPlugin | undefined,
+  config: Record<string, unknown>,
+  event: WorkflowEvent,
+  recordData: Record<string, unknown>,
+): Record<string, unknown> {
+  const contributed = trigger?.contextData?.(config, event);
+  return contributed ? { ...contributed, ...recordData } : recordData;
+}
+
 /** Fire event-triggered workflows for an entry write. Never throws. */
 export function triggerWorkflows(
   eventKind: "entryCreated" | "entryUpdated",
@@ -273,11 +295,33 @@ export function triggerWorkflows(
       .where(
         and(eq(workflows.workspaceId, context.workspaceId), eq(workflows.appId, context.appId)),
       )) as unknown as WorkflowRow[];
+    const event: WorkflowEvent = {
+      kind: eventKind,
+      at: Date.now(),
+      workspaceId: context.workspaceId,
+      appId: context.appId,
+      typeId: context.typeId,
+      entryId: context.entryId,
+      data: context.data,
+    };
     for (const workflow of rows) {
       if (!workflow.enabled) continue;
-      if (workflow.trigger.kind !== eventKind) continue;
-      if (workflow.trigger.typeId && workflow.trigger.typeId !== context.typeId) continue;
-      await runWorkflow(workflow, { ...context, depth: context.depth + 1 }, connection);
+      // Which workflows care is the trigger plugin's judgement, not the
+      // engine's: it used to be `kind !== eventKind` plus a typeId comparison
+      // here, which made "when a record is created" the only shape a trigger
+      // could ever have.
+      const trigger = registry.getWorkflowTrigger(workflow.trigger.kind);
+      if (!trigger?.events?.includes(eventKind)) continue;
+      if (trigger.matches && !trigger.matches(workflow.trigger, event)) continue;
+      await runWorkflow(
+        workflow,
+        {
+          ...context,
+          data: runData(trigger, workflow.trigger, event, context.data),
+          depth: context.depth + 1,
+        },
+        connection,
+      );
     }
   })().catch((error) => console.error("[workflows] trigger failed:", error));
 }

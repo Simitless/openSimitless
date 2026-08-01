@@ -321,10 +321,24 @@ export function csvMappingSystem(fields: FieldSummary[]): string {
   ].join("\n");
 }
 
+/**
+ * What this deployment can trigger on and do, for the draft prompt.
+ *
+ * Passed in rather than read from the registry here so the prompt builder stays
+ * pure and testable — and so a deployment that installs a Slack-action package
+ * gets it drafted, instead of the model being taught a list of four that stopped
+ * being the truth the moment M44 made them plugins.
+ */
+export interface WorkflowVocabulary {
+  triggers: { kind: string; label: string }[];
+  actions: { kind: string; label: string }[];
+}
+
 /** NL → workflow draft, constrained to the real trigger/action vocabulary. */
 export function workflowSystem(
   tables: FieldSummary[],
   fieldsByTable: Map<string, FieldSummary[]>,
+  vocabulary?: WorkflowVocabulary,
 ): string {
   const tableBlock = tables
     .map(
@@ -334,11 +348,21 @@ export function workflowSystem(
           .join("\n")}`,
     )
     .join("\n");
+  const listing = (entries: { kind: string; label: string }[]) =>
+    entries.map((entry) => `"${entry.kind}" (${entry.label})`).join(" | ");
+  const extra = vocabulary
+    ? [
+        `Available trigger.kind values: ${listing(vocabulary.triggers)}.`,
+        `Available action.kind values: ${listing(vocabulary.actions)}.`,
+        "Use no kind outside those lists — a draft using one is rejected.",
+      ]
+    : [];
   return [
     "You draft automation workflows for a Simitless app.",
     'Reply with ONLY a JSON object: {"name":"...","trigger":{...},"actions":[...]}.',
     'trigger.kind: "manual" | "entryCreated" | "entryUpdated" (both take typeId) | "schedule" (takes cron, 5-field).',
     'action.kind: "createEntry" (config {typeId, data}) | "updateEntry" (config {data}) | "webhook" (config {url, data}).',
+    ...extra,
     "data values are templates; {{fieldId}} tokens of the triggering entry are substituted.",
     "Use only the real ids below. Tables and fields of this app:",
     tableBlock,

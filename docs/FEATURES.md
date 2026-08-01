@@ -246,7 +246,12 @@ toText/operators), client contract (Input/Cell/ConfigEditor/Stats + contexts),
 `@simitless/workflow-actions` ships createEntry/updateEntry/webhook/ai, and the
 contract passes *capabilities* rather than database or network access so a
 third-party action cannot skip the write pipeline, the SSRF guard or the AI
-budget),
+budget), `WorkflowTriggerPlugin` (M44 P1 — the matching half:
+`@simitless/workflow-triggers` ships manual/entryCreated/entryUpdated/schedule,
+each either event-driven (`events` + `matches`), time-driven (`isDue`) or
+neither, which is what "manual" is; the same change stopped `kind` being a
+build-time enum, without which an installed action or trigger could be
+dispatched but never saved),
 plugin-contributed formula functions, `expandSpanOccurrences`, and the M47
 commercial composition hooks (a closed build injects plugins and a branded
 landing without forking). Unit `index.test.ts`, `client.test.ts`,
@@ -276,8 +281,8 @@ live-verified):
 
 **Still open** (tracked in [ROADMAP.md](ROADMAP.md), not audit findings):
 M37 the learning app-builder; M39 P2 connector scheduled sync and more source
-kinds; M44's remaining plugin contracts (workflow actions, widgets, document
-renderers, email transports); M45 the n8n bridge; R2's prompt-injection
+kinds; M44's remaining plugin contracts (widgets, document renderers, email
+transports — workflow actions and triggers have shipped); M45 the n8n bridge; R2's prompt-injection
 red-team pass; rate limiting on the public surfaces; an OpenAPI document.
 
 Intentionally out of scope: payments/Stripe, products/subscriptions,

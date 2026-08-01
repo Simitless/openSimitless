@@ -28,7 +28,7 @@ Rules of maintenance:
 | R1–R4 | AI risk workstreams (scoped tokens, injection, metering, bias) | 🟡 | section below — R1 ✅ (#43); R2 ✅ red-team pass done; R3 metering ✅ (budgets + usage), hosted credits 🔒; R4 with M37 |
 | M42 | Global search (⌘K palette + cross-workspace endpoint) | ✅ #45 | promoted from the backlog |
 | M43 | UX parity shell (breadcrumbs, tour, responsive pass) | ✅ P1 | section below — follow-ups open |
-| M44 | Everything-is-a-plugin (SDK extension-point completion) | 🟡 | section below — field/view/app-view/exporter/connector **and workflow-action** contracts shipped; workflow triggers, widgets, documents, email transports open |
+| M44 | Everything-is-a-plugin (SDK extension-point completion) | 🟡 | section below — field/view/app-view/exporter/connector **and both workflow contracts** shipped: actions and triggers are registries, and `kind` stopped being a build-time enum, without which an installed plugin could be dispatched but never saved. Widgets, documents, email transports open |
 | M45 | Workflows: visual editor + the n8n question | ⬜ | section below — native engine kept, bridge not embed |
 | M48 | **External end-user accounts (app portals)** | ✅ P1+P2 | section below — MVP portal + visibility rules/magic link shipped |
 | M49 | Custom domains (portals at app.customer.com) | ✅ P1+P2 | section below — verified domains + public resolver; re-verification/expiry + per-domain session scoping shipped |
@@ -361,9 +361,12 @@ extension points, phased by value:
 - ✅ **`WorkflowActionPlugin` shipped** — the engine's action switch is a
   registry; the four built-ins (createEntry, updateEntry, webhook, ai)
   ship as `@simitless/workflow-actions`, each declaring its `configFields`
-  so the editor renders from the deployment rather than a hard-coded list
-  (`GET /meta/workflow-actions`). Opens: email-action, Slack/Matrix,
-  connector-sync…
+  and served from `GET /meta/workflow-actions` so a deployment can be asked
+  what it can do. Opens: email-action, Slack/Matrix, connector-sync…
+  (The *editor* still renders its picker and per-step form from a hard-coded
+  list — `configFields` is the contract it will render from, and doing so is
+  M45's job. Correcting an earlier version of this line, which read as though
+  it already did.)
 
   The contract passes **capabilities, not access**: a plugin never sees the
   database, the network or the AI provider. It gets `createEntry`,
@@ -377,7 +380,31 @@ extension points, phased by value:
   `switch` they needed a database, a registry, an event bus and a network to
   run at all. Against the contract a fake context is a few lines, and there
   are now 11.
-- `WorkflowTriggerPlugin` — the trigger side of the same idea, still open.
+- ✅ **`WorkflowTriggerPlugin` shipped** — the trigger side of the same idea.
+  *When* a workflow runs was never a list anywhere: it was
+  `workflow.trigger.kind !== eventKind` in the entry-write path and
+  `kind !== "schedule"` in the once-a-minute scan, with `manual` existing by
+  matching neither. `@simitless/workflow-triggers` ships the four; a trigger is
+  event-driven (`events` + optional `matches`), time-driven (`isDue`), or
+  neither — which is the whole definition of manual, and needs no special case.
+  `GET /meta/workflow-triggers` serves them with `configFields`. Opens: inbound
+  webhook, a record reaching a state, a connector finishing a sync…
+
+  **The same change made both registries reachable.** `workflowTriggerSchema`
+  and `workflowActionSchema` pinned `kind` to an enum of the built-ins, so a
+  deployment that installed a Slack-action package could *dispatch* it and
+  never *save* a workflow using it — the request died at the schema, and a
+  strict trigger object dropped its settings besides. `kind` is now a bounded
+  string checked against the registry at the route, which rejects the same
+  nonsense, accepts what the deployment installed, and can say what that is.
+  The AI draft route checks the same way (a hallucinated kind is a 422 "try
+  rephrasing", not a 400 at Save) and its prompt is now taught the registry's
+  vocabulary instead of a list frozen at build time.
+
+  It also gave the trigger side its first tests. `scheduler.test.ts` called the
+  cron helper directly, so it passed whether or not the scan used it; there was
+  nothing at all on event matching. The cron cases moved to the plugin
+  unchanged, and what replaced them tests the scan's *decision*.
 - ✅ **`ExporterPlugin` shipped (#49)** — server contract + registry;
   `@simitless/exporters` ships CSV + JSON (table & app scope, platform
   zips per-table when no `exportApp`); routes take `?format=`; the Data
