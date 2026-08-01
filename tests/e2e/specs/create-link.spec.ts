@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { API_BASE, createField, entryPath, freshApp } from "./helpers";
+import { API_BASE, createField, dataOf, entryPath, freshApp } from "./helpers";
 
 /**
  * B15 — per-type public create links (legacy `?createRecord=<secret>`):
@@ -42,7 +42,7 @@ test("mint → anonymous submit → rotate kills the old secret", async ({ reque
   const list = await api.get(`${entryPath(workspaceId, appId)}?typeId=${tableId}`);
   // Without ?resolve=refs the list endpoint returns the BARE rows array.
   const rows = (await list.json()) as { data: Record<string, unknown> }[];
-  expect(rows.some((row) => row.data[name.id] === "From the poster")).toBeTruthy();
+  expect(rows.some((row) => dataOf(row)[name.id] === "From the poster")).toBeTruthy();
 
   // Rotate: new secret works, old one is dead.
   const rotated = await api.post(

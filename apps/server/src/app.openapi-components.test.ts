@@ -100,6 +100,43 @@ describe("field-type components in the OpenAPI document", () => {
     expect(values.filter((value) => validate(value))).toEqual([]);
   });
 
+  /**
+   * The claim the whole `Cell` sweep rests on: a tag makes the union
+   * discriminable where the untagged one could not be. `FieldValue` still
+   * cannot be a `oneOf` — 56 kinds, 22 shapes — and `Cell` now can, because
+   * every variant pins `kind` to a different constant.
+   */
+  it("makes the union discriminable — Cell as oneOf accepts exactly one variant", () => {
+    const validate = compile({ $ref: "#/components/schemas/Cell" });
+    const cells: [string, unknown][] = [
+      ["text", { kind: "text", value: "hello" }],
+      ["number", { kind: "number", value: 42 }],
+      ["tags", { kind: "tags", value: ["a"] }],
+      ["latlng", { kind: "latlng", value: { lat: 1, lng: 2 } }],
+      ["an invalid cell", { kind: "number", value: null, invalid: true, raw: "x", error: "why" }],
+      ["a null value", { kind: "text", value: null }],
+    ];
+    expect(cells.filter(([, cell]) => !validate(cell)).map(([what]) => what)).toEqual([]);
+  });
+
+  it("rejects a cell whose value does not match its kind", () => {
+    const validate = compile({ $ref: "#/components/schemas/Cell" });
+    // `tags` stores a list of strings, so a bare string is not one of them.
+    expect(validate({ kind: "tags", value: "not-a-list" })).toBe(false);
+    expect(validate({ kind: "nosuchkind", value: 1 })).toBe(false);
+  });
+
+  it("names every registered kind in the discriminator mapping", () => {
+    const cell = schemas.Cell as {
+      oneOf: unknown[];
+      discriminator: { propertyName: string; mapping: Record<string, string> };
+    };
+    expect(cell.discriminator.propertyName).toBe("kind");
+    const kinds = registry.listFieldTypes().map((type) => type.kind);
+    expect(kinds.filter((kind) => !(kind in cell.discriminator.mapping))).toEqual([]);
+    expect(cell.oneOf.length).toBe(kinds.length);
+  });
+
   it("describes a record's data map as field id → value", () => {
     const validate = compile({ $ref: "#/components/schemas/EntryData" });
     expect(validate({ typ_a: "hello", typ_b: 42, typ_c: ["x"] })).toBe(true);

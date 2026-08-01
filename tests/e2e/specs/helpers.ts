@@ -165,3 +165,33 @@ export async function freshApp() {
   const table = await createTable(api, ws.id, app.id);
   return { api, email, workspaceId: ws.id, appId: app.id, tableId: table.id };
 }
+
+/**
+ * The bare values of a record, unwrapping the `Cell`s a response carries.
+ *
+ * Since the M62 sweep (DESIGN-FIELD-TYPES.md §10 Q2) a record's `data` is
+ * `{ [fieldId]: { kind, value } }` rather than `{ [fieldId]: value }`. Most
+ * specs assert on the value and do not care about the tag; they use this.
+ * `cell-wire.spec.ts` is where the wire shape itself is pinned — if every spec
+ * unwrapped and none asserted the envelope, the contract would be untested.
+ */
+export function dataOf(entry: { data: Record<string, unknown> }): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [fieldId, cell] of Object.entries(entry.data ?? {})) {
+    out[fieldId] =
+      cell && typeof cell === "object" && !Array.isArray(cell) && "kind" in cell && "value" in cell
+        ? (cell as { invalid?: boolean; value: unknown; raw?: unknown }).invalid
+          ? (cell as { raw: unknown }).raw
+          : (cell as { value: unknown }).value
+        : cell;
+  }
+  return out;
+}
+
+/** The bare values of one language's translations — `dataOf` for the i18n map. */
+export function i18nOf(
+  entry: { i18n?: Record<string, Record<string, unknown>> },
+  lang: string,
+): Record<string, unknown> {
+  return dataOf({ data: entry.i18n?.[lang] ?? {} });
+}

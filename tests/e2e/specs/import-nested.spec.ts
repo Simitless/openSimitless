@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createField, entryPath, freshApp } from "./helpers";
+import { createField, dataOf, entryPath, freshApp } from "./helpers";
 
 /** B19 — nested-table import with a parent column + per-column converters. */
 
@@ -52,12 +52,12 @@ test("imports rows under parents named by a CSV column, with comma decimals", as
     parentId: string | null;
     data: Record<string, unknown>;
   }[];
-  const bolt = rows.find((row) => row.data[item.id] === "Bolt");
+  const bolt = rows.find((row) => dataOf(row)[item.id] === "Bolt");
   expect(bolt?.parentId).toBe(parents["A-1"]);
-  expect(bolt?.data[amount.id]).toBe(1.5);
-  const nut = rows.find((row) => row.data[item.id] === "Nut");
+  expect(dataOf(bolt!)[amount.id]).toBe(1.5);
+  const nut = rows.find((row) => dataOf(row)[item.id] === "Nut");
   expect(nut?.parentId).toBe(parents["A-2"]);
-  expect(nut?.data[amount.id]).toBe(2000.25);
+  expect(dataOf(nut!)[amount.id]).toBe(2000.25);
 });
 
 test("nested import without any parent info is refused", async () => {

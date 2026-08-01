@@ -1,4 +1,5 @@
 import type { StoredData, StoredI18n } from "@simitless/core";
+import { type Cell, cell, invalidCell, type PluginRegistry } from "@simitless/plugin-sdk";
 import { scrubEntryData } from "./acl";
 import { scrubI18n } from "./i18n";
 import { fromStorage, i18nFromStorage } from "./storageEncoding";
@@ -53,9 +54,56 @@ import type { FieldRow } from "./validate";
 export interface WireEntry {
   id: string;
   typeId: string;
-  data: Record<string, unknown>;
-  i18n?: Record<string, Record<string, unknown>>;
+  data: Record<string, Cell>;
+  i18n?: Record<string, Record<string, Cell>>;
   [key: string]: unknown;
+}
+
+/**
+ * Values become {@link Cell}s here, and only here.
+ *
+ * Each carries its field's `kind`, which is what makes a consumer's `switch`
+ * narrow (design §2) and the API document's union discriminable (§6). A value
+ * that does not parse against its kind becomes an {@link InvalidCell} rather
+ * than an error: §10 Q4 requires a read to return something the UI can render,
+ * so one bad cell degrades itself and the request still succeeds.
+ *
+ * A key with no field — a value orphaned by a deleted field, which
+ * `storageEncoding` deliberately carries across — has no kind to tag it with.
+ * It is emitted as an invalid cell of kind `""` saying so, rather than being
+ * dropped (data loss on old rows) or passed through bare (a value that is not
+ * a cell, in a map the document promises is all cells).
+ */
+function toCells(
+  data: Record<string, unknown>,
+  fields: FieldRow[],
+  registry: PluginRegistry,
+): Record<string, Cell> {
+  const kindOf = new Map(fields.map((field) => [field.id, field]));
+  const out: Record<string, Cell> = {};
+  for (const [fieldId, value] of Object.entries(data)) {
+    const field = kindOf.get(fieldId);
+    if (!field) {
+      out[fieldId] = invalidCell("", value, "no field with this id on this table");
+      continue;
+    }
+    if (value === null || value === undefined) {
+      out[fieldId] = cell(field.kind, value ?? null);
+      continue;
+    }
+    const plugin = registry.getFieldType(field.kind);
+    // No plugin for the kind is a deployment fact, not a bad value: say so
+    // rather than claiming the value is invalid.
+    if (!plugin) {
+      out[fieldId] = cell(field.kind, value);
+      continue;
+    }
+    const verdict = plugin.validate(value, (field.config ?? {}) as Record<string, unknown>);
+    out[fieldId] = verdict.ok
+      ? cell(field.kind, value)
+      : invalidCell(field.kind, value, verdict.message ?? "invalid value");
+  }
+  return out;
 }
 
 /** The columns every record-bearing row has, whatever else it carries. */
@@ -70,6 +118,8 @@ export interface WireOptions {
   fields: FieldRow[];
   typeId: string;
   role: string | undefined;
+  /** Needed to tag each value with its kind and to spot one that no longer parses. */
+  registry: PluginRegistry;
   /**
    * Carry `i18n`. Off by default because most endpoints never emitted it, and
    * adding it silently would widen what a guest surface returns.
@@ -79,17 +129,22 @@ export interface WireOptions {
 
 /** One stored row → the record a client sees. */
 export function toWire<Row extends StoredRow>(row: Row, options: WireOptions): WireEntry {
-  const { fields, typeId, role, withI18n = false } = options;
+  const { fields, typeId, role, registry, withI18n = false } = options;
   const { data, i18n, ...rest } = row;
   const wire: WireEntry = {
     ...rest,
     id: row.id,
     typeId,
-    data: scrubEntryData(fields, fromStorage(fields, data), role),
+    data: toCells(scrubEntryData(fields, fromStorage(fields, data), role), fields, registry),
   };
   // `i18n` is a branded stored type, so an absent one cannot be spelled `{}`:
   // the empty answer is produced directly rather than round-tripped.
-  if (withI18n) wire.i18n = i18n ? scrubI18n(i18nFromStorage(fields, i18n), fields, role) : {};
+  if (withI18n) {
+    const scrubbed = i18n ? scrubI18n(i18nFromStorage(fields, i18n), fields, role) : {};
+    wire.i18n = Object.fromEntries(
+      Object.entries(scrubbed).map(([lang, values]) => [lang, toCells(values, fields, registry)]),
+    );
+  }
   return wire;
 }
 

@@ -121,7 +121,7 @@ export default async function publicRoutes(app: FastifyInstance) {
     // assembled its response by hand and never scrubbed, so an admin-only
     // column reached anonymous visitors, values and definition alike.
     const appRows = rows.map((row) =>
-      toWire(row, { fields, typeId: perspective.typeId, role: undefined }),
+      toWire(row, { fields, registry, typeId: perspective.typeId, role: undefined }),
     );
     // The *filters* still run against every field. A perspective's saved
     // filter is the maker's configuration executing server-side, not the

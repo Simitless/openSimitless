@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { addMember, createField, entryPath, freshApp, oneEntryPath } from "./helpers";
+import {
+  addMember,
+  createField,
+  dataOf,
+  entryPath,
+  freshApp,
+  i18nOf,
+  oneEntryPath,
+} from "./helpers";
 
 /**
  * M58 per-record multilingual content (legacy i18n.<lang>.<field>): data
@@ -38,8 +46,8 @@ test("translations store, patch and clear beside the default data", async () => 
   const body = (await fetched.json()) as {
     entry: { data: Record<string, unknown>; i18n: Record<string, Record<string, unknown>> };
   };
-  expect(body.entry.data[name], "data keeps the default language").toBe("Chair");
-  expect(body.entry.i18n.fr?.[name]).toBe("Chaise");
+  expect(dataOf(body.entry)[name], "data keeps the default language").toBe("Chair");
+  expect(i18nOf(body.entry, "fr")[name]).toBe("Chaise");
 
   // Translation-only patch: no data echo needed.
   const patched = await api.patch(oneEntryPath(workspaceId, appId, tableId, entryId), {
@@ -50,8 +58,8 @@ test("translations store, patch and clear beside the default data", async () => 
     data: Record<string, unknown>;
     i18n: Record<string, Record<string, unknown>>;
   };
-  expect(afterPatch.data[name], "default untouched by a translation patch").toBe("Chair");
-  expect(afterPatch.i18n.fr?.[name]).toBe("Chaise en bois");
+  expect(dataOf(afterPatch)[name], "default untouched by a translation patch").toBe("Chair");
+  expect(i18nOf(afterPatch, "fr")[name]).toBe("Chaise en bois");
 
   // Null clears the translation; the empty language disappears.
   const cleared = await api.patch(oneEntryPath(workspaceId, appId, tableId, entryId), {
@@ -101,14 +109,14 @@ test("public open page resolves ?lang= with fallback to the default", async () =
   );
   expect(french.ok(), await french.text()).toBeTruthy();
   const rows = ((await french.json()) as { entries: { data: Record<string, unknown> }[] }).entries;
-  const names = rows.map((row) => row.data[name]).sort();
+  const names = rows.map((row) => dataOf(row)[name]).sort();
   expect(names, "translated where available, default elsewhere").toEqual(["Chaise", "Table"]);
 
   const plain = await api.get(`/api/open/${workspaceId}/${appId}/entries?typeId=${tableId}`);
   const plainNames = (
     (await plain.json()) as { entries: { data: Record<string, unknown> }[] }
   ).entries
-    .map((row) => row.data[name])
+    .map((row) => dataOf(row)[name])
     .sort();
   expect(plainNames, "no lang param = default language").toEqual(["Chair", "Table"]);
 });
@@ -137,6 +145,6 @@ test("field ACL hides translations exactly like data", async () => {
   const body = (await fetched.json()) as {
     entry: { data: Record<string, unknown>; i18n: Record<string, Record<string, unknown>> };
   };
-  expect(body.entry.data[secret.id], "data scrubbed for members").toBeUndefined();
-  expect(body.entry.i18n.fr?.[secret.id], "translations scrubbed the same way").toBeUndefined();
+  expect(dataOf(body.entry)[secret.id], "data scrubbed for members").toBeUndefined();
+  expect(i18nOf(body.entry, "fr")[secret.id], "translations scrubbed the same way").toBeUndefined();
 });

@@ -471,7 +471,9 @@ export default async function portalRoutes(app: FastifyInstance) {
         // workspace members, so sign any /files image URLs so they can load them.
         // Portal users are not members: they read as a viewer, so the field
         // ACL applies to them like anyone else.
-        const scrubbed = rows.map((row) => toWire(row, { fields, typeId, role: "viewer" }));
+        const scrubbed = rows.map((row) =>
+          toWire(row, { fields, registry, typeId, role: "viewer" }),
+        );
         return signFileUrlsInRows(scrubbed, Date.now() / 1000);
       },
     );
@@ -526,7 +528,9 @@ export default async function portalRoutes(app: FastifyInstance) {
           typeId: body.typeId,
           id: entry.id,
         });
-        return reply.code(201).send(toWire(entry, { fields, typeId: body.typeId, role: "viewer" }));
+        return reply
+          .code(201)
+          .send(toWire(entry, { fields, registry, typeId: body.typeId, role: "viewer" }));
       },
     );
 
@@ -597,7 +601,7 @@ export default async function portalRoutes(app: FastifyInstance) {
           id: entryId,
         });
         if (!updated) throw new Error("update returned no row");
-        return toWire(updated, { fields, typeId, role: "viewer" });
+        return toWire(updated, { fields, registry, typeId, role: "viewer" });
       },
     );
   });

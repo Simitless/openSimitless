@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createField, entryPath, freshApp } from "./helpers";
+import { createField, dataOf, entryPath, freshApp } from "./helpers";
 
 /**
  * H3 — the advisory-lock unique enforcement must survive concurrency: firing N
@@ -29,7 +29,7 @@ test("concurrent creates of the same unique value: exactly one wins", async () =
   const list = await api.get(`${path}?typeId=${tableId}`);
   expect(list.ok()).toBeTruthy();
   const rows = (await list.json()) as { data: Record<string, unknown> }[];
-  const matches = rows.filter((row) => row.data[field.id] === "DUPLICATE-VALUE");
+  const matches = rows.filter((row) => dataOf(row)[field.id] === "DUPLICATE-VALUE");
   expect(matches.length).toBe(1);
 });
 

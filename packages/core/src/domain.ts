@@ -1,3 +1,4 @@
+import { cellValues } from "@simitless/plugin-sdk";
 import { z } from "zod";
 import { idSchema } from "./ids";
 
@@ -46,6 +47,18 @@ export const updateTypeSchema = z.object({
 /**
  * A record's values, keyed by field id.
  *
+ * **Both spellings are accepted on the way in.** Responses carry `Cell`s
+ * (`{ kind, value }`, DESIGN-FIELD-TYPES.md §10 Q2), so a client that reads a
+ * record and sends it back sends cells; an integration, a CSV importer or a
+ * `curl` sends the bare value. `cellValues` unwraps the first and passes the
+ * second through, in the one place every write path already goes through —
+ * refusing either would break one of them, and doing it per route would be
+ * seven chances to forget.
+ *
+ * An *invalid* cell unwraps to its `raw`, so a client echoing back a record
+ * whose cell would not parse writes the original value rather than `null`.
+ * That matters: it keeps a display problem from becoming data loss.
+ *
  * `.meta({ id })` names it in the API document rather than inlining the same
  * anonymous map into every entry endpoint; the OpenAPI builder redefines the
  * component so its values point at `FieldValue`, the union of every registered
@@ -53,7 +66,10 @@ export const updateTypeSchema = z.object({
  * are validated per field by the owning plugin, not here, because which shape
  * applies depends on a field's kind — which is workspace data, not a constant.
  */
-export const entryDataSchema = z.record(z.string(), z.unknown()).meta({ id: "EntryData" });
+export const entryDataSchema = z
+  .record(z.string(), z.unknown())
+  .transform(cellValues)
+  .meta({ id: "EntryData" });
 
 /** M58: translations patch, lang → fieldId → value (null clears one). */
 export const entryI18nSchema = z.record(
