@@ -242,6 +242,11 @@ become named components in the OpenAPI document). Server field hooks
 (validate/deserialize/normalize/generateDefault/compute/
 toText/operators), client contract (Input/Cell/ConfigEditor/Stats + contexts),
 `ViewPlugin`, `AppViewPlugin`, `ExporterPlugin`, `ConnectorPlugin`,
+`WorkflowActionPlugin` (M44 P1 — the engine's actions are a registry;
+`@simitless/workflow-actions` ships createEntry/updateEntry/webhook/ai, and the
+contract passes *capabilities* rather than database or network access so a
+third-party action cannot skip the write pipeline, the SSRF guard or the AI
+budget),
 plugin-contributed formula functions, `expandSpanOccurrences`, and the M47
 commercial composition hooks (a closed build injects plugins and a branded
 landing without forking). Unit `index.test.ts`, `client.test.ts`,

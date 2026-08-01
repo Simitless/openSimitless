@@ -54,6 +54,7 @@
     "@simitless/field-web": "workspace:*",
     "@simitless/plugin-sdk": "workspace:*",
     "@simitless/templates": "workspace:*",
+    "@simitless/workflow-actions": "workspace:*",
     "@xmldom/xmldom": "^0.9.10",
     "aws4fetch": "^1.0.20",
     "better-auth": "^1.2.0",
