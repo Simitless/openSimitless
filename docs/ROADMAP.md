@@ -39,7 +39,7 @@ Rules of maintenance:
 | M59 | Field-kind conversion (data migration matrix) | ✅ | shipped — see section below |
 | M60 | **Notebook pages** (Notion-like docs inside an app) | ⬜ | section below — proposal, not yet designed-in-detail |
 | M61 | **Record storage rework** (table per type, short keys, workspace schemas) | ✅ | [DESIGN-STORAGE.md](DESIGN-STORAGE.md) — schema per workspace, storage keys, table per type (5a+5b), per-field indexes with the field-editor toggle, keyset paging and the bounded count, all shipped. Re-benchmarking on the real shape (§2) disproved three of the document's own claims and each was then fixed: the list ORDER BY never matched the index every table carries (356.4 ms → 0.0 ms on the commonest query), a cursor never seeked (269.6 ms → 0.1 ms), and every per-field index would have been abandoned the moment the driver prepared a statement. Open: whether the relation ceiling should also be per-database (§10) |
-| M62 | **Typed field values** (`defineFieldType`) + data quality | 🟡 | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. Ahead: the `Cell` sweep — which the OpenAPI work showed is what a real tagged union waits on. Done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, and filter-to-the-issue |
+| M62 | **Typed field values** (`defineFieldType`) + data quality | 🟡 | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. Ahead: the `Cell` sweep — which the OpenAPI work showed is what a real tagged union waits on. Done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
 
@@ -849,10 +849,30 @@ SDKs, and that limitation is accepted.
 
 Typing the values makes it possible to *know* a stored value is wrong; this
 half is what a user does about it. When a maker edits a field's config, values
-that no longer validate are **migrated where possible** — the M59 conversion
-machinery already does exactly this for a kind change, and extends to a config
-change — and where migration cannot preserve meaning, the value is **marked,
-not dropped and not thrown at the reader**.
+that no longer validate are ~~**migrated where possible**~~ — see the
+correction below — and where migration cannot preserve meaning, the value is
+**marked, not dropped and not thrown at the reader**.
+
+**Correction (2026-08-01): "migrated where possible" has no customers for a
+config change.** The claim was that the M59 conversion machinery, which does
+migrate on a *kind* change, extends to a config change. Run against one it
+answers "not possible" every time, and that is structural rather than a gap in
+the plugins. Measured across the realistic edits — an option removed or
+renamed, a rating max lowered, slider bounds narrowed, a `maxLength` added,
+`maxTags` lowered — every edit that strands a value reports no migration; the
+ones that migrate cleanly are the ones where nothing was stranded.
+
+The reason is worth writing down: a **kind** change bridges two representations
+of the same fact, so `toText` and `deserialize` translate between them (`"42"`
+↔ `42`). A **config** change narrows what is acceptable *without saying what the
+value should become instead*. Deleting "draft" from a dropdown does not say
+which remaining option that record meant, and nothing but the person editing
+the field could know.
+
+So the platform does the other half of the sentence — mark, don't drop — and
+adds what was actually missing: **the maker is told what an edit will strand
+before they save it**, with an example, and told plainly that nothing is
+deleted.
 
 **Where it stands: P2 is built.** `GET /entries/issues?typeId=…` answers with
 issues grouped **per field and per rule** plus the record ids to jump to, and

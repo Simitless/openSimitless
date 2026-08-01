@@ -121,6 +121,16 @@ export interface FieldIssues {
   rules: IssueRule[];
 }
 
+/** What a proposed config edit would do to the values already stored. */
+export interface ConfigImpact {
+  scanned: number;
+  exact: boolean;
+  withValue: number;
+  /** Records whose value the proposed config would refuse. */
+  stranded: number;
+  samples: { entryId: string; value: unknown; error: string }[];
+}
+
 /** M62 P2 data-quality report for one table. */
 export interface IssueReport {
   scanned: number;
@@ -1049,6 +1059,21 @@ export const api = {
    * field and per rule. Bounded — past the scan cap `exact` is false and every
    * count is a lower bound (see `modules/entries/issues.ts`).
    */
+  /**
+   * M62 P2: what a not-yet-saved config edit would strand. Read-only — the
+   * proposed config is examined, never stored.
+   */
+  configImpact: (
+    workspaceId: string,
+    appId: string,
+    fieldId: string,
+    config: Record<string, unknown>,
+  ) =>
+    request<ConfigImpact>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/types/${fieldId}/config-impact`,
+      json({ config }),
+    ),
+
   entryIssues: (workspaceId: string, appId: string, typeId: string) =>
     request<IssueReport>(
       `/api/workspaces/${workspaceId}/applications/${appId}/entries/issues?typeId=${typeId}`,

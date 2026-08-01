@@ -78,3 +78,44 @@ test("the indicator appears only once there is something to say, and filters to 
 
   await context.close();
 });
+
+/**
+ * The other half of "migrate where possible, mark where not": the maker is
+ * told what an edit would strand *before* they commit to it. Asserted in a
+ * browser because the whole point is that a person sees it while deciding.
+ */
+test("the field editor warns before an edit strands records", async ({ browser }) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const stage = await createField(api, workspaceId, appId, tableId, "dropdownselect", "Stage", {
+    options: ["draft", "live"],
+  });
+  for (const value of ["draft", "live"]) {
+    await api.post(entryPath(workspaceId, appId), {
+      data: { typeId: tableId, data: { [stage.id]: value } },
+    });
+  }
+
+  const { context, page } = await openTable(browser, api, `/w/${workspaceId}/a/${appId}`);
+  await page.getByRole("button", { name: /got it/i }).click();
+  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  await page.getByRole("button", { name: /schema/i }).click();
+  // The field chip in the schema drawer, not the column header of the same name.
+  await page.getByRole("button", { name: /^Stage\(dropdownselect\)/ }).click();
+
+  const editor = page.getByTestId("field-editor");
+  const warning = page.getByTestId("config-impact");
+  // Opening a field and changing nothing must not accuse it of anything.
+  await expect(warning).toHaveCount(0);
+
+  // Remove "draft" from the options, which strands one record.
+  const options = editor.getByRole("textbox").filter({ hasText: /draft/ });
+  const optionsBox =
+    (await options.count()) > 0 ? options.first() : editor.locator("textarea").first();
+  await optionsBox.fill("live");
+
+  await expect(warning, "the maker is warned before saving").toBeVisible();
+  await expect(warning).toContainText("1 record");
+  await expect(warning, "and told nothing is deleted").toContainText("Nothing is deleted");
+
+  await context.close();
+});

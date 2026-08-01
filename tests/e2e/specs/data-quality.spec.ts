@@ -208,3 +208,84 @@ test("the list route narrows to the records the report named", async () => {
   const all = await api.get(`${entryPath(workspaceId, appId)}?typeId=${tableId}`);
   expect(((await all.json()) as unknown[]).length).toBe(3);
 });
+
+/**
+ * The warning before the edit.
+ *
+ * P2 asks for "migrated where possible, marked where not". Measured against the
+ * M59 conversion machinery, *no* config edit that strands a value can migrate
+ * it — a kind change bridges two representations of one fact, a config change
+ * narrows what is acceptable without saying what the value should become. So
+ * the platform marks (P1's invalid cell, the report above) and warns here,
+ * while the maker can still reconsider.
+ */
+test("a config edit reports what it would strand, and writes nothing", async () => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const stage = await createField(api, workspaceId, appId, tableId, "dropdownselect", "Stage", {
+    options: ["draft", "review", "live"],
+  });
+  for (const value of ["draft", "draft", "review", "live"]) {
+    await api.post(entryPath(workspaceId, appId), {
+      data: { typeId: tableId, data: { [stage.id]: value } },
+    });
+  }
+
+  const impactPath = `/api/workspaces/${workspaceId}/applications/${appId}/types/${stage.id}/config-impact`;
+  const response = await api.post(impactPath, {
+    data: { config: { options: ["review", "live"] } },
+  });
+  expect(response.ok(), await response.text()).toBeTruthy();
+  const impact = (await response.json()) as {
+    withValue: number;
+    stranded: number;
+    exact: boolean;
+    samples: { entryId: string; value: unknown; error: string }[];
+  };
+  expect(impact.withValue).toBe(4);
+  expect(impact.stranded, "the two draft rows").toBe(2);
+  expect(impact.exact).toBe(true);
+  expect(impact.samples[0]?.value).toBe("draft");
+  expect(impact.samples[0]?.error).toContain("configured options");
+
+  // Read-only: the field still accepts "draft", and the records are untouched.
+  const stillClean = (await (
+    await api.get(issuesPath(workspaceId, appId, tableId))
+  ).json()) as Report;
+  expect(stillClean.records, "previewing must not strand anything").toBe(0);
+
+  const rows = (await (
+    await api.get(`${entryPath(workspaceId, appId)}?typeId=${tableId}`)
+  ).json()) as unknown[];
+  expect(rows).toHaveLength(4);
+});
+
+/**
+ * A value the field *already* refuses is an existing issue, not something this
+ * edit would do. Blaming the edit for it would make every warning wrong on a
+ * table that already has issues — which is exactly the table a maker is most
+ * likely to be editing.
+ */
+test("the warning does not blame an edit for values that were already stranded", async () => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const stage = await createField(api, workspaceId, appId, tableId, "dropdownselect", "Stage", {
+    options: ["draft", "review", "live"],
+  });
+  for (const value of ["draft", "review", "live"]) {
+    await api.post(entryPath(workspaceId, appId), {
+      data: { typeId: tableId, data: { [stage.id]: value } },
+    });
+  }
+  // Strand "draft" first.
+  await api.patch(`/api/workspaces/${workspaceId}/applications/${appId}/types/${stage.id}`, {
+    data: { config: { options: ["review", "live"] } },
+  });
+
+  // Now preview an edit that additionally strands "review".
+  const response = await api.post(
+    `/api/workspaces/${workspaceId}/applications/${appId}/types/${stage.id}/config-impact`,
+    { data: { config: { options: ["live"] } } },
+  );
+  const impact = (await response.json()) as { stranded: number; samples: { value: unknown }[] };
+  expect(impact.stranded, "only the newly stranded row counts").toBe(1);
+  expect(impact.samples[0]?.value).toBe("review");
+});

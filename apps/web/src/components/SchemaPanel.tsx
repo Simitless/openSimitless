@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, type FieldIndexState, type TypeNode } from "../api";
+import { relicenseWarning } from "../licences";
 import { clientRegistry } from "../plugins";
 import AiSchemaTools from "./AiSchemaTools";
-import { relicenseWarning } from "../licences";
 import { LicencePicker } from "./LicenceControls";
 
 /** M39: external data connectors that pull rows into this table on demand. */
@@ -914,28 +914,68 @@ export default function SchemaPanel({
     setEfConfig({ ...field.config });
     setEditingFieldId(field.id);
   };
+  /**
+   * The config this editor would save.
+   *
+   * Extracted from the save mutation so the "what would this strand" preview
+   * asks about exactly what Save would write. Two definitions of the same
+   * object would eventually disagree, and the one that disagreed would be the
+   * warning — which is worse than no warning.
+   */
+  const editedConfig = (): Record<string, unknown> => {
+    const nextConfig = { ...efConfig } as Record<string, unknown>;
+    if (ef.required) nextConfig.required = true;
+    else delete nextConfig.required;
+    if (ef.unique) nextConfig.unique = true;
+    else delete nextConfig.unique;
+    if (ef.readOnly) nextConfig.readOnly = true;
+    else delete nextConfig.readOnly;
+    if (ef.pattern.trim()) nextConfig.pattern = ef.pattern.trim();
+    else delete nextConfig.pattern;
+    const acl = {
+      ...(ef.aclWrite ? { write: ef.aclWrite } : {}),
+      ...(ef.aclRead ? { read: ef.aclRead } : {}),
+    };
+    if (Object.keys(acl).length > 0) nextConfig.acl = acl;
+    else delete nextConfig.acl;
+    return nextConfig;
+  };
+
+  /**
+   * What Save would strand, asked while the maker can still reconsider.
+   *
+   * Debounced rather than fired per keystroke: the check is a bounded scan on
+   * the server (10,000 records), which is cheap for one question and rude as
+   * one-per-character. Only asked when the edit actually differs from what is
+   * stored, so opening a field and closing it costs nothing.
+   */
+  const [debouncedConfig, setDebouncedConfig] = useState<string>("");
+  const pendingConfig = editingFieldId ? JSON.stringify(editedConfig()) : "";
+  const savedConfig = editingFieldId
+    ? JSON.stringify((fields.find((f) => f.id === editingFieldId)?.config ?? {}) as object)
+    : "";
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedConfig(pendingConfig), 400);
+    return () => clearTimeout(timer);
+  }, [pendingConfig]);
+  const impact = useQuery({
+    queryKey: ["config-impact", workspaceId, appId, editingFieldId, debouncedConfig],
+    queryFn: () =>
+      api.configImpact(
+        workspaceId,
+        appId,
+        editingFieldId!,
+        JSON.parse(debouncedConfig) as Record<string, unknown>,
+      ),
+    enabled: Boolean(editingFieldId) && debouncedConfig !== "" && debouncedConfig !== savedConfig,
+  });
+
   const saveField = useMutation({
-    mutationFn: (field: TypeNode) => {
-      const nextConfig = { ...efConfig } as Record<string, unknown>;
-      if (ef.required) nextConfig.required = true;
-      else delete nextConfig.required;
-      if (ef.unique) nextConfig.unique = true;
-      else delete nextConfig.unique;
-      if (ef.readOnly) nextConfig.readOnly = true;
-      else delete nextConfig.readOnly;
-      if (ef.pattern.trim()) nextConfig.pattern = ef.pattern.trim();
-      else delete nextConfig.pattern;
-      const acl = {
-        ...(ef.aclWrite ? { write: ef.aclWrite } : {}),
-        ...(ef.aclRead ? { read: ef.aclRead } : {}),
-      };
-      if (Object.keys(acl).length > 0) nextConfig.acl = acl;
-      else delete nextConfig.acl;
-      return api.updateType(workspaceId, appId, field.id, {
+    mutationFn: (field: TypeNode) =>
+      api.updateType(workspaceId, appId, field.id, {
         name: ef.name.trim() || field.name,
-        config: nextConfig,
-      });
-    },
+        config: editedConfig(),
+      }),
     onSuccess: () => {
       setEditingFieldId(null);
       void invalidateTypes();
@@ -1174,6 +1214,18 @@ export default function SchemaPanel({
                     <option value="owner">owners</option>
                   </select>
                 </label>
+                {(impact.data?.stranded ?? 0) > 0 && (
+                  <p
+                    className="basis-full rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                    data-testid="config-impact"
+                  >
+                    ⚠ Saving this would leave <strong>{impact.data?.stranded}</strong>
+                    {impact.data?.exact === false ? "+" : ""} record
+                    {impact.data?.stranded === 1 ? "" : "s"} holding a value this field would no
+                    longer accept — for example “{String(impact.data?.samples[0]?.value ?? "")}”.
+                    Nothing is deleted: they stay, flagged, and show in the table's issues list.
+                  </p>
+                )}
                 <button
                   className="rounded-lg bg-blue-600 px-3 py-1.5 text-white disabled:opacity-50"
                   type="button"
