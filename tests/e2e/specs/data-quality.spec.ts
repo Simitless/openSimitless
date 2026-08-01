@@ -167,3 +167,44 @@ test("fixing a record with an ordinary update clears it from the report", async 
   expect(after.records).toBe(0);
   expect(after.fields).toEqual([]);
 });
+
+/**
+ * "Show me the records with this issue" is served by the ordinary list route
+ * with `?ids=`, not by a filter — validity is a plugin predicate and cannot be
+ * a SQL one. Going through the list pipeline is what keeps the ACL, the paging
+ * and the cell wrapping right for free.
+ */
+test("the list route narrows to the records the report named", async () => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const stage = await createField(api, workspaceId, appId, tableId, "dropdownselect", "Stage", {
+    options: ["draft", "live"],
+  });
+  for (const value of ["draft", "live", "live"]) {
+    await api.post(entryPath(workspaceId, appId), {
+      data: { typeId: tableId, data: { [stage.id]: value } },
+    });
+  }
+  await api.patch(`/api/workspaces/${workspaceId}/applications/${appId}/types/${stage.id}`, {
+    data: { config: { options: ["live"] } },
+  });
+
+  const report = (await (await api.get(issuesPath(workspaceId, appId, tableId))).json()) as Report;
+  const ids = report.fields[0]!.rules[0]!.entryIds;
+  expect(ids).toHaveLength(1);
+
+  const narrowed = await api.get(
+    `${entryPath(workspaceId, appId)}?typeId=${tableId}&ids=${ids.join(",")}`,
+  );
+  expect(narrowed.ok(), await narrowed.text()).toBeTruthy();
+  const rows = (await narrowed.json()) as { id: string }[];
+  expect(rows.map((row) => row.id)).toEqual(ids);
+
+  // An explicit but empty list means "these zero records", not "no filter" —
+  // otherwise clearing a selection would silently show the whole table.
+  const empty = await api.get(`${entryPath(workspaceId, appId)}?typeId=${tableId}&ids=`);
+  expect(((await empty.json()) as unknown[]).length).toBe(0);
+
+  // And no `ids` at all still means every record.
+  const all = await api.get(`${entryPath(workspaceId, appId)}?typeId=${tableId}`);
+  expect(((await all.json()) as unknown[]).length).toBe(3);
+});

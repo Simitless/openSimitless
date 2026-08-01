@@ -242,6 +242,14 @@ export default async function entryRoutes(app: FastifyInstance) {
       resolve?: string;
       /** B18 P2 select-all-matching: return only {ids, total} of every match. */
       idsOnly?: string;
+      /**
+       * Restrict to these record ids (comma-separated). M62 P2's "show me the
+       * records with this issue": validity is a plugin predicate and cannot be
+       * a filter (see `modules/entries/issues.ts`), so the issue report answers
+       * with ids and the table asks for them here — through the ordinary list
+       * pipeline, which is what keeps the ACL, the paging and the cells right.
+       */
+      ids?: string;
     };
     if (!query.typeId) return reply.code(400).send({ error: "typeId query param is required" });
     const listTypeId = query.typeId;
@@ -267,6 +275,12 @@ export default async function entryRoutes(app: FastifyInstance) {
     }
     if (query.parentId) {
       conditions.push(eq(table.parentId, query.parentId));
+    }
+    if (query.ids !== undefined) {
+      const ids = query.ids.split(",").filter(Boolean);
+      // An explicit but empty list means "these zero records", not "no filter" —
+      // otherwise clearing a selection would silently show everything.
+      conditions.push(ids.length > 0 ? inArray(table.id, ids) : sql`false`);
     }
     if (query.q) {
       const role = currentRole(request);

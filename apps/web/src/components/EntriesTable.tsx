@@ -1,11 +1,11 @@
+import type { FieldCellContext, FieldInputContext } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { FieldCellContext, FieldInputContext } from "@simitless/plugin-sdk/client";
 import {
-  api,
   ApiError,
+  api,
   type Entry,
   type EntryFilter,
   type FilterTree,
@@ -13,10 +13,10 @@ import {
 } from "../api";
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { clientRegistry } from "../plugins";
+import { useEntryFieldLocks } from "../useEntryFieldLocks";
 import BulkBar from "./BulkBar";
 import Dropdown, { dropdownItem } from "./Dropdown";
 import LockableField from "./LockableField";
-import { useEntryFieldLocks } from "../useEntryFieldLocks";
 
 /** The table's client-side view state, persisted into / restored from a perspective. */
 export interface TableViewState {
@@ -434,6 +434,7 @@ export default function EntriesTable({
   filters = [],
   filterMatch = "all",
   filterTree,
+  issueIds,
   parentId,
   onEditSchema,
   initialView,
@@ -448,6 +449,12 @@ export default function EntriesTable({
   filterMatch?: "all" | "any";
   /** Nested filter tree; when present it supersedes `filters` + `filterMatch`. */
   filterTree?: FilterTree;
+  /**
+   * Show only these records (M62 P2: "the ones with this issue"). Undefined
+   * means no restriction; an empty array means those zero records, which is
+   * what a rule with no remaining offenders should show.
+   */
+  issueIds?: string[];
   /** Scope to children of this entry (sub-table mode). */
   parentId?: string;
   /** Open the table's schema drawer (for the column menu's "Edit field"). */
@@ -543,6 +550,7 @@ export default function EntriesTable({
       pageSize,
       offset,
       parentId,
+      issueIds?.join(",") ?? "",
     ],
     queryFn: () =>
       api.entriesResolved(
@@ -557,6 +565,7 @@ export default function EntriesTable({
         effectiveSort,
         offset,
         filterTree,
+        { ids: issueIds },
       ),
   });
   const pageRows = resolved.data?.entries ?? [];
