@@ -31,6 +31,7 @@ import { entryTableFor } from "../modules/entries/entryTable";
 import { scheduleFieldIndexes } from "../modules/entries/fieldIndexes";
 import { filterFieldIds, translateFilters, translateFilterTree } from "../modules/entries/filters";
 import { contentLangsOf, mergeI18nPatch } from "../modules/entries/i18n";
+import { scanIssues } from "../modules/entries/issues";
 import {
   cursorPlan,
   decodeCursor,
@@ -39,6 +40,7 @@ import {
   type SortKey,
 } from "../modules/entries/keyset";
 import { prepareEntryData } from "../modules/entries/prepare";
+import { entryReadAccess } from "../modules/entries/read";
 import { scheduleRecompute } from "../modules/entries/recompute";
 import {
   fromStorage,
@@ -556,6 +558,48 @@ export default async function entryRoutes(app: FastifyInstance) {
       ),
     }));
   });
+
+  /**
+   * Which stored values no longer satisfy their field (M62 P2).
+   *
+   * Bounded on purpose — see `modules/entries/issues.ts` for why validity
+   * cannot be a SQL predicate and what the cap costs. Fields are narrowed to
+   * what the caller may read before the scan: a maker must not learn that a
+   * column they cannot see holds bad data, which is as much a disclosure as
+   * the value would be.
+   */
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/entries/issues",
+    {
+      schema: {
+        summary: "Report values that no longer satisfy their field",
+        description:
+          'Grouped per field and per rule, so one line reads "37 records have an invalid ' +
+          'email". Bounded: past the scan cap every count is a lower bound and `exact` is false.',
+      },
+    },
+    async (request, reply) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const { typeId } = request.query as { typeId?: string };
+      if (!typeId) return reply.code(400).send({ error: "typeId query param is required" });
+
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const typeConfig = await typeConfigOf(db, workspaceId, typeId);
+      const role = currentRole(request);
+      const fields = await fieldsOfType(db, workspaceId, typeId);
+      const access = entryReadAccess(typeId, typeConfig, fields, role, currentUserId(request));
+      if (access.denied)
+        return reply.code(403).send({ error: "you don't have access to this data type" });
+
+      const table = entryTableFor(typeId);
+      const readable = fields.filter((field) => canReadField(field, role));
+      return scanIssues(db, typeId, readable, registry, [
+        eq(table.workspaceId, workspaceId),
+        eq(table.appId, appId),
+        ...access.rowConditions,
+      ]);
+    },
+  );
 
   /** Single entry (detail view). */
   app.get(

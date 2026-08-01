@@ -39,7 +39,7 @@ Rules of maintenance:
 | M59 | Field-kind conversion (data migration matrix) | ✅ | shipped — see section below |
 | M60 | **Notebook pages** (Notion-like docs inside an app) | ⬜ | section below — proposal, not yet designed-in-detail |
 | M61 | **Record storage rework** (table per type, short keys, workspace schemas) | ✅ | [DESIGN-STORAGE.md](DESIGN-STORAGE.md) — schema per workspace, storage keys, table per type (5a+5b), per-field indexes with the field-editor toggle, keyset paging and the bounded count, all shipped. Re-benchmarking on the real shape (§2) disproved three of the document's own claims and each was then fixed: the list ORDER BY never matched the index every table carries (356.4 ms → 0.0 ms on the commonest query), a cursor never seeked (269.6 ms → 0.1 ms), and every per-field index would have been abandoned the moment the driver prepared a statement. Open: whether the relation ceiling should also be per-database (§10) |
-| M62 | **Typed field values** (`defineFieldType`) + data quality | 🟡 | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. Ahead: the `Cell` sweep — which the OpenAPI work showed is what a real tagged union waits on. Done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). Then P2's data quality |
+| M62 | **Typed field values** (`defineFieldType`) + data quality | 🟡 | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. Ahead: the `Cell` sweep — which the OpenAPI work showed is what a real tagged union waits on. Done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). Then P2's data quality, whose report half is now built and measured |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
 
@@ -853,6 +853,24 @@ that no longer validate are **migrated where possible** — the M59 conversion
 machinery already does exactly this for a kind change, and extends to a config
 change — and where migration cannot preserve meaning, the value is **marked,
 not dropped and not thrown at the reader**.
+
+**Where it stands:** the report is built and measured —
+`GET /entries/issues?typeId=…` answers with issues grouped **per field and per
+rule**, plus the record ids to jump to. The UI (indicator, header filter) is
+what remains.
+
+Two things it settled. **Validity cannot be a SQL predicate** — `plugin.validate`
+runs arbitrary code against the config — so this is a scan, and a scan behind a
+number rendered on every view has to be bounded. Measured end to end on a
+50k-row table with five fields: 48–105 ms for the 10,000-row cap, 228–309 ms
+for the whole table, roughly linear at ~5 µs a row. At 2M rows an unbounded
+sweep would be ~10 s. Postgres is not the bottleneck — `count(*)` over the same
+rows is 7 ms; it is transferring and parsing 43 MB of JSONB. Past the cap the
+answer is a lower bound and says so, exactly as `boundedCount` does.
+
+**The report is a read, so it obeys read rules.** Fields are narrowed by the
+field ACL and rows by row-level security before the scan: "your hidden salary
+column has 37 bad values" is a disclosure about the data, not just the schema.
 
 Shape of the feature:
 
