@@ -1,5 +1,7 @@
+import fastifyStatic from "@fastify/static";
 import { OPEN_CAPABILITIES } from "@simitless/core";
 import type { FastifyInstance } from "fastify";
+import { absolutePath as swaggerUiPath } from "swagger-ui-dist";
 import { buildOpenApiDocument } from "../modules/openapi";
 import { registry } from "../plugins";
 
@@ -103,4 +105,44 @@ export default async function metaRoutes(app: FastifyInstance) {
 
   /** Grantable capabilities for custom roles (M56); commercial ones excluded. */
   app.get("/meta/capabilities", async () => OPEN_CAPABILITIES);
+
+  /**
+   * OpenAPI P3: a rendered reference for the document above. Swagger UI's
+   * bundled assets, served from this app rather than a CDN — the reference
+   * page then works offline and never depends on a third party being up.
+   * "Try it out" calls `/api/openapi.json`'s own server, same origin, so a
+   * signed-in browser's session cookie authenticates it automatically.
+   */
+  await app.register(fastifyStatic, {
+    root: swaggerUiPath(),
+    prefix: "/docs/assets/",
+    decorateReply: false,
+  });
+  app.get("/docs", async (_request, reply) => {
+    reply.header("Content-Type", "text/html; charset=utf-8");
+    return `<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Simitless API reference</title>
+    <link rel="stylesheet" href="/api/docs/assets/swagger-ui.css" />
+    <link rel="icon" href="/api/docs/assets/favicon-32x32.png" />
+    <style>body { margin: 0; }</style>
+  </head>
+  <body>
+    <div id="swagger-ui"></div>
+    <script src="/api/docs/assets/swagger-ui-bundle.js"></script>
+    <script src="/api/docs/assets/swagger-ui-standalone-preset.js"></script>
+    <script>
+      window.ui = SwaggerUIBundle({
+        url: "/api/openapi.json",
+        dom_id: "#swagger-ui",
+        presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset],
+        layout: "StandaloneLayout",
+      });
+    </script>
+  </body>
+</html>
+`;
+  });
 }
