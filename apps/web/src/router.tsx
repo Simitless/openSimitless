@@ -34,7 +34,6 @@ import PublicPerspectivePage from "./pages/PublicPerspectivePage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import TemplateDemoPage from "./pages/TemplateDemoPage";
 import TemplatesPage from "./pages/TemplatesPage";
-import WorkflowsPage from "./pages/WorkflowsPage";
 import WorkspacePage from "./pages/WorkspacePage";
 import WorkspacesPage from "./pages/WorkspacesPage";
 import WorkspaceSettingsPage from "./pages/WorkspaceSettingsPage";
@@ -276,7 +275,8 @@ const dashboardsRoute = createRoute({
 const workflowsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/w/$workspaceId/a/$appId/workflows",
-  component: WorkflowsPage,
+  // Lazy: keeps react-flow (M45's canvas) out of the main bundle.
+  component: lazyRouteComponent(() => import("./pages/WorkflowsPage")),
 });
 
 const inviteRoute = createRoute({
