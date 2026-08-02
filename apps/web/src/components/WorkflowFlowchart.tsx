@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
-import type { Workflow } from "../api";
+import type { Workflow, WorkflowActionMeta } from "../api";
+import { ConfigFieldControl } from "./WorkflowConfigField";
 
 /**
  * M45: the visual workflow editor (legacy parity — the legacy platform drew
@@ -8,140 +9,104 @@ import type { Workflow } from "../api";
  * "+" insert-between nodes). Renders a workflow's trigger → actions → end as
  * a vertical chain; click a step to edit it inline, "+" to insert, ↑↓ to
  * reorder. Linear chains only, which is exactly what the engine runs.
+ *
+ * The kind picker and each step's form render from `actionKinds` — the
+ * deployment's own `GET /meta/workflow-actions` (M44 P1) — rather than a
+ * fixed list of four, which is what makes an installed third-party action
+ * (a Slack post, a connector sync) appear here with no UI change.
  */
 
 type WorkflowAction = Workflow["actions"][number];
 type AppField = { id: string; name: string; tableName: string };
 
-export const TRIGGER_LABELS: Record<string, string> = {
-  manual: "Manual",
-  entryCreated: "When an entry is created",
-  entryUpdated: "When an entry is updated",
-  schedule: "On a schedule (cron)",
+/** Decorative only — a kind this build has no icon for still renders fine. */
+const ACTION_ICONS: Record<string, string> = {
+  createEntry: "➕",
+  updateEntry: "✏️",
+  webhook: "🔗",
+  ai: "✨",
 };
 
-const ACTION_META: Record<string, { icon: string; label: string }> = {
-  createEntry: { icon: "➕", label: "Create entry" },
-  updateEntry: { icon: "✏️", label: "Update triggering entry" },
-  webhook: { icon: "🔗", label: "Webhook" },
-  ai: { icon: "✨", label: "AI step" },
-};
-
-function actionSummary(action: WorkflowAction, tables: { id: string; name: string }[]): string {
+/**
+ * A one-line hint of what a step does, read generically off whichever of its
+ * configured fields is set first — the first `type` names its table, a
+ * `url`/`template` value is shown as-is, so a third-party action summarizes
+ * the same way a built-in does.
+ */
+function actionSummary(
+  action: WorkflowAction,
+  meta: WorkflowActionMeta | undefined,
+  tables: { id: string; name: string }[],
+): string {
+  if (!meta) return "";
   const config = action.config as Record<string, unknown>;
-  switch (action.kind) {
-    case "createEntry": {
-      const table = tables.find((t) => t.id === config.typeId)?.name;
-      return table ? `in ${table}` : "(pick a data type)";
+  for (const field of meta.configFields) {
+    const value = config[field.key];
+    const empty =
+      value === undefined ||
+      value === "" ||
+      (typeof value === "object" && value !== null && Object.keys(value).length === 0);
+    if (empty) {
+      if (field.required) return `(set ${field.label.toLowerCase()})`;
+      continue;
     }
-    case "webhook":
-      return typeof config.url === "string" && config.url ? config.url : "(set a URL)";
-    case "ai":
-      return typeof config.prompt === "string" && config.prompt
-        ? `“${String(config.prompt).slice(0, 40)}…”`
-        : "(set a prompt)";
-    default:
-      return "";
+    if (field.kind === "type") {
+      const table = tables.find((t) => t.id === value)?.name;
+      return table ? `in ${table}` : String(value);
+    }
+    if (typeof value === "string") return value.length > 40 ? `“${value.slice(0, 40)}…”` : value;
   }
+  return "";
 }
 
 function ActionEditor({
   action,
+  actionKinds,
   tables,
   fields,
   onChange,
 }: {
   action: WorkflowAction;
+  actionKinds: WorkflowActionMeta[];
   tables: { id: string; name: string }[];
   fields: AppField[];
   onChange: (action: WorkflowAction) => void;
 }) {
-  const [dataText, setDataText] = useState(JSON.stringify(action.config.data ?? {}, null, 0));
-  const [dataError, setDataError] = useState(false);
-  const setConfig = (patch: Record<string, unknown>) =>
-    onChange({ ...action, config: { ...action.config, ...patch } });
+  const meta = actionKinds.find((candidate) => candidate.kind === action.kind);
+  const setConfig = (key: string, value: unknown) =>
+    onChange({ ...action, config: { ...action.config, [key]: value } });
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t bg-gray-50 p-2 text-sm dark:bg-gray-800">
+    <div
+      className="flex flex-wrap items-center gap-2 border-t bg-gray-50 p-2 text-sm dark:bg-gray-800"
+      data-testid="workflow-action-editor"
+    >
       <select
         className="rounded border px-2 py-1"
+        data-testid="workflow-action-kind"
         value={action.kind}
-        onChange={(event) =>
-          onChange({ kind: event.target.value as WorkflowAction["kind"], config: {} })
-        }
+        onChange={(event) => onChange({ kind: event.target.value, config: {} })}
       >
-        <option value="createEntry">Create entry</option>
-        <option value="updateEntry">Update triggering entry</option>
-        <option value="webhook">Webhook</option>
-        <option value="ai">AI (workspace provider)</option>
+        {actionKinds.map((candidate) => (
+          <option key={candidate.kind} value={candidate.kind}>
+            {candidate.label}
+          </option>
+        ))}
       </select>
 
-      {action.kind === "createEntry" && (
-        <select
-          className="rounded border px-2 py-1"
-          value={typeof action.config.typeId === "string" ? action.config.typeId : ""}
-          onChange={(event) => setConfig({ typeId: event.target.value || undefined })}
-        >
-          <option value="">target data type…</option>
-          {tables.map((table) => (
-            <option key={table.id} value={table.id}>
-              {table.name}
-            </option>
-          ))}
-        </select>
-      )}
-
-      {(action.kind === "createEntry" || action.kind === "updateEntry") && (
-        <input
-          className={`w-72 rounded border px-2 py-1 font-mono text-xs ${dataError ? "border-red-400" : ""}`}
-          placeholder='{"fieldId": "value or {{fieldId}}"}'
-          value={dataText}
-          onChange={(event) => {
-            setDataText(event.target.value);
-            try {
-              setConfig({ data: JSON.parse(event.target.value) });
-              setDataError(false);
-            } catch {
-              setDataError(true);
-            }
-          }}
+      {(meta?.configFields ?? []).map((field) => (
+        // Keyed by kind too: switching kind clears `config`, and a field
+        // control with its own local state (the `record` JSON editor) must
+        // remount rather than keep showing the previous kind's stale text.
+        <ConfigFieldControl
+          key={`${action.kind}:${field.key}`}
+          field={field}
+          value={(action.config as Record<string, unknown>)[field.key]}
+          onChange={(value) => setConfig(field.key, value)}
+          tables={tables}
+          appFields={fields}
         />
-      )}
-
-      {action.kind === "webhook" && (
-        <input
-          className="w-72 rounded border px-2 py-1"
-          type="url"
-          placeholder="https://example.com/hook"
-          value={typeof action.config.url === "string" ? action.config.url : ""}
-          onChange={(event) => setConfig({ url: event.target.value })}
-        />
-      )}
-
-      {action.kind === "ai" && (
-        <>
-          <input
-            className="w-80 rounded border px-2 py-1"
-            placeholder="prompt, e.g. Classify the mood of: {{fieldId}}"
-            value={typeof action.config.prompt === "string" ? action.config.prompt : ""}
-            onChange={(event) => setConfig({ prompt: event.target.value })}
-          />
-          <select
-            className="rounded border px-2 py-1"
-            value={
-              typeof action.config.targetFieldId === "string" ? action.config.targetFieldId : ""
-            }
-            onChange={(event) => setConfig({ targetFieldId: event.target.value || undefined })}
-          >
-            <option value="">answer field…</option>
-            {fields.map((field) => (
-              <option key={field.id} value={field.id}>
-                {field.tableName} · {field.name}
-              </option>
-            ))}
-          </select>
-        </>
-      )}
+      ))}
     </div>
   );
 }
@@ -171,6 +136,7 @@ function Connector() {
 export default function WorkflowFlowchart({
   triggerNode,
   actions,
+  actionKinds,
   tables,
   fields,
   onActionsChange,
@@ -178,6 +144,8 @@ export default function WorkflowFlowchart({
   /** Rendered inside the trigger box (summary or editable controls). */
   triggerNode: ReactNode;
   actions: WorkflowAction[];
+  /** This deployment's available actions (`GET /meta/workflow-actions`). */
+  actionKinds: WorkflowActionMeta[];
   tables: { id: string; name: string }[];
   fields: AppField[];
   onActionsChange: (actions: WorkflowAction[]) => void;
@@ -186,7 +154,7 @@ export default function WorkflowFlowchart({
 
   const insertAt = (index: number) => {
     const next = [...actions];
-    next.splice(index, 0, { kind: "webhook", config: {} });
+    next.splice(index, 0, { kind: actionKinds[0]?.kind ?? "webhook", config: {} });
     onActionsChange(next);
     setExpanded(index);
   };
@@ -215,7 +183,7 @@ export default function WorkflowFlowchart({
       <InsertNode onInsert={() => insertAt(0)} />
 
       {actions.map((action, index) => {
-        const meta = ACTION_META[action.kind] ?? { icon: "⚙️", label: action.kind };
+        const meta = actionKinds.find((candidate) => candidate.kind === action.kind);
         return (
           <div key={index} className="flex w-full max-w-md flex-col items-stretch">
             <div className="overflow-hidden rounded-lg border">
@@ -224,9 +192,11 @@ export default function WorkflowFlowchart({
                 className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-800"
                 onClick={() => setExpanded(expanded === index ? null : index)}
               >
-                <span>{meta.icon}</span>
-                <span className="font-medium">{meta.label}</span>
-                <span className="truncate text-gray-400">{actionSummary(action, tables)}</span>
+                <span>{ACTION_ICONS[action.kind] ?? "⚙️"}</span>
+                <span className="font-medium">{meta?.label ?? action.kind}</span>
+                <span className="truncate text-gray-400">
+                  {actionSummary(action, meta, tables)}
+                </span>
                 <span className="ml-auto flex items-center gap-1 text-gray-300">
                   <span
                     role="button"
@@ -270,6 +240,7 @@ export default function WorkflowFlowchart({
               {expanded === index && (
                 <ActionEditor
                   action={action}
+                  actionKinds={actionKinds}
                   tables={tables}
                   fields={fields}
                   onChange={(updated) => updateAt(index, updated)}
