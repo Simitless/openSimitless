@@ -1,9 +1,11 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import Papa from "papaparse";
 import { useState } from "react";
 import { api, type ImportResult, type TypeNode } from "../api";
 import { mostSimilar } from "../fuzzyMatch";
 import { useT } from "../i18n";
+import { clientRegistry } from "../plugins";
+
+const csvImporter = clientRegistry.getImporter("csv")!;
 
 type ColumnOption = { decimalComma?: boolean; dateFormat?: "dmy" | "mdy"; split?: string };
 
@@ -74,48 +76,38 @@ export default function ImportPanel({
     onSuccess: (proposal) => setColumns(proposal.columns),
   });
 
-  const parseFile = (file: File) => {
-    Papa.parse<string[]>(file, {
-      skipEmptyLines: true,
-      complete: (parsed) => {
-        const all = parsed.data as string[][];
-        if (all.length === 0) return;
-        const [first, ...rest] = all;
-        setHeader(first ?? []);
-        setRows(rest);
-        // Pre-map columns to fields: exact name match first, then fuzzy
-        // (legacy likeliness.js Levenshtein) so "E-mail address" finds
-        // "Email". Each field maps at most once — exact wins over fuzzy.
-        const taken = new Set<string>();
-        const exact = (first ?? []).map((columnName) => {
-          const match = fields.find(
-            (field) => field.name.toLowerCase() === columnName.trim().toLowerCase(),
-          );
-          if (match && !taken.has(match.id)) {
-            taken.add(match.id);
-            return match.id;
-          }
-          return null;
-        });
-        setColumns(
-          exact.map((mapped, index) => {
-            if (mapped) return mapped;
-            const candidates = fields.filter((field) => !taken.has(field.id));
-            const fuzzy = mostSimilar(
-              (first ?? [])[index] ?? "",
-              candidates,
-              (field) => field.name,
-            );
-            if (fuzzy) taken.add(fuzzy.id);
-            return fuzzy?.id ?? null;
-          }),
-        );
-        setColumnOptions((first ?? []).map(() => null));
-        setParentColumn("");
-        setParentId(null);
-        setResult(null);
-      },
+  const parseFile = async (file: File) => {
+    const { header: first, rows: rest } = await csvImporter.parse(file);
+    if (first.length === 0 && rest.length === 0) return;
+    setHeader(first);
+    setRows(rest);
+    // Pre-map columns to fields: exact name match first, then fuzzy
+    // (legacy likeliness.js Levenshtein) so "E-mail address" finds
+    // "Email". Each field maps at most once — exact wins over fuzzy.
+    const taken = new Set<string>();
+    const exact = first.map((columnName) => {
+      const match = fields.find(
+        (field) => field.name.toLowerCase() === columnName.trim().toLowerCase(),
+      );
+      if (match && !taken.has(match.id)) {
+        taken.add(match.id);
+        return match.id;
+      }
+      return null;
     });
+    setColumns(
+      exact.map((mapped, index) => {
+        if (mapped) return mapped;
+        const candidates = fields.filter((field) => !taken.has(field.id));
+        const fuzzy = mostSimilar(first[index] ?? "", candidates, (field) => field.name);
+        if (fuzzy) taken.add(fuzzy.id);
+        return fuzzy?.id ?? null;
+      }),
+    );
+    setColumnOptions(first.map(() => null));
+    setParentColumn("");
+    setParentId(null);
+    setResult(null);
   };
 
   return (
@@ -131,7 +123,7 @@ export default function ImportPanel({
 
       <input
         type="file"
-        accept=".csv,text/csv"
+        accept={csvImporter.accept}
         className="mb-3 text-sm"
         onChange={(event) => {
           const file = event.target.files?.[0];

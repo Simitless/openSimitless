@@ -18,6 +18,7 @@ import fieldTimezone from "@simitless/field-timezone/client";
 import fieldUser from "@simitless/field-user/client";
 import fieldVotes from "@simitless/field-votes/client";
 import fieldWeb from "@simitless/field-web/client";
+import importerCsv from "@simitless/importer-csv/client";
 import fieldCalculation from "@simitless/field-calculation/client";
 import fieldColor from "@simitless/field-color/client";
 import fieldDatetime from "@simitless/field-datetime/client";
@@ -64,6 +65,7 @@ clientRegistry.register(viewMap);
 clientRegistry.register(viewDiscussion);
 clientRegistry.register(viewGantt);
 clientRegistry.register(appViews);
+clientRegistry.register(importerCsv);
 
 // Commercial client plugins (M47) — empty in the open build.
 for (const manifest of commercialClientPlugins) {

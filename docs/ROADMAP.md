@@ -28,7 +28,7 @@ Rules of maintenance:
 | R1–R4 | AI risk workstreams (scoped tokens, injection, metering, bias) | 🟡 | section below — R1 ✅ (#43); R2 ✅ red-team pass done; R3 metering ✅ (budgets + usage), hosted credits 🔒; R4 with M37 |
 | M42 | Global search (⌘K palette + cross-workspace endpoint) | ✅ #45 | promoted from the backlog |
 | M43 | UX parity shell (breadcrumbs, tour, responsive pass) | ✅ P1 | section below — follow-ups open |
-| M44 | Everything-is-a-plugin (SDK extension-point completion) | 🟡 | section below — field/view/app-view/exporter/connector, **both workflow contracts, dashboard widgets, the document renderer, and email transport** shipped (Phase 1+2 done). Phase 3's importer/connector unification open |
+| M44 | Everything-is-a-plugin (SDK extension-point completion) | 🟡 | section below — field/view/app-view/exporter/connector, **both workflow contracts, dashboard widgets, the document renderer, email transport, and `ImporterPlugin`** shipped (Phase 1+2+3 done). `ConnectorPlugin` scheduled sync (M39 P2) remains open |
 | M45 | Workflows: visual editor + the n8n question | 🟡 | section below — n8n bridge ✅ [docs/INTEGRATIONS.md](INTEGRATIONS.md); visual editor still open |
 | M48 | **External end-user accounts (app portals)** | ✅ P1+P2 | section below — MVP portal + visibility rules/magic link shipped |
 | M49 | Custom domains (portals at app.customer.com) | ✅ P1+P2 | section below — verified domains + public resolver; re-verification/expiry + per-domain session scoping shipped |
@@ -498,8 +498,24 @@ extension points, phased by value:
   accordion, buttons) in `@simitless/app-views`, keyed by kind so third
   parties can add/replace. `applications.main_view` stores the choice;
   the app landing renders the configured view. (M43 follow-up 6 done.)
-- `ImporterPlugin` (CSV today; Airtable/Notion/Excel) + `ConnectorPlugin`
-  (M39) on the same registry.
+- ✅ **`ImporterPlugin` shipped** — CSV import used to be `Papa.parse` called
+  directly inside `ImportPanel.tsx`; parsing is now `@simitless/importer-csv`,
+  registered client-side (`ClientPluginRegistry.getImporter(kind)`) the same
+  way field/view plugins are. Everything downstream of parsing (fuzzy
+  column-mapping, per-column converters, nested-parent resolution, the AI
+  mapping suggestion, the `/import` POST) was already format-agnostic and is
+  unchanged.
+
+  This corrects this section's original framing: an importer and a
+  `ConnectorPlugin` are *not* the same kind of extension point. A connector
+  (Airtable, Notion) needs a server round-trip — it holds remote credentials
+  and fetches rows the browser cannot reach directly, so it belongs on
+  `PluginRegistry` (server). A file importer only needs to turn a `File` the
+  user already has into `{ header, rows }`, entirely client-side, like a
+  `ViewPlugin` or `WidgetPlugin` — sharing `ConnectorPlugin`'s server registry
+  would mean a round-trip the CSV case never needed. They stay two separate
+  contracts; a second importer (Excel, most likely) is the next one to prove
+  the extension point rather than a one-off.
 
 Loading stays build-time (self-hosters add packages to the workspace);
 runtime/marketplace loading of untrusted plugins remains backlog #11.
