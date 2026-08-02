@@ -1404,9 +1404,42 @@ artifact the API/MCP/LLM story needs — in progress next.
    piling up duplicates. Unmapped keys are ignored (a sender adding fields
    must not break the integration), every delivery is written to the webhook
    log next to the outbound calls, and rotating or revoking kills the URL.
-5. **Embeddable widgets** — perspective shares (`/p/:token`) already exist;
-   add an iframe/JS-snippet embed mode + public *form* embed (open apps
-   with `openSubmit` already accept public submissions).
+5. ~~**Embeddable widgets**~~ — ✅ shipped, with one framing correction.
+   Reading the two "public form" candidates before building found they
+   aren't the same mechanism: `openSubmit` (open apps) has no dedicated
+   page — it's a submit panel nested inside `OpenAppPage`'s full
+   multi-table browsing UI, so iframing it would mean embedding that whole
+   page just to expose one button. The per-table **create link**
+   (`/create/:workspaceId/:secret`, `CreateLinkPage.tsx`) already IS the
+   focused, chrome-free, single-purpose public form the item was actually
+   asking for — a title, one form, a thank-you state, nothing else — so
+   that's the target this shipped against, not `openSubmit`.
+   Both `/p/:token` and `/create/:workspaceId/:secret` already rendered
+   without the app shell (`router.tsx`'s `AuthedShell` strips chrome for
+   every public-share route), so "embeddable" came down to three things:
+   an `EmbedSnippet` component (copy-paste `<iframe>` code, next to the
+   existing Copy/Revoke controls on both the perspective share block in
+   `EntriesArea.tsx` and `CreateLinkControl` in `SchemaPanel.tsx`); a
+   `?embed=1` flag both public pages read to drop their page-scale
+   max-width/padding and (on the perspective page) the "Powered by
+   Simitless" footer, neither of which belongs in a narrow iframe; and —
+   the part that actually needed a design decision — a `frame-ancestors`
+   policy. **None existed anywhere before this**: no `X-Frame-Options`, no
+   CSP, on any route, including the authenticated app shell (confirmed by
+   grep — the only CSP header anywhere is scoped to raw `/files/*` bytes).
+   So this wasn't "punch a hole in an existing protection" — it's the
+   first time clickjacking was addressed at all, and the honest fix is a
+   default-deny with an explicit allow only where framing is now
+   sanctioned: `docker/caddy/Caddyfile` sends `X-Frame-Options: DENY` +
+   `frame-ancestors 'none'` on everything, `frame-ancestors *` only on
+   `/p/*` and `/create/*` (locale-prefixed variants included, matching the
+   existing `@linkbots` path list). This lives at the edge proxy because
+   the SPA is one `index.html` for every client-side route — the API
+   server never serves the document Caddy/nginx does, so it's the only
+   layer that can tell these paths apart before the browser decides
+   whether to render them in a frame. A deployment not using the provided
+   Caddy config needs to replicate this itself — see
+   [docs/OPERATIONS.md](OPERATIONS.md) §Embedding.
 6. **SSO for self-host** — OIDC (Better Auth has plugins) → enterprise
    self-host adoption; SAML later. Pairs with the M30 admin package.
 7. **Import from competitors** — Airtable/Notion/Excel importers mapping

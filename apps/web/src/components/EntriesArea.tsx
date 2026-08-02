@@ -13,6 +13,7 @@ import {
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { clientRegistry } from "../plugins";
 import Dropdown, { dropdownItem } from "./Dropdown";
+import EmbedSnippet from "./EmbedSnippet";
 import EntriesTable, { type TableViewState } from "./EntriesTable";
 import EntryFormPanel from "./EntryFormPanel";
 import ImportPanel from "./ImportPanel";
@@ -955,20 +956,21 @@ export default function EntriesArea({
       )}
 
       {shareUrl && (
-        <p className="mb-3 rounded-lg border bg-green-50 px-3 py-2 text-sm">
+        <p className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border bg-green-50 px-3 py-2 text-sm">
           Public link:{" "}
           <a className="text-blue-600 underline" href={shareUrl} target="_blank" rel="noreferrer">
             {shareUrl}
-          </a>{" "}
+          </a>
           <button
-            className="ml-2 text-gray-500 hover:underline"
+            className="text-gray-500 hover:underline"
             type="button"
             onClick={() => void navigator.clipboard?.writeText(shareUrl)}
           >
             Copy
           </button>
+          <EmbedSnippet url={shareUrl} title="Shared view" />
           <button
-            className="ml-2 text-red-500 hover:underline"
+            className="text-red-500 hover:underline"
             type="button"
             onClick={() => {
               void api.revokePerspectiveShare(workspaceId, appId, activePerspectiveId!);

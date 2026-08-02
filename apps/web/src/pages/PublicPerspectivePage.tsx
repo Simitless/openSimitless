@@ -9,10 +9,18 @@ import { usePageMeta } from "../seo";
 /**
  * Public read-only perspective (legacy publications). Reached by share
  * token, rendered without a session — no editing affordances.
+ *
+ * `?embed=1` (set by the iframe snippet `EmbedSnippet` generates) drops the
+ * full-page max-width/padding and the "Powered by Simitless" footer, which
+ * only make sense at document scale — a maker embedding this in a narrow
+ * iframe on their own site doesn't want either.
  */
 export default function PublicPerspectivePage() {
   const { token } = useParams({ from: "/p/$token" });
   const { language } = useI18n();
+  const embed =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("embed") === "1";
   const bundle = useQuery({
     queryKey: ["public", token],
     queryFn: () => api.publicPerspective(token),
@@ -40,13 +48,13 @@ export default function PublicPerspectivePage() {
   const noop = () => {};
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-8 font-sans">
+    <div className={embed ? "px-3 py-3 font-sans" : "mx-auto max-w-5xl px-6 py-8 font-sans"}>
       <header className="mb-6 flex items-baseline justify-between">
         <div>
           <h1 className="text-xl font-semibold">{name}</h1>
           <p className="text-sm text-gray-400">{tableName} · read-only</p>
         </div>
-        <span className="text-xs text-gray-300">Powered by Simitless</span>
+        {!embed && <span className="text-xs text-gray-300">Powered by Simitless</span>}
       </header>
 
       {viewKind === "table" || !view ? (

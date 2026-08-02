@@ -218,8 +218,8 @@ Live #24 · Unit `retention.test.ts`, `dormancy.test.ts`, `purge.test.ts`,
 | Feature | Notes | Tests |
 | --- | --- | --- |
 | Open apps | publish an app read-only at `/open/:ws/:app`, optional passphrase, optional public submissions, auto T&C page | e2e `public-seo.spec.ts`, `files-access.spec.ts` |
-| Perspective shares | capability token → `/p/:token` read-only view, unauthenticated API | Live #19 |
-| Per-type create links | server-minted revocable secret → one-record public submission form | e2e `create-link.spec.ts` |
+| Perspective shares | capability token → `/p/:token` read-only view, unauthenticated API; embeddable (copy-paste `<iframe>` snippet, `?embed=1` drops page chrome) — see [docs/OPERATIONS.md](OPERATIONS.md) §Embedding | Live #19 · e2e `embed-ui.spec.ts` |
+| Per-type create links | server-minted revocable secret → one-record public submission form; embeddable the same way | e2e `create-link.spec.ts`, `embed-ui.spec.ts` |
 | **Inbound webhooks** (M45 n8n bridge) | per-table secret URL external systems POST JSON to; key→field mapping with dot-paths, optional match field for upsert, unmapped keys ignored, deliveries logged, rotate/revoke; maker-facing panel in the schema editor to mint/map/revoke — see [docs/INTEGRATIONS.md](INTEGRATIONS.md) | Unit `inboundHooks.test.ts` · e2e `inbound-hooks.spec.ts`, `inbound-hooks-ui.spec.ts` |
 | **External end-user portals** (M48) | a second class of identity: app grants that are *not* workspace membership and cost no seat. Sign-up (rate-limited, enumeration-safe, email-verified) or **magic-link** passwordless sign-in; per-table visibility rules — own rows / filter with `{{me.email}}`-style tokens / all rows — plus a submissions toggle, all enforced server-side; maker-side portal-user list with revoke | Unit `portalAccess.test.ts` · e2e `portal.spec.ts` |
 | **Public template catalogue & demos** (M32) | `/templates` catalogue and a demo page per template rendering its real tables and field kinds, with one-click "use this template" (guest account → workspace → imported app) | Unit `templatePreview.test.ts` · e2e `templates-public.spec.ts` |
