@@ -302,14 +302,14 @@ live-verified):
 
 **Still open** (tracked in [ROADMAP.md](ROADMAP.md), not audit findings):
 M37 the learning app-builder; M39 P2 connector scheduled sync and more source
-kinds; M45 the n8n bridge; the rest of the OpenAPI document (workspaces,
-applications and types have published response shapes and a rendered
-`/api/docs` page, ROADMAP.md item 3; `entries.ts`'s branching `resolve=refs`
-shapes do not yet). M44 is now fully shipped: workflow actions, triggers,
-dashboard widgets, the document renderer, email transport, and
-`ImporterPlugin` (CSV, client-side) are all plugins. R2's prompt-injection
-red-team pass and rate limiting on the public surfaces are both done — see
-docs/AI.md §5 and OPERATIONS.md §Abuse protection.
+kinds; M45 the n8n bridge; the rest of the OpenAPI document's response shapes
+(`entries.ts` above all — a rendered reference page and response schemas for
+the workspace/application/type CRUD surface have shipped; see ROADMAP.md's
+OpenAPI P3). M44 is now fully shipped: workflow actions, triggers, dashboard
+widgets, the document renderer, email transport, and `ImporterPlugin` (CSV,
+client-side) are all plugins. R2's prompt-injection red-team pass and rate
+limiting on the public surfaces are both done — see docs/AI.md §5 and
+OPERATIONS.md §Abuse protection.
 
 Intentionally out of scope: payments/Stripe, products/subscriptions,
 invoicing/billing, product landing pages, prospects CRM, billing-user flows

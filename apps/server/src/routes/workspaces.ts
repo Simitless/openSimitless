@@ -1,7 +1,12 @@
-import type { FastifyInstance } from "fastify";
+import {
+  controlSchema,
+  createWorkspaceSchema,
+  workspaceSchema,
+  workspaceWithRoleSchema,
+} from "@simitless/core";
 import { and, desc, eq, ne, or, sql } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { controlSchema, createWorkspaceSchema } from "@simitless/core";
 import {
   currentUserId,
   requireCapability,
@@ -12,8 +17,8 @@ import { env } from "../config";
 import { controlDb } from "../db/control";
 import { provisionWorkspace } from "../db/provision";
 import { logAction } from "../modules/audit";
-import { HOUR_MS, tooManyRequests } from "../modules/rateLimit";
 import { purgeWorkspace } from "../modules/purge";
+import { HOUR_MS, tooManyRequests } from "../modules/rateLimit";
 import { nextPastSlugs } from "../modules/slugs";
 import { bus } from "../realtime";
 
@@ -55,7 +60,12 @@ export default async function workspaceRoutes(app: FastifyInstance) {
   /** Workspaces the current user is a member of. */
   app.get(
     "/workspaces",
-    { schema: { summary: "List the workspaces the caller belongs to" } },
+    {
+      schema: {
+        summary: "List the workspaces the caller belongs to",
+        zodResponse: { 200: z.array(workspaceWithRoleSchema) },
+      },
+    },
     async (request) => {
       const rows = await controlDb
         .select({ workspace: workspaces, role: workspaceMembers.role })
@@ -71,16 +81,20 @@ export default async function workspaceRoutes(app: FastifyInstance) {
     },
   );
 
-  app.get("/workspaces/:workspaceId", async (request, reply) => {
-    const { workspaceId } = request.params as { workspaceId: string };
-    const [workspace] = await controlDb
-      .select()
-      .from(workspaces)
-      .where(eq(workspaces.id, workspaceId))
-      .limit(1);
-    if (!workspace) return reply.code(404).send({ error: "workspace not found" });
-    return workspace;
-  });
+  app.get(
+    "/workspaces/:workspaceId",
+    { schema: { summary: "Get a workspace", zodResponse: { 200: workspaceSchema } } },
+    async (request, reply) => {
+      const { workspaceId } = request.params as { workspaceId: string };
+      const [workspace] = await controlDb
+        .select()
+        .from(workspaces)
+        .where(eq(workspaces.id, workspaceId))
+        .limit(1);
+      if (!workspace) return reply.code(404).send({ error: "workspace not found" });
+      return workspace;
+    },
+  );
 
   app.post(
     "/workspaces",
@@ -89,6 +103,7 @@ export default async function workspaceRoutes(app: FastifyInstance) {
         summary: "Create a workspace",
         description: "The caller becomes its owner. Rate-limited per address (see OPERATIONS.md).",
         zodBody: createWorkspaceSchema,
+        zodResponse: { 201: workspaceSchema },
       },
     },
     async (request, reply) => {
@@ -140,6 +155,7 @@ export default async function workspaceRoutes(app: FastifyInstance) {
         summary: "Update a workspace",
         description: "Partial update; settings keys are merged into the settings object.",
         zodBody: updateWorkspaceSchema,
+        zodResponse: { 200: workspaceSchema },
       },
     },
     async (request, reply) => {
