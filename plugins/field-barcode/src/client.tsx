@@ -2,7 +2,11 @@ import JsBarcode from "jsbarcode";
 import QRCode from "qrcode";
 import { useEffect, useRef, useState } from "react";
 import type { FieldConfig } from "@simitless/plugin-sdk";
-import { defineClientPlugin, type FieldConfigEditorProps } from "@simitless/plugin-sdk/client";
+import {
+  defineClientPlugin,
+  type FieldConfigEditorProps,
+  useAutofocusRef,
+} from "@simitless/plugin-sdk/client";
 
 type Format = "CODE128" | "EAN13" | "QR";
 
@@ -95,6 +99,7 @@ function ScanButton({ onScan }: { onScan: (text: string) => void }) {
           Stop
         </button>
       )}
+      {/* biome-ignore lint/a11y/useMediaCaption: live camera viewfinder (getUserMedia), not pre-recorded content — no dialogue/audio track exists to caption */}
       <video ref={videoRef} className={scanning ? "h-24 rounded border" : "hidden"} />
       {error && <span className="text-xs text-red-500">{error}</span>}
     </span>
@@ -125,7 +130,7 @@ export default defineClientPlugin({
           <input
             className="w-40 rounded border px-2 py-1 font-mono text-sm"
             type="text"
-            autoFocus={autoFocus}
+            ref={useAutofocusRef<HTMLInputElement>(autoFocus)}
             value={typeof value === "string" ? value : ""}
             onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}
           />

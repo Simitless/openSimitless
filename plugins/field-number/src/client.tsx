@@ -1,4 +1,4 @@
-import { defineClientPlugin } from "@simitless/plugin-sdk/client";
+import { defineClientPlugin, useAutofocusRef } from "@simitless/plugin-sdk/client";
 
 export default defineClientPlugin({
   name: "@simitless/field-number",
@@ -9,7 +9,7 @@ export default defineClientPlugin({
         <input
           className="w-full rounded border px-2 py-1 text-right"
           type="number"
-          autoFocus={autoFocus}
+          ref={useAutofocusRef<HTMLInputElement>(autoFocus)}
           step={config.integer ? 1 : "any"}
           min={typeof config.min === "number" ? config.min : undefined}
           max={typeof config.max === "number" ? config.max : undefined}

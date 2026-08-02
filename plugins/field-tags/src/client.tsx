@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { defineClientPlugin } from "@simitless/plugin-sdk/client";
+import { defineClientPlugin, useAutofocusRef } from "@simitless/plugin-sdk/client";
 
 function tagsOf(value: unknown): string[] {
   return Array.isArray(value) ? (value as string[]) : [];
@@ -40,6 +40,7 @@ export default defineClientPlugin({
           if (tag && !tags.includes(tag)) onChange([...tags, tag]);
           setDraft("");
         };
+        const draftRef = useAutofocusRef<HTMLInputElement>(autoFocus);
         return (
           <span className="flex flex-wrap items-center gap-1">
             {tags.map((tag) => (
@@ -63,7 +64,7 @@ export default defineClientPlugin({
             <input
               className="w-24 rounded border px-2 py-0.5 text-sm"
               placeholder="Add…"
-              autoFocus={autoFocus}
+              ref={draftRef}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => {

@@ -1,4 +1,4 @@
-import { defineClientPlugin } from "@simitless/plugin-sdk/client";
+import { defineClientPlugin, useAutofocusRef } from "@simitless/plugin-sdk/client";
 
 export default defineClientPlugin({
   name: "@simitless/field-text",
@@ -7,9 +7,9 @@ export default defineClientPlugin({
       kind: "text",
       Input: ({ value, onChange, autoFocus }) => (
         <input
+          ref={useAutofocusRef<HTMLInputElement>(autoFocus)}
           className="w-full rounded border px-2 py-1"
           type="text"
-          autoFocus={autoFocus}
           value={typeof value === "string" ? value : ""}
           onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}
         />
@@ -60,9 +60,9 @@ export default defineClientPlugin({
       kind: "tel",
       Input: ({ value, onChange, autoFocus }) => (
         <input
+          ref={useAutofocusRef<HTMLInputElement>(autoFocus)}
           className="w-full rounded border px-2 py-1"
           type="tel"
-          autoFocus={autoFocus}
           value={typeof value === "string" ? value : ""}
           onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}
         />
@@ -80,9 +80,9 @@ export default defineClientPlugin({
       kind: "parcel",
       Input: ({ value, onChange, autoFocus }) => (
         <input
+          ref={useAutofocusRef<HTMLInputElement>(autoFocus)}
           className="w-full rounded border px-2 py-1 font-mono"
           type="text"
-          autoFocus={autoFocus}
           placeholder="Tracking number"
           value={typeof value === "string" ? value : ""}
           onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}
@@ -96,9 +96,9 @@ export default defineClientPlugin({
       kind: "password",
       Input: ({ value, onChange, autoFocus }) => (
         <input
+          ref={useAutofocusRef<HTMLInputElement>(autoFocus)}
           className="w-full rounded border px-2 py-1"
           type="password"
-          autoFocus={autoFocus}
           value={typeof value === "string" ? value : ""}
           onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}
         />

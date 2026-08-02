@@ -16,6 +16,7 @@ import {
   FlowInsertNode,
   GAP,
   NODE_WIDTH,
+  NodeHeaderRow,
   useMeasuredHeights,
   useReportedHeight,
 } from "./flowCanvasKit";
@@ -180,56 +181,16 @@ function ActionNode({ id, data }: NodeProps<Node<ActionNodeData, "action">>) {
   const meta = data.actionKinds.find((candidate) => candidate.kind === data.action.kind);
   return (
     <div ref={ref} style={{ width: NODE_WIDTH }} className="overflow-hidden rounded-lg border">
-      <button
-        type="button"
-        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-800"
-        onClick={() => data.onToggle(data.index)}
-      >
-        <span>{ACTION_ICONS[data.action.kind] ?? "⚙️"}</span>
-        <span className="font-medium">{meta?.label ?? data.action.kind}</span>
-        <span className="truncate text-gray-400">
-          {actionSummary(data.action, meta, data.tables)}
-        </span>
-        <span className="ml-auto flex items-center gap-1 text-gray-300">
-          <span
-            role="button"
-            tabIndex={0}
-            className="px-1 hover:text-gray-600"
-            title="Move up"
-            onClick={(e) => {
-              e.stopPropagation();
-              data.onMove(data.index, -1);
-            }}
-          >
-            ↑
-          </span>
-          <span
-            role="button"
-            tabIndex={0}
-            className="px-1 hover:text-gray-600"
-            title="Move down"
-            onClick={(e) => {
-              e.stopPropagation();
-              data.onMove(data.index, 1);
-            }}
-          >
-            ↓
-          </span>
-          <span
-            role="button"
-            tabIndex={0}
-            className="px-1 hover:text-red-500"
-            title="Remove"
-            onClick={(e) => {
-              e.stopPropagation();
-              data.onRemove(data.index);
-            }}
-          >
-            ✕
-          </span>
-          <span className="px-1">{data.expanded ? "▾" : "▸"}</span>
-        </span>
-      </button>
+      <NodeHeaderRow
+        icon={ACTION_ICONS[data.action.kind] ?? "⚙️"}
+        title={meta?.label ?? data.action.kind}
+        summary={actionSummary(data.action, meta, data.tables)}
+        expanded={data.expanded}
+        onToggle={() => data.onToggle(data.index)}
+        onMoveUp={() => data.onMove(data.index, -1)}
+        onMoveDown={() => data.onMove(data.index, 1)}
+        onRemove={() => data.onRemove(data.index)}
+      />
       {data.expanded && (
         <ActionEditor
           action={data.action}

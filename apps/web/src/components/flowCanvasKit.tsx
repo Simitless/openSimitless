@@ -1,4 +1,5 @@
 import type { Node, NodeProps } from "@xyflow/react";
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
@@ -40,6 +41,71 @@ export function useMeasuredHeights() {
     bump((n) => n + 1);
   }, []);
   return { heightsRef, reportHeight };
+}
+
+export type NodeHeaderRowProps = {
+  icon: ReactNode;
+  title: ReactNode;
+  summary: ReactNode;
+  expanded: boolean;
+  onToggle: () => void;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
+  onRemove: () => void;
+};
+
+/**
+ * A step/action node's clickable header: expand/collapse plus move-up,
+ * move-down and remove. The move/remove controls used to be `role="button"`
+ * spans nested *inside* the toggle `<button>` — invalid HTML (a button can't
+ * contain another button) as well as unreachable by keyboard. They're
+ * siblings now, each a real `<button>`, restyled to keep the one-row look.
+ */
+export function NodeHeaderRow({
+  icon,
+  title,
+  summary,
+  expanded,
+  onToggle,
+  onMoveUp,
+  onMoveDown,
+  onRemove,
+}: NodeHeaderRowProps) {
+  return (
+    <div className="flex w-full items-center gap-2 px-3 py-2 text-sm">
+      <button
+        type="button"
+        className="flex min-w-0 flex-1 items-center gap-2 text-left hover:bg-gray-50 dark:hover:bg-gray-800"
+        onClick={onToggle}
+      >
+        <span>{icon}</span>
+        <span className="font-medium">{title}</span>
+        <span className="truncate text-gray-400">{summary}</span>
+      </button>
+      <span className="ml-auto flex items-center gap-1 text-gray-300">
+        <button
+          type="button"
+          className="px-1 hover:text-gray-600"
+          title="Move up"
+          onClick={onMoveUp}
+        >
+          ↑
+        </button>
+        <button
+          type="button"
+          className="px-1 hover:text-gray-600"
+          title="Move down"
+          onClick={onMoveDown}
+        >
+          ↓
+        </button>
+        <button type="button" className="px-1 hover:text-red-500" title="Remove" onClick={onRemove}>
+          ✕
+        </button>
+        <span className="px-1">{expanded ? "▾" : "▸"}</span>
+      </span>
+    </div>
+  );
 }
 
 export type FlowInsertNodeData = {

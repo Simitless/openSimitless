@@ -15,6 +15,7 @@
  * paths exist for every tree including text-authored ones that carry no ids,
  * and the server-side evaluation trace uses the same addressing.
  */
+import { useAutofocusRef } from "@simitless/plugin-sdk/client";
 import { useMemo, useState } from "react";
 import {
   parseFormula,
@@ -118,6 +119,7 @@ function NodePicker({
   const [query, setQuery] = useState("");
   const [literal, setLiteral] = useState("");
   const lower = query.trim().toLowerCase();
+  const searchRef = useAutofocusRef<HTMLInputElement>();
 
   const matchingFields = fields.filter(
     (field) => lower === "" || field.name.toLowerCase().includes(lower),
@@ -144,7 +146,7 @@ function NodePicker({
     <div className="absolute z-20 mt-1 max-h-80 w-80 overflow-y-auto rounded-lg border bg-white p-2 shadow-lg">
       <div className="mb-2 flex gap-1">
         <input
-          autoFocus
+          ref={searchRef}
           className="w-full rounded border px-2 py-1 text-sm"
           placeholder="Search functions & fields…"
           value={query}
@@ -274,6 +276,17 @@ function NodeView({
     event.stopPropagation();
     onSelect(path);
   };
+  // Sub-expressions nest (a binary node's operands are themselves clickable
+  // nodes), so these can't be real <button>s — a button can't contain
+  // another button. role="button" + a matching keydown is the honest
+  // substitute; biome's useSemanticElements suggestion to use <button>
+  // doesn't account for the nesting, so it's suppressed at the call sites.
+  const selectOnKey = (event: React.KeyboardEvent) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    event.stopPropagation();
+    onSelect(path);
+  };
   const badge =
     trace !== undefined && traceValue !== undefined ? (
       <span className="ml-1 rounded bg-amber-50 px-1 font-mono text-[10px] text-amber-700">
@@ -283,9 +296,13 @@ function NodeView({
 
   if (node.kind === "literal") {
     return (
+      // biome-ignore lint/a11y/useSemanticElements: nested clickable nodes can't be <button>s, see `selectOnKey` above
       <span
         className={`${shared} ${isEmptySlot(node) ? "border-dashed text-gray-400" : "bg-gray-50"}`}
         onClick={select}
+        onKeyDown={selectOnKey}
+        role="button"
+        tabIndex={0}
       >
         {isEmptySlot(node) ? "＋ pick…" : node.value === null ? "null" : JSON.stringify(node.value)}
         {badge}
@@ -294,7 +311,14 @@ function NodeView({
   }
   if (node.kind === "field") {
     return (
-      <span className={`${shared} bg-emerald-50 text-emerald-800`} onClick={select}>
+      // biome-ignore lint/a11y/useSemanticElements: nested clickable nodes can't be <button>s, see `selectOnKey` above
+      <span
+        className={`${shared} bg-emerald-50 text-emerald-800`}
+        onClick={select}
+        onKeyDown={selectOnKey}
+        role="button"
+        tabIndex={0}
+      >
         {fieldName(node.field)}
         {badge}
       </span>
@@ -302,7 +326,14 @@ function NodeView({
   }
   if (node.kind === "unary") {
     return (
-      <span className={`${shared} bg-white`} onClick={select}>
+      // biome-ignore lint/a11y/useSemanticElements: nested clickable nodes can't be <button>s, see `selectOnKey` above
+      <span
+        className={`${shared} bg-white`}
+        onClick={select}
+        onKeyDown={selectOnKey}
+        role="button"
+        tabIndex={0}
+      >
         −(
         <NodeView
           node={node.operand}
@@ -318,7 +349,14 @@ function NodeView({
   }
   if (node.kind === "binary") {
     return (
-      <span className={`${shared} inline-flex items-center gap-1 bg-white`} onClick={select}>
+      // biome-ignore lint/a11y/useSemanticElements: nested clickable nodes can't be <button>s, see `selectOnKey` above
+      <span
+        className={`${shared} inline-flex items-center gap-1 bg-white`}
+        onClick={select}
+        onKeyDown={selectOnKey}
+        role="button"
+        tabIndex={0}
+      >
         <NodeView
           node={node.left}
           path={[...path, 0]}
@@ -341,9 +379,13 @@ function NodeView({
     );
   }
   return (
+    // biome-ignore lint/a11y/useSemanticElements: nested clickable nodes can't be <button>s, see `selectOnKey` above
     <span
       className={`${shared} inline-flex flex-wrap items-center gap-1 bg-blue-50/40`}
       onClick={select}
+      onKeyDown={selectOnKey}
+      role="button"
+      tabIndex={0}
       title={signatureOf(node.name)}
     >
       <span className="font-mono text-blue-800">{node.name}(</span>

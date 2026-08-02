@@ -65,8 +65,10 @@ function makeMediaView(kind: "audio" | "video"): (props: ViewProps) => React.Rea
               </button>
               {url ? (
                 kind === "audio" ? (
+                  // biome-ignore lint/a11y/useMediaCaption: arbitrary user-uploaded file — no captions track exists or could be authored for it here
                   <audio controls preload="none" className="h-8" src={url} />
                 ) : (
+                  // biome-ignore lint/a11y/useMediaCaption: arbitrary user-uploaded file — no captions track exists or could be authored for it here
                   <video controls preload="metadata" className="h-24 rounded" src={url} />
                 )
               ) : (

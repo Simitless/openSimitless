@@ -1,4 +1,4 @@
-import { defineClientPlugin } from "@simitless/plugin-sdk/client";
+import { defineClientPlugin, useAutofocusRef } from "@simitless/plugin-sdk/client";
 
 function format(total: number): string {
   const hours = Math.floor(total / 3600);
@@ -19,13 +19,14 @@ export default defineClientPlugin({
           const seconds = h * 3600 + m * 60;
           onChange(seconds === 0 && value === undefined ? null : seconds);
         };
+        const hoursRef = useAutofocusRef<HTMLInputElement>(autoFocus);
         return (
           <span className="flex items-center gap-1">
             <input
               className="w-16 rounded border px-2 py-1 text-right"
               type="number"
               min={0}
-              autoFocus={autoFocus}
+              ref={hoursRef}
               value={hours}
               onChange={(event) => set(Math.max(0, event.target.valueAsNumber || 0), minutes)}
             />

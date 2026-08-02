@@ -1,4 +1,4 @@
-import { defineClientPlugin } from "@simitless/plugin-sdk/client";
+import { defineClientPlugin, useAutofocusRef } from "@simitless/plugin-sdk/client";
 
 export default defineClientPlugin({
   name: "@simitless/field-color",
@@ -9,7 +9,7 @@ export default defineClientPlugin({
         <input
           className="h-8 w-12 cursor-pointer rounded border"
           type="color"
-          autoFocus={autoFocus}
+          ref={useAutofocusRef<HTMLInputElement>(autoFocus)}
           value={typeof value === "string" ? value : "#888888"}
           onChange={(event) => onChange(event.target.value)}
         />

@@ -51,6 +51,19 @@ test("building a wizard on the canvas: a create step then a notify step, run to 
   await stepEditor.getByTestId("wizard-notify-to").fill("ops@example.com");
   await stepEditor.getByTestId("wizard-notify-subject").fill(`New signup: {{${name.id}}}`);
 
+  // A throwaway third step, only to exercise each node's move/remove
+  // controls — real <button>s as of this pass (they used to be role="button"
+  // spans nested *inside* the row's own toggle <button>, which is invalid
+  // HTML and made them unreliable to reach at all). Round-trips back to the
+  // original two steps so the rest of this test is unaffected.
+  await editor.getByTitle("Insert a step here").last().click();
+  await stepEditor.getByTestId("wizard-step-type").selectOption(tableId);
+  await expect(editor.getByTitle("Remove")).toHaveCount(3);
+  await editor.getByTitle("Move up").last().click();
+  await expect(editor.getByTitle("Remove")).toHaveCount(3);
+  await editor.getByTitle("Remove").last().click();
+  await expect(editor.getByTitle("Remove")).toHaveCount(2);
+
   await page.getByRole("button", { name: "Save wizard" }).click();
   await expect(page.getByText("Onboarding")).toBeVisible();
   await expect(page.getByText("2 steps")).toBeVisible();

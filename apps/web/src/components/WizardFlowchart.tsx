@@ -16,6 +16,7 @@ import {
   FlowInsertNode,
   GAP,
   NODE_WIDTH,
+  NodeHeaderRow,
   useMeasuredHeights,
   useReportedHeight,
 } from "./flowCanvasKit";
@@ -381,54 +382,16 @@ function StepNode({ id, data }: NodeProps<Node<StepNodeData, "wizard-step">>) {
   const ref = useReportedHeight((height) => data.reportHeight(id, height));
   return (
     <div ref={ref} style={{ width: NODE_WIDTH }} className="overflow-hidden rounded-lg border">
-      <button
-        type="button"
-        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-800"
-        onClick={() => data.onToggle(data.index)}
-      >
-        <span>{STEP_ICONS[data.step.kind]}</span>
-        <span className="font-medium">{data.step.title || `Step ${data.index + 1}`}</span>
-        <span className="truncate text-gray-400">{stepSummary(data.step, data.types)}</span>
-        <span className="ml-auto flex items-center gap-1 text-gray-300">
-          <span
-            role="button"
-            tabIndex={0}
-            className="px-1 hover:text-gray-600"
-            title="Move up"
-            onClick={(e) => {
-              e.stopPropagation();
-              data.onMove(data.index, -1);
-            }}
-          >
-            ↑
-          </span>
-          <span
-            role="button"
-            tabIndex={0}
-            className="px-1 hover:text-gray-600"
-            title="Move down"
-            onClick={(e) => {
-              e.stopPropagation();
-              data.onMove(data.index, 1);
-            }}
-          >
-            ↓
-          </span>
-          <span
-            role="button"
-            tabIndex={0}
-            className="px-1 hover:text-red-500"
-            title="Remove"
-            onClick={(e) => {
-              e.stopPropagation();
-              data.onRemove(data.index);
-            }}
-          >
-            ✕
-          </span>
-          <span className="px-1">{data.expanded ? "▾" : "▸"}</span>
-        </span>
-      </button>
+      <NodeHeaderRow
+        icon={STEP_ICONS[data.step.kind]}
+        title={data.step.title || `Step ${data.index + 1}`}
+        summary={stepSummary(data.step, data.types)}
+        expanded={data.expanded}
+        onToggle={() => data.onToggle(data.index)}
+        onMoveUp={() => data.onMove(data.index, -1)}
+        onMoveDown={() => data.onMove(data.index, 1)}
+        onRemove={() => data.onRemove(data.index)}
+      />
       {data.expanded && (
         <StepEditor
           step={data.step}

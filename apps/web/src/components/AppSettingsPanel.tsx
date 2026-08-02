@@ -694,9 +694,13 @@ function DataLicenceSection({
     <div className="rounded-lg border p-3">
       <p className="mb-2 font-medium text-gray-600">Data licence</p>
       <div className="flex flex-col gap-2">
-        <label className="flex flex-wrap items-center gap-2">
+        <label className="flex flex-wrap items-center gap-2" htmlFor="app-default-licence">
           Default licence for this app's data
-          <LicencePicker value={current} onChange={(id) => save.mutate(id)} />
+          <LicencePicker
+            id="app-default-licence"
+            value={current}
+            onChange={(id) => save.mutate(id)}
+          />
         </label>
         {licence && (
           <p className="text-xs text-gray-500">

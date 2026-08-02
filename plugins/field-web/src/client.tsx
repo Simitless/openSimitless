@@ -1,5 +1,9 @@
 import type { FieldConfig } from "@simitless/plugin-sdk";
-import { defineClientPlugin, type FieldConfigEditorProps } from "@simitless/plugin-sdk/client";
+import {
+  defineClientPlugin,
+  type FieldConfigEditorProps,
+  useAutofocusRef,
+} from "@simitless/plugin-sdk/client";
 import { asNamedLink } from "./index";
 
 function ButtonConfigEditor({ config, onChange }: FieldConfigEditorProps) {
@@ -44,7 +48,7 @@ export default defineClientPlugin({
           className="w-full rounded border px-2 py-1"
           type="url"
           placeholder="https://"
-          autoFocus={autoFocus}
+          ref={useAutofocusRef<HTMLInputElement>(autoFocus)}
           value={typeof value === "string" ? value : ""}
           onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}
         />
@@ -97,12 +101,13 @@ export default defineClientPlugin({
           const next = { name: link?.name ?? "", url: link?.url ?? "", [part]: event.target.value };
           onChange(next.name === "" && next.url === "" ? null : next);
         };
+        const nameRef = useAutofocusRef<HTMLInputElement>(autoFocus);
         return (
           <span className="flex flex-wrap gap-1 text-sm">
             <input
               className="w-32 rounded border px-2 py-1"
               placeholder="Name"
-              autoFocus={autoFocus}
+              ref={nameRef}
               value={link?.name ?? ""}
               onChange={set("name")}
             />

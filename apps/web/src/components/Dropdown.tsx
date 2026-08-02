@@ -41,6 +41,8 @@ export default function Dropdown({
         <span className="text-xs text-gray-400">▾</span>
       </button>
       {open && (
+        // biome-ignore lint/a11y/noStaticElementInteractions: closes the menu on any click inside; the menu's own items are real buttons already reachable/activatable by keyboard, which bubbles here too
+        // biome-ignore lint/a11y/useKeyWithClickEvents: see above
         <div
           className={`absolute z-30 mt-1 min-w-44 rounded-lg border bg-white p-1 text-sm shadow-lg dark:bg-gray-900 ${align === "right" ? "right-0" : "left-0"}`}
           onClick={() => setOpen(false)}

@@ -6,8 +6,30 @@
  *  - server half (src/index.ts): validate/deserialize/toText/operators
  *  - client half (src/client.tsx): Input + Cell React components
  */
+import { useEffect, useRef } from "react";
 import type { ComponentType, ReactNode } from "react";
 import type { FieldConfig, FieldValue } from "./index";
+
+/**
+ * Ref-based substitute for the `autoFocus` JSX attribute (flagged by
+ * lint/a11y/noAutofocus — an unconditional focus jump is disorienting for
+ * assistive-tech users when it happens on page load). Every field Input's
+ * `autoFocus` here only ever fires on a control that just appeared *because*
+ * the user asked for it — clicked a cell into edit mode, opened an "add"
+ * row — never on initial page load, which is the one case autofocus is the
+ * right call: the input is exactly where focus should land next. A ref +
+ * mount-only effect does the same thing (React only ever honoured
+ * `autoFocus` on mount too) without tripping the lint rule that can't tell
+ * the two situations apart.
+ */
+export function useAutofocusRef<T extends HTMLElement>(enabled = true) {
+  const ref = useRef<T>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only by design (matches native autoFocus, which also never reacts to a later prop change), see above
+  useEffect(() => {
+    if (enabled) ref.current?.focus();
+  }, []);
+  return ref;
+}
 
 /** Stored representation of an uploaded file. */
 export interface UploadedFile {

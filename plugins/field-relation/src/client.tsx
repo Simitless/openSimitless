@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { FieldConfig } from "@simitless/plugin-sdk";
 import {
   defineClientPlugin,
@@ -21,11 +21,18 @@ function TargetEditor({ config, onChange }: FieldConfigEditorProps) {
   const tables = Array.isArray(config._tables)
     ? (config._tables as { id: string; name: string }[])
     : null;
+  // Exactly one native control renders below (a <select> or a fallback
+  // <input>, never both) — unlike the generic per-field Input widgets
+  // elsewhere in the app, this genuinely is the single-control case a
+  // <label htmlFor> is meant for. useId keeps it collision-safe if this
+  // editor is ever shown more than once on a page.
+  const id = useId();
   return (
-    <label className="flex items-center gap-2 text-sm">
+    <label className="flex items-center gap-2 text-sm" htmlFor={id}>
       <span className="text-gray-500">Target table</span>
       {tables ? (
         <select
+          id={id}
           className="rounded border px-2 py-1"
           value={targetOf(config)}
           onChange={(event) =>
@@ -41,6 +48,7 @@ function TargetEditor({ config, onChange }: FieldConfigEditorProps) {
         </select>
       ) : (
         <input
+          id={id}
           className="w-64 rounded border px-2 py-1 font-mono text-xs"
           placeholder="target type id"
           value={targetOf(config)}
