@@ -1,6 +1,7 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import { definePlugin, type ConnectorPlugin } from "@simitless/plugin-sdk";
+import { type ConnectorPlugin, definePlugin } from "@simitless/plugin-sdk";
+import Papa from "papaparse";
 
 const MAX_REDIRECTS = 5;
 const MAX_BYTES = 10 * 1024 * 1024; // 10 MB — bound the buffered response
@@ -185,8 +186,36 @@ const httpJson: ConnectorPlugin = {
   },
 };
 
+/**
+ * Parses CSV text into header-keyed rows. Pure — no fetch — so it is what a
+ * unit test exercises directly (`fetchRows` itself needs the SSRF-guarded
+ * network call `csvUrl` below makes, which a unit test cannot point at a
+ * fixture: the guard refuses loopback addresses on principle, the same one
+ * that keeps this connector from becoming a probe of the host's own network).
+ */
+export function parseCsvRows(text: string): Record<string, unknown>[] {
+  const parsed = Papa.parse<Record<string, unknown>>(text, {
+    header: true,
+    skipEmptyLines: true,
+  });
+  return parsed.data.filter((row) => Boolean(row) && typeof row === "object");
+}
+
+const csvUrl: ConnectorPlugin = {
+  kind: "csv-url",
+  label: "CSV (URL)",
+  async fetchRows(config) {
+    const rawUrl = String(config.url ?? "").trim();
+    if (!rawUrl) throw new Error("a source URL is required");
+    // Ask for CSV explicitly — safeFetchText otherwise sends an
+    // application/json Accept header, which some CSV endpoints negotiate on.
+    const text = await safeFetchText(rawUrl, { accept: "text/csv, text/plain, */*" });
+    return parseCsvRows(text);
+  },
+};
+
 export default definePlugin({
   name: "@simitless/connector-http",
   version: "0.1.0",
-  connectors: [httpJson],
+  connectors: [httpJson, csvUrl],
 });

@@ -4,12 +4,13 @@ import { env } from "./config";
 import { controlSql } from "./db/control";
 import { migrateControl } from "./db/migrate";
 import { closeDataConnections } from "./db/routing";
-import { startWorkflowScheduler, stopWorkflowScheduler } from "./modules/workflows/scheduler";
 import { startBackups, stopBackups } from "./modules/backups";
+import { startConnectorScheduler, stopConnectorScheduler } from "./modules/connectors/scheduler";
 import { startDomainRecheck, stopDomainRecheck } from "./modules/domains";
-import { startReaper, stopReaper } from "./modules/reaper";
 import { startDormancy, stopDormancy } from "./modules/dormancy";
+import { startReaper, stopReaper } from "./modules/reaper";
 import { startRetention, stopRetention } from "./modules/retention";
+import { startWorkflowScheduler, stopWorkflowScheduler } from "./modules/workflows/scheduler";
 import { registry } from "./plugins";
 
 async function main() {
@@ -42,6 +43,7 @@ async function main() {
   const app = await buildApp();
   await app.listen({ port: env.PORT, host: "0.0.0.0" });
   startWorkflowScheduler();
+  startConnectorScheduler();
   startRetention();
   startDormancy();
   startBackups();
@@ -50,6 +52,7 @@ async function main() {
 
   const shutdown = async () => {
     stopWorkflowScheduler();
+    stopConnectorScheduler();
     stopRetention();
     stopDormancy();
     stopBackups();

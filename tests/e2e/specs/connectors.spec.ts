@@ -1,0 +1,167 @@
+import { expect, test } from "@playwright/test";
+import { addMember, createField, freshApp } from "./helpers";
+
+/**
+ * M39 external data connectors — P1 shipped `http-json` with manual-only
+ * sync and no e2e coverage at all; this is the first. P2 adds scheduled sync
+ * and upsert-by-key, both covered here through the routes; the scheduler's
+ * own due-to-fire math and the sync planner's mapping/upsert decisions are
+ * pure functions covered by `modules/connectors/scheduler.test.ts` and
+ * `sync.test.ts` — what needs a real server is the CRUD/validation surface
+ * and the fact that a refused sync never gets recorded as one.
+ *
+ * A successful fetch is deliberately not exercised here: `assertPublicUrl`
+ * refuses loopback/private addresses on principle, so nothing this test
+ * controls is a valid destination — the same reason `workflow-ssrf.spec.ts`
+ * only proves the webhook action's refusal path, never a real delivery.
+ */
+
+function connectorsPath(workspaceId: string, appId: string): string {
+  return `/api/workspaces/${workspaceId}/applications/${appId}/connectors`;
+}
+
+test("create, list, patch a schedule, and delete a connector", async () => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const email = await createField(api, workspaceId, appId, tableId, "email", "Email");
+
+  const created = await api.post(connectorsPath(workspaceId, appId), {
+    data: {
+      typeId: tableId,
+      kind: "http-json",
+      config: { url: "https://api.example.com/data.json", matchFieldId: email.id },
+    },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const connector = (await created.json()) as {
+    id: string;
+    kind: string;
+    config: Record<string, unknown>;
+    lastSyncAt: string | null;
+  };
+  expect(connector.config.matchFieldId).toBe(email.id);
+  expect(connector.lastSyncAt).toBeNull();
+
+  const list = (await (
+    await api.get(`${connectorsPath(workspaceId, appId)}?typeId=${tableId}`)
+  ).json()) as { id: string }[];
+  expect(list.map((row) => row.id)).toContain(connector.id);
+
+  const patched = await api.patch(`${connectorsPath(workspaceId, appId)}/${connector.id}`, {
+    data: { config: { schedule: "0 * * * *" } },
+  });
+  expect(patched.status(), await patched.text()).toBe(200);
+  const patchedBody = (await patched.json()) as { config: Record<string, unknown> };
+  // The schedule was added; the earlier config (url, matchFieldId) survives —
+  // PATCH merges into the stored config rather than replacing it.
+  expect(patchedBody.config).toMatchObject({
+    schedule: "0 * * * *",
+    matchFieldId: email.id,
+    url: "https://api.example.com/data.json",
+  });
+
+  const deleted = await api.delete(`${connectorsPath(workspaceId, appId)}/${connector.id}`);
+  expect(deleted.status()).toBe(204);
+  const listAfter = (await (
+    await api.get(`${connectorsPath(workspaceId, appId)}?typeId=${tableId}`)
+  ).json()) as { id: string }[];
+  expect(listAfter.map((row) => row.id)).not.toContain(connector.id);
+});
+
+test("matchFieldId must belong to this table, and schedule must be a real cron expression", async () => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+
+  const other = await api.post(`/api/workspaces/${workspaceId}/applications/${appId}/types`, {
+    data: { kind: "object", name: "Other" },
+  });
+  const otherTableId = ((await other.json()) as { id: string }).id;
+  const foreign = await createField(api, workspaceId, appId, otherTableId, "text", "Foreign");
+
+  const strayMatch = await api.post(connectorsPath(workspaceId, appId), {
+    data: { typeId: tableId, kind: "http-json", config: { matchFieldId: foreign.id } },
+  });
+  expect(strayMatch.status()).toBe(400);
+  expect(await strayMatch.text()).toContain("matchFieldId must be a field of this table");
+
+  const badCron = await api.post(connectorsPath(workspaceId, appId), {
+    data: { typeId: tableId, kind: "http-json", config: { schedule: "not a cron expression" } },
+  });
+  expect(badCron.status()).toBe(400);
+  expect(await badCron.text()).toContain("schedule must be a valid cron expression");
+
+  // The same checks apply on PATCH, against the connector's own table.
+  const created = await (
+    await api.post(connectorsPath(workspaceId, appId), {
+      data: { typeId: tableId, kind: "http-json", config: {} },
+    })
+  ).json();
+  const badPatch = await api.patch(
+    `${connectorsPath(workspaceId, appId)}/${(created as { id: string }).id}`,
+    { data: { config: { matchFieldId: foreign.id } } },
+  );
+  expect(badPatch.status()).toBe(400);
+});
+
+test("a sync refused by the SSRF guard fails loudly and is never recorded as a sync", async () => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const created = await (
+    await api.post(connectorsPath(workspaceId, appId), {
+      data: {
+        typeId: tableId,
+        kind: "http-json",
+        // The canonical cloud-metadata address — never a legitimate source.
+        config: { url: "http://169.254.169.254/latest/meta-data/" },
+      },
+    })
+  ).json();
+  const connectorId = (created as { id: string }).id;
+
+  const synced = await api.post(`${connectorsPath(workspaceId, appId)}/${connectorId}/sync`);
+  expect(synced.status()).toBe(502);
+  expect(await synced.text()).toContain("not allowed");
+
+  const list = (await (
+    await api.get(`${connectorsPath(workspaceId, appId)}?typeId=${tableId}`)
+  ).json()) as { id: string; lastSyncAt: string | null }[];
+  const row = list.find((candidate) => candidate.id === connectorId)!;
+  expect(row.lastSyncAt, "a refused sync must not be recorded as having run").toBeNull();
+});
+
+test("the deployment advertises its connector kinds", async () => {
+  const { api } = await freshApp();
+  const response = await api.get("/api/meta/connectors");
+  expect(response.ok(), await response.text()).toBeTruthy();
+  const kinds = (await response.json()) as { kind: string; label: string }[];
+  expect(kinds.map((connector) => connector.kind).sort()).toEqual(["csv-url", "http-json"]);
+});
+
+test("only an admin may create, patch, sync or delete a connector", async () => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const created = await (
+    await api.post(connectorsPath(workspaceId, appId), {
+      data: { typeId: tableId, kind: "http-json", config: {} },
+    })
+  ).json();
+  const connectorId = (created as { id: string }).id;
+
+  const member = await addMember(api, workspaceId, "member");
+  expect(
+    (
+      await member.api.post(connectorsPath(workspaceId, appId), {
+        data: { typeId: tableId, kind: "http-json", config: {} },
+      })
+    ).status(),
+  ).toBe(403);
+  expect(
+    (
+      await member.api.patch(`${connectorsPath(workspaceId, appId)}/${connectorId}`, {
+        data: { config: { schedule: "0 * * * *" } },
+      })
+    ).status(),
+  ).toBe(403);
+  expect(
+    (await member.api.post(`${connectorsPath(workspaceId, appId)}/${connectorId}/sync`)).status(),
+  ).toBe(403);
+  expect(
+    (await member.api.delete(`${connectorsPath(workspaceId, appId)}/${connectorId}`)).status(),
+  ).toBe(403);
+});

@@ -1325,13 +1325,32 @@ export const api = {
     appId: string,
     input: { typeId: string; kind: string; config: Record<string, unknown> },
   ) => request(`/api/workspaces/${workspaceId}/applications/${appId}/connectors`, json(input)),
+  // M39 P2: config.matchFieldId turns a repeat sync of the same value into an
+  // update; config.schedule (a cron expression) syncs automatically. Merges
+  // into the stored config, so this can set just one without re-sending both.
+  updateConnector: (
+    workspaceId: string,
+    appId: string,
+    connectorId: string,
+    config: Record<string, unknown>,
+  ) =>
+    request(`/api/workspaces/${workspaceId}/applications/${appId}/connectors/${connectorId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ config }),
+    }),
   deleteConnector: (workspaceId: string, appId: string, connectorId: string) =>
     request<void>(
       `/api/workspaces/${workspaceId}/applications/${appId}/connectors/${connectorId}`,
       { method: "DELETE" },
     ),
   syncConnector: (workspaceId: string, appId: string, connectorId: string) =>
-    request<{ fetched: number; inserted: number; failed: number; errors: string[] }>(
+    request<{
+      fetched: number;
+      inserted: number;
+      updated: number;
+      failed: number;
+      errors: string[];
+    }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/connectors/${connectorId}/sync`,
       json({}),
     ),
