@@ -1,10 +1,18 @@
 import {
+  backlinkGroupSchema,
   controlSchema,
   createEntrySchema,
   dataSchema,
+  entriesListResponseSchema,
+  entryDetailSchema,
+  entryHistoryItemSchema,
+  entryLookupItemSchema,
+  entrySchema,
   filterSchema,
   filterTreeSchema,
+  issueReportSchema,
   OBJECT_KIND,
+  recalculateResultSchema,
   roleAtLeast,
   updateEntrySchema,
 } from "@simitless/core";
@@ -216,362 +224,387 @@ export default async function entryRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAppAccess);
   app.addHook("preHandler", appLockGuard("data-delete", { methods: ["DELETE"] }));
 
-  app.get("/workspaces/:workspaceId/applications/:appId/entries", async (request, reply) => {
-    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-    const query = request.query as {
-      typeId?: string;
-      q?: string;
-      limit?: string;
-      filters?: string;
-      /** How filter conditions combine: "all" (AND, default) or "any" (OR). */
-      match?: string;
-      /** Nested filter tree (JSON); supersedes `filters` + `match` when present. */
-      filterTree?: string;
-      /** Server-side sort: JSON array of { fieldId, dir: 1 | -1 }. */
-      sort?: string;
-      /** Server-side pagination offset (rows to skip). */
-      offset?: string;
-      /**
-       * Opaque position from a previous page's `nextCursor`. Supersedes
-       * `offset`. Pages taken this way cannot repeat or skip rows when writes
-       * land mid-walk — but they are NOT cheaper than an offset today; see the
-       * correction in `keyset.ts`.
-       */
-      cursor?: string;
-      parentId?: string;
-      resolve?: string;
-      /** B18 P2 select-all-matching: return only {ids, total} of every match. */
-      idsOnly?: string;
-      /**
-       * Restrict to these record ids (comma-separated). M62 P2's "show me the
-       * records with this issue": validity is a plugin predicate and cannot be
-       * a filter (see `modules/entries/issues.ts`), so the issue report answers
-       * with ids and the table asks for them here — through the ordinary list
-       * pipeline, which is what keeps the ACL, the paging and the cells right.
-       */
-      ids?: string;
-    };
-    if (!query.typeId) return reply.code(400).send({ error: "typeId query param is required" });
-    const listTypeId = query.typeId;
-    const limit = Math.min(Number(query.limit) || 50, 200);
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/entries",
+    {
+      schema: {
+        summary: "List a table's records",
+        description:
+          "Three response shapes depending on query params: `idsOnly=1` returns just " +
+          "matching ids; `resolve=refs` wraps the entries with resolved relation/user " +
+          "display labels and pagination metadata; otherwise a bare array (the cursor, " +
+          "when there is a next page, rides in the `x-next-cursor` header instead).",
+        zodResponse: { 200: entriesListResponseSchema },
+      },
+    },
+    async (request, reply) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const query = request.query as {
+        typeId?: string;
+        q?: string;
+        limit?: string;
+        filters?: string;
+        /** How filter conditions combine: "all" (AND, default) or "any" (OR). */
+        match?: string;
+        /** Nested filter tree (JSON); supersedes `filters` + `match` when present. */
+        filterTree?: string;
+        /** Server-side sort: JSON array of { fieldId, dir: 1 | -1 }. */
+        sort?: string;
+        /** Server-side pagination offset (rows to skip). */
+        offset?: string;
+        /**
+         * Opaque position from a previous page's `nextCursor`. Supersedes
+         * `offset`. Pages taken this way cannot repeat or skip rows when writes
+         * land mid-walk — but they are NOT cheaper than an offset today; see the
+         * correction in `keyset.ts`.
+         */
+        cursor?: string;
+        parentId?: string;
+        resolve?: string;
+        /** B18 P2 select-all-matching: return only {ids, total} of every match. */
+        idsOnly?: string;
+        /**
+         * Restrict to these record ids (comma-separated). M62 P2's "show me the
+         * records with this issue": validity is a plugin predicate and cannot be
+         * a filter (see `modules/entries/issues.ts`), so the issue report answers
+         * with ids and the table asks for them here — through the ordinary list
+         * pipeline, which is what keeps the ACL, the paging and the cells right.
+         */
+        ids?: string;
+      };
+      if (!query.typeId) return reply.code(400).send({ error: "typeId query param is required" });
+      const listTypeId = query.typeId;
+      const limit = Math.min(Number(query.limit) || 50, 200);
 
-    const connection = await dataDbForWorkspace(workspaceId);
-    const { db } = connection;
-    const typeConfig = await typeConfigOf(db, workspaceId, query.typeId);
-    if (typeAccessDenied(typeConfig, currentRole(request), "read"))
-      return reply.code(403).send({ error: "you don't have access to this data type" });
-    const fields = await fieldsOfType(db, workspaceId, query.typeId);
-    // The type's own table. `type_id` is gone as a predicate because it is gone
-    // as a column — the table IS the type.
-    const table = entryTableFor(query.typeId);
-    const conditions = [eq(table.workspaceId, workspaceId), eq(table.appId, appId)];
-    // Field ids this request filtered or sorted on. §10 Q1 decided indexes are
-    // created "on first filter/sort" — asking for one IS the demand signal, so
-    // the request that would have benefited pays nothing and the next one does.
-    const wanted = new Set<string>();
-    // Owner-based row permissions: members see only their own records.
-    if (ownRowsOnly(typeConfig, currentRole(request), "read")) {
-      conditions.push(eq(table.createdBy, currentUserId(request)));
-    }
-    if (query.parentId) {
-      conditions.push(eq(table.parentId, query.parentId));
-    }
-    if (query.ids !== undefined) {
-      const ids = query.ids.split(",").filter(Boolean);
-      // An explicit but empty list means "these zero records", not "no filter" —
-      // otherwise clearing a selection would silently show everything.
-      conditions.push(ids.length > 0 ? inArray(table.id, ids) : sql`false`);
-    }
-    if (query.q) {
+      const connection = await dataDbForWorkspace(workspaceId);
+      const { db } = connection;
+      const typeConfig = await typeConfigOf(db, workspaceId, query.typeId);
+      if (typeAccessDenied(typeConfig, currentRole(request), "read"))
+        return reply.code(403).send({ error: "you don't have access to this data type" });
+      const fields = await fieldsOfType(db, workspaceId, query.typeId);
+      // The type's own table. `type_id` is gone as a predicate because it is gone
+      // as a column — the table IS the type.
+      const table = entryTableFor(query.typeId);
+      const conditions = [eq(table.workspaceId, workspaceId), eq(table.appId, appId)];
+      // Field ids this request filtered or sorted on. §10 Q1 decided indexes are
+      // created "on first filter/sort" — asking for one IS the demand signal, so
+      // the request that would have benefited pays nothing and the next one does.
+      const wanted = new Set<string>();
+      // Owner-based row permissions: members see only their own records.
+      if (ownRowsOnly(typeConfig, currentRole(request), "read")) {
+        conditions.push(eq(table.createdBy, currentUserId(request)));
+      }
+      if (query.parentId) {
+        conditions.push(eq(table.parentId, query.parentId));
+      }
+      if (query.ids !== undefined) {
+        const ids = query.ids.split(",").filter(Boolean);
+        // An explicit but empty list means "these zero records", not "no filter" —
+        // otherwise clearing a selection would silently show everything.
+        conditions.push(ids.length > 0 ? inArray(table.id, ids) : sql`false`);
+      }
+      if (query.q) {
+        const role = currentRole(request);
+        const dataFields = fields.filter((f) => f.kind !== OBJECT_KIND);
+        const readable = dataFields.filter((f) => canReadField(f, role));
+        if (readable.length === dataFields.length) {
+          // No hidden fields for this role: use the indexed generated tsvector.
+          conditions.push(sql`search @@ websearch_to_tsquery('simple', ${query.q})`);
+        } else if (readable.length === 0) {
+          // Every field is hidden from this role: search can match nothing.
+          conditions.push(sql`false`);
+        } else {
+          // The role has hidden fields. Matching the full-row tsvector would let a
+          // search confirm a value in a field the role can't read (an oracle), so
+          // build the match over only the readable fields at query time.
+          //
+          // NOTE: this expression is not indexed (the generated tsvector covers
+          // the whole row), so search degrades to a scan for roles that have
+          // hidden fields. Acceptable — correctness beats speed here — but if a
+          // large table is searched often by such a role, add an expression index
+          // for that field set.
+          const parts = readable.map(
+            (f) => sql`coalesce(data->>${keyLiteral(storageKeyOf(f))}, '')`,
+          );
+          const doc = sql.join(parts, sql`, `);
+          conditions.push(
+            sql`to_tsvector('simple', concat_ws(' ', ${doc})) @@ websearch_to_tsquery('simple', ${query.q})`,
+          );
+        }
+      }
+      // Nested filter tree (legacy dataFilter groups) takes precedence; otherwise
+      // fall back to the flat filters + match combiner.
+      if (query.filterTree) {
+        let tree: z.infer<typeof filterTreeSchema>;
+        try {
+          tree = filterTreeSchema.parse(JSON.parse(query.filterTree));
+        } catch {
+          return reply
+            .code(400)
+            .send({ error: "filterTree must be a JSON {match, conditions[]} group" });
+        }
+        for (const fieldId of filterFieldIds(tree)) wanted.add(fieldId);
+        const { condition, errors } = translateFilterTree(fields, tree, registry);
+        if (errors.length > 0) return reply.code(400).send({ error: errors.join("; ") });
+        if (condition) conditions.push(condition);
+      } else if (query.filters) {
+        let parsed: z.infer<typeof filterListSchema>;
+        try {
+          parsed = filterListSchema.parse(JSON.parse(query.filters));
+        } catch {
+          return reply
+            .code(400)
+            .send({ error: "filters must be a JSON array of {fieldId, op, value}" });
+        }
+        for (const fieldId of filterFieldIds(parsed)) wanted.add(fieldId);
+        const { conditions: filterConditions, errors } = translateFilters(fields, parsed, registry);
+        if (errors.length > 0) return reply.code(400).send({ error: errors.join("; ") });
+        // Combine the filter conditions by the requested boolean: ANY = OR, else AND.
+        const combined = query.match === "any" ? or(...filterConditions) : and(...filterConditions);
+        if (combined) conditions.push(combined);
+      }
+      // Server-side sort (legacy dataSort): ORDER BY the JSONB field values.
+      // Numeric-typed fields sort numerically; everything else case-insensitive.
+      //
+      // Built as a list of keys rather than raw ORDER BY fragments because the
+      // cursor needs the same expressions: a keyset predicate that is not
+      // byte-identical to the ordering it pages through returns the wrong rows.
+      // One list, used twice, so they cannot drift.
+      const keys: SortKey[] = [];
+      if (query.sort) {
+        let sortKeys: { fieldId: string; dir: number }[] = [];
+        try {
+          const parsed = JSON.parse(query.sort);
+          if (!Array.isArray(parsed)) throw new Error("not an array");
+          sortKeys = parsed;
+        } catch {
+          return reply.code(400).send({ error: "sort must be a JSON array of {fieldId, dir}" });
+        }
+        const fieldsById = new Map(fields.map((field) => [field.id, field]));
+        for (const key of sortKeys) {
+          const field = fieldsById.get(key.fieldId);
+          if (!field) continue;
+          // Taken from the shared definition rather than spelled out here. Three
+          // things must agree byte for byte: this ORDER BY, the cursor's keyset
+          // predicate (which compares the same expression), and the expression
+          // index built to serve them. Any two of them disagreeing does not
+          // error — the sort just stops using the index, silently.
+          const numeric = isNumericField(field);
+          keys.push({
+            expr: sortExpr(field),
+            dir: key.dir === -1 ? -1 : 1,
+            type: numeric ? "numeric" : "text",
+            // A field's value is absent on plenty of rows, so this one really is
+            // nullable: it keeps NULLS LAST and its null branches.
+            nullable: true,
+          });
+          // Asking to sort on a field IS the demand signal for an index (§10 Q1:
+          // "indexed on first filter/sort"). Scheduled, never awaited.
+          wanted.add(field.id);
+        }
+      }
+      // Recency tiebreaker, then the id — unique and never null, so a page
+      // boundary landing between equal rows can neither repeat nor skip them.
+      // The cursor depends on that last key being unique.
+      //
+      // `nullable: false` is load-bearing rather than tidy: both are NOT NULL
+      // columns, and saying so is what lets `ORDER BY updated_at DESC` match the
+      // table's `(workspace_id, app_id, updated_at DESC)` index. Asking for
+      // `DESC NULLS LAST` — which is what this did — describes a different
+      // ordering, so that index was never used for an unsorted list.
+      keys.push({ expr: sql`${table.updatedAt}`, dir: -1, type: "timestamptz", nullable: false });
+      keys.push({ expr: sql`${table.id}`, dir: -1, type: "text", nullable: false });
+      const orderBys: SQL[] = orderByFor(keys);
+
+      // Demand met, off the request path. Scheduled here rather than after the
+      // query so it covers every way out of this route — the id-only branch, the
+      // bare array and the enriched shape alike — and because nothing below waits
+      // on it either way. `scheduleFieldIndexes` no-ops for a field it has
+      // already built in this process.
+      for (const fieldId of wanted) {
+        const field = fields.find((candidate) => candidate.id === fieldId);
+        if (field && field.kind !== OBJECT_KIND) {
+          scheduleFieldIndexes(connection, field, query.typeId);
+        }
+      }
+
+      // Cursor paging, when asked for. `offset` still works and is unchanged —
+      // the page-numbered UI depends on being able to jump, which a cursor cannot
+      // do. A cursor is for walking: exports, syncs, "load more", and any client
+      // reading a large table in order.
+      //
+      // A nullable sort key splits the ordering into a block of rows that have a
+      // value and a tail of rows that do not, and those are paged separately —
+      // see `cursorPlan`. Everything up to here is the scope and the filters,
+      // which the tail query needs too, so it is captured before the cursor
+      // narrows it.
+      const scoped = [...conditions];
+      let plan: ReturnType<typeof cursorPlan>;
+      if (query.cursor) {
+        const position = decodeCursor(query.cursor, keys.length);
+        // A cursor taken under one sort and replayed under another would return a
+        // plausible but wrong slice. Refuse rather than answer.
+        if (!position) return reply.code(400).send({ error: "cursor is not valid for this query" });
+        plan = cursorPlan(keys, position);
+        // The id list and the count take the single inclusive predicate: they do
+        // not paginate, so a two-query split would change what they answer.
+        if (plan) conditions.push(plan.inclusive);
+      }
+      const offset = query.cursor ? 0 : Math.max(Number(query.offset) || 0, 0);
+
+      // B18 P2: ids of every matching row (same access rules, filters, order) —
+      // lets "select all N matching" feed the id-based bulk actions without
+      // shipping row data. Own cap, far above the page-size cap.
+      if (query.idsOnly === "1") {
+        const cap = Math.min(Number(query.limit) || 2000, 5000);
+        const [idRows, counted] = await Promise.all([
+          db
+            .select({ id: table.id })
+            .from(table)
+            .where(and(...conditions))
+            .orderBy(...orderBys)
+            .limit(cap),
+          boundedCount(db, query.typeId, conditions),
+        ]);
+        return {
+          ids: idRows.map((row) => row.id),
+          total: counted.total ?? idRows.length,
+          totalIsExact: counted.exact,
+        };
+      }
+
       const role = currentRole(request);
-      const dataFields = fields.filter((f) => f.kind !== OBJECT_KIND);
-      const readable = dataFields.filter((f) => canReadField(f, role));
-      if (readable.length === dataFields.length) {
-        // No hidden fields for this role: use the indexed generated tsvector.
-        conditions.push(sql`search @@ websearch_to_tsquery('simple', ${query.q})`);
-      } else if (readable.length === 0) {
-        // Every field is hidden from this role: search can match nothing.
-        conditions.push(sql`false`);
-      } else {
-        // The role has hidden fields. Matching the full-row tsvector would let a
-        // search confirm a value in a field the role can't read (an oracle), so
-        // build the match over only the readable fields at query time.
-        //
-        // NOTE: this expression is not indexed (the generated tsvector covers
-        // the whole row), so search degrades to a scan for roles that have
-        // hidden fields. Acceptable — correctness beats speed here — but if a
-        // large table is searched often by such a role, add an expression index
-        // for that field set.
-        const parts = readable.map((f) => sql`coalesce(data->>${keyLiteral(storageKeyOf(f))}, '')`);
-        const doc = sql.join(parts, sql`, `);
-        conditions.push(
-          sql`to_tsvector('simple', concat_ws(' ', ${doc})) @@ websearch_to_tsquery('simple', ${query.q})`,
-        );
-      }
-    }
-    // Nested filter tree (legacy dataFilter groups) takes precedence; otherwise
-    // fall back to the flat filters + match combiner.
-    if (query.filterTree) {
-      let tree: z.infer<typeof filterTreeSchema>;
-      try {
-        tree = filterTreeSchema.parse(JSON.parse(query.filterTree));
-      } catch {
-        return reply
-          .code(400)
-          .send({ error: "filterTree must be a JSON {match, conditions[]} group" });
-      }
-      for (const fieldId of filterFieldIds(tree)) wanted.add(fieldId);
-      const { condition, errors } = translateFilterTree(fields, tree, registry);
-      if (errors.length > 0) return reply.code(400).send({ error: errors.join("; ") });
-      if (condition) conditions.push(condition);
-    } else if (query.filters) {
-      let parsed: z.infer<typeof filterListSchema>;
-      try {
-        parsed = filterListSchema.parse(JSON.parse(query.filters));
-      } catch {
-        return reply
-          .code(400)
-          .send({ error: "filters must be a JSON array of {fieldId, op, value}" });
-      }
-      for (const fieldId of filterFieldIds(parsed)) wanted.add(fieldId);
-      const { conditions: filterConditions, errors } = translateFilters(fields, parsed, registry);
-      if (errors.length > 0) return reply.code(400).send({ error: errors.join("; ") });
-      // Combine the filter conditions by the requested boolean: ANY = OR, else AND.
-      const combined = query.match === "any" ? or(...filterConditions) : and(...filterConditions);
-      if (combined) conditions.push(combined);
-    }
-    // Server-side sort (legacy dataSort): ORDER BY the JSONB field values.
-    // Numeric-typed fields sort numerically; everything else case-insensitive.
-    //
-    // Built as a list of keys rather than raw ORDER BY fragments because the
-    // cursor needs the same expressions: a keyset predicate that is not
-    // byte-identical to the ordering it pages through returns the wrong rows.
-    // One list, used twice, so they cannot drift.
-    const keys: SortKey[] = [];
-    if (query.sort) {
-      let sortKeys: { fieldId: string; dir: number }[] = [];
-      try {
-        const parsed = JSON.parse(query.sort);
-        if (!Array.isArray(parsed)) throw new Error("not an array");
-        sortKeys = parsed;
-      } catch {
-        return reply.code(400).send({ error: "sort must be a JSON array of {fieldId, dir}" });
-      }
-      const fieldsById = new Map(fields.map((field) => [field.id, field]));
-      for (const key of sortKeys) {
-        const field = fieldsById.get(key.fieldId);
-        if (!field) continue;
-        // Taken from the shared definition rather than spelled out here. Three
-        // things must agree byte for byte: this ORDER BY, the cursor's keyset
-        // predicate (which compares the same expression), and the expression
-        // index built to serve them. Any two of them disagreeing does not
-        // error — the sort just stops using the index, silently.
-        const numeric = isNumericField(field);
-        keys.push({
-          expr: sortExpr(field),
-          dir: key.dir === -1 ? -1 : 1,
-          type: numeric ? "numeric" : "text",
-          // A field's value is absent on plenty of rows, so this one really is
-          // nullable: it keeps NULLS LAST and its null branches.
-          nullable: true,
-        });
-        // Asking to sort on a field IS the demand signal for an index (§10 Q1:
-        // "indexed on first filter/sort"). Scheduled, never awaited.
-        wanted.add(field.id);
-      }
-    }
-    // Recency tiebreaker, then the id — unique and never null, so a page
-    // boundary landing between equal rows can neither repeat nor skip them.
-    // The cursor depends on that last key being unique.
-    //
-    // `nullable: false` is load-bearing rather than tidy: both are NOT NULL
-    // columns, and saying so is what lets `ORDER BY updated_at DESC` match the
-    // table's `(workspace_id, app_id, updated_at DESC)` index. Asking for
-    // `DESC NULLS LAST` — which is what this did — describes a different
-    // ordering, so that index was never used for an unsorted list.
-    keys.push({ expr: sql`${table.updatedAt}`, dir: -1, type: "timestamptz", nullable: false });
-    keys.push({ expr: sql`${table.id}`, dir: -1, type: "text", nullable: false });
-    const orderBys: SQL[] = orderByFor(keys);
-
-    // Demand met, off the request path. Scheduled here rather than after the
-    // query so it covers every way out of this route — the id-only branch, the
-    // bare array and the enriched shape alike — and because nothing below waits
-    // on it either way. `scheduleFieldIndexes` no-ops for a field it has
-    // already built in this process.
-    for (const fieldId of wanted) {
-      const field = fields.find((candidate) => candidate.id === fieldId);
-      if (field && field.kind !== OBJECT_KIND) {
-        scheduleFieldIndexes(connection, field, query.typeId);
-      }
-    }
-
-    // Cursor paging, when asked for. `offset` still works and is unchanged —
-    // the page-numbered UI depends on being able to jump, which a cursor cannot
-    // do. A cursor is for walking: exports, syncs, "load more", and any client
-    // reading a large table in order.
-    //
-    // A nullable sort key splits the ordering into a block of rows that have a
-    // value and a tail of rows that do not, and those are paged separately —
-    // see `cursorPlan`. Everything up to here is the scope and the filters,
-    // which the tail query needs too, so it is captured before the cursor
-    // narrows it.
-    const scoped = [...conditions];
-    let plan: ReturnType<typeof cursorPlan>;
-    if (query.cursor) {
-      const position = decodeCursor(query.cursor, keys.length);
-      // A cursor taken under one sort and replayed under another would return a
-      // plausible but wrong slice. Refuse rather than answer.
-      if (!position) return reply.code(400).send({ error: "cursor is not valid for this query" });
-      plan = cursorPlan(keys, position);
-      // The id list and the count take the single inclusive predicate: they do
-      // not paginate, so a two-query split would change what they answer.
-      if (plan) conditions.push(plan.inclusive);
-    }
-    const offset = query.cursor ? 0 : Math.max(Number(query.offset) || 0, 0);
-
-    // B18 P2: ids of every matching row (same access rules, filters, order) —
-    // lets "select all N matching" feed the id-based bulk actions without
-    // shipping row data. Own cap, far above the page-size cap.
-    if (query.idsOnly === "1") {
-      const cap = Math.min(Number(query.limit) || 2000, 5000);
-      const [idRows, counted] = await Promise.all([
+      // The sort-key values come back as extra columns rather than being
+      // recomputed in JS: the cursor has to hold exactly what Postgres compared,
+      // and `lower()` and the guarded numeric cast are not something to
+      // reimplement here and hope stays identical.
+      const keyColumns = Object.fromEntries(
+        keys.map((key, index) => [`__k${index}`, sql<string | null>`${key.expr}`]),
+      );
+      const page = (where: SQL | undefined, take: number, skip = 0) =>
         db
-          .select({ id: table.id })
+          .select({ ...getTableColumns(table), ...keyColumns })
           .from(table)
-          .where(and(...conditions))
+          .where(where)
           .orderBy(...orderBys)
-          .limit(cap),
+          .limit(take)
+          .offset(skip);
+
+      // One query, unless the walk has just run out of rows that have a value for
+      // the sort field — then the rest of the page comes from the null tail,
+      // which no comparison can reach. `plan.primary` seeks; so does the tail.
+      const selected = plan
+        ? await (async () => {
+            const primary = await page(and(...scoped, plan.primary), limit);
+            if (!plan.tail || primary.length >= limit) return primary;
+            const tail = await page(and(...scoped, plan.tail), limit - primary.length);
+            return [...primary, ...tail];
+          })()
+        : await page(and(...conditions), limit, offset);
+
+      // Only offer a next cursor when the page was full. A short page is the end
+      // of the result set, and handing back a cursor there invites a client to
+      // keep asking for rows that do not exist.
+      const last = selected.at(-1);
+      const nextCursor =
+        last && selected.length === limit
+          ? encodeCursor(
+              keys.map((_, index) => {
+                const value = (last as Record<string, unknown>)[`__k${index}`];
+                return value === null || value === undefined ? null : String(value);
+              }),
+            )
+          : null;
+
+      const rows = selected.map((row) => {
+        const { ...rest } = row as Record<string, unknown>;
+        for (let index = 0; index < keys.length; index++) delete rest[`__k${index}`];
+        return toWire(rest as StoredRow, {
+          fields,
+          registry,
+          typeId: listTypeId,
+          role,
+          withI18n: true,
+        });
+      });
+
+      // The bare-array shape predates cursors and is what most callers still
+      // read, so it stays exactly as it was; the cursor rides in a header for
+      // clients that want it without changing the body's shape.
+      if (query.resolve !== "refs") {
+        if (nextCursor) reply.header("x-next-cursor", nextCursor);
+        return rows;
+      }
+
+      // Enriched shape: resolve relation/user references to display labels.
+      const { entryIdsByType, userIds } = collectRefIds(
+        fields,
+        rows as { data: Record<string, unknown> }[],
+      );
+      // Record count for the paginator (respects the same filters/search), but
+      // bounded — see boundedCount.
+      const [refs, users, counted] = await Promise.all([
+        labelEntries(db, workspaceId, entryIdsByType, role, currentUserId(request)),
+        labelUsers(userIds),
         boundedCount(db, query.typeId, conditions),
       ]);
       return {
-        ids: idRows.map((row) => row.id),
-        total: counted.total ?? idRows.length,
+        entries: rows,
+        refs,
+        users,
+        total: counted.total ?? rows.length,
         totalIsExact: counted.exact,
+        /** Pass back as `cursor` to get the next page; null at the end. */
+        nextCursor,
       };
-    }
-
-    const role = currentRole(request);
-    // The sort-key values come back as extra columns rather than being
-    // recomputed in JS: the cursor has to hold exactly what Postgres compared,
-    // and `lower()` and the guarded numeric cast are not something to
-    // reimplement here and hope stays identical.
-    const keyColumns = Object.fromEntries(
-      keys.map((key, index) => [`__k${index}`, sql<string | null>`${key.expr}`]),
-    );
-    const page = (where: SQL | undefined, take: number, skip = 0) =>
-      db
-        .select({ ...getTableColumns(table), ...keyColumns })
-        .from(table)
-        .where(where)
-        .orderBy(...orderBys)
-        .limit(take)
-        .offset(skip);
-
-    // One query, unless the walk has just run out of rows that have a value for
-    // the sort field — then the rest of the page comes from the null tail,
-    // which no comparison can reach. `plan.primary` seeks; so does the tail.
-    const selected = plan
-      ? await (async () => {
-          const primary = await page(and(...scoped, plan.primary), limit);
-          if (!plan.tail || primary.length >= limit) return primary;
-          const tail = await page(and(...scoped, plan.tail), limit - primary.length);
-          return [...primary, ...tail];
-        })()
-      : await page(and(...conditions), limit, offset);
-
-    // Only offer a next cursor when the page was full. A short page is the end
-    // of the result set, and handing back a cursor there invites a client to
-    // keep asking for rows that do not exist.
-    const last = selected.at(-1);
-    const nextCursor =
-      last && selected.length === limit
-        ? encodeCursor(
-            keys.map((_, index) => {
-              const value = (last as Record<string, unknown>)[`__k${index}`];
-              return value === null || value === undefined ? null : String(value);
-            }),
-          )
-        : null;
-
-    const rows = selected.map((row) => {
-      const { ...rest } = row as Record<string, unknown>;
-      for (let index = 0; index < keys.length; index++) delete rest[`__k${index}`];
-      return toWire(rest as StoredRow, {
-        fields,
-        registry,
-        typeId: listTypeId,
-        role,
-        withI18n: true,
-      });
-    });
-
-    // The bare-array shape predates cursors and is what most callers still
-    // read, so it stays exactly as it was; the cursor rides in a header for
-    // clients that want it without changing the body's shape.
-    if (query.resolve !== "refs") {
-      if (nextCursor) reply.header("x-next-cursor", nextCursor);
-      return rows;
-    }
-
-    // Enriched shape: resolve relation/user references to display labels.
-    const { entryIdsByType, userIds } = collectRefIds(
-      fields,
-      rows as { data: Record<string, unknown> }[],
-    );
-    // Record count for the paginator (respects the same filters/search), but
-    // bounded — see boundedCount.
-    const [refs, users, counted] = await Promise.all([
-      labelEntries(db, workspaceId, entryIdsByType, role, currentUserId(request)),
-      labelUsers(userIds),
-      boundedCount(db, query.typeId, conditions),
-    ]);
-    return {
-      entries: rows,
-      refs,
-      users,
-      total: counted.total ?? rows.length,
-      totalIsExact: counted.exact,
-      /** Pass back as `cursor` to get the next page; null at the end. */
-      nextCursor,
-    };
-  });
+    },
+  );
 
   /** Lightweight lookup for relation pickers: [{id, label}]. */
-  app.get("/workspaces/:workspaceId/applications/:appId/entries-lookup", async (request, reply) => {
-    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-    const query = request.query as { typeId?: string; q?: string };
-    if (!query.typeId) return reply.code(400).send({ error: "typeId is required" });
-    const { db } = await dataDbForWorkspace(workspaceId);
-    // The relation picker is a read of the target type — apply its read ACL and
-    // row-level security so it can't enumerate labels the role can't see.
-    const lookupConfig = await typeConfigOf(db, workspaceId, query.typeId);
-    if (typeAccessDenied(lookupConfig, currentRole(request), "read"))
-      return reply.code(403).send({ error: "you don't have access to this data type" });
-    const table = entryTableFor(query.typeId);
-    const conditions = [eq(table.workspaceId, workspaceId), eq(table.appId, appId)];
-    if (ownRowsOnly(lookupConfig, currentRole(request), "read"))
-      conditions.push(eq(table.createdBy, currentUserId(request)));
-    const lookupQuery = query.q ? prefixTsquery(query.q) : null;
-    if (lookupQuery) conditions.push(sql`search @@ to_tsquery('simple', ${lookupQuery})`);
-    const rows = await db
-      .select()
-      .from(table)
-      .where(and(...conditions))
-      .orderBy(desc(table.updatedAt))
-      .limit(20);
-    const fields = await fieldsOfType(db, workspaceId, query.typeId);
-    const role = currentRole(request);
-    return rows.map((row) => ({
-      id: row.id,
-      label: displayValueOf(
-        fields,
-        scrubEntryData(fields, fromStorage(fields, row.data), role),
-        registry,
-        row.id,
-        lookupConfig,
-      ),
-    }));
-  });
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/entries-lookup",
+    {
+      schema: {
+        summary: "Relation-picker candidates",
+        zodResponse: { 200: z.array(entryLookupItemSchema) },
+      },
+    },
+    async (request, reply) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const query = request.query as { typeId?: string; q?: string };
+      if (!query.typeId) return reply.code(400).send({ error: "typeId is required" });
+      const { db } = await dataDbForWorkspace(workspaceId);
+      // The relation picker is a read of the target type — apply its read ACL and
+      // row-level security so it can't enumerate labels the role can't see.
+      const lookupConfig = await typeConfigOf(db, workspaceId, query.typeId);
+      if (typeAccessDenied(lookupConfig, currentRole(request), "read"))
+        return reply.code(403).send({ error: "you don't have access to this data type" });
+      const table = entryTableFor(query.typeId);
+      const conditions = [eq(table.workspaceId, workspaceId), eq(table.appId, appId)];
+      if (ownRowsOnly(lookupConfig, currentRole(request), "read"))
+        conditions.push(eq(table.createdBy, currentUserId(request)));
+      const lookupQuery = query.q ? prefixTsquery(query.q) : null;
+      if (lookupQuery) conditions.push(sql`search @@ to_tsquery('simple', ${lookupQuery})`);
+      const rows = await db
+        .select()
+        .from(table)
+        .where(and(...conditions))
+        .orderBy(desc(table.updatedAt))
+        .limit(20);
+      const fields = await fieldsOfType(db, workspaceId, query.typeId);
+      const role = currentRole(request);
+      return rows.map((row) => ({
+        id: row.id,
+        label: displayValueOf(
+          fields,
+          scrubEntryData(fields, fromStorage(fields, row.data), role),
+          registry,
+          row.id,
+          lookupConfig,
+        ),
+      }));
+    },
+  );
 
   /**
    * Which stored values no longer satisfy their field (M62 P2).
@@ -590,6 +623,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         description:
           'Grouped per field and per rule, so one line reads "37 records have an invalid ' +
           'email". Bounded: past the scan cap every count is a lower bound and `exact` is false.',
+        zodResponse: { 200: issueReportSchema },
       },
     },
     async (request, reply) => {
@@ -618,6 +652,7 @@ export default async function entryRoutes(app: FastifyInstance) {
   /** Single entry (detail view). */
   app.get(
     "/workspaces/:workspaceId/applications/:appId/entries/:entryId",
+    { schema: { summary: "Get a record", zodResponse: { 200: entryDetailSchema } } },
     async (request, reply) => {
       const { workspaceId, entryId } = request.params as { workspaceId: string; entryId: string };
       const typeId = requiredTypeId(request);
@@ -660,6 +695,12 @@ export default async function entryRoutes(app: FastifyInstance) {
   /** Audit trail of an entry (legacy *_history), newest first. */
   app.get(
     "/workspaces/:workspaceId/applications/:appId/entries/:entryId/history",
+    {
+      schema: {
+        summary: "A record's audit trail, newest first",
+        zodResponse: { 200: z.array(entryHistoryItemSchema) },
+      },
+    },
     async (request) => {
       const { workspaceId, entryId } = request.params as { workspaceId: string; entryId: string };
       const { db } = await dataDbForWorkspace(workspaceId);
@@ -693,6 +734,12 @@ export default async function entryRoutes(app: FastifyInstance) {
   /** Restore a snapshot: writes the historic data through the normal update path. */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/entries/:entryId/restore/:historyId",
+    {
+      schema: {
+        summary: "Restore a record to a prior snapshot",
+        zodResponse: { 200: entrySchema },
+      },
+    },
     async (request, reply) => {
       const { workspaceId, appId, entryId, historyId } = request.params as {
         workspaceId: string;
@@ -795,6 +842,12 @@ export default async function entryRoutes(app: FastifyInstance) {
   /** Entries elsewhere that reference this one, grouped by referencing field. */
   app.get(
     "/workspaces/:workspaceId/applications/:appId/entries/:entryId/backlinks",
+    {
+      schema: {
+        summary: "Entries elsewhere that reference this one",
+        zodResponse: { 200: z.array(backlinkGroupSchema) },
+      },
+    },
     async (request, reply) => {
       const { workspaceId, appId, entryId } = request.params as {
         workspaceId: string;
@@ -883,6 +936,12 @@ export default async function entryRoutes(app: FastifyInstance) {
   /** Re-evaluate computed fields on every entry of a type (legacy forceRecalculateAllDataOfType). */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/types/:typeId/recalculate",
+    {
+      schema: {
+        summary: "Re-evaluate computed fields on every record of a type",
+        zodResponse: { 200: recalculateResultSchema },
+      },
+    },
     async (request) => {
       const { workspaceId, appId, typeId } = request.params as {
         workspaceId: string;
@@ -962,6 +1021,7 @@ export default async function entryRoutes(app: FastifyInstance) {
           "Values are keyed by field id and validated by each field kind's plugin. " +
           "Formulas, defaults and unique constraints are applied server-side.",
         zodBody: createEntrySchema,
+        zodResponse: { 201: entrySchema },
       },
     },
     async (request, reply) => {
@@ -1120,6 +1180,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         summary: "Update a record",
         description: "Partial update: only the field ids present in `data` are changed.",
         zodBody: updateEntrySchema,
+        zodResponse: { 200: entrySchema },
       },
     },
     async (request, reply) => {
