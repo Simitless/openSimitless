@@ -13,6 +13,7 @@ import { bus, loadWorkspaceIds } from "./realtime";
 import { isAllowedOrigin } from "./modules/domainOrigins";
 import { clearRecordedRoutes, recordRoute } from "./modules/openapi";
 import { HOUR_MS, MINUTE_MS, tooManyRequests } from "./modules/rateLimit";
+import { SITE_LOCALES } from "./modules/seo";
 import { authorizeCollabJoin } from "./modules/collabAuth";
 import { verifyFileSig } from "./modules/fileUrls";
 import adminRoutes from "./routes/admin";
@@ -160,9 +161,11 @@ export async function buildApp(): Promise<FastifyInstance> {
    * link-preview bot) never notices.
    *
    * Deliberately NOT covered: `/api/auth/*` (its minting paths have their own
-   * tighter limit above, and session reads must stay unthrottled) and
-   * `/files/*` (already authorised per request, and one page can legitimately
-   * pull dozens of images).
+   * tighter limit above, and session reads must stay unthrottled), `/files/*`
+   * (already authorised per request, and one page can legitimately pull
+   * dozens of images), and `/api/health` (infrastructure health checks must
+   * never be throttled). `/api/openapi.json` and `/api/meta/*` are also left
+   * out — registry listings, not database reads.
    */
   const PUBLIC_PREFIXES = [
     "/api/open/",
@@ -172,9 +175,38 @@ export async function buildApp(): Promise<FastifyInstance> {
     "/api/templates",
     "/api/portal/",
   ];
+  /**
+   * B25's SEO/meta routes (`routes/seo.ts`) are registered WITHOUT the /api
+   * prefix so Caddy can route them straight to the server, which also put
+   * them outside the `/api/...` check above — `sitemap.xml` alone scans
+   * every workspace's database on every hit, unauthenticated, making it the
+   * single most expensive public endpoint the server has. They share the
+   * same "public-read" budget as the /api/ surfaces above rather than a
+   * separate one. Each also has a `/:locale` variant (`SITE_LOCALES`), so an
+   * unlocalized and a localized hit on the same page must count against the
+   * same budget rather than doubling it.
+   */
+  const PUBLIC_SEO_PATHS = [
+    "/robots.txt",
+    "/sitemap.xml",
+    "/welcome",
+    "/templates",
+    "/open/",
+    "/p/",
+    "/create/",
+    "/portal/",
+  ];
+  const LOCALE_PATH_RE = new RegExp(`^/(?:${SITE_LOCALES.join("|")})(/|$)`);
+  function isPublicSeoPath(path: string): boolean {
+    const unlocalized = path.replace(LOCALE_PATH_RE, "/");
+    return PUBLIC_SEO_PATHS.some(
+      (candidate) => unlocalized === candidate || unlocalized.startsWith(candidate),
+    );
+  }
   app.addHook("onRequest", async (request, reply) => {
     const path = request.url.split("?")[0] ?? "";
-    if (!PUBLIC_PREFIXES.some((prefix) => path.startsWith(prefix))) return;
+    const isPublicApi = PUBLIC_PREFIXES.some((prefix) => path.startsWith(prefix));
+    if (!isPublicApi && !isPublicSeoPath(path)) return;
     const limited = await tooManyRequests(request, reply, {
       bucket: "public-read",
       windowMs: MINUTE_MS,

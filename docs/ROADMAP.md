@@ -1271,6 +1271,21 @@ artifact the API/MCP/LLM story needs — in progress next.
    real client address is visible behind a proxy; and the workspace AI
    provider key encrypted at rest like every other stored secret. See
    OPERATIONS.md §Abuse protection.
+
+   **Gap closed:** `routes/seo.ts` (`/robots.txt`, `/sitemap.xml`, the
+   `/welcome`/`/templates`/`/open`/`/p`/`/create`/`/portal` bot meta pages,
+   each with an optional `/:locale` prefix) is registered *without* the
+   `/api` prefix so Caddy can route it straight to the server — which also
+   put it outside the public-read hook's `path.startsWith("/api/...")`
+   check entirely. `/sitemap.xml` scans every workspace's database on every
+   hit; it was the single most expensive endpoint the server had, and the
+   only one with no budget at all. `app.rateLimit.test.ts` proved the gap
+   first (three new cases, red against the unmodified hook), then the hook
+   gained a second, locale-stripping check for this un-prefixed surface,
+   sharing the same "public-read" budget rather than a separate one.
+   `/api/health` stays deliberately unlimited (infrastructure health checks
+   must never be throttled); `/api/openapi.json` and `/api/meta/*` stay
+   unlimited too (registry listings, not database reads).
 10. **PWA/offline shell** — installable app, offline read cache; full
     offline writes (CRDT) is a research-sized follow-up, don't start there.
 11. **Plugin marketplace / third-party plugin loading** — the SDK exists;

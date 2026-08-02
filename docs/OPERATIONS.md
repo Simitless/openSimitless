@@ -121,12 +121,20 @@ endpoint with no limit is a liability, not a preference):
 | --- | --- | --- |
 | `RATE_LIMIT_SIGNUP_PER_HOUR` | `/api/auth/sign-up/*`, `/sign-in/anonymous`, `/sign-in/magic-link` | 50/hour |
 | `RATE_LIMIT_WORKSPACES_PER_HOUR` | `POST /api/workspaces` | 30/hour |
-| `RATE_LIMIT_PUBLIC_PER_MINUTE` | `/api/open/*`, `/api/public/*`, `/api/create/*`, `/api/templates*`, `/api/portal/*` | 120/minute |
+| `RATE_LIMIT_PUBLIC_PER_MINUTE` | `/api/open/*`, `/api/public/*`, `/api/create/*`, `/api/templates*`, `/api/portal/*`, plus the un-prefixed SEO/meta surface (`/robots.txt`, `/sitemap.xml`, `/welcome`, `/templates*`, `/open/*`, `/p/*`, `/create/*`, `/portal/*`, each with an optional `/:locale` prefix) | 120/minute |
 
 Over-budget requests get **429** with a `Retry-After` header. Session reads
-(`/api/auth/get-session`) and `/files/*` are deliberately *not* limited: the
-first fires on every page load, and one page legitimately pulls dozens of
-files. Portal sign-up keeps its own tighter per-IP limit on top.
+(`/api/auth/get-session`), `/files/*`, `/api/health`, `/api/openapi.json` and
+`/api/meta/*` are deliberately *not* limited: session reads fire on every page
+load, one page legitimately pulls dozens of files, health checks must never be
+throttled, and the last two are registry listings rather than database reads.
+Portal sign-up keeps its own tighter per-IP limit on top.
+
+The SEO/meta surface (`routes/seo.ts`) is registered *without* the `/api`
+prefix so Caddy can route it straight to the server, and shares this same
+budget rather than a separate one — `/sitemap.xml` alone scans every
+workspace's database on every hit, unauthenticated, making it the single most
+expensive endpoint the server has.
 
 Two settings decide whether any of this works in production:
 
