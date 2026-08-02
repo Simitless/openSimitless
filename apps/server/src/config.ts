@@ -24,9 +24,6 @@ const envSchema = z.object({
   CREDENTIALS_SECRET: z.string().default(""),
   /** Public URL of the web app, used in email links. */
   WEB_URL: z.string().default("http://localhost:5173"),
-  /** smtp://user:pass@host:587 — unset means emails are logged, not sent. */
-  SMTP_URL: z.string().optional(),
-  EMAIL_FROM: z.string().default("Simitless <no-reply@localhost>"),
   /** Local storage driver root (used when S3 is not configured). */
   UPLOADS_DIR: z.string().default("./uploads"),
   /** B23 retention (days; 0 = keep forever). Legacy kept history 180 days. */

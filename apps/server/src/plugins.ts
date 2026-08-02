@@ -7,6 +7,7 @@
 
 import connectorHttp from "@simitless/connector-http";
 import docTemplates from "@simitless/doc-templates";
+import emailSmtp from "@simitless/email-smtp";
 import exporters from "@simitless/exporters";
 import fieldBarcode from "@simitless/field-barcode";
 import fieldBoolean from "@simitless/field-boolean";
@@ -47,6 +48,7 @@ registry.register(workflowActions);
 registry.register(workflowTriggers);
 registry.register(connectorHttp);
 registry.register(docTemplates);
+registry.register(emailSmtp);
 
 for (const plugin of [
   fieldText,

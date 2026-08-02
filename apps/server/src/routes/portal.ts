@@ -49,7 +49,7 @@ async function signupRateLimited(ip: string): Promise<boolean> {
  * app maker in the UI. See GET /portal/:ws/:app/signup-mode.
  */
 function outOfBandSignup(): boolean {
-  return Boolean(env.SMTP_URL);
+  return registry.emailTransport()?.isConfigured() ?? false;
 }
 
 /**
@@ -243,7 +243,7 @@ export default async function portalRoutes(app: FastifyInstance) {
    */
   app.get("/portal/:workspaceId/:appId/signup-mode", async () => ({
     mode: outOfBandSignup() ? "verify-email" : "instant",
-    magicLink: Boolean(env.SMTP_URL),
+    magicLink: registry.emailTransport()?.isConfigured() ?? false,
   }));
 
   /**
