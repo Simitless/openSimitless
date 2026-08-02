@@ -371,6 +371,7 @@ function InboundHookSection({
         <span className="text-gray-400">→</span>
         <select
           className="rounded-lg border px-2 py-1 text-xs"
+          data-testid="inbound-hook-map-field"
           value={newFieldId}
           onChange={(event) => setNewFieldId(event.target.value)}
         >
