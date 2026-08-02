@@ -105,6 +105,18 @@ export const CAPABILITIES = [
     label: "Edit automations",
     description: "Create and edit workflows and automations.",
   },
+  {
+    key: "wizard.start",
+    scope: "app",
+    label: "Start guided wizards",
+    description: "Start and resume a guided wizard run.",
+  },
+  {
+    key: "wizard.cancel",
+    scope: "app",
+    label: "Cancel guided wizards",
+    description: "Cancel an active guided wizard run.",
+  },
 
   // Data scope
   {
@@ -153,6 +165,8 @@ const MEMBER: readonly string[] = [
   "data.edit",
   "data.delete",
   "data.import",
+  "wizard.start",
+  "wizard.cancel",
 ];
 
 const ADMIN: readonly string[] = [

@@ -858,7 +858,7 @@ than embed it.**
   so `@xyflow/react` never lands in the main bundle for a workspace that
   never opens Workflows. The n8n bridge above is done too.
 
-## M57 — Guided workflow wizards (legacy workflows, re-read from source) — ✅ P1 shipped
+## M57 — Guided workflow wizards (legacy workflows, re-read from source) — ✅ P1+P2 shipped
 
 _From the 2026-07 legacy source review ([LEGACY-COVERAGE.md](LEGACY-COVERAGE.md)
 §4). Legacy "workflows" were **human-guided wizards** — a person is walked
@@ -880,10 +880,47 @@ an e2e spec over the full flow. Resume-from-runs-list shipped in the P2
 follow-up: a per-wizard Runs panel (status, kept position, records
 touched, timestamps) where active runs reopen at their position and
 cancelled runs re-activate first via `POST …/runs/:id/resume`
-(cancelled-only, viewer-refused — done runs stay done). **Still open
-(P2):** per-wizard start/cancel capability grants (M56 P2), the M45
-visual editor rendering wizards, richer step kinds (notify/email once
-those are plugin actions).
+(cancelled-only, viewer-refused — done runs stay done).
+
+**✅ P2 shipped, all three items:**
+
+- **The M45 visual editor renders wizards.** `WizardEditor`'s hand-rolled
+  `<ul>` of `StepEditor` rows moved onto the same `@xyflow/react` canvas M45
+  built for workflows — new `wizard-start`/`wizard-step`/`wizard-end` node
+  types (plus the shared `insert` node, now factored into
+  `flowCanvasKit.tsx` alongside `useReportedHeight`/`useMeasuredHeights`,
+  since two canvases now need the same linear-chain layout machinery). A
+  strict improvement, not just a reskin: the old list editor had no
+  reordering at all; the canvas gets the same ↑↓ buttons `WorkflowFlowchart`
+  already had.
+- **A `notify` step kind** — a templated email (`{{fieldId}}`, resolved
+  server-side against every record the run has produced so far, later
+  steps winning a field-id collision), sent via the same `sendMail()`
+  every other transactional email uses. No form is shown; like a silent
+  create step, it fires automatically the moment it's reached. It's
+  server-executed rather than client-reported like create/edit — there's no
+  client-produced record to verify, so the `/advance` route resolves the
+  template and sends *before* journalling, and a failed send (502) leaves
+  the run on the same step rather than journalling a lie. Deliberately not
+  built as a `WorkflowActionPlugin` (M44's own `email-action` is still an
+  open item, unrelated) — a wizard step's execution model (client-reported,
+  server-verified) is different enough from the workflow engine's
+  (server-dispatched by kind) that sharing the plugin registry would have
+  meant bridging two different trust models for one field.
+- **Per-wizard start/cancel restriction.** Two new workspace-wide
+  capabilities, `wizard.start`/`wizard.cancel` (M56), replace the old ad-hoc
+  `role === "viewer"` checks on start/resume — and, closing a real gap the
+  ad-hoc checks never covered, give *cancel* an explicit check for the first
+  time (previously enforced only incidentally by `requireWorkspaceMember`'s
+  blanket "viewers are read-only" rule, with no room for a custom role to
+  grant *just* wizard access without also granting general data-write
+  capabilities). Layered under that floor, a per-wizard `restrictedTo`
+  allow-list (migration 0032) mirrors `applications.restricted_to` (M26)
+  exactly: NULL = every member with the capability, an array narrows that to
+  specific users (+ admins, who always bypass) — the M56 capability system
+  itself is workspace-wide only, so "per-wizard" needed this second,
+  resource-scoped layer on top, which `requireWizardAccess` (`auth/
+  wizardAccess.ts`) enforces after the capability check.
 
 Spec references: `legacy/simitless-pro/src/imports/tools/workflowConfig.js`,
 `imports/workflow/` (runner, `workflow_run` collection).

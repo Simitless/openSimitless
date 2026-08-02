@@ -156,7 +156,7 @@ exports (M58 P2), PDF entry sheets. Live #24.
 | Actions | createEntry, updateEntry, webhook (logged to `webhooks_log`), **AI step** (M38) | Unit `engine.test.ts` |
 | Templating | `{{fieldId}}` placeholders, cascade guard | Unit `engine.test.ts` |
 | Visual editor (M45a) | linear flowchart with clickable step nodes and insert-between "+" nodes, on a pannable/zoomable `@xyflow/react` canvas (drag-to-reorder deliberately out of scope — ↑↓ buttons cover it); both the trigger and action pickers, and every per-step field, render from the deployment's registries (`GET /meta/workflow-{actions,triggers}`) rather than a fixed four-of-each — a third-party plugin's step looks and edits like a built-in's | e2e `workflow-editor-ui.spec.ts` |
-| **Guided wizards** | human-guided stepped forms (the real legacy "workflow"): welcome/exit text, create/edit steps, silent creates, prefill wiring from earlier steps, run journal w/ strict in-order advance, cancel keeps position, resume | Unit `wizards.test.ts` · e2e `wizards.spec.ts`, `wizard-resume.spec.ts` |
+| **Guided wizards** | human-guided stepped forms (the real legacy "workflow"): welcome/exit text, create/edit/**notify** steps, silent creates, prefill wiring from earlier steps, run journal w/ strict in-order advance, cancel keeps position, resume; editor lives on the same react-flow canvas as workflows (M57 P2); per-wizard start/cancel restriction on top of the workspace-wide `wizard.start`/`wizard.cancel` capabilities | Unit `wizards.test.ts` · e2e `wizards.spec.ts`, `wizard-resume.spec.ts`, `wizards-ui.spec.ts` |
 
 ## 11. Collaboration & realtime (M6, M16, Mα, Mβ)
 
@@ -312,11 +312,13 @@ now fully shipped**: the n8n bridge — outbound webhook action, inbound
 webhooks (with a maker-facing UI to mint one), and personal API tokens,
 walked through in [docs/INTEGRATIONS.md](INTEGRATIONS.md) — and the visual
 editor, now a pannable/zoomable `@xyflow/react` canvas over the same linear
-trigger → action chain (M57's wizards don't render on it yet — that stays
-open, see ROADMAP.md's M57 section). M39 P2 is done too: scheduled sync
-(cron), upsert-by-key, and a second connector kind (`csv-url`). The OpenAPI
-document is done too: every route, every request body, and now every
-response shape — including `entries.ts`'s branching list endpoint — is
+trigger → action chain. **M57 is now fully shipped too (P1+P2)**: wizards
+render on that same canvas, gained a `notify` step kind, and per-wizard
+start/cancel restriction — see ROADMAP.md's M57 section. M39 P2 is done
+too: scheduled sync (cron), upsert-by-key, and a second connector kind
+(`csv-url`). The OpenAPI document is done too: every route, every request
+body, and now every response shape — including `entries.ts`'s branching
+list endpoint — is
 published and drift-tested; see ROADMAP.md's OpenAPI entry.
 
 Intentionally out of scope: payments/Stripe, products/subscriptions,

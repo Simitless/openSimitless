@@ -71,15 +71,19 @@ export function editTargetEntryId(step: WizardStep, execOrder: WizardExecEntry[]
 }
 
 /**
- * Definition-time validation beyond the zod shape: step ids unique, and an
- * edit step's target must be an EARLIER create step of the same type (the
- * record must exist by the time the step runs).
+ * Definition-time validation beyond the zod shape: step ids unique, an edit
+ * step's target must be an EARLIER create step of the same type (the record
+ * must exist by the time the step runs), a create/edit step must name its
+ * table, and a notify step must have somewhere to send.
  */
 export function wizardStepErrors(steps: WizardStep[]): string[] {
   const errors: string[] = [];
   const seen = new Map<string, WizardStep>();
   steps.forEach((step, index) => {
     if (seen.has(step.id)) errors.push(`step #${index + 1}: duplicate step id "${step.id}"`);
+    if (step.kind === "create" || step.kind === "edit") {
+      if (!step.typeId) errors.push(`step #${index + 1}: a ${step.kind} step must name its table`);
+    }
     if (step.kind === "edit") {
       if (!step.targetStepId) {
         errors.push(`step #${index + 1}: an edit step must name the step whose record it edits`);
@@ -91,9 +95,31 @@ export function wizardStepErrors(steps: WizardStep[]): string[] {
           errors.push(`step #${index + 1}: target step creates a different type`);
       }
     }
-    if (step.kind === "edit" && step.silent)
+    if (step.kind === "notify") {
+      if (!step.notifyTo) errors.push(`step #${index + 1}: a notify step needs a "to" address`);
+      if (!step.notifySubject) errors.push(`step #${index + 1}: a notify step needs a subject`);
+    }
+    if (step.kind !== "create" && step.silent)
       errors.push(`step #${index + 1}: only create steps can be silent`);
     seen.set(step.id, step);
   });
   return errors;
+}
+
+/**
+ * A notify step's template source: every field of every record this run has
+ * produced so far, merged (later steps win a field-id collision) — the same
+ * "last occurrence wins" rule `editTargetEntryId` uses for one step's output.
+ */
+export function mergeRunData(
+  execOrder: WizardExecEntry[],
+  entryData: Map<string, Record<string, unknown>>,
+): Record<string, unknown> {
+  const merged: Record<string, unknown> = {};
+  for (const line of execOrder) {
+    if (!line.entryId) continue;
+    const data = entryData.get(line.entryId);
+    if (data) Object.assign(merged, data);
+  }
+  return merged;
 }

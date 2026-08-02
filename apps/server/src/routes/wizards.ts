@@ -1,20 +1,34 @@
-import type { FastifyInstance } from "fastify";
-import { and, asc, desc, eq } from "drizzle-orm";
-import { z } from "zod";
 import {
-  idSchema,
   createWizardSchema,
   dataSchema,
+  idSchema,
   updateWizardSchema,
   type WizardStep,
 } from "@simitless/core";
-import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
-import { dataDbForWorkspace } from "../db/routing";
-import { recordConfigHistory } from "../modules/configHistory";
-import { entryTableFor } from "../modules/entries/entryTable";
-import { advanceRun, wizardStepErrors, type WizardExecEntry } from "../modules/wizards";
+import {
+  currentUserId,
+  requireCapability,
+  requireUser,
+  requireWorkspaceMember,
+} from "../auth/session";
+import { requireWizardAccess } from "../auth/wizardAccess";
+import { type DataDb, dataDbForWorkspace } from "../db/routing";
 import { appLockGuard } from "../modules/appLock";
+import { recordConfigHistory } from "../modules/configHistory";
+import { sendMail } from "../modules/email";
+import { entryTableFor } from "../modules/entries/entryTable";
+import { fromStorage } from "../modules/entries/storageEncoding";
+import {
+  advanceRun,
+  mergeRunData,
+  type WizardExecEntry,
+  wizardStepErrors,
+} from "../modules/wizards";
+import { fieldsOfType, resolveTemplateString } from "../modules/workflows/engine";
 import { bus } from "../realtime";
 
 const { wizards, wizardRuns } = dataSchema;
@@ -23,6 +37,37 @@ const advanceSchema = z.object({
   stepId: z.string().min(1),
   entryId: idSchema("entry").optional(),
 });
+
+/** Every produced record's data, keyed by entry id — a notify step's template source. */
+async function fetchRunEntryData(
+  db: DataDb,
+  workspaceId: string,
+  steps: WizardStep[],
+  execOrder: WizardExecEntry[],
+): Promise<Map<string, Record<string, unknown>>> {
+  const idsByType = new Map<string, string[]>();
+  for (const line of execOrder) {
+    if (!line.entryId) continue;
+    const producingStep = steps.find((step) => step.id === line.stepId);
+    if (!producingStep?.typeId) continue;
+    const ids = idsByType.get(producingStep.typeId) ?? [];
+    ids.push(line.entryId);
+    idsByType.set(producingStep.typeId, ids);
+  }
+  const result = new Map<string, Record<string, unknown>>();
+  for (const [typeId, ids] of idsByType) {
+    const entryTable = entryTableFor(typeId);
+    const [fields, rows] = await Promise.all([
+      fieldsOfType(db, workspaceId, typeId),
+      db
+        .select({ id: entryTable.id, data: entryTable.data })
+        .from(entryTable)
+        .where(and(eq(entryTable.workspaceId, workspaceId), inArray(entryTable.id, ids))),
+    ]);
+    for (const row of rows) result.set(row.id, fromStorage(fields, row.data));
+  }
+  return result;
+}
 
 /**
  * M57 guided wizards — the human-guided stepped forms that legacy called
@@ -136,17 +181,16 @@ export default async function wizardRoutes(app: FastifyInstance) {
     },
   );
 
-  /** Start a run (legacy workflow-start). Viewers can look, not start. */
+  /** Start a run (legacy workflow-start). */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/wizards/:wizardId/runs",
+    { preHandler: [requireCapability("wizard.start"), requireWizardAccess()] },
     async (request, reply) => {
       const { workspaceId, appId, wizardId } = request.params as {
         workspaceId: string;
         appId: string;
         wizardId: string;
       };
-      if (currentRole(request) === "viewer")
-        return reply.code(403).send({ error: "viewers cannot start a wizard" });
       const { db } = await dataDbForWorkspace(workspaceId);
       const [wizard] = await db
         .select()
@@ -186,7 +230,10 @@ export default async function wizardRoutes(app: FastifyInstance) {
   /**
    * Journal one completed step. The record itself was already written via the
    * entry routes (single enforcement point); this verifies it exists, is of
-   * the step's type, then moves the run forward.
+   * the step's type, then moves the run forward. A `notify` step has no
+   * client-produced record to verify — the server sends it here, server-side,
+   * so the template resolves against real data and can't be forged by a
+   * client that skips straight to reporting success.
    */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/wizards/:wizardId/runs/:runId/advance",
@@ -215,12 +262,14 @@ export default async function wizardRoutes(app: FastifyInstance) {
         return reply.code(404).send({ error: "run not found" });
 
       const steps = wizard.steps as WizardStep[];
+      const currentStepDef = steps[run.currentStep];
       if (body.entryId) {
-        const step = steps[run.currentStep];
         // The step names the table the reported record must be in, so "does it
         // exist" and "is it the right type" are one question against one table.
-        if (!step) return reply.code(400).send({ error: "this run has no current step" });
-        const entryTable = entryTableFor(step.typeId);
+        if (!currentStepDef) return reply.code(400).send({ error: "this run has no current step" });
+        if (!currentStepDef.typeId)
+          return reply.code(400).send({ error: "this step does not report a record" });
+        const entryTable = entryTableFor(currentStepDef.typeId);
         const [entry] = await db
           .select({ id: entryTable.id })
           .from(entryTable)
@@ -228,6 +277,27 @@ export default async function wizardRoutes(app: FastifyInstance) {
           .limit(1);
         if (!entry)
           return reply.code(404).send({ error: "reported record not found in the step's table" });
+      }
+
+      if (
+        currentStepDef?.kind === "notify" &&
+        currentStepDef.id === body.stepId &&
+        run.status === "active"
+      ) {
+        const execOrder = run.execOrder as WizardExecEntry[];
+        const entryData = await fetchRunEntryData(db, workspaceId, steps, execOrder);
+        const source = mergeRunData(execOrder, entryData);
+        try {
+          await sendMail({
+            to: resolveTemplateString(currentStepDef.notifyTo ?? "", source),
+            subject: resolveTemplateString(currentStepDef.notifySubject ?? "", source),
+            text: resolveTemplateString(currentStepDef.notifyBody ?? "", source),
+          });
+        } catch (error) {
+          return reply
+            .code(502)
+            .send({ error: error instanceof Error ? error.message : "failed to send" });
+        }
       }
 
       const result = advanceRun(
@@ -259,19 +329,18 @@ export default async function wizardRoutes(app: FastifyInstance) {
 
   /**
    * M57 P2 resume: a cancelled run re-activates at its kept position (the
-   * cancel flow always promised this). Done runs stay done; viewers cannot
-   * resume, matching start.
+   * cancel flow always promised this). Done runs stay done. Gated the same
+   * as start — resuming is functionally starting again.
    */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/wizards/:wizardId/runs/:runId/resume",
+    { preHandler: [requireCapability("wizard.start"), requireWizardAccess()] },
     async (request, reply) => {
       const { workspaceId, wizardId, runId } = request.params as {
         workspaceId: string;
         wizardId: string;
         runId: string;
       };
-      if (currentRole(request) === "viewer")
-        return reply.code(403).send({ error: "viewers cannot resume a wizard" });
       const { db } = await dataDbForWorkspace(workspaceId);
       const [updated] = await db
         .update(wizardRuns)
@@ -293,6 +362,7 @@ export default async function wizardRoutes(app: FastifyInstance) {
   /** Cancel keeps currentStep (legacy behaviour) — the journal stays honest. */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/wizards/:wizardId/runs/:runId/cancel",
+    { preHandler: [requireCapability("wizard.cancel"), requireWizardAccess()] },
     async (request, reply) => {
       const { workspaceId, wizardId, runId } = request.params as {
         workspaceId: string;
