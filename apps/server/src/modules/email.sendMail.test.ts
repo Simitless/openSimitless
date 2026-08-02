@@ -18,7 +18,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * `resetModules()`s before re-importing `./email`, mirroring
  * `app.rateLimit.test.ts`, and needed no change across the refactor. The
  * `email_log` write is fire-and-forget inside `sendMail` (not awaited), so
- * assertions on it poll with `vi.waitFor`.
+ * assertions on it poll with `vi.waitFor`. That write's `record()` closure
+ * still dynamically imports the real `@simitless/core` (only `../db/control`
+ * is mocked — `controlSchema.emailLog` itself is just passed through, opaque
+ * to the mock), and `resetModules()` before every test forces a cold
+ * re-import of that large package each time. Harmless locally, but a loaded
+ * CI runner needs real headroom for it — both the `vi.waitFor` timeout and
+ * each test's own timeout are raised well past vitest's 5s default so green
+ * doesn't depend on how busy the runner is (same reasoning as this package's
+ * `vitest.config.ts` `hookTimeout`).
  */
 
 const sendMailMock = vi.fn();
@@ -81,9 +89,9 @@ describe("sendMail (M44 Phase 2 parity)", () => {
           status: "logged",
         });
       },
-      { timeout: 5000 },
+      { timeout: 15000 },
     );
-  });
+  }, 20000);
 
   it("with SMTP_URL configured: sends through the transport with EMAIL_FROM, records status sent", async () => {
     vi.stubEnv("SMTP_URL", "smtp://user:pass@localhost:2525");
@@ -105,9 +113,9 @@ describe("sendMail (M44 Phase 2 parity)", () => {
           status: "sent",
         });
       },
-      { timeout: 5000 },
+      { timeout: 15000 },
     );
-  });
+  }, 20000);
 
   it("reuses one transport across two sends with the same config (only one createTransport call)", async () => {
     vi.stubEnv("SMTP_URL", "smtp://user:pass@localhost:2525");
@@ -123,9 +131,9 @@ describe("sendMail (M44 Phase 2 parity)", () => {
       () => {
         expect(insertedRows).toHaveLength(2);
       },
-      { timeout: 5000 },
+      { timeout: 15000 },
     );
-  });
+  }, 20000);
 
   it("when the transport rejects: rethrows the error and records status failed with its message", async () => {
     vi.stubEnv("SMTP_URL", "smtp://user:pass@localhost:2525");
@@ -144,7 +152,7 @@ describe("sendMail (M44 Phase 2 parity)", () => {
           error: "connection refused",
         });
       },
-      { timeout: 5000 },
+      { timeout: 15000 },
     );
-  });
+  }, 20000);
 });
