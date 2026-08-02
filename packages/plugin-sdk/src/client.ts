@@ -311,12 +311,43 @@ export interface WidgetPlugin {
   ConfigEditor?: ComponentType<WidgetConfigEditorProps>;
 }
 
+/**
+ * A tabular file parsed into columns + rows — the format-agnostic shape
+ * every downstream step of CSV import (fuzzy column-mapping, per-column
+ * converter options, nested-parent resolution, the AI mapping suggestion,
+ * the final `/import` call) already works with today.
+ */
+export interface ImportedTable {
+  header: string[];
+  rows: string[][];
+}
+
+/**
+ * A source of tabular data a maker can import from (M44 Phase 3). CSV is
+ * the only one that ships today; Excel is the obvious next one — both are
+ * a local file the browser can parse with no server round trip, which is
+ * why this is a client-only contract like `ViewPlugin`, not a server one.
+ * A source that needs a server-side credential (Airtable, Notion) does not
+ * fit this shape at all — that is `ConnectorPlugin`'s job (M39), which
+ * already returns rows from a remote, credentialed source.
+ */
+export interface ImporterPlugin {
+  /** Unique importer kind, e.g. "csv". */
+  kind: string;
+  /** Human-readable label for the picker. */
+  label: string;
+  /** `accept` for the file input, e.g. ".csv,text/csv". */
+  accept: string;
+  parse(file: File): Promise<ImportedTable>;
+}
+
 export interface ClientPluginManifest {
   name: string;
   fieldTypes?: FieldTypeClientPlugin[];
   views?: ViewPlugin[];
   appViews?: AppViewPlugin[];
   widgets?: WidgetPlugin[];
+  importers?: ImporterPlugin[];
   // Future: workflow step editors.
 }
 
@@ -385,6 +416,7 @@ export class ClientPluginRegistry {
   private views = new Map<string, ViewPlugin>();
   private appViews = new Map<string, AppViewPlugin>();
   private widgets = new Map<string, WidgetPlugin>();
+  private importers = new Map<string, ImporterPlugin>();
 
   register(manifest: ClientPluginManifest): void {
     for (const fieldType of manifest.fieldTypes ?? []) {
@@ -419,6 +451,14 @@ export class ClientPluginRegistry {
       }
       this.widgets.set(widget.kind, widget);
     }
+    for (const importer of manifest.importers ?? []) {
+      if (this.importers.has(importer.kind)) {
+        throw new Error(
+          `Importer kind "${importer.kind}" is already registered (while loading ${manifest.name})`,
+        );
+      }
+      this.importers.set(importer.kind, importer);
+    }
   }
 
   getFieldType(kind: string): FieldTypeClientPlugin | undefined {
@@ -451,5 +491,13 @@ export class ClientPluginRegistry {
 
   listWidgets(): WidgetPlugin[] {
     return [...this.widgets.values()];
+  }
+
+  getImporter(kind: string): ImporterPlugin | undefined {
+    return this.importers.get(kind);
+  }
+
+  listImporters(): ImporterPlugin[] {
+    return [...this.importers.values()];
   }
 }

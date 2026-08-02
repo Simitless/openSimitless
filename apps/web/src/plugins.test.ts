@@ -62,4 +62,8 @@ describe("client plugin registry", () => {
       }
     }
   });
+
+  it("registers the csv importer", () => {
+    expect(clientRegistry.getImporter("csv")).toBeTruthy();
+  });
 });
