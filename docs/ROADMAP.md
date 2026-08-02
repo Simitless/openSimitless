@@ -29,7 +29,7 @@ Rules of maintenance:
 | M42 | Global search (⌘K palette + cross-workspace endpoint) | ✅ #45 | promoted from the backlog |
 | M43 | UX parity shell (breadcrumbs, tour, responsive pass) | ✅ P1 | section below — follow-ups open |
 | M44 | Everything-is-a-plugin (SDK extension-point completion) | 🟡 | section below — field/view/app-view/exporter/connector, **both workflow contracts, dashboard widgets, the document renderer, email transport, and `ImporterPlugin`** shipped (Phase 1+2+3 done). `ConnectorPlugin` scheduled sync (M39 P2) remains open |
-| M45 | Workflows: visual editor + the n8n question | 🟡 | section below — n8n bridge ✅ [docs/INTEGRATIONS.md](INTEGRATIONS.md); visual editor still open |
+| M45 | Workflows: visual editor + the n8n question | ✅ | section below — n8n bridge ✅ [docs/INTEGRATIONS.md](INTEGRATIONS.md); visual editor now a react-flow canvas |
 | M48 | **External end-user accounts (app portals)** | ✅ P1+P2 | section below — MVP portal + visibility rules/magic link shipped |
 | M49 | Custom domains (portals at app.customer.com) | ✅ P1+P2 | section below — verified domains + public resolver; re-verification/expiry + per-domain session scoping shipped |
 | M50 | Permissions / constraints / licences parity audit | ✅ | section below — findings folded into M56 + field ACL |
@@ -814,12 +814,11 @@ than embed it.**
   `n8n-nodes-simitless` community node exists — INTEGRATIONS.md says so
   rather than implying one does.
 - **Visual editor** (legacy parity — the legacy steps editor was itself
-  unfinished): a canvas/steps UI over trigger → action chains, likely
-  react-flow (MIT), rendering each step's plugin config editor; the M36
-  NL→workflow drafter plugs in as "draft, then refine visually".
+  unfinished): a canvas/steps UI over trigger → action chains, rendering
+  each step's plugin config editor; the M36 NL→workflow drafter plugs in as
+  "draft, then refine visually".
 
-  ✅ **The step editor's forms are plugin-driven.** `WorkflowFlowchart` (the
-  vertical-chain UI M45 inherited, not yet the react-flow canvas above) had
+  ✅ **The step editor's forms are plugin-driven.** `WorkflowFlowchart` had
   its trigger and action pickers, and every per-step field, hard-coded to
   the four built-ins of each — so `configFields` (M44 P1) existed on the wire
   and nothing read it: an installed third-party action was dispatchable and
@@ -832,8 +831,32 @@ than embed it.**
   `kind: "template"`, the same as a single-string field like `ai.prompt` —
   harmless while both were hard-coded editors, but a generic renderer needs
   the distinction, so `record` (declared, unused until now) is now the real
-  kind for a whole-map field. The canvas/react-flow redesign itself remains
-  open; the n8n bridge above is done.
+  kind for a whole-map field.
+
+  ✅ **The vertical chain now runs on a react-flow canvas.** `WorkflowFlowchart`
+  kept its exact interaction model — click a step to edit inline, "+" to
+  insert, ↑↓ to reorder — since the engine only ever runs a strictly linear
+  chain (no branching/DAG), so a general graph-layout library bought nothing.
+  What changed is the host: trigger/insert/action/end nodes render on an
+  `@xyflow/react` canvas with pan and zoom, each node's on-screen height
+  measured live (`ResizeObserver`) to compute the next node's Y position,
+  rather than a fixed-height guess. Free-form drag-to-reorder is deliberately
+  out of scope — the ↑↓ buttons already do that job unambiguously, and
+  letting a maker drop a step at an arbitrary Y coordinate would just have to
+  be snapped back onto the linear chain anyway. One real gotcha, since it'll
+  bite the next person to add an interactive custom react-flow node in this
+  codebase: react-flow sets `pointer-events: none` on a node's DOM wrapper
+  whenever the node is neither `selectable` nor `draggable` nor given an
+  `onClick` (its rationale: a non-interactive node shouldn't swallow clicks
+  meant for the pan/zoom pane beneath it) — exactly the flags this canvas
+  sets, since dragging/selecting nodes isn't part of the design. Every node
+  here is full of real buttons and selects, so each one's `style` explicitly
+  overrides `pointerEvents: "all"` back on, the same fix react-flow's own
+  docs give for interactive content inside an `<EdgeLabelRenderer>`. The
+  route (`/w/:workspaceId/a/:appId/workflows`) is lazy-loaded
+  (`lazyRouteComponent`, mirroring the M40 dashboards route's ECharts split)
+  so `@xyflow/react` never lands in the main bundle for a workspace that
+  never opens Workflows. The n8n bridge above is done too.
 
 ## M57 — Guided workflow wizards (legacy workflows, re-read from source) — ✅ P1 shipped
 

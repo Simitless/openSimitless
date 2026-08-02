@@ -155,7 +155,7 @@ exports (M58 P2), PDF entry sheets. Live #24.
 | Triggers | manual, entryCreated, entryUpdated, **schedule (cron)** | Unit `scheduler.test.ts` · Live #24 |
 | Actions | createEntry, updateEntry, webhook (logged to `webhooks_log`), **AI step** (M38) | Unit `engine.test.ts` |
 | Templating | `{{fieldId}}` placeholders, cascade guard | Unit `engine.test.ts` |
-| Visual editor (M45a) | linear flowchart with clickable step nodes and insert-between "+" nodes; both the trigger and action pickers, and every per-step field, render from the deployment's registries (`GET /meta/workflow-{actions,triggers}`) rather than a fixed four-of-each — a third-party plugin's step looks and edits like a built-in's | e2e `workflow-editor-ui.spec.ts` |
+| Visual editor (M45a) | linear flowchart with clickable step nodes and insert-between "+" nodes, on a pannable/zoomable `@xyflow/react` canvas (drag-to-reorder deliberately out of scope — ↑↓ buttons cover it); both the trigger and action pickers, and every per-step field, render from the deployment's registries (`GET /meta/workflow-{actions,triggers}`) rather than a fixed four-of-each — a third-party plugin's step looks and edits like a built-in's | e2e `workflow-editor-ui.spec.ts` |
 | **Guided wizards** | human-guided stepped forms (the real legacy "workflow"): welcome/exit text, create/edit steps, silent creates, prefill wiring from earlier steps, run journal w/ strict in-order advance, cancel keeps position, resume | Unit `wizards.test.ts` · e2e `wizards.spec.ts`, `wizard-resume.spec.ts` |
 
 ## 11. Collaboration & realtime (M6, M16, Mα, Mβ)
@@ -303,15 +303,17 @@ live-verified):
 **Still open** (tracked in [ROADMAP.md](ROADMAP.md), not audit findings):
 M37 the learning app-builder; M39's credentialed source kinds (Airtable/
 Notion-style — needs write-only credential storage that doesn't exist yet,
-see ROADMAP.md's M39) and mirror-mode sync; M45's visual workflow editor.
-M44 is now fully shipped: workflow actions, triggers, dashboard widgets,
-the document renderer, email transport, and `ImporterPlugin` (CSV,
-client-side) are all plugins. R2's prompt-injection red-team pass and rate
-limiting on the public surfaces are both done — see docs/AI.md §5 and
-OPERATIONS.md §Abuse protection. M45's other half, the n8n bridge, is done
-too — outbound webhook action, inbound webhooks (now with a maker-facing UI
-to mint one), and personal API tokens, walked through in
-[docs/INTEGRATIONS.md](INTEGRATIONS.md). M39 P2 is done too: scheduled sync
+see ROADMAP.md's M39) and mirror-mode sync. M44 is now fully shipped:
+workflow actions, triggers, dashboard widgets, the document renderer, email
+transport, and `ImporterPlugin` (CSV, client-side) are all plugins. R2's
+prompt-injection red-team pass and rate limiting on the public surfaces are
+both done — see docs/AI.md §5 and OPERATIONS.md §Abuse protection. **M45 is
+now fully shipped**: the n8n bridge — outbound webhook action, inbound
+webhooks (with a maker-facing UI to mint one), and personal API tokens,
+walked through in [docs/INTEGRATIONS.md](INTEGRATIONS.md) — and the visual
+editor, now a pannable/zoomable `@xyflow/react` canvas over the same linear
+trigger → action chain (M57's wizards don't render on it yet — that stays
+open, see ROADMAP.md's M57 section). M39 P2 is done too: scheduled sync
 (cron), upsert-by-key, and a second connector kind (`csv-url`). The OpenAPI
 document is done too: every route, every request body, and now every
 response shape — including `entries.ts`'s branching list endpoint — is
