@@ -1298,37 +1298,44 @@ artifact the API/MCP/LLM story needs — in progress next.
    named schema with the declaration, so the documented shape and the
    validated shape cannot diverge.
 
-   🟡 **P3 started**: a rendered reference page, and `zodResponse` on the
-   core workspace/application/type CRUD surface (`Workspace`,
-   `WorkspaceWithRole`, `Application`, `ApplicationListItem`, `Type` — 9
-   endpoints across `workspaces.ts`/`applications.ts`/`types.ts`). The
-   reference page is `GET /api/docs`: Swagger UI, its assets served from
+   ✅ **P3 shipped**: a rendered reference page, and `zodResponse` on the
+   whole route surface `entries.ts` included — `Workspace`,
+   `WorkspaceWithRole`, `Application`, `ApplicationListItem`, `Type` across
+   `workspaces.ts`/`applications.ts`/`types.ts` (9 endpoints), plus every
+   endpoint in `entries.ts` (12 more: the branching list endpoint, detail,
+   create/update, history, backlinks, issues, lookup, restore, recalculate).
+   The reference page is `GET /api/docs`: Swagger UI, its assets served from
    this app (`swagger-ui-dist`, mounted via the same `@fastify/static`
    already used for uploads) rather than a CDN, so the page works offline
    and never depends on a third party being up.
-
-   `zodResponse` is deliberately narrow so far, not a full sweep: unlike a
-   request body, which mostly just names a schema the route was already
-   validating against, a response has to be read off the handler's actual
-   return statement, and `entries.ts` alone has branching, ref/user-enriched
-   shapes that are a project of their own (tracked as remaining P3 scope,
-   below). The 9 covered endpoints are foundational and single-shape —
-   `types`/`workspaces`/`applications` GET-list, GET-one and POST/PATCH all
-   return one canonical row shape apiece, no branching.
 
    `zodResponse` is purely descriptive (`modules/openapi.ts`'s own doc
    comment: "inert to Fastify" — nothing enforces it at runtime), so nothing
    else would catch the document drifting from what a handler actually
    returns. `openapi-response-shapes.spec.ts` closes that gap: it fetches
-   the REAL response from each of the 9 endpoints and parses it against the
-   exact same schema the document publishes. Mutation-tested: corrupting one
-   field's type in `Workspace` failed exactly the one test exercising it,
-   with the real vs. expected shapes both in the failure message.
+   the REAL response from every documented endpoint and parses it against
+   the exact same schema the document publishes. Mutation-tested twice: an
+   initial pass corrupted one field's type in `Workspace`, a follow-up pass
+   corrupted `Cell`'s `error` field — each failed exactly the one test
+   exercising it, with the real vs. expected shapes both in the failure
+   message.
 
-   Remaining P3 scope: `zodResponse` on the rest of the route surface,
-   `entries.ts` above all — its list/detail endpoints branch on query params
-   (`resolve=refs` adds `refs`/`users`/pagination) in ways that need their
-   own design pass, not a mechanical repeat of this one.
+   `entries.ts` needed the design pass the first sweep deferred, for two
+   reasons a mechanical repeat couldn't handle:
+   - **The list endpoint has three response shapes**, chosen by query params
+     (`idsOnly=1`, `resolve=refs`, or the bare-array default) rather than by
+     status code — which is the only thing `zodResponse` can key on. The
+     honest way to document "it's one of these" is `entriesListResponseSchema
+     = z.union([...])`, not picking one shape and overclaiming the others.
+   - **No zod schema existed yet for a `Cell`** (`{kind, value}`, the M62
+     sweep's tagged wire format every field value carries). The OpenAPI
+     document already renders a richer, per-kind discriminated union for
+     this shape once every registered field type's own schemas are known at
+     doc-build time (`modules/openapi.ts`'s `fieldTypeComponents`) — the new
+     `cellSchema` in `@simitless/core` is deliberately the coarser structural
+     shape every cell has in common regardless of kind, which is what a
+     drift test can check without re-deriving 56 field kinds' value schemas
+     a second time in a different form.
 4. ~~**Inbound webhooks**~~ — ✅ shipped: a per-table secret URL
    (`POST /api/hooks/:workspaceId/:secret`) that external systems deliver
    JSON to. The maker maps incoming keys — dot-paths included, so nested

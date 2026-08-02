@@ -167,6 +167,149 @@ export const updateEntrySchema = z.object({
   i18n: entryI18nSchema.optional(),
 });
 
+/**
+ * A field's value with its kind attached (DESIGN-FIELD-TYPES.md §10 Q2) — what
+ * a record's `data`/`i18n` carry in every entries.ts response. The rendered
+ * OpenAPI document shows a richer, per-kind discriminated union for this same
+ * shape (`modules/openapi.ts`'s `fieldTypeComponents`, built once every
+ * registered field type's own schemas are known at doc-build time); this
+ * schema is deliberately the coarser structural shape every cell has in
+ * common regardless of kind — enough for a drift test to catch the document
+ * silently diverging from reality without re-deriving 56 field kinds' value
+ * schemas here.
+ */
+export const cellSchema = z.object({
+  kind: z.string(),
+  value: z.unknown(),
+  invalid: z.literal(true).optional(),
+  raw: z.unknown().optional(),
+  error: z.string().optional(),
+});
+
+/** A record's values, keyed by field id — every response's `data`/one `i18n` language. */
+const cellMapSchema = z.record(z.string(), cellSchema);
+
+/**
+ * A record as every entries.ts response carries it (`modules/entries/wire.ts`'s
+ * `WireEntry`): the row's own columns, `data`/`i18n` re-shaped from storage
+ * into `Cell`s by `toWire`. This is the OpenAPI P3 follow-up `ROADMAP.md`
+ * flagged as needing its own design pass — the list endpoint's branching
+ * shapes below are that pass.
+ */
+export const entrySchema = z
+  .object({
+    id: idSchema("entry"),
+    typeId: idSchema("type"),
+    workspaceId: idSchema("workspace"),
+    appId: idSchema("application"),
+    parentId: idSchema("entry").nullable(),
+    data: cellMapSchema,
+    i18n: z.record(z.string(), cellMapSchema).optional(),
+    createdBy: idSchema("user").nullable(),
+    updatedBy: idSchema("user").nullable(),
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
+  })
+  .meta({ id: "Entry" });
+
+/** `GET .../entries?idsOnly=1`'s response (B18 P2 select-all-matching). */
+export const entryIdsListSchema = z
+  .object({
+    ids: z.array(idSchema("entry")),
+    total: z.number().int(),
+    totalIsExact: z.boolean(),
+  })
+  .meta({ id: "EntryIdsList" });
+
+/** `GET .../entries?resolve=refs`'s response: entries plus resolved display labels. */
+export const entryResolvedListSchema = z
+  .object({
+    entries: z.array(entrySchema),
+    refs: z.record(z.string(), z.string()),
+    users: z.record(z.string(), z.string()),
+    total: z.number().int(),
+    totalIsExact: z.boolean(),
+    /** Pass back as `cursor` to get the next page; null at the end. */
+    nextCursor: z.string().nullable(),
+  })
+  .meta({ id: "EntryResolvedList" });
+
+/**
+ * `GET .../entries`'s response — one of three shapes depending on which query
+ * params the route branches on: `idsOnly=1`, the default bare array, or
+ * `resolve=refs`. A single status code gets one schema (`modules/openapi.ts`
+ * has no way to key a response by query param), so the union is the accurate
+ * way to say "it's one of these" rather than picking one and overclaiming.
+ */
+export const entriesListResponseSchema = z.union([
+  entryIdsListSchema,
+  entryResolvedListSchema,
+  z.array(entrySchema),
+]);
+
+/** `GET .../entries/:entryId`'s response: one entry plus resolved display labels. */
+export const entryDetailSchema = z
+  .object({
+    entry: entrySchema,
+    refs: z.record(z.string(), z.string()),
+    users: z.record(z.string(), z.string()),
+  })
+  .meta({ id: "EntryDetail" });
+
+/** `GET .../entries-lookup`'s response: relation-picker candidates. */
+export const entryLookupItemSchema = z.object({ id: idSchema("entry"), label: z.string() });
+
+/**
+ * `GET .../entries/:entryId/history`'s response, newest first. `data` carries
+ * raw scrubbed values rather than `Cell`s — the audit trail predates the M62
+ * Cell sweep and was deliberately left alone (`modules/entries/wire.ts`'s
+ * doc comment: internal paths that hand values to plugin hooks stay untouched).
+ */
+export const entryHistoryItemSchema = z.object({
+  id: idSchema("entryHistory"),
+  action: z.string(),
+  changedAt: z.iso.datetime(),
+  changedByLabel: z.string(),
+  data: z.record(z.string(), z.unknown()),
+});
+
+/** `GET .../entries/:entryId/backlinks`'s response, grouped by referencing field. */
+export const backlinkGroupSchema = z.object({
+  fieldId: idSchema("type"),
+  fieldName: z.string(),
+  tableId: idSchema("type"),
+  tableName: z.string(),
+  entries: z.array(z.object({ id: idSchema("entry"), label: z.string() })),
+});
+
+/** `GET .../entries/issues`'s response (M62 P2) — see `modules/entries/issues.ts`. */
+export const issueReportSchema = z.object({
+  scanned: z.number().int(),
+  exact: z.boolean(),
+  records: z.number().int(),
+  fields: z.array(
+    z.object({
+      fieldId: idSchema("type"),
+      name: z.string(),
+      kind: z.string(),
+      count: z.number().int(),
+      rules: z.array(
+        z.object({
+          error: z.string(),
+          count: z.number().int(),
+          entryIds: z.array(idSchema("entry")),
+        }),
+      ),
+    }),
+  ),
+});
+
+/** `POST .../types/:typeId/recalculate`'s response. */
+export const recalculateResultSchema = z.object({
+  scanned: z.number().int(),
+  updated: z.number().int(),
+});
+
 export const filterSchema = z.object({
   fieldId: idSchema("type"),
   op: z.string().min(1).max(32),
