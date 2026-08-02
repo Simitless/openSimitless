@@ -6,20 +6,75 @@ import { clientRegistry } from "../plugins";
 import AiSchemaTools from "./AiSchemaTools";
 import { LicencePicker } from "./LicenceControls";
 
-/** M39: external data connectors that pull rows into this table on demand. */
+/**
+ * Per-connector schedule editor (M39 P2): a cron expression, same shape as a
+ * workflow's `schedule` trigger. Inline rather than a separate form, since
+ * changing it is a PATCH now (not a delete-and-recreate that would reset
+ * `lastSyncAt` and make the very next scan think the connector had never run).
+ */
+function ScheduleEditor({
+  workspaceId,
+  appId,
+  connector,
+  onChanged,
+}: {
+  workspaceId: string;
+  appId: string;
+  connector: { id: string; config: Record<string, unknown> };
+  onChanged: () => void;
+}) {
+  const stored = typeof connector.config.schedule === "string" ? connector.config.schedule : "";
+  const [draft, setDraft] = useState<string | null>(null);
+  const value = draft ?? stored;
+  const save = useMutation({
+    mutationFn: () =>
+      api.updateConnector(workspaceId, appId, connector.id, { schedule: value.trim() || null }),
+    onSuccess: () => {
+      setDraft(null);
+      onChanged();
+    },
+  });
+  return (
+    <span className="flex items-center gap-1">
+      <input
+        className="w-32 rounded border px-1.5 py-0.5 text-xs"
+        placeholder="cron (off)"
+        title="Sync automatically on this schedule, e.g. '0 * * * *' for hourly. Blank = manual only."
+        value={value}
+        onChange={(event) => setDraft(event.target.value)}
+      />
+      {draft !== null && draft !== stored && (
+        <button
+          className="text-xs text-blue-600 hover:underline disabled:opacity-50"
+          type="button"
+          disabled={save.isPending}
+          onClick={() => save.mutate()}
+        >
+          save
+        </button>
+      )}
+      {save.isError && <span className="text-xs text-red-600">{save.error.message}</span>}
+    </span>
+  );
+}
+
+/** M39: external data connectors that pull rows into this table, on demand or on a schedule. */
 function ConnectorsSection({
   workspaceId,
   appId,
   table,
+  fields,
 }: {
   workspaceId: string;
   appId: string;
   table: TypeNode;
+  fields: TypeNode[];
 }) {
   const queryClient = useQueryClient();
   const [kind, setKind] = useState("http-json");
   const [url, setUrl] = useState("");
   const [arrayPath, setArrayPath] = useState("");
+  const [matchFieldId, setMatchFieldId] = useState("");
   const [syncResult, setSyncResult] = useState<string | null>(null);
 
   const kinds = useQuery({ queryKey: ["connector-kinds"], queryFn: api.connectorKinds });
@@ -29,17 +84,23 @@ function ConnectorsSection({
   });
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["connectors", workspaceId, appId, table.id] });
+  const fieldName = (id: string) => fields.find((field) => field.id === id)?.name ?? id;
 
   const add = useMutation({
     mutationFn: () =>
       api.createConnector(workspaceId, appId, {
         typeId: table.id,
         kind,
-        config: { url: url.trim(), ...(arrayPath.trim() ? { arrayPath: arrayPath.trim() } : {}) },
+        config: {
+          url: url.trim(),
+          ...(arrayPath.trim() ? { arrayPath: arrayPath.trim() } : {}),
+          ...(matchFieldId ? { matchFieldId } : {}),
+        },
       }),
     onSuccess: () => {
       setUrl("");
       setArrayPath("");
+      setMatchFieldId("");
       void invalidate();
     },
   });
@@ -51,7 +112,10 @@ function ConnectorsSection({
     mutationFn: (id: string) => api.syncConnector(workspaceId, appId, id),
     onSuccess: (result) => {
       setSyncResult(
-        `Fetched ${result.fetched}, added ${result.inserted}${result.failed ? `, ${result.failed} skipped` : ""}.`,
+        `Fetched ${result.fetched}, added ${result.inserted}` +
+          (result.updated ? `, updated ${result.updated}` : "") +
+          (result.failed ? `, ${result.failed} skipped` : "") +
+          ".",
       );
       void invalidate();
       void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] });
@@ -65,7 +129,9 @@ function ConnectorsSection({
         Data connectors
       </h4>
       <p className="mb-2 text-xs text-gray-400">
-        Pull rows from an external source into this table. Source columns map to fields by name.
+        Pull rows from an external source into this table. Source columns map to fields by name. A
+        match field turns a repeat sync of the same value into an update instead of a new row; a
+        schedule syncs automatically instead of only on demand.
       </p>
       <ul className="mb-2 flex flex-col gap-1 text-sm">
         {(list.data ?? []).map((connector) => (
@@ -75,6 +141,20 @@ function ConnectorsSection({
           >
             <span className="font-medium">{connector.kind}</span>
             <span className="truncate text-gray-500">{String(connector.config.url ?? "")}</span>
+            {typeof connector.config.matchFieldId === "string" && (
+              <span
+                className="rounded bg-indigo-50 px-1.5 py-0.5 text-xs text-indigo-800"
+                title="Upserts on this field instead of always inserting"
+              >
+                match: {fieldName(connector.config.matchFieldId)}
+              </span>
+            )}
+            <ScheduleEditor
+              workspaceId={workspaceId}
+              appId={appId}
+              connector={connector}
+              onChanged={invalidate}
+            />
             {connector.lastSyncAt && (
               <span className="text-xs text-gray-400">
                 synced {new Date(connector.lastSyncAt).toLocaleString()}
@@ -130,6 +210,21 @@ function ConnectorsSection({
           value={arrayPath}
           onChange={(event) => setArrayPath(event.target.value)}
         />
+        <select
+          className="rounded-lg border px-2 py-1.5"
+          title="Upsert on this field instead of always inserting a new row"
+          value={matchFieldId}
+          onChange={(event) => setMatchFieldId(event.target.value)}
+        >
+          <option value="">— always insert —</option>
+          {fields
+            .filter((field) => field.kind !== "object")
+            .map((field) => (
+              <option key={field.id} value={field.id}>
+                match on {field.name}
+              </option>
+            ))}
+        </select>
         <button
           className="rounded-lg border px-3 py-1.5 disabled:opacity-50"
           type="submit"
@@ -1823,7 +1918,7 @@ export default function SchemaPanel({
         )}
       </div>
 
-      <ConnectorsSection workspaceId={workspaceId} appId={appId} table={table} />
+      <ConnectorsSection workspaceId={workspaceId} appId={appId} table={table} fields={fields} />
 
       <InboundHookSection
         workspaceId={workspaceId}

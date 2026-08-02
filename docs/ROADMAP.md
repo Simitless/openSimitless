@@ -22,7 +22,7 @@ Rules of maintenance:
 | M36 | AI in the builder (NL→formula, import mapping, schema autocomplete) | ✅ #41 | [AI.md](AI.md) Phase 2 |
 | M37 | **The learning system** (NN/Bayesian app builder) | ⬜ | section below — the long-term gem |
 | M38 | Agents as users (AI workflow step, scoped tokens) | ✅ #43 | [AI.md](AI.md) Phase 4 |
-| M39 | External data connectors (pull/sync for aggregation & analysis) | ✅ P1 | section below — http-json shipped; scheduled sync backlog |
+| M39 | External data connectors (pull/sync for aggregation & analysis) | ✅ P1+P2 | section below — http-json + csv-url, scheduled sync, upsert-by-key shipped; credentialed sources still backlog |
 | M40 | Charting engine upgrade (Apache ECharts) | ✅ #42 | section below |
 | M41 | App locking, auditability & certification path | ✅ #44 | section below |
 | R1–R4 | AI risk workstreams (scoped tokens, injection, metering, bias) | 🟡 | section below — R1 ✅ (#43); R2 ✅ red-team pass done; R3 metering ✅ (budgets + usage), hosted credits 🔒; R4 with M37 |
@@ -215,26 +215,47 @@ Bring outside data into normal Simitless tables so everything already built
 - UI: a **Data connectors** section in the type schema drawer (kind picker,
   URL + array-path inputs, connector list with *Sync now* + delete).
 
-**Backlog (P2+):** scheduled sync via the croner scheduler; upsert-by-key &
-mirror modes; CSV-by-URL / RSS / iCal / read-only SQL connectors; write-only
-credential secrets; synced-table read-only flagging; M36 auto-mapping.
+**✅ Shipped (P2):**
+- **Scheduled sync** — `config.schedule` (a cron expression, the same field
+  shape as a workflow's `schedule` trigger) syncs a connector automatically
+  instead of only on a click. `modules/connectors/scheduler.ts` is a
+  parallel scanner built on exactly the primitive the original notes named:
+  a 60 s scan + Redis `NX` per-minute lock for multi-instance dedup,
+  identical in shape to `modules/workflows/scheduler.ts`. It does not share
+  code with the workflow scanner — connectors don't need a firing *window*
+  (a workflow schedule trigger fires once per matching minute; a connector
+  only needs "has enough time passed since it last ran," which its own
+  `lastSyncAt` already answers precisely, with no separate in-memory
+  bookkeeping to lose on a restart).
+- **Upsert by key** (`config.matchFieldId`) — a repeated sync of the same
+  source value updates that record instead of appending a duplicate, the
+  same upsert-by-key shape M45's inbound webhooks use. Validated against
+  the table's own fields on create *and* update, the same check inbound
+  hooks make against their `matchFieldId`.
+- **`csv-url`** — the second connector kind (`@simitless/connector-http`,
+  alongside `http-json`): fetches a URL through the same SSRF guard, parses
+  the body as CSV instead of JSON. `PATCH .../connectors/:id` is new too —
+  needed so changing a schedule or match field doesn't require a
+  delete-and-recreate that would reset `lastSyncAt` (making the very next
+  scan think the connector had never run).
+- e2e coverage: **P1 had none at all** — `sync`'s route logic had never run
+  against a real server. `tests/e2e/specs/connectors.spec.ts` covers CRUD,
+  PATCH-merges-into-config, both new validations, admin-gating, and that a
+  sync the SSRF guard refuses is never recorded as having run (mirroring
+  `workflow-ssrf.spec.ts`'s refusal-only pattern — a *successful* fetch
+  can't be exercised in this suite for the same reason the webhook action's
+  can't: the guard refuses every address a test controls, on principle).
+  The sync planner's mapping/upsert decisions (`modules/connectors/sync.ts`)
+  and the scheduler's due-to-fire math are pure functions with their own
+  unit tests, run without a database.
 
-_Original design notes:_
-
-- **Pull connectors v1**: generic REST/JSON (URL + JSONPath-style record
-  selector), CSV-by-URL, RSS/Atom, iCal. v2: read-only SQL (Postgres/MySQL),
-  S3/bucket file drops, Google Sheets.
-- **Sync engine**: scheduled via the existing croner scheduler (per-minute
-  scanner + Redis dedup already handle multi-instance); modes *append*,
-  *upsert by key field*, *mirror* (delete vanished rows, off by default).
-- **Mapping UI**: reuse the CSV import column→field mapping; M36 later
-  auto-suggests the mapping.
-- **Secrets**: connector credentials stored like per-app SMTP credentials
-  (write-only, never echoed).
-- **SDK**: connectors as a plugin extension point (`ConnectorPlugin`:
-  `test`, `fetchBatch`, cursor state) so third parties can add sources.
-- Synced tables are flagged read-only-from-sync (manual columns allowed
-  beside synced ones — that's the aggregation/annotation workflow).
+**Still backlog:** mirror mode (delete rows vanished from the source, off by
+default); RSS/Atom, iCal, read-only SQL (Postgres/MySQL), S3/bucket and
+Google Sheets sources; write-only credential secrets (needed before a
+source that requires auth — Airtable, Notion — can ship; today's two kinds
+are both credential-free, so this hasn't been built yet, not skipped by
+oversight); synced-table read-only flagging; M36 auto-mapping suggestions
+for the source→field UI (still case-insensitive name match only).
 
 ## M40 — Charting engine upgrade (Apache ECharts) — ✅ shipped (#42)
 
