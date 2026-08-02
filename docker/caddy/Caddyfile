@@ -32,7 +32,24 @@
 		reverse_proxy server:3001
 	}
 
+	# Embeddable widgets: perspective shares and public create-link forms are
+	# the only pages meant to be framed on a third-party site (their own iframe
+	# snippet — apps/web/src/components/EmbedSnippet.tsx — is the only sanction
+	# to do so). Nothing else in the app has ever had a framing policy; the
+	# catch-all below denies it outright rather than leaving every other page
+	# (including the authenticated app shell) open to clickjacking by default.
+	# See docs/OPERATIONS.md §Embedding for a non-Caddy deployment's equivalent.
+	@embeddable {
+		path /p/* /create/* /*/p/* /*/create/*
+	}
+	handle @embeddable {
+		header Content-Security-Policy "frame-ancestors *"
+		reverse_proxy web:80
+	}
+
 	handle {
+		header X-Frame-Options "DENY"
+		header Content-Security-Policy "frame-ancestors 'none'"
 		reverse_proxy web:80
 	}
 }

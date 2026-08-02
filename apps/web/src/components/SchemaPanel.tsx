@@ -5,6 +5,7 @@ import { api, type FieldIndexState, type TypeNode } from "../api";
 import { relicenseWarning } from "../licences";
 import { clientRegistry } from "../plugins";
 import AiSchemaTools from "./AiSchemaTools";
+import EmbedSnippet from "./EmbedSnippet";
 import { LicencePicker } from "./LicenceControls";
 
 const CONDITION_OPS: { value: Condition["op"]; label: string; needsValue: boolean }[] = [
@@ -1058,6 +1059,7 @@ function CreateLinkControl({
           >
             {copied ? "copied ✓" : "copy"}
           </button>
+          <EmbedSnippet url={url} title={`${table.name} submission form`} />
           <button
             className="text-xs hover:underline"
             type="button"

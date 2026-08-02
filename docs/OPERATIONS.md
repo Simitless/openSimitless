@@ -459,3 +459,64 @@ Two properties this deliberately keeps:
   `evil-shop.acme.com`. In particular the CORS origin is never reflected:
   with `credentials: true`, reflecting an arbitrary origin would let any site
   on the internet make authenticated calls as a signed-in visitor.
+
+## Embedding
+
+Two public routes are meant to be framed on a third-party site: perspective
+shares (`/p/:token`) and public create-link forms
+(`/create/:workspaceId/:secret`). Each has its own **Embed** control (next to
+Copy/Revoke, in the perspective share block and in the schema panel's
+"Public create link" respectively) that generates a copy-paste `<iframe>`
+snippet pointing at the share URL with `?embed=1` appended — the flag both
+pages read to drop their page-scale max-width/padding and (perspective
+shares) the "Powered by Simitless" footer, neither of which belongs in a
+narrow iframe.
+
+**No route in this app had a framing policy before this** — no
+`X-Frame-Options`, no `Content-Security-Policy: frame-ancestors`, on any
+page, including the authenticated app shell (the only CSP header anywhere is
+scoped to raw `/files/*` bytes, to stop an uploaded SVG/HTML file executing
+as stored XSS on direct navigation — unrelated to framing). Shipping an
+embed feature was the first time clickjacking needed an actual answer, so
+the policy is default-deny with an explicit allow only where framing is now
+sanctioned, set at the edge proxy rather than the API server: the app is one
+`index.html` for every client-side route, so only the layer serving that
+document (Caddy/nginx, not Fastify) can tell these paths apart before the
+browser decides whether to render them in a frame.
+
+The provided `docker/caddy/Caddyfile` does this:
+
+```caddy
+@embeddable {
+	path /p/* /create/* /*/p/* /*/create/*
+}
+handle @embeddable {
+	header Content-Security-Policy "frame-ancestors *"
+	reverse_proxy web:80
+}
+handle {
+	header X-Frame-Options "DENY"
+	header Content-Security-Policy "frame-ancestors 'none'"
+	reverse_proxy web:80
+}
+```
+
+(The locale-prefixed `/*/p/*`/`/*/create/*` patterns match the app's
+optional `/<locale>/...` URL prefix — the same list the crawler-bot matcher
+just above it in the Caddyfile already carries.)
+
+**A deployment not using the provided Caddy config must replicate this
+itself** — add the equivalent `X-Frame-Options`/`frame-ancestors` headers at
+whatever reverse proxy or static host serves the built SPA, denying framing
+by default and allowing it only for `/p/*` and `/create/*`. Without it,
+every page — not just the two meant to be embeddable — is framable by any
+site on the internet, which is what "deployment concern" means here: TLS and
+routing already were (see Custom domains above), and this is the same
+category of thing.
+
+Restricting *which* third-party origins may frame a given share (rather than
+the current `frame-ancestors *`, any site at all) is a natural follow-up —
+per-share/per-app allow-lists, reusing the custom-domain verification
+pattern above for provenance — but isn't built; today "embeddable" means
+"embeddable anywhere," matching how the share link itself already works
+(anyone holding the URL can open it).

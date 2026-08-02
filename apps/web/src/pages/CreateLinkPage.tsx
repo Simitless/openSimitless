@@ -8,10 +8,18 @@ import EntryFormPanel from "../components/EntryFormPanel";
  * B15 — public record-creation page (legacy `?createRecord=<secret>`):
  * anyone holding the secret URL can submit one kind of record. No session,
  * no app access — the link IS the authorisation, and it only writes.
+ *
+ * `?embed=1` (set by the iframe snippet `EmbedSnippet` generates) drops the
+ * full-page max-width/padding, which only makes sense at document scale —
+ * a maker embedding this form in a narrow iframe on their own site doesn't
+ * want it centered with wide margins.
  */
 export default function CreateLinkPage() {
   const { workspaceId, secret } = useParams({ from: "/create/$workspaceId/$secret" });
   const [done, setDone] = useState(false);
+  const embed =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("embed") === "1";
 
   const meta = useQuery({
     queryKey: ["create-link", workspaceId, secret],
@@ -33,7 +41,7 @@ export default function CreateLinkPage() {
     return <p className="mx-auto mt-24 max-w-md text-center text-gray-400">Loading…</p>;
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-10 font-sans">
+    <div className={embed ? "px-3 py-3 font-sans" : "mx-auto max-w-2xl px-4 py-10 font-sans"}>
       <h1 className="mb-1 text-xl font-bold">New {meta.data.tableName}</h1>
       <p className="mb-4 text-sm text-gray-500">
         Fill in the form below — your submission goes straight into the workspace.
