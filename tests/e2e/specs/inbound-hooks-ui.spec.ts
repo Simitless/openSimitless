@@ -30,11 +30,11 @@ test("mapping keys through the panel mints a working webhook", async ({ browser 
   const { context, page } = await openSchema(browser, api, `/w/${workspaceId}/a/${appId}`);
 
   await page.getByPlaceholder("incoming JSON key (customer.email)").fill("email");
-  await page.getByRole("combobox").filter({ hasText: "Plan" }).selectOption(email.id);
+  await page.getByTestId("inbound-hook-map-field").selectOption(email.id);
   await page.getByRole("button", { name: "+ map key" }).click();
 
   await page.getByPlaceholder("incoming JSON key (customer.email)").fill("plan");
-  await page.getByRole("combobox").filter({ hasText: "Plan" }).selectOption(plan.id);
+  await page.getByTestId("inbound-hook-map-field").selectOption(plan.id);
   await page.getByRole("button", { name: "+ map key" }).click();
 
   // Both mapped keys are listed, and "match on" now offers exactly them.

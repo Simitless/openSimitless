@@ -236,7 +236,7 @@ Live #24 · Unit `retention.test.ts`, `dormancy.test.ts`, `purge.test.ts`,
 | Ask-your-data | question → answer over ACL-scrubbed records; read-only by construction | Unit `ai.test.ts` |
 | AI in the builder | NL→formula (dry-evaluated), suggest-fields, CSV mapping proposal, NL→workflow **draft** (returned for review, never auto-created) | Unit `ai.test.ts` |
 | Workflow AI step | an action that calls the model mid-automation | Unit `engine.test.ts` |
-| External connectors (M39) | `ConnectorPlugin` contract + HTTP/JSON connector: pull external data into a table | Unit `connector-http/index.test.ts` |
+| External connectors (M39) | `ConnectorPlugin` contract + `http-json`/`csv-url` connectors: pull external data into a table, on demand or on a cron schedule, append or upsert-by-key | Unit `connector-http/index.test.ts`, `connectors/sync.test.ts`, `connectors/scheduler.test.ts` · e2e `connectors.spec.ts` |
 | Credential vault | workspace secrets AES-256-GCM at rest, never echoed; multi-key pool with per-key rate limits for enrichment/connectors | Unit `credentials.test.ts`, `credentialPool.test.ts` · e2e `credentials.spec.ts` |
 
 Design and risks: [AI.md](AI.md).
@@ -301,21 +301,23 @@ live-verified):
 | Platform landing page with live template demos | M32 | ✅ public catalogue + per-template demo pages, one-click launch, sitemap/meta |
 
 **Still open** (tracked in [ROADMAP.md](ROADMAP.md), not audit findings):
-M37 the learning app-builder; M39 P2 connector scheduled sync and more source
-kinds. M44 is now fully shipped: workflow actions, triggers, dashboard
-widgets, the document renderer, email transport, and `ImporterPlugin` (CSV,
-client-side) are all plugins. R2's prompt-injection red-team pass and rate
-limiting on the public surfaces are both done — see docs/AI.md §5 and
-OPERATIONS.md §Abuse protection. **M45 is now fully shipped**: the n8n
-bridge — outbound webhook action, inbound webhooks (with a maker-facing UI
-to mint one), and personal API tokens, walked through in
-[docs/INTEGRATIONS.md](INTEGRATIONS.md) — and the visual editor, now a
-pannable/zoomable `@xyflow/react` canvas over the same linear trigger →
-action chain (M57's wizards don't render on it yet — that stays open, see
-ROADMAP.md's M57 section). The OpenAPI document is done too: every route,
-every request body, and now every response shape — including `entries.ts`'s
-branching list endpoint — is published and drift-tested; see ROADMAP.md's
-OpenAPI entry.
+M37 the learning app-builder; M39's credentialed source kinds (Airtable/
+Notion-style — needs write-only credential storage that doesn't exist yet,
+see ROADMAP.md's M39) and mirror-mode sync. M44 is now fully shipped:
+workflow actions, triggers, dashboard widgets, the document renderer, email
+transport, and `ImporterPlugin` (CSV, client-side) are all plugins. R2's
+prompt-injection red-team pass and rate limiting on the public surfaces are
+both done — see docs/AI.md §5 and OPERATIONS.md §Abuse protection. **M45 is
+now fully shipped**: the n8n bridge — outbound webhook action, inbound
+webhooks (with a maker-facing UI to mint one), and personal API tokens,
+walked through in [docs/INTEGRATIONS.md](INTEGRATIONS.md) — and the visual
+editor, now a pannable/zoomable `@xyflow/react` canvas over the same linear
+trigger → action chain (M57's wizards don't render on it yet — that stays
+open, see ROADMAP.md's M57 section). M39 P2 is done too: scheduled sync
+(cron), upsert-by-key, and a second connector kind (`csv-url`). The OpenAPI
+document is done too: every route, every request body, and now every
+response shape — including `entries.ts`'s branching list endpoint — is
+published and drift-tested; see ROADMAP.md's OpenAPI entry.
 
 Intentionally out of scope: payments/Stripe, products/subscriptions,
 invoicing/billing, product landing pages, prospects CRM, billing-user flows

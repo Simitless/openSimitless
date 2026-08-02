@@ -1,40 +1,50 @@
 import { dataSchema, idSchema } from "@simitless/core";
+import { Cron } from "croner";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
 import { currentUserId, requireRole, requireUser, requireWorkspaceMember } from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
-import { entryTableFor } from "../modules/entries/entryTable";
-import { prepareEntryData } from "../modules/entries/prepare";
-import { toStorage } from "../modules/entries/storageEncoding";
-import { type FieldRow, validateEntryData } from "../modules/entries/validate";
+import { fieldsOfType } from "../modules/connectors/fields";
+import { syncConnector } from "../modules/connectors/sync";
 import { registry } from "../plugins";
-import { bus } from "../realtime";
 
 const { connectors, types } = dataSchema;
+
+const configSchema = z.record(z.string(), z.unknown()).default({});
 
 const createSchema = z.object({
   typeId: idSchema("type"),
   kind: z.string().min(1).max(64),
-  config: z.record(z.string(), z.unknown()).default({}),
+  config: configSchema,
 });
 
-async function fieldsOfType(
-  db: Awaited<ReturnType<typeof dataDbForWorkspace>>["db"],
-  workspaceId: string,
-  typeId: string,
-): Promise<FieldRow[]> {
-  return db
-    .select({
-      id: types.id,
-      kind: types.kind,
-      name: types.name,
-      config: types.config,
-      storageKey: types.storageKey,
-    })
-    .from(types)
-    .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)));
+const updateSchema = z.object({ config: configSchema });
+
+/**
+ * `matchFieldId` (upsert) and `schedule` (M39 P2 scheduled sync, a cron
+ * expression like a workflow's `schedule` trigger) are host-level concerns
+ * layered over a plugin's own config keys, so they are checked here rather
+ * than left to the plugin — the same split inbound webhooks make between
+ * "the platform validates `matchFieldId` against real fields" and "the
+ * plugin interprets the rest."
+ */
+function configErrors(config: Record<string, unknown>, fields: { id: string }[]): string | null {
+  if (config.matchFieldId !== undefined) {
+    if (typeof config.matchFieldId !== "string") return "matchFieldId must be a field id";
+    if (!fields.some((field) => field.id === config.matchFieldId))
+      return "matchFieldId must be a field of this table";
+  }
+  if (config.schedule !== undefined) {
+    if (typeof config.schedule !== "string") return "schedule must be a cron expression";
+    try {
+      new Cron(config.schedule);
+    } catch {
+      return "schedule must be a valid cron expression";
+    }
+  }
+  return null;
 }
 
 export default async function connectorRoutes(app: FastifyInstance) {
@@ -73,7 +83,11 @@ export default async function connectorRoutes(app: FastifyInstance) {
       preHandler: requireRole("admin"),
       schema: {
         summary: "Create a connector",
-        description: "The target table must belong to this application.",
+        description:
+          "The target table must belong to this application. `config.matchFieldId` (a " +
+          "field of this table) turns a repeated sync of the same source value into an " +
+          "update instead of a new row; `config.schedule` (a cron expression) syncs " +
+          "automatically instead of only on demand.",
         zodBody: createSchema,
       },
     },
@@ -97,6 +111,9 @@ export default async function connectorRoutes(app: FastifyInstance) {
         )
         .limit(1);
       if (!table) return reply.code(400).send({ error: "type not found in this app" });
+      const fields = await fieldsOfType(db, workspaceId, body.typeId);
+      const configError = configErrors(body.config, fields);
+      if (configError) return reply.code(400).send({ error: configError });
       const [created] = await db
         .insert(connectors)
         .values({
@@ -109,6 +126,47 @@ export default async function connectorRoutes(app: FastifyInstance) {
         })
         .returning();
       return reply.code(201).send(created);
+    },
+  );
+
+  /**
+   * Update a connector's config — mint the schedule/match field without
+   * losing `lastSyncAt` (a delete+recreate would reset it, which would make
+   * the very next scheduled scan think it had never synced).
+   */
+  app.patch(
+    "/workspaces/:workspaceId/applications/:appId/connectors/:connectorId",
+    {
+      preHandler: requireRole("admin"),
+      schema: {
+        summary: "Update a connector's config",
+        description: "Merges into the stored config; keys not present are left unchanged.",
+        zodBody: updateSchema,
+      },
+    },
+    async (request, reply) => {
+      const { workspaceId, connectorId } = request.params as {
+        workspaceId: string;
+        connectorId: string;
+      };
+      const body = updateSchema.parse(request.body);
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [existing] = await db
+        .select()
+        .from(connectors)
+        .where(and(eq(connectors.workspaceId, workspaceId), eq(connectors.id, connectorId)))
+        .limit(1);
+      if (!existing) return reply.code(404).send({ error: "connector not found" });
+      const merged = { ...(existing.config as Record<string, unknown>), ...body.config };
+      const fields = await fieldsOfType(db, workspaceId, existing.typeId);
+      const configError = configErrors(merged, fields);
+      if (configError) return reply.code(400).send({ error: configError });
+      const [updated] = await db
+        .update(connectors)
+        .set({ config: merged })
+        .where(and(eq(connectors.workspaceId, workspaceId), eq(connectors.id, connectorId)))
+        .returning();
+      return updated;
     },
   );
 
@@ -129,17 +187,16 @@ export default async function connectorRoutes(app: FastifyInstance) {
   );
 
   /**
-   * Run a sync: the plugin fetches rows from the source; each row is mapped
-   * onto the type's fields by matching source keys to field names (case-
-   * insensitive), validated, and appended as new records.
+   * Run a sync on demand — the same logic a scheduled connector's automatic
+   * sync runs (`modules/connectors/scheduler.ts`), just triggered by a click
+   * instead of a cron match.
    */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/connectors/:connectorId/sync",
     { preHandler: requireRole("admin") },
     async (request, reply) => {
-      const { workspaceId, appId, connectorId } = request.params as {
+      const { workspaceId, connectorId } = request.params as {
         workspaceId: string;
-        appId: string;
         connectorId: string;
       };
       const { db } = await dataDbForWorkspace(workspaceId);
@@ -149,65 +206,23 @@ export default async function connectorRoutes(app: FastifyInstance) {
         .where(and(eq(connectors.workspaceId, workspaceId), eq(connectors.id, connectorId)))
         .limit(1);
       if (!connector) return reply.code(404).send({ error: "connector not found" });
-      const plugin = registry.getConnector(connector.kind);
-      if (!plugin)
+      if (!registry.getConnector(connector.kind))
         return reply.code(400).send({ error: `unknown connector kind "${connector.kind}"` });
 
-      let rows: Record<string, unknown>[];
+      const fields = await fieldsOfType(db, workspaceId, connector.typeId);
       try {
-        rows = await plugin.fetchRows(connector.config as Record<string, unknown>);
+        const result = await syncConnector(
+          db,
+          registry,
+          { ...connector, config: connector.config as Record<string, unknown> },
+          fields,
+        );
+        return result;
       } catch (error) {
         return reply
           .code(502)
           .send({ error: error instanceof Error ? error.message : String(error) });
       }
-
-      const fields = await fieldsOfType(db, workspaceId, connector.typeId);
-      // Map source keys → field ids by (case-insensitive) name.
-      const byName = new Map(fields.map((field) => [field.name.toLowerCase(), field.id]));
-      const userId = currentUserId(request);
-      let inserted = 0;
-      const errors: string[] = [];
-      const MAX_ROWS = 2000;
-      for (const row of rows.slice(0, MAX_ROWS)) {
-        const mapped: Record<string, unknown> = {};
-        for (const [key, value] of Object.entries(row)) {
-          const fieldId = byName.get(key.toLowerCase());
-          if (fieldId !== undefined) mapped[fieldId] = value;
-        }
-        if (Object.keys(mapped).length === 0) continue; // nothing matched this row
-        const data = prepareEntryData(fields, mapped, registry, { isCreate: true });
-        const validation = validateEntryData(fields, data, registry);
-        if (validation.length > 0) {
-          if (errors.length < 20) errors.push(validation.map((e) => e.message).join("; "));
-          continue;
-        }
-        await db.insert(entryTableFor(connector.typeId)).values({
-          workspaceId,
-          appId,
-          data: toStorage(fields, data),
-          createdBy: userId,
-        });
-        inserted++;
-      }
-      await db
-        .update(connectors)
-        .set({ lastSyncAt: new Date() })
-        .where(eq(connectors.id, connectorId));
-      bus.publish({
-        scope: "entries",
-        action: "created",
-        workspaceId,
-        appId,
-        typeId: connector.typeId,
-      });
-      return {
-        fetched: rows.length,
-        inserted,
-        failed: errors.length,
-        errors: errors.slice(0, 20),
-        truncated: rows.length > MAX_ROWS,
-      };
     },
   );
 }
