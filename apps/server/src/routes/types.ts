@@ -32,6 +32,7 @@ import {
   convertValue,
   emptyStats,
   OPTION_SEEDED_KINDS,
+  survivingConfig,
   tallyConversion,
   UNCONVERTIBLE_KINDS,
 } from "../modules/entries/convertKind";
@@ -487,15 +488,9 @@ export default async function typeRoutes(app: FastifyInstance) {
       const sourceConfig = (field.config ?? {}) as Record<string, unknown>;
       // The target starts from a clean config: source-kind options (select
       // choices, transforms, formats) would be nonsense under the new kind.
-      // Shared generic options survive.
-      const targetConfig: Record<string, unknown> = {};
-      // `indexed` belongs with the other generic options: whether a maker wants
-      // this field indexed is a statement about the field, not about its kind,
-      // so a conversion must not silently un-index it. Dropping it here is what
-      // made the rebuild below a no-op.
-      for (const key of ["required", "unique", "readOnly", "acl", "defaultValue", "indexed"]) {
-        if (sourceConfig[key] !== undefined) targetConfig[key] = sourceConfig[key];
-      }
+      // Shared generic options (required/unique/pattern/requiredIf/readOnly/
+      // acl/defaultValue/indexed) survive — see `survivingConfig`.
+      const targetConfig: Record<string, unknown> = survivingConfig(sourceConfig);
 
       const stats = emptyStats();
       const BATCH = 500;

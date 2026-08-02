@@ -49,6 +49,36 @@ export const OPTION_SEEDED_KINDS: Record<string, { multi: boolean }> = {
 export const MAX_SEEDED_OPTIONS = 100;
 
 /**
+ * Config keys that describe the FIELD, not its kind — required/unique/
+ * pattern/requiredIf/readOnly/acl/defaultValue/indexed all mean the same
+ * thing regardless of what kind the field converts to (a `pattern` simply
+ * goes inert if the new kind's values aren't strings, the same way `unique`
+ * already goes inert on a non-scalar value — see `unique.ts`/`validate.ts`,
+ * neither errors, both just skip). A conversion starts the target from a
+ * clean config (source-kind options/formats would be nonsense under the new
+ * kind) and carries only these across.
+ */
+export const GENERIC_CONFIG_KEYS = [
+  "required",
+  "unique",
+  "readOnly",
+  "acl",
+  "defaultValue",
+  "indexed",
+  "pattern",
+  "requiredIf",
+] as const;
+
+/** The subset of a source field's config that survives a kind conversion. */
+export function survivingConfig(sourceConfig: FieldConfig): Record<string, unknown> {
+  const target: Record<string, unknown> = {};
+  for (const key of GENERIC_CONFIG_KEYS) {
+    if (sourceConfig[key] !== undefined) target[key] = sourceConfig[key];
+  }
+  return target;
+}
+
+/**
  * M59 P2 — per-conversion arguments (legacy dataMigration format/joint/
  * radix): text-level transforms applied between the source's `toText` and
  * the target's parser, so European numbers, custom-separated lists and

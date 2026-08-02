@@ -87,13 +87,14 @@ components in the OpenAPI document —
 | Feature | Notes | Tests |
 | --- | --- | --- |
 | CRUD + validation | plugin validate/normalize/generateDefault pipeline | Unit `validate.test.ts` · Live (all) |
+| Data-quality constraints (M53b) | generic, kind-agnostic field-config options enforced at every write path: `required`/`requiredIf` (AND-list of same-record conditions, maker-facing condition-builder in the schema editor), `unique` (advisory-lock atomic check), `pattern` (ReDoS-safe regex) | Unit `validate.test.ts`, `unique-concurrency` · e2e `unique-concurrency.spec.ts`, `required-if-ui.spec.ts` |
 | Full-text search | generated tsvector, websearch syntax | Live #4 |
 | Filters | per-kind operators → SQL | Unit `filters.test.ts` |
 | Display labels | first text-ish non-empty toText | Unit `display.test.ts` |
 | History & restore | BEFORE-snapshots on every write path; restore any version | Live #21 |
 | Soft edit locks | 30s TTL, in-memory or Redis (`REDIS_URL`) | Unit `locks.test.ts` · Live #20 |
 | Per-user votes | `entry_votes`, aggregate on the entry | Live #20 |
-| Bulk update/delete | validation + ACL per row, history recorded | Live #20/#22 |
+| Bulk update/delete | validation + unique-constraint + ACL per row, history recorded | e2e `bulk-update.spec.ts` · Live #20/#22 |
 | Entry quota | `MAX_ENTRIES_PER_WORKSPACE` on create/import | Live #24 |
 | PDF sheet export | pdfkit, ACL-scrubbed | Live #24 |
 

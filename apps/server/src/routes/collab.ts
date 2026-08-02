@@ -20,15 +20,16 @@ import {
   typeAccessDenied,
 } from "../modules/entries/acl";
 import { fillTemplate } from "../modules/entries/emailTemplate";
+import { entryTableFor } from "../modules/entries/entryTable";
 import {
   acquireFieldLock,
   fieldLocksForEntry,
   releaseFieldLock,
 } from "../modules/entries/fieldLocks";
-import { entryTableFor } from "../modules/entries/entryTable";
 import { acquireLock, lockHolder, releaseLock } from "../modules/entries/locks";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { fromStorage, toStorage } from "../modules/entries/storageEncoding";
+import { enforceUniqueInTx } from "../modules/entries/unique";
 import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
@@ -393,10 +394,29 @@ export default async function collabRoutes(app: FastifyInstance) {
           errors.push({ id: row.id, messages: validation.map((error) => error.message) });
           continue;
         }
-        await db
-          .update(table)
-          .set({ data: toStorage(fields, merged), updatedAt: new Date() })
-          .where(and(eq(table.workspaceId, workspaceId), eq(table.id, row.id)));
+        // Atomic unique check + update, same pattern as the single-entry
+        // route — a bulk edit setting the same value across many rows must
+        // be caught exactly like any other write, not silently exempted.
+        const uniqueErrors = await db.transaction(async (tx) => {
+          const errs = await enforceUniqueInTx(
+            tx,
+            workspaceId,
+            body.typeId,
+            fields,
+            merged,
+            row.id,
+          );
+          if (errs.length > 0) return errs;
+          await tx
+            .update(table)
+            .set({ data: toStorage(fields, merged), updatedAt: new Date() })
+            .where(and(eq(table.workspaceId, workspaceId), eq(table.id, row.id)));
+          return [];
+        });
+        if (uniqueErrors.length > 0) {
+          errors.push({ id: row.id, messages: uniqueErrors.map((error) => error.message) });
+          continue;
+        }
         recordEntryHistory(db, {
           workspaceId,
           entryId: row.id,

@@ -1411,8 +1411,31 @@ artifact the API/MCP/LLM story needs — in progress next.
    self-host adoption; SAML later. Pairs with the M30 admin package.
 7. **Import from competitors** — Airtable/Notion/Excel importers mapping
    to definitions; M36's AI mapping makes these much easier.
-8. **Data-quality rules** — unique constraints, required-if conditions,
-   regex validators as field-config options enforced server-side.
+8. ~~**Data-quality rules**~~ — ✅ shipped: unique constraints and regex
+   validators (`config.unique`/`config.pattern`) were already server-side
+   and enforced at every entry-write path since M53b (#57) — this entry was
+   never struck through when that landed, which is a docs bug this line is
+   fixing. `requiredIf` (an AND-list of same-record conditions) was ALSO
+   already enforced server-side since M53b; what was genuinely missing was
+   a maker-facing UI to build one — before this there was no way to set a
+   `requiredIf` short of hand-crafting `config` JSON against the raw API.
+   The schema editor now has a condition-builder (field/operator/value rows)
+   next to the existing `pattern`/`unique` controls, and the field-list
+   chip glyphs gained a `*?` marker to match `⭑`/`⁓`. Two small, real gaps
+   turned up while re-reading the write paths for this: bulk-update
+   (`POST .../entries/bulk-update`) validated but never unique-checked —
+   now atomic like every other write, same advisory-lock pattern; and a
+   kind conversion (M59) silently dropped `pattern`/`requiredIf` from its
+   surviving-config allowlist alongside `required`/`unique`/`indexed` —
+   both now survive a conversion like the rest of that list
+   (`survivingConfig` in `convertKind.ts`). Deliberately not extended:
+   M62 P2's issue scanner (`scanIssues`) does not retroactively surface a
+   stored `unique`/`pattern`/`requiredIf` violation — it only re-runs each
+   field-type plugin's own `validate`, the same boundary that already
+   excludes plain `required` from that scan ("required is a separate rule
+   the write path owns"). Extending the scan is a different, adjacent
+   feature (post-hoc detection) from what this item asked for
+   (write-time prevention).
 9. ~~**Rate limiting / abuse protection**~~ — ✅ shipped: per-IP limits on
    account minting (sign-up / guest / magic link), workspace creation and
    the unauthenticated read surfaces, all on by default and Redis-shared
