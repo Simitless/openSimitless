@@ -243,6 +243,13 @@ export const wizards = pgTable("wizards", {
   /** Shown after the last step (legacy exit text). */
   exitText: text("exit_text"),
   steps: jsonb("steps").notNull().default([]),
+  /**
+   * M57 P2 — per-wizard start/cancel restriction (M26 `restrictedTo`
+   * precedent): NULL = every member holding the workspace-wide
+   * `wizard.start`/`wizard.cancel` capability may start/cancel this wizard's
+   * runs; an array of user ids narrows that to just them (+ admins).
+   */
+  restrictedTo: jsonb("restricted_to"),
   createdBy: text("created_by"),
   updatedBy: text("updated_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

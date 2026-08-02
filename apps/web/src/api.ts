@@ -311,13 +311,18 @@ export type WizardPrefill =
 
 export interface WizardStep {
   id: string;
-  kind: "create" | "edit";
+  kind: "create" | "edit" | "notify";
   title?: string;
-  typeId: string;
+  /** create/edit only. */
+  typeId?: string;
   fields: string[];
   silent?: boolean;
   targetStepId?: string;
   prefill: Record<string, WizardPrefill>;
+  /** notify only — {{fieldId}} resolved server-side against the run's produced records. */
+  notifyTo?: string;
+  notifySubject?: string;
+  notifyBody?: string;
 }
 
 export interface Wizard {
@@ -327,6 +332,8 @@ export interface Wizard {
   welcomeText?: string | null;
   exitText?: string | null;
   steps: WizardStep[];
+  /** M57 P2: NULL = every member with wizard.start/wizard.cancel; else only these user ids (+ admins). */
+  restrictedTo?: string[] | null;
 }
 
 export interface WizardRun {

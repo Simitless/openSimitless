@@ -10,8 +10,15 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Workflow, WorkflowActionMeta } from "../api";
+import {
+  FlowInsertNode,
+  GAP,
+  NODE_WIDTH,
+  useMeasuredHeights,
+  useReportedHeight,
+} from "./flowCanvasKit";
 import { ConfigFieldControl } from "./WorkflowConfigField";
 
 /**
@@ -125,8 +132,6 @@ function ActionEditor({
   );
 }
 
-const NODE_WIDTH = 448; // matches the legacy layout's `max-w-md` column
-
 /** Fallback heights before a node reports its real rendered size, so the first paint doesn't overlap. */
 const FALLBACK_HEIGHT = {
   trigger: 72,
@@ -136,26 +141,6 @@ const FALLBACK_HEIGHT = {
   end: 40,
   hint: 40,
 } as const;
-
-const GAP = 4;
-
-/** Calls `onHeight` whenever the node's own rendered height changes, without resubscribing every render. */
-function useReportedHeight(onHeight: (height: number) => void) {
-  const ref = useRef<HTMLDivElement>(null);
-  const onHeightRef = useRef(onHeight);
-  onHeightRef.current = onHeight;
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (entry) onHeightRef.current(entry.contentRect.height);
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  return ref;
-}
 
 type TriggerNodeData = {
   triggerNode: ReactNode;
@@ -172,27 +157,6 @@ function TriggerNode({ id, data }: NodeProps<Node<TriggerNodeData, "trigger">>) 
     >
       <span className="mr-1">▶</span>
       {data.triggerNode}
-    </div>
-  );
-}
-
-type InsertNodeData = { onInsert: () => void; reportHeight: (id: string, height: number) => void };
-
-/** A green "+" insert node between steps (legacy event_addStep). */
-function InsertNode({ id, data }: NodeProps<Node<InsertNodeData, "insert">>) {
-  const ref = useReportedHeight((height) => data.reportHeight(id, height));
-  return (
-    <div ref={ref} style={{ width: NODE_WIDTH }} className="flex flex-col items-center">
-      <div className="h-3 w-px bg-gray-300 dark:bg-gray-600" />
-      <button
-        type="button"
-        onClick={data.onInsert}
-        title="Insert a step here"
-        className="flex h-5 w-5 items-center justify-center rounded-full border border-green-400 bg-green-50 text-xs text-green-600 hover:bg-green-100 dark:bg-green-950"
-      >
-        +
-      </button>
-      <div className="h-3 w-px bg-gray-300 dark:bg-gray-600" />
     </div>
   );
 }
@@ -306,7 +270,7 @@ function HintNode({ id, data }: NodeProps<Node<HintNodeData, "hint">>) {
 
 const nodeTypes: NodeTypes = {
   trigger: TriggerNode,
-  insert: InsertNode,
+  insert: FlowInsertNode,
   action: ActionNode,
   end: EndNode,
   hint: HintNode,
@@ -330,16 +294,8 @@ function FlowchartCanvas({
   onActionsChange: (actions: WorkflowAction[]) => void;
 }) {
   const [expanded, setExpanded] = useState<number | null>(actions.length === 0 ? null : 0);
-  const heightsRef = useRef<Map<string, number>>(new Map());
-  const [, bumpMeasured] = useState(0);
+  const { heightsRef, reportHeight } = useMeasuredHeights();
   const { fitView } = useReactFlow();
-
-  const reportHeight = useCallback((id: string, height: number) => {
-    const rounded = Math.round(height);
-    if (heightsRef.current.get(id) === rounded) return;
-    heightsRef.current.set(id, rounded);
-    bumpMeasured((n) => n + 1);
-  }, []);
 
   const insertAt = (index: number) => {
     const next = [...actions];

@@ -480,9 +480,10 @@ export const wizardPrefillSchema = z.union([
 export const wizardStepSchema = z.object({
   /** Stable id other steps use to reference this one's output. */
   id: z.string().min(1).max(40),
-  kind: z.enum(["create", "edit"]),
+  kind: z.enum(["create", "edit", "notify"]),
   title: z.string().max(200).optional(),
-  typeId: idSchema("type"),
+  /** create/edit only: which table the step's record belongs to. */
+  typeId: idSchema("type").optional(),
   /** Field ids shown on the form; empty = every field of the type. */
   fields: z.array(idSchema("type")).default([]),
   /** create only: run without a form, from prefill values (legacy silent). */
@@ -490,6 +491,15 @@ export const wizardStepSchema = z.object({
   /** edit only: which earlier step produced the record to edit. */
   targetStepId: z.string().min(1).optional(),
   prefill: z.record(idSchema("type"), wizardPrefillSchema).default({}),
+  /**
+   * notify only: a templated email, {{fieldId}} resolved server-side against
+   * every record this run has produced so far (later steps win on a field id
+   * collision) before the step is journalled — see `wizards.ts`'s advance
+   * route. No form is shown; it fires automatically like a silent step.
+   */
+  notifyTo: z.string().max(500).optional(),
+  notifySubject: z.string().max(200).optional(),
+  notifyBody: z.string().max(4000).optional(),
 });
 
 export type WizardStep = z.infer<typeof wizardStepSchema>;
@@ -500,6 +510,8 @@ export const createWizardSchema = z.object({
   welcomeText: z.string().max(4000).nullish(),
   exitText: z.string().max(4000).nullish(),
   steps: z.array(wizardStepSchema).max(50).default([]),
+  /** M57 P2: NULL = every member with wizard.start/wizard.cancel; else only these user ids (+ admins). */
+  restrictedTo: z.array(idSchema("user")).nullish(),
 });
 
 export const updateWizardSchema = createWizardSchema.partial();

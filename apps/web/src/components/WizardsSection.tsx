@@ -11,6 +11,7 @@ import {
 } from "../api";
 import { buildInputContext } from "../fieldContext";
 import EntryFormPanel from "./EntryFormPanel";
+import WizardFlowchart from "./WizardFlowchart";
 
 /**
  * M57 guided wizards — the legacy "workflow" feature read correctly from
@@ -29,7 +30,8 @@ function producedEntryId(run: WizardRun, stepId: string | undefined): string | n
   return null;
 }
 
-function valueFields(types: TypeNode[], typeId: string): TypeNode[] {
+function valueFields(types: TypeNode[], typeId: string | undefined): TypeNode[] {
+  if (!typeId) return [];
   return types.filter((node) => node.parentId === typeId && node.kind !== OBJECT_KIND);
 }
 
@@ -57,7 +59,7 @@ function StepRunner({
   types: TypeNode[];
   advancePending: boolean;
   advanceError: Error | null;
-  onProduced: (entryId: string) => void;
+  onProduced: (entryId?: string) => void;
   onCancelRun: () => void;
 }) {
   const allFields = valueFields(types, step.typeId);
@@ -118,7 +120,7 @@ function StepRunner({
 
   const create = useMutation({
     mutationFn: (data: Record<string, unknown>) =>
-      api.createEntry(workspaceId, appId, { typeId: step.typeId, data }),
+      api.createEntry(workspaceId, appId, { typeId: step.typeId!, data }),
     onSuccess: (entry) => onProduced(entry.id),
   });
   const update = useMutation({
@@ -127,16 +129,22 @@ function StepRunner({
     onSuccess: () => onProduced(targetEntryId!),
   });
 
-  // Silent create steps (legacy silent:true): run from wiring, no form.
+  // Silent create and notify steps run from wiring, no form — the server
+  // does the actual send for notify (advance.mutate reports no entryId).
   const firedSilent = useRef(false);
   // Fires once when the step becomes ready. The ref guards re-entry, and
   // depending on create.mutate or initial would re-run this every render —
-  // each run being a record creation.
+  // each run being a record creation or an email send.
   // biome-ignore lint/correctness/useExhaustiveDependencies: fires once by design, see above
   useEffect(() => {
-    if (step.silent && step.kind === "create" && ready && !firedSilent.current) {
+    if (
+      ((step.silent && step.kind === "create") || step.kind === "notify") &&
+      ready &&
+      !firedSilent.current
+    ) {
       firedSilent.current = true;
-      create.mutate(initial);
+      if (step.kind === "notify") onProduced();
+      else create.mutate(initial);
     }
   }, [ready]);
 
@@ -150,6 +158,12 @@ function StepRunner({
         This step edits the record of step “{step.targetStepId}”, which produced nothing — the
         wizard definition needs fixing.
       </p>
+    );
+  if (step.kind === "notify")
+    return error ? (
+      <p className="text-sm text-red-600">Sending failed: {error.message}</p>
+    ) : (
+      <p className="text-sm text-gray-400">Sending…</p>
     );
   if (step.silent && step.kind === "create")
     return error ? (
@@ -203,7 +217,7 @@ function WizardRunner({
     !(wizard.welcomeText && run.execOrder.length === 0 && run.status === "active"),
   );
   const advance = useMutation({
-    mutationFn: (input: { stepId: string; entryId: string }) =>
+    mutationFn: (input: { stepId: string; entryId?: string }) =>
       api.advanceWizardRun(workspaceId, appId, wizard.id, run.id, input),
     onSuccess: setRun,
   });
@@ -358,249 +372,59 @@ function RunsList({
 
 // ---------------------------------------------------------------- editor ----
 
-function StepEditor({
-  step,
-  index,
-  steps,
-  types,
-  tables,
+/**
+ * M57 P2 — per-wizard start/cancel restriction, the same allow-list UI as
+ * `AppSettingsPanel`'s "Member access" (M26 `restrictedTo`): NULL = every
+ * member holding the workspace-wide `wizard.start`/`wizard.cancel`
+ * capability; a list narrows that to just them (+ admins).
+ */
+function WizardAccessControl({
+  workspaceId,
+  restrictedTo,
   onChange,
-  onRemove,
 }: {
-  step: WizardStep;
-  index: number;
-  steps: WizardStep[];
-  types: TypeNode[];
-  tables: TypeNode[];
-  onChange: (next: WizardStep) => void;
-  onRemove: () => void;
+  workspaceId: string;
+  restrictedTo: string[] | null;
+  onChange: (restrictedTo: string[] | null) => void;
 }) {
-  const fields = valueFields(types, step.typeId);
-  const earlierCreates = steps
-    .slice(0, index)
-    .filter((s) => s.kind === "create" && s.typeId === step.typeId);
+  const members = useQuery({
+    queryKey: ["workspaces", workspaceId, "members"],
+    queryFn: () => api.members(workspaceId),
+  });
   return (
-    <li className="rounded border bg-white/60 p-3 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-xs text-gray-400">#{index + 1}</span>
-        <select
-          className="rounded border px-2 py-1"
-          value={step.kind}
-          onChange={(event) =>
-            onChange({ ...step, kind: event.target.value as WizardStep["kind"] })
-          }
-        >
-          <option value="create">create a record</option>
-          <option value="edit">edit an earlier record</option>
-        </select>
-        <select
-          className="rounded border px-2 py-1"
-          value={step.typeId}
-          onChange={(event) =>
-            onChange({ ...step, typeId: event.target.value, fields: [], prefill: {} })
-          }
-        >
-          {tables.map((table) => (
-            <option key={table.id} value={table.id}>
-              {table.name}
-            </option>
-          ))}
-        </select>
-        {step.kind === "edit" && (
-          <select
-            className="rounded border px-2 py-1"
-            value={step.targetStepId ?? ""}
-            onChange={(event) =>
-              onChange({ ...step, targetStepId: event.target.value || undefined })
-            }
-          >
-            <option value="">…record from step</option>
-            {earlierCreates.map((s) => (
-              <option key={s.id} value={s.id}>
-                #{steps.indexOf(s) + 1} {s.title || s.id}
-              </option>
-            ))}
-          </select>
-        )}
-        {step.kind === "create" && (
-          <label
-            className="flex items-center gap-1 text-xs text-gray-500"
-            title="Runs without a form, from the wired values only (legacy silent step)"
-          >
-            <input
-              type="checkbox"
-              checked={step.silent === true}
-              onChange={(event) => onChange({ ...step, silent: event.target.checked || undefined })}
-            />
-            silent
-          </label>
-        )}
+    <div className="mb-2 rounded border p-2 text-xs">
+      <label className="mb-1 flex items-center gap-2">
         <input
-          className="min-w-32 flex-1 rounded border px-2 py-1"
-          placeholder="Step title (optional)"
-          value={step.title ?? ""}
-          onChange={(event) => onChange({ ...step, title: event.target.value || undefined })}
+          type="checkbox"
+          data-testid="wizard-restrict-toggle"
+          checked={restrictedTo !== null}
+          onChange={(event) => onChange(event.target.checked ? [] : null)}
         />
-        <button className="text-xs text-red-600 hover:underline" type="button" onClick={onRemove}>
-          remove
-        </button>
-      </div>
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        {fields.map((field) => {
-          const position = step.fields.indexOf(field.id);
-          return (
-            <button
-              key={field.id}
-              type="button"
-              className={`rounded-full border px-2 py-0.5 text-xs ${
-                position >= 0
-                  ? "border-indigo-400 bg-indigo-50 text-indigo-800"
-                  : "text-gray-500 hover:bg-gray-50"
-              }`}
-              title="Fields shown on this step's form, in click order (none selected = all)"
-              onClick={() =>
-                onChange({
-                  ...step,
-                  fields:
-                    position >= 0
-                      ? step.fields.filter((id) => id !== field.id)
-                      : [...step.fields, field.id],
-                })
-              }
-            >
-              {position >= 0 ? `${position + 1}. ` : ""}
-              {field.name}
-            </button>
-          );
-        })}
-      </div>
-      <PrefillEditor step={step} index={index} steps={steps} types={types} onChange={onChange} />
-    </li>
-  );
-}
-
-/** Wire a field's starting value: a literal, or a field from an earlier step. */
-function PrefillEditor({
-  step,
-  index,
-  steps,
-  types,
-  onChange,
-}: {
-  step: WizardStep;
-  index: number;
-  steps: WizardStep[];
-  types: TypeNode[];
-  onChange: (next: WizardStep) => void;
-}) {
-  const fields = valueFields(types, step.typeId);
-  const earlier = steps.slice(0, index);
-  const entries = Object.entries(step.prefill);
-  const setPrefill = (fieldId: string, prefill: WizardPrefill | null) => {
-    const next = { ...step.prefill };
-    if (prefill) next[fieldId] = prefill;
-    else delete next[fieldId];
-    onChange({ ...step, prefill: next });
-  };
-  return (
-    <div className="mt-2 text-xs text-gray-500">
-      {entries.map(([fieldId, prefill]) => {
-        const field = fields.find((candidate) => candidate.id === fieldId);
-        return (
-          <div key={fieldId} className="mt-1 flex flex-wrap items-center gap-2">
-            <span>{field?.name ?? fieldId} ←</span>
-            <select
-              className="rounded border px-1 py-0.5"
-              value={prefill.src}
-              disabled={earlier.length === 0}
-              onChange={(event) => {
-                if (event.target.value === "def") {
-                  setPrefill(fieldId, { src: "def", value: "" });
-                } else {
-                  const source = earlier[earlier.length - 1]!;
-                  const sourceFields = valueFields(types, source.typeId);
-                  if (sourceFields[0])
-                    setPrefill(fieldId, {
-                      src: "prev",
-                      stepId: source.id,
-                      fieldId: sourceFields[0].id,
-                    });
-                }
-              }}
-            >
-              <option value="def">fixed value</option>
-              <option value="prev">from earlier step</option>
-            </select>
-            {prefill.src === "def" ? (
-              <input
-                className="rounded border px-2 py-0.5"
-                placeholder="value"
-                value={String(prefill.value ?? "")}
-                onChange={(event) => setPrefill(fieldId, { src: "def", value: event.target.value })}
-              />
-            ) : (
-              <>
-                <select
-                  className="rounded border px-1 py-0.5"
-                  value={prefill.stepId}
+        Restrict who can start/cancel this wizard (admins always may)
+      </label>
+      {restrictedTo !== null && (
+        <div className="flex flex-wrap gap-3">
+          {(members.data ?? [])
+            .filter((member) => member.role !== "admin" && member.role !== "owner")
+            .map((member) => (
+              <label key={member.userId} className="flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  data-testid={`wizard-restrict-member-${member.userId}`}
+                  checked={restrictedTo.includes(member.userId)}
                   onChange={(event) =>
-                    setPrefill(fieldId, { ...prefill, stepId: event.target.value })
+                    onChange(
+                      event.target.checked
+                        ? [...restrictedTo, member.userId]
+                        : restrictedTo.filter((id) => id !== member.userId),
+                    )
                   }
-                >
-                  {earlier.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      step #{steps.indexOf(s) + 1}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  className="rounded border px-1 py-0.5"
-                  value={prefill.fieldId}
-                  onChange={(event) =>
-                    setPrefill(fieldId, { ...prefill, fieldId: event.target.value })
-                  }
-                >
-                  {valueFields(
-                    types,
-                    earlier.find((s) => s.id === prefill.stepId)?.typeId ?? "",
-                  ).map((sourceField) => (
-                    <option key={sourceField.id} value={sourceField.id}>
-                      {sourceField.name}
-                    </option>
-                  ))}
-                </select>
-              </>
-            )}
-            <button
-              className="text-red-600 hover:underline"
-              type="button"
-              onClick={() => setPrefill(fieldId, null)}
-            >
-              ×
-            </button>
-          </div>
-        );
-      })}
-      <div className="mt-1 flex items-center gap-2">
-        <span>Prefill</span>
-        <select
-          className="rounded border px-1 py-0.5"
-          value=""
-          onChange={(event) => {
-            if (!event.target.value) return;
-            setPrefill(event.target.value, { src: "def", value: "" });
-          }}
-        >
-          <option value="">+ field…</option>
-          {fields
-            .filter((field) => !(field.id in step.prefill))
-            .map((field) => (
-              <option key={field.id} value={field.id}>
-                {field.name}
-              </option>
+                />
+                {member.name || member.email}
+              </label>
             ))}
-        </select>
-      </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -629,19 +453,15 @@ function WizardEditor({
         welcomeText: draft.welcomeText ?? null,
         exitText: draft.exitText ?? null,
         steps: draft.steps,
+        restrictedTo: draft.restrictedTo ?? null,
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["wizards", workspaceId, appId] });
       onClose();
     },
   });
-  const nextStepId = () => {
-    let n = draft.steps.length + 1;
-    while (draft.steps.some((step) => step.id === `s${n}`)) n++;
-    return `s${n}`;
-  };
   return (
-    <div className="mb-4 rounded-lg border bg-gray-50/60 p-4">
+    <div className="mb-4 rounded-lg border bg-gray-50/60 p-4" data-testid="wizard-editor">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <input
           className="rounded border px-2 py-1 text-sm font-medium"
@@ -660,65 +480,21 @@ function WizardEditor({
           Close
         </button>
       </div>
-      <div className="mb-2 grid gap-2 sm:grid-cols-2">
-        <textarea
-          className="rounded border px-2 py-1 text-sm"
-          rows={2}
-          placeholder="Welcome text — shown before the first step"
-          value={draft.welcomeText ?? ""}
-          onChange={(event) => setDraft({ ...draft, welcomeText: event.target.value || null })}
-        />
-        <textarea
-          className="rounded border px-2 py-1 text-sm"
-          rows={2}
-          placeholder="Exit text — shown when the run completes"
-          value={draft.exitText ?? ""}
-          onChange={(event) => setDraft({ ...draft, exitText: event.target.value || null })}
-        />
-      </div>
-      <ul className="space-y-2">
-        {draft.steps.map((step, index) => (
-          <StepEditor
-            key={step.id}
-            step={step}
-            index={index}
-            steps={draft.steps}
-            types={types}
-            tables={tables}
-            onChange={(next) =>
-              setDraft({
-                ...draft,
-                steps: draft.steps.map((s, i) => (i === index ? next : s)),
-              })
-            }
-            onRemove={() =>
-              setDraft({ ...draft, steps: draft.steps.filter((_, i) => i !== index) })
-            }
-          />
-        ))}
-      </ul>
-      <button
-        className="mt-2 rounded border px-3 py-1 text-sm"
-        type="button"
-        disabled={tables.length === 0}
-        onClick={() =>
-          setDraft({
-            ...draft,
-            steps: [
-              ...draft.steps,
-              {
-                id: nextStepId(),
-                kind: "create",
-                typeId: tables[0]!.id,
-                fields: [],
-                prefill: {},
-              },
-            ],
-          })
-        }
-      >
-        + Add step
-      </button>
+      <WizardAccessControl
+        workspaceId={workspaceId}
+        restrictedTo={Array.isArray(draft.restrictedTo) ? draft.restrictedTo : null}
+        onChange={(restrictedTo) => setDraft({ ...draft, restrictedTo })}
+      />
+      <WizardFlowchart
+        welcomeText={draft.welcomeText ?? ""}
+        exitText={draft.exitText ?? ""}
+        onWelcomeTextChange={(text) => setDraft({ ...draft, welcomeText: text || null })}
+        onExitTextChange={(text) => setDraft({ ...draft, exitText: text || null })}
+        steps={draft.steps}
+        types={types}
+        tables={tables}
+        onStepsChange={(steps) => setDraft({ ...draft, steps })}
+      />
       {save.isError && <p className="mt-2 text-sm text-red-600">{save.error.message}</p>}
     </div>
   );
