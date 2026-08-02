@@ -21,7 +21,7 @@ const createEntry: WorkflowActionPlugin = {
   label: "Create a record",
   configFields: [
     { key: "typeId", label: "Table", kind: "type", required: true },
-    { key: "data", label: "Values", kind: "template", help: "Use {{fieldId}} to copy a value." },
+    { key: "data", label: "Values", kind: "record", help: "Use {{fieldId}} to copy a value." },
   ],
   async run(config, context) {
     const typeId = typeof config.typeId === "string" ? config.typeId : null;
@@ -38,7 +38,7 @@ const updateEntry: WorkflowActionPlugin = {
   kind: "updateEntry",
   label: "Update the triggering record",
   configFields: [
-    { key: "data", label: "Values", kind: "template", help: "Use {{fieldId}} to copy a value." },
+    { key: "data", label: "Values", kind: "record", help: "Use {{fieldId}} to copy a value." },
   ],
   async run(config, context) {
     if (!context.entryId) return;

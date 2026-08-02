@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ClientPluginRegistry, expandSpanOccurrences, type AppViewPlugin } from "./client";
+import { type AppViewPlugin, ClientPluginRegistry, expandSpanOccurrences } from "./client";
 
 const noopView = (() => null) as unknown as AppViewPlugin["View"];
 

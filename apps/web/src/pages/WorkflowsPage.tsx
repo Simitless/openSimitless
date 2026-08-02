@@ -2,8 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, OBJECT_KIND, type Workflow } from "../api";
-import WorkflowFlowchart, { TRIGGER_LABELS } from "../components/WorkflowFlowchart";
 import WizardsSection from "../components/WizardsSection";
+import { ConfigFieldControl } from "../components/WorkflowConfigField";
+import WorkflowFlowchart from "../components/WorkflowFlowchart";
 import { useT } from "../i18n";
 
 /** M36: NL → workflow. Drafts are created DISABLED for human review. */
@@ -86,14 +87,32 @@ export default function WorkflowsPage() {
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["workflows", workspaceId, appId] });
 
+  // What this deployment can trigger on and do (M44 P1) — the editor's
+  // pickers and per-step forms render from these rather than a fixed list.
+  const triggerKinds = useQuery({
+    queryKey: ["workflow-trigger-kinds"],
+    queryFn: () => api.workflowTriggerKinds(),
+  });
+  const actionKinds = useQuery({
+    queryKey: ["workflow-action-kinds"],
+    queryFn: () => api.workflowActionKinds(),
+  });
+  const triggerLabel = (kind: string) =>
+    triggerKinds.data?.find((candidate) => candidate.kind === kind)?.label ?? kind;
+  /** Can this workflow only be started with the Run button? (no events, not scheduled) */
+  const isManualLike = (trigger: Workflow["trigger"]) => {
+    const meta = triggerKinds.data?.find((candidate) => candidate.kind === trigger.kind);
+    return meta ? meta.events.length === 0 && !meta.scheduled : trigger.kind === "manual";
+  };
+
   // Editor draft state — shared by "new" and "edit existing". editingId
   // null = creating; a workflow id = editing that workflow.
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
-  const [triggerKind, setTriggerKind] = useState<Workflow["trigger"]["kind"]>("entryCreated");
-  const [triggerTypeId, setTriggerTypeId] = useState("");
-  const [triggerCron, setTriggerCron] = useState("0 9 * * *");
+  const [triggerKind, setTriggerKind] = useState("entryCreated");
+  /** The trigger's own config, keyed by field — `typeId`, `cron`, or a third-party trigger's own keys. */
+  const [triggerConfig, setTriggerConfig] = useState<Record<string, unknown>>({});
   const [actions, setActions] = useState<Workflow["actions"]>([]);
 
   const appFields = (types.data ?? [])
@@ -108,8 +127,7 @@ export default function WorkflowsPage() {
     setEditingId(null);
     setName("");
     setTriggerKind("entryCreated");
-    setTriggerTypeId("");
-    setTriggerCron("0 9 * * *");
+    setTriggerConfig({});
     setActions([]);
     setOpen(true);
   };
@@ -117,21 +135,26 @@ export default function WorkflowsPage() {
     setEditingId(workflow.id);
     setName(workflow.name);
     setTriggerKind(workflow.trigger.kind);
-    setTriggerTypeId(workflow.trigger.typeId ?? "");
-    setTriggerCron(workflow.trigger.cron ?? "0 9 * * *");
+    const { kind: _kind, ...config } = workflow.trigger;
+    setTriggerConfig(config);
     setActions(workflow.actions);
     setOpen(true);
   };
 
   const save = useMutation({
     mutationFn: () => {
+      const triggerMeta = triggerKinds.data?.find((candidate) => candidate.kind === triggerKind);
+      // Only the fields the selected trigger actually declares — mirrors how
+      // an action's `config` resets on a kind switch, so a stray `cron` left
+      // over from a previous kind never rides along.
+      const declaredConfig = Object.fromEntries(
+        (triggerMeta?.configFields ?? [])
+          .map((field) => [field.key, triggerConfig[field.key]])
+          .filter(([, value]) => value !== "" && value !== undefined),
+      );
       const payload = {
         name: name.trim(),
-        trigger: {
-          kind: triggerKind,
-          typeId: triggerTypeId || undefined,
-          ...(triggerKind === "schedule" ? { cron: triggerCron } : {}),
-        },
+        trigger: { kind: triggerKind, ...declaredConfig },
         actions,
       };
       return editingId
@@ -156,42 +179,37 @@ export default function WorkflowsPage() {
     mutationFn: (workflowId: string) => api.runWorkflow(workspaceId, appId, workflowId),
   });
 
+  const selectedTriggerMeta = triggerKinds.data?.find(
+    (candidate) => candidate.kind === triggerKind,
+  );
   const triggerControls = (
-    <span className="inline-flex flex-wrap items-center gap-1 text-sm">
+    <span
+      className="inline-flex flex-wrap items-center gap-1 text-sm"
+      data-testid="workflow-trigger-controls"
+    >
       <select
         className="rounded border px-2 py-1"
+        data-testid="workflow-trigger-kind"
         value={triggerKind}
-        onChange={(event) => setTriggerKind(event.target.value as Workflow["trigger"]["kind"])}
+        onChange={(event) => setTriggerKind(event.target.value)}
       >
-        {Object.entries(TRIGGER_LABELS).map(([kind, label]) => (
-          <option key={kind} value={kind}>
-            {label}
+        {(triggerKinds.data ?? []).map((candidate) => (
+          <option key={candidate.kind} value={candidate.kind}>
+            {candidate.label}
           </option>
         ))}
       </select>
-      {triggerKind !== "manual" && triggerKind !== "schedule" && (
-        <select
-          className="rounded border px-2 py-1"
-          value={triggerTypeId}
-          onChange={(event) => setTriggerTypeId(event.target.value)}
-        >
-          <option value="">any data type</option>
-          {tables.map((table) => (
-            <option key={table.id} value={table.id}>
-              {table.name}
-            </option>
-          ))}
-        </select>
-      )}
-      {triggerKind === "schedule" && (
-        <input
-          className="rounded border px-2 py-1 font-mono"
-          title="cron expression (min hour day month weekday)"
-          placeholder="0 9 * * *"
-          value={triggerCron}
-          onChange={(event) => setTriggerCron(event.target.value)}
+      {(selectedTriggerMeta?.configFields ?? []).map((field) => (
+        <ConfigFieldControl
+          // Keyed by kind too — see WorkflowFlowchart's ActionEditor for why.
+          key={`${triggerKind}:${field.key}`}
+          field={field}
+          value={triggerConfig[field.key]}
+          onChange={(value) => setTriggerConfig((prev) => ({ ...prev, [field.key]: value }))}
+          tables={tables}
+          appFields={appFields}
         />
-      )}
+      ))}
     </span>
   );
 
@@ -216,11 +234,11 @@ export default function WorkflowsPage() {
                 {workflow.name}
               </span>
               <span className="ml-2 text-sm text-gray-400">
-                {TRIGGER_LABELS[workflow.trigger.kind]} · {workflow.actions.length} step(s)
+                {triggerLabel(workflow.trigger.kind)} · {workflow.actions.length} step(s)
               </span>
             </div>
             <div className="flex items-center gap-3 text-sm">
-              {workflow.trigger.kind === "manual" && (
+              {isManualLike(workflow.trigger) && (
                 <button
                   className="rounded border px-2 py-1 hover:bg-gray-50 dark:hover:bg-gray-800"
                   type="button"
@@ -297,6 +315,7 @@ export default function WorkflowsPage() {
           <WorkflowFlowchart
             triggerNode={triggerControls}
             actions={actions}
+            actionKinds={actionKinds.data ?? []}
             tables={tables}
             fields={appFields}
             onActionsChange={setActions}

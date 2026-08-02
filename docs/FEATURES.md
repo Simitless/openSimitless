@@ -146,7 +146,7 @@ exports (M58 P2), PDF entry sheets. Live #24.
 | Triggers | manual, entryCreated, entryUpdated, **schedule (cron)** | Unit `scheduler.test.ts` · Live #24 |
 | Actions | createEntry, updateEntry, webhook (logged to `webhooks_log`), **AI step** (M38) | Unit `engine.test.ts` |
 | Templating | `{{fieldId}}` placeholders, cascade guard | Unit `engine.test.ts` |
-| Visual editor (M45a) | linear flowchart with clickable step nodes and insert-between "+" nodes | — |
+| Visual editor (M45a) | linear flowchart with clickable step nodes and insert-between "+" nodes; both the trigger and action pickers, and every per-step field, render from the deployment's registries (`GET /meta/workflow-{actions,triggers}`) rather than a fixed four-of-each — a third-party plugin's step looks and edits like a built-in's | e2e `workflow-editor-ui.spec.ts` |
 | **Guided wizards** | human-guided stepped forms (the real legacy "workflow"): welcome/exit text, create/edit steps, silent creates, prefill wiring from earlier steps, run journal w/ strict in-order advance, cancel keeps position, resume | Unit `wizards.test.ts` · e2e `wizards.spec.ts`, `wizard-resume.spec.ts` |
 
 ## 11. Collaboration & realtime (M6, M16, Mα, Mβ)

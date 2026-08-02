@@ -694,6 +694,23 @@ than embed it.**
   react-flow (MIT), rendering each step's plugin config editor; the M36
   NL→workflow drafter plugs in as "draft, then refine visually".
 
+  ✅ **The step editor's forms are plugin-driven.** `WorkflowFlowchart` (the
+  vertical-chain UI M45 inherited, not yet the react-flow canvas above) had
+  its trigger and action pickers, and every per-step field, hard-coded to
+  the four built-ins of each — so `configFields` (M44 P1) existed on the wire
+  and nothing read it: an installed third-party action was dispatchable and
+  savable, but invisible in the editor. Both pickers and every field now
+  render from `GET /meta/workflow-actions`/`workflow-triggers`, generically
+  by the field's `kind` (`type`/`field`/`template`/`record`/`url`/`cron`) —
+  a shared `ConfigFieldControl`, used by both the trigger controls and the
+  action step editor. Caught a second gap while building it: `data` (the
+  `{fieldId: template}` map createEntry/updateEntry take) was declared
+  `kind: "template"`, the same as a single-string field like `ai.prompt` —
+  harmless while both were hard-coded editors, but a generic renderer needs
+  the distinction, so `record` (declared, unused until now) is now the real
+  kind for a whole-map field. The canvas/react-flow redesign itself, and the
+  n8n bridge above, remain open.
+
 ## M57 — Guided workflow wizards (legacy workflows, re-read from source) — ✅ P1 shipped
 
 _From the 2026-07 legacy source review ([LEGACY-COVERAGE.md](LEGACY-COVERAGE.md)

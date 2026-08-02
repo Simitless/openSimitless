@@ -263,17 +263,53 @@ export interface Dashboard {
   widgets: DashboardWidget[];
 }
 
+/**
+ * A control an action's or trigger's config editor should render (M44/M45).
+ * `kind` picks the widget: `type` a table, `field` one of its columns,
+ * `template` a {{fieldId}} string, `record` a fieldId → template map (the
+ * shape createEntry/updateEntry's `data` takes), `cron` a schedule string.
+ */
+export interface WorkflowConfigField {
+  key: string;
+  label: string;
+  kind: "text" | "template" | "url" | "type" | "field" | "record" | "cron";
+  required?: boolean;
+  help?: string;
+}
+
+export interface WorkflowActionMeta {
+  kind: string;
+  label: string;
+  configFields: WorkflowConfigField[];
+}
+
+export interface WorkflowTriggerMeta {
+  kind: string;
+  label: string;
+  configFields: WorkflowConfigField[];
+  /** Host events this trigger fires on; empty means it never fires on one. */
+  events: string[];
+  /** Whether the once-a-minute scan asks this trigger if it's due. */
+  scheduled: boolean;
+}
+
 export interface Workflow {
   id: string;
   name: string;
   enabled: boolean;
+  /**
+   * `kind` selects a registered trigger plugin; the deployment's set is
+   * discovered via `workflowTriggerKinds()` rather than fixed here (M44 P1
+   * made both the engine and the API accept any registered kind).
+   */
   trigger: {
-    kind: "manual" | "entryCreated" | "entryUpdated" | "schedule";
+    kind: string;
     typeId?: string;
     cron?: string;
+    [key: string]: unknown;
   };
   actions: {
-    kind: "createEntry" | "updateEntry" | "webhook" | "ai";
+    kind: string;
     config: Record<string, unknown>;
   }[];
 }
@@ -1311,6 +1347,15 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/import`,
       json(input),
     ),
+
+  /**
+   * What this deployment can trigger on and do (M44 P1 → M45): the editor
+   * renders its pickers and per-step forms from these rather than a
+   * hard-coded list, so an installed third-party action or trigger appears
+   * with no UI change.
+   */
+  workflowActionKinds: () => request<WorkflowActionMeta[]>(`/api/meta/workflow-actions`),
+  workflowTriggerKinds: () => request<WorkflowTriggerMeta[]>(`/api/meta/workflow-triggers`),
 
   workflows: (workspaceId: string, appId: string) =>
     request<Workflow[]>(`/api/workspaces/${workspaceId}/applications/${appId}/workflows`),

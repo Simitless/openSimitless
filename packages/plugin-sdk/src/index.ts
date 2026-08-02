@@ -250,7 +250,11 @@ export interface WorkflowActionPlugin {
 export interface WorkflowConfigField {
   key: string;
   label: string;
-  /** `type` picks a table, `field` picks one of its columns, `template` takes {{fieldId}}. */
+  /**
+   * `type` picks a table, `field` picks one of its columns, `template` takes
+   * a single {{fieldId}} string, `record` a whole fieldId → template map
+   * (createEntry/updateEntry's `data`), `cron` a schedule expression.
+   */
   kind: "text" | "template" | "url" | "type" | "field" | "record" | "cron";
   required?: boolean;
   help?: string;
