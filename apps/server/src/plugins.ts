@@ -38,6 +38,7 @@ import exporters from "@simitless/exporters";
 import workflowActions from "@simitless/workflow-actions";
 import workflowTriggers from "@simitless/workflow-triggers";
 import connectorHttp from "@simitless/connector-http";
+import emailSmtp from "@simitless/email-smtp";
 
 export const registry = new PluginRegistry();
 
@@ -45,6 +46,7 @@ registry.register(exporters);
 registry.register(workflowActions);
 registry.register(workflowTriggers);
 registry.register(connectorHttp);
+registry.register(emailSmtp);
 
 for (const plugin of [
   fieldText,

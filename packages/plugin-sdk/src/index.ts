@@ -395,6 +395,58 @@ export interface FormulaFunctionPlugin {
   help?: { signature: string; description: string; example?: string };
 }
 
+/**
+ * Outbound email (M44 Phase 2). One message in, one outcome out — the same
+ * `Mail` shape `email.ts` has used since M7, renamed for the SDK.
+ */
+export interface EmailMessage {
+  to: string;
+  subject: string;
+  text: string;
+  html?: string;
+}
+
+/**
+ * What happened to a send attempt. `"logged"` is not a failure — it is the
+ * transport's own considered answer when it has nowhere to actually deliver
+ * to (e.g. no SMTP credentials configured), the same self-hoster-friendly
+ * fallback the platform has always had rather than a hard failure on first
+ * boot. `"failed"` is a real delivery error; the host rethrows it.
+ */
+export type EmailSendOutcome =
+  | { status: "sent" }
+  | { status: "logged" }
+  | { status: "failed"; error: string };
+
+/**
+ * A way to deliver transactional email — invitations, password resets,
+ * magic links, notifications. One deployment runs ONE active transport
+ * (`PluginRegistry.emailTransport()`, first-registered-wins — the same
+ * "one active implementation" choice M44 Phase 2 makes for document
+ * rendering): unlike a field type or a workflow action, nothing in a stored
+ * record picks an email transport, so there is no per-item kind to route
+ * on — only ever "the transport this deployment sends through."
+ *
+ * The host owns the audit trail (`email_log`) uniformly for every
+ * transport, the same way it owns webhook logging for workflow actions;
+ * a plugin's job is only the mechanism of getting a message to a wire (or
+ * declining to, and saying so via `"logged"`).
+ */
+export interface EmailTransportPlugin {
+  /** Unique transport kind, e.g. "smtp", "ses". */
+  kind: string;
+  /** Human-readable label. */
+  label: string;
+  /**
+   * Can this transport actually deliver right now (e.g. credentials are
+   * configured)? Read by features that must know *before* offering an
+   * email-dependent flow — portal magic-link sign-in, for one, which would
+   * otherwise dead-end with a link that only ever reaches a server log.
+   */
+  isConfigured(): boolean;
+  send(message: EmailMessage): Promise<EmailSendOutcome>;
+}
+
 export interface PluginManifest {
   /** npm-style unique name, e.g. "@simitless/field-text". */
   name: string;
@@ -405,6 +457,7 @@ export interface PluginManifest {
   workflowActions?: WorkflowActionPlugin[];
   workflowTriggers?: WorkflowTriggerPlugin[];
   functions?: FormulaFunctionPlugin[];
+  emailTransports?: EmailTransportPlugin[];
   // Future extension points, added here as the platform grows:
   // views?: ViewPlugin[];
   // importers?: ImporterPlugin[];
@@ -423,6 +476,7 @@ export class PluginRegistry {
   private functions = new Map<string, FormulaFunctionPlugin>();
   private workflowActions = new Map<string, WorkflowActionPlugin>();
   private workflowTriggers = new Map<string, WorkflowTriggerPlugin>();
+  private emailTransports = new Map<string, EmailTransportPlugin>();
 
   register(manifest: PluginManifest): void {
     this.manifests.push(manifest);
@@ -475,6 +529,14 @@ export class PluginRegistry {
       }
       this.exporters.set(exporter.kind, exporter);
     }
+    for (const transport of manifest.emailTransports ?? []) {
+      if (this.emailTransports.has(transport.kind)) {
+        throw new Error(
+          `Email transport kind "${transport.kind}" is already registered (while loading ${manifest.name})`,
+        );
+      }
+      this.emailTransports.set(transport.kind, transport);
+    }
   }
 
   getFieldType(kind: string): FieldTypePlugin | undefined {
@@ -523,6 +585,23 @@ export class PluginRegistry {
 
   listFunctions(): FormulaFunctionPlugin[] {
     return [...this.functions.values()];
+  }
+
+  getEmailTransport(kind: string): EmailTransportPlugin | undefined {
+    return this.emailTransports.get(kind);
+  }
+
+  listEmailTransports(): EmailTransportPlugin[] {
+    return [...this.emailTransports.values()];
+  }
+
+  /**
+   * The deployment's active email transport — first-registered-wins, the
+   * same "one active implementation" choice document rendering makes,
+   * since no stored data ever picks a transport per-item.
+   */
+  emailTransport(): EmailTransportPlugin | undefined {
+    return this.emailTransports.values().next().value;
   }
 
   listPlugins(): PluginManifest[] {

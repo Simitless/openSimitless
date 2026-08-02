@@ -28,7 +28,7 @@ Rules of maintenance:
 | R1–R4 | AI risk workstreams (scoped tokens, injection, metering, bias) | 🟡 | section below — R1 ✅ (#43); R2 ✅ red-team pass done; R3 metering ✅ (budgets + usage), hosted credits 🔒; R4 with M37 |
 | M42 | Global search (⌘K palette + cross-workspace endpoint) | ✅ #45 | promoted from the backlog |
 | M43 | UX parity shell (breadcrumbs, tour, responsive pass) | ✅ P1 | section below — follow-ups open |
-| M44 | Everything-is-a-plugin (SDK extension-point completion) | 🟡 | section below — field/view/app-view/exporter/connector, **both workflow contracts, and dashboard widgets** shipped. Documents, email transports open |
+| M44 | Everything-is-a-plugin (SDK extension-point completion) | 🟡 | section below — field/view/app-view/exporter/connector, **both workflow contracts, dashboard widgets, and email transport** shipped. Documents open |
 | M45 | Workflows: visual editor + the n8n question | ⬜ | section below — native engine kept, bridge not embed |
 | M48 | **External end-user accounts (app portals)** | ✅ P1+P2 | section below — MVP portal + visibility rules/magic link shipped |
 | M49 | Custom domains (portals at app.customer.com) | ✅ P1+P2 | section below — verified domains + public resolver; re-verification/expiry + per-domain session scoping shipped |
@@ -440,7 +440,27 @@ extension points, phased by value:
   chunk. Custom widget kinds (markdown, iframe, pivot) are now possible.
   e2e `dashboard-widgets.spec.ts` — dashboards had none before this.
 - `DocumentRendererPlugin` — the {{fieldId}} template engine as default.
-- `EmailTransportPlugin` — SMTP as default; SES/Mailgun/Postmark later.
+- ✅ **`EmailTransportPlugin` shipped** — `sendMail` used to be nodemailer
+  wired straight into `email.ts`; delivery is now `@simitless/email-smtp`
+  (SMTP via `SMTP_URL`/`EMAIL_FROM`, read from its own environment rather
+  than the host's typed config — a future SES/Mailgun/Postmark transport
+  needs its own distinct credentials regardless, so there is no single
+  "email config" shape for the host to own on a plugin's behalf). One
+  deployment runs one active transport, the same "first-registered-wins"
+  choice document rendering makes — nothing in a stored record ever picks
+  a transport per-item, so there is no per-item kind to route on.
+
+  The host kept what every transport shares: the log-only fallback (via a
+  new `isConfigured()` capability, so a feature — portal magic-link
+  sign-in — can ask "can we actually deliver?" before offering an
+  email-dependent flow, the same question `Boolean(env.SMTP_URL)` used to
+  answer) and the `email_log` audit trail. `sendMail`'s signature and all
+  seven call sites are unchanged.
+
+  `sendMail`'s three outcomes (logged/sent/failed) had zero test coverage
+  before this — `email.sendMail.test.ts` is new, run against the
+  unmodified nodemailer code first and unchanged again after the refactor
+  to prove parity; `@simitless/email-smtp` has its own unit suite.
 
 **Phase 3:**
 - ✅ **`AppViewPlugin` shipped (#48)** — legacy `AppViewsConfig` parity:

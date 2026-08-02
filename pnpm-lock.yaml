@@ -50,6 +50,9 @@ importers:
       '@simitless/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@simitless/email-smtp':
+        specifier: workspace:*
+        version: link:../../plugins/email-smtp
       '@simitless/exporters':
         specifier: workspace:*
         version: link:../../plugins/exporters
@@ -498,6 +501,25 @@ importers:
         specifier: workspace:*
         version: link:../../packages/plugin-sdk
     devDependencies:
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+      vitest:
+        specifier: ^3.1.0
+        version: 3.2.7(@types/node@22.20.0)(happy-dom@17.6.3)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.23.0)(yaml@2.9.0)
+
+  plugins/email-smtp:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      nodemailer:
+        specifier: ^6.10.0
+        version: 6.10.1
+    devDependencies:
+      '@types/nodemailer':
+        specifier: ^6.4.17
+        version: 6.4.24
       typescript:
         specifier: ^5.8.3
         version: 5.9.3

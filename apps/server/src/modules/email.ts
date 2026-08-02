@@ -1,20 +1,12 @@
-import nodemailer, { type Transporter } from "nodemailer";
-import { env } from "../config";
+import { registry } from "../plugins";
 
 /**
- * Transactional email (legacy emails/server). SMTP_URL configures a real
- * transport (smtp://user:pass@host:587); without it, emails are logged —
- * fine for development and for self-hosters who haven't set up email yet.
+ * Transactional email (legacy emails/server). Delivery is an
+ * `EmailTransportPlugin` (M44 Phase 2, `@simitless/email-smtp` by default);
+ * this module owns only what every transport shares — the log-only fallback
+ * when none is configured, and the `email_log` audit trail.
  * TODO: persist send history (legacy emailhistory/emailsent).
  */
-let transporter: Transporter | null = null;
-
-function getTransporter(): Transporter | null {
-  if (!env.SMTP_URL) return null;
-  if (!transporter) transporter = nodemailer.createTransport(env.SMTP_URL);
-  return transporter;
-}
-
 export interface Mail {
   to: string;
   subject: string;
@@ -23,7 +15,6 @@ export interface Mail {
 }
 
 export async function sendMail(mail: Mail): Promise<void> {
-  const transport = getTransporter();
   const record = (status: string, error?: string) => {
     void import("../db/control").then(({ controlDb }) =>
       import("@simitless/core").then(({ controlSchema }) =>
@@ -34,18 +25,18 @@ export async function sendMail(mail: Mail): Promise<void> {
       ),
     );
   };
-  if (!transport) {
+  const transport = registry.emailTransport();
+  if (!transport?.isConfigured()) {
     console.log(`[email:log-only] to=${mail.to} subject="${mail.subject}"\n${mail.text}`);
     record("logged");
     return;
   }
-  try {
-    await transport.sendMail({ from: env.EMAIL_FROM, ...mail });
-    record("sent");
-  } catch (error) {
-    record("failed", error instanceof Error ? error.message : String(error));
-    throw error;
+  const outcome = await transport.send(mail);
+  if (outcome.status === "failed") {
+    record("failed", outcome.error);
+    throw new Error(outcome.error);
   }
+  record(outcome.status);
 }
 
 export function invitationEmail(input: {

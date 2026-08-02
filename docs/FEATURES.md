@@ -168,7 +168,7 @@ multi-cursors over Yjs, authorised per document (e2e `collab.spec.ts`, see
 
 | Feature | Notes | Tests |
 | --- | --- | --- |
-| Platform transport | nodemailer `SMTP_URL`, log-only fallback, `email_log` history | Live #21 |
+| Platform transport | `EmailTransportPlugin` (M44 Phase 2): `@simitless/email-smtp` (nodemailer, its own `SMTP_URL`/`EMAIL_FROM`) is the default and only transport a deployment runs at once, first-registered-wins like document rendering; `sendMail` keeps the log-only fallback and `email_log` history for whichever transport is installed | Unit `email.sendMail.test.ts`, `email-smtp` · Live #21 |
 | Invitation/reset/verification mails | | Unit `email.test.ts` · Live #22 |
 | Record emails (CRM) | `{{fieldId}}` templates per record | Unit `emailTemplate.test.ts` · Live #20 |
 | **Per-app SMTP, send-as-user** | app's own server, From = acting user, reply-to, self-copy, verify + test-send, admin-only settings | Unit `appSmtp.test.ts` · Live #26 (SMTP sink) |
@@ -288,8 +288,9 @@ live-verified):
 
 **Still open** (tracked in [ROADMAP.md](ROADMAP.md), not audit findings):
 M37 the learning app-builder; M39 P2 connector scheduled sync and more source
-kinds; M44's remaining plugin contracts (document renderers, email
-transports — workflow actions and triggers have shipped); M45 the n8n bridge; R2's prompt-injection
+kinds; M44's remaining plugin contracts (document renderers — workflow
+actions, triggers, dashboard widgets and email transport have shipped); M45
+the n8n bridge; R2's prompt-injection
 red-team pass; rate limiting on the public surfaces; an OpenAPI document.
 
 Intentionally out of scope: payments/Stripe, products/subscriptions,
