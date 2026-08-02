@@ -53,7 +53,10 @@ test("a stat widget aggregates the table it's scoped to, through the plugin", as
   await page.getByTestId("widget-field").selectOption(amount.id);
   await page.getByRole("button", { name: "Add widget" }).click();
 
-  await expect(page.getByText("60")).toBeVisible();
+  // Exact match: getByText's default substring search can collide with the
+  // freshly created workspace/app's own randomized name, which embeds a
+  // timestamp that occasionally contains "60" as a substring.
+  await expect(page.getByText("60", { exact: true })).toBeVisible();
 
   const stored = (await (
     await api.get(`/api/workspaces/${workspaceId}/applications/${appId}/dashboards`)
@@ -92,10 +95,11 @@ test("a graph widget groups by a field and renders one bar per group", async ({ 
   await page.getByTestId("widget-groupby").selectOption(stage.id);
   await page.getByRole("button", { name: "Add widget" }).click();
 
-  // ECharts renders into a plain <div>; the loading placeholder is a bare
-  // "…" — exact match, since the add-widget form's own "field…"/"group
-  // by…" option text otherwise matches too.
-  await expect(page.getByText("…", { exact: true })).toHaveCount(0);
+  // Wait for the chart itself (a <canvas> ECharts renders into), not just
+  // the absence of the "…" loading placeholder — that text is also absent
+  // before the widget is added at all, so it raced ahead of the add-widget
+  // mutation actually landing server-side and made the API read below flaky.
+  await expect(page.locator("canvas")).toBeVisible();
 
   const stored = (await (
     await api.get(`/api/workspaces/${workspaceId}/applications/${appId}/dashboards`)

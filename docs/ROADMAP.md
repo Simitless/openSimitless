@@ -1259,8 +1259,39 @@ artifact the API/MCP/LLM story needs — in progress next.
    the higher-traffic endpoints carry a summary and a description. Several
    handlers that had been parsing an inline `z.object(...)` now share one
    named schema with the declaration, so the documented shape and the
-   validated shape cannot diverge. **P3**: `zodResponse` coverage, and a
-   rendered reference page.
+   validated shape cannot diverge.
+
+   🟡 **P3 started**: a rendered reference page, and `zodResponse` on the
+   core workspace/application/type CRUD surface (`Workspace`,
+   `WorkspaceWithRole`, `Application`, `ApplicationListItem`, `Type` — 9
+   endpoints across `workspaces.ts`/`applications.ts`/`types.ts`). The
+   reference page is `GET /api/docs`: Swagger UI, its assets served from
+   this app (`swagger-ui-dist`, mounted via the same `@fastify/static`
+   already used for uploads) rather than a CDN, so the page works offline
+   and never depends on a third party being up.
+
+   `zodResponse` is deliberately narrow so far, not a full sweep: unlike a
+   request body, which mostly just names a schema the route was already
+   validating against, a response has to be read off the handler's actual
+   return statement, and `entries.ts` alone has branching, ref/user-enriched
+   shapes that are a project of their own (tracked as remaining P3 scope,
+   below). The 9 covered endpoints are foundational and single-shape —
+   `types`/`workspaces`/`applications` GET-list, GET-one and POST/PATCH all
+   return one canonical row shape apiece, no branching.
+
+   `zodResponse` is purely descriptive (`modules/openapi.ts`'s own doc
+   comment: "inert to Fastify" — nothing enforces it at runtime), so nothing
+   else would catch the document drifting from what a handler actually
+   returns. `openapi-response-shapes.spec.ts` closes that gap: it fetches
+   the REAL response from each of the 9 endpoints and parses it against the
+   exact same schema the document publishes. Mutation-tested: corrupting one
+   field's type in `Workspace` failed exactly the one test exercising it,
+   with the real vs. expected shapes both in the failure message.
+
+   Remaining P3 scope: `zodResponse` on the rest of the route surface,
+   `entries.ts` above all — its list/detail endpoints branch on query params
+   (`resolve=refs` adds `refs`/`users`/pagination) in ways that need their
+   own design pass, not a mechanical repeat of this one.
 4. ~~**Inbound webhooks**~~ — ✅ shipped: a per-table secret URL
    (`POST /api/hooks/:workspaceId/:secret`) that external systems deliver
    JSON to. The maker maps incoming keys — dot-paths included, so nested

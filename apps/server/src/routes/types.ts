@@ -1,4 +1,10 @@
-import { createTypeSchema, dataSchema, OBJECT_KIND, updateTypeSchema } from "@simitless/core";
+import {
+  createTypeSchema,
+  dataSchema,
+  OBJECT_KIND,
+  typeSchema,
+  updateTypeSchema,
+} from "@simitless/core";
 import {
   type CalculationConfig,
   evaluateFormulaTraced,
@@ -173,6 +179,7 @@ export default async function typeRoutes(app: FastifyInstance) {
         description:
           'Every node of the app: tables (`kind: "object"`, `parentId: null`), their ' +
           "fields, and nested sub-tables. A field's `parentId` is the table it belongs to.",
+        zodResponse: { 200: z.array(typeSchema) },
       },
     },
     async (request) => {
@@ -226,6 +233,7 @@ export default async function typeRoutes(app: FastifyInstance) {
           'Omit `parentId` for a top-level table (`kind: "object"`); set it to a table id to ' +
           "add a field to that table, or to nest a sub-table.",
         zodBody: createTypeSchema,
+        zodResponse: { 201: typeSchema },
       },
     },
     async (request, reply) => {
@@ -301,6 +309,7 @@ export default async function typeRoutes(app: FastifyInstance) {
         description:
           "Partial update. A changed default or formula is validated against the field's own kind.",
         zodBody: updateTypeSchema,
+        zodResponse: { 200: typeSchema },
       },
     },
     async (request, reply) => {

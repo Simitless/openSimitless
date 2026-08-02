@@ -1,11 +1,15 @@
 import { createHmac } from "node:crypto";
-import type { FastifyInstance } from "fastify";
+import {
+  applicationListItemSchema,
+  applicationSchema,
+  controlSchema,
+  createApplicationSchema,
+  dataSchema,
+  idSchema,
+} from "@simitless/core";
 import { and, desc, eq, ne, or, sql } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { idSchema, controlSchema, createApplicationSchema, dataSchema } from "@simitless/core";
-import { registry } from "../plugins";
-import { appQuotaError, appUsage } from "../modules/quota";
-import { configChainSummary, recordConfigHistory } from "../modules/configHistory";
 import { invalidateAppAccessCache, requireAppAccess } from "../auth/appAccess";
 import { roleAtLeast } from "../auth/roles";
 import {
@@ -19,13 +23,6 @@ import {
 import { env } from "../config";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
-import { logAction } from "../modules/audit";
-import { encryptSecret } from "../modules/credentials";
-import { asAppSmtp, sendViaAppSmtp, verifyAppSmtp } from "../modules/appSmtp";
-import { appLockOf, appLockSchema, asAppLock, lockBlocks } from "../modules/appLock";
-import { canonicalDigest } from "../modules/certify";
-import { purgeApp } from "../modules/purge";
-import { nextPastSlugs } from "../modules/slugs";
 import {
   appConfigPatchSchema,
   buildAppDefinition,
@@ -35,6 +32,16 @@ import {
   insertAppFromDefinition,
   remapDefinition,
 } from "../modules/appBundle";
+import { appLockOf, appLockSchema, asAppLock, lockBlocks } from "../modules/appLock";
+import { asAppSmtp, sendViaAppSmtp, verifyAppSmtp } from "../modules/appSmtp";
+import { logAction } from "../modules/audit";
+import { canonicalDigest } from "../modules/certify";
+import { configChainSummary, recordConfigHistory } from "../modules/configHistory";
+import { encryptSecret } from "../modules/credentials";
+import { purgeApp } from "../modules/purge";
+import { appQuotaError, appUsage } from "../modules/quota";
+import { nextPastSlugs } from "../modules/slugs";
+import { registry } from "../plugins";
 import { bus } from "../realtime";
 
 const { applications } = dataSchema;
@@ -117,29 +124,41 @@ export default async function applicationRoutes(app: FastifyInstance) {
     return appUsage(db, workspaceId);
   });
 
-  app.get("/workspaces/:workspaceId/applications", async (request) => {
-    const { workspaceId } = request.params as { workspaceId: string };
-    const { db } = await dataDbForWorkspace(workspaceId);
-    const rows = await db
-      .select()
-      .from(applications)
-      .where(eq(applications.workspaceId, workspaceId))
-      .orderBy(desc(applications.createdAt));
-    // Restricted apps are invisible to members outside their allow-list.
-    const isAdmin = roleAtLeast(currentRole(request), "admin");
-    const userId = currentUserId(request);
-    return rows
-      .filter(
-        (row) =>
-          isAdmin ||
-          !Array.isArray(row.restrictedTo) ||
-          (row.restrictedTo as string[]).includes(userId),
-      )
-      .map(({ smtp: _smtp, openPassphrase, ...rest }) => ({
-        ...rest,
-        hasOpenPassphrase: typeof openPassphrase === "string" && openPassphrase !== "",
-      }));
-  });
+  app.get(
+    "/workspaces/:workspaceId/applications",
+    {
+      schema: {
+        summary: "List a workspace's applications",
+        description:
+          "`smtp` and `openPassphrase` are secrets and never appear here — `hasOpenPassphrase` " +
+          "says whether one is set.",
+        zodResponse: { 200: z.array(applicationListItemSchema) },
+      },
+    },
+    async (request) => {
+      const { workspaceId } = request.params as { workspaceId: string };
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const rows = await db
+        .select()
+        .from(applications)
+        .where(eq(applications.workspaceId, workspaceId))
+        .orderBy(desc(applications.createdAt));
+      // Restricted apps are invisible to members outside their allow-list.
+      const isAdmin = roleAtLeast(currentRole(request), "admin");
+      const userId = currentUserId(request);
+      return rows
+        .filter(
+          (row) =>
+            isAdmin ||
+            !Array.isArray(row.restrictedTo) ||
+            (row.restrictedTo as string[]).includes(userId),
+        )
+        .map(({ smtp: _smtp, openPassphrase, ...rest }) => ({
+          ...rest,
+          hasOpenPassphrase: typeof openPassphrase === "string" && openPassphrase !== "",
+        }));
+    },
+  );
 
   app.post(
     "/workspaces/:workspaceId/applications",
@@ -152,6 +171,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
         summary: "Create an application",
         description: "An empty app; add tables and fields through the types endpoints.",
         zodBody: createApplicationSchema,
+        zodResponse: { 201: applicationSchema },
       },
     },
     async (request, reply) => {
@@ -193,6 +213,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
         summary: "Update an application",
         description: "Partial update. A submitted `openPassphrase` is hashed before storage.",
         zodBody: updateApplicationSchema,
+        zodResponse: { 200: applicationListItemSchema },
       },
     },
     async (request, reply) => {

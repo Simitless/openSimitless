@@ -13,10 +13,65 @@ export const createWorkspaceSchema = z.object({
   slug: slugSchema,
 });
 
+/** `GET /workspaces/:id` and `POST /workspaces`'s response — the stored row. */
+export const workspaceSchema = z
+  .object({
+    id: idSchema("workspace"),
+    slug: slugSchema,
+    pastSlugs: z.array(z.string()),
+    name: z.string(),
+    settings: z.record(z.string(), z.unknown()),
+    createdBy: idSchema("user").nullable(),
+    createdAt: z.iso.datetime(),
+  })
+  .meta({ id: "Workspace" });
+
+/** `GET /workspaces`'s response: one row per membership, with the caller's role. */
+export const workspaceWithRoleSchema = workspaceSchema
+  .extend({ role: z.string() })
+  .meta({ id: "WorkspaceWithRole" });
+
 export const createApplicationSchema = z.object({
   name: z.string().min(1).max(200),
   slug: slugSchema,
 });
+
+/** `POST /workspaces/:id/applications`'s response — the stored row, unredacted. */
+export const applicationSchema = z
+  .object({
+    id: idSchema("application"),
+    workspaceId: idSchema("workspace"),
+    slug: z.string(),
+    pastSlugs: z.array(z.string()),
+    name: z.string(),
+    icon: z.unknown().nullable(),
+    /** {host, port, user, pass} — per-app SMTP (M22). Never in a list response. */
+    smtp: z.unknown().nullable(),
+    open: z.boolean(),
+    openPassphrase: z.string().nullable(),
+    openSubmit: z.boolean(),
+    restrictedTo: z.array(z.string()).nullable(),
+    customCss: z.string().nullable(),
+    lockState: z.unknown().nullable(),
+    mainView: z.unknown().nullable(),
+    config: z.unknown().nullable(),
+    labels: z.array(z.string()),
+    createdBy: idSchema("user").nullable(),
+    updatedBy: idSchema("user").nullable(),
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
+  })
+  .meta({ id: "Application" });
+
+/**
+ * `GET /workspaces/:id/applications` and `PATCH .../applications/:id`'s
+ * response: `smtp`/`openPassphrase` are secrets, so both routes redact them
+ * to a boolean rather than echoing them back.
+ */
+export const applicationListItemSchema = applicationSchema
+  .omit({ smtp: true, openPassphrase: true })
+  .extend({ hasOpenPassphrase: z.boolean() })
+  .meta({ id: "ApplicationListItem" });
 
 /**
  * A field's configuration, as it arrives on the wire.
@@ -43,6 +98,28 @@ export const updateTypeSchema = z.object({
   config: fieldConfigSchema.optional(),
   sortOrder: z.number().int().optional(),
 });
+
+/**
+ * `GET .../types`, `POST .../types` and `PATCH .../types/:id`'s response —
+ * a table (`kind: "object"`) or a field, the stored row either way.
+ */
+export const typeSchema = z
+  .object({
+    id: idSchema("type"),
+    workspaceId: idSchema("workspace"),
+    appId: idSchema("application"),
+    parentId: idSchema("type").nullable(),
+    kind: z.string(),
+    name: z.string(),
+    config: fieldConfigSchema,
+    storageKey: z.string().nullable(),
+    sortOrder: z.number().int(),
+    createdBy: idSchema("user").nullable(),
+    updatedBy: idSchema("user").nullable(),
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
+  })
+  .meta({ id: "Type" });
 
 /**
  * A record's values, keyed by field id.
