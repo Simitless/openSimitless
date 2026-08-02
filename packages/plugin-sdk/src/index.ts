@@ -358,6 +358,52 @@ export interface ConnectorPlugin {
 }
 
 /**
+ * One record's HTML, as a document renderer needs it — M44 Phase 2.
+ *
+ * `renderDocTemplate` used to be one recursive function owning both halves at
+ * once: the {{fieldId}}/{{#each:container:template}} tag syntax, AND the DB
+ * work behind it (loading the record, mapping a field kind to markup,
+ * resolving what a container names, capping depth and row count). Splitting
+ * them is what makes an alternative template syntax possible without
+ * reimplementing any of the DB work — a plugin owns only the parsing.
+ *
+ * The capabilities carry the guards the built-in used to apply inline, same
+ * as `WorkflowActionContext`: `fieldHtml` is the one place a field's kind
+ * becomes markup (a barcode's SVG, sanitized richtext, an escaped string), so
+ * every renderer produces the same markup for the same field without
+ * reimplementing that switch; `renderEach` enforces the recursion depth and
+ * row-count caps that stopped a self-referencing template from recursing
+ * forever or a huge child table from rendering unbounded HTML — a plugin
+ * cannot skip either by construction, because it never sees the database.
+ */
+export interface DocumentRenderContext {
+  /**
+   * Rendered HTML for one field's value by id. `undefined` means no field
+   * with that id exists on this record's table — distinct from a field that
+   * exists but is empty (`""`), so a plugin can choose to leave an unknown
+   * tag as-is rather than silently deleting it.
+   */
+  fieldHtml(fieldId: string): string | undefined;
+  /**
+   * Render every related record of a container through another stored
+   * template, recursively. `containerId` is either a sub-table (its child
+   * records) or a relation field (its referenced records) of the current
+   * record's table — the host resolves which. `templateId` names the stored
+   * template to render each related record with; `"<!-- template not found
+   * -->"` if it does not exist, matching the inline `{{fieldId}}` case above.
+   */
+  renderEach(containerId: string, templateId: string): Promise<string>;
+}
+
+export interface DocumentRendererPlugin {
+  /** Unique renderer kind, e.g. "fieldTags". */
+  kind: string;
+  label: string;
+  /** `templateBody` is the stored template's raw text; return the rendered HTML. */
+  render(templateBody: string, context: DocumentRenderContext): Promise<string> | string;
+}
+
+/**
  * A function callable from a `calculation` field's formula.
  *
  * The formula language's own library lives in `@simitless/field-calculation`;
@@ -456,6 +502,7 @@ export interface PluginManifest {
   connectors?: ConnectorPlugin[];
   workflowActions?: WorkflowActionPlugin[];
   workflowTriggers?: WorkflowTriggerPlugin[];
+  documentRenderers?: DocumentRendererPlugin[];
   functions?: FormulaFunctionPlugin[];
   emailTransports?: EmailTransportPlugin[];
   // Future extension points, added here as the platform grows:
@@ -476,6 +523,7 @@ export class PluginRegistry {
   private functions = new Map<string, FormulaFunctionPlugin>();
   private workflowActions = new Map<string, WorkflowActionPlugin>();
   private workflowTriggers = new Map<string, WorkflowTriggerPlugin>();
+  private documentRenderers = new Map<string, DocumentRendererPlugin>();
   private emailTransports = new Map<string, EmailTransportPlugin>();
 
   register(manifest: PluginManifest): void {
@@ -521,6 +569,14 @@ export class PluginRegistry {
       }
       this.workflowTriggers.set(trigger.kind, trigger);
     }
+    for (const renderer of manifest.documentRenderers ?? []) {
+      if (this.documentRenderers.has(renderer.kind)) {
+        throw new Error(
+          `Document renderer kind "${renderer.kind}" is already registered (while loading ${manifest.name})`,
+        );
+      }
+      this.documentRenderers.set(renderer.kind, renderer);
+    }
     for (const exporter of manifest.exporters ?? []) {
       if (this.exporters.has(exporter.kind)) {
         throw new Error(
@@ -561,6 +617,25 @@ export class PluginRegistry {
 
   listWorkflowTriggers(): WorkflowTriggerPlugin[] {
     return [...this.workflowTriggers.values()];
+  }
+
+  getDocumentRenderer(kind: string): DocumentRendererPlugin | undefined {
+    return this.documentRenderers.get(kind);
+  }
+
+  listDocumentRenderers(): DocumentRendererPlugin[] {
+    return [...this.documentRenderers.values()];
+  }
+
+  /**
+   * The active renderer — whichever registered first. Unlike a field kind or
+   * a view, a document template has no per-item kind picker of its own (see
+   * ROADMAP.md M44 Phase 2): a deployment runs one template syntax, and a
+   * self-hoster who wants a different one swaps which package `plugins.ts`
+   * lists rather than choosing per template.
+   */
+  documentRenderer(): DocumentRendererPlugin | undefined {
+    return this.documentRenderers.values().next().value;
   }
 
   getExporter(kind: string): ExporterPlugin | undefined {

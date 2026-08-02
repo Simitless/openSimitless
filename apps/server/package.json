@@ -23,6 +23,7 @@
     "@sentry/node": "^10.65.0",
     "@simitless/connector-http": "workspace:*",
     "@simitless/core": "workspace:*",
+    "@simitless/doc-templates": "workspace:*",
     "@simitless/email-smtp": "workspace:*",
     "@simitless/exporters": "workspace:*",
     "@simitless/field-barcode": "workspace:*",

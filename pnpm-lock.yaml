@@ -50,6 +50,9 @@ importers:
       '@simitless/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@simitless/doc-templates':
+        specifier: workspace:*
+        version: link:../../plugins/doc-templates
       '@simitless/email-smtp':
         specifier: workspace:*
         version: link:../../plugins/email-smtp
@@ -496,6 +499,19 @@ importers:
         version: 5.9.3
 
   plugins/connector-http:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+    devDependencies:
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+      vitest:
+        specifier: ^3.1.0
+        version: 3.2.7(@types/node@22.20.0)(happy-dom@17.6.3)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.23.0)(yaml@2.9.0)
+
+  plugins/doc-templates:
     dependencies:
       '@simitless/plugin-sdk':
         specifier: workspace:*

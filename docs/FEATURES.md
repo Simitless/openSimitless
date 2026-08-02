@@ -258,7 +258,19 @@ budget), `WorkflowTriggerPlugin` (M44 P1 — the matching half:
 each either event-driven (`events` + `matches`), time-driven (`isDue`) or
 neither, which is what "manual" is; the same change stopped `kind` being a
 build-time enum, without which an installed action or trigger could be
-dispatched but never saved),
+dispatched but never saved), `WidgetPlugin` (M44 P2 — `@simitless/widgets`
+ships stat/graph; a widget fetches its own data via a `stats` capability
+rather than receiving it as a prop, since the host cannot know a
+third-party kind's data need in advance; echarts stays out of the main
+bundle by registering only from the already-lazy-loaded dashboard modules),
+`DocumentRendererPlugin` (M44 P2 — `@simitless/doc-templates`'s `fieldTags`
+renderer is the {{fieldId}}/{{#each:…}} syntax document templates have
+always had; the DB work behind a tag — loading a record, mapping a field's
+kind to markup, the depth/row caps on a nested block — stays in the host
+behind `fieldHtml`/`renderEach`, so an alternative syntax reimplements only
+parsing. No per-item kind picker exists for this one — a deployment runs
+one renderer, `registry.documentRenderer()`, swapped by which package
+`plugins.ts` lists),
 plugin-contributed formula functions, `expandSpanOccurrences`, and the M47
 commercial composition hooks (a closed build injects plugins and a branded
 landing without forking). Unit `index.test.ts`, `client.test.ts`,
@@ -288,9 +300,9 @@ live-verified):
 
 **Still open** (tracked in [ROADMAP.md](ROADMAP.md), not audit findings):
 M37 the learning app-builder; M39 P2 connector scheduled sync and more source
-kinds; M44's remaining plugin contracts (document renderers — workflow
-actions, triggers, dashboard widgets and email transport have shipped); M45
-the n8n bridge; R2's prompt-injection
+kinds; M44 Phase 3's importer/connector registry unification (workflow
+actions, triggers, dashboard widgets, the document renderer and email
+transport have all shipped); M45 the n8n bridge; R2's prompt-injection
 red-team pass; rate limiting on the public surfaces; an OpenAPI document.
 
 Intentionally out of scope: payments/Stripe, products/subscriptions,
