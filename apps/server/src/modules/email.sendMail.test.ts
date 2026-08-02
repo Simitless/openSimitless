@@ -1,7 +1,4 @@
-import { controlSchema } from "@simitless/core";
-import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { controlDb } from "../db/control";
 
 /**
  * `sendMail`'s observable contract — what it prints, what it writes to
@@ -12,12 +9,16 @@ import { controlDb } from "../db/control";
  * before; the three call-site behaviors (log-only, sent, failed) had zero
  * test coverage, same gap dashboard widgets had.
  *
- * SMTP configuration is read from `process.env.SMTP_URL` either way — by
- * `../config` before the refactor, by `@simitless/email-smtp` after — so
- * each scenario stubs the env and `resetModules()`s before re-importing
- * `./email`, mirroring `app.rateLimit.test.ts`, and needed no change across
- * the refactor. The `email_log` write is fire-and-forget inside `sendMail`
- * (not awaited), so assertions on it poll with `vi.waitFor`.
+ * `../db/control` is mocked rather than hit for real: this is a unit test
+ * (`pnpm turbo test`'s CI job runs with no database at all — only the
+ * separate e2e job provisions Postgres), and no other unit test in this
+ * codebase touches `controlDb` directly. SMTP configuration is read from
+ * `process.env.SMTP_URL` either way — by `../config` before the refactor, by
+ * `@simitless/email-smtp` after — so each scenario stubs the env and
+ * `resetModules()`s before re-importing `./email`, mirroring
+ * `app.rateLimit.test.ts`, and needed no change across the refactor. The
+ * `email_log` write is fire-and-forget inside `sendMail` (not awaited), so
+ * assertions on it poll with `vi.waitFor`.
  */
 
 const sendMailMock = vi.fn();
@@ -25,6 +26,17 @@ const createTransportMock = vi.fn(() => ({ sendMail: sendMailMock }));
 
 vi.mock("nodemailer", () => ({
   default: { createTransport: createTransportMock },
+}));
+
+const insertedRows: Record<string, unknown>[] = [];
+const valuesMock = vi.fn((row: Record<string, unknown>) => {
+  insertedRows.push(row);
+  return Promise.resolve();
+});
+const insertMock = vi.fn(() => ({ values: valuesMock }));
+
+vi.mock("../db/control", () => ({
+  controlDb: { insert: insertMock },
 }));
 
 const mail = { to: "jane-sendmail-parity@example.com", subject: "Hi Jane", text: "body text" };
@@ -35,27 +47,18 @@ async function freshSendMail() {
   return mod.sendMail;
 }
 
-async function logRows() {
-  return controlDb
-    .select()
-    .from(controlSchema.emailLog)
-    .where(eq(controlSchema.emailLog.recipient, mail.to));
-}
-
 describe("sendMail (M44 Phase 2 parity)", () => {
   let consoleLogSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    insertedRows.length = 0;
     consoleLogSpy = vi.spyOn(console, "log").mockImplementation(() => {});
   });
 
-  afterEach(async () => {
+  afterEach(() => {
     vi.unstubAllEnvs();
     consoleLogSpy.mockRestore();
-    await controlDb
-      .delete(controlSchema.emailLog)
-      .where(eq(controlSchema.emailLog.recipient, mail.to));
   });
 
   it("without SMTP_URL: never touches the transport, logs to the console, records status logged", async () => {
@@ -70,10 +73,9 @@ describe("sendMail (M44 Phase 2 parity)", () => {
     expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining(mail.subject));
 
     await vi.waitFor(
-      async () => {
-        const rows = await logRows();
-        expect(rows).toHaveLength(1);
-        expect(rows[0]).toMatchObject({
+      () => {
+        expect(insertedRows).toHaveLength(1);
+        expect(insertedRows[0]).toMatchObject({
           recipient: mail.to,
           subject: mail.subject,
           status: "logged",
@@ -95,10 +97,9 @@ describe("sendMail (M44 Phase 2 parity)", () => {
     expect(sendMailMock).toHaveBeenCalledWith({ from: "Test Sender <test@example.com>", ...mail });
 
     await vi.waitFor(
-      async () => {
-        const rows = await logRows();
-        expect(rows).toHaveLength(1);
-        expect(rows[0]).toMatchObject({
+      () => {
+        expect(insertedRows).toHaveLength(1);
+        expect(insertedRows[0]).toMatchObject({
           recipient: mail.to,
           subject: mail.subject,
           status: "sent",
@@ -118,12 +119,9 @@ describe("sendMail (M44 Phase 2 parity)", () => {
 
     expect(createTransportMock).toHaveBeenCalledTimes(1);
     expect(sendMailMock).toHaveBeenCalledTimes(2);
-
-    // Both sends' fire-and-forget log writes must land before afterEach's
-    // cleanup runs, or they leak into the next test's row count.
     await vi.waitFor(
-      async () => {
-        expect(await logRows()).toHaveLength(2);
+      () => {
+        expect(insertedRows).toHaveLength(2);
       },
       { timeout: 5000 },
     );
@@ -137,10 +135,9 @@ describe("sendMail (M44 Phase 2 parity)", () => {
     await expect(sendMail(mail)).rejects.toThrow("connection refused");
 
     await vi.waitFor(
-      async () => {
-        const rows = await logRows();
-        expect(rows).toHaveLength(1);
-        expect(rows[0]).toMatchObject({
+      () => {
+        expect(insertedRows).toHaveLength(1);
+        expect(insertedRows[0]).toMatchObject({
           recipient: mail.to,
           subject: mail.subject,
           status: "failed",
