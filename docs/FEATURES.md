@@ -302,10 +302,7 @@ live-verified):
 
 **Still open** (tracked in [ROADMAP.md](ROADMAP.md), not audit findings):
 M37 the learning app-builder; M39 P2 connector scheduled sync and more source
-kinds; the rest of the OpenAPI document's response shapes (`entries.ts`
-above all — a rendered reference page and response schemas for the
-workspace/application/type CRUD surface have shipped; see ROADMAP.md's
-OpenAPI P3). M44 is now fully shipped: workflow actions, triggers, dashboard
+kinds. M44 is now fully shipped: workflow actions, triggers, dashboard
 widgets, the document renderer, email transport, and `ImporterPlugin` (CSV,
 client-side) are all plugins. R2's prompt-injection red-team pass and rate
 limiting on the public surfaces are both done — see docs/AI.md §5 and
@@ -315,7 +312,10 @@ to mint one), and personal API tokens, walked through in
 [docs/INTEGRATIONS.md](INTEGRATIONS.md) — and the visual editor, now a
 pannable/zoomable `@xyflow/react` canvas over the same linear trigger →
 action chain (M57's wizards don't render on it yet — that stays open, see
-ROADMAP.md's M57 section).
+ROADMAP.md's M57 section). The OpenAPI document is done too: every route,
+every request body, and now every response shape — including `entries.ts`'s
+branching list endpoint — is published and drift-tested; see ROADMAP.md's
+OpenAPI entry.
 
 Intentionally out of scope: payments/Stripe, products/subscriptions,
 invoicing/billing, product landing pages, prospects CRM, billing-user flows
