@@ -28,7 +28,7 @@ Rules of maintenance:
 | R1–R4 | AI risk workstreams (scoped tokens, injection, metering, bias) | 🟡 | section below — R1 ✅ (#43); R2 ✅ red-team pass done; R3 metering ✅ (budgets + usage), hosted credits 🔒; R4 with M37 |
 | M42 | Global search (⌘K palette + cross-workspace endpoint) | ✅ #45 | promoted from the backlog |
 | M43 | UX parity shell (breadcrumbs, tour, responsive pass) | ✅ P1 | section below — follow-ups open |
-| M44 | Everything-is-a-plugin (SDK extension-point completion) | 🟡 | section below — field/view/app-view/exporter/connector, **both workflow contracts, and dashboard widgets** shipped. Documents, email transports open |
+| M44 | Everything-is-a-plugin (SDK extension-point completion) | 🟡 | section below — field/view/app-view/exporter/connector, **both workflow contracts, dashboard widgets, and the document renderer** shipped. Email transports open |
 | M45 | Workflows: visual editor + the n8n question | ⬜ | section below — native engine kept, bridge not embed |
 | M48 | **External end-user accounts (app portals)** | ✅ P1+P2 | section below — MVP portal + visibility rules/magic link shipped |
 | M49 | Custom domains (portals at app.customer.com) | ✅ P1+P2 | section below — verified domains + public resolver; re-verification/expiry + per-domain session scoping shipped |
@@ -439,7 +439,37 @@ extension points, phased by value:
   1,686.37 kB baseline) and echarts stayed in the lazy `dashboardRender`
   chunk. Custom widget kinds (markdown, iframe, pivot) are now possible.
   e2e `dashboard-widgets.spec.ts` — dashboards had none before this.
-- `DocumentRendererPlugin` — the {{fieldId}} template engine as default.
+- ✅ **`DocumentRendererPlugin` shipped** — the {{fieldId}}/{{#each:…}} tag
+  syntax, as `@simitless/doc-templates`'s `fieldTags` renderer. Unlike the
+  other Phase 2 items, a document template has no per-item kind picker
+  (M45's editor lets a maker choose each step's kind; a dashboard widget
+  picks its own) — a deployment runs one template syntax, so the registry
+  exposes `documentRenderer()` (whichever registered first) alongside the
+  normal keyed `getDocumentRenderer(kind)`, and a self-hoster wanting a
+  different syntax swaps which package `plugins.ts` lists.
+
+  `renderDocTemplate` used to be one recursive function owning both the tag
+  syntax and the database work behind it — loading the record, mapping a
+  field's kind to markup, resolving what a container names (a sub-table vs a
+  relation field), the depth (3) and row (200) caps that stop a
+  self-referencing template from recursing forever. Splitting them via
+  `DocumentRenderContext` (`fieldHtml`, `renderEach`) is what makes an
+  alternative syntax possible without reimplementing any of that — the same
+  "capabilities carry their guards" shape `WorkflowActionContext` used, so a
+  third-party renderer cannot skip the depth cap by construction.
+
+  The conversion had **no existing test to catch a regression against** —
+  `docTemplates.test.ts` covered only `sanitizeTemplateBody` (unaffected,
+  stays host-side) and `bulk-doc.spec.ts` covered one field-substitution
+  case. `doc-render-parity.spec.ts` (11 cases: unknown-field-left-verbatim,
+  both `{{#each}}` forms, five field-kind renderings, missing-template,
+  missing-record, the depth cap) was run against the unmodified engine
+  first, then again unchanged after — same result both times. Two guards
+  mutation-tested: collapsing the renderer's undefined-vs-empty distinction
+  for an unknown field (would have blanked instead of left it visible) and
+  disabling the host's depth cap, both caught. `@simitless/doc-templates`
+  also got the first unit tests this logic has ever had — impossible before
+  since it needed a live database to run at all.
 - `EmailTransportPlugin` — SMTP as default; SES/Mailgun/Postmark later.
 
 **Phase 3:**
