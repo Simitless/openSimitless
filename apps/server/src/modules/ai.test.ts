@@ -134,4 +134,17 @@ describe("prompts", () => {
       expect(system).toContain(token);
     }
   });
+
+  it("workflow system names the kinds this deployment actually has (M44 P1)", () => {
+    // Since triggers and actions are plugins, the vocabulary is the registry's
+    // rather than a list frozen when the prompt was written — so a deployment
+    // that installs a Slack action gets it drafted instead of hallucinated.
+    const system = workflowSystem([], new Map(), {
+      triggers: [{ kind: "slackMessage", label: "When Slack says so" }],
+      actions: [{ kind: "postToSlack", label: "Post to Slack" }],
+    });
+    expect(system).toContain('"slackMessage" (When Slack says so)');
+    expect(system).toContain('"postToSlack" (Post to Slack)');
+    expect(system).toContain("a draft using one is rejected");
+  });
 });

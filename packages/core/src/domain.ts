@@ -179,15 +179,36 @@ export const updateDashboardSchema = z.object({
   widgets: z.array(dashboardWidgetSchema).optional(),
 });
 
-export const workflowTriggerSchema = z.object({
-  kind: z.enum(["manual", "entryCreated", "entryUpdated", "schedule"]),
-  typeId: idSchema("type").optional(),
-  /** schedule: 5/6-field cron expression, evaluated every minute (M20). */
-  cron: z.string().max(100).optional(),
-});
+/**
+ * The kind of a workflow trigger or action: the name of a registered plugin.
+ *
+ * This was an enum of the four triggers and four actions the engine shipped
+ * with, which quietly made the M44 registries unreachable — a deployment that
+ * installed a Slack-action or an inbound-webhook-trigger package could dispatch
+ * it but could never *save* a workflow that used it, because the request never
+ * got past this schema. The registry is the authority on what a deployment can
+ * do, so the workflow routes check the kind against it and answer with the
+ * kinds that do exist; the shape check stays here.
+ */
+const workflowKindSchema = z.string().min(1).max(64);
+
+/**
+ * A trigger is `{kind, …its own config}` — `kind` picks the plugin and the rest
+ * belongs to it. Loose for the same reason an action's `config` is: a strict
+ * object would silently drop a third-party trigger's settings on save, which is
+ * worse than rejecting them.
+ */
+export const workflowTriggerSchema = z
+  .object({
+    kind: workflowKindSchema,
+    typeId: idSchema("type").optional(),
+    /** schedule: 5/6-field cron expression, evaluated every minute (M20). */
+    cron: z.string().max(100).optional(),
+  })
+  .loose();
 
 export const workflowActionSchema = z.object({
-  kind: z.enum(["createEntry", "updateEntry", "webhook", "ai"]),
+  kind: workflowKindSchema,
   config: z
     .object({
       /** createEntry: target type; data template values may use {{fieldId}} placeholders. */

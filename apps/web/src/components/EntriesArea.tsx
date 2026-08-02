@@ -1,13 +1,13 @@
+import type { FieldCellContext } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { FieldCellContext } from "@simitless/plugin-sdk/client";
 import {
   api,
-  isFilterGroup,
   type EntryFilter,
   type FilterGroup,
   type FilterNode,
   type FilterTree,
+  isFilterGroup,
   type TypeNode,
 } from "../api";
 import { buildCellContext, buildInputContext } from "../fieldContext";
@@ -347,6 +347,27 @@ export default function EntriesArea({
   });
   const entries = { data: resolved.data?.entries };
   const cellContext = buildCellContext(resolved.data?.refs, resolved.data?.users);
+
+  /**
+   * M62 P2 — data quality, surfaced in the table.
+   *
+   * A *quiet* indicator, per the roadmap: a chip that appears only when there
+   * is something to say, never a modal. The report is bounded server-side, so
+   * a big table costs a scan of the first 10,000 records rather than all of
+   * them; `exact` tells the chip whether to say "12" or "12+".
+   */
+  const issues = useQuery({
+    queryKey: ["entry-issues", workspaceId, appId, table.id],
+    queryFn: () => api.entryIssues(workspaceId, appId, table.id),
+  });
+  /**
+   * Which records the table is narrowed to, or undefined for all of them.
+   *
+   * Kept beside the filter state rather than inside it: validity is a plugin
+   * predicate, not a SQL one, so "records with issues" cannot be expressed as a
+   * filter condition and is not one — it is a set of ids the report handed back.
+   */
+  const [issueFilter, setIssueFilter] = useState<{ label: string; ids: string[] } | null>(null);
 
   const share = useMutation({
     mutationFn: (perspectiveId: string) => api.sharePerspective(workspaceId, appId, perspectiveId),
@@ -782,6 +803,69 @@ export default function EntriesArea({
           </button>
         )}
 
+        {/* Data quality (M62 P2) — only when there is something to say. */}
+        {(issues.data?.records ?? 0) > 0 && (
+          <Dropdown
+            label={
+              <span
+                className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-500"
+                title="Records holding a value their field no longer accepts"
+              >
+                ⚠ {issues.data?.records}
+                {issues.data?.exact === false ? "+" : ""}
+              </span>
+            }
+          >
+            <div className="min-w-72 max-w-96">
+              <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                Values their field no longer accepts
+              </div>
+              {issues.data?.fields.map((field) => (
+                <div key={field.fieldId} className="px-2 py-1">
+                  <div className="text-sm font-medium">
+                    {field.name}{" "}
+                    <span className="text-xs font-normal text-gray-400">
+                      · {field.count} record{field.count === 1 ? "" : "s"}
+                    </span>
+                  </div>
+                  {field.rules.map((rule) => (
+                    <button
+                      key={rule.error}
+                      type="button"
+                      className={`${dropdownItem} text-left`}
+                      title="Show only these records"
+                      onClick={() =>
+                        setIssueFilter({
+                          label: `${field.name}: ${rule.error}`,
+                          ids: rule.entryIds,
+                        })
+                      }
+                    >
+                      <span className="text-gray-400">{rule.count}×</span> {rule.error}
+                    </button>
+                  ))}
+                </div>
+              ))}
+              {issues.data?.exact === false && (
+                <div className="border-t border-gray-100 px-2 py-1 text-xs text-gray-400 dark:border-gray-800">
+                  Counted in the first {issues.data.scanned.toLocaleString()} records — there may be
+                  more.
+                </div>
+              )}
+            </div>
+          </Dropdown>
+        )}
+        {issueFilter && (
+          <button
+            type="button"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+            title="Stop showing only the records with this issue"
+            onClick={() => setIssueFilter(null)}
+          >
+            ⚠ {issueFilter.label} ✕
+          </button>
+        )}
+
         {/* Utilities — icon-only with tooltips (lean, per "more icons"). */}
         <span className="ml-auto flex items-center gap-1.5">
           {ViewConfigEditor && (
@@ -948,6 +1032,7 @@ export default function EntriesArea({
           table={table}
           fields={fields}
           filterTree={filterTree}
+          issueIds={issueFilter?.ids}
           onEditSchema={onEditSchema}
           initialView={initialTableView}
           onViewChange={(view) => {

@@ -28,7 +28,7 @@ Rules of maintenance:
 | R1–R4 | AI risk workstreams (scoped tokens, injection, metering, bias) | 🟡 | section below — R1 ✅ (#43); R2 ✅ red-team pass done; R3 metering ✅ (budgets + usage), hosted credits 🔒; R4 with M37 |
 | M42 | Global search (⌘K palette + cross-workspace endpoint) | ✅ #45 | promoted from the backlog |
 | M43 | UX parity shell (breadcrumbs, tour, responsive pass) | ✅ P1 | section below — follow-ups open |
-| M44 | Everything-is-a-plugin (SDK extension-point completion) | 🟡 | section below — field/view/app-view/exporter/connector contracts shipped; workflow actions, widgets, documents, email transports open |
+| M44 | Everything-is-a-plugin (SDK extension-point completion) | 🟡 | section below — field/view/app-view/exporter/connector **and both workflow contracts** shipped: actions and triggers are registries, and `kind` stopped being a build-time enum, without which an installed plugin could be dispatched but never saved. Widgets, documents, email transports open |
 | M45 | Workflows: visual editor + the n8n question | ⬜ | section below — native engine kept, bridge not embed |
 | M48 | **External end-user accounts (app portals)** | ✅ P1+P2 | section below — MVP portal + visibility rules/magic link shipped |
 | M49 | Custom domains (portals at app.customer.com) | ✅ P1+P2 | section below — verified domains + public resolver; re-verification/expiry + per-domain session scoping shipped |
@@ -38,8 +38,8 @@ Rules of maintenance:
 | M58 | Per-record multilingual content (`i18n.<lang>.<field>`) | ✅ P1 | section below |
 | M59 | Field-kind conversion (data migration matrix) | ✅ | shipped — see section below |
 | M60 | **Notebook pages** (Notion-like docs inside an app) | ⬜ | section below — proposal, not yet designed-in-detail |
-| M61 | **Record storage rework** (table per type, short keys, workspace schemas) | ✅ | [DESIGN-STORAGE.md](DESIGN-STORAGE.md) — schema per workspace, storage keys, table per type (5a+5b), per-field indexes with the field-editor toggle, keyset paging and the bounded count, all shipped. Re-benchmarking on the real shape (§2) disproved three of the document's own claims and each was then fixed: the list ORDER BY never matched the index every table carries (356.4 ms → 0.0 ms on the commonest query), a cursor never seeked (269.6 ms → 0.1 ms), and every per-field index would have been abandoned the moment the driver prepared a statement. Open: whether the relation ceiling should also be per-database (§10) |
-| M62 | **Typed field values** (`defineFieldType`) + data quality | 🟡 | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. Ahead: the `Cell` sweep — which the OpenAPI work showed is what a real tagged union waits on. Done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). Then P2's data quality, whose report half is now built and measured |
+| M61 | **Record storage rework** (table per type, short keys, workspace schemas) | ✅ | [DESIGN-STORAGE.md](DESIGN-STORAGE.md) — schema per workspace, storage keys, table per type (5a+5b), per-field indexes with the field-editor toggle, keyset paging and the bounded count, all shipped. Re-benchmarking on the real shape (§2) disproved three of the document's own claims and each was then fixed: the list ORDER BY never matched the index every table carries (356.4 ms → 0.0 ms on the commonest query), a cursor never seeked (269.6 ms → 0.1 ms), and every per-field index would have been abandoned the moment the driver prepared a statement. The per-database ceiling question §10 left open was measured and declined on 2026-07-30 — see §10 |
+| M62 | **Typed field values** (`defineFieldType`) + data quality | 🟡 | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. Ahead: the `Cell` sweep — which the OpenAPI work showed is what a real tagged union waits on. Done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
 
@@ -358,10 +358,53 @@ app views, exporters and connectors have since joined them. Remaining
 extension points, phased by value:
 
 **Phase 1 (unblocks the workflow story + export variety):**
-- `WorkflowActionPlugin` / `WorkflowTriggerPlugin` — the engine's action
-  switch becomes a registry; built-ins (createEntry, updateEntry,
-  webhook, ai) ship as plugins; each plugin brings its config editor for
-  the workflow UI. Opens: email-action, Slack/Matrix, connector-sync…
+- ✅ **`WorkflowActionPlugin` shipped** — the engine's action switch is a
+  registry; the four built-ins (createEntry, updateEntry, webhook, ai)
+  ship as `@simitless/workflow-actions`, each declaring its `configFields`
+  and served from `GET /meta/workflow-actions` so a deployment can be asked
+  what it can do. Opens: email-action, Slack/Matrix, connector-sync…
+  (The *editor* still renders its picker and per-step form from a hard-coded
+  list — `configFields` is the contract it will render from, and doing so is
+  M45's job. Correcting an earlier version of this line, which read as though
+  it already did.)
+
+  The contract passes **capabilities, not access**: a plugin never sees the
+  database, the network or the AI provider. It gets `createEntry`,
+  `updateEntry`, `postWebhook` and `ai`, each of which carries the check the
+  built-in used to perform inline — the normalize+validate write pipeline, the
+  SSRF guard, the AI budget. Two of those are red-team findings, and putting
+  them in the host rather than the plugin is what stops a third-party action
+  from being a fresh hole.
+
+  It also made the actions testable: they had no unit tests, because as a
+  `switch` they needed a database, a registry, an event bus and a network to
+  run at all. Against the contract a fake context is a few lines, and there
+  are now 11.
+- ✅ **`WorkflowTriggerPlugin` shipped** — the trigger side of the same idea.
+  *When* a workflow runs was never a list anywhere: it was
+  `workflow.trigger.kind !== eventKind` in the entry-write path and
+  `kind !== "schedule"` in the once-a-minute scan, with `manual` existing by
+  matching neither. `@simitless/workflow-triggers` ships the four; a trigger is
+  event-driven (`events` + optional `matches`), time-driven (`isDue`), or
+  neither — which is the whole definition of manual, and needs no special case.
+  `GET /meta/workflow-triggers` serves them with `configFields`. Opens: inbound
+  webhook, a record reaching a state, a connector finishing a sync…
+
+  **The same change made both registries reachable.** `workflowTriggerSchema`
+  and `workflowActionSchema` pinned `kind` to an enum of the built-ins, so a
+  deployment that installed a Slack-action package could *dispatch* it and
+  never *save* a workflow using it — the request died at the schema, and a
+  strict trigger object dropped its settings besides. `kind` is now a bounded
+  string checked against the registry at the route, which rejects the same
+  nonsense, accepts what the deployment installed, and can say what that is.
+  The AI draft route checks the same way (a hallucinated kind is a 422 "try
+  rephrasing", not a 400 at Save) and its prompt is now taught the registry's
+  vocabulary instead of a list frozen at build time.
+
+  It also gave the trigger side its first tests. `scheduler.test.ts` called the
+  cron helper directly, so it passed whether or not the scan used it; there was
+  nothing at all on event matching. The cron cases moved to the plugin
+  unchanged, and what replaced them tests the scan's *decision*.
 - ✅ **`ExporterPlugin` shipped (#49)** — server contract + registry;
   `@simitless/exporters` ships CSV + JSON (table & app scope, platform
   zips per-table when no `exportApp`); routes take `?format=`; the Data
@@ -849,15 +892,42 @@ SDKs, and that limitation is accepted.
 
 Typing the values makes it possible to *know* a stored value is wrong; this
 half is what a user does about it. When a maker edits a field's config, values
-that no longer validate are **migrated where possible** — the M59 conversion
-machinery already does exactly this for a kind change, and extends to a config
-change — and where migration cannot preserve meaning, the value is **marked,
-not dropped and not thrown at the reader**.
+that no longer validate are ~~**migrated where possible**~~ — see the
+correction below — and where migration cannot preserve meaning, the value is
+**marked, not dropped and not thrown at the reader**.
 
-**Where it stands:** the report is built and measured —
-`GET /entries/issues?typeId=…` answers with issues grouped **per field and per
-rule**, plus the record ids to jump to. The UI (indicator, header filter) is
-what remains.
+**Correction (2026-08-01): "migrated where possible" has no customers for a
+config change.** The claim was that the M59 conversion machinery, which does
+migrate on a *kind* change, extends to a config change. Run against one it
+answers "not possible" every time, and that is structural rather than a gap in
+the plugins. Measured across the realistic edits — an option removed or
+renamed, a rating max lowered, slider bounds narrowed, a `maxLength` added,
+`maxTags` lowered — every edit that strands a value reports no migration; the
+ones that migrate cleanly are the ones where nothing was stranded.
+
+The reason is worth writing down: a **kind** change bridges two representations
+of the same fact, so `toText` and `deserialize` translate between them (`"42"`
+↔ `42`). A **config** change narrows what is acceptable *without saying what the
+value should become instead*. Deleting "draft" from a dropdown does not say
+which remaining option that record meant, and nothing but the person editing
+the field could know.
+
+So the platform does the other half of the sentence — mark, don't drop — and
+adds what was actually missing: **the maker is told what an edit will strand
+before they save it**, with an example, and told plainly that nothing is
+deleted.
+
+**Where it stands: P2 is built.** `GET /entries/issues?typeId=…` answers with
+issues grouped **per field and per rule** plus the record ids to jump to, and
+the table carries the quiet indicator — a chip that appears only when there is
+something to say, opening to one line per rule, each of which narrows the table
+to the records that break it.
+
+The narrowing goes through the ordinary list route (`?ids=`) rather than the
+filter machinery, and that is forced rather than chosen: validity is a plugin
+predicate, so "records with issues" cannot be a filter condition. Going through
+the list pipeline is what keeps the ACL, the paging and the cell wrapping right
+without restating any of them.
 
 Two things it settled. **Validity cannot be a SQL predicate** — `plugin.validate`
 runs arbitrary code against the config — so this is a scan, and a scan behind a

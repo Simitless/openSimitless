@@ -105,6 +105,41 @@ export interface Entry {
   updatedAt: string;
 }
 
+/** One rule broken by one field's values, and the records that break it. */
+export interface IssueRule {
+  error: string;
+  count: number;
+  /** Capped server-side — enough to filter to, not the whole table. */
+  entryIds: string[];
+}
+
+export interface FieldIssues {
+  fieldId: string;
+  name: string;
+  kind: string;
+  count: number;
+  rules: IssueRule[];
+}
+
+/** What a proposed config edit would do to the values already stored. */
+export interface ConfigImpact {
+  scanned: number;
+  exact: boolean;
+  withValue: number;
+  /** Records whose value the proposed config would refuse. */
+  stranded: number;
+  samples: { entryId: string; value: unknown; error: string }[];
+}
+
+/** M62 P2 data-quality report for one table. */
+export interface IssueReport {
+  scanned: number;
+  /** False when the scan cap was hit: every count is then a lower bound. */
+  exact: boolean;
+  records: number;
+  fields: FieldIssues[];
+}
+
 /** Enriched list shape: entries + display labels for referenced ids. */
 export interface ResolvedEntries {
   entries: Entry[];
@@ -993,8 +1028,16 @@ export const api = {
     sort?: { fieldId: string; dir: 1 | -1 }[],
     offset?: number,
     filterTree?: FilterTree,
+    /**
+     * Anything that does not fit the positional list, which is already eleven
+     * deep. `ids` restricts to specific records — M62 P2's "show me the ones
+     * with this issue", which cannot be a filter because validity is a plugin
+     * predicate rather than a SQL one.
+     */
+    options?: { ids?: string[] },
   ) => {
     const params = new URLSearchParams({ typeId, resolve: "refs" });
+    if (options?.ids) params.set("ids", options.ids.join(","));
     if (q) params.set("q", q);
     // A non-empty nested tree supersedes the flat filters + match.
     if (filterTree && filterTree.conditions.length > 0) {
@@ -1011,6 +1054,31 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/entries?${params}`,
     );
   },
+  /**
+   * M62 P2: which stored values no longer satisfy their field, grouped per
+   * field and per rule. Bounded — past the scan cap `exact` is false and every
+   * count is a lower bound (see `modules/entries/issues.ts`).
+   */
+  /**
+   * M62 P2: what a not-yet-saved config edit would strand. Read-only — the
+   * proposed config is examined, never stored.
+   */
+  configImpact: (
+    workspaceId: string,
+    appId: string,
+    fieldId: string,
+    config: Record<string, unknown>,
+  ) =>
+    request<ConfigImpact>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/types/${fieldId}/config-impact`,
+      json({ config }),
+    ),
+
+  entryIssues: (workspaceId: string, appId: string, typeId: string) =>
+    request<IssueReport>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/issues?typeId=${typeId}`,
+    ),
+
   /** B18 P2: ids of EVERY row matching the current query (select-all-matching). */
   entryIds: (
     workspaceId: string,

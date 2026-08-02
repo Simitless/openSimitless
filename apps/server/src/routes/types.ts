@@ -29,11 +29,6 @@ import {
   tallyConversion,
   UNCONVERTIBLE_KINDS,
 } from "../modules/entries/convertKind";
-import { issueStorageKey } from "../modules/entries/issueStorageKey";
-import { fromStorage, storageKeyOf, toStorage } from "../modules/entries/storageEncoding";
-import type { FieldRow } from "../modules/entries/validate";
-import { registry } from "../plugins";
-import { bus } from "../realtime";
 import { entryTableFor, forgetEntryTable } from "../modules/entries/entryTable";
 import {
   dropFieldIndexes,
@@ -42,7 +37,13 @@ import {
   scheduleDropFieldIndexes,
   scheduleFieldIndexes,
 } from "../modules/entries/fieldIndexes";
+import { issueStorageKey } from "../modules/entries/issueStorageKey";
+import { scanConfigImpact } from "../modules/entries/issues";
+import { fromStorage, storageKeyOf, toStorage } from "../modules/entries/storageEncoding";
 import { createTypeTable, dropTypeTable } from "../modules/entries/typeTables";
+import type { FieldRow } from "../modules/entries/validate";
+import { registry } from "../plugins";
+import { bus } from "../realtime";
 
 const { types } = dataSchema;
 
@@ -364,6 +365,58 @@ export default async function typeRoutes(app: FastifyInstance) {
    * crash mid-sweep leaves data converted but the kind unchanged, which the
    * old kind still displays (values that already validate pass through).
    */
+  /**
+   * What a config edit would strand, before it is saved.
+   *
+   * Read-only by construction: it takes the proposed config, never stores it.
+   * `modules/entries/issues.ts` explains why this is a warning rather than a
+   * migration — the short version is that a config change narrows what is
+   * acceptable without saying what a stranded value should become instead, and
+   * that is measured rather than assumed.
+   */
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/types/:typeId/config-impact",
+    {
+      ...requireSchemaEdit,
+      schema: {
+        summary: "Preview what a config edit would strand",
+        description:
+          "Answers how many stored values the proposed config would refuse, with a few " +
+          "examples. Nothing is written. Bounded like the issue report: past the scan cap " +
+          "`exact` is false and the count is a lower bound.",
+        zodBody: z.object({ config: z.record(z.string(), z.unknown()) }),
+      },
+    },
+    async (request, reply) => {
+      const { workspaceId, typeId } = request.params as { workspaceId: string; typeId: string };
+      const body = z.object({ config: z.record(z.string(), z.unknown()) }).parse(request.body);
+
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [field] = await db
+        .select()
+        .from(types)
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
+        .limit(1);
+      if (!field) return reply.code(404).send({ error: "field not found" });
+      if (field.kind === OBJECT_KIND || !field.parentId)
+        return reply.code(400).send({ error: "only fields hold values, not tables" });
+
+      // The records belong to the field's own table; their values are keyed by
+      // that table's storage keys.
+      const parentFields = await fieldRowsOf(db, workspaceId, field.parentId);
+      const table = entryTableFor(field.parentId);
+      return scanConfigImpact(
+        db,
+        field.parentId,
+        parentFields,
+        field as unknown as Parameters<typeof scanConfigImpact>[3],
+        body.config,
+        registry,
+        [eq(table.workspaceId, workspaceId)],
+      );
+    },
+  );
+
   app.post(
     "/workspaces/:workspaceId/applications/:appId/types/:typeId/convert",
     {

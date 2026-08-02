@@ -60,6 +60,39 @@ export default async function metaRoutes(app: FastifyInstance) {
     }));
   });
 
+  /**
+   * Available workflow actions (M44 P1), with what each needs configured.
+   *
+   * The workflow editor renders from this rather than from a hard-coded list,
+   * which is what lets a deployment that installs a Slack-action package get it
+   * in the picker without a UI change — and what M45's visual editor will build
+   * each step's form from.
+   */
+  app.get("/meta/workflow-actions", async () => {
+    return registry.listWorkflowActions().map((action) => ({
+      kind: action.kind,
+      label: action.label,
+      configFields: action.configFields ?? [],
+    }));
+  });
+
+  /**
+   * Available workflow triggers (M44 P1) — what can start a workflow here.
+   *
+   * `events` and `scheduled` are facts the editor cannot derive: a trigger with
+   * neither is one only a person starts, which is what "Manual" is and what a
+   * third-party trigger may also be.
+   */
+  app.get("/meta/workflow-triggers", async () => {
+    return registry.listWorkflowTriggers().map((trigger) => ({
+      kind: trigger.kind,
+      label: trigger.label,
+      configFields: trigger.configFields ?? [],
+      events: trigger.events ?? [],
+      scheduled: typeof trigger.isDue === "function",
+    }));
+  });
+
   /** Available data connectors (M39). */
   app.get("/meta/connectors", async () => {
     return registry.listConnectors().map((connector) => ({

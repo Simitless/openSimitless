@@ -10,6 +10,7 @@ import { recordConfigHistory } from "../modules/configHistory";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { fromStorage } from "../modules/entries/storageEncoding";
 import { fieldsOfType, runWorkflow } from "../modules/workflows/engine";
+import { unsupportedKind } from "../modules/workflows/kinds";
 import { bus } from "../realtime";
 
 const { workflows } = dataSchema;
@@ -72,6 +73,8 @@ export default async function workflowRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = createWorkflowSchema.parse(request.body);
+      const unsupported = unsupportedKind(body);
+      if (unsupported) return reply.code(400).send({ error: unsupported });
       const { db } = await dataDbForWorkspace(workspaceId);
       const [workflow] = await db
         .insert(workflows)
@@ -99,6 +102,8 @@ export default async function workflowRoutes(app: FastifyInstance) {
         workflowId: string;
       };
       const body = updateWorkflowSchema.parse(request.body);
+      const unsupported = unsupportedKind(body);
+      if (unsupported) return reply.code(400).send({ error: unsupported });
       const { db } = await dataDbForWorkspace(workspaceId);
       const [updated] = await db
         .update(workflows)

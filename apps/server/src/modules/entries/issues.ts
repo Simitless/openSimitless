@@ -160,3 +160,85 @@ export async function scanIssues(
 
   return { scanned, exact, records, fields: report };
 }
+
+/** What a proposed config edit would do to the values already stored. */
+export interface ConfigImpact {
+  scanned: number;
+  exact: boolean;
+  /** Records holding a value in this field at all. */
+  withValue: number;
+  /** Records whose value the new config would refuse. */
+  stranded: number;
+  /** A few of them, so the warning shows what rather than only how many. */
+  samples: { entryId: string; value: unknown; error: string }[];
+}
+
+/**
+ * What a config edit would strand — the warning a maker gets *before* saving.
+ *
+ * ## Why this is a warning and not a migration
+ *
+ * The roadmap's P2 asks for "migrated where possible", pointing at the M59
+ * conversion machinery, which does exactly that for a **kind** change. Run
+ * against a config change it answers "not possible" every time, and that is
+ * structural rather than a gap in the plugins. Measured across the realistic
+ * edits — an option removed or renamed, a rating max lowered, slider bounds
+ * narrowed, a `maxLength` added, `maxTags` lowered — every one that strands a
+ * value reports no migration; the ones that migrate are the ones where nothing
+ * was stranded.
+ *
+ * The reason: a **kind** change bridges two representations of the same fact,
+ * so `toText` and `deserialize` can translate ("42" ↔ 42). A **config** change
+ * narrows what is acceptable without saying what the value should become
+ * instead. Deleting "draft" from a dropdown does not say which remaining option
+ * that record meant, and nothing except the person who edited the field could
+ * know.
+ *
+ * So the platform does the other half of the sentence — "where migration cannot
+ * preserve meaning, the value is marked, not dropped" — which P1's invalid cell
+ * and the issue report already deliver. What was missing is telling the maker
+ * *while they can still reconsider*. Hence this: same bounded scan, run against
+ * a config that has not been saved.
+ */
+export async function scanConfigImpact(
+  db: DataDb,
+  typeId: string,
+  fields: FieldRow[],
+  field: FieldRow,
+  proposedConfig: Record<string, unknown>,
+  registry: PluginRegistry,
+  conditions: SQL[],
+): Promise<ConfigImpact> {
+  const plugin = registry.getFieldType(field.kind);
+  const table = entryTableFor(typeId);
+  const rows = await db
+    .select({ id: table.id, data: table.data })
+    .from(table)
+    .where(and(...conditions))
+    .limit(ISSUE_SCAN_CAP + 1);
+
+  const exact = rows.length <= ISSUE_SCAN_CAP;
+  const scanned = exact ? rows.length : ISSUE_SCAN_CAP;
+  const impact: ConfigImpact = { scanned, exact, withValue: 0, stranded: 0, samples: [] };
+  if (!plugin) return impact;
+
+  for (const row of rows.slice(0, scanned)) {
+    const value = fromStorage(fields, row.data)[field.id];
+    if (value === undefined || value === null) continue;
+    impact.withValue += 1;
+    // Only values the *current* config accepts can be stranded by the edit.
+    // One the field already refuses is an existing issue, and reporting it here
+    // would blame this edit for something it did not do.
+    if (!plugin.validate(value, (field.config ?? {}) as Record<string, unknown>).ok) continue;
+    const verdict = plugin.validate(value, proposedConfig);
+    if (verdict.ok) continue;
+    impact.stranded += 1;
+    if (impact.samples.length < 5)
+      impact.samples.push({
+        entryId: row.id,
+        value,
+        error: verdict.message ?? "invalid value",
+      });
+  }
+  return impact;
+}

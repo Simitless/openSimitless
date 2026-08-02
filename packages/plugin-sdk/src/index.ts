@@ -161,6 +161,182 @@ export interface ExporterPlugin {
 }
 
 /**
+ * What a workflow action can do — M44 Phase 1.
+ *
+ * The engine's action switch used to be four hard-coded cases with the whole
+ * server in scope: the database handle, the plugin registry, the event bus, the
+ * AI budget, the SSRF guard. A plugin cannot have any of that (it is a separate
+ * package, and the SDK is deliberately dependency-free), so the contract passes
+ * **capabilities** rather than access — the same call `ComputeContext` makes for
+ * field types.
+ *
+ * ## The capabilities carry their checks, and that is the point
+ *
+ * Each one is the *guarded* version of what the built-in used to do inline, and
+ * the guards are not incidental — two of them are red-team findings:
+ *
+ * - `createEntry` / `updateEntry` write through the same normalize + validate
+ *   pipeline an API write uses. A workflow that could write past it would insert
+ *   data violating required/pattern/type constraints straight into a table.
+ * - `postWebhook` goes through the connector SSRF guard (private ranges,
+ *   loopback, cloud-metadata link-local, DNS rebinding) and lands in the webhook
+ *   log either way. Handing a plugin a bare `fetch` would make every third-party
+ *   action a fresh probe of the internal network — which is exactly the finding
+ *   that put the guard here.
+ * - `ai` is counted against the workspace's budget. A plugin calling a provider
+ *   itself would be an unmetered bill.
+ *
+ * So the contract is not "here is the database and the network". It is a list of
+ * things an action may do, each of which cannot be done wrongly.
+ */
+export interface WorkflowActionContext {
+  workspaceId: string;
+  appId: string;
+  /** The triggering record's type. */
+  typeId: string;
+  /** The triggering record, when there is one (absent for scheduled runs). */
+  entryId?: string;
+  /**
+   * The triggering record's values — what `{{fieldId}}` reads. Updated as
+   * actions run, so a later action sees what an earlier one wrote.
+   */
+  data: Record<string, FieldValue>;
+
+  /** `{{fieldId}}` substitution across a config object's string values. */
+  resolve(template: Record<string, unknown>): Record<string, unknown>;
+  /** `{{fieldId}}` substitution in one string. */
+  resolveText(template: string): string;
+
+  /** Create a record in `typeId`, through the ordinary write pipeline. */
+  createEntry(typeId: string, data: Record<string, unknown>): Promise<ActionWriteResult>;
+  /** Patch the triggering record, through the ordinary write pipeline. */
+  updateEntry(patch: Record<string, unknown>): Promise<ActionWriteResult>;
+  /** POST JSON through the SSRF guard; the attempt is logged either way. */
+  postWebhook(url: string, body: unknown): Promise<{ status: number | null; error?: string }>;
+  /** Run a prompt through the workspace provider, counted against its budget. */
+  ai(prompt: string): Promise<string | null>;
+  /** Say why this action did nothing. Reaches the operator, not the record. */
+  warn(message: string): void;
+}
+
+export type ActionWriteResult = { id?: string; ok: true } | { ok: false; errors: string[] };
+
+/**
+ * One kind of thing a workflow can do (M44 Phase 1).
+ *
+ * The built-ins — createEntry, updateEntry, webhook, ai — ship as plugins in
+ * `@simitless/workflow-actions`, so a third party adding a Slack post or a
+ * connector sync writes the same thing the platform writes, and the visual
+ * editor (M45) renders every action's config the same way.
+ */
+export interface WorkflowActionPlugin {
+  /** Unique action kind, e.g. "createEntry", "webhook". */
+  kind: string;
+  /** Human-readable label for the workflow editor. */
+  label: string;
+  /**
+   * What this action needs configured, for the editor to render (M45).
+   * Field ids are the platform's own — the editor knows how to pick one.
+   */
+  configFields?: WorkflowConfigField[];
+  /**
+   * Do it. Throwing is reported and the workflow continues with the next
+   * action, exactly as before — one failing step does not take a workflow down.
+   */
+  run(config: Record<string, unknown>, context: WorkflowActionContext): Promise<void> | void;
+}
+
+/** One control in a trigger's or an action's config editor. */
+export interface WorkflowConfigField {
+  key: string;
+  label: string;
+  /** `type` picks a table, `field` picks one of its columns, `template` takes {{fieldId}}. */
+  kind: "text" | "template" | "url" | "type" | "field" | "record" | "cron";
+  required?: boolean;
+  help?: string;
+}
+
+/** @deprecated Triggers use the same shape; prefer `WorkflowConfigField`. */
+export type WorkflowActionConfigField = WorkflowConfigField;
+
+/**
+ * Something that happened, for a trigger to decide about — M44 Phase 1.
+ *
+ * The host raises these; it does not know which workflows care. That is the
+ * trigger plugin's judgement, and the reason `matches` exists.
+ */
+export interface WorkflowEvent {
+  /** What happened, e.g. "entryCreated", "entryUpdated". */
+  kind: string;
+  /**
+   * When it happened, as epoch milliseconds. Given by the host rather than
+   * read from the clock inside a plugin, so a trigger's `{{now}}` is the
+   * moment the scan saw it come due and not the moment it got around to it.
+   */
+  at: number;
+  workspaceId: string;
+  appId: string;
+  /** The record's table, when the event is about a record. */
+  typeId?: string;
+  entryId?: string;
+  /** The record's values at the moment of the event. */
+  data?: Record<string, FieldValue>;
+}
+
+/**
+ * One kind of thing that can start a workflow (M44 Phase 1).
+ *
+ * `WorkflowActionPlugin` answers *what a workflow does*; this answers *when it
+ * runs*. The engine used to decide that in two hard-coded places — an
+ * `if (workflow.trigger.kind !== eventKind)` in the entry-write path and an
+ * `if (kind !== "schedule")` in the once-a-minute scan — so "on a schedule",
+ * "when a record is created" and "manual" were the complete and closed list.
+ *
+ * A trigger is either event-driven (`events` + optional `matches`), time-driven
+ * (`isDue`), or neither — a trigger with no `events` and no `isDue` never fires
+ * by itself, which is exactly what "manual" means and why it needs no special
+ * case. Both halves are allowed on one plugin.
+ *
+ * The stored trigger object *is* the config: `kind` selects the plugin and the
+ * remaining keys are the plugin's own, so a third-party trigger stores what it
+ * needs alongside the built-ins' `typeId`/`cron`.
+ */
+export interface WorkflowTriggerPlugin {
+  /** Unique trigger kind, e.g. "entryCreated", "schedule". */
+  kind: string;
+  /** Human-readable label for the workflow editor. */
+  label: string;
+  /** What this trigger needs configured, for the editor to render (M45). */
+  configFields?: WorkflowConfigField[];
+  /**
+   * Host events this trigger can fire on. Declaring none means it never fires
+   * on an event.
+   */
+  events?: readonly string[];
+  /**
+   * Fire for this event? Called only for an event named in `events`; absent
+   * means "every one of them".
+   */
+  matches?(config: Record<string, unknown>, event: WorkflowEvent): boolean;
+  /**
+   * Time-driven triggers: did this come due in `(since, now]`? The host scans
+   * once a minute and passes the window since this workflow last fired, so an
+   * expression that fires more often than that still fires once per scan.
+   * A trigger without `isDue` is never scanned.
+   */
+  isDue?(config: Record<string, unknown>, window: { since: number; now: number }): boolean;
+  /**
+   * Placeholder values this trigger contributes to the run it starts —
+   * `schedule` supplies `{{now}}` this way. The triggering record's own values
+   * win on a key collision, so a trigger can never shadow a field.
+   */
+  contextData?(
+    config: Record<string, unknown>,
+    event?: WorkflowEvent,
+  ): Record<string, FieldValue> | undefined;
+}
+
+/**
  * External data connector (M39): pulls rows from an external source (an HTTP
  * API, a CSV URL, …) so they can be synced into a table for aggregation and
  * analysis. Server-side; the host maps returned rows onto the type's fields.
@@ -222,11 +398,11 @@ export interface PluginManifest {
   fieldTypes?: FieldTypePlugin[];
   exporters?: ExporterPlugin[];
   connectors?: ConnectorPlugin[];
+  workflowActions?: WorkflowActionPlugin[];
+  workflowTriggers?: WorkflowTriggerPlugin[];
   functions?: FormulaFunctionPlugin[];
   // Future extension points, added here as the platform grows:
   // views?: ViewPlugin[];
-  // workflowTriggers?: WorkflowTriggerPlugin[];
-  // workflowActions?: WorkflowActionPlugin[];
   // importers?: ImporterPlugin[];
 }
 
@@ -241,6 +417,8 @@ export class PluginRegistry {
   private exporters = new Map<string, ExporterPlugin>();
   private connectors = new Map<string, ConnectorPlugin>();
   private functions = new Map<string, FormulaFunctionPlugin>();
+  private workflowActions = new Map<string, WorkflowActionPlugin>();
+  private workflowTriggers = new Map<string, WorkflowTriggerPlugin>();
 
   register(manifest: PluginManifest): void {
     this.manifests.push(manifest);
@@ -269,6 +447,22 @@ export class PluginRegistry {
       }
       this.fieldTypes.set(fieldType.kind, fieldType);
     }
+    for (const action of manifest.workflowActions ?? []) {
+      if (this.workflowActions.has(action.kind)) {
+        throw new Error(
+          `Workflow action kind "${action.kind}" is already registered (while loading ${manifest.name})`,
+        );
+      }
+      this.workflowActions.set(action.kind, action);
+    }
+    for (const trigger of manifest.workflowTriggers ?? []) {
+      if (this.workflowTriggers.has(trigger.kind)) {
+        throw new Error(
+          `Workflow trigger kind "${trigger.kind}" is already registered (while loading ${manifest.name})`,
+        );
+      }
+      this.workflowTriggers.set(trigger.kind, trigger);
+    }
     for (const exporter of manifest.exporters ?? []) {
       if (this.exporters.has(exporter.kind)) {
         throw new Error(
@@ -285,6 +479,22 @@ export class PluginRegistry {
 
   listFieldTypes(): FieldTypePlugin[] {
     return [...this.fieldTypes.values()];
+  }
+
+  getWorkflowAction(kind: string): WorkflowActionPlugin | undefined {
+    return this.workflowActions.get(kind);
+  }
+
+  listWorkflowActions(): WorkflowActionPlugin[] {
+    return [...this.workflowActions.values()];
+  }
+
+  getWorkflowTrigger(kind: string): WorkflowTriggerPlugin | undefined {
+    return this.workflowTriggers.get(kind);
+  }
+
+  listWorkflowTriggers(): WorkflowTriggerPlugin[] {
+    return [...this.workflowTriggers.values()];
   }
 
   getExporter(kind: string): ExporterPlugin | undefined {
@@ -336,15 +546,15 @@ export {
 export const ENTITY_ID_SUFFIX_PATTERN = "[0-7][0-9a-hjkmnp-tv-z]{25}";
 export const ENTITY_ID_PATTERN = `[a-z]{2,4}_${ENTITY_ID_SUFFIX_PATTERN}`;
 export const ENTITY_ID_RE = new RegExp(`^${ENTITY_ID_PATTERN}$`);
-export { defineFieldType, type TypedFieldType, type TypedFieldTypeSpec } from "./defineFieldType";
 export {
+  type Cell,
+  type CellMap,
   cell,
   cellValue,
   cellValues,
+  type InvalidCell,
   invalidCell,
   isCell,
-  type Cell,
-  type CellMap,
-  type InvalidCell,
   type ValidCell,
 } from "./cell";
+export { defineFieldType, type TypedFieldType, type TypedFieldTypeSpec } from "./defineFieldType";

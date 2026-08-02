@@ -35,11 +35,15 @@ import fieldText from "@simitless/field-text";
 import fieldTextblock from "@simitless/field-textblock";
 import fieldUrl from "@simitless/field-url";
 import exporters from "@simitless/exporters";
+import workflowActions from "@simitless/workflow-actions";
+import workflowTriggers from "@simitless/workflow-triggers";
 import connectorHttp from "@simitless/connector-http";
 
 export const registry = new PluginRegistry();
 
 registry.register(exporters);
+registry.register(workflowActions);
+registry.register(workflowTriggers);
 registry.register(connectorHttp);
 
 for (const plugin of [
