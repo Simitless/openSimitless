@@ -139,9 +139,11 @@ other client plugin uses. Live #9. e2e `dashboard-widgets.spec.ts`.
 
 ## 9. Import & export (M5, M20)
 
-CSV import wizard (plugin deserialize, fuzzy column auto-mapping, per-row
-errors, nested-table parent resolution — Unit `csv.test.ts`, e2e
-`import-nested.spec.ts`), pluggable **exporters** (`ExporterPlugin`: CSV + JSON,
+CSV import wizard (client-side parsing via `ImporterPlugin`
+— `@simitless/importer-csv` — fuzzy column auto-mapping, per-row errors,
+nested-table parent resolution — Unit `csv.test.ts` + `client.test.ts`, e2e
+`import-nested.spec.ts` + `import-csv-ui.spec.ts`), pluggable **exporters**
+(`ExporterPlugin`: CSV + JSON,
 table and whole-app scope, `?format=` + `/meta/exporters`; the platform zips
 per-table output when an exporter has no app scope), translation columns in
 exports (M58 P2), PDF entry sheets. Live #24.
@@ -300,14 +302,14 @@ live-verified):
 
 **Still open** (tracked in [ROADMAP.md](ROADMAP.md), not audit findings):
 M37 the learning app-builder; M39 P2 connector scheduled sync and more source
-kinds; M44 Phase 3's importer/connector registry unification (workflow
-actions, triggers, dashboard widgets, the document renderer and email
-transport have all shipped); M45 the n8n bridge; the rest of the OpenAPI
-document's response shapes (`entries.ts` above all — a rendered reference
-page and response schemas for the workspace/application/type CRUD surface
-have shipped; see ROADMAP.md's OpenAPI P3).
-R2's prompt-injection red-team pass and rate limiting on the public surfaces
-are both done — see docs/AI.md §5 and OPERATIONS.md §Abuse protection.
+kinds; M45 the n8n bridge; the rest of the OpenAPI document's response shapes
+(`entries.ts` above all — a rendered reference page and response schemas for
+the workspace/application/type CRUD surface have shipped; see ROADMAP.md's
+OpenAPI P3). M44 is now fully shipped: workflow actions, triggers, dashboard
+widgets, the document renderer, email transport, and `ImporterPlugin` (CSV,
+client-side) are all plugins. R2's prompt-injection red-team pass and rate
+limiting on the public surfaces are both done — see docs/AI.md §5 and
+OPERATIONS.md §Abuse protection.
 
 Intentionally out of scope: payments/Stripe, products/subscriptions,
 invoicing/billing, product landing pages, prospects CRM, billing-user flows
