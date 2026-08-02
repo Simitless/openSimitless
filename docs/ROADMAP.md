@@ -28,7 +28,7 @@ Rules of maintenance:
 | R1–R4 | AI risk workstreams (scoped tokens, injection, metering, bias) | 🟡 | section below — R1 ✅ (#43); R2 ✅ red-team pass done; R3 metering ✅ (budgets + usage), hosted credits 🔒; R4 with M37 |
 | M42 | Global search (⌘K palette + cross-workspace endpoint) | ✅ #45 | promoted from the backlog |
 | M43 | UX parity shell (breadcrumbs, tour, responsive pass) | ✅ P1 | section below — follow-ups open |
-| M44 | Everything-is-a-plugin (SDK extension-point completion) | 🟡 | section below — field/view/app-view/exporter/connector **and both workflow contracts** shipped: actions and triggers are registries, and `kind` stopped being a build-time enum, without which an installed plugin could be dispatched but never saved. Widgets, documents, email transports open |
+| M44 | Everything-is-a-plugin (SDK extension-point completion) | 🟡 | section below — field/view/app-view/exporter/connector, **both workflow contracts, and dashboard widgets** shipped. Documents, email transports open |
 | M45 | Workflows: visual editor + the n8n question | ⬜ | section below — native engine kept, bridge not embed |
 | M48 | **External end-user accounts (app portals)** | ✅ P1+P2 | section below — MVP portal + visibility rules/magic link shipped |
 | M49 | Custom domains (portals at app.customer.com) | ✅ P1+P2 | section below — verified domains + public resolver; re-verification/expiry + per-domain session scoping shipped |
@@ -414,8 +414,31 @@ extension points, phased by value:
   templates; an entry-scope exporter hook is a later add.)
 
 **Phase 2:**
-- `WidgetPlugin` (dashboards) — stat/graph as built-ins; custom widget
-  kinds (markdown, iframe, pivot) become possible.
+- ✅ **`WidgetPlugin` shipped (dashboards)** — `stat`/`graph`, the two the
+  platform has always had, as the first plugins on the contract, in
+  `@simitless/widgets`. A widget fetches its own data (a `stats`
+  capability, the same shape `FieldInputContext.searchEntries` already
+  uses) rather than receiving it as a prop — the host cannot know in
+  advance what a third-party kind needs (an aggregation, a URL, nothing),
+  so unlike `ViewPlugin`/`AppViewPlugin` this contract can't pre-fetch for
+  it. The host still owns the shared card chrome (border, title) and the
+  add-widget form's kind/title/table pickers; each kind's own
+  `ConfigEditor` handles the rest. Client-only, like `ViewPlugin` — no
+  server registry, so `dashboardWidgetSchema.kind` is a bounded string the
+  server stores opaquely rather than an enum, and `typeId` is now optional
+  (a markdown or iframe widget needs no table; `stat`/`graph` require one
+  via their own `needsType: true`).
+
+  A real constraint the conversion had to solve: `stat`/`graph`'s only
+  dependency, echarts, is heavy, and every other client plugin registers
+  eagerly at app startup via `plugins.ts` — doing the same here would put
+  echarts in the main bundle for every page, not just the two that render a
+  dashboard. `apps/web/src/widgetsPlugin.ts` is a side-effect-import shim
+  registered only from the two already-lazy-loaded dashboard modules; a
+  built-web check confirmed the main chunk is unchanged (1,686.70 kB vs a
+  1,686.37 kB baseline) and echarts stayed in the lazy `dashboardRender`
+  chunk. Custom widget kinds (markdown, iframe, pivot) are now possible.
+  e2e `dashboard-widgets.spec.ts` — dashboards had none before this.
 - `DocumentRendererPlugin` — the {{fieldId}} template engine as default.
 - `EmailTransportPlugin` — SMTP as default; SES/Mailgun/Postmark later.
 
