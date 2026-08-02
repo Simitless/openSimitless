@@ -29,7 +29,7 @@ Rules of maintenance:
 | M42 | Global search (⌘K palette + cross-workspace endpoint) | ✅ #45 | promoted from the backlog |
 | M43 | UX parity shell (breadcrumbs, tour, responsive pass) | ✅ P1 | section below — follow-ups open |
 | M44 | Everything-is-a-plugin (SDK extension-point completion) | 🟡 | section below — field/view/app-view/exporter/connector, **both workflow contracts, dashboard widgets, the document renderer, and email transport** shipped (Phase 1+2 done). Phase 3's importer/connector unification open |
-| M45 | Workflows: visual editor + the n8n question | ⬜ | section below — native engine kept, bridge not embed |
+| M45 | Workflows: visual editor + the n8n question | 🟡 | section below — n8n bridge ✅ [docs/INTEGRATIONS.md](INTEGRATIONS.md); visual editor still open |
 | M48 | **External end-user accounts (app portals)** | ✅ P1+P2 | section below — MVP portal + visibility rules/magic link shipped |
 | M49 | Custom domains (portals at app.customer.com) | ✅ P1+P2 | section below — verified domains + public resolver; re-verification/expiry + per-domain session scoping shipped |
 | M50 | Permissions / constraints / licences parity audit | ✅ | section below — findings folded into M56 + field ACL |
@@ -757,11 +757,25 @@ than embed it.**
   operational caveats. None integrates with entry-level triggers,
   {{fieldId}} templates, field ACL, quotas and audit the way the native
   engine already does.
-- **Bridge instead**: the outbound `webhook` action + inbound webhooks
-  (promoted from backlog #4 into this milestone) + REST/MCP make n8n a
-  first-class *optional sidecar*: Simitless trigger → n8n webhook → any
-  of n8n's 400 nodes → writes back via inbound webhook or REST token.
-  Power users get n8n; the platform stays self-contained.
+- ✅ **Bridge instead, shipped and documented**: the outbound `webhook`
+  action + inbound webhooks (promoted from backlog #4 into this milestone) +
+  REST/MCP make n8n a first-class *optional sidecar*: Simitless trigger →
+  n8n webhook → any of n8n's 400 nodes → writes back via inbound webhook or
+  REST token. Power users get n8n; the platform stays self-contained. The
+  worked recipe lives in [docs/INTEGRATIONS.md](INTEGRATIONS.md).
+
+  Both primitives already existed (outbound `webhook` action, inbound
+  per-table webhooks with their own e2e coverage in
+  `inbound-hooks.spec.ts`) — what this closed was the actual gap: inbound
+  webhooks had **no maker-facing UI at all**. The only way to mint one was
+  to call `POST .../inbound-hook` directly, which is not how a maker wiring
+  up n8n works. The schema panel now has an **Inbound webhook** section
+  (map incoming JSON keys to fields, pick a match field, mint/rotate/revoke
+  — the same shape as the existing public create link), covered by a new
+  `inbound-hooks-ui.spec.ts` that drives the panel through a real browser
+  and confirms the URL it shows actually works. No published
+  `n8n-nodes-simitless` community node exists — INTEGRATIONS.md says so
+  rather than implying one does.
 - **Visual editor** (legacy parity — the legacy steps editor was itself
   unfinished): a canvas/steps UI over trigger → action chains, likely
   react-flow (MIT), rendering each step's plugin config editor; the M36
@@ -781,8 +795,8 @@ than embed it.**
   `kind: "template"`, the same as a single-string field like `ai.prompt` —
   harmless while both were hard-coded editors, but a generic renderer needs
   the distinction, so `record` (declared, unused until now) is now the real
-  kind for a whole-map field. The canvas/react-flow redesign itself, and the
-  n8n bridge above, remain open.
+  kind for a whole-map field. The canvas/react-flow redesign itself remains
+  open; the n8n bridge above is done.
 
 ## M57 — Guided workflow wizards (legacy workflows, re-read from source) — ✅ P1 shipped
 

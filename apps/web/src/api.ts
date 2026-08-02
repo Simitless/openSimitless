@@ -733,6 +733,25 @@ export const api = {
     request<{ tableName: string; fields: TypeNode[] }>(`/api/create-link/${workspaceId}/${secret}`),
   createLinkSubmit: (workspaceId: string, secret: string, data: Record<string, unknown>) =>
     request<{ ok: boolean }>(`/api/create-link/${workspaceId}/${secret}`, json({ data })),
+  // M45 n8n bridge: mint/revoke the inverse of a create link — a URL an
+  // external system (n8n, Zapier, Stripe) POSTs JSON to instead of a person
+  // filling a form. Minting always resends the whole mapping; there is no
+  // partial update.
+  mintInboundHook: (
+    workspaceId: string,
+    appId: string,
+    typeId: string,
+    input: { map: Record<string, string>; matchFieldId?: string },
+  ) =>
+    request<{ secret: string; url: string }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/types/${typeId}/inbound-hook`,
+      json(input),
+    ),
+  revokeInboundHook: (workspaceId: string, appId: string, typeId: string) =>
+    request<void>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/types/${typeId}/inbound-hook`,
+      { method: "DELETE" },
+    ),
   docTemplates: (workspaceId: string, appId: string, typeId?: string) =>
     request<DocTemplate[]>(
       `/api/workspaces/${workspaceId}/applications/${appId}/doc-templates${typeId ? `?typeId=${typeId}` : ""}`,
