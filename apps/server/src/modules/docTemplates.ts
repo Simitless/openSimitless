@@ -1,5 +1,5 @@
 import { dataSchema, OBJECT_KIND } from "@simitless/core";
-import { ENTITY_ID_PATTERN, type PluginRegistry } from "@simitless/plugin-sdk";
+import type { DocumentRenderContext, PluginRegistry } from "@simitless/plugin-sdk";
 import { DOMImplementation, XMLSerializer } from "@xmldom/xmldom";
 import { and, eq, sql } from "drizzle-orm";
 import JsBarcode from "jsbarcode";
@@ -12,24 +12,16 @@ import type { FieldRow } from "./entries/validate";
 
 const { docTemplates, types } = dataSchema;
 
-// Placeholder tags carry entity ids; the id shape comes from the one shared
-// definition (docs/IDS.md) rather than a local regex.
-const FIELD_TAG_RE = new RegExp(`\\{\\{(${ENTITY_ID_PATTERN})\\}\\}`, "g");
-const EACH_TAG_RE = new RegExp(
-  `\\{\\{#each:(${ENTITY_ID_PATTERN}):(${ENTITY_ID_PATTERN})\\}\\}`,
-  "g",
-);
-
 /**
  * Document templates (legacy transformmodels/renderModel): user-authored HTML
- * with placeholder tags, rendered per record — invoices, labels, letters.
- *
- * Tags:
- *   {{fieldId}}                 — the field's value (HTML-aware per kind)
- *   {{#each:containerId:templateId}}
- *                               — render templateId for every related record:
- *                                 containerId is a sub-table (child records)
- *                                 or a relation field (referenced records)
+ * rendered per record — invoices, labels, letters. The tag syntax itself
+ * ({{fieldId}}, {{#each:…}}) is a `DocumentRendererPlugin` (M44 Phase 2,
+ * `@simitless/doc-templates`); what stays here is everything the syntax
+ * needs but should never have to reimplement — loading the record, mapping
+ * a field's kind to markup, resolving what a container names, and the
+ * depth/row caps that keep a self-referencing template from recursing
+ * forever. `renderDocTemplate` below builds that as a `DocumentRenderContext`
+ * and hands it to whichever renderer is registered.
  *
  * Bodies are sanitized on save (layout tags + inline styles allowed, no
  * scripts); field values are escaped unless the kind emits trusted HTML.
@@ -149,7 +141,8 @@ export interface DocTemplateRow {
 }
 
 /**
- * Render one template against one entry, resolving nested {{#each}} blocks.
+ * Render one template against one entry, through whichever
+ * `DocumentRendererPlugin` is registered.
  *
  * `typeId` is the record's table, passed rather than looked up: a template
  * belongs to a table (`doc_templates.type_id`), and each `{{#each}}` names
@@ -167,6 +160,9 @@ export async function renderDocTemplate(
   depth = 0,
 ): Promise<string> {
   if (depth > MAX_DEPTH) return "<!-- max template depth -->";
+  const renderer = registry.documentRenderer();
+  if (!renderer) return "<!-- no document renderer installed -->";
+
   const entryTable = entryTableFor(typeId);
   const [entry] = await db
     .select()
@@ -186,52 +182,51 @@ export async function renderDocTemplate(
     .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, typeId)))) as FieldRow[];
   const data = fromStorage(fields, entry.data);
 
-  // Nested blocks first (their bodies may themselves contain field tags).
-  let html = template.body;
-  const eachTags = [...html.matchAll(EACH_TAG_RE)];
-  for (const match of eachTags) {
-    const [tag, containerId, subTemplateId] = match as unknown as [string, string, string];
-    const [subTemplate] = await db
-      .select({
-        id: docTemplates.id,
-        typeId: docTemplates.typeId,
-        name: docTemplates.name,
-        body: docTemplates.body,
-      })
-      .from(docTemplates)
-      .where(and(eq(docTemplates.workspaceId, workspaceId), eq(docTemplates.id, subTemplateId)))
-      .limit(1);
-    if (!subTemplate) {
-      html = html.replaceAll(tag, "<!-- template not found -->");
-      continue;
-    }
-    // Container: a nested sub-table (children) or a relation field (refs).
-    // Either way it names the table the related records live in — the child
-    // type is the container id itself; a relation's is in its config.
-    const relationField = fields.find(
-      (field) => field.id === containerId && RELATION_KINDS.has(field.kind),
-    );
-    let relatedTypeId: string | null = null;
-    let relatedIds: string[] = [];
-    if (relationField) {
-      relatedTypeId = targetTypeIdOf(relationField);
-      const value = data[relationField.id];
-      relatedIds = (Array.isArray(value) ? value : [value]).filter(
-        (id): id is string => typeof id === "string",
+  const context: DocumentRenderContext = {
+    fieldHtml: (fieldId) => {
+      const field = fields.find((candidate) => candidate.id === fieldId);
+      return field ? valueHtml(field, data[field.id], registry) : undefined;
+    },
+    renderEach: async (containerId, templateId) => {
+      const [subTemplate] = await db
+        .select({
+          id: docTemplates.id,
+          typeId: docTemplates.typeId,
+          name: docTemplates.name,
+          body: docTemplates.body,
+        })
+        .from(docTemplates)
+        .where(and(eq(docTemplates.workspaceId, workspaceId), eq(docTemplates.id, templateId)))
+        .limit(1);
+      if (!subTemplate) return "<!-- template not found -->";
+
+      // Container: a nested sub-table (children) or a relation field (refs).
+      // Either way it names the table the related records live in — the child
+      // type is the container id itself; a relation's is in its config.
+      const relationField = fields.find(
+        (field) => field.id === containerId && RELATION_KINDS.has(field.kind),
       );
-    } else {
-      relatedTypeId = containerId;
-      const childTable = entryTableFor(containerId);
-      const children = await db
-        .select({ id: childTable.id })
-        .from(childTable)
-        .where(and(eq(childTable.workspaceId, workspaceId), eq(childTable.parentId, entryId)))
-        .orderBy(sql`created_at`)
-        .limit(MAX_CHILD_ROWS);
-      relatedIds = children.map((child) => child.id);
-    }
-    const parts: string[] = [];
-    if (relatedTypeId) {
+      let relatedTypeId: string | null = null;
+      let relatedIds: string[] = [];
+      if (relationField) {
+        relatedTypeId = targetTypeIdOf(relationField);
+        const value = data[relationField.id];
+        relatedIds = (Array.isArray(value) ? value : [value]).filter(
+          (id): id is string => typeof id === "string",
+        );
+      } else {
+        relatedTypeId = containerId;
+        const childTable = entryTableFor(containerId);
+        const children = await db
+          .select({ id: childTable.id })
+          .from(childTable)
+          .where(and(eq(childTable.workspaceId, workspaceId), eq(childTable.parentId, entryId)))
+          .orderBy(sql`created_at`)
+          .limit(MAX_CHILD_ROWS);
+        relatedIds = children.map((child) => child.id);
+      }
+      if (!relatedTypeId) return "";
+      const parts: string[] = [];
       for (const relatedId of relatedIds.slice(0, MAX_CHILD_ROWS)) {
         parts.push(
           await renderDocTemplate(
@@ -245,16 +240,11 @@ export async function renderDocTemplate(
           ),
         );
       }
-    }
-    html = html.replaceAll(tag, parts.join(""));
-  }
+      return parts.join("");
+    },
+  };
 
-  // Field tags.
-  html = html.replaceAll(FIELD_TAG_RE, (tag, fieldId: string) => {
-    const field = fields.find((candidate) => candidate.id === fieldId);
-    return field ? valueHtml(field, data[field.id], registry) : tag;
-  });
-  return html;
+  return renderer.render(template.body, context);
 }
 
 /** Resolve which containers a template's table offers (for the editor UI). */
