@@ -126,9 +126,16 @@ mobile, data, type, dash, puzzle, tab, accordion, buttons) on the
 | Recurrence expansion | shared `expandSpanOccurrences` SDK helper | Unit SDK `client.test.ts` |
 | Public sharing | capability tokens, `/p/:token` read-only page, unauthenticated API | Live #19 |
 
-## 8. Dashboards & graphs (M4, M40) — stat + graph widgets on Apache ECharts,
-10 graph types (bar, hbar, line, area, pie, donut, rose, funnel, treemap,
-gauge), server-side aggregation. Live #9.
+## 8. Dashboards & graphs (M4, M40, M44 Phase 2) — stat + graph widgets on
+Apache ECharts, 10 graph types (bar, hbar, line, area, pie, donut, rose,
+funnel, treemap, gauge), server-side aggregation. Widgets are
+`WidgetPlugin`s (`@simitless/widgets`) rather than a hard-coded `kind`
+switch — a widget fetches its own data via a `stats` capability (the host
+can't know a third party's data need in advance), so a markdown, iframe or
+pivot widget needing something other than an aggregation is now possible.
+echarts stays out of the main bundle: the plugin registers only from the
+already-lazy-loaded dashboard modules, not the eagerly-loaded registry every
+other client plugin uses. Live #9. e2e `dashboard-widgets.spec.ts`.
 
 ## 9. Import & export (M5, M20)
 
@@ -281,7 +288,7 @@ live-verified):
 
 **Still open** (tracked in [ROADMAP.md](ROADMAP.md), not audit findings):
 M37 the learning app-builder; M39 P2 connector scheduled sync and more source
-kinds; M44's remaining plugin contracts (widgets, document renderers, email
+kinds; M44's remaining plugin contracts (document renderers, email
 transports — workflow actions and triggers have shipped); M45 the n8n bridge; R2's prompt-injection
 red-team pass; rate limiting on the public surfaces; an OpenAPI document.
 

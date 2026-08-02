@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from "react";
 import {
   BarChart,
   FunnelChart,
@@ -8,9 +7,10 @@ import {
   TreemapChart,
 } from "echarts/charts";
 import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
-import * as echarts from "echarts/core";
 import type { EChartsCoreOption } from "echarts/core";
+import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
+import { useEffect, useRef, useState } from "react";
 
 echarts.use([
   BarChart,
@@ -42,6 +42,12 @@ function useIsDark(): boolean {
  * Thin Apache ECharts wrapper (M40): config-driven option in, chart out.
  * Re-initialises on option/theme change (cheap at dashboard scale) and
  * follows its container's size.
+ *
+ * Lives inside `@simitless/widgets` rather than the host app: echarts is a
+ * heavy dependency, and only the `graph` widget needs it. The host imports
+ * this package's `client.tsx` only from its own lazy-loaded dashboard
+ * modules (`apps/web/src/widgetsPlugin.ts`), not the eagerly-loaded plugin
+ * registry, so it never reaches the main bundle.
  */
 export default function EChart({
   option,

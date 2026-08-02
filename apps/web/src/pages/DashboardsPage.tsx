@@ -1,9 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
-import { api, OBJECT_KIND, type Dashboard, type DashboardWidget, type TypeNode } from "../api";
-import { GRAPH_TYPES, Widget } from "../components/dashboardRender";
+import { api, type Dashboard, type DashboardWidget, OBJECT_KIND, type TypeNode } from "../api";
+import { Widget } from "../components/dashboardRender";
+import { clientRegistry } from "../plugins";
+import "../widgetsPlugin";
 
+/**
+ * Add-a-widget form: kind picker from the registry (M44 Phase 2), a shared
+ * title + table picker (the concerns every widget needs), and the selected
+ * kind's own `ConfigEditor` for everything specific to it. Legacy parity —
+ * the original form only ever supported add + delete, never editing an
+ * existing widget's config, so this keeps that scope rather than growing it.
+ */
 function WidgetForm({
   tables,
   fieldsByTable,
@@ -13,47 +22,48 @@ function WidgetForm({
   fieldsByTable: (typeId: string) => TypeNode[];
   onAdd: (widget: DashboardWidget) => void;
 }) {
-  const [kind, setKind] = useState<"stat" | "graph">("stat");
+  const widgetKinds = clientRegistry.listWidgets();
+  const [kind, setKind] = useState(widgetKinds[0]?.kind ?? "stat");
   const [title, setTitle] = useState("");
   const [typeId, setTypeId] = useState(tables[0]?.id ?? "");
-  const [agg, setAgg] = useState<DashboardWidget["config"]["agg"]>("count");
-  const [fieldId, setFieldId] = useState("");
-  const [groupBy, setGroupBy] = useState("");
-  const [graphType, setGraphType] = useState<(typeof GRAPH_TYPES)[number]>("bar");
+  const [config, setConfig] = useState<Record<string, unknown>>({});
 
-  const numericFields = fieldsByTable(typeId).filter((field) =>
-    ["number", "money", "slider", "rating", "duration", "cumulvote", "order"].includes(field.kind),
-  );
-  const allFields = fieldsByTable(typeId);
+  const meta = widgetKinds.find((candidate) => candidate.kind === kind);
+  const ConfigEditor = meta?.ConfigEditor;
+  const fields = meta?.needsType ? fieldsByTable(typeId) : [];
 
   return (
     <form
       className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!typeId) return;
+        if (meta?.needsType && !typeId) return;
         onAdd({
           id: crypto.randomUUID(),
           kind,
-          title: title || `${agg} of ${tables.find((table) => table.id === typeId)?.name ?? ""}`,
-          typeId,
-          config: {
-            agg,
-            fieldId: agg === "count" ? undefined : fieldId || undefined,
-            groupByFieldId: kind === "graph" ? groupBy || undefined : undefined,
-            graphType: kind === "graph" ? graphType : undefined,
-          },
+          title: title || meta?.name || kind,
+          typeId: meta?.needsType ? typeId : undefined,
+          config,
         });
         setTitle("");
+        setConfig({});
       }}
     >
       <select
         className="rounded border px-2 py-1"
+        data-testid="widget-kind"
         value={kind}
-        onChange={(event) => setKind(event.target.value as "stat" | "graph")}
+        onChange={(event) => {
+          setKind(event.target.value);
+          setConfig({});
+        }}
       >
-        <option value="stat">Stat</option>
-        <option value="graph">Graph</option>
+        {widgetKinds.map((candidate) => (
+          <option key={candidate.kind} value={candidate.kind}>
+            {candidate.icon ? `${candidate.icon} ` : ""}
+            {candidate.name}
+          </option>
+        ))}
       </select>
       <input
         className="w-36 rounded border px-2 py-1"
@@ -61,69 +71,21 @@ function WidgetForm({
         value={title}
         onChange={(event) => setTitle(event.target.value)}
       />
-      <select
-        className="rounded border px-2 py-1"
-        value={typeId}
-        onChange={(event) => setTypeId(event.target.value)}
-      >
-        {tables.map((table) => (
-          <option key={table.id} value={table.id}>
-            {table.name}
-          </option>
-        ))}
-      </select>
-      <select
-        className="rounded border px-2 py-1"
-        value={agg}
-        onChange={(event) => setAgg(event.target.value as DashboardWidget["config"]["agg"])}
-      >
-        {["count", "sum", "avg", "min", "max"].map((candidate) => (
-          <option key={candidate} value={candidate}>
-            {candidate}
-          </option>
-        ))}
-      </select>
-      {agg !== "count" && (
+      {meta?.needsType && (
         <select
           className="rounded border px-2 py-1"
-          value={fieldId}
-          onChange={(event) => setFieldId(event.target.value)}
+          data-testid="widget-table"
+          value={typeId}
+          onChange={(event) => setTypeId(event.target.value)}
         >
-          <option value="">field…</option>
-          {numericFields.map((field) => (
-            <option key={field.id} value={field.id}>
-              {field.name}
+          {tables.map((table) => (
+            <option key={table.id} value={table.id}>
+              {table.name}
             </option>
           ))}
         </select>
       )}
-      {kind === "graph" && (
-        <>
-          <select
-            className="rounded border px-2 py-1"
-            value={groupBy}
-            onChange={(event) => setGroupBy(event.target.value)}
-          >
-            <option value="">group by…</option>
-            {allFields.map((field) => (
-              <option key={field.id} value={field.id}>
-                {field.name}
-              </option>
-            ))}
-          </select>
-          <select
-            className="rounded border px-2 py-1"
-            value={graphType}
-            onChange={(event) => setGraphType(event.target.value as (typeof GRAPH_TYPES)[number])}
-          >
-            {GRAPH_TYPES.map((candidate) => (
-              <option key={candidate} value={candidate}>
-                {candidate}
-              </option>
-            ))}
-          </select>
-        </>
-      )}
+      {ConfigEditor && <ConfigEditor config={config} onChange={setConfig} fields={fields} />}
       <button className="rounded bg-gray-800 px-3 py-1 text-white" type="submit">
         Add widget
       </button>

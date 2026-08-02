@@ -150,11 +150,19 @@ export const updatePerspectiveSchema = z.object({
   config: perspectiveConfigSchema.optional(),
 });
 
+/**
+ * `kind` selects a registered `WidgetPlugin` (M44 Phase 2) — widgets are a
+ * client-only extension point, like a view's `viewKind` below, so there is no
+ * server registry to check it against; the deployment's client bundle is the
+ * authority on what kinds exist. `typeId` is optional because not every kind
+ * is scoped to a table (a markdown or iframe widget needs none); `stat` and
+ * `graph` require it themselves, via their own `WidgetPlugin.needsType`.
+ */
 export const dashboardWidgetSchema = z.object({
   id: z.string().min(1),
-  kind: z.enum(["stat", "graph"]),
+  kind: z.string().min(1).max(64),
   title: z.string().max(200).default(""),
-  typeId: idSchema("type"),
+  typeId: idSchema("type").optional(),
   config: z
     .object({
       agg: z.enum(["count", "sum", "avg", "min", "max"]).default("count"),

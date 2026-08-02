@@ -234,27 +234,17 @@ export interface Perspective {
   config: Record<string, unknown> & { filters?: EntryFilter[] };
 }
 
+/**
+ * `kind` selects a registered `WidgetPlugin` (M44 Phase 2) — a client-only
+ * extension point, so `config`'s shape is the plugin's own rather than fixed
+ * here; `typeId` is optional because not every kind is scoped to a table.
+ */
 export interface DashboardWidget {
   id: string;
-  kind: "stat" | "graph";
+  kind: string;
   title: string;
-  typeId: string;
-  config: {
-    agg?: "count" | "sum" | "avg" | "min" | "max";
-    fieldId?: string;
-    groupByFieldId?: string;
-    graphType?:
-      | "bar"
-      | "hbar"
-      | "line"
-      | "area"
-      | "pie"
-      | "donut"
-      | "rose"
-      | "funnel"
-      | "treemap"
-      | "gauge";
-  };
+  typeId?: string;
+  config: Record<string, unknown>;
 }
 
 export interface Dashboard {

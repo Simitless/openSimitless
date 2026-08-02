@@ -241,12 +241,83 @@ export interface AppViewPlugin {
   ConfigEditor?: ComponentType<AppViewConfigEditorProps>;
 }
 
+// ---------------------------------------------------------------------------
+// Dashboard widgets (M44 Phase 2) — a widget renders one tile of a dashboard
+// grid. `stat`/`graph` are built-ins; a markdown, iframe or pivot widget is a
+// third-party package on the same contract.
+//
+// Unlike ViewPlugin/AppViewPlugin, a widget fetches its own data rather than
+// receiving it as a prop: the host cannot know in advance what a third-party
+// kind needs (an aggregation, a URL fetch, nothing at all), so `stats` is a
+// capability the widget calls when it wants it, the same shape
+// `FieldInputContext.searchEntries` already uses — not a react-query hook,
+// so the SDK stays free of that dependency.
+// ---------------------------------------------------------------------------
+
+export type WidgetAggregate = "count" | "sum" | "avg" | "min" | "max";
+
+export interface WidgetStatsRequest {
+  typeId: string;
+  agg: WidgetAggregate;
+  fieldId?: string;
+  groupBy?: string;
+}
+
+/** A scalar (stat cards) or grouped rows (graphs), from the same endpoint. */
+export type WidgetStatsResult = { value: number } | { key: string; value: number }[];
+
+/** Host-app services available to a dashboard widget. */
+export interface WidgetContext {
+  workspaceId: string;
+  appId: string;
+  /** The host's aggregation endpoint (M40) — count/sum/avg/min/max, optionally grouped. */
+  stats: (request: WidgetStatsRequest) => Promise<WidgetStatsResult>;
+}
+
+/**
+ * The host renders the dashboard grid's shared chrome (border, padding,
+ * title) — the same layering the editor already uses for its delete-button
+ * overlay — so a widget's `Widget` component renders only its own content:
+ * the number, the chart, the markdown, whatever the kind is.
+ */
+export interface WidgetProps {
+  id: string;
+  /** The table this widget is scoped to — absent for a kind that `needsType: false`. */
+  typeId?: string;
+  config: Record<string, unknown>;
+  context: WidgetContext;
+}
+
+export interface WidgetConfigEditorProps {
+  config: Record<string, unknown>;
+  onChange: (config: Record<string, unknown>) => void;
+  /** Fields of the widget's own `typeId` — empty for a kind that needs no table. */
+  fields: FieldLike[];
+}
+
+export interface WidgetPlugin {
+  /** Unique widget kind, e.g. "stat", "graph". */
+  kind: string;
+  name: string;
+  /** Emoji/glyph shown in the widget-kind picker. */
+  icon?: string;
+  /**
+   * Whether this widget is scoped to one table. The host's shared table
+   * picker only appears for these — a markdown or iframe widget needs none.
+   */
+  needsType?: boolean;
+  Widget: ComponentType<WidgetProps>;
+  /** Optional editor for kind-specific config (aggregate, group-by, chart type…). */
+  ConfigEditor?: ComponentType<WidgetConfigEditorProps>;
+}
+
 export interface ClientPluginManifest {
   name: string;
   fieldTypes?: FieldTypeClientPlugin[];
   views?: ViewPlugin[];
   appViews?: AppViewPlugin[];
-  // Future: dashboard widgets, workflow step editors.
+  widgets?: WidgetPlugin[];
+  // Future: workflow step editors.
 }
 
 /** A {start, end} value with an optional recurrence rule (startend fields). */
@@ -313,6 +384,7 @@ export class ClientPluginRegistry {
   private fieldTypes = new Map<string, FieldTypeClientPlugin>();
   private views = new Map<string, ViewPlugin>();
   private appViews = new Map<string, AppViewPlugin>();
+  private widgets = new Map<string, WidgetPlugin>();
 
   register(manifest: ClientPluginManifest): void {
     for (const fieldType of manifest.fieldTypes ?? []) {
@@ -339,6 +411,14 @@ export class ClientPluginRegistry {
       }
       this.appViews.set(appView.kind, appView);
     }
+    for (const widget of manifest.widgets ?? []) {
+      if (this.widgets.has(widget.kind)) {
+        throw new Error(
+          `Widget kind "${widget.kind}" is already registered (while loading ${manifest.name})`,
+        );
+      }
+      this.widgets.set(widget.kind, widget);
+    }
   }
 
   getFieldType(kind: string): FieldTypeClientPlugin | undefined {
@@ -363,5 +443,13 @@ export class ClientPluginRegistry {
 
   listAppViews(): AppViewPlugin[] {
     return [...this.appViews.values()];
+  }
+
+  getWidget(kind: string): WidgetPlugin | undefined {
+    return this.widgets.get(kind);
+  }
+
+  listWidgets(): WidgetPlugin[] {
+    return [...this.widgets.values()];
   }
 }
