@@ -143,6 +143,194 @@ function ConnectorsSection({
   );
 }
 
+/** What `table.config.inboundHook` looks like once minted — see modules/inboundHooks. */
+interface InboundHookValue {
+  secret: string;
+  map: Record<string, string>;
+  matchFieldId?: string;
+}
+
+/**
+ * M45 n8n bridge: the inverse of the public create link below — a URL an
+ * external system (n8n, Zapier, Stripe…) POSTs JSON to instead of a person
+ * filling a form. The maker maps incoming JSON keys (dot-paths allowed) to
+ * fields, optionally naming a match field so repeated deliveries update one
+ * record instead of piling up duplicates. Minting always resends the whole
+ * mapping — there is no partial update, same as `ConnectorsSection`'s config.
+ */
+function InboundHookSection({
+  workspaceId,
+  appId,
+  table,
+  fields,
+  onChanged,
+}: {
+  workspaceId: string;
+  appId: string;
+  table: TypeNode;
+  fields: TypeNode[];
+  onChanged: () => void;
+}) {
+  const hook = (table.config.inboundHook as InboundHookValue | undefined) ?? null;
+  const [copied, setCopied] = useState(false);
+  const [draftMap, setDraftMap] = useState<Record<string, string> | null>(null);
+  const [matchOverride, setMatchOverride] = useState<string | null>(null);
+  const [newKey, setNewKey] = useState("");
+  const [newFieldId, setNewFieldId] = useState(fields[0]?.id ?? "");
+
+  const map = draftMap ?? hook?.map ?? {};
+  const matchFieldId = matchOverride ?? hook?.matchFieldId ?? "";
+  const fieldName = (id: string) => fields.find((field) => field.id === id)?.name ?? id;
+
+  const mint = useMutation({
+    mutationFn: () =>
+      api.mintInboundHook(workspaceId, appId, table.id, {
+        map,
+        // A match field only does anything if it is also mapped — otherwise
+        // no payload ever fills it, so the "existing record" lookup never
+        // fires. Dropping a stale selection here rather than in the <select>
+        // keeps that constraint enforced without fighting the user's clicks.
+        ...(matchFieldId && Object.values(map).includes(matchFieldId) ? { matchFieldId } : {}),
+      }),
+    onSuccess: () => {
+      setDraftMap(null);
+      setMatchOverride(null);
+      onChanged();
+    },
+  });
+  const revoke = useMutation({
+    mutationFn: () => api.revokeInboundHook(workspaceId, appId, table.id),
+    onSuccess: () => {
+      setDraftMap(null);
+      setMatchOverride(null);
+      onChanged();
+    },
+  });
+
+  const url = hook ? `${window.location.origin}/api/hooks/${workspaceId}/${hook.secret}` : null;
+  const mappedFieldIds = [...new Set(Object.values(map))];
+
+  return (
+    <div className="mt-4 border-t pt-3">
+      <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+        Inbound webhook
+      </h4>
+      <p className="mb-2 text-xs text-gray-400">
+        A URL an external system (n8n, Zapier, Stripe…) POSTs JSON to, creating or updating one
+        record here — no account, no form.
+      </p>
+      {url && (
+        <p className="mb-2 flex flex-wrap items-center gap-2 text-sm text-gray-500">
+          <code className="max-w-72 truncate rounded bg-gray-100 px-2 py-0.5 text-xs">{url}</code>
+          <button
+            className="text-xs hover:underline"
+            type="button"
+            onClick={() => {
+              void navigator.clipboard?.writeText(url);
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            }}
+          >
+            {copied ? "copied ✓" : "copy"}
+          </button>
+        </p>
+      )}
+      <div className="mb-2 flex flex-wrap items-center gap-1.5">
+        {Object.entries(map).map(([key, fieldId]) => (
+          <span
+            key={key}
+            className="flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs"
+          >
+            <code>{key}</code> → {fieldName(fieldId)}
+            <button
+              type="button"
+              className="text-gray-400 hover:text-red-500"
+              title={`stop mapping "${key}"`}
+              onClick={() =>
+                setDraftMap(Object.fromEntries(Object.entries(map).filter(([k]) => k !== key)))
+              }
+            >
+              ×
+            </button>
+          </span>
+        ))}
+        {Object.keys(map).length === 0 && (
+          <span className="text-xs text-gray-400">No mapped keys yet.</span>
+        )}
+      </div>
+      <form
+        className="mb-2 flex flex-wrap items-center gap-2 text-sm"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!newKey.trim() || !newFieldId) return;
+          setDraftMap({ ...map, [newKey.trim()]: newFieldId });
+          setNewKey("");
+        }}
+      >
+        <input
+          className="w-48 rounded-lg border px-2 py-1 text-xs"
+          placeholder="incoming JSON key (customer.email)"
+          value={newKey}
+          onChange={(event) => setNewKey(event.target.value)}
+        />
+        <span className="text-gray-400">→</span>
+        <select
+          className="rounded-lg border px-2 py-1 text-xs"
+          value={newFieldId}
+          onChange={(event) => setNewFieldId(event.target.value)}
+        >
+          {fields.map((field) => (
+            <option key={field.id} value={field.id}>
+              {field.name}
+            </option>
+          ))}
+        </select>
+        <button className="rounded border px-2 py-0.5 text-xs" type="submit">
+          + map key
+        </button>
+      </form>
+      <div className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
+        <label className="flex items-center gap-1">
+          match on
+          <select
+            className="rounded-lg border px-2 py-1"
+            title="A delivery whose value here already exists updates that record instead of creating another. Only fields you map above can be picked."
+            value={mappedFieldIds.includes(matchFieldId) ? matchFieldId : ""}
+            onChange={(event) => setMatchOverride(event.target.value)}
+          >
+            <option value="">— always create —</option>
+            {mappedFieldIds.map((fieldId) => (
+              <option key={fieldId} value={fieldId}>
+                {fieldName(fieldId)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          className="rounded-lg border px-3 py-1.5 text-xs disabled:opacity-50"
+          type="button"
+          disabled={Object.keys(map).length === 0 || mint.isPending}
+          onClick={() => mint.mutate()}
+        >
+          {hook ? "Rotate (new URL)" : "Create webhook"}
+        </button>
+        {hook && (
+          <button
+            className="text-xs text-red-600 hover:underline"
+            type="button"
+            onClick={() => revoke.mutate()}
+          >
+            revoke
+          </button>
+        )}
+      </div>
+      {(mint.isError || revoke.isError) && (
+        <p className="mt-1 text-xs text-red-600">{(mint.error ?? revoke.error)?.message}</p>
+      )}
+    </div>
+  );
+}
+
 /** Kinds whose values are human language, i.e. worth translating (M58). */
 const TRANSLATABLE_KINDS = new Set(["text", "textblock", "richtext", "webcontent"]);
 
@@ -1636,6 +1824,14 @@ export default function SchemaPanel({
       </div>
 
       <ConnectorsSection workspaceId={workspaceId} appId={appId} table={table} />
+
+      <InboundHookSection
+        workspaceId={workspaceId}
+        appId={appId}
+        table={table}
+        fields={fields.filter((field) => field.kind !== "object")}
+        onChanged={invalidateTypes}
+      />
 
       <AiSchemaTools workspaceId={workspaceId} appId={appId} table={table} />
     </div>

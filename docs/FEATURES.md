@@ -219,7 +219,7 @@ Live #24 · Unit `retention.test.ts`, `dormancy.test.ts`, `purge.test.ts`,
 | Open apps | publish an app read-only at `/open/:ws/:app`, optional passphrase, optional public submissions, auto T&C page | e2e `public-seo.spec.ts`, `files-access.spec.ts` |
 | Perspective shares | capability token → `/p/:token` read-only view, unauthenticated API | Live #19 |
 | Per-type create links | server-minted revocable secret → one-record public submission form | e2e `create-link.spec.ts` |
-| **Inbound webhooks** | per-table secret URL external systems POST JSON to; key→field mapping with dot-paths, optional match field for upsert, unmapped keys ignored, deliveries logged, rotate/revoke | Unit `inboundHooks.test.ts` · e2e `inbound-hooks.spec.ts` |
+| **Inbound webhooks** (M45 n8n bridge) | per-table secret URL external systems POST JSON to; key→field mapping with dot-paths, optional match field for upsert, unmapped keys ignored, deliveries logged, rotate/revoke; maker-facing panel in the schema editor to mint/map/revoke — see [docs/INTEGRATIONS.md](INTEGRATIONS.md) | Unit `inboundHooks.test.ts` · e2e `inbound-hooks.spec.ts`, `inbound-hooks-ui.spec.ts` |
 | **External end-user portals** (M48) | a second class of identity: app grants that are *not* workspace membership and cost no seat. Sign-up (rate-limited, enumeration-safe, email-verified) or **magic-link** passwordless sign-in; per-table visibility rules — own rows / filter with `{{me.email}}`-style tokens / all rows — plus a submissions toggle, all enforced server-side; maker-side portal-user list with revoke | Unit `portalAccess.test.ts` · e2e `portal.spec.ts` |
 | **Public template catalogue & demos** (M32) | `/templates` catalogue and a demo page per template rendering its real tables and field kinds, with one-click "use this template" (guest account → workspace → imported app) | Unit `templatePreview.test.ts` · e2e `templates-public.spec.ts` |
 | Landing page | generic open-source `/welcome` (concept carousel, template showcase); the branded page overrides it in a commercial build (M47) | — |
@@ -302,14 +302,17 @@ live-verified):
 
 **Still open** (tracked in [ROADMAP.md](ROADMAP.md), not audit findings):
 M37 the learning app-builder; M39 P2 connector scheduled sync and more source
-kinds; M45 the n8n bridge; the rest of the OpenAPI document's response shapes
-(`entries.ts` above all — a rendered reference page and response schemas for
-the workspace/application/type CRUD surface have shipped; see ROADMAP.md's
-OpenAPI P3). M44 is now fully shipped: workflow actions, triggers, dashboard
-widgets, the document renderer, email transport, and `ImporterPlugin` (CSV,
-client-side) are all plugins. R2's prompt-injection red-team pass and rate
-limiting on the public surfaces are both done — see docs/AI.md §5 and
-OPERATIONS.md §Abuse protection.
+kinds; M45's visual workflow editor; the rest of the OpenAPI document's
+response shapes (`entries.ts` above all — a rendered reference page and
+response schemas for the workspace/application/type CRUD surface have
+shipped; see ROADMAP.md's OpenAPI P3). M44 is now fully shipped: workflow
+actions, triggers, dashboard widgets, the document renderer, email
+transport, and `ImporterPlugin` (CSV, client-side) are all plugins. R2's
+prompt-injection red-team pass and rate limiting on the public surfaces are
+both done — see docs/AI.md §5 and OPERATIONS.md §Abuse protection. M45's
+other half, the n8n bridge, is done too — outbound webhook action, inbound
+webhooks (now with a maker-facing UI to mint one), and personal API tokens,
+walked through in [docs/INTEGRATIONS.md](INTEGRATIONS.md).
 
 Intentionally out of scope: payments/Stripe, products/subscriptions,
 invoicing/billing, product landing pages, prospects CRM, billing-user flows
