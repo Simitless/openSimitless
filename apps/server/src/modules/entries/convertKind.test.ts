@@ -6,6 +6,7 @@ import {
   convertValue,
   emptyStats,
   MAX_SEEDED_OPTIONS,
+  survivingConfig,
   tallyConversion,
 } from "./convertKind";
 
@@ -127,5 +128,38 @@ describe("applyConvertArgs (M59 P2, legacy format/joint/radix)", () => {
   it("no args or empty args → identity", () => {
     expect(applyConvertArgs("x, y", undefined)).toBe("x, y");
     expect(applyConvertArgs("1,5", {})).toBe("1,5");
+  });
+});
+
+describe("survivingConfig (which generic options a kind conversion keeps)", () => {
+  it("carries every generic key present, dropping kind-specific ones", () => {
+    expect(
+      survivingConfig({
+        required: true,
+        unique: true,
+        pattern: "^[A-Z]+$",
+        requiredIf: [{ fieldId: "f-a", op: "notEmpty" }],
+        readOnly: true,
+        indexed: true,
+        defaultValue: "x",
+        acl: { write: "admin" },
+        // Kind-specific: a select field's own option list — must not survive.
+        options: ["a", "b"],
+      }),
+    ).toEqual({
+      required: true,
+      unique: true,
+      pattern: "^[A-Z]+$",
+      requiredIf: [{ fieldId: "f-a", op: "notEmpty" }],
+      readOnly: true,
+      indexed: true,
+      defaultValue: "x",
+      acl: { write: "admin" },
+    });
+  });
+
+  it("omits keys the source never set, rather than carrying them as undefined", () => {
+    expect(survivingConfig({ required: true })).toEqual({ required: true });
+    expect(survivingConfig({})).toEqual({});
   });
 });

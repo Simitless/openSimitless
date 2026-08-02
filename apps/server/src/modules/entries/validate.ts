@@ -1,6 +1,8 @@
-import type { FieldConfig, PluginRegistry } from "@simitless/plugin-sdk";
-import { safePatternTest } from "@simitless/plugin-sdk";
 import { OBJECT_KIND } from "@simitless/core";
+import type { Condition, FieldConfig, PluginRegistry } from "@simitless/plugin-sdk";
+import { safePatternTest } from "@simitless/plugin-sdk";
+
+export type { Condition };
 
 export interface FieldRow {
   id: string;
@@ -14,13 +16,6 @@ export interface FieldRow {
 export interface FieldError {
   fieldId?: string;
   message: string;
-}
-
-/** A single condition used by `requiredIf` (legacy conditional constraints). */
-export interface Condition {
-  fieldId: string;
-  op: "eq" | "neq" | "empty" | "notEmpty" | "gt" | "lt" | "contains";
-  value?: unknown;
 }
 
 function isEmpty(value: unknown): boolean {

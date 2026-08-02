@@ -22,6 +22,19 @@ export interface FieldConfig {
   [key: string]: unknown;
 }
 
+/**
+ * One condition in a field's `requiredIf` (an AND-list of these): "required
+ * when this sibling field's value satisfies `op`". Same-record only — reads
+ * `data[fieldId]` of the entry being written, nothing cross-entry. Shared
+ * between the host's write-time enforcement (`validateEntryData`) and the
+ * schema editor's condition-builder UI, so both read the identical shape.
+ */
+export interface Condition {
+  fieldId: string;
+  op: "eq" | "neq" | "empty" | "notEmpty" | "gt" | "lt" | "contains";
+  value?: unknown;
+}
+
 export type ValidationResult = { ok: true } | { ok: false; message: string };
 
 /**

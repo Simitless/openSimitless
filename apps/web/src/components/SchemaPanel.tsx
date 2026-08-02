@@ -1,3 +1,4 @@
+import type { Condition } from "@simitless/plugin-sdk";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, type FieldIndexState, type TypeNode } from "../api";
@@ -5,6 +6,108 @@ import { relicenseWarning } from "../licences";
 import { clientRegistry } from "../plugins";
 import AiSchemaTools from "./AiSchemaTools";
 import { LicencePicker } from "./LicenceControls";
+
+const CONDITION_OPS: { value: Condition["op"]; label: string; needsValue: boolean }[] = [
+  { value: "notEmpty", label: "is not empty", needsValue: false },
+  { value: "empty", label: "is empty", needsValue: false },
+  { value: "eq", label: "equals", needsValue: true },
+  { value: "neq", label: "does not equal", needsValue: true },
+  { value: "gt", label: "is greater than", needsValue: true },
+  { value: "lt", label: "is less than", needsValue: true },
+  { value: "contains", label: "contains", needsValue: true },
+];
+
+/**
+ * `requiredIf` (M53b): required only when every listed sibling-field
+ * condition holds (AND). Same-record only — the server's `conditionHolds`
+ * (apps/server/src/modules/entries/validate.ts) reads `data[fieldId]` of the
+ * entry being written, nothing cross-entry, so the picker only offers this
+ * table's own fields.
+ */
+function RequiredIfEditor({
+  fieldId,
+  siblingFields,
+  value,
+  onChange,
+}: {
+  /** Excluded from the picker — a field can't condition on itself. Null while creating (nothing to exclude yet). */
+  fieldId: string | null;
+  siblingFields: TypeNode[];
+  value: Condition[];
+  onChange: (next: Condition[]) => void;
+}) {
+  const candidates = siblingFields.filter((field) => field.id !== fieldId);
+  const update = (index: number, patch: Partial<Condition>) =>
+    onChange(value.map((condition, i) => (i === index ? { ...condition, ...patch } : condition)));
+  const remove = (index: number) => onChange(value.filter((_, i) => i !== index));
+
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-gray-500">
+      <span>required if</span>
+      {value.map((condition, index) => {
+        const opMeta = CONDITION_OPS.find((candidate) => candidate.value === condition.op);
+        return (
+          <span key={index} className="flex items-center gap-1 rounded border bg-white px-1 py-0.5">
+            <select
+              className="rounded border px-1 py-0.5"
+              value={condition.fieldId}
+              onChange={(event) => update(index, { fieldId: event.target.value })}
+            >
+              {candidates.map((field) => (
+                <option key={field.id} value={field.id}>
+                  {field.name}
+                </option>
+              ))}
+            </select>
+            <select
+              className="rounded border px-1 py-0.5"
+              value={condition.op}
+              onChange={(event) =>
+                update(index, { op: event.target.value as Condition["op"], value: undefined })
+              }
+            >
+              {CONDITION_OPS.map((op) => (
+                <option key={op.value} value={op.value}>
+                  {op.label}
+                </option>
+              ))}
+            </select>
+            {opMeta?.needsValue && (
+              <input
+                className="w-20 rounded border px-1 py-0.5"
+                placeholder="value"
+                value={String(condition.value ?? "")}
+                onChange={(event) => {
+                  const raw = event.target.value;
+                  const asNumber = condition.op === "gt" || condition.op === "lt";
+                  update(index, { value: asNumber ? Number(raw) || 0 : raw });
+                }}
+              />
+            )}
+            <button
+              type="button"
+              className="text-red-600 hover:underline"
+              onClick={() => remove(index)}
+            >
+              ×
+            </button>
+          </span>
+        );
+      })}
+      <button
+        type="button"
+        className="text-gray-600 hover:underline disabled:opacity-40"
+        disabled={candidates.length === 0}
+        onClick={() => {
+          const first = candidates[0];
+          if (first) onChange([...value, { fieldId: first.id, op: "notEmpty" }]);
+        }}
+      >
+        + condition
+      </button>
+    </div>
+  );
+}
 
 /**
  * Per-connector schedule editor (M39 P2): a cron expression, same shape as a
@@ -1066,6 +1169,7 @@ export default function SchemaPanel({
     unique: false,
     readOnly: false,
     pattern: "",
+    requiredIf: [] as Condition[],
     aclRead: "",
     aclWrite: "",
   });
@@ -1192,6 +1296,9 @@ export default function SchemaPanel({
       unique: field.config.unique === true,
       readOnly: field.config.readOnly === true,
       pattern: typeof field.config.pattern === "string" ? field.config.pattern : "",
+      requiredIf: Array.isArray(field.config.requiredIf)
+        ? (field.config.requiredIf as Condition[])
+        : [],
       aclRead: acl.read ?? "",
       aclWrite: acl.write ?? "",
     });
@@ -1216,6 +1323,8 @@ export default function SchemaPanel({
     else delete nextConfig.readOnly;
     if (ef.pattern.trim()) nextConfig.pattern = ef.pattern.trim();
     else delete nextConfig.pattern;
+    if (ef.requiredIf.length > 0) nextConfig.requiredIf = ef.requiredIf;
+    else delete nextConfig.requiredIf;
     const acl = {
       ...(ef.aclWrite ? { write: ef.aclWrite } : {}),
       ...(ef.aclRead ? { read: ef.aclRead } : {}),
@@ -1340,6 +1449,11 @@ export default function SchemaPanel({
                   title={`pattern: ${String(field.config.pattern)}`}
                 >
                   ⁓
+                </span>
+              )}
+              {Array.isArray(field.config.requiredIf) && field.config.requiredIf.length > 0 && (
+                <span className="ml-1 text-red-400" title="required, conditionally">
+                  *?
                 </span>
               )}
               {Boolean(field.config.acl) && (
@@ -1470,6 +1584,14 @@ export default function SchemaPanel({
                     setEf((previous) => ({ ...previous, pattern: event.target.value }))
                   }
                 />
+                <div className="basis-full">
+                  <RequiredIfEditor
+                    fieldId={field.id}
+                    siblingFields={fields}
+                    value={ef.requiredIf}
+                    onChange={(requiredIf) => setEf((previous) => ({ ...previous, requiredIf }))}
+                  />
+                </div>
                 <label className="flex items-center gap-1 text-gray-500">
                   editable by
                   <select
