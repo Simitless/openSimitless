@@ -25,11 +25,7 @@ test("building a requiredIf condition through the schema editor gates writes acc
   const type = await createField(api, workspaceId, appId, tableId, "text", "Type");
   const reason = await createField(api, workspaceId, appId, tableId, "text", "Reason");
 
-  const { context, page } = await openSchema(
-    browser,
-    api,
-    `/w/${workspaceId}/a/${appId}`,
-  );
+  const { context, page } = await openSchema(browser, api, `/w/${workspaceId}/a/${appId}`);
 
   await page.getByRole("button", { name: /^Reason\(text\)/ }).click();
   const editor = page.getByTestId("field-editor");
