@@ -302,8 +302,10 @@ live-verified):
 M37 the learning app-builder; M39 P2 connector scheduled sync and more source
 kinds; M44 Phase 3's importer/connector registry unification (workflow
 actions, triggers, dashboard widgets, the document renderer and email
-transport have all shipped); M45 the n8n bridge; an OpenAPI document (request
-bodies are documented, response shapes and a rendered reference page are not).
+transport have all shipped); M45 the n8n bridge; the rest of the OpenAPI
+document's response shapes (`entries.ts` above all — a rendered reference
+page and response schemas for the workspace/application/type CRUD surface
+have shipped; see ROADMAP.md's OpenAPI P3).
 R2's prompt-injection red-team pass and rate limiting on the public surfaces
 are both done — see docs/AI.md §5 and OPERATIONS.md §Abuse protection.
 

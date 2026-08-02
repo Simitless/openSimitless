@@ -1,5 +1,5 @@
-import { beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
+import { beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "./app";
 import { isDocumentable, recordedRoutes, toOpenApiPath } from "./modules/openapi";
 
@@ -92,5 +92,31 @@ describe("GET /api/openapi.json", () => {
     const response = await app.inject({ method: "GET", url: "/api/openapi.json" });
     expect(response.statusCode).toBe(200);
     expect(response.headers["content-type"]).toContain("application/json");
+  });
+});
+
+describe("GET /api/docs (OpenAPI P3: rendered reference)", () => {
+  let app: FastifyInstance;
+
+  beforeAll(async () => {
+    app = await buildApp();
+  });
+
+  it("serves an HTML page pointing Swagger UI at the document above", async () => {
+    const response = await app.inject({ method: "GET", url: "/api/docs" });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["content-type"]).toContain("text/html");
+    expect(response.body).toContain("/api/openapi.json");
+    expect(response.body).toContain("SwaggerUIBundle");
+  });
+
+  it("serves its bundled assets locally rather than from a CDN", async () => {
+    const bundle = await app.inject({
+      method: "GET",
+      url: "/api/docs/assets/swagger-ui-bundle.js",
+    });
+    expect(bundle.statusCode).toBe(200);
+    const css = await app.inject({ method: "GET", url: "/api/docs/assets/swagger-ui.css" });
+    expect(css.statusCode).toBe(200);
   });
 });
