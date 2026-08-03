@@ -456,8 +456,16 @@ export interface MarketplaceListingSummary {
   publishedAt: string;
 }
 
+/** B29 P2: pricing a commercial module attaches to a listing (open build: null). */
+export interface MarketplaceCommerce {
+  /** Smallest currency unit (Stripe convention). */
+  amount: number;
+  currency: string;
+}
+
 /** B29 marketplace: a listing's structure preview (same shape as templates', no slug/icon). */
 export interface MarketplaceListingDetail extends MarketplaceListingSummary {
+  commerce?: MarketplaceCommerce | null;
   preview: {
     name: string;
     icon: string | null;
@@ -545,11 +553,20 @@ export interface Notification {
 export class ApiError extends Error {
   status: number;
   fieldErrors: FieldError[];
+  /** The parsed error body, for responses that carry more than a message
+   *  (e.g. the marketplace 402's `needsPurchase` + `checkoutPath`). */
+  detail?: Record<string, unknown>;
 
-  constructor(status: number, message: string, fieldErrors: FieldError[] = []) {
+  constructor(
+    status: number,
+    message: string,
+    fieldErrors: FieldError[] = [],
+    detail?: Record<string, unknown>,
+  ) {
     super(message);
     this.status = status;
     this.fieldErrors = fieldErrors;
+    this.detail = detail;
   }
 }
 
@@ -577,7 +594,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       (fieldErrors.length > 0
         ? fieldErrors.map((fieldError) => fieldError.message).join("; ")
         : `${response.status} ${response.statusText}`);
-    throw new ApiError(response.status, message, fieldErrors);
+    throw new ApiError(
+      response.status,
+      message,
+      fieldErrors,
+      body && typeof body === "object" ? (body as Record<string, unknown>) : undefined,
+    );
   }
   if (response.status === 204) return undefined as T;
   return unwrapCells(await response.json()) as T;

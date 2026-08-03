@@ -1,5 +1,5 @@
 import { buildApp } from "./app";
-import { loadCommercialPlugins } from "./commercial";
+import { loadCommercialPlugins, loadCommercialRoutes } from "./commercial";
 import { env } from "./config";
 import { controlSql } from "./db/control";
 import { migrateControl } from "./db/migrate";
@@ -41,6 +41,8 @@ async function main() {
   await loadCommercialPlugins(registry);
 
   const app = await buildApp();
+  // B29 P2: after the open routes — a pro build may add its own (billing).
+  await loadCommercialRoutes(app);
   await app.listen({ port: env.PORT, host: "0.0.0.0" });
   startWorkflowScheduler();
   startConnectorScheduler();

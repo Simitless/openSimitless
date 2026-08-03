@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
-import { api } from "../api";
+import { api, ApiError, type MarketplaceCommerce } from "../api";
 import PublicShell from "../components/PublicShell";
 import { useI18n } from "../i18n";
 import { usePageMeta } from "../seo";
@@ -51,11 +51,23 @@ export default function MarketplaceListingPage() {
 
   const data = listing.data;
   const table = data.preview.tables[activeTable] ?? data.preview.tables[0];
+  // B29 P2: a commercial module may price this listing; the open build never
+  // sets `commerce`. A refused install (402) carries where to buy.
+  const formatPrice = (commerce: MarketplaceCommerce) =>
+    new Intl.NumberFormat(undefined, { style: "currency", currency: commerce.currency }).format(
+      commerce.amount / 100,
+    );
+  const purchaseNeeded =
+    launcher.error instanceof ApiError && launcher.error.detail?.needsPurchase === true
+      ? (launcher.error.detail.checkoutPath as string | null)
+      : null;
   const cta = launcher.pending
     ? "Installing…"
-    : launcher.signedIn
-      ? "Install into my workspace →"
-      : "Try it free →";
+    : data.commerce
+      ? `Get for ${formatPrice(data.commerce)} →`
+      : launcher.signedIn
+        ? "Install into my workspace →"
+        : "Try it free →";
 
   return (
     <PublicShell>
@@ -86,6 +98,11 @@ export default function MarketplaceListingPage() {
             <li className="rounded-full bg-gray-100 px-2.5 py-1 dark:bg-gray-800">
               {data.installCount} install{data.installCount === 1 ? "" : "s"}
             </li>
+            {data.commerce && (
+              <li className="rounded-full bg-green-50 px-2.5 py-1 font-medium text-green-800 dark:bg-green-950 dark:text-green-300">
+                {formatPrice(data.commerce)}
+              </li>
+            )}
             {data.preview.views.map((view) => (
               <li
                 key={view}
@@ -105,13 +122,28 @@ export default function MarketplaceListingPage() {
           >
             {cta}
           </button>
-          {!launcher.signedIn && (
+          {!launcher.signedIn && !data.commerce && (
             <p className="mt-2 max-w-48 text-xs text-gray-400">
               No account needed — claim it later and keep everything.
             </p>
           )}
-          {launcher.error && (
-            <p className="mt-2 max-w-48 text-xs text-red-600">{launcher.error.message}</p>
+          {purchaseNeeded ? (
+            <p className="mt-2 max-w-48 text-xs">
+              <a
+                className="font-medium text-blue-600 hover:underline"
+                href={purchaseNeeded}
+                data-testid="marketplace-buy-link"
+              >
+                Complete the purchase →
+              </a>
+              <span className="mt-1 block text-gray-400">
+                Then install again — the listing unlocks for this workspace.
+              </span>
+            </p>
+          ) : (
+            launcher.error && (
+              <p className="mt-2 max-w-48 text-xs text-red-600">{launcher.error.message}</p>
+            )
           )}
         </div>
       </section>
