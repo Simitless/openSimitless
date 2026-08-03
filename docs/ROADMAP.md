@@ -1534,6 +1534,33 @@ legacy spec files. Promote to milestones as needed.
   unpublish, and that a workspace outsider is refused (403) rather than
   silently allowed to publish someone else's app.
 
+- **B30 — Per-field display options sweep** (2026-08-03 audit). Legacy's
+  ~29 `opts.*` keys (dbschema.js:14-17) are almost entirely unported —
+  most new field `config` schemas are literally `z.object({})`. Restore,
+  per field kind: boolean true/false labels + theme, rating icon + min,
+  datetime countdown/hideNow/hideTZ, select hideDefault, textblock
+  height, image preview sizes, card/gallery column counts, hideDetails,
+  calendar open-at-most-recent, relation open-record links, tag maxchar,
+  number step. Plus the **sequential identifier counters**
+  (`globalIncr`/`numIncr`/`upIncr`, legacy methodsData.js) — per-parent /
+  global sequential numbering; the current timestamp+noise identifiers
+  don't cover accounting-style needs.
+- **B31 — Graph series mechanics** (2026-08-03 audit). The 10 ECharts
+  types outnumber legacy's 6, but legacy plotted true multi-series x/y
+  (field vs field, ≤10 series, per-graph filter/sort/limit); the new
+  dashboards data endpoint only does groupBy+aggregate. Add series
+  support + per-widget filters to `routes/dashboards.ts` and the widget
+  config.
+- **B32 — Small-parity basket** (2026-08-03 audit; each item small):
+  kanban drag-between-columns and orderlist drag-reorder; folder view's
+  real file-browser semantics; user-to-user notification replies + a
+  full notifications page; in-app feedback widget; an aggregate
+  `/invitations` screen (accept and reject); admin live-ops screens
+  (sessions/perf/status); account-activity panel; discussion in-thread
+  attachments; white-label flags (`wl`, `greyhead`); and the
+  `passphraseSensitive` dead-config fix (declared but `open.ts` compares
+  exact).
+
 **Platform decision (2026-07-27): typed identifiers everywhere.** Every
 entity id is a TypeID (`app_01h4…`: prefix + base32 UUIDv7) — chosen for
 the API/MCP/LLM-first reality where ids cross context boundaries

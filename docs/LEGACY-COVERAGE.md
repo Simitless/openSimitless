@@ -22,7 +22,7 @@ Every ⬜/🟡 row names its action: either it shipped as code in this branch
 
 ## 1. Field types (`tools/systemfields.js`, `data/client/inputs/`)
 
-Legacy registry: 45 live field codes + capability flags + per-kind filters,
+Legacy registry: 46 live field codes + capability flags + per-kind filters,
 stats, converters.
 
 | Legacy | Verdict | Notes |
@@ -47,10 +47,10 @@ stats, converters.
 
 | Legacy | Verdict | Notes |
 | --- | --- | --- |
-| table, tableh, cards, cardssm, tree, kanbanlist, calendar, agenda, map, gallery×3, folder, audiolist, videolist, discussion, checklist/bulletlist/orderlist/indexlist | ✅ | 21 view kinds as plugins; gantt shipped (legacy only planned it) |
+| table, tableh, cards, cardssm, tree, kanbanlist, calendar, agenda, map, gallery×3, folder, audiolist, videolist, discussion, checklist/bulletlist/orderlist/indexlist | ✅ | 21 view kinds as plugins (`table` itself is built-in); gantt shipped (legacy only planned it). Two caveats found by the 2026-08-03 audit: kanban lost legacy's drag-between-columns (click-to-edit only), and the new `folder` kind is a tree skin, not legacy's file-folder browser — see **B32** |
 | `panel` (singleton sub-record shown inline), `fullcontent` (one record fills the page) | ✅ | **B14 shipped** — `@simitless/view-singleton`, 23 view kinds total |
 | **Configurable record label** (`displ`/`displc` arrays on a type) | ❗→✅ | new side used a "first text-ish field" heuristic only; **code: `config.displayFields`** on object types — ordered field list honoured by `displayValueOf` everywhere labels appear (relations, search, refs, public pages), chip-picker UI in the schema panel |
-| Per-type display options (~40 keys: openScreen, popMode, noTitleMenu cascade, direct barcode access…) | 🟡 | colour, page size, portal, ACL exist; **B15 shipped** the 9 list/table chrome toggles (search/bulk/columns/count/page-size/import/export/view-switch/title); still open: the popup-editor cascade (needs the popup editor built first), guest capture, and the smaller standalone items — see **B15** |
+| Per-type display options (~40 keys: openScreen, popMode, noTitleMenu cascade, direct barcode access…) | 🟡 | colour, page size, portal, ACL exist; **B15 shipped** the 9 list/table chrome toggles (search/bulk/columns/count/page-size/import/export/view-switch/title); **B15 P2 shipped** the popup editor + its cascade (`EntryPopup.tsx`/`EntryDetail.tsx`), **P3** guest capture (interstitial + prospects), **P4** sub-table-as-tab, **P5** inline cell editing + accordion form; still open: the smaller standalone items (direct barcode access, `displc` display colour, hidden-helper-field spike) — see **B15**. Separately, the audit found the per-**field** display options (`opts.*`, ~29 keys) almost entirely unported → **B30** |
 | `linkcreate` — per-type public create URL (`?createRecord=<secret>`) | ✅ | **B15 shipped** — server-minted secret, rotate/revoke, `/create/:ws/:secret` public form through the full validation pipeline |
 | App main-screen views (lists/sun/mobile/data/type/dash/puzzle/tab/accordion/buttons) | ✅ | `@simitless/app-views`, all 10 kinds (M44 P3) |
 | Per-app theming from one brand colour (`appColors.js` palette generator: contrast/complement/split-complement + 7 lighten/darken steps as CSS custom properties) | ✅ | **B16 shipped** — ported with legacy variable names intact (old custom CSS keeps working), applied on app/open/portal pages |
@@ -59,7 +59,7 @@ stats, converters.
 | Stats (14 types incl. deviation, domainDistrib, timeDistrib) | ✅ | per-kind Stats panels |
 | Perspectives (saved limit/sort/text/filter/columns/group/display-override; public+private defaults; ownership transfer on delete; `?ppv=` URL load) | ✅ | **B17 shipped** — applying a perspective already restored view kind/filters/table state; now the URL carries `?ppv=` (shareable deep link, honoured on load, beats the default) |
 | Bulk actions | 🟡 | select/bulk edit/delete/email ✅; **B18 shipped** bulk doc-template render (print/PDF) + CSV of selection; **B18 P2 shipped** select-all-matching (`idsOnly` returns every matching id + total, capped, then acts on the whole match set); **filter-to-selection shipped** (2026-08-03, found missing by a legacy-source audit); still open: wiring the general Stats panel to the live selection (it reads its own `filterTree`, independent of what's ticked) |
-| Graphs/dashboards | ✅ | ECharts 10 types (M40) vs legacy nvd3 6; legacy series cache modes 🚫 (server aggregates); pin-graph-to-landing follows landings (M32) |
+| Graphs/dashboards | 🟡 | ECharts 10 types (M40) vs legacy nvd3 6 — but the 2026-08-03 audit found the *mechanics* thinner than the type count suggests: legacy plotted true multi-series x/y (numeric/date field vs field, ≤10 series, per-graph filter/sort/limit); the new data endpoint is groupBy+aggregate only → **B31**. Legacy series cache modes 🚫 (server aggregates); pin-graph-to-landing follows landings (B27) |
 
 ## 3. Formulas & calculated fields — ❗ corrected before this review
 
@@ -82,7 +82,7 @@ commented out; their settings templates are empty stubs).
 | Legacy | Verdict | Notes |
 | --- | --- | --- |
 | Automation triggers/actions | ✅ | new engine (manual, entryCreated, entryUpdated, cron schedule; createEntry/updateEntry/webhook/ai actions) **exceeds everything legacy actually shipped** |
-| **Guided wizard runner** — welcome/exit text, ordered create/edit form steps, variable wiring between steps (`src: def|prev`, sibling constraints, `getFromEarlierSteps`), per-run journal (`workflow_run`: execOrder, per-step output, done/doneBy, cancel keeps position), "validate to next step" gating, rights workflow-view/start/cancel | ❗→✅ | **code: M57 P1 shipped** — wizards + run journal, silent creates, prefill wiring, strict in-order advance through the ordinary entry routes ("validate to next step" = the entry write succeeding), cancel keeps position, viewer start refusal; sibling-constraint wiring + per-wizard capability grants remain M57 P2 |
+| **Guided wizard runner** — welcome/exit text, ordered create/edit form steps, variable wiring between steps (`src: def|prev`, sibling constraints, `getFromEarlierSteps`), per-run journal (`workflow_run`: execOrder, per-step output, done/doneBy, cancel keeps position), "validate to next step" gating, rights workflow-view/start/cancel | ❗→✅ | **code: M57 P1 shipped** — wizards + run journal, silent creates, prefill wiring, strict in-order advance through the ordinary entry routes ("validate to next step" = the entry write succeeding), cancel keeps position, viewer start refusal; **M57 P2 shipped** per-wizard capability grants (`wizard.start`/`wizard.cancel` + `restrictedTo`, migration 0032); only sibling-constraint wiring remains |
 
 ## 5. Data platform (`data/`, `tools/dataManager`, import/export)
 
@@ -112,7 +112,7 @@ commented out; their settings templates are empty stubs).
 | Avatar (upload + Gravatar), referral codes | ✅/🔒 | **B22 shipped** avatar (upload → Gravatar → initials); referrals commercial |
 | Concurrent-session quota + waiting room (+10% peak tolerance, org-billing alerts) | 🔒 | seat quotas are commercial; entry/storage quotas exist |
 | Dormant-account retention crons (mark @10 months, delete +2, warning email) | ✅ | **B23 P2 shipped**: opt-in daily sweep — warn by email, grace period, delete via the normal ownership-safe path; `undeletable` admin flag |
-| DDP rate limit (25 calls/s/connection) | 🟡 | per-credential limiter + AI rate limits exist; a global API limiter → backlog #9 |
+| DDP rate limit (25 calls/s/connection) | ✅ | per-credential limiter + AI rate limits, and backlog **#9 shipped** the shared per-IP fixed-window limiter on the public surfaces (`modules/rateLimit.ts`) |
 | `runAdminCode` server eval, geoip via third party, Tawk/Hotjar embeds | 🚫 | deliberately not ported |
 
 ## 7. Collaboration, notifications, email (`workflow/notifications`, `emails/`, `tools/userStatus`)
@@ -129,14 +129,14 @@ commented out; their settings templates are empty stubs).
 
 | Legacy | Verdict | Notes |
 | --- | --- | --- |
-| App options (open, market, passProtect, guest capture, per-app SMTP, custom CSS, white-label flags) | 🟡 | open/openSubmit/passphrase/custom CSS ✅; `market` superseded by a real publish/install marketplace → **B29 shipped**; remaining flags (guest capture, white-label, popup editor cascade) → **B15** |
+| App options (open, market, passProtect, guest capture, per-app SMTP, custom CSS, white-label flags) | 🟡 | open/openSubmit/passphrase/custom CSS ✅; `market` superseded by a real publish/install marketplace → **B29 shipped**; guest capture and the popup-editor cascade **shipped** (B15 P2/P3); remaining: the white-label flags (`wl`, `greyhead`) → **B32**. Audit note: `passphraseSensitive` is declared config but `open.ts` compares passphrases exactly — dead config, needs the one-line enforcement or removal |
 | Model/template system (catalog, quotas, tags/jobs wizard) | ✅/🔒 | M21 template gallery; model marketplace economics commercial |
-| Landing pages (sections, live chart embed, publish) | ⬜ | *user-authored* landing pages — needs its own backlog number now that M32 has shipped as the **platform** landing + template catalogue |
+| Landing pages (sections, live chart embed, publish) | ⬜ | *user-authored* landing pages → **B27** (M32 shipped only the **platform** landing + template catalogue) |
 | **Per-record multilingual content** (`i18n.<lang>.<field>` on data + resolution chain + edit-language switch + completeness colouring) | ❗→✅ | **code: M58 P1 shipped** — sibling `entries.i18n` map, translatable-field flag, app content languages, per-language tabs w/ completeness colouring, `?lang=` resolution on public pages, ACL-scrubbed like data; **M58 P2 also shipped**: `?lang=` visitor switcher on public pages and translations flattened into extra export columns |
 | SSR SEO (OpenGraph/JSON-LD/sitemap/hreflang/robots) | ✅ | **B25 shipped**: server-rendered meta pages for link bots (Caddy-routed), robots.txt + sitemap.xml of open apps, client head tags, optional locale URL segment on public routes |
 | Language handling (browser detect, profile lang + suggest-to-switch, locale-prefixed URLs) | ❗→✅/🟡 | browser detect existed; profile locale was write-only (emails) — **code: account-locale sync** (adopt silently on fresh devices, one-time suggest banner in the *suggested* language on conflict, never forced). Locale in URLs is deliberately **not** ported to private app routes (a shared link would force the sharer's language on the recipient); public surfaces get an optional locale segment with B25 (hreflang) and app content availability joins M58 |
 | Legal: licences catalogue (13 codes + compat matrix), auto-generated T&C | ✅ | data licences shipped (M50-gap closed); **B25 shipped** the auto T&C page for open apps + the compat matrix (relicensing warning on table overrides) |
-| Admin backoffice (20 screens: stats, day stats, sessions+perf, prospects, models, errors, webhooks, mailing, invoices) | ✅/🔒 | /admin stats/users/workspaces/emails ✅; **B26 shipped** error-log (5xx capture, control migration 0019) + webhook-log screens; prospects/invoices/mailing commercial |
+| Admin backoffice (20 screens: stats, day stats, sessions+perf, prospects, models, errors, webhooks, mailing, invoices) | ✅/🔒 | /admin stats/users/workspaces/emails ✅; **B26 shipped** error-log (5xx capture, control migration 0019) + webhook-log screens; prospects are now **open-source** (B15 P3 guest capture, per-app lead list); invoices/mailing-templates commercial. Audit caveat: the legacy live-ops subset (sessions list + counts, `historySessions` perf archive, server status) has no equivalent → **B32** |
 | File preview (PDF iframe, **Office Online embed**, audio/video players, keyboard nav) | ✅ | **B13 shipped** — overlay with all four inline modes + download card, Esc close; P2 added multi-file ←/→ navigation over gallery sets |
 | Retention crons (history cleanup @6 months, quota divergence repair, day stats, HistorySessions purge) | ✅ | purge on delete ✅; **B23 shipped** opt-in daily retention (history + activity log) + the dormant-account cycle (P2 follow-up) |
 | PWA install prompt, forced-reload on deploy, DDP progress bar, QR-of-page popup, social share, WordPress contextual help, info-collect bot, print stylesheet | ✅/🚫 | **backlog #10 shipped** (manifest + service worker + offline banner, ROADMAP.md); **B26 shipped** deploy-reload (update banner + staggered hidden-tab reload); print CSS ✅ (doc templates); the rest 🚫 (era-specific chrome) |
@@ -172,3 +172,35 @@ conversion — each recorded inline above with a **code:** note.
 
 Everything else above carries an M-number (major) or B-number (backlog) in
 [ROADMAP.md](ROADMAP.md) with the legacy file paths as the spec reference.
+
+---
+
+## Addendum — 2026-08-03 full verification pass
+
+A four-way audit (data layer, app level, platform surface, plus a row-by-row
+re-verification of THIS document against code) ran after the B15 P2–P5 /
+B29 wave. Verdict on the document itself: **no overstated rows** — every ✅
+spot-checked resolved to real code; all drift ran the conservative
+direction (rows claiming open what had shipped), corrected above. Gaps the
+audit newly identified, none previously itemized anywhere:
+
+| Gap (legacy source) | Size | Disposition |
+| --- | --- | --- |
+| Per-field display options — ~29 `opts.*` keys (dbschema.js:14-17); only number/slider min-max + maxTags survive. Boolean labels/themes, rating icon/min, datetime countdown/hideNow/hideTZ, select hideDefault, textblock height, image sizes, card/gallery columns, hideDetails, calendar `recent`, relation `showfullLink`, tag maxchar, number step | large | → **B30** |
+| Sequential identifier counters (`opts.globalIncr/numIncr/upIncr`, methodsData.js) — new identifiers are timestamp+noise; per-parent/global sequential numbering unported | medium | → **B30** |
+| Graph series mechanics — multi-series x/y plotting, per-graph filter/sort/limit | medium | → **B31** |
+| Kanban drag-between-columns; orderlist drag-reorder | small | → **B32** |
+| `folder` view = file-folder browser semantics (file autofield, bulk create) | small | → **B32** |
+| User-to-user notification replies (notifications.js:210 mini-messaging) + a full notifications page (bell-dropdown only today) | small | → **B32** |
+| In-app feedback widget (`sendFeedbackEmail`) | small | → **B32** |
+| Aggregate `/invitations` screen with accept **and reject** | small | → **B32** |
+| Admin live-ops screens (sessions list/counts, perf archive, server status) | small | → **B32** |
+| Account-activity panel (created/modified/last-login/IP) | small | → **B32** |
+| `valFilt` cross-field value constraints + object cardinality constraints (`appTypeObjectConstraints`) | medium | M50 gap note stands; unscheduled |
+| Export completeness: legacy `exportApplication` files/history options | small | unscheduled |
+| Discussion view in-thread attachments | small | → **B32** |
+| `passphraseSensitive` declared but never enforced (open.ts compares exact) | bug | fix or remove the config key |
+| Email opt-out categories 3→2 (the "help/suggestions" stream) | tiny | accept (no sender exists) |
+| Separate username handle (`updateUsername`) | tiny | accept (display name suffices) |
+| Custom tooltips, styled 404, exit-feedback email, per-app invitations | tiny | accept (era chrome / superseded) |
+| dateformat + accessibility prefs (screenreader/contrast/bigtext) | — | **not a gap**: comments-only in legacy, never shipped there |
