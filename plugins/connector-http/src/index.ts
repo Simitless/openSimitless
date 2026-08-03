@@ -100,20 +100,28 @@ export async function assertPublicUrl(rawUrl: string): Promise<URL> {
  * hop is re-validated (DNS re-resolved), redirects are followed manually up to
  * a small cap, and the body is read with a hard size limit.
  *
- * `headers` (auth for enrichment credentials) are sent ONLY to the ORIGINAL
- * host: a redirect to another host gets the bare request, so a compromised or
- * misconfigured source cannot bounce the request elsewhere and collect the
- * key. Same-host redirects keep them (login→canonical-path hops are common).
+ * `headers` (auth for enrichment credentials, connector API tokens) are sent
+ * ONLY to the ORIGINAL host: a redirect to another host gets the bare
+ * request, so a compromised or misconfigured source cannot bounce the
+ * request elsewhere and collect the key. Same-host redirects keep them
+ * (login→canonical-path hops are common).
+ *
+ * `init.method`/`init.body` cover query-style APIs that page via POST
+ * (Notion's database query endpoint) — defaults to a bare GET, unchanged
+ * from every caller that predates this parameter.
  */
 export async function safeFetchText(
   rawUrl: string,
   headers: Record<string, string> = {},
+  init: { method?: string; body?: string } = {},
 ): Promise<string> {
   let current = await assertPublicUrl(rawUrl);
   const originalHost = current.hostname;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     const sameHost = current.hostname === originalHost;
     const response = await fetch(current, {
+      method: init.method ?? "GET",
+      body: init.body,
       headers: { accept: "application/json", ...(sameHost ? headers : {}) },
       redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -160,6 +168,15 @@ export function atPath(value: unknown, path: string): unknown {
 const httpJson: ConnectorPlugin = {
   kind: "http-json",
   label: "HTTP JSON API",
+  configFields: [
+    { key: "url", label: "URL", kind: "url", required: true },
+    {
+      key: "arrayPath",
+      label: "Array path",
+      kind: "text",
+      help: "dot path to the array, e.g. data.items — leave blank if the response IS the array",
+    },
+  ],
   async fetchRows(config) {
     const rawUrl = String(config.url ?? "").trim();
     if (!rawUrl) throw new Error("a source URL is required");
@@ -204,6 +221,7 @@ export function parseCsvRows(text: string): Record<string, unknown>[] {
 const csvUrl: ConnectorPlugin = {
   kind: "csv-url",
   label: "CSV (URL)",
+  configFields: [{ key: "url", label: "URL", kind: "url", required: true }],
   async fetchRows(config) {
     const rawUrl = String(config.url ?? "").trim();
     if (!rawUrl) throw new Error("a source URL is required");

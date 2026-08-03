@@ -364,10 +364,39 @@ export interface ConnectorPlugin {
   /** Human-readable label shown in the connector picker. */
   label: string;
   /**
+   * What this connector needs configured, for the "Data connectors" editor to
+   * render generically instead of a hard-coded per-kind form — the same split
+   * `WorkflowConfigField` made for actions/triggers. Omitting it keeps the
+   * editor's original url/arrayPath-shaped fallback, which is what `http-json`
+   * and `csv-url` predate.
+   */
+  configFields?: ConnectorConfigField[];
+  /**
    * Fetch the current rows from the source. Each row is a flat object keyed by
    * source column name; the host maps those onto field ids by name.
+   *
+   * `config` string values have already had any `{secret:NAME}` reference
+   * resolved against the workspace credential store before this is called —
+   * a connector never sees ciphertext or ids, only the plaintext a maker's
+   * reference pointed at. A field a maker fills with a credential (an API
+   * key/token) should be declared `kind: "secret"` so the editor prompts for
+   * a `{secret:NAME}` reference rather than a raw value, since `config` is
+   * itself stored as plain, unencrypted JSON.
    */
   fetchRows(config: Record<string, unknown>): Promise<Record<string, unknown>[]>;
+}
+
+/** One control in a connector's "add connector" config form. */
+export interface ConnectorConfigField {
+  key: string;
+  label: string;
+  /**
+   * `secret` is a text field the editor hints should hold a `{secret:NAME}`
+   * reference rather than a raw value — see `ConnectorPlugin.fetchRows`.
+   */
+  kind: "text" | "url" | "secret";
+  required?: boolean;
+  help?: string;
 }
 
 /**

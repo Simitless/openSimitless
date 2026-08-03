@@ -66,4 +66,8 @@ describe("client plugin registry", () => {
   it("registers the csv importer", () => {
     expect(clientRegistry.getImporter("csv")).toBeTruthy();
   });
+
+  it("registers the excel importer", () => {
+    expect(clientRegistry.getImporter("excel")).toBeTruthy();
+  });
 });

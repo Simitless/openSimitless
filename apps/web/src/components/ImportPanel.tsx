@@ -5,29 +5,35 @@ import { mostSimilar } from "../fuzzyMatch";
 import { useT } from "../i18n";
 import { clientRegistry } from "../plugins";
 
-const csvImporter = clientRegistry.getImporter("csv")!;
-
 type ColumnOption = { decimalComma?: boolean; dateFormat?: "dmy" | "mdy"; split?: string };
 
 const NUMERIC_KINDS = new Set(["number", "money", "slider", "rating", "duration", "order"]);
 const DATE_KINDS = new Set(["date", "datetime"]);
 const LIST_KINDS = new Set(["tags", "categoriestags", "multinamedselect", "userstags"]);
 
-/** CSV import: parse in the browser, map columns to fields, bulk insert. */
+/**
+ * File import: parse in the browser via the chosen `ImporterPlugin` (CSV,
+ * Excel, …), map columns to fields, bulk insert. `kind` picks which
+ * registered importer parses the file — everything downstream of `parse()`
+ * is format-agnostic (M44 Phase 3).
+ */
 export default function ImportPanel({
   workspaceId,
   appId,
   table,
   fields,
+  kind,
   onDone,
 }: {
   workspaceId: string;
   appId: string;
   table: TypeNode;
   fields: TypeNode[];
+  kind: string;
   onDone: () => void;
 }) {
   const t = useT();
+  const importer = clientRegistry.getImporter(kind);
   const [header, setHeader] = useState<string[]>([]);
   const [rows, setRows] = useState<string[][]>([]);
   const [columns, setColumns] = useState<(string | null)[]>([]);
@@ -77,7 +83,8 @@ export default function ImportPanel({
   });
 
   const parseFile = async (file: File) => {
-    const { header: first, rows: rest } = await csvImporter.parse(file);
+    if (!importer) return;
+    const { header: first, rows: rest } = await importer.parse(file);
     if (first.length === 0 && rest.length === 0) return;
     setHeader(first);
     setRows(rest);
@@ -110,11 +117,13 @@ export default function ImportPanel({
     setResult(null);
   };
 
+  if (!importer) return null;
+
   return (
     <div className="mb-4 rounded-lg border bg-amber-50/40 p-4">
       <div className="mb-3 flex items-center justify-between">
         <h3 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
-          Import CSV into {table.name}
+          Import {importer.label} into {table.name}
         </h3>
         <button className="text-sm text-gray-500 hover:underline" type="button" onClick={onDone}>
           Close
@@ -123,7 +132,7 @@ export default function ImportPanel({
 
       <input
         type="file"
-        accept={csvImporter.accept}
+        accept={importer.accept}
         className="mb-3 text-sm"
         onChange={(event) => {
           const file = event.target.files?.[0];

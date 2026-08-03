@@ -126,12 +126,76 @@ test("a sync refused by the SSRF guard fails loudly and is never recorded as a s
   expect(row.lastSyncAt, "a refused sync must not be recorded as having run").toBeNull();
 });
 
-test("the deployment advertises its connector kinds", async () => {
+test("the deployment advertises its connector kinds, each with its own config fields", async () => {
   const { api } = await freshApp();
   const response = await api.get("/api/meta/connectors");
   expect(response.ok(), await response.text()).toBeTruthy();
-  const kinds = (await response.json()) as { kind: string; label: string }[];
-  expect(kinds.map((connector) => connector.kind).sort()).toEqual(["csv-url", "http-json"]);
+  const kinds = (await response.json()) as {
+    kind: string;
+    label: string;
+    configFields: { key: string; kind: string }[];
+  }[];
+  expect(kinds.map((connector) => connector.kind).sort()).toEqual([
+    "airtable",
+    "csv-url",
+    "http-json",
+    "notion",
+  ]);
+  const airtable = kinds.find((connector) => connector.kind === "airtable")!;
+  expect(airtable.configFields.map((field) => field.key)).toEqual(["baseId", "table", "apiKey"]);
+  expect(airtable.configFields.find((field) => field.key === "apiKey")?.kind).toBe("secret");
+});
+
+/**
+ * import-from-competitors: Airtable/Notion need a credential (an API
+ * token), unlike http-json/csv-url — `{secret:NAME}` in config is resolved
+ * against the workspace credential store just before `fetchRows` runs
+ * (`modules/connectors/secrets.ts`), same as enrichment fields. Both
+ * outcomes below are provable without a real Airtable/Notion account: an
+ * unresolved reference fails before any network call, and a resolved one
+ * reaches the (SSRF-refused, on principle — see the module doc comment
+ * above) fetch with the placeholder actually substituted.
+ */
+test("an unresolved {secret:NAME} in a connector's config fails before any fetch", async () => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const created = await (
+    await api.post(connectorsPath(workspaceId, appId), {
+      data: {
+        typeId: tableId,
+        kind: "airtable",
+        config: { baseId: "appXYZ", table: "Tasks", apiKey: "{secret:MISSING_TOKEN}" },
+      },
+    })
+  ).json();
+  const connectorId = (created as { id: string }).id;
+
+  const synced = await api.post(`${connectorsPath(workspaceId, appId)}/${connectorId}/sync`);
+  expect(synced.status()).toBe(502);
+  expect(await synced.text()).toContain("MISSING_TOKEN");
+});
+
+test("a resolved {secret:NAME} substitutes the real value before the SSRF-guarded fetch", async () => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  await api.post(`/api/workspaces/${workspaceId}/credentials`, {
+    data: { name: "TEST_TOKEN", secret: "169.254.169.254" },
+  });
+  const created = await (
+    await api.post(connectorsPath(workspaceId, appId), {
+      data: {
+        typeId: tableId,
+        kind: "http-json",
+        // The secret's value IS the blocked host — proof of substitution:
+        // an unresolved placeholder would fail with "unknown credential",
+        // not the SSRF guard's "not allowed".
+        config: { url: "http://{secret:TEST_TOKEN}/latest/meta-data/" },
+      },
+    })
+  ).json();
+  const connectorId = (created as { id: string }).id;
+
+  const synced = await api.post(`${connectorsPath(workspaceId, appId)}/${connectorId}/sync`);
+  expect(synced.status()).toBe(502);
+  expect(await synced.text()).toContain("not allowed");
 });
 
 test("only an admin may create, patch, sync or delete a connector", async () => {

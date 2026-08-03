@@ -302,11 +302,11 @@ live-verified):
 | Platform landing page with live template demos | M32 | ✅ public catalogue + per-template demo pages, one-click launch, sitemap/meta |
 
 **Still open** (tracked in [ROADMAP.md](ROADMAP.md), not audit findings):
-M37 the learning app-builder; M39's credentialed source kinds (Airtable/
-Notion-style — needs write-only credential storage that doesn't exist yet,
-see ROADMAP.md's M39) and mirror-mode sync. M44 is now fully shipped:
-workflow actions, triggers, dashboard widgets, the document renderer, email
-transport, and `ImporterPlugin` (CSV, client-side) are all plugins. R2's
+M37 the learning app-builder; M39's mirror-mode sync (its credentialed
+source kinds — Airtable, Notion — shipped in P3, see ROADMAP.md's M39). M44
+is now fully shipped: workflow actions, triggers, dashboard widgets, the
+document renderer, email transport, and `ImporterPlugin` (CSV and Excel,
+both client-side) are all plugins. R2's
 prompt-injection red-team pass and rate limiting on the public surfaces are
 both done — see docs/AI.md §5 and OPERATIONS.md §Abuse protection. **M45 is
 now fully shipped**: the n8n bridge — outbound webhook action, inbound
