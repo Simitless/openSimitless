@@ -23,9 +23,14 @@ test("each chrome flag hides its one piece of UI, and nothing else's absence whe
   const page = await context.newPage();
   await page.goto(`/w/${workspaceId}/a/${appId}`);
   await page.getByRole("button", { name: /got it/i }).click();
-  // Named, not `.first()`: `freshApp()` already creates its own default
-  // table, so the sidebar has two — this one has to be picked by name.
-  await page.getByRole("button", { name: /Widgets/ }).click();
+  // Scoped to the sidebar `<nav>`: "Widgets" also matches its own card on
+  // the app's home view (shown until a table is selected), and freshApp()
+  // already has its own default table besides — plain-name matching alone
+  // is ambiguous on both counts.
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: /Widgets/ })
+    .click();
   await expect(page.getByText("Sprocket")).toBeVisible();
 
   // Baseline: every chrome element is on by default.
@@ -34,7 +39,8 @@ test("each chrome flag hides its one piece of UI, and nothing else's absence whe
   await expect(page.getByRole("checkbox")).toHaveCount(2); // header + the one row
   await expect(page.getByTitle("Display as")).toBeVisible();
   await expect(page.getByTitle("Show / hide columns")).toBeVisible();
-  await expect(page.getByText("1 record")).toBeVisible();
+  // Pagination renders both above and below the table (same text twice).
+  await expect(page.getByText("1 record").first()).toBeVisible();
   await expect(page.getByTitle("Rows per page")).toBeVisible();
   await page.getByTitle("Import / export data").click();
   await expect(page.getByText(/export csv/i)).toBeVisible();
@@ -61,9 +67,14 @@ test("each chrome flag hides its one piece of UI, and nothing else's absence whe
   // in the URL), so the table has to be reopened, exactly like the sibling
   // data-quality-ui.spec.ts reload flow.
   await page.reload();
-  // Named, not `.first()`: `freshApp()` already creates its own default
-  // table, so the sidebar has two — this one has to be picked by name.
-  await page.getByRole("button", { name: /Widgets/ }).click();
+  // Scoped to the sidebar `<nav>`: "Widgets" also matches its own card on
+  // the app's home view (shown until a table is selected), and freshApp()
+  // already has its own default table besides — plain-name matching alone
+  // is ambiguous on both counts.
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: /Widgets/ })
+    .click();
   await expect(page.getByText("Sprocket")).toBeVisible();
 
   await expect(page.getByText("· Widgets")).toHaveCount(0);
