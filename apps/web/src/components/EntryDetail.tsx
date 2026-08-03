@@ -397,6 +397,27 @@ export default function EntryDetail({
   );
   const cellContext = buildCellContext(detail.data?.refs, detail.data?.users);
 
+  // B15 sub-table-as-tab (legacy `tab`): flagged sub-tables move out of the
+  // stacked flow into a shared tab bar. On the full page the active tab is a
+  // `?tab=` deep link (legacy Router.setQueryParam); embedded (popup) it
+  // stays local state — the popup already owns the query string.
+  const stackedSubTables = subTables.filter((node) => node.config.tab !== true);
+  const tabbedSubTables = subTables.filter((node) => node.config.tab === true);
+  const [subTab, setSubTab] = useState<string | null>(() =>
+    embedded || typeof window === "undefined"
+      ? null
+      : new URLSearchParams(window.location.search).get("tab"),
+  );
+  const activeSubTab = tabbedSubTables.find((node) => node.id === subTab) ?? tabbedSubTables[0];
+  const selectSubTab = (id: string) => {
+    setSubTab(id);
+    if (!embedded) {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", id);
+      window.history.replaceState(null, "", url);
+    }
+  };
+
   // B15 popup-cascade chrome. `noTitleMenu` hides the whole title+button
   // row at once; the finer flags below only matter when it's still shown.
   // legacy's own tooltip on this family: cosmetic, no server enforcement.
@@ -608,7 +629,7 @@ export default function EntryDetail({
 
       {mvDelBtn && !noTitleMenu && <div className="mb-4 text-right">{deleteButton}</div>}
 
-      {subTables.map((subTable) => {
+      {stackedSubTables.map((subTable) => {
         const subFields = (types.data ?? []).filter(
           (node) => node.parentId === subTable.id && node.kind !== OBJECT_KIND,
         );
@@ -627,6 +648,41 @@ export default function EntryDetail({
           </section>
         );
       })}
+
+      {/* B15 sub-table-as-tab (legacy `tab` + `?tab=` deep link): sub-tables
+          flagged `tab` share one tab bar; only the active one renders. */}
+      {tabbedSubTables.length > 0 && activeSubTab && (
+        <section className="mb-6">
+          <div className="mb-2 flex flex-wrap gap-1 border-b" role="tablist">
+            {tabbedSubTables.map((subTable) => (
+              <button
+                key={subTable.id}
+                type="button"
+                role="tab"
+                aria-selected={activeSubTab.id === subTable.id}
+                className={`-mb-px rounded-t-lg border-x border-t px-3 py-1.5 text-sm ${
+                  activeSubTab.id === subTable.id
+                    ? "border-gray-300 bg-white font-medium dark:bg-gray-900"
+                    : "border-transparent text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800"
+                }`}
+                onClick={() => selectSubTab(subTable.id)}
+              >
+                {subTable.name}
+              </button>
+            ))}
+          </div>
+          <EntriesTable
+            key={activeSubTab.id}
+            workspaceId={workspaceId}
+            appId={appId}
+            table={activeSubTab}
+            fields={(types.data ?? []).filter(
+              (node) => node.parentId === activeSubTab.id && node.kind !== OBJECT_KIND,
+            )}
+            parentId={entry.id}
+          />
+        </section>
+      )}
 
       <TranslationsSection
         workspaceId={workspaceId}

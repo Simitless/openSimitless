@@ -2095,6 +2095,20 @@ export default function SchemaPanel({
               {label}
             </label>
           ))}
+          {/* B15 sub-table-as-tab (legacy `tab`): only meaningful on a
+              sub-table — it changes how the PARENT's record view shows it. */}
+          {table.parentId !== null && (
+            <label className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={table.config.tab === true}
+                onChange={(event) =>
+                  patchTypeConfig.mutate({ tab: event.target.checked ? true : undefined })
+                }
+              />
+              show as a tab on the parent record (instead of a stacked section)
+            </label>
+          )}
         </div>
         <div className="mt-2 flex flex-wrap gap-4 text-sm text-gray-500">
           <label className="flex items-center gap-1">
