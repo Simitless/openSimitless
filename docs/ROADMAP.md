@@ -1469,17 +1469,39 @@ legacy spec files. Promote to milestones as needed.
 - **B28 — Portal social login (M48 P3)** — OAuth/OIDC sign-in for *portal
   end-users* (Better Auth has the plugins). The M48 P2 label is consumed by
   visibility rules + magic link; self-host maker SSO stays B6.
-- **B29 — Marketplace** — 🟡 in progress (2026-08-03). Legacy's `market` flag
-  was thin: a self-serve per-app toggle plus a static `/market` directory
-  page linking straight to the live app — no moderation, no install/clone
-  step. Product decision: build the real thing instead of porting the flag
-  — a publish/discover/**install** flow, free (no payments; legacy's own
-  monetization, `showSale`/Stripe Connect, was a separate, explicitly
-  "experimental" staff-gated system anyway, and billing already lives
-  behind the documented closed-repo boundary — see `LEGACY-COVERAGE.md`'s
-  commercial-capabilities row). Reuses the M21 template import/export
-  pipeline (`applications/import` + `remapDefinition`) for the install
-  step, which already solves the hard part.
+- **B29 — Marketplace** — ✅ shipped (2026-08-03), product-requested
+  explicitly over the smaller options this could have stayed. Legacy's
+  `market` flag was thin: a self-serve per-app toggle plus a static
+  `/market` directory page linking straight to the live app — no
+  moderation, no install/clone step. Built the real thing instead of
+  porting the flag — publish/discover/**install**, free (no payments;
+  legacy's own monetization, `showSale`/Stripe Connect, was a separate,
+  explicitly "experimental" staff-gated system anyway, and billing already
+  lives behind the documented closed-repo boundary — see
+  `LEGACY-COVERAGE.md`'s commercial-capabilities row). New control-plane
+  table `marketplace_listings` (one per source app; `definition` is a
+  snapshot, refreshed on republish — installing never touches the source
+  app or its data). Install reuses the M21 template-instantiation pipeline
+  (`remapDefinition` + `insertAppFromDefinition`) directly — the hard part
+  (cloning an app definition into another workspace, every id remapped)
+  already existed and needed no changes. Public routes (`GET
+  /marketplace/listings`, `/marketplace/listings/:id` — the latter shaped
+  by the same `templatePreview` module the template catalogue uses, so a
+  listing shows real tables/fields before installing) need no auth;
+  publish/unpublish is gated on the source app (`app.edit`, same as any
+  other app-settings change); install is gated on the target workspace
+  (`workspace.createApp`, same as creating an app or instantiating a
+  template). Web: a public gallery + listing page (`/marketplace`,
+  `/marketplace/:id`, forked from `TemplatesPage`/`TemplateDemoPage`'s
+  shape — `useMarketplaceLauncher` mirrors `useTemplateLauncher`, including
+  the anonymous-guest "try it free" flow) and a publish/republish/unpublish
+  panel in the app's settings drawer. `marketplace.spec.ts` covers the full
+  loop against a real server — publish, anonymous browse (a genuinely
+  unauthenticated request context, not just an unchecked auth header),
+  install into a second workspace (asserting the installed field id is
+  freshly remapped, not copied verbatim), install-count increment,
+  unpublish, and that a workspace outsider is refused (403) rather than
+  silently allowed to publish someone else's app.
 
 **Platform decision (2026-07-27): typed identifiers everywhere.** Every
 entity id is a TypeID (`app_01h4…`: prefix + base32 UUIDv7) — chosen for

@@ -129,7 +129,7 @@ commented out; their settings templates are empty stubs).
 
 | Legacy | Verdict | Notes |
 | --- | --- | --- |
-| App options (open, market, passProtect, guest capture, per-app SMTP, custom CSS, white-label flags) | 🟡 | open/openSubmit/passphrase/custom CSS ✅; remaining flags with the display-options sweep → **B15** |
+| App options (open, market, passProtect, guest capture, per-app SMTP, custom CSS, white-label flags) | 🟡 | open/openSubmit/passphrase/custom CSS ✅; `market` superseded by a real publish/install marketplace → **B29 shipped**; remaining flags (guest capture, white-label, popup editor cascade) → **B15** |
 | Model/template system (catalog, quotas, tags/jobs wizard) | ✅/🔒 | M21 template gallery; model marketplace economics commercial |
 | Landing pages (sections, live chart embed, publish) | ⬜ | *user-authored* landing pages — needs its own backlog number now that M32 has shipped as the **platform** landing + template catalogue |
 | **Per-record multilingual content** (`i18n.<lang>.<field>` on data + resolution chain + edit-language switch + completeness colouring) | ❗→✅ | **code: M58 P1 shipped** — sibling `entries.i18n` map, translatable-field flag, app content languages, per-language tabs w/ completeness colouring, `?lang=` resolution on public pages, ACL-scrubbed like data; **M58 P2 also shipped**: `?lang=` visitor switcher on public pages and translations flattened into extra export columns |
