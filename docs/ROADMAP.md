@@ -1339,8 +1339,15 @@ legacy spec files. Promote to milestones as needed.
   Deviation from legacy noted in code: the capture only fills a *blank*
   account name, never overwrites one. `guest-capture.spec.ts` covers the
   gate, validation, lead row, membership, and the browser interstitial.
-  **Still open, by size:** smaller standalone items —
-  sub-table-as-tab layout, inline table-cell editing, a field-driven
+  **2026-08-03 P4 — sub-table-as-tab** shipped (legacy `tab` on a type +
+  `?tab=` deep link): a sub-table's config gains a "show as a tab on the
+  parent record" checkbox; flagged sub-tables leave `EntryDetail`'s
+  stacked flow for a shared tab bar (only the active one renders — the
+  others don't even query), with the active tab deep-linked via `?tab=`
+  on the full-page record (local state inside the popup, which owns its
+  own query params). `subtable-tabs.spec.ts` covers the split, switching,
+  and the deep link. **Still open, by size:** smaller standalone items —
+  inline table-cell editing, a field-driven
   display colour (`displc`, mirrors the already-shipped `displayFields`),
   barcode-on-record / direct-access lookup, and a hidden-helper-field mode
   pending a 15-minute spike on whether formula evaluation already bypasses
