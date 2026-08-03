@@ -1491,8 +1491,39 @@ artifact the API/MCP/LLM story needs — in progress next.
    `/api/health` stays deliberately unlimited (infrastructure health checks
    must never be throttled); `/api/openapi.json` and `/api/meta/*` stay
    unlimited too (registry listings, not database reads).
-10. **PWA/offline shell** — installable app, offline read cache; full
-    offline writes (CRDT) is a research-sized follow-up, don't start there.
+10. ~~**PWA/offline shell**~~ — ✅ shipped: a web manifest (`display:
+    standalone`, generated icons — the open build has no branded logo, see
+    `Wordmark.tsx`, so these reuse its neutral "stacked records" mark) and a
+    hand-written service worker (`apps/web/public/sw.js`) make the app
+    installable with an offline-capable shell. Deliberately not a
+    Workbox/`vite-plugin-pwa` setup: there's no build-time asset manifest to
+    precache against here, so the SW caches the shell opportunistically as
+    it's actually requested (network-first for navigations so a real deploy
+    is never masked by a stale cache, cache-first for Vite's content-hashed
+    `/assets/*`) rather than precaching a fixed list.
+
+    **`/api/*` is deliberately never cached** — not an oversight, a read on
+    the actual auth model: the client authenticates via a session cookie,
+    never a header (`api.ts`'s `request()`), and the Cache Storage API keys
+    purely by URL with no visibility into which cookie produced a cached
+    response. On a shared device — guest/anonymous accounts make this a real
+    flow here, not an edge case — caching workspace data would risk serving
+    one signed-out user's data to whoever signs in next. Caching only the
+    shell (identical for every visitor) sidesteps the risk instead of
+    building a policy to manage it. Per-workspace offline data is a real
+    follow-up, scoped out for the same reason the backlog item's own text
+    scopes out CRDT: it needs its own design, not a rider on this one. Sign-out
+    (both the main app and the portal) now also purges the Cache Storage API
+    as hygiene, even though nothing sensitive lives there today.
+
+    Also new: a `useOnlineStatus` hook + banner — the app had no network-status
+    indicator at all before this. Covered by `tests/e2e/specs/pwa.spec.ts`
+    (manifest served + linked, every declared icon resolves, banner
+    appears/clears with `context.setOffline`); the service worker itself only
+    registers in a production build (dev's unbundled-module-per-request model
+    would fight a caching SW for no benefit dev needs), so `pnpm --filter
+    @simitless/web build` was used to confirm `sw.js`/`manifest.webmanifest`/
+    icons land at the dist root instead.
 11. **Plugin marketplace / third-party plugin loading** — the SDK exists;
     needs a manifest format, sandbox policy, and a registry story.
 12. **Realtime co-editing depth** — cell-level presence and merge instead

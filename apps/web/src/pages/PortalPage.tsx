@@ -6,6 +6,7 @@ import { api, type Entry, type TypeNode } from "../api";
 import { authClient, useSession } from "../auth-client";
 import { buildInputContext } from "../fieldContext";
 import { clientRegistry } from "../plugins";
+import { clearServiceWorkerCaches } from "../registerServiceWorker";
 
 /** Sign-up / log-in card for external portal users. */
 function PortalAuth({ workspaceId, appId }: { workspaceId: string; appId: string }) {
@@ -423,7 +424,12 @@ export default function PortalPage() {
         <button
           className="text-sm text-blue-600 hover:underline"
           type="button"
-          onClick={() => void authClient.signOut().then(() => window.location.reload())}
+          onClick={() =>
+            void authClient
+              .signOut()
+              .then(() => clearServiceWorkerCaches())
+              .then(() => window.location.reload())
+          }
         >
           Log out
         </button>
