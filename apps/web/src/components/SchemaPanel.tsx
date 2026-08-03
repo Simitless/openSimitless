@@ -1,7 +1,7 @@
 import type { Condition } from "@simitless/plugin-sdk";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { api, type FieldIndexState, type TypeNode } from "../api";
+import { api, type ConnectorConfigField, type FieldIndexState, type TypeNode } from "../api";
 import { relicenseWarning } from "../licences";
 import { clientRegistry } from "../plugins";
 import AiSchemaTools from "./AiSchemaTools";
@@ -162,6 +162,11 @@ function ScheduleEditor({
   );
 }
 
+/** Connector kinds registered before M39 P3 gave every one its own `configFields`. */
+const FALLBACK_CONNECTOR_FIELDS: ConnectorConfigField[] = [
+  { key: "url", label: "URL", kind: "url", required: true },
+];
+
 /** M39: external data connectors that pull rows into this table, on demand or on a schedule. */
 function ConnectorsSection({
   workspaceId,
@@ -176,12 +181,13 @@ function ConnectorsSection({
 }) {
   const queryClient = useQueryClient();
   const [kind, setKind] = useState("http-json");
-  const [url, setUrl] = useState("");
-  const [arrayPath, setArrayPath] = useState("");
+  const [configValues, setConfigValues] = useState<Record<string, string>>({});
   const [matchFieldId, setMatchFieldId] = useState("");
   const [syncResult, setSyncResult] = useState<string | null>(null);
 
   const kinds = useQuery({ queryKey: ["connector-kinds"], queryFn: api.connectorKinds });
+  const activeFields =
+    kinds.data?.find((option) => option.kind === kind)?.configFields ?? FALLBACK_CONNECTOR_FIELDS;
   const list = useQuery({
     queryKey: ["connectors", workspaceId, appId, table.id],
     queryFn: () => api.connectors(workspaceId, appId, table.id),
@@ -190,20 +196,26 @@ function ConnectorsSection({
     queryClient.invalidateQueries({ queryKey: ["connectors", workspaceId, appId, table.id] });
   const fieldName = (id: string) => fields.find((field) => field.id === id)?.name ?? id;
 
+  const canSubmit = activeFields
+    .filter((field) => field.required)
+    .every((field) => (configValues[field.key] ?? "").trim() !== "");
+
   const add = useMutation({
     mutationFn: () =>
       api.createConnector(workspaceId, appId, {
         typeId: table.id,
         kind,
         config: {
-          url: url.trim(),
-          ...(arrayPath.trim() ? { arrayPath: arrayPath.trim() } : {}),
+          ...Object.fromEntries(
+            activeFields
+              .map((field) => [field.key, (configValues[field.key] ?? "").trim()] as const)
+              .filter(([, value]) => value !== ""),
+          ),
           ...(matchFieldId ? { matchFieldId } : {}),
         },
       }),
     onSuccess: () => {
-      setUrl("");
-      setArrayPath("");
+      setConfigValues({});
       setMatchFieldId("");
       void invalidate();
     },
@@ -244,7 +256,12 @@ function ConnectorsSection({
             className="flex flex-wrap items-center gap-2 rounded-lg border px-2 py-1"
           >
             <span className="font-medium">{connector.kind}</span>
-            <span className="truncate text-gray-500">{String(connector.config.url ?? "")}</span>
+            <span className="truncate text-gray-500">
+              {Object.entries(connector.config)
+                .filter(([key]) => key !== "matchFieldId" && key !== "schedule")
+                .map(([key, value]) => `${key}: ${String(value)}`)
+                .join(", ")}
+            </span>
             {typeof connector.config.matchFieldId === "string" && (
               <span
                 className="rounded bg-indigo-50 px-1.5 py-0.5 text-xs text-indigo-800"
@@ -287,33 +304,35 @@ function ConnectorsSection({
         className="flex flex-wrap items-center gap-2 text-sm"
         onSubmit={(event) => {
           event.preventDefault();
-          if (url.trim()) add.mutate();
+          if (canSubmit) add.mutate();
         }}
       >
         <select
           className="rounded-lg border px-2 py-1.5"
           value={kind}
-          onChange={(event) => setKind(event.target.value)}
+          onChange={(event) => {
+            setKind(event.target.value);
+            setConfigValues({});
+          }}
         >
-          {(kinds.data ?? [{ kind: "http-json", label: "HTTP JSON API" }]).map((option) => (
-            <option key={option.kind} value={option.kind}>
-              {option.label}
-            </option>
-          ))}
+          {(kinds.data ?? [{ kind: "http-json", label: "HTTP JSON API", configFields: [] }]).map(
+            (option) => (
+              <option key={option.kind} value={option.kind}>
+                {option.label}
+              </option>
+            ),
+          )}
         </select>
-        <input
-          className="min-w-56 flex-1 rounded-lg border px-3 py-1.5"
-          type="url"
-          placeholder="https://api.example.com/data.json"
-          value={url}
-          onChange={(event) => setUrl(event.target.value)}
-        />
-        <input
-          className="w-40 rounded-lg border px-3 py-1.5"
-          placeholder="array path (e.g. data.items)"
-          value={arrayPath}
-          onChange={(event) => setArrayPath(event.target.value)}
-        />
+        {activeFields.map((field) => (
+          <ConnectorConfigInput
+            key={field.key}
+            field={field}
+            value={configValues[field.key] ?? ""}
+            onChange={(value) =>
+              setConfigValues((previous) => ({ ...previous, [field.key]: value }))
+            }
+          />
+        ))}
         <select
           className="rounded-lg border px-2 py-1.5"
           title="Upsert on this field instead of always inserting a new row"
@@ -332,13 +351,52 @@ function ConnectorsSection({
         <button
           className="rounded-lg border px-3 py-1.5 disabled:opacity-50"
           type="submit"
-          disabled={add.isPending}
+          disabled={add.isPending || !canSubmit}
         >
           Add connector
         </button>
       </form>
       {add.isError && <p className="mt-1 text-xs text-red-600">{add.error.message}</p>}
     </div>
+  );
+}
+
+/**
+ * One control in a connector's "add connector" form, rendered from the
+ * plugin's own declared `configFields` (M39 P3) instead of a hard-coded
+ * url/arrayPath pair — the same split `WorkflowConfigField` made for
+ * actions/triggers. `secret` hints a `{secret:NAME}` credential reference
+ * rather than a raw value, since connector config is stored as plain,
+ * unencrypted JSON.
+ */
+function ConnectorConfigInput({
+  field,
+  value,
+  onChange,
+}: {
+  field: ConnectorConfigField;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  if (field.kind === "secret") {
+    return (
+      <input
+        className="min-w-40 flex-1 rounded-lg border px-3 py-1.5 font-mono text-xs"
+        placeholder="{secret:NAME}"
+        title={field.help ?? "use a stored workspace credential, never the key itself"}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    );
+  }
+  return (
+    <input
+      className="min-w-40 flex-1 rounded-lg border px-3 py-1.5"
+      type={field.kind === "url" ? "url" : "text"}
+      placeholder={field.help ?? field.label}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    />
   );
 }
 

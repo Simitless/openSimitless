@@ -22,13 +22,13 @@ Rules of maintenance:
 | M36 | AI in the builder (NL→formula, import mapping, schema autocomplete) | ✅ #41 | [AI.md](AI.md) Phase 2 |
 | M37 | **The learning system** (NN/Bayesian app builder) | ⬜ | section below — the long-term gem |
 | M38 | Agents as users (AI workflow step, scoped tokens) | ✅ #43 | [AI.md](AI.md) Phase 4 |
-| M39 | External data connectors (pull/sync for aggregation & analysis) | ✅ P1+P2 | section below — http-json + csv-url, scheduled sync, upsert-by-key shipped; credentialed sources still backlog |
+| M39 | External data connectors (pull/sync for aggregation & analysis) | ✅ P1+P2+P3 | section below — http-json + csv-url, scheduled sync, upsert-by-key, credentialed sources (Airtable + Notion, `{secret:NAME}` resolution) and a generic per-kind config UI all shipped |
 | M40 | Charting engine upgrade (Apache ECharts) | ✅ #42 | section below |
 | M41 | App locking, auditability & certification path | ✅ #44 | section below |
 | R1–R4 | AI risk workstreams (scoped tokens, injection, metering, bias) | 🟡 | section below — R1 ✅ (#43); R2 ✅ red-team pass done; R3 metering ✅ (budgets + usage), hosted credits 🔒; R4 with M37 |
 | M42 | Global search (⌘K palette + cross-workspace endpoint) | ✅ #45 | promoted from the backlog |
 | M43 | UX parity shell (breadcrumbs, tour, responsive pass) | ✅ P1 | section below — follow-ups open |
-| M44 | Everything-is-a-plugin (SDK extension-point completion) | 🟡 | section below — field/view/app-view/exporter/connector, **both workflow contracts, dashboard widgets, the document renderer, email transport, and `ImporterPlugin`** shipped (Phase 1+2+3 done). `ConnectorPlugin` scheduled sync (M39 P2) remains open |
+| M44 | Everything-is-a-plugin (SDK extension-point completion) | ✅ | section below — field/view/app-view/exporter/connector, **both workflow contracts, dashboard widgets, the document renderer, email transport, and `ImporterPlugin`** shipped (Phase 1+2+3 done). This row's own note had gone stale: `ConnectorPlugin` scheduled sync shipped with M39 P2, and M39 P3 (below) later added `ConnectorPlugin.configFields`, so every extension point this milestone named is now built |
 | M45 | Workflows: visual editor + the n8n question | ✅ | section below — n8n bridge ✅ [docs/INTEGRATIONS.md](INTEGRATIONS.md); visual editor now a react-flow canvas |
 | M48 | **External end-user accounts (app portals)** | ✅ P1+P2 | section below — MVP portal + visibility rules/magic link shipped |
 | M49 | Custom domains (portals at app.customer.com) | ✅ P1+P2 | section below — verified domains + public resolver; re-verification/expiry + per-domain session scoping shipped |
@@ -249,13 +249,50 @@ Bring outside data into normal Simitless tables so everything already built
   and the scheduler's due-to-fire math are pure functions with their own
   unit tests, run without a database.
 
-**Still backlog:** mirror mode (delete rows vanished from the source, off by
-default); RSS/Atom, iCal, read-only SQL (Postgres/MySQL), S3/bucket and
-Google Sheets sources; write-only credential secrets (needed before a
-source that requires auth — Airtable, Notion — can ship; today's two kinds
-are both credential-free, so this hasn't been built yet, not skipped by
-oversight); synced-table read-only flagging; M36 auto-mapping suggestions
-for the source→field UI (still case-insensitive name match only).
+**✅ Shipped (P3 — credentialed sources, import-from-competitors):**
+- **Credential resolution threaded into sync** — `ConnectorPlugin.fetchRows`
+  stayed a pure `config → rows` function; `syncConnector`
+  (`modules/connectors/secrets.ts`, `resolveConnectorSecrets`) resolves any
+  `{secret:NAME}` reference in a top-level string config value against the
+  workspace credential store *before* calling it, the same "resolve at fetch
+  time, never through configs" rule `enrich.ts` already used for enrichment
+  fields — a connector plugin never sees ciphertext, and `connectors.config`
+  (stored as plain, unencrypted JSON) never holds a raw key. `http-json` and
+  `csv-url` gained this for free — a `url` can now embed `{secret:NAME}` too.
+- **`ConnectorPlugin.configFields`** — the same split `WorkflowConfigField`
+  made for workflow actions/triggers: a connector declares what it needs
+  (`{key, label, kind: "text"|"url"|"secret", required?, help?}`) and the
+  **Data connectors** editor (`SchemaPanel.tsx`) renders it generically
+  instead of the old hard-coded url/arrayPath form. `kind: "secret"` prompts
+  for a `{secret:NAME}` reference rather than a raw value. `/meta/connectors`
+  now returns each kind's `configFields` alongside `kind`/`label`.
+- **`@simitless/connector-airtable`** — the **airtable** kind: paginates a
+  base's table via Airtable's REST API (`offset`-based, 100 records/page,
+  capped at 20 pages), each record flattened to `{id, ...fields}`. Config:
+  `baseId`, `table`, `apiKey` (a personal access token, `kind: "secret"`).
+- **`@simitless/connector-notion`** — the **notion** kind: pages a database
+  query (`start_cursor`-based, same 20-page cap), each of Notion's ~20
+  type-tagged property shapes (title, select, multi_select, date, formula,
+  rollup, relation, people, files, …) flattened to a plain scalar/string —
+  `flattenNotionProperty` handles the common cases with a `null` fallback
+  for anything unrecognised, unit-tested directly since it needs no network.
+  Config: `databaseId`, `apiKey` (an internal integration token).
+- `safeFetchText` (`@simitless/connector-http`) gained an optional
+  `method`/`body` — needed for Notion's POST-based query endpoint — with
+  every existing 1–2 arg call site unchanged (defaults to a bare GET).
+- **`@simitless/importer-excel`** — the second `ImporterPlugin` (M44 Phase
+  3) kind, alongside CSV: parses `.xlsx`/`.xls` client-side (SheetJS),
+  formatted-text cells coerced to the same `string[][]` shape CSV produces,
+  so every downstream step (fuzzy + AI column mapping, per-column
+  converters, the `/import` call) is unchanged. The **Import / export data**
+  dropdown (`EntriesArea.tsx`) now lists every registered importer instead
+  of a single hard-coded "Import CSV" button.
+- Genuinely still backlog: RSS/Atom, iCal, read-only SQL (Postgres/MySQL),
+  S3/bucket and Google Sheets sources; mirror mode (delete rows vanished
+  from the source, off by default); synced-table read-only flagging; M36
+  auto-mapping suggestions for the connector source→field UI (still
+  case-insensitive name match only — Excel/CSV's *file* mapping already got
+  AI suggestions in M36, this is specifically the connector picker's).
 
 ## M40 — Charting engine upgrade (Apache ECharts) — ✅ shipped (#42)
 
@@ -1442,8 +1479,18 @@ artifact the API/MCP/LLM story needs — in progress next.
    [docs/OPERATIONS.md](OPERATIONS.md) §Embedding.
 6. **SSO for self-host** — OIDC (Better Auth has plugins) → enterprise
    self-host adoption; SAML later. Pairs with the M30 admin package.
-7. **Import from competitors** — Airtable/Notion/Excel importers mapping
-   to definitions; M36's AI mapping makes these much easier.
+7. ~~**Import from competitors**~~ — ✅ shipped, split across two SDK
+   extension points once the shapes turned out not to match: Excel is a
+   local file a browser can parse, exactly what M44 Phase 3's
+   `ImporterPlugin` already existed for (`@simitless/importer-excel`,
+   alongside CSV) — M36's AI mapping applies to it with zero code changes,
+   confirming the "much easier" framing this entry predicted, but only for
+   the file-based source. Airtable and Notion need a server-held API
+   credential and paginate a remote API, which is `ConnectorPlugin` (M39)
+   territory, not `ImporterPlugin` — see M39 P3 above for what that took
+   (credential resolution had to be threaded into `syncConnector` first,
+   since connector config is unencrypted and `fetchRows` never sees secrets
+   directly).
 8. ~~**Data-quality rules**~~ — ✅ shipped: unique constraints and regex
    validators (`config.unique`/`config.pattern`) were already server-side
    and enforced at every entry-write path since M53b (#57) — this entry was

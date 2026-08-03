@@ -5,7 +5,9 @@
  * later phase.
  */
 
+import connectorAirtable from "@simitless/connector-airtable";
 import connectorHttp from "@simitless/connector-http";
+import connectorNotion from "@simitless/connector-notion";
 import docTemplates from "@simitless/doc-templates";
 import emailSmtp from "@simitless/email-smtp";
 import exporters from "@simitless/exporters";
@@ -47,6 +49,8 @@ registry.register(exporters);
 registry.register(workflowActions);
 registry.register(workflowTriggers);
 registry.register(connectorHttp);
+registry.register(connectorAirtable);
+registry.register(connectorNotion);
 registry.register(docTemplates);
 registry.register(emailSmtp);
 

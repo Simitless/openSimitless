@@ -283,6 +283,26 @@ export interface WorkflowTriggerMeta {
   scheduled: boolean;
 }
 
+/**
+ * A control a connector's "add connector" config form should render (M39
+ * P3). `secret` hints the value should be a `{secret:NAME}` reference into
+ * the workspace credential store, never a raw key — connector config is
+ * stored as plain, unencrypted JSON.
+ */
+export interface ConnectorConfigField {
+  key: string;
+  label: string;
+  kind: "text" | "url" | "secret";
+  required?: boolean;
+  help?: string;
+}
+
+export interface ConnectorMeta {
+  kind: string;
+  label: string;
+  configFields: ConnectorConfigField[];
+}
+
 export interface Workflow {
   id: string;
   name: string;
@@ -1322,7 +1342,7 @@ export const api = {
     }),
 
   // M39 external data connectors.
-  connectorKinds: () => request<{ kind: string; label: string }[]>(`/api/meta/connectors`),
+  connectorKinds: () => request<ConnectorMeta[]>(`/api/meta/connectors`),
   connectors: (workspaceId: string, appId: string, typeId: string) =>
     request<
       { id: string; kind: string; config: Record<string, unknown>; lastSyncAt: string | null }[]

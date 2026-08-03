@@ -7,6 +7,7 @@ import { entryTableFor } from "../entries/entryTable";
 import { prepareEntryData } from "../entries/prepare";
 import { storageKeyOf, toStorage } from "../entries/storageEncoding";
 import { type FieldRow, validateEntryData } from "../entries/validate";
+import { resolveConnectorSecrets } from "./secrets";
 
 const { connectors } = dataSchema;
 
@@ -102,7 +103,8 @@ export async function syncConnector(
 ): Promise<SyncResult> {
   const plugin = registry.getConnector(connector.kind);
   if (!plugin) throw new Error(`unknown connector kind "${connector.kind}"`);
-  const rows = await plugin.fetchRows(connector.config);
+  const config = await resolveConnectorSecrets(db, connector.workspaceId, connector.config);
+  const rows = await plugin.fetchRows(config);
 
   const matchFieldId =
     typeof connector.config.matchFieldId === "string" ? connector.config.matchFieldId : null;

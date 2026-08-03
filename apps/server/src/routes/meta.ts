@@ -100,6 +100,7 @@ export default async function metaRoutes(app: FastifyInstance) {
     return registry.listConnectors().map((connector) => ({
       kind: connector.kind,
       label: connector.label,
+      configFields: connector.configFields ?? [],
     }));
   });
 

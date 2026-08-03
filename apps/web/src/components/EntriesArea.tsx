@@ -307,7 +307,7 @@ export default function EntriesArea({
   const [activePerspectiveId, setActivePerspectiveId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const [importing, setImporting] = useState(false);
+  const [importingKind, setImportingKind] = useState<string | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const filterCount = filterTree.conditions.reduce((sum, node) => sum + countConditions(node), 0);
@@ -910,13 +910,18 @@ export default function EntriesArea({
                 ⬇ Export {exporter.label}
               </a>
             ))}
-            <button
-              className={dropdownItem}
-              type="button"
-              onClick={() => setImporting((previous) => !previous)}
-            >
-              ⬆ Import CSV
-            </button>
+            {clientRegistry.listImporters().map((importer) => (
+              <button
+                key={importer.kind}
+                className={dropdownItem}
+                type="button"
+                onClick={() =>
+                  setImportingKind((previous) => (previous === importer.kind ? null : importer.kind))
+                }
+              >
+                ⬆ Import {importer.label}
+              </button>
+            ))}
             {fields.some((field) => field.kind === "calculation") && (
               <button
                 className={dropdownItem}
@@ -1018,14 +1023,15 @@ export default function EntriesArea({
         </div>
       )}
 
-      {importing && (
+      {importingKind && (
         <ImportPanel
           workspaceId={workspaceId}
           appId={appId}
           table={table}
           fields={fields}
+          kind={importingKind}
           onDone={() => {
-            setImporting(false);
+            setImportingKind(null);
             void queryClient.invalidateQueries({
               queryKey: ["entries", workspaceId, appId, table.id],
             });
