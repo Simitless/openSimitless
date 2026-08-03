@@ -1987,6 +1987,35 @@ export default function SchemaPanel({
             />
           </label>
         </div>
+        <div className="mt-2 flex flex-wrap gap-3 text-sm text-gray-500">
+          <span className="w-full text-xs font-semibold uppercase tracking-wide text-gray-400">
+            Hide (display only — not access control)
+          </span>
+          {(
+            [
+              ["noTitleMain", "table title"],
+              ["noSearch", "search box"],
+              ["noBulk", "bulk actions"],
+              ["noViewSwitch", "display-type picker"],
+              ["noColSelect", "column picker"],
+              ["noRsltCount", "record count"],
+              ["noPageSize", "page-size picker"],
+              ["noImportBtn", "import button"],
+              ["noExportBtn", "export button"],
+            ] as const
+          ).map(([key, label]) => (
+            <label key={key} className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={table.config[key] === true}
+                onChange={(event) =>
+                  patchTypeConfig.mutate({ [key]: event.target.checked ? true : undefined })
+                }
+              />
+              {label}
+            </label>
+          ))}
+        </div>
         <div className="mt-2 flex flex-wrap gap-4 text-sm text-gray-500">
           <label className="flex items-center gap-1">
             <input

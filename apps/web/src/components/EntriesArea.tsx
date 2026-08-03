@@ -329,6 +329,12 @@ export default function EntriesArea({
   });
 
   const pageSize = (table.config?.pageSize as number | undefined) || undefined;
+  // B15 (legacy per-type display-option sweep) — see EntriesTable.tsx's own
+  // chrome flags for the ones that live there instead.
+  const chrome = table.config as Record<string, unknown> | undefined;
+  const noViewSwitch = Boolean(chrome?.noViewSwitch);
+  const noImportBtn = Boolean(chrome?.noImportBtn);
+  const noExportBtn = Boolean(chrome?.noExportBtn);
   const resolved = useQuery({
     queryKey: [
       "entries",
@@ -686,43 +692,47 @@ export default function EntriesArea({
           type · perspective · filters · utilities · new-entry. The data is the
           star; controls stay compact icons with tooltips. */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        {/* Display type — icon picker (legacy per-view glyphs). */}
-        <Dropdown
-          label={
-            <span className="inline-flex items-center gap-1.5" title="Display as">
-              <span className="text-base leading-none">{viewIcon(viewKind)}</span>
-              <span>{viewKind === "table" ? "Table" : (activeView?.name ?? viewKind)}</span>
-            </span>
-          }
-        >
-          <div className="max-h-80 min-w-48 overflow-y-auto">
-            <button
-              type="button"
-              className={`${dropdownItem} ${viewKind === "table" ? "bg-blue-50 dark:bg-blue-950/40" : ""}`}
-              onClick={() => {
-                setViewKind("table");
-                setEditingId(null);
-                setAdding(false);
-              }}
-            >
-              <span className="w-5 text-center text-base">{viewIcon("table")}</span> Table
-            </button>
-            {views.map((view) => (
+        {/* Display type — icon picker (legacy per-view glyphs). B15's
+            noViewSwitch just hides the picker; the view itself doesn't reset. */}
+        {!noViewSwitch && (
+          <Dropdown
+            label={
+              <span className="inline-flex items-center gap-1.5" title="Display as">
+                <span className="text-base leading-none">{viewIcon(viewKind)}</span>
+                <span>{viewKind === "table" ? "Table" : (activeView?.name ?? viewKind)}</span>
+              </span>
+            }
+          >
+            <div className="max-h-80 min-w-48 overflow-y-auto">
               <button
-                key={view.kind}
                 type="button"
-                className={`${dropdownItem} ${viewKind === view.kind ? "bg-blue-50 dark:bg-blue-950/40" : ""}`}
+                className={`${dropdownItem} ${viewKind === "table" ? "bg-blue-50 dark:bg-blue-950/40" : ""}`}
                 onClick={() => {
-                  setViewKind(view.kind);
+                  setViewKind("table");
                   setEditingId(null);
                   setAdding(false);
                 }}
               >
-                <span className="w-5 text-center text-base">{viewIcon(view.kind)}</span> {view.name}
+                <span className="w-5 text-center text-base">{viewIcon("table")}</span> Table
               </button>
-            ))}
-          </div>
-        </Dropdown>
+              {views.map((view) => (
+                <button
+                  key={view.kind}
+                  type="button"
+                  className={`${dropdownItem} ${viewKind === view.kind ? "bg-blue-50 dark:bg-blue-950/40" : ""}`}
+                  onClick={() => {
+                    setViewKind(view.kind);
+                    setEditingId(null);
+                    setAdding(false);
+                  }}
+                >
+                  <span className="w-5 text-center text-base">{viewIcon(view.kind)}</span>{" "}
+                  {view.name}
+                </button>
+              ))}
+            </div>
+          </Dropdown>
+        )}
 
         {/* Perspectives — saved filter/sort/view combos (legacy telescope). */}
         <Dropdown
@@ -900,30 +910,32 @@ export default function EntriesArea({
             Σ
           </button>
           <Dropdown label={<span title="Import / export data">⇅</span>} align="right">
-            {(exporters.data ?? [{ kind: "csv", label: "CSV", app: false }]).map((exporter) => (
-              <a
-                key={exporter.kind}
-                className={dropdownItem}
-                href={api.exportUrl(workspaceId, appId, table.id, exporter.kind)}
-                download
-              >
-                ⬇ Export {exporter.label}
-              </a>
-            ))}
-            {clientRegistry.listImporters().map((importer) => (
-              <button
-                key={importer.kind}
-                className={dropdownItem}
-                type="button"
-                onClick={() =>
-                  setImportingKind((previous) =>
-                    previous === importer.kind ? null : importer.kind,
-                  )
-                }
-              >
-                ⬆ Import {importer.label}
-              </button>
-            ))}
+            {!noExportBtn &&
+              (exporters.data ?? [{ kind: "csv", label: "CSV", app: false }]).map((exporter) => (
+                <a
+                  key={exporter.kind}
+                  className={dropdownItem}
+                  href={api.exportUrl(workspaceId, appId, table.id, exporter.kind)}
+                  download
+                >
+                  ⬇ Export {exporter.label}
+                </a>
+              ))}
+            {!noImportBtn &&
+              clientRegistry.listImporters().map((importer) => (
+                <button
+                  key={importer.kind}
+                  className={dropdownItem}
+                  type="button"
+                  onClick={() =>
+                    setImportingKind((previous) =>
+                      previous === importer.kind ? null : importer.kind,
+                    )
+                  }
+                >
+                  ⬆ Import {importer.label}
+                </button>
+              ))}
             {fields.some((field) => field.kind === "calculation") && (
               <button
                 className={dropdownItem}

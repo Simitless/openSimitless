@@ -15,6 +15,8 @@ export default function BulkBar({
   rows = [],
   onDone,
   inputContext,
+  filterToSelection,
+  onToggleFilterToSelection,
 }: {
   workspaceId: string;
   appId: string;
@@ -25,6 +27,9 @@ export default function BulkBar({
   rows?: Entry[];
   onDone: () => void;
   inputContext: FieldInputContext;
+  /** Legacy `event_toggleFilterInSelected`: is the table narrowed to just these rows? */
+  filterToSelection: boolean;
+  onToggleFilterToSelection: () => void;
 }) {
   const queryClient = useQueryClient();
   const [mode, setMode] = useState<"idle" | "set" | "email">("idle");
@@ -138,6 +143,16 @@ export default function BulkBar({
           onClick={() => setMode(mode === "set" ? "idle" : "set")}
         >
           Set field…
+        </button>
+        <button
+          className={
+            filterToSelection ? "font-medium text-indigo-700" : "text-blue-600 hover:underline"
+          }
+          type="button"
+          title="Legacy filter-to-selection: narrow the table to only these rows"
+          onClick={onToggleFilterToSelection}
+        >
+          {filterToSelection ? "Showing only selected ✕" : "Show only selected"}
         </button>
         {emailFields.length > 0 && (
           <button
