@@ -16,6 +16,7 @@ import { clientRegistry } from "../plugins";
 import { useEntryFieldLocks } from "../useEntryFieldLocks";
 import BulkBar from "./BulkBar";
 import Dropdown, { dropdownItem } from "./Dropdown";
+import EntryFormPanel from "./EntryFormPanel";
 import EntryPopup from "./EntryPopup";
 import LockableField from "./LockableField";
 
@@ -67,6 +68,77 @@ function FieldInput({
       autoFocus={autoFocus}
       context={context}
     />
+  );
+}
+
+/**
+ * B15 inline cell editing (legacy `inlineedit`, a per-field opt-in): the
+ * display cell doubles as click-to-edit. Commit on Enter or focus leaving
+ * the editor; Escape cancels; an unchanged draft never PATCHes.
+ */
+function InlineCell({
+  field,
+  value,
+  cellContext,
+  inputContext,
+  onSave,
+}: {
+  field: TypeNode;
+  value: unknown;
+  cellContext?: FieldCellContext;
+  inputContext?: FieldInputContext;
+  onSave: (value: unknown) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<unknown>(value);
+  const commit = () => {
+    setEditing(false);
+    // Values can be objects (tags, files) — structural compare, not identity.
+    if (JSON.stringify(draft) !== JSON.stringify(value)) onSave(draft);
+  };
+  if (!editing)
+    return (
+      <button
+        type="button"
+        className="block w-full cursor-text rounded px-0.5 text-left hover:bg-amber-50 dark:hover:bg-amber-950/30"
+        title="Click to edit in place"
+        onClick={() => {
+          setDraft(value);
+          setEditing(true);
+        }}
+      >
+        <FieldCell field={field} value={value} context={cellContext} />
+      </button>
+    );
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: commit/cancel plumbing around the field's own focusable Input, not an interactive element itself
+    <div
+      onKeyDown={(event) => {
+        if (event.key === "Escape") setEditing(false);
+        if (event.key === "Enter" && !event.shiftKey) commit();
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) commit();
+      }}
+    >
+      <FieldInput
+        field={field}
+        value={draft}
+        onChange={setDraft}
+        autoFocus
+        context={inputContext}
+      />
+    </div>
+  );
+}
+
+/** Fields the maker opted into inline cell editing, where it can work. */
+function inlineEditable(field: TypeNode): boolean {
+  return (
+    field.config.inlineedit === true &&
+    field.config.readOnly !== true &&
+    field.kind !== "calculation" &&
+    Boolean(clientRegistry.getFieldType(field.kind)?.Input)
   );
 }
 
@@ -478,6 +550,8 @@ export default function EntriesTable({
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  /** B15 accordion inline form: which row has the full form unfolded below it. */
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   // Legacy `event_toggleFilterInSelected`: collapse the table to only the
   // ticked rows. Guarded by `selected.length > 0` rather than resetting the
@@ -1081,11 +1155,23 @@ export default function EntriesTable({
                     )}
                     {visibleFields.map((field) => (
                       <td key={field.id} className="px-3 py-2">
-                        <FieldCell
-                          field={field}
-                          value={entry.data[field.id]}
-                          context={cellContext}
-                        />
+                        {inlineEditable(field) ? (
+                          <InlineCell
+                            field={field}
+                            value={entry.data[field.id]}
+                            cellContext={cellContext}
+                            inputContext={inputContext}
+                            onSave={(value) =>
+                              update.mutate({ entryId: entry.id, data: { [field.id]: value } })
+                            }
+                          />
+                        ) : (
+                          <FieldCell
+                            field={field}
+                            value={entry.data[field.id]}
+                            context={cellContext}
+                          />
+                        )}
                       </td>
                     ))}
                     {shownMeta.map((meta) => (
@@ -1157,12 +1243,47 @@ export default function EntriesTable({
                         Quick edit
                       </button>
                       <button
+                        className="mr-3 text-sm text-blue-600 hover:underline"
+                        type="button"
+                        title="Open the full edit form in an accordion below this row — every field, in context"
+                        onClick={() => {
+                          update.reset();
+                          setExpandedId((previous) => (previous === entry.id ? null : entry.id));
+                        }}
+                      >
+                        {expandedId === entry.id ? "▴ Form" : "▾ Form"}
+                      </button>
+                      <button
                         className="text-sm text-red-500 hover:underline"
                         type="button"
                         onClick={() => remove.mutate(entry.id)}
                       >
                         Delete
                       </button>
+                    </td>
+                  </tr>
+                )}
+                {/* The accordion inline form: the record's FULL form (every
+                    field, not just visible columns) unfolding between rows —
+                    in-context editing without the popup or a navigation. */}
+                {expandedId === entry.id && (
+                  <tr className="bg-indigo-50/30 dark:bg-indigo-950/20">
+                    <td colSpan={colSpan} className="px-4 py-3">
+                      <EntryFormPanel
+                        fields={fields}
+                        initial={entry.data}
+                        pending={update.isPending}
+                        error={update.error}
+                        onSave={(data) =>
+                          update.mutate(
+                            { entryId: entry.id, data },
+                            { onSuccess: () => setExpandedId(null) },
+                          )
+                        }
+                        onCancel={() => setExpandedId(null)}
+                        context={inputContext}
+                        lockScope={{ workspaceId, appId, typeId: table.id, entryId: entry.id }}
+                      />
                     </td>
                   </tr>
                 )}

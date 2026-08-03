@@ -1346,8 +1346,19 @@ legacy spec files. Promote to milestones as needed.
   others don't even query), with the active tab deep-linked via `?tab=`
   on the full-page record (local state inside the popup, which owns its
   own query params). `subtable-tabs.spec.ts` covers the split, switching,
-  and the deep link. **Still open, by size:** smaller standalone items —
-  inline table-cell editing, a field-driven
+  and the deep link. **2026-08-03 P5 — inline editing** shipped, two
+  modes on the table surface: **inline cell editing** (legacy
+  `inlineedit`, a per-field opt-in in the field editor — click a cell,
+  edit in place, Enter/blur commits, Escape cancels, unchanged drafts
+  never PATCH; withheld from read-only and calculated fields) and the
+  **accordion inline form** (new, product-requested): the record's FULL
+  form — every field, not just visible columns — unfolding between rows
+  via a per-row "Form" toggle, reusing `EntryFormPanel` with field locks
+  intact. Both ride the existing partial-PATCH semantics ("only the field
+  ids present in `data` are changed"), so a cell commit is a one-field
+  patch. `inline-editing.spec.ts` covers commit/cancel and the accordion
+  round-trip. **Still open, by size:** smaller standalone items —
+  a field-driven
   display colour (`displc`, mirrors the already-shipped `displayFields`),
   barcode-on-record / direct-access lookup, and a hidden-helper-field mode
   pending a 15-minute spike on whether formula evaluation already bypasses
