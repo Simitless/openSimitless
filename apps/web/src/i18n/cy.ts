@@ -129,6 +129,9 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "entry.notFound": "Heb ganfod y cofnod.",
   "entry.lockWarning":
     "Mae rhywun arall yn golygu'r cofnod hwn ar hyn o bryd — gall cadw drosysgrifo eu newidiadau.",
+  "entry.duplicate": "Dyblygu",
+  "entry.close": "Cau",
+  "entry.fullScreen": "Sgrin lawn",
 
   "tour.title": "Taith gyflym",
   "tour.step1": "Mae tablau a meysydd yn byw yn y panel Sgema — dyluniwch eich data yno.",

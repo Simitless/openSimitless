@@ -16,6 +16,7 @@ import { clientRegistry } from "../plugins";
 import { useEntryFieldLocks } from "../useEntryFieldLocks";
 import BulkBar from "./BulkBar";
 import Dropdown, { dropdownItem } from "./Dropdown";
+import EntryPopup from "./EntryPopup";
 import LockableField from "./LockableField";
 
 /** The table's client-side view state, persisted into / restored from a perspective. */
@@ -529,6 +530,47 @@ export default function EntriesTable({
   const noColSelect = Boolean(chrome?.noColSelect);
   const noPageSize = Boolean(chrome?.noPageSize);
   const noRsltCount = Boolean(chrome?.noRsltCount);
+
+  // B15 popup record editor (legacy openScreen/popMode). Only top-level
+  // tables open a popup — a sub-table nested inside an EntryDetail (this
+  // component rendered with a `parentId`) always falls back to plain
+  // navigation, to sidestep popup-in-popup entirely.
+  const popupCapable = !parentId;
+  const openScreen = chrome?.openScreen as string | undefined; // undefined "extensible" | "popup" | "full"
+  const popMode = chrome?.popMode as string | undefined; // undefined "combined" | "view" | "edit"
+  const [popup, setPopup] = useState<{ entryId: string; mode: "view" | "edit" } | null>(() => {
+    if (!popupCapable) return null;
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("entry");
+    return id ? { entryId: id, mode: params.get("mode") === "edit" ? "edit" : "view" } : null;
+  });
+  useEffect(() => {
+    if (!popupCapable) return;
+    const onPopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      const id = params.get("entry");
+      setPopup(id ? { entryId: id, mode: params.get("mode") === "edit" ? "edit" : "view" } : null);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [popupCapable]);
+  // Mirrors legacy's Router.setQueryParam: mutating the query string (not a
+  // real route change) keeps this table mounted underneath the popup, so its
+  // filter/sort/search/scroll state survives — that's the whole point.
+  const openPopup = (entryId: string, mode: "view" | "edit") => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("entry", entryId);
+    url.searchParams.set("mode", mode);
+    window.history.pushState(null, "", url);
+    setPopup({ entryId, mode });
+  };
+  const closePopup = () => window.history.back();
+  const navigatePopup = (entryId: string) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("entry", entryId);
+    window.history.replaceState(null, "", url);
+    setPopup((previous) => (previous ? { ...previous, entryId } : previous));
+  };
 
   // Report the view state up so "Save as perspective" can persist sort / hidden
   // columns / group / page size (they live here, not in EntriesArea).
@@ -1055,22 +1097,64 @@ export default function EntriesTable({
                       </td>
                     ))}
                     <td className="whitespace-nowrap px-3 py-2 text-right">
-                      <Link
-                        className="mr-3 text-sm text-blue-600 hover:underline"
-                        to="/w/$workspaceId/a/$appId/t/$typeId/e/$entryId"
-                        params={{ workspaceId, appId, typeId: table.id, entryId: entry.id }}
-                      >
-                        Open
-                      </Link>
+                      {/* B15 popup record editor: openScreen="full" keeps the
+                          plain navigation link; otherwise "Open" opens a
+                          popup over this table instead — the filter/sort/
+                          search/scroll state here never unmounts. */}
+                      {!popupCapable || openScreen === "full" ? (
+                        <Link
+                          className="mr-3 text-sm text-blue-600 hover:underline"
+                          to="/w/$workspaceId/a/$appId/t/$typeId/e/$entryId"
+                          params={{ workspaceId, appId, typeId: table.id, entryId: entry.id }}
+                        >
+                          Open
+                        </Link>
+                      ) : popMode === "edit" ? (
+                        <button
+                          className="mr-3 text-sm text-blue-600 hover:underline"
+                          type="button"
+                          onClick={() => openPopup(entry.id, "edit")}
+                        >
+                          Open
+                        </button>
+                      ) : popMode === "view" ? (
+                        <button
+                          className="mr-3 text-sm text-blue-600 hover:underline"
+                          type="button"
+                          onClick={() => openPopup(entry.id, "view")}
+                        >
+                          Open
+                        </button>
+                      ) : (
+                        // legacy popMode "combined" split button, as two
+                        // plain controls rather than click-position math.
+                        <>
+                          <button
+                            className="mr-2 text-sm text-blue-600 hover:underline"
+                            type="button"
+                            onClick={() => openPopup(entry.id, "view")}
+                          >
+                            View
+                          </button>
+                          <button
+                            className="mr-3 text-sm text-blue-600 hover:underline"
+                            type="button"
+                            onClick={() => openPopup(entry.id, "edit")}
+                          >
+                            Edit
+                          </button>
+                        </>
+                      )}
                       <button
                         className="mr-3 text-sm text-blue-600 hover:underline"
                         type="button"
+                        title="Edit this row's fields in place, without opening the record"
                         onClick={() => {
                           update.reset();
                           setEditingId(entry.id);
                         }}
                       >
-                        Edit
+                        Quick edit
                       </button>
                       <button
                         className="text-sm text-red-500 hover:underline"
@@ -1108,6 +1192,18 @@ export default function EntriesTable({
             noRsltCount={noRsltCount}
           />
         </div>
+      )}
+
+      {popupCapable && popup && openScreen !== "full" && (
+        <EntryPopup
+          workspaceId={workspaceId}
+          appId={appId}
+          table={table}
+          entryId={popup.entryId}
+          mode={popup.mode}
+          onClose={closePopup}
+          onNavigate={navigatePopup}
+        />
       )}
     </div>
   );

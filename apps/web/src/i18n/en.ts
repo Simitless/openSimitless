@@ -133,6 +133,9 @@ export const en = {
   "entry.notFound": "Entry not found.",
   "entry.lockWarning":
     "Someone else is editing this record right now — saving may overwrite their changes.",
+  "entry.duplicate": "Duplicate",
+  "entry.close": "Close",
+  "entry.fullScreen": "Full screen",
 
   // Onboarding tour
   "tour.title": "Quick tour",

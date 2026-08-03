@@ -127,6 +127,9 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "entry.notFound": "Fant ikke posten.",
   "entry.lockWarning":
     "Noen andre redigerer denne posten akkurat nå — å lagre kan overskrive endringene deres.",
+  "entry.duplicate": "Dupliser",
+  "entry.close": "Lukk",
+  "entry.fullScreen": "Fullskjerm",
 
   "tour.title": "Rask omvisning",
   "tour.step1": "Tabeller og felter bor i skjemapanelet — utform dataene dine der.",

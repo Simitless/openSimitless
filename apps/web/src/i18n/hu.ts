@@ -127,6 +127,9 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "entry.notFound": "A rekord nem található.",
   "entry.lockWarning":
     "Valaki más éppen szerkeszti ezt a rekordot — a mentés felülírhatja a módosításait.",
+  "entry.duplicate": "Duplikálás",
+  "entry.close": "Bezárás",
+  "entry.fullScreen": "Teljes képernyő",
 
   "tour.title": "Gyors bemutató",
   "tour.step1": "A táblák és mezők a Séma panelben élnek — ott tervezze meg adatait.",

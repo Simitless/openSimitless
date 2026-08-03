@@ -1301,22 +1301,41 @@ legacy spec files. Promote to milestones as needed.
   (`noTitleMain`, `noSearch`, `noBulk`, `noViewSwitch`, `noColSelect`,
   `noRsltCount`, `noPageSize`, `noImportBtn`, `noExportBtn`) — each a
   `table.config` boolean, a checkbox in the schema panel, one conditional
-  in `EntriesArea`/`EntriesTable`/`AppPage`. **Still open, by size:**
-  (1) a **popup record editor subsystem** — `openScreen`/`popMode`/
-  `popupWidth` and the ~9 flags `noTitleMenu` cascades over (`noSaveBtn`,
-  `noNavFoot`, …) are all meaningless until a modal/popup record editor
-  exists at all, which it doesn't; (2) **guest capture** on open apps
-  (optional/required name·email·phone before an anonymous visitor sees an
-  open app's data, plus auto-add-to-workspace) — one coherent feature,
-  medium size; (3) smaller standalone items — sub-table-as-tab layout,
-  inline table-cell editing, a field-driven display colour (`displc`,
-  mirrors the already-shipped `displayFields`), barcode-on-record /
-  direct-access lookup, and a hidden-helper-field mode pending a 15-minute
-  spike on whether formula evaluation already bypasses field ACL. **Not
-  worth porting:** legacy's `market` (marketplace) flag — no marketplace
-  subsystem exists to gate — and the fixed-grid form-layout cosmetics
+  in `EntriesArea`/`EntriesTable`/`AppPage`. **2026-08-03 P2 — the popup
+  record editor**, product-requested explicitly (it was one of the most-used
+  legacy features, and the pitch holds up: opening a record no longer
+  navigates away, so the list's filter/sort/search/scroll state never
+  unmounts — mirrors legacy's own mechanism, a query-string mutation
+  (`?entry=&mode=`) rather than a route change). `EntryPage.tsx`'s body was
+  extracted into `EntryDetail.tsx`, shared by the full-page route and the
+  new `EntryPopup.tsx` modal. Shipped: `openScreen` (extensible popup
+  default / popup-only / full-screen-only, with the full-screen escape
+  hatch inside the popup), `popMode` (combined / read-first / edit-only —
+  "combined" is two plain buttons, not legacy's click-position split
+  button), `popupWidth`, `noTitleMenu` (hides the whole title/button row)
+  plus the finer `noTitleForm`/`noSaveBtn`/`noPrintBtn`/`noBtnLabel`/
+  `mvDelBtn`, a new record **footer** (`noNavFoot`/`noCreateFoot`/
+  `noCopyFoot`/`noFootCopyright`) with a genuinely new **duplicate-record**
+  feature (`noCopyFoot` — shallow field copy, matching legacy's own
+  `bulkEditable` scope), and `noBacklinkDisplay`. A deliberate scope
+  boundary: sub-tables nested inside a record (whether popup or full-page)
+  never open their own nested popup — popup-in-popup was cut to keep the
+  URL-param mechanism from colliding with itself; they fall back to plain
+  navigation regardless of `openScreen`. `popup-editor.spec.ts` covers the
+  headline claim (search state survives a popup edit) plus duplicate and
+  the full-screen bypass. **Still open, by size:** (1) **guest capture** on
+  open apps (optional/required name·email·phone before an anonymous
+  visitor sees an open app's data, plus auto-add-to-workspace) — one
+  coherent feature, medium size; (2) smaller standalone items —
+  sub-table-as-tab layout, inline table-cell editing, a field-driven
+  display colour (`displc`, mirrors the already-shipped `displayFields`),
+  barcode-on-record / direct-access lookup, and a hidden-helper-field mode
+  pending a 15-minute spike on whether formula evaluation already bypasses
+  field ACL. **Not worth porting:** the fixed-grid form-layout cosmetics
   (`notitle`, `noicon`, `nogreen`, `noframe`, `noPad`, `forceWidth`, …),
-  which have no host layout to attach to today.
+  which have no host layout to attach to today. Legacy's `market` flag
+  itself is superseded — see the new **B29 — Marketplace** below, built as
+  a real (if larger-scoped) feature rather than ported as a flag.
 - ~~**B16 — Brand-colour theming**~~ — ✅ shipped: `appColorsDefinition.js` +
   `contrastColor.js` ported (`apps/web/src/appColors.ts`, Chromath replaced
   with ~60 lines of colour math, YIQ-175 contrast rule kept) — one brand
@@ -1450,6 +1469,17 @@ legacy spec files. Promote to milestones as needed.
 - **B28 — Portal social login (M48 P3)** — OAuth/OIDC sign-in for *portal
   end-users* (Better Auth has the plugins). The M48 P2 label is consumed by
   visibility rules + magic link; self-host maker SSO stays B6.
+- **B29 — Marketplace** — 🟡 in progress (2026-08-03). Legacy's `market` flag
+  was thin: a self-serve per-app toggle plus a static `/market` directory
+  page linking straight to the live app — no moderation, no install/clone
+  step. Product decision: build the real thing instead of porting the flag
+  — a publish/discover/**install** flow, free (no payments; legacy's own
+  monetization, `showSale`/Stripe Connect, was a separate, explicitly
+  "experimental" staff-gated system anyway, and billing already lives
+  behind the documented closed-repo boundary — see `LEGACY-COVERAGE.md`'s
+  commercial-capabilities row). Reuses the M21 template import/export
+  pipeline (`applications/import` + `remapDefinition`) for the install
+  step, which already solves the hard part.
 
 **Platform decision (2026-07-27): typed identifiers everywhere.** Every
 entity id is a TypeID (`app_01h4…`: prefix + base32 UUIDv7) — chosen for

@@ -127,6 +127,9 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "entry.notFound": "Posten hittades inte.",
   "entry.lockWarning":
     "Någon annan redigerar den här posten just nu — att spara kan skriva över deras ändringar.",
+  "entry.duplicate": "Duplicera",
+  "entry.close": "Stäng",
+  "entry.fullScreen": "Helskärm",
 
   "tour.title": "Snabbtur",
   "tour.step1": "Tabeller och fält bor i schemapanelen — utforma dina data där.",

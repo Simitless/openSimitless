@@ -136,6 +136,9 @@ export const fr: Record<TranslationKey, string> = {
   "entry.notFound": "Fiche introuvable.",
   "entry.lockWarning":
     "Quelqu'un d'autre modifie cette fiche en ce moment — enregistrer pourrait écraser ses changements.",
+  "entry.duplicate": "Dupliquer",
+  "entry.close": "Fermer",
+  "entry.fullScreen": "Plein écran",
 
   // Onboarding tour
   "tour.title": "Visite rapide",

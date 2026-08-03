@@ -128,6 +128,9 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "entry.notFound": "Record no fund.",
   "entry.lockWarning":
     "Somebody else is editin this record the noo — savin micht owerwrite their chynges.",
+  "entry.duplicate": "Mak a copy",
+  "entry.close": "Steek",
+  "entry.fullScreen": "Full screen",
 
   "tour.title": "Quick tour",
   "tour.step1": "Tables an fields bide in the Schema panel — design yer data there.",

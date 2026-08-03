@@ -127,6 +127,9 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "entry.notFound": "Eintrag nicht gefunden.",
   "entry.lockWarning":
     "Jemand anderes bearbeitet diesen Datensatz gerade — Speichern könnte dessen Änderungen überschreiben.",
+  "entry.duplicate": "Duplizieren",
+  "entry.close": "Schließen",
+  "entry.fullScreen": "Vollbild",
 
   "tour.title": "Kurze Tour",
   "tour.step1": "Tabellen und Felder finden Sie im Schema-Bereich — gestalten Sie dort Ihre Daten.",

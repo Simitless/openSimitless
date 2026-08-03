@@ -126,6 +126,9 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "entry.notFound": "Tietuetta ei löytynyt.",
   "entry.lockWarning":
     "Joku muu muokkaa tätä tietuetta juuri nyt — tallentaminen voi ylikirjoittaa hänen muutoksensa.",
+  "entry.duplicate": "Monista",
+  "entry.close": "Sulje",
+  "entry.fullScreen": "Koko näyttö",
 
   "tour.title": "Pikakierros",
   "tour.step1": "Taulut ja kentät asuvat Rakenne-paneelissa — suunnittele tietosi siellä.",
