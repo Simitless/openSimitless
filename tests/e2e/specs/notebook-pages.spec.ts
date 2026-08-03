@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { newId } from "@simitless/core";
 import {
   addMember,
   createApp,
@@ -66,9 +67,12 @@ test("a page nests under a sibling page, not under a different type", async () =
   const childPage = (await child.json()) as { id: string; parentId: string | null };
   expect(childPage.parentId).toBe(rootPage.id);
 
-  // A parentId that doesn't name a real page (of THIS type) is refused.
+  // A parentId that doesn't name a real page (of THIS type) is refused. Must
+  // be a syntactically valid entry id (not e.g. "ent_doesnotexist" — that's
+  // a *table* name's prefix, not an entry id's, and fails the zod id shape
+  // before the route's own 404 check ever runs, giving a misleading 400).
   const bogus = await api.post(path, {
-    data: { typeId: pageTypeId, parentId: "ent_doesnotexist", data: {} },
+    data: { typeId: pageTypeId, parentId: newId("entry"), data: {} },
   });
   expect(bogus.status()).toBe(404);
 
