@@ -1618,6 +1618,23 @@ export default function SchemaPanel({
                     </span>
                   );
                 })()}
+                <label
+                  className="flex items-center gap-1"
+                  title="Edit this field's value directly in the table by clicking its cell (legacy inline edition). Not offered on read-only or calculated fields."
+                >
+                  <input
+                    type="checkbox"
+                    data-testid="field-inlineedit"
+                    checked={efConfig.inlineedit === true}
+                    onChange={(event) =>
+                      setEfConfig((previous) => ({
+                        ...previous,
+                        inlineedit: event.target.checked || undefined,
+                      }))
+                    }
+                  />
+                  inline edit
+                </label>
                 {TRANSLATABLE_KINDS.has(field.kind) && (
                   <label
                     className="flex items-center gap-1"
