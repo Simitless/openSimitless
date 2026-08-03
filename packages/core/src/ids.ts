@@ -44,6 +44,7 @@ export const ID_PREFIXES = {
   aiUsage: "aiu",
   customDomain: "dom",
   marketplaceListing: "mkl",
+  prospect: "prs",
   // data plane
   application: "app",
   type: "typ", // tables AND fields — both are nodes of the type tree

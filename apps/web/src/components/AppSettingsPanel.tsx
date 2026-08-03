@@ -312,6 +312,95 @@ function CertificationSection({
 }
 
 /** Public/open access controls (M26, legacy open apps + passphrase). */
+/**
+ * B15 guest capture (legacy require/optional Name·Email·Phone +
+ * addToWorkspace): what an open app asks a visitor before showing data,
+ * plus the captured-leads list that capture produces.
+ */
+function GuestCaptureControls({
+  workspaceId,
+  application,
+}: {
+  workspaceId: string;
+  application: Application;
+}) {
+  const queryClient = useQueryClient();
+  const [showLeads, setShowLeads] = useState(false);
+  const collect = application.config?.collectUserData ?? {};
+  const save = useMutation({
+    mutationFn: (config: Record<string, unknown>) =>
+      api.updateApplication(workspaceId, application.id, { config }),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] }),
+  });
+  const leads = useQuery({
+    queryKey: ["prospects", workspaceId, application.id],
+    queryFn: () => api.prospects(workspaceId, application.id),
+    enabled: showLeads,
+  });
+
+  return (
+    <div className="ml-6 flex flex-col gap-2 border-l pl-3">
+      <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+        Ask visitors to introduce themselves
+      </p>
+      <div className="flex flex-wrap gap-4">
+        {(["name", "email", "phone"] as const).map((key) => (
+          <label key={key} className="flex items-center gap-1.5">
+            {key}
+            <select
+              className="rounded-lg border px-2 py-1"
+              value={collect[key] ?? "off"}
+              onChange={(event) =>
+                save.mutate({
+                  collectUserData: { ...collect, [key]: event.target.value },
+                })
+              }
+            >
+              <option value="off">off</option>
+              <option value="optional">optional</option>
+              <option value="required">required</option>
+            </select>
+          </label>
+        ))}
+      </div>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={application.config?.addToWorkspace === true}
+          onChange={(event) => save.mutate({ addToWorkspace: event.target.checked })}
+        />
+        Also add captured visitors to the workspace (as read-only viewers)
+      </label>
+      <button
+        className="self-start text-blue-600 hover:underline"
+        type="button"
+        onClick={() => setShowLeads((previous) => !previous)}
+      >
+        {showLeads ? "Hide" : "Show"} captured visitors
+      </button>
+      {showLeads && (
+        <ul className="divide-y rounded-lg border text-xs">
+          {(leads.data ?? []).map((lead) => (
+            <li key={lead.id} className="flex flex-wrap items-center gap-2 px-2 py-1.5">
+              <span className="font-medium">{lead.name || "—"}</span>
+              <span className="text-gray-500">{lead.email || "—"}</span>
+              <span className="text-gray-500">{lead.phone || "—"}</span>
+              <span className="ml-auto text-gray-400">
+                {new Date(lead.createdAt).toLocaleString()}
+              </span>
+            </li>
+          ))}
+          {leads.data?.length === 0 && (
+            <li className="px-2 py-1.5 text-gray-400">No visitors captured yet.</li>
+          )}
+        </ul>
+      )}
+      {save.isError && <p className="text-red-600">{save.error.message}</p>}
+    </div>
+  );
+}
+
 function PublicAccessSection({
   workspaceId,
   application,
@@ -359,6 +448,7 @@ function PublicAccessSection({
               />
               Allow public submissions (guests can add records)
             </label>
+            <GuestCaptureControls workspaceId={workspaceId} application={application} />
             <span className="flex items-center gap-2">
               <input
                 className="rounded-lg border px-3 py-1.5"

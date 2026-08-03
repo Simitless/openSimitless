@@ -1323,10 +1323,23 @@ legacy spec files. Promote to milestones as needed.
   URL-param mechanism from colliding with itself; they fall back to plain
   navigation regardless of `openScreen`. `popup-editor.spec.ts` covers the
   headline claim (search state survives a popup edit) plus duplicate and
-  the full-screen bypass. **Still open, by size:** (1) **guest capture** on
-  open apps (optional/required name·email·phone before an anonymous
-  visitor sees an open app's data, plus auto-add-to-workspace) — one
-  coherent feature, medium size; (2) smaller standalone items —
+  the full-screen bypass. **2026-08-03 P3 — guest capture** shipped
+  (legacy `openAccessIntersticial` → `guestsGainAccess` → `Prospects`):
+  the open app's config (existing `collectUserData` key, now with UI, plus
+  the new `addToWorkspace`) drives an interstitial asking a visitor for
+  name/email/phone before the data routes serve anything — required
+  fields block, optional ones don't. Every submit records a row in the
+  new control-plane `prospects` table (lead capture for the owner, listed
+  in the Public-access settings), returns a signed 90-day token
+  (HMAC, same secret/shape as signed file URLs) the client remembers per
+  app, and — with `addToWorkspace` on — adds a signed-in visitor to the
+  workspace as a **viewer** (legacy granted the workspace default role;
+  viewer is the conservative equivalent, and a fully anonymous visitor
+  first gets an anonymous account, same flow as the template launcher).
+  Deviation from legacy noted in code: the capture only fills a *blank*
+  account name, never overwrites one. `guest-capture.spec.ts` covers the
+  gate, validation, lead row, membership, and the browser interstitial.
+  **Still open, by size:** smaller standalone items —
   sub-table-as-tab layout, inline table-cell editing, a field-driven
   display colour (`displc`, mirrors the already-shipped `displayFields`),
   barcode-on-record / direct-access lookup, and a hidden-helper-field mode
