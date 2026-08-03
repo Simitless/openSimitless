@@ -1,7 +1,13 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { controlSchema, dataSchema, entryDataSchema, idSchema, OBJECT_KIND } from "@simitless/core";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
+import { fromNodeHeaders } from "better-auth/node";
 import { z } from "zod";
+import { requireAppAccess } from "../auth/appAccess";
+import { auth } from "../auth/auth";
+import { requireCapability, requireUser, requireWorkspaceMember } from "../auth/session";
+import { env } from "../config";
 import { controlDb } from "../db/control";
 import { type DataDb, dataDbForWorkspace } from "../db/routing";
 import { scrubEntryData } from "../modules/entries/acl";
@@ -26,7 +32,61 @@ const submitSchema = z.object({
   typeId: idSchema("type"),
   data: entryDataSchema,
   passphrase: z.string().max(300).optional(),
+  /** B15 guest capture: proof the visitor went through the interstitial. */
+  captureToken: z.string().max(200).optional(),
 });
+
+const accessSchema = z.object({
+  passphrase: z.string().max(300).optional(),
+  name: z.string().max(200).optional(),
+  email: z.string().max(320).optional(),
+  phone: z.string().max(60).optional(),
+});
+
+type CollectField = "off" | "optional" | "required";
+interface CollectUserData {
+  name?: CollectField;
+  email?: CollectField;
+  phone?: CollectField;
+}
+
+/** B15 guest capture: does this app want the interstitial at all? */
+function captureWanted(config: unknown): CollectUserData | null {
+  const collect = (config as { collectUserData?: CollectUserData } | null)?.collectUserData;
+  if (!collect) return null;
+  const active = [collect.name, collect.email, collect.phone].some(
+    (field) => field === "optional" || field === "required",
+  );
+  return active ? collect : null;
+}
+
+/**
+ * The visitor's proof of capture: `${exp}.${hmac}` over workspace+app+expiry,
+ * same secret and shape as the signed file URLs. Long-lived (90 days) — the
+ * legacy equivalent was roles granted to the guest account, which never
+ * expired; the gate is lead capture, not security.
+ */
+const CAPTURE_TTL_SECONDS = 90 * 24 * 3600;
+
+function signCaptureToken(workspaceId: string, appId: string, exp: number): string {
+  const sig = createHmac("sha256", env.BETTER_AUTH_SECRET)
+    .update(`capture:${workspaceId}:${appId}:${exp}`)
+    .digest("hex");
+  return `${exp}.${sig}`;
+}
+
+function verifyCaptureToken(
+  workspaceId: string,
+  appId: string,
+  token: string | undefined,
+): boolean {
+  if (!token) return false;
+  const [expRaw, sig] = token.split(".");
+  const exp = Number(expRaw);
+  if (!Number.isFinite(exp) || exp * 1000 < Date.now() || !sig) return false;
+  const expected = signCaptureToken(workspaceId, appId, exp).split(".")[1]!;
+  return sig.length === expected.length && timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
+}
 
 interface OpenApp {
   id: string;
@@ -171,16 +231,24 @@ export default async function openRoutes(app: FastifyInstance) {
   /** Read-only entries of one table (viewer-scrubbed). */
   app.get("/open/:workspaceId/:appId/entries", async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-    const { typeId, passphrase, lang } = request.query as {
+    const { typeId, passphrase, lang, captureToken } = request.query as {
       typeId?: string;
       passphrase?: string;
       /** M58: serve translated content for this language where it exists. */
       lang?: string;
+      /** B15 guest capture: proof the visitor went through the interstitial. */
+      captureToken?: string;
     };
     if (!typeId) return reply.code(400).send({ error: "typeId is required" });
     const { db } = await dataDbForWorkspace(workspaceId);
     const application = await loadOpenApp(db, workspaceId, appId, reply, passphrase);
     if (!application) return;
+    // B15 guest capture: data stays behind the interstitial until the visitor
+    // submits it (legacy openAccessIntersticial → guestsGainAccess). The app
+    // meta/schema route stays open — the interstitial needs the app's name
+    // and capture config to render.
+    if (captureWanted(application.config) && !verifyCaptureToken(workspaceId, appId, captureToken))
+      return reply.code(403).send({ error: "visitor details required", needsCapture: true });
     const fields = (await db
       .select({
         id: types.id,
@@ -284,6 +352,13 @@ export default async function openRoutes(app: FastifyInstance) {
       if (!application) return;
       if (!application.openSubmit)
         return reply.code(403).send({ error: "this app does not accept public submissions" });
+      // Same capture gate as reads: a visitor who hasn't been through the
+      // interstitial can't write either.
+      if (
+        captureWanted(application.config) &&
+        !verifyCaptureToken(workspaceId, appId, body.captureToken)
+      )
+        return reply.code(403).send({ error: "visitor details required", needsCapture: true });
 
       const [typeNode] = await db
         .select({ parentId: types.parentId, appId: types.appId })
@@ -329,4 +404,107 @@ export default async function openRoutes(app: FastifyInstance) {
       return reply.code(201).send({ id: entry?.id, ok: true });
     },
   );
+
+  /**
+   * B15 guest capture (legacy guestsGainAccess): the interstitial's submit.
+   * Validates required fields, records a prospect row for the app owner,
+   * optionally adds a signed-in visitor to the workspace (`addToWorkspace`),
+   * and returns the signed token that unlocks the data routes.
+   */
+  app.post(
+    "/open/:workspaceId/:appId/access",
+    { schema: { zodBody: accessSchema } },
+    async (request, reply) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const body = accessSchema.parse(request.body);
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const application = await loadOpenApp(db, workspaceId, appId, reply, body.passphrase);
+      if (!application) return;
+      const collect = captureWanted(application.config);
+      if (!collect)
+        return reply.code(400).send({ error: "this app does not collect visitor details" });
+
+      const missing = (
+        [
+          ["name", collect.name, body.name],
+          ["email", collect.email, body.email],
+          ["phone", collect.phone, body.phone],
+        ] as const
+      )
+        .filter(([, mode, value]) => mode === "required" && !value?.trim())
+        .map(([field]) => field);
+      if (missing.length > 0)
+        return reply.code(422).send({ error: `required: ${missing.join(", ")}`, missing });
+      if (body.email?.trim() && !z.string().email().safeParse(body.email.trim()).success)
+        return reply.code(422).send({ error: "invalid email", missing: ["email"] });
+
+      // The capture may come from a signed-in (or anonymous-account) visitor —
+      // optional: a fully anonymous browser gets a prospect row with no user.
+      const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
+      const userId = session?.user.id ?? null;
+
+      await controlDb.insert(controlSchema.prospects).values({
+        workspaceId,
+        appId,
+        name: body.name?.trim() ?? "",
+        email: body.email?.trim() ?? "",
+        phone: body.phone?.trim() ?? "",
+        origin: "openApp",
+        userId,
+      });
+
+      if (userId) {
+        // Legacy filled the guest account's blank profile from the capture.
+        // Only blank fields — the legacy overwrite made sense when every
+        // visitor was a throwaway guest account; stomping a real account's
+        // name from an interstitial does not.
+        if (body.name?.trim() && !session!.user.name) {
+          await controlDb
+            .update(controlSchema.users)
+            .set({ name: body.name.trim() })
+            .where(and(eq(controlSchema.users.id, userId), eq(controlSchema.users.name, "")));
+        }
+        const addToWorkspace = (application.config as { addToWorkspace?: boolean } | null)
+          ?.addToWorkspace;
+        if (addToWorkspace) {
+          // Legacy addToWorkspace granted the workspace's default role; the
+          // conservative equivalent here is viewer (read-only membership).
+          await controlDb
+            .insert(controlSchema.workspaceMembers)
+            .values({ workspaceId, userId, role: "viewer" })
+            .onConflictDoNothing();
+        }
+      }
+
+      const exp = Math.floor(Date.now() / 1000) + CAPTURE_TTL_SECONDS;
+      return reply.code(201).send({ token: signCaptureToken(workspaceId, appId, exp) });
+    },
+  );
+
+  // The owner's side of the capture: the leads list (admin+, like the rest
+  // of the app-settings surface).
+  await app.register(async (scoped) => {
+    scoped.addHook("preHandler", requireUser);
+    scoped.addHook("preHandler", requireWorkspaceMember);
+    scoped.addHook("preHandler", requireAppAccess);
+    scoped.addHook("preHandler", requireCapability("app.edit"));
+
+    scoped.get("/workspaces/:workspaceId/applications/:appId/prospects", async (request) => {
+      const { appId } = request.params as { workspaceId: string; appId: string };
+      return controlDb
+        .select({
+          id: controlSchema.prospects.id,
+          name: controlSchema.prospects.name,
+          email: controlSchema.prospects.email,
+          phone: controlSchema.prospects.phone,
+          origin: controlSchema.prospects.origin,
+          userId: controlSchema.prospects.userId,
+          createdAt: controlSchema.prospects.createdAt,
+        })
+        .from(controlSchema.prospects)
+        .where(eq(controlSchema.prospects.appId, appId))
+        .orderBy(desc(controlSchema.prospects.createdAt))
+        .limit(500);
+    });
+  });
 }

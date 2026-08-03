@@ -47,6 +47,8 @@ export interface AppConfig {
   termsUrl?: string | null;
   welcomeMessage?: string | null;
   collectUserData?: { name?: CollectField; email?: CollectField; phone?: CollectField };
+  /** B15 guest capture: a captured signed-in visitor also joins as viewer. */
+  addToWorkspace?: boolean;
   passphraseSensitive?: boolean;
   /** M53: default data-licence id (see src/licences.ts). */
   licence?: string | null;
@@ -446,6 +448,17 @@ export interface TemplatePreview {
   };
 }
 
+/** B15 guest capture: one captured visitor (a lead), owner side. */
+export interface Prospect {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  origin: string;
+  userId: string | null;
+  createdAt: string;
+}
+
 /** B29 marketplace: what the gallery list shows. */
 export interface MarketplaceListingSummary {
   id: string;
@@ -719,19 +732,34 @@ export const api = {
     typeId: string,
     passphrase?: string,
     lang?: string | null,
+    captureToken?: string | null,
   ) =>
     request<{
       entries: { id: string; data: Record<string, unknown> }[];
       refs: Record<string, string>;
     }>(
-      `/api/open/${workspaceId}/${appId}/entries?typeId=${typeId}${passphrase ? `&passphrase=${encodeURIComponent(passphrase)}` : ""}${lang ? `&lang=${encodeURIComponent(lang)}` : ""}`,
+      `/api/open/${workspaceId}/${appId}/entries?typeId=${typeId}${passphrase ? `&passphrase=${encodeURIComponent(passphrase)}` : ""}${lang ? `&lang=${encodeURIComponent(lang)}` : ""}${captureToken ? `&captureToken=${encodeURIComponent(captureToken)}` : ""}`,
     ),
   openSubmit: (
     workspaceId: string,
     appId: string,
-    input: { typeId: string; data: Record<string, unknown>; passphrase?: string },
+    input: {
+      typeId: string;
+      data: Record<string, unknown>;
+      passphrase?: string;
+      captureToken?: string;
+    },
   ) =>
     request<{ id: string; ok: boolean }>(`/api/open/${workspaceId}/${appId}/entries`, json(input)),
+  /** B15 guest capture: the interstitial's submit — returns the access token. */
+  openAccess: (
+    workspaceId: string,
+    appId: string,
+    input: { passphrase?: string; name?: string; email?: string; phone?: string },
+  ) => request<{ token: string }>(`/api/open/${workspaceId}/${appId}/access`, json(input)),
+  /** B15 guest capture, owner side: the captured-visitor (lead) list. */
+  prospects: (workspaceId: string, appId: string) =>
+    request<Prospect[]>(`/api/workspaces/${workspaceId}/applications/${appId}/prospects`),
   requestJoin: (workspaceId: string, message?: string) =>
     request<{ id: string; status: string }>(
       `/api/workspaces/${workspaceId}/join-requests`,

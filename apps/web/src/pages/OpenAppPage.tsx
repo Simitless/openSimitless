@@ -1,10 +1,10 @@
 import { appColorsCss } from "../appColors";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { useState } from "react";
-import { api, OBJECT_KIND, type TypeNode } from "../api";
+import { useEffect, useState } from "react";
+import { api, type AppConfig, type CollectField, OBJECT_KIND, type TypeNode } from "../api";
 import EntryFormPanel from "../components/EntryFormPanel";
-import { useSession } from "../auth-client";
+import { authClient, useSession } from "../auth-client";
 import { effectiveContentLang } from "../contentLang";
 import { LOCALES, useI18n } from "../i18n";
 import { clientRegistry } from "../plugins";
@@ -57,15 +57,57 @@ export default function OpenAppPage() {
     window.history.replaceState(null, "", url);
   };
 
+  // B15 guest capture (legacy openAccessIntersticial): the app's config says
+  // which visitor details to ask for; the returned token unlocks the data
+  // routes and is remembered per app, so the interstitial shows once.
+  const [captureToken, setCaptureToken] = useState<string | null>(() =>
+    typeof window === "undefined" ? null : localStorage.getItem(`simitless.openCapture.${appId}`),
+  );
+  const appConfig = (app.data as { config?: AppConfig } | undefined)?.config;
+  const collect = appConfig?.collectUserData;
+  const captureActive = [collect?.name, collect?.email, collect?.phone].some(
+    (mode) => mode === "optional" || mode === "required",
+  );
+  const needsCapture = captureActive && !captureToken;
+  const [visitor, setVisitor] = useState({ name: "", email: "", phone: "" });
+  const access = useMutation({
+    mutationFn: async () => {
+      // legacy addToWorkspace auto-added the guest: that needs an account, so
+      // a fully anonymous visitor gets an anonymous one first (claimable
+      // later, same flow as the template launcher).
+      if (appConfig?.addToWorkspace && !session.data) await authClient.signIn.anonymous();
+      return api.openAccess(workspaceId, appId, { passphrase: unlocked, ...visitor });
+    },
+    onSuccess: ({ token }) => {
+      localStorage.setItem(`simitless.openCapture.${appId}`, token);
+      setCaptureToken(token);
+    },
+  });
+
   const rows = useQuery({
-    queryKey: ["open", workspaceId, appId, "entries", table?.id, unlocked, contentLang],
-    queryFn: () => api.openEntries(workspaceId, appId, table!.id, unlocked, contentLang),
-    enabled: Boolean(table),
+    queryKey: [
+      "open",
+      workspaceId,
+      appId,
+      "entries",
+      table?.id,
+      unlocked,
+      contentLang,
+      captureToken,
+    ],
+    queryFn: () =>
+      api.openEntries(workspaceId, appId, table!.id, unlocked, contentLang, captureToken),
+    enabled: Boolean(table) && !needsCapture,
     retry: false,
   });
   const submit = useMutation({
     mutationFn: (data: Record<string, unknown>) =>
-      api.openSubmit(workspaceId, appId, { typeId: table!.id, data, passphrase: unlocked }),
+      api.openSubmit(workspaceId, appId, {
+        typeId: table!.id,
+        data,
+        passphrase: unlocked,
+        captureToken: captureToken ?? undefined,
+      }),
     onSuccess: () => {
       setSubmitting(false);
       void queryClient.invalidateQueries({ queryKey: ["open", workspaceId, appId] });
@@ -75,6 +117,16 @@ export default function OpenAppPage() {
     mutationFn: () => api.requestJoin(workspaceId, "via public app page"),
     onSuccess: () => setJoinNote("Request sent — an admin will review it."),
   });
+
+  // A stale/revoked capture token comes back as 403 needsCapture on the
+  // entries read — drop it so the interstitial shows again.
+  const rowsError = rows.error as { status?: number } | null;
+  useEffect(() => {
+    if (rows.isError && rowsError?.status === 403 && captureToken) {
+      localStorage.removeItem(`simitless.openCapture.${appId}`);
+      setCaptureToken(null);
+    }
+  }, [rows.isError, rowsError?.status, captureToken, appId]);
 
   const needsPassphrase =
     app.isError && (app.error as { status?: number } | undefined)?.status === 401;
@@ -111,6 +163,64 @@ export default function OpenAppPage() {
     return <p className="mx-auto mt-24 max-w-md text-center text-red-600">{app.error.message}</p>;
   if (!app.data)
     return <p className="mx-auto mt-24 max-w-md text-center text-gray-400">Loading…</p>;
+
+  // B15 guest capture interstitial (legacy openAccessIntersticial): shown
+  // once, before any data — required fields block, optional ones don't.
+  if (needsCapture) {
+    const captureField = (
+      key: "name" | "email" | "phone",
+      mode: CollectField | undefined,
+      label: string,
+      type: string,
+    ) =>
+      mode === "optional" || mode === "required" ? (
+        <label className="block text-sm">
+          <span className="text-gray-500">
+            {label}
+            {mode === "required" && <span className="ml-0.5 text-red-500">*</span>}
+          </span>
+          <input
+            className="mt-1 w-full rounded-lg border px-3 py-2"
+            type={type}
+            required={mode === "required"}
+            value={visitor[key]}
+            onChange={(event) =>
+              setVisitor((previous) => ({ ...previous, [key]: event.target.value }))
+            }
+          />
+        </label>
+      ) : null;
+    return (
+      <div className="mx-auto mt-24 max-w-sm rounded-xl border p-8 font-sans">
+        <h1 className="mb-1 text-xl font-bold">
+          {app.data.icon && <span className="mr-1">{String(app.data.icon)}</span>}
+          {app.data.name}
+        </h1>
+        <p className="mb-4 text-sm text-gray-500">
+          The publisher of this app asks visitors to introduce themselves.
+        </p>
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            access.mutate();
+          }}
+        >
+          {captureField("name", collect?.name, "Name", "text")}
+          {captureField("email", collect?.email, "Email", "email")}
+          {captureField("phone", collect?.phone, "Phone", "tel")}
+          <button
+            className="rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
+            type="submit"
+            disabled={access.isPending}
+          >
+            Continue
+          </button>
+          {access.isError && <p className="text-sm text-red-600">{access.error.message}</p>}
+        </form>
+      </div>
+    );
+  }
 
   const fields = (table?.fields ?? []) as TypeNode[];
   const visibleFields = fields.filter((field) => field.kind !== OBJECT_KIND).slice(0, 6);

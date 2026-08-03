@@ -376,6 +376,30 @@ export const workspaceBackups = pgTable("workspace_backups", {
 });
 
 /**
+ * B15 guest capture (legacy Prospects): a visitor's name/email/phone,
+ * collected by an open app's interstitial before showing data. Lead capture
+ * for the app's owner — the row exists even when the visitor never signs up
+ * (userId stays NULL for a fully anonymous visitor).
+ */
+export const prospects = pgTable("prospects", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("prospect")),
+  workspaceId: text("workspace_id")
+    .notNull()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  appId: text("app_id").notNull(),
+  name: text("name").notNull().default(""),
+  email: text("email").notNull().default(""),
+  phone: text("phone").notNull().default(""),
+  /** Where the capture happened (legacy `origin`) — "openApp" today. */
+  origin: text("origin").notNull().default("openApp"),
+  /** The visitor's account when they had one (anonymous or real). */
+  userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
  * B29 — Marketplace: a maker publishes their app, another workspace installs
  * a fresh copy of it. Free (no payments — see the roadmap entry for why),
  * unlike legacy's `market` flag which just linked to the *live* app.
