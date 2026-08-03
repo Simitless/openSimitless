@@ -57,11 +57,17 @@ export const appConfigPatchSchema = z
     useAppIcon: z.boolean(),
     termsUrl: safeUrl(500),
     welcomeMessage: z.string().max(2000).nullable(),
-    collectUserData: z.object({
-      name: collectFieldSchema,
-      email: collectFieldSchema,
-      phone: collectFieldSchema,
-    }),
+    // Partial: absent means "off", matching the client type and the guest
+    // capture UI, which patches one key at a time. (Pre-B15 this required
+    // all three keys, which no caller ever satisfied — the key was write-only
+    // until the capture feature landed.)
+    collectUserData: z
+      .object({
+        name: collectFieldSchema,
+        email: collectFieldSchema,
+        phone: collectFieldSchema,
+      })
+      .partial(),
     /** B15 guest capture (legacy addToWorkspace): a captured visitor with an
      * account is also added to the workspace as a viewer. */
     addToWorkspace: z.boolean(),
