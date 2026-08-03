@@ -16,7 +16,8 @@
     "lint": "biome lint .",
     "db:up": "docker compose -f docker-compose.dev.yml up -d --wait",
     "db:down": "docker compose -f docker-compose.dev.yml down",
-    "db:migrate": "pnpm --filter @simitless/server db:migrate"
+    "db:migrate": "pnpm --filter @simitless/server db:migrate",
+    "prepare": "husky"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -25,7 +26,12 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.5",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.0",
     "turbo": "^2.5.0",
     "typescript": "^5.8.3"
+  },
+  "lint-staged": {
+    "*": "biome format --write --no-errors-on-unmatched"
   }
 }
