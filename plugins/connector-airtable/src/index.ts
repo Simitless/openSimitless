@@ -21,7 +21,9 @@ export function recordsToRows(records: AirtableRecord[]): Record<string, unknown
 
 /** Pure so pagination/encoding can be tested without a network call. */
 export function airtableListUrl(baseId: string, table: string, offset?: string): string {
-  const url = new URL(`https://api.airtable.com/v0/${encodeURIComponent(baseId)}/${encodeURIComponent(table)}`);
+  const url = new URL(
+    `https://api.airtable.com/v0/${encodeURIComponent(baseId)}/${encodeURIComponent(table)}`,
+  );
   if (offset) url.searchParams.set("offset", offset);
   return url.toString();
 }

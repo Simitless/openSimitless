@@ -86,16 +86,16 @@ describe("flattenNotionProperty", () => {
   });
 
   it("formats a prefixed unique_id, else the bare number", () => {
-    expect(flattenNotionProperty({ type: "unique_id", unique_id: { prefix: "TASK", number: 7 } })).toBe(
-      "TASK-7",
-    );
+    expect(
+      flattenNotionProperty({ type: "unique_id", unique_id: { prefix: "TASK", number: 7 } }),
+    ).toBe("TASK-7");
     expect(flattenNotionProperty({ type: "unique_id", unique_id: { number: 7 } })).toBe(7);
   });
 
   it("resolves formula/rollup by their own inner type", () => {
-    expect(
-      flattenNotionProperty({ type: "formula", formula: { type: "number", number: 9 } }),
-    ).toBe(9);
+    expect(flattenNotionProperty({ type: "formula", formula: { type: "number", number: 9 } })).toBe(
+      9,
+    );
     expect(
       flattenNotionProperty({ type: "formula", formula: { type: "string", string: "ok" } }),
     ).toBe("ok");

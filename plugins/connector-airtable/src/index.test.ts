@@ -6,11 +6,7 @@ const airtable = connectorAirtable.connectors![0]!;
 describe("@simitless/connector-airtable", () => {
   it("declares itself", () => {
     expect(airtable.kind).toBe("airtable");
-    expect(airtable.configFields?.map((field) => field.key)).toEqual([
-      "baseId",
-      "table",
-      "apiKey",
-    ]);
+    expect(airtable.configFields?.map((field) => field.key)).toEqual(["baseId", "table", "apiKey"]);
   });
 
   it("requires a base id, table and api key before fetching", async () => {

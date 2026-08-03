@@ -9,7 +9,8 @@ function stubDb(ciphertext: string | null): DataDb {
     select: () => chain,
     from: () => chain,
     where: () => chain,
-    limit: async () => (ciphertext === null ? [] : [{ ciphertext, extraCiphertexts: [], rateLimit: null }]),
+    limit: async () =>
+      ciphertext === null ? [] : [{ ciphertext, extraCiphertexts: [], rateLimit: null }],
   };
   return chain as unknown as DataDb;
 }

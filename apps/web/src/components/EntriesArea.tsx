@@ -916,7 +916,9 @@ export default function EntriesArea({
                 className={dropdownItem}
                 type="button"
                 onClick={() =>
-                  setImportingKind((previous) => (previous === importer.kind ? null : importer.kind))
+                  setImportingKind((previous) =>
+                    previous === importer.kind ? null : importer.kind,
+                  )
                 }
               >
                 ⬆ Import {importer.label}
