@@ -1,10 +1,15 @@
 # Design for review — typing field values
 
-**Status: decided in review; P1 has started.** The four open questions in §9
+**Status: shipped — P1 and P2 are both done.** The four open questions in §9
 were answered on 2026-07-28 — see **§10** — and the work is **M62** in the
 roadmap, sequenced after M61's data-path refactor, which is now complete.
 Every claim about what TypeScript can and cannot do was checked by compiling
 it, and §8 says how to reproduce each check.
+
+**2026-08-03:** the sweep in "The wrap" below missed one call site —
+`routes/open.ts`'s guest/anonymous read still returned bare values, not
+`Cell`s. Fixed by routing it through `wire.ts`'s `toCells`, the same function
+`toWire` uses; see `cell-wire.spec.ts` for the regression test.
 
 **Built so far (2026-07-31):** `defineFieldType` in the plugin SDK, with the
 fixed and config-derived forms of §3b, and **all 28 field plugins** migrated

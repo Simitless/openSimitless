@@ -106,6 +106,19 @@ export const en = {
   "app.import": "Import",
   "app.export": "Export CSV",
 
+  // M60 P1: notebook pages
+  "app.pages": "Pages",
+  "app.newPage": "New page",
+  "app.noPages": "No pages yet.",
+  "page.title": "Title",
+  "page.untitled": "Untitled",
+  "page.body": "Body",
+  "page.addSubpage": "+ Add sub-page",
+  "page.subpages": "Sub-pages",
+  "page.delete": "Delete page",
+  "page.deleteConfirm": "Delete this page and its sub-pages?",
+  "page.back": "Back to app",
+
   // Entry page
   "entry.edit": "Edit",
   "entry.cancelEdit": "Cancel edit",

@@ -37,9 +37,9 @@ Rules of maintenance:
 | M57 | **Guided workflow wizards** (the real legacy workflow feature) | ✅ P1 | section below — runner + editor + run journal shipped; visual editor joins M45 |
 | M58 | Per-record multilingual content (`i18n.<lang>.<field>`) | ✅ P1 | section below |
 | M59 | Field-kind conversion (data migration matrix) | ✅ | shipped — see section below |
-| M60 | **Notebook pages** (Notion-like docs inside an app) | ⬜ | section below — proposal, not yet designed-in-detail |
+| M60 | **Notebook pages** (Notion-like docs inside an app) | 🟡 | section below — P1 shipped (page tree, title/body editing, search, quota, cascade delete); embeds and P2/P3 remain |
 | M61 | **Record storage rework** (table per type, short keys, workspace schemas) | ✅ | [DESIGN-STORAGE.md](DESIGN-STORAGE.md) — schema per workspace, storage keys, table per type (5a+5b), per-field indexes with the field-editor toggle, keyset paging and the bounded count, all shipped. Re-benchmarking on the real shape (§2) disproved three of the document's own claims and each was then fixed: the list ORDER BY never matched the index every table carries (356.4 ms → 0.0 ms on the commonest query), a cursor never seeked (269.6 ms → 0.1 ms), and every per-field index would have been abandoned the moment the driver prepared a statement. The per-database ceiling question §10 left open was measured and declined on 2026-07-30 — see §10 |
-| M62 | **Typed field values** (`defineFieldType`) + data quality | 🟡 | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. Ahead: the `Cell` sweep — which the OpenAPI work showed is what a real tagged union waits on. Done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change |
+| M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
 
@@ -699,6 +699,60 @@ what this app is for, how to fill this table, the runbook, the meeting notes,
 the customer-facing help page. Today that lives in someone else's Notion, which
 means the context and the data drift apart._
 
+**P1 shipped (2026-08-03).** The `page` type kind, tree navigation and
+title/body editing are built and land alongside this note; embeds and P2/P3
+are not — see "What's actually built" below and the phasing table for what
+comes next.
+
+### What's actually built (P1)
+
+A `page`-kind type is created on demand — the first time a maker clicks
+"+ New page" in an app's sidebar, not when the app itself is created, so an
+app with no notebook pays nothing for the feature. `isEntryHoldingKind()`
+(`packages/core/src/domain.ts`) is the widened test — `types.kind ===
+"object"` used to be the only "this owns a physical `ent_<id>` table" check
+in the codebase; it is now one of two, and every call site that cared
+(`typeTables` create/drop, `typeScope`'s cross-type queries, purge, backups,
+app-bundle import/export, the field-indexes catalog, field-kind-conversion's
+"is this actually a field" guards) was found and widened rather than
+special-cased per caller — the same sweep shape M61 used for `OBJECT_KIND`
+itself.
+
+**The one place a page type genuinely isn't a table:** a table's entries
+nest under an entry of the *enclosing* type (`types.parentId`); a page's
+entries nest under a *sibling* entry of its own type — the tree the sidebar
+draws. `routes/entries.ts`'s create-time nesting check, the delete route's
+cascade BFS and its per-descendant ownership check each needed a page-shaped
+branch beside their existing table-shaped one. The cascade change surfaced a
+real bug before it shipped: the row-level-security check skipped the bucket
+keyed by the type being deleted (reasoning "the root entry was already
+checked"), which is true for a table but not for a page tree, where that
+same bucket holds every descendant page too — fixed to exempt only the root
+id, not the whole bucket. `notebook-pages.spec.ts` pins the cascade, the
+ownership fix and the create-time validation.
+
+Each new page type gets exactly two built-in child fields, auto-created
+server-side in the same request that creates the container: a `text` Title
+and a `richtext` Body — nobody configures them, and P1 has no SchemaPanel
+surface for a page type at all. Editing a page reuses `EntryFormPanel`
+unchanged, so collaboration, field locks and field ACL apply with no new
+code; the richtext body gets the same Yjs collab room any table's richtext
+field would.
+
+Search: pages ride the same `tableTypeIdsOf*` queries every other cross-type
+sweep uses, so once `isEntryHoldingKind` included them, ⌘K found them for
+free — the only addition was tagging the hit `kind: "page"` instead of
+`"entry"` so the palette can label it. The M62 Cell wire boundary is
+unaffected — a page's `data` is `{kind, value}` cells exactly like any
+record's.
+
+**Not built in P1:** the embeds table below (this is still the differentiator
+and the next slice — see phasing), a `notebook` app main view, drag-to-reparent
+(a page's parent is fixed at creation; moving one means deleting and
+recreating it for now), and sharing/portals (P2). UI strings landed in
+English only; the other eleven locales fall back to it (existing, intended
+behaviour — see `i18n/index.tsx`).
+
 ### The core idea: a page is a record
 
 Do **not** add a parallel document store. A notebook page is an **entry of a
@@ -763,21 +817,24 @@ ordinary ACL says so. Getting this wrong turns a docs feature into a data leak.
    how-to for this table" — pages also become corpus for ask-your-data), and
    only if genuinely needed, a block-level model instead of one document body.
 
-### Open questions for the design discussion
+### Open questions — decided for P1
 
-- **One body or blocks?** P1 assumes a single rich-text body per page, which is
-  far cheaper and reuses the shipped editor. A block model buys per-block
-  permissions, per-block comments and drag-reorder — real, but a different
-  size of project. Decide before P2, not during.
-- **Does `doc_templates` merge into this?** Both are "a body with placeholders
-  rendered against records". Two overlapping concepts would be a smell.
-- **Storage interaction with the per-type storage rework** (backlog item 14): a
-  page body is large text in a JSONB field. If entries move to per-type
-  partitions, pages get their own partition, which suits them — but confirm
-  TOAST behaviour rather than assume it.
-- **Does a page count against the entry quota?** Probably yes for simplicity,
-  but it makes documentation compete with data for a paid limit, which reads
-  badly. Worth an explicit decision.
+- **One body or blocks? → One body, as planned.** P1 shipped a single
+  rich-text body per page reusing the existing editor. Still true that a
+  block model is a different-sized project; revisit before any P3 block work.
+- **Does `doc_templates` merge into this? → Not decided, still open.** P1
+  didn't touch `doc_templates`; the overlap question is deferred to whichever
+  of P2/P3 gets there first.
+- **Storage interaction with the per-type storage rework → confirmed fine.**
+  M61 landed first as sequenced, so a page's Body is a `richtext` field on an
+  ordinary per-type table exactly like any table's richtext field — no new
+  TOAST behaviour, because nothing about a page's storage shape differs from
+  a table's.
+- **Does a page count against the entry quota? → Yes.** `isEntryHoldingKind`
+  widened `countEntriesOfTypes`' input alongside every other cross-type sweep,
+  so a page counts exactly like a table row. Taken as the simplest option per
+  the original lean; revisit if "documentation competes with the data quota"
+  turns out to matter in practice.
 
 
 ## M50 — Permissions / constraints / licences parity audit (2026-07-18 findings)

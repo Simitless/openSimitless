@@ -101,6 +101,19 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "app.import": "Importer",
   "app.export": "Eksporter CSV",
 
+  // M60 P1: notebook pages
+  "app.pages": "Sider",
+  "app.newPage": "Ny side",
+  "app.noPages": "Ingen sider ennå.",
+  "page.title": "Tittel",
+  "page.untitled": "Uten tittel",
+  "page.body": "Innhold",
+  "page.addSubpage": "+ Legg til underside",
+  "page.subpages": "Undersider",
+  "page.delete": "Slett side",
+  "page.deleteConfirm": "Slette denne siden og undersidene?",
+  "page.back": "Tilbake til appen",
+
   "entry.edit": "Rediger",
   "entry.cancelEdit": "Avbryt redigering",
   "entry.delete": "Slett",

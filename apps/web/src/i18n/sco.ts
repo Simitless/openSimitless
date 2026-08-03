@@ -102,6 +102,19 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "app.import": "Import",
   "app.export": "Export CSV",
 
+  // M60 P1: notebook pages
+  "app.pages": "Pages",
+  "app.newPage": "New page",
+  "app.noPages": "Nae pages yet.",
+  "page.title": "Title",
+  "page.untitled": "Untitled",
+  "page.body": "Body",
+  "page.addSubpage": "+ Add sub-page",
+  "page.subpages": "Sub-pages",
+  "page.delete": "Delete page",
+  "page.deleteConfirm": "Delete this page an its sub-pages?",
+  "page.back": "Back tae the app",
+
   "entry.edit": "Edit",
   "entry.cancelEdit": "Cancel edit",
   "entry.delete": "Delete",

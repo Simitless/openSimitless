@@ -101,6 +101,19 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "app.import": "Importálás",
   "app.export": "CSV exportálása",
 
+  // M60 P1: notebook pages
+  "app.pages": "Oldalak",
+  "app.newPage": "Új oldal",
+  "app.noPages": "Még nincs oldal.",
+  "page.title": "Cím",
+  "page.untitled": "Névtelen",
+  "page.body": "Tartalom",
+  "page.addSubpage": "+ Aloldal hozzáadása",
+  "page.subpages": "Aloldalak",
+  "page.delete": "Oldal törlése",
+  "page.deleteConfirm": "Törlöd ezt az oldalt és az aloldalait?",
+  "page.back": "Vissza az alkalmazáshoz",
+
   "entry.edit": "Szerkesztés",
   "entry.cancelEdit": "Szerkesztés megszakítása",
   "entry.delete": "Törlés",

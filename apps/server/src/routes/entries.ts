@@ -12,6 +12,7 @@ import {
   filterTreeSchema,
   issueReportSchema,
   OBJECT_KIND,
+  PAGE_KIND,
   recalculateResultSchema,
   roleAtLeast,
   updateEntrySchema,
@@ -1031,9 +1032,18 @@ export default async function entryRoutes(app: FastifyInstance) {
       const { db } = connection;
 
       // Nesting rules: entries of a nested table require a parent entry of
-      // the enclosing table; root-table entries must not carry one.
+      // the enclosing table; root-table entries must not carry one. M60 pages
+      // are the one exception — a page container is its own table (like any
+      // root table) but its entries nest under a SIBLING entry of the same
+      // type, forming the page tree, so their parentId is checked against
+      // their own table instead of an enclosing one.
       const [typeNode] = await db
-        .select({ parentId: types.parentId, config: types.config, storageKey: types.storageKey })
+        .select({
+          parentId: types.parentId,
+          kind: types.kind,
+          config: types.config,
+          storageKey: types.storageKey,
+        })
         .from(types)
         .where(and(eq(types.workspaceId, workspaceId), eq(types.id, body.typeId)))
         .limit(1);
@@ -1042,9 +1052,19 @@ export default async function entryRoutes(app: FastifyInstance) {
         return reply
           .code(403)
           .send({ error: "you don't have permission to add to this data type" });
-      if (typeNode.parentId === null && body.parentId)
+      if (typeNode.kind === PAGE_KIND) {
+        if (body.parentId) {
+          const pageTable = entryTableFor(body.typeId);
+          const [parent] = await db
+            .select({ id: pageTable.id })
+            .from(pageTable)
+            .where(and(eq(pageTable.workspaceId, workspaceId), eq(pageTable.id, body.parentId)))
+            .limit(1);
+          if (!parent) return reply.code(404).send({ error: "parent page not found" });
+        }
+      } else if (typeNode.parentId === null && body.parentId) {
         return reply.code(400).send({ error: "root-table entries cannot have a parent" });
-      if (typeNode.parentId !== null) {
+      } else if (typeNode.parentId !== null) {
         if (!body.parentId)
           return reply.code(400).send({ error: "entries of a nested table require parentId" });
         // The parent belongs to the enclosing TABLE, which `types.parentId`
@@ -1352,6 +1372,16 @@ export default async function entryRoutes(app: FastifyInstance) {
       )
         return reply.code(403).send({ error: "you can only delete records you created" });
 
+      // M60: a page's descendants are entries of its OWN type (the page tree
+      // nests via parentId among siblings), not of a child type — so the BFS
+      // below also self-walks this one type when it is a page container.
+      const [rootNode] = await db
+        .select({ kind: types.kind })
+        .from(types)
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
+        .limit(1);
+      const isPageTree = rootNode?.kind === PAGE_KIND;
+
       // Cascade: nested child records go with their parent (BFS, capped).
       //
       // The walk is over the TYPE tree, not over rows: a child record's type is
@@ -1365,7 +1395,12 @@ export default async function entryRoutes(app: FastifyInstance) {
       while (frontier.length > 0 && total < 5000) {
         const next: { typeId: string; ids: string[] }[] = [];
         for (const level of frontier) {
-          for (const childTypeId of await childTableTypeIdsOf(db, workspaceId, level.typeId)) {
+          const childTypeIds = await childTableTypeIdsOf(db, workspaceId, level.typeId);
+          // A page's own type is its own "child" here — sub-pages live in the
+          // same table as their parent page.
+          for (const childTypeId of isPageTree && level.typeId === typeId
+            ? [...childTypeIds, typeId]
+            : childTypeIds) {
             const childTable = entryTableFor(childTypeId);
             const children = await db
               .select({ id: childTable.id, createdBy: childTable.createdBy })
@@ -1391,10 +1426,15 @@ export default async function entryRoutes(app: FastifyInstance) {
       // than partially delete, if any is owned by another user.
       if (!roleAtLeast(currentRole(request), "admin")) {
         for (const [childTypeId, rows] of doomed) {
-          if (childTypeId === typeId) continue;
+          // The root entry's own ownership was already checked above. For a
+          // page tree its descendants share this same bucket (self-nesting),
+          // so only the root id itself is exempt here — everything else in
+          // the bucket still needs checking.
+          const toCheck = childTypeId === typeId ? rows.filter((row) => row.id !== entryId) : rows;
+          if (toCheck.length === 0) continue;
           const config = await typeConfigOf(db, workspaceId, childTypeId);
           if (!ownRowsOnly(config, currentRole(request), "write")) continue;
-          if (rows.some((row) => row.createdBy !== currentUserId(request))) {
+          if (toCheck.some((row) => row.createdBy !== currentUserId(request))) {
             return reply
               .code(403)
               .send({ error: "this record has child records created by another user" });

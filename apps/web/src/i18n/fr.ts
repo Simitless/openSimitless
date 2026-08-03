@@ -109,6 +109,19 @@ export const fr: Record<TranslationKey, string> = {
   "app.import": "Importer",
   "app.export": "Exporter en CSV",
 
+  // M60 P1: notebook pages
+  "app.pages": "Pages",
+  "app.newPage": "Nouvelle page",
+  "app.noPages": "Aucune page pour l'instant.",
+  "page.title": "Titre",
+  "page.untitled": "Sans titre",
+  "page.body": "Contenu",
+  "page.addSubpage": "+ Ajouter une sous-page",
+  "page.subpages": "Sous-pages",
+  "page.delete": "Supprimer la page",
+  "page.deleteConfirm": "Supprimer cette page et ses sous-pages ?",
+  "page.back": "Retour à l'application",
+
   // Entry page
   "entry.edit": "Modifier",
   "entry.cancelEdit": "Annuler la modification",

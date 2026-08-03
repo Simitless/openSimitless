@@ -103,6 +103,19 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "app.import": "Mewnforio",
   "app.export": "Allforio CSV",
 
+  // M60 P1: notebook pages
+  "app.pages": "Tudalennau",
+  "app.newPage": "Tudalen newydd",
+  "app.noPages": "Dim tudalennau eto.",
+  "page.title": "Teitl",
+  "page.untitled": "Di-deitl",
+  "page.body": "Corff",
+  "page.addSubpage": "+ Ychwanegu is-dudalen",
+  "page.subpages": "Is-dudalennau",
+  "page.delete": "Dileu tudalen",
+  "page.deleteConfirm": "Dileu'r dudalen hon a'i his-dudalennau?",
+  "page.back": "Yn ôl i'r ap",
+
   "entry.edit": "Golygu",
   "entry.cancelEdit": "Canslo golygu",
   "entry.delete": "Dileu",

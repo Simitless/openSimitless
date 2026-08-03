@@ -74,7 +74,7 @@ export interface WireEntry {
  * dropped (data loss on old rows) or passed through bare (a value that is not
  * a cell, in a map the document promises is all cells).
  */
-function toCells(
+export function toCells(
   data: Record<string, unknown>,
   fields: FieldRow[],
   registry: PluginRegistry,
