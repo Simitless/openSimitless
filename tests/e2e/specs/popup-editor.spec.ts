@@ -55,11 +55,13 @@ test("editing in the popup keeps the underlying search applied, and updates the 
   await page.getByLabel("Title").fill("Alpha-edited");
   await page.getByRole("button", { name: "Save" }).click();
 
-  // Saving returns to view mode within the SAME popup (not forced edit).
-  // The row underneath refetches too, so "Alpha-edited" is now showing
-  // twice (popup + row) — wait for that instead of asserting on the
-  // ambiguous text directly, then close the popup explicitly.
-  await expect(page.getByText("Alpha-edited")).toHaveCount(2);
+  // Saving returns to view mode within the SAME popup (not forced edit) —
+  // wait for that transition (the Save button unmounting) rather than for
+  // "Alpha-edited" text, which is ambiguous here: the record's <h2> title
+  // mirrors this table's only text field, so it shows twice inside the
+  // popup alone (header + field value) before the row underneath even
+  // refetches.
+  await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
   await page.getByTitle("Close").click();
 
   // The popup is gone, the URL's popup params are gone, and — the actual
