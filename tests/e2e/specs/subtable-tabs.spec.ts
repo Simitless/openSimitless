@@ -41,7 +41,13 @@ test("flagged sub-tables render as tabs; unflagged ones stay stacked", async ({ 
   const context = await browser.newContext({ storageState: await api.storageState() });
   const page = await context.newPage();
   await page.goto(`/w/${workspaceId}/a/${appId}/t/${tableId}/e/${entryId}`);
-  await page.getByRole("button", { name: /got it/i }).click();
+  // The onboarding tour only appears on the app page, not a deep entry
+  // route — dismiss it when present rather than requiring it (CI caught
+  // an unconditional click timing out here).
+  await page
+    .getByRole("button", { name: /got it/i })
+    .click({ timeout: 3000 })
+    .catch(() => {});
 
   // Stacked section header for Notes; a tablist holding Contacts + Invoices.
   await expect(page.getByRole("heading", { name: "Notes" })).toBeVisible();
