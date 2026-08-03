@@ -20,6 +20,7 @@ import {
   remapDefinition,
 } from "../modules/appBundle";
 import { logAction } from "../modules/audit";
+import { marketplaceCommerceInfo, marketplaceInstallDecision } from "../modules/marketplaceHooks";
 import { appQuotaError } from "../modules/quota";
 import { templatePreview } from "../modules/templatePreview";
 import { registry } from "../plugins";
@@ -110,6 +111,9 @@ export default async function marketplaceRoutes(app: FastifyInstance) {
       installCount: row.installCount,
       publishedAt: row.publishedAt,
       preview: templatePreview(row.definition),
+      // B29 P2: pricing, when a commercial module owns it (null in the
+      // open build — see modules/marketplaceHooks.ts).
+      commerce: await marketplaceCommerceInfo(row.id),
     };
   });
 
@@ -249,6 +253,20 @@ export default async function marketplaceRoutes(app: FastifyInstance) {
           .where(eq(marketplaceListings.id, listingId))
           .limit(1);
         if (!listing) return reply.code(404).send({ error: "listing not found" });
+
+        // B29 P2: a commercial module may gate this install behind a
+        // purchase. The open build has no gate — every install is allowed.
+        const decision = await marketplaceInstallDecision({
+          workspaceId,
+          listingId,
+          userId: currentUserId(request),
+        });
+        if (!decision.allowed)
+          return reply.code(402).send({
+            error: decision.reason ?? "this listing requires a purchase",
+            needsPurchase: true,
+            checkoutPath: decision.checkoutPath ?? null,
+          });
 
         const definition = definitionSchema.parse(listing.definition);
         const graphError = definitionGraphError(definition, registry);
