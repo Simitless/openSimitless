@@ -13,6 +13,7 @@ import { fromStorage, i18nFromStorage, toStorage } from "../modules/entries/stor
 import { loadReferencedEntries } from "../modules/entries/typeScope";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
 import { type FieldRow, validateEntryData } from "../modules/entries/validate";
+import { toCells } from "../modules/entries/wire";
 import { signConfigFileUrls, signFileUrlsInRows } from "../modules/fileUrls";
 import { entryQuotaError } from "../modules/quota";
 import { registry } from "../plugins";
@@ -205,15 +206,20 @@ export default async function openRoutes(app: FastifyInstance) {
         .limit(100)
     ).map((row) => ({
       id: row.id,
-      data: translateOptionLabels(
-        resolveEntryData(
-          scrubEntryData(fields, fromStorage(fields, row.data), "viewer"),
-          i18nFromStorage(fields, row.i18n),
-          contentLang,
+      typeId,
+      data: toCells(
+        translateOptionLabels(
+          resolveEntryData(
+            scrubEntryData(fields, fromStorage(fields, row.data), "viewer"),
+            i18nFromStorage(fields, row.i18n),
+            contentLang,
+            fields,
+          ),
           fields,
+          contentLang,
         ),
         fields,
-        contentLang,
+        registry,
       ),
     }));
     // Labels for relation values so public cells stay readable. Grouped by the

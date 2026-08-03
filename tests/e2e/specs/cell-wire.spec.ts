@@ -121,3 +121,35 @@ test("a value stranded by a config edit degrades its own cell, not the request",
     value: "live",
   });
 });
+
+/**
+ * The guest/anonymous read (`routes/open.ts`) is a separate code path from
+ * the member routes above — it never called `toWire` and returned bare
+ * values until this was found and fixed. Pinned here so it cannot regress
+ * silently the way the other eighteen call sites did before `wire.ts`.
+ */
+test("the public open-app read is a wire record too", async () => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const title = await createField(api, workspaceId, appId, tableId, "text", "Title");
+
+  const opened = await api.patch(`/api/workspaces/${workspaceId}/applications/${appId}`, {
+    data: { open: true },
+  });
+  expect(opened.ok(), await opened.text()).toBeTruthy();
+
+  const created = await api.post(entryPath(workspaceId, appId), {
+    data: { typeId: tableId, data: { [title.id]: "Ada" } },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+
+  // The route gates on the app's `open` flag, not on who is asking — the
+  // owner's own context exercises the same unauthenticated code path a
+  // guest hits, exactly as record-i18n.spec.ts's open-page test does.
+  const guestRead = await api.get(`/api/open/${workspaceId}/${appId}/entries?typeId=${tableId}`);
+  expect(guestRead.ok(), await guestRead.text()).toBeTruthy();
+  const { entries } = (await guestRead.json()) as {
+    entries: { id: string; typeId: string; data: Record<string, unknown> }[];
+  };
+  expect(entries[0]?.typeId).toBe(tableId);
+  expect(entries[0]?.data[title.id]).toEqual({ kind: "text", value: "Ada" });
+});
