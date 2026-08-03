@@ -30,20 +30,21 @@ test("an inlineedit cell commits on Enter and cancels on Escape", async ({ brows
   const row = page.getByRole("row", { name: /Before/ });
   await expect(row.getByTitle("Click to edit in place")).toHaveCount(1);
 
-  // Enter commits.
+  // Enter commits. The editor is located at PAGE level: filling it changes
+  // the row's accessible name, so a row-scoped locator keyed on the old
+  // text would no longer resolve when the next action re-evaluates it
+  // (CI caught exactly that timeout).
   await row.getByTitle("Click to edit in place").click();
-  const editor = row.locator("input:focus");
-  await editor.fill("After");
-  await editor.press("Enter");
+  await page.locator("input:focus").fill("After");
+  await page.keyboard.press("Enter");
   await expect(page.getByText("After")).toBeVisible();
   await expect(page.getByText("Before")).toHaveCount(0);
 
   // Escape cancels — the draft never reaches the server.
   const rowAfter = page.getByRole("row", { name: /After/ });
   await rowAfter.getByTitle("Click to edit in place").click();
-  const editor2 = rowAfter.locator("input:focus");
-  await editor2.fill("Discarded");
-  await editor2.press("Escape");
+  await page.locator("input:focus").fill("Discarded");
+  await page.keyboard.press("Escape");
   await expect(page.getByText("After")).toBeVisible();
   await expect(page.getByText("Discarded")).toHaveCount(0);
   await page.reload();
