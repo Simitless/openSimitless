@@ -100,6 +100,19 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "app.import": "Tuo",
   "app.export": "Vie CSV",
 
+  // M60 P1: notebook pages
+  "app.pages": "Sivut",
+  "app.newPage": "Uusi sivu",
+  "app.noPages": "Ei vielä sivuja.",
+  "page.title": "Otsikko",
+  "page.untitled": "Nimetön",
+  "page.body": "Sisältö",
+  "page.addSubpage": "+ Lisää alisivu",
+  "page.subpages": "Alisivut",
+  "page.delete": "Poista sivu",
+  "page.deleteConfirm": "Poistetaanko tämä sivu ja sen alisivut?",
+  "page.back": "Takaisin sovellukseen",
+
   "entry.edit": "Muokkaa",
   "entry.cancelEdit": "Peru muokkaus",
   "entry.delete": "Poista",

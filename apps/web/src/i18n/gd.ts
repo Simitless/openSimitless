@@ -106,6 +106,20 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "app.import": "Ion-phortaich",
   "app.export": "Às-phortaich CSV",
 
+  // M60 P1: notebook pages
+  "app.pages": "Duilleagan",
+  "app.newPage": "Duilleag ùr",
+  "app.noPages": "Chan eil duilleag ann fhathast.",
+  "page.title": "Tiotal",
+  "page.untitled": "Gun tiotal",
+  "page.body": "Susbaint",
+  "page.addSubpage": "+ Cuir fo-dhuilleag ris",
+  "page.subpages": "Fo-dhuilleagan",
+  "page.delete": "Sguab às an duilleag",
+  "page.deleteConfirm":
+    "A bheil thu airson an duilleag seo 's na fo-dhuilleagan aice a sguabadh às?",
+  "page.back": "Air ais dhan aplacaid",
+
   "entry.edit": "Deasaich",
   "entry.cancelEdit": "Sguir dhen deasachadh",
   "entry.delete": "Sguab às",

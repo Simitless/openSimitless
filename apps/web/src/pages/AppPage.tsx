@@ -10,6 +10,7 @@ import AskAiPanel from "../components/AskAiPanel";
 import DocTemplatesPanel from "../components/DocTemplatesPanel";
 import EditDrawer from "../components/EditDrawer";
 import EntriesArea from "../components/EntriesArea";
+import PagesTree from "../components/PagesTree";
 import QuickTour from "../components/QuickTour";
 import SchemaPanel from "../components/SchemaPanel";
 import { EntityIcon } from "../icons";
@@ -211,6 +212,14 @@ export default function AppPage() {
           <p className="mt-1 px-3 text-xs text-red-600">{createTable.error.message}</p>
         )}
       </div>
+
+      <PagesTree
+        workspaceId={workspaceId}
+        appId={appId}
+        allTypes={allTypes}
+        navItem={navItem}
+        onNavigate={() => setNavOpen(false)}
+      />
 
       <div>
         <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-gray-400">

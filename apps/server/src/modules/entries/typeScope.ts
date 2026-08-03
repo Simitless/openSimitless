@@ -1,4 +1,4 @@
-import { OBJECT_KIND, dataSchema, type StoredData } from "@simitless/core";
+import { dataSchema, ENTRY_HOLDING_KINDS, OBJECT_KIND, type StoredData } from "@simitless/core";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { DataDb } from "../../db/routing";
 import { entryTableFor } from "./entryTable";
@@ -31,7 +31,11 @@ export async function tableTypeIdsOfApp(
     .select({ id: types.id })
     .from(types)
     .where(
-      and(eq(types.workspaceId, workspaceId), eq(types.appId, appId), eq(types.kind, OBJECT_KIND)),
+      and(
+        eq(types.workspaceId, workspaceId),
+        eq(types.appId, appId),
+        inArray(types.kind, [...ENTRY_HOLDING_KINDS]),
+      ),
     );
   return rows.map((row) => row.id);
 }
@@ -41,7 +45,7 @@ export async function tableTypeIdsOfWorkspace(db: DataDb, workspaceId: string): 
   const rows = await db
     .select({ id: types.id })
     .from(types)
-    .where(and(eq(types.workspaceId, workspaceId), eq(types.kind, OBJECT_KIND)));
+    .where(and(eq(types.workspaceId, workspaceId), inArray(types.kind, [...ENTRY_HOLDING_KINDS])));
   return rows.map((row) => row.id);
 }
 
@@ -50,15 +54,15 @@ export async function tableTypeIdsOfApps(
   db: DataDb,
   workspaceId: string,
   appIds: string[],
-): Promise<{ id: string; appId: string; name: string }[]> {
+): Promise<{ id: string; appId: string; name: string; kind: string }[]> {
   if (appIds.length === 0) return [];
   return db
-    .select({ id: types.id, appId: types.appId, name: types.name })
+    .select({ id: types.id, appId: types.appId, name: types.name, kind: types.kind })
     .from(types)
     .where(
       and(
         eq(types.workspaceId, workspaceId),
-        eq(types.kind, OBJECT_KIND),
+        inArray(types.kind, [...ENTRY_HOLDING_KINDS]),
         inArray(types.appId, appIds),
       ),
     );

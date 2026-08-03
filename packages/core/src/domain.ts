@@ -541,3 +541,23 @@ export const importRowsSchema = z.object({
 
 /** Container kind in the types tree; not a plugin field type. */
 export const OBJECT_KIND = "object";
+
+/**
+ * A notebook page (M60): an entry of this type kind is one page — a title and
+ * a rich-text body, tree-nested under other pages via `parentId` exactly as a
+ * sub-table nests under a table. Not a plugin field type either.
+ */
+export const PAGE_KIND = "page";
+
+/**
+ * Every `types.kind` that owns physical entry storage — its own `ent_<id>`
+ * table (`typeTables.ts`), participation in quota counts, backups and the
+ * cross-type queries in `typeScope.ts`. `OBJECT_KIND` and `PAGE_KIND` are
+ * both "structural" in this sense; a plugin field kind never is.
+ */
+export const ENTRY_HOLDING_KINDS: ReadonlySet<string> = new Set([OBJECT_KIND, PAGE_KIND]);
+
+/** Whether a `types.kind` owns its own entries table — see {@link ENTRY_HOLDING_KINDS}. */
+export function isEntryHoldingKind(kind: string): boolean {
+  return ENTRY_HOLDING_KINDS.has(kind);
+}

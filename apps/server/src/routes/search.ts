@@ -1,4 +1,4 @@
-import { controlSchema, dataSchema, type StoredData } from "@simitless/core";
+import { controlSchema, dataSchema, PAGE_KIND, type StoredData } from "@simitless/core";
 import { and, eq, ilike, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -24,7 +24,7 @@ const querySchema = z.object({
 });
 
 export interface SearchHit {
-  kind: "app" | "table" | "entry";
+  kind: "app" | "table" | "entry" | "page";
   workspaceId: string;
   workspaceName: string;
   appId: string;
@@ -150,6 +150,9 @@ export default async function searchRoutes(app: FastifyInstance) {
         for (const row of found) entryRows.push({ ...row, typeId: node.id });
       }
       const tableNameById = new Map(searchTables.map((node) => [node.id, node.name]));
+      const pageTypeIds = new Set(
+        searchTables.filter((node) => node.kind === PAGE_KIND).map((node) => node.id),
+      );
 
       // Labels: field lists fetched once per table, data ACL-scrubbed.
       const fieldsByType = new Map<string, FieldRow[]>();
@@ -197,7 +200,7 @@ export default async function searchRoutes(app: FastifyInstance) {
         // substring match); otherwise the tsvector hit was on a hidden field.
         if (!qTokens.every((token) => readableText.includes(token))) continue;
         hits.push({
-          kind: "entry",
+          kind: pageTypeIds.has(row.typeId) ? "page" : "entry",
           ...base,
           appId: row.appId,
           appName: appName.get(row.appId) ?? "",

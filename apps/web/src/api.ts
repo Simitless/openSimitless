@@ -1732,6 +1732,9 @@ export const api = {
 /** Container kind in the types tree (mirrors @simitless/core). */
 export const OBJECT_KIND = "object";
 
+/** M60 notebook page container kind in the types tree (mirrors @simitless/core). */
+export const PAGE_KIND = "page";
+
 export function slugify(name: string): string {
   return name
     .trim()

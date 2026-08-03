@@ -316,6 +316,14 @@ const entryRoute = createRoute({
   component: EntryPage,
 });
 
+/** M60 P1: one notebook page (an entry of the app's `page`-kind type). */
+const pageRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/w/$workspaceId/a/$appId/pages/$pageId",
+  // Lazy: keeps TipTap/Yjs (the richtext editor) out of the main bundle.
+  component: lazyRouteComponent(() => import("./pages/PagePage")),
+});
+
 const publicPerspectiveRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/p/$token",
@@ -398,6 +406,7 @@ const routeTree = rootRoute.addChildren([
   workflowsRoute,
   inviteRoute,
   entryRoute,
+  pageRoute,
   publicPerspectiveRoute,
   openAppRoute,
   openLegalRoute,

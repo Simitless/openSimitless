@@ -1,7 +1,9 @@
 import {
   createTypeSchema,
   dataSchema,
+  isEntryHoldingKind,
   OBJECT_KIND,
+  PAGE_KIND,
   typeSchema,
   updateTypeSchema,
 } from "@simitless/core";
@@ -214,6 +216,7 @@ export default async function typeRoutes(app: FastifyInstance) {
           eq(types.workspaceId, workspaceId),
           eq(types.appId, appId),
           ne(types.kind, OBJECT_KIND),
+          ne(types.kind, PAGE_KIND),
         ),
       );
     const states = await indexStatesOf(
@@ -241,10 +244,10 @@ export default async function typeRoutes(app: FastifyInstance) {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = createTypeSchema.parse(request.body);
 
-      if (body.kind !== OBJECT_KIND && !registry.getFieldType(body.kind)) {
+      if (!isEntryHoldingKind(body.kind) && !registry.getFieldType(body.kind)) {
         return reply.code(400).send({
           error: `unknown field kind "${body.kind}"`,
-          knownKinds: [OBJECT_KIND, ...registry.listFieldTypes().map((f) => f.kind)],
+          knownKinds: [OBJECT_KIND, PAGE_KIND, ...registry.listFieldTypes().map((f) => f.kind)],
         });
       }
       const badDefault = invalidDefaultValue(body.kind, body.config);
@@ -258,9 +261,10 @@ export default async function typeRoutes(app: FastifyInstance) {
       // Issued from a high-water mark on the parent table rather than from the
       // current field count, so deleting a field never frees its key for the
       // next one — values orphaned in old rows would otherwise be read as the
-      // new field. Tables hold no values of their own and get no key.
+      // new field. Tables (and M60 page containers) hold no values of their
+      // own and get no key.
       const storage =
-        body.kind !== OBJECT_KIND && body.parentId
+        !isEntryHoldingKind(body.kind) && body.parentId
           ? await issueStorageKey(db, workspaceId, body.parentId)
           : null;
       const [type] = await db
@@ -279,15 +283,39 @@ export default async function typeRoutes(app: FastifyInstance) {
         .returning();
       if (!type) throw new Error("insert returned no row");
 
-      // A table gets its own relation; a field does not. Created after the row
-      // exists so a failed insert leaves no orphan table, and before the type
-      // is announced so nothing can be told about a table that has no storage.
-      if (type.kind === OBJECT_KIND) {
+      // A table (or an M60 page container) gets its own relation; a field does
+      // not. Created after the row exists so a failed insert leaves no orphan
+      // table, and before the type is announced so nothing can be told about a
+      // table that has no storage.
+      if (isEntryHoldingKind(type.kind)) {
         await createTypeTable(dataSql, dataSchemaName, type.id);
       } else if (type.parentId && isIndexRequested(type)) {
         // §10 Q1's second half: a maker who knows what an index is can mark the
         // field indexed up front instead of waiting for the first filter to ask.
         scheduleFieldIndexes(connection, type as FieldRow, type.parentId);
+      }
+
+      // M60 P1: a page container gets its title/body fields for free — nobody
+      // configures them, so there is no maker-facing "add a field" step for a
+      // notebook the way there is for a table.
+      if (type.kind === PAGE_KIND) {
+        for (const [index, child] of [
+          { kind: "text", name: "Title" },
+          { kind: "richtext", name: "Body" },
+        ].entries()) {
+          const childStorage = await issueStorageKey(db, workspaceId, type.id);
+          await db.insert(types).values({
+            workspaceId,
+            appId,
+            parentId: type.id,
+            kind: child.kind,
+            name: child.name,
+            config: {},
+            storageKey: childStorage,
+            sortOrder: index,
+            createdBy: currentUserId(request),
+          });
+        }
       }
 
       bus.publish({ scope: "types", action: "created", workspaceId, appId, id: type.id });
@@ -349,7 +377,7 @@ export default async function typeRoutes(app: FastifyInstance) {
       // The toggle is a config key, so it arrives through the ordinary config
       // patch — turning it on builds, turning it off drops. Both off the
       // request path; the reply does not wait on a CONCURRENTLY build.
-      if (updated.kind !== OBJECT_KIND && updated.parentId) {
+      if (!isEntryHoldingKind(updated.kind) && updated.parentId) {
         if (isIndexRequested(updated)) {
           scheduleFieldIndexes(connection, updated as FieldRow, updated.parentId);
         } else if (body.config !== undefined) {
@@ -408,7 +436,7 @@ export default async function typeRoutes(app: FastifyInstance) {
         .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
         .limit(1);
       if (!field) return reply.code(404).send({ error: "field not found" });
-      if (field.kind === OBJECT_KIND || !field.parentId)
+      if (isEntryHoldingKind(field.kind) || !field.parentId)
         return reply.code(400).send({ error: "only fields hold values, not tables" });
 
       // The records belong to the field's own table; their values are keyed by
@@ -468,7 +496,7 @@ export default async function typeRoutes(app: FastifyInstance) {
         .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
         .limit(1);
       if (!field) return reply.code(404).send({ error: "field not found" });
-      if (field.kind === OBJECT_KIND || !field.parentId)
+      if (isEntryHoldingKind(field.kind) || !field.parentId)
         return reply.code(400).send({ error: "only fields can be converted, not tables" });
       if (field.kind === body.kind)
         return reply.code(400).send({ error: "the field already has this kind" });
@@ -652,7 +680,7 @@ export default async function typeRoutes(app: FastifyInstance) {
       // orphaned (kept, but with no field definitions and unreachable). Refuse
       // unless ?force=true is passed, and then delete the records too so the
       // outcome is explicit rather than silent data rot.
-      if (node.kind === OBJECT_KIND) {
+      if (isEntryHoldingKind(node.kind)) {
         const table = entryTableFor(typeId);
         const [{ count } = { count: 0 }] = await db
           .select({ count: sql<number>`count(*)::int` })
@@ -676,7 +704,7 @@ export default async function typeRoutes(app: FastifyInstance) {
       // The table goes with the type. Legacy recorded this exact lifecycle as
       // an unsolved TODO twice (DESIGN-STORAGE.md §2b); leaving it undone is
       // how a catalog only ever grows.
-      if (node.kind === OBJECT_KIND) {
+      if (isEntryHoldingKind(node.kind)) {
         // The table goes, and its indexes go with it — no separate drop needed.
         await dropTypeTable(dataSql, dataSchemaName, typeId);
         forgetEntryTable(typeId);

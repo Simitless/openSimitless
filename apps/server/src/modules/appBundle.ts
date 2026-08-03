@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { dataSchema, newId, OBJECT_KIND } from "@simitless/core";
+import { dataSchema, isEntryHoldingKind, newId } from "@simitless/core";
 import type { PluginRegistry } from "@simitless/plugin-sdk";
 import type { DataConnection, DataDb } from "../db/routing";
 import { remapIdsInJson } from "./remapIds";
@@ -171,7 +171,7 @@ export function definitionGraphError(
 ): string | null {
   const nodeById = new Map(definition.types.map((node) => [node.id, node]));
   for (const node of definition.types) {
-    if (node.kind !== OBJECT_KIND && !registry.getFieldType(node.kind))
+    if (!isEntryHoldingKind(node.kind) && !registry.getFieldType(node.kind))
       return `unknown field kind "${node.kind}"`;
     if (node.parentId !== null && !nodeById.has(node.parentId))
       return `type "${node.name}" references a missing parent`;
@@ -240,7 +240,7 @@ export async function insertAppFromDefinition(
   remapped: AppDefinition,
 ) {
   const { db } = connection;
-  const tableNodes = remapped.types.filter((node) => node.kind === OBJECT_KIND);
+  const tableNodes = remapped.types.filter((node) => isEntryHoldingKind(node.kind));
   if (tableNodes.length > 0) {
     // In relations, not tables: the budget counts every relation a type brings,
     // so reserving one per table let an import of 100 tables through on a
@@ -282,7 +282,7 @@ export async function insertAppFromDefinition(
       // of colliding with a key this import already issued.
       const issued = new Map<string, number>();
       const keyed = remapped.types.map((node) => {
-        if (node.kind === OBJECT_KIND || !node.parentId) return { node, storageKey: null };
+        if (isEntryHoldingKind(node.kind) || !node.parentId) return { node, storageKey: null };
         const next = (issued.get(node.parentId) ?? 0) + 1;
         issued.set(node.parentId, next);
         return { node, storageKey: nextStorageKey(next - 1) };

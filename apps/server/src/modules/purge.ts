@@ -1,4 +1,4 @@
-import { OBJECT_KIND, controlSchema, dataSchema } from "@simitless/core";
+import { controlSchema, dataSchema, isEntryHoldingKind } from "@simitless/core";
 import { and, eq, inArray } from "drizzle-orm";
 import { controlDb } from "../db/control";
 import { type DataConnection } from "../db/routing";
@@ -67,7 +67,7 @@ export async function purgeApp(
     .delete(webhooksLog)
     .where(and(eq(webhooksLog.workspaceId, workspaceId), eq(webhooksLog.appId, appId)));
   for (const row of typeRows) {
-    if (row.kind !== OBJECT_KIND) continue;
+    if (!isEntryHoldingKind(row.kind)) continue;
     await dropTypeTable(sql, schema, row.id);
     forgetEntryTable(row.id);
   }
