@@ -47,7 +47,7 @@ as core) · ⬜ not ported yet · 🔒 stays closed-source (pro repo) ·
 | `admin/` | Platform admin console | `/admin` UI: stats + 90-day history, error/webhook logs, user & workspace management, quota overrides, broadcast (M20/M30) | ⚙️ |
 | `app/legal/`, `app/licence/` | Per-app T&C and content licence texts | Licences ✅ (`licences.ts` catalogue + picker, M53a); auto T&C page for open apps ✅ (`OpenLegalPage`, B25) | ✅ |
 | `tools/barcode/`, `tools/maps/` (opencage), `tools/uploadZone/` (S3), `tools/tinymce/`, `colorPicker` | Utilities | `field-barcode` ✅, geo plugin + Nominatim ⚙️, local/S3 storage driver ⚙️, tiptap `field-richtext` ✅, `field-color` ✅ | mixed |
-| `tools/installable/` (PWA), `appColors` | Install prompt, per-app colors | ⬜ backlog #10, M43 follow-up 5 | ⬜ |
+| `tools/installable/` (PWA), `appColors` | Install prompt, per-app colors | ✅ backlog #10 (manifest + service worker, ROADMAP.md), M43 follow-up 5 | ✅ / ⬜ |
 | `security/systemRoles.js` + accounts | Auth, roles, rights | Better Auth + viewer<member<admin<owner + named custom roles with additive capabilities (M56) + field/type ACL + row-level security + the separate `portal` end-user grant (M48) | ⚙️ |
 | `keepactive/`, `tools/userStatus/` | Presence keepalive | WS presence (M16) | ⚙️ |
 | `startup/server/dataQuality/` | Cron cleanup + quota checks | Scheduler (croner) + quotas (M20) | ⚙️ |

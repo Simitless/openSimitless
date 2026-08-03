@@ -12,9 +12,11 @@ import { api } from "./api";
 import AuthForm from "./AuthForm";
 import { signOut, useSession } from "./auth-client";
 import { isLanguage, LOCALES, translateIn, useI18n } from "./i18n";
+import { clearServiceWorkerCaches } from "./registerServiceWorker";
 import { applyLocalePrefix } from "./seo";
 import { useTheme } from "./theme";
 import { trackingCentrale, useBackgroundTracking } from "./tracking";
+import { useOnlineStatus } from "./useOnlineStatus";
 import { useUpdateAvailable } from "./useUpdateCheck";
 import Breadcrumbs from "./components/Breadcrumbs";
 import FilePreviewHost from "./components/FilePreview";
@@ -83,7 +85,10 @@ function AuthedShell() {
       userName={session.data.user.name || session.data.user.email}
       onSignOut={() => {
         trackingCentrale.stop(); // a signed-out session must not keep writing positions
-        void signOut().then(() => queryClient.clear());
+        void signOut().then(() => {
+          queryClient.clear();
+          void clearServiceWorkerCaches();
+        });
       }}
     />
   );
@@ -210,11 +215,23 @@ function UpdateBanner() {
   );
 }
 
+/** PWA/offline shell: navigator.onLine is coarse, so this only explains the common case — see useOnlineStatus.ts. */
+function OfflineBanner() {
+  const online = useOnlineStatus();
+  if (online) return null;
+  return (
+    <div className="border-b bg-gray-100 px-4 py-2 text-center text-sm text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+      You're offline. Some data may be out of date until you're back online.
+    </div>
+  );
+}
+
 function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => void }) {
   useRealtimeInvalidation();
   const { t } = useI18n();
   return (
     <div className="min-h-screen font-sans">
+      <OfflineBanner />
       <UpdateBanner />
       <LanguageSync />
       <FilePreviewHost />
