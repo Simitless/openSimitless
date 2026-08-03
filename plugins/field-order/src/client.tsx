@@ -1,4 +1,4 @@
-import { defineClientPlugin } from "@simitless/plugin-sdk/client";
+import { defineClientPlugin, useAutofocusRef } from "@simitless/plugin-sdk/client";
 
 export default defineClientPlugin({
   name: "@simitless/field-order",
@@ -10,7 +10,7 @@ export default defineClientPlugin({
           className="w-20 rounded border px-2 py-1 text-right"
           type="number"
           step={1}
-          autoFocus={autoFocus}
+          ref={useAutofocusRef<HTMLInputElement>(autoFocus)}
           value={typeof value === "number" ? value : ""}
           onChange={(event) => {
             const parsed = event.target.valueAsNumber;

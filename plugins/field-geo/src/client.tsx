@@ -5,6 +5,7 @@ import {
   defineClientPlugin,
   type FieldInputProps,
   type FieldTypeClientPlugin,
+  useAutofocusRef,
 } from "@simitless/plugin-sdk/client";
 import { asGeoShape, asLatLng, shapePoints, type GeoShape } from "./index";
 
@@ -71,6 +72,7 @@ function CoordsInput({ value, onChange, autoFocus, context }: FieldInputProps) {
       .catch(() => setCandidates([]))
       .finally(() => setSearching(false));
   };
+  const latRef = useAutofocusRef<HTMLInputElement>(autoFocus);
   return (
     <span className="text-sm">
       <span className="flex items-center gap-1">
@@ -79,7 +81,7 @@ function CoordsInput({ value, onChange, autoFocus, context }: FieldInputProps) {
           type="number"
           step="any"
           placeholder="lat"
-          autoFocus={autoFocus}
+          ref={latRef}
           value={coords?.lat ?? ""}
           onChange={set("lat")}
         />

@@ -262,6 +262,8 @@ function ColumnMenu({
       {open &&
         pos &&
         createPortal(
+          // biome-ignore lint/a11y/noStaticElementInteractions: closes the menu on any click inside; the menu's own items are real buttons already reachable/activatable by keyboard, which bubbles here too
+          // biome-ignore lint/a11y/useKeyWithClickEvents: see above
           <div
             ref={menuRef}
             style={{ position: "fixed", top: pos.top, left: pos.left }}
@@ -726,6 +728,8 @@ export default function EntriesTable({
             }
           >
             {/* Stop propagation so ticking a box doesn't close the menu. */}
+            {/* biome-ignore lint/a11y/noStaticElementInteractions: not a control of its own — only stops the menu's own click-to-close from firing */}
+            {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
             <div className="min-w-56" onClick={(event) => event.stopPropagation()}>
               <div className="flex items-center justify-between px-2 py-1">
                 <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">

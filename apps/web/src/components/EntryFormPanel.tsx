@@ -95,7 +95,25 @@ export default function EntryFormPanel({
           const fieldType = clientRegistry.getFieldType(field.kind);
           const fieldError = fieldErrors.find((candidate) => candidate.fieldId === field.id);
           const Input = fieldType?.Input;
+          // Each field's Input is a plugin-provided widget. For the large
+          // majority of kinds it renders exactly one native control, and a
+          // wrapping <label> correctly associates with it (both for browser
+          // AT and for testing-library-style `getByLabel` queries, which is
+          // how the e2e suite drives these forms). A handful of kinds render
+          // more than one control (datetime's date+time split, the relation
+          // picker's search box); a wrapping label still associates with the
+          // *first* one there rather than nothing, which is what already
+          // shipped and is no worse than before. biome's noLabelWithoutControl
+          // can't see through the opaque `Input` import to tell those cases
+          // apart, so it can't be satisfied without guessing wrong for one
+          // side or the other — an earlier attempt at this used
+          // <fieldset>/<legend> (biome's own suggested fix), which turned out
+          // to be a real regression: legends label the *group*, not each
+          // control inside, so `getByLabel` (and most AT) stopped resolving
+          // simple single-input fields at all. Suppressed with this
+          // reasoning instead of shipping that.
           return (
+            // biome-ignore lint/a11y/noLabelWithoutControl: see above
             <label key={field.id} className="block text-sm">
               <span className="text-gray-500">
                 {field.name}

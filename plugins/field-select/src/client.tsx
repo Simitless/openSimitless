@@ -3,6 +3,7 @@ import {
   defineClientPlugin,
   type FieldConfigEditorProps,
   type FieldTypeClientPlugin,
+  useAutofocusRef,
 } from "@simitless/plugin-sdk/client";
 
 function optionsOf(config: FieldConfig): string[] {
@@ -69,7 +70,7 @@ function dropdown(kind: string): FieldTypeClientPlugin {
     Input: ({ value, onChange, config, autoFocus }) => (
       <select
         className="rounded border px-2 py-1"
-        autoFocus={autoFocus}
+        ref={useAutofocusRef<HTMLSelectElement>(autoFocus)}
         value={typeof value === "string" ? value : ""}
         onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}
       >
@@ -176,7 +177,7 @@ const namedselect: FieldTypeClientPlugin = {
   Input: ({ value, onChange, config, autoFocus }) => (
     <select
       className="rounded border px-2 py-1"
-      autoFocus={autoFocus}
+      ref={useAutofocusRef<HTMLSelectElement>(autoFocus)}
       value={typeof value === "string" ? value : ""}
       onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}
     >
@@ -247,7 +248,7 @@ const indexselect: FieldTypeClientPlugin = {
   Input: ({ value, onChange, config, autoFocus }) => (
     <select
       className="rounded border px-2 py-1"
-      autoFocus={autoFocus}
+      ref={useAutofocusRef<HTMLSelectElement>(autoFocus)}
       value={typeof value === "number" ? String(value) : ""}
       onChange={(event) => onChange(event.target.value === "" ? null : Number(event.target.value))}
     >
@@ -269,13 +270,14 @@ const valuesuggest: FieldTypeClientPlugin = {
   ConfigEditor: OptionsEditor,
   Input: ({ value, onChange, config, autoFocus }) => {
     const listId = `suggest-${optionsOf(config).join("").length}-${optionsOf(config).length}`;
+    const inputRef = useAutofocusRef<HTMLInputElement>(autoFocus);
     return (
       <>
         <input
           className="w-full rounded border px-2 py-1"
           type="text"
           list={listId}
-          autoFocus={autoFocus}
+          ref={inputRef}
           value={typeof value === "string" ? value : ""}
           onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}
         />

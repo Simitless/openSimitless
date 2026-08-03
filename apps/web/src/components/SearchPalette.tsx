@@ -75,10 +75,14 @@ export default function SearchPalette() {
         🔍 <span className="hidden sm:inline">⌘K</span>
       </button>
       {open && (
+        // biome-ignore lint/a11y/noStaticElementInteractions: backdrop click-to-close is a mouse-only convenience; Escape (above) already closes it for keyboard/AT users
+        // biome-ignore lint/a11y/useKeyWithClickEvents: see above
         <div
           className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 pt-[15vh]"
           onClick={() => setOpen(false)}
         >
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: only stops the backdrop's click-to-close from firing when clicking inside the palette; not a control of its own */}
+          {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
           <div
             className="w-full max-w-lg rounded-xl border bg-white shadow-xl dark:bg-gray-900"
             onClick={(event) => event.stopPropagation()}

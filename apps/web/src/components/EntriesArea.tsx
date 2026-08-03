@@ -1,6 +1,6 @@
 import type { FieldCellContext } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   api,
   type EntryFilter,
@@ -295,6 +295,15 @@ export default function EntriesArea({
   // Inline perspective rename (legacy perspectiveEdit) — id being renamed + draft.
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
+  // `perspectiveRow` below is a plain closure invoked per-row via .map(), not
+  // its own component, so it can't call a hook itself (rules of hooks) — a
+  // stable callback ref focusing on mount stands in for `autoFocus` instead.
+  // Defined once here (not per-row) so its identity never changes, or React
+  // would re-fire it — and re-focus — on every keystroke into the field it
+  // is attached to.
+  const autofocusRenameInput = useCallback((el: HTMLInputElement | null) => {
+    el?.focus();
+  }, []);
   const [activePerspectiveId, setActivePerspectiveId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -569,7 +578,7 @@ export default function EntriesArea({
     >
       {renamingId === perspective.id ? (
         <input
-          autoFocus
+          ref={autofocusRenameInput}
           className="min-w-0 flex-1 rounded border px-1 py-0.5 text-sm"
           value={renameDraft}
           onClick={(event) => event.stopPropagation()}

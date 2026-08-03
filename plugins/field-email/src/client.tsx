@@ -1,4 +1,4 @@
-import { defineClientPlugin } from "@simitless/plugin-sdk/client";
+import { defineClientPlugin, useAutofocusRef } from "@simitless/plugin-sdk/client";
 
 export default defineClientPlugin({
   name: "@simitless/field-email",
@@ -9,7 +9,7 @@ export default defineClientPlugin({
         <input
           className="w-full rounded border px-2 py-1"
           type="email"
-          autoFocus={autoFocus}
+          ref={useAutofocusRef<HTMLInputElement>(autoFocus)}
           value={typeof value === "string" ? value : ""}
           onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}
         />

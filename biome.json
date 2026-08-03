@@ -49,6 +49,14 @@
         "noImplicitAnyLet": "error",
         "noShadowRestrictedNames": "error",
         "useIterableCallbackReturn": "error"
+      },
+      "a11y": {
+        "noAutofocus": "error",
+        "noLabelWithoutControl": "error",
+        "noStaticElementInteractions": "error",
+        "useKeyWithClickEvents": "error",
+        "useMediaCaption": "error",
+        "useSemanticElements": "error"
       }
     }
   }

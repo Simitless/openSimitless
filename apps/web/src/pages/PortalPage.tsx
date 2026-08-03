@@ -211,7 +211,10 @@ function PortalTable({
   ) =>
     table.fields.map((field) => {
       const Input = clientRegistry.getFieldType(field.kind)?.Input;
+      // See EntryFormPanel.tsx's identical `<label>` for why this stays a
+      // wrapping label rather than <fieldset>/<legend>.
       return (
+        // biome-ignore lint/a11y/noLabelWithoutControl: see EntryFormPanel.tsx
         <label key={field.id} className="text-sm">
           <span className="text-gray-500">{field.name}</span>
           <div className="mt-1">

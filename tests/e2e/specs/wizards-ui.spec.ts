@@ -51,6 +51,25 @@ test("building a wizard on the canvas: a create step then a notify step, run to 
   await stepEditor.getByTestId("wizard-notify-to").fill("ops@example.com");
   await stepEditor.getByTestId("wizard-notify-subject").fill(`New signup: {{${name.id}}}`);
 
+  // A throwaway third step, only to exercise each node's move/remove
+  // controls — real <button>s as of this pass (they used to be role="button"
+  // spans nested *inside* the row's own toggle <button>, which is invalid
+  // HTML and made them unreliable to reach at all). Removed before it's
+  // ever moved, so it can't swap places with (and get confused for) the
+  // notify step — move/remove is exercised separately, as a round trip that
+  // restores the original [create, notify] order.
+  await editor.getByTitle("Insert a step here").last().click();
+  await stepEditor.getByTestId("wizard-step-type").selectOption(tableId);
+  await expect(editor.getByTitle("Remove")).toHaveCount(3);
+  await editor.getByTitle("Remove").last().click();
+  await expect(editor.getByTitle("Remove")).toHaveCount(2);
+
+  // Move the notify step (now last) up, then back down — a full round trip
+  // that ends in the same [create, notify] order the rest of this test
+  // relies on.
+  await editor.getByTitle("Move up").last().click();
+  await editor.getByTitle("Move down").first().click();
+
   await page.getByRole("button", { name: "Save wizard" }).click();
   await expect(page.getByText("Onboarding")).toBeVisible();
   await expect(page.getByText("2 steps")).toBeVisible();

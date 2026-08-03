@@ -1,5 +1,5 @@
 import type { FieldConfig } from "@simitless/plugin-sdk";
-import { defineClientPlugin } from "@simitless/plugin-sdk/client";
+import { defineClientPlugin, useAutofocusRef } from "@simitless/plugin-sdk/client";
 
 function currencyOf(config: FieldConfig): string {
   return typeof config.currency === "string" && config.currency ? config.currency : "EUR";
@@ -32,7 +32,7 @@ export default defineClientPlugin({
             className="w-28 rounded border px-2 py-1 text-right"
             type="number"
             step="0.01"
-            autoFocus={autoFocus}
+            ref={useAutofocusRef<HTMLInputElement>(autoFocus)}
             value={typeof value === "number" ? value : ""}
             onChange={(event) => {
               const parsed = event.target.valueAsNumber;

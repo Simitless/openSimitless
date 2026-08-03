@@ -97,11 +97,14 @@ function fileCell(kind: string) {
           />
         </a>
       );
-    if (kind === "audio") return <audio controls preload="none" className="h-8" src={meta.url} />;
+    if (kind === "audio")
+      // biome-ignore lint/a11y/useMediaCaption: arbitrary user-uploaded file — no captions track exists or could be authored for it here
+      return <audio controls preload="none" className="h-8" src={meta.url} />;
     if (kind === "video")
       // B13 P2 poster: the captured frame when one was uploaded, else let the
       // browser fetch just enough metadata to paint the first frame.
       return (
+        // biome-ignore lint/a11y/useMediaCaption: arbitrary user-uploaded file — no captions track exists or could be authored for it here
         <video
           controls
           preload={meta.thumb ? "none" : "metadata"}

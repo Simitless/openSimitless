@@ -227,7 +227,10 @@ function TranslationsSection({
               const fieldType = clientRegistry.getFieldType(field.kind);
               const Input = fieldType?.Input;
               const fallback = entry.data[field.id];
+              // See EntryFormPanel.tsx's identical `<label>` for why this
+              // stays a wrapping label rather than <fieldset>/<legend>.
               return (
+                // biome-ignore lint/a11y/noLabelWithoutControl: see EntryFormPanel.tsx
                 <label key={field.id} className="block text-sm">
                   <span className="text-gray-500">
                     {field.name} <span className="text-gray-400">({lang})</span>

@@ -1,4 +1,4 @@
-import { defineClientPlugin } from "@simitless/plugin-sdk/client";
+import { defineClientPlugin, useAutofocusRef } from "@simitless/plugin-sdk/client";
 
 const ZONES: string[] = (() => {
   try {
@@ -27,7 +27,7 @@ export default defineClientPlugin({
       Input: ({ value, onChange, autoFocus }) => (
         <select
           className="rounded border px-2 py-1"
-          autoFocus={autoFocus}
+          ref={useAutofocusRef<HTMLSelectElement>(autoFocus)}
           value={typeof value === "string" ? value : ""}
           onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}
         >

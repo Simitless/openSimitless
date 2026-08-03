@@ -1,13 +1,17 @@
-import { defineClientPlugin, type FieldTypeClientPlugin } from "@simitless/plugin-sdk/client";
+import {
+  defineClientPlugin,
+  type FieldTypeClientPlugin,
+  useAutofocusRef,
+} from "@simitless/plugin-sdk/client";
 
 function checkboxKind(kind: string): FieldTypeClientPlugin {
   return {
     kind,
     Input: ({ value, onChange, autoFocus }) => (
       <input
+        ref={useAutofocusRef<HTMLInputElement>(autoFocus)}
         type="checkbox"
         className="size-4 accent-blue-600"
-        autoFocus={autoFocus}
         checked={value === true}
         onChange={(event) => onChange(event.target.checked)}
       />

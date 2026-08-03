@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { api, type Application, type TemplateSummary } from "../api";
 
 /**
@@ -39,6 +39,16 @@ export default function TemplateGallery({
       (t) => t.name.toLowerCase().includes(q) || t.description.toLowerCase().includes(q),
     );
   }, [templates.data, query]);
+  // The search input swaps in and out of this SAME persistent component
+  // (via the `open` return-early below) rather than mounting a fresh
+  // component instance, so a mount-only autofocus hook would only ever fire
+  // once, at TemplateGallery's own mount — before the input even exists. A
+  // callback ref sidesteps that: it fires whenever its DOM node is actually
+  // attached, which for a conditionally-rendered element is every time it
+  // (re)appears.
+  const focusOnAttach = useCallback((el: HTMLInputElement | null) => {
+    el?.focus();
+  }, []);
 
   if (!open) {
     return (
@@ -56,10 +66,10 @@ export default function TemplateGallery({
     <div className="mt-3 rounded-lg border p-3">
       <div className="mb-2 flex items-center gap-2">
         <input
+          ref={focusOnAttach}
           className="flex-1 rounded-lg border px-3 py-1.5 text-sm"
           placeholder="Search templates…"
           value={query}
-          autoFocus
           onChange={(event) => setQuery(event.target.value)}
         />
         <button

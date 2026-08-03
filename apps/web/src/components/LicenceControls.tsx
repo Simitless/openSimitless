@@ -6,15 +6,19 @@ export function LicencePicker({
   onChange,
   allowInherit = false,
   inheritLabel = "— inherit —",
+  id,
 }: {
   value: string | null;
   onChange: (id: string | null) => void;
   allowInherit?: boolean;
   inheritLabel?: string;
+  /** Pairs this control with a `<label htmlFor>` elsewhere. */
+  id?: string;
 }) {
   const groups: LicenceGroup[] = ["open", "free", "custom"];
   return (
     <select
+      id={id}
       className="rounded-lg border px-2 py-1 text-sm"
       value={value ?? ""}
       onChange={(event) => onChange(event.target.value || null)}

@@ -159,10 +159,13 @@ function Carousel() {
   const model = DEMO_MODELS[index]!;
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: not a widget (no role fits "pauses on hover/focus"), just an auto-pause listener — the carousel's prev/dot/next buttons below are already fully keyboard-operable on their own; onFocus/onBlur (WCAG 2.2.2) extend the same pause the mouse gets to keyboard users tabbing through those buttons
     <div
       className="mx-auto max-w-xl"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
     >
       <div className="rounded-2xl border bg-white p-8 text-center shadow-sm dark:bg-gray-900">
         <div className="mb-3 text-5xl">{model.icon}</div>

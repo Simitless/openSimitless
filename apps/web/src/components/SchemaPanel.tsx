@@ -2026,9 +2026,13 @@ export default function SchemaPanel({
         <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
           Data licence
         </h4>
-        <label className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
+        <label
+          className="flex flex-wrap items-center gap-2 text-sm text-gray-500"
+          htmlFor={`table-licence-${table.id}`}
+        >
           Override for this table
           <LicencePicker
+            id={`table-licence-${table.id}`}
             value={(table.config.licence as string | undefined) ?? null}
             onChange={(id) => setLicence.mutate(id)}
             allowInherit

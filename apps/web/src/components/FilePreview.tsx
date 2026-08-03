@@ -60,8 +60,10 @@ function PreviewBody({ file }: { file: PreviewFile }) {
         <iframe className="h-[80vh] w-full rounded bg-white" src={file.url} title={file.name} />
       );
     case "audio":
+      // biome-ignore lint/a11y/useMediaCaption: arbitrary user-uploaded file — no captions track exists or could be authored for it here
       return <audio controls autoPlay className="w-96 max-w-full" src={file.url} />;
     case "video":
+      // biome-ignore lint/a11y/useMediaCaption: arbitrary user-uploaded file — no captions track exists or could be authored for it here
       return <video controls autoPlay className="max-h-[80vh] max-w-full rounded" src={file.url} />;
     case "office": {
       // The Office viewer fetches the document itself, so this only renders
@@ -127,6 +129,7 @@ export default function FilePreviewHost() {
   const setFile = (next: null) => setSession(next);
   if (!session || !file) return null;
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: backdrop click-to-close is a mouse-only convenience; Escape (below) and the Close button already close it for keyboard/AT users. role="dialog" below already exempts this from noStaticElementInteractions.
     <div
       className="fixed inset-0 z-50 flex flex-col bg-black/80 p-4"
       onClick={() => setFile(null)}
@@ -160,11 +163,18 @@ export default function FilePreviewHost() {
           >
             download ↓
           </a>
-          <button className="text-lg leading-none" type="button" aria-label="Close preview">
+          <button
+            className="text-lg leading-none"
+            type="button"
+            aria-label="Close preview"
+            onClick={() => setFile(null)}
+          >
             ×
           </button>
         </span>
       </div>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: only stops the backdrop's click-to-close from firing when clicking the media itself; not a control of its own */}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
       <div
         className="flex min-h-0 flex-1 items-center justify-center gap-3"
         onClick={(event) => event.stopPropagation()}

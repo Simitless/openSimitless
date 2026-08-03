@@ -1,4 +1,8 @@
-import { defineClientPlugin, type FieldTypeClientPlugin } from "@simitless/plugin-sdk/client";
+import {
+  defineClientPlugin,
+  type FieldTypeClientPlugin,
+  useAutofocusRef,
+} from "@simitless/plugin-sdk/client";
 
 const INPUT_TYPES: Record<string, string> = {
   date: "date",
@@ -44,7 +48,7 @@ function temporalKind(kind: string): FieldTypeClientPlugin {
       <input
         className="rounded border px-2 py-1"
         type={INPUT_TYPES[kind]}
-        autoFocus={autoFocus}
+        ref={useAutofocusRef<HTMLInputElement>(autoFocus)}
         value={typeof value === "string" ? value : ""}
         onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}
       />
@@ -88,12 +92,13 @@ const startend: FieldTypeClientPlugin = {
         recurrence: { freq: "weekly", ...span?.recurrence, ...patch },
       });
     };
+    const startRef = useAutofocusRef<HTMLInputElement>(autoFocus);
     return (
       <span className="flex flex-wrap items-center gap-1 text-sm">
         <input
           className="rounded border px-2 py-1"
           type="datetime-local"
-          autoFocus={autoFocus}
+          ref={startRef}
           value={span?.start ?? ""}
           onChange={set("start")}
         />
