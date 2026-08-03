@@ -391,6 +391,146 @@ function PublicAccessSection({
   );
 }
 
+/**
+ * B29 — publish this app as an installable copy in the marketplace. Free (no
+ * payments); a listing is a snapshot of the current definition, refreshed on
+ * republish. Legacy's `market` flag just linked visitors to the live app —
+ * this is a real install, so the schema panel opens on it deliberately.
+ */
+function MarketplaceSection({
+  workspaceId,
+  application,
+}: {
+  workspaceId: string;
+  application: Application;
+}) {
+  const queryClient = useQueryClient();
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [category, setCategory] = useState("other");
+  const status = useQuery({
+    queryKey: ["marketplace-listing-status", workspaceId, application.id],
+    queryFn: () => api.marketplaceListingStatus(workspaceId, application.id),
+  });
+  const invalidate = () =>
+    queryClient.invalidateQueries({
+      queryKey: ["marketplace-listing-status", workspaceId, application.id],
+    });
+  const publish = useMutation({
+    mutationFn: () =>
+      api.publishToMarketplace(workspaceId, application.id, { title, description, category }),
+    onSuccess: () => void invalidate(),
+  });
+  const unpublish = useMutation({
+    mutationFn: () => api.unpublishFromMarketplace(workspaceId, application.id),
+    onSuccess: () => void invalidate(),
+  });
+
+  if (status.isLoading) return null;
+  const listing = status.data;
+
+  return (
+    <div className="rounded-lg border p-3">
+      <p className="mb-2 font-medium text-gray-600">Marketplace</p>
+      {listing?.published ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-gray-500">
+            Published as <span className="font-medium text-gray-700">{listing.title}</span> —{" "}
+            {listing.installCount} install{listing.installCount === 1 ? "" : "s"}.{" "}
+            <a
+              className="text-blue-600 hover:underline"
+              href={`/marketplace/${listing.id}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              View listing
+            </a>
+          </p>
+          <p className="text-xs text-gray-400">
+            Republishing refreshes the listing from the app's current schema (tables, fields, views,
+            dashboards, automations — no records).
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              className="rounded-lg border px-3 py-1.5 disabled:opacity-50"
+              type="button"
+              disabled={publish.isPending}
+              onClick={() => {
+                setTitle(listing.title);
+                setDescription(listing.description);
+                setCategory(listing.category);
+                publish.mutate();
+              }}
+            >
+              Republish
+            </button>
+            <button
+              className="rounded-lg border border-red-300 px-3 py-1.5 text-red-600 hover:bg-red-50 disabled:opacity-50"
+              type="button"
+              disabled={unpublish.isPending}
+              onClick={() => unpublish.mutate()}
+            >
+              Unpublish
+            </button>
+          </div>
+        </div>
+      ) : (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (title.trim()) publish.mutate();
+          }}
+        >
+          <input
+            className="rounded-lg border px-3 py-1.5"
+            placeholder="Listing title"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+          />
+          <textarea
+            className="rounded-lg border px-3 py-1.5"
+            placeholder="Description (optional)"
+            rows={2}
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+          />
+          <select
+            className="rounded-lg border px-3 py-1.5"
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
+          >
+            {[
+              "other",
+              "sales",
+              "operations",
+              "projects",
+              "hr",
+              "marketing",
+              "finance",
+              "support",
+            ].map((candidate) => (
+              <option key={candidate} value={candidate}>
+                {candidate}
+              </option>
+            ))}
+          </select>
+          <button
+            className="self-start rounded-lg bg-gray-800 px-3 py-1.5 text-white disabled:opacity-50"
+            type="submit"
+            disabled={publish.isPending || !title.trim()}
+          >
+            Publish to marketplace
+          </button>
+        </form>
+      )}
+      {(publish.isError || unpublish.isError) && (
+        <p className="mt-1 text-red-600">{(publish.error ?? unpublish.error)?.message}</p>
+      )}
+    </div>
+  );
+}
+
 /** Member allow-list (M26, legacy per-app role groups simplified). */
 function RestrictedAccessSection({
   workspaceId,
@@ -1180,6 +1320,7 @@ export default function AppSettingsPanel({
           <PublicAccessSection workspaceId={workspaceId} application={application} />
           <RestrictedAccessSection workspaceId={workspaceId} application={application} />
           <CustomCssSection workspaceId={workspaceId} application={application} />
+          <MarketplaceSection workspaceId={workspaceId} application={application} />
           <CertificationSection workspaceId={workspaceId} application={application} />
           <ConfigHistorySection workspaceId={workspaceId} application={application} />
 

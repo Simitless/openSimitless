@@ -1987,6 +1987,115 @@ export default function SchemaPanel({
             />
           </label>
         </div>
+        <div className="mt-2 flex flex-wrap gap-3 text-sm text-gray-500">
+          <span className="w-full text-xs font-semibold uppercase tracking-wide text-gray-400">
+            Hide (display only — not access control)
+          </span>
+          {(
+            [
+              ["noTitleMain", "table title"],
+              ["noSearch", "search box"],
+              ["noBulk", "bulk actions"],
+              ["noViewSwitch", "display-type picker"],
+              ["noColSelect", "column picker"],
+              ["noRsltCount", "record count"],
+              ["noPageSize", "page-size picker"],
+              ["noImportBtn", "import button"],
+              ["noExportBtn", "export button"],
+            ] as const
+          ).map(([key, label]) => (
+            <label key={key} className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={table.config[key] === true}
+                onChange={(event) =>
+                  patchTypeConfig.mutate({ [key]: event.target.checked ? true : undefined })
+                }
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+        <div className="mt-3 flex flex-wrap items-end gap-4 text-sm text-gray-500">
+          <span className="w-full text-xs font-semibold uppercase tracking-wide text-gray-400">
+            Record opening (legacy popup editor)
+          </span>
+          <label className="flex items-center gap-1">
+            opens as
+            <select
+              className="rounded-lg border px-2 py-1.5"
+              value={(table.config.openScreen as string | undefined) ?? ""}
+              onChange={(event) =>
+                patchTypeConfig.mutate({ openScreen: event.target.value || undefined })
+              }
+            >
+              <option value="">extensible popup (default)</option>
+              <option value="popup">popup only</option>
+              <option value="full">full screen only</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-1">
+            popup mode
+            <select
+              className="rounded-lg border px-2 py-1.5"
+              value={(table.config.popMode as string | undefined) ?? ""}
+              onChange={(event) =>
+                patchTypeConfig.mutate({ popMode: event.target.value || undefined })
+              }
+            >
+              <option value="">combined view/edit button (default)</option>
+              <option value="view">read first</option>
+              <option value="edit">edit only</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-1">
+            popup width
+            <select
+              className="rounded-lg border px-2 py-1.5"
+              value={(table.config.popupWidth as string | undefined) ?? ""}
+              onChange={(event) =>
+                patchTypeConfig.mutate({ popupWidth: event.target.value || undefined })
+              }
+            >
+              <option value="">default</option>
+              <option value="xsmall">extra small</option>
+              <option value="small">small</option>
+              <option value="large">large</option>
+              <option value="xlarge">extra large</option>
+            </select>
+          </label>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-3 text-sm text-gray-500">
+          <span className="w-full text-xs font-semibold uppercase tracking-wide text-gray-400">
+            Hide on the record view (popup or full-page)
+          </span>
+          {(
+            [
+              ["noTitleMenu", "the whole title/menu row"],
+              ["noTitleForm", "title while editing"],
+              ["noSaveBtn", "view/edit toggle button"],
+              ["noPrintBtn", "print/PDF links"],
+              ["noBtnLabel", "button text labels (icons only)"],
+              ["mvDelBtn", "move delete out of the header"],
+              ["noNavFoot", "footer back-to-list link"],
+              ["noCreateFoot", "footer “new record” button"],
+              ["noCopyFoot", "footer “duplicate” button"],
+              ["noFootCopyright", "footer “powered by” line"],
+              ["noBacklinkDisplay", "“referenced by” section"],
+            ] as const
+          ).map(([key, label]) => (
+            <label key={key} className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={table.config[key] === true}
+                onChange={(event) =>
+                  patchTypeConfig.mutate({ [key]: event.target.checked ? true : undefined })
+                }
+              />
+              {label}
+            </label>
+          ))}
+        </div>
         <div className="mt-2 flex flex-wrap gap-4 text-sm text-gray-500">
           <label className="flex items-center gap-1">
             <input

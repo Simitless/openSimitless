@@ -24,6 +24,12 @@ export default function PublicShell({ children }: { children: ReactNode }) {
           >
             Templates
           </Link>
+          <Link
+            to="/marketplace"
+            className="rounded-lg px-3 py-1.5 text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
+          >
+            Marketplace
+          </Link>
           <button
             type="button"
             className="rounded-lg bg-blue-600 px-3 py-1.5 text-white hover:bg-blue-700"

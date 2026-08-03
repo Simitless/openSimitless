@@ -341,7 +341,9 @@ export default function AppPage() {
                 size={24}
               />
               {application?.name ?? "App"}
-              {selectedTable && <span className="ml-1 text-gray-400">· {selectedTable.name}</span>}
+              {selectedTable && !selectedTable.config?.noTitleMain && (
+                <span className="ml-1 text-gray-400">· {selectedTable.name}</span>
+              )}
             </h2>
             {!selectedTable && application?.config?.description && (
               <p className="text-sm text-gray-500">{application.config.description}</p>

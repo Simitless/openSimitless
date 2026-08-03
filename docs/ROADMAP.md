@@ -1288,10 +1288,54 @@ legacy spec files. Promote to milestones as needed.
   server-minted secret URL (rotate/revoke in the schema panel) that lets
   anyone submit one kind of record through the full validation/quota/unique
   pipeline, attributed to nobody; public page at `/create/:ws/:secret`.
-  Still open: the remaining legacy per-type display options (openScreen,
-  popMode, noTitleMenu cascade… `editTypeDetails.js` ~40 keys) and app
-  flags (market, guest capture) — best done as a UI-fidelity pass on the
-  live app.
+  **2026-08-03: audited against the actual legacy source** — the roadmap's
+  own file citation was wrong (`editTypeDetails` is a Meteor *template*
+  inside `appType.js`, not a file of its own; the app-flags source is
+  `appEditMain.js`, not `appType.js`) — and every one of its ~43 remaining
+  keys was catalogued (what it does, ported or not, and why). No
+  access-control gap: the one real rights key (`override`) is already
+  ported (`config.acl`, coarser — role threshold, not per-user — but not
+  absent), and the chrome toggles below are legacy's own admitted
+  non-security cosmetics ("hides the button; does not prevent a determined
+  user"). **Shipped from the audit:** the 9 list/table chrome toggles
+  (`noTitleMain`, `noSearch`, `noBulk`, `noViewSwitch`, `noColSelect`,
+  `noRsltCount`, `noPageSize`, `noImportBtn`, `noExportBtn`) — each a
+  `table.config` boolean, a checkbox in the schema panel, one conditional
+  in `EntriesArea`/`EntriesTable`/`AppPage`. **2026-08-03 P2 — the popup
+  record editor**, product-requested explicitly (it was one of the most-used
+  legacy features, and the pitch holds up: opening a record no longer
+  navigates away, so the list's filter/sort/search/scroll state never
+  unmounts — mirrors legacy's own mechanism, a query-string mutation
+  (`?entry=&mode=`) rather than a route change). `EntryPage.tsx`'s body was
+  extracted into `EntryDetail.tsx`, shared by the full-page route and the
+  new `EntryPopup.tsx` modal. Shipped: `openScreen` (extensible popup
+  default / popup-only / full-screen-only, with the full-screen escape
+  hatch inside the popup), `popMode` (combined / read-first / edit-only —
+  "combined" is two plain buttons, not legacy's click-position split
+  button), `popupWidth`, `noTitleMenu` (hides the whole title/button row)
+  plus the finer `noTitleForm`/`noSaveBtn`/`noPrintBtn`/`noBtnLabel`/
+  `mvDelBtn`, a new record **footer** (`noNavFoot`/`noCreateFoot`/
+  `noCopyFoot`/`noFootCopyright`) with a genuinely new **duplicate-record**
+  feature (`noCopyFoot` — shallow field copy, matching legacy's own
+  `bulkEditable` scope), and `noBacklinkDisplay`. A deliberate scope
+  boundary: sub-tables nested inside a record (whether popup or full-page)
+  never open their own nested popup — popup-in-popup was cut to keep the
+  URL-param mechanism from colliding with itself; they fall back to plain
+  navigation regardless of `openScreen`. `popup-editor.spec.ts` covers the
+  headline claim (search state survives a popup edit) plus duplicate and
+  the full-screen bypass. **Still open, by size:** (1) **guest capture** on
+  open apps (optional/required name·email·phone before an anonymous
+  visitor sees an open app's data, plus auto-add-to-workspace) — one
+  coherent feature, medium size; (2) smaller standalone items —
+  sub-table-as-tab layout, inline table-cell editing, a field-driven
+  display colour (`displc`, mirrors the already-shipped `displayFields`),
+  barcode-on-record / direct-access lookup, and a hidden-helper-field mode
+  pending a 15-minute spike on whether formula evaluation already bypasses
+  field ACL. **Not worth porting:** the fixed-grid form-layout cosmetics
+  (`notitle`, `noicon`, `nogreen`, `noframe`, `noPad`, `forceWidth`, …),
+  which have no host layout to attach to today. Legacy's `market` flag
+  itself is superseded — see the new **B29 — Marketplace** below, built as
+  a real (if larger-scoped) feature rather than ported as a flag.
 - ~~**B16 — Brand-colour theming**~~ — ✅ shipped: `appColorsDefinition.js` +
   `contrastColor.js` ported (`apps/web/src/appColors.ts`, Chromath replaced
   with ~60 lines of colour math, YIQ-175 contrast rule kept) — one brand
@@ -1304,7 +1348,7 @@ legacy spec files. Promote to milestones as needed.
   already rode `perspective.viewKind`; added the legacy `?ppv=` deep link —
   applying a perspective writes it to the URL (shareable), and a `?ppv=`
   link is honoured on load, beating the table default.
-- **B18 — Bulk actions II** — 🟡 shipped: bulk doc-template render (one
+- ~~**B18 — Bulk actions II**~~ — ✅ shipped: bulk doc-template render (one
   printable page, page break per record, cap 200 — the legacy bulk
   print/PDF) and client-side CSV of the selection, both in the bulk bar.
   Select-all-matching shipped in the P2 follow-up: with the whole page
@@ -1315,7 +1359,23 @@ legacy spec files. Promote to milestones as needed.
   hide rather than silently cover a subset, and doc links keep their
   200-record server cap. Webmail deep links also shipped (legacy
   `defaultEmailButtons`, modernised to Gmail/Outlook/Yahoo compose URLs;
-  recipients in bcc).
+  recipients in bcc) — as is mail-via-app-SMTP (legacy `mailOpenOwnSmtp`),
+  never previously called out here. **2026-08-03: closed the one real gap
+  a legacy-source audit found** — legacy's "filter view to selection"
+  (`event_toggleFilterInSelected`) had no trace anywhere in the new
+  codebase; `docs/LEGACY-COVERAGE.md`'s unconditional ✅ on bulk actions was
+  too generous by exactly this one action. Added a "Show only selected"
+  toggle to the bulk bar, reusing the same id-list filter `idsOnly`/M62
+  P2's issue-filter already proved server-side — no new server code, only
+  the client wiring. `bulk-filter-to-selection.spec.ts` covers the toggle
+  and its interaction with clearing the selection. **Not closed by this:**
+  legacy's other bulk action, stats over just the selection — the general
+  per-field Stats panel already exists (shipped separately) but reads its
+  own `filterTree`-based query in `EntriesArea`, independent of the
+  selection state that lives inside `EntriesTable`; "filter to selection"
+  narrows what the *table* shows, not what Stats computes over. Wiring
+  Stats to the live selection is a small, separate follow-up, not a
+  byproduct of this toggle.
 - ~~**B19 — Import wizard II**~~ — ✅ shipped: per-column converter
   settings (comma-decimal numbers incl. thousands separators, D/M/Y and
   M/D/Y dates → ISO, custom list separators) applied before the plugin
@@ -1409,6 +1469,39 @@ legacy spec files. Promote to milestones as needed.
 - **B28 — Portal social login (M48 P3)** — OAuth/OIDC sign-in for *portal
   end-users* (Better Auth has the plugins). The M48 P2 label is consumed by
   visibility rules + magic link; self-host maker SSO stays B6.
+- **B29 — Marketplace** — ✅ shipped (2026-08-03), product-requested
+  explicitly over the smaller options this could have stayed. Legacy's
+  `market` flag was thin: a self-serve per-app toggle plus a static
+  `/market` directory page linking straight to the live app — no
+  moderation, no install/clone step. Built the real thing instead of
+  porting the flag — publish/discover/**install**, free (no payments;
+  legacy's own monetization, `showSale`/Stripe Connect, was a separate,
+  explicitly "experimental" staff-gated system anyway, and billing already
+  lives behind the documented closed-repo boundary — see
+  `LEGACY-COVERAGE.md`'s commercial-capabilities row). New control-plane
+  table `marketplace_listings` (one per source app; `definition` is a
+  snapshot, refreshed on republish — installing never touches the source
+  app or its data). Install reuses the M21 template-instantiation pipeline
+  (`remapDefinition` + `insertAppFromDefinition`) directly — the hard part
+  (cloning an app definition into another workspace, every id remapped)
+  already existed and needed no changes. Public routes (`GET
+  /marketplace/listings`, `/marketplace/listings/:id` — the latter shaped
+  by the same `templatePreview` module the template catalogue uses, so a
+  listing shows real tables/fields before installing) need no auth;
+  publish/unpublish is gated on the source app (`app.edit`, same as any
+  other app-settings change); install is gated on the target workspace
+  (`workspace.createApp`, same as creating an app or instantiating a
+  template). Web: a public gallery + listing page (`/marketplace`,
+  `/marketplace/:id`, forked from `TemplatesPage`/`TemplateDemoPage`'s
+  shape — `useMarketplaceLauncher` mirrors `useTemplateLauncher`, including
+  the anonymous-guest "try it free" flow) and a publish/republish/unpublish
+  panel in the app's settings drawer. `marketplace.spec.ts` covers the full
+  loop against a real server — publish, anonymous browse (a genuinely
+  unauthenticated request context, not just an unchecked auth header),
+  install into a second workspace (asserting the installed field id is
+  freshly remapped, not copied verbatim), install-count increment,
+  unpublish, and that a workspace outsider is refused (403) rather than
+  silently allowed to publish someone else's app.
 
 **Platform decision (2026-07-27): typed identifiers everywhere.** Every
 entity id is a TypeID (`app_01h4…`: prefix + base32 UUIDv7) — chosen for

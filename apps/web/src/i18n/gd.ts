@@ -133,6 +133,9 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "entry.notFound": "Cha deach an clàr a lorg.",
   "entry.lockWarning":
     "Tha cuideigin eile a' deasachadh a' chlàir seo an-dràsta — dh'fhaodadh sàbhaladh na dh'atharraich iadsan a thar-sgrìobhadh.",
+  "entry.duplicate": "Dèan lethbhreac",
+  "entry.close": "Dùin",
+  "entry.fullScreen": "Làn-sgrìn",
 
   "tour.title": "Cuairt luath",
   "tour.step1":

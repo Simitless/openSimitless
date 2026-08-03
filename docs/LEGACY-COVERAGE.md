@@ -50,7 +50,7 @@ stats, converters.
 | table, tableh, cards, cardssm, tree, kanbanlist, calendar, agenda, map, gallery×3, folder, audiolist, videolist, discussion, checklist/bulletlist/orderlist/indexlist | ✅ | 21 view kinds as plugins; gantt shipped (legacy only planned it) |
 | `panel` (singleton sub-record shown inline), `fullcontent` (one record fills the page) | ✅ | **B14 shipped** — `@simitless/view-singleton`, 23 view kinds total |
 | **Configurable record label** (`displ`/`displc` arrays on a type) | ❗→✅ | new side used a "first text-ish field" heuristic only; **code: `config.displayFields`** on object types — ordered field list honoured by `displayValueOf` everywhere labels appear (relations, search, refs, public pages), chip-picker UI in the schema panel |
-| Per-type display options (~40 keys: openScreen, popMode, noTitleMenu cascade, direct barcode access…) | 🟡 | colour, page size, portal, ACL exist; remaining option sweep → **B15** |
+| Per-type display options (~40 keys: openScreen, popMode, noTitleMenu cascade, direct barcode access…) | 🟡 | colour, page size, portal, ACL exist; **B15 shipped** the 9 list/table chrome toggles (search/bulk/columns/count/page-size/import/export/view-switch/title); still open: the popup-editor cascade (needs the popup editor built first), guest capture, and the smaller standalone items — see **B15** |
 | `linkcreate` — per-type public create URL (`?createRecord=<secret>`) | ✅ | **B15 shipped** — server-minted secret, rotate/revoke, `/create/:ws/:secret` public form through the full validation pipeline |
 | App main-screen views (lists/sun/mobile/data/type/dash/puzzle/tab/accordion/buttons) | ✅ | `@simitless/app-views`, all 10 kinds (M44 P3) |
 | Per-app theming from one brand colour (`appColors.js` palette generator: contrast/complement/split-complement + 7 lighten/darken steps as CSS custom properties) | ✅ | **B16 shipped** — ported with legacy variable names intact (old custom CSS keeps working), applied on app/open/portal pages |
@@ -58,7 +58,7 @@ stats, converters.
 | Sort/group/columns/pagination, keyboard nav | ✅ | |
 | Stats (14 types incl. deviation, domainDistrib, timeDistrib) | ✅ | per-kind Stats panels |
 | Perspectives (saved limit/sort/text/filter/columns/group/display-override; public+private defaults; ownership transfer on delete; `?ppv=` URL load) | ✅ | **B17 shipped** — applying a perspective already restored view kind/filters/table state; now the URL carries `?ppv=` (shareable deep link, honoured on load, beats the default) |
-| Bulk actions | ✅ | select/bulk edit/delete/email ✅; **B18 shipped** bulk doc-template render (print/PDF) + CSV of selection; **B18 P2 shipped** select-all-matching (`idsOnly` returns every matching id + total, capped, then acts on the whole match set) |
+| Bulk actions | 🟡 | select/bulk edit/delete/email ✅; **B18 shipped** bulk doc-template render (print/PDF) + CSV of selection; **B18 P2 shipped** select-all-matching (`idsOnly` returns every matching id + total, capped, then acts on the whole match set); **filter-to-selection shipped** (2026-08-03, found missing by a legacy-source audit); still open: wiring the general Stats panel to the live selection (it reads its own `filterTree`, independent of what's ticked) |
 | Graphs/dashboards | ✅ | ECharts 10 types (M40) vs legacy nvd3 6; legacy series cache modes 🚫 (server aggregates); pin-graph-to-landing follows landings (M32) |
 
 ## 3. Formulas & calculated fields — ❗ corrected before this review
@@ -129,7 +129,7 @@ commented out; their settings templates are empty stubs).
 
 | Legacy | Verdict | Notes |
 | --- | --- | --- |
-| App options (open, market, passProtect, guest capture, per-app SMTP, custom CSS, white-label flags) | 🟡 | open/openSubmit/passphrase/custom CSS ✅; remaining flags with the display-options sweep → **B15** |
+| App options (open, market, passProtect, guest capture, per-app SMTP, custom CSS, white-label flags) | 🟡 | open/openSubmit/passphrase/custom CSS ✅; `market` superseded by a real publish/install marketplace → **B29 shipped**; remaining flags (guest capture, white-label, popup editor cascade) → **B15** |
 | Model/template system (catalog, quotas, tags/jobs wizard) | ✅/🔒 | M21 template gallery; model marketplace economics commercial |
 | Landing pages (sections, live chart embed, publish) | ⬜ | *user-authored* landing pages — needs its own backlog number now that M32 has shipped as the **platform** landing + template catalogue |
 | **Per-record multilingual content** (`i18n.<lang>.<field>` on data + resolution chain + edit-language switch + completeness colouring) | ❗→✅ | **code: M58 P1 shipped** — sibling `entries.i18n` map, translatable-field flag, app content languages, per-language tabs w/ completeness colouring, `?lang=` resolution on public pages, ACL-scrubbed like data; **M58 P2 also shipped**: `?lang=` visitor switcher on public pages and translations flattened into extra export columns |

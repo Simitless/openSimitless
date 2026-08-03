@@ -376,6 +376,33 @@ export const workspaceBackups = pgTable("workspace_backups", {
 });
 
 /**
+ * B29 — Marketplace: a maker publishes their app, another workspace installs
+ * a fresh copy of it. Free (no payments — see the roadmap entry for why),
+ * unlike legacy's `market` flag which just linked to the *live* app.
+ * `definition` is a snapshot (the same portable shape `applications/import`
+ * accepts) taken at publish time and refreshed on republish — installing
+ * never touches the source app or its data.
+ */
+export const marketplaceListings = pgTable("marketplace_listings", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("marketplaceListing")),
+  workspaceId: text("workspace_id")
+    .notNull()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  /** The source app this was published from. One listing per app. */
+  appId: text("app_id").notNull().unique(),
+  title: text("title").notNull(),
+  description: text("description").notNull().default(""),
+  category: text("category").notNull().default("other"),
+  definition: jsonb("definition").notNull(),
+  publishedBy: text("published_by").references(() => users.id, { onDelete: "set null" }),
+  installCount: integer("install_count").notNull().default(0),
+  publishedAt: timestamp("published_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
  * M49 — custom domains: a hostname that resolves to one application (typically
  * its public portal / open page), so a customer can serve their app from their
  * own domain. Ownership is proven before activation via a challenge token (a

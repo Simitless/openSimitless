@@ -16,6 +16,7 @@ import { clientRegistry } from "../plugins";
 import { useEntryFieldLocks } from "../useEntryFieldLocks";
 import BulkBar from "./BulkBar";
 import Dropdown, { dropdownItem } from "./Dropdown";
+import EntryPopup from "./EntryPopup";
 import LockableField from "./LockableField";
 
 /** The table's client-side view state, persisted into / restored from a perspective. */
@@ -79,6 +80,7 @@ function EntryEditorRow({
   context,
   lockScope,
   trailingEmptyCols = 0,
+  leadingCheckboxCol = true,
 }: {
   fields: TypeNode[];
   initial: Record<string, unknown>;
@@ -91,6 +93,8 @@ function EntryEditorRow({
   lockScope?: { workspaceId: string; appId: string; typeId: string; entryId: string };
   /** Empty padding cells to keep the row aligned with shown metadata columns. */
   trailingEmptyCols?: number;
+  /** Pad for the checkbox column (B15 `noBulk` hides it, and this row too). */
+  leadingCheckboxCol?: boolean;
 }) {
   const [data, setData] = useState<Record<string, unknown>>(initial);
   const fieldErrors = error instanceof ApiError ? error.fieldErrors : [];
@@ -103,7 +107,7 @@ function EntryEditorRow({
 
   return (
     <tr className="bg-blue-50/50">
-      <td className="px-3 py-2" />
+      {leadingCheckboxCol && <td className="px-3 py-2" />}
       {fields.map((field, index) => {
         const fieldError = fieldErrors.find((candidate) => candidate.fieldId === field.id);
         const input = (
@@ -317,6 +321,7 @@ function Pagination({
   filtered,
   loading,
   onPage,
+  noRsltCount,
 }: {
   total: number;
   /** False when the server stopped counting at its cap — show "10,000+". */
@@ -327,6 +332,8 @@ function Pagination({
   filtered: boolean;
   loading?: boolean;
   onPage: (page: number) => void;
+  /** B15: hide the "N records · a–b" count (legacy per-type toggle). */
+  noRsltCount?: boolean;
 }) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const [draft, setDraft] = useState(String(page + 1));
@@ -348,7 +355,7 @@ function Pagination({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-gray-500">
       <span>
-        {loading ? (
+        {noRsltCount ? null : loading ? (
           "Loading…"
         ) : (
           <>
@@ -472,6 +479,13 @@ export default function EntriesTable({
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
+  // Legacy `event_toggleFilterInSelected`: collapse the table to only the
+  // ticked rows. Guarded by `selected.length > 0` rather than resetting the
+  // flag everywhere the selection can empty out (a bulk action finishing, the
+  // last row unticked) — an empty `ids` filter would show zero rows instead
+  // of falling back to the normal view, which is the wrong failure mode here.
+  const [filterToSelection, setFilterToSelection] = useState(false);
+  const selectionIds = filterToSelection && selected.length > 0 ? selected : undefined;
   const [groupBy, setGroupBy] = useState(initialView?.groupBy ?? "");
   // Client-side view controls (legacy dataSort / dataColumns / dataPaginate):
   // multi-field sort, hidden columns, page size. Seeded from a loaded
@@ -505,6 +519,58 @@ export default function EntriesTable({
 
   const pageSize = pageSizeOverride ?? ((table.config?.pageSize as number | undefined) || 50);
   const [page, setPage] = useState(0);
+
+  // B15 (legacy per-type display-option sweep): chrome a maker can turn off
+  // per table. Each is a config-only read — no server enforcement, exactly
+  // like legacy's own tooltip on this family ("hides the button; does not
+  // prevent a determined user").
+  const chrome = table.config as Record<string, unknown> | undefined;
+  const noBulk = Boolean(chrome?.noBulk);
+  const noSearch = Boolean(chrome?.noSearch);
+  const noColSelect = Boolean(chrome?.noColSelect);
+  const noPageSize = Boolean(chrome?.noPageSize);
+  const noRsltCount = Boolean(chrome?.noRsltCount);
+
+  // B15 popup record editor (legacy openScreen/popMode). Only top-level
+  // tables open a popup — a sub-table nested inside an EntryDetail (this
+  // component rendered with a `parentId`) always falls back to plain
+  // navigation, to sidestep popup-in-popup entirely.
+  const popupCapable = !parentId;
+  const openScreen = chrome?.openScreen as string | undefined; // undefined "extensible" | "popup" | "full"
+  const popMode = chrome?.popMode as string | undefined; // undefined "combined" | "view" | "edit"
+  const [popup, setPopup] = useState<{ entryId: string; mode: "view" | "edit" } | null>(() => {
+    if (!popupCapable) return null;
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("entry");
+    return id ? { entryId: id, mode: params.get("mode") === "edit" ? "edit" : "view" } : null;
+  });
+  useEffect(() => {
+    if (!popupCapable) return;
+    const onPopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      const id = params.get("entry");
+      setPopup(id ? { entryId: id, mode: params.get("mode") === "edit" ? "edit" : "view" } : null);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [popupCapable]);
+  // Mirrors legacy's Router.setQueryParam: mutating the query string (not a
+  // real route change) keeps this table mounted underneath the popup, so its
+  // filter/sort/search/scroll state survives — that's the whole point.
+  const openPopup = (entryId: string, mode: "view" | "edit") => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("entry", entryId);
+    url.searchParams.set("mode", mode);
+    window.history.pushState(null, "", url);
+    setPopup({ entryId, mode });
+  };
+  const closePopup = () => window.history.back();
+  const navigatePopup = (entryId: string) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("entry", entryId);
+    window.history.replaceState(null, "", url);
+    setPopup((previous) => (previous ? { ...previous, entryId } : previous));
+  };
 
   // Report the view state up so "Save as perspective" can persist sort / hidden
   // columns / group / page size (they live here, not in EntriesArea).
@@ -552,7 +618,7 @@ export default function EntriesTable({
       pageSize,
       offset,
       parentId,
-      issueIds?.join(",") ?? "",
+      (selectionIds ?? issueIds)?.join(",") ?? "",
     ],
     queryFn: () =>
       api.entriesResolved(
@@ -567,7 +633,10 @@ export default function EntriesTable({
         effectiveSort,
         offset,
         filterTree,
-        { ids: issueIds },
+        // An explicit "show only selected" (legacy filter-to-selection)
+        // takes precedence over the M62 P2 issue filter — both narrow to an
+        // id list, and only one can be showing at a time.
+        { ids: selectionIds ?? issueIds },
       ),
   });
   const pageRows = resolved.data?.entries ?? [];
@@ -644,7 +713,7 @@ export default function EntriesTable({
   // is applied client-side over the page — a stable sort keeps the server order.
   const orderedEntries = [...(entries.data ?? [])];
   if (groupBy) orderedEntries.sort((a, b) => groupKeyOf(a).localeCompare(groupKeyOf(b)));
-  const colSpan = visibleFields.length + shownMeta.length + 2;
+  const colSpan = visibleFields.length + shownMeta.length + (noBulk ? 1 : 2);
   // Entry ids that start a new group → the header label to show above them.
   const groupHeaders: Record<string, string> = {};
   if (groupBy) {
@@ -660,7 +729,7 @@ export default function EntriesTable({
 
   return (
     <div>
-      {selected.length > 0 && (
+      {!noBulk && selected.length > 0 && (
         <BulkBar
           workspaceId={workspaceId}
           appId={appId}
@@ -668,11 +737,16 @@ export default function EntriesTable({
           fields={fields}
           selected={selected}
           rows={(resolved.data?.entries ?? []).filter((entry) => selected.includes(entry.id))}
-          onDone={() => setSelected([])}
+          onDone={() => {
+            setSelected([]);
+            setFilterToSelection(false);
+          }}
           inputContext={inputContext}
+          filterToSelection={filterToSelection}
+          onToggleFilterToSelection={() => setFilterToSelection((previous) => !previous)}
         />
       )}
-      {wholePageSelected && selected.length < total && (
+      {!noBulk && wholePageSelected && selected.length < total && (
         <p className="mb-3 rounded-lg border border-indigo-200 bg-indigo-50/50 px-3 py-1.5 text-sm">
           The {selected.length} row{selected.length === 1 ? "" : "s"} on this page{" "}
           {selected.length === 1 ? "is" : "are"} selected.{" "}
@@ -698,15 +772,19 @@ export default function EntriesTable({
             setQuery(search.trim());
           }}
         >
-          <input
-            className="rounded-lg border px-3 py-1.5"
-            placeholder="Search…"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-          <button className="rounded-lg border px-3 py-1.5 text-sm" type="submit">
-            Search
-          </button>
+          {!noSearch && (
+            <>
+              <input
+                className="rounded-lg border px-3 py-1.5"
+                placeholder="Search…"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+              <button className="rounded-lg border px-3 py-1.5 text-sm" type="submit">
+                Search
+              </button>
+            </>
+          )}
           <select
             className="rounded-lg border px-2 py-1.5 text-sm text-gray-600"
             title="Group rows by a field"
@@ -720,103 +798,107 @@ export default function EntriesTable({
               </option>
             ))}
           </select>
-          <Dropdown
-            label={
-              <span title="Show / hide columns">
-                ▦ Columns{hidden.length > 0 ? ` · ${hidden.length} hidden` : ""}
-              </span>
-            }
-          >
-            {/* Stop propagation so ticking a box doesn't close the menu. */}
-            {/* biome-ignore lint/a11y/noStaticElementInteractions: not a control of its own — only stops the menu's own click-to-close from firing */}
-            {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
-            <div className="min-w-56" onClick={(event) => event.stopPropagation()}>
-              <div className="flex items-center justify-between px-2 py-1">
-                <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-                  Data
+          {!noColSelect && (
+            <Dropdown
+              label={
+                <span title="Show / hide columns">
+                  ▦ Columns{hidden.length > 0 ? ` · ${hidden.length} hidden` : ""}
                 </span>
-                <span className="flex gap-2 text-xs">
-                  <button
-                    type="button"
-                    className="text-blue-600 hover:underline"
-                    onClick={() => setHidden([])}
-                  >
-                    All
-                  </button>
-                  <button
-                    type="button"
-                    className="text-blue-600 hover:underline"
-                    onClick={() => setHidden(fields.map((field) => field.id))}
-                  >
-                    None
-                  </button>
-                </span>
-              </div>
-              {fields.map((field) => (
-                <label key={field.id} className={dropdownItem}>
-                  <input
-                    type="checkbox"
-                    checked={!hidden.includes(field.id)}
-                    onChange={() =>
-                      setHidden((previous) =>
-                        previous.includes(field.id)
-                          ? previous.filter((id) => id !== field.id)
-                          : [...previous, field.id],
-                      )
-                    }
-                  />
-                  <span className="truncate">{field.name}</span>
-                </label>
-              ))}
-              <hr className="my-1 border-gray-100 dark:border-gray-800" />
-              <div className="flex items-center justify-between px-2 py-1">
-                <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-                  Metadata
-                </span>
-                <span className="flex gap-2 text-xs">
-                  <button
-                    type="button"
-                    className="text-blue-600 hover:underline"
-                    onClick={() => setMetaCols(META_COLUMNS.map((meta) => meta.key))}
-                  >
-                    All
-                  </button>
-                  <button
-                    type="button"
-                    className="text-blue-600 hover:underline"
-                    onClick={() => setMetaCols([])}
-                  >
-                    None
-                  </button>
-                </span>
-              </div>
-              {META_COLUMNS.map((meta) => (
-                <label key={meta.key} className={dropdownItem}>
-                  <input
-                    type="checkbox"
-                    checked={metaCols.includes(meta.key)}
-                    onChange={() => toggleMeta(meta.key)}
-                  />
-                  <span className="truncate">{meta.label}</span>
-                </label>
-              ))}
-            </div>
-          </Dropdown>
-          <label className="flex items-center gap-1 text-sm text-gray-500" title="Rows per page">
-            Show
-            <select
-              className="rounded-lg border px-2 py-1.5 text-sm"
-              value={pageSize}
-              onChange={(event) => setPageSizeOverride(Number(event.target.value))}
+              }
             >
-              {[10, 25, 50, 100, 150].map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-            per page
-          </label>
+              {/* Stop propagation so ticking a box doesn't close the menu. */}
+              {/* biome-ignore lint/a11y/noStaticElementInteractions: not a control of its own — only stops the menu's own click-to-close from firing */}
+              {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
+              <div className="min-w-56" onClick={(event) => event.stopPropagation()}>
+                <div className="flex items-center justify-between px-2 py-1">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                    Data
+                  </span>
+                  <span className="flex gap-2 text-xs">
+                    <button
+                      type="button"
+                      className="text-blue-600 hover:underline"
+                      onClick={() => setHidden([])}
+                    >
+                      All
+                    </button>
+                    <button
+                      type="button"
+                      className="text-blue-600 hover:underline"
+                      onClick={() => setHidden(fields.map((field) => field.id))}
+                    >
+                      None
+                    </button>
+                  </span>
+                </div>
+                {fields.map((field) => (
+                  <label key={field.id} className={dropdownItem}>
+                    <input
+                      type="checkbox"
+                      checked={!hidden.includes(field.id)}
+                      onChange={() =>
+                        setHidden((previous) =>
+                          previous.includes(field.id)
+                            ? previous.filter((id) => id !== field.id)
+                            : [...previous, field.id],
+                        )
+                      }
+                    />
+                    <span className="truncate">{field.name}</span>
+                  </label>
+                ))}
+                <hr className="my-1 border-gray-100 dark:border-gray-800" />
+                <div className="flex items-center justify-between px-2 py-1">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                    Metadata
+                  </span>
+                  <span className="flex gap-2 text-xs">
+                    <button
+                      type="button"
+                      className="text-blue-600 hover:underline"
+                      onClick={() => setMetaCols(META_COLUMNS.map((meta) => meta.key))}
+                    >
+                      All
+                    </button>
+                    <button
+                      type="button"
+                      className="text-blue-600 hover:underline"
+                      onClick={() => setMetaCols([])}
+                    >
+                      None
+                    </button>
+                  </span>
+                </div>
+                {META_COLUMNS.map((meta) => (
+                  <label key={meta.key} className={dropdownItem}>
+                    <input
+                      type="checkbox"
+                      checked={metaCols.includes(meta.key)}
+                      onChange={() => toggleMeta(meta.key)}
+                    />
+                    <span className="truncate">{meta.label}</span>
+                  </label>
+                ))}
+              </div>
+            </Dropdown>
+          )}
+          {!noPageSize && (
+            <label className="flex items-center gap-1 text-sm text-gray-500" title="Rows per page">
+              Show
+              <select
+                className="rounded-lg border px-2 py-1.5 text-sm"
+                value={pageSize}
+                onChange={(event) => setPageSizeOverride(Number(event.target.value))}
+              >
+                {[10, 25, 50, 100, 150].map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+              per page
+            </label>
+          )}
         </form>
         <button
           className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white"
@@ -897,6 +979,7 @@ export default function EntriesTable({
           filtered={filtered}
           loading={resolved.isLoading}
           onPage={setPage}
+          noRsltCount={noRsltCount}
         />
       </div>
 
@@ -904,15 +987,17 @@ export default function EntriesTable({
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left">
             <tr>
-              <th className="w-8 px-3 py-2">
-                <input
-                  type="checkbox"
-                  checked={wholePageSelected}
-                  onChange={(event) =>
-                    setSelected(event.target.checked ? (entries.data ?? []).map((e) => e.id) : [])
-                  }
-                />
-              </th>
+              {!noBulk && (
+                <th className="w-8 px-3 py-2">
+                  <input
+                    type="checkbox"
+                    checked={wholePageSelected}
+                    onChange={(event) =>
+                      setSelected(event.target.checked ? (entries.data ?? []).map((e) => e.id) : [])
+                    }
+                  />
+                </th>
+              )}
               {visibleFields.map((field) => (
                 <th key={field.id} className="px-3 py-2">
                   <ColumnMenu
@@ -949,6 +1034,7 @@ export default function EntriesTable({
                 onSave={(data) => create.mutate(data)}
                 onCancel={() => setAdding(false)}
                 trailingEmptyCols={shownMeta.length}
+                leadingCheckboxCol={!noBulk}
               />
             )}
             {orderedEntries.map((entry: Entry) => (
@@ -974,22 +1060,25 @@ export default function EntriesTable({
                     onCancel={() => setEditingId(null)}
                     lockScope={{ workspaceId, appId, typeId: table.id, entryId: entry.id }}
                     trailingEmptyCols={shownMeta.length}
+                    leadingCheckboxCol={!noBulk}
                   />
                 ) : (
                   <tr className="hover:bg-gray-50">
-                    <td className="px-3 py-2">
-                      <input
-                        type="checkbox"
-                        checked={selected.includes(entry.id)}
-                        onChange={(event) =>
-                          setSelected((previous) =>
-                            event.target.checked
-                              ? [...previous, entry.id]
-                              : previous.filter((id) => id !== entry.id),
-                          )
-                        }
-                      />
-                    </td>
+                    {!noBulk && (
+                      <td className="px-3 py-2">
+                        <input
+                          type="checkbox"
+                          checked={selected.includes(entry.id)}
+                          onChange={(event) =>
+                            setSelected((previous) =>
+                              event.target.checked
+                                ? [...previous, entry.id]
+                                : previous.filter((id) => id !== entry.id),
+                            )
+                          }
+                        />
+                      </td>
+                    )}
                     {visibleFields.map((field) => (
                       <td key={field.id} className="px-3 py-2">
                         <FieldCell
@@ -1008,22 +1097,64 @@ export default function EntriesTable({
                       </td>
                     ))}
                     <td className="whitespace-nowrap px-3 py-2 text-right">
-                      <Link
-                        className="mr-3 text-sm text-blue-600 hover:underline"
-                        to="/w/$workspaceId/a/$appId/t/$typeId/e/$entryId"
-                        params={{ workspaceId, appId, typeId: table.id, entryId: entry.id }}
-                      >
-                        Open
-                      </Link>
+                      {/* B15 popup record editor: openScreen="full" keeps the
+                          plain navigation link; otherwise "Open" opens a
+                          popup over this table instead — the filter/sort/
+                          search/scroll state here never unmounts. */}
+                      {!popupCapable || openScreen === "full" ? (
+                        <Link
+                          className="mr-3 text-sm text-blue-600 hover:underline"
+                          to="/w/$workspaceId/a/$appId/t/$typeId/e/$entryId"
+                          params={{ workspaceId, appId, typeId: table.id, entryId: entry.id }}
+                        >
+                          Open
+                        </Link>
+                      ) : popMode === "edit" ? (
+                        <button
+                          className="mr-3 text-sm text-blue-600 hover:underline"
+                          type="button"
+                          onClick={() => openPopup(entry.id, "edit")}
+                        >
+                          Open
+                        </button>
+                      ) : popMode === "view" ? (
+                        <button
+                          className="mr-3 text-sm text-blue-600 hover:underline"
+                          type="button"
+                          onClick={() => openPopup(entry.id, "view")}
+                        >
+                          Open
+                        </button>
+                      ) : (
+                        // legacy popMode "combined" split button, as two
+                        // plain controls rather than click-position math.
+                        <>
+                          <button
+                            className="mr-2 text-sm text-blue-600 hover:underline"
+                            type="button"
+                            onClick={() => openPopup(entry.id, "view")}
+                          >
+                            View
+                          </button>
+                          <button
+                            className="mr-3 text-sm text-blue-600 hover:underline"
+                            type="button"
+                            onClick={() => openPopup(entry.id, "edit")}
+                          >
+                            Edit
+                          </button>
+                        </>
+                      )}
                       <button
                         className="mr-3 text-sm text-blue-600 hover:underline"
                         type="button"
+                        title="Edit this row's fields in place, without opening the record"
                         onClick={() => {
                           update.reset();
                           setEditingId(entry.id);
                         }}
                       >
-                        Edit
+                        Quick edit
                       </button>
                       <button
                         className="text-sm text-red-500 hover:underline"
@@ -1058,8 +1189,21 @@ export default function EntriesTable({
             filtered={filtered}
             loading={resolved.isLoading}
             onPage={setPage}
+            noRsltCount={noRsltCount}
           />
         </div>
+      )}
+
+      {popupCapable && popup && openScreen !== "full" && (
+        <EntryPopup
+          workspaceId={workspaceId}
+          appId={appId}
+          table={table}
+          entryId={popup.entryId}
+          mode={popup.mode}
+          onClose={closePopup}
+          onNavigate={navigatePopup}
+        />
       )}
     </div>
   );

@@ -446,6 +446,52 @@ export interface TemplatePreview {
   };
 }
 
+/** B29 marketplace: what the gallery list shows. */
+export interface MarketplaceListingSummary {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  installCount: number;
+  publishedAt: string;
+}
+
+/** B29 marketplace: a listing's structure preview (same shape as templates', no slug/icon). */
+export interface MarketplaceListingDetail extends MarketplaceListingSummary {
+  preview: {
+    name: string;
+    icon: string | null;
+    description: string | null;
+    tables: {
+      name: string;
+      fields: { name: string; kind: string; required: boolean }[];
+      subTables: { name: string; fieldCount: number }[];
+    }[];
+    views: string[];
+    counts: {
+      tables: number;
+      fields: number;
+      perspectives: number;
+      dashboards: number;
+      workflows: number;
+    };
+  };
+}
+
+/** B29 marketplace: whether — and how — an app is currently published. */
+export type MarketplaceListingStatus =
+  | { published: false }
+  | {
+      published: true;
+      id: string;
+      title: string;
+      description: string;
+      category: string;
+      installCount: number;
+      publishedAt: string;
+      updatedAt: string;
+    };
+
 /** One recorded state of an app's configuration. */
 export interface ConfigVersion {
   id: string;
@@ -859,6 +905,41 @@ export const api = {
   templateDefinition: (slug: string) => request<unknown>(`/api/templates/${slug}`),
   /** M32 public demo: what the template contains (tables, fields, extras). */
   templatePreview: (slug: string) => request<TemplatePreview>(`/api/templates/${slug}/preview`),
+  // B29 marketplace: publish/discover/install, no payments — public browse,
+  // authenticated publish (source app) and install (target workspace).
+  marketplaceListings: (params: { q?: string; category?: string } = {}) => {
+    const query = new URLSearchParams();
+    if (params.q) query.set("q", params.q);
+    if (params.category) query.set("category", params.category);
+    const qs = query.toString();
+    return request<{ listings: MarketplaceListingSummary[]; total: number }>(
+      `/api/marketplace/listings${qs ? `?${qs}` : ""}`,
+    );
+  },
+  marketplaceListing: (id: string) =>
+    request<MarketplaceListingDetail>(`/api/marketplace/listings/${id}`),
+  marketplaceListingStatus: (workspaceId: string, appId: string) =>
+    request<MarketplaceListingStatus>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/marketplace/listing`,
+    ),
+  publishToMarketplace: (
+    workspaceId: string,
+    appId: string,
+    input: { title: string; description?: string; category?: string },
+  ) =>
+    request<{ published: true }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/marketplace/publish`,
+      json(input),
+    ),
+  unpublishFromMarketplace: (workspaceId: string, appId: string) =>
+    request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/marketplace/listing`, {
+      method: "DELETE",
+    }),
+  installMarketplaceListing: (workspaceId: string, listingId: string) =>
+    request<Application>(
+      `/api/workspaces/${workspaceId}/marketplace/listings/${listingId}/install`,
+      json({}),
+    ),
   setDefaultPerspective: (workspaceId: string, appId: string, perspectiveId: string) =>
     request<{ id: string; isDefault: boolean }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/perspectives/${perspectiveId}/default`,

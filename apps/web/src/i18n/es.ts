@@ -126,6 +126,9 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "entry.notFound": "Registro no encontrado.",
   "entry.lockWarning":
     "Otra persona está editando este registro ahora mismo — guardar podría sobrescribir sus cambios.",
+  "entry.duplicate": "Duplicar",
+  "entry.close": "Cerrar",
+  "entry.fullScreen": "Pantalla completa",
 
   "tour.title": "Visita rápida",
   "tour.step1": "Las tablas y los campos viven en el panel Esquema — diseña ahí tus datos.",

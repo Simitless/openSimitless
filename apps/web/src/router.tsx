@@ -29,6 +29,8 @@ import CreateLinkPage from "./pages/CreateLinkPage";
 import { lazyRouteComponent } from "@tanstack/react-router";
 import EntryPage from "./pages/EntryPage";
 import InvitePage from "./pages/InvitePage";
+import MarketplaceListingPage from "./pages/MarketplaceListingPage";
+import MarketplacePage from "./pages/MarketplacePage";
 import OpenAppPage from "./pages/OpenAppPage";
 import OpenLegalPage from "./pages/OpenLegalPage";
 import PortalPage from "./pages/PortalPage";
@@ -59,6 +61,7 @@ function AuthedShell() {
   if (
     pathname.startsWith("/welcome") ||
     pathname.startsWith("/templates") ||
+    pathname.startsWith("/marketplace") ||
     pathname.startsWith("/p/") ||
     pathname.startsWith("/open/") ||
     pathname.startsWith("/create/") ||
@@ -380,6 +383,19 @@ const templateDemoRoute = createRoute({
   component: TemplateDemoPage,
 });
 
+/** B29 public marketplace gallery + one listing page per published app. */
+const marketplaceRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/marketplace",
+  component: MarketplacePage,
+});
+
+const marketplaceListingRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/marketplace/$id",
+  component: MarketplaceListingPage,
+});
+
 const accountRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/account",
@@ -416,6 +432,8 @@ const routeTree = rootRoute.addChildren([
   welcomeRoute,
   templatesRoute,
   templateDemoRoute,
+  marketplaceRoute,
+  marketplaceListingRoute,
   accountRoute,
   adminRoute,
   workspaceSettingsRoute,
