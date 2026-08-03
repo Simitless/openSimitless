@@ -23,7 +23,9 @@ test("each chrome flag hides its one piece of UI, and nothing else's absence whe
   const page = await context.newPage();
   await page.goto(`/w/${workspaceId}/a/${appId}`);
   await page.getByRole("button", { name: /got it/i }).click();
-  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  // Named, not `.first()`: `freshApp()` already creates its own default
+  // table, so the sidebar has two — this one has to be picked by name.
+  await page.getByRole("button", { name: /Widgets/ }).click();
   await expect(page.getByText("Sprocket")).toBeVisible();
 
   // Baseline: every chrome element is on by default.
@@ -59,7 +61,9 @@ test("each chrome flag hides its one piece of UI, and nothing else's absence whe
   // in the URL), so the table has to be reopened, exactly like the sibling
   // data-quality-ui.spec.ts reload flow.
   await page.reload();
-  await page.getByRole("button", { name: /^🗂/ }).first().click();
+  // Named, not `.first()`: `freshApp()` already creates its own default
+  // table, so the sidebar has two — this one has to be picked by name.
+  await page.getByRole("button", { name: /Widgets/ }).click();
   await expect(page.getByText("Sprocket")).toBeVisible();
 
   await expect(page.getByText("· Widgets")).toHaveCount(0);
