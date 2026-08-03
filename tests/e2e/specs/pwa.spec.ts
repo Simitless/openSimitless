@@ -18,9 +18,7 @@ test("serves a valid web manifest, linked from the page", async ({ browser }) =>
   const authedPage = await context.newPage();
   await authedPage.goto(`/w/${workspaceId}`);
 
-  const manifestHref = await authedPage
-    .locator('link[rel="manifest"]')
-    .getAttribute("href");
+  const manifestHref = await authedPage.locator('link[rel="manifest"]').getAttribute("href");
   expect(manifestHref).toBe("/manifest.webmanifest");
 
   const response = await authedPage.request.get(manifestHref!);

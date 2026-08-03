@@ -27,7 +27,9 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then((keys) =>
+        Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))),
+      )
       .then(() => self.clients.claim()),
   );
 });
@@ -53,7 +55,11 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   // Never intercept the API, the WebSocket upgrade, or file downloads — see
   // the module comment above for why.
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/files/") || url.pathname === "/ws")
+  if (
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/files/") ||
+    url.pathname === "/ws"
+  )
     return;
 
   if (request.mode === "navigate") {
