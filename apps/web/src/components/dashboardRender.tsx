@@ -20,8 +20,23 @@ function widgetContext(workspaceId: string, appId: string) {
   return {
     workspaceId,
     appId,
-    stats: (request: { typeId: string; agg: string; fieldId?: string; groupBy?: string }) =>
-      api.stats(workspaceId, appId, request),
+    stats: (request: {
+      typeId: string;
+      agg: string;
+      fieldId?: string;
+      groupBy?: string;
+      filters?: { fieldId: string; op: string; value?: unknown }[];
+      sort?: "key" | "value";
+      dir?: "asc" | "desc";
+      limit?: number;
+    }) => api.stats(workspaceId, appId, request),
+    series: (request: {
+      typeId: string;
+      xFieldId: string;
+      yFieldIds: string[];
+      filters?: { fieldId: string; op: string; value?: unknown }[];
+      limit?: number;
+    }) => api.statsSeries(workspaceId, appId, request),
   };
 }
 

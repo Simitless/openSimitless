@@ -1578,12 +1578,36 @@ legacy spec files. Promote to milestones as needed.
   cell editor refuses to commit an invalid draft and says why); the
   server's 422 stays the authority, its per-field messages already
   rendered under the inputs.
-- **B31 — Graph series mechanics** (2026-08-03 audit). The 10 ECharts
-  types outnumber legacy's 6, but legacy plotted true multi-series x/y
-  (field vs field, ≤10 series, per-graph filter/sort/limit); the new
-  dashboards data endpoint only does groupBy+aggregate. Add series
-  support + per-widget filters to `routes/dashboards.ts` and the widget
-  config.
+- ~~**B31 — Graph series mechanics**~~ — ✅ shipped, after a source
+  re-read that corrected the audit line in four places: legacy series
+  were N *independent* (x, y) field pairs (its renderer formatted every
+  series against series[0]'s x anyway); the ≤10 cap covered 4 of 6
+  chart types (pie/discreteBar capped at 1) and was UI-only (the server
+  method accepted an eleventh); there was **no aggregation at all** —
+  raw point plotting, one point per row, empties dropped; and the nvd3
+  renderer was dead code in the final snapshot (dependency absent,
+  draw call commented out). Shipped: **x/y series mode** on the graph
+  widget — one x field (numeric or date/datetime; legacy accidentally
+  excluded datetime) vs up to ten numeric y fields, raw points
+  x-ascending with per-series empty-drop, rendered as
+  line/area/bar/scatter with a legend and a time axis when x is
+  temporal; **per-widget filters** on BOTH modes (the entries list's
+  flat {fieldId, op, value} shape through the same schema + translate
+  engine — legacy's whole graph doc was a saved search); **sort/limit
+  on grouped mode** (by key or value, default 50 buckets, cap 200);
+  the ≤10 cap enforced **server-side**; and the stats endpoint's bare
+  `::numeric` cast replaced with `numericExpr`'s regex guard (one
+  dirty value degraded a widget to a 500). Point cap 1000/5000 —
+  legacy's 200k bound existed to feed a client-side renderer and its
+  three "cache modes" (permanently stale snapshots in
+  `graphseries.values`, no refresh path) existed to avoid re-fetching
+  those 200k rows; server-side querying makes both moot. Grouped
+  aggregation mode (which legacy never had) stays the default.
+  Deliberately not ported: per-series independent x (superseded by the
+  shared-x adaptation legacy's own renderer implied), the snapshot
+  cache modes, and the 6-step standalone graph wizard (graphs are
+  dashboard widgets here; a standalone graph page can return with
+  M60-style embeds if wanted).
 - **B32 — Small-parity basket** (2026-08-03 audit; each item small):
   kanban drag-between-columns and orderlist drag-reorder; folder view's
   real file-browser semantics; user-to-user notification replies + a

@@ -1,18 +1,93 @@
-import { createDashboardSchema, dataSchema, updateDashboardSchema } from "@simitless/core";
-import { and, asc, eq, sql } from "drizzle-orm";
+import {
+  createDashboardSchema,
+  dataSchema,
+  type EntryFilter,
+  filterSchema,
+  updateDashboardSchema,
+} from "@simitless/core";
+import { and, asc, eq, type SQL, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
 import { currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
 import { appLockGuard } from "../modules/appLock";
 import { recordConfigHistory } from "../modules/configHistory";
 import { entryTableFor } from "../modules/entries/entryTable";
+import { translateFilters } from "../modules/entries/filters";
 import { storageKeyOf } from "../modules/entries/storageEncoding";
+import type { FieldRow } from "../modules/entries/validate";
+import { numericExpr } from "../modules/entries/valueExpr";
+import { registry } from "../plugins";
 import { bus } from "../realtime";
 
 const { dashboards, types } = dataSchema;
 
 const AGGREGATES = new Set(["count", "sum", "avg", "min", "max"]);
+
+const filterListSchema = z.array(filterSchema).max(20);
+
+/** Parse the ?filters= JSON — a flat AND list, the entries route's shape. */
+function parseFilters(raw: string): { filters: EntryFilter[] } | { error: string } {
+  try {
+    const parsed = filterListSchema.safeParse(JSON.parse(raw));
+    if (!parsed.success) return { error: "filters must be a JSON array of {fieldId, op, value}" };
+    return { filters: parsed.data as EntryFilter[] };
+  } catch {
+    return { error: "filters is not valid JSON" };
+  }
+}
+
+/** Bucket cap: the old hard-coded 50 stays the default and the ceiling stands at 200. */
+function clampLimit(raw: string | undefined): number {
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) return 50;
+  return Math.min(Math.trunc(parsed), 200);
+}
+
+/**
+ * B31 x/y series (legacy graph mechanics, adapted):
+ *
+ * Legacy plotted raw points — no aggregation — of up to ten (x, y) field
+ * pairs per graph, each series carrying its own x. Its renderer formatted
+ * every series against series[0]'s x anyway, so the port makes the honest
+ * shape explicit: ONE x field per widget, up to ten numeric y fields as the
+ * series. The ≤10 cap moves server-side (legacy only hid the add button;
+ * the method accepted an eleventh happily), and the point cap drops from
+ * legacy's 200k rows — a bound set for client-side fetching it no longer
+ * needs — to one sized for a chart.
+ */
+export const MAX_SERIES = 10;
+const X_DATE_KINDS = new Set(["date", "datetime"]);
+const Y_NUMERIC_KINDS = new Set([
+  "number",
+  "money",
+  "slider",
+  "rating",
+  "duration",
+  "cumulvote",
+  "voting",
+  "order",
+  "indexselect",
+  "identicode",
+]);
+
+function clampPointLimit(raw: string | undefined): number {
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) return 1000;
+  return Math.min(Math.trunc(parsed), 5000);
+}
+
+/** Parse ?y= — a JSON array of 1..10 field ids. */
+function parseYFields(raw: string): { yFieldIds: string[] } | { error: string } {
+  try {
+    const parsed = z.array(z.string().min(1)).min(1).max(MAX_SERIES).safeParse(JSON.parse(raw));
+    if (!parsed.success) return { error: `y must be a JSON array of 1 to ${MAX_SERIES} field ids` };
+    return { yFieldIds: parsed.data };
+  } catch {
+    return { error: "y is not valid JSON" };
+  }
+}
 
 export default async function dashboardRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
@@ -109,7 +184,17 @@ export default async function dashboardRoutes(app: FastifyInstance) {
   /**
    * Aggregations for stat cards and graphs:
    *   ?typeId=&agg=count|sum|avg|min|max[&fieldId=][&groupBy=]
+   *   [&filters=<json>][&sort=key|value][&dir=asc|desc][&limit=N]
    * Returns { value } or, with groupBy, [{ key, value }].
+   *
+   * B31 additions (legacy per-graph mechanics): `filters` scopes the
+   * aggregation with the same flat filter shape the entries list takes —
+   * a widget can chart "status = active" without a saved perspective —
+   * and `sort`/`dir`/`limit` order the buckets by key (alphabetical /
+   * chronological, since dates are ISO strings) or by value. The numeric
+   * cast goes through `numericExpr`'s regex guard, so one dirty value in
+   * a column degrades to NULL instead of a 500 (the entries list already
+   * treats casts this way; the old bare cast here predates that rule).
    */
   app.get("/workspaces/:workspaceId/applications/:appId/stats", async (request, reply) => {
     const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
@@ -118,33 +203,110 @@ export default async function dashboardRoutes(app: FastifyInstance) {
       agg?: string;
       fieldId?: string;
       groupBy?: string;
+      filters?: string;
+      sort?: string;
+      dir?: string;
+      limit?: string;
+      x?: string;
+      y?: string;
     };
     const agg = query.agg ?? "count";
+    const xyMode = typeof query.x === "string" && query.x !== "";
     if (!query.typeId) return reply.code(400).send({ error: "typeId is required" });
-    if (!AGGREGATES.has(agg)) return reply.code(400).send({ error: `unknown aggregate ${agg}` });
-    if (agg !== "count" && !query.fieldId)
-      return reply.code(400).send({ error: `${agg} requires fieldId` });
+    if (!xyMode) {
+      if (!AGGREGATES.has(agg)) return reply.code(400).send({ error: `unknown aggregate ${agg}` });
+      if (agg !== "count" && !query.fieldId)
+        return reply.code(400).send({ error: `${agg} requires fieldId` });
+    }
 
     const { db } = await dataDbForWorkspace(workspaceId);
     const table = entryTableFor(query.typeId);
-    const scope = and(eq(table.workspaceId, workspaceId), eq(table.appId, appId));
     // agg is whitelist-validated above; fieldId/groupBy are bound parameters.
     // They arrive as FIELD ids from the client and have to be resolved to the
     // stored keys before they can address anything in `data`.
-    const dashFields = await db
-      .select({ id: types.id, storageKey: types.storageKey })
+    const dashFields = (await db
+      .select({
+        id: types.id,
+        kind: types.kind,
+        name: types.name,
+        config: types.config,
+        storageKey: types.storageKey,
+      })
       .from(types)
-      .where(and(eq(types.workspaceId, workspaceId), eq(types.parentId, query.typeId)));
+      .where(
+        and(eq(types.workspaceId, workspaceId), eq(types.parentId, query.typeId)),
+      )) as FieldRow[];
     const keyOfFieldId = (id: string | undefined): string => {
       const field = dashFields.find((candidate) => candidate.id === id);
       return field ? storageKeyOf(field) : (id ?? "");
     };
+
+    const conditions: SQL[] = [
+      eq(table.workspaceId, workspaceId) as SQL,
+      eq(table.appId, appId) as SQL,
+    ];
+    if (query.filters) {
+      const parsed = parseFilters(query.filters);
+      if ("error" in parsed) return reply.code(400).send({ error: parsed.error });
+      const translated = translateFilters(dashFields, parsed.filters, registry);
+      if (translated.errors.length > 0)
+        return reply.code(400).send({ error: translated.errors.join("; ") });
+      conditions.push(...translated.conditions);
+    }
+    const scope = and(...conditions);
+
+    // B31 x/y mode: raw multi-series points, one query per series (≤10).
+    if (xyMode) {
+      const parsedY = parseYFields(query.y ?? "");
+      if ("error" in parsedY) return reply.code(400).send({ error: parsedY.error });
+      const xField = dashFields.find((candidate) => candidate.id === query.x);
+      if (!xField) return reply.code(400).send({ error: "unknown x field" });
+      const xIsDate = X_DATE_KINDS.has(xField.kind);
+      if (!xIsDate && !Y_NUMERIC_KINDS.has(xField.kind))
+        return reply.code(400).send({ error: `x must be a numeric or date field` });
+      const yFields = [];
+      for (const id of parsedY.yFieldIds) {
+        const field = dashFields.find((candidate) => candidate.id === id);
+        if (!field) return reply.code(400).send({ error: `unknown y field ${id}` });
+        if (!Y_NUMERIC_KINDS.has(field.kind))
+          return reply.code(400).send({ error: `"${field.name}" is not a numeric field` });
+        yFields.push(field);
+      }
+      const limit = clampPointLimit(query.limit);
+      const xKey = storageKeyOf(xField);
+      const xExpr = xIsDate
+        ? sql<string>`data->>${xKey}`
+        : sql<number>`(${numericExpr(xKey)})::float`;
+      const series = [];
+      for (const yField of yFields) {
+        const yExpr = sql<number>`(${numericExpr(storageKeyOf(yField))})::float`;
+        // Rows where either axis is empty are dropped (legacy's $exists
+        // guard); points come back x-ascending (legacy always led the sort
+        // with the series' own x).
+        const rows = await db
+          .select({ x: xExpr, y: yExpr })
+          .from(table)
+          .where(and(scope, sql`${xExpr} IS NOT NULL`, sql`${yExpr} IS NOT NULL`))
+          .orderBy(sql`1 ASC`)
+          .limit(limit);
+        series.push({
+          label: yField.name,
+          points: rows.map((row) => [row.x, row.y] as [number | string, number]),
+        });
+      }
+      return { xKind: xIsDate ? "time" : "number", series };
+    }
+
     const aggExpr =
       agg === "count"
         ? sql<number>`count(*)::int`
-        : sql<number>`${sql.raw(agg)}((data->>${keyOfFieldId(query.fieldId)})::numeric)::float`;
+        : sql<number>`${sql.raw(agg)}(${numericExpr(keyOfFieldId(query.fieldId))})::float`;
 
     if (query.groupBy) {
+      const sortByKey = query.sort === "key";
+      const descending = query.dir === undefined ? !sortByKey : query.dir === "desc";
+      const orderExpr = sortByKey ? sql`1` : sql`2`;
+      const limit = clampLimit(query.limit);
       const rows = await db
         .select({
           key: sql<string>`coalesce(data->>${keyOfFieldId(query.groupBy)}, '—')`,
@@ -153,8 +315,8 @@ export default async function dashboardRoutes(app: FastifyInstance) {
         .from(table)
         .where(scope)
         .groupBy(sql`1`)
-        .orderBy(sql`2 DESC`)
-        .limit(50);
+        .orderBy(descending ? sql`${orderExpr} DESC` : sql`${orderExpr} ASC`)
+        .limit(limit);
       return rows;
     }
     const [row] = await db.select({ value: aggExpr }).from(table).where(scope);
