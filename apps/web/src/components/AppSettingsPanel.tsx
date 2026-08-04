@@ -172,7 +172,7 @@ function ConfigHistorySection({
                     {new Date(version.changedAt).toLocaleString()}
                   </span>
                   <br />
-                  <span className="font-mono text-[11px] text-gray-400" title={version.digest}>
+                  <span className="font-mono text-[0.6875rem] text-gray-400" title={version.digest}>
                     {version.digest.slice(0, 12)}…
                   </span>
                 </span>

@@ -79,7 +79,7 @@ function reorder(
   parts: Intl.DateTimeFormatPart[],
   order: Exclude<DateOrder, "auto">,
 ): string | null {
-  const valueOf = (type: "day" | "month" | "year"): string =>
+  const partValue = (type: "day" | "month" | "year"): string =>
     parts.find((part) => part.type === type)?.value ?? "";
   // A literal that trails the last field belongs to it (Korean and Hungarian
   // both end on one) and rides along at the end rather than joining fields.
@@ -90,7 +90,7 @@ function reorder(
     .map((part) => part.value);
   const separator = between[0];
   if (!separator || between.some((literal) => literal !== separator)) return null;
-  return ORDERS[order].map(valueOf).join(separator) + trailing;
+  return ORDERS[order].map(partValue).join(separator) + trailing;
 }
 
 /**

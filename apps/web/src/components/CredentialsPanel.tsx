@@ -92,7 +92,7 @@ export default function CredentialsPanel({ workspaceId }: { workspaceId: string 
             </span>
             {credential.rateLimit && (
               <span
-                className="rounded bg-amber-50 px-1.5 py-0.5 text-[11px] text-amber-700"
+                className="rounded bg-amber-50 px-1.5 py-0.5 text-[0.6875rem] text-amber-700"
                 title={`At most ${credential.rateLimit.max} uses per key per ${credential.rateLimit.windowSeconds}s (${credential.rateLimit.strategy ?? "spill"}); extra requests queue.`}
               >
                 {credential.keyCount} key{credential.keyCount > 1 ? "s" : ""} ·{" "}

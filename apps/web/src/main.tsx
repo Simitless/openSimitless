@@ -2,12 +2,24 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { applyCachedDisplayPrefs } from "./displayPrefs";
 import { I18nProvider } from "./i18n";
 import { registerServiceWorker } from "./registerServiceWorker";
 import { router } from "./router";
 import "./styles.css";
 
 registerServiceWorker();
+
+/**
+ * B34 — put the reader's contrast and text size on <html> BEFORE React mounts.
+ *
+ * The account is the source of truth, but it arrives from a fetch a frame or
+ * two later. For most settings a brief wrong value is invisible; for these it
+ * is the entire problem, since the people who set them are the people who
+ * cannot read the default. The mirror decides the first frame; the account
+ * corrects it if they ever disagree.
+ */
+applyCachedDisplayPrefs();
 
 const queryClient = new QueryClient();
 

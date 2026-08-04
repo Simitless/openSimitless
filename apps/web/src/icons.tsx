@@ -10,6 +10,7 @@
  */
 import { useRef, useState } from "react";
 import { api } from "./api";
+import { remSize } from "./units";
 
 export const PLACEHOLDER_CATEGORIES = {
   workspace: 6,
@@ -55,13 +56,13 @@ export function EntityIcon({
         src={url}
         alt=""
         className={`inline-block shrink-0 rounded object-cover align-text-bottom ${className}`}
-        style={{ width: size, height: size }}
+        style={{ width: remSize(size), height: remSize(size) }}
       />
     );
   }
   if (!icon) return null;
   return (
-    <span className={className} style={{ fontSize: size * 0.9, lineHeight: 1 }}>
+    <span className={className} style={{ fontSize: remSize(size * 0.9), lineHeight: 1 }}>
       {icon}
     </span>
   );

@@ -12,6 +12,26 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
+ * B34 — UI text size.
+ *
+ * Scaling the ROOT font size rather than restyling anything: every Tailwind
+ * size utility is in `rem`, so one variable moves text, padding, gaps and
+ * control heights together and nothing has to be laid out twice.
+ *
+ * Deliberately a *multiplier* on `100%` rather than a pixel value. `100%` is
+ * whatever the reader already told their browser to use, so someone who has
+ * set a 24px default keeps it and gets this on top; hard-coding `16px * 1.15`
+ * would have quietly overridden the accessibility setting they had already
+ * found. Browser zoom is untouched either way, and the two compose.
+ */
+html.text-large {
+  font-size: 112.5%;
+}
+html.text-larger {
+  font-size: 125%;
+}
+
+/*
  * Explicit light base. Without it the body is transparent and the page
  * inherits the browser's default canvas — which is BLACK when the OS
  * prefers dark, so "light" mode used to render as a broken dark theme.
@@ -116,4 +136,96 @@ body {
 }
 .dark ::placeholder {
   color: #64748b;
+}
+
+/*
+ * B34 — high contrast.
+ *
+ * Same approach as the dark pass above, and for the same reason: remap the
+ * handful of tokens actually in use rather than restyling every component.
+ * Legacy's theme dropdown shipped disabled with "messes up a lot of the visual
+ * elements... DO NOT USE FOR NOW" precisely because it repainted everything;
+ * a theme that only tightens contrast on tokens the app already uses cannot
+ * break a layout it never touches.
+ *
+ * What this fixes is real rather than cosmetic. The muted greys carry most of
+ * the app's secondary text — field hints, timestamps, empty states — and
+ * `text-gray-400` on white is about 2.8:1, well under WCAG AA's 4.5:1 for body
+ * text. These overrides pull every muted token to at least that, and borders
+ * to something visible rather than suggested.
+ *
+ * Applies over either theme: `.contrast` alone tightens the light palette,
+ * `.dark.contrast` tightens the dark one, and the dark rules above still win
+ * where they are more specific.
+ */
+.contrast .text-gray-400 {
+  color: #4b5563; /* gray-600 — 7.0:1 on white, from 2.8:1 */
+}
+.contrast .text-gray-500,
+.contrast .text-gray-600 {
+  color: #374151; /* gray-700 — 10.3:1 */
+}
+.contrast .text-gray-700,
+.contrast .text-gray-800 {
+  color: #111827; /* gray-900 */
+}
+.contrast .text-blue-600,
+.contrast .text-blue-700 {
+  color: #1d4ed8; /* blue-700 */
+}
+.contrast .text-amber-700,
+.contrast .text-amber-800 {
+  color: #78350f; /* amber-900 */
+}
+.contrast .text-green-700 {
+  color: #14532d; /* green-900 */
+}
+.contrast .border,
+.contrast .border-t,
+.contrast .border-b,
+.contrast .border-l,
+.contrast .border-r,
+.contrast .divide-y > * {
+  border-color: #4b5563;
+}
+/* A focus ring nobody can miss — the control that matters most to anyone
+   driving the app from the keyboard, which overlaps heavily with the people
+   who turn this on. */
+.contrast :focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
+}
+.contrast ::placeholder {
+  color: #4b5563;
+}
+
+.dark.contrast body {
+  background-color: #000000;
+  color: #ffffff;
+}
+.dark.contrast .text-gray-400 {
+  color: #cbd5e1; /* slate-300 on near-black */
+}
+.dark.contrast .text-gray-500,
+.dark.contrast .text-gray-600,
+.dark.contrast .text-gray-700,
+.dark.contrast .text-gray-800,
+.dark.contrast .text-gray-900 {
+  color: #f1f5f9; /* slate-100 */
+}
+.dark.contrast .text-blue-600,
+.dark.contrast .text-blue-700 {
+  color: #93c5fd;
+}
+.dark.contrast .border,
+.dark.contrast .border-t,
+.dark.contrast .border-b,
+.dark.contrast .border-l,
+.dark.contrast .border-r,
+.dark.contrast .divide-y > * {
+  border-color: #94a3b8;
+}
+.dark.contrast :focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
 }

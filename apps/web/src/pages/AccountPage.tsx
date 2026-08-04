@@ -1,3 +1,4 @@
+import { formatDate } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type UserProfile } from "../api";
@@ -13,6 +14,12 @@ import {
   useSession,
 } from "../auth-client";
 import { Avatar } from "../components/Avatar";
+import {
+  type DisplayPrefs,
+  type DisplayPrefsUpdate,
+  dateFormatOf,
+  withPref,
+} from "../displayPrefs";
 import { useT } from "../i18n";
 import { imageToAvatarDataUri } from "../imageTools";
 import { deviceLabel } from "../userAgent";
@@ -410,6 +417,120 @@ function ClaimAccountSection() {
   );
 }
 
+/**
+ * B34 — display & accessibility preferences.
+ *
+ * Every control defaults to "follow my device", which is not a cop-out: the
+ * reader has usually already told their operating system what they need
+ * (`prefers-contrast`, a larger browser font), and asking a second time is a
+ * way to get a different answer from the same person. These exist for the
+ * cases the device cannot express — a date order that is a habit rather than a
+ * locale, or a contrast need on a machine that is not theirs.
+ */
+function DisplayPreferences() {
+  const queryClient = useQueryClient();
+  const prefs = useQuery({ queryKey: ["me", "prefs"], queryFn: api.mePrefs });
+  const current: DisplayPrefs = prefs.data?.displayPrefs ?? {};
+  const save = useMutation({
+    mutationFn: (next: DisplayPrefsUpdate) => api.setMePrefs({ displayPrefs: next }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["me", "prefs"] }),
+  });
+  const set = <K extends keyof DisplayPrefs>(key: K, value: DisplayPrefs[K]) =>
+    save.mutate(withPref(current, key, value));
+
+  // A live sample rather than a rule stated in words: "31/12/2026" tells you
+  // what you are choosing faster than "day, month, year" does, and it is
+  // rendered by the same function the rest of the app uses, so it cannot drift
+  // from what the setting actually does.
+  const sample = new Date();
+  const row = <K extends keyof DisplayPrefs>(
+    key: K,
+    testId: string,
+    label: string,
+    hint: string,
+    options: [DisplayPrefs[K] & string, string][],
+  ) => (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <label className="w-40 shrink-0 text-gray-600" htmlFor={testId}>
+        {label}
+      </label>
+      <select
+        className="rounded-lg border px-2 py-1 text-sm"
+        id={testId}
+        data-testid={testId}
+        value={(current[key] as string | undefined) ?? "auto"}
+        onChange={(event) => set(key, event.target.value as DisplayPrefs[K])}
+      >
+        <option value="auto">{options[0]?.[1]}</option>
+        {options.slice(1).map(([value, text]) => (
+          <option key={value} value={value}>
+            {text}
+          </option>
+        ))}
+      </select>
+      <span className="text-xs text-gray-500">{hint}</span>
+    </div>
+  );
+
+  return (
+    <section className="mb-6 rounded-lg border p-4">
+      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+        Display &amp; accessibility
+      </h3>
+      <div className="flex flex-col gap-3">
+        {row(
+          "dateOrder",
+          "pref-date-order",
+          "Date order",
+          formatDate(sample, dateFormatOf(current)),
+          [
+            ["auto", "follow my language"],
+            ["dmy", "day / month / year"],
+            ["mdy", "month / day / year"],
+            ["ymd", "year / month / day"],
+          ],
+        )}
+        {row(
+          "dateMonth",
+          "pref-date-month",
+          "Month",
+          "Some languages keep their own order whatever you pick above.",
+          [
+            ["auto", "follow my language"],
+            ["numeric", "in digits"],
+            ["written", "written out"],
+          ],
+        )}
+        {row(
+          "contrast",
+          "pref-contrast",
+          "Contrast",
+          "“Follow my device” uses your system’s contrast setting.",
+          [
+            ["auto", "follow my device"],
+            ["more", "higher contrast"],
+          ],
+        )}
+        {row(
+          "textSize",
+          "pref-text-size",
+          "Text size",
+          "Adds to your browser’s own size rather than replacing it.",
+          [
+            ["auto", "normal"],
+            ["large", "large"],
+            ["larger", "larger"],
+          ],
+        )}
+      </div>
+      <p className="mt-3 text-xs text-gray-500">
+        These follow your account, so they come with you to another computer. Light and dark stay
+        per device — a bright office and a dark room are genuinely different places.
+      </p>
+    </section>
+  );
+}
+
 /** Profile settings: display name, password change, email verification. */
 export default function AccountPage() {
   const session = useSession();
@@ -607,6 +728,8 @@ export default function AccountPage() {
           </div>
         </form>
       </section>
+
+      <DisplayPreferences />
 
       <section className="mb-6 rounded-lg border p-4">
         <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">

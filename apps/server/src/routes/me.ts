@@ -59,6 +59,19 @@ const prefsSchema = z.object({
         .refine((zone) => isValidZone(zone), { error: "not a valid IANA time zone" })
         .nullable()
         .optional(),
+      /**
+       * B34 — how dates are written. "auto" on either axis means "whatever my
+       * locale does", which is the default and what almost everyone keeps.
+       */
+      dateOrder: z.enum(["auto", "dmy", "mdy", "ymd"]).nullable().optional(),
+      dateMonth: z.enum(["auto", "numeric", "written"]).nullable().optional(),
+      /**
+       * B34 accessibility. Both default to "auto", which follows the device —
+       * `prefers-contrast` and the browser's own font size — so someone who has
+       * already told their OS what they need is not asked again here.
+       */
+      contrast: z.enum(["auto", "more"]).nullable().optional(),
+      textSize: z.enum(["auto", "large", "larger"]).nullable().optional(),
     })
     .optional(),
 });
