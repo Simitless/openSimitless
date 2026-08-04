@@ -766,3 +766,21 @@ export {
   type ValidateEntryOptions,
   validateEntryData,
 } from "./validateEntry";
+/**
+ * B35 — the wall-clock ↔ UTC-instant boundary. Exported from both entry
+ * points because both sides of it are real: the browser converts what someone
+ * types in their own zone, and the server converts for an export or an email
+ * nobody is watching.
+ */
+export {
+  INSTANT_PATTERN,
+  instantToWall,
+  isValidZone,
+  localZone,
+  NAIVE_PATTERN,
+  parseStoredInstant,
+  sameClock,
+  wallToInstant,
+  zoneAbbrev,
+  zoneOffsetMinutes,
+} from "./zone";

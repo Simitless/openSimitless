@@ -10,6 +10,7 @@
 import type { ComponentType, ReactNode } from "react";
 import { useEffect, useRef } from "react";
 import type { FieldConfig, FieldValue } from "./index";
+import { instantToWall, parseStoredInstant, wallToInstant } from "./zone";
 
 /**
  * Ref-based substitute for the `autoFocus` JSX attribute (flagged by
@@ -40,6 +41,34 @@ export function useAutofocusRef<T extends HTMLElement>(enabled = true) {
  * and the other half silent.
  */
 export { default as HelpTip } from "./HelpTip";
+
+/**
+ * B35 — the view's display zone, and the precedence that resolves it against
+ * a field's pinned zone. See DisplayZone.tsx for why this is a context.
+ */
+export {
+  DisplayZoneProvider,
+  TIME_ZONES,
+  useDisplayZone,
+  useFieldZone,
+  ZoneSwitcher,
+} from "./DisplayZone";
+/**
+ * B35 — zone conversion, re-exported here so a view or a field's Input can
+ * render an instant in the viewer's zone without importing the server entry.
+ */
+export {
+  INSTANT_PATTERN,
+  instantToWall,
+  isValidZone,
+  localZone,
+  NAIVE_PATTERN,
+  parseStoredInstant,
+  sameClock,
+  wallToInstant,
+  zoneAbbrev,
+  zoneOffsetMinutes,
+} from "./zone";
 
 /** Stored representation of an uploaded file. */
 export interface UploadedFile {
@@ -443,50 +472,66 @@ export interface DateSpanLike {
 }
 
 /**
+ * Advance a wall clock by one step of a recurrence rule. The arithmetic runs
+ * on a UTC `Date` used purely as a calendar: UTC has no DST, so a step never
+ * lands on an hour that repeats or one that does not exist, and the fields
+ * that come out are the wall fields that went in.
+ */
+function stepWallClock(wall: string, freq: string, interval: number): string {
+  const [datePart = "", timePart = ""] = wall.split("T");
+  const [year, month, day] = datePart.split("-").map(Number);
+  const [hour, minute] = timePart.split(":").map(Number);
+  const calendar = new Date(
+    Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1, hour ?? 0, minute ?? 0),
+  );
+  if (freq === "daily") calendar.setUTCDate(calendar.getUTCDate() + interval);
+  else if (freq === "weekly") calendar.setUTCDate(calendar.getUTCDate() + 7 * interval);
+  else if (freq === "monthly") calendar.setUTCMonth(calendar.getUTCMonth() + interval);
+  else calendar.setUTCFullYear(calendar.getUTCFullYear() + interval);
+  return instantToWall(calendar, "UTC");
+}
+
+/**
  * Expand a (possibly recurring) date span into occurrences overlapping
  * [rangeStart, rangeEnd]. Shared by time-based views (calendar, agenda,
  * gantt) so recurrence semantics stay consistent. Capped at `max`.
+ *
+ * B35: the stepping walks the **wall clock** in `zone`, not the instant.
+ * "Every Monday at 09:00" is a promise about a clock — add 168 hours and the
+ * meeting slides to 08:00 or 10:00 the week the clocks change.
  */
 export function expandSpanOccurrences(
   value: unknown,
   rangeStart: Date,
   rangeEnd: Date,
   max = 100,
+  zone = "UTC",
 ): { start: Date; end: Date }[] {
   const span = (value ?? null) as DateSpanLike | null;
   if (!span || typeof span !== "object" || typeof span.start !== "string") return [];
-  const start = new Date(span.start);
-  const end = new Date(typeof span.end === "string" && span.end !== "" ? span.end : span.start);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return [];
+  const start = parseStoredInstant(span.start, zone);
+  const end = parseStoredInstant(
+    typeof span.end === "string" && span.end !== "" ? span.end : span.start,
+    zone,
+  );
+  if (!start || !end) return [];
   const duration = end.getTime() - start.getTime();
   const rule = span.recurrence;
   if (!rule || !["daily", "weekly", "monthly", "yearly"].includes(rule.freq)) {
     return start <= rangeEnd && end >= rangeStart ? [{ start, end }] : [];
   }
   const interval = Math.max(1, Math.floor(rule.interval ?? 1));
-  const until = rule.until ? new Date(`${rule.until}T23:59`) : null;
+  // An "until" is a date off a calendar, so it ends with that day in `zone`.
+  const until = rule.until ? wallToInstant(`${rule.until.slice(0, 10)}T23:59`, zone) : null;
   const occurrences: { start: Date; end: Date }[] = [];
-  const cursor = new Date(start);
+  let wall = instantToWall(start, zone);
   for (let count = 0; count < 1000 && occurrences.length < max; count++) {
-    if (cursor > rangeEnd) break;
+    const cursor = wallToInstant(wall, zone);
+    if (!cursor || cursor > rangeEnd) break;
     if (until && cursor > until) break;
     const occurrenceEnd = new Date(cursor.getTime() + duration);
-    if (occurrenceEnd >= rangeStart)
-      occurrences.push({ start: new Date(cursor), end: occurrenceEnd });
-    switch (rule.freq) {
-      case "daily":
-        cursor.setDate(cursor.getDate() + interval);
-        break;
-      case "weekly":
-        cursor.setDate(cursor.getDate() + 7 * interval);
-        break;
-      case "monthly":
-        cursor.setMonth(cursor.getMonth() + interval);
-        break;
-      default:
-        cursor.setFullYear(cursor.getFullYear() + interval);
-        break;
-    }
+    if (occurrenceEnd >= rangeStart) occurrences.push({ start: cursor, end: occurrenceEnd });
+    wall = stepWallClock(wall, rule.freq, interval);
   }
   return occurrences;
 }

@@ -1,4 +1,9 @@
-import type { FieldCellContext } from "@simitless/plugin-sdk/client";
+import {
+  DisplayZoneProvider,
+  type FieldCellContext,
+  localZone,
+  ZoneSwitcher,
+} from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -310,6 +315,13 @@ export default function EntriesArea({
   const [importingKind, setImportingKind] = useState<string | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
+  /**
+   * B35 — the zone this view reads its datetimes in. Starts at the reader's
+   * own and is deliberately *not* persisted: switching it is a way to check
+   * something ("what time is that in Tokyo?"), not a preference. Legacy was
+   * the same, per template instance.
+   */
+  const [displayZone, setDisplayZone] = useState(localZone);
   const filterCount = filterTree.conditions.reduce((sum, node) => sum + countConditions(node), 0);
 
   const views = clientRegistry.listViews();
@@ -701,437 +713,456 @@ export default function EntriesArea({
   };
 
   return (
-    <div>
-      {/* Unified toolbar (legacy searchedData bar): one icon-led row — display
+    /* B35 — one zone for the whole view. Every datetime under here, in cells,
+       the detail panel, the calendar and the kanban alike, reads on the same
+       clock; a column showing two zones at once is not a column. */
+    <DisplayZoneProvider zone={displayZone}>
+      <div>
+        {/* Unified toolbar (legacy searchedData bar): one icon-led row — display
           type · perspective · filters · utilities · new-entry. The data is the
           star; controls stay compact icons with tooltips. */}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        {/* Display type — icon picker (legacy per-view glyphs). B15's
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          {/* Display type — icon picker (legacy per-view glyphs). B15's
             noViewSwitch just hides the picker; the view itself doesn't reset. */}
-        {!noViewSwitch && (
-          <Dropdown
-            label={
-              <span className="inline-flex items-center gap-1.5" title="Display as">
-                <span className="text-base leading-none">{viewIcon(viewKind)}</span>
-                <span>{viewKind === "table" ? "Table" : (activeView?.name ?? viewKind)}</span>
-              </span>
-            }
-          >
-            <div className="max-h-80 min-w-48 overflow-y-auto">
-              <button
-                type="button"
-                className={`${dropdownItem} ${viewKind === "table" ? "bg-blue-50 dark:bg-blue-950/40" : ""}`}
-                onClick={() => {
-                  setViewKind("table");
-                  setEditingId(null);
-                  setAdding(false);
-                }}
-              >
-                <span className="w-5 text-center text-base">{viewIcon("table")}</span> Table
-              </button>
-              {views.map((view) => (
+          {!noViewSwitch && (
+            <Dropdown
+              label={
+                <span className="inline-flex items-center gap-1.5" title="Display as">
+                  <span className="text-base leading-none">{viewIcon(viewKind)}</span>
+                  <span>{viewKind === "table" ? "Table" : (activeView?.name ?? viewKind)}</span>
+                </span>
+              }
+            >
+              <div className="max-h-80 min-w-48 overflow-y-auto">
                 <button
-                  key={view.kind}
                   type="button"
-                  className={`${dropdownItem} ${viewKind === view.kind ? "bg-blue-50 dark:bg-blue-950/40" : ""}`}
+                  className={`${dropdownItem} ${viewKind === "table" ? "bg-blue-50 dark:bg-blue-950/40" : ""}`}
                   onClick={() => {
-                    setViewKind(view.kind);
+                    setViewKind("table");
                     setEditingId(null);
                     setAdding(false);
                   }}
                 >
-                  <span className="w-5 text-center text-base">{viewIcon(view.kind)}</span>{" "}
-                  {view.name}
+                  <span className="w-5 text-center text-base">{viewIcon("table")}</span> Table
                 </button>
-              ))}
+                {views.map((view) => (
+                  <button
+                    key={view.kind}
+                    type="button"
+                    className={`${dropdownItem} ${viewKind === view.kind ? "bg-blue-50 dark:bg-blue-950/40" : ""}`}
+                    onClick={() => {
+                      setViewKind(view.kind);
+                      setEditingId(null);
+                      setAdding(false);
+                    }}
+                  >
+                    <span className="w-5 text-center text-base">{viewIcon(view.kind)}</span>{" "}
+                    {view.name}
+                  </button>
+                ))}
+              </div>
+            </Dropdown>
+          )}
+
+          {/* Perspectives — saved filter/sort/view combos (legacy telescope). */}
+          <Dropdown
+            label={
+              <span
+                className="inline-flex items-center gap-1.5"
+                title="Perspectives — saved views of this data"
+              >
+                🔭
+                <span>
+                  {activePerspectiveId
+                    ? (allPerspectives.find((candidate) => candidate.id === activePerspectiveId)
+                        ?.name ?? "Perspective")
+                    : "Perspective"}
+                </span>
+              </span>
+            }
+          >
+            <div className="min-w-64">
+              <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                Your perspectives
+              </div>
+              {myPerspectives.length === 0 && (
+                <div className="px-2 py-1 text-sm text-gray-400">
+                  None yet — save the current view below.
+                </div>
+              )}
+              {myPerspectives.map(perspectiveRow)}
+              {sharedPerspectives.length > 0 && (
+                <>
+                  <hr className="my-1 border-gray-100 dark:border-gray-800" />
+                  <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                    Shared with the workspace
+                  </div>
+                  {sharedPerspectives.map(perspectiveRow)}
+                </>
+              )}
+              <hr className="my-1 border-gray-100 dark:border-gray-800" />
+              <button
+                type="button"
+                className={dropdownItem}
+                onClick={() => {
+                  const name = window.prompt("Name this perspective:", `${table.name} ${viewKind}`);
+                  if (name !== null && name.trim()) savePerspective.mutate(name.trim());
+                }}
+              >
+                💾 Save current as perspective…
+              </button>
+              <button
+                type="button"
+                className={dropdownItem}
+                onClick={() => {
+                  setFilterTree(EMPTY_TREE);
+                  setActivePerspectiveId(null);
+                }}
+              >
+                ↺ Clear filters
+              </button>
             </div>
           </Dropdown>
-        )}
 
-        {/* Perspectives — saved filter/sort/view combos (legacy telescope). */}
-        <Dropdown
-          label={
-            <span
-              className="inline-flex items-center gap-1.5"
-              title="Perspectives — saved views of this data"
-            >
-              🔭
-              <span>
-                {activePerspectiveId
-                  ? (allPerspectives.find((candidate) => candidate.id === activePerspectiveId)
-                      ?.name ?? "Perspective")
-                  : "Perspective"}
-              </span>
-            </span>
-          }
-        >
-          <div className="min-w-64">
-            <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
-              Your perspectives
-            </div>
-            {myPerspectives.length === 0 && (
-              <div className="px-2 py-1 text-sm text-gray-400">
-                None yet — save the current view below.
-              </div>
-            )}
-            {myPerspectives.map(perspectiveRow)}
-            {sharedPerspectives.length > 0 && (
-              <>
-                <hr className="my-1 border-gray-100 dark:border-gray-800" />
-                <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
-                  Shared with the workspace
-                </div>
-                {sharedPerspectives.map(perspectiveRow)}
-              </>
-            )}
-            <hr className="my-1 border-gray-100 dark:border-gray-800" />
+          <span className="mx-1 h-5 w-px bg-gray-200 dark:bg-gray-700" />
+
+          {/* Filter toggle — opens the recursive AND/OR builder panel below. */}
+          <button
+            type="button"
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2 text-sm ${
+              filterCount > 0
+                ? "border-blue-300 bg-blue-50 text-blue-700 dark:bg-blue-950/40"
+                : "text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800"
+            }`}
+            title="Filter — nested AND/OR conditions"
+            onClick={() => setFilterOpen((previous) => !previous)}
+          >
+            🔎 Filter{filterCount > 0 ? ` · ${filterCount}` : ""}
+          </button>
+          {filterCount > 0 && (
             <button
               type="button"
-              className={dropdownItem}
-              onClick={() => {
-                const name = window.prompt("Name this perspective:", `${table.name} ${viewKind}`);
-                if (name !== null && name.trim()) savePerspective.mutate(name.trim());
-              }}
-            >
-              💾 Save current as perspective…
-            </button>
-            <button
-              type="button"
-              className={dropdownItem}
+              className="text-sm text-gray-400 hover:text-red-500"
+              title="Clear all filters"
               onClick={() => {
                 setFilterTree(EMPTY_TREE);
                 setActivePerspectiveId(null);
               }}
             >
-              ↺ Clear filters
+              ✕
             </button>
-          </div>
-        </Dropdown>
-
-        <span className="mx-1 h-5 w-px bg-gray-200 dark:bg-gray-700" />
-
-        {/* Filter toggle — opens the recursive AND/OR builder panel below. */}
-        <button
-          type="button"
-          className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2 text-sm ${
-            filterCount > 0
-              ? "border-blue-300 bg-blue-50 text-blue-700 dark:bg-blue-950/40"
-              : "text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800"
-          }`}
-          title="Filter — nested AND/OR conditions"
-          onClick={() => setFilterOpen((previous) => !previous)}
-        >
-          🔎 Filter{filterCount > 0 ? ` · ${filterCount}` : ""}
-        </button>
-        {filterCount > 0 && (
-          <button
-            type="button"
-            className="text-sm text-gray-400 hover:text-red-500"
-            title="Clear all filters"
-            onClick={() => {
-              setFilterTree(EMPTY_TREE);
-              setActivePerspectiveId(null);
-            }}
-          >
-            ✕
-          </button>
-        )}
-
-        {/* Data quality (M62 P2) — only when there is something to say. */}
-        {(issues.data?.records ?? 0) > 0 && (
-          <Dropdown
-            label={
-              <span
-                className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-500"
-                title="Records holding a value their field no longer accepts"
-              >
-                ⚠ {issues.data?.records}
-                {issues.data?.exact === false ? "+" : ""}
-              </span>
-            }
-          >
-            <div className="min-w-72 max-w-96">
-              <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
-                Values their field no longer accepts
-              </div>
-              {issues.data?.fields.map((field) => (
-                <div key={field.fieldId} className="px-2 py-1">
-                  <div className="text-sm font-medium">
-                    {field.name}{" "}
-                    <span className="text-xs font-normal text-gray-400">
-                      · {field.count} record{field.count === 1 ? "" : "s"}
-                    </span>
-                  </div>
-                  {field.rules.map((rule) => (
-                    <button
-                      key={rule.error}
-                      type="button"
-                      className={`${dropdownItem} text-left`}
-                      title="Show only these records"
-                      onClick={() =>
-                        setIssueFilter({
-                          label: `${field.name}: ${rule.error}`,
-                          ids: rule.entryIds,
-                        })
-                      }
-                    >
-                      <span className="text-gray-400">{rule.count}×</span> {rule.error}
-                    </button>
-                  ))}
-                </div>
-              ))}
-              {issues.data?.exact === false && (
-                <div className="border-t border-gray-100 px-2 py-1 text-xs text-gray-400 dark:border-gray-800">
-                  Counted in the first {issues.data.scanned.toLocaleString()} records — there may be
-                  more.
-                </div>
-              )}
-            </div>
-          </Dropdown>
-        )}
-        {issueFilter && (
-          <button
-            type="button"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
-            title="Stop showing only the records with this issue"
-            onClick={() => setIssueFilter(null)}
-          >
-            ⚠ {issueFilter.label} ✕
-          </button>
-        )}
-
-        {/* Utilities — icon-only with tooltips (lean, per "more icons"). */}
-        <span className="ml-auto flex items-center gap-1.5">
-          {ViewConfigEditor && (
-            <ViewConfigEditor config={viewConfig} onChange={setViewConfig} fields={fields} />
           )}
-          {onEditSchema && (
-            <button
-              className="inline-flex h-8 items-center rounded-lg border px-2.5 text-base text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800"
-              type="button"
-              title="Fields, settings & access rights"
-              onClick={onEditSchema}
+
+          {/* Data quality (M62 P2) — only when there is something to say. */}
+          {(issues.data?.records ?? 0) > 0 && (
+            <Dropdown
+              label={
+                <span
+                  className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-500"
+                  title="Records holding a value their field no longer accepts"
+                >
+                  ⚠ {issues.data?.records}
+                  {issues.data?.exact === false ? "+" : ""}
+                </span>
+              }
             >
-              🛠
+              <div className="min-w-72 max-w-96">
+                <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  Values their field no longer accepts
+                </div>
+                {issues.data?.fields.map((field) => (
+                  <div key={field.fieldId} className="px-2 py-1">
+                    <div className="text-sm font-medium">
+                      {field.name}{" "}
+                      <span className="text-xs font-normal text-gray-400">
+                        · {field.count} record{field.count === 1 ? "" : "s"}
+                      </span>
+                    </div>
+                    {field.rules.map((rule) => (
+                      <button
+                        key={rule.error}
+                        type="button"
+                        className={`${dropdownItem} text-left`}
+                        title="Show only these records"
+                        onClick={() =>
+                          setIssueFilter({
+                            label: `${field.name}: ${rule.error}`,
+                            ids: rule.entryIds,
+                          })
+                        }
+                      >
+                        <span className="text-gray-400">{rule.count}×</span> {rule.error}
+                      </button>
+                    ))}
+                  </div>
+                ))}
+                {issues.data?.exact === false && (
+                  <div className="border-t border-gray-100 px-2 py-1 text-xs text-gray-400 dark:border-gray-800">
+                    Counted in the first {issues.data.scanned.toLocaleString()} records — there may
+                    be more.
+                  </div>
+                )}
+              </div>
+            </Dropdown>
+          )}
+          {issueFilter && (
+            <button
+              type="button"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+              title="Stop showing only the records with this issue"
+              onClick={() => setIssueFilter(null)}
+            >
+              ⚠ {issueFilter.label} ✕
             </button>
           )}
-          <button
-            className={`inline-flex h-8 items-center rounded-lg border px-2.5 text-base ${statsOpen ? "bg-gray-800 text-white" : "text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800"}`}
-            type="button"
-            title="Statistics panels"
-            onClick={() => setStatsOpen((previous) => !previous)}
-          >
-            Σ
-          </button>
-          <Dropdown label={<span title="Import / export data">⇅</span>} align="right">
-            {!noExportBtn &&
-              (exporters.data ?? [{ kind: "csv", label: "CSV", app: false }]).map((exporter) => (
-                <a
-                  key={exporter.kind}
-                  className={dropdownItem}
-                  href={api.exportUrl(workspaceId, appId, table.id, exporter.kind)}
-                  download
-                >
-                  ⬇ Export {exporter.label}
-                </a>
-              ))}
-            {!noImportBtn &&
-              clientRegistry.listImporters().map((importer) => (
-                <button
-                  key={importer.kind}
-                  className={dropdownItem}
-                  type="button"
-                  onClick={() =>
-                    setImportingKind((previous) =>
-                      previous === importer.kind ? null : importer.kind,
-                    )
-                  }
-                >
-                  ⬆ Import {importer.label}
-                </button>
-              ))}
-            {fields.some((field) => field.kind === "calculation") && (
+
+          {/* Utilities — icon-only with tooltips (lean, per "more icons"). */}
+          <span className="ml-auto flex items-center gap-1.5">
+            {/* B35 — the 🌐 switcher, shown only when it would do something: at
+              least one instant-storing field that is neither pinned to a zone
+              of its own (a pin overrides the switcher by design) nor opted out
+              with legacy's `hideTZ`. */}
+            {fields.some(
+              (field) =>
+                (field.kind === "datetime" || field.kind === "startend") &&
+                field.config?.hideTZ !== true &&
+                typeof field.config?.zone !== "string",
+            ) && <ZoneSwitcher zone={displayZone} onChange={setDisplayZone} />}
+            {ViewConfigEditor && (
+              <ViewConfigEditor config={viewConfig} onChange={setViewConfig} fields={fields} />
+            )}
+            {onEditSchema && (
               <button
-                className={dropdownItem}
+                className="inline-flex h-8 items-center rounded-lg border px-2.5 text-base text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800"
                 type="button"
-                disabled={recalculate.isPending}
-                title="Re-evaluate all computed fields of this data type"
-                onClick={() => recalculate.mutate()}
+                title="Fields, settings & access rights"
+                onClick={onEditSchema}
               >
-                {recalculate.isPending
-                  ? "↻ Recalculating…"
-                  : recalculate.data
-                    ? `↻ ${recalculate.data.updated}/${recalculate.data.scanned} updated`
-                    : "↻ Recalculate"}
+                🛠
               </button>
             )}
-          </Dropdown>
-        </span>
-        {viewKind !== "table" && (
-          <button
-            className="ml-auto rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white"
-            type="button"
-            onClick={() => {
-              createEntry.reset();
-              setAdding(true);
-              setEditingId(null);
-            }}
-          >
-            New entry
-          </button>
-        )}
-      </div>
+            <button
+              className={`inline-flex h-8 items-center rounded-lg border px-2.5 text-base ${statsOpen ? "bg-gray-800 text-white" : "text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800"}`}
+              type="button"
+              title="Statistics panels"
+              onClick={() => setStatsOpen((previous) => !previous)}
+            >
+              Σ
+            </button>
+            <Dropdown label={<span title="Import / export data">⇅</span>} align="right">
+              {!noExportBtn &&
+                (exporters.data ?? [{ kind: "csv", label: "CSV", app: false }]).map((exporter) => (
+                  <a
+                    key={exporter.kind}
+                    className={dropdownItem}
+                    href={api.exportUrl(workspaceId, appId, table.id, exporter.kind)}
+                    download
+                  >
+                    ⬇ Export {exporter.label}
+                  </a>
+                ))}
+              {!noImportBtn &&
+                clientRegistry.listImporters().map((importer) => (
+                  <button
+                    key={importer.kind}
+                    className={dropdownItem}
+                    type="button"
+                    onClick={() =>
+                      setImportingKind((previous) =>
+                        previous === importer.kind ? null : importer.kind,
+                      )
+                    }
+                  >
+                    ⬆ Import {importer.label}
+                  </button>
+                ))}
+              {fields.some((field) => field.kind === "calculation") && (
+                <button
+                  className={dropdownItem}
+                  type="button"
+                  disabled={recalculate.isPending}
+                  title="Re-evaluate all computed fields of this data type"
+                  onClick={() => recalculate.mutate()}
+                >
+                  {recalculate.isPending
+                    ? "↻ Recalculating…"
+                    : recalculate.data
+                      ? `↻ ${recalculate.data.updated}/${recalculate.data.scanned} updated`
+                      : "↻ Recalculate"}
+                </button>
+              )}
+            </Dropdown>
+          </span>
+          {viewKind !== "table" && (
+            <button
+              className="ml-auto rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white"
+              type="button"
+              onClick={() => {
+                createEntry.reset();
+                setAdding(true);
+                setEditingId(null);
+              }}
+            >
+              New entry
+            </button>
+          )}
+        </div>
 
-      {/* Recursive AND/OR filter builder (legacy nested dataFilter). */}
-      {filterOpen && (
-        <div className="mb-3 rounded-lg border bg-gray-50/60 p-3 dark:bg-gray-900/40">
-          <FilterGroupBuilder
+        {/* Recursive AND/OR filter builder (legacy nested dataFilter). */}
+        {filterOpen && (
+          <div className="mb-3 rounded-lg border bg-gray-50/60 p-3 dark:bg-gray-900/40">
+            <FilterGroupBuilder
+              fields={fields}
+              group={filterTree}
+              operatorsFor={operatorsFor}
+              onChange={(next) => {
+                setFilterTree(next);
+                setActivePerspectiveId(null);
+              }}
+            />
+          </div>
+        )}
+
+        {shareUrl && (
+          <p className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border bg-green-50 px-3 py-2 text-sm">
+            Public link:{" "}
+            <a className="text-blue-600 underline" href={shareUrl} target="_blank" rel="noreferrer">
+              {shareUrl}
+            </a>
+            <button
+              className="text-gray-500 hover:underline"
+              type="button"
+              onClick={() => void navigator.clipboard?.writeText(shareUrl)}
+            >
+              Copy
+            </button>
+            <EmbedSnippet url={shareUrl} title="Shared view" />
+            <button
+              className="text-red-500 hover:underline"
+              type="button"
+              onClick={() => {
+                void api.revokePerspectiveShare(workspaceId, appId, activePerspectiveId!);
+                setShareUrl(null);
+              }}
+            >
+              Revoke
+            </button>
+          </p>
+        )}
+
+        {statsOpen && (
+          <div className="mb-3 flex flex-wrap gap-4 rounded-lg border bg-gray-50/50 p-3">
+            {fields
+              .map((field) => ({ field, Stats: clientRegistry.getFieldType(field.kind)?.Stats }))
+              .filter((item): item is typeof item & { Stats: NonNullable<typeof item.Stats> } =>
+                Boolean(item.Stats),
+              )
+              .map(({ field, Stats }) => (
+                <div key={field.id} className="min-w-40">
+                  <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                    {field.name}
+                  </p>
+                  <Stats
+                    values={(entries.data ?? [])
+                      .map((entry) => entry.data[field.id])
+                      .filter((value) => value !== undefined && value !== null)}
+                    total={entries.data?.length ?? 0}
+                    config={field.config}
+                  />
+                </div>
+              ))}
+            {fields.every((field) => !clientRegistry.getFieldType(field.kind)?.Stats) && (
+              <p className="text-sm text-gray-400">No fields with statistics on this data type.</p>
+            )}
+          </div>
+        )}
+
+        {importingKind && (
+          <ImportPanel
+            workspaceId={workspaceId}
+            appId={appId}
+            table={table}
             fields={fields}
-            group={filterTree}
-            operatorsFor={operatorsFor}
-            onChange={(next) => {
-              setFilterTree(next);
-              setActivePerspectiveId(null);
+            kind={importingKind}
+            onDone={() => {
+              setImportingKind(null);
+              void queryClient.invalidateQueries({
+                queryKey: ["entries", workspaceId, appId, table.id],
+              });
             }}
           />
-        </div>
-      )}
+        )}
 
-      {shareUrl && (
-        <p className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border bg-green-50 px-3 py-2 text-sm">
-          Public link:{" "}
-          <a className="text-blue-600 underline" href={shareUrl} target="_blank" rel="noreferrer">
-            {shareUrl}
-          </a>
-          <button
-            className="text-gray-500 hover:underline"
-            type="button"
-            onClick={() => void navigator.clipboard?.writeText(shareUrl)}
-          >
-            Copy
-          </button>
-          <EmbedSnippet url={shareUrl} title="Shared view" />
-          <button
-            className="text-red-500 hover:underline"
-            type="button"
-            onClick={() => {
-              void api.revokePerspectiveShare(workspaceId, appId, activePerspectiveId!);
-              setShareUrl(null);
+        {viewKind === "table" ? (
+          <EntriesTable
+            // Re-mount when a perspective is applied so the saved view state
+            // (sort / columns / group / page size) re-seeds the table.
+            key={activePerspectiveId ?? "none"}
+            workspaceId={workspaceId}
+            appId={appId}
+            table={table}
+            fields={fields}
+            filterTree={filterTree}
+            issueIds={issueFilter?.ids}
+            onEditSchema={onEditSchema}
+            initialView={initialTableView}
+            onViewChange={(view) => {
+              tableViewRef.current = view;
             }}
-          >
-            Revoke
-          </button>
-        </p>
-      )}
-
-      {statsOpen && (
-        <div className="mb-3 flex flex-wrap gap-4 rounded-lg border bg-gray-50/50 p-3">
-          {fields
-            .map((field) => ({ field, Stats: clientRegistry.getFieldType(field.kind)?.Stats }))
-            .filter((item): item is typeof item & { Stats: NonNullable<typeof item.Stats> } =>
-              Boolean(item.Stats),
-            )
-            .map(({ field, Stats }) => (
-              <div key={field.id} className="min-w-40">
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
-                  {field.name}
-                </p>
-                <Stats
-                  values={(entries.data ?? [])
-                    .map((entry) => entry.data[field.id])
-                    .filter((value) => value !== undefined && value !== null)}
-                  total={entries.data?.length ?? 0}
-                  config={field.config}
-                />
-              </div>
-            ))}
-          {fields.every((field) => !clientRegistry.getFieldType(field.kind)?.Stats) && (
-            <p className="text-sm text-gray-400">No fields with statistics on this data type.</p>
-          )}
-        </div>
-      )}
-
-      {importingKind && (
-        <ImportPanel
-          workspaceId={workspaceId}
-          appId={appId}
-          table={table}
-          fields={fields}
-          kind={importingKind}
-          onDone={() => {
-            setImportingKind(null);
-            void queryClient.invalidateQueries({
-              queryKey: ["entries", workspaceId, appId, table.id],
-            });
-          }}
-        />
-      )}
-
-      {viewKind === "table" ? (
-        <EntriesTable
-          // Re-mount when a perspective is applied so the saved view state
-          // (sort / columns / group / page size) re-seeds the table.
-          key={activePerspectiveId ?? "none"}
-          workspaceId={workspaceId}
-          appId={appId}
-          table={table}
-          fields={fields}
-          filterTree={filterTree}
-          issueIds={issueFilter?.ids}
-          onEditSchema={onEditSchema}
-          initialView={initialTableView}
-          onViewChange={(view) => {
-            tableViewRef.current = view;
-          }}
-        />
-      ) : (
-        <>
-          {adding && (
-            <EntryFormPanel
-              context={buildInputContext(workspaceId, appId)}
-              fields={fields}
-              initial={{}}
-              pending={createEntry.isPending}
-              error={createEntry.error}
-              onSave={(data) => createEntry.mutate(data)}
-              onCancel={() => setAdding(false)}
-            />
-          )}
-          {editingEntry && (
-            <EntryFormPanel
-              context={buildInputContext(workspaceId, appId)}
-              key={editingEntry.id}
-              fields={fields}
-              initial={editingEntry.data}
-              pending={updateEntry.isPending}
-              error={updateEntry.error}
-              onSave={(data) => updateEntry.mutate({ entryId: editingEntry.id, data })}
-              onCancel={() => setEditingId(null)}
-            />
-          )}
-          {ViewComponent && (
-            <ViewComponent
-              entries={entries.data ?? []}
-              fields={fields}
-              config={viewConfig}
-              context={viewContext}
-              renderCell={(field, value) => (
-                <FieldCellRenderer field={field as TypeNode} value={value} context={cellContext} />
-              )}
-              onEdit={(entryId) => {
-                updateEntry.reset();
-                setEditingId(entryId);
-                setAdding(false);
-              }}
-              // B32 direct manipulation (kanban drag): writes the field
-              // without routing through the form — so it must NOT reuse
-              // `updateEntry`, whose success closes the open editor.
-              onPatch={(entryId, data) => patchEntry.mutate({ entryId, data })}
-              onDelete={(entryId) => deleteEntry.mutate(entryId)}
-            />
-          )}
-        </>
-      )}
-    </div>
+          />
+        ) : (
+          <>
+            {adding && (
+              <EntryFormPanel
+                context={buildInputContext(workspaceId, appId)}
+                fields={fields}
+                initial={{}}
+                pending={createEntry.isPending}
+                error={createEntry.error}
+                onSave={(data) => createEntry.mutate(data)}
+                onCancel={() => setAdding(false)}
+              />
+            )}
+            {editingEntry && (
+              <EntryFormPanel
+                context={buildInputContext(workspaceId, appId)}
+                key={editingEntry.id}
+                fields={fields}
+                initial={editingEntry.data}
+                pending={updateEntry.isPending}
+                error={updateEntry.error}
+                onSave={(data) => updateEntry.mutate({ entryId: editingEntry.id, data })}
+                onCancel={() => setEditingId(null)}
+              />
+            )}
+            {ViewComponent && (
+              <ViewComponent
+                entries={entries.data ?? []}
+                fields={fields}
+                config={viewConfig}
+                context={viewContext}
+                renderCell={(field, value) => (
+                  <FieldCellRenderer
+                    field={field as TypeNode}
+                    value={value}
+                    context={cellContext}
+                  />
+                )}
+                onEdit={(entryId) => {
+                  updateEntry.reset();
+                  setEditingId(entryId);
+                  setAdding(false);
+                }}
+                // B32 direct manipulation (kanban drag): writes the field
+                // without routing through the form — so it must NOT reuse
+                // `updateEntry`, whose success closes the open editor.
+                onPatch={(entryId, data) => patchEntry.mutate({ entryId, data })}
+                onDelete={(entryId) => deleteEntry.mutate(entryId)}
+              />
+            )}
+          </>
+        )}
+      </div>
+    </DisplayZoneProvider>
   );
 }

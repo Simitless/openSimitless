@@ -1,6 +1,9 @@
 import {
   defineClientPlugin,
   expandSpanOccurrences,
+  instantToWall,
+  parseStoredInstant,
+  useDisplayZone,
   type ViewConfigEditorProps,
   type ViewProps,
 } from "@simitless/plugin-sdk/client";
@@ -31,11 +34,26 @@ function DateFieldEditor({ config, onChange, fields }: ViewConfigEditorProps) {
 }
 
 function AgendaView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
+  const zone = useDisplayZone();
   const dateField = fields.find((field) => field.id === config.dateFieldId);
   if (!dateField) {
     return <p className="text-sm text-gray-400">Pick a date field to use the agenda view.</p>;
   }
   const titleField = fields.find((field) => field.id !== dateField.id);
+
+  /**
+   * Every row is keyed by its wall clock in the reader's zone, because that is
+   * what the agenda groups on: an event at 23:30 UTC belongs under *tomorrow*
+   * for a reader in Paris, and slicing the stored instant would file it under
+   * today with a time nobody in the room recognises.
+   */
+  const wallOf = (raw: unknown): string | null => {
+    if (typeof raw !== "string" || raw === "") return null;
+    // A zone-less date stays the day it names; nothing to convert.
+    if (dateField.kind === "date") return raw.slice(0, 10);
+    const instant = parseStoredInstant(raw, zone);
+    return instant ? instantToWall(instant, zone) : null;
+  };
 
   const dated =
     dateField.kind === "startend"
@@ -47,17 +65,14 @@ function AgendaView({ entries, fields, config, renderCell, onEdit }: ViewProps) 
           rangeEnd.setDate(rangeEnd.getDate() + 90);
           return entries
             .flatMap((entry) =>
-              expandSpanOccurrences(entry.data[dateField.id], rangeStart, rangeEnd, 30).map(
-                (occurrence) => ({
-                  entry,
-                  raw: `${occurrence.start.getFullYear()}-${String(occurrence.start.getMonth() + 1).padStart(2, "0")}-${String(occurrence.start.getDate()).padStart(2, "0")}T${String(occurrence.start.getHours()).padStart(2, "0")}:${String(occurrence.start.getMinutes()).padStart(2, "0")}`,
-                }),
+              expandSpanOccurrences(entry.data[dateField.id], rangeStart, rangeEnd, 30, zone).map(
+                (occurrence) => ({ entry, raw: instantToWall(occurrence.start, zone) }),
               ),
             )
             .sort((a, b) => a.raw.localeCompare(b.raw));
         })()
       : entries
-          .map((entry) => ({ entry, raw: entry.data[dateField.id] }))
+          .map((entry) => ({ entry, raw: wallOf(entry.data[dateField.id]) }))
           .filter(
             (item): item is { entry: typeof item.entry; raw: string } =>
               typeof item.raw === "string",

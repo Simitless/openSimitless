@@ -70,7 +70,10 @@ function dummyValueFor(kind: string): unknown {
   if (["number", "money", "slider", "rating", "duration", "cumulvote", "order"].includes(kind))
     return 1;
   if (["checkbox", "toggle", "checkicon"].includes(kind)) return true;
-  if (["date", "datetime"].includes(kind)) return "2026-01-01";
+  if (kind === "date") return "2026-01-01";
+  // B35: a datetime is a stored instant, so the dry run has to see one — a
+  // bare date would exercise the formula against a shape it never gets.
+  if (kind === "datetime") return "2026-01-01T00:00:00.000Z";
   return "sample";
 }
 

@@ -1714,35 +1714,89 @@ legacy spec files. Promote to milestones as needed.
   "screenreader mode" toggle is deliberately superseded: the modern
   approach is the semantic-HTML/ARIA work the accessibility pass already
   invested in, not a separate mode.
-- **B35 — UTC-instant datetime storage & zone-aware display**
-  (2026-08-04, correction of a B30 misfiling; product request — "times
-  and dates were always recorded in UTC… and work across the globe with
-  exact events"). Verified against legacy source: every datetime write
-  went `moment.tz(<wall clock>, <display zone>).toISOString()` — a
-  **UTC instant** — and every render went `moment.tz(value, zone)`
-  with the zone defaulting to the viewer's browser (`moment.tz.guess()`),
-  so two collaborators in different zones saw the *same instant* as
-  different wall times. A per-view globe button switched the display
-  zone (ephemeral, per template instance), with an amber warning when
-  viewing a zone other than your own; `opts.hideTZ` hid that button.
-  The new platform stores naive local strings ("YYYY-MM-DDTHH:MM"),
-  which shows everyone the same wall time — *different instants* — and
-  loses cross-timezone exactness. To build: (1) store `datetime` and
-  `startend` values as UTC instants (ISO `…Z`), converting at the input
-  boundary from the editor's zone; (2) render zone-aware, defaulting to
-  the viewer's zone, with the per-view zone switcher and its
-  not-your-zone warning; (3) `hideTZ` config to hide the switcher —
-  plus what legacy never had: an optional **per-field pinned zone**
-  ("always Europe/Paris"), which legacy users asked hideTZ to be and it
-  wasn't; (4) migration for stored naive values (interpret in a
-  deployment-configured assumed zone, or per-workspace default). Fix
-  what legacy got wrong while porting: the `date` kind's off-by-one
-  west of UTC (`new Date("2020-01-05")` parsed UTC, rendered local),
-  the calendar fetch-window/display-zone disagreement
-  (`startOf('day')` in browser zone vs grid in display zone), and the
-  zone choice never persisting. The `time` and `date` kinds stay
-  zone-less (a birthday has no timezone); `startend`/`datetime` are
-  the instants. Legacy refs: datetime.js:16-99, startend.js:19-161,
+- ~~**B35 — UTC-instant datetime storage & zone-aware display**~~ — ✅
+  **P1 shipped.** `datetime` and `startend` store a fixed-width UTC
+  instant (`2026-08-04T12:00:00.000Z`); `date` and `time` stay zone-less,
+  because a birthday has no timezone and shifting one is how you land a
+  day early west of UTC.
+
+  **Reading is tolerant, writing is strict.** The value schema still
+  accepts the old naive form, because `toText` returns `""` for a value
+  that fails it — tightening the schema alone would blank every
+  un-migrated row rather than merely refuse the next write. `normalize`
+  converts naive → instant on the way in (idempotent, so API clients
+  written against the old shape keep working), and `validate` holds
+  writes to the instant form once it has.
+
+  **Zone conversion is hand-written on `Intl`**
+  (`packages/plugin-sdk/src/zone.ts`) — the platform ships no date
+  library and `Temporal` is not in Node 22. The two DST days are decided
+  explicitly rather than falling out of the arithmetic: a spring-forward
+  gap resolves *forward* (02:30 reads back as 03:30, what `moment.tz`
+  did and therefore what legacy stored), and a fall-back overlap takes
+  the *first* of the two readings (matching moment and Luxon).
+
+  **Precedence, resolved in one place** (`useFieldZone`): the field's
+  pinned zone, then the view's chosen zone, then the reader's own. The
+  zone travels by React context, not as a prop — every surface showing a
+  datetime renders a field `Cell`, and threading it through each
+  separately is how a column ends up showing two zones at once. The 🌐
+  switcher is a labelled `<select>` rather than legacy's click-to-open
+  popover: same interaction, keyboard-reachable, and the zone you are
+  reading in is *visible* instead of hidden behind a button. Ephemeral,
+  as legacy had it. `hideTZ` keeps its legacy meaning; the **per-field
+  pinned zone** is the setting legacy users kept asking `hideTZ` to be
+  and it wasn't (hiding the switcher left everyone reading in their own
+  zone, hiding the control without settling the question).
+
+  **Recurrence steps the wall clock**, not the instant: "every day at
+  09:00" stays 09:00 through a DST change instead of drifting an hour,
+  so the interval between two occurrences is 23 or 25 hours where the
+  calendar says it should be.
+
+  **Migration `0033`** converts stored naive values, interpreting them in
+  `simitless.legacy_datetime_zone` (unset = UTC = the identity
+  transform, the only default that cannot silently move somebody's
+  data — see OPERATIONS.md). It re-implements `wallToInstant` in
+  PL/pgSQL rather than using Postgres's `AT TIME ZONE`, which resolves
+  the repeated hour to the *second* occurrence where the application
+  resolves it to the first; a migration that quietly disagreed with the
+  runtime would make the "same wall clock, same instant, everywhere"
+  guarantee false in the one place nobody would look. Asserted in
+  `datetimeMigration.test.ts` against a real Postgres, which is why the
+  `checks` CI job now has one.
+
+  **Server-side rendering** (exports, record emails, doc templates,
+  search index, kind conversion) all goes through `toText`, so it uses
+  the field's pinned zone or UTC — never the host's `TZ`, which is a
+  deployment accident. Renderings carry their offset
+  (`2026-08-04 14:00 +02:00`): unambiguous, and `deserialize` takes it
+  back unchanged.
+
+  Two legacy bugs did **not** need porting-and-fixing because the port
+  never had them: the calendar's fetch-window/display-zone disagreement
+  (this calendar filters client-side over already-fetched entries, so
+  there is no fetch window), and the `date` off-by-one in the cell
+  renderer (already `${value}T00:00`) — though `date`'s `deserialize`
+  did still round-trip through `toISOString`, and that is fixed.
+
+  **Still open (P2):** persisting a reader's zone choice as a preference
+  (deliberately not P1 — legacy's was ephemeral and the switcher is for
+  checking, not for configuring); a workspace-level default zone to sit
+  under the field pin; and zone-aware *filtering* — "entries on
+  2026-08-04" is still evaluated against the stored instant rather than
+  the reader's day boundaries.
+
+  **Legacy, verified against source** (the analysis this was built from):
+  every datetime write went
+  `moment.tz(<wall clock>, <display zone>).toISOString()` — a UTC instant —
+  and every render went `moment.tz(value, zone)` with the zone defaulting
+  to the viewer's browser (`moment.tz.guess()`). A per-view globe button
+  switched the display zone, ephemeral per template instance, with an
+  amber warning when viewing a zone other than your own; `opts.hideTZ`
+  hid that button, and `sameZones` compared zone *names*, so it warned
+  about differences that weren't ones (now `sameClock`, which compares
+  the offsets in force). Refs: datetime.js:16-99, startend.js:19-161,
   calendar.js:46-639, systemfields.js:557-744, dbschema.js:16.
 
 **Platform decision (2026-07-27): typed identifiers everywhere.** Every

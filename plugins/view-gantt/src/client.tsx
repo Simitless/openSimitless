@@ -1,6 +1,8 @@
 import {
   defineClientPlugin,
   type FieldLike,
+  parseStoredInstant,
+  useDisplayZone,
   type ViewConfigEditorProps,
   type ViewProps,
 } from "@simitless/plugin-sdk/client";
@@ -42,15 +44,21 @@ function GanttConfigEditor({ config, onChange, fields }: ViewConfigEditorProps) 
   );
 }
 
-function parseDay(value: unknown): number | null {
+/**
+ * A bar's endpoint as an instant. A zone-less `date` is pinned to midnight in
+ * the reader's zone — the only reading that keeps it on the day it names —
+ * and a stored `datetime` is already an instant.
+ */
+function parseDay(value: unknown, zone: string): number | null {
   if (typeof value !== "string" || value === "") return null;
-  const time = new Date(value.length === 10 ? `${value}T00:00` : value).getTime();
-  return Number.isNaN(time) ? null : time;
+  const instant = parseStoredInstant(value.length === 10 ? `${value}T00:00` : value, zone);
+  return instant ? instant.getTime() : null;
 }
 
 const DAY = 86_400_000;
 
 function GanttView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
+  const zone = useDisplayZone();
   const startField = fields.find((field) => field.id === config.startFieldId);
   const endField = fields.find((field) => field.id === config.endFieldId);
   if (!startField || !endField) {
@@ -63,8 +71,8 @@ function GanttView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
   const spans = entries
     .map((entry) => ({
       entry,
-      start: parseDay(entry.data[startField.id]),
-      end: parseDay(entry.data[endField.id]),
+      start: parseDay(entry.data[startField.id], zone),
+      end: parseDay(entry.data[endField.id], zone),
     }))
     .filter(
       (item): item is { entry: typeof item.entry; start: number; end: number } =>
@@ -79,7 +87,9 @@ function GanttView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
   const windowEnd = Math.max(...spans.map((span) => span.end)) + DAY;
   const windowSize = Math.max(DAY, windowEnd - windowStart);
   const format = (time: number) =>
-    new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(time));
+    new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: zone }).format(
+      new Date(time),
+    );
 
   return (
     <div className="rounded-lg border p-3">

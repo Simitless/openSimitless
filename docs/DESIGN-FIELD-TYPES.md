@@ -52,6 +52,21 @@ map draw through. `startend` goes further and reads through a *looser*
 recurrence schema than it writes: a frequency nobody recognises is no rule at
 all, but an interval of 0 still describes something a calendar can draw.
 
+**B35 found the sharpest case of this, on a scalar.** Moving `datetime` from a
+naive wall clock to a UTC instant looks like a schema tightening — the format
+*is* the whole value, which is exactly the shape that argues for the schema.
+But the rows already in the database were in the old format, and a read path
+that fails its schema returns empty rather than throwing (`toText` does, by
+design, so an export still renders and the search index still builds). A
+strict schema would therefore have blanked every un-migrated row: not "your
+next write is refused", but "your data is gone until you migrate". So the
+schema stays tolerant of both forms and `validate` — which only runs on the
+write path — carries the new rule, with `normalize` converting ahead of it so
+existing API clients never see the refusal at all. The general form: **when a
+format changes under stored data, the schema describes what may be read and
+the rule describes what may be written**, and they are only the same thing
+when no old rows exist.
+
 These object kinds are also where §7's "loose ones" turned out to be less loose
 than expected. `asFileMeta` was already a *coercing* reader — it filled a
 missing `size` with 0 and dropped a thumbnail without a url — and that is
