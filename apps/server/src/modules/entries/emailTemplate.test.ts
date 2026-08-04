@@ -7,11 +7,18 @@ const fields: FieldRow[] = [
   { id: "f-name", kind: "text", name: "Name", config: {} },
   { id: "f-price", kind: "number", name: "Price", config: {} },
   { id: "f-span", kind: "startend", name: "Meeting", config: {} },
+  {
+    id: "f-span-paris",
+    kind: "startend",
+    name: "Meeting (Paris)",
+    config: { zone: "Europe/Paris" },
+  },
 ];
 const data = {
   "f-name": "Jane",
   "f-price": 12.5,
-  "f-span": { start: "2026-08-01T09:00", end: "2026-08-01T10:00" },
+  "f-span": { start: "2026-08-01T09:00:00.000Z", end: "2026-08-01T10:00:00.000Z" },
+  "f-span-paris": { start: "2026-08-01T09:00:00.000Z", end: "2026-08-01T10:00:00.000Z" },
 };
 
 describe("fillTemplate (M16/M22 record emails)", () => {
@@ -19,8 +26,18 @@ describe("fillTemplate (M16/M22 record emails)", () => {
     expect(fillTemplate("Dear {{f-name}}, total {{f-price}}.", fields, data, registry)).toBe(
       "Dear Jane, total 12.5.",
     );
+    // B35: an email has no viewer to ask, so an unpinned field renders in UTC —
+    // and says so. The offset is part of the text because a bare wall clock in
+    // an email is the ambiguity this milestone exists to remove.
     expect(fillTemplate("At: {{ f-span }}", fields, data, registry)).toBe(
-      "At: 2026-08-01T09:00 → 2026-08-01T10:00",
+      "At: 2026-08-01 09:00 Z → 2026-08-01 10:00 Z",
+    );
+  });
+
+  it("renders a pinned field in its own zone, not the server's", () => {
+    // Same instant, same server, different column: the pin is what decides.
+    expect(fillTemplate("At: {{ f-span-paris }}", fields, data, registry)).toBe(
+      "At: 2026-08-01 11:00 +02:00 → 2026-08-01 12:00 +02:00",
     );
   });
 

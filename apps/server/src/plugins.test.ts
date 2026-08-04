@@ -91,7 +91,12 @@ describe("validators", () => {
     ["checkbox", "yes", {}, false],
     ["date", "2026-07-07", {}, true],
     ["date", "2026-13-40", {}, false],
-    ["datetime", "2026-07-07T14:30", {}, true],
+    // B35: a datetime is a UTC instant. The naive wall clock still *parses*
+    // (old rows must keep reading) but no longer passes a write — `normalize`
+    // is what turns one into the other, and it runs before this.
+    ["datetime", "2026-07-07T14:30:00.000Z", {}, true],
+    ["datetime", "2026-07-07T14:30", {}, false],
+    ["datetime", "not a date", {}, false],
     ["time", "23:59", {}, true],
     ["time", "24:99", {}, false],
     ["duration", 3600, {}, true],
@@ -120,8 +125,9 @@ describe("validators", () => {
     ["richtext", "<p>ok</p>", {}, true],
     ["identicode", "INV-ABC123", {}, true],
     ["identicode", "", {}, false],
-    ["startend", { start: "2026-07-01T09:00", end: "2026-07-01T10:00" }, {}, true],
-    ["startend", { start: "2026-07-01T10:00", end: "2026-07-01T09:00" }, {}, false],
+    ["startend", { start: "2026-07-01T09:00:00.000Z", end: "2026-07-01T10:00:00.000Z" }, {}, true],
+    ["startend", { start: "2026-07-01T10:00:00.000Z", end: "2026-07-01T09:00:00.000Z" }, {}, false],
+    ["startend", { start: "2026-07-01T09:00", end: "2026-07-01T10:00" }, {}, false],
     ["namedselect", "a", { options: ["a | Label A", "b | Label B"] }, true],
     ["namedselect", "c", { options: ["a | Label A"] }, false],
     ["multinamedselect", ["a", "b"], { options: ["a | A", "b | B"] }, true],

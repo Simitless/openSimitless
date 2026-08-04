@@ -1,17 +1,111 @@
-import { defineFieldType, definePlugin, invalid, valid } from "@simitless/plugin-sdk";
+import {
+  defineFieldType,
+  definePlugin,
+  instantToWall,
+  invalid,
+  isValidZone,
+  valid,
+  wallToInstant,
+  zoneOffsetMinutes,
+} from "@simitless/plugin-sdk";
 import { z } from "zod";
 
 /**
  * Date/time values are stored as ISO-8601 strings:
- *  - date:     "YYYY-MM-DD"
- *  - datetime: "YYYY-MM-DDTHH:MM" (local, no timezone — legacy behavior)
- *  - time:     "HH:MM"
+ *  - date:     "YYYY-MM-DD"              — zone-less
+ *  - datetime: "YYYY-MM-DDTHH:MM:SS.sssZ" — a UTC **instant** (B35)
+ *  - time:     "HH:MM"                    — zone-less
+ *
+ * ## Why `datetime` is an instant and `date` is not (B35)
+ *
+ * A `datetime` names a moment two people in different countries must agree on:
+ * a meeting, a deadline, a reading taken. Storing the wall clock someone typed
+ * — which is what this port did, and what the naive "YYYY-MM-DDTHH:MM" above
+ * used to be — shows everyone the *same digits*, which means everyone a
+ * *different moment*. Legacy got this right: every write went
+ * `moment.tz(wall, displayZone).toISOString()`.
+ *
+ * A `date` and a `time` are the opposite: a birthday is not an instant, and
+ * shifting it by a zone is how you land a day early west of UTC. They stay
+ * zone-less, and nothing here converts them.
+ *
+ * ## Reading is tolerant, writing is strict
+ *
+ * The value schema accepts a legacy naive datetime as well as an instant,
+ * because `toText` and every other read path return empty for a value that
+ * fails the schema — tightening it alone would blank every row written before
+ * the migration rather than merely refusing the next write. `normalize`
+ * converts naive to instant on the way in, and `validate` holds writes to the
+ * instant form once it has.
  */
 const PATTERNS: Record<string, { re: RegExp; label: string }> = {
   date: { re: /^\d{4}-\d{2}-\d{2}$/, label: "YYYY-MM-DD" },
   datetime: { re: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/, label: "YYYY-MM-DDTHH:MM" },
   time: { re: /^\d{2}:\d{2}(:\d{2})?$/, label: "HH:MM" },
 };
+
+/**
+ * A stored instant: always 24 characters, so a plain text `ORDER BY` over the
+ * JSONB column still sorts chronologically (`sortExpr` compares these as text).
+ * A mixed-width format would sort "2026-08-04T09:00Z" after
+ * "2026-08-04T10:00:00.000Z".
+ */
+const INSTANT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+
+/** The naive wall clock this port used to store, still readable. */
+const NAIVE_RE = PATTERNS.datetime!.re;
+
+/**
+ * The zone a *server-side* conversion uses when it has no viewer to ask: the
+ * field's pinned zone if it has one, else UTC.
+ *
+ * UTC rather than the server's own zone is the point — `process.env.TZ` is a
+ * deployment accident, and letting it decide would make the same payload mean
+ * different instants on two machines running the same code.
+ */
+function serverZone(config: { zone?: string | undefined }): string {
+  return config.zone && isValidZone(config.zone) ? config.zone : "UTC";
+}
+
+/** An instant string from anything already known to be a real date. */
+function toInstant(value: Date): string {
+  return value.toISOString();
+}
+
+/**
+ * A stored datetime as a UTC instant, whichever of the two forms it is in.
+ * Legacy naive values are read in `zone` — the same interpretation the
+ * migration applies, so a row reads the same before and after it runs.
+ */
+export function datetimeInstant(value: string, zone: string): Date | null {
+  if (INSTANT_RE.test(value)) {
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+  if (NAIVE_RE.test(value)) return wallToInstant(value.slice(0, 16), zone);
+  const loose = new Date(value);
+  return Number.isNaN(loose.getTime()) ? null : loose;
+}
+
+/** "+02:00" / "-05:30" / "Z" — the offset in force, so a rendering re-imports. */
+function offsetLabel(instant: Date, zone: string): string {
+  const minutes = zoneOffsetMinutes(instant, zone);
+  if (minutes === 0) return "Z";
+  const sign = minutes < 0 ? "-" : "+";
+  const absolute = Math.abs(minutes);
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${sign}${pad(Math.floor(absolute / 60))}:${pad(absolute % 60)}`;
+}
+
+/**
+ * How a datetime reads with nobody watching — an export, an email, the search
+ * index. The wall clock in the effective zone *plus* its offset, because a
+ * bare wall clock in a CSV is the very ambiguity this milestone removes, and
+ * because `Date.parse` takes this back unchanged on re-import.
+ */
+function renderInstant(instant: Date, zone: string): string {
+  return `${instantToWall(instant, zone).replace("T", " ")} ${offsetLabel(instant, zone)}`;
+}
 
 /** "25:99" matches the pattern and is not a time; the same for "2026-13-45". */
 function isRealTime(value: string): boolean {
@@ -25,20 +119,43 @@ function isRealTime(value: string): boolean {
  * that is not in the format is not a date, and there is no `normalize` here
  * whose job it would be to put it in one.
  */
-function temporalKind(kind: string, name: string) {
+/**
+ * B30 display options (legacy opts.countdown / opts.hideNow). `relative`
+ * renders cells as "in 3 days" / "2 months ago"; `hideNow` removes the
+ * one-click now-stamp button from the input. Display-only: neither
+ * changes what the field stores, so `.catch` keeps writes flowing.
+ */
+const displayConfig = {
+  relative: z.boolean().optional().catch(undefined),
+  hideNow: z.boolean().optional().catch(undefined),
+};
+
+/**
+ * B35 zone options, on the kinds that store an instant.
+ *
+ * `zone` pins the field to one zone for everybody — "this column is always
+ * Europe/Paris", which is what legacy users kept asking `hideTZ` to be and it
+ * wasn't: hiding the switcher left the reading in the *viewer's* zone, so it
+ * hid the control without fixing the disagreement. `hideTZ` keeps its legacy
+ * meaning, hiding the per-view switcher.
+ */
+const zoneConfig = {
+  zone: z
+    .string()
+    .refine(isValidZone, { error: "not a valid IANA time zone" })
+    .optional()
+    .catch(undefined),
+  hideTZ: z.boolean().optional().catch(undefined),
+};
+
+/** `date` and `time`: zone-less by nature, and unchanged by B35. */
+function zonelessKind(kind: "date" | "time", name: string) {
   const pattern = PATTERNS[kind]!;
   return defineFieldType({
     kind,
     name,
     operators: ["eq", "neq", "gt", "gte", "lt", "lte", "between", "empty", "notEmpty"],
-    // B30 display options (legacy opts.countdown / opts.hideNow). `relative`
-    // renders cells as "in 3 days" / "2 months ago"; `hideNow` removes the
-    // one-click now-stamp button from the input. Display-only: neither
-    // changes what the field stores, so `.catch` keeps writes flowing.
-    config: z.object({
-      relative: z.boolean().optional().catch(undefined),
-      hideNow: z.boolean().optional().catch(undefined),
-    }),
+    config: z.object(displayConfig),
     value: z
       .string({ error: "expected a string" })
       .regex(pattern.re, { error: `expected ${pattern.label}` })
@@ -52,8 +169,10 @@ function temporalKind(kind: string, name: string) {
       if (kind === "time") return null;
       const parsed = new Date(text);
       if (Number.isNaN(parsed.getTime())) return null;
-      const iso = parsed.toISOString();
-      return kind === "date" ? iso.slice(0, 10) : iso.slice(0, 16);
+      // `toISOString` would shift a date west of UTC onto the previous day —
+      // the off-by-one legacy shipped. A date has no zone to convert *from*,
+      // so read the digits the parse produced in the same frame it read them.
+      return `${parsed.getUTCFullYear()}-${String(parsed.getUTCMonth() + 1).padStart(2, "0")}-${String(parsed.getUTCDate()).padStart(2, "0")}`;
     },
     toText(value) {
       return value;
@@ -61,10 +180,60 @@ function temporalKind(kind: string, name: string) {
   });
 }
 
+/** `datetime`: a UTC instant. See the module docblock for why. */
+const datetime = defineFieldType({
+  kind: "datetime",
+  name: "Date & time",
+  operators: ["eq", "neq", "gt", "gte", "lt", "lte", "between", "empty", "notEmpty"],
+  config: z.object({ ...displayConfig, ...zoneConfig }),
+  // Tolerant on purpose — an instant, or the naive wall clock written before
+  // B35. Reads never lose a row; `validate` is what holds the line on writes.
+  value: z
+    .string({ error: "expected a string" })
+    .refine((value) => INSTANT_RE.test(value) || NAIVE_RE.test(value), {
+      error: "expected an ISO instant (YYYY-MM-DDTHH:MM:SS.sssZ)",
+    })
+    .refine((value) => !Number.isNaN(Date.parse(value)), { error: "not a real date" }),
+  /**
+   * The self-healing half: a naive datetime — from an API client written
+   * against the old shape, or a stored default — becomes an instant here, read
+   * in the field's pinned zone or UTC. Idempotent, as the hook requires: an
+   * instant passes through untouched.
+   */
+  normalize(value, config) {
+    if (INSTANT_RE.test(value)) return value;
+    const instant = datetimeInstant(value, serverZone(config));
+    return instant ? toInstant(instant) : value;
+  },
+  validate(value) {
+    return INSTANT_RE.test(value)
+      ? valid
+      : invalid("datetime must be a UTC instant (YYYY-MM-DDTHH:MM:SS.sssZ)");
+  },
+  deserialize(raw, config) {
+    if (raw == null) return null;
+    const text = String(raw).trim();
+    if (text === "") return null;
+    if (INSTANT_RE.test(text)) return text;
+    // A bare wall clock in an imported cell has no zone of its own, so it is
+    // read in the field's — the same rule the migration uses for stored rows.
+    if (NAIVE_RE.test(text)) {
+      const instant = wallToInstant(text.slice(0, 16), serverZone(config));
+      return instant ? toInstant(instant) : null;
+    }
+    // Anything carrying its own offset ("2026-08-04 14:00 +02:00", an RFC 3339
+    // string) already names an instant; `Date` reads it and we keep it.
+    const parsed = new Date(text.replace(" ", "T").replace(/ (?=[+-]\d{2}:\d{2}$|Z$)/, ""));
+    return Number.isNaN(parsed.getTime()) ? null : toInstant(parsed);
+  },
+  toText(value, config) {
+    const instant = datetimeInstant(value, serverZone(config));
+    return instant ? renderInstant(instant, serverZone(config)) : "";
+  },
+});
+
 export const RECURRENCE_FREQS = ["daily", "weekly", "monthly", "yearly"] as const;
 export type RecurrenceFreq = (typeof RECURRENCE_FREQS)[number];
-
-const DATETIME_RE = PATTERNS.datetime!.re;
 
 /** Recurrence rule (legacy recurrenceConfig): every `interval` freq until `until`. */
 const recurrenceSchema = z.object({
@@ -152,15 +321,58 @@ export function asStartEnd(value: unknown): StartEnd | null {
 }
 
 /**
+ * Advance a wall clock by one step of a recurrence rule.
+ *
+ * The arithmetic runs on a UTC `Date` used purely as a calendar — UTC has no
+ * DST, so `setUTCDate` never lands on a day that repeats or a day that does
+ * not exist, and the fields that come back out are the wall fields that went
+ * in. Reading them with `instantToWall(…, "UTC")` is the inverse of putting
+ * them in with `Date.UTC`.
+ */
+function stepWall(wall: string, freq: RecurrenceFreq, interval: number): string {
+  const [datePart = "", timePart = ""] = wall.split("T");
+  const [year, month, day] = datePart.split("-").map(Number);
+  const [hour, minute] = timePart.split(":").map(Number);
+  const calendar = new Date(
+    Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1, hour ?? 0, minute ?? 0),
+  );
+  switch (freq) {
+    case "daily":
+      calendar.setUTCDate(calendar.getUTCDate() + interval);
+      break;
+    case "weekly":
+      calendar.setUTCDate(calendar.getUTCDate() + 7 * interval);
+      break;
+    case "monthly":
+      calendar.setUTCMonth(calendar.getUTCMonth() + interval);
+      break;
+    case "yearly":
+      calendar.setUTCFullYear(calendar.getUTCFullYear() + interval);
+      break;
+  }
+  return instantToWall(calendar, "UTC");
+}
+
+/**
  * Expand a (possibly recurring) span into its occurrences overlapping
  * [rangeStart, rangeEnd] — used by calendar/agenda/gantt views. Non-recurring
  * spans yield themselves when overlapping. Capped at `max` occurrences.
+ *
+ * ## Why the stepping happens on the wall clock (B35)
+ *
+ * "Every day at 09:00" is a promise about a *clock*, not about a duration. Add
+ * 24 hours to an instant and the meeting drifts to 08:00 or 10:00 the week the
+ * clocks change — right through the fortnight it matters most. So each step
+ * moves the wall reading in `zone` and converts back, which keeps every
+ * occurrence at 09:00 and lets the interval between two of them be 23 or 25
+ * hours where the calendar says it should be.
  */
 export function expandOccurrences(
   span: StartEnd,
   rangeStart: Date,
   rangeEnd: Date,
   max = 100,
+  zone = "UTC",
 ): { start: Date; end: Date }[] {
   const start = new Date(span.start);
   const end = new Date(span.end);
@@ -171,30 +383,20 @@ export function expandOccurrences(
     return start <= rangeEnd && end >= rangeStart ? [{ start, end }] : [];
   }
   const interval = Math.max(1, Math.floor(rule.interval ?? 1));
-  const until = rule.until ? new Date(`${rule.until}T23:59`) : null;
+  // The last day the rule covers, ending at that day's end *in `zone`* — an
+  // "until" is a date someone picked off a calendar, not an instant.
+  const until = rule.until ? wallToInstant(`${rule.until.slice(0, 10)}T23:59`, zone) : null;
   const occurrences: { start: Date; end: Date }[] = [];
-  const cursor = new Date(start);
+  let wall = instantToWall(start, zone);
   for (let count = 0; count < 1000 && occurrences.length < max; count++) {
-    if (cursor > rangeEnd) break;
+    const cursor = wallToInstant(wall, zone);
+    if (!cursor || cursor > rangeEnd) break;
     if (until && cursor > until) break;
     const occurrenceEnd = new Date(cursor.getTime() + duration);
     if (occurrenceEnd >= rangeStart) {
-      occurrences.push({ start: new Date(cursor), end: occurrenceEnd });
+      occurrences.push({ start: cursor, end: occurrenceEnd });
     }
-    switch (rule.freq) {
-      case "daily":
-        cursor.setDate(cursor.getDate() + interval);
-        break;
-      case "weekly":
-        cursor.setDate(cursor.getDate() + 7 * interval);
-        break;
-      case "monthly":
-        cursor.setMonth(cursor.getMonth() + interval);
-        break;
-      case "yearly":
-        cursor.setFullYear(cursor.getFullYear() + interval);
-        break;
-    }
+    wall = stepWall(wall, rule.freq, interval);
   }
   return occurrences;
 }
@@ -203,13 +405,28 @@ const startend = defineFieldType({
   kind: "startend",
   name: "Event (start/end)",
   operators: ["empty", "notEmpty"],
-  config: z.object({}),
+  config: z.object(zoneConfig),
   value: spanSchema,
+  /**
+   * Both halves become instants, for the same reason a `datetime` does — a
+   * span that starts at a wall clock starts at a different moment for each
+   * person reading it. Idempotent: an instant is left alone.
+   */
+  normalize(value, config) {
+    const zone = serverZone(config);
+    const convert = (part: string): string => {
+      if (INSTANT_RE.test(part)) return part;
+      const instant = datetimeInstant(part, zone);
+      return instant ? toInstant(instant) : part;
+    };
+    return { ...value, start: convert(value.start), end: convert(value.end) };
+  },
   validate(value) {
     for (const part of [value.start, value.end]) {
-      if (!DATETIME_RE.test(part) || Number.isNaN(Date.parse(part)))
-        return invalid("start/end must be datetimes (YYYY-MM-DDTHH:MM)");
+      if (!INSTANT_RE.test(part) || Number.isNaN(Date.parse(part)))
+        return invalid("start/end must be UTC instants (YYYY-MM-DDTHH:MM:SS.sssZ)");
     }
+    // Both are fixed-width instants by now, so string order is time order.
     if (value.end < value.start) return invalid("end must not be before start");
     if (value.recurrence !== undefined && value.recurrence !== null) {
       const parsed = recurrenceSchema.safeParse(value.recurrence);
@@ -217,31 +434,34 @@ const startend = defineFieldType({
     }
     return valid;
   },
-  deserialize(raw) {
+  deserialize(raw, config) {
     // Accept "start/end" or "start,end" from CSV imports.
     const match = String(raw ?? "").split(/\s*[/,]\s*/);
     if (match.length !== 2) return null;
     const [start, end] = match as [string, string];
-    if (Number.isNaN(Date.parse(start)) || Number.isNaN(Date.parse(end))) return null;
-    return { start: start.slice(0, 16), end: end.slice(0, 16) };
+    const zone = serverZone(config);
+    const from = datetimeInstant(start.trim(), zone);
+    const to = datetimeInstant(end.trim(), zone);
+    if (!from || !to) return null;
+    return { start: toInstant(from), end: toInstant(to) };
   },
-  toText(value) {
+  toText(value, config) {
     const span = asStartEnd(value);
     if (!span) return "";
+    const zone = serverZone(config);
+    const part = (raw: string): string => {
+      const instant = datetimeInstant(raw, zone);
+      return instant ? renderInstant(instant, zone) : raw;
+    };
     const suffix = span.recurrence
       ? ` (every ${span.recurrence.interval ?? 1} ${span.recurrence.freq}${span.recurrence.until ? ` until ${span.recurrence.until}` : ""})`
       : "";
-    return `${span.start} → ${span.end}${suffix}`;
+    return `${part(span.start)} → ${part(span.end)}${suffix}`;
   },
 });
 
 export default definePlugin({
   name: "@simitless/field-datetime",
   version: "0.1.0",
-  fieldTypes: [
-    temporalKind("date", "Date"),
-    temporalKind("datetime", "Date & time"),
-    temporalKind("time", "Time"),
-    startend,
-  ],
+  fieldTypes: [zonelessKind("date", "Date"), datetime, zonelessKind("time", "Time"), startend],
 });

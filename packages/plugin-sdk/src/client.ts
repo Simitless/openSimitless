@@ -41,6 +41,20 @@ export function useAutofocusRef<T extends HTMLElement>(enabled = true) {
  */
 export { default as HelpTip } from "./HelpTip";
 
+/**
+ * B35 — zone conversion, re-exported here so a view or a field's Input can
+ * render an instant in the viewer's zone without importing the server entry.
+ */
+export {
+  instantToWall,
+  isValidZone,
+  localZone,
+  sameClock,
+  wallToInstant,
+  zoneAbbrev,
+  zoneOffsetMinutes,
+} from "./zone";
+
 /** Stored representation of an uploaded file. */
 export interface UploadedFile {
   url: string;
