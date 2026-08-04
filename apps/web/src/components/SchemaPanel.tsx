@@ -272,7 +272,7 @@ function ConnectorsSection({
                 <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-xs text-indigo-800">
                   match: {fieldName(connector.config.matchFieldId)}
                 </span>
-                <HelpTip label="Help about the match field">
+                <HelpTip label="Help about the connector match field">
                   A synced row whose value here already exists updates that record instead of
                   inserting another.
                 </HelpTip>
@@ -356,7 +356,7 @@ function ConnectorsSection({
               </option>
             ))}
         </select>
-        <HelpTip label="Help about the match field">
+        <HelpTip label="Help about the connector match field">
           A synced row whose value here already exists updates that record instead of inserting a
           new one.
         </HelpTip>
@@ -564,6 +564,7 @@ function InboundHookSection({
           match on
           <select
             className="rounded-lg border px-2 py-1"
+            aria-label="Delivery match field"
             value={mappedFieldIds.includes(matchFieldId) ? matchFieldId : ""}
             onChange={(event) => setMatchOverride(event.target.value)}
           >
@@ -575,7 +576,7 @@ function InboundHookSection({
             ))}
           </select>
         </label>
-        <HelpTip label="Help about the match field">
+        <HelpTip label="Help about the delivery match field">
           A delivery whose value here already exists updates that record instead of creating
           another. Only fields you map above can be picked.
         </HelpTip>
