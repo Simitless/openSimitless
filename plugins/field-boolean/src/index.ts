@@ -11,7 +11,12 @@ function booleanKind(kind: string, name: string) {
     kind,
     name,
     operators: ["eq", "empty", "notEmpty"],
-    config: z.object({}),
+    // B30 (legacy opts.valTrue/valFalse): what each state is *called* — "Paid"
+    // / "Outstanding" beats a bare tick in tables, exports and search alike.
+    config: z.object({
+      trueLabel: z.string().optional().catch(undefined),
+      falseLabel: z.string().optional().catch(undefined),
+    }),
     value: z.boolean({ error: "expected a boolean" }),
     deserialize(raw) {
       if (typeof raw === "boolean") return raw;
@@ -24,8 +29,8 @@ function booleanKind(kind: string, name: string) {
     },
     // The value is a boolean by the time this runs, so the third arm the old
     // version needed for "neither true nor false" is the adapter's job now.
-    toText(value) {
-      return value ? "yes" : "no";
+    toText(value, config) {
+      return value ? (config.trueLabel ?? "yes") : (config.falseLabel ?? "no");
     },
   });
 }

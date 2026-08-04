@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@simitless/plugin-sdk": "workspace:*",
+    "jsbarcode": "^3.12.3",
     "zod": "^4.0.0"
   },
   "peerDependencies": {
@@ -23,6 +24,7 @@
     }
   },
   "devDependencies": {
+    "@types/jsbarcode": "^3.11.4",
     "@types/react": "^19.1.0",
     "typescript": "^5.8.3"
   }

@@ -1534,17 +1534,40 @@ legacy spec files. Promote to milestones as needed.
   unpublish, and that a workspace outsider is refused (403) rather than
   silently allowed to publish someone else's app.
 
-- **B30 — Per-field display options sweep** (2026-08-03 audit). Legacy's
-  ~29 `opts.*` keys (dbschema.js:14-17) are almost entirely unported —
-  most new field `config` schemas are literally `z.object({})`. Restore,
-  per field kind: boolean true/false labels + theme, rating icon + min,
-  datetime countdown/hideNow/hideTZ, select hideDefault, textblock
-  height, image preview sizes, card/gallery column counts, hideDetails,
-  calendar open-at-most-recent, relation open-record links, tag maxchar,
-  number step. Plus the **sequential identifier counters**
-  (`globalIncr`/`numIncr`/`upIncr`, legacy methodsData.js) — per-parent /
-  global sequential numbering; the current timestamp+noise identifiers
-  don't cover accounting-style needs.
+- ~~**B30 — Per-field display options sweep**~~ — ✅ shipped: the live
+  `opts.*` keys as per-kind config + ConfigEditor + renderer, re-read
+  from legacy source first (the audit's key list had drifted — e.g.
+  "height" is `blockH`, "truelabel" is `valTrue`). Ported: boolean
+  `trueLabel`/`falseLabel` (through `toText`, so exports and labels say
+  "Paid"/"Outstanding" too), rating `icon` (legacy's ten glyphs as
+  unicode), datetime `relative` (countdown phrasing via
+  Intl.RelativeTimeFormat) + a new one-click "now" button with `hideNow`,
+  select `hideDefault` (+ the "(default)" marker it hides), textblock
+  `rows` (blockH), image `previewHeight` (imgH/imgW pair, one px value),
+  tags `maxTagLength` (maxchar) beside the existing `maxTags`, number
+  `step`, relation `fullPath` ("Order 1042 | Line 3" labels, one
+  ACL-checked parent hop server-side — legacy showfullLink), calendar
+  `openAtRecent` (opts.recent, user navigation always wins), gallery
+  `hideDetails`, identifier `barcode` (CODE128; legacy default-on
+  `nobar` inverted to opt-in since existing fields render text).
+  **Sequential identifiers**: `sequence`/`start`/`pad`/`prefix`/
+  `perParent` on identicode/identitext replace `globalIncr` (perParent
+  off = global) and make `numIncr`'s emergent zero-padded format
+  declarative; allocation is an atomic per-(field, scope) counter upsert
+  in one `field_counters` table per workspace schema, wired through all
+  seven create paths (API, open, portal, create-links, import, workflow
+  engine, connector sync), so it fixes legacy's duplicate-under-
+  concurrency and reissue-after-delete bugs; counters drop with the
+  field. Deliberately NOT ported (dead or broken in legacy source):
+  `opts.columns` (inert since a data migration; B15's chrome toggles
+  supersede), checkbox `theme` / toggle `visual` (selectors were bound
+  to the wrong key and never reflected state), `hideTZ` (new datetime is
+  timezone-naive by design), `inlineAct` (no-op on latlngmap even in
+  legacy), voting/cumulvote icon defaults (never read), and the
+  alphanumeric odometer (`upIncr` — four distinct bugs in
+  alphaIncrement.js; prefix+pad covers the real uses). Number
+  `valMin`/`valMax` already exist as `min`/`max` with real server
+  enforcement; slider min/max/step already existed.
 - **B31 — Graph series mechanics** (2026-08-03 audit). The 10 ECharts
   types outnumber legacy's 6, but legacy plotted true multi-series x/y
   (field vs field, ≤10 series, per-graph filter/sort/limit); the new

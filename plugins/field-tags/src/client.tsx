@@ -32,12 +32,62 @@ export default defineClientPlugin({
   fieldTypes: [
     {
       kind: "tags",
-      Input: ({ value, onChange, autoFocus }) => {
+      // B30 (legacy maxchar/maxtags): bound each tag's length and their count.
+      ConfigEditor: ({ config, onChange }) => (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <label className="flex items-center gap-1">
+            <span className="text-gray-500">Max tags</span>
+            <input
+              className="w-20 rounded border px-2 py-0.5 text-right"
+              type="number"
+              min={1}
+              placeholder="100"
+              value={typeof config.maxTags === "number" ? config.maxTags : ""}
+              onChange={(event) => {
+                const next = {
+                  ...config,
+                  maxTags: Number.isFinite(event.target.valueAsNumber)
+                    ? event.target.valueAsNumber
+                    : undefined,
+                };
+                if (next.maxTags === undefined) delete next.maxTags;
+                onChange(next);
+              }}
+            />
+          </label>
+          <label className="flex items-center gap-1" title="Longest allowed tag, in characters.">
+            <span className="text-gray-500">Max tag length</span>
+            <input
+              className="w-20 rounded border px-2 py-0.5 text-right"
+              type="number"
+              min={1}
+              placeholder="none"
+              value={typeof config.maxTagLength === "number" ? config.maxTagLength : ""}
+              onChange={(event) => {
+                const next = {
+                  ...config,
+                  maxTagLength: Number.isFinite(event.target.valueAsNumber)
+                    ? event.target.valueAsNumber
+                    : undefined,
+                };
+                if (next.maxTagLength === undefined) delete next.maxTagLength;
+                onChange(next);
+              }}
+            />
+          </label>
+        </div>
+      ),
+      Input: ({ value, onChange, autoFocus, config }) => {
         const tags = tagsOf(value);
         const [draft, setDraft] = useState("");
+        const maxLength =
+          typeof config.maxTagLength === "number" && config.maxTagLength > 0
+            ? config.maxTagLength
+            : undefined;
         const commit = () => {
           const tag = draft.trim();
-          if (tag && !tags.includes(tag)) onChange([...tags, tag]);
+          if (tag && !tags.includes(tag) && (maxLength === undefined || tag.length <= maxLength))
+            onChange([...tags, tag]);
           setDraft("");
         };
         const draftRef = useAutofocusRef<HTMLInputElement>(autoFocus);
@@ -65,6 +115,7 @@ export default defineClientPlugin({
               className="w-24 rounded border px-2 py-0.5 text-sm"
               placeholder="Add…"
               ref={draftRef}
+              maxLength={maxLength}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => {

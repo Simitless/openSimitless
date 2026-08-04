@@ -55,6 +55,21 @@ export const RELATION_KINDS = new Set(["objectselect", "objectsuggest", "multise
 export const USER_KINDS = new Set(["userselect", "userstags"]);
 
 /**
+ * Target types whose labels want the parent's label in front (B30, legacy
+ * showfullLink): the referring relation field says so via `config.fullPath`.
+ */
+export function fullPathTypeIds(fields: FieldRow[]): Set<string> {
+  const out = new Set<string>();
+  for (const field of fields) {
+    if (!RELATION_KINDS.has(field.kind)) continue;
+    if ((field.config as { fullPath?: unknown } | null)?.fullPath !== true) continue;
+    const target = targetTypeIdOf(field);
+    if (target !== null) out.add(target);
+  }
+  return out;
+}
+
+/**
  * The table a relation field points at.
  *
  * Every relation kind records `config.targetTypeId` when the field is created,

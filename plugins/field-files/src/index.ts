@@ -50,7 +50,9 @@ function fileKind(kind: string, name: string, mimePrefix?: string) {
     kind,
     name,
     operators: ["empty", "notEmpty", "contains"],
-    config: z.object({}),
+    // B30 (legacy opts.imgH/imgW pair): how large the inline preview renders.
+    // One height in px — width follows the aspect ratio. Display-only.
+    config: z.object({ previewHeight: z.number().optional().catch(undefined) }),
     value: fileMetaSchema,
     validate(value) {
       if (!value.url.startsWith("/files/") && !/^https?:\/\//.test(value.url))

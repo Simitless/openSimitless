@@ -1,7 +1,11 @@
 import { defineFieldType, definePlugin, invalid, valid } from "@simitless/plugin-sdk";
 import { z } from "zod";
 
-const tagsConfig = z.object({ maxTags: z.number().optional() });
+const tagsConfig = z.object({
+  maxTags: z.number().optional(),
+  /** B30 (legacy opts.maxchar): longest allowed tag, in characters. */
+  maxTagLength: z.number().optional().catch(undefined),
+});
 const categoriesConfig = z.object({
   maxTags: z.number().optional(),
   options: z.array(z.string()).optional(),
@@ -28,7 +32,15 @@ export default definePlugin({
         if (!value.every((tag) => tag.trim().length > 0))
           return invalid("every tag must be a non-empty string");
         const max = config.maxTags ?? 100;
-        return value.length > max ? invalid(`at most ${max} tags`) : valid;
+        if (value.length > max) return invalid(`at most ${max} tags`);
+        // A rule, not shape: tightening the limit must not blank stored tags.
+        const maxLength = config.maxTagLength;
+        if (typeof maxLength === "number" && maxLength > 0) {
+          const over = value.find((tag) => tag.length > maxLength);
+          if (over !== undefined)
+            return invalid(`tag "${over.slice(0, 20)}…" is longer than ${maxLength} characters`);
+        }
+        return valid;
       },
       deserialize(raw) {
         if (Array.isArray(raw)) return raw.map(String).filter((tag) => tag.trim().length > 0);

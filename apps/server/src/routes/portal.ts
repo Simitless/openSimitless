@@ -13,6 +13,7 @@ import { readOnlyFieldErrors } from "../modules/entries/acl";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { translateFilters } from "../modules/entries/filters";
 import { prepareEntryData } from "../modules/entries/prepare";
+import { applySequences } from "../modules/entries/sequence";
 import { fromStorage, toStorage } from "../modules/entries/storageEncoding";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
 import { type FieldRow, validateEntryData } from "../modules/entries/validate";
@@ -499,6 +500,7 @@ export default async function portalRoutes(app: FastifyInstance) {
           return reply.code(403).send({ error: "this table does not accept submissions" });
         const fields = await fieldsOfType(db, workspaceId, body.typeId);
         const data = prepareEntryData(fields, body.data, registry, { isCreate: true });
+        await applySequences(workspaceId, fields, data);
         const errors = validateEntryData(fields, data, registry);
         if (errors.length > 0) return reply.code(422).send({ errors });
         const uniqueErrors = await uniqueConstraintErrors(

@@ -15,6 +15,7 @@ import { collectRefIds, displayValueOf } from "../modules/entries/display";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { contentLangsOf, resolveEntryData, translateOptionLabels } from "../modules/entries/i18n";
 import { prepareEntryData } from "../modules/entries/prepare";
+import { applySequences } from "../modules/entries/sequence";
 import { fromStorage, i18nFromStorage, toStorage } from "../modules/entries/storageEncoding";
 import { loadReferencedEntries } from "../modules/entries/typeScope";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
@@ -384,6 +385,7 @@ export default async function openRoutes(app: FastifyInstance) {
           and(eq(types.workspaceId, workspaceId), eq(types.parentId, body.typeId)),
         )) as FieldRow[];
       const data = prepareEntryData(fields, body.data, registry, { isCreate: true });
+      await applySequences(workspaceId, fields, data);
       const errors = validateEntryData(fields, data, registry);
       if (errors.length > 0) return reply.code(422).send({ errors });
       // Unique constraints apply to anonymous guest submissions too.

@@ -79,9 +79,20 @@ function requestPreview(event: React.MouseEvent, meta: unknown): void {
 }
 
 function fileCell(kind: string) {
-  return function FileCell({ value }: { value: unknown }) {
+  return function FileCell({
+    value,
+    config,
+  }: {
+    value: unknown;
+    config?: Record<string, unknown>;
+  }) {
     const meta = asFileMeta((value ?? null) as never);
     if (!meta) return <span />;
+    // B30 (legacy imgH/imgW): maker-chosen inline preview size, in px.
+    const previewHeight =
+      typeof config?.previewHeight === "number" && config.previewHeight > 0
+        ? Math.min(config.previewHeight, 600)
+        : null;
     if (kind === "image")
       return (
         <a
@@ -91,7 +102,10 @@ function fileCell(kind: string) {
           onClick={(event) => requestPreview(event, meta)}
         >
           <img
-            className="h-10 rounded object-cover"
+            className={
+              previewHeight === null ? "h-10 rounded object-cover" : "rounded object-cover"
+            }
+            style={previewHeight === null ? undefined : { height: previewHeight }}
             src={meta.thumb?.url ?? meta.url}
             alt={meta.name}
           />
@@ -153,6 +167,36 @@ function fileKind(kind: string): FieldTypeClientPlugin {
     Input: (props) => <FileInput {...props} accept={ACCEPT[kind]} />,
     Cell: fileCell(kind),
     Stats: FileStats,
+    ...(kind === "image"
+      ? {
+          ConfigEditor: (({ config, onChange }) => (
+            <label
+              className="flex items-center gap-1 text-sm"
+              title="Height of the inline preview in tables and forms, in pixels. Empty = compact default."
+            >
+              <span className="text-gray-500">Preview height (px)</span>
+              <input
+                className="w-20 rounded border px-2 py-0.5 text-right"
+                type="number"
+                min={16}
+                max={600}
+                placeholder="40"
+                value={typeof config.previewHeight === "number" ? config.previewHeight : ""}
+                onChange={(event) => {
+                  const next = {
+                    ...config,
+                    previewHeight: Number.isFinite(event.target.valueAsNumber)
+                      ? event.target.valueAsNumber
+                      : undefined,
+                  };
+                  if (next.previewHeight === undefined) delete next.previewHeight;
+                  onChange(next);
+                }}
+              />
+            </label>
+          )) satisfies FieldTypeClientPlugin["ConfigEditor"],
+        }
+      : {}),
   };
 }
 

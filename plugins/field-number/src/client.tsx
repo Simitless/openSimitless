@@ -10,7 +10,13 @@ export default defineClientPlugin({
           className="w-full rounded border px-2 py-1 text-right"
           type="number"
           ref={useAutofocusRef<HTMLInputElement>(autoFocus)}
-          step={config.integer ? 1 : "any"}
+          step={
+            typeof config.step === "number" && config.step > 0
+              ? config.step
+              : config.integer
+                ? 1
+                : "any"
+          }
           min={typeof config.min === "number" ? config.min : undefined}
           max={typeof config.max === "number" ? config.max : undefined}
           value={typeof value === "number" ? value : ""}
@@ -40,6 +46,25 @@ export default defineClientPlugin({
               <option value="ceil">ceil</option>
               <option value="abs">absolute</option>
             </select>
+          </label>
+          <label className="flex items-center gap-2" title="Arrow-key / spinner increment">
+            step
+            <input
+              className="w-20 rounded border px-2 py-1"
+              type="number"
+              min={0}
+              step="any"
+              placeholder="any"
+              value={typeof config.step === "number" ? config.step : ""}
+              onChange={(event) =>
+                onChange({
+                  ...config,
+                  step: Number.isFinite(event.target.valueAsNumber)
+                    ? event.target.valueAsNumber
+                    : undefined,
+                })
+              }
+            />
           </label>
           {config.transform === "round" && (
             <label className="flex items-center gap-2">

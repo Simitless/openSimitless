@@ -1,5 +1,6 @@
 import {
   defineClientPlugin,
+  type FieldConfigEditorProps,
   type FieldTypeClientPlugin,
   useAutofocusRef,
 } from "@simitless/plugin-sdk/client";
@@ -40,29 +41,120 @@ function TemporalStats({ values, total }: { values: unknown[]; total: number }) 
   );
 }
 
+/**
+ * B30 (legacy opts.countdown): "in 3 days" / "2 months ago", locale-aware,
+ * unit auto-selected the way moment.fromNow() did it.
+ */
+function relativeLabel(date: Date): string {
+  const format = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  const seconds = (date.getTime() - Date.now()) / 1000;
+  const steps: [number, Intl.RelativeTimeFormatUnit][] = [
+    [60, "minute"],
+    [60 * 60, "hour"],
+    [60 * 60 * 24, "day"],
+    [60 * 60 * 24 * 30, "month"],
+    [60 * 60 * 24 * 365, "year"],
+  ];
+  let unit: Intl.RelativeTimeFormatUnit = "second";
+  let divisor = 1;
+  for (const [limit, next] of steps) {
+    if (Math.abs(seconds) < limit) break;
+    unit = next;
+    divisor = limit;
+  }
+  return format.format(Math.trunc(seconds / divisor), unit);
+}
+
+/** The instant "now" as this kind's stored string, in local time. */
+function nowValue(kind: string): string {
+  const now = new Date();
+  const pad = (part: number) => String(part).padStart(2, "0");
+  const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const time = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  if (kind === "date") return date;
+  if (kind === "time") return time;
+  return `${date}T${time}`;
+}
+
+/** B30 display options (legacy countdown/hideNow). */
+function TemporalConfigEditor({ config, onChange }: FieldConfigEditorProps) {
+  const set = (key: string, on: boolean) => {
+    const next = { ...config, [key]: on || undefined };
+    if (next[key] === undefined) delete next[key];
+    onChange(next);
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-3 text-sm">
+      <label
+        className="flex items-center gap-1"
+        title='Show cells as time remaining or elapsed — "in 3 days", "2 months ago" — instead of the date itself.'
+      >
+        <input
+          type="checkbox"
+          checked={config.relative === true}
+          onChange={(event) => set("relative", event.target.checked)}
+        />
+        relative display
+      </label>
+      <label
+        className="flex items-center gap-1"
+        title="Remove the one-click “now” button next to the input."
+      >
+        <input
+          type="checkbox"
+          checked={config.hideNow === true}
+          onChange={(event) => set("hideNow", event.target.checked)}
+        />
+        hide “now” button
+      </label>
+    </div>
+  );
+}
+
 function temporalKind(kind: string): FieldTypeClientPlugin {
   return {
     kind,
     ...(kind !== "time" ? { Stats: TemporalStats } : {}),
-    Input: ({ value, onChange, autoFocus }) => (
-      <input
-        className="rounded border px-2 py-1"
-        type={INPUT_TYPES[kind]}
-        ref={useAutofocusRef<HTMLInputElement>(autoFocus)}
-        value={typeof value === "string" ? value : ""}
-        onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}
-      />
+    ConfigEditor: TemporalConfigEditor,
+    Input: ({ value, onChange, autoFocus, config }) => (
+      <span className="inline-flex items-center gap-1">
+        <input
+          className="rounded border px-2 py-1"
+          type={INPUT_TYPES[kind]}
+          ref={useAutofocusRef<HTMLInputElement>(autoFocus)}
+          value={typeof value === "string" ? value : ""}
+          onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}
+        />
+        {config.hideNow !== true && (
+          <button
+            type="button"
+            className="rounded border px-1.5 py-1 text-xs text-gray-500 hover:bg-gray-50"
+            title="Now"
+            onClick={() => onChange(nowValue(kind))}
+          >
+            ⏱
+          </button>
+        )}
+      </span>
     ),
-    Cell: ({ value }) => {
+    Cell: ({ value, config }) => {
       if (typeof value !== "string" || !value) return <span />;
       if (kind === "time") return <span className="tabular-nums">{value}</span>;
       const date = new Date(kind === "date" ? `${value}T00:00` : value);
-      const formatted = Number.isNaN(date.getTime())
-        ? value
-        : new Intl.DateTimeFormat(undefined, {
-            dateStyle: "medium",
-            ...(kind === "datetime" ? { timeStyle: "short" } : {}),
-          }).format(date);
+      if (Number.isNaN(date.getTime())) return <span className="tabular-nums">{value}</span>;
+      // Legacy opts.countdown: the phrase replaces the date; the exact
+      // instant stays a hover away.
+      if (config.relative === true) {
+        const absolute = new Intl.DateTimeFormat(undefined, {
+          dateStyle: "medium",
+          ...(kind === "datetime" ? { timeStyle: "short" } : {}),
+        }).format(date);
+        return <span title={absolute}>{relativeLabel(date)}</span>;
+      }
+      const formatted = new Intl.DateTimeFormat(undefined, {
+        dateStyle: "medium",
+        ...(kind === "datetime" ? { timeStyle: "short" } : {}),
+      }).format(date);
       return <span className="tabular-nums">{formatted}</span>;
     },
   };

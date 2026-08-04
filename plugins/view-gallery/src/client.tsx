@@ -42,21 +42,41 @@ function requestGalleryPreview(
 function ImageFieldEditor({ config, onChange, fields }: ViewConfigEditorProps) {
   const images = fields.filter((field) => field.kind === "image");
   return (
-    <label className="flex items-center gap-2 text-sm">
-      <span className="text-gray-500">Image field</span>
-      <select
-        className="rounded border px-2 py-1"
-        value={typeof config.imageFieldId === "string" ? config.imageFieldId : ""}
-        onChange={(event) => onChange({ ...config, imageFieldId: event.target.value || undefined })}
+    <span className="flex flex-wrap items-center gap-3 text-sm">
+      <label className="flex items-center gap-2">
+        <span className="text-gray-500">Image field</span>
+        <select
+          className="rounded border px-2 py-1"
+          value={typeof config.imageFieldId === "string" ? config.imageFieldId : ""}
+          onChange={(event) =>
+            onChange({ ...config, imageFieldId: event.target.value || undefined })
+          }
+        >
+          <option value="">—</option>
+          {images.map((field) => (
+            <option key={field.id} value={field.id}>
+              {field.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {/* B30 (legacy opts.hideDetails): tiles as pure images, no text under them. */}
+      <label
+        className="flex items-center gap-1"
+        title="Show only the images — no text under the tiles."
       >
-        <option value="">—</option>
-        {images.map((field) => (
-          <option key={field.id} value={field.id}>
-            {field.name}
-          </option>
-        ))}
-      </select>
-    </label>
+        <input
+          type="checkbox"
+          checked={config.hideDetails === true}
+          onChange={(event) => {
+            const next = { ...config, hideDetails: event.target.checked || undefined };
+            if (next.hideDetails === undefined) delete next.hideDetails;
+            onChange(next);
+          }}
+        />
+        hide details
+      </label>
+    </span>
   );
 }
 
@@ -101,18 +121,20 @@ function makeGalleryView(options: {
                     ▦
                   </div>
                 )}
-                <div className="p-2">
-                  {title && (
-                    <div className="truncate text-sm font-medium">
-                      {renderCell(title, entry.data[title.id])}
-                    </div>
-                  )}
-                  {rest.slice(0, options.detailFields).map((field) => (
-                    <div key={field.id} className="truncate text-xs text-gray-500">
-                      {renderCell(field, entry.data[field.id])}
-                    </div>
-                  ))}
-                </div>
+                {config.hideDetails !== true && (
+                  <div className="p-2">
+                    {title && (
+                      <div className="truncate text-sm font-medium">
+                        {renderCell(title, entry.data[title.id])}
+                      </div>
+                    )}
+                    {rest.slice(0, options.detailFields).map((field) => (
+                      <div key={field.id} className="truncate text-xs text-gray-500">
+                        {renderCell(field, entry.data[field.id])}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </button>
               {galleryIndex >= 0 && (
                 <button

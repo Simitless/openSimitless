@@ -14,6 +14,7 @@ import { type DataDb, dataDbForWorkspace } from "../db/routing";
 import { recordConfigHistory } from "../modules/configHistory";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { prepareEntryData } from "../modules/entries/prepare";
+import { applySequences } from "../modules/entries/sequence";
 import { toStorage } from "../modules/entries/storageEncoding";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
 import { type FieldRow, validateEntryData } from "../modules/entries/validate";
@@ -196,6 +197,7 @@ export default async function createLinkRoutes(app: FastifyInstance) {
           and(eq(types.workspaceId, workspaceId), eq(types.parentId, table.id)),
         )) as FieldRow[];
       const data = prepareEntryData(fields, body.data, registry, { isCreate: true });
+      await applySequences(workspaceId, fields, data);
       const errors = validateEntryData(fields, data, registry);
       if (errors.length > 0) return reply.code(422).send({ errors });
       const uniqueErrors = await uniqueConstraintErrors(db, workspaceId, table.id, fields, data);

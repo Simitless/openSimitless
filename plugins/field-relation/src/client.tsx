@@ -28,8 +28,10 @@ function TargetEditor({ config, onChange }: FieldConfigEditorProps) {
   // editor is ever shown more than once on a page.
   const id = useId();
   return (
-    <label className="flex items-center gap-2 text-sm" htmlFor={id}>
-      <span className="text-gray-500">Target table</span>
+    <span className="flex flex-wrap items-center gap-2 text-sm">
+      <label className="text-gray-500" htmlFor={id}>
+        Target table
+      </label>
       {tables ? (
         <select
           id={id}
@@ -57,7 +59,23 @@ function TargetEditor({ config, onChange }: FieldConfigEditorProps) {
           }
         />
       )}
-    </label>
+      {/* B30 (legacy showfullLink): "Order 1042 | Line 3" instead of "Line 3". */}
+      <label
+        className="ml-2 flex items-center gap-1"
+        title="Label referenced records with their parent record too — useful when the target is a sub-table whose records repeat names across parents."
+      >
+        <input
+          type="checkbox"
+          checked={config.fullPath === true}
+          onChange={(event) => {
+            const next = { ...config, fullPath: event.target.checked || undefined };
+            if (next.fullPath === undefined) delete next.fullPath;
+            onChange(next);
+          }}
+        />
+        full path labels
+      </label>
+    </span>
   );
 }
 

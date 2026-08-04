@@ -13,6 +13,7 @@ import { bus } from "../../realtime";
 import { AI_STEP_SYSTEM, aiConfigOf, runAi } from "../ai";
 import { entryTableFor } from "../entries/entryTable";
 import { prepareEntryData } from "../entries/prepare";
+import { applySequences } from "../entries/sequence";
 import { toStorage } from "../entries/storageEncoding";
 import { type FieldRow, validateEntryData } from "../entries/validate";
 
@@ -117,6 +118,7 @@ function actionContext(
   ): Promise<ActionWriteResult> => {
     const fields = typeId ? await fieldsOfType(db, context.workspaceId, typeId) : [];
     const prepared = prepareEntryData(fields, input, registry, { isCreate });
+    if (isCreate) await applySequences(context.workspaceId, fields, prepared);
     const errors = validateEntryData(fields, prepared, registry);
     if (errors.length > 0) return { ok: false, errors: errors.map((issue) => issue.message) };
 

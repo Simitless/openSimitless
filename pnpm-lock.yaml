@@ -846,6 +846,9 @@ importers:
       '@simitless/plugin-sdk':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk
+      jsbarcode:
+        specifier: ^3.12.3
+        version: 3.12.3
       react:
         specifier: ^19.0.0
         version: 19.2.7
@@ -853,6 +856,9 @@ importers:
         specifier: ^4.0.0
         version: 4.4.3
     devDependencies:
+      '@types/jsbarcode':
+        specifier: ^3.11.4
+        version: 3.11.4
       '@types/react':
         specifier: ^19.1.0
         version: 19.2.17

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { registry } from "../../plugins";
-import { collectRefIds, displayValueOf } from "./display";
+import { collectRefIds, displayValueOf, fullPathTypeIds } from "./display";
 import type { FieldRow } from "./validate";
 
 const field = (id: string, kind: string): FieldRow => ({ id, kind, name: id, config: {} });
@@ -76,5 +76,27 @@ describe("collectRefIds (M10 relation/user resolution)", () => {
     const fields = [field("f-orphan", "objectselect")];
     const { entryIdsByType } = collectRefIds(fields, [{ data: { "f-orphan": "e-9" } }]);
     expect([...entryIdsByType]).toEqual([]);
+  });
+});
+
+describe("fullPathTypeIds (B30, legacy showfullLink)", () => {
+  const relation = (id: string, config: Record<string, unknown>): FieldRow => ({
+    id,
+    kind: "objectselect",
+    name: id,
+    config,
+  });
+
+  it("collects the target types of fullPath relation fields only", () => {
+    const fields = [
+      relation("f-a", { targetTypeId: "typ-a", fullPath: true }),
+      relation("f-b", { targetTypeId: "typ-b" }),
+      field("f-name", "text"),
+    ];
+    expect([...fullPathTypeIds(fields)]).toEqual(["typ-a"]);
+  });
+
+  it("ignores a fullPath field with no target", () => {
+    expect([...fullPathTypeIds([relation("f-x", { fullPath: true })])]).toEqual([]);
   });
 });

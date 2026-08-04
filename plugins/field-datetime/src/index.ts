@@ -31,7 +31,14 @@ function temporalKind(kind: string, name: string) {
     kind,
     name,
     operators: ["eq", "neq", "gt", "gte", "lt", "lte", "between", "empty", "notEmpty"],
-    config: z.object({}),
+    // B30 display options (legacy opts.countdown / opts.hideNow). `relative`
+    // renders cells as "in 3 days" / "2 months ago"; `hideNow` removes the
+    // one-click now-stamp button from the input. Display-only: neither
+    // changes what the field stores, so `.catch` keeps writes flowing.
+    config: z.object({
+      relative: z.boolean().optional().catch(undefined),
+      hideNow: z.boolean().optional().catch(undefined),
+    }),
     value: z
       .string({ error: "expected a string" })
       .regex(pattern.re, { error: `expected ${pattern.label}` })

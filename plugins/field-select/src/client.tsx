@@ -10,25 +10,54 @@ function optionsOf(config: FieldConfig): string[] {
   return Array.isArray(config.options) ? (config.options as string[]) : [];
 }
 
+/**
+ * B30 (legacy hideDefault): the "(default)" marker on the configured default
+ * option, and the toggle that suppresses it. Purely cosmetic — the default
+ * still applies either way, exactly as in legacy.
+ */
+function defaultMarkOf(config: FieldConfig): string | null {
+  if (config.hideDefault === true) return null;
+  return typeof config.defaultValue === "string" && config.defaultValue !== ""
+    ? String(config.defaultValue)
+    : null;
+}
+
 function OptionsEditor({ config, onChange }: FieldConfigEditorProps) {
   return (
-    <label className="block text-sm">
-      <span className="text-gray-500">Options (one per line)</span>
-      <textarea
-        className="mt-1 w-full rounded border px-2 py-1"
-        rows={3}
-        value={optionsOf(config).join("\n")}
-        onChange={(event) =>
-          onChange({
-            ...config,
-            options: event.target.value
-              .split("\n")
-              .map((option) => option.trim())
-              .filter(Boolean),
-          })
-        }
-      />
-    </label>
+    <div className="space-y-1">
+      <label className="block text-sm">
+        <span className="text-gray-500">Options (one per line)</span>
+        <textarea
+          className="mt-1 w-full rounded border px-2 py-1"
+          rows={3}
+          value={optionsOf(config).join("\n")}
+          onChange={(event) =>
+            onChange({
+              ...config,
+              options: event.target.value
+                .split("\n")
+                .map((option) => option.trim())
+                .filter(Boolean),
+            })
+          }
+        />
+      </label>
+      <label
+        className="flex items-center gap-1 text-sm"
+        title="Don't show the “(default)” marker next to the default option."
+      >
+        <input
+          type="checkbox"
+          checked={config.hideDefault === true}
+          onChange={(event) => {
+            const next = { ...config, hideDefault: event.target.checked || undefined };
+            if (next.hideDefault === undefined) delete next.hideDefault;
+            onChange(next);
+          }}
+        />
+        hide default marker
+      </label>
+    </div>
   );
 }
 
@@ -67,21 +96,25 @@ function dropdown(kind: string): FieldTypeClientPlugin {
     kind,
     ConfigEditor: OptionsEditor,
     Stats: DistributionStats,
-    Input: ({ value, onChange, config, autoFocus }) => (
-      <select
-        className="rounded border px-2 py-1"
-        ref={useAutofocusRef<HTMLSelectElement>(autoFocus)}
-        value={typeof value === "string" ? value : ""}
-        onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}
-      >
-        <option value="">—</option>
-        {optionsOf(config).map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
-    ),
+    Input: ({ value, onChange, config, autoFocus }) => {
+      const mark = defaultMarkOf(config);
+      return (
+        <select
+          className="rounded border px-2 py-1"
+          ref={useAutofocusRef<HTMLSelectElement>(autoFocus)}
+          value={typeof value === "string" ? value : ""}
+          onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}
+        >
+          <option value="">—</option>
+          {optionsOf(config).map((option) => (
+            <option key={option} value={option}>
+              {option}
+              {option === mark ? " (default)" : ""}
+            </option>
+          ))}
+        </select>
+      );
+    },
     Cell: ({ value }) => <span>{typeof value === "string" ? value : ""}</span>,
   };
 }
@@ -91,22 +124,27 @@ function buttons(kind: string): FieldTypeClientPlugin {
     kind,
     ConfigEditor: OptionsEditor,
     Stats: DistributionStats,
-    Input: ({ value, onChange, config }) => (
-      <span className="flex flex-wrap gap-1">
-        {optionsOf(config).map((option) => (
-          <button
-            key={option}
-            type="button"
-            className={`rounded-full border px-2 py-0.5 text-sm ${
-              value === option ? "border-blue-600 bg-blue-600 text-white" : "hover:bg-gray-50"
-            }`}
-            onClick={() => onChange(value === option ? null : option)}
-          >
-            {option}
-          </button>
-        ))}
-      </span>
-    ),
+    Input: ({ value, onChange, config }) => {
+      const mark = defaultMarkOf(config);
+      return (
+        <span className="flex flex-wrap gap-1">
+          {optionsOf(config).map((option) => (
+            <button
+              key={option}
+              type="button"
+              className={`rounded-full border px-2 py-0.5 text-sm ${
+                value === option ? "border-blue-600 bg-blue-600 text-white" : "hover:bg-gray-50"
+              }`}
+              title={option === mark ? "default" : undefined}
+              onClick={() => onChange(value === option ? null : option)}
+            >
+              {option}
+              {option === mark && <span className="ml-0.5 opacity-60">°</span>}
+            </button>
+          ))}
+        </span>
+      );
+    },
     Cell: ({ value }) =>
       typeof value === "string" && value ? (
         <span className="rounded-full bg-gray-100 px-2 py-0.5 text-sm">{value}</span>
