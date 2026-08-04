@@ -151,6 +151,10 @@ export const cy: Partial<Record<TranslationKey, string>> = {
 
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Rhowch gynnig arni — dim angen cyfrif",
+  "auth.acceptTermsPrefix": "Rwy'n derbyn y",
+  "auth.termsOfService": "Telerau Gwasanaeth",
+  "auth.andThe": "a'r",
+  "auth.privacyPolicy": "Polisi Preifatrwydd",
   "account.claimTitle": "Hawlio eich cyfrif",
   "account.claimBody":
     "Rydych yn defnyddio cyfrif gwadd. Ychwanegwch e-bost a chyfrinair i gadw eich data a mewngofnodi o unrhyw le.",
@@ -212,4 +216,9 @@ export const cy: Partial<Record<TranslationKey, string>> = {
 
   // App main views (M44)
   "app.home": "Cartref",
+
+  // SaaS consent (B33)
+  "terms.updated": "Mae ein telerau wedi'u diweddaru.",
+  "terms.review": "Adolygu'r telerau",
+  "terms.accept": "Derbyn",
 };

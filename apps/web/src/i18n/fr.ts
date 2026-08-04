@@ -163,6 +163,10 @@ export const fr: Record<TranslationKey, string> = {
 
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Essayer sans compte",
+  "auth.acceptTermsPrefix": "J'accepte les",
+  "auth.termsOfService": "Conditions générales d'utilisation",
+  "auth.andThe": "et la",
+  "auth.privacyPolicy": "Politique de confidentialité",
   "account.claimTitle": "Enregistrer votre compte",
   "account.claimBody":
     "Vous utilisez un compte invité. Ajoutez un e-mail et un mot de passe pour conserver vos données et vous connecter de partout.",
@@ -225,4 +229,9 @@ export const fr: Record<TranslationKey, string> = {
 
   // App main views (M44)
   "app.home": "Accueil",
+
+  // SaaS consent (B33)
+  "terms.updated": "Nos conditions générales ont été mises à jour.",
+  "terms.review": "Consulter les conditions",
+  "terms.accept": "Accepter",
 };

@@ -157,6 +157,10 @@ export const en = {
 
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Just try it — no account needed",
+  "auth.acceptTermsPrefix": "I accept the",
+  "auth.termsOfService": "Terms of Service",
+  "auth.andThe": "and the",
+  "auth.privacyPolicy": "Privacy Policy",
   "account.claimTitle": "Claim your account",
   "account.claimBody":
     "You're using a guest account. Add an email and password to keep your data and sign in from anywhere.",
@@ -218,6 +222,11 @@ export const en = {
 
   // App main views (M44)
   "app.home": "Home",
+
+  // SaaS consent (B33)
+  "terms.updated": "Our terms have been updated.",
+  "terms.review": "Review the terms",
+  "terms.accept": "Accept",
 } as const;
 
 export type TranslationKey = keyof typeof en;

@@ -16,6 +16,7 @@ test("sign up and create a workspace, app, table, field and record", async ({ pa
     .fill("E2E User");
   await page.getByPlaceholder(/email|e-mail/i).fill(email);
   await page.getByPlaceholder(/password|mot de passe/i).fill("a-strong-password-1");
+  await page.getByTestId("terms-checkbox").check();
   await page.getByRole("button", { name: /create account|créer le compte/i }).click();
 
   // Workspaces page (welcome card on an empty account).

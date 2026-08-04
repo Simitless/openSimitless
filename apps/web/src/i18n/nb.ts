@@ -149,6 +149,10 @@ export const nb: Partial<Record<TranslationKey, string>> = {
 
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Prøv uten konto",
+  "auth.acceptTermsPrefix": "Jeg godtar",
+  "auth.termsOfService": "vilkårene for bruk",
+  "auth.andThe": "og",
+  "auth.privacyPolicy": "personvernerklæringen",
   "account.claimTitle": "Gjør kontoen til din",
   "account.claimBody":
     "Du bruker en gjestekonto. Legg til e-post og passord for å beholde dataene dine og logge inn hvor som helst.",
@@ -210,4 +214,9 @@ export const nb: Partial<Record<TranslationKey, string>> = {
 
   // App main views (M44)
   "app.home": "Hjem",
+
+  // SaaS consent (B33)
+  "terms.updated": "Vilkårene våre er oppdatert.",
+  "terms.review": "Se gjennom vilkårene",
+  "terms.accept": "Godta",
 };

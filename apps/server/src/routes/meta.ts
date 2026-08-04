@@ -2,6 +2,7 @@ import fastifyStatic from "@fastify/static";
 import { OPEN_CAPABILITIES } from "@simitless/core";
 import type { FastifyInstance } from "fastify";
 import { absolutePath as swaggerUiPath } from "swagger-ui-dist";
+import { env } from "../config";
 import { buildOpenApiDocument } from "../modules/openapi";
 import { registry } from "../plugins";
 
@@ -37,6 +38,13 @@ export default async function metaRoutes(app: FastifyInstance) {
   });
 
   /** Field types available on this deployment (from the plugin registry). */
+  /** B33: what the signup form needs before any session exists. */
+  app.get("/meta/terms", async () => ({
+    version: env.TERMS_VERSION,
+    termsUrl: env.PLATFORM_TERMS_URL || null,
+    privacyUrl: env.PLATFORM_PRIVACY_URL || null,
+  }));
+
   app.get("/meta/field-types", async () => {
     return registry.listFieldTypes().map((fieldType) => ({
       kind: fieldType.kind,

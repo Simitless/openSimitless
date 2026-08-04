@@ -48,6 +48,9 @@ backups and scaling. Development setup lives in the root README.
 | `BACKUP_KEEP_DAILY` | `0` | `> 0` arms the nightly per-workspace snapshot sweep (03:40) and keeps the newest N snapshots. `0` = sweep off (manual backups still work). |
 | `BACKUP_KEEP_WEEKLY` | `0` | Additionally keep the newest snapshot of each of the last M ISO weeks. |
 | `BACKUPS_DIR` | `./backups` | Archive root for the local driver; with `S3_BUCKET` set, archives go to `backups/` keys instead. |
+| `TERMS_VERSION` | `1` | Current platform-terms version. **Bumping it re-prompts every signed-in account** with a one-click re-acceptance banner; each acceptance is stored per (user, version) in `terms_acceptances` as the consent evidence trail. |
+| `PLATFORM_TERMS_URL` | unset | Where your real Terms of Service live. Unset = the built-in `/terms` page. Every consent link (signup checkbox, banner) points here when set. |
+| `PLATFORM_PRIVACY_URL` | unset | Same for the privacy policy; unset = the built-in `/privacy` page. |
 
 ## File storage
 

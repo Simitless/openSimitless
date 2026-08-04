@@ -148,6 +148,10 @@ export const fi: Partial<Record<TranslationKey, string>> = {
 
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Kokeile ilman tiliä",
+  "auth.acceptTermsPrefix": "Hyväksyn",
+  "auth.termsOfService": "käyttöehdot",
+  "auth.andThe": "ja",
+  "auth.privacyPolicy": "tietosuojakäytännön",
   "account.claimTitle": "Lunasta tilisi",
   "account.claimBody":
     "Käytät vierastiliä. Lisää sähköposti ja salasana säilyttääksesi tietosi ja kirjautuaksesi mistä tahansa.",
@@ -209,4 +213,9 @@ export const fi: Partial<Record<TranslationKey, string>> = {
 
   // App main views (M44)
   "app.home": "Etusivu",
+
+  // SaaS consent (B33)
+  "terms.updated": "Ehtomme on päivitetty.",
+  "terms.review": "Tarkista ehdot",
+  "terms.accept": "Hyväksy",
 };
