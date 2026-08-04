@@ -519,6 +519,22 @@ const graph: WidgetPlugin = {
                 </option>
               ))}
             </select>
+            {/* B35 P3 — only a datetime has a granularity to choose. Grouping
+                a text column "by month" is not a thing, and offering it would
+                be a control that does nothing on most fields. */}
+            {fields.find((field) => field.id === config.groupByFieldId)?.kind === "datetime" && (
+              <select
+                className="rounded border px-2 py-1"
+                data-testid="widget-groupunit"
+                title="Group dates by"
+                value={typeof config.groupUnit === "string" ? config.groupUnit : "day"}
+                onChange={(event) => onChange({ ...config, groupUnit: event.target.value })}
+              >
+                <option value="day">per day</option>
+                <option value="month">per month</option>
+                <option value="year">per year</option>
+              </select>
+            )}
             <select
               className="rounded border px-2 py-1"
               data-testid="widget-graphtype"
@@ -563,6 +579,13 @@ const graph: WidgetPlugin = {
     const agg = (config.agg as WidgetAggregate | undefined) ?? "count";
     const fieldId = typeof config.fieldId === "string" ? config.fieldId : undefined;
     const groupBy = typeof config.groupByFieldId === "string" ? config.groupByFieldId : undefined;
+    // Narrowed to the union the request declares: a widget saved with a unit
+    // a later build renamed falls back to the default rather than sending a
+    // value the server would have to guess at.
+    const groupUnit =
+      config.groupUnit === "month" || config.groupUnit === "year" || config.groupUnit === "day"
+        ? config.groupUnit
+        : undefined;
 
     const xy = useSeries(
       context,
@@ -578,6 +601,7 @@ const graph: WidgetPlugin = {
             agg,
             fieldId,
             groupBy,
+            groupUnit,
             filters: filters.length > 0 ? filters : undefined,
             sort: config.sort === "key" ? "key" : undefined,
             dir: config.dir === "asc" ? "asc" : undefined,

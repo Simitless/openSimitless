@@ -6,7 +6,7 @@ import { storageKeyOf } from "./storageEncoding";
 // The one definition of every expression that reaches into `data`. A filter and
 // the index built to serve it must parse identically or the index is silently
 // never used, so neither side spells these out for itself.
-import { keyLiteral, numericExpr } from "./valueExpr";
+import { keyLiteral, numericExpr, spanPartExpr } from "./valueExpr";
 
 export { numericExpr } from "./valueExpr";
 
@@ -43,11 +43,45 @@ function dayBounds(day: string, zone: string): { start: string; end: string } | 
 }
 
 /**
+ * The instant range a span filter is asking about, whatever shape the operand
+ * arrived in — a bare day, a stored instant, or two of either.
+ *
+ * Returns `null` for the operators that need no range (empty/notEmpty, which
+ * the generic switch handles), and `"unsupported"` when a comparison operator
+ * was given something that is not a date at all. That distinction matters: a
+ * span compared against `"urgent"` used to build `data->>key > 'urgent'` and
+ * quietly return whatever JSON text sorted above it, which looks like a
+ * working filter returning odd rows rather than like the mistake it is.
+ */
+function spanQueryRange(
+  op: string,
+  value: unknown,
+  zone: string,
+): { start: string; end: string } | null | "unsupported" {
+  if (op === "empty" || op === "notEmpty" || op === "contains") return null;
+  /** A day widens to its own bounds; an instant is a moment, so it is its own. */
+  const asRange = (raw: unknown): { start: string; end: string } | null => {
+    if (typeof raw !== "string" || raw === "") return null;
+    if (DAY_RE.test(raw)) return dayBounds(raw, zone);
+    const instant = new Date(raw);
+    if (Number.isNaN(instant.getTime())) return null;
+    return { start: instant.toISOString(), end: instant.toISOString() };
+  };
+  if (op === "between") {
+    if (!Array.isArray(value) || value.length !== 2) return "unsupported";
+    const from = asRange(value[0]);
+    const to = asRange(value[1]);
+    return from && to ? { start: from.start, end: to.end } : "unsupported";
+  }
+  return asRange(value) ?? "unsupported";
+}
+
+/**
  * The zone a filter on this field is asked in: the field's pin if it has one —
  * a pinned column means that zone for everybody, including in a query — else
  * whatever the request resolved to.
  */
-function zoneForField(field: FieldRow, requestZone: string): string {
+export function zoneForField(field: FieldRow, requestZone: string): string {
   const pinned = (field.config as { zone?: unknown } | null)?.zone;
   return typeof pinned === "string" && isValidZone(pinned) ? pinned : requestZone;
 }
@@ -119,6 +153,45 @@ function conditionForFilter(
       // Both ends inclusive of their whole day, which is what someone picking
       // two dates off a calendar means.
       if (from && to) return { condition: sql`(${text} >= ${from.start} AND ${text} < ${to.end})` };
+    }
+  }
+
+  // B35 P3 — an event span, which is a *period* and not a moment.
+  //
+  // `startend` declared only empty/notEmpty because `data->>key` is the JSON
+  // object's text and comparing that to a date is meaningless. Reaching one
+  // level in gives two instants, and the question people actually ask of a
+  // period is **overlap**: "what is on next Tuesday" wants the three-day
+  // workshop that runs through it, not only the things that begin that
+  // morning. Half-open on both sides, so a span ending exactly at midnight
+  // belongs to the day it ran in and not to the next one.
+  if (field.kind === "startend") {
+    const zone = zoneForField(field, requestZone);
+    const start = spanPartExpr(key, "start");
+    const end = spanPartExpr(key, "end");
+    const range = spanQueryRange(filter.op, value, zone);
+    if (range === "unsupported") {
+      return {
+        error: `"${field.name}" is an event span — filter it by a date, or with empty/notEmpty`,
+      };
+    }
+    if (range) {
+      const overlaps = sql`(${start} < ${range.end} AND ${end} >= ${range.start})`;
+      switch (filter.op) {
+        case "eq":
+        case "between":
+          return { condition: overlaps };
+        case "neq":
+          return { condition: sql`NOT ${overlaps}` };
+        // "after the 4th" is about the whole span having moved past it.
+        case "gt":
+        case "gte":
+          return { condition: sql`${start} >= ${filter.op === "gt" ? range.end : range.start}` };
+        // "before the 4th" likewise: the span has to have finished.
+        case "lt":
+        case "lte":
+          return { condition: sql`${end} < ${filter.op === "lt" ? range.start : range.end}` };
+      }
     }
   }
 

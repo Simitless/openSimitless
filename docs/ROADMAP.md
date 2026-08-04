@@ -1824,10 +1824,36 @@ legacy spec files. Promote to milestones as needed.
   same as storing today's zone — a person who travels should travel with
   the app.
 
-  **Still open:** zone-aware *grouping* (a dashboard grouped by a
-  datetime still buckets on the stored instant's UTC day), and `startend`
-  is filterable only by empty/notEmpty, so the day expansion never
-  reaches it.
+  **P3 shipped — grouping, and spans.**
+
+  *Grouping a datetime* now groups by a calendar bucket (day, month or
+  year) read in the effective zone, chosen per widget. The P2 note above
+  said this "buckets on the stored instant's UTC day", which was too
+  kind: it grouped on the **raw stored string**, distinct per
+  millisecond, so a hundred meetings gave a hundred buckets of one and
+  the chart was a picket fence. That was true before B35 too — the naive
+  form was distinct per minute — so instants did not cause it; they are
+  what makes it fixable, because there is now a well-defined moment to
+  round down. The truncation happens *after* converting into the zone, so
+  23:30Z on the 4th falls under the 5th for a reader in Paris and the 4th
+  for one in New York. Guarded like `numericExpr`: a row whose value is
+  not an instant becomes NULL and joins the "—" bucket instead of taking
+  the dashboard down with a failed cast.
+
+  *An event span is filterable by date*, which it was not — `startend`
+  declared only empty/notEmpty because `data->>key` is the JSON object's
+  text and comparing that to a date is meaningless. Reaching one level in
+  gives two instants, and the question a period actually answers is
+  **overlap**: "what is on Tuesday" returns the three-day workshop
+  running through it, not only what begins that morning. `gt`/`lt` mean
+  the whole span has cleared the day. A comparison against something that
+  is not a date is now refused rather than silently building
+  `data->>key > 'urgent'` and returning whatever JSON text sorted above
+  it.
+
+  **Still open:** nothing in B35. `date` and `time` remain zone-less by
+  design, and sorting needs no zone (fixed-width instants sort
+  chronologically as text, which is why the format was chosen).
 
   **Legacy, verified against source** (the analysis this was built from):
   every datetime write went

@@ -1478,6 +1478,7 @@ export const api = {
       agg: string;
       fieldId?: string;
       groupBy?: string;
+      groupUnit?: string;
       filters?: { fieldId: string; op: string; value?: unknown }[];
       sort?: "key" | "value";
       dir?: "asc" | "desc";
@@ -1487,6 +1488,7 @@ export const api = {
     const search = new URLSearchParams({ typeId: params.typeId, agg: params.agg });
     if (params.fieldId) search.set("fieldId", params.fieldId);
     if (params.groupBy) search.set("groupBy", params.groupBy);
+    if (params.groupUnit) search.set("groupUnit", params.groupUnit);
     if (params.filters && params.filters.length > 0)
       search.set("filters", JSON.stringify(params.filters));
     if (params.sort) search.set("sort", params.sort);

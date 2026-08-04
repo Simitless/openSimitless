@@ -365,6 +365,12 @@ Per-user: a reader can persist their own zone (`users.display_prefs.zone`) via
 the ☆ on the 🌐 switcher. Unset means "follow this device", which is not the
 same as storing today's zone — someone who travels should travel with the app.
 
+The same chain answers **grouping**: a dashboard grouped by a `datetime`
+buckets into calendar days (or months, or years — per widget) read in that
+zone, so a chart of the same rows splits differently for a reader in Paris and
+one in New York. And an **event span** is filtered by *overlap*, so "what is on
+Tuesday" includes a workshop that merely runs through it.
+
 ### Which zone the server renders in
 
 For anything with no reader to ask — a CSV export, a record email, a rendered

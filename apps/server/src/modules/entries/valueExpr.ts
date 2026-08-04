@@ -126,3 +126,71 @@ export function sortExpr(field: Pick<FieldRow, "id" | "storageKey" | "kind">): S
 export function isNumericField(field: Pick<FieldRow, "kind">): boolean {
   return NUMERIC_SORT_KINDS.has(field.kind);
 }
+
+/**
+ * The stored `datetime` shape, as a SQL-side regex. Mirrors `INSTANT_PATTERN`.
+ *
+ * `[.]` rather than `\.` on purpose. Escaping a dot through a JS template
+ * literal *and* a SQL string literal is the bug this file already carries a
+ * paragraph about — `numericExpr` shipped with the dot unescaped, so its guard
+ * admitted the very input it existed to reject. A character class means the
+ * same thing to the regex engine and survives both layers unchanged.
+ */
+const INSTANT_SQL_RE = "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$";
+
+/** How far a datetime is rounded down before it becomes a group. */
+export type DateBucket = "day" | "month" | "year";
+
+const BUCKET_FORMAT: Record<DateBucket, string> = {
+  day: "YYYY-MM-DD",
+  month: "YYYY-MM",
+  year: "YYYY",
+};
+
+/**
+ * B35 P3 — the calendar bucket a stored instant falls in, read in `zone`.
+ *
+ * Grouping a `datetime` used to group by the raw stored string, which is a
+ * distinct value per *millisecond*: a hundred meetings produced a hundred
+ * buckets of one, and the chart was a picket fence. That was true before B35
+ * too (the naive form was distinct per minute), so this is a long-standing
+ * weakness rather than something instants introduced — but instants are what
+ * make it fixable, because there is now a well-defined moment to round down.
+ *
+ * Which day an instant belongs to depends on where you are, so the truncation
+ * happens *after* converting into the zone — `AT TIME ZONE` on a `timestamptz`
+ * yields the local reading, and `to_char` then keeps only the part that names
+ * the bucket.
+ *
+ * Guarded like `numericExpr`, and for the same reason: a bare
+ * `(data->>'x')::timestamptz` throws the moment any row in the scanned set
+ * holds something that is not an instant — an empty string is enough — and
+ * that surfaces as a 500 on an ordinary dashboard load. Non-instants become
+ * NULL and fall into the "—" bucket instead of failing the request.
+ */
+export function dateBucketExpr(rawKey: string, zone: string, bucket: DateBucket): SQL {
+  const key = keyLiteral(rawKey);
+  // The regex, zone and format ride as bound parameters. `numericExpr` inlines
+  // its regex because an expression index is built on that exact text and a
+  // parameter would stop the index matching; nothing indexes a group-by
+  // bucket, so binding is both safe and the safer default.
+  return sql`CASE WHEN (data->>${key}) ~ ${INSTANT_SQL_RE} THEN to_char((data->>${key})::timestamptz AT TIME ZONE ${zone}, ${BUCKET_FORMAT[bucket]}) ELSE NULL END`;
+}
+
+/**
+ * One half of a `startend` span, as comparable text.
+ *
+ * A span is stored as `{start, end}`, so `data->>key` is the JSON object's
+ * text — comparing *that* to a date is meaningless, which is why `startend`
+ * declared no comparison operators at all until now. Reaching one level in
+ * gives the same fixed-width instant a scalar `datetime` holds, and the same
+ * text comparison then works on it.
+ */
+export function spanPartExpr(rawKey: string, part: "start" | "end"): SQL {
+  // The part is inlined rather than bound. It comes from this union type and
+  // never from a request, so there is nothing to inject — and the alternative
+  // puts two constant strings into the parameter list of every span filter,
+  // where they sit between the bounds that actually vary and make the query
+  // harder to read in a log than it needs to be.
+  return sql`data->${keyLiteral(rawKey)}->>${sql.raw(`'${part}'`)}`;
+}
