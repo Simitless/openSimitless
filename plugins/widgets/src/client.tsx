@@ -3,8 +3,11 @@ import type {
   WidgetAggregate,
   WidgetConfigEditorProps,
   WidgetContext,
+  WidgetFilter,
   WidgetPlugin,
   WidgetProps,
+  WidgetSeriesRequest,
+  WidgetSeriesResult,
   WidgetStatsResult,
 } from "@simitless/plugin-sdk/client";
 import { defineClientPlugin } from "@simitless/plugin-sdk/client";
@@ -20,6 +23,11 @@ import EChart from "./EChart";
 
 const AGGREGATES: WidgetAggregate[] = ["count", "sum", "avg", "min", "max"];
 const NUMERIC_KINDS = ["number", "money", "slider", "rating", "duration", "cumulvote", "order"];
+/** Fields an x/y chart accepts on x: any numeric, or a date/datetime. */
+const X_KINDS = [...NUMERIC_KINDS, "voting", "indexselect", "identicode", "date", "datetime"];
+const MAX_SERIES = 10;
+/** Chart types that can draw multi-series x/y points. */
+export const XY_TYPES = ["line", "area", "bar", "scatter"] as const;
 
 export const GRAPH_TYPES = [
   "bar",
@@ -131,7 +139,7 @@ function chartOption(
  */
 function useStats(
   context: WidgetContext,
-  request: { typeId: string; agg: WidgetAggregate; fieldId?: string; groupBy?: string } | undefined,
+  request: Parameters<WidgetContext["stats"]>[0] | undefined,
 ): WidgetStatsResult | undefined {
   const [result, setResult] = useState<WidgetStatsResult | undefined>(undefined);
   const generation = useRef(0);
@@ -151,6 +159,171 @@ function useStats(
 
 function numericFields(fields: FieldLike[]): FieldLike[] {
   return fields.filter((field) => NUMERIC_KINDS.includes(field.kind));
+}
+
+/**
+ * B31 — multi-series x/y chart (legacy graph mechanics): raw points, one
+ * series per y field, x numeric or time.
+ */
+function xyChartOption(result: WidgetSeriesResult, graphType?: string): EChartsCoreOption {
+  const type = graphType === "bar" ? "bar" : graphType === "scatter" ? "scatter" : "line";
+  return {
+    color: COLORS,
+    backgroundColor: "transparent",
+    tooltip: { trigger: type === "scatter" ? "item" : "axis" },
+    legend: result.series.length > 1 ? { top: 0, textStyle: { fontSize: 11 } } : undefined,
+    grid: { left: 44, right: 16, top: result.series.length > 1 ? 32 : 24, bottom: 28 },
+    xAxis: { type: result.xKind === "time" ? "time" : "value", axisLabel: { fontSize: 11 } },
+    yAxis: { type: "value", axisLabel: { fontSize: 11 } },
+    series: result.series.map((one) => ({
+      name: one.label,
+      type,
+      ...(type === "line" ? { smooth: true, symbolSize: 4 } : {}),
+      ...(graphType === "area" ? { areaStyle: {} } : {}),
+      data: one.points,
+    })),
+  };
+}
+
+/** Same host-capability convention as useStats, for the series endpoint. */
+function useSeries(
+  context: WidgetContext,
+  request: WidgetSeriesRequest | undefined,
+): WidgetSeriesResult | undefined {
+  const [result, setResult] = useState<WidgetSeriesResult | undefined>(undefined);
+  const generation = useRef(0);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: deps compared by value (JSON.stringify), not reference — request is a fresh object every render
+  useEffect(() => {
+    setResult(undefined);
+    if (!request) return;
+    const mine = ++generation.current;
+    context.series(request).then((value) => {
+      if (generation.current === mine) setResult(value);
+    });
+  }, [JSON.stringify(request)]);
+
+  return result;
+}
+
+/** The widget's stored filters (flat {fieldId, op, value} rows). */
+function filtersOf(config: Record<string, unknown>): WidgetFilter[] {
+  return Array.isArray(config.filters) ? (config.filters as WidgetFilter[]) : [];
+}
+
+const OPS_BY_FAMILY: Record<string, string[]> = {
+  numeric: ["eq", "neq", "gt", "gte", "lt", "lte", "empty", "notEmpty"],
+  text: ["eq", "neq", "contains", "empty", "notEmpty"],
+};
+
+function opsFor(field: FieldLike | undefined): string[] {
+  if (!field) return OPS_BY_FAMILY.text!;
+  return NUMERIC_KINDS.includes(field.kind) ? OPS_BY_FAMILY.numeric! : OPS_BY_FAMILY.text!;
+}
+
+/**
+ * B31 — per-widget filters (legacy: every graph was a saved search). A flat
+ * AND list, deliberately simpler than the entries area's nested tree: a
+ * widget scopes itself ("status = active"), it doesn't express algebra.
+ */
+function FiltersEditor({ config, onChange, fields }: WidgetConfigEditorProps) {
+  const filters = filtersOf(config);
+  const set = (next: WidgetFilter[]) =>
+    onChange({ ...config, filters: next.length > 0 ? next : undefined });
+  return (
+    <div className="basis-full space-y-1">
+      {filters.map((filter, index) => {
+        const field = fields.find((candidate) => candidate.id === filter.fieldId);
+        const needsValue = filter.op !== "empty" && filter.op !== "notEmpty";
+        return (
+          <div key={index} className="flex items-center gap-1 text-sm">
+            <select
+              className="rounded border px-1.5 py-0.5"
+              value={filter.fieldId}
+              onChange={(event) => {
+                const nextField = fields.find((candidate) => candidate.id === event.target.value);
+                set(
+                  filters.map((candidate, i) =>
+                    i === index
+                      ? {
+                          fieldId: event.target.value,
+                          op: opsFor(nextField)[0] ?? "eq",
+                          value: "",
+                        }
+                      : candidate,
+                  ),
+                );
+              }}
+            >
+              {fields.map((candidate) => (
+                <option key={candidate.id} value={candidate.id}>
+                  {candidate.name}
+                </option>
+              ))}
+            </select>
+            <select
+              className="rounded border px-1.5 py-0.5"
+              value={filter.op}
+              onChange={(event) =>
+                set(
+                  filters.map((candidate, i) =>
+                    i === index ? { ...candidate, op: event.target.value } : candidate,
+                  ),
+                )
+              }
+            >
+              {opsFor(field).map((op) => (
+                <option key={op} value={op}>
+                  {op}
+                </option>
+              ))}
+            </select>
+            {needsValue && (
+              <input
+                className="w-28 rounded border px-1.5 py-0.5"
+                value={
+                  filter.value === undefined || filter.value === null ? "" : String(filter.value)
+                }
+                onChange={(event) => {
+                  const raw = event.target.value;
+                  // Numeric fields compare numerically server-side — the
+                  // value's JSON type decides, so parse when it parses.
+                  const numeric = field && NUMERIC_KINDS.includes(field.kind);
+                  const value =
+                    numeric && raw !== "" && Number.isFinite(Number(raw)) ? Number(raw) : raw;
+                  set(
+                    filters.map((candidate, i) =>
+                      i === index ? { ...candidate, value } : candidate,
+                    ),
+                  );
+                }}
+              />
+            )}
+            <button
+              type="button"
+              className="text-gray-400 hover:text-red-500"
+              title="Remove this filter"
+              onClick={() => set(filters.filter((_, i) => i !== index))}
+            >
+              ×
+            </button>
+          </div>
+        );
+      })}
+      <button
+        type="button"
+        className="text-sm text-blue-600 hover:underline"
+        data-testid="widget-add-filter"
+        onClick={() => {
+          const first = fields[0];
+          if (first)
+            set([...filters, { fieldId: first.id, op: opsFor(first)[0] ?? "eq", value: "" }]);
+        }}
+      >
+        + filter
+      </button>
+    </div>
+  );
 }
 
 function AggFieldEditor({
@@ -211,6 +384,85 @@ const stat: WidgetPlugin = {
   },
 };
 
+/** B31 x/y editor: one x field, up to ten numeric y fields as the series. */
+function XySeriesEditor({ config, onChange, fields }: WidgetConfigEditorProps) {
+  const xFields = fields.filter((field) => X_KINDS.includes(field.kind));
+  const yFields = Array.isArray(config.yFieldIds) ? (config.yFieldIds as string[]) : [];
+  const candidates = numericFields(fields).filter((field) => !yFields.includes(field.id));
+  return (
+    <>
+      <select
+        className="rounded border px-2 py-1"
+        data-testid="widget-xfield"
+        value={typeof config.xFieldId === "string" ? config.xFieldId : ""}
+        onChange={(event) => onChange({ ...config, xFieldId: event.target.value || undefined })}
+      >
+        <option value="">x axis…</option>
+        {xFields.map((field) => (
+          <option key={field.id} value={field.id}>
+            {field.name}
+          </option>
+        ))}
+      </select>
+      <span className="flex flex-wrap items-center gap-1">
+        {yFields.map((id) => {
+          const field = fields.find((candidate) => candidate.id === id);
+          return (
+            <span
+              key={id}
+              className="flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-sm"
+            >
+              {field?.name ?? id}
+              <button
+                type="button"
+                className="text-gray-400 hover:text-red-500"
+                onClick={() =>
+                  onChange({
+                    ...config,
+                    yFieldIds: yFields.filter((candidate) => candidate !== id),
+                  })
+                }
+              >
+                ×
+              </button>
+            </span>
+          );
+        })}
+        {yFields.length < MAX_SERIES && candidates.length > 0 && (
+          <select
+            className="rounded border px-2 py-1"
+            data-testid="widget-add-series"
+            value=""
+            onChange={(event) => {
+              if (event.target.value)
+                onChange({ ...config, yFieldIds: [...yFields, event.target.value] });
+            }}
+          >
+            <option value="">+ series…</option>
+            {candidates.map((field) => (
+              <option key={field.id} value={field.id}>
+                {field.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </span>
+      <select
+        className="rounded border px-2 py-1"
+        data-testid="widget-graphtype"
+        value={typeof config.graphType === "string" ? config.graphType : "line"}
+        onChange={(event) => onChange({ ...config, graphType: event.target.value })}
+      >
+        {XY_TYPES.map((candidate) => (
+          <option key={candidate} value={candidate}>
+            {candidate}
+          </option>
+        ))}
+      </select>
+    </>
+  );
+}
+
 const graph: WidgetPlugin = {
   kind: "graph",
   name: "Graph",
@@ -218,45 +470,119 @@ const graph: WidgetPlugin = {
   needsType: true,
   ConfigEditor(props: WidgetConfigEditorProps) {
     const { config, onChange, fields } = props;
+    const mode = config.mode === "xy" ? "xy" : "grouped";
     return (
       <>
-        <AggFieldEditor {...props} />
         <select
           className="rounded border px-2 py-1"
-          data-testid="widget-groupby"
-          value={typeof config.groupByFieldId === "string" ? config.groupByFieldId : ""}
+          data-testid="widget-mode"
+          value={mode}
           onChange={(event) =>
-            onChange({ ...config, groupByFieldId: event.target.value || undefined })
+            onChange({
+              ...config,
+              mode: event.target.value === "xy" ? "xy" : undefined,
+              graphType: undefined,
+            })
           }
         >
-          <option value="">group by…</option>
-          {fields.map((field) => (
-            <option key={field.id} value={field.id}>
-              {field.name}
-            </option>
-          ))}
+          <option value="grouped">grouped</option>
+          <option value="xy">x / y series</option>
         </select>
-        <select
-          className="rounded border px-2 py-1"
-          data-testid="widget-graphtype"
-          value={typeof config.graphType === "string" ? config.graphType : "bar"}
-          onChange={(event) => onChange({ ...config, graphType: event.target.value })}
-        >
-          {GRAPH_TYPES.map((candidate) => (
-            <option key={candidate} value={candidate}>
-              {candidate}
-            </option>
-          ))}
-        </select>
+        {mode === "xy" ? (
+          <XySeriesEditor {...props} />
+        ) : (
+          <>
+            <AggFieldEditor {...props} />
+            <select
+              className="rounded border px-2 py-1"
+              data-testid="widget-groupby"
+              value={typeof config.groupByFieldId === "string" ? config.groupByFieldId : ""}
+              onChange={(event) =>
+                onChange({ ...config, groupByFieldId: event.target.value || undefined })
+              }
+            >
+              <option value="">group by…</option>
+              {fields.map((field) => (
+                <option key={field.id} value={field.id}>
+                  {field.name}
+                </option>
+              ))}
+            </select>
+            <select
+              className="rounded border px-2 py-1"
+              data-testid="widget-graphtype"
+              value={typeof config.graphType === "string" ? config.graphType : "bar"}
+              onChange={(event) => onChange({ ...config, graphType: event.target.value })}
+            >
+              {GRAPH_TYPES.map((candidate) => (
+                <option key={candidate} value={candidate}>
+                  {candidate}
+                </option>
+              ))}
+            </select>
+            <select
+              className="rounded border px-2 py-1"
+              data-testid="widget-sort"
+              value={`${config.sort === "key" ? "key" : "value"}-${config.dir === "asc" ? "asc" : "desc"}`}
+              onChange={(event) => {
+                const [sort, dir] = event.target.value.split("-");
+                onChange({
+                  ...config,
+                  sort: sort === "key" ? "key" : undefined,
+                  dir: dir === "asc" ? "asc" : undefined,
+                });
+              }}
+            >
+              <option value="value-desc">largest first</option>
+              <option value="value-asc">smallest first</option>
+              <option value="key-asc">by key A→Z</option>
+              <option value="key-desc">by key Z→A</option>
+            </select>
+          </>
+        )}
+        <FiltersEditor {...props} />
       </>
     );
   },
   Widget({ typeId, config, context }: WidgetProps) {
+    const filters = filtersOf(config);
+    const mode = config.mode === "xy" ? "xy" : "grouped";
+    const xFieldId = typeof config.xFieldId === "string" ? config.xFieldId : undefined;
+    const yFieldIds = Array.isArray(config.yFieldIds) ? (config.yFieldIds as string[]) : [];
     const agg = (config.agg as WidgetAggregate | undefined) ?? "count";
     const fieldId = typeof config.fieldId === "string" ? config.fieldId : undefined;
     const groupBy = typeof config.groupByFieldId === "string" ? config.groupByFieldId : undefined;
-    const result = useStats(context, typeId ? { typeId, agg, fieldId, groupBy } : undefined);
-    const rows = Array.isArray(result) ? result : undefined;
+
+    const xy = useSeries(
+      context,
+      mode === "xy" && typeId && xFieldId && yFieldIds.length > 0
+        ? { typeId, xFieldId, yFieldIds, filters: filters.length > 0 ? filters : undefined }
+        : undefined,
+    );
+    const grouped = useStats(
+      context,
+      mode === "grouped" && typeId
+        ? {
+            typeId,
+            agg,
+            fieldId,
+            groupBy,
+            filters: filters.length > 0 ? filters : undefined,
+            sort: config.sort === "key" ? "key" : undefined,
+            dir: config.dir === "asc" ? "asc" : undefined,
+          }
+        : undefined,
+    );
+
+    if (mode === "xy") {
+      if (!xFieldId || yFieldIds.length === 0)
+        return <p className="text-gray-400">Pick an x field and at least one series.</p>;
+      if (!xy) return <p className="text-gray-400">…</p>;
+      return (
+        <EChart option={xyChartOption(xy, config.graphType as string | undefined)} height={220} />
+      );
+    }
+    const rows = Array.isArray(grouped) ? grouped : undefined;
     if (!rows) return <p className="text-gray-400">…</p>;
     return (
       <EChart option={chartOption(rows, config.graphType as string | undefined)} height={220} />

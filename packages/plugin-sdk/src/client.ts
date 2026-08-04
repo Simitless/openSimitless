@@ -278,15 +278,51 @@ export interface AppViewPlugin {
 
 export type WidgetAggregate = "count" | "sum" | "avg" | "min" | "max";
 
+/** One per-widget filter — the entries list's flat {fieldId, op, value} shape. */
+export interface WidgetFilter {
+  fieldId: string;
+  op: string;
+  value?: unknown;
+}
+
 export interface WidgetStatsRequest {
   typeId: string;
   agg: WidgetAggregate;
   fieldId?: string;
   groupBy?: string;
+  /** B31: scope the aggregation without a saved perspective. */
+  filters?: WidgetFilter[];
+  /** B31: order grouped buckets by their key or their value (default value desc). */
+  sort?: "key" | "value";
+  dir?: "asc" | "desc";
+  /** B31: bucket cap (server default 50, ceiling 200). */
+  limit?: number;
 }
 
 /** A scalar (stat cards) or grouped rows (graphs), from the same endpoint. */
 export type WidgetStatsResult = { value: number } | { key: string; value: number }[];
+
+/**
+ * B31 — an x/y series request (legacy graph mechanics): raw points of up to
+ * ten y fields plotted against one x field, no aggregation. `x` is a numeric
+ * or date/datetime field; every y is numeric. Rows where either side is
+ * empty are dropped, points come back sorted by x ascending.
+ */
+export interface WidgetSeriesRequest {
+  typeId: string;
+  xFieldId: string;
+  /** Up to 10 series, each a numeric field (the label defaults to its name). */
+  yFieldIds: string[];
+  filters?: WidgetFilter[];
+  /** Point cap per series (server default 1000, ceiling 5000). */
+  limit?: number;
+}
+
+export interface WidgetSeriesResult {
+  /** Whether the x axis carries time (date/datetime field) or numbers. */
+  xKind: "time" | "number";
+  series: { label: string; points: [number | string, number][] }[];
+}
 
 /** Host-app services available to a dashboard widget. */
 export interface WidgetContext {
@@ -294,6 +330,8 @@ export interface WidgetContext {
   appId: string;
   /** The host's aggregation endpoint (M40) — count/sum/avg/min/max, optionally grouped. */
   stats: (request: WidgetStatsRequest) => Promise<WidgetStatsResult>;
+  /** The host's x/y series endpoint (B31) — raw multi-series points. */
+  series: (request: WidgetSeriesRequest) => Promise<WidgetSeriesResult>;
 }
 
 /**

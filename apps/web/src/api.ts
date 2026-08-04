@@ -1443,14 +1443,50 @@ export const api = {
   stats: (
     workspaceId: string,
     appId: string,
-    params: { typeId: string; agg: string; fieldId?: string; groupBy?: string },
+    params: {
+      typeId: string;
+      agg: string;
+      fieldId?: string;
+      groupBy?: string;
+      filters?: { fieldId: string; op: string; value?: unknown }[];
+      sort?: "key" | "value";
+      dir?: "asc" | "desc";
+      limit?: number;
+    },
   ) => {
     const search = new URLSearchParams({ typeId: params.typeId, agg: params.agg });
     if (params.fieldId) search.set("fieldId", params.fieldId);
     if (params.groupBy) search.set("groupBy", params.groupBy);
+    if (params.filters && params.filters.length > 0)
+      search.set("filters", JSON.stringify(params.filters));
+    if (params.sort) search.set("sort", params.sort);
+    if (params.dir) search.set("dir", params.dir);
+    if (params.limit !== undefined) search.set("limit", String(params.limit));
     return request<{ value: number } | { key: string; value: number }[]>(
       `/api/workspaces/${workspaceId}/applications/${appId}/stats?${search}`,
     );
+  },
+  /** B31 x/y series: raw multi-series points from the same stats endpoint. */
+  statsSeries: (
+    workspaceId: string,
+    appId: string,
+    params: {
+      typeId: string;
+      xFieldId: string;
+      yFieldIds: string[];
+      filters?: { fieldId: string; op: string; value?: unknown }[];
+      limit?: number;
+    },
+  ) => {
+    const search = new URLSearchParams({ typeId: params.typeId, x: params.xFieldId });
+    search.set("y", JSON.stringify(params.yFieldIds));
+    if (params.filters && params.filters.length > 0)
+      search.set("filters", JSON.stringify(params.filters));
+    if (params.limit !== undefined) search.set("limit", String(params.limit));
+    return request<{
+      xKind: "time" | "number";
+      series: { label: string; points: [number | string, number][] }[];
+    }>(`/api/workspaces/${workspaceId}/applications/${appId}/stats?${search}`);
   },
 
   uploadFile: async (workspaceId: string, file: File) => {

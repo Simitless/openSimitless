@@ -45,6 +45,50 @@ function clampLimit(raw: string | undefined): number {
   return Math.min(Math.trunc(parsed), 200);
 }
 
+/**
+ * B31 x/y series (legacy graph mechanics, adapted):
+ *
+ * Legacy plotted raw points — no aggregation — of up to ten (x, y) field
+ * pairs per graph, each series carrying its own x. Its renderer formatted
+ * every series against series[0]'s x anyway, so the port makes the honest
+ * shape explicit: ONE x field per widget, up to ten numeric y fields as the
+ * series. The ≤10 cap moves server-side (legacy only hid the add button;
+ * the method accepted an eleventh happily), and the point cap drops from
+ * legacy's 200k rows — a bound set for client-side fetching it no longer
+ * needs — to one sized for a chart.
+ */
+export const MAX_SERIES = 10;
+const X_DATE_KINDS = new Set(["date", "datetime"]);
+const Y_NUMERIC_KINDS = new Set([
+  "number",
+  "money",
+  "slider",
+  "rating",
+  "duration",
+  "cumulvote",
+  "voting",
+  "order",
+  "indexselect",
+  "identicode",
+]);
+
+function clampPointLimit(raw: string | undefined): number {
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) return 1000;
+  return Math.min(Math.trunc(parsed), 5000);
+}
+
+/** Parse ?y= — a JSON array of 1..10 field ids. */
+function parseYFields(raw: string): { yFieldIds: string[] } | { error: string } {
+  try {
+    const parsed = z.array(z.string().min(1)).min(1).max(MAX_SERIES).safeParse(JSON.parse(raw));
+    if (!parsed.success) return { error: `y must be a JSON array of 1 to ${MAX_SERIES} field ids` };
+    return { yFieldIds: parsed.data };
+  } catch {
+    return { error: "y is not valid JSON" };
+  }
+}
+
 export default async function dashboardRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
@@ -163,12 +207,17 @@ export default async function dashboardRoutes(app: FastifyInstance) {
       sort?: string;
       dir?: string;
       limit?: string;
+      x?: string;
+      y?: string;
     };
     const agg = query.agg ?? "count";
+    const xyMode = typeof query.x === "string" && query.x !== "";
     if (!query.typeId) return reply.code(400).send({ error: "typeId is required" });
-    if (!AGGREGATES.has(agg)) return reply.code(400).send({ error: `unknown aggregate ${agg}` });
-    if (agg !== "count" && !query.fieldId)
-      return reply.code(400).send({ error: `${agg} requires fieldId` });
+    if (!xyMode) {
+      if (!AGGREGATES.has(agg)) return reply.code(400).send({ error: `unknown aggregate ${agg}` });
+      if (agg !== "count" && !query.fieldId)
+        return reply.code(400).send({ error: `${agg} requires fieldId` });
+    }
 
     const { db } = await dataDbForWorkspace(workspaceId);
     const table = entryTableFor(query.typeId);
@@ -205,6 +254,48 @@ export default async function dashboardRoutes(app: FastifyInstance) {
       conditions.push(...translated.conditions);
     }
     const scope = and(...conditions);
+
+    // B31 x/y mode: raw multi-series points, one query per series (≤10).
+    if (xyMode) {
+      const parsedY = parseYFields(query.y ?? "");
+      if ("error" in parsedY) return reply.code(400).send({ error: parsedY.error });
+      const xField = dashFields.find((candidate) => candidate.id === query.x);
+      if (!xField) return reply.code(400).send({ error: "unknown x field" });
+      const xIsDate = X_DATE_KINDS.has(xField.kind);
+      if (!xIsDate && !Y_NUMERIC_KINDS.has(xField.kind))
+        return reply.code(400).send({ error: `x must be a numeric or date field` });
+      const yFields = [];
+      for (const id of parsedY.yFieldIds) {
+        const field = dashFields.find((candidate) => candidate.id === id);
+        if (!field) return reply.code(400).send({ error: `unknown y field ${id}` });
+        if (!Y_NUMERIC_KINDS.has(field.kind))
+          return reply.code(400).send({ error: `"${field.name}" is not a numeric field` });
+        yFields.push(field);
+      }
+      const limit = clampPointLimit(query.limit);
+      const xKey = storageKeyOf(xField);
+      const xExpr = xIsDate
+        ? sql<string>`data->>${xKey}`
+        : sql<number>`(${numericExpr(xKey)})::float`;
+      const series = [];
+      for (const yField of yFields) {
+        const yExpr = sql<number>`(${numericExpr(storageKeyOf(yField))})::float`;
+        // Rows where either axis is empty are dropped (legacy's $exists
+        // guard); points come back x-ascending (legacy always led the sort
+        // with the series' own x).
+        const rows = await db
+          .select({ x: xExpr, y: yExpr })
+          .from(table)
+          .where(and(scope, sql`${xExpr} IS NOT NULL`, sql`${yExpr} IS NOT NULL`))
+          .orderBy(sql`1 ASC`)
+          .limit(limit);
+        series.push({
+          label: yField.name,
+          points: rows.map((row) => [row.x, row.y] as [number | string, number]),
+        });
+      }
+      return { xKind: xIsDate ? "time" : "number", series };
+    }
 
     const aggExpr =
       agg === "count"
