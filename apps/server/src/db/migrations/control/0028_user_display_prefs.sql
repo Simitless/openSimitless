@@ -1,0 +1,16 @@
+-- B35 P2: per-user display preferences.
+--
+-- One JSONB bag rather than a column per setting, and deliberately named for
+-- the *category* rather than for its first occupant. B35 needs somewhere to
+-- remember a reader's chosen time zone; B34 (per-user date format, a
+-- high-contrast theme, a UI text size) needs exactly the same thing and is
+-- next. A `zone` column would have made B34 either add three more columns or
+-- introduce a second, competing bag.
+--
+-- Kept apart from `email_prefs` (delivery opt-outs, which are about what we
+-- send) and from `profile` (contact details, which other people see). These
+-- are about how this person reads the app, and nobody else is affected by
+-- them.
+--
+-- Shape: { zone?: string }  — an IANA name, validated at the write.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS display_prefs jsonb NOT NULL DEFAULT '{}';

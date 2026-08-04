@@ -582,6 +582,32 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * B35 P2 — the zone this session is reading in, sent on every request.
+ *
+ * A stored `datetime` is an instant, so "entries on the 4th" has no answer
+ * until the server knows whose 4th. It starts as the browser's zone and
+ * follows the 🌐 switcher: someone reading a table in Tokyo time means Tokyo's
+ * 4th, and a filter that disagreed with the column beside it would be worse
+ * than either answer alone.
+ *
+ * Module-level rather than threaded through every call because it is a
+ * property of the session, not of any one request — the alternative is adding
+ * a zone argument to ~200 call sites, where the one that forgot would answer
+ * in UTC without saying so.
+ */
+let sessionZone: string = (() => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+})();
+
+export function setRequestZone(zone: string): void {
+  sessionZone = zone;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   // Only send a JSON content-type when there's a body — otherwise Fastify's
   // body parser rejects a bodyless DELETE/GET with 400 "Body cannot be empty".
@@ -589,6 +615,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: {
       ...(init?.body != null ? { "Content-Type": "application/json" } : {}),
+      "X-Time-Zone": sessionZone,
       ...init?.headers,
     },
   });
@@ -829,11 +856,15 @@ export const api = {
       locale: string | null;
       emailPrefs: { notifications?: boolean; product?: boolean };
       profile: UserProfile;
+      /** B35 P2: how this person reads the app. `zone` absent = follow the browser. */
+      displayPrefs: { zone?: string };
     }>("/api/me/prefs"),
   setMePrefs: (input: {
     locale?: string;
     emailPrefs?: { notifications?: boolean; product?: boolean };
     profile?: UserProfile;
+    /** `zone: null` clears the choice and goes back to following the browser. */
+    displayPrefs?: { zone?: string | null };
   }) => request<{ ok: boolean }>("/api/me/prefs", json(input)),
   convertFieldKind: (
     workspaceId: string,

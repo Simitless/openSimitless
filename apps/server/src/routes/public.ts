@@ -8,6 +8,7 @@ import { canReadField, scrubEntryData } from "../modules/entries/acl";
 import { collectRefIds, displayValueOf } from "../modules/entries/display";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { translateFilters, translateFilterTree } from "../modules/entries/filters";
+import { resolveScopeZone } from "../modules/requestZone";
 import { fromStorage } from "../modules/entries/storageEncoding";
 import { loadReferencedEntries } from "../modules/entries/typeScope";
 import type { FieldRow } from "../modules/entries/validate";
@@ -80,9 +81,17 @@ export default async function publicRoutes(app: FastifyInstance) {
     // than silently dropping the filter and exposing the whole table.
     let filterBroken = false;
     // Prefer the nested tree (legacy dataFilter groups); fall back to flat filters.
+    // B35 P2: the maker's saved rule, so the workspace's zone decides — never
+    // the visitor's header, which they control.
+    const scopeZone = await resolveScopeZone(share.workspaceId);
     const parsedTree = filterTreeSchema.safeParse(config.filterTree);
     if (parsedTree.success && parsedTree.data.conditions.length > 0) {
-      const { condition, errors } = translateFilterTree(fields, parsedTree.data, registry);
+      const { condition, errors } = translateFilterTree(
+        fields,
+        parsedTree.data,
+        registry,
+        scopeZone,
+      );
       if (errors.length > 0) filterBroken = true;
       else if (condition) conditions.push(condition);
     } else {
@@ -92,6 +101,7 @@ export default async function publicRoutes(app: FastifyInstance) {
           fields,
           parsedFilters.data,
           registry,
+          scopeZone,
         );
         if (errors.length > 0) filterBroken = true;
         else {

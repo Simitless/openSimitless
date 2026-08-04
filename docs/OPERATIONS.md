@@ -343,6 +343,28 @@ The migration is safe to re-run: it only matches the old naive shape, so a
 converted value is invisible to it. It never touches `date` or `time` fields,
 which have no zone by nature.
 
+### Which zone a query is asked in (P2)
+
+A stored `datetime` is an instant, so "entries on 2026-08-04" needs to know
+whose 4th. The chain, resolved once in `modules/requestZone.ts`:
+
+1. the field's **pinned zone**, if the column has one;
+2. the **`X-Time-Zone` header** the web client sends on every request;
+3. **`workspaces.settings.defaultZone`** — set it for a workspace whose API
+   clients and scheduled exports should not be answered in UTC;
+4. **UTC**.
+
+**Saved rules do not follow the header.** A portal access rule or a published
+perspective's filters are the maker's rule, not the viewer's question, and the
+viewer controls the header — so those resolve through `resolveScopeZone`,
+which reads the workspace default and cannot see the request at all. Without
+that split, a rule like "only records dated before today" could be widened by
+a request claiming a far-eastern zone.
+
+Per-user: a reader can persist their own zone (`users.display_prefs.zone`) via
+the ☆ on the 🌐 switcher. Unset means "follow this device", which is not the
+same as storing today's zone — someone who travels should travel with the app.
+
 ### Which zone the server renders in
 
 For anything with no reader to ask — a CSV export, a record email, a rendered

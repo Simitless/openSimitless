@@ -15,6 +15,7 @@ import { appLockGuard } from "../modules/appLock";
 import { recordConfigHistory } from "../modules/configHistory";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { translateFilters } from "../modules/entries/filters";
+import { resolveRequestZone } from "../modules/requestZone";
 import { storageKeyOf } from "../modules/entries/storageEncoding";
 import type { FieldRow } from "../modules/entries/validate";
 import { numericExpr } from "../modules/entries/valueExpr";
@@ -248,7 +249,12 @@ export default async function dashboardRoutes(app: FastifyInstance) {
     if (query.filters) {
       const parsed = parseFilters(query.filters);
       if ("error" in parsed) return reply.code(400).send({ error: parsed.error });
-      const translated = translateFilters(dashFields, parsed.filters, registry);
+      const translated = translateFilters(
+        dashFields,
+        parsed.filters,
+        registry,
+        await resolveRequestZone(request, workspaceId),
+      );
       if (translated.errors.length > 0)
         return reply.code(400).send({ error: translated.errors.join("; ") });
       conditions.push(...translated.conditions);

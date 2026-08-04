@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { idSchema, controlSchema } from "@simitless/core";
+import { isValidZone } from "@simitless/plugin-sdk";
 import { currentUserId, hashApiToken, requireUser } from "../auth/session";
 import { controlDb } from "../db/control";
 import { env } from "../config";
@@ -38,6 +39,26 @@ const prefsSchema = z.object({
       bio: z.string().max(2000).optional(),
       employer: z.string().max(200).optional(),
       position: z.string().max(200).optional(),
+    })
+    .optional(),
+  /**
+   * B35 P2 — how this person reads the app. `zone` is the first key; B34's
+   * date format, contrast and text size join it here rather than each
+   * inventing a store of its own.
+   *
+   * `zone: null` means "follow my browser", which is not the same as never
+   * having chosen: someone who deliberately returns to their own zone should
+   * keep tracking it as they travel, and a stored copy of today's zone would
+   * quietly stop doing that.
+   */
+  displayPrefs: z
+    .object({
+      zone: z
+        .string()
+        .max(64)
+        .refine((zone) => isValidZone(zone), { error: "not a valid IANA time zone" })
+        .nullable()
+        .optional(),
     })
     .optional(),
 });
@@ -105,7 +126,12 @@ export default async function meRoutes(app: FastifyInstance) {
 
     scoped.get("/me/prefs", async (request) => {
       const [user] = await controlDb
-        .select({ locale: users.locale, emailPrefs: users.emailPrefs, profile: users.profile })
+        .select({
+          locale: users.locale,
+          emailPrefs: users.emailPrefs,
+          profile: users.profile,
+          displayPrefs: users.displayPrefs,
+        })
         .from(users)
         .where(eq(users.id, currentUserId(request)))
         .limit(1);
@@ -116,6 +142,7 @@ export default async function meRoutes(app: FastifyInstance) {
         locale: user?.locale ?? null,
         emailPrefs: user?.emailPrefs ?? {},
         profile: user?.profile ?? {},
+        displayPrefs: user?.displayPrefs ?? {},
       };
     });
 
@@ -126,7 +153,11 @@ export default async function meRoutes(app: FastifyInstance) {
         const body = prefsSchema.parse(request.body);
         const userId = currentUserId(request);
         const [current] = await controlDb
-          .select({ emailPrefs: users.emailPrefs, profile: users.profile })
+          .select({
+            emailPrefs: users.emailPrefs,
+            profile: users.profile,
+            displayPrefs: users.displayPrefs,
+          })
           .from(users)
           .where(eq(users.id, userId))
           .limit(1);
@@ -139,12 +170,23 @@ export default async function meRoutes(app: FastifyInstance) {
           ...((current?.profile ?? {}) as Record<string, unknown>),
           ...(body.profile ?? {}),
         };
+        // Same merge for display preferences, so B34 adding a key later cannot
+        // wipe the zone — and an explicit null drops the key rather than
+        // storing null, which is what "follow my browser" means.
+        const mergedDisplay: Record<string, unknown> = {
+          ...((current?.displayPrefs ?? {}) as Record<string, unknown>),
+          ...(body.displayPrefs ?? {}),
+        };
+        for (const [key, value] of Object.entries(mergedDisplay)) {
+          if (value === null) delete mergedDisplay[key];
+        }
         await controlDb
           .update(users)
           .set({
             ...(body.locale ? { locale: body.locale } : {}),
             ...(body.emailPrefs ? { emailPrefs: merged } : {}),
             ...(body.profile ? { profile: mergedProfile } : {}),
+            ...(body.displayPrefs ? { displayPrefs: mergedDisplay } : {}),
             updatedAt: new Date(),
           })
           .where(eq(users.id, userId));
