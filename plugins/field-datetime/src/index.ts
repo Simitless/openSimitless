@@ -1,9 +1,12 @@
 import {
   defineFieldType,
   definePlugin,
+  INSTANT_PATTERN,
   instantToWall,
   invalid,
   isValidZone,
+  NAIVE_PATTERN,
+  parseStoredInstant,
   valid,
   wallToInstant,
   zoneOffsetMinutes,
@@ -45,15 +48,12 @@ const PATTERNS: Record<string, { re: RegExp; label: string }> = {
 };
 
 /**
- * A stored instant: always 24 characters, so a plain text `ORDER BY` over the
- * JSONB column still sorts chronologically (`sortExpr` compares these as text).
- * A mixed-width format would sort "2026-08-04T09:00Z" after
- * "2026-08-04T10:00:00.000Z".
+ * The stored shapes come from the SDK, not from here: the browser reads the
+ * same strings out of the same column, and a row that means two different
+ * moments depending on which side is looking is worse than either answer.
  */
-const INSTANT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
-
-/** The naive wall clock this port used to store, still readable. */
-const NAIVE_RE = PATTERNS.datetime!.re;
+const INSTANT_RE = INSTANT_PATTERN;
+const NAIVE_RE = NAIVE_PATTERN;
 
 /**
  * The zone a *server-side* conversion uses when it has no viewer to ask: the
@@ -72,20 +72,8 @@ function toInstant(value: Date): string {
   return value.toISOString();
 }
 
-/**
- * A stored datetime as a UTC instant, whichever of the two forms it is in.
- * Legacy naive values are read in `zone` — the same interpretation the
- * migration applies, so a row reads the same before and after it runs.
- */
-export function datetimeInstant(value: string, zone: string): Date | null {
-  if (INSTANT_RE.test(value)) {
-    const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime()) ? null : parsed;
-  }
-  if (NAIVE_RE.test(value)) return wallToInstant(value.slice(0, 16), zone);
-  const loose = new Date(value);
-  return Number.isNaN(loose.getTime()) ? null : loose;
-}
+/** A stored datetime as a UTC instant, whichever of the two forms it is in. */
+const datetimeInstant = parseStoredInstant;
 
 /** "+02:00" / "-05:30" / "Z" — the offset in force, so a rendering re-imports. */
 function offsetLabel(instant: Date, zone: string): string {

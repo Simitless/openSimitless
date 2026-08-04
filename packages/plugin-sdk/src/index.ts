@@ -773,9 +773,12 @@ export {
  * nobody is watching.
  */
 export {
+  INSTANT_PATTERN,
   instantToWall,
   isValidZone,
   localZone,
+  NAIVE_PATTERN,
+  parseStoredInstant,
   sameClock,
   wallToInstant,
   zoneAbbrev,

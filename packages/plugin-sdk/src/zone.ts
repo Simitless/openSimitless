@@ -182,6 +182,38 @@ export function wallToInstant(wall: string, zone: string): Date | null {
 }
 
 /**
+ * A stored `datetime`: always 24 characters, so a plain text `ORDER BY` over
+ * the JSONB column still sorts chronologically. A variable-width format would
+ * sort "2026-08-04T09:00Z" after "2026-08-04T10:00:00.000Z".
+ */
+export const INSTANT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+
+/** The naive wall clock stored before B35, still readable everywhere. */
+export const NAIVE_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
+
+/**
+ * Read a stored datetime, in either the current form or the one written
+ * before B35. Lives here rather than in the field plugin because both halves
+ * need it and they must not disagree: the server renders an export from the
+ * stored string and the browser renders a cell from the same string, and a
+ * row that reads as two different moments depending on which side is looking
+ * is worse than either answer.
+ *
+ * A legacy naive value is read in `zone` — the same interpretation the
+ * migration applies, so a row reads identically before and after it runs.
+ */
+export function parseStoredInstant(value: unknown, zone: string): Date | null {
+  if (typeof value !== "string" || value === "") return null;
+  if (INSTANT_PATTERN.test(value)) {
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+  if (NAIVE_PATTERN.test(value)) return wallToInstant(value.slice(0, 16), zone);
+  const loose = new Date(value);
+  return Number.isNaN(loose.getTime()) ? null : loose;
+}
+
+/**
  * A short name for the zone at that instant — "CEST", "GMT+5:30" — for
  * labelling a reading whose zone is not the viewer's own.
  */

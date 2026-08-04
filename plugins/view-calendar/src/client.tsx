@@ -3,6 +3,9 @@ import {
   expandSpanOccurrences,
   type FieldLike,
   HelpTip,
+  instantToWall,
+  parseStoredInstant,
+  useDisplayZone,
   type ViewConfigEditorProps,
   type ViewProps,
 } from "@simitless/plugin-sdk/client";
@@ -55,8 +58,14 @@ function DateFieldEditor({ config, onChange, fields }: ViewConfigEditorProps) {
   );
 }
 
-/** The instant of an entry's event, however the date kind stores it. */
-function eventInstant(raw: unknown, kind: string): Date | null {
+/**
+ * The instant of an entry's event, however the date kind stores it.
+ *
+ * A `date` is zone-less, so it is pinned to midnight *in the display zone* —
+ * that is the only reading that keeps it on the day it names. A `datetime` is
+ * already an instant and simply parses.
+ */
+function eventInstant(raw: unknown, kind: string, zone: string): Date | null {
   const text =
     typeof raw === "string"
       ? raw
@@ -66,8 +75,12 @@ function eventInstant(raw: unknown, kind: string): Date | null {
         ? String((raw as { start: string }).start)
         : null;
   if (!text) return null;
-  const date = new Date(kind === "date" ? `${text}T00:00` : text);
-  return Number.isNaN(date.getTime()) ? null : date;
+  return parseStoredInstant(kind === "date" ? `${text}T00:00` : text, zone);
+}
+
+/** The calendar day an instant falls on, as "YYYY-MM-DD" read in `zone`. */
+function dayKey(instant: Date, zone: string): string {
+  return instantToWall(instant, zone).slice(0, 10);
 }
 
 function monthLabel(year: number, month: number): string {
@@ -77,6 +90,7 @@ function monthLabel(year: number, month: number): string {
 }
 
 function CalendarView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
+  const zone = useDisplayZone();
   const now = new Date();
   const [cursor, setCursor] = useState({ year: now.getFullYear(), month: now.getMonth() });
   const dateField = fields.find((field) => field.id === config.dateFieldId);
@@ -87,12 +101,17 @@ function CalendarView({ entries, fields, config, renderCell, onEdit }: ViewProps
     if (config.openAtRecent !== true || autoJumped || !dateField || entries.length === 0) return;
     let latest: Date | null = null;
     for (const entry of entries) {
-      const instant = eventInstant(entry.data[dateField.id], dateField.kind);
+      const instant = eventInstant(entry.data[dateField.id], dateField.kind, zone);
       if (instant && (!latest || instant > latest)) latest = instant;
     }
     setAutoJumped(true);
-    if (latest) setCursor({ year: latest.getFullYear(), month: latest.getMonth() });
-  }, [config.openAtRecent, autoJumped, dateField, entries]);
+    if (latest) {
+      // The month the latest event falls in *as the reader sees it* — an event
+      // late on the 31st is next month for someone far enough east.
+      const [year, month] = dayKey(latest, zone).split("-").map(Number);
+      setCursor({ year: year ?? now.getFullYear(), month: (month ?? 1) - 1 });
+    }
+  }, [config.openAtRecent, autoJumped, dateField, entries, zone, now.getFullYear]);
   if (!dateField) {
     return <p className="text-sm text-gray-400">Pick a date field to use the calendar view.</p>;
   }
@@ -105,29 +124,35 @@ function CalendarView({ entries, fields, config, renderCell, onEdit }: ViewProps
     index < startOffset ? null : index - startOffset + 1,
   );
 
-  const monthStart = new Date(cursor.year, cursor.month, 1);
-  const monthEnd = new Date(cursor.year, cursor.month + 1, 0, 23, 59);
+  // The visible month's bounds are the reader's month, so the window widens or
+  // narrows with the zone rather than being cut on the browser's midnight.
+  const monthPrefix = `${cursor.year}-${String(cursor.month + 1).padStart(2, "0")}`;
+  const daysInMonthCount = new Date(Date.UTC(cursor.year, cursor.month + 1, 0)).getUTCDate();
+  const monthStart =
+    parseStoredInstant(`${monthPrefix}-01T00:00`, zone) ?? new Date(cursor.year, cursor.month, 1);
+  const monthEnd =
+    parseStoredInstant(`${monthPrefix}-${String(daysInMonthCount).padStart(2, "0")}T23:59`, zone) ??
+    new Date(cursor.year, cursor.month + 1, 0, 23, 59);
   const byDay = new Map<number, typeof entries>();
   const addOnDay = (date: Date, entry: (typeof entries)[number]) => {
-    if (date.getFullYear() === cursor.year && date.getMonth() === cursor.month) {
-      const day = date.getDate();
-      const existing = byDay.get(day) ?? [];
-      if (!existing.includes(entry)) byDay.set(day, [...existing, entry]);
-    }
+    const key = dayKey(date, zone);
+    if (!key.startsWith(monthPrefix)) return;
+    const day = Number(key.slice(8));
+    const existing = byDay.get(day) ?? [];
+    if (!existing.includes(entry)) byDay.set(day, [...existing, entry]);
   };
   for (const entry of entries) {
     const raw = entry.data[dateField.id];
     if (dateField.kind === "startend") {
       // Event spans (incl. recurrence rules) place the entry on each
       // occurrence's start day within the visible month.
-      for (const occurrence of expandSpanOccurrences(raw, monthStart, monthEnd, 62)) {
+      for (const occurrence of expandSpanOccurrences(raw, monthStart, monthEnd, 62, zone)) {
         addOnDay(occurrence.start, entry);
       }
       continue;
     }
-    if (typeof raw !== "string") continue;
-    const date = new Date(dateField.kind === "date" ? `${raw}T00:00` : raw);
-    if (!Number.isNaN(date.getTime())) addOnDay(date, entry);
+    const instant = eventInstant(raw, dateField.kind, zone);
+    if (instant) addOnDay(instant, entry);
   }
 
   const shift = (delta: number) => {
