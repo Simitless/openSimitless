@@ -102,6 +102,29 @@ const MAX_REFS = 500;
  * fields, which compiles perfectly and maps values to the wrong fields. With a
  * group per type, the fields to decode with are never in doubt.
  */
+/**
+ * The bare value behind a possibly Cell-enveloped map entry.
+ *
+ * Since the M62 sweep the *wire* shape carries `{ kind, value }` per field
+ * while the internal decoded shape carries the value bare — and this module
+ * is called with both. Reading `.value` off a Cell here is what keeps
+ * `collectRefIds` shape-agnostic; without it, every wire-shaped caller's
+ * relation ids fail the `typeof id === "string"` check and the refs map
+ * comes back silently empty.
+ */
+function bareValue(value: unknown): unknown {
+  if (
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    "kind" in value &&
+    "value" in value
+  ) {
+    return (value as { value: unknown }).value;
+  }
+  return value;
+}
+
 export function collectRefIds(
   fields: FieldRow[],
   rows: { data: Record<string, unknown> }[],
@@ -111,7 +134,7 @@ export function collectRefIds(
   let entryCount = 0;
   for (const row of rows) {
     for (const field of fields) {
-      const value = row.data[field.id];
+      const value = bareValue(row.data[field.id]);
       if (value === undefined || value === null) continue;
       const targetTypeId = targetTypeIdOf(field);
       const isUser = USER_KINDS.has(field.kind);

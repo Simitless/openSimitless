@@ -100,3 +100,34 @@ describe("fullPathTypeIds (B30, legacy showfullLink)", () => {
     expect([...fullPathTypeIds([relation("f-x", { fullPath: true })])]).toEqual([]);
   });
 });
+
+describe("collectRefIds over wire-shaped rows (M62 Cell envelopes)", () => {
+  it("unwraps { kind, value } cells — the enriched list's actual input", () => {
+    const fields: FieldRow[] = [
+      { id: "f-rel", kind: "objectselect", name: "rel", config: { targetTypeId: "typ-a" } },
+      { id: "f-multi", kind: "multiselect", name: "multi", config: { targetTypeId: "typ-b" } },
+      { id: "f-user", kind: "userselect", name: "user", config: {} },
+    ];
+    const rows = [
+      {
+        data: {
+          "f-rel": { kind: "objectselect", value: "e-1" },
+          "f-multi": { kind: "multiselect", value: ["e-2", "e-3"] },
+          "f-user": { kind: "userselect", value: "u-1" },
+        },
+      },
+    ];
+    const { entryIdsByType, userIds } = collectRefIds(fields, rows);
+    expect(entryIdsByType.get("typ-a")).toEqual(["e-1"]);
+    expect(entryIdsByType.get("typ-b")).toEqual(["e-2", "e-3"]);
+    expect(userIds).toEqual(["u-1"]);
+  });
+
+  it("an invalid cell's null value collects nothing", () => {
+    const fields: FieldRow[] = [
+      { id: "f-rel", kind: "objectselect", name: "rel", config: { targetTypeId: "typ-a" } },
+    ];
+    const rows = [{ data: { "f-rel": { kind: "objectselect", value: null } } }];
+    expect([...collectRefIds(fields, rows).entryIdsByType]).toEqual([]);
+  });
+});
