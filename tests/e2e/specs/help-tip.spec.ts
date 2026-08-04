@@ -18,16 +18,23 @@ async function openFieldEditor(browser: Browser, api: APIRequestContext, url: st
   await page.goto(url);
   await page.getByRole("button", { name: /schema/i }).click();
   await page.getByRole("button", { name: /title\s*\(text\)/i }).click();
-  return { context, page };
+  // Scoped to the field EDITOR: the same settings (and so the same help)
+  // also live in the add-field form above it, which is the point — help
+  // belongs on both — but a page-wide locator would match two buttons.
+  return { context, page, editor: page.getByTestId("field-editor") };
 }
 
 test("field-setting help opens from the keyboard and closes on Escape", async ({ browser }) => {
   const { api, workspaceId, appId, tableId } = await freshApp();
   await createField(api, workspaceId, appId, tableId, "text", "Title");
-  const { context, page } = await openFieldEditor(browser, api, `/w/${workspaceId}/a/${appId}`);
+  const { context, page, editor } = await openFieldEditor(
+    browser,
+    api,
+    `/w/${workspaceId}/a/${appId}`,
+  );
 
   // Discoverable: the ❔ is on screen, not hidden behind a hover.
-  const help = page.getByRole("button", { name: "Help about read-only" });
+  const help = editor.getByRole("button", { name: "Help about read-only" });
   await expect(help).toBeVisible();
   await expect(help).toHaveAttribute("aria-expanded", "false");
 
@@ -35,12 +42,12 @@ test("field-setting help opens from the keyboard and closes on Escape", async ({
   await help.focus();
   await page.keyboard.press("Enter");
   await expect(help).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByRole("note")).toContainText(/nobody can change values after creation/i);
+  await expect(editor.getByRole("note")).toContainText(/nobody can change values after creation/i);
 
   // Escape closes it and hands focus back, so a keyboard user is not
   // dropped at the top of the document.
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("note")).toHaveCount(0);
+  await expect(editor.getByRole("note")).toHaveCount(0);
   await expect(help).toBeFocused();
   await context.close();
 });
@@ -48,14 +55,18 @@ test("field-setting help opens from the keyboard and closes on Escape", async ({
 test("the help button does not toggle the setting it explains", async ({ browser }) => {
   const { api, workspaceId, appId, tableId } = await freshApp();
   await createField(api, workspaceId, appId, tableId, "text", "Title");
-  const { context, page } = await openFieldEditor(browser, api, `/w/${workspaceId}/a/${appId}`);
+  const { context, page, editor } = await openFieldEditor(
+    browser,
+    api,
+    `/w/${workspaceId}/a/${appId}`,
+  );
 
   // The ❔ sits beside its <label>, never inside it — inside, every click
   // for help would have flipped the checkbox.
-  const indexed = page.getByTestId("field-indexed");
+  const indexed = editor.getByTestId("field-indexed");
   await expect(indexed).not.toBeChecked();
-  await page.getByRole("button", { name: "Help about indexing" }).click();
-  await expect(page.getByRole("note")).toBeVisible();
+  await editor.getByRole("button", { name: "Help about indexing" }).click();
+  await expect(editor.getByRole("note")).toBeVisible();
   await expect(indexed).not.toBeChecked();
   await context.close();
 });
