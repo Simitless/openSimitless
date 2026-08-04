@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { HelpTip } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { api } from "../api";
 
 /**
@@ -193,10 +194,7 @@ export default function CredentialsPanel({ workspaceId }: { workspaceId: string 
           value={extraSecrets}
           onChange={(event) => setExtraSecrets(event.target.value)}
         />
-        <label
-          className="flex items-center gap-1 text-xs text-gray-500"
-          title="At most this many uses per key per window; requests beyond every key's allowance wait their turn instead of failing."
-        >
+        <label className="flex items-center gap-1 text-xs text-gray-500">
           max
           <input
             type="number"
@@ -218,13 +216,23 @@ export default function CredentialsPanel({ workspaceId }: { workspaceId: string 
           <select
             className="rounded-lg border px-1 py-1"
             value={strategy}
+            aria-label="Key rotation strategy"
             onChange={(event) => setStrategy(event.target.value as "spill" | "roundrobin")}
-            title="spill: key 1 carries the load, others absorb bursts. round-robin: spread evenly across keys."
           >
             <option value="spill">spill</option>
             <option value="roundrobin">round-robin</option>
           </select>
         </label>
+        <HelpTip label="Help about rate limiting">
+          <p>
+            At most this many uses per key per window; requests beyond every key's allowance wait
+            their turn instead of failing.
+          </p>
+          <p className="mt-1">
+            <b>spill</b> — key 1 carries the load and the others absorb bursts. <b>round-robin</b> —
+            spread evenly across keys.
+          </p>
+        </HelpTip>
       </form>
       {create.isError && <p className="mt-1 text-sm text-red-600">{create.error.message}</p>}
       {rotate.isError && <p className="mt-1 text-sm text-red-600">{rotate.error.message}</p>}

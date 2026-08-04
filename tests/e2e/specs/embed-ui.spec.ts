@@ -31,7 +31,9 @@ test("create-link embed snippet carries ?embed=1, and the embedded form still su
 
   const { context, page } = await openSchema(browser, api, `/w/${workspaceId}/a/${appId}`);
 
-  await page.getByRole("button", { name: "Create link" }).click();
+  // exact: the ❔ beside it is named "Help about the public create link",
+  // which Playwright's default substring match would also pick up.
+  await page.getByRole("button", { name: "Create link", exact: true }).click();
   await expect(page.getByText("embed")).toBeVisible();
   await page.getByRole("button", { name: "embed" }).click();
 

@@ -40,7 +40,7 @@ test("mapping keys through the panel mints a working webhook", async ({ browser 
   // Both mapped keys are listed, and "match on" now offers exactly them.
   await expect(page.getByText("email → Email")).toBeVisible();
   await expect(page.getByText("plan → Plan")).toBeVisible();
-  await page.getByTitle(/updates that record instead of creating another/).selectOption(email.id);
+  await page.getByRole("combobox", { name: "Delivery match field" }).selectOption(email.id);
 
   await page.getByRole("button", { name: "Create webhook" }).click();
   const urlCode = page.locator("code").filter({ hasText: "/api/hooks/" });

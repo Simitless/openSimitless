@@ -1,3 +1,4 @@
+import { HelpTip } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -236,15 +237,20 @@ function WizardRunner({
         </h3>
         <div className="flex items-center gap-3 text-sm">
           {run.status === "active" && (
-            <button
-              className="text-gray-500 hover:underline"
-              type="button"
-              disabled={cancel.isPending}
-              onClick={() => cancel.mutate()}
-              title="Stops here; the journal keeps what was done (resume later from the runs list)"
-            >
-              Cancel run
-            </button>
+            <span className="flex items-center gap-1">
+              <button
+                className="text-gray-500 hover:underline"
+                type="button"
+                disabled={cancel.isPending}
+                onClick={() => cancel.mutate()}
+              >
+                Cancel run
+              </button>
+              <HelpTip label="Help about cancelling a run">
+                Stops here. The journal keeps what was already done, so the run can be resumed later
+                from the runs list.
+              </HelpTip>
+            </span>
           )}
           <button className="text-gray-500 hover:underline" type="button" onClick={onClose}>
             Close

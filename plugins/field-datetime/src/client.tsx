@@ -2,6 +2,7 @@ import {
   defineClientPlugin,
   type FieldConfigEditorProps,
   type FieldTypeClientPlugin,
+  HelpTip,
   useAutofocusRef,
 } from "@simitless/plugin-sdk/client";
 
@@ -85,28 +86,33 @@ function TemporalConfigEditor({ config, onChange }: FieldConfigEditorProps) {
   };
   return (
     <div className="flex flex-wrap items-center gap-3 text-sm">
-      <label
-        className="flex items-center gap-1"
-        title='Show cells as time remaining or elapsed — "in 3 days", "2 months ago" — instead of the date itself.'
-      >
-        <input
-          type="checkbox"
-          checked={config.relative === true}
-          onChange={(event) => set("relative", event.target.checked)}
-        />
-        relative display
-      </label>
-      <label
-        className="flex items-center gap-1"
-        title="Remove the one-click “now” button next to the input."
-      >
-        <input
-          type="checkbox"
-          checked={config.hideNow === true}
-          onChange={(event) => set("hideNow", event.target.checked)}
-        />
-        hide “now” button
-      </label>
+      <span className="flex items-center gap-1">
+        <label className="flex items-center gap-1">
+          <input
+            type="checkbox"
+            checked={config.relative === true}
+            onChange={(event) => set("relative", event.target.checked)}
+          />
+          relative display
+        </label>
+        <HelpTip label="Help about relative display">
+          Show cells as time remaining or elapsed — “in 3 days”, “2 months ago” — instead of the
+          date itself. The exact instant stays a hover away.
+        </HelpTip>
+      </span>
+      <span className="flex items-center gap-1">
+        <label className="flex items-center gap-1">
+          <input
+            type="checkbox"
+            checked={config.hideNow === true}
+            onChange={(event) => set("hideNow", event.target.checked)}
+          />
+          hide “now” button
+        </label>
+        <HelpTip label="Help about the “now” button">
+          Remove the one-click “now” button next to the input.
+        </HelpTip>
+      </span>
     </div>
   );
 }

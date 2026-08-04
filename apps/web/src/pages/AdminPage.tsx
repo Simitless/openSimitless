@@ -1,3 +1,4 @@
+import { HelpTip } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -365,11 +366,13 @@ function ManagementSections() {
               <th className="px-3 py-2">Locale</th>
               <th className="px-3 py-2">Workspaces</th>
               <th className="px-3 py-2">Since</th>
-              <th
-                className="px-3 py-2"
-                title="Protected accounts are never swept by the dormant-account cycle"
-              >
-                Protected
+              <th className="px-3 py-2">
+                <span className="flex items-center gap-1">
+                  Protected
+                  <HelpTip label="Help about protected accounts">
+                    Protected accounts are never swept by the dormant-account cycle.
+                  </HelpTip>
+                </span>
               </th>
               <th className="px-3 py-2" />
             </tr>

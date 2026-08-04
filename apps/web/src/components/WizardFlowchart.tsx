@@ -9,6 +9,7 @@ import {
   useReactFlow,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { HelpTip } from "@simitless/plugin-sdk/client";
 import { useEffect, useState } from "react";
 import type { TypeNode, WizardPrefill, WizardStep } from "../api";
 import { OBJECT_KIND } from "../api";
@@ -249,17 +250,22 @@ function StepEditor({
           </select>
         )}
         {step.kind === "create" && (
-          <label
-            className="flex items-center gap-1 text-xs text-gray-500"
-            title="Runs without a form, from the wired values only (legacy silent step)"
-          >
-            <input
-              type="checkbox"
-              checked={step.silent === true}
-              onChange={(event) => onChange({ ...step, silent: event.target.checked || undefined })}
-            />
-            silent
-          </label>
+          <span className="flex items-center gap-1">
+            <label className="flex items-center gap-1 text-xs text-gray-500">
+              <input
+                type="checkbox"
+                checked={step.silent === true}
+                onChange={(event) =>
+                  onChange({ ...step, silent: event.target.checked || undefined })
+                }
+              />
+              silent
+            </label>
+            <HelpTip label="Help about silent steps">
+              Runs without showing a form, from the wired values alone — the person going through
+              the wizard never sees this step.
+            </HelpTip>
+          </span>
         )}
         <input
           className="min-w-32 flex-1 rounded border px-2 py-1"
@@ -296,7 +302,14 @@ function StepEditor({
         </div>
       ) : (
         <>
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <span className="mt-2 flex items-center gap-1 text-xs text-gray-500">
+            Fields on this step
+            <HelpTip label="Help about the step's fields">
+              The fields shown on this step's form, in the order you click them. Select none to show
+              every field of the table.
+            </HelpTip>
+          </span>
+          <div className="mt-1 flex flex-wrap gap-1.5">
             {fields.map((field) => {
               const position = step.fields.indexOf(field.id);
               return (
@@ -308,7 +321,6 @@ function StepEditor({
                       ? "border-indigo-400 bg-indigo-50 text-indigo-800"
                       : "text-gray-500 hover:bg-gray-50"
                   }`}
-                  title="Fields shown on this step's form, in click order (none selected = all)"
                   onClick={() =>
                     onChange({
                       ...step,

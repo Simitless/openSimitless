@@ -1,4 +1,3 @@
-import { useEffect, useId, useState } from "react";
 import type { FieldConfig } from "@simitless/plugin-sdk";
 import {
   defineClientPlugin,
@@ -6,7 +5,9 @@ import {
   type FieldConfigEditorProps,
   type FieldInputProps,
   type FieldTypeClientPlugin,
+  HelpTip,
 } from "@simitless/plugin-sdk/client";
+import { useEffect, useId, useState } from "react";
 
 function targetOf(config: FieldConfig): string {
   return typeof config.targetTypeId === "string" ? config.targetTypeId : "";
@@ -60,21 +61,24 @@ function TargetEditor({ config, onChange }: FieldConfigEditorProps) {
         />
       )}
       {/* B30 (legacy showfullLink): "Order 1042 | Line 3" instead of "Line 3". */}
-      <label
-        className="ml-2 flex items-center gap-1"
-        title="Label referenced records with their parent record too — useful when the target is a sub-table whose records repeat names across parents."
-      >
-        <input
-          type="checkbox"
-          checked={config.fullPath === true}
-          onChange={(event) => {
-            const next = { ...config, fullPath: event.target.checked || undefined };
-            if (next.fullPath === undefined) delete next.fullPath;
-            onChange(next);
-          }}
-        />
-        full path labels
-      </label>
+      <span className="ml-2 flex items-center gap-1">
+        <label className="flex items-center gap-1">
+          <input
+            type="checkbox"
+            checked={config.fullPath === true}
+            onChange={(event) => {
+              const next = { ...config, fullPath: event.target.checked || undefined };
+              if (next.fullPath === undefined) delete next.fullPath;
+              onChange(next);
+            }}
+          />
+          full path labels
+        </label>
+        <HelpTip label="Help about full path labels">
+          Label referenced records with their parent record too — “Order 1042 | Line 3” instead of
+          “Line 3”. Useful when the target is a sub-table whose records repeat names across parents.
+        </HelpTip>
+      </span>
     </span>
   );
 }

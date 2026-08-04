@@ -1,3 +1,4 @@
+import { HelpTip } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type TypeNode } from "../api";
@@ -156,15 +157,19 @@ export default function DocTemplatesPanel({
               </button>
             ))}
             {(containers.data ?? []).map((container) => (
-              <button
-                key={container.id}
-                className="rounded-full border border-indigo-200 px-2 py-0.5 text-indigo-700 hover:bg-indigo-50"
-                type="button"
-                title="repeats a sub-template for every related record — replace TEMPLATE_ID with the id of another template"
-                onClick={() => insertTag(`{{#each:${container.id}:TEMPLATE_ID}}`)}
-              >
-                each {container.name}
-              </button>
+              <span key={container.id} className="inline-flex items-center gap-1">
+                <button
+                  className="rounded-full border border-indigo-200 px-2 py-0.5 text-indigo-700 hover:bg-indigo-50"
+                  type="button"
+                  onClick={() => insertTag(`{{#each:${container.id}:TEMPLATE_ID}}`)}
+                >
+                  each {container.name}
+                </button>
+                <HelpTip label={`Help about repeating ${container.name}`}>
+                  Repeats a sub-template once for every related record — replace TEMPLATE_ID with
+                  the id of another template (the ids are listed below).
+                </HelpTip>
+              </span>
             ))}
           </div>
           {(templates.data ?? []).length > 0 && (

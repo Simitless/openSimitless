@@ -1,5 +1,6 @@
 import {
   defineClientPlugin,
+  HelpTip,
   type ViewConfigEditorProps,
   type ViewPlugin,
   type ViewProps,
@@ -61,21 +62,23 @@ function ImageFieldEditor({ config, onChange, fields }: ViewConfigEditorProps) {
         </select>
       </label>
       {/* B30 (legacy opts.hideDetails): tiles as pure images, no text under them. */}
-      <label
-        className="flex items-center gap-1"
-        title="Show only the images — no text under the tiles."
-      >
-        <input
-          type="checkbox"
-          checked={config.hideDetails === true}
-          onChange={(event) => {
-            const next = { ...config, hideDetails: event.target.checked || undefined };
-            if (next.hideDetails === undefined) delete next.hideDetails;
-            onChange(next);
-          }}
-        />
-        hide details
-      </label>
+      <span className="flex items-center gap-1">
+        <label className="flex items-center gap-1">
+          <input
+            type="checkbox"
+            checked={config.hideDetails === true}
+            onChange={(event) => {
+              const next = { ...config, hideDetails: event.target.checked || undefined };
+              if (next.hideDetails === undefined) delete next.hideDetails;
+              onChange(next);
+            }}
+          />
+          hide details
+        </label>
+        <HelpTip label="Help about hiding details">
+          Show only the images — no text under the tiles.
+        </HelpTip>
+      </span>
     </span>
   );
 }

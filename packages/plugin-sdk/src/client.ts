@@ -6,8 +6,9 @@
  *  - server half (src/index.ts): validate/deserialize/toText/operators
  *  - client half (src/client.tsx): Input + Cell React components
  */
-import { useEffect, useRef } from "react";
+
 import type { ComponentType, ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import type { FieldConfig, FieldValue } from "./index";
 
 /**
@@ -30,6 +31,15 @@ export function useAutofocusRef<T extends HTMLElement>(enabled = true) {
   }, []);
   return ref;
 }
+
+/**
+ * B32 — the ❔ that explains a setting. Lives in the SDK rather than in the
+ * app because a plugin's field-config editor renders *inside* the schema
+ * panel, right beside the app's own settings: help that stopped at the
+ * package boundary would leave one half of the same form explaining itself
+ * and the other half silent.
+ */
+export { default as HelpTip } from "./HelpTip";
 
 /** Stored representation of an uploaded file. */
 export interface UploadedFile {

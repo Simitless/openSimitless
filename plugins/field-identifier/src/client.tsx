@@ -1,11 +1,12 @@
-import JsBarcode from "jsbarcode";
-import { useEffect, useRef } from "react";
 import type { FieldConfig } from "@simitless/plugin-sdk";
 import {
   defineClientPlugin,
   type FieldConfigEditorProps,
   type FieldTypeClientPlugin,
+  HelpTip,
 } from "@simitless/plugin-sdk/client";
+import JsBarcode from "jsbarcode";
+import { useEffect, useRef } from "react";
 
 /** B30 (legacy default barcode + opts.nobar): CODE128 of the identifier. */
 function IdentifierBarcode({ value }: { value: string }) {
@@ -66,26 +67,33 @@ function SettingsEditor({ config, onChange }: FieldConfigEditorProps) {
           onChange={(event) => set({ prefix: event.target.value || undefined })}
         />
       </label>
-      <label className="flex items-center gap-1" title="Render a CODE128 barcode under the value.">
-        <input
-          type="checkbox"
-          checked={c.barcode === true}
-          onChange={(event) => set({ barcode: event.target.checked || undefined })}
-        />
-        barcode
-      </label>
-      <label
-        className="flex items-center gap-1"
-        title="Number records 1, 2, 3… in creation order instead of generating a random code — for invoice numbers, membership ids and other accounting-style identifiers. Allocated when the record is saved."
-      >
-        <input
-          type="checkbox"
-          data-testid="identifier-sequence"
-          checked={sequence}
-          onChange={(event) => set({ sequence: event.target.checked || undefined })}
-        />
-        sequential
-      </label>
+      <span className="flex items-center gap-1">
+        <label className="flex items-center gap-1">
+          <input
+            type="checkbox"
+            checked={c.barcode === true}
+            onChange={(event) => set({ barcode: event.target.checked || undefined })}
+          />
+          barcode
+        </label>
+        <HelpTip label="Help about barcode">Render a CODE128 barcode under the value.</HelpTip>
+      </span>
+      <span className="flex items-center gap-1">
+        <label className="flex items-center gap-1">
+          <input
+            type="checkbox"
+            data-testid="identifier-sequence"
+            checked={sequence}
+            onChange={(event) => set({ sequence: event.target.checked || undefined })}
+          />
+          sequential
+        </label>
+        <HelpTip label="Help about sequential numbering">
+          Number records 1, 2, 3… in creation order instead of generating a random code — for
+          invoice numbers, membership ids and other accounting-style identifiers. Allocated when the
+          record is saved.
+        </HelpTip>
+      </span>
       {sequence && (
         <>
           <label className="flex items-center gap-1">
@@ -105,44 +113,49 @@ function SettingsEditor({ config, onChange }: FieldConfigEditorProps) {
               }
             />
           </label>
-          <label
-            className="flex items-center gap-1"
-            title="Zero-pad the number to this many digits: 4 → 0001, 0002…"
-          >
-            <span className="text-gray-500">Digits</span>
-            <input
-              className="w-16 rounded border px-2 py-0.5 text-right"
-              type="number"
-              min={0}
-              max={30}
-              placeholder="0"
-              value={pad}
-              onChange={(event) =>
-                set({
-                  pad: Number.isFinite(event.target.valueAsNumber)
-                    ? event.target.valueAsNumber
-                    : undefined,
-                })
-              }
-            />
-          </label>
-          <label
-            className="flex items-center gap-1"
-            title="Each parent record numbers its own sub-records from 1, instead of one series for the whole table. Only meaningful on a sub-table."
-          >
-            <input
-              type="checkbox"
-              checked={c.perParent === true}
-              onChange={(event) => set({ perParent: event.target.checked || undefined })}
-            />
-            per parent
-          </label>
+          <span className="flex items-center gap-1">
+            <label className="flex items-center gap-1">
+              <span className="text-gray-500">Digits</span>
+              <input
+                className="w-16 rounded border px-2 py-0.5 text-right"
+                type="number"
+                min={0}
+                max={30}
+                placeholder="0"
+                value={pad}
+                onChange={(event) =>
+                  set({
+                    pad: Number.isFinite(event.target.valueAsNumber)
+                      ? event.target.valueAsNumber
+                      : undefined,
+                  })
+                }
+              />
+            </label>
+            <HelpTip label="Help about digits">
+              Zero-pad the number to this many digits: 4 → 0001, 0002…
+            </HelpTip>
+          </span>
+          <span className="flex items-center gap-1">
+            <label className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={c.perParent === true}
+                onChange={(event) => set({ perParent: event.target.checked || undefined })}
+              />
+              per parent
+            </label>
+            <HelpTip label="Help about per-parent numbering">
+              Each parent record numbers its own sub-records from 1, instead of one series for the
+              whole table. Only meaningful on a sub-table.
+            </HelpTip>
+          </span>
           {preview !== null && (
-            <span
-              className="font-mono text-xs text-gray-400"
-              title="First value this field will hand out"
-            >
-              → {preview}
+            <span className="flex items-center gap-1">
+              <span className="font-mono text-xs text-gray-400">→ {preview}</span>
+              <HelpTip label="Help about the preview">
+                The first value this field will hand out.
+              </HelpTip>
             </span>
           )}
         </>

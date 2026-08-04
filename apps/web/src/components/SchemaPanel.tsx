@@ -1,4 +1,5 @@
 import type { Condition } from "@simitless/plugin-sdk";
+import { HelpTip } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, type ConnectorConfigField, type FieldIndexState, type TypeNode } from "../api";
@@ -143,10 +144,14 @@ function ScheduleEditor({
       <input
         className="w-32 rounded border px-1.5 py-0.5 text-xs"
         placeholder="cron (off)"
-        title="Sync automatically on this schedule, e.g. '0 * * * *' for hourly. Blank = manual only."
+        aria-label="Sync schedule"
         value={value}
         onChange={(event) => setDraft(event.target.value)}
       />
+      <HelpTip label="Help about the sync schedule">
+        Sync automatically on this schedule, written as cron — <code>0 * * * *</code> for hourly.
+        Blank means manual only.
+      </HelpTip>
       {draft !== null && draft !== stored && (
         <button
           className="text-xs text-blue-600 hover:underline disabled:opacity-50"
@@ -263,11 +268,14 @@ function ConnectorsSection({
                 .join(", ")}
             </span>
             {typeof connector.config.matchFieldId === "string" && (
-              <span
-                className="rounded bg-indigo-50 px-1.5 py-0.5 text-xs text-indigo-800"
-                title="Upserts on this field instead of always inserting"
-              >
-                match: {fieldName(connector.config.matchFieldId)}
+              <span className="flex items-center gap-1">
+                <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-xs text-indigo-800">
+                  match: {fieldName(connector.config.matchFieldId)}
+                </span>
+                <HelpTip label="Help about the connector match field">
+                  A synced row whose value here already exists updates that record instead of
+                  inserting another.
+                </HelpTip>
               </span>
             )}
             <ScheduleEditor
@@ -335,7 +343,7 @@ function ConnectorsSection({
         ))}
         <select
           className="rounded-lg border px-2 py-1.5"
-          title="Upsert on this field instead of always inserting a new row"
+          aria-label="Match field"
           value={matchFieldId}
           onChange={(event) => setMatchFieldId(event.target.value)}
         >
@@ -348,6 +356,10 @@ function ConnectorsSection({
               </option>
             ))}
         </select>
+        <HelpTip label="Help about the connector match field">
+          A synced row whose value here already exists updates that record instead of inserting a
+          new one.
+        </HelpTip>
         <button
           className="rounded-lg border px-3 py-1.5 disabled:opacity-50"
           type="submit"
@@ -552,7 +564,7 @@ function InboundHookSection({
           match on
           <select
             className="rounded-lg border px-2 py-1"
-            title="A delivery whose value here already exists updates that record instead of creating another. Only fields you map above can be picked."
+            aria-label="Delivery match field"
             value={mappedFieldIds.includes(matchFieldId) ? matchFieldId : ""}
             onChange={(event) => setMatchOverride(event.target.value)}
           >
@@ -564,6 +576,10 @@ function InboundHookSection({
             ))}
           </select>
         </label>
+        <HelpTip label="Help about the delivery match field">
+          A delivery whose value here already exists updates that record instead of creating
+          another. Only fields you map above can be picked.
+        </HelpTip>
         <button
           className="rounded-lg border px-3 py-1.5 text-xs disabled:opacity-50"
           type="button"
@@ -844,44 +860,57 @@ function KindConverter({
             ))}
         </select>
         {target && NUMERIC_TARGETS.has(target) && (
-          <label
-            className="flex items-center gap-1 text-xs"
-            title="Treat comma as the decimal separator (1 234,56 → 1234.56) — legacy number format"
-          >
+          <span className="flex items-center gap-1">
+            <label className="flex items-center gap-1 text-xs">
+              <input
+                type="checkbox"
+                checked={decimalComma}
+                onChange={(event) => {
+                  setDecimalComma(event.target.checked);
+                  preview.reset();
+                }}
+              />
+              comma decimals
+            </label>
+            <HelpTip label="Help about comma decimals">
+              Treat the comma as the decimal separator, so “1 234,56” converts to 1234.56.
+            </HelpTip>
+          </span>
+        )}
+        {target && NUMERIC_TARGETS.has(target) && (
+          <span className="flex items-center gap-1">
             <input
-              type="checkbox"
-              checked={decimalComma}
+              className="w-16 rounded border px-2 py-1 text-xs"
+              placeholder="radix"
+              aria-label="Number base"
+              value={radix}
               onChange={(event) => {
-                setDecimalComma(event.target.checked);
+                setRadix(event.target.value.replaceAll(/\D/g, ""));
                 preview.reset();
               }}
             />
-            comma decimals
-          </label>
-        )}
-        {target && NUMERIC_TARGETS.has(target) && (
-          <input
-            className="w-16 rounded border px-2 py-1 text-xs"
-            placeholder="radix"
-            title="Parse whole numbers in this base (2–36, e.g. 16 for hex) — legacy radix"
-            value={radix}
-            onChange={(event) => {
-              setRadix(event.target.value.replaceAll(/\D/g, ""));
-              preview.reset();
-            }}
-          />
+            <HelpTip label="Help about the number base">
+              Parse whole numbers in this base (2–36) — 16 for hexadecimal, 2 for binary. Blank
+              means decimal.
+            </HelpTip>
+          </span>
         )}
         {target && LIST_TARGETS.has(target) && (
-          <input
-            className="w-20 rounded border px-2 py-1 text-xs"
-            placeholder="separator"
-            title="Split list items on this string instead of commas — legacy joint"
-            value={separator}
-            onChange={(event) => {
-              setSeparator(event.target.value);
-              preview.reset();
-            }}
-          />
+          <span className="flex items-center gap-1">
+            <input
+              className="w-20 rounded border px-2 py-1 text-xs"
+              placeholder="separator"
+              aria-label="List separator"
+              value={separator}
+              onChange={(event) => {
+                setSeparator(event.target.value);
+                preview.reset();
+              }}
+            />
+            <HelpTip label="Help about the list separator">
+              Split list items on this string instead of on commas.
+            </HelpTip>
+          </span>
         )}
         <button
           className="rounded-lg border px-3 py-1 disabled:opacity-50"
@@ -1100,8 +1129,12 @@ function CreateLinkControl({
   const url = secret ? `${window.location.origin}/create/${workspaceId}/${secret}` : null;
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-gray-500">
-      <span title="A secret URL anyone can use to submit a record of this table — no account, no app access (legacy linkcreate)">
+      <span className="flex items-center gap-1">
         Public create link
+        <HelpTip label="Help about the public create link">
+          A secret URL anyone can use to submit one record to this table — no account needed, and no
+          access to the rest of the app.
+        </HelpTip>
       </span>
       {url ? (
         <>
@@ -1570,36 +1603,42 @@ export default function SchemaPanel({
                   />
                   unique
                 </label>
-                <label
-                  className="flex items-center gap-1"
-                  title="Nobody can change values after creation — including admins. For machine-managed or write-once data."
-                >
-                  <input
-                    type="checkbox"
-                    checked={ef.readOnly}
-                    onChange={(event) =>
-                      setEf((previous) => ({ ...previous, readOnly: event.target.checked }))
-                    }
-                  />
-                  read-only
-                </label>
-                <label
-                  className="flex items-center gap-1"
-                  title="Keep an index on this field so filtering and sorting stay fast as the table grows. Built in the background; you can keep working."
-                >
-                  <input
-                    type="checkbox"
-                    data-testid="field-indexed"
-                    checked={efConfig.indexed === true}
-                    onChange={(event) =>
-                      setEfConfig((previous) => ({
-                        ...previous,
-                        indexed: event.target.checked || undefined,
-                      }))
-                    }
-                  />
-                  indexed
-                </label>
+                <span className="flex items-center gap-1">
+                  <label className="flex items-center gap-1">
+                    <input
+                      type="checkbox"
+                      checked={ef.readOnly}
+                      onChange={(event) =>
+                        setEf((previous) => ({ ...previous, readOnly: event.target.checked }))
+                      }
+                    />
+                    read-only
+                  </label>
+                  <HelpTip label="Help about read-only">
+                    Nobody can change values after creation — including admins. For machine-managed
+                    or write-once data.
+                  </HelpTip>
+                </span>
+                <span className="flex items-center gap-1">
+                  <label className="flex items-center gap-1">
+                    <input
+                      type="checkbox"
+                      data-testid="field-indexed"
+                      checked={efConfig.indexed === true}
+                      onChange={(event) =>
+                        setEfConfig((previous) => ({
+                          ...previous,
+                          indexed: event.target.checked || undefined,
+                        }))
+                      }
+                    />
+                    indexed
+                  </label>
+                  <HelpTip label="Help about indexing">
+                    Keep an index on this field so filtering and sorting stay fast as the table
+                    grows. Built in the background; you can keep working.
+                  </HelpTip>
+                </span>
                 {(() => {
                   // The state, next to the tick that asks for it — they are not
                   // the same fact, and the gap between them is what a maker
@@ -1618,40 +1657,46 @@ export default function SchemaPanel({
                     </span>
                   );
                 })()}
-                <label
-                  className="flex items-center gap-1"
-                  title="Edit this field's value directly in the table by clicking its cell (legacy inline edition). Not offered on read-only or calculated fields."
-                >
-                  <input
-                    type="checkbox"
-                    data-testid="field-inlineedit"
-                    checked={efConfig.inlineedit === true}
-                    onChange={(event) =>
-                      setEfConfig((previous) => ({
-                        ...previous,
-                        inlineedit: event.target.checked || undefined,
-                      }))
-                    }
-                  />
-                  inline edit
-                </label>
-                {TRANSLATABLE_KINDS.has(field.kind) && (
-                  <label
-                    className="flex items-center gap-1"
-                    title="Records can carry translations of this field in the app's content languages (M58); the stored value stays the default language."
-                  >
+                <span className="flex items-center gap-1">
+                  <label className="flex items-center gap-1">
                     <input
                       type="checkbox"
-                      checked={efConfig.i18n === true}
+                      data-testid="field-inlineedit"
+                      checked={efConfig.inlineedit === true}
                       onChange={(event) =>
                         setEfConfig((previous) => ({
                           ...previous,
-                          i18n: event.target.checked || undefined,
+                          inlineedit: event.target.checked || undefined,
                         }))
                       }
                     />
-                    translatable
+                    inline edit
                   </label>
+                  <HelpTip label="Help about inline edit">
+                    Edit this field's value directly in the table by clicking its cell (legacy
+                    inline edition). Not offered on read-only or calculated fields.
+                  </HelpTip>
+                </span>
+                {TRANSLATABLE_KINDS.has(field.kind) && (
+                  <span className="flex items-center gap-1">
+                    <label className="flex items-center gap-1">
+                      <input
+                        type="checkbox"
+                        checked={efConfig.i18n === true}
+                        onChange={(event) =>
+                          setEfConfig((previous) => ({
+                            ...previous,
+                            i18n: event.target.checked || undefined,
+                          }))
+                        }
+                      />
+                      translatable
+                    </label>
+                    <HelpTip label="Help about translatable">
+                      Records can carry translations of this field in the app's content languages
+                      (M58); the stored value stays the default language.
+                    </HelpTip>
+                  </span>
                 )}
                 <input
                   className="w-32 rounded-lg border px-2 py-1.5"
@@ -1824,36 +1869,48 @@ export default function SchemaPanel({
           />
           unique
         </label>
-        <label
-          className="flex items-center gap-1 text-sm"
-          title="Nobody can change values after creation — including admins. For machine-managed or write-once data."
-        >
+        <span className="flex items-center gap-1">
+          <label className="flex items-center gap-1 text-sm">
+            <input
+              type="checkbox"
+              checked={readOnly}
+              onChange={(event) => setReadOnly(event.target.checked)}
+            />
+            read-only
+          </label>
+          <HelpTip label="Help about read-only">
+            Nobody can change values after creation — including admins. For machine-managed or
+            write-once data.
+          </HelpTip>
+        </span>
+        <span className="flex items-center gap-1">
+          <label className="flex items-center gap-1 text-sm">
+            <input
+              type="checkbox"
+              data-testid="new-field-indexed"
+              checked={indexed}
+              onChange={(event) => setIndexed(event.target.checked)}
+            />
+            indexed
+          </label>
+          <HelpTip label="Help about indexing">
+            Keep an index on this field so filtering and sorting stay fast as the table grows. Built
+            in the background; you can keep working.
+          </HelpTip>
+        </span>
+        <span className="flex items-center gap-1">
           <input
-            type="checkbox"
-            checked={readOnly}
-            onChange={(event) => setReadOnly(event.target.checked)}
+            className="w-32 rounded-lg border px-2 py-1.5 text-sm"
+            placeholder="pattern (regex)"
+            aria-label="Value pattern"
+            value={pattern}
+            onChange={(event) => setPattern(event.target.value)}
           />
-          read-only
-        </label>
-        <label
-          className="flex items-center gap-1 text-sm"
-          title="Keep an index on this field so filtering and sorting stay fast as the table grows. Built in the background; you can keep working."
-        >
-          <input
-            type="checkbox"
-            data-testid="new-field-indexed"
-            checked={indexed}
-            onChange={(event) => setIndexed(event.target.checked)}
-          />
-          indexed
-        </label>
-        <input
-          className="w-32 rounded-lg border px-2 py-1.5 text-sm"
-          placeholder="pattern (regex)"
-          title="Values must match this regular expression"
-          value={pattern}
-          onChange={(event) => setPattern(event.target.value)}
-        />
+          <HelpTip label="Help about the value pattern">
+            Values must match this regular expression, checked as you type and again when the record
+            is saved.
+          </HelpTip>
+        </span>
         <input
           className="w-28 rounded-lg border px-2 py-1.5 text-sm"
           placeholder="default"
@@ -2144,19 +2201,22 @@ export default function SchemaPanel({
             />
             members edit only their own records
           </label>
-          <label
-            className="flex items-center gap-1"
-            title="External portal users can submit + see their own records here (M48)"
-          >
-            <input
-              type="checkbox"
-              checked={table.config.portal === true}
-              onChange={(event) =>
-                patchTypeConfig.mutate({ portal: event.target.checked || undefined })
-              }
-            />
-            portal-visible (external users)
-          </label>
+          <span className="flex items-center gap-1">
+            <label className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={table.config.portal === true}
+                onChange={(event) =>
+                  patchTypeConfig.mutate({ portal: event.target.checked || undefined })
+                }
+              />
+              portal-visible (external users)
+            </label>
+            <HelpTip label="Help about portal visibility">
+              External portal users — people with no seat in this workspace — can submit records
+              here and see the ones they submitted, nothing more.
+            </HelpTip>
+          </span>
         </div>
         {table.config.portal === true && (
           <PortalAccessEditor
@@ -2172,7 +2232,13 @@ export default function SchemaPanel({
           Own-records limits apply to members and viewers; admins always see everything.
         </p>
         <div className="mt-3">
-          <span className="text-sm text-gray-500">Record label</span>
+          <span className="flex items-center gap-1 text-sm text-gray-500">
+            Record label
+            <HelpTip label="Help about the record label">
+              The fields that compose each record's display label — everywhere a record is named
+              rather than shown in full. Click them in the order you want them read.
+            </HelpTip>
+          </span>
           <div className="mt-1 flex flex-wrap gap-1.5">
             {fields
               .filter((field) => field.kind !== "object")
@@ -2190,7 +2256,6 @@ export default function SchemaPanel({
                         ? "border-indigo-400 bg-indigo-50 text-indigo-800"
                         : "text-gray-500 hover:bg-gray-50"
                     }`}
-                    title="Fields composing each record's display label, in click order (legacy displ)"
                     onClick={() => {
                       const next =
                         position >= 0

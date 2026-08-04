@@ -1,11 +1,11 @@
+import { type FieldInputContext, HelpTip } from "@simitless/plugin-sdk/client";
 import { useState } from "react";
-import type { FieldInputContext } from "@simitless/plugin-sdk/client";
 import { ApiError, type TypeNode } from "../api";
-import { draftValueErrors, type LocalFieldError, missingRequired } from "../fieldValidation";
 import { authClient } from "../auth-client";
+import { draftValueErrors, type LocalFieldError, missingRequired } from "../fieldValidation";
 import { clientRegistry } from "../plugins";
-import LockableField from "./LockableField";
 import { useEntryFieldLocks } from "../useEntryFieldLocks";
+import LockableField from "./LockableField";
 
 /** Stable pleasant colour from a user id (for the collaboration cursor). */
 function colorFor(userId: string): string {
@@ -152,10 +152,14 @@ export default function EntryFormPanel({
                   // Read-only fields (legacy `ro`) are write-once: settable at
                   // creation, shown but not editable afterwards. The server
                   // refuses changes too — this just keeps the form honest.
-                  <span className="text-gray-500" title="This field is read-only after creation">
+                  <span className="flex items-center gap-1 text-gray-500">
                     {data[field.id] === undefined || data[field.id] === null
                       ? "—"
                       : String(data[field.id])}
+                    <HelpTip label="Help about this read-only field">
+                      Set once, when the record is created, and fixed afterwards — for you and for
+                      everyone else, admins included.
+                    </HelpTip>
                   </span>
                 ) : Input ? (
                   (() => {
