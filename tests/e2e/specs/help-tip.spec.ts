@@ -55,11 +55,7 @@ test("field-setting help opens from the keyboard and closes on Escape", async ({
 test("the help button does not toggle the setting it explains", async ({ browser }) => {
   const { api, workspaceId, appId, tableId } = await freshApp();
   await createField(api, workspaceId, appId, tableId, "text", "Title");
-  const { context, page, editor } = await openFieldEditor(
-    browser,
-    api,
-    `/w/${workspaceId}/a/${appId}`,
-  );
+  const { context, editor } = await openFieldEditor(browser, api, `/w/${workspaceId}/a/${appId}`);
 
   // The ❔ sits beside its <label>, never inside it — inside, every click
   // for help would have flipped the checkbox.
