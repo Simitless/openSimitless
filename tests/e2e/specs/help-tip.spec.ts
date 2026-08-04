@@ -1,0 +1,61 @@
+import { type APIRequestContext, type Browser, expect, test } from "@playwright/test";
+import { createField, freshApp } from "./helpers";
+
+/**
+ * B32 — contextual help reachable without a mouse.
+ *
+ * The point of replacing native `title` attributes is that a `title` only
+ * appears on pointer hover: a touch user, a keyboard user and most screen
+ * readers never get it, and nothing on screen says help exists at all. So
+ * what this spec checks is exactly the part a `title` could not do —
+ * keyboard operation, an on-screen affordance, and Escape returning focus.
+ */
+
+/** Sign in as the app's owner and open one field's editor in the schema drawer. */
+async function openFieldEditor(browser: Browser, api: APIRequestContext, url: string) {
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  await page.goto(url);
+  await page.getByRole("button", { name: /schema/i }).click();
+  await page.getByRole("button", { name: /title\s*\(text\)/i }).click();
+  return { context, page };
+}
+
+test("field-setting help opens from the keyboard and closes on Escape", async ({ browser }) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  await createField(api, workspaceId, appId, tableId, "text", "Title");
+  const { context, page } = await openFieldEditor(browser, api, `/w/${workspaceId}/a/${appId}`);
+
+  // Discoverable: the ❔ is on screen, not hidden behind a hover.
+  const help = page.getByRole("button", { name: "Help about read-only" });
+  await expect(help).toBeVisible();
+  await expect(help).toHaveAttribute("aria-expanded", "false");
+
+  // Operable from the keyboard — the thing a title attribute cannot do.
+  await help.focus();
+  await page.keyboard.press("Enter");
+  await expect(help).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("note")).toContainText(/nobody can change values after creation/i);
+
+  // Escape closes it and hands focus back, so a keyboard user is not
+  // dropped at the top of the document.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("note")).toHaveCount(0);
+  await expect(help).toBeFocused();
+  await context.close();
+});
+
+test("the help button does not toggle the setting it explains", async ({ browser }) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  await createField(api, workspaceId, appId, tableId, "text", "Title");
+  const { context, page } = await openFieldEditor(browser, api, `/w/${workspaceId}/a/${appId}`);
+
+  // The ❔ sits beside its <label>, never inside it — inside, every click
+  // for help would have flipped the checkbox.
+  const indexed = page.getByTestId("field-indexed");
+  await expect(indexed).not.toBeChecked();
+  await page.getByRole("button", { name: "Help about indexing" }).click();
+  await expect(page.getByRole("note")).toBeVisible();
+  await expect(indexed).not.toBeChecked();
+  await context.close();
+});

@@ -1637,6 +1637,28 @@ legacy spec files. Promote to milestones as needed.
     keeps working. If case-sensitive passphrases are ever wanted, the
     choice must travel WITH the hash (a prefix on the stored value).
 
+  **P2 shipped — contextual help everyone can reach.** `HelpTip`
+  (`apps/web/src/components/HelpTip.tsx`) is legacy's ❔ popover back: a
+  focusable button with a visible glyph, opened by click/tap/Enter/Space,
+  hover *previews* it for mouse users (the immediacy a `title` gave them)
+  while click *pins* it, Escape closes and returns focus, and the panel is
+  announced as a `role="note"`. It replaces native `title` attributes,
+  which lose the help for most of the people it was written for: **touch
+  has no hover**, keyboards get nothing on focus, screen readers treat it
+  inconsistently, and nothing on screen says help exists at all. The ❔
+  always sits *beside* its `<label>`, never inside — inside, every click
+  for help would flip the checkbox.
+
+  Applied first to the field-editor settings (read-only, indexing, inline
+  edit, translatable) — the settings a maker meets most and understands
+  least. **The rest of the sweep is mechanical and remains**: 33 more
+  explanatory titles (≥45 chars) across SchemaPanel's type/connector
+  settings, EntriesArea, BulkBar, CredentialsPanel, WizardFlowchart,
+  ImportPanel, EntriesTable and six single-site files. Short labels on
+  icon-only buttons (57 of them) deliberately stay `title`/`aria-label`:
+  they name a control rather than teach anything, and a ❔ beside every
+  icon would be noise.
+
   **Still open:** folder view's real file-browser semantics; user-to-user
   notification replies + a full notifications page; in-app feedback
   widget; an aggregate `/invitations` screen (accept and reject); admin

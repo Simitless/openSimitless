@@ -6,6 +6,7 @@ import { relicenseWarning } from "../licences";
 import { clientRegistry } from "../plugins";
 import AiSchemaTools from "./AiSchemaTools";
 import EmbedSnippet from "./EmbedSnippet";
+import HelpTip from "./HelpTip";
 import { LicencePicker } from "./LicenceControls";
 
 const CONDITION_OPS: { value: Condition["op"]; label: string; needsValue: boolean }[] = [
@@ -1570,36 +1571,42 @@ export default function SchemaPanel({
                   />
                   unique
                 </label>
-                <label
-                  className="flex items-center gap-1"
-                  title="Nobody can change values after creation — including admins. For machine-managed or write-once data."
-                >
-                  <input
-                    type="checkbox"
-                    checked={ef.readOnly}
-                    onChange={(event) =>
-                      setEf((previous) => ({ ...previous, readOnly: event.target.checked }))
-                    }
-                  />
-                  read-only
-                </label>
-                <label
-                  className="flex items-center gap-1"
-                  title="Keep an index on this field so filtering and sorting stay fast as the table grows. Built in the background; you can keep working."
-                >
-                  <input
-                    type="checkbox"
-                    data-testid="field-indexed"
-                    checked={efConfig.indexed === true}
-                    onChange={(event) =>
-                      setEfConfig((previous) => ({
-                        ...previous,
-                        indexed: event.target.checked || undefined,
-                      }))
-                    }
-                  />
-                  indexed
-                </label>
+                <span className="flex items-center gap-1">
+                  <label className="flex items-center gap-1">
+                    <input
+                      type="checkbox"
+                      checked={ef.readOnly}
+                      onChange={(event) =>
+                        setEf((previous) => ({ ...previous, readOnly: event.target.checked }))
+                      }
+                    />
+                    read-only
+                  </label>
+                  <HelpTip label="Help about read-only">
+                    Nobody can change values after creation — including admins. For machine-managed
+                    or write-once data.
+                  </HelpTip>
+                </span>
+                <span className="flex items-center gap-1">
+                  <label className="flex items-center gap-1">
+                    <input
+                      type="checkbox"
+                      data-testid="field-indexed"
+                      checked={efConfig.indexed === true}
+                      onChange={(event) =>
+                        setEfConfig((previous) => ({
+                          ...previous,
+                          indexed: event.target.checked || undefined,
+                        }))
+                      }
+                    />
+                    indexed
+                  </label>
+                  <HelpTip label="Help about indexing">
+                    Keep an index on this field so filtering and sorting stay fast as the table
+                    grows. Built in the background; you can keep working.
+                  </HelpTip>
+                </span>
                 {(() => {
                   // The state, next to the tick that asks for it — they are not
                   // the same fact, and the gap between them is what a maker
@@ -1618,40 +1625,46 @@ export default function SchemaPanel({
                     </span>
                   );
                 })()}
-                <label
-                  className="flex items-center gap-1"
-                  title="Edit this field's value directly in the table by clicking its cell (legacy inline edition). Not offered on read-only or calculated fields."
-                >
-                  <input
-                    type="checkbox"
-                    data-testid="field-inlineedit"
-                    checked={efConfig.inlineedit === true}
-                    onChange={(event) =>
-                      setEfConfig((previous) => ({
-                        ...previous,
-                        inlineedit: event.target.checked || undefined,
-                      }))
-                    }
-                  />
-                  inline edit
-                </label>
-                {TRANSLATABLE_KINDS.has(field.kind) && (
-                  <label
-                    className="flex items-center gap-1"
-                    title="Records can carry translations of this field in the app's content languages (M58); the stored value stays the default language."
-                  >
+                <span className="flex items-center gap-1">
+                  <label className="flex items-center gap-1">
                     <input
                       type="checkbox"
-                      checked={efConfig.i18n === true}
+                      data-testid="field-inlineedit"
+                      checked={efConfig.inlineedit === true}
                       onChange={(event) =>
                         setEfConfig((previous) => ({
                           ...previous,
-                          i18n: event.target.checked || undefined,
+                          inlineedit: event.target.checked || undefined,
                         }))
                       }
                     />
-                    translatable
+                    inline edit
                   </label>
+                  <HelpTip label="Help about inline edit">
+                    Edit this field's value directly in the table by clicking its cell (legacy
+                    inline edition). Not offered on read-only or calculated fields.
+                  </HelpTip>
+                </span>
+                {TRANSLATABLE_KINDS.has(field.kind) && (
+                  <span className="flex items-center gap-1">
+                    <label className="flex items-center gap-1">
+                      <input
+                        type="checkbox"
+                        checked={efConfig.i18n === true}
+                        onChange={(event) =>
+                          setEfConfig((previous) => ({
+                            ...previous,
+                            i18n: event.target.checked || undefined,
+                          }))
+                        }
+                      />
+                      translatable
+                    </label>
+                    <HelpTip label="Help about translatable">
+                      Records can carry translations of this field in the app's content languages
+                      (M58); the stored value stays the default language.
+                    </HelpTip>
+                  </span>
                 )}
                 <input
                   className="w-32 rounded-lg border px-2 py-1.5"
@@ -1824,29 +1837,35 @@ export default function SchemaPanel({
           />
           unique
         </label>
-        <label
-          className="flex items-center gap-1 text-sm"
-          title="Nobody can change values after creation — including admins. For machine-managed or write-once data."
-        >
-          <input
-            type="checkbox"
-            checked={readOnly}
-            onChange={(event) => setReadOnly(event.target.checked)}
-          />
-          read-only
-        </label>
-        <label
-          className="flex items-center gap-1 text-sm"
-          title="Keep an index on this field so filtering and sorting stay fast as the table grows. Built in the background; you can keep working."
-        >
-          <input
-            type="checkbox"
-            data-testid="new-field-indexed"
-            checked={indexed}
-            onChange={(event) => setIndexed(event.target.checked)}
-          />
-          indexed
-        </label>
+        <span className="flex items-center gap-1">
+          <label className="flex items-center gap-1 text-sm">
+            <input
+              type="checkbox"
+              checked={readOnly}
+              onChange={(event) => setReadOnly(event.target.checked)}
+            />
+            read-only
+          </label>
+          <HelpTip label="Help about read-only">
+            Nobody can change values after creation — including admins. For machine-managed or
+            write-once data.
+          </HelpTip>
+        </span>
+        <span className="flex items-center gap-1">
+          <label className="flex items-center gap-1 text-sm">
+            <input
+              type="checkbox"
+              data-testid="new-field-indexed"
+              checked={indexed}
+              onChange={(event) => setIndexed(event.target.checked)}
+            />
+            indexed
+          </label>
+          <HelpTip label="Help about indexing">
+            Keep an index on this field so filtering and sorting stay fast as the table grows. Built
+            in the background; you can keep working.
+          </HelpTip>
+        </span>
         <input
           className="w-32 rounded-lg border px-2 py-1.5 text-sm"
           placeholder="pattern (regex)"

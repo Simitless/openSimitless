@@ -204,7 +204,7 @@ audit newly identified, none previously itemized anywhere:
 | Signup T&C/privacy acceptance with versioned consent records (legacy ran client trackers — Hotjar/Matomo/APM — the new build deliberately doesn't) | medium | ✅ **B33** shipped (#206) |
 | Separate username handle (`updateUsername`) | tiny | accept (product decision 2026-08-04: email + real names suffice; may return with social/share features, GitHub-style) |
 | Styled 404, per-app invitations | tiny | accept (era chrome / superseded) |
-| Contextual-help tooltips — legacy's ❔ popover component appeared in **62 templates**; ported help text survives only as native `title` attrs (invisible on touch, ~invisible to keyboards/screen readers, no discoverability hint) | small | → **B32** (accessible help component + sweep; product decision 2026-08-04: usability matters here) |
+| Contextual-help tooltips — legacy's ❔ popover component appeared in **62 templates**; ported help text survives only as native `title` attrs (invisible on touch, ~invisible to keyboards/screen readers, no discoverability hint) | small | 🟡 **B32 P2**: `HelpTip` built — a focusable ❔ popover (click/tap/Enter, hover previews, Escape returns focus, announced as a note), applied to the field-editor settings; the remaining 33 explanatory titles are a mechanical sweep still to do. Short icon-button labels deliberately stay `title`/`aria-label` |
 | dateformat + accessibility prefs (screenreader/contrast/bigtext) | — | comments-only in legacy (never shipped there), so not a *regression* — but wanted now → **B34** |
 
 ## Deliberately not ported — the consolidated register
