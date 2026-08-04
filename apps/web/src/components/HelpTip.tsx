@@ -54,6 +54,15 @@ export default function HelpTip({
   // Clicking away or pressing Escape closes it. Escape is bound on the
   // document rather than the popover so it works wherever focus went after
   // opening — including back into the form behind it.
+  //
+  // It is bound in the *capture* phase and stops the event there, because
+  // help always sits on top of something else that also closes on Escape:
+  // a schema drawer, an entry popup, a menu. Without this, one press
+  // dismisses the help *and* the drawer holding the field you were
+  // configuring — asking what a setting means would throw away the form
+  // you were filling in. Capture runs before every one of those listeners
+  // regardless of whether they sit on `window`, on `document`, or on a
+  // React handler in between, so the innermost open thing wins.
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: PointerEvent) => {
@@ -63,6 +72,7 @@ export default function HelpTip({
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      event.stopPropagation();
       setPinned(false);
       setHovered(false);
       // Escape returns focus to the ❔ it came from, so a keyboard user is
@@ -70,10 +80,10 @@ export default function HelpTip({
       root.current?.querySelector("button")?.focus();
     };
     document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", onKeyDown, true);
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("keydown", onKeyDown, true);
     };
   }, [open]);
 

@@ -49,6 +49,10 @@ test("field-setting help opens from the keyboard and closes on Escape", async ({
   await page.keyboard.press("Escape");
   await expect(editor.getByRole("note")).toHaveCount(0);
   await expect(help).toBeFocused();
+  // …and closes *only* the help. The schema drawer behind it closes on
+  // Escape too, so without the popover consuming the key, asking what a
+  // setting means would also throw away the field you were configuring.
+  await expect(editor).toBeVisible();
   await context.close();
 });
 
