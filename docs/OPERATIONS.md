@@ -308,6 +308,50 @@ For production, prefer **vLLM** (or HF TGI) on a GPU host — same
   (helpful for GDPR/residency) but is *not* the same as never leaving your
   infrastructure. Self-host the weights when strict sovereignty is the goal.
 
+## Time zones (B35)
+
+A `datetime` is stored as a **UTC instant** and rendered on whichever clock the
+reader is on. Nothing here needs configuring for that to work — but there is
+one deploy-time decision, and it is one-way.
+
+### The `0033` datetime migration
+
+Before B35 the platform stored the wall clock somebody typed, with no zone
+attached. Migration `0033_datetime_utc_instants.sql` converts those values into
+instants, and to do that it has to decide **which zone they were typed in** —
+information that was never recorded. That decision is yours:
+
+```sql
+ALTER DATABASE <data-db> SET simitless.legacy_datetime_zone = 'Europe/Paris';
+```
+
+Set it **before** running `pnpm --filter @simitless/server db:migrate`.
+
+- **Leave it unset** and the assumed zone is `UTC`, which keeps every stored
+  value naming the clock reading it named before. That is the identity
+  transform: nothing moves, and dates entered by people in other zones stay as
+  wrong as they already were — but no *correct* data is broken.
+- **Set it** to the zone your users were actually in, if you know it. For a
+  single-country deployment this is the reading that makes historical data
+  right.
+
+Get it wrong and the result is indistinguishable from correct data afterwards —
+there is no marker saying a value was converted, because a converted value is
+just a normal value. If you do not know, leave it unset.
+
+The migration is safe to re-run: it only matches the old naive shape, so a
+converted value is invisible to it. It never touches `date` or `time` fields,
+which have no zone by nature.
+
+### Which zone the server renders in
+
+For anything with no reader to ask — a CSV export, a record email, a rendered
+document — the server uses the field's **pinned zone** if it has one, and
+otherwise **UTC**, never the host's `TZ`. A server's own zone is a deployment
+accident, and letting it decide would make the same export mean different
+things on two machines running the same build. Renderings carry their offset
+(`2026-08-04 14:00 +02:00`) so they are unambiguous and re-importable.
+
 ## Backups
 
 Two Postgres databases (plus any dedicated data-plane DBs) and the uploads:

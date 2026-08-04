@@ -8,6 +8,21 @@ on:
 jobs:
   checks:
     runs-on: ubuntu-latest
+    # A few unit tests need a real database — the B35 datetime migration
+    # rewrites stored history in place, and asserting what it produces means
+    # running it. They skip themselves when nothing is reachable, so without
+    # this service they would pass here by not running at all.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: simitless
+          POSTGRES_PASSWORD: simitless
+          POSTGRES_DB: simitless_control
+        ports: ['5433:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

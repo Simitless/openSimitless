@@ -9,7 +9,9 @@
     "typecheck": {
       "dependsOn": ["^typecheck"]
     },
-    "test": {},
+    "test": {
+      "env": ["CONTROL_DATABASE_URL"]
+    },
     "dev": {
       "cache": false,
       "persistent": true
