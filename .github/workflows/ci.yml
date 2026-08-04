@@ -34,6 +34,25 @@ jobs:
       # after three minutes of typechecking.
       - run: pnpm format:check
       - run: pnpm lint
+      # Give the database its control schema before the tests run.
+      #
+      # Better Auth resolves `trustedOrigins` per request (auth/auth.ts), and
+      # that reads the verified custom domains — so every test that exercises
+      # an auth route queries `custom_domains`. Until this service existed the
+      # query could not connect and failed quietly; with a database present but
+      # no schema it instead logged ~20 "relation does not exist" errors per
+      # run, which is exactly the kind of noise a real error hides in.
+      #
+      # Nothing depends on the rows: the suite passes identically either way
+      # (497 tests, verified both ways). This is about the log being readable,
+      # and about the tests exercising the same shape production has rather
+      # than an error path that happens not to matter yet.
+      #
+      # `db:migrate` is the deploy command. The data half is a no-op here —
+      # migrating workspace schemas means iterating the workspaces, and a fresh
+      # database has none. Data migrations are covered by the e2e job, which
+      # provisions real schemas, and by `datetimeMigration.test.ts`.
+      - run: pnpm --filter @simitless/server db:migrate
       - run: pnpm turbo run typecheck test build
 
   e2e:
