@@ -1,3 +1,4 @@
+import { HelpTip } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type ImportResult, type TypeNode } from "../api";
@@ -174,21 +175,24 @@ export default function ImportPanel({
                         const option = columnOptions[index] ?? {};
                         if (NUMERIC_KINDS.has(kind))
                           return (
-                            <label
-                              className="mt-1 flex items-center gap-1 text-xs font-normal text-gray-500"
-                              title="Parse comma-decimal numbers like 1 234,56"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={option.decimalComma === true}
-                                onChange={(event) =>
-                                  setOption(index, {
-                                    decimalComma: event.target.checked || undefined,
-                                  })
-                                }
-                              />
-                              1.234,56
-                            </label>
+                            <span className="mt-1 flex items-center gap-1">
+                              <label className="flex items-center gap-1 text-xs font-normal text-gray-500">
+                                <input
+                                  type="checkbox"
+                                  checked={option.decimalComma === true}
+                                  onChange={(event) =>
+                                    setOption(index, {
+                                      decimalComma: event.target.checked || undefined,
+                                    })
+                                  }
+                                />
+                                1.234,56
+                              </label>
+                              <HelpTip label="Help about comma decimals">
+                                Read this column's numbers with the comma as decimal separator, so
+                                “1 234,56” imports as 1234.56.
+                              </HelpTip>
+                            </span>
                           );
                         if (DATE_KINDS.has(kind))
                           return (
@@ -210,15 +214,21 @@ export default function ImportPanel({
                           );
                         if (LIST_KINDS.has(kind))
                           return (
-                            <input
-                              className="mt-1 w-16 rounded border px-1 py-0.5 text-xs font-normal"
-                              placeholder="sep: ,"
-                              title="List separator in this column (default: comma/semicolon)"
-                              value={option.split ?? ""}
-                              onChange={(event) =>
-                                setOption(index, { split: event.target.value || undefined })
-                              }
-                            />
+                            <span className="mt-1 flex items-center gap-1">
+                              <input
+                                className="w-16 rounded border px-1 py-0.5 text-xs font-normal"
+                                placeholder="sep: ,"
+                                aria-label="List separator for this column"
+                                value={option.split ?? ""}
+                                onChange={(event) =>
+                                  setOption(index, { split: event.target.value || undefined })
+                                }
+                              />
+                              <HelpTip label="Help about the list separator">
+                                What separates the items inside one cell of this column. Blank
+                                accepts a comma or a semicolon.
+                              </HelpTip>
+                            </span>
                           );
                         return null;
                       })()}
@@ -241,8 +251,13 @@ export default function ImportPanel({
           </div>
           {isNested && (
             <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-gray-600">
-              <span title="Records of a nested table live inside a parent record (B19)">
+              <span className="flex items-center gap-1">
                 Parent record:
+                <HelpTip label="Help about the parent record">
+                  Records of a nested table live inside a parent record, so every row you import
+                  needs one — either the same parent for all of them, or one named per row by a
+                  column.
+                </HelpTip>
               </span>
               <select
                 className="rounded border px-2 py-1"

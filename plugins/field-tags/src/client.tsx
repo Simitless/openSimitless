@@ -1,5 +1,5 @@
+import { defineClientPlugin, HelpTip, useAutofocusRef } from "@simitless/plugin-sdk/client";
 import { useState } from "react";
-import { defineClientPlugin, useAutofocusRef } from "@simitless/plugin-sdk/client";
 
 function tagsOf(value: unknown): string[] {
   return Array.isArray(value) ? (value as string[]) : [];
@@ -55,26 +55,29 @@ export default defineClientPlugin({
               }}
             />
           </label>
-          <label className="flex items-center gap-1" title="Longest allowed tag, in characters.">
-            <span className="text-gray-500">Max tag length</span>
-            <input
-              className="w-20 rounded border px-2 py-0.5 text-right"
-              type="number"
-              min={1}
-              placeholder="none"
-              value={typeof config.maxTagLength === "number" ? config.maxTagLength : ""}
-              onChange={(event) => {
-                const next = {
-                  ...config,
-                  maxTagLength: Number.isFinite(event.target.valueAsNumber)
-                    ? event.target.valueAsNumber
-                    : undefined,
-                };
-                if (next.maxTagLength === undefined) delete next.maxTagLength;
-                onChange(next);
-              }}
-            />
-          </label>
+          <span className="flex items-center gap-1">
+            <label className="flex items-center gap-1">
+              <span className="text-gray-500">Max tag length</span>
+              <input
+                className="w-20 rounded border px-2 py-0.5 text-right"
+                type="number"
+                min={1}
+                placeholder="none"
+                value={typeof config.maxTagLength === "number" ? config.maxTagLength : ""}
+                onChange={(event) => {
+                  const next = {
+                    ...config,
+                    maxTagLength: Number.isFinite(event.target.valueAsNumber)
+                      ? event.target.valueAsNumber
+                      : undefined,
+                  };
+                  if (next.maxTagLength === undefined) delete next.maxTagLength;
+                  onChange(next);
+                }}
+              />
+            </label>
+            <HelpTip label="Help about tag length">Longest allowed tag, in characters.</HelpTip>
+          </span>
         </div>
       ),
       Input: ({ value, onChange, autoFocus, config }) => {

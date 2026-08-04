@@ -1,4 +1,4 @@
-import { defineClientPlugin, useAutofocusRef } from "@simitless/plugin-sdk/client";
+import { defineClientPlugin, HelpTip, useAutofocusRef } from "@simitless/plugin-sdk/client";
 
 export default defineClientPlugin({
   name: "@simitless/field-number",
@@ -47,25 +47,30 @@ export default defineClientPlugin({
               <option value="abs">absolute</option>
             </select>
           </label>
-          <label className="flex items-center gap-2" title="Arrow-key / spinner increment">
-            step
-            <input
-              className="w-20 rounded border px-2 py-1"
-              type="number"
-              min={0}
-              step="any"
-              placeholder="any"
-              value={typeof config.step === "number" ? config.step : ""}
-              onChange={(event) =>
-                onChange({
-                  ...config,
-                  step: Number.isFinite(event.target.valueAsNumber)
-                    ? event.target.valueAsNumber
-                    : undefined,
-                })
-              }
-            />
-          </label>
+          <span className="flex items-center gap-1">
+            <label className="flex items-center gap-2">
+              step
+              <input
+                className="w-20 rounded border px-2 py-1"
+                type="number"
+                min={0}
+                step="any"
+                placeholder="any"
+                value={typeof config.step === "number" ? config.step : ""}
+                onChange={(event) =>
+                  onChange({
+                    ...config,
+                    step: Number.isFinite(event.target.valueAsNumber)
+                      ? event.target.valueAsNumber
+                      : undefined,
+                  })
+                }
+              />
+            </label>
+            <HelpTip label="Help about step">
+              How far one press of an arrow key — or one click of the spinner — moves the value.
+            </HelpTip>
+          </span>
           {config.transform === "round" && (
             <label className="flex items-center gap-2">
               decimals

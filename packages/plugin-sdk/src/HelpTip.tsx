@@ -22,9 +22,17 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
  * for mouse users, so nobody loses the instant reveal a `title` gave them;
  * clicking pins it open, which is the only mode touch and keyboard have.
  *
- * Short labels on icon-only buttons stay `title`/`aria-label` — those name
- * a control rather than teach anything, and a ❔ beside every icon would be
- * noise. This is for the sentences that explain.
+ * The line is **teaching versus naming**. A checkbox called "read-only"
+ * needs a sentence before anyone can use it, and that sentence gets a ❔.
+ * A button called "Quick edit" does not, so its extra hint stays a `title`
+ * — as does the label on an icon-only button, where the `title` *is* the
+ * accessible name. A ❔ beside every control in a toolbar would be noise
+ * exactly where a ❔ beside every setting is help.
+ *
+ * It lives in the SDK rather than in the app because a plugin's field-config
+ * editor renders *inside* the schema panel, next to the app's own settings:
+ * help that stopped at the package boundary would leave one half of a single
+ * form explaining itself and the other half silent.
  */
 export default function HelpTip({
   children,

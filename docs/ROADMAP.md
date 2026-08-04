@@ -1638,26 +1638,49 @@ legacy spec files. Promote to milestones as needed.
     choice must travel WITH the hash (a prefix on the stored value).
 
   **P2 shipped — contextual help everyone can reach.** `HelpTip`
-  (`apps/web/src/components/HelpTip.tsx`) is legacy's ❔ popover back: a
+  (`packages/plugin-sdk/src/HelpTip.tsx`, exported from
+  `@simitless/plugin-sdk/client`) is legacy's ❔ popover back: a
   focusable button with a visible glyph, opened by click/tap/Enter/Space,
   hover *previews* it for mouse users (the immediacy a `title` gave them)
   while click *pins* it, Escape closes and returns focus, and the panel is
-  announced as a `role="note"`. It replaces native `title` attributes,
+  announced as a `role="note"`. Escape is bound in the *capture* phase and
+  stops there, because help always sits on top of something that also
+  closes on Escape — a drawer, a popup, a menu — and asking what a setting
+  means must not throw away the form you were filling in. It replaces
+  native `title` attributes,
   which lose the help for most of the people it was written for: **touch
   has no hover**, keyboards get nothing on focus, screen readers treat it
   inconsistently, and nothing on screen says help exists at all. The ❔
   always sits *beside* its `<label>`, never inside — inside, every click
   for help would flip the checkbox.
 
-  Applied first to the field-editor settings (read-only, indexing, inline
-  edit, translatable) — the settings a maker meets most and understands
-  least. **The rest of the sweep is mechanical and remains**: 33 more
-  explanatory titles (≥45 chars) across SchemaPanel's type/connector
-  settings, EntriesArea, BulkBar, CredentialsPanel, WizardFlowchart,
-  ImportPanel, EntriesTable and six single-site files. Short labels on
-  icon-only buttons (57 of them) deliberately stay `title`/`aria-label`:
-  they name a control rather than teach anything, and a ❔ beside every
-  icon would be noise.
+  It lives in the **plugin SDK**, not in the app, because a plugin's
+  field-config editor renders *inside* the schema panel next to the app's
+  own settings: help that stopped at the package boundary would leave one
+  half of the same form explaining itself and the other half silent. (The
+  two importer plugins that only ever imported types from
+  `/client` gained a `jsx` compiler option as a result — the honest cost
+  of the client entry point now shipping a component.)
+
+  **The sweep is done**: every explanatory `title` is now a ❔ — the
+  field-editor settings (read-only, indexing, inline edit, translatable),
+  SchemaPanel's connector/webhook match fields, sync schedule, importer
+  number and list parsing, value pattern, portal visibility, record label
+  and public create link; CredentialsPanel's rate limit and rotation
+  strategy; WizardFlowchart's silent steps and step fields; WizardsSection's
+  cancel; ImportPanel's per-column converters and parent record;
+  DocTemplatesPanel's `#each`; EntryDetail's background tracking;
+  EntryFormPanel's read-only marker; AdminPage's protected accounts; and
+  fourteen plugin field/view settings (identifier ×5, datetime ×2, files,
+  number, relation, select, tags, calendar, gallery).
+
+  What deliberately stays a `title`: names on icon-only buttons (the title
+  *is* the accessible name there), and the sentence some text buttons carry
+  on top of their own visible label — "Quick edit", "Show only selected",
+  "Cancel run" already say what they do, and a ❔ beside every button in a
+  toolbar would be noise where a ❔ beside every *setting* is help. The line
+  is teaching versus naming: a checkbox called "read-only" needs a sentence
+  to be usable, a button called "Quick edit" does not.
 
   **Still open:** folder view's real file-browser semantics; user-to-user
   notification replies + a full notifications page; in-app feedback
@@ -1666,11 +1689,7 @@ legacy spec files. Promote to milestones as needed.
   discussion in-thread attachments; white-label flags (`wl`,
   `greyhead`); an exit-feedback prompt on account deletion (legacy
   `sendFeedbackEmail`, usersecurity.js:159 — optional free text mailed to
-  the operators); and an accessible contextual-help component replacing
-  the native `title` attrs the ported help text currently lives in —
-  legacy's ❔ popover appeared in 62 templates; native titles are
-  invisible on touch and nearly so to keyboards/screen readers, and give
-  no hint help exists at all.
+  the operators).
 - ~~**B33 — SaaS consent & terms acceptance**~~ — ✅ shipped (#206):
   required T&C + privacy checkbox at signup, **versioned consent
   records** in `terms_acceptances` (one row per user+version, kept as

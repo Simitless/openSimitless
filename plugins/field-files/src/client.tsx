@@ -1,9 +1,10 @@
-import { useState } from "react";
 import {
   defineClientPlugin,
   type FieldInputProps,
   type FieldTypeClientPlugin,
+  HelpTip,
 } from "@simitless/plugin-sdk/client";
+import { useState } from "react";
 import { asFileMeta } from "./index";
 
 function formatSize(bytes: number): string {
@@ -170,30 +171,33 @@ function fileKind(kind: string): FieldTypeClientPlugin {
     ...(kind === "image"
       ? {
           ConfigEditor: (({ config, onChange }) => (
-            <label
-              className="flex items-center gap-1 text-sm"
-              title="Height of the inline preview in tables and forms, in pixels. Empty = compact default."
-            >
-              <span className="text-gray-500">Preview height (px)</span>
-              <input
-                className="w-20 rounded border px-2 py-0.5 text-right"
-                type="number"
-                min={16}
-                max={600}
-                placeholder="40"
-                value={typeof config.previewHeight === "number" ? config.previewHeight : ""}
-                onChange={(event) => {
-                  const next = {
-                    ...config,
-                    previewHeight: Number.isFinite(event.target.valueAsNumber)
-                      ? event.target.valueAsNumber
-                      : undefined,
-                  };
-                  if (next.previewHeight === undefined) delete next.previewHeight;
-                  onChange(next);
-                }}
-              />
-            </label>
+            <span className="flex items-center gap-1 text-sm">
+              <label className="flex items-center gap-1">
+                <span className="text-gray-500">Preview height (px)</span>
+                <input
+                  className="w-20 rounded border px-2 py-0.5 text-right"
+                  type="number"
+                  min={16}
+                  max={600}
+                  placeholder="40"
+                  value={typeof config.previewHeight === "number" ? config.previewHeight : ""}
+                  onChange={(event) => {
+                    const next = {
+                      ...config,
+                      previewHeight: Number.isFinite(event.target.valueAsNumber)
+                        ? event.target.valueAsNumber
+                        : undefined,
+                    };
+                    if (next.previewHeight === undefined) delete next.previewHeight;
+                    onChange(next);
+                  }}
+                />
+              </label>
+              <HelpTip label="Help about preview height">
+                Height of the inline preview in tables and forms, in pixels. Empty = compact
+                default.
+              </HelpTip>
+            </span>
           )) satisfies FieldTypeClientPlugin["ConfigEditor"],
         }
       : {}),

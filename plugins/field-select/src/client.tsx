@@ -3,6 +3,7 @@ import {
   defineClientPlugin,
   type FieldConfigEditorProps,
   type FieldTypeClientPlugin,
+  HelpTip,
   useAutofocusRef,
 } from "@simitless/plugin-sdk/client";
 
@@ -42,21 +43,23 @@ function OptionsEditor({ config, onChange }: FieldConfigEditorProps) {
           }
         />
       </label>
-      <label
-        className="flex items-center gap-1 text-sm"
-        title="Don't show the “(default)” marker next to the default option."
-      >
-        <input
-          type="checkbox"
-          checked={config.hideDefault === true}
-          onChange={(event) => {
-            const next = { ...config, hideDefault: event.target.checked || undefined };
-            if (next.hideDefault === undefined) delete next.hideDefault;
-            onChange(next);
-          }}
-        />
-        hide default marker
-      </label>
+      <span className="flex items-center gap-1 text-sm">
+        <label className="flex items-center gap-1">
+          <input
+            type="checkbox"
+            checked={config.hideDefault === true}
+            onChange={(event) => {
+              const next = { ...config, hideDefault: event.target.checked || undefined };
+              if (next.hideDefault === undefined) delete next.hideDefault;
+              onChange(next);
+            }}
+          />
+          hide default marker
+        </label>
+        <HelpTip label="Help about the default marker">
+          Don’t show the “(default)” marker next to the default option.
+        </HelpTip>
+      </span>
     </div>
   );
 }

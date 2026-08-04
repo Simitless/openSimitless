@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
 import {
   defineClientPlugin,
   expandSpanOccurrences,
   type FieldLike,
+  HelpTip,
   type ViewConfigEditorProps,
   type ViewProps,
 } from "@simitless/plugin-sdk/client";
+import { useEffect, useState } from "react";
 
 function dateFields(fields: FieldLike[]): FieldLike[] {
   return fields.filter((field) => ["date", "datetime", "startend"].includes(field.kind));
@@ -32,21 +33,24 @@ function DateFieldEditor({ config, onChange, fields }: ViewConfigEditorProps) {
         </select>
       </label>
       {/* B30 (legacy opts.recent): land on the action, not on an empty month. */}
-      <label
-        className="flex items-center gap-1"
-        title="Open on the month of the most recent event instead of today."
-      >
-        <input
-          type="checkbox"
-          checked={config.openAtRecent === true}
-          onChange={(event) => {
-            const next = { ...config, openAtRecent: event.target.checked || undefined };
-            if (next.openAtRecent === undefined) delete next.openAtRecent;
-            onChange(next);
-          }}
-        />
-        open at most recent
-      </label>
+      <span className="flex items-center gap-1">
+        <label className="flex items-center gap-1">
+          <input
+            type="checkbox"
+            checked={config.openAtRecent === true}
+            onChange={(event) => {
+              const next = { ...config, openAtRecent: event.target.checked || undefined };
+              if (next.openAtRecent === undefined) delete next.openAtRecent;
+              onChange(next);
+            }}
+          />
+          open at most recent
+        </label>
+        <HelpTip label="Help about the opening month">
+          Open on the month of the most recent event instead of today, so a calendar of past work
+          lands on the action rather than on an empty month.
+        </HelpTip>
+      </span>
     </span>
   );
 }

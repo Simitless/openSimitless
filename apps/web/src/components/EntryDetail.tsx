@@ -1,3 +1,4 @@
+import { HelpTip } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -5,12 +6,12 @@ import { api, OBJECT_KIND } from "../api";
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { useT } from "../i18n";
 import { effectiveLicenceId } from "../licences";
-import { LicenceBadge } from "./LicenceControls";
 import { clientRegistry } from "../plugins";
 import { trackingCentrale, useBackgroundTracking } from "../tracking";
 import { useEntryLock } from "../useEntryLock";
 import EntriesTable from "./EntriesTable";
 import EntryFormPanel from "./EntryFormPanel";
+import { LicenceBadge } from "./LicenceControls";
 
 const VOTE_KINDS = new Set(["voting", "cumulvote"]);
 
@@ -51,7 +52,6 @@ function BackgroundTrackButton({
       <button
         className="rounded border px-2 py-0.5 text-gray-600 hover:bg-gray-50"
         type="button"
-        title="Keep this record's position updated with the device position, even while navigating elsewhere (legacy trackingCentrale)"
         onClick={() =>
           trackingCentrale.start({
             workspaceId,
@@ -67,6 +67,10 @@ function BackgroundTrackButton({
       >
         🛰 track in background
       </button>
+      <HelpTip label="Help about background tracking">
+        Keeps this record's position updated from the device's position, and carries on doing it
+        while you navigate elsewhere in the app.
+      </HelpTip>
       <select
         className="rounded border px-1 py-0.5"
         value={intervalSeconds}
