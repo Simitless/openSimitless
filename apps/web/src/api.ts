@@ -1397,9 +1397,12 @@ export const api = {
         body: JSON.stringify({ data, ...(i18n ? { i18n } : {}) }),
       },
     ),
-  perspectives: (workspaceId: string, appId: string, typeId: string) =>
+  /** Omit `typeId` for every perspective in the app (M60 P2's embed picker). */
+  perspectives: (workspaceId: string, appId: string, typeId?: string) =>
     request<Perspective[]>(
-      `/api/workspaces/${workspaceId}/applications/${appId}/perspectives?typeId=${typeId}`,
+      `/api/workspaces/${workspaceId}/applications/${appId}/perspectives${
+        typeId ? `?typeId=${typeId}` : ""
+      }`,
     ),
   createPerspective: (
     workspaceId: string,

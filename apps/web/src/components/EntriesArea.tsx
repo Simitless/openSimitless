@@ -277,6 +277,8 @@ export default function EntriesArea({
   fields,
   subTables = [],
   onEditSchema,
+  embedded = false,
+  initialPerspectiveId,
 }: {
   workspaceId: string;
   appId: string;
@@ -286,6 +288,18 @@ export default function EntriesArea({
   subTables?: TypeNode[];
   /** Opens this table's fields & settings drawer (legacy type-edit wrench). */
   onEditSchema?: () => void;
+  /**
+   * M60 P2 — rendered inside a page's prose rather than as the screen.
+   *
+   * The one behaviour that has to change is the address bar: applying a
+   * perspective normally writes `?ppv=` so the current URL is a shareable link
+   * to the exact view. An embed doing that would rewrite the *page's* URL to
+   * point at something the page merely contains, and a page holding two
+   * embedded views would have them fight over it.
+   */
+  embedded?: boolean;
+  /** M60 P2 — the perspective an embed names, in place of the `?ppv=` link. */
+  initialPerspectiveId?: string;
 }) {
   const queryClient = useQueryClient();
   const [viewKind, setViewKind] = useState("table");
@@ -564,6 +578,8 @@ export default function EntriesArea({
     }
     // B17 (legacy ?ppv=): reflect the applied perspective in the URL, so the
     // current address is always a shareable deep link to this exact view.
+    // Never from an embed — see the `embedded` prop.
+    if (embedded) return;
     const url = new URL(window.location.href);
     url.searchParams.set("ppv", perspectiveId);
     window.history.replaceState(null, "", url);
@@ -580,7 +596,12 @@ export default function EntriesArea({
   useEffect(() => {
     if (appliedDefault.current || !perspectives.data) return;
     appliedDefault.current = true;
-    const linked = new URLSearchParams(window.location.search).get("ppv");
+    // An embed takes its view from the document, never from the address bar:
+    // the `?ppv=` on the page's URL belongs to whatever screen the reader came
+    // from and has nothing to say about a view this page happens to contain.
+    const linked = embedded
+      ? (initialPerspectiveId ?? null)
+      : new URLSearchParams(window.location.search).get("ppv");
     const fromLink = linked
       ? perspectives.data.find((candidate) => candidate.id === linked)
       : undefined;

@@ -5,11 +5,64 @@ import Collaboration from "@tiptap/extension-collaboration";
 import CollaborationCursor from "@tiptap/extension-collaboration-cursor";
 import * as Y from "yjs";
 import { WebsocketProvider } from "y-websocket";
-import { defineClientPlugin, type FieldInputProps } from "@simitless/plugin-sdk/client";
+import {
+  defineClientPlugin,
+  type EmbedOption,
+  type FieldInputProps,
+  isEmbedKind,
+  useEmbedHost,
+} from "@simitless/plugin-sdk/client";
+import { EmbedNode } from "./embedNode";
+import { previewHtml } from "./preview";
+
+/**
+ * M60 P2 — the insert control, shown only where there is something to insert.
+ *
+ * A `<select>` rather than a menu because it already does everything this
+ * needs from the keyboard, on touch, and with a screen reader — and because
+ * the list is grouped by table, which `<optgroup>` announces properly. It
+ * resets to the placeholder after each insert: this is an action, not a
+ * setting, and a control left showing "Customers" would read as state.
+ */
+function EmbedPicker({ editor, options }: { editor: Editor; options: EmbedOption[] }) {
+  const groups = new Map<string, EmbedOption[]>();
+  for (const option of options) {
+    const group = option.group ?? "In this app";
+    const bucket = groups.get(group);
+    if (bucket) bucket.push(option);
+    else groups.set(group, [option]);
+  }
+  return (
+    <select
+      className="rounded border px-2 py-0.5 text-sm"
+      aria-label="Insert live data"
+      data-testid="embed-picker"
+      value=""
+      onChange={(event) => {
+        const [kind, id] = event.target.value.split(":");
+        event.currentTarget.value = "";
+        if (!isEmbedKind(kind) || !id) return;
+        editor.chain().focus().insertEmbed({ kind, id }).run();
+      }}
+    >
+      <option value="">＋ Embed…</option>
+      {[...groups].map(([group, entries]) => (
+        <optgroup key={group} label={group}>
+          {entries.map((option) => (
+            <option key={`${option.kind}:${option.id}`} value={`${option.kind}:${option.id}`}>
+              {option.label}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </select>
+  );
+}
 
 function Toolbar({ editor }: { editor: Editor }) {
+  const host = useEmbedHost();
   return (
-    <div className="mb-1 flex gap-1 text-sm">
+    <div className="mb-1 flex flex-wrap items-center gap-1 text-sm">
       {(
         [
           ["B", () => editor.chain().focus().toggleBold().run(), "font-bold"],
@@ -26,6 +79,7 @@ function Toolbar({ editor }: { editor: Editor }) {
           {label}
         </button>
       ))}
+      {host && host.options.length > 0 && <EmbedPicker editor={editor} options={host.options} />}
     </div>
   );
 }
@@ -36,7 +90,7 @@ const EDITOR_CLASS =
 /** Single-user editor (create forms, or fields without a collaboration room). */
 function PlainRichText({ value, onChange }: FieldInputProps) {
   const editor = useEditor({
-    extensions: [StarterKit],
+    extensions: [StarterKit, EmbedNode],
     content: typeof value === "string" ? value : "",
     editorProps: { attributes: { class: EDITOR_CLASS } },
     onUpdate: ({ editor: instance }) => onChange(instance.isEmpty ? null : instance.getHTML()),
@@ -78,6 +132,7 @@ function CollabRichText({ value, onChange, context }: FieldInputProps) {
       extensions: [
         // Collaboration provides its own (shared) history — disable StarterKit's.
         StarterKit.configure({ history: false }),
+        EmbedNode,
         Collaboration.configure({ document: ydoc }),
         CollaborationCursor.configure({ provider, user: collab.user }),
       ],
@@ -134,7 +189,7 @@ export default defineClientPlugin({
       Cell: ({ value }) => (
         <div
           className="prose prose-sm line-clamp-2 max-w-none"
-          dangerouslySetInnerHTML={{ __html: typeof value === "string" ? value : "" }}
+          dangerouslySetInnerHTML={{ __html: previewHtml(typeof value === "string" ? value : "") }}
         />
       ),
       // Legacy html stats: fill rate + average text length (tags stripped).

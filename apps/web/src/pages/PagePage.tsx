@@ -1,14 +1,21 @@
+import { EmbedHostProvider } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, PAGE_KIND } from "../api";
 import EntryFormPanel from "../components/EntryFormPanel";
+import { usePageEmbedHost } from "../components/PageEmbeds";
 import { useT } from "../i18n";
 
 /**
  * M60 P1: one notebook page — a title + rich-text body, edited through the
  * same `EntryFormPanel` any other record uses (so collab, field locks and
  * ACL all apply unchanged), with its sub-pages listed below.
+ *
+ * M60 P2 adds the embed host around it. It wraps only the page's own form:
+ * the same `richtext` field in an ordinary table has no host and behaves
+ * exactly as it did — prose that can contain live data is a notebook feature,
+ * not a change to every rich-text field in the platform.
  */
 export default function PagePage() {
   const { workspaceId, appId, pageId } = useParams({
@@ -44,6 +51,8 @@ export default function PagePage() {
     queryFn: () => api.entries(workspaceId, appId, pageType!.id, undefined, undefined, pageId),
     enabled: Boolean(pageType),
   });
+
+  const embedHost = usePageEmbedHost(workspaceId, appId);
 
   const invalidateEntries = () =>
     void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId] });
@@ -105,16 +114,18 @@ export default function PagePage() {
       ) : (
         <>
           <h1 className="mb-4 text-2xl font-bold">{title}</h1>
-          <EntryFormPanel
-            key={resetKey}
-            fields={fields}
-            initial={entry.data}
-            pending={update.isPending}
-            error={update.error}
-            onSave={(data) => update.mutate(data)}
-            onCancel={() => setResetKey((key) => key + 1)}
-            lockScope={{ workspaceId, appId, typeId: pageType!.id, entryId: pageId }}
-          />
+          <EmbedHostProvider host={embedHost}>
+            <EntryFormPanel
+              key={resetKey}
+              fields={fields}
+              initial={entry.data}
+              pending={update.isPending}
+              error={update.error}
+              onSave={(data) => update.mutate(data)}
+              onCancel={() => setResetKey((key) => key + 1)}
+              lockScope={{ workspaceId, appId, typeId: pageType!.id, entryId: pageId }}
+            />
+          </EmbedHostProvider>
 
           <div className="mt-6 border-t pt-4">
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
