@@ -392,7 +392,11 @@ export function expandOccurrences(
 const startend = defineFieldType({
   kind: "startend",
   name: "Event (start/end)",
-  operators: ["empty", "notEmpty"],
+  // B35 P3: a span is filterable by date, answering "what is on / after /
+  // before this day" by OVERLAP rather than by its start — the three-day
+  // workshop is on Tuesday even though it began on Monday. The host reads one
+  // level into the stored `{start, end}` to compare; see `filters.ts`.
+  operators: ["eq", "neq", "gt", "gte", "lt", "lte", "between", "empty", "notEmpty"],
   config: z.object(zoneConfig),
   value: spanSchema,
   /**

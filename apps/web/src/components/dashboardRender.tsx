@@ -25,6 +25,7 @@ function widgetContext(workspaceId: string, appId: string) {
       agg: string;
       fieldId?: string;
       groupBy?: string;
+      groupUnit?: string;
       filters?: { fieldId: string; op: string; value?: unknown }[];
       sort?: "key" | "value";
       dir?: "asc" | "desc";

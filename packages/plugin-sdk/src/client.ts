@@ -343,6 +343,12 @@ export interface WidgetStatsRequest {
   agg: WidgetAggregate;
   fieldId?: string;
   groupBy?: string;
+  /**
+   * B35 P3: how far to round a `datetime` group down — "day" (default),
+   * "month" or "year". Ignored for every other kind, which has no
+   * granularity to choose.
+   */
+  groupUnit?: "day" | "month" | "year";
   /** B31: scope the aggregation without a saved perspective. */
   filters?: WidgetFilter[];
   /** B31: order grouped buckets by their key or their value (default value desc). */

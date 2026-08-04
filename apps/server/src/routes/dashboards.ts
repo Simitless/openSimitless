@@ -14,11 +14,16 @@ import { dataDbForWorkspace } from "../db/routing";
 import { appLockGuard } from "../modules/appLock";
 import { recordConfigHistory } from "../modules/configHistory";
 import { entryTableFor } from "../modules/entries/entryTable";
-import { translateFilters } from "../modules/entries/filters";
+import { translateFilters, zoneForField } from "../modules/entries/filters";
 import { resolveRequestZone } from "../modules/requestZone";
 import { storageKeyOf } from "../modules/entries/storageEncoding";
 import type { FieldRow } from "../modules/entries/validate";
-import { numericExpr } from "../modules/entries/valueExpr";
+import {
+  type DateBucket,
+  dateBucketExpr,
+  keyLiteral,
+  numericExpr,
+} from "../modules/entries/valueExpr";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
@@ -72,6 +77,16 @@ const Y_NUMERIC_KINDS = new Set([
   "indexselect",
   "identicode",
 ]);
+
+/**
+ * How far a datetime group is rounded down. Day by default: it is the bucket
+ * people mean by "per day" and the only one a chart of a few weeks can read.
+ * An unknown value falls back rather than erroring — a widget saved with a
+ * unit a later build renamed should still draw.
+ */
+function bucketOf(raw: string | undefined): DateBucket {
+  return raw === "month" || raw === "year" ? raw : "day";
+}
 
 function clampPointLimit(raw: string | undefined): number {
   const parsed = Number(raw);
@@ -210,6 +225,7 @@ export default async function dashboardRoutes(app: FastifyInstance) {
       limit?: string;
       x?: string;
       y?: string;
+      groupUnit?: string;
     };
     const agg = query.agg ?? "count";
     const xyMode = typeof query.x === "string" && query.x !== "";
@@ -313,9 +329,30 @@ export default async function dashboardRoutes(app: FastifyInstance) {
       const descending = query.dir === undefined ? !sortByKey : query.dir === "desc";
       const orderExpr = sortByKey ? sql`1` : sql`2`;
       const limit = clampLimit(query.limit);
+      /**
+       * B35 P3 — grouping a `datetime` groups by a calendar bucket, not by the
+       * stored string.
+       *
+       * The raw value is distinct per millisecond, so a hundred meetings gave
+       * a hundred buckets of one and the chart was a picket fence. (True
+       * before B35 too, when the naive form was distinct per minute — instants
+       * did not cause this, they are what makes it fixable.) Which day an
+       * instant belongs to depends on the reader, so the truncation happens in
+       * the same zone the rest of the request is answered in.
+       */
+      const groupField = dashFields.find((candidate) => candidate.id === query.groupBy);
+      const groupKey = keyOfFieldId(query.groupBy);
+      const keyExpr =
+        groupField?.kind === "datetime"
+          ? dateBucketExpr(
+              groupKey,
+              zoneForField(groupField, await resolveRequestZone(request, workspaceId)),
+              bucketOf(query.groupUnit),
+            )
+          : sql`data->>${keyLiteral(groupKey)}`;
       const rows = await db
         .select({
-          key: sql<string>`coalesce(data->>${keyOfFieldId(query.groupBy)}, '—')`,
+          key: sql<string>`coalesce(${keyExpr}, '—')`,
           value: aggExpr,
         })
         .from(table)

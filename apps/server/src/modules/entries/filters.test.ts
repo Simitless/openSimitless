@@ -231,3 +231,90 @@ describe("a day named against a datetime column", () => {
     ).toEqual(["2026-08-04"]);
   });
 });
+
+/**
+ * B35 P3 — an event span is a *period*, so the question is overlap.
+ *
+ * `startend` declared only empty/notEmpty because `data->>key` is the JSON
+ * object's text and comparing that to a date is meaningless. Reaching one
+ * level in gives two instants to compare, and "what is on Tuesday" then
+ * includes the three-day workshop running through it rather than only the
+ * things that begin that morning.
+ */
+describe("a date named against an event span", () => {
+  const span: FieldRow = {
+    id: "typ_01kym9wg83ewntrgwz5vhydrh1",
+    kind: "startend",
+    name: "Meeting",
+    config: {},
+    storageKey: "s",
+  };
+
+  const render = (
+    filters: Parameters<typeof translateFilters>[1],
+    zone?: string,
+  ): { sql: string; params: unknown[] } => {
+    const { conditions, errors } = translateFilters([span], filters, registry, zone);
+    expect(errors).toEqual([]);
+    expect(conditions).toHaveLength(1);
+    return dialect.sqlToQuery(conditions[0]!);
+  };
+
+  it("reads a day as overlap, against both halves", () => {
+    const { sql, params } = render([{ fieldId: span.id, op: "eq", value: "2026-08-04" }], "UTC");
+    // start < end-of-day AND end >= start-of-day: the shape that catches a
+    // span merely passing through the day.
+    expect(sql).toContain("'start'");
+    expect(sql).toContain("'end'");
+    expect(params).toEqual(["2026-08-05T00:00:00.000Z", "2026-08-04T00:00:00.000Z"]);
+  });
+
+  it("asks the overlap in the reader's zone", () => {
+    const { params } = render(
+      [{ fieldId: span.id, op: "eq", value: "2026-08-04" }],
+      "Australia/Sydney",
+    );
+    expect(params).toEqual(["2026-08-04T14:00:00.000Z", "2026-08-03T14:00:00.000Z"]);
+  });
+
+  it("treats before and after as the whole span having cleared the day", () => {
+    // "after the 4th" — the span STARTS at or past the day's end.
+    expect(render([{ fieldId: span.id, op: "gt", value: "2026-08-04" }], "UTC").params).toEqual([
+      "2026-08-05T00:00:00.000Z",
+    ]);
+    // "before the 4th" — the span ENDED before the day began.
+    expect(render([{ fieldId: span.id, op: "lt", value: "2026-08-04" }], "UTC").params).toEqual([
+      "2026-08-04T00:00:00.000Z",
+    ]);
+  });
+
+  it("spans a between across both whole days", () => {
+    expect(
+      render([{ fieldId: span.id, op: "between", value: ["2026-08-04", "2026-08-06"] }], "UTC")
+        .params,
+    ).toEqual(["2026-08-07T00:00:00.000Z", "2026-08-04T00:00:00.000Z"]);
+  });
+
+  it("still answers empty/notEmpty without a date", () => {
+    const { errors, conditions } = translateFilters(
+      [span],
+      [{ fieldId: span.id, op: "notEmpty" }],
+      registry,
+    );
+    expect(errors).toEqual([]);
+    expect(conditions).toHaveLength(1);
+  });
+
+  it("refuses a comparison against something that is not a date", () => {
+    // Before this the generic branch built `data->>key > 'urgent'`, comparing
+    // the JSON object's text and returning whatever sorted above it — a filter
+    // that looks like it works and quietly returns nonsense.
+    const { errors } = translateFilters(
+      [span],
+      [{ fieldId: span.id, op: "gt", value: "urgent" }],
+      registry,
+    );
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("event span");
+  });
+});

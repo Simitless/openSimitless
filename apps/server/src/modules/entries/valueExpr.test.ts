@@ -1,6 +1,6 @@
 import { PgDialect } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
-import { isNumericField, numericExpr, sortExpr, textExpr } from "./valueExpr";
+import { dateBucketExpr, isNumericField, numericExpr, sortExpr, textExpr } from "./valueExpr";
 import type { FieldRow } from "./validate";
 
 const dialect = new PgDialect();
@@ -84,5 +84,47 @@ describe("one definition, used by query and index alike", () => {
   it("knows which kinds are numeric", () => {
     expect(isNumericField(field("money"))).toBe(true);
     expect(isNumericField(field("text"))).toBe(false);
+  });
+});
+
+/**
+ * B35 P3 — grouping a datetime by a calendar bucket.
+ *
+ * The guard is the same shape `numericExpr` carries and exists for the same
+ * reason: a bare `(data->>'x')::timestamptz` throws the moment any row in the
+ * scanned set holds something that is not an instant, and an empty string is
+ * enough. On a dashboard that surfaces as a 500 rather than an empty bar.
+ */
+describe("the date bucket", () => {
+  const render = (bucket: Parameters<typeof dateBucketExpr>[2]) =>
+    dialect.sqlToQuery(dateBucketExpr("a", "Europe/Paris", bucket));
+
+  it("guards the cast, so a dirty row becomes NULL rather than a 500", () => {
+    const { sql } = render("day");
+    expect(sql).toContain("CASE WHEN");
+    expect(sql).toContain("ELSE NULL END");
+  });
+
+  it("escapes the dot as a character class, not a backslash", () => {
+    // `\.` through a JS template AND a SQL string literal is how numericExpr
+    // shipped a guard that admitted what it existed to reject. `[.]` survives
+    // both layers meaning the same thing.
+    const { params } = render("day");
+    expect(params[0]).toContain("[.]");
+    expect(params[0]).not.toContain("\\");
+  });
+
+  it("truncates in the zone, after converting into it", () => {
+    // The order is the whole point: convert, then truncate. Truncating the
+    // instant first would give UTC's day to everybody.
+    const { sql, params } = render("day");
+    expect(sql).toContain("AT TIME ZONE");
+    expect(params).toContain("Europe/Paris");
+    expect(params).toContain("YYYY-MM-DD");
+  });
+
+  it("carries a format per granularity", () => {
+    expect(render("month").params).toContain("YYYY-MM");
+    expect(render("year").params).toContain("YYYY");
   });
 });
