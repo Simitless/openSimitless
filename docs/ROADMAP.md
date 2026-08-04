@@ -1703,17 +1703,82 @@ legacy spec files. Promote to milestones as needed.
   client-side trackers (legacy ran Hotjar/Matomo/Meteor APM; new Sentry
   is server-side) — but if client analytics return, route that through
   this consent surface (Matomo can run cookieless; Hotjar cannot).
-- **B34 — User display & accessibility preferences** (2026-08-04,
-  product lean). Legacy only ever *commented out* these prefs
-  (dbschema.js USER block; the date-format `<select>` and "Themes"
-  dropdown sit disabled in userpreference.html with a "DO NOT USE"
-  warning) — so nothing to port, but worth building properly: per-user
-  **date-format override** (legacy sketched 6 formats; the new default is
-  browser-locale formatting), a **high-contrast theme** (and honouring
-  `prefers-contrast`), and a **UI text-size** setting. Legacy's
-  "screenreader mode" toggle is deliberately superseded: the modern
-  approach is the semantic-HTML/ARIA work the accessibility pass already
-  invested in, not a separate mode.
+- ~~**B34 — User display & accessibility preferences**~~ — ✅ shipped.
+  Legacy only ever *commented out* these prefs (dbschema.js USER block;
+  the date-format `<select>` and "Themes" dropdown sit disabled in
+  userpreference.html with a "DO NOT USE FOR NOW" warning) — so there
+  was nothing to port, only an intent to build properly. All three keys
+  live in B35's `users.display_prefs`, beside the zone.
+
+  **Date format, from `Intl` parts rather than templates.** Legacy
+  sketched six string templates (`dd/mm/yyyy` and friends); read as
+  *intent* those are two questions — which order the fields go in, and
+  whether the month is digits or a name — so that is what the setting
+  asks. `formatDate` formats with `Intl`, then rearranges the parts, so
+  a Japanese or Arabic reader keeps their own numerals, separators and
+  month names while the *order* is the one they chose. Porting the
+  templates literally would have hard-coded Latin digits and Western
+  separators into every date the app renders.
+
+  *And it declines when rearranging would lie.* A locale's literals are
+  not always separators: Japanese with a written month gives
+  `2026年8月04日`, where the marks are **suffixes bound to the field
+  before them**. Reordering around them yields `04年8月2026日` — the day
+  labelled as a year. That shape is identified by a literal *after the
+  last field* together with disagreeing literals between fields; there
+  the locale keeps its order and only the month style applies. Ignoring
+  a preference is a poor outcome; rendering a date that says something
+  false is a worse one. (The first rule tried was simply "every
+  separator must match", which also declined en-US's `Aug 04, 2026` —
+  space then comma-space, both real punctuation — and so silently
+  ignored the setting for the app's most common locale. A date already
+  in the requested order is likewise left alone rather than rebuilt,
+  which is what keeps that comma.)
+
+  **Contrast and text size follow the account, not the device** — unlike
+  light/dark, which stays in `localStorage` because a bright office and
+  a dark bedroom are genuinely different places to want different
+  things. These two are not tastes: they are what somebody needs in
+  order to read the screen, and that need does not change when they pick
+  up a different laptop. Both default to "auto", which defers to
+  `prefers-contrast` and the browser's own font size — somebody who has
+  already told their OS what they need is not asked again.
+
+  *The flash, and the mirror that prevents it.* Account preferences
+  arrive one or two frames after first paint. For most settings a brief
+  wrong value is invisible; for these it is the entire problem — a flash
+  of small, low-contrast text aimed at precisely the people who set the
+  preference because they cannot read that. So every applied value is
+  mirrored into `localStorage` and re-applied synchronously before React
+  mounts. The account stays the source of truth; the mirror only decides
+  the first frame.
+
+  *Text size scales the root font size*, a multiplier on `100%` rather
+  than a pixel value: `100%` is whatever the reader already told their
+  browser, so a 24px default keeps its 24px and gets this on top —
+  hard-coding `16px × 1.15` would have quietly overridden an
+  accessibility setting they had already found. Tailwind's scale is
+  entirely `rem`, so one variable moves text, padding, gaps and control
+  heights together. That only holds if *everything* is `rem`, which
+  meant converting the sizes that weren't: avatar and entity-icon
+  dimensions (set from JS, so px) and eight absolute `text-[Npx]`
+  classes that would otherwise have stayed put while the text around
+  them grew.
+
+  **Reaching every date.** The format is a React context, for the reason
+  B35's zone is one: a date can be rendered by a table cell, a detail
+  panel, a kanban card, a calendar day or a plugin nobody here wrote,
+  and a format threaded through each call site is a format half of them
+  will miss. The table's Created/Modified columns follow it too — they
+  are real dates the app renders, not chrome exempt from the setting.
+
+  **Merge semantics, said out loud.** `display_prefs` is shared with
+  B35's zone and the route merges rather than replaces, so a write that
+  never mentions the zone cannot erase it. The cost is that *omitting* a
+  key is not the same as clearing it, so returning a setting to "auto"
+  sends an explicit `null`. Legacy's "screenreader mode" toggle is
+  deliberately superseded: the modern approach is the semantic-HTML/ARIA
+  work the accessibility pass already invested in, not a separate mode.
 - ~~**B35 — UTC-instant datetime storage & zone-aware display**~~ — ✅
   **P1 shipped.** `datetime` and `startend` store a fixed-width UTC
   instant (`2026-08-04T12:00:00.000Z`); `date` and `time` stay zone-less,

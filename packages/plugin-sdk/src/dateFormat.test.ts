@@ -60,6 +60,25 @@ describe("field order", () => {
     expect(at({ month: "written" })).toBe("04 Aug 2026");
   });
 
+  it("reorders a locale whose separators are not all the same", () => {
+    // en-US medium is "Aug 04, 2026": a space then a comma-space. Both are
+    // real punctuation even though they differ, so the preference applies —
+    // an earlier rule that required every separator to match declined here,
+    // which quietly ignored the setting for the app's most common locale.
+    const us = (preference: DateFormatPreference) =>
+      formatDate(AUGUST, preference, { timeZone: "UTC", locale: "en-US" });
+    expect(us({ order: "dmy" })).toBe("04 Aug 2026");
+    expect(us({ order: "ymd" })).toBe("2026 Aug 04");
+  });
+
+  it("leaves a date that is already in the requested order untouched", () => {
+    // en-US is month-first, so asking for month-first is asking for what the
+    // locale already does — including its comma, which a rebuild would drop.
+    expect(formatDate(AUGUST, { order: "mdy" }, { timeZone: "UTC", locale: "en-US" })).toBe(
+      "Aug 04, 2026",
+    );
+  });
+
   it("appends the time without reordering it", () => {
     // No locale writes the clock before the date, and none of the six legacy
     // options touched the time at all.

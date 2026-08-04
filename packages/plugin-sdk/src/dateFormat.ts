@@ -60,25 +60,39 @@ export function isDefaultDateFormat(preference: DateFormatPreference | undefined
  * character comes from the locale's own output; nothing here supplies a
  * separator or a digit.
  *
- * ## Why this sometimes declines
+ * ## The two things it will not do
  *
- * A locale's literals are not always separators. Japanese with a written
- * month formats as `2026年8月04日`, where 年 means "year", 月 "month" and 日
- * "day" — they are **suffixes bound to the field before them**, not
- * punctuation between fields. Rearranging those around a single separator
- * produces `04年8月2026日`: the day labelled as a year, which is worse than
- * ignoring the preference.
+ * **It will not rebuild a date that is already in the right order.** en-US
+ * writes `Aug 04, 2026`, and a reader who asks for month-day-year is asking
+ * for exactly that — so the locale's own string is kept, comma and all,
+ * rather than reassembled into a poorer `Aug 04 2026`.
  *
- * So the reorder only runs when every literal *between* fields is the same
- * string — the signature of real punctuation (`/`, `.`, `. `). Otherwise the
- * locale keeps its own order and the reader still gets the month style they
- * asked for. Declining to act on a preference is a poor outcome; rendering a
- * date that says something false is a worse one.
+ * **It will not rearrange field suffixes.** A locale's literals are not always
+ * separators. Japanese with a written month formats as `2026年8月04日`, where
+ * 年 means "year", 月 "month" and 日 "day" — they are **bound to the field
+ * before them**, not punctuation between fields. Rearranging those produces
+ * `04年8月2026日`: the day labelled as a year. The signature of that shape is a
+ * literal *after the last field* combined with literals between fields that
+ * disagree; where either is absent (en-US's `,` then space, Korean's uniform
+ * `. ` before a trailing `.`) the punctuation is real and the reorder is safe.
+ * Where both are present the locale keeps its own order and the reader still
+ * gets the month style they asked for. Declining to act on a preference is a
+ * poor outcome; rendering a date that says something false is a worse one.
  */
 function reorder(
   parts: Intl.DateTimeFormatPart[],
   order: Exclude<DateOrder, "auto">,
 ): string | null {
+  const fields = parts
+    .map((part) => part.type)
+    .filter((type): type is "day" | "month" | "year" =>
+      ["day", "month", "year"].includes(type as string),
+    );
+  // A calendar that renders something other than these three (an era, a cyclic
+  // year name) is not one this can safely take apart.
+  if (fields.length !== 3) return null;
+  if (fields.join() === ORDERS[order].join()) return null;
+
   const partValue = (type: "day" | "month" | "year"): string =>
     parts.find((part) => part.type === type)?.value ?? "";
   // A literal that trails the last field belongs to it (Korean and Hungarian
@@ -89,7 +103,9 @@ function reorder(
     .filter((part) => part.type === "literal")
     .map((part) => part.value);
   const separator = between[0];
-  if (!separator || between.some((literal) => literal !== separator)) return null;
+  if (!separator) return null;
+  const uniform = between.every((literal) => literal === separator);
+  if (trailing && !uniform) return null; // suffixes, not separators — see above
   return ORDERS[order].map(partValue).join(separator) + trailing;
 }
 
