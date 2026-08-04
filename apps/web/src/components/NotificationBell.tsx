@@ -35,7 +35,7 @@ export default function NotificationBell() {
       >
         🔔
         {unread > 0 && (
-          <span className="absolute -right-1.5 -top-1 rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
+          <span className="absolute -right-1.5 -top-1 rounded-full bg-red-500 px-1 text-[0.625rem] font-bold text-white">
             {unread}
           </span>
         )}

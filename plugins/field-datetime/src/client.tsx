@@ -10,6 +10,7 @@ import {
   TIME_ZONES,
   useAutofocusRef,
   useFieldZone,
+  useFormatDate,
   wallToInstant,
   zoneAbbrev,
 } from "@simitless/plugin-sdk/client";
@@ -213,6 +214,7 @@ function zonelessKind(kind: "date" | "time"): FieldTypeClientPlugin {
       </span>
     ),
     Cell: ({ value, config }) => {
+      const format = useFormatDate();
       if (typeof value !== "string" || !value) return <span />;
       if (kind === "time") return <span className="tabular-nums">{value}</span>;
       // `${value}T00:00` and not `value` alone: `new Date("2020-01-05")` parses
@@ -224,14 +226,9 @@ function zonelessKind(kind: "date" | "time"): FieldTypeClientPlugin {
       // Legacy opts.countdown: the phrase replaces the date; the exact
       // instant stays a hover away.
       if (config.relative === true) {
-        const absolute = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(date);
-        return <span title={absolute}>{relativeLabel(date)}</span>;
+        return <span title={format(date)}>{relativeLabel(date)}</span>;
       }
-      return (
-        <span className="tabular-nums">
-          {new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(date)}
-        </span>
-      );
+      return <span className="tabular-nums">{format(date)}</span>;
     },
   };
 }
@@ -300,13 +297,10 @@ const datetimeKind: FieldTypeClientPlugin = {
   },
   Cell: ({ value, config }) => {
     const zone = useFieldZone(config);
+    const format = useFormatDate();
     const instant = parseStoredInstant(value, zone);
     if (!instant) return <span />;
-    const formatted = new Intl.DateTimeFormat(undefined, {
-      dateStyle: "medium",
-      timeStyle: "short",
-      timeZone: zone,
-    }).format(instant);
+    const formatted = format(instant, { withTime: true, timeZone: zone });
     if (config.relative === true) {
       return <span title={formatted}>{relativeLabel(instant)}</span>;
     }
@@ -419,17 +413,12 @@ const startend: FieldTypeClientPlugin = {
   },
   Cell: ({ value, config }) => {
     const zone = useFieldZone(config);
+    const format = useFormatDate();
     const span = (value ?? null) as SpanValue | null;
     if (!span?.start) return <span />;
     const fmt = (raw: string) => {
       const instant = parseStoredInstant(raw, zone);
-      return instant
-        ? new Intl.DateTimeFormat(undefined, {
-            dateStyle: "medium",
-            timeStyle: "short",
-            timeZone: zone,
-          }).format(instant)
-        : raw;
+      return instant ? format(instant, { withTime: true, timeZone: zone }) : raw;
     };
     return (
       <span className="tabular-nums text-sm">

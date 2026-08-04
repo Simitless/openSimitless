@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { remSize } from "../units";
 
 /**
  * User avatar (B22), the legacy `{{> avatar}}` chain: uploaded image →
@@ -67,7 +68,7 @@ export function Avatar({
     return (
       <img
         className={`shrink-0 rounded-full object-cover ${className}`}
-        style={{ width: size, height: size }}
+        style={{ width: remSize(size), height: remSize(size) }}
         src={source}
         alt={name || email || "avatar"}
         onError={() => setFailed(true)}
@@ -77,9 +78,9 @@ export function Avatar({
     <span
       className={`flex shrink-0 select-none items-center justify-center rounded-full font-medium text-white ${className}`}
       style={{
-        width: size,
-        height: size,
-        fontSize: Math.max(9, Math.round(size * 0.4)),
+        width: remSize(size),
+        height: remSize(size),
+        fontSize: remSize(Math.max(9, Math.round(size * 0.4))),
         backgroundColor: `hsl(${hueOf(email || name || "?")} 55% 45%)`,
       }}
       title={name || email || undefined}

@@ -3,6 +3,7 @@ import {
   type FieldLike,
   parseStoredInstant,
   useDisplayZone,
+  useFormatDate,
   type ViewConfigEditorProps,
   type ViewProps,
 } from "@simitless/plugin-sdk/client";
@@ -59,6 +60,7 @@ const DAY = 86_400_000;
 
 function GanttView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
   const zone = useDisplayZone();
+  const format = useFormatDate();
   const startField = fields.find((field) => field.id === config.startFieldId);
   const endField = fields.find((field) => field.id === config.endFieldId);
   if (!startField || !endField) {
@@ -86,16 +88,13 @@ function GanttView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
   const windowStart = Math.min(...spans.map((span) => span.start)) - DAY;
   const windowEnd = Math.max(...spans.map((span) => span.end)) + DAY;
   const windowSize = Math.max(DAY, windowEnd - windowStart);
-  const format = (time: number) =>
-    new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: zone }).format(
-      new Date(time),
-    );
+  const label = (time: number) => format(new Date(time), { timeZone: zone });
 
   return (
     <div className="rounded-lg border p-3">
       <div className="mb-2 flex justify-between text-xs text-gray-400">
-        <span>{format(windowStart)}</span>
-        <span>{format(windowEnd)}</span>
+        <span>{label(windowStart)}</span>
+        <span>{label(windowEnd)}</span>
       </div>
       <div className="space-y-1.5">
         {spans.map(({ entry, start, end }) => {
@@ -111,7 +110,7 @@ function GanttView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
               <div className="relative h-6 flex-1 rounded bg-gray-50">
                 <button
                   type="button"
-                  title={`${format(start)} → ${format(end)}`}
+                  title={`${label(start)} → ${label(end)}`}
                   className="absolute h-6 rounded bg-blue-500/80 hover:bg-blue-600"
                   style={{ left: `${left}%`, width: `${width}%` }}
                   onClick={() => onEdit(entry.id)}

@@ -184,7 +184,7 @@ function NodePicker({
 
       {matchingFields.length > 0 && (
         <div className="mb-2">
-          <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-400">
+          <p className="mb-1 text-[0.625rem] font-semibold uppercase tracking-wide text-gray-400">
             Fields
           </p>
           <div className="flex flex-wrap gap-1">
@@ -204,7 +204,7 @@ function NodePicker({
       )}
 
       <div className="mb-2">
-        <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-400">
+        <p className="mb-1 text-[0.625rem] font-semibold uppercase tracking-wide text-gray-400">
           Operators
         </p>
         <div className="flex flex-wrap gap-1">
@@ -223,7 +223,7 @@ function NodePicker({
 
       {categories.map((category) => (
         <div key={category.key} className="mb-2">
-          <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-400">
+          <p className="mb-1 text-[0.625rem] font-semibold uppercase tracking-wide text-gray-400">
             {category.label}
           </p>
           <div className="flex flex-wrap gap-1">
@@ -289,7 +289,7 @@ function NodeView({
   };
   const badge =
     trace !== undefined && traceValue !== undefined ? (
-      <span className="ml-1 rounded bg-amber-50 px-1 font-mono text-[10px] text-amber-700">
+      <span className="ml-1 rounded bg-amber-50 px-1 font-mono text-[0.625rem] text-amber-700">
         = {typeof traceValue === "string" ? traceValue : JSON.stringify(traceValue)}
       </span>
     ) : null;
@@ -653,7 +653,7 @@ export function CalculationConfigEditor({
             onChange={(event) => applyText(event.target.value)}
           />
           {textError !== null && <p className="mt-0.5 text-xs text-red-600">{textError}</p>}
-          <p className="mt-0.5 text-[11px] text-gray-400">
+          <p className="mt-0.5 text-[0.6875rem] text-gray-400">
             Reference fields as {"{{fieldId}}"}. The builder and this text edit the same formula.
           </p>
         </div>

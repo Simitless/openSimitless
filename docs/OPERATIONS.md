@@ -380,6 +380,41 @@ accident, and letting it decide would make the same export mean different
 things on two machines running the same build. Renderings carry their offset
 (`2026-08-04 14:00 +02:00`) so they are unambiguous and re-importable.
 
+## Display & accessibility preferences (B34)
+
+`users.display_prefs` holds four more keys beside the zone, all editable from
+**Account → Display & accessibility**, all defaulting to "auto":
+
+| key | values | what "auto" means |
+| --- | --- | --- |
+| `dateOrder` | `dmy` `mdy` `ymd` | the reader's locale decides |
+| `dateMonth` | `numeric` `written` | the reader's locale decides |
+| `contrast` | `more` | follow the device's `prefers-contrast` |
+| `textSize` | `large` `larger` | follow the browser's own font size |
+
+**They follow the account, not the device** — unlike light/dark, which stays
+in `localStorage`. Contrast and text size are what somebody needs in order to
+read the screen, and that need travels with the person rather than the laptop.
+
+**Support note: the setting is not lost, it is mirrored.** Each applied value
+is also written to `localStorage` under `simitless.displayPrefs` and re-applied
+before React mounts, so the first frame after a reload is already correct
+rather than flashing small, low-contrast text at exactly the reader who cannot
+read it. The account is the source of truth and overwrites the mirror as soon
+as it lands; clearing site data only costs one frame on the next load.
+
+**Writes merge.** `POST /api/me/prefs` merges `displayPrefs` into what is
+stored, so a client updating one key cannot erase the zone. The consequence is
+that omitting a key does **not** clear it — returning a setting to "auto" sends
+an explicit `null`, and the route then drops the key rather than storing the
+string `"auto"`.
+
+`textSize` scales the root font size by a percentage of the browser's own
+default, so it composes with a raised browser font rather than replacing it,
+and browser zoom is untouched by both. If a UI element ever fails to grow with
+it, the cause is a hard-coded pixel size: everything in the app is expected to
+be `rem` (see `remSize` in `apps/web/src/units.ts` for the sizes set from JS).
+
 ## Backups
 
 Two Postgres databases (plus any dedicated data-plane DBs) and the uploads:

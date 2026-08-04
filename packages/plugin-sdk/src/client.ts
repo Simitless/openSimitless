@@ -54,6 +54,24 @@ export {
   ZoneSwitcher,
 } from "./DisplayZone";
 /**
+ * B34 — how the reader wants dates written. Travels by context for the same
+ * reason the zone does: every surface showing a date renders a field `Cell`,
+ * and threading a format through each one separately is how half a table ends
+ * up in a different format from the other half.
+ */
+export {
+  DateFormatProvider,
+  useDateFormat,
+  useFormatDate,
+} from "./DateFormatContext";
+export {
+  type DateFormatPreference,
+  type DateMonthStyle,
+  type DateOrder,
+  formatDate,
+  isDefaultDateFormat,
+} from "./dateFormat";
+/**
  * B35 — zone conversion, re-exported here so a view or a field's Input can
  * render an instant in the viewer's zone without importing the server entry.
  */

@@ -84,7 +84,7 @@ function FullContentView({ entries, fields, config, renderCell, onEdit }: ViewPr
         {body.map((field) => (
           <section key={field.id}>
             <h3 className="mb-1 text-xs uppercase tracking-wide text-gray-400">{field.name}</h3>
-            <div className="prose max-w-none text-[15px] leading-relaxed">
+            <div className="prose max-w-none text-[0.9375rem] leading-relaxed">
               {renderCell(field, entry.data[field.id])}
             </div>
           </section>

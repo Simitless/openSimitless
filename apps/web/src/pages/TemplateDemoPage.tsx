@@ -234,7 +234,7 @@ export default function TemplateDemoPage() {
                     <th key={field.name} className="whitespace-nowrap px-3 py-2 font-medium">
                       {field.name}
                       {field.required && <span className="ml-0.5 text-red-400">*</span>}
-                      <span className="ml-2 rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-normal text-gray-500 dark:bg-gray-800">
+                      <span className="ml-2 rounded bg-gray-100 px-1.5 py-0.5 text-[0.6875rem] font-normal text-gray-500 dark:bg-gray-800">
                         {kindLabel(field.kind)}
                       </span>
                     </th>

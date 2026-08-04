@@ -1,4 +1,9 @@
-import type { FieldCellContext, FieldInputContext } from "@simitless/plugin-sdk/client";
+import {
+  type FieldCellContext,
+  type FieldInputContext,
+  useDisplayZone,
+  useFormatDate,
+} from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -252,21 +257,36 @@ function EntryEditorRow({
   );
 }
 
+/** What `useFormatDate` hands back — B34's reader-preferred date formatter. */
+type DateFormatter = (instant: Date, options?: { withTime?: boolean; timeZone?: string }) => string;
+
 /**
  * System / metadata columns (legacy dataColumns "on / by / mod / id"): derived
  * from the entry envelope rather than the JSONB `data`. Toggled independently
  * of the data fields in the Columns dropdown.
+ *
+ * `createdAt` / `updatedAt` are true instants, so they follow B35's display
+ * zone and B34's date format exactly as a `datetime` field does — a reader who
+ * has asked for year-first everywhere should not find these two columns
+ * exempt. The formatter arrives as an argument because this list is built once
+ * at module scope, where a hook cannot be called.
  */
-const META_COLUMNS: { key: string; label: string; render: (entry: Entry) => string }[] = [
+const META_COLUMNS: {
+  key: string;
+  label: string;
+  render: (entry: Entry, format: DateFormatter, zone: string) => string;
+}[] = [
   {
     key: "created",
     label: "Created",
-    render: (entry) => new Date(entry.createdAt).toLocaleString(),
+    render: (entry, format, zone) =>
+      format(new Date(entry.createdAt), { withTime: true, timeZone: zone }),
   },
   {
     key: "modified",
     label: "Modified",
-    render: (entry) => new Date(entry.updatedAt).toLocaleString(),
+    render: (entry, format, zone) =>
+      format(new Date(entry.updatedAt), { withTime: true, timeZone: zone }),
   },
   { key: "id", label: "ID", render: (entry) => entry.id },
 ];
@@ -583,6 +603,8 @@ export default function EntriesTable({
   );
   const visibleFields = fields.filter((field) => !hidden.includes(field.id));
   const shownMeta = META_COLUMNS.filter((meta) => metaCols.includes(meta.key));
+  const formatMetaDate = useFormatDate();
+  const metaZone = useDisplayZone();
   const toggleMeta = (key: string) =>
     setMetaCols((previous) =>
       previous.includes(key) ? previous.filter((k) => k !== key) : [...previous, key],
@@ -1190,7 +1212,7 @@ export default function EntriesTable({
                         key={meta.key}
                         className="whitespace-nowrap px-3 py-2 text-xs text-gray-400"
                       >
-                        {meta.render(entry)}
+                        {meta.render(entry, formatMetaDate, metaZone)}
                       </td>
                     ))}
                     <td className="whitespace-nowrap px-3 py-2 text-right">

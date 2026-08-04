@@ -1,3 +1,5 @@
+import type { DisplayPrefs, DisplayPrefsUpdate } from "./displayPrefs";
+
 export interface Workspace {
   id: string;
   slug: string;
@@ -856,15 +858,18 @@ export const api = {
       locale: string | null;
       emailPrefs: { notifications?: boolean; product?: boolean };
       profile: UserProfile;
-      /** B35 P2: how this person reads the app. `zone` absent = follow the browser. */
-      displayPrefs: { zone?: string };
+      /**
+       * B35 P2 / B34: how this person reads the app — zone, date format,
+       * contrast, text size. An absent key means "follow my browser/device".
+       */
+      displayPrefs: DisplayPrefs;
     }>("/api/me/prefs"),
   setMePrefs: (input: {
     locale?: string;
     emailPrefs?: { notifications?: boolean; product?: boolean };
     profile?: UserProfile;
-    /** `zone: null` clears the choice and goes back to following the browser. */
-    displayPrefs?: { zone?: string | null };
+    /** A `null` on any key clears it and goes back to following the device. */
+    displayPrefs?: DisplayPrefsUpdate;
   }) => request<{ ok: boolean }>("/api/me/prefs", json(input)),
   convertFieldKind: (
     workspaceId: string,

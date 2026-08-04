@@ -7,8 +7,10 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
+import { DateFormatProvider } from "@simitless/plugin-sdk/client";
 import { api } from "./api";
+import { dateFormatOf, useAppliedDisplayPrefs } from "./displayPrefs";
 import AuthForm from "./AuthForm";
 import { signOut, useSession } from "./auth-client";
 import { isLanguage, LOCALES, translateIn, useI18n } from "./i18n";
@@ -49,6 +51,40 @@ import { CommercialLanding } from "@commercial";
 /** The branded landing overrides the open /welcome in a pro build (M47). */
 const LandingPage = CommercialLanding ?? WelcomePage;
 import { useRealtimeInvalidation } from "./useRealtime";
+
+/**
+ * B34 — apply the account's display preferences, and expose the date format.
+ *
+ * Modelled on `LanguageSync` below: read the same `me/prefs` query, push the
+ * result where it has to go. The class-toggling half runs against `<html>`,
+ * which the cached mirror has already set before React mounted (main.tsx), so
+ * this only ever *corrects* a first frame rather than producing one.
+ *
+ * It wraps the whole tree, not just the signed-in half. A portal or a
+ * published perspective is often opened by somebody who *does* have an account
+ * and has set a date format; `useAppliedDisplayPrefs` falls back to the mirror
+ * while the query is disabled, so those pages honour it too. Anonymous readers
+ * have an empty mirror and get their locale's own format, as before.
+ */
+function DisplayPrefsSync({ children }: { children: ReactNode }) {
+  const session = useSession();
+  const prefs = useQuery({
+    queryKey: ["me", "prefs"],
+    queryFn: api.mePrefs,
+    enabled: Boolean(session.data),
+  });
+  const applied = useAppliedDisplayPrefs(prefs.data?.displayPrefs);
+  return <DateFormatProvider preference={dateFormatOf(applied)}>{children}</DateFormatProvider>;
+}
+
+/** The root component: display preferences outside, app chrome inside. */
+function RootShell() {
+  return (
+    <DisplayPrefsSync>
+      <AuthedShell />
+    </DisplayPrefsSync>
+  );
+}
 
 function AuthedShell() {
   const session = useSession();
@@ -270,7 +306,7 @@ function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => voi
   );
 }
 
-const rootRoute = createRootRoute({ component: AuthedShell });
+const rootRoute = createRootRoute({ component: RootShell });
 
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
