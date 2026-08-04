@@ -16,6 +16,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
 } from "drizzle-orm/pg-core";
 import { newId } from "../ids";
 
@@ -398,6 +399,27 @@ export const prospects = pgTable("prospects", {
   userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * B33 — SaaS consent: who accepted which version of the platform terms,
+ * when. One row per (user, version) — bumping TERMS_VERSION re-prompts
+ * everyone, and the old rows stay as the evidence trail (GDPR
+ * defensibility is exactly "which text did this user agree to, and when").
+ */
+export const termsAcceptances = pgTable(
+  "terms_acceptances",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => newId("termsAcceptance")),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    version: text("version").notNull(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [unique().on(table.userId, table.version)],
+);
 
 /**
  * B29 — Marketplace: a maker publishes their app, another workspace installs

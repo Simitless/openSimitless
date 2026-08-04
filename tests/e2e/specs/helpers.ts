@@ -36,6 +36,14 @@ export async function signUp(): Promise<AuthedApi> {
     data: { email, password, name: "E2E User" },
   });
   expect(res.ok(), `sign-up failed: ${res.status()} ${await res.text()}`).toBeTruthy();
+  // Record terms consent like the real signup form does (B33) — otherwise
+  // every spec would run under the re-acceptance banner. The terms spec
+  // skips this deliberately to test that banner.
+  const meta = await api.get("/api/meta/terms");
+  if (meta.ok()) {
+    const { version } = (await meta.json()) as { version: string };
+    await api.post("/api/me/terms/accept", { data: { version } });
+  }
   return { api, email, password };
 }
 

@@ -150,6 +150,10 @@ export const hu: Partial<Record<TranslationKey, string>> = {
 
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Próbálja ki fiók nélkül",
+  "auth.acceptTermsPrefix": "Elfogadom a",
+  "auth.termsOfService": "Szolgáltatási feltételeket",
+  "auth.andThe": "és az",
+  "auth.privacyPolicy": "Adatvédelmi irányelveket",
   "account.claimTitle": "Fiók megtartása",
   "account.claimBody":
     "Vendégfiókot használ. Adjon meg e-mailt és jelszót, hogy megőrizze adatait és bárhonnan bejelentkezhessen.",
@@ -211,4 +215,9 @@ export const hu: Partial<Record<TranslationKey, string>> = {
 
   // App main views (M44)
   "app.home": "Kezdőlap",
+
+  // SaaS consent (B33)
+  "terms.updated": "Feltételeink frissültek.",
+  "terms.review": "Feltételek megtekintése",
+  "terms.accept": "Elfogadom",
 };

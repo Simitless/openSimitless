@@ -1,4 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { api } from "./api";
 import { authClient, requestPasswordReset, signIn, signUp } from "./auth-client";
 import { useT } from "./i18n";
 
@@ -8,9 +10,18 @@ export default function AuthForm() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  // B33 consent: the current terms version + where the documents live —
+  // public metadata, fetched before any session exists.
+  const terms = useQuery({
+    queryKey: ["terms-meta"],
+    queryFn: api.termsMeta,
+    enabled: mode === "signup",
+  });
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -31,6 +42,11 @@ export default function AuthForm() {
       mode === "signup"
         ? await signUp.email({ email, password, name: name || email.split("@")[0] || "" })
         : await signIn.email({ email, password });
+    if (mode === "signup" && !result.error) {
+      // The consent record: who accepted which terms version, when. The
+      // checkbox gated getting here; the row is the durable evidence.
+      await api.acceptTerms(terms.data?.version ?? "1").catch(() => {});
+    }
     setPending(false);
     if (result.error) setError(result.error.message ?? "authentication failed");
     // On success useSession() re-renders the app; nothing else to do.
@@ -76,9 +92,41 @@ export default function AuthForm() {
             onChange={(event) => setPassword(event.target.value)}
           />
         )}
+        {mode === "signup" && (
+          <label className="flex items-start gap-2 text-xs text-gray-500">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              required
+              data-testid="terms-checkbox"
+              checked={termsAccepted}
+              onChange={(event) => setTermsAccepted(event.target.checked)}
+            />
+            <span>
+              {t("auth.acceptTermsPrefix")}{" "}
+              <a
+                className="text-blue-600 hover:underline"
+                href={terms.data?.termsUrl ?? "/terms"}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t("auth.termsOfService")}
+              </a>{" "}
+              {t("auth.andThe")}{" "}
+              <a
+                className="text-blue-600 hover:underline"
+                href={terms.data?.privacyUrl ?? "/privacy"}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t("auth.privacyPolicy")}
+              </a>
+            </span>
+          </label>
+        )}
         <button
           className="rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
-          disabled={pending}
+          disabled={pending || (mode === "signup" && !termsAccepted)}
           type="submit"
         >
           {mode === "signin" && t("auth.signIn")}

@@ -159,6 +159,10 @@ export const gd: Partial<Record<TranslationKey, string>> = {
 
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Feuch e — gun chunntas idir",
+  "auth.acceptTermsPrefix": "Tha mi a' gabhail ri",
+  "auth.termsOfService": "Teirmichean na Seirbheise",
+  "auth.andThe": "agus",
+  "auth.privacyPolicy": "Poileasaidh Prìobhaideachd",
   "account.claimTitle": "Gabh an cunntas agad",
   "account.claimBody":
     "Tha thu a' cleachdadh cunntas aoigh. Cuir post-d is facal-faire ris gus an dàta agad a ghlèidheadh 's clàradh a-steach o àite sam bith.",
@@ -221,4 +225,9 @@ export const gd: Partial<Record<TranslationKey, string>> = {
 
   // App main views (M44)
   "app.home": "Dhachaigh",
+
+  // SaaS consent (B33)
+  "terms.updated": "Chaidh na teirmichean againn ùrachadh.",
+  "terms.review": "Thoir sùil air na teirmichean",
+  "terms.accept": "Gabh ris",
 };

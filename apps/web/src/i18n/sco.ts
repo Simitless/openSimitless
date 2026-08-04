@@ -150,6 +150,10 @@ export const sco: Partial<Record<TranslationKey, string>> = {
 
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Juist gie it a shot — nae accoont needit",
+  "auth.acceptTermsPrefix": "A accept the",
+  "auth.termsOfService": "Terms o Service",
+  "auth.andThe": "an the",
+  "auth.privacyPolicy": "Privacy Policy",
   "account.claimTitle": "Claim yer accoont",
   "account.claimBody":
     "Ye're uisin a guest accoont. Add an email an passwird tae keep yer data an sign in frae onywhere.",
@@ -211,4 +215,9 @@ export const sco: Partial<Record<TranslationKey, string>> = {
 
   // App main views (M44)
   "app.home": "Hame",
+
+  // SaaS consent (B33)
+  "terms.updated": "Oor terms haes been updatit.",
+  "terms.review": "Tak a leuk at the terms",
+  "terms.accept": "Accept",
 };

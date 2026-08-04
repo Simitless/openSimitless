@@ -9,7 +9,10 @@ import { env } from "../config";
 import { sendMail } from "../modules/email";
 import { unsubscribeSignature } from "../modules/emailTemplates";
 
-const { apiTokens, userEmails, users } = controlSchema;
+const { apiTokens, termsAcceptances, userEmails, users } = controlSchema;
+
+/** B33: which terms version the caller is accepting. */
+const acceptTermsSchema = z.object({ version: z.string().min(1).max(64) });
 
 const createTokenSchema = z.object({
   name: z.string().min(1).max(100),
@@ -56,6 +59,49 @@ async function sendEmailVerification(address: string, token: string): Promise<vo
 export default async function meRoutes(app: FastifyInstance) {
   await app.register(async (scoped) => {
     scoped.addHook("preHandler", requireUser);
+
+    /**
+     * B33 — where this user stands against the current platform terms.
+     * `required` is false for anonymous guest accounts: they never chose to
+     * sign up, so the prompt waits for the claim (which goes through the
+     * signup form and its checkbox).
+     */
+    scoped.get("/me/terms", async (request) => {
+      const userId = currentUserId(request);
+      const [user] = await controlDb
+        .select({ isAnonymous: users.isAnonymous })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+      const [acceptance] = await controlDb
+        .select({ acceptedAt: termsAcceptances.acceptedAt })
+        .from(termsAcceptances)
+        .where(
+          and(eq(termsAcceptances.userId, userId), eq(termsAcceptances.version, env.TERMS_VERSION)),
+        )
+        .limit(1);
+      return {
+        currentVersion: env.TERMS_VERSION,
+        accepted: Boolean(acceptance),
+        required: user?.isAnonymous !== true,
+        termsUrl: env.PLATFORM_TERMS_URL || null,
+        privacyUrl: env.PLATFORM_PRIVACY_URL || null,
+      };
+    });
+
+    /** B33 — record an acceptance. Idempotent per (user, version). */
+    scoped.post(
+      "/me/terms/accept",
+      { schema: { zodBody: acceptTermsSchema } },
+      async (request, reply) => {
+        const { version } = acceptTermsSchema.parse(request.body);
+        await controlDb
+          .insert(termsAcceptances)
+          .values({ userId: currentUserId(request), version })
+          .onConflictDoNothing();
+        return reply.code(201).send({ accepted: version === env.TERMS_VERSION });
+      },
+    );
 
     scoped.get("/me/prefs", async (request) => {
       const [user] = await controlDb

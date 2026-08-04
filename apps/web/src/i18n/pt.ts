@@ -148,6 +148,10 @@ export const pt: Partial<Record<TranslationKey, string>> = {
 
   // Anonymous accounts (M31)
   "auth.tryAnonymous": "Experimente sem conta",
+  "auth.acceptTermsPrefix": "Aceito os",
+  "auth.termsOfService": "Termos de Serviço",
+  "auth.andThe": "e a",
+  "auth.privacyPolicy": "Política de Privacidade",
   "account.claimTitle": "Reivindique a sua conta",
   "account.claimBody":
     "Está a usar uma conta de convidado. Adicione um e-mail e uma palavra-passe para manter os seus dados e iniciar sessão em qualquer lugar.",
@@ -209,4 +213,9 @@ export const pt: Partial<Record<TranslationKey, string>> = {
 
   // App main views (M44)
   "app.home": "Início",
+
+  // SaaS consent (B33)
+  "terms.updated": "Os nossos termos foram atualizados.",
+  "terms.review": "Rever os termos",
+  "terms.accept": "Aceitar",
 };

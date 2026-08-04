@@ -37,7 +37,7 @@ b-tree-friendly on a mutualized instance.
 | errorLog | `elg` | | opaque fallback | `oid` |
 | workspaceDatabase | `wdb` | | customDomain | `dom` |
 | workspaceBackup | `bak` | | marketplaceListing | `mkl` |
-| prospect | `prs` | | | |
+| prospect | `prs` | | termsAcceptance | `tac` |
 
 Rules:
 

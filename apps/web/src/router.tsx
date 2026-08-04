@@ -42,6 +42,8 @@ import WorkspacePage from "./pages/WorkspacePage";
 import WorkspacesPage from "./pages/WorkspacesPage";
 import WorkspaceSettingsPage from "./pages/WorkspaceSettingsPage";
 import WelcomePage from "./pages/WelcomePage";
+import { PrivacyPage, TermsPage } from "./pages/LegalPage";
+import TermsBanner from "./components/TermsBanner";
 import { CommercialLanding } from "@commercial";
 
 /** The branded landing overrides the open /welcome in a pro build (M47). */
@@ -66,7 +68,9 @@ function AuthedShell() {
     pathname.startsWith("/open/") ||
     pathname.startsWith("/create/") ||
     pathname.startsWith("/portal/") ||
-    pathname.startsWith("/reset-password")
+    pathname.startsWith("/reset-password") ||
+    pathname.startsWith("/terms") ||
+    pathname.startsWith("/privacy")
   ) {
     return (
       <>
@@ -237,6 +241,7 @@ function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => voi
       <OfflineBanner />
       <UpdateBanner />
       <LanguageSync />
+      <TermsBanner />
       <FilePreviewHost />
       <TrackingPill />
       <header className="mb-6 border-b">
@@ -370,6 +375,19 @@ const welcomeRoute = createRoute({
   component: LandingPage,
 });
 
+/** B33 built-in platform legal pages; operator URLs override the links to them. */
+const termsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/terms",
+  component: TermsPage,
+});
+
+const privacyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/privacy",
+  component: PrivacyPage,
+});
+
 /** M32 public template catalogue + one demo page per template. */
 const templatesRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -430,6 +448,8 @@ const routeTree = rootRoute.addChildren([
   portalRoute,
   resetPasswordRoute,
   welcomeRoute,
+  termsRoute,
+  privacyRoute,
   templatesRoute,
   templateDemoRoute,
   marketplaceRoute,

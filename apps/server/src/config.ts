@@ -24,6 +24,11 @@ const envSchema = z.object({
   CREDENTIALS_SECRET: z.string().default(""),
   /** Public URL of the web app, used in email links. */
   WEB_URL: z.string().default("http://localhost:5173"),
+  /** B33: current platform terms version; bumping it re-prompts every user. */
+  TERMS_VERSION: z.string().default("1"),
+  /** B33: operator-hosted terms/privacy URLs; empty = the built-in pages. */
+  PLATFORM_TERMS_URL: z.string().default(""),
+  PLATFORM_PRIVACY_URL: z.string().default(""),
   /** Local storage driver root (used when S3 is not configured). */
   UPLOADS_DIR: z.string().default("./uploads"),
   /** B23 retention (days; 0 = keep forever). Legacy kept history 180 days. */

@@ -782,6 +782,22 @@ export const api = {
   /** B15 guest capture, owner side: the captured-visitor (lead) list. */
   prospects: (workspaceId: string, appId: string) =>
     request<Prospect[]>(`/api/workspaces/${workspaceId}/applications/${appId}/prospects`),
+  /** B33 consent: what the signup form needs, before any session exists. */
+  termsMeta: () =>
+    request<{ version: string; termsUrl: string | null; privacyUrl: string | null }>(
+      `/api/meta/terms`,
+    ),
+  /** B33: where the signed-in user stands against the current terms. */
+  myTerms: () =>
+    request<{
+      currentVersion: string;
+      accepted: boolean;
+      required: boolean;
+      termsUrl: string | null;
+      privacyUrl: string | null;
+    }>(`/api/me/terms`),
+  acceptTerms: (version: string) =>
+    request<{ accepted: boolean }>(`/api/me/terms/accept`, json({ version })),
   requestJoin: (workspaceId: string, message?: string) =>
     request<{ id: string; status: string }>(
       `/api/workspaces/${workspaceId}/join-requests`,
