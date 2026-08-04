@@ -1,6 +1,6 @@
 import type { EmbedHost, EmbedOption, EmbedTarget } from "@simitless/plugin-sdk/client";
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useMemo } from "react";
 import { api, OBJECT_KIND, type TypeNode } from "../api";
 import EntriesArea from "./EntriesArea";
 
@@ -45,85 +45,94 @@ export function usePageEmbedHost(workspaceId: string, appId: string): EmbedHost 
     queryFn: () => api.dashboards(workspaceId, appId),
   });
 
-  const allTypes = types.data ?? [];
-  const tables = allTypes.filter((node) => node.kind === OBJECT_KIND && node.parentId === null);
-  const tableById = new Map(tables.map((table) => [table.id, table]));
-  const fieldsOf = (typeId: string) => allTypes.filter((node) => node.parentId === typeId);
-  const subTablesOf = (typeId: string) =>
-    allTypes.filter((node) => node.parentId === typeId && node.kind === OBJECT_KIND);
+  // Memoised on the three query results, and on nothing else.
+  //
+  // A new host object is a context change, and a context change re-renders
+  // every embed in the body — which for a page holding a table means
+  // re-rendering a whole data screen. Without this, every keystroke in the
+  // title field beside it would do exactly that.
+  const loading = types.isLoading || perspectives.isLoading || dashboards.isLoading;
+  return useMemo(() => {
+    const allTypes = types.data ?? [];
+    const tables = allTypes.filter((node) => node.kind === OBJECT_KIND && node.parentId === null);
+    const tableById = new Map(tables.map((table) => [table.id, table]));
+    const fieldsOf = (typeId: string) => allTypes.filter((node) => node.parentId === typeId);
+    const subTablesOf = (typeId: string) =>
+      allTypes.filter((node) => node.parentId === typeId && node.kind === OBJECT_KIND);
 
-  // Only perspectives whose table is one this reader can see: a perspective is
-  // a saved view *of* a table, so offering one whose table is hidden would
-  // embed a window onto data the list above deliberately left out.
-  const embeddablePerspectives = (perspectives.data ?? []).filter((perspective) =>
-    tableById.has(perspective.typeId),
-  );
+    // Only perspectives whose table is one this reader can see: a perspective
+    // is a saved view *of* a table, so offering one whose table is hidden
+    // would embed a window onto data the list above deliberately left out.
+    const embeddablePerspectives = (perspectives.data ?? []).filter((perspective) =>
+      tableById.has(perspective.typeId),
+    );
 
-  const options: EmbedOption[] = [
-    ...tables.map((table) => ({
-      kind: "table" as const,
-      id: table.id,
-      label: `▦ ${table.name}`,
-      group: "Tables",
-    })),
-    ...embeddablePerspectives.map((perspective) => ({
-      kind: "perspective" as const,
-      id: perspective.id,
-      label: `◫ ${perspective.name}`,
-      group: `Views of ${tableById.get(perspective.typeId)?.name ?? "a table"}`,
-    })),
-    ...(dashboards.data ?? []).map((dashboard) => ({
-      kind: "dashboard" as const,
-      id: dashboard.id,
-      label: `📊 ${dashboard.name}`,
-      group: "Dashboards",
-    })),
-  ];
+    const options: EmbedOption[] = [
+      ...tables.map((table) => ({
+        kind: "table" as const,
+        id: table.id,
+        label: `▦ ${table.name}`,
+        group: "Tables",
+      })),
+      ...embeddablePerspectives.map((perspective) => ({
+        kind: "perspective" as const,
+        id: perspective.id,
+        label: `◫ ${perspective.name}`,
+        group: `Views of ${tableById.get(perspective.typeId)?.name ?? "a table"}`,
+      })),
+      ...(dashboards.data ?? []).map((dashboard) => ({
+        kind: "dashboard" as const,
+        id: dashboard.id,
+        label: `📊 ${dashboard.name}`,
+        group: "Dashboards",
+      })),
+    ];
 
-  const renderTable = (table: TypeNode, perspectiveId?: string) => (
-    <EntriesArea
-      // Remounting on the perspective is deliberate: EntriesArea applies its
-      // initial view exactly once, so two embeds of the same table with
-      // different views must not share one instance's state.
-      key={`${table.id}:${perspectiveId ?? ""}`}
-      workspaceId={workspaceId}
-      appId={appId}
-      table={table}
-      fields={fieldsOf(table.id)}
-      subTables={subTablesOf(table.id)}
-      embedded
-      initialPerspectiveId={perspectiveId}
-    />
-  );
+    const renderTable = (table: TypeNode, perspectiveId?: string) => (
+      <EntriesArea
+        // Keyed on the perspective deliberately: EntriesArea applies its
+        // initial view exactly once, so two embeds of the same table with
+        // different views must not end up sharing one instance's state.
+        key={`${table.id}:${perspectiveId ?? ""}`}
+        workspaceId={workspaceId}
+        appId={appId}
+        table={table}
+        fields={fieldsOf(table.id)}
+        subTables={subTablesOf(table.id)}
+        embedded
+        initialPerspectiveId={perspectiveId}
+      />
+    );
 
-  const resolve = (target: EmbedTarget) => {
-    // Still loading: a refusal now would flash "not available here" at a
-    // reader whose embed is about to appear, which is worse than a blank
-    // moment — and would teach them to distrust a message that means
-    // something specific.
-    if (types.isLoading || perspectives.isLoading || dashboards.isLoading) return <Loading />;
+    const resolve = (target: EmbedTarget) => {
+      // Still loading: a refusal now would flash "not available here" at a
+      // reader whose embed is about to appear, which is worse than a blank
+      // moment — and would teach them to distrust a message that means
+      // something specific.
+      if (loading) return <Loading />;
 
-    if (target.kind === "table") {
-      const table = tableById.get(target.id);
-      return table ? renderTable(table) : null;
-    }
-    if (target.kind === "perspective") {
-      const perspective = embeddablePerspectives.find((candidate) => candidate.id === target.id);
-      const table = perspective ? tableById.get(perspective.typeId) : undefined;
-      return table ? renderTable(table, perspective?.id) : null;
-    }
-    if (target.kind === "dashboard") {
-      const dashboard = (dashboards.data ?? []).find((candidate) => candidate.id === target.id);
-      return dashboard ? (
-        <Suspense fallback={<Loading />}>
-          <DashboardInline workspaceId={workspaceId} appId={appId} dashboardId={dashboard.id} />
-        </Suspense>
-      ) : null;
-    }
-    return null;
-  };
+      if (target.kind === "table") {
+        const table = tableById.get(target.id);
+        return table ? renderTable(table) : null;
+      }
+      if (target.kind === "perspective") {
+        const perspective = embeddablePerspectives.find((candidate) => candidate.id === target.id);
+        const table = perspective ? tableById.get(perspective.typeId) : undefined;
+        return table ? renderTable(table, perspective?.id) : null;
+      }
+      if (target.kind === "dashboard") {
+        const dashboard = (dashboards.data ?? []).find((candidate) => candidate.id === target.id);
+        return dashboard ? (
+          <Suspense fallback={<Loading />}>
+            <DashboardInline workspaceId={workspaceId} appId={appId} dashboardId={dashboard.id} />
+          </Suspense>
+        ) : null;
+      }
+      return null;
+    };
 
-  return { options, resolve };
+    return { options, resolve };
+  }, [workspaceId, appId, loading, types.data, perspectives.data, dashboards.data]);
 }
 
 function Loading() {
