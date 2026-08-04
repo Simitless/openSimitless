@@ -170,6 +170,14 @@ export interface ViewContext {
   listChildren?: (typeId: string, parentEntryId: string) => Promise<EntryLike[]>;
   /** Workspace members (id → label), for attribution. */
   members?: EntryRef[];
+  /**
+   * B32 — renumber a manual-order field across records, atomically and in
+   * one request. A view that lets people drag rows into a new order calls
+   * this with the ids in their new order; the host assigns 1…N. Doing it
+   * per-record from the client would be N requests and a visibly
+   * half-applied list if one failed.
+   */
+  reorder?: (fieldId: string, orderedIds: string[]) => Promise<void>;
 }
 
 export interface ViewProps {
@@ -181,6 +189,12 @@ export interface ViewProps {
   renderCell: (field: FieldLike, value: unknown) => ReactNode;
   onEdit: (entryId: string) => void;
   onDelete: (entryId: string) => void;
+  /**
+   * B32 — write specific field values without opening the editor: what
+   * direct manipulation needs (dragging a card into a kanban column). Unlike
+   * `onEdit`, which hands the record to a form, this IS the edit.
+   */
+  onPatch?: (entryId: string, data: Record<string, unknown>) => void;
   /** Provided by the host app; absent in isolated previews. */
   context?: ViewContext;
 }

@@ -36,7 +36,7 @@ export const applications = pgTable("applications", {
   /** M44 app main view: {kind, config} — the landing arrangement; NULL = "lists". */
   mainView: jsonb("main_view"),
   /** M52 app-edition options bag: description, brandColor, hide* toggles,
-   * termsUrl, welcomeMessage, collectUserData, passphraseSensitive. NULL = defaults. */
+   * termsUrl, welcomeMessage, collectUserData. NULL = defaults. */
   config: jsonb("config"),
   /** Category labels for grouping/filtering a workspace's app list (array of strings). */
   labels: jsonb("labels").notNull().default([]),

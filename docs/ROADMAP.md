@@ -1608,15 +1608,41 @@ legacy spec files. Promote to milestones as needed.
   cache modes, and the 6-step standalone graph wizard (graphs are
   dashboard widgets here; a standalone graph page can return with
   M60-style embeds if wanted).
-- **B32 — Small-parity basket** (2026-08-03 audit; each item small):
-  kanban drag-between-columns and orderlist drag-reorder; folder view's
-  real file-browser semantics; user-to-user notification replies + a
-  full notifications page; in-app feedback widget; an aggregate
-  `/invitations` screen (accept and reject); admin live-ops screens
-  (sessions/perf/status); account-activity panel; discussion in-thread
-  attachments; white-label flags (`wl`, `greyhead`); and the
-  `passphraseSensitive` dead-config fix (declared but `open.ts` compares
-  exact); an exit-feedback prompt on account deletion (legacy
+- **B32 — Small-parity basket** (2026-08-03 audit; each item small).
+  **P1 shipped — direct manipulation + the dead-config fix:**
+  - *Kanban drag-between-columns*, plus ←/→ on a focused card as the
+    keyboard equivalent (a drag with no keyboard path is a feature only
+    some people get). The written value matches the group field's own
+    type, so a checkbox-grouped board stores `true`, not `"true"`.
+  - *Orderlist drag-reorder*, with a focusable ⠿ handle and ↑/↓. Offered
+    only when the table has a manual-order field — without somewhere to
+    store the order, a rearranged list springs back on the next read,
+    which is worse than no dragging. Backed by a new atomic endpoint,
+    `POST …/types/:typeId/reorder`, which renumbers the ids it is given
+    1…N in one transaction (moving one row shifts the ones it passed —
+    legacy used a single `$inc` for the same reason) and leaves rows
+    outside the request alone, so it is safe from a filtered or paged
+    view. Read-only fields, field ACLs, type write-ACLs and row-level
+    ownership all refuse a drag exactly as they refuse a form save.
+  - *SDK*: `ViewProps.onPatch` (write a field without opening the form —
+    what direct manipulation is) and `ViewContext.reorder`.
+  - *`passphraseSensitive` dead config* — **removed, and the behaviour it
+    promised built properly.** It could never have worked where it lived:
+    the passphrase is stored *hashed*, so case-sensitivity has to be
+    decided when the hash is computed, while the flag sat in a config bag
+    editable independently of it. Open-app passphrases are now compared
+    trimmed and case-folded — a soft gate read out to guests must survive
+    a phone's auto-capitalisation and a paste's trailing space — with the
+    raw hash still tried first so every passphrase set before the change
+    keeps working. If case-sensitive passphrases are ever wanted, the
+    choice must travel WITH the hash (a prefix on the stored value).
+
+  **Still open:** folder view's real file-browser semantics; user-to-user
+  notification replies + a full notifications page; in-app feedback
+  widget; an aggregate `/invitations` screen (accept and reject); admin
+  live-ops screens (sessions/perf/status); account-activity panel;
+  discussion in-thread attachments; white-label flags (`wl`,
+  `greyhead`); an exit-feedback prompt on account deletion (legacy
   `sendFeedbackEmail`, usersecurity.js:159 — optional free text mailed to
   the operators); and an accessible contextual-help component replacing
   the native `title` attrs the ported help text currently lives in —

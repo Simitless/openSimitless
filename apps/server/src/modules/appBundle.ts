@@ -71,7 +71,6 @@ export const appConfigPatchSchema = z
     /** B15 guest capture (legacy addToWorkspace): a captured visitor with an
      * account is also added to the workspace as a viewer. */
     addToWorkspace: z.boolean(),
-    passphraseSensitive: z.boolean(),
     /** M53: default data-licence id (see the web-side licence catalogue). */
     licence: z.string().max(64).nullable(),
     /** M48: allow external end-users to sign up for a portal to this app. */

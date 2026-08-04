@@ -474,6 +474,13 @@ export default function EntriesArea({
       void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] });
     },
   });
+  /** B32: a field write from a view's own gesture (drag), not from the form. */
+  const patchEntry = useMutation({
+    mutationFn: ({ entryId, data }: { entryId: string; data: Record<string, unknown> }) =>
+      api.updateEntry(workspaceId, appId, table.id, entryId, data),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] }),
+  });
   const deleteEntry = useMutation({
     mutationFn: (entryId: string) => api.deleteEntry(workspaceId, appId, table.id, entryId),
     onSuccess: () =>
@@ -684,6 +691,13 @@ export default function EntriesArea({
       id: member.userId,
       label: member.name || member.email,
     })),
+    // B32 drag-to-reorder: one atomic renumber, then re-read.
+    reorder: async (fieldId: string, orderedIds: string[]) => {
+      await api.reorderEntries(workspaceId, appId, table.id, fieldId, orderedIds);
+      await queryClient.invalidateQueries({
+        queryKey: ["entries", workspaceId, appId, table.id],
+      });
+    },
   };
 
   return (
@@ -1109,6 +1123,10 @@ export default function EntriesArea({
                 setEditingId(entryId);
                 setAdding(false);
               }}
+              // B32 direct manipulation (kanban drag): writes the field
+              // without routing through the form — so it must NOT reuse
+              // `updateEntry`, whose success closes the open editor.
+              onPatch={(entryId, data) => patchEntry.mutate({ entryId, data })}
               onDelete={(entryId) => deleteEntry.mutate(entryId)}
             />
           )}
