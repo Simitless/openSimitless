@@ -1566,12 +1566,15 @@ legacy spec files. Promote to milestones as needed.
   legacy's ❔ popover appeared in 62 templates; native titles are
   invisible on touch and nearly so to keyboards/screen readers, and give
   no hint help exists at all.
-- **B33 — SaaS consent & terms acceptance** (2026-08-04, product
-  request). Signup today records no terms acceptance (`AuthForm.tsx` has
-  none). For the SaaS posture: a T&C + privacy checkbox at signup with a
-  **versioned consent record** (who accepted which version, when),
-  re-acceptance prompt when terms change, and platform-level terms/
-  privacy pages (B25's legal surface covers per-*app* terms only). A
+- ~~**B33 — SaaS consent & terms acceptance**~~ — ✅ shipped (#206):
+  required T&C + privacy checkbox at signup, **versioned consent
+  records** in `terms_acceptances` (one row per user+version, kept as
+  the evidence trail), a one-click re-acceptance banner when
+  `TERMS_VERSION` is bumped (anonymous guests exempt until they claim
+  their account), and built-in `/terms` + `/privacy` pages that
+  `PLATFORM_TERMS_URL` / `PLATFORM_PRIVACY_URL` override with an
+  operator's real documents (B25's legal surface covers per-*app* terms
+  only). A
   cookie banner is NOT currently required — the open build ships no
   client-side trackers (legacy ran Hotjar/Matomo/Meteor APM; new Sentry
   is server-side) — but if client analytics return, route that through

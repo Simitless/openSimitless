@@ -201,7 +201,7 @@ audit newly identified, none previously itemized anywhere:
 | Discussion view in-thread attachments | small | → **B32** |
 | `passphraseSensitive` declared but never enforced (open.ts compares exact) | bug | fix or remove the config key |
 | Email opt-out categories 3→2 (the "help/suggestions" stream) | tiny | accept (no sender exists) |
-| Signup T&C/privacy acceptance with versioned consent records (AuthForm records none today; legacy ran client trackers — Hotjar/Matomo/APM — the new build deliberately doesn't) | medium | → **B33** |
+| Signup T&C/privacy acceptance with versioned consent records (legacy ran client trackers — Hotjar/Matomo/APM — the new build deliberately doesn't) | medium | ✅ **B33** shipped (#206) |
 | Separate username handle (`updateUsername`) | tiny | accept (product decision 2026-08-04: email + real names suffice; may return with social/share features, GitHub-style) |
 | Styled 404, per-app invitations | tiny | accept (era chrome / superseded) |
 | Contextual-help tooltips — legacy's ❔ popover component appeared in **62 templates**; ported help text survives only as native `title` attrs (invisible on touch, ~invisible to keyboards/screen readers, no discoverability hint) | small | → **B32** (accessible help component + sweep; product decision 2026-08-04: usability matters here) |
