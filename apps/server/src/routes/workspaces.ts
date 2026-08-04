@@ -4,6 +4,7 @@ import {
   workspaceSchema,
   workspaceWithRoleSchema,
 } from "@simitless/core";
+import { isValidZone } from "@simitless/plugin-sdk";
 import { and, desc, eq, ne, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -18,6 +19,7 @@ import { controlDb } from "../db/control";
 import { provisionWorkspace } from "../db/provision";
 import { logAction } from "../modules/audit";
 import { purgeWorkspace } from "../modules/purge";
+import { invalidateZoneCache } from "../modules/requestZone";
 import { HOUR_MS, tooManyRequests } from "../modules/rateLimit";
 import { nextPastSlugs } from "../modules/slugs";
 import { bus } from "../realtime";
@@ -41,6 +43,19 @@ const updateWorkspaceSchema = z.object({
   website: z.string().max(300).nullable().optional(),
   supportContact: z.string().max(300).nullable().optional(),
   defaultLanguage: z.string().max(16).nullable().optional(),
+  /**
+   * B35 P2 — the zone this workspace reads in when nobody said. Used for a
+   * request that carries no zone of its own (an API client, a scheduled
+   * export) and for saved rules, which must not follow the viewer's header.
+   * Validated here so a typo is refused at the edit rather than silently
+   * ignored every time a filter is built.
+   */
+  defaultZone: z
+    .string()
+    .max(64)
+    .refine((zone) => isValidZone(zone), { error: "not a valid IANA time zone" })
+    .nullable()
+    .optional(),
 });
 
 /** Keys merged into the workspace `settings` JSONB rather than table columns. */
@@ -51,6 +66,7 @@ const SETTINGS_KEYS = [
   "website",
   "supportContact",
   "defaultLanguage",
+  "defaultZone",
 ] as const;
 
 export default async function workspaceRoutes(app: FastifyInstance) {
@@ -212,6 +228,10 @@ export default async function workspaceRoutes(app: FastifyInstance) {
         .where(eq(workspaces.id, workspaceId))
         .returning();
       if (!updated) return reply.code(404).send({ error: "workspace not found" });
+      // The resolver caches this for 30s; without the drop, a zone change
+      // takes effect on filters up to half a minute later, which reads as the
+      // setting not having worked.
+      if ("defaultZone" in settingsUpdates) invalidateZoneCache(workspaceId);
       logAction({
         userId: currentUserId(request),
         workspaceId,

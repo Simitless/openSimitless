@@ -68,14 +68,25 @@ const ZONES: string[] = (() => {
 export function ZoneSwitcher({
   zone,
   onChange,
+  onRemember,
+  remembered,
   className,
 }: {
   zone: string;
   onChange: (zone: string) => void;
+  /**
+   * B35 P2 — persist this zone as the reader's own preference. Optional: a
+   * host without a place to store one simply does not pass it, and the
+   * switcher stays entirely ephemeral.
+   */
+  onRemember?: (zone: string | null) => void;
+  /** The zone currently persisted, if any, so the control can say so. */
+  remembered?: string | null;
   className?: string;
 }) {
   const viewer = localZone();
   const foreign = !sameClock(zone, viewer);
+  const isRemembered = remembered != null && sameClock(remembered, zone);
   return (
     <span className={`flex items-center gap-1 text-sm ${className ?? ""}`}>
       <label className="flex items-center gap-1">
@@ -108,6 +119,30 @@ export function ZoneSwitcher({
           </button>
         </>
       )}
+      {/* B35 P2 — persisting is an explicit act, never a side effect of
+          looking. Someone checking what time a deadline is in Tokyo has not
+          moved to Tokyo, and silently remembering it would leave every date in
+          the app on the wrong clock until they noticed why. */}
+      {onRemember &&
+        (isRemembered ? (
+          <button
+            type="button"
+            className="rounded border px-1.5 py-0.5 text-xs text-gray-600 hover:bg-gray-50"
+            title="Go back to following this device's time zone"
+            onClick={() => onRemember(null)}
+          >
+            ★ remembered
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="rounded border px-1.5 py-0.5 text-xs text-gray-500 hover:bg-gray-50"
+            title="Read dates in this time zone from now on, on every device"
+            onClick={() => onRemember(zone)}
+          >
+            ☆ remember
+          </button>
+        ))}
     </span>
   );
 }

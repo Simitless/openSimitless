@@ -40,6 +40,14 @@ export const users = pgTable("users", {
   emailPrefs: jsonb("email_prefs").notNull().default({}),
   /** Extended profile (legacy `profile.*`): { phone?, bio?, employer?, position? }. */
   profile: jsonb("profile").notNull().default({}),
+  /**
+   * B35 P2 — how this person reads the app: `{ zone?: string }` today, and
+   * B34's date format, contrast and text size next. Named for the category
+   * rather than its first occupant so the next setting is a key and not a
+   * second bag. Distinct from `emailPrefs` (what we send) and `profile` (what
+   * others see).
+   */
+  displayPrefs: jsonb("display_prefs").notNull().default({}),
   /** B23 P2 dormancy: when the "account will be deleted" warning was sent. */
   dormantNotifiedAt: timestamp("dormant_notified_at", { withTimezone: true }),
   /** Operator protection: never swept by the dormant-account cycle. */

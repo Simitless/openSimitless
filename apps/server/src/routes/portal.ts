@@ -12,6 +12,7 @@ import { sendMail } from "../modules/email";
 import { readOnlyFieldErrors } from "../modules/entries/acl";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { translateFilters } from "../modules/entries/filters";
+import { resolveScopeZone } from "../modules/requestZone";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { applySequences } from "../modules/entries/sequence";
 import { fromStorage, toStorage } from "../modules/entries/storageEncoding";
@@ -454,10 +455,13 @@ export default async function portalRoutes(app: FastifyInstance) {
           conditions.push(eq(entryTable.createdBy, currentUserId(request)));
         } else if (access.mode === "filter") {
           const me = await portalIdentity(currentUserId(request));
+          // B35 P2: an access rule is evaluated in the workspace's zone. The
+          // requester must not be able to move a day boundary and widen it.
           const translated = translateFilters(
             fields,
             substituteMeTokens(access.filters, me),
             registry,
+            await resolveScopeZone(workspaceId),
           );
           // A broken rule must fail CLOSED (no rows), not open.
           if (translated.errors.length > 0 || translated.conditions.length === 0)

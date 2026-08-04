@@ -1,7 +1,10 @@
+import { PgDialect } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
 import { registry } from "../../plugins";
 import { translateFilters } from "./filters";
 import type { FieldRow } from "./validate";
+
+const dialect = new PgDialect();
 
 // Real ids and real storage keys. The fixtures used to be `f-name`, which no
 // field ever has — and `keyLiteral` refuses to inline anything that is not a
@@ -109,5 +112,122 @@ describe("a numeric filter over values that are not all numbers", () => {
     );
     expect(errors).toEqual([]);
     expect(JSON.stringify(conditions[0])).toContain("CASE WHEN");
+  });
+});
+
+/**
+ * B35 P2 — "entries on 2026-08-04" is a question about a calendar, and a
+ * calendar belongs to somebody.
+ *
+ * The column holds an instant, so a day is a pair of instants and which pair
+ * depends on where the asker is. Comparing the operand as text answers UTC's
+ * question no matter who asked.
+ */
+describe("a day named against a datetime column", () => {
+  const when: FieldRow = {
+    id: "typ_01kym9wg83ewntrgwz5vhydrg1",
+    kind: "datetime",
+    name: "When",
+    config: {},
+    storageKey: "d",
+  };
+  const pinned: FieldRow = {
+    ...when,
+    id: "typ_01kym9wg83ewntrgwz5vhydrg2",
+    config: { zone: "Asia/Tokyo" },
+    storageKey: "e",
+  };
+  const dateOnly: FieldRow = {
+    id: "typ_01kym9wg83ewntrgwz5vhydrg3",
+    kind: "date",
+    name: "Day",
+    config: {},
+    storageKey: "f",
+  };
+  const all = [when, pinned, dateOnly];
+
+  /** The bound parameters of the one condition produced, in order. */
+  const paramsOf = (filters: Parameters<typeof translateFilters>[1], zone?: string): unknown[] => {
+    const { conditions, errors } = translateFilters(all, filters, registry, zone);
+    expect(errors).toEqual([]);
+    expect(conditions).toHaveLength(1);
+    return dialect.sqlToQuery(conditions[0]!).params;
+  };
+
+  it("turns eq into the day's half-open range, in the asker's zone", () => {
+    // Paris in August is +02:00, so the 4th starts at 22:00Z on the 3rd.
+    expect(paramsOf([{ fieldId: when.id, op: "eq", value: "2026-08-04" }], "Europe/Paris")).toEqual(
+      ["2026-08-03T22:00:00.000Z", "2026-08-04T22:00:00.000Z"],
+    );
+  });
+
+  it("gives two readers in different zones different days", () => {
+    const paris = paramsOf([{ fieldId: when.id, op: "eq", value: "2026-08-04" }], "Europe/Paris");
+    const sydney = paramsOf(
+      [{ fieldId: when.id, op: "eq", value: "2026-08-04" }],
+      "Australia/Sydney",
+    );
+    // Sydney's 4th begins 8 hours before Paris's, and that is the point:
+    // before this the answer was UTC's day for both of them.
+    expect(sydney).toEqual(["2026-08-03T14:00:00.000Z", "2026-08-04T14:00:00.000Z"]);
+    expect(sydney).not.toEqual(paris);
+  });
+
+  it("lets a pinned field override the asker's zone", () => {
+    // The column means Tokyo, so it means Tokyo in a query too — whoever asks.
+    expect(
+      paramsOf([{ fieldId: pinned.id, op: "eq", value: "2026-08-04" }], "Europe/Paris"),
+    ).toEqual(["2026-08-03T15:00:00.000Z", "2026-08-04T15:00:00.000Z"]);
+  });
+
+  it("reads 'after the 4th' as after the whole of it", () => {
+    // `gt` from the day's *end*: otherwise every entry later that same day
+    // matches "after the 4th", which is not what anybody means by it.
+    expect(paramsOf([{ fieldId: when.id, op: "gt", value: "2026-08-04" }], "Europe/Paris")).toEqual(
+      ["2026-08-04T22:00:00.000Z"],
+    );
+    expect(
+      paramsOf([{ fieldId: when.id, op: "gte", value: "2026-08-04" }], "Europe/Paris"),
+    ).toEqual(["2026-08-03T22:00:00.000Z"]);
+    expect(paramsOf([{ fieldId: when.id, op: "lt", value: "2026-08-04" }], "Europe/Paris")).toEqual(
+      ["2026-08-03T22:00:00.000Z"],
+    );
+    expect(
+      paramsOf([{ fieldId: when.id, op: "lte", value: "2026-08-04" }], "Europe/Paris"),
+    ).toEqual(["2026-08-04T22:00:00.000Z"]);
+  });
+
+  it("covers both whole days in a between", () => {
+    expect(
+      paramsOf(
+        [{ fieldId: when.id, op: "between", value: ["2026-08-04", "2026-08-06"] }],
+        "Europe/Paris",
+      ),
+    ).toEqual(["2026-08-03T22:00:00.000Z", "2026-08-06T22:00:00.000Z"]);
+  });
+
+  it("defaults to UTC when nobody said where they were", () => {
+    expect(paramsOf([{ fieldId: when.id, op: "eq", value: "2026-08-04" }])).toEqual([
+      "2026-08-04T00:00:00.000Z",
+      "2026-08-05T00:00:00.000Z",
+    ]);
+  });
+
+  it("leaves a full instant operand alone", () => {
+    // Someone who names an instant means that instant; there is no day to widen.
+    expect(
+      paramsOf(
+        [{ fieldId: when.id, op: "gte", value: "2026-08-04T12:00:00.000Z" }],
+        "Europe/Paris",
+      ),
+    ).toEqual(["2026-08-04T12:00:00.000Z"]);
+  });
+
+  it("does not touch a zone-less date column", () => {
+    // A `date` stores "2026-08-04" and compares as text, exactly as before —
+    // widening it into instants is how you make a birthday timezone-sensitive.
+    expect(
+      paramsOf([{ fieldId: dateOnly.id, op: "eq", value: "2026-08-04" }], "Europe/Paris"),
+    ).toEqual(["2026-08-04"]);
   });
 });

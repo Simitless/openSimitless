@@ -13,6 +13,7 @@ import {
   type FilterNode,
   type FilterTree,
   isFilterGroup,
+  setRequestZone,
   type TypeNode,
 } from "../api";
 import { buildCellContext, buildInputContext } from "../fieldContext";
@@ -323,6 +324,37 @@ export default function EntriesArea({
    */
   const [displayZone, setDisplayZone] = useState(localZone);
   const filterCount = filterTree.conditions.reduce((sum, node) => sum + countConditions(node), 0);
+
+  /**
+   * B35 P2 — a remembered zone, if this person set one. Absent means "follow
+   * this device", which is deliberately not the same as a stored copy of
+   * today's zone: someone who travels should travel with the app.
+   */
+  const prefs = useQuery({ queryKey: ["me-prefs"], queryFn: api.mePrefs });
+  const rememberedZone = prefs.data?.displayPrefs?.zone ?? null;
+  // Adopt it once it arrives, unless the reader has already switched away.
+  const [zoneTouched, setZoneTouched] = useState(false);
+  useEffect(() => {
+    if (!zoneTouched && rememberedZone) setDisplayZone(rememberedZone);
+  }, [rememberedZone, zoneTouched]);
+
+  const rememberZone = useMutation({
+    mutationFn: (zone: string | null) => api.setMePrefs({ displayPrefs: { zone } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["me-prefs"] }),
+  });
+
+  /**
+   * The switcher moves the *question*, not just the rendering.
+   *
+   * A filter for "the 4th" is answered against day boundaries in the zone the
+   * request declares, so switching to Tokyo has to re-ask: otherwise the
+   * column renders Tokyo times while the rows in it were selected by Paris's
+   * midnight, which is a worse answer than either zone alone would give.
+   */
+  useEffect(() => {
+    setRequestZone(displayZone);
+    void queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] });
+  }, [displayZone, queryClient, workspaceId, appId, table.id]);
 
   const views = clientRegistry.listViews();
   const activeView = clientRegistry.getView(viewKind);
@@ -927,7 +959,17 @@ export default function EntriesArea({
                 (field.kind === "datetime" || field.kind === "startend") &&
                 field.config?.hideTZ !== true &&
                 typeof field.config?.zone !== "string",
-            ) && <ZoneSwitcher zone={displayZone} onChange={setDisplayZone} />}
+            ) && (
+              <ZoneSwitcher
+                zone={displayZone}
+                onChange={(zone) => {
+                  setZoneTouched(true);
+                  setDisplayZone(zone);
+                }}
+                onRemember={(zone) => rememberZone.mutate(zone)}
+                remembered={rememberedZone}
+              />
+            )}
             {ViewConfigEditor && (
               <ViewConfigEditor config={viewConfig} onChange={setViewConfig} fields={fields} />
             )}

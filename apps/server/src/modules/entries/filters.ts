@@ -1,6 +1,6 @@
 import { and, or, sql, type SQL } from "drizzle-orm";
 import { isFilterGroup, type EntryFilter, type FilterNode, type FilterTree } from "@simitless/core";
-import type { PluginRegistry } from "@simitless/plugin-sdk";
+import { isValidZone, type PluginRegistry, wallToInstant } from "@simitless/plugin-sdk";
 import type { FieldRow } from "./validate";
 import { storageKeyOf } from "./storageEncoding";
 // The one definition of every expression that reaches into `data`. A filter and
@@ -9,6 +9,48 @@ import { storageKeyOf } from "./storageEncoding";
 import { keyLiteral, numericExpr } from "./valueExpr";
 
 export { numericExpr } from "./valueExpr";
+
+/** Kinds whose stored value is a UTC instant, so a day is a range and not a prefix. */
+const INSTANT_KINDS = new Set(["datetime"]);
+
+/** A bare calendar day, as a filter operand: "2026-08-04". */
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * B35 P2 — what a *day* means when the column holds an instant.
+ *
+ * "Entries on 2026-08-04" is a question about a calendar, and a calendar
+ * belongs to somebody. The stored value is a moment; the day someone means is
+ * a pair of moments, and which pair depends on where they are. In Sydney the
+ * 4th runs from 2026-08-03T14:00Z; in Los Angeles it runs from
+ * 2026-08-04T07:00Z. Comparing the operand as text answers neither question —
+ * it answers UTC's.
+ *
+ * The bounds come back as the same fixed-width strings the column stores, so
+ * the comparison stays a text range and the expression index still serves it.
+ * That is the whole reason `datetime` is stored fixed-width in the first
+ * place: a range scan over text is a range scan over time.
+ */
+function dayBounds(day: string, zone: string): { start: string; end: string } | null {
+  const start = wallToInstant(`${day}T00:00`, zone);
+  // The exclusive end is the *next* day's midnight, not 23:59 — a value at
+  // 23:59:30 is still that day, and an inclusive end would drop it.
+  const [year, month, date] = day.split("-").map(Number);
+  const nextDay = new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, (date ?? 1) + 1));
+  const end = wallToInstant(`${nextDay.toISOString().slice(0, 10)}T00:00`, zone);
+  if (!start || !end) return null;
+  return { start: start.toISOString(), end: end.toISOString() };
+}
+
+/**
+ * The zone a filter on this field is asked in: the field's pin if it has one —
+ * a pinned column means that zone for everybody, including in a query — else
+ * whatever the request resolved to.
+ */
+function zoneForField(field: FieldRow, requestZone: string): string {
+  const pinned = (field.config as { zone?: unknown } | null)?.zone;
+  return typeof pinned === "string" && isValidZone(pinned) ? pinned : requestZone;
+}
 
 /**
  * Translate ONE leaf filter into a SQL condition over the JSONB `data` column
@@ -20,6 +62,7 @@ function conditionForFilter(
   filter: EntryFilter,
   fieldsById: Map<string, FieldRow>,
   registry: PluginRegistry,
+  requestZone: string,
 ): { condition?: SQL; error?: string } {
   const field = fieldsById.get(filter.fieldId);
   if (!field) return { error: `filter references unknown field ${filter.fieldId}` };
@@ -40,6 +83,44 @@ function conditionForFilter(
   const numeric = numericExpr(key);
   const value = filter.value;
   const isNumber = typeof value === "number";
+
+  // B35 P2 — a day named against an instant column is a range, in the zone the
+  // asker is in. Before this, `eq "2026-08-04"` compared a ten-character day
+  // against a twenty-four-character instant and matched *nothing*, which it
+  // also did before B35 (against "2026-08-04T14:00"); the range operators
+  // worked but silently cut the day at UTC midnight.
+  if (INSTANT_KINDS.has(field.kind)) {
+    const zone = zoneForField(field, requestZone);
+    const single = typeof value === "string" && DAY_RE.test(value) ? dayBounds(value, zone) : null;
+    if (single) {
+      switch (filter.op) {
+        case "eq":
+          return { condition: sql`(${text} >= ${single.start} AND ${text} < ${single.end})` };
+        // NULL propagates and the row drops out, which is what the plain
+        // `<>` comparison below already does for an empty cell.
+        case "neq":
+          return { condition: sql`(${text} < ${single.start} OR ${text} >= ${single.end})` };
+        // "after the 4th" means after the whole of it, not after its first
+        // instant — otherwise every entry later that same day matches.
+        case "gt":
+          return { condition: sql`${text} >= ${single.end}` };
+        case "gte":
+          return { condition: sql`${text} >= ${single.start}` };
+        case "lt":
+          return { condition: sql`${text} < ${single.start}` };
+        case "lte":
+          return { condition: sql`${text} < ${single.end}` };
+      }
+    }
+    if (filter.op === "between" && Array.isArray(value) && value.length === 2) {
+      const [low, high] = value as [unknown, unknown];
+      const from = typeof low === "string" && DAY_RE.test(low) ? dayBounds(low, zone) : null;
+      const to = typeof high === "string" && DAY_RE.test(high) ? dayBounds(high, zone) : null;
+      // Both ends inclusive of their whole day, which is what someone picking
+      // two dates off a calendar means.
+      if (from && to) return { condition: sql`(${text} >= ${from.start} AND ${text} < ${to.end})` };
+    }
+  }
 
   switch (filter.op) {
     case "eq":
@@ -97,12 +178,13 @@ export function translateFilters(
   fields: FieldRow[],
   filters: EntryFilter[],
   registry: PluginRegistry,
+  requestZone = "UTC",
 ): { conditions: SQL[]; errors: string[] } {
   const conditions: SQL[] = [];
   const errors: string[] = [];
   const fieldsById = new Map(fields.map((field) => [field.id, field]));
   for (const filter of filters) {
-    const { condition, error } = conditionForFilter(filter, fieldsById, registry);
+    const { condition, error } = conditionForFilter(filter, fieldsById, registry, requestZone);
     if (error) errors.push(error);
     else if (condition) conditions.push(condition);
   }
@@ -118,6 +200,7 @@ export function translateFilterTree(
   fields: FieldRow[],
   tree: FilterTree,
   registry: PluginRegistry,
+  requestZone = "UTC",
 ): { condition?: SQL; errors: string[] } {
   const errors: string[] = [];
   const fieldsById = new Map(fields.map((field) => [field.id, field]));
@@ -130,7 +213,7 @@ export function translateFilterTree(
       if (childConditions.length === 0) return undefined;
       return node.match === "any" ? or(...childConditions) : and(...childConditions);
     }
-    const { condition, error } = conditionForFilter(node, fieldsById, registry);
+    const { condition, error } = conditionForFilter(node, fieldsById, registry, requestZone);
     if (error) errors.push(error);
     return condition;
   };

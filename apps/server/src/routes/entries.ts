@@ -44,6 +44,7 @@ import { scheduleEnrichment } from "../modules/entries/enrich";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { scheduleFieldIndexes } from "../modules/entries/fieldIndexes";
 import { filterFieldIds, translateFilters, translateFilterTree } from "../modules/entries/filters";
+import { resolveRequestZone } from "../modules/requestZone";
 import { contentLangsOf, mergeI18nPatch } from "../modules/entries/i18n";
 import { scanIssues } from "../modules/entries/issues";
 import {
@@ -403,7 +404,10 @@ export default async function entryRoutes(app: FastifyInstance) {
             .send({ error: "filterTree must be a JSON {match, conditions[]} group" });
         }
         for (const fieldId of filterFieldIds(tree)) wanted.add(fieldId);
-        const { condition, errors } = translateFilterTree(fields, tree, registry);
+        // B35 P2: a day named against an instant column is a range, and which
+        // range depends on where the asker is.
+        const zone = await resolveRequestZone(request, workspaceId);
+        const { condition, errors } = translateFilterTree(fields, tree, registry, zone);
         if (errors.length > 0) return reply.code(400).send({ error: errors.join("; ") });
         if (condition) conditions.push(condition);
       } else if (query.filters) {
@@ -416,7 +420,13 @@ export default async function entryRoutes(app: FastifyInstance) {
             .send({ error: "filters must be a JSON array of {fieldId, op, value}" });
         }
         for (const fieldId of filterFieldIds(parsed)) wanted.add(fieldId);
-        const { conditions: filterConditions, errors } = translateFilters(fields, parsed, registry);
+        const zone = await resolveRequestZone(request, workspaceId);
+        const { conditions: filterConditions, errors } = translateFilters(
+          fields,
+          parsed,
+          registry,
+          zone,
+        );
         if (errors.length > 0) return reply.code(400).send({ error: errors.join("; ") });
         // Combine the filter conditions by the requested boolean: ANY = OR, else AND.
         const combined = query.match === "any" ? or(...filterConditions) : and(...filterConditions);

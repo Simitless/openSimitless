@@ -1780,12 +1780,54 @@ legacy spec files. Promote to milestones as needed.
   renderer (already `${value}T00:00`) — though `date`'s `deserialize`
   did still round-trip through `toISOString`, and that is fixed.
 
-  **Still open (P2):** persisting a reader's zone choice as a preference
-  (deliberately not P1 — legacy's was ephemeral and the switcher is for
-  checking, not for configuring); a workspace-level default zone to sit
-  under the field pin; and zone-aware *filtering* — "entries on
-  2026-08-04" is still evaluated against the stored instant rather than
-  the reader's day boundaries.
+  **P2 shipped — the zone reaches the query, not just the rendering.**
+
+  *Zone-aware filtering.* "Entries on 2026-08-04" is a question about a
+  calendar, and a calendar belongs to somebody. A day named against a
+  `datetime` column now expands to that day's half-open instant range in
+  the effective zone, so Sydney's 4th and Los Angeles's 4th select
+  different rows — as they should. `eq` on a bare day previously matched
+  **nothing** (a ten-character operand against a twenty-four-character
+  value, and equally broken before B35 against the naive form); the range
+  operators worked but cut the day at UTC midnight. `gt "the 4th"` now
+  means after the *whole* of it. Bounds are the same fixed-width strings
+  the column stores, so it stays a text range scan and the expression
+  index still serves it — which is what storing instants fixed-width
+  bought.
+
+  *Getting the zone there.* An `X-Time-Zone` header on the web client's
+  one `request` wrapper, so no route has to remember it; the switcher
+  writes to it, so switching to Tokyo re-asks the question rather than
+  only re-rendering the answer. Fallback chain, resolved in one place
+  (`requestZone.ts`): field pin → request header → workspace default →
+  UTC. Never the host's `TZ`.
+
+  *A security line inside that chain.* A filter that **scopes what
+  someone may see** — a portal access rule, a published perspective's
+  saved filters — is resolved by `resolveScopeZone`, which ignores the
+  header. Those filters are the maker's rule, not the viewer's question,
+  and the viewer controls the header: given "only records dated before
+  today", a request claiming a far-eastern zone moves the boundary and
+  returns rows the rule was written to withhold. Small window, but it is
+  a client deciding the bounds of its own authorization.
+
+  *Workspace default zone* in `workspaces.settings.defaultZone`,
+  validated at the write so a typo is refused once rather than ignored
+  on every query, and cache-invalidated on change.
+
+  *Per-user preference* in a new `users.display_prefs` JSONB — named for
+  the category, not for its first occupant, so **B34**'s date format,
+  high-contrast theme and text size become keys here instead of a second
+  competing bag. Remembering is an explicit ☆ rather than a side effect
+  of switching: someone checking a deadline in Tokyo has not moved to
+  Tokyo. Absent means "follow this device", which is deliberately not the
+  same as storing today's zone — a person who travels should travel with
+  the app.
+
+  **Still open:** zone-aware *grouping* (a dashboard grouped by a
+  datetime still buckets on the stored instant's UTC day), and `startend`
+  is filterable only by empty/notEmpty, so the day expansion never
+  reaches it.
 
   **Legacy, verified against source** (the analysis this was built from):
   every datetime write went
