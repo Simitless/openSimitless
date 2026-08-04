@@ -4,6 +4,7 @@ import {
   type ViewConfigEditorProps,
   type ViewProps,
 } from "@simitless/plugin-sdk/client";
+import { useState } from "react";
 
 /** Fields whose values make natural kanban columns. */
 function groupableFields(fields: FieldLike[]): FieldLike[] {
@@ -36,7 +37,27 @@ function GroupByEditor({ config, onChange, fields }: ViewConfigEditorProps) {
   );
 }
 
-function KanbanView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
+/**
+ * B32 — moving a card between columns.
+ *
+ * A boolean group field's columns are its two states, so the value written
+ * has to match the field's own type rather than always being the column's
+ * string key: dropping onto "Done" on a checkbox-grouped board must store
+ * `true`, not `"true"`.
+ */
+function columnValue(groupField: FieldLike, key: string): unknown {
+  if (key === "") return null;
+  if (["checkbox", "toggle", "checkicon"].includes(groupField.kind)) return key === "true";
+  if (groupField.kind === "rating") {
+    const parsed = Number(key);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return key;
+}
+
+function KanbanView({ entries, fields, config, renderCell, onEdit, onPatch }: ViewProps) {
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [overColumn, setOverColumn] = useState<string | null>(null);
   const groupField = fields.find((field) => field.id === config.groupByFieldId);
   if (!groupField) {
     return <p className="text-sm text-gray-400">Pick a “group by” field to use the kanban view.</p>;
@@ -50,6 +71,17 @@ function KanbanView({ entries, fields, config, renderCell, onEdit }: ViewProps) 
     { key: "", label: "—" },
   ];
   const titleField = fields.find((field) => field.id !== groupField.id);
+  const movable = typeof onPatch === "function";
+
+  const moveTo = (entryId: string, key: string) => {
+    onPatch?.(entryId, { [groupField.id]: columnValue(groupField, key) });
+  };
+  /** Keyboard equivalent of the drag: ← / → on a focused card. */
+  const nudge = (entryId: string, fromKey: string, delta: number) => {
+    const index = columns.findIndex((column) => column.key === fromKey);
+    const next = columns[index + delta];
+    if (next) moveTo(entryId, next.key);
+  };
 
   return (
     <div className="flex gap-3 overflow-x-auto pb-2">
@@ -58,7 +90,36 @@ function KanbanView({ entries, fields, config, renderCell, onEdit }: ViewProps) 
           (entry) => String(entry.data[groupField.id] ?? "") === column.key,
         );
         return (
-          <div key={column.key || "__none"} className="w-64 shrink-0 rounded-lg bg-gray-50 p-2">
+          // A drop target is a pointer-only affordance. The keyboard path to the
+          // same outcome lives on the cards themselves (←/→ moves the focused card
+          // between columns), so giving this column a role would announce an
+          // interactive element keyboard users can neither reach usefully nor need.
+          // biome-ignore lint/a11y/noStaticElementInteractions: pointer-only drop zone; see above
+          <div
+            key={column.key || "__none"}
+            className={`w-64 shrink-0 rounded-lg p-2 ${
+              overColumn === column.key ? "bg-blue-50 ring-2 ring-blue-300" : "bg-gray-50"
+            }`}
+            onDragOver={(event) => {
+              if (!movable || !dragging) return;
+              event.preventDefault(); // without this the drop never fires
+              setOverColumn(column.key);
+            }}
+            onDragLeave={() =>
+              setOverColumn((current) => (current === column.key ? null : current))
+            }
+            onDrop={(event) => {
+              event.preventDefault();
+              setOverColumn(null);
+              const entryId = dragging ?? event.dataTransfer.getData("text/plain");
+              setDragging(null);
+              if (!entryId) return;
+              const entry = entries.find((candidate) => candidate.id === entryId);
+              // Dropping a card back where it started is not an edit.
+              if (entry && String(entry.data[groupField.id] ?? "") === column.key) return;
+              moveTo(entryId, column.key);
+            }}
+          >
             <h4 className="mb-2 px-1 text-sm font-semibold text-gray-600">
               {column.label}
               <span className="ml-1 text-gray-400">({columnEntries.length})</span>
@@ -68,7 +129,30 @@ function KanbanView({ entries, fields, config, renderCell, onEdit }: ViewProps) 
                 <button
                   key={entry.id}
                   type="button"
-                  className="block w-full rounded border bg-white p-2 text-left text-sm shadow-sm hover:shadow"
+                  draggable={movable}
+                  aria-label={
+                    movable
+                      ? `${titleField ? "" : entry.id} in ${column.label}. Left and right arrow keys move it between columns.`
+                      : undefined
+                  }
+                  className={`block w-full rounded border bg-white p-2 text-left text-sm shadow-sm hover:shadow ${
+                    movable ? "cursor-grab active:cursor-grabbing" : ""
+                  } ${dragging === entry.id ? "opacity-40" : ""}`}
+                  onDragStart={(event) => {
+                    event.dataTransfer.setData("text/plain", entry.id);
+                    event.dataTransfer.effectAllowed = "move";
+                    setDragging(entry.id);
+                  }}
+                  onDragEnd={() => {
+                    setDragging(null);
+                    setOverColumn(null);
+                  }}
+                  onKeyDown={(event) => {
+                    if (!movable) return;
+                    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                    event.preventDefault();
+                    nudge(entry.id, column.key, event.key === "ArrowRight" ? 1 : -1);
+                  }}
                   onClick={() => onEdit(entry.id)}
                 >
                   {titleField ? renderCell(titleField, entry.data[titleField.id]) : entry.id}

@@ -75,6 +75,16 @@ import { triggerWorkflows } from "../modules/workflows/engine";
 
 const filterListSchema = z.array(filterSchema);
 
+/**
+ * B32 drag-to-reorder: the ids of one page, in their new order. Bounded
+ * because this renumbers the ids it is given — a caller wanting to reorder
+ * more than a screenful is describing a sort, not a drag.
+ */
+const reorderSchema = z.object({
+  fieldId: z.string().min(1),
+  orderedIds: z.array(z.string().min(1)).min(1).max(500),
+});
+
 import { appLockGuard } from "../modules/appLock";
 import { boundedCount } from "../modules/entries/boundedCount";
 import { registry } from "../plugins";
@@ -1072,6 +1082,81 @@ export default async function entryRoutes(app: FastifyInstance) {
         detail: { appId, typeId, scanned: rows.length, updated },
       });
       return { scanned: rows.length, updated };
+    },
+  );
+
+  /**
+   * B32 — renumber a manual-order field (legacy `order`) across records.
+   *
+   * Dragging a row to a new position moves every row between the old and new
+   * position too, which is why this is one endpoint rather than N PATCHes:
+   * legacy shifted siblings with a single `$inc` for the same reason. The
+   * whole renumber happens in one transaction, so a list is never observed
+   * half-reordered.
+   *
+   * Positions are assigned 1…N over exactly the ids sent — the page the user
+   * is looking at. Rows outside it keep their values, which is what makes
+   * this safe to call from a filtered or paged view.
+   */
+  app.post(
+    "/workspaces/:workspaceId/applications/:appId/types/:typeId/reorder",
+    { schema: { summary: "Renumber a manual-order field across records" } },
+    async (request, reply) => {
+      const { workspaceId, appId, typeId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        typeId: string;
+      };
+      const body = reorderSchema.parse(request.body);
+      const { db } = await dataDbForWorkspace(workspaceId);
+
+      const typeConfig = await typeConfigOf(db, workspaceId, typeId);
+      if (typeAccessDenied(typeConfig, currentRole(request), "write"))
+        return reply.code(403).send({ error: "you don't have permission to edit this data type" });
+
+      const fields = await fieldsOfType(db, workspaceId, typeId);
+      const field = fields.find((candidate) => candidate.id === body.fieldId);
+      if (!field || field.kind !== "order")
+        return reply.code(400).send({ error: "fieldId must name an order field on this type" });
+      // Read-only and role-restricted fields refuse a drag exactly as they
+      // refuse a form save — the gesture is not a loophole.
+      const aclErrors = lockedFieldErrors(fields, {}, { [field.id]: 1 }, currentRole(request));
+      if (aclErrors.length > 0) return reply.code(403).send({ errors: aclErrors });
+      if ((field.config as { readOnly?: boolean } | null)?.readOnly === true)
+        return reply.code(403).send({ error: "this field is read-only" });
+
+      const table = entryTableFor(typeId);
+      const key = storageKeyOf(field);
+      const ownScope = ownRowsOnly(typeConfig, currentRole(request), "write")
+        ? eq(table.createdBy, currentUserId(request))
+        : undefined;
+      await db.transaction(async (tx) => {
+        for (const [index, entryId] of body.orderedIds.entries()) {
+          await tx
+            .update(table)
+            .set({
+              data: sql`jsonb_set(${table.data}, ARRAY[${key}], to_jsonb(${index + 1}::int))`,
+              updatedBy: currentUserId(request),
+              updatedAt: new Date(),
+            })
+            .where(
+              and(
+                eq(table.workspaceId, workspaceId),
+                eq(table.appId, appId),
+                eq(table.id, entryId),
+                ...(ownScope ? [ownScope] : []),
+              ),
+            );
+        }
+      });
+      bus.publish({ scope: "entries", action: "updated", workspaceId, appId, typeId });
+      logAction({
+        userId: currentUserId(request),
+        workspaceId,
+        kind: "entries.reordered",
+        detail: { appId, typeId, fieldId: field.id, count: body.orderedIds.length },
+      });
+      return reply.code(204).send();
     },
   );
 

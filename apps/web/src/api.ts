@@ -49,7 +49,6 @@ export interface AppConfig {
   collectUserData?: { name?: CollectField; email?: CollectField; phone?: CollectField };
   /** B15 guest capture: a captured signed-in visitor also joins as viewer. */
   addToWorkspace?: boolean;
-  passphraseSensitive?: boolean;
   /** M53: default data-licence id (see src/licences.ts). */
   licence?: string | null;
   /** M48: allow external end-users to sign up for a portal to this app. */
@@ -1909,6 +1908,18 @@ export const api = {
     request<void>(
       `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}?typeId=${typeId}`,
       { method: "DELETE" },
+    ),
+  /** B32: renumber a manual-order field over the given ids, atomically. */
+  reorderEntries: (
+    workspaceId: string,
+    appId: string,
+    typeId: string,
+    fieldId: string,
+    orderedIds: string[],
+  ) =>
+    request<void>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/types/${typeId}/reorder`,
+      json({ fieldId, orderedIds }),
     ),
 };
 

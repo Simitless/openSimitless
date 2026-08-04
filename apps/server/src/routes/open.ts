@@ -25,7 +25,7 @@ import { signConfigFileUrls, signFileUrlsInRows } from "../modules/fileUrls";
 import { entryQuotaError } from "../modules/quota";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
-import { hashPassphrase } from "./applications";
+import { hashPassphrase, normalizePassphrase } from "./applications";
 
 const { applications, types } = dataSchema;
 
@@ -135,7 +135,11 @@ export default async function openRoutes(app: FastifyInstance) {
     if (application.openPassphrase) {
       const provided = passphrase ?? "";
       // Hashed going forward; plaintext comparison covers pre-M27 rows.
+      // The normalized hash (B32) is what passphrases set from now on
+      // store; the raw hash keeps every passphrase set before then working
+      // exactly as it did, so nobody is locked out by the change.
       const matches =
+        application.openPassphrase === hashPassphrase(normalizePassphrase(provided)) ||
         application.openPassphrase === hashPassphrase(provided) ||
         application.openPassphrase === provided;
       if (!matches) {

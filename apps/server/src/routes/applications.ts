@@ -95,6 +95,28 @@ const updateApplicationSchema = z.object({
   config: appConfigPatchSchema.optional(),
 });
 
+/**
+ * B32 — how an open-app passphrase is compared: trimmed and case-folded.
+ *
+ * This is a soft gate a maker hands to guests ("the passphrase is
+ * Sunflower2026"), not an account credential — so a trailing space from a
+ * paste, or a phone's auto-capitalised first letter, must not lock someone
+ * out of a public app. Normalising at both ends is what makes that true.
+ *
+ * A `passphraseSensitive` config key used to promise the opposite and never
+ * did anything (declared in the app-config schema and the client type, read
+ * by nothing). It could not have worked where it lived: the passphrase is
+ * stored *hashed*, so case-sensitivity has to be decided when the hash is
+ * computed, while the flag sat in a config bag editable independently of it
+ * — flip the flag afterwards and the stored hash no longer means what the
+ * flag claims. If case-sensitive passphrases are ever wanted, the choice
+ * has to travel WITH the hash (a prefix on the stored value), not beside
+ * it; the dead key is removed rather than left promising a guarantee.
+ */
+export function normalizePassphrase(passphrase: string): string {
+  return passphrase.trim().toLowerCase();
+}
+
 /** Open-app passphrases are stored hashed (sha256:…), never plaintext. */
 export function hashPassphrase(passphrase: string): string {
   return `sha256:${createHmac("sha256", env.BETTER_AUTH_SECRET).update(passphrase).digest("hex")}`;
@@ -222,7 +244,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
       if (Object.keys(body).length === 0)
         return reply.code(400).send({ error: "nothing to update" });
       if (typeof body.openPassphrase === "string" && body.openPassphrase !== "")
-        body.openPassphrase = hashPassphrase(body.openPassphrase);
+        body.openPassphrase = hashPassphrase(normalizePassphrase(body.openPassphrase));
       if (typeof body.customCss === "string")
         body.customCss = body.customCss.replaceAll("<", "") || null;
       const { db } = await dataDbForWorkspace(workspaceId);
