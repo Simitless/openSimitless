@@ -84,7 +84,8 @@ export interface TypedFieldTypeSpec<K extends string, VS extends z.ZodType, CS e
   normalize?(value: z.infer<VS>, config: z.infer<CS>): z.infer<VS>;
   /** Turn an imported cell or API payload into the stored shape. Sees raw input. */
   deserialize?(raw: unknown, config: z.infer<CS>): unknown;
-  generateDefault?(config: z.infer<CS>): z.infer<VS>;
+  /** Null means "no default" — e.g. a sequential identifier the host allocates. */
+  generateDefault?(config: z.infer<CS>): z.infer<VS> | null;
   compute?(
     data: Record<string, FieldValue>,
     config: z.infer<CS>,

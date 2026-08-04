@@ -20,6 +20,8 @@ const config = z.object({
   transform: z.enum(["round", "floor", "ceil", "abs"]).optional(),
   /** Decimal places for the round transform. */
   precision: z.number().optional(),
+  /** B30 (legacy opts.step): input arrow granularity — 0.5, 25, … */
+  step: z.number().optional().catch(undefined),
 });
 
 type NumberConfig = z.infer<typeof config>;

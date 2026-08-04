@@ -152,6 +152,29 @@ describe("validators", () => {
     expect(identicode.validate(generated, {}).ok).toBe(true);
   });
 
+  it("a sequential identifier generates nothing — the host allocates it (B30)", () => {
+    const identicode = registry.getFieldType("identicode")!;
+    expect(identicode.generateDefault?.({ prefix: "INV-", sequence: true })).toBeNull();
+    // The allocated value passes the same validation as a typed-in one.
+    expect(identicode.validate("INV-0007", { sequence: true }).ok).toBe(true);
+  });
+
+  it("boolean labels flow through toText (B30, legacy valTrue/valFalse)", () => {
+    const checkbox = registry.getFieldType("checkbox")!;
+    expect(checkbox.toText?.(true, { trueLabel: "Paid", falseLabel: "Outstanding" })).toBe("Paid");
+    expect(checkbox.toText?.(false, { trueLabel: "Paid", falseLabel: "Outstanding" })).toBe(
+      "Outstanding",
+    );
+    expect(checkbox.toText?.(true, {})).toBe("yes");
+  });
+
+  it("tags maxTagLength bounds each tag (B30, legacy maxchar)", () => {
+    const tags = registry.getFieldType("tags")!;
+    expect(tags.validate(["short"], { maxTagLength: 10 }).ok).toBe(true);
+    expect(tags.validate(["much-too-long-for-this"], { maxTagLength: 10 }).ok).toBe(false);
+    expect(tags.validate(["unbounded-length-tag-is-fine"], {}).ok).toBe(true);
+  });
+
   it("deserializes imported values", () => {
     const duration = registry.getFieldType("duration")!;
     expect(duration.deserialize?.("01:30", {})).toBe(5400);

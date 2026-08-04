@@ -17,6 +17,7 @@ import { rowsToEntryData } from "../modules/entries/csv";
 import { displayValueOf } from "../modules/entries/display";
 import { contentLangsOf, scrubI18n, withTranslationColumns } from "../modules/entries/i18n";
 import { prepareEntryData } from "../modules/entries/prepare";
+import { applySequences } from "../modules/entries/sequence";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { entryReadAccess } from "../modules/entries/read";
 import { fromStorage, i18nFromStorage, toStorage } from "../modules/entries/storageEncoding";
@@ -451,6 +452,7 @@ export default async function ioRoutes(app: FastifyInstance) {
       // evaluate to null here and settle on the next edit or recompute pass.
       for (const [index, payload] of payloads.entries()) {
         const data = prepareEntryData(fields, payload, registry, { isCreate: true });
+        await applySequences(workspaceId, fields, data);
         const messages = validateEntryData(fields, data, registry).map((error) => error.message);
 
         // Within-batch duplicate detection for unique fields.

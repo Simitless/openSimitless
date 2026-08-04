@@ -127,6 +127,8 @@ export interface ReferencedEntry {
   id: string;
   data: StoredData;
   createdBy: string | null;
+  /** The referenced row's parent entry (B30 full-path labels read it). */
+  parentId: string | null;
 }
 
 /**
@@ -152,7 +154,12 @@ export async function loadReferencedEntries(
     if (ids.length === 0) continue;
     const table = entryTableFor(typeId);
     const rows = await db
-      .select({ id: table.id, data: table.data, createdBy: table.createdBy })
+      .select({
+        id: table.id,
+        data: table.data,
+        createdBy: table.createdBy,
+        parentId: table.parentId,
+      })
       .from(table)
       .where(and(eq(table.workspaceId, workspaceId), inArray(table.id, ids)));
     for (const row of rows) out.push({ typeId, ...row });

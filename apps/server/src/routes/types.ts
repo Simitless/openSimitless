@@ -48,6 +48,7 @@ import {
 } from "../modules/entries/fieldIndexes";
 import { issueStorageKey } from "../modules/entries/issueStorageKey";
 import { scanConfigImpact } from "../modules/entries/issues";
+import { dropSequenceCounters } from "../modules/entries/sequence";
 import { fromStorage, storageKeyOf, toStorage } from "../modules/entries/storageEncoding";
 import { createTypeTable, dropTypeTable } from "../modules/entries/typeTables";
 import type { FieldRow } from "../modules/entries/validate";
@@ -714,6 +715,8 @@ export default async function typeRoutes(app: FastifyInstance) {
         // type deletion", dataManager.js:42 and :80) — an index left behind
         // here would reference a field that no longer exists, and only grow.
         scheduleDropFieldIndexes(connection, typeId);
+        // Same lifecycle for a sequential identifier's counter rows (B30).
+        await dropSequenceCounters(workspaceId, typeId);
       }
       bus.publish({ scope: "types", action: "deleted", workspaceId, appId, id: typeId });
       recordConfigHistory(db, {

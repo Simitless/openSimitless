@@ -9,7 +9,11 @@ export default definePlugin({
       kind: "textblock",
       name: "Text block",
       operators: ["contains", "empty", "notEmpty"],
-      config: z.object({ maxLength: z.number().optional() }),
+      config: z.object({
+        maxLength: z.number().optional(),
+        /** B30 (legacy opts.blockH): editor height in text rows (default 3). */
+        rows: z.number().optional().catch(undefined),
+      }),
       value: z.string({ error: "expected a string" }),
       // `maxLength` stays a write-path rule rather than joining the value
       // schema, and the distinction is deliberate: the schema says what this

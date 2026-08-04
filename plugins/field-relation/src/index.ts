@@ -4,6 +4,12 @@ import { z } from "zod";
 const config = z.object({
   /** The table (object type) referenced entries belong to. */
   targetTypeId: z.string().optional(),
+  /**
+   * B30 (legacy opts.showfullLink): label referenced records with their
+   * parent's label too — "Order 1042 | Line 3" — so records of a sub-table
+   * stay tellable apart when many parents use the same sub-record names.
+   */
+  fullPath: z.boolean().optional().catch(undefined),
 });
 
 export type RelationConfig = z.infer<typeof config>;

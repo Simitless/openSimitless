@@ -758,3 +758,11 @@ export {
   type ValidCell,
 } from "./cell";
 export { defineFieldType, type TypedFieldType, type TypedFieldTypeSpec } from "./defineFieldType";
+export {
+  conditionHolds,
+  type FieldError,
+  type FieldRow,
+  requiredNow,
+  type ValidateEntryOptions,
+  validateEntryData,
+} from "./validateEntry";

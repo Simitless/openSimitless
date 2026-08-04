@@ -5,6 +5,7 @@ import type { DataDb } from "../../db/routing";
 import { bus } from "../../realtime";
 import { entryTableFor } from "../entries/entryTable";
 import { prepareEntryData } from "../entries/prepare";
+import { applySequences } from "../entries/sequence";
 import { storageKeyOf, toStorage } from "../entries/storageEncoding";
 import { type FieldRow, validateEntryData } from "../entries/validate";
 import { resolveConnectorSecrets } from "./secrets";
@@ -141,6 +142,9 @@ export async function syncConnector(
         .where(and(eq(table.workspaceId, connector.workspaceId), eq(table.id, item.existingId)));
       updated++;
     } else {
+      // Sequential identifiers allocate at apply time — the plan is built
+      // synchronously and deliberately database-free.
+      await applySequences(connector.workspaceId, fields, item.data);
       await db.insert(table).values({
         workspaceId: connector.workspaceId,
         appId: connector.appId,

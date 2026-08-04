@@ -1,7 +1,11 @@
 import { defineFieldType, definePlugin, invalid, valid } from "@simitless/plugin-sdk";
 import { z } from "zod";
 
-const config = z.object({ options: z.array(z.string()).optional() });
+const config = z.object({
+  options: z.array(z.string()).optional(),
+  /** B30 (legacy opts.hideDefault): don't mark the default option in inputs. */
+  hideDefault: z.boolean().optional().catch(undefined),
+});
 
 export type SelectConfig = z.infer<typeof config>;
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   defineClientPlugin,
   expandSpanOccurrences,
@@ -13,22 +13,57 @@ function dateFields(fields: FieldLike[]): FieldLike[] {
 
 function DateFieldEditor({ config, onChange, fields }: ViewConfigEditorProps) {
   return (
-    <label className="flex items-center gap-2 text-sm">
-      <span className="text-gray-500">Date field</span>
-      <select
-        className="rounded border px-2 py-1"
-        value={typeof config.dateFieldId === "string" ? config.dateFieldId : ""}
-        onChange={(event) => onChange({ ...config, dateFieldId: event.target.value || undefined })}
+    <span className="flex flex-wrap items-center gap-3 text-sm">
+      <label className="flex items-center gap-2">
+        <span className="text-gray-500">Date field</span>
+        <select
+          className="rounded border px-2 py-1"
+          value={typeof config.dateFieldId === "string" ? config.dateFieldId : ""}
+          onChange={(event) =>
+            onChange({ ...config, dateFieldId: event.target.value || undefined })
+          }
+        >
+          <option value="">—</option>
+          {dateFields(fields).map((field) => (
+            <option key={field.id} value={field.id}>
+              {field.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {/* B30 (legacy opts.recent): land on the action, not on an empty month. */}
+      <label
+        className="flex items-center gap-1"
+        title="Open on the month of the most recent event instead of today."
       >
-        <option value="">—</option>
-        {dateFields(fields).map((field) => (
-          <option key={field.id} value={field.id}>
-            {field.name}
-          </option>
-        ))}
-      </select>
-    </label>
+        <input
+          type="checkbox"
+          checked={config.openAtRecent === true}
+          onChange={(event) => {
+            const next = { ...config, openAtRecent: event.target.checked || undefined };
+            if (next.openAtRecent === undefined) delete next.openAtRecent;
+            onChange(next);
+          }}
+        />
+        open at most recent
+      </label>
+    </span>
   );
+}
+
+/** The instant of an entry's event, however the date kind stores it. */
+function eventInstant(raw: unknown, kind: string): Date | null {
+  const text =
+    typeof raw === "string"
+      ? raw
+      : raw !== null &&
+          typeof raw === "object" &&
+          typeof (raw as { start?: unknown }).start === "string"
+        ? String((raw as { start: string }).start)
+        : null;
+  if (!text) return null;
+  const date = new Date(kind === "date" ? `${text}T00:00` : text);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 function monthLabel(year: number, month: number): string {
@@ -41,6 +76,19 @@ function CalendarView({ entries, fields, config, renderCell, onEdit }: ViewProps
   const now = new Date();
   const [cursor, setCursor] = useState({ year: now.getFullYear(), month: now.getMonth() });
   const dateField = fields.find((field) => field.id === config.dateFieldId);
+  // B30 (legacy opts.recent): once the entries are in, land on the month of
+  // the latest event — unless the user has already navigated somewhere.
+  const [autoJumped, setAutoJumped] = useState(false);
+  useEffect(() => {
+    if (config.openAtRecent !== true || autoJumped || !dateField || entries.length === 0) return;
+    let latest: Date | null = null;
+    for (const entry of entries) {
+      const instant = eventInstant(entry.data[dateField.id], dateField.kind);
+      if (instant && (!latest || instant > latest)) latest = instant;
+    }
+    setAutoJumped(true);
+    if (latest) setCursor({ year: latest.getFullYear(), month: latest.getMonth() });
+  }, [config.openAtRecent, autoJumped, dateField, entries]);
   if (!dateField) {
     return <p className="text-sm text-gray-400">Pick a date field to use the calendar view.</p>;
   }
@@ -79,6 +127,7 @@ function CalendarView({ entries, fields, config, renderCell, onEdit }: ViewProps
   }
 
   const shift = (delta: number) => {
+    setAutoJumped(true); // the user is navigating — never jump under them
     const next = new Date(cursor.year, cursor.month + delta, 1);
     setCursor({ year: next.getFullYear(), month: next.getMonth() });
   };

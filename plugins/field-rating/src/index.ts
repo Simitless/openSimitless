@@ -1,7 +1,27 @@
 import { defineFieldType, definePlugin, invalid, valid } from "@simitless/plugin-sdk";
 import { z } from "zod";
 
-const config = z.object({ max: z.number().optional() });
+/** B30 (legacy opts.icon): the ten glyphs legacy's rating offered, as unicode. */
+export const RATING_ICONS = {
+  star: "★",
+  heart: "♥",
+  bell: "🔔",
+  bookmark: "🔖",
+  circle: "●",
+  comment: "💬",
+  envelope: "✉",
+  map: "🗺",
+  plane: "➤",
+  flag: "⚑",
+} as const;
+
+const config = z.object({
+  max: z.number().optional(),
+  icon: z
+    .enum(Object.keys(RATING_ICONS) as [string, ...string[]])
+    .optional()
+    .catch(undefined),
+});
 
 export type RatingConfig = z.infer<typeof config>;
 
