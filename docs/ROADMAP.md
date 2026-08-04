@@ -1559,7 +1559,34 @@ legacy spec files. Promote to milestones as needed.
   (sessions/perf/status); account-activity panel; discussion in-thread
   attachments; white-label flags (`wl`, `greyhead`); and the
   `passphraseSensitive` dead-config fix (declared but `open.ts` compares
-  exact).
+  exact); an exit-feedback prompt on account deletion (legacy
+  `sendFeedbackEmail`, usersecurity.js:159 — optional free text mailed to
+  the operators); and an accessible contextual-help component replacing
+  the native `title` attrs the ported help text currently lives in —
+  legacy's ❔ popover appeared in 62 templates; native titles are
+  invisible on touch and nearly so to keyboards/screen readers, and give
+  no hint help exists at all.
+- **B33 — SaaS consent & terms acceptance** (2026-08-04, product
+  request). Signup today records no terms acceptance (`AuthForm.tsx` has
+  none). For the SaaS posture: a T&C + privacy checkbox at signup with a
+  **versioned consent record** (who accepted which version, when),
+  re-acceptance prompt when terms change, and platform-level terms/
+  privacy pages (B25's legal surface covers per-*app* terms only). A
+  cookie banner is NOT currently required — the open build ships no
+  client-side trackers (legacy ran Hotjar/Matomo/Meteor APM; new Sentry
+  is server-side) — but if client analytics return, route that through
+  this consent surface (Matomo can run cookieless; Hotjar cannot).
+- **B34 — User display & accessibility preferences** (2026-08-04,
+  product lean). Legacy only ever *commented out* these prefs
+  (dbschema.js USER block; the date-format `<select>` and "Themes"
+  dropdown sit disabled in userpreference.html with a "DO NOT USE"
+  warning) — so nothing to port, but worth building properly: per-user
+  **date-format override** (legacy sketched 6 formats; the new default is
+  browser-locale formatting), a **high-contrast theme** (and honouring
+  `prefers-contrast`), and a **UI text-size** setting. Legacy's
+  "screenreader mode" toggle is deliberately superseded: the modern
+  approach is the semantic-HTML/ARIA work the accessibility pass already
+  invested in, not a separate mode.
 
 **Platform decision (2026-07-27): typed identifiers everywhere.** Every
 entity id is a TypeID (`app_01h4…`: prefix + base32 UUIDv7) — chosen for

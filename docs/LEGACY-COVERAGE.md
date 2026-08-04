@@ -192,7 +192,7 @@ audit newly identified, none previously itemized anywhere:
 | Kanban drag-between-columns; orderlist drag-reorder | small | → **B32** |
 | `folder` view = file-folder browser semantics (file autofield, bulk create) | small | → **B32** |
 | User-to-user notification replies (notifications.js:210 mini-messaging) + a full notifications page (bell-dropdown only today) | small | → **B32** |
-| In-app feedback widget (`sendFeedbackEmail`) | small | → **B32** |
+| In-app feedback widget (`sendFeedbackEmail`) + exit-feedback email on account deletion (legacy usersecurity.js:159) | small | → **B32** |
 | Aggregate `/invitations` screen with accept **and reject** | small | → **B32** |
 | Admin live-ops screens (sessions list/counts, perf archive, server status) | small | → **B32** |
 | Account-activity panel (created/modified/last-login/IP) | small | → **B32** |
@@ -201,6 +201,8 @@ audit newly identified, none previously itemized anywhere:
 | Discussion view in-thread attachments | small | → **B32** |
 | `passphraseSensitive` declared but never enforced (open.ts compares exact) | bug | fix or remove the config key |
 | Email opt-out categories 3→2 (the "help/suggestions" stream) | tiny | accept (no sender exists) |
-| Separate username handle (`updateUsername`) | tiny | accept (display name suffices) |
-| Custom tooltips, styled 404, exit-feedback email, per-app invitations | tiny | accept (era chrome / superseded) |
-| dateformat + accessibility prefs (screenreader/contrast/bigtext) | — | **not a gap**: comments-only in legacy, never shipped there |
+| Signup T&C/privacy acceptance with versioned consent records (AuthForm records none today; legacy ran client trackers — Hotjar/Matomo/APM — the new build deliberately doesn't) | medium | → **B33** |
+| Separate username handle (`updateUsername`) | tiny | accept (product decision 2026-08-04: email + real names suffice; may return with social/share features, GitHub-style) |
+| Styled 404, per-app invitations | tiny | accept (era chrome / superseded) |
+| Contextual-help tooltips — legacy's ❔ popover component appeared in **62 templates**; ported help text survives only as native `title` attrs (invisible on touch, ~invisible to keyboards/screen readers, no discoverability hint) | small | → **B32** (accessible help component + sweep; product decision 2026-08-04: usability matters here) |
+| dateformat + accessibility prefs (screenreader/contrast/bigtext) | — | comments-only in legacy (never shipped there), so not a *regression* — but wanted now → **B34** |
