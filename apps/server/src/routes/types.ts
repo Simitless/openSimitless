@@ -62,7 +62,10 @@ function dummyValueFor(kind: string): unknown {
   if (["number", "money", "slider", "rating", "duration", "cumulvote", "order"].includes(kind))
     return 1;
   if (["checkbox", "toggle", "checkicon", "boolean"].includes(kind)) return true;
-  if (["date", "datetime"].includes(kind)) return "2026-01-01";
+  if (kind === "date") return "2026-01-01";
+  // B35: a datetime is a stored instant, so a trace run against dummy data
+  // has to see one — a bare date is a shape the field never actually holds.
+  if (kind === "datetime") return "2026-01-01T00:00:00.000Z";
   return "sample";
 }
 

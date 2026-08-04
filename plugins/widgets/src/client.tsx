@@ -180,7 +180,18 @@ function xyChartOption(result: WidgetSeriesResult, graphType?: string): EChartsC
       type,
       ...(type === "line" ? { smooth: true, symbolSize: 4 } : {}),
       ...(graphType === "area" ? { areaStyle: {} } : {}),
-      data: one.points,
+      // B35: a `datetime` x arrives as an instant and plots as one. A `date`
+      // arrives as "YYYY-MM-DD", which a time axis parses as UTC midnight and
+      // then draws on the viewer's clock — the legacy off-by-one, which puts
+      // every point on the previous day west of UTC. A zone-less date belongs
+      // on the day it names, so it is read as local midnight instead.
+      data:
+        result.xKind === "time"
+          ? one.points.map(([x, y]) => [
+              typeof x === "string" && x.length === 10 ? `${x}T00:00` : x,
+              y,
+            ])
+          : one.points,
     })),
   };
 }
