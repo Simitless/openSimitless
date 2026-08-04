@@ -12,6 +12,7 @@ import {
   type TypeNode,
 } from "../api";
 import { buildCellContext, buildInputContext } from "../fieldContext";
+import { singleValueError } from "../fieldValidation";
 import { clientRegistry } from "../plugins";
 import { useEntryFieldLocks } from "../useEntryFieldLocks";
 import BulkBar from "./BulkBar";
@@ -91,7 +92,12 @@ function InlineCell({
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<unknown>(value);
+  // Immediate validation (legacy checked locally before the server did): a
+  // draft the save would refuse keeps the editor open and says why, instead
+  // of firing a PATCH destined for a 422.
+  const draftError = editing ? singleValueError(field, draft) : null;
   const commit = () => {
+    if (draftError !== null) return; // stay open — the message says why
     setEditing(false);
     // Values can be objects (tags, files) — structural compare, not identity.
     if (JSON.stringify(draft) !== JSON.stringify(value)) onSave(draft);
@@ -128,6 +134,11 @@ function InlineCell({
         autoFocus
         context={inputContext}
       />
+      {draftError !== null && (
+        <p className="mt-0.5 text-xs text-red-600" data-testid="inline-cell-error">
+          {draftError}
+        </p>
+      )}
     </div>
   );
 }

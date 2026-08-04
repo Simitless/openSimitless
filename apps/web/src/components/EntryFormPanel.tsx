@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { FieldInputContext } from "@simitless/plugin-sdk/client";
 import { ApiError, type TypeNode } from "../api";
+import { draftValueErrors, type LocalFieldError, missingRequired } from "../fieldValidation";
 import { authClient } from "../auth-client";
 import { clientRegistry } from "../plugins";
 import LockableField from "./LockableField";
@@ -47,7 +48,34 @@ export default function EntryFormPanel({
   lockScope?: { workspaceId: string; appId: string; typeId: string; entryId: string };
 }) {
   const [data, setData] = useState<Record<string, unknown>>(initial);
+  // B30 follow-up — immediate validation (legacy checked every input locally
+  // AND at save): value-level problems surface as the user types, via the
+  // same shared validateEntryData the server runs; `required` waits for the
+  // Save click so a blank form doesn't open as a wall of red. The server's
+  // 422 remains the authority — its messages take precedence below.
+  const [requiredErrors, setRequiredErrors] = useState<LocalFieldError[]>([]);
+  const localErrors = draftValueErrors(fields, data);
   const fieldErrors = error instanceof ApiError ? error.fieldErrors : [];
+  const stillEmpty = (fieldId: string): boolean => {
+    const value = data[fieldId];
+    return (
+      value === undefined ||
+      value === null ||
+      value === "" ||
+      (Array.isArray(value) && value.length === 0)
+    );
+  };
+  const localErrorFor = (fieldId: string): string | undefined =>
+    localErrors.find((candidate) => candidate.fieldId === fieldId)?.message ??
+    // A required flag clears the moment the field is filled — without waiting
+    // for the next Save click to recompute the list.
+    requiredErrors.find((candidate) => candidate.fieldId === fieldId && stillEmpty(fieldId))
+      ?.message;
+  const trySave = () => {
+    const missing = missingRequired(fields, data);
+    setRequiredErrors(missing);
+    if (missing.length === 0 && localErrors.length === 0) onSave(data);
+  };
   const fieldLocks = useEntryFieldLocks(
     lockScope?.workspaceId ?? "",
     lockScope?.appId ?? "",
@@ -167,7 +195,18 @@ export default function EntryFormPanel({
                   <span className="text-gray-400">unsupported: {field.kind}</span>
                 )}
               </div>
-              {fieldError && <p className="mt-1 text-xs text-red-600">{fieldError.message}</p>}
+              {fieldError ? (
+                <p className="mt-1 text-xs text-red-600">{fieldError.message}</p>
+              ) : (
+                (() => {
+                  const local = localErrorFor(field.id);
+                  return local ? (
+                    <p className="mt-1 text-xs text-red-600" data-testid="local-field-error">
+                      {local}
+                    </p>
+                  ) : null;
+                })()
+              )}
             </label>
           );
         })}
@@ -175,9 +214,9 @@ export default function EntryFormPanel({
       <div className="mt-3 flex items-center gap-3">
         <button
           className="rounded bg-blue-600 px-4 py-1.5 text-sm text-white disabled:opacity-50"
-          disabled={pending}
+          disabled={pending || localErrors.length > 0}
           type="button"
-          onClick={() => onSave(data)}
+          onClick={trySave}
         >
           Save
         </button>

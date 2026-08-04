@@ -30,7 +30,7 @@ stats, converters.
 | Text family (text, textblock, richtext, webcontent, url, email) | ✅ | plugins `field-text`/`-textblock`/`-richtext`/`-web`/`-url`/`-email` |
 | `tel`, `parcel`, `password` | ❗→✅ | were silently dropped (FEATURES.md claimed "every legacy field code covered"); **code: added to `@simitless/field-text`** — tel: link cells + loose intl validation; parcel: uppercased tracking refs; password: value stored, `toText` masks so labels/search/refs never leak it |
 | Numeric (number, slider, money, order, rating, voting, cumulvote, identicode, identitext) | ✅ | incl. auto-increment seeding (`newFieldInit` equivalent) |
-| Date/time (date, datetime, time, startend + recurrence, duration, timezone) | ✅ | startend stores span; recurrence exceeds legacy |
+| Date/time (date, datetime, time, startend + recurrence, duration, timezone) | 🟡 | startend stores span; recurrence exceeds legacy. **Downgraded 2026-08-04**: legacy stored datetime/startend as **UTC instants** and rendered zone-aware per viewer (display-zone switcher, `hideTZ`); the new naive wall-clock storage loses cross-timezone exactness → **B35** |
 | Selects (valueselect, namedselect, indexselect, buttonselect, dropdownselect, multinamedselect, carouselselect, valuesuggest) | ✅ | incl. the two kinds legacy only planned (carouselselect, valuesuggest) |
 | tags, categoriestags, userstags, userselect | ✅ | |
 | checkbox, checkicon, toggle | ✅ | |
@@ -206,3 +206,45 @@ audit newly identified, none previously itemized anywhere:
 | Styled 404, per-app invitations | tiny | accept (era chrome / superseded) |
 | Contextual-help tooltips — legacy's ❔ popover component appeared in **62 templates**; ported help text survives only as native `title` attrs (invisible on touch, ~invisible to keyboards/screen readers, no discoverability hint) | small | → **B32** (accessible help component + sweep; product decision 2026-08-04: usability matters here) |
 | dateformat + accessibility prefs (screenreader/contrast/bigtext) | — | comments-only in legacy (never shipped there), so not a *regression* — but wanted now → **B34** |
+
+## Deliberately not ported — the consolidated register
+
+Every 🚫 decision in one place, with its reason. Anything here was weighed
+against the audit's bar ("100% coverage unless it's truly diminishing the
+platform value, was a mistake or is unfinished") and landed on the wrong
+side of it. If a reason stops holding, the item goes back on the backlog —
+that is what happened to `hideTZ`, recorded at the bottom as a correction.
+
+### Dead or broken in legacy source (never actually worked)
+
+| Legacy item | Why not ported |
+| --- | --- |
+| `opts.columns` (meta-column set: parent/on/by/displ/mod/modby) | Inert in production legacy: a data migration moved `opts` from array to object and the consumer (`filterTools.js:70`) still read the pre-migration shape — the toggles saved state and did nothing. Column control shipped properly as B15's chrome toggles + `search.columns`. |
+| Checkbox `opts.theme` / toggle `opts.visual` | Settings selectors were bound to the wrong key (`opts.icon`) with `opts` out of template scope — the saved value never showed as selected; checkbox additionally had a handler with no matching element and a default nothing read. |
+| `identitext` alphanumeric odometer (`upIncr`, `alphaIncrement.js`) | Four distinct bugs: lowercase carry char in uppercase-only mode, `'z'` incrementing to `'{'`, first record left blank then series starting at "a", and `"null"` emitted on numIncr overflow. Sequential mode's declarative prefix+pad covers the real uses (B30). |
+| `voting`/`cumulvote` `{icon, min, max}` defaults | Seeded at type creation, read by nothing; `thumbs` isn't even a valid glyph name in the icon set legacy used. |
+| `hideDetails` on discussion view | Toggle rendered but its handler was commented out and the template never read the key (works on gallery, which IS ported). |
+| `opts.inlineAct` on `latlngmap` | The settings switch leaked in via template reuse; `latlngmap` never read the key (and on `latlng` it gated an action row whose actions all exist as first-class features now). |
+| Value-history diff rendering | Legacy carried the same TODO, never implemented. |
+| CSV import dedupe / URL-source | "Coming Soon" stubs in legacy too. |
+| OAuth social login (9 providers declared) | Handler commented out — never live in legacy. Superseded by magic-link (M48 P2); social/OIDC tracked forward as M48 P3 / B6, not as parity. |
+| `categoriestags` `hideDefault` | The toggle existed but its data templates never rendered a "(Default)" marker to hide. |
+| `carouselselect` opts wiring | The whole field kind was commented out in `systemfields.js`. |
+
+### Superseded by a structurally better equivalent
+
+| Legacy item | What replaced it |
+| --- | --- |
+| Capability metadata flags table (canBeMain, inlinable, wide…) | Expressed structurally: plugin hooks, view configs, `defineFieldType` schemas. |
+| Number `valMin`/`valMax` (client-side HTML hints only, no server check) | `config.min`/`max` enforced by the plugin's `validate` on the server **and**, since the B30 follow-up, live in the browser through the same shared `validateEntryData` — strictly stronger than legacy on both sides. |
+| Sequential max()+1 counter scans (`globalIncr`/`numIncr`) | Atomic per-(field, scope) counter table (B30) — fixes legacy's duplicate-under-concurrency and reissue-after-delete faults while keeping the semantics. |
+| Legacy graph series cache modes | Server-side aggregation makes the cache layer moot (B31 tracks the series *mechanics* gap, which is real). |
+| Meteor-specific plumbing (reactive vars, DDP progress bar, timesync, SSR renderer, forced-reload internals) | Platform equivalents where the need survives (update banner, service worker, structured history diffs); the rest is era chrome. |
+| `runAdminCode` server eval, third-party geoip, Tawk/Hotjar embeds | Security liability / tracker embeds the open build deliberately excludes (see B33: consent surface exists if client analytics ever return). |
+| PWA install prompt, QR-of-page popup, social share, WordPress help bot | Era-specific chrome; the durable parts (offline shell, deploy reload, print CSS) shipped. |
+
+### Corrections — items that were HERE and moved back to the backlog
+
+| Item | Why it moved |
+| --- | --- |
+| `opts.hideTZ` (+ the datetime timezone model behind it) | B30 initially filed this as "timezone-naive by design". **Wrong call, corrected 2026-08-04**: legacy stored datetime as UTC instants (ISO strings via `moment.tz(...).toISOString()`) and rendered them zone-aware per viewer, with a per-view display-zone switcher (`event_changeTimeZone`) that `hideTZ` hid. The new platform's naive wall-clock storage shows every viewer the same wall time — i.e. *different instants* — which loses legacy's cross-timezone exactness. Filed as **B35** (UTC-instant storage + zone-aware display + switcher + `hideTZ`), where the port can also fix what legacy got wrong: the `date` kind's off-by-one west of UTC, the fetch-window/display-zone disagreement in calendar, and the never-persisted zone choice. |

@@ -1558,16 +1558,26 @@ legacy spec files. Promote to milestones as needed.
   seven create paths (API, open, portal, create-links, import, workflow
   engine, connector sync), so it fixes legacy's duplicate-under-
   concurrency and reissue-after-delete bugs; counters drop with the
-  field. Deliberately NOT ported (dead or broken in legacy source):
+  field. Deliberately NOT ported (dead or broken in legacy source —
+  full reasons in LEGACY-COVERAGE.md §"Deliberately not ported"):
   `opts.columns` (inert since a data migration; B15's chrome toggles
   supersede), checkbox `theme` / toggle `visual` (selectors were bound
-  to the wrong key and never reflected state), `hideTZ` (new datetime is
-  timezone-naive by design), `inlineAct` (no-op on latlngmap even in
-  legacy), voting/cumulvote icon defaults (never read), and the
-  alphanumeric odometer (`upIncr` — four distinct bugs in
-  alphaIncrement.js; prefix+pad covers the real uses). Number
+  to the wrong key and never reflected state), `inlineAct` (no-op on
+  latlngmap even in legacy), voting/cumulvote icon defaults (never
+  read), and the alphanumeric odometer (`upIncr` — four distinct bugs
+  in alphaIncrement.js; prefix+pad covers the real uses). Number
   `valMin`/`valMax` already exist as `min`/`max` with real server
-  enforcement; slider min/max/step already existed.
+  enforcement; slider min/max/step already existed. **Correction
+  (2026-08-04):** `hideTZ` was first filed here as "timezone-naive by
+  design" — wrong; it sat on top of legacy's UTC-instant storage +
+  zone-aware display, which is a real gap → **B35**. **Follow-up
+  shipped (same PR):** immediate client-side validation — the server's
+  `validateEntryData` moved into the plugin SDK and now also runs in
+  the browser (form fields flag min/max/pattern/plugin-rule problems
+  as the user types, `required` checked on the Save click, the inline
+  cell editor refuses to commit an invalid draft and says why); the
+  server's 422 stays the authority, its per-field messages already
+  rendered under the inputs.
 - **B31 — Graph series mechanics** (2026-08-03 audit). The 10 ECharts
   types outnumber legacy's 6, but legacy plotted true multi-series x/y
   (field vs field, ≤10 series, per-graph filter/sort/limit); the new
@@ -1613,6 +1623,36 @@ legacy spec files. Promote to milestones as needed.
   "screenreader mode" toggle is deliberately superseded: the modern
   approach is the semantic-HTML/ARIA work the accessibility pass already
   invested in, not a separate mode.
+- **B35 — UTC-instant datetime storage & zone-aware display**
+  (2026-08-04, correction of a B30 misfiling; product request — "times
+  and dates were always recorded in UTC… and work across the globe with
+  exact events"). Verified against legacy source: every datetime write
+  went `moment.tz(<wall clock>, <display zone>).toISOString()` — a
+  **UTC instant** — and every render went `moment.tz(value, zone)`
+  with the zone defaulting to the viewer's browser (`moment.tz.guess()`),
+  so two collaborators in different zones saw the *same instant* as
+  different wall times. A per-view globe button switched the display
+  zone (ephemeral, per template instance), with an amber warning when
+  viewing a zone other than your own; `opts.hideTZ` hid that button.
+  The new platform stores naive local strings ("YYYY-MM-DDTHH:MM"),
+  which shows everyone the same wall time — *different instants* — and
+  loses cross-timezone exactness. To build: (1) store `datetime` and
+  `startend` values as UTC instants (ISO `…Z`), converting at the input
+  boundary from the editor's zone; (2) render zone-aware, defaulting to
+  the viewer's zone, with the per-view zone switcher and its
+  not-your-zone warning; (3) `hideTZ` config to hide the switcher —
+  plus what legacy never had: an optional **per-field pinned zone**
+  ("always Europe/Paris"), which legacy users asked hideTZ to be and it
+  wasn't; (4) migration for stored naive values (interpret in a
+  deployment-configured assumed zone, or per-workspace default). Fix
+  what legacy got wrong while porting: the `date` kind's off-by-one
+  west of UTC (`new Date("2020-01-05")` parsed UTC, rendered local),
+  the calendar fetch-window/display-zone disagreement
+  (`startOf('day')` in browser zone vs grid in display zone), and the
+  zone choice never persisting. The `time` and `date` kinds stay
+  zone-less (a birthday has no timezone); `startend`/`datetime` are
+  the instants. Legacy refs: datetime.js:16-99, startend.js:19-161,
+  calendar.js:46-639, systemfields.js:557-744, dbschema.js:16.
 
 **Platform decision (2026-07-27): typed identifiers everywhere.** Every
 entity id is a TypeID (`app_01h4…`: prefix + base32 UUIDv7) — chosen for
