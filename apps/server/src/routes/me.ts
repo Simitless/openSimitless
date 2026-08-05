@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { idSchema, controlSchema } from "@simitless/core";
 import { isValidZone } from "@simitless/plugin-sdk";
@@ -75,6 +76,31 @@ const prefsSchema = z.object({
     })
     .optional(),
 });
+
+/**
+ * Merge a patch into a JSONB column **in the UPDATE itself**.
+ *
+ * These three columns are all "merge, don't replace", so that a client sending
+ * one key cannot wipe the others — a rule B34 relies on, since its date format,
+ * contrast and text size share `display_prefs` with B35's zone.
+ *
+ * Reading the row, merging in JavaScript and writing it back does that
+ * correctly for one request and *loses writes* for two. Two settings changed in
+ * quick succession — which is what the Account screen invites, since each
+ * control saves on change — both read the old row, and the second write
+ * clobbers the first. The symptom is a setting that appears to save and is
+ * gone on the next load, and it reproduced about one run in six.
+ *
+ * Postgres' `||` does the same merge atomically against the row as it is being
+ * written, so there is no window to interleave. `jsonb_strip_nulls` then gives
+ * `display_prefs` its "an explicit null means go back to auto" rule (the client
+ * has to say it out loud precisely *because* this merges) — the other two
+ * columns keep plain merge semantics, where a null was never meaningful.
+ */
+function mergeJsonb(column: AnyPgColumn, patch: unknown, stripNulls = false) {
+  const merged = sql`coalesce(${column}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb`;
+  return stripNulls ? sql`jsonb_strip_nulls(${merged})` : merged;
+}
 
 const addEmailSchema = z.object({ email: z.email() });
 
@@ -165,41 +191,17 @@ export default async function meRoutes(app: FastifyInstance) {
       async (request) => {
         const body = prefsSchema.parse(request.body);
         const userId = currentUserId(request);
-        const [current] = await controlDb
-          .select({
-            emailPrefs: users.emailPrefs,
-            profile: users.profile,
-            displayPrefs: users.displayPrefs,
-          })
-          .from(users)
-          .where(eq(users.id, userId))
-          .limit(1);
-        const merged = {
-          ...((current?.emailPrefs ?? {}) as Record<string, unknown>),
-          ...(body.emailPrefs ?? {}),
-        };
-        // Merge profile so a partial update doesn't clear other fields.
-        const mergedProfile = {
-          ...((current?.profile ?? {}) as Record<string, unknown>),
-          ...(body.profile ?? {}),
-        };
-        // Same merge for display preferences, so B34 adding a key later cannot
-        // wipe the zone — and an explicit null drops the key rather than
-        // storing null, which is what "follow my browser" means.
-        const mergedDisplay: Record<string, unknown> = {
-          ...((current?.displayPrefs ?? {}) as Record<string, unknown>),
-          ...(body.displayPrefs ?? {}),
-        };
-        for (const [key, value] of Object.entries(mergedDisplay)) {
-          if (value === null) delete mergedDisplay[key];
-        }
         await controlDb
           .update(users)
           .set({
             ...(body.locale ? { locale: body.locale } : {}),
-            ...(body.emailPrefs ? { emailPrefs: merged } : {}),
-            ...(body.profile ? { profile: mergedProfile } : {}),
-            ...(body.displayPrefs ? { displayPrefs: mergedDisplay } : {}),
+            ...(body.emailPrefs
+              ? { emailPrefs: mergeJsonb(users.emailPrefs, body.emailPrefs) }
+              : {}),
+            ...(body.profile ? { profile: mergeJsonb(users.profile, body.profile) } : {}),
+            ...(body.displayPrefs
+              ? { displayPrefs: mergeJsonb(users.displayPrefs, body.displayPrefs, true) }
+              : {}),
             updatedAt: new Date(),
           })
           .where(eq(users.id, userId));
