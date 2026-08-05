@@ -72,6 +72,29 @@ export {
   isDefaultDateFormat,
 } from "./dateFormat";
 /**
+ * M60 P2 — live tables, perspectives and dashboards inside a page's prose.
+ * The host renders them; the field plugin only holds the reference, because a
+ * field type that imported the app's data screens would invert the dependency
+ * the plugin boundary exists to keep. See EmbedContext.tsx — `resolve` is
+ * where a stored id stops being trusted.
+ */
+export {
+  EMBED_ID_ATTR,
+  EMBED_KIND_ATTR,
+  EMBED_KINDS,
+  type EmbedKind,
+  type EmbedTarget,
+  embedAttrs,
+  isEmbedKind,
+  parseEmbedAttrs,
+} from "./embed";
+export {
+  type EmbedHost,
+  EmbedHostProvider,
+  type EmbedOption,
+  useEmbedHost,
+} from "./EmbedContext";
+/**
  * B35 — zone conversion, re-exported here so a view or a field's Input can
  * render an instant in the viewer's zone without importing the server entry.
  */

@@ -37,7 +37,7 @@ Rules of maintenance:
 | M57 | **Guided workflow wizards** (the real legacy workflow feature) | ✅ P1 | section below — runner + editor + run journal shipped; visual editor joins M45 |
 | M58 | Per-record multilingual content (`i18n.<lang>.<field>`) | ✅ P1 | section below |
 | M59 | Field-kind conversion (data migration matrix) | ✅ | shipped — see section below |
-| M60 | **Notebook pages** (Notion-like docs inside an app) | 🟡 | section below — P1 shipped (page tree, title/body editing, search, quota, cascade delete); embeds and P2/P3 remain |
+| M60 | **Notebook pages** (Notion-like docs inside an app) | 🟡 | section below — P1 shipped (page tree, title/body editing, search, quota, cascade delete); **P2 embeds shipped** (live table / perspective / dashboard in a body, resolved against the viewer); sharing, comments, backlinks and record embeds remain |
 | M61 | **Record storage rework** (table per type, short keys, workspace schemas) | ✅ | [DESIGN-STORAGE.md](DESIGN-STORAGE.md) — schema per workspace, storage keys, table per type (5a+5b), per-field indexes with the field-editor toggle, keyset paging and the bounded count, all shipped. Re-benchmarking on the real shape (§2) disproved three of the document's own claims and each was then fixed: the list ORDER BY never matched the index every table carries (356.4 ms → 0.0 ms on the commonest query), a cursor never seeked (269.6 ms → 0.1 ms), and every per-field index would have been abandoned the moment the driver prepared a statement. The per-database ceiling question §10 left open was measured and declined on 2026-07-30 — see §10 |
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
@@ -804,15 +804,74 @@ ordinary ACL says so. Getting this wrong turns a docs feature into a data leak.
   make a customer-facing knowledge base scoped per end-user. This is arguably
   the commercial hook — "your app comes with its own documentation site".
 
+### P2 shipped — embeds (2026-08-04)
+
+A page body can hold a **live table, a saved perspective or a dashboard**,
+inserted from the editor's toolbar. This is the slice the section above calls
+"the feature": prose that can only sit *beside* the data is a wiki.
+
+**The document holds a reference and nothing else** — two data attributes on
+an empty `div`, no cached rows. A page therefore cannot go stale, cannot be
+edited into saying something the data does not, and cannot leak a row it
+happened to contain when it was written. Copy-paste and M58 translation move
+the reference rather than a frozen copy, so a translated page embeds the same
+live table.
+
+**Where the security note landed.** The rule was decided before the feature
+existed — resolve against the current viewer, never trust the document — and
+it needed two doors, because an embed is authored HTML that survives export,
+marketplace install and anyone who can write the field:
+
+- *The sanitiser* (`plugins/field-richtext/src/index.ts`) **rebuilds** every
+  embed from its own parse rather than passing it through, so what gets stored
+  is exactly a kind from the closed set plus a structurally valid id. A `style`,
+  a `class`, an unknown kind, a malformed id: gone, not repaired. Naming the
+  attributes in an allowlist would not have been enough — `sanitize-html`
+  allowlists names and has no opinion about values.
+- *The host* (`apps/web/src/components/PageEmbeds.tsx`) resolves each id against
+  lists the API already filtered for this reader, and renders "not available
+  here" **without fetching anything**. That last part is the point: a component
+  that fetched first and rendered the refusal afterwards would still answer
+  "does this id exist?" by how it failed.
+
+Everything the resolved component then loads goes through the ordinary API
+under the ordinary ACL; the host check only removes the class of leak where the
+document itself names something the reader was never meant to reach.
+
+**The kind set is exactly what this build renders.** The embed table above also
+lists `record` and `page`; they are not in `EMBED_KINDS` because they are not
+built — a record needs a picker, a page link needs backlinks on the target —
+and a kind the sanitiser accepts but nothing renders is a node that survives a
+save and then shows as a hole. They join the set when they join the renderer.
+
+**Two smaller decisions.** The format travels by *context*
+(`EmbedHostProvider`, mirroring B35's zone and B34's date format): a field type
+that imported the app's data screens would invert the dependency the plugin
+boundary exists to keep, and the same `richtext` field in an ordinary table has
+no host and behaves exactly as before. And an embedded `EntriesArea` takes its
+view from the document rather than from `?ppv=`, and never writes it back —
+two embedded views on one page would otherwise fight over the URL of the page
+that merely contains them.
+
+**Found while testing, not fixed here:** a page's body renders from its Yjs
+collaboration room, which survives a reload, so a body changed *through the
+API* is not visible to a client rejoining a room it has already opened. That
+predates embeds (it is true of any richtext edit made outside the editor) and
+is a P2-sharing/collaboration question rather than an embed one — but it is why
+`page-embeds.spec.ts` asserts persistence by reading the record back over the
+API instead of trusting the screen.
+
 ### Phasing
 
 1. **P1 — pages** — the `page` type kind, tree navigation, rich-text body
    reusing the existing editor, `table`/`perspective`/`record` embeds with
-   server-side ACL resolution, search integration.
-2. **P2 — sharing & collaboration** — public/portal page publishing, comments
-   (the collab module already has field locks and votes to build on), backlinks
-   and `@`-mentions of records and pages.
-3. **P3 — authoring depth** — dashboard/widget embeds, page templates
+   server-side ACL resolution, search integration. *(Embeds moved to P2 and
+   shipped there; `record` embeds deferred — see above.)*
+2. **P2 — embeds ✅**, then sharing & collaboration — public/portal page
+   publishing, comments (the collab module already has field locks and votes
+   to build on), backlinks and `@`-mentions of records and pages. The stale-
+   room note above belongs to this slice.
+3. **P3 — authoring depth** — record embeds and their picker, page templates
    (`doc_templates` is adjacent and may merge), AI drafting ("write the
    how-to for this table" — pages also become corpus for ask-your-data), and
    only if genuinely needed, a block-level model instead of one document body.

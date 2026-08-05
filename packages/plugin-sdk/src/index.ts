@@ -733,19 +733,23 @@ export {
   safeRegexInputLimit,
 } from "./safeRegex";
 
+/** The id shape, from its own leaf module — see entityId.ts for why. */
+export { ENTITY_ID_PATTERN, ENTITY_ID_RE, ENTITY_ID_SUFFIX_PATTERN } from "./entityId";
 /**
- * The ONE definition of what an entity id looks like (docs/IDS.md): a
- * TypeID — short lowercase prefix, underscore, 26-char Crockford-base32
- * UUIDv7 suffix (first char ≤ "7" per the spec's two leading zero bits).
- * Lives in the plugin SDK because plugins validate reference values (user
- * ids, record ids), so the id *shape* is contract surface; the registry of
- * prefixes and the semantic validators live in @simitless/core, which
- * derives them from these patterns. Embed `ENTITY_ID_PATTERN` when
- * composing larger regexes (e.g. template placeholders).
+ * M60 P2 — how an embed is written into a page's stored HTML. Exported from
+ * the server entry too, because the sanitiser is the half that decides
+ * whether one is real.
  */
-export const ENTITY_ID_SUFFIX_PATTERN = "[0-7][0-9a-hjkmnp-tv-z]{25}";
-export const ENTITY_ID_PATTERN = `[a-z]{2,4}_${ENTITY_ID_SUFFIX_PATTERN}`;
-export const ENTITY_ID_RE = new RegExp(`^${ENTITY_ID_PATTERN}$`);
+export {
+  EMBED_ID_ATTR,
+  EMBED_KIND_ATTR,
+  EMBED_KINDS,
+  type EmbedKind,
+  type EmbedTarget,
+  embedAttrs,
+  isEmbedKind,
+  parseEmbedAttrs,
+} from "./embed";
 export {
   type Cell,
   type CellMap,
