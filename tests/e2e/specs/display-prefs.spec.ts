@@ -51,6 +51,30 @@ test("preferences merge rather than replace, and null returns a setting to auto"
   expect(after.textSize).toBe("larger");
 });
 
+test("two settings saved at once both survive", async () => {
+  const { api } = await signUp();
+  // The Account screen saves on every change, so changing two settings in
+  // quick succession puts two writes in flight against one row. When the merge
+  // happened in JavaScript — read, combine, write back — both reads saw the
+  // old row and the second write dropped the first, which showed up as a
+  // setting that looked saved and was gone on the next load.
+  await Promise.all([
+    api.post("/api/me/prefs", { data: { displayPrefs: { textSize: "larger" } } }),
+    api.post("/api/me/prefs", { data: { displayPrefs: { contrast: "more" } } }),
+    api.post("/api/me/prefs", { data: { displayPrefs: { dateOrder: "ymd" } } }),
+    api.post("/api/me/prefs", { data: { displayPrefs: { zone: "Europe/Paris" } } }),
+  ]);
+  const prefs = (await (await api.get("/api/me/prefs")).json()) as {
+    displayPrefs: Record<string, string>;
+  };
+  expect(prefs.displayPrefs).toEqual({
+    textSize: "larger",
+    contrast: "more",
+    dateOrder: "ymd",
+    zone: "Europe/Paris",
+  });
+});
+
 test("a value outside the allowed set is refused, not stored", async () => {
   const { api } = await signUp();
   // A stored junk value would reach `classList.add()` on every page load.
