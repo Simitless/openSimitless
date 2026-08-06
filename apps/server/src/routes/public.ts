@@ -8,15 +8,16 @@ import { canReadField, scrubEntryData } from "../modules/entries/acl";
 import { collectRefIds, displayValueOf } from "../modules/entries/display";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { translateFilters, translateFilterTree } from "../modules/entries/filters";
-import { resolveScopeZone } from "../modules/requestZone";
 import { fromStorage } from "../modules/entries/storageEncoding";
 import { loadReferencedEntries } from "../modules/entries/typeScope";
 import type { FieldRow } from "../modules/entries/validate";
 import { toWire } from "../modules/entries/wire";
 import { signFileUrlsInRows } from "../modules/fileUrls";
+import { publicEmbedTokens } from "../modules/pageShareEmbeds";
+import { resolveScopeZone } from "../modules/requestZone";
 import { registry } from "../plugins";
 
-const { perspectiveShares, users } = controlSchema;
+const { pageShares, perspectiveShares, users } = controlSchema;
 const { perspectives, types } = dataSchema;
 
 const filterListSchema = z.array(filterSchema);
@@ -206,6 +207,76 @@ export default async function publicRoutes(app: FastifyInstance) {
       entries: signFileUrlsInRows(appRows, Date.now() / 1000),
       refs,
       users: userLabels,
+    };
+  });
+
+  /**
+   * M60 P2 — a published page, read by anybody holding the link.
+   *
+   * The token grants the page's own title and body prose. Live data embedded in
+   * that body is resolved separately and narrowly: `publicEmbedTokens` returns
+   * only embeds that are *already* published in their own right, so publishing
+   * a page cannot widen access to anything. See modules/pageShareEmbeds.ts for
+   * why that is the rule rather than resolving embeds as the page's author.
+   */
+  app.get("/public/page/:token", async (request, reply) => {
+    const { token } = request.params as { token: string };
+    const [share] = await controlDb
+      .select()
+      .from(pageShares)
+      .where(eq(pageShares.token, token))
+      .limit(1);
+    if (!share) return reply.code(404).send({ error: "page not found" });
+
+    const { db } = await dataDbForWorkspace(share.workspaceId);
+    const pageFields = (await db
+      .select({
+        id: types.id,
+        kind: types.kind,
+        name: types.name,
+        config: types.config,
+        storageKey: types.storageKey,
+      })
+      .from(types)
+      .where(
+        and(eq(types.workspaceId, share.workspaceId), eq(types.parentId, share.pageTypeId)),
+      )) as FieldRow[];
+    const titleField = pageFields.find((field) => field.kind === "text");
+    const bodyField = pageFields.find((field) => field.kind === "richtext");
+
+    const table = entryTableFor(share.pageTypeId);
+    const [row] = await db
+      .select({ data: table.data })
+      .from(table)
+      .where(and(eq(table.workspaceId, share.workspaceId), eq(table.id, share.pageId)))
+      .limit(1);
+    // The page was deleted after being published. Its token is now inert, and
+    // saying "not found" is the honest answer as well as the discreet one.
+    if (!row) return reply.code(404).send({ error: "page not found" });
+
+    // `fromStorage` re-keys storage keys to field ids, so everything below
+    // speaks the same ids the rest of the API does.
+    const values = fromStorage(pageFields, row.data);
+    const readString = (field: FieldRow | undefined): string => {
+      const value = field ? values[field.id] : undefined;
+      return typeof value === "string" ? value : "";
+    };
+    const body = readString(bodyField);
+
+    // Every perspective this workspace has actually published. This is the
+    // whole of what an embed may draw on — not the author's permissions.
+    const published = await controlDb
+      .select({
+        perspectiveId: perspectiveShares.perspectiveId,
+        token: perspectiveShares.token,
+      })
+      .from(perspectiveShares)
+      .where(eq(perspectiveShares.workspaceId, share.workspaceId));
+
+    return {
+      title: readString(titleField),
+      body,
+      embeds: publicEmbedTokens(body, new Map(published.map((p) => [p.perspectiveId, p.token]))),
     };
   });
 }

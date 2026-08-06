@@ -867,10 +867,31 @@ API instead of trusting the screen.
    reusing the existing editor, `table`/`perspective`/`record` embeds with
    server-side ACL resolution, search integration. *(Embeds moved to P2 and
    shipped there; `record` embeds deferred — see above.)*
-2. **P2 — embeds ✅**, then sharing & collaboration — public/portal page
-   publishing, comments (the collab module already has field locks and votes
-   to build on), backlinks and `@`-mentions of records and pages. The stale-
-   room note above belongs to this slice.
+2. **P2 — embeds ✅**, **public page publishing ✅**, then the rest of sharing
+   & collaboration — portal page publishing, comments (the collab module
+   already has field locks and votes to build on), backlinks and `@`-mentions
+   of records and pages. The stale-room note above belonged to this slice and
+   is fixed.
+
+   **The rule publishing follows — a page share grants prose, not data.**
+   A page body can embed live data, and the tempting implementation resolves
+   those embeds as the page's *author* so the published page looks the way its
+   author sees it. That would mean publishing a how-to guide silently
+   republished every row the author could read. Instead publishing composes
+   existing grants: an embed shows live data **only if the thing embedded is
+   already published in its own right**. An embedded perspective resolves to
+   its own `perspective_shares` token and serves the rows that perspective's
+   filter allows — the filter that was already the authorization boundary for
+   its own public link. Publishing the page adds no access; it arranges access
+   somebody granted deliberately.
+
+   A `table` or `dashboard` embed therefore never renders publicly, and that is
+   a decision rather than a gap: a whole table has no filter standing between
+   it and a stranger, which is precisely why perspective shares exist. The
+   route to publishing table data is the one that already exists — make a
+   perspective, share it, embed that. See `modules/pageShareEmbeds.ts` and
+   `page-publishing.spec.ts`, which tests the boundary from outside, over the
+   HTTP surface an attacker would actually use.
 3. **P3 — authoring depth** — record embeds and their picker, page templates
    (`doc_templates` is adjacent and may merge), AI drafting ("write the
    how-to for this table" — pages also become corpus for ask-your-data), and

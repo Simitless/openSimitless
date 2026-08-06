@@ -320,6 +320,28 @@ export const perspectiveShares = pgTable("perspective_shares", {
 });
 
 /**
+ * M60 P2 — public page shares. Same capability model as `perspectiveShares`
+ * above, and deliberately so, but the grant is narrower than it looks: the
+ * token exposes the page's own title and body prose and nothing else.
+ *
+ * Live data embedded in that body is NOT covered. Each embed is resolved
+ * against the share the embedded thing has in its own right, so publishing a
+ * page can never widen access — see `pageShareEmbeds` in routes/public.ts.
+ */
+export const pageShares = pgTable("page_shares", {
+  token: text("token").primaryKey(),
+  workspaceId: text("workspace_id")
+    .notNull()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  appId: text("app_id").notNull(),
+  /** A row id only means something against the table holding it (M61). */
+  pageTypeId: text("page_type_id").notNull(),
+  pageId: text("page_id").notNull(),
+  createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
  * Data-plane routing: which database holds a workspace's app data.
  * A NULL databaseUrl means the default shared data database. Flipping this
  * pointer (after copying the rows) moves a workspace to dedicated hardware —
