@@ -38,6 +38,7 @@ import meRoutes from "./routes/me";
 import memberRoutes from "./routes/members";
 import metaRoutes from "./routes/meta";
 import openRoutes from "./routes/open";
+import pageShareRoutes from "./routes/pageShares";
 import perspectiveRoutes from "./routes/perspectives";
 import portalRoutes from "./routes/portal";
 import publicRoutes from "./routes/public";
@@ -419,6 +420,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(typeRoutes, { prefix: "/api" });
   await app.register(entryRoutes, { prefix: "/api" });
   await app.register(perspectiveRoutes, { prefix: "/api" });
+  await app.register(pageShareRoutes, { prefix: "/api" });
   await app.register(dashboardRoutes, { prefix: "/api" });
   await app.register(configHistoryRoutes, { prefix: "/api" });
   await app.register(ioRoutes, { prefix: "/api" });
