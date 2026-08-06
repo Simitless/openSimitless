@@ -1,4 +1,11 @@
-import { roleAtLeast, type Role } from "../../auth/roles";
+import { ROLES } from "@simitless/core";
+import {
+  type CalculationConfig,
+  fieldsUsed,
+  formulaOf,
+  parseFormula,
+} from "@simitless/field-calculation";
+import { type Role, roleAtLeast } from "../../auth/roles";
 import type { FieldError, FieldRow } from "./validate";
 
 /**
@@ -67,13 +74,82 @@ export function canWriteField(field: FieldRow, role: string | undefined): boolea
   return (!acl.read || roleAtLeast(role, acl.read)) && (!minimum || roleAtLeast(role, minimum));
 }
 
+/** The stricter of two read minimums; `undefined` means "no restriction". */
+function stricter(a: Role | undefined, b: Role | undefined): Role | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  return ROLES.indexOf(a) >= ROLES.indexOf(b) ? a : b;
+}
+
+/**
+ * The read minimum each field really carries, once arithmetic is accounted for.
+ *
+ * A calculation is a *view* of the fields it reads, so it cannot be more
+ * readable than they are: `{{salary}}` returns the salary whatever the
+ * calculation's own ACL says. Authoring a formula needs `schema.edit`, which is
+ * an admin capability, while `acl.read` may name `owner` — so without this an
+ * admin could read any owner-only column by pointing a formula at it, which is
+ * the one thing `read: "owner"` exists to prevent.
+ *
+ * Enforcing it here rather than only at authoring time matters: it covers the
+ * formulas already stored, which a validation rule added today would not.
+ *
+ * Inheritance is transitive (a calculation reading a calculation), so this runs
+ * to a fixed point. Field counts per type are small and the loop is bounded by
+ * the chain length, so this stays cheap on the read path.
+ */
+export function effectiveReadAcl(fields: FieldRow[]): Map<string, Role | undefined> {
+  const effective = new Map<string, Role | undefined>(
+    fields.map((field) => [field.id, aclOf(field).read]),
+  );
+
+  const references = new Map<string, string[]>();
+  for (const field of fields) {
+    if (field.kind !== "calculation") continue;
+    const formula = formulaOf(field.config as CalculationConfig | null);
+    if (!formula) continue;
+    try {
+      // A formula we cannot parse cannot be evaluated either, so it leaks
+      // nothing and needs no inherited restriction.
+      const tree =
+        typeof formula === "string"
+          ? parseFormula(formula)
+          : "root" in formula
+            ? formula.root
+            : formula;
+      references.set(field.id, fieldsUsed(tree));
+    } catch {
+      // Ignored deliberately — see above.
+    }
+  }
+  if (references.size === 0) return effective;
+
+  for (let pass = 0; pass <= references.size; pass += 1) {
+    let changed = false;
+    for (const [id, used] of references) {
+      let minimum = effective.get(id);
+      for (const reference of used) minimum = stricter(minimum, effective.get(reference));
+      if (minimum !== effective.get(id)) {
+        effective.set(id, minimum);
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+  return effective;
+}
+
 /** Strip values the role may not read (list/detail/history responses). */
 export function scrubEntryData(
   fields: FieldRow[],
   data: Record<string, unknown>,
   role: string | undefined,
 ): Record<string, unknown> {
-  const hidden = fields.filter((field) => !canReadField(field, role));
+  const effective = effectiveReadAcl(fields);
+  const hidden = fields.filter((field) => {
+    const minimum = effective.get(field.id);
+    return minimum !== undefined && !roleAtLeast(role, minimum);
+  });
   if (hidden.length === 0) return data;
   const scrubbed = { ...data };
   for (const field of hidden) delete scrubbed[field.id];

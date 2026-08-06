@@ -16,6 +16,7 @@ import { api } from "./api";
 import { signOut, useSession } from "./auth-client";
 import Breadcrumbs from "./components/Breadcrumbs";
 import FilePreviewHost from "./components/FilePreview";
+import InvitationsLink from "./components/InvitationsLink";
 import NotificationBell from "./components/NotificationBell";
 import SearchPalette from "./components/SearchPalette";
 import TermsBanner from "./components/TermsBanner";
@@ -26,6 +27,7 @@ import AdminPage from "./pages/AdminPage";
 import AppPage from "./pages/AppPage";
 import CreateLinkPage from "./pages/CreateLinkPage";
 import EntryPage from "./pages/EntryPage";
+import InvitationsPage from "./pages/InvitationsPage";
 import InvitePage from "./pages/InvitePage";
 import { PrivacyPage, TermsPage } from "./pages/LegalPage";
 import MarketplaceListingPage from "./pages/MarketplaceListingPage";
@@ -290,6 +292,7 @@ function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => voi
           <div className="flex flex-wrap items-baseline gap-3 text-sm">
             <SearchPalette />
             <ThemeAndLanguage />
+            <InvitationsLink />
             <NotificationBell />
             <Link to="/account" className="max-w-40 truncate text-gray-500 hover:underline">
               {userName}
@@ -465,6 +468,13 @@ const notificationsRoute = createRoute({
   component: NotificationsPage,
 });
 
+/** B32: every invitation waiting on this account, wherever it came from. */
+const invitationsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/invitations",
+  component: InvitationsPage,
+});
+
 const adminRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/admin",
@@ -485,6 +495,7 @@ const routeTree = rootRoute.addChildren([
   workflowsRoute,
   inviteRoute,
   notificationsRoute,
+  invitationsRoute,
   entryRoute,
   pageRoute,
   publicPerspectiveRoute,

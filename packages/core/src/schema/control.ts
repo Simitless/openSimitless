@@ -208,6 +208,9 @@ export const invitations = pgTable("invitations", {
   invitedBy: text("invited_by").references(() => users.id, { onDelete: "set null" }),
   acceptedBy: text("accepted_by").references(() => users.id, { onDelete: "set null" }),
   acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+  /** B32: turned down rather than ignored. Cleared if the address is re-invited. */
+  declinedAt: timestamp("declined_at", { withTimezone: true }),
+  declinedBy: text("declined_by").references(() => users.id, { onDelete: "set null" }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

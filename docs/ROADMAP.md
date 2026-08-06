@@ -853,13 +853,30 @@ view from the document rather than from `?ppv=`, and never writes it back —
 two embedded views on one page would otherwise fight over the URL of the page
 that merely contains them.
 
-**Found while testing, not fixed here:** a page's body renders from its Yjs
-collaboration room, which survives a reload, so a body changed *through the
-API* is not visible to a client rejoining a room it has already opened. That
-predates embeds (it is true of any richtext edit made outside the editor) and
-is a P2-sharing/collaboration question rather than an embed one — but it is why
-`page-embeds.spec.ts` asserts persistence by reading the record back over the
-API instead of trusting the screen.
+**Found while testing, fixed separately:** a page's body renders from its Yjs
+collaboration room, which survived a reload, so a body changed *through the
+API* was not visible to a client rejoining a room it had already opened. It
+predated embeds — it was true of any richtext edit made outside the editor —
+which is why `page-embeds.spec.ts` asserts persistence by reading the record
+back over the API instead of trusting the screen.
+
+Chasing it turned up three defects on that path, all now fixed (see
+`docs/COLLAB-EDITING.md` §3 and `collab-staleness.spec.ts`):
+
+- **Rooms were immortal.** `y-websocket` evicts a document only when a
+  persistence layer is registered, and none was — so the map grew for the life
+  of the process and every stale room was an unreconciled second copy of a
+  value that lives in Postgres.
+- **The room's socket was dropped and rebuilt constantly**, because the
+  provider was keyed on an object the caller rebuilds every render, and the
+  document was created by `useMemo` but destroyed by a separate cleanup — so a
+  remount bound the editor to an already-destroyed document.
+- **The join dropped Yjs' opening sync message**, because the route did its
+  session and ACL lookups inside the socket handler rather than before the
+  upgrade. `provider.synced` then stayed false forever. This failed quietly —
+  edits still flowed — but seeding a room from stored HTML asks exactly that
+  question, so a record could open into an empty editor and the first keystroke
+  would save the emptiness over it.
 
 ### Phasing
 
@@ -1440,9 +1457,16 @@ legacy spec files. Promote to milestones as needed.
   round-trip. **Still open, by size:** smaller standalone items —
   a field-driven
   display colour (`displc`, mirrors the already-shipped `displayFields`),
-  barcode-on-record / direct-access lookup, and a hidden-helper-field mode
-  pending a 15-minute spike on whether formula evaluation already bypasses
-  field ACL. **Not worth porting:** the fixed-grid form-layout cosmetics
+  barcode-on-record / direct-access lookup, and a hidden-helper-field mode.
+  **The spike is done, and the answer was yes:** formula evaluation bypassed
+  field ACL entirely. Authoring a formula needs `schema.edit`, an *admin*
+  capability, while `acl.read` may name `owner` — so an admin could read any
+  owner-only column by pointing `{{thatField}}` at it, and `formula-trace`
+  handed it over even more directly, having documented that it skips ACL
+  scrubbing "because schema editors are admins". Fixed by making a derived
+  value inherit the strictest `acl.read` of everything it reads, transitively
+  and at read time so stored formulas are covered too (`effectiveReadAcl`,
+  `formula-acl.spec.ts`). **Not worth porting:** the fixed-grid form-layout cosmetics
   (`notitle`, `noicon`, `nogreen`, `noframe`, `noPad`, `forceWidth`, …),
   which have no host layout to attach to today. Legacy's `market` flag
   itself is superseded — see the new **B29 — Marketplace** below, built as
@@ -1764,14 +1788,26 @@ legacy spec files. Promote to milestones as needed.
 
   **Still open:** folder view's real file-browser semantics; user-to-user
   in-app feedback
-  widget; an aggregate `/invitations` screen (accept and reject); admin
+  widget; admin
   live-ops screens (sessions/perf/status); account-activity panel;
   discussion in-thread attachments; white-label flags (`wl`,
   `greyhead`); an exit-feedback prompt on account deletion (legacy
   `sendFeedbackEmail`, usersecurity.js:159 — optional free text mailed to
   the operators).
 
-  **Shipped since:** **notification replies + a full notifications page.**
+  **Shipped since:** the aggregate **`/invitations` screen**. An invitation
+  used to be reachable only through the token link in the notification
+  announcing it, so clearing the notification stranded a perfectly valid
+  invitation with nowhere to look it up and no way to refuse it. The screen
+  lists everything waiting on the account — matched against the sign-in
+  address *and* B22's verified secondary addresses, never unverified ones,
+  or adding somebody else's address would list their invitations — and
+  offers Decline beside Accept. Declining is a state on the invitation
+  (`declined_at`), so the inviter stops seeing it as pending and can tell
+  refusal from inattention; re-inviting the address clears it, or a single
+  "no thanks" would lock that address out for good.
+
+  **Also shipped:** **notification replies + a full notifications page.**
   The bell is for glancing — a handful of recent lines — so anything older
   had nowhere to live, and somebody who had clearly written *to* you could
   not be answered. `/notifications` holds the history, filters to unread,

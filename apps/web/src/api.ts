@@ -552,6 +552,24 @@ export interface Invitation {
   expiresAt: string;
 }
 
+/**
+ * B32: an invitation this account can act on, as listed by `/api/invitations`.
+ * Keyed by token rather than id — the token is what accept and decline take,
+ * and it is the only handle the invitee is ever given.
+ */
+export interface PendingInvitation {
+  token: string;
+  role: string;
+  /** Which of my addresses it was sent to — I may have several. */
+  email: string;
+  createdAt: string;
+  expiresAt: string;
+  workspaceId: string;
+  workspaceName: string;
+  invitedByName: string | null;
+  invitedByEmail: string | null;
+}
+
 export interface Notification {
   id: string;
   kind: string;
@@ -1780,6 +1798,10 @@ export const api = {
     request<{ workspaceName: string; role: string }>(`/api/invitations/${token}`),
   acceptInvitation: (token: string) =>
     request<{ workspaceId: string }>(`/api/invitations/${token}/accept`, json({})),
+  /** B32: every invitation waiting on this account, across workspaces. */
+  myInvitations: () => request<PendingInvitation[]>("/api/invitations"),
+  declineInvitation: (token: string) =>
+    request<void>(`/api/invitations/${token}/decline`, { method: "POST" }),
 
   notifications: (options: { unread?: boolean; limit?: number } = {}) => {
     const query = new URLSearchParams();

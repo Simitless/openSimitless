@@ -1,5 +1,5 @@
 import { controlSchema } from "@simitless/core";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -18,7 +18,8 @@ import { sendTemplated } from "../modules/emailTemplates";
 import { notifyUser } from "../modules/notify";
 import { bus } from "../realtime";
 
-const { invitations, notifications, users, workspaceMembers, workspaces } = controlSchema;
+const { invitations, notifications, userEmails, users, workspaceMembers, workspaces } =
+  controlSchema;
 
 const inviteSchema = z.object({
   email: z.email(),
@@ -56,17 +57,28 @@ export default async function memberRoutes(app: FastifyInstance) {
 
     scoped.get("/workspaces/:workspaceId/invitations", async (request) => {
       const { workspaceId } = request.params as { workspaceId: string };
-      return controlDb
-        .select({
-          id: invitations.id,
-          email: invitations.email,
-          role: invitations.role,
-          createdAt: invitations.createdAt,
-          expiresAt: invitations.expiresAt,
-        })
-        .from(invitations)
-        .where(and(eq(invitations.workspaceId, workspaceId), isNull(invitations.acceptedAt)))
-        .orderBy(desc(invitations.createdAt));
+      return (
+        controlDb
+          .select({
+            id: invitations.id,
+            email: invitations.email,
+            role: invitations.role,
+            createdAt: invitations.createdAt,
+            expiresAt: invitations.expiresAt,
+          })
+          .from(invitations)
+          // Declined invitations are no longer pending: they are not actionable
+          // by anyone, and leaving them here would read as "still waiting".
+          // Re-inviting the address revives the row (see the POST below).
+          .where(
+            and(
+              eq(invitations.workspaceId, workspaceId),
+              isNull(invitations.acceptedAt),
+              isNull(invitations.declinedAt),
+            ),
+          )
+          .orderBy(desc(invitations.createdAt))
+      );
     });
 
     scoped.post(
@@ -117,7 +129,17 @@ export default async function memberRoutes(app: FastifyInstance) {
         const [invitation] = pending
           ? await controlDb
               .update(invitations)
-              .set({ role: body.role, token, invitedBy: inviterId, expiresAt })
+              // Re-inviting is how an admin asks again after a refusal, so it
+              // clears the decline — otherwise the new invitation would arrive
+              // already turned down and the admin would have no way to reopen it.
+              .set({
+                role: body.role,
+                token,
+                invitedBy: inviterId,
+                expiresAt,
+                declinedAt: null,
+                declinedBy: null,
+              })
               .where(eq(invitations.id, pending.id))
               .returning()
           : await controlDb
@@ -291,6 +313,86 @@ export default async function memberRoutes(app: FastifyInstance) {
   await app.register(async (scoped) => {
     scoped.addHook("preHandler", requireUser);
 
+    /**
+     * B32 — every invitation waiting on me, wherever it came from.
+     *
+     * Until now an invitation could only be reached through the token link in
+     * the notification that announced it. Lose the notification and the
+     * invitation is effectively gone, even though it is still valid.
+     *
+     * "Mine" means addressed to an email this account has **proved** it owns:
+     * the sign-in address, plus B22 secondary addresses that are verified.
+     * Unverified ones are deliberately excluded — otherwise adding someone
+     * else's address to my account would list, and let me accept, invitations
+     * meant for them.
+     */
+    scoped.get("/invitations", async (request) => {
+      const userId = currentUserId(request);
+      const [user] = await controlDb
+        .select({ email: users.email })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+      const verified = await controlDb
+        .select({ email: userEmails.email })
+        .from(userEmails)
+        .where(and(eq(userEmails.userId, userId), isNotNull(userEmails.verifiedAt)));
+
+      const mine = [user?.email, ...verified.map((row) => row.email)]
+        .filter((email): email is string => typeof email === "string" && email !== "")
+        .map((email) => email.toLowerCase());
+      if (mine.length === 0) return [];
+
+      return (
+        controlDb
+          .select({
+            token: invitations.token,
+            role: invitations.role,
+            email: invitations.email,
+            createdAt: invitations.createdAt,
+            expiresAt: invitations.expiresAt,
+            workspaceId: invitations.workspaceId,
+            workspaceName: workspaces.name,
+            invitedByName: users.name,
+            invitedByEmail: users.email,
+          })
+          .from(invitations)
+          .innerJoin(workspaces, eq(workspaces.id, invitations.workspaceId))
+          // The inviter may have been deleted since; a left join keeps the
+          // invitation listed rather than dropping it with its author.
+          .leftJoin(users, eq(users.id, invitations.invitedBy))
+          .where(
+            and(
+              inArray(invitations.email, mine),
+              isNull(invitations.acceptedAt),
+              isNull(invitations.declinedAt),
+              gt(invitations.expiresAt, new Date()),
+            ),
+          )
+          .orderBy(desc(invitations.createdAt))
+      );
+    });
+
+    /** B32 — turn one down. Idempotent-ish: a second decline is a 410, as accept is. */
+    scoped.post("/invitations/:token/decline", async (request, reply) => {
+      const { token } = request.params as { token: string };
+      const userId = currentUserId(request);
+      const [invitation] = await controlDb
+        .select()
+        .from(invitations)
+        .where(eq(invitations.token, token))
+        .limit(1);
+      if (!invitation) return reply.code(404).send({ error: "invitation not found" });
+      if (invitation.acceptedAt) return reply.code(410).send({ error: "already accepted" });
+      if (invitation.declinedAt) return reply.code(410).send({ error: "already declined" });
+
+      await controlDb
+        .update(invitations)
+        .set({ declinedAt: new Date(), declinedBy: userId })
+        .where(eq(invitations.id, invitation.id));
+      return reply.code(204).send();
+    });
+
     scoped.get("/invitations/:token", async (request, reply) => {
       const { token } = request.params as { token: string };
       const [invitation] = await controlDb
@@ -298,6 +400,7 @@ export default async function memberRoutes(app: FastifyInstance) {
           workspaceId: invitations.workspaceId,
           role: invitations.role,
           acceptedAt: invitations.acceptedAt,
+          declinedAt: invitations.declinedAt,
           expiresAt: invitations.expiresAt,
           workspaceName: workspaces.name,
         })
@@ -307,6 +410,7 @@ export default async function memberRoutes(app: FastifyInstance) {
         .limit(1);
       if (!invitation) return reply.code(404).send({ error: "invitation not found" });
       if (invitation.acceptedAt) return reply.code(410).send({ error: "already accepted" });
+      if (invitation.declinedAt) return reply.code(410).send({ error: "declined" });
       if (invitation.expiresAt < new Date()) return reply.code(410).send({ error: "expired" });
       return { workspaceName: invitation.workspaceName, role: invitation.role };
     });
@@ -321,6 +425,7 @@ export default async function memberRoutes(app: FastifyInstance) {
         .limit(1);
       if (!invitation) return reply.code(404).send({ error: "invitation not found" });
       if (invitation.acceptedAt) return reply.code(410).send({ error: "already accepted" });
+      if (invitation.declinedAt) return reply.code(410).send({ error: "declined" });
       if (invitation.expiresAt < new Date()) return reply.code(410).send({ error: "expired" });
 
       await controlDb
