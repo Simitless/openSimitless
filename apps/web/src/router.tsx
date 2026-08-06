@@ -1,36 +1,35 @@
+import { CommercialLanding } from "@commercial";
+import { DateFormatProvider } from "@simitless/plugin-sdk/client";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createRootRoute,
   createRoute,
   createRouter,
   Link,
+  lazyRouteComponent,
   Outlet,
   useRouterState,
 } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect } from "react";
-import { DateFormatProvider } from "@simitless/plugin-sdk/client";
-import { api } from "./api";
-import { dateFormatOf, useAppliedDisplayPrefs } from "./displayPrefs";
 import AuthForm from "./AuthForm";
+import { api } from "./api";
 import { signOut, useSession } from "./auth-client";
-import { isLanguage, LOCALES, translateIn, useI18n } from "./i18n";
-import { clearServiceWorkerCaches } from "./registerServiceWorker";
-import { applyLocalePrefix } from "./seo";
-import { useTheme } from "./theme";
-import { trackingCentrale, useBackgroundTracking } from "./tracking";
-import { useOnlineStatus } from "./useOnlineStatus";
-import { useUpdateAvailable } from "./useUpdateCheck";
 import Breadcrumbs from "./components/Breadcrumbs";
 import FilePreviewHost from "./components/FilePreview";
+import InvitationsLink from "./components/InvitationsLink";
 import NotificationBell from "./components/NotificationBell";
 import SearchPalette from "./components/SearchPalette";
+import TermsBanner from "./components/TermsBanner";
+import { dateFormatOf, useAppliedDisplayPrefs } from "./displayPrefs";
+import { isLanguage, LOCALES, translateIn, useI18n } from "./i18n";
 import AccountPage from "./pages/AccountPage";
 import AdminPage from "./pages/AdminPage";
 import AppPage from "./pages/AppPage";
 import CreateLinkPage from "./pages/CreateLinkPage";
-import { lazyRouteComponent } from "@tanstack/react-router";
 import EntryPage from "./pages/EntryPage";
+import InvitationsPage from "./pages/InvitationsPage";
 import InvitePage from "./pages/InvitePage";
+import { PrivacyPage, TermsPage } from "./pages/LegalPage";
 import MarketplaceListingPage from "./pages/MarketplaceListingPage";
 import MarketplacePage from "./pages/MarketplacePage";
 import OpenAppPage from "./pages/OpenAppPage";
@@ -40,16 +39,20 @@ import PublicPerspectivePage from "./pages/PublicPerspectivePage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import TemplateDemoPage from "./pages/TemplateDemoPage";
 import TemplatesPage from "./pages/TemplatesPage";
-import WorkspacePage from "./pages/WorkspacePage";
-import WorkspacesPage from "./pages/WorkspacesPage";
-import WorkspaceSettingsPage from "./pages/WorkspaceSettingsPage";
 import WelcomePage from "./pages/WelcomePage";
-import { PrivacyPage, TermsPage } from "./pages/LegalPage";
-import TermsBanner from "./components/TermsBanner";
-import { CommercialLanding } from "@commercial";
+import WorkspacePage from "./pages/WorkspacePage";
+import WorkspaceSettingsPage from "./pages/WorkspaceSettingsPage";
+import WorkspacesPage from "./pages/WorkspacesPage";
+import { clearServiceWorkerCaches } from "./registerServiceWorker";
+import { applyLocalePrefix } from "./seo";
+import { useTheme } from "./theme";
+import { trackingCentrale, useBackgroundTracking } from "./tracking";
+import { useOnlineStatus } from "./useOnlineStatus";
+import { useUpdateAvailable } from "./useUpdateCheck";
 
 /** The branded landing overrides the open /welcome in a pro build (M47). */
 const LandingPage = CommercialLanding ?? WelcomePage;
+
 import { useRealtimeInvalidation } from "./useRealtime";
 
 /**
@@ -288,6 +291,7 @@ function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => voi
           <div className="flex flex-wrap items-baseline gap-3 text-sm">
             <SearchPalette />
             <ThemeAndLanguage />
+            <InvitationsLink />
             <NotificationBell />
             <Link to="/account" className="max-w-40 truncate text-gray-500 hover:underline">
               {userName}
@@ -456,6 +460,13 @@ const accountRoute = createRoute({
   component: AccountPage,
 });
 
+/** B32: every invitation waiting on this account, wherever it came from. */
+const invitationsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/invitations",
+  component: InvitationsPage,
+});
+
 const adminRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/admin",
@@ -475,6 +486,7 @@ const routeTree = rootRoute.addChildren([
   dashboardsRoute,
   workflowsRoute,
   inviteRoute,
+  invitationsRoute,
   entryRoute,
   pageRoute,
   publicPerspectiveRoute,
