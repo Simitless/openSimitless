@@ -319,6 +319,11 @@ export async function buildApp(): Promise<FastifyInstance> {
   // the URL. See modules/collabAuth.ts.
   const { setupWSConnection, setPersistence } = await import("y-websocket/bin/utils");
 
+  // The authorised room name, handed from the preValidation hook below to the
+  // handler. Keyed by request and deleted on pickup; weak so an upgrade that
+  // never reaches the handler cannot hold the entry.
+  const collabDocNames = new WeakMap<object, string>();
+
   // Let a room die with the last person in it.
   //
   // y-websocket keeps every doc it has ever created in a module-level map, and
@@ -345,42 +350,67 @@ export async function buildApp(): Promise<FastifyInstance> {
     provider: null,
   });
 
-  app.get("/ws/collab/:room", { websocket: true }, async (socket, request) => {
-    const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
-    if (!session) {
-      socket.close(1008, "authentication required");
-      return;
-    }
-    const { workspaceId, appId, typeId, entryId, fieldId } = (request.query ?? {}) as {
-      workspaceId?: string;
-      appId?: string;
-      typeId?: string;
-      entryId?: string;
-      fieldId?: string;
-    };
-    if (!workspaceId || !appId || !typeId || !entryId || !fieldId) {
-      socket.close(1008, "missing collab target");
-      return;
-    }
-    const docName = await authorizeCollabJoin({
-      userId: session.user.id,
-      workspaceId,
-      appId,
-      typeId,
-      entryId,
-      fieldId,
-    });
-    if (!docName) {
-      socket.close(1008, "forbidden");
-      return;
-    }
-    try {
-      setupWSConnection(socket, request.raw, { docName, gc: true });
-    } catch (error) {
-      request.log.error({ err: error }, "collab setupWSConnection failed");
-      socket.close(1011, "collab init failed");
-    }
-  });
+  /**
+   * Authorise BEFORE the upgrade, so the handler itself can be synchronous.
+   *
+   * This used to be one async handler: two awaited database round trips —
+   * the session, then the field ACL — and only then `setupWSConnection`. But
+   * the socket is already open and the client does not wait to be invited. Yjs
+   * sends its opening sync step the moment the connection is up, which landed
+   * in that gap with no `message` listener attached yet and was dropped on the
+   * floor. The client never got the reply that step was asking for, so
+   * `provider.synced` stayed false for the life of the connection.
+   *
+   * Nothing looked broken, which is why it survived: edits still flowed, so
+   * two people could type at each other quite happily. Only the things that
+   * ask "has this room synced yet?" were affected — and seeding a room from
+   * stored HTML is exactly that question, which is why a record could open
+   * into an empty editor.
+   *
+   * A `preValidation` hook runs before the upgrade completes, so a refusal is
+   * an ordinary HTTP status rather than a socket closed a moment after it
+   * opened, and the handler that remains attaches its listeners in the same
+   * tick it is handed the socket. There is no gap left to lose a message in.
+   */
+  app.get<{ Querystring: Record<string, string | undefined> }>(
+    "/ws/collab/:room",
+    {
+      websocket: true,
+      preValidation: async (request, reply) => {
+        const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
+        if (!session) return reply.code(401).send({ error: "authentication required" });
+        const { workspaceId, appId, typeId, entryId, fieldId } = request.query;
+        if (!workspaceId || !appId || !typeId || !entryId || !fieldId)
+          return reply.code(400).send({ error: "missing collab target" });
+        const docName = await authorizeCollabJoin({
+          userId: session.user.id,
+          workspaceId,
+          appId,
+          typeId,
+          entryId,
+          fieldId,
+        });
+        if (!docName) return reply.code(403).send({ error: "forbidden" });
+        // The server-derived room, carried to the handler. The client's own
+        // room path is never trusted for identity — see modules/collabAuth.
+        collabDocNames.set(request, docName);
+      },
+    },
+    (socket, request) => {
+      const docName = collabDocNames.get(request);
+      collabDocNames.delete(request);
+      if (!docName) {
+        socket.close(1011, "collab init failed");
+        return;
+      }
+      try {
+        setupWSConnection(socket, request.raw, { docName, gc: true });
+      } catch (error) {
+        request.log.error({ err: error }, "collab setupWSConnection failed");
+        socket.close(1011, "collab init failed");
+      }
+    },
+  );
 
   await app.register(metaRoutes, { prefix: "/api" });
   await app.register(workspaceRoutes, { prefix: "/api" });

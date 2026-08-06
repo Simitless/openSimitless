@@ -5,11 +5,14 @@ import {
   isEmbedKind,
   useEmbedHost,
 } from "@simitless/plugin-sdk/client";
+import { getSchema } from "@tiptap/core";
 import Collaboration from "@tiptap/extension-collaboration";
 import CollaborationCursor from "@tiptap/extension-collaboration-cursor";
+import { DOMParser as ProseMirrorDOMParser } from "@tiptap/pm/model";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { prosemirrorToYXmlFragment } from "y-prosemirror";
 import { WebsocketProvider } from "y-websocket";
 import * as Y from "yjs";
 import { EmbedNode } from "./embedNode";
@@ -87,6 +90,20 @@ function Toolbar({ editor }: { editor: Editor }) {
 const EDITOR_CLASS =
   "prose prose-sm min-h-20 max-w-none rounded border px-3 py-2 focus:outline-blue-500";
 
+/**
+ * The nodes and marks a collaborative editor understands, and the schema they
+ * make. Shared so the seed parses stored HTML with exactly the vocabulary the
+ * editor will read it back with — an embed parsed by a schema that lacked
+ * `EmbedNode` would be silently dropped on open, which is the same data loss
+ * this whole path exists to prevent.
+ *
+ * History is Collaboration's (shared, per-room), so StarterKit's own is off.
+ * The collaboration extensions themselves add plugins rather than nodes, so
+ * they contribute nothing to the schema and are added per editor instance.
+ */
+const SCHEMA_EXTENSIONS = [StarterKit.configure({ history: false }), EmbedNode];
+const EDITOR_SCHEMA = getSchema(SCHEMA_EXTENSIONS);
+
 /** Single-user editor (create forms, or fields without a collaboration room). */
 function PlainRichText({ value, onChange }: FieldInputProps) {
   const editor = useEditor({
@@ -145,46 +162,97 @@ function CollabRichText({ value, onChange, context }: FieldInputProps) {
     };
   }, [room, wsUrl, paramsKey]);
 
-  // A frame without an editor, while the socket is built. Rendering the plain
-  // editor here instead would be worse than a blank: it would bind `onChange`
-  // to a non-collaborative document and race the real one into the save.
-  if (!session) return <div className="w-full min-w-64" />;
+  // Seed the shared document BEFORE the editor is allowed to bind to it.
+  //
+  // This ordering is the whole fix. Seeding used to happen with the editor
+  // already mounted, which put the write in competition with y-prosemirror's
+  // binding: through `setContent` the sync render simply replaced it, and
+  // writing the fragment underneath a live binding corrupted it more often
+  // still. Neither is a timing bug that a longer wait would settle — they are
+  // two writers to one document with no ordering between them.
+  //
+  // Seeding first removes the second writer. By the time the editor exists the
+  // document already holds the stored text, so the binding's first render is
+  // the correct one and no seed has to chase it. It also means no spurious
+  // `onUpdate`: nothing is listening yet, so opening a record cannot mark it
+  // dirty or write a history entry.
+  //
+  // The wait is honest rather than a cost — the room has to sync before we can
+  // know whether it is empty, and there is nothing to edit collaboratively
+  // until it has.
+  const [seededDoc, setSeededDoc] = useState<Y.Doc | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `value` is read once, at seed time — see below
+  useEffect(() => {
+    if (!session) return;
+    const { doc, provider } = session;
+    const seedThenRelease = () => {
+      if (!provider.synced) return;
+      const fragment = doc.getXmlFragment("default");
+      // An empty room and something in storage is the one case that needs us.
+      // A room with content already has a truth, and it wins.
+      if (fragment.length === 0 && typeof value === "string" && value) {
+        const body = new window.DOMParser().parseFromString(value, "text/html").body;
+        // Parsed against the editor's own schema, so stored HTML is read with
+        // exactly the nodes this editor knows — embeds included.
+        prosemirrorToYXmlFragment(
+          ProseMirrorDOMParser.fromSchema(EDITOR_SCHEMA).parse(body),
+          fragment,
+        );
+      }
+      setSeededDoc(doc);
+    };
+    provider.on("sync", seedThenRelease);
+    // The room may have synced before this effect ran — the provider starts
+    // connecting during the effect above, and React does not promise us the
+    // gap. Checking directly costs nothing and closes it.
+    seedThenRelease();
+    return () => provider.off("sync", seedThenRelease);
+    // `value` is read once, when the room turns out to be empty. Re-running on
+    // every keystroke would re-enter this after the editor is live, which is
+    // precisely the competition the ordering above exists to prevent.
+  }, [session]);
+
+  // A frame without an editor, while the socket connects and the room syncs.
+  // Rendering the plain editor here instead would be worse than a blank: it
+  // would bind `onChange` to a non-collaborative document and race the real
+  // one into the save.
+  if (!session || seededDoc !== session.doc) return <div className="w-full min-w-64" />;
   return (
     <CollabEditor
       // A new room is a new editor, not a reconfigured one.
       key={room}
-      room={room}
       doc={session.doc}
       provider={session.provider}
       user={collab.user}
-      value={value}
       onChange={onChange}
     />
   );
 }
 
-/** The editor itself, once there is a live document and provider to bind to. */
+/**
+ * The editor itself, bound to a document that is already correct.
+ *
+ * There is deliberately no `value` here. By this point the stored HTML lives in
+ * the shared document, and the document is the only thing the editor reads —
+ * taking the prop as well would reintroduce a second source of truth and the
+ * question of which one wins.
+ */
 function CollabEditor({
-  room,
   doc,
   provider,
   user,
-  value,
   onChange,
 }: {
-  room: string;
   doc: Y.Doc;
   provider: WebsocketProvider;
   user: { name: string; color: string };
-  value: FieldInputProps["value"];
   onChange: FieldInputProps["onChange"];
 }) {
   const editor = useEditor(
     {
       extensions: [
         // Collaboration provides its own (shared) history — disable StarterKit's.
-        StarterKit.configure({ history: false }),
-        EmbedNode,
+        ...SCHEMA_EXTENSIONS,
         Collaboration.configure({ document: doc }),
         CollaborationCursor.configure({ provider, user }),
       ],
@@ -193,59 +261,6 @@ function CollabEditor({
     },
     [provider],
   );
-
-  // Seed the shared doc from the stored HTML the first time the room is opened.
-  //
-  // "Once per room" is the rule, and the ref is what enforces it — not a thin
-  // dependency list. Seeding is a race between three things that finish in no
-  // fixed order: the editor being created, the room syncing, and the record
-  // query answering with the stored HTML. Waiting on any one of them alone
-  // loses. Watching only the `sync` event misses a room that synced before
-  // React attached the listener; leaving `value` out of the deps means a value
-  // that arrives *after* the editor mounted is never seeded at all. Both
-  // failures look identical from the outside — an editor that opens empty on a
-  // record that has content — and the first keystroke then serialises that
-  // emptiness back over the stored value.
-  //
-  // So: re-run on all three, and let `seeded` decide. It also answers what the
-  // narrow dep list was really guarding against, which was re-seeding over
-  // somebody's typing: once we have seeded this room, every later run leaves
-  // the document alone.
-  // Ask the shared document whether it is empty, not the editor.
-  //
-  // `editor.isEmpty` reads the ProseMirror view, and on a collaborative editor
-  // that view is a projection that y-prosemirror re-renders from the Y document
-  // when the room syncs. Seeding against it means racing that render: write
-  // first and the incoming render replaces what we wrote, so the editor lands
-  // empty on a record that has content. The Y fragment is the state both sides
-  // actually agree on, so it is the honest thing to test, and writing on the
-  // far side of a tick puts our content after the sync render rather than under
-  // it.
-  const seeded = useRef<string | null>(null);
-  useEffect(() => {
-    if (!editor) return;
-    const seedIfEmpty = () => {
-      if (!provider.synced || seeded.current === room) return;
-      // Content already in the room (another editor got here first) is the
-      // truth for this session — record it as seeded so we never overwrite it.
-      if (doc.getXmlFragment("default").length > 0) {
-        seeded.current = room;
-        return;
-      }
-      // Nothing stored yet, or the query has not answered: an empty room is
-      // the correct state for now, and a later run will seed it.
-      if (typeof value !== "string" || !value) return;
-      seeded.current = room;
-      queueMicrotask(() => {
-        if (editor.isDestroyed) return;
-        // Re-check: another client may have filled the room while we waited.
-        if (doc.getXmlFragment("default").length === 0) editor.commands.setContent(value);
-      });
-    };
-    provider.on("sync", seedIfEmpty);
-    seedIfEmpty();
-    return () => provider.off("sync", seedIfEmpty);
-  }, [editor, provider, doc, value, room]);
 
   return (
     <div className="w-full min-w-64">

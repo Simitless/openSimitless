@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { createField, entryPath, freshApp, oneEntryPath } from "./helpers";
+import { createField, entryPath, freshApp, oneEntryPath, signUp } from "./helpers";
 
 /**
  * A rich-text field's collaborative room must not outlive the people in it.
@@ -104,4 +104,70 @@ test("two clients editing one field still see each other", async ({ browser }) =
   });
 
   await context.close();
+});
+
+/**
+ * Joining a room is a WRITE, and it is now refused before the socket is
+ * upgraded rather than closed a moment after — worth pinning down, because a
+ * refusal that silently stopped refusing would hand any signed-in stranger a
+ * live editing channel into someone else's record, ACL and all.
+ *
+ * The room path in the URL is deliberately a lie here: the server derives the
+ * document from the authorised ids and never trusts that path, so guessing it
+ * buys an attacker nothing. What matters is the ids in the query.
+ */
+test("a stranger cannot join the room for someone else's field", async ({ browser }) => {
+  const owner = await freshApp();
+  const notes = await createField(
+    owner.api,
+    owner.workspaceId,
+    owner.appId,
+    owner.tableId,
+    "richtext",
+    "Notes",
+  );
+  const created = await owner.api.post(entryPath(owner.workspaceId, owner.appId), {
+    data: { typeId: owner.tableId, data: { [notes.id]: "<p>private</p>" } },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const { id: entryId } = (await created.json()) as { id: string };
+
+  const query =
+    `workspaceId=${owner.workspaceId}&appId=${owner.appId}&typeId=${owner.tableId}` +
+    `&entryId=${entryId}&fieldId=${notes.id}`;
+  const tryJoin = (page: Page) =>
+    page.evaluate(
+      (qs) =>
+        new Promise<string>((resolve) => {
+          const socket = new WebSocket(`ws://localhost:5173/ws/collab/guessed-room?${qs}`);
+          const timer = setTimeout(() => resolve("no-open"), 8000);
+          socket.onopen = () => {
+            clearTimeout(timer);
+            resolve("opened");
+          };
+          socket.onclose = () => {
+            clearTimeout(timer);
+            resolve("refused");
+          };
+        }),
+      query,
+    );
+
+  // Somebody with a perfectly good account of their own, and no business here.
+  const stranger = await signUp();
+  const strangerContext = await browser.newContext({
+    storageState: await stranger.api.storageState(),
+  });
+  const strangerPage = await strangerContext.newPage();
+  await strangerPage.goto("/");
+  expect(await tryJoin(strangerPage)).not.toBe("opened");
+  await strangerContext.close();
+
+  // The positive control: the same URL, for the person it belongs to. Without
+  // this the test would still pass if joining were broken for everyone.
+  const ownerContext = await browser.newContext({ storageState: await owner.api.storageState() });
+  const ownerPage = await ownerContext.newPage();
+  await ownerPage.goto("/");
+  expect(await tryJoin(ownerPage)).toBe("opened");
+  await ownerContext.close();
 });

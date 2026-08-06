@@ -853,13 +853,30 @@ view from the document rather than from `?ppv=`, and never writes it back —
 two embedded views on one page would otherwise fight over the URL of the page
 that merely contains them.
 
-**Found while testing, not fixed here:** a page's body renders from its Yjs
-collaboration room, which survives a reload, so a body changed *through the
-API* is not visible to a client rejoining a room it has already opened. That
-predates embeds (it is true of any richtext edit made outside the editor) and
-is a P2-sharing/collaboration question rather than an embed one — but it is why
-`page-embeds.spec.ts` asserts persistence by reading the record back over the
-API instead of trusting the screen.
+**Found while testing, fixed separately:** a page's body renders from its Yjs
+collaboration room, which survived a reload, so a body changed *through the
+API* was not visible to a client rejoining a room it had already opened. It
+predated embeds — it was true of any richtext edit made outside the editor —
+which is why `page-embeds.spec.ts` asserts persistence by reading the record
+back over the API instead of trusting the screen.
+
+Chasing it turned up three defects on that path, all now fixed (see
+`docs/COLLAB-EDITING.md` §3 and `collab-staleness.spec.ts`):
+
+- **Rooms were immortal.** `y-websocket` evicts a document only when a
+  persistence layer is registered, and none was — so the map grew for the life
+  of the process and every stale room was an unreconciled second copy of a
+  value that lives in Postgres.
+- **The room's socket was dropped and rebuilt constantly**, because the
+  provider was keyed on an object the caller rebuilds every render, and the
+  document was created by `useMemo` but destroyed by a separate cleanup — so a
+  remount bound the editor to an already-destroyed document.
+- **The join dropped Yjs' opening sync message**, because the route did its
+  session and ACL lookups inside the socket handler rather than before the
+  upgrade. `provider.synced` then stayed false forever. This failed quietly —
+  edits still flowed — but seeding a room from stored HTML asks exactly that
+  question, so a record could open into an empty editor and the first keystroke
+  would save the emptiness over it.
 
 ### Phasing
 
