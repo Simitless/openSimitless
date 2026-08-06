@@ -1764,12 +1764,24 @@ legacy spec files. Promote to milestones as needed.
 
   **Still open:** folder view's real file-browser semantics; user-to-user
   notification replies + a full notifications page; in-app feedback
-  widget; an aggregate `/invitations` screen (accept and reject); admin
+  widget; admin
   live-ops screens (sessions/perf/status); account-activity panel;
   discussion in-thread attachments; white-label flags (`wl`,
   `greyhead`); an exit-feedback prompt on account deletion (legacy
   `sendFeedbackEmail`, usersecurity.js:159 — optional free text mailed to
   the operators).
+
+  **Shipped since:** the aggregate **`/invitations` screen**. An invitation
+  used to be reachable only through the token link in the notification
+  announcing it, so clearing the notification stranded a perfectly valid
+  invitation with nowhere to look it up and no way to refuse it. The screen
+  lists everything waiting on the account — matched against the sign-in
+  address *and* B22's verified secondary addresses, never unverified ones,
+  or adding somebody else's address would list their invitations — and
+  offers Decline beside Accept. Declining is a state on the invitation
+  (`declined_at`), so the inviter stops seeing it as pending and can tell
+  refusal from inattention; re-inviting the address clears it, or a single
+  "no thanks" would lock that address out for good.
 - ~~**B33 — SaaS consent & terms acceptance**~~ — ✅ shipped (#206):
   required T&C + privacy checkbox at signup, **versioned consent
   records** in `terms_acceptances` (one row per user+version, kept as
