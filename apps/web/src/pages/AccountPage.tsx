@@ -538,6 +538,8 @@ export default function AccountPage() {
   const t = useT();
   const user = session.data?.user;
   const [deletePassword, setDeletePassword] = useState("");
+  /** B32 exit feedback: optional, and never a condition of leaving. */
+  const [exitFeedback, setExitFeedback] = useState("");
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const prefs = useQuery({ queryKey: ["me", "prefs"], queryFn: api.mePrefs });
@@ -840,18 +842,37 @@ export default function AccountPage() {
             event.preventDefault();
             if (!window.confirm("Really delete your account? This cannot be undone.")) return;
             setDeleteError(null);
-            void deleteUser({ password: deletePassword }).then((result) => {
-              if (result.error) setDeleteError(result.error.message ?? "deletion failed");
-              else queryClient.clear();
-            });
+            // Send the note BEFORE deleting: afterwards there is no session to
+            // send it with. And never let it block the deletion — somebody who
+            // has asked to leave must leave, whatever the mail server thinks.
+            const note = exitFeedback.trim();
+            const sent = note
+              ? api.sendFeedback({ message: note, kind: "exit" }).catch(() => undefined)
+              : Promise.resolve();
+            void sent
+              .then(() => deleteUser({ password: deletePassword }))
+              .then((result) => {
+                if (!result) return;
+                if (result.error) setDeleteError(result.error.message ?? "deletion failed");
+                else queryClient.clear();
+              });
           }}
         >
+          <textarea
+            className="w-full rounded-lg border px-3 py-1.5 text-sm"
+            rows={2}
+            placeholder="If you like: why are you leaving? (optional)"
+            value={exitFeedback}
+            data-testid="exit-feedback"
+            onChange={(event) => setExitFeedback(event.target.value)}
+          />
           <input
             className="rounded-lg border px-3 py-1.5 text-sm"
             type="password"
             required
             placeholder={t("account.currentPassword")}
             value={deletePassword}
+            data-testid="delete-password"
             onChange={(event) => setDeletePassword(event.target.value)}
           />
           <button

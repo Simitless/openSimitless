@@ -1803,6 +1803,10 @@ export const api = {
   declineInvitation: (token: string) =>
     request<void>(`/api/invitations/${token}/decline`, { method: "POST" }),
 
+  /** B32: free text to the operators — the in-app widget and the exit prompt. */
+  sendFeedback: (input: { message: string; kind?: "general" | "exit"; context?: string }) =>
+    request<{ ok: boolean }>("/api/feedback", json(input)),
+
   notifications: (options: { unread?: boolean; limit?: number } = {}) => {
     const query = new URLSearchParams();
     if (options.unread) query.set("unread", "1");

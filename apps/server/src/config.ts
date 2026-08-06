@@ -98,6 +98,12 @@ const envSchema = z.object({
   /** Comma-separated emails with access to /api/admin. */
   ADMIN_EMAILS: z.string().default(""),
   /**
+   * B32: where in-app and exit feedback is sent. Comma-separated. Falls back to
+   * ADMIN_EMAILS when unset, so a server that has admins configured already has
+   * somewhere for feedback to land.
+   */
+  FEEDBACK_EMAIL: z.string().default(""),
+  /**
    * Trust `X-Forwarded-For` when the server sits behind a reverse proxy.
    * Unset = trust nobody (correct when the server is directly exposed).
    * Behind Caddy/nginx on the same host, `1` (one hop) is the safe answer;
