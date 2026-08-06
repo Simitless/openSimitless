@@ -570,6 +570,17 @@ export interface PendingInvitation {
   invitedByEmail: string | null;
 }
 
+/** B32: one row of the account-activity panel. */
+export interface AccountActivity {
+  id: string;
+  kind: string;
+  detail: Record<string, unknown>;
+  at: string;
+  workspaceId: string | null;
+  /** Null when the workspace has since been deleted — the action still stands. */
+  workspaceName: string | null;
+}
+
 export interface Notification {
   id: string;
   kind: string;
@@ -1802,6 +1813,10 @@ export const api = {
   myInvitations: () => request<PendingInvitation[]>("/api/invitations"),
   declineInvitation: (token: string) =>
     request<void>(`/api/invitations/${token}/decline`, { method: "POST" }),
+
+  /** B32: this account's own recent actions, newest first. */
+  myActivity: (limit?: number) =>
+    request<AccountActivity[]>(`/api/me/activity${limit ? `?limit=${limit}` : ""}`),
 
   /** B32: free text to the operators — the in-app widget and the exit prompt. */
   sendFeedback: (input: { message: string; kind?: "general" | "exit"; context?: string }) =>

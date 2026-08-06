@@ -1,17 +1,17 @@
 import { randomBytes } from "node:crypto";
-import type { FastifyInstance } from "fastify";
+import { controlSchema, idSchema } from "@simitless/core";
+import { isValidZone } from "@simitless/plugin-sdk";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { idSchema, controlSchema } from "@simitless/core";
-import { isValidZone } from "@simitless/plugin-sdk";
 import { currentUserId, hashApiToken, requireUser } from "../auth/session";
-import { controlDb } from "../db/control";
 import { env } from "../config";
+import { controlDb } from "../db/control";
 import { sendMail } from "../modules/email";
 import { unsubscribeSignature } from "../modules/emailTemplates";
 
-const { apiTokens, termsAcceptances, userEmails, users } = controlSchema;
+const { apiTokens, termsAcceptances, userActions, userEmails, users, workspaces } = controlSchema;
 
 /** B33: which terms version the caller is accepting. */
 const acceptTermsSchema = z.object({ version: z.string().min(1).max(64) });
@@ -162,6 +162,39 @@ export default async function meRoutes(app: FastifyInstance) {
         return reply.code(201).send({ accepted: version === env.TERMS_VERSION });
       },
     );
+
+    /**
+     * B32 — what this account has been doing, shown to the account itself.
+     *
+     * The activity log already existed; only platform admins could read it.
+     * That is backwards for the person it is about: "was that me?" is a
+     * question you ask about your own account, usually right after something
+     * looks wrong, and it pairs with the session list B22 already offers.
+     *
+     * Strictly own rows. `detail` is returned because the reader was the actor
+     * — it describes what they themselves did, and they saw the data at the
+     * time — but it is never widened to anybody else's actions.
+     */
+    scoped.get("/me/activity", async (request) => {
+      const query = request.query as { limit?: string };
+      const limit = Math.min(Math.max(Number(query.limit) || 50, 1), 200);
+      return controlDb
+        .select({
+          id: userActions.id,
+          kind: userActions.kind,
+          detail: userActions.detail,
+          at: userActions.at,
+          workspaceId: userActions.workspaceId,
+          // Left join: an action outlives the workspace it happened in, and
+          // dropping those rows would quietly rewrite the history.
+          workspaceName: workspaces.name,
+        })
+        .from(userActions)
+        .leftJoin(workspaces, eq(workspaces.id, userActions.workspaceId))
+        .where(eq(userActions.userId, currentUserId(request)))
+        .orderBy(desc(userActions.at))
+        .limit(limit);
+    });
 
     scoped.get("/me/prefs", async (request) => {
       const [user] = await controlDb
