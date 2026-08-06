@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { api } from "../api";
 import { useT } from "../i18n";
@@ -12,7 +12,9 @@ export default function NotificationBell() {
 
   const notifications = useQuery({
     queryKey: ["notifications"],
-    queryFn: api.notifications,
+    // Wrapped, not passed by reference: react-query hands the query context to
+    // its `queryFn`, which would land in the options argument.
+    queryFn: () => api.notifications(),
   });
   const unread = (notifications.data ?? []).filter((n) => !n.readAt).length;
 
@@ -89,6 +91,16 @@ export default function NotificationBell() {
               <li className="px-3 py-4 text-gray-400">{t("shell.noNotifications")}</li>
             )}
           </ul>
+          {/* B32: the bell is for glancing; everything older lives on the page,
+              which is also the only place a reply can be written. */}
+          <Link
+            to="/notifications"
+            className="block border-t px-3 py-2 text-center text-blue-600 text-sm hover:underline"
+            data-testid="see-all-notifications"
+            onClick={() => setOpen(false)}
+          >
+            See all notifications
+          </Link>
         </div>
       )}
     </span>

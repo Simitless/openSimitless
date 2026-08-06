@@ -32,6 +32,7 @@ import InvitePage from "./pages/InvitePage";
 import { PrivacyPage, TermsPage } from "./pages/LegalPage";
 import MarketplaceListingPage from "./pages/MarketplaceListingPage";
 import MarketplacePage from "./pages/MarketplacePage";
+import NotificationsPage from "./pages/NotificationsPage";
 import OpenAppPage from "./pages/OpenAppPage";
 import OpenLegalPage from "./pages/OpenLegalPage";
 import PortalPage from "./pages/PortalPage";
@@ -460,6 +461,13 @@ const accountRoute = createRoute({
   component: AccountPage,
 });
 
+/** B32: the full notification history, and where replies are written. */
+const notificationsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/notifications",
+  component: NotificationsPage,
+});
+
 /** B32: every invitation waiting on this account, wherever it came from. */
 const invitationsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -486,6 +494,7 @@ const routeTree = rootRoute.addChildren([
   dashboardsRoute,
   workflowsRoute,
   inviteRoute,
+  notificationsRoute,
   invitationsRoute,
   entryRoute,
   pageRoute,
