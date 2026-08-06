@@ -1763,13 +1763,25 @@ legacy spec files. Promote to milestones as needed.
   to be usable, a button called "Quick edit" does not.
 
   **Still open:** folder view's real file-browser semantics; user-to-user
-  notification replies + a full notifications page; in-app feedback
+  in-app feedback
   widget; an aggregate `/invitations` screen (accept and reject); admin
   live-ops screens (sessions/perf/status); account-activity panel;
   discussion in-thread attachments; white-label flags (`wl`,
   `greyhead`); an exit-feedback prompt on account deletion (legacy
   `sendFeedbackEmail`, usersecurity.js:159 — optional free text mailed to
   the operators).
+
+  **Shipped since:** **notification replies + a full notifications page.**
+  The bell is for glancing — a handful of recent lines — so anything older
+  had nowhere to live, and somebody who had clearly written *to* you could
+  not be answered. `/notifications` holds the history, filters to unread,
+  and carries the reply box. Notifications now record `from_user_id`, and
+  its presence is what makes one repliable: a quota alert or a failed
+  workflow has no author, so no box appears rather than the UI
+  special-casing it. A reply threads onto what it answers (`reply_to_id`)
+  and is exempt from the same-day dedup — that guard exists to stop a chatty
+  workflow repeating itself, and applied to a person writing twice it would
+  silently swallow the second message.
 - ~~**B33 — SaaS consent & terms acceptance**~~ — ✅ shipped (#206):
   required T&C + privacy checkbox at signup, **versioned consent
   records** in `terms_acceptances` (one row per user+version, kept as

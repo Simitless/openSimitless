@@ -1,8 +1,8 @@
-import { and, eq, gte, isNull } from "drizzle-orm";
 import { controlSchema } from "@simitless/core";
+import { and, eq, gte, isNull } from "drizzle-orm";
 import { controlDb } from "../db/control";
-import { emailProfileOf, sendTemplated } from "./emailTemplates";
 import { bus } from "../realtime";
+import { emailProfileOf, sendTemplated } from "./emailTemplates";
 
 /** Legacy notification statuses (critical/info/success; read = readAt). */
 export type NotificationSeverity = "info" | "success" | "critical";
@@ -40,21 +40,35 @@ export async function notifyUser(input: {
   body?: string;
   link?: string;
   severity?: NotificationSeverity;
+  /**
+   * B32: the person this is from, when there is one. Its presence is what
+   * makes the notification repliable — the system's own messages leave it
+   * unset, and so offer nobody to write back to.
+   */
+  fromUserId?: string;
+  /** B32: set when this notification is itself an answer to another. */
+  replyToId?: string;
 }): Promise<{ created: boolean; deduped: boolean }> {
   const severity = input.severity ?? "info";
-  const [duplicate] = await controlDb
-    .select({ id: controlSchema.notifications.id })
-    .from(controlSchema.notifications)
-    .where(
-      and(
-        eq(controlSchema.notifications.userId, input.userId),
-        eq(controlSchema.notifications.kind, input.kind),
-        eq(controlSchema.notifications.title, input.title),
-        isNull(controlSchema.notifications.readAt),
-        gte(controlSchema.notifications.createdAt, utcDayStart(new Date())),
-      ),
-    )
-    .limit(1);
+  // A reply is a deliberate act by a person, so it never dedups. The same-day
+  // guard below exists to stop a chatty workflow repeating itself; applied to
+  // replies it would silently swallow the second "thanks, done" of the day and
+  // the sender would have no idea it never arrived.
+  const [duplicate] = input.replyToId
+    ? [undefined]
+    : await controlDb
+        .select({ id: controlSchema.notifications.id })
+        .from(controlSchema.notifications)
+        .where(
+          and(
+            eq(controlSchema.notifications.userId, input.userId),
+            eq(controlSchema.notifications.kind, input.kind),
+            eq(controlSchema.notifications.title, input.title),
+            isNull(controlSchema.notifications.readAt),
+            gte(controlSchema.notifications.createdAt, utcDayStart(new Date())),
+          ),
+        )
+        .limit(1);
   if (duplicate) return { created: false, deduped: true };
 
   await controlDb.insert(controlSchema.notifications).values({
@@ -64,6 +78,8 @@ export async function notifyUser(input: {
     body: input.body ?? "",
     link: input.link,
     severity,
+    fromUserId: input.fromUserId,
+    replyToId: input.replyToId,
   });
   bus.publish({ scope: "notifications", action: "created", userId: input.userId });
   if (shouldEmail(severity, bus.isConnected(input.userId))) {
