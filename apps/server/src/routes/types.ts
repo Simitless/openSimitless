@@ -18,6 +18,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
 import {
+  currentRole,
   currentUserId,
   requireCapability,
   requireUser,
@@ -28,6 +29,7 @@ import { dataDbForWorkspace } from "../db/routing";
 import { appLockGuard } from "../modules/appLock";
 import { recordEntryHistory } from "../modules/audit";
 import { recordConfigHistory } from "../modules/configHistory";
+import { scrubEntryData } from "../modules/entries/acl";
 import { needsComputeContext, resolveComputeContext } from "../modules/entries/computeContext";
 import {
   collectOptionItems,
@@ -795,7 +797,12 @@ export default async function typeRoutes(app: FastifyInstance) {
           )
           .limit(1);
         if (!row) return reply.code(404).send({ error: "entry not found in this table" });
-        data = fromStorage(fields, row.data);
+        // Scrubbed to the caller, not loaded raw. Schema editors are admins,
+        // but `acl.read` may name `owner` — so "admin" is not "reads
+        // everything", and an authoring tool that evaluates against raw data
+        // would hand over exactly the columns an owner is keeping from them.
+        // Hidden fields simply read as empty here, as they do everywhere else.
+        data = scrubEntryData(fields, fromStorage(fields, row.data), currentRole(request));
         entryId = row.id;
         parentId = row.parentId;
       } else {

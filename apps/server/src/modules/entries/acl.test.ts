@@ -3,6 +3,7 @@ import { roleAtLeast } from "../../auth/roles";
 import {
   canReadField,
   canWriteField,
+  effectiveReadAcl,
   lockedFieldErrors,
   ownRowsOnly,
   scrubEntryData,
@@ -119,5 +120,59 @@ describe("field ACL", () => {
     const errors = lockedFieldErrors(fields, previous, { status: "changed" }, "member");
     expect(errors).toHaveLength(1);
     expect(errors[0]?.fieldId).toBe("status");
+  });
+});
+
+describe("effectiveReadAcl", () => {
+  /** A calculation field whose formula reads the given field ids. */
+  function calc(id: string, refs: string[], acl?: { read?: string }): FieldRow {
+    return {
+      id,
+      kind: "calculation",
+      name: id,
+      config: {
+        formula: refs.map((ref) => `{{${ref}}}`).join(" + "),
+        ...(acl ? { acl } : {}),
+      },
+    } as FieldRow;
+  }
+
+  it("a calculation inherits the strictest ACL of the fields it reads", () => {
+    const salary = field("salary", { read: "owner" });
+    const price = field("price");
+    const echo = calc("echo", ["salary"]);
+    const harmless = calc("harmless", ["price"]);
+
+    const effective = effectiveReadAcl([salary, price, echo, harmless]);
+    // Arithmetic does not launder a value out of its ACL...
+    expect(effective.get("echo")).toBe("owner");
+    // ...and a calculation over open columns stays open.
+    expect(effective.get("harmless")).toBeUndefined();
+  });
+
+  it("inheritance is transitive, so a chain cannot launder it either", () => {
+    const salary = field("salary", { read: "owner" });
+    const once = calc("once", ["salary"]);
+    const twice = calc("twice", ["once"]);
+    const thrice = calc("thrice", ["twice"]);
+
+    const effective = effectiveReadAcl([salary, once, twice, thrice]);
+    expect(effective.get("thrice")).toBe("owner");
+  });
+
+  it("scrubbing hides a laundering calculation from an admin, but not the owner", () => {
+    const salary = field("salary", { read: "owner" });
+    const echo = calc("echo", ["salary"]);
+    const data = { salary: 123456, echo: 123456 };
+
+    expect(scrubEntryData([salary, echo], data, "admin")).toEqual({});
+    expect(scrubEntryData([salary, echo], data, "owner")).toEqual(data);
+  });
+
+  it("a formula that cannot be parsed restricts nothing, because it evaluates to nothing", () => {
+    const salary = field("salary", { read: "owner" });
+    const broken = { id: "broken", kind: "calculation", name: "broken", config: { formula: "((" } };
+    const effective = effectiveReadAcl([salary, broken as FieldRow]);
+    expect(effective.get("broken")).toBeUndefined();
   });
 });

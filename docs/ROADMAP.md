@@ -1457,9 +1457,16 @@ legacy spec files. Promote to milestones as needed.
   round-trip. **Still open, by size:** smaller standalone items —
   a field-driven
   display colour (`displc`, mirrors the already-shipped `displayFields`),
-  barcode-on-record / direct-access lookup, and a hidden-helper-field mode
-  pending a 15-minute spike on whether formula evaluation already bypasses
-  field ACL. **Not worth porting:** the fixed-grid form-layout cosmetics
+  barcode-on-record / direct-access lookup, and a hidden-helper-field mode.
+  **The spike is done, and the answer was yes:** formula evaluation bypassed
+  field ACL entirely. Authoring a formula needs `schema.edit`, an *admin*
+  capability, while `acl.read` may name `owner` — so an admin could read any
+  owner-only column by pointing `{{thatField}}` at it, and `formula-trace`
+  handed it over even more directly, having documented that it skips ACL
+  scrubbing "because schema editors are admins". Fixed by making a derived
+  value inherit the strictest `acl.read` of everything it reads, transitively
+  and at read time so stored formulas are covered too (`effectiveReadAcl`,
+  `formula-acl.spec.ts`). **Not worth porting:** the fixed-grid form-layout cosmetics
   (`notitle`, `noicon`, `nogreen`, `noframe`, `noPad`, `forceWidth`, …),
   which have no host layout to attach to today. Legacy's `market` flag
   itself is superseded — see the new **B29 — Marketplace** below, built as
