@@ -1,10 +1,3 @@
-import { useEffect, useMemo } from "react";
-import { EditorContent, useEditor, type Editor } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
-import Collaboration from "@tiptap/extension-collaboration";
-import CollaborationCursor from "@tiptap/extension-collaboration-cursor";
-import * as Y from "yjs";
-import { WebsocketProvider } from "y-websocket";
 import {
   defineClientPlugin,
   type EmbedOption,
@@ -12,6 +5,16 @@ import {
   isEmbedKind,
   useEmbedHost,
 } from "@simitless/plugin-sdk/client";
+import { getSchema } from "@tiptap/core";
+import Collaboration from "@tiptap/extension-collaboration";
+import CollaborationCursor from "@tiptap/extension-collaboration-cursor";
+import { DOMParser as ProseMirrorDOMParser } from "@tiptap/pm/model";
+import { type Editor, EditorContent, useEditor } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import { useEffect, useRef, useState } from "react";
+import { prosemirrorToYXmlFragment } from "y-prosemirror";
+import { WebsocketProvider } from "y-websocket";
+import * as Y from "yjs";
 import { EmbedNode } from "./embedNode";
 import { previewHtml } from "./preview";
 
@@ -87,6 +90,27 @@ function Toolbar({ editor }: { editor: Editor }) {
 const EDITOR_CLASS =
   "prose prose-sm min-h-20 max-w-none rounded border px-3 py-2 focus:outline-blue-500";
 
+/**
+ * The nodes and marks a collaborative editor understands, and the schema they
+ * make. Shared so the seed parses stored HTML with exactly the vocabulary the
+ * editor will read it back with — an embed parsed by a schema that lacked
+ * `EmbedNode` would be silently dropped on open, which is the same data loss
+ * this whole path exists to prevent.
+ *
+ * History is Collaboration's (shared, per-room), so StarterKit's own is off.
+ * The collaboration extensions themselves add plugins rather than nodes, so
+ * they contribute nothing to the schema and are added per editor instance.
+ */
+const SCHEMA_EXTENSIONS = [StarterKit.configure({ history: false }), EmbedNode];
+const EDITOR_SCHEMA = getSchema(SCHEMA_EXTENSIONS);
+
+/**
+ * How long to wait for a room to sync before editing without it. Generous
+ * enough that a slow-but-working connection still gets multi-cursor, short
+ * enough that a broken one does not read as a broken page.
+ */
+const SYNC_DEADLINE_MS = 5000;
+
 /** Single-user editor (create forms, or fields without a collaboration room). */
 function PlainRichText({ value, onChange }: FieldInputProps) {
   const editor = useEditor({
@@ -110,61 +134,164 @@ function PlainRichText({ value, onChange }: FieldInputProps) {
  * room seeds it from the stored value (the server serialises joins, so no
  * double-seed).
  */
-function CollabRichText({ value, onChange, context }: FieldInputProps) {
+function CollabRichText(props: FieldInputProps) {
+  const { value, onChange, context } = props;
   const collab = context!.collab!;
-  // Keyed on the room on purpose: a new room must get a new document. Dropping
-  // the dep would reuse one document across rooms and cross their content.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: fresh doc per room, see above
-  const ydoc = useMemo(() => new Y.Doc(), [collab.room]);
-  const provider = useMemo(
-    () =>
-      new WebsocketProvider(collab.wsUrl, collab.room, ydoc, {
-        connect: true,
-        // The server authorises the join against these ids and derives the doc
-        // room from them (the room path is not trusted for identity).
-        params: collab.params ?? {},
-      }),
-    [collab.wsUrl, collab.room, ydoc, collab.params],
-  );
+  const { room, wsUrl } = collab;
+  // The identity of `collab.params` is worthless as a dependency: the caller
+  // builds that object fresh on every render, so anything keyed on it is keyed
+  // on "did we render", and the connection was being torn down and rebuilt on
+  // every keystroke. Its *contents* are ids, which are stable — so key on those.
+  const paramsKey = JSON.stringify(collab.params ?? {});
 
+  // Create and destroy in one effect, so the two can never disagree.
+  //
+  // The document and the provider used to be built by `useMemo` and destroyed
+  // by a separate cleanup. Those are not symmetric: a memo is not re-run just
+  // because a cleanup fired, so any unmount/remount that kept the memo cache —
+  // StrictMode's deliberate double-invoke in development is the everyday one —
+  // came back holding a document and a socket that had already been destroyed.
+  // The editor then bound to a corpse: no sync, no seed, an empty editor on a
+  // record with content.
+  const [session, setSession] = useState<{ doc: Y.Doc; provider: WebsocketProvider } | null>(null);
+  useEffect(() => {
+    const doc = new Y.Doc();
+    const provider = new WebsocketProvider(wsUrl, room, doc, {
+      connect: true,
+      // The server authorises the join against these ids and derives the doc
+      // room from them (the room path is not trusted for identity).
+      params: JSON.parse(paramsKey) as Record<string, string>,
+    });
+    setSession({ doc, provider });
+    return () => {
+      provider.destroy();
+      doc.destroy();
+      setSession(null);
+    };
+  }, [room, wsUrl, paramsKey]);
+
+  // Seed the shared document BEFORE the editor is allowed to bind to it.
+  //
+  // This ordering is the whole fix. Seeding used to happen with the editor
+  // already mounted, which put the write in competition with y-prosemirror's
+  // binding: through `setContent` the sync render simply replaced it, and
+  // writing the fragment underneath a live binding corrupted it more often
+  // still. Neither is a timing bug that a longer wait would settle — they are
+  // two writers to one document with no ordering between them.
+  //
+  // Seeding first removes the second writer. By the time the editor exists the
+  // document already holds the stored text, so the binding's first render is
+  // the correct one and no seed has to chase it. It also means no spurious
+  // `onUpdate`: nothing is listening yet, so opening a record cannot mark it
+  // dirty or write a history entry.
+  //
+  // The wait is honest rather than a cost — the room has to sync before we can
+  // know whether it is empty, and there is nothing to edit collaboratively
+  // until it has.
+  const [seededDoc, setSeededDoc] = useState<Y.Doc | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `value` is read once, at seed time — see below
+  useEffect(() => {
+    if (!session) return;
+    const { doc, provider } = session;
+    const seedThenRelease = () => {
+      if (!provider.synced) return;
+      const fragment = doc.getXmlFragment("default");
+      // An empty room and something in storage is the one case that needs us.
+      // A room with content already has a truth, and it wins.
+      if (fragment.length === 0 && typeof value === "string" && value) {
+        const body = new window.DOMParser().parseFromString(value, "text/html").body;
+        // Parsed against the editor's own schema, so stored HTML is read with
+        // exactly the nodes this editor knows — embeds included.
+        prosemirrorToYXmlFragment(
+          ProseMirrorDOMParser.fromSchema(EDITOR_SCHEMA).parse(body),
+          fragment,
+        );
+      }
+      setSeededDoc(doc);
+    };
+    provider.on("sync", seedThenRelease);
+    // The room may have synced before this effect ran — the provider starts
+    // connecting during the effect above, and React does not promise us the
+    // gap. Checking directly costs nothing and closes it.
+    seedThenRelease();
+    return () => provider.off("sync", seedThenRelease);
+    // `value` is read once, when the room turns out to be empty. Re-running on
+    // every keystroke would re-enter this after the editor is live, which is
+    // precisely the competition the ordering above exists to prevent.
+  }, [session]);
+
+  // Collaboration is an enhancement. The editor must not be hostage to it.
+  //
+  // Waiting for the room to sync is right, but only for as long as syncing
+  // plausibly takes. Waiting *indefinitely* means that anything which stops the
+  // socket completing — a blocked upgrade, a restarting server, a network with
+  // opinions — shows the reader a blank box where their document should be,
+  // forever, with no way to reach text that is sitting safely in Postgres. That
+  // is a worse failure than editing without multi-cursor.
+  //
+  // So the wait is bounded, and past the deadline this degrades to the same
+  // single-user editor used for create forms and for fields that never had a
+  // room. The choice latches: once we have handed the reader a plain editor we
+  // do not swap it under them if the socket recovers mid-sentence.
+  const [deadlinePassed, setDeadlinePassed] = useState(false);
+  const chosePlain = useRef(false);
+  useEffect(() => {
+    chosePlain.current = false;
+    setDeadlinePassed(false);
+    const timer = setTimeout(() => setDeadlinePassed(true), SYNC_DEADLINE_MS);
+    return () => clearTimeout(timer);
+  }, [room]);
+
+  const ready = session !== null && seededDoc === session.doc;
+  // Latch on the way past, not on every render: `ready` can turn true later,
+  // and swapping a reader's editor out mid-sentence would lose what they typed.
+  if (!ready && deadlinePassed) chosePlain.current = true;
+  if (chosePlain.current) return <PlainRichText {...props} />;
+  if (!ready) return <div className="w-full min-w-64" />;
+  return (
+    <CollabEditor
+      // A new room is a new editor, not a reconfigured one.
+      key={room}
+      doc={session.doc}
+      provider={session.provider}
+      user={collab.user}
+      onChange={onChange}
+    />
+  );
+}
+
+/**
+ * The editor itself, bound to a document that is already correct.
+ *
+ * There is deliberately no `value` here. By this point the stored HTML lives in
+ * the shared document, and the document is the only thing the editor reads —
+ * taking the prop as well would reintroduce a second source of truth and the
+ * question of which one wins.
+ */
+function CollabEditor({
+  doc,
+  provider,
+  user,
+  onChange,
+}: {
+  doc: Y.Doc;
+  provider: WebsocketProvider;
+  user: { name: string; color: string };
+  onChange: FieldInputProps["onChange"];
+}) {
   const editor = useEditor(
     {
       extensions: [
         // Collaboration provides its own (shared) history — disable StarterKit's.
-        StarterKit.configure({ history: false }),
-        EmbedNode,
-        Collaboration.configure({ document: ydoc }),
-        CollaborationCursor.configure({ provider, user: collab.user }),
+        ...SCHEMA_EXTENSIONS,
+        Collaboration.configure({ document: doc }),
+        CollaborationCursor.configure({ provider, user }),
       ],
       editorProps: { attributes: { class: EDITOR_CLASS } },
       onUpdate: ({ editor: instance }) => onChange(instance.isEmpty ? null : instance.getHTML()),
     },
     [provider],
   );
-
-  // Seed the shared doc from the stored HTML the first time the room is opened.
-  // Seeds from the stored value once per room. Depending on `value` would
-  // re-seed as the user types, fighting the collaborative document.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: seeds once per room, see above
-  useEffect(() => {
-    if (!editor) return;
-    const seedIfEmpty = (synced: boolean) => {
-      if (synced && editor.isEmpty && typeof value === "string" && value) {
-        editor.commands.setContent(value);
-      }
-    };
-    provider.on("sync", seedIfEmpty);
-    return () => provider.off("sync", seedIfEmpty);
-    // `value` is the initial content only; re-seeding on every change is wrong.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editor, provider]);
-
-  useEffect(() => {
-    return () => {
-      provider.destroy();
-      ydoc.destroy();
-    };
-  }, [provider, ydoc]);
 
   return (
     <div className="w-full min-w-64">

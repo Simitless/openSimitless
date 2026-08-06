@@ -117,6 +117,37 @@ working with no schema change:
   live peers. (A future v2 could persist the Yjs update log for true offline
   merge; noted, not now.)
 
+**A room must not outlive the people in it.** That rehydrate-from-stored-HTML
+contract only holds while the room is genuinely gone once empty, and it is worth
+being explicit about how it is enforced, because the default is the opposite:
+
+- `y-websocket` removes a document from its module-level map only inside
+  `if (conns.size === 0 && persistence !== null)`. With no persistence layer
+  registered that branch never runs and rooms are immortal — the map grows for
+  the life of the process, and each stale room is an unreconciled second copy of
+  a value whose home is Postgres. `app.ts` therefore registers a **no-op**
+  persistence layer: we want the eviction, not a second store.
+- Consequence if it regresses: a write made outside the editor — a workflow
+  action, an importer, an AI draft, an M58 translation, a plain API `PATCH` — is
+  invisible to the next person to open the field, and their first keystroke
+  saves the stale text back over it.
+
+**Seed the document, not the view, and seed it before the editor binds.** The
+stored HTML is written into the Y fragment (`prosemirrorToYXmlFragment`, parsed
+against the editor's own schema so embeds survive) *before* the editor mounts.
+Seeding through `editor.commands.setContent` instead makes the seed and
+y-prosemirror's sync render two writers to one document with no ordering between
+them, and the render wins often enough to show an empty editor on a record that
+has content.
+
+**Authorise before the upgrade.** The `/ws/collab/:room` join is checked in a
+`preValidation` hook, so the socket handler is synchronous. Doing the session and
+ACL lookups *inside* the handler leaves a gap between the socket opening and the
+`message` listener being attached, and Yjs sends its opening sync step
+immediately — that message is dropped, and `provider.synced` then stays false for
+the life of the connection. Edits still flow, so this fails quietly: only code
+that asks "has this room synced yet?" notices, and seeding is exactly that.
+
 **Effort:** medium. New client deps (`yjs`, `y-prosemirror`,
 `@tiptap/extension-collaboration`, `-collaboration-cursor`); a WS room-relay on
 the server; snapshot-on-save/leave.
