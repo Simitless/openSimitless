@@ -15,6 +15,7 @@ import AuthForm from "./AuthForm";
 import { api } from "./api";
 import { signOut, useSession } from "./auth-client";
 import Breadcrumbs from "./components/Breadcrumbs";
+import FeedbackWidget from "./components/FeedbackWidget";
 import FilePreviewHost from "./components/FilePreview";
 import InvitationsLink from "./components/InvitationsLink";
 import NotificationBell from "./components/NotificationBell";
@@ -291,6 +292,7 @@ function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => voi
           <div className="flex flex-wrap items-baseline gap-3 text-sm">
             <SearchPalette />
             <ThemeAndLanguage />
+            <FeedbackWidget />
             <InvitationsLink />
             <NotificationBell />
             <Link to="/account" className="max-w-40 truncate text-gray-500 hover:underline">

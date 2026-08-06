@@ -38,6 +38,9 @@ export default defineConfig({
         // bucket is keyed by user id and every test signs up a fresh one, so
         // this cannot leak into another spec.
         AI_CALLS_PER_HOUR_PER_USER: "2",
+        // B32 feedback has somewhere to go, so `feedback.spec.ts` exercises the
+        // route rather than its "not configured on this server" refusal.
+        FEEDBACK_EMAIL: "ops@example.test",
       },
     },
     {

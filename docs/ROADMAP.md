@@ -1787,13 +1787,22 @@ legacy spec files. Promote to milestones as needed.
   to be usable, a button called "Quick edit" does not.
 
   **Still open:** folder view's real file-browser semantics; user-to-user
-  notification replies + a full notifications page; in-app feedback
-  widget; admin
+  notification replies + a full notifications page; admin
   live-ops screens (sessions/perf/status); account-activity panel;
-  discussion in-thread attachments; white-label flags (`wl`,
-  `greyhead`); an exit-feedback prompt on account deletion (legacy
-  `sendFeedbackEmail`, usersecurity.js:159 — optional free text mailed to
-  the operators).
+  discussion in-thread attachments; white-label flags (`wl`, `greyhead`).
+
+  **Also shipped:** the **in-app feedback widget and the exit-feedback
+  prompt** (legacy `sendFeedbackEmail`, usersecurity.js:159). One route,
+  `POST /api/feedback`, behind two doors: a header control that sends the
+  current path along with the message, and an optional "why are you
+  leaving?" note in the account Danger zone. The exit note goes *before*
+  the deletion, because afterwards there is no session to send it with, and
+  its failure is swallowed on purpose — somebody who has asked to leave must
+  leave, whatever the mail server thinks. Recipients come from
+  `FEEDBACK_EMAIL`, falling back to `ADMIN_EMAILS`; with neither set the
+  route refuses with a clear error rather than accepting the message and
+  dropping it. Bounded at 10 an hour per account, so one person cannot bury
+  the operators' inbox.
 
   **Shipped since:** the aggregate **`/invitations` screen**. An invitation
   used to be reachable only through the token link in the notification
