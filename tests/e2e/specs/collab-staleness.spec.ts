@@ -171,3 +171,47 @@ test("a stranger cannot join the room for someone else's field", async ({ browse
   expect(await tryJoin(ownerPage)).toBe("opened");
   await ownerContext.close();
 });
+
+/**
+ * Collaboration is an enhancement, and a reader must not lose their document
+ * when it is unavailable.
+ *
+ * Waiting for a room to sync is right; waiting forever is not. A blocked
+ * upgrade, a restarting server, or a network with opinions would otherwise
+ * leave a blank box where the text should be — text that is sitting perfectly
+ * safe in Postgres — with no way to read or edit it. Past the deadline this
+ * degrades to the single-user editor, which is what a field without a room has
+ * always used.
+ */
+test("a room that never syncs falls back to an editor, not a blank box", async ({ browser }) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const notes = await createField(api, workspaceId, appId, tableId, "richtext", "Notes");
+  const created = await api.post(entryPath(workspaceId, appId), {
+    data: { typeId: tableId, data: { [notes.id]: "<p>still readable</p>" } },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const { id: entryId } = (await created.json()) as { id: string };
+
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  // Cut the collaboration socket specifically. Everything else — the record
+  // query, the save — is untouched, which is the situation being modelled: the
+  // data is reachable and only the room is not.
+  await page.route("**/ws/collab/**", (route) => route.abort());
+
+  await openForEditing(
+    page,
+    `/w/${workspaceId}/a/${appId}/t/${tableId}/e/${entryId}`,
+    "still readable",
+  );
+  // The editor arrives, holding what storage holds, and takes typing.
+  await expect(page.locator(".ProseMirror").first()).toContainText("still readable", {
+    timeout: 20_000,
+  });
+  await page.locator(".ProseMirror").first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" and editable");
+  await expect(page.locator(".ProseMirror").first()).toContainText("and editable");
+
+  await context.close();
+});

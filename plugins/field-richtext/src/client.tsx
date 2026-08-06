@@ -11,7 +11,7 @@ import CollaborationCursor from "@tiptap/extension-collaboration-cursor";
 import { DOMParser as ProseMirrorDOMParser } from "@tiptap/pm/model";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { prosemirrorToYXmlFragment } from "y-prosemirror";
 import { WebsocketProvider } from "y-websocket";
 import * as Y from "yjs";
@@ -104,6 +104,13 @@ const EDITOR_CLASS =
 const SCHEMA_EXTENSIONS = [StarterKit.configure({ history: false }), EmbedNode];
 const EDITOR_SCHEMA = getSchema(SCHEMA_EXTENSIONS);
 
+/**
+ * How long to wait for a room to sync before editing without it. Generous
+ * enough that a slow-but-working connection still gets multi-cursor, short
+ * enough that a broken one does not read as a broken page.
+ */
+const SYNC_DEADLINE_MS = 5000;
+
 /** Single-user editor (create forms, or fields without a collaboration room). */
 function PlainRichText({ value, onChange }: FieldInputProps) {
   const editor = useEditor({
@@ -127,7 +134,8 @@ function PlainRichText({ value, onChange }: FieldInputProps) {
  * room seeds it from the stored value (the server serialises joins, so no
  * double-seed).
  */
-function CollabRichText({ value, onChange, context }: FieldInputProps) {
+function CollabRichText(props: FieldInputProps) {
+  const { value, onChange, context } = props;
   const collab = context!.collab!;
   const { room, wsUrl } = collab;
   // The identity of `collab.params` is worthless as a dependency: the caller
@@ -212,11 +220,34 @@ function CollabRichText({ value, onChange, context }: FieldInputProps) {
     // precisely the competition the ordering above exists to prevent.
   }, [session]);
 
-  // A frame without an editor, while the socket connects and the room syncs.
-  // Rendering the plain editor here instead would be worse than a blank: it
-  // would bind `onChange` to a non-collaborative document and race the real
-  // one into the save.
-  if (!session || seededDoc !== session.doc) return <div className="w-full min-w-64" />;
+  // Collaboration is an enhancement. The editor must not be hostage to it.
+  //
+  // Waiting for the room to sync is right, but only for as long as syncing
+  // plausibly takes. Waiting *indefinitely* means that anything which stops the
+  // socket completing — a blocked upgrade, a restarting server, a network with
+  // opinions — shows the reader a blank box where their document should be,
+  // forever, with no way to reach text that is sitting safely in Postgres. That
+  // is a worse failure than editing without multi-cursor.
+  //
+  // So the wait is bounded, and past the deadline this degrades to the same
+  // single-user editor used for create forms and for fields that never had a
+  // room. The choice latches: once we have handed the reader a plain editor we
+  // do not swap it under them if the socket recovers mid-sentence.
+  const [deadlinePassed, setDeadlinePassed] = useState(false);
+  const chosePlain = useRef(false);
+  useEffect(() => {
+    chosePlain.current = false;
+    setDeadlinePassed(false);
+    const timer = setTimeout(() => setDeadlinePassed(true), SYNC_DEADLINE_MS);
+    return () => clearTimeout(timer);
+  }, [room]);
+
+  const ready = session !== null && seededDoc === session.doc;
+  // Latch on the way past, not on every render: `ready` can turn true later,
+  // and swapping a reader's editor out mid-sentence would lose what they typed.
+  if (!ready && deadlinePassed) chosePlain.current = true;
+  if (chosePlain.current) return <PlainRichText {...props} />;
+  if (!ready) return <div className="w-full min-w-64" />;
   return (
     <CollabEditor
       // A new room is a new editor, not a reconfigured one.
