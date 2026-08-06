@@ -1,5 +1,6 @@
 import { controlSchema } from "@simitless/core";
 import { and, desc, eq, gt, inArray, isNotNull, isNull } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { roleAtLeast } from "../auth/roles";
@@ -27,6 +28,8 @@ const inviteSchema = z.object({
 const memberRoleSchema = z.object({
   role: z.enum(["viewer", "member", "admin", "owner"]),
 });
+
+const replySchema = z.object({ body: z.string().min(1).max(4000) });
 
 const INVITATION_TTL_DAYS = 14;
 
@@ -173,6 +176,9 @@ export default async function memberRoutes(app: FastifyInstance) {
             kind: "invitation",
             title: `You were invited to "${workspace?.name ?? "a workspace"}"`,
             link: `/invite/${token}`,
+            // A person invited them, so a person can be replied to — asking
+            // "what is this workspace?" should not require finding an address.
+            fromUserId: inviterId,
           });
         }
 
@@ -447,19 +453,104 @@ export default async function memberRoutes(app: FastifyInstance) {
           kind: "invitation-accepted",
           title: `${accepter?.name || accepter?.email || "Someone"} joined your workspace`,
           severity: "success",
+          fromUserId: userId,
         });
       }
       return { workspaceId: invitation.workspaceId };
     });
 
+    /**
+     * B32 — the bell reads the first page of this; `/notifications` reads the
+     * rest. `unread=1` narrows to what still wants attention, and `limit` lets
+     * the page ask for more than the bell's handful.
+     *
+     * The sender is joined in because a notification from a person reads
+     * completely differently from one from the system, and because it is what
+     * the reply box needs to exist at all.
+     */
     scoped.get("/notifications", async (request) => {
       const userId = currentUserId(request);
+      const query = request.query as { unread?: string; limit?: string };
+      const unreadOnly = query.unread === "1" || query.unread === "true";
+      const limit = Math.min(Math.max(Number(query.limit) || 50, 1), 200);
+      const sender = alias(users, "sender");
       return controlDb
-        .select()
+        .select({
+          id: notifications.id,
+          kind: notifications.kind,
+          title: notifications.title,
+          body: notifications.body,
+          link: notifications.link,
+          severity: notifications.severity,
+          readAt: notifications.readAt,
+          createdAt: notifications.createdAt,
+          replyToId: notifications.replyToId,
+          fromUserId: notifications.fromUserId,
+          fromName: sender.name,
+          fromEmail: sender.email,
+        })
         .from(notifications)
-        .where(eq(notifications.userId, userId))
+        .leftJoin(sender, eq(sender.id, notifications.fromUserId))
+        .where(
+          unreadOnly
+            ? and(eq(notifications.userId, userId), isNull(notifications.readAt))
+            : eq(notifications.userId, userId),
+        )
         .orderBy(desc(notifications.createdAt))
-        .limit(50);
+        .limit(limit);
+    });
+
+    /**
+     * B32 — answer a notification that came from a person.
+     *
+     * Replying is only offered where there is somebody to reply to: a quota
+     * alert or a failed workflow has no author, and `from_user_id` being null
+     * is what says so. Reading the original as part of this is not a formality
+     * — it is the authorisation check, because the reply target is taken from
+     * the stored row rather than from anything the caller sends.
+     */
+    scoped.post("/notifications/:notificationId/reply", async (request, reply) => {
+      const { notificationId } = request.params as { notificationId: string };
+      const body = replySchema.parse(request.body);
+      const userId = currentUserId(request);
+
+      const [original] = await controlDb
+        .select({
+          id: notifications.id,
+          title: notifications.title,
+          link: notifications.link,
+          fromUserId: notifications.fromUserId,
+        })
+        .from(notifications)
+        // Scoped to me: replying to somebody else's notification is not mine
+        // to do, and the id alone must not be enough to reach them.
+        .where(and(eq(notifications.id, notificationId), eq(notifications.userId, userId)))
+        .limit(1);
+      if (!original) return reply.code(404).send({ error: "notification not found" });
+      if (!original.fromUserId)
+        return reply.code(400).send({ error: "this notification has nobody to reply to" });
+      if (original.fromUserId === userId)
+        return reply.code(400).send({ error: "that is your own message" });
+
+      const [me] = await controlDb
+        .select({ name: users.name, email: users.email })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+
+      await notifyUser({
+        userId: original.fromUserId,
+        kind: "reply",
+        title: `${me?.name || me?.email || "Someone"} replied`,
+        body: body.body,
+        // Back to the thread, not to whatever the original pointed at: the
+        // reply is about the conversation, and the original link may lead
+        // somewhere the recipient cannot follow.
+        link: "/notifications",
+        fromUserId: userId,
+        replyToId: original.id,
+      });
+      return reply.code(201).send({ ok: true });
     });
 
     scoped.post("/notifications/:notificationId/read", async (request, reply) => {

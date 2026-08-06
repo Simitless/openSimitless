@@ -580,6 +580,15 @@ export interface Notification {
   severity?: string;
   readAt: string | null;
   createdAt: string;
+  /**
+   * B32: who sent it, when a person did. Null for the system's own messages,
+   * and that is exactly what decides whether a reply box is offered.
+   */
+  fromUserId?: string | null;
+  fromName?: string | null;
+  fromEmail?: string | null;
+  /** B32: set when this notification is itself an answer to another. */
+  replyToId?: string | null;
 }
 
 export class ApiError extends Error {
@@ -1798,7 +1807,16 @@ export const api = {
   sendFeedback: (input: { message: string; kind?: "general" | "exit"; context?: string }) =>
     request<{ ok: boolean }>("/api/feedback", json(input)),
 
-  notifications: () => request<Notification[]>("/api/notifications"),
+  notifications: (options: { unread?: boolean; limit?: number } = {}) => {
+    const query = new URLSearchParams();
+    if (options.unread) query.set("unread", "1");
+    if (options.limit) query.set("limit", String(options.limit));
+    const suffix = query.toString();
+    return request<Notification[]>(`/api/notifications${suffix ? `?${suffix}` : ""}`);
+  },
+  /** B32: answer a notification that came from a person. */
+  replyToNotification: (notificationId: string, body: string) =>
+    request<{ ok: boolean }>(`/api/notifications/${notificationId}/reply`, json({ body })),
   markNotificationRead: (notificationId: string) =>
     request<{ ok: boolean }>(`/api/notifications/${notificationId}/read`, json({})),
   markAllNotificationsRead: () => request<{ ok: boolean }>("/api/notifications/read-all", json({})),

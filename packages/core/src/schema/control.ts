@@ -228,6 +228,14 @@ export const notifications = pgTable("notifications", {
   link: text("link"),
   /** B24 (legacy statuses): "info" | "success" | "critical". */
   severity: text("severity").notNull().default("info"),
+  /**
+   * B32: who it came *from*, when it came from a person at all. Null for the
+   * system's own messages (quota alerts, workflow failures) — which is what
+   * makes them unrepliable rather than a special case in the UI.
+   */
+  fromUserId: text("from_user_id").references(() => users.id, { onDelete: "set null" }),
+  /** B32: the notification this one answers, threading a reply to its subject. */
+  replyToId: text("reply_to_id"),
   readAt: timestamp("read_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
