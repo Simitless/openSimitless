@@ -3,51 +3,51 @@ import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
 import websocket from "@fastify/websocket";
-import Fastify, { type FastifyInstance } from "fastify";
-import { fromNodeHeaders } from "better-auth/node";
-import { ZodError } from "zod";
 import { controlSchema } from "@simitless/core";
+import { fromNodeHeaders } from "better-auth/node";
+import Fastify, { type FastifyInstance } from "fastify";
+import { ZodError } from "zod";
 import { auth } from "./auth/auth";
 import { env } from "./config";
-import { bus, loadWorkspaceIds } from "./realtime";
+import { authorizeCollabJoin } from "./modules/collabAuth";
 import { isAllowedOrigin } from "./modules/domainOrigins";
+import { verifyFileSig } from "./modules/fileUrls";
 import { clearRecordedRoutes, recordRoute } from "./modules/openapi";
 import { HOUR_MS, MINUTE_MS, tooManyRequests } from "./modules/rateLimit";
 import { SITE_LOCALES } from "./modules/seo";
-import { authorizeCollabJoin } from "./modules/collabAuth";
-import { verifyFileSig } from "./modules/fileUrls";
+import { bus, loadWorkspaceIds } from "./realtime";
 import adminRoutes from "./routes/admin";
 import aiRoutes, { aiAppRoutes } from "./routes/ai";
 import applicationRoutes from "./routes/applications";
 import backupRoutes from "./routes/backups";
 import collabRoutes from "./routes/collab";
 import configHistoryRoutes from "./routes/configHistory";
+import connectorRoutes from "./routes/connectors";
+import createLinkRoutes from "./routes/createLinks";
+import credentialRoutes from "./routes/credentials";
 import dashboardRoutes from "./routes/dashboards";
 import docTemplateRoutes from "./routes/docTemplates";
+import domainRoutes from "./routes/domains";
 import entryRoutes from "./routes/entries";
 import fileRoutes, { uploadsRoot } from "./routes/files";
+import inboundHookRoutes from "./routes/inboundHooks";
 import ioRoutes from "./routes/io";
 import joinRequestRoutes from "./routes/joinRequests";
-import meRoutes from "./routes/me";
-import searchRoutes from "./routes/search";
-import seoRoutes from "./routes/seo";
-import openRoutes from "./routes/open";
-import createLinkRoutes from "./routes/createLinks";
-import inboundHookRoutes from "./routes/inboundHooks";
-import portalRoutes from "./routes/portal";
-import connectorRoutes from "./routes/connectors";
-import credentialRoutes from "./routes/credentials";
-import roleRoutes from "./routes/roles";
-import domainRoutes from "./routes/domains";
 import marketplaceRoutes from "./routes/marketplace";
-import templateRoutes from "./routes/templates";
+import meRoutes from "./routes/me";
 import memberRoutes from "./routes/members";
 import metaRoutes from "./routes/meta";
+import openRoutes from "./routes/open";
 import perspectiveRoutes from "./routes/perspectives";
+import portalRoutes from "./routes/portal";
 import publicRoutes from "./routes/public";
-import workflowRoutes from "./routes/workflows";
-import wizardRoutes from "./routes/wizards";
+import roleRoutes from "./routes/roles";
+import searchRoutes from "./routes/search";
+import seoRoutes from "./routes/seo";
+import templateRoutes from "./routes/templates";
 import typeRoutes from "./routes/types";
+import wizardRoutes from "./routes/wizards";
+import workflowRoutes from "./routes/workflows";
 import workspaceRoutes from "./routes/workspaces";
 
 /**
@@ -317,7 +317,34 @@ export async function buildApp(): Promise<FastifyInstance> {
   // ids as query params; the server RE-DERIVES the doc room from the authorised
   // ids, so a client can never join a field it isn't cleared for by crafting
   // the URL. See modules/collabAuth.ts.
-  const { setupWSConnection } = await import("y-websocket/bin/utils");
+  const { setupWSConnection, setPersistence } = await import("y-websocket/bin/utils");
+
+  // Let a room die with the last person in it.
+  //
+  // y-websocket keeps every doc it has ever created in a module-level map, and
+  // the only line that removes one sits inside `if (conns.size === 0 &&
+  // persistence !== null)`. With no persistence configured that branch never
+  // runs, so rooms are immortal: an in-memory second copy of a value whose home
+  // is Postgres, never reconciled with it, one per (record × field) ever opened.
+  //
+  // Two things follow. The map grows without bound for the life of the process.
+  // And any write that does not come through the editor — a workflow action, an
+  // importer, an AI draft, a translation, a plain API PATCH — lands in Postgres
+  // while the room still holds the old text; the next person to open the field
+  // is shown the room, because the client only seeds a room it finds empty, and
+  // their first keystroke saves that stale text back over the write.
+  //
+  // Registering a persistence layer flips that branch on. The hooks themselves
+  // are deliberately empty: the durable copy is the sanitized HTML the client
+  // PATCHes on save, which is what history, exports and search already read.
+  // We want the eviction, not a second store — the point is precisely that
+  // Postgres stays the only home.
+  setPersistence({
+    bindState: async () => {},
+    writeState: async () => {},
+    provider: null,
+  });
+
   app.get("/ws/collab/:room", { websocket: true }, async (socket, request) => {
     const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
     if (!session) {

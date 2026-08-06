@@ -1,0 +1,107 @@
+import { expect, type Page, test } from "@playwright/test";
+import { createField, entryPath, freshApp, oneEntryPath } from "./helpers";
+
+/**
+ * A rich-text field's collaborative room must not outlive the people in it.
+ *
+ * The Yjs document is an in-memory cache of a value whose home is Postgres.
+ * That is fine while somebody is editing — it is the whole point — but the room
+ * used to survive the last person leaving, because y-websocket only evicts a
+ * document when a persistence layer is registered and none was. A surviving
+ * room is a second source of truth that nothing reconciles.
+ *
+ * Everything that writes a rich-text field from outside the editor then goes
+ * missing: a workflow action, an importer, an AI draft, M58's per-record
+ * translations, a plain API PATCH. The next reader opens the field, the room is
+ * still there holding yesterday's text, and the client only seeds a room it
+ * finds empty — so the write is invisible. Worse, the moment that reader types,
+ * the editor serialises the stale room back to HTML and saves it over the top.
+ * A silent read is a bug; a silent overwrite is data loss.
+ */
+
+/** Open the record, wait for it to actually load, then edit it. */
+async function openForEditing(page: Page, url: string, expected: string) {
+  await page.goto(url);
+  // Read mode first. Reaching for Edit before the record has loaded is what a
+  // human cannot do and a test can, and it tests the loading state rather than
+  // the thing under test.
+  await expect(page.getByText(expected)).toBeVisible({ timeout: 15_000 });
+  await page
+    .getByRole("button", { name: /^edit$/i })
+    .first()
+    .click();
+  await expect(page.locator(".ProseMirror").first()).toBeVisible();
+}
+
+test("a body written through the API reaches the next editor to open it", async ({ browser }) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const notes = await createField(api, workspaceId, appId, tableId, "richtext", "Notes");
+  const created = await api.post(entryPath(workspaceId, appId), {
+    data: { typeId: tableId, data: { [notes.id]: "<p>first draft</p>" } },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const { id: entryId } = (await created.json()) as { id: string };
+
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  const url = `/w/${workspaceId}/a/${appId}/t/${tableId}/e/${entryId}`;
+
+  // Open it once: this is what creates the room and fills it, and it is what
+  // makes the rest of the test meaningful rather than trivially green.
+  await openForEditing(page, url, "first draft");
+  await expect(page.locator(".ProseMirror").first()).toContainText("first draft", {
+    timeout: 20_000,
+  });
+
+  // Leave, so the room has nobody left in it.
+  await page.goto(`/w/${workspaceId}/a/${appId}`);
+  await expect(page.getByText("first draft")).toHaveCount(0);
+
+  // Write from outside the editor, exactly as a workflow or an importer does.
+  const patched = await api.patch(oneEntryPath(workspaceId, appId, tableId, entryId), {
+    data: { data: { [notes.id]: "<p>second draft</p>" } },
+  });
+  expect(patched.ok(), await patched.text()).toBeTruthy();
+
+  // Reopening must show what the database holds, not what the room remembers.
+  await openForEditing(page, url, "second draft");
+  await expect(page.locator(".ProseMirror").first()).toContainText("second draft", {
+    timeout: 20_000,
+  });
+  await expect(page.locator(".ProseMirror").first()).not.toContainText("first draft", {
+    timeout: 20_000,
+  });
+
+  await context.close();
+});
+
+/**
+ * The other half of the same change: evicting empty rooms must not cost us the
+ * feature the rooms exist for. Two people in one field, no save and no reload —
+ * this text arrives over the shared document or it does not arrive at all.
+ */
+test("two clients editing one field still see each other", async ({ browser }) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const notes = await createField(api, workspaceId, appId, tableId, "richtext", "Notes");
+  const created = await api.post(entryPath(workspaceId, appId), {
+    data: { typeId: tableId, data: { [notes.id]: "<p>shared</p>" } },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const { id: entryId } = (await created.json()) as { id: string };
+
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const url = `/w/${workspaceId}/a/${appId}/t/${tableId}/e/${entryId}`;
+  const first = await context.newPage();
+  const second = await context.newPage();
+  await openForEditing(first, url, "shared");
+  await openForEditing(second, url, "shared");
+
+  await first.locator(".ProseMirror").first().click();
+  await first.keyboard.press("End");
+  await first.keyboard.type(" and typed live");
+  await expect(second.locator(".ProseMirror").first()).toContainText("and typed live", {
+    timeout: 20_000,
+  });
+
+  await context.close();
+});
