@@ -101,9 +101,11 @@ export function startRetention(): void {
     // has stopped running. Its own try/catch, so a failure here does not look
     // like a retention failure and vice versa.
     try {
-      const { deleted, failed } = await sweepOrphans();
-      if (deleted > 0 || failed > 0)
-        console.log(`[orphans] deleted ${deleted} object(s), ${failed} failed`);
+      const { deleted, failed, spared } = await sweepOrphans();
+      if (deleted > 0 || failed > 0 || spared > 0)
+        console.log(
+          `[orphans] deleted ${deleted} object(s), ${failed} failed, ${spared} still referenced`,
+        );
     } catch (error) {
       console.error("[orphans] sweep failed:", error);
     }

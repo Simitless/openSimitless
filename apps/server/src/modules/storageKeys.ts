@@ -70,6 +70,14 @@ export function storageKeyOf(url: unknown): string | null {
  * which also covers a field kind that starts carrying files later without this
  * having to learn its name. Anything that does not parse is skipped, so a
  * `url` field holding `https://example.com` is never mistaken for an upload.
+ *
+ * It looks at `url` KEYS and not at string values, which is a real limit and
+ * currently costs nothing: no shipped field kind stores one of our urls as a
+ * bare string. Richtext is the one that looks like it should — but the
+ * sanitiser's allowlist has no `img`, so a picture cannot be embedded in a body
+ * at all (`field-richtext/index.ts`). The day it can, this has to search
+ * strings too, and the sweep's reference check (`liveFileUrls.ts`) is what
+ * makes searching more safe rather than dangerous.
  */
 export function fileUrlsIn(value: unknown, found: Set<string> = new Set()): Set<string> {
   if (Array.isArray(value)) {
