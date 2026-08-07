@@ -266,6 +266,73 @@ function PublishControl({
           {url && <EmbedSnippet url={url} title="Published page" />}
         </div>
       )}
+      <LandingControl workspaceId={workspaceId} appId={appId} pageId={pageId} />
+    </div>
+  );
+}
+
+/**
+ * B27 P2 — nominate this page as the app's landing.
+ *
+ * Independent of the share above, and deliberately so: a landing is reached
+ * at the app's own public URL, with no token. A share token is unguessable by
+ * design, which is exactly wrong for the URL you put on a business card.
+ *
+ * One page per app, so this is a radio rather than a toggle in spirit —
+ * nominating this page replaces whichever page held it before. Saying that in
+ * the copy is cheaper than a confirmation nobody reads.
+ */
+function LandingControl({
+  workspaceId,
+  appId,
+  pageId,
+}: {
+  workspaceId: string;
+  appId: string;
+  pageId: string;
+}) {
+  const queryClient = useQueryClient();
+  const apps = useQuery({
+    queryKey: ["applications", workspaceId],
+    queryFn: () => api.applications(workspaceId),
+  });
+  const application = (apps.data ?? []).find((one) => one.id === appId);
+  const current = application?.config?.landingPageId ?? null;
+  const isLanding = current === pageId;
+
+  const setLanding = useMutation({
+    mutationFn: (landingPageId: string | null) =>
+      api.updateApplication(workspaceId, appId, { config: { landingPageId } }),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] }),
+  });
+
+  const landingUrl = `${window.location.origin}/open/${workspaceId}/${appId}`;
+
+  return (
+    <div className="mt-4 border-t pt-3" data-testid="page-landing">
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={isLanding}
+          disabled={setLanding.isPending || apps.isLoading}
+          onChange={(event) => setLanding.mutate(event.target.checked ? pageId : null)}
+        />
+        <span>
+          Use as this app's landing page
+          <span className="block text-gray-400 text-xs">
+            Shown to anyone visiting{" "}
+            <a className="underline" href={landingUrl} target="_blank" rel="noreferrer">
+              {landingUrl}
+            </a>
+            {current && !isLanding ? " — replacing the page that holds it now." : "."}
+          </span>
+        </span>
+      </label>
+      {setLanding.isError && (
+        <p className="mt-1 text-red-600 text-xs">{setLanding.error.message}</p>
+      )}
     </div>
   );
 }

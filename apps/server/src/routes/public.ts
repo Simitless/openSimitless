@@ -9,11 +9,11 @@ import { collectRefIds, displayValueOf } from "../modules/entries/display";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { translateFilters, translateFilterTree } from "../modules/entries/filters";
 import { fromStorage } from "../modules/entries/storageEncoding";
+import { loadPublicPage } from "../modules/publicPage";
 import { loadReferencedEntries } from "../modules/entries/typeScope";
 import type { FieldRow } from "../modules/entries/validate";
 import { toWire } from "../modules/entries/wire";
 import { signFileUrlsInRows } from "../modules/fileUrls";
-import { publicEmbedTokens } from "../modules/pageShareEmbeds";
 import { resolveScopeZone } from "../modules/requestZone";
 import { registry } from "../plugins";
 
@@ -245,54 +245,14 @@ export default async function publicRoutes(app: FastifyInstance) {
     if (!share) return reply.code(404).send({ error: "page not found" });
 
     const { db } = await dataDbForWorkspace(share.workspaceId);
-    const pageFields = (await db
-      .select({
-        id: types.id,
-        kind: types.kind,
-        name: types.name,
-        config: types.config,
-        storageKey: types.storageKey,
-      })
-      .from(types)
-      .where(
-        and(eq(types.workspaceId, share.workspaceId), eq(types.parentId, share.pageTypeId)),
-      )) as FieldRow[];
-    const titleField = pageFields.find((field) => field.kind === "text");
-    const bodyField = pageFields.find((field) => field.kind === "richtext");
-
-    const table = entryTableFor(share.pageTypeId);
-    const [row] = await db
-      .select({ data: table.data })
-      .from(table)
-      .where(and(eq(table.workspaceId, share.workspaceId), eq(table.id, share.pageId)))
-      .limit(1);
+    const page = await loadPublicPage(db, {
+      workspaceId: share.workspaceId,
+      pageTypeId: share.pageTypeId,
+      pageId: share.pageId,
+    });
     // The page was deleted after being published. Its token is now inert, and
     // saying "not found" is the honest answer as well as the discreet one.
-    if (!row) return reply.code(404).send({ error: "page not found" });
-
-    // `fromStorage` re-keys storage keys to field ids, so everything below
-    // speaks the same ids the rest of the API does.
-    const values = fromStorage(pageFields, row.data);
-    const readString = (field: FieldRow | undefined): string => {
-      const value = field ? values[field.id] : undefined;
-      return typeof value === "string" ? value : "";
-    };
-    const body = readString(bodyField);
-
-    // Every perspective this workspace has actually published. This is the
-    // whole of what an embed may draw on — not the author's permissions.
-    const published = await controlDb
-      .select({
-        perspectiveId: perspectiveShares.perspectiveId,
-        token: perspectiveShares.token,
-      })
-      .from(perspectiveShares)
-      .where(eq(perspectiveShares.workspaceId, share.workspaceId));
-
-    return {
-      title: readString(titleField),
-      body,
-      embeds: publicEmbedTokens(body, new Map(published.map((p) => [p.perspectiveId, p.token]))),
-    };
+    if (!page) return reply.code(404).send({ error: "page not found" });
+    return page;
   });
 }

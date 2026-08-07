@@ -1,10 +1,18 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { controlSchema, dataSchema, entryDataSchema, idSchema, OBJECT_KIND } from "@simitless/core";
+import {
+  controlSchema,
+  dataSchema,
+  entryDataSchema,
+  idSchema,
+  OBJECT_KIND,
+  PAGE_KIND,
+} from "@simitless/core";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { fromNodeHeaders } from "better-auth/node";
 import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
+import { loadPublicPage } from "../modules/publicPage";
 import { auth } from "../auth/auth";
 import { requireCapability, requireUser, requireWorkspaceMember } from "../auth/session";
 import { env } from "../config";
@@ -149,6 +157,65 @@ export default async function openRoutes(app: FastifyInstance) {
     }
     return application;
   }
+
+  /**
+   * B27 P2 — the app's landing page, read by anybody, with no token.
+   *
+   * A share token is unguessable by design, which is exactly wrong for the URL
+   * you put on a business card. The landing is the app's front door, so it is
+   * addressed by the app.
+   *
+   * Three deliberate differences from the app's data surface above:
+   *
+   * - **Not gated on `open`.** A private app can still have a public shopfront;
+   *   in fact that is the commonest case — the marketing page is public, the
+   *   data behind it is not.
+   * - **Not gated on the passphrase.** The landing is where a maker explains
+   *   that there IS a passphrase; putting it behind the passphrase would leave
+   *   nowhere to say so.
+   * - **Nothing is widened by either.** What a visitor gets is the prose the
+   *   maker wrote plus embeds of views published *in their own right* — the
+   *   same `loadPublicPage` the token route uses. Nominating a page publishes
+   *   that page and nothing else.
+   */
+  app.get("/open/:workspaceId/:appId/landing", async (request, reply) => {
+    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+    const { db } = await dataDbForWorkspace(workspaceId);
+    const [application] = await db
+      .select({ name: applications.name, icon: applications.icon, config: applications.config })
+      .from(applications)
+      .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
+      .limit(1);
+    const landingPageId = (application?.config as { landingPageId?: unknown } | null)
+      ?.landingPageId;
+    if (!application || typeof landingPageId !== "string" || landingPageId === "")
+      return reply.code(404).send({ error: "this app has no landing page" });
+
+    // The page container type of THIS app — a landing must be a page of the
+    // app whose front door it is, not any row the id happens to match.
+    const [pageType] = await db
+      .select({ id: types.id })
+      .from(types)
+      .where(
+        and(eq(types.workspaceId, workspaceId), eq(types.appId, appId), eq(types.kind, PAGE_KIND)),
+      )
+      .limit(1);
+    if (!pageType) return reply.code(404).send({ error: "this app has no landing page" });
+
+    const page = await loadPublicPage(db, {
+      workspaceId,
+      pageTypeId: pageType.id,
+      pageId: landingPageId,
+    });
+    // Nominated and then deleted: the same answer as never nominated at all.
+    if (!page) return reply.code(404).send({ error: "this app has no landing page" });
+    return {
+      ...page,
+      appName: application.name,
+      appIcon: application.icon,
+      whiteLabel: (application.config as { whiteLabel?: boolean } | null)?.whiteLabel === true,
+    };
+  });
 
   /** App meta + schema (root tables and their fields). */
   app.get("/open/:workspaceId/:appId", async (request, reply) => {

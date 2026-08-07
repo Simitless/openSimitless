@@ -61,6 +61,12 @@ export interface AppConfig {
   portalSignup?: boolean;
   /** M58: content languages records can carry translations for. */
   contentLangs?: string[];
+  /**
+   * B27 P2 — the notebook page shown at the app's own public URL. One page
+   * per app: "which page is the front door" is a property of the app, so
+   * nominating a second one replaces the first.
+   */
+  landingPageId?: string | null;
 }
 
 /** One workspace backup snapshot (or failed attempt) in the catalog. */
@@ -1495,6 +1501,19 @@ export const api = {
     request<{ title: string; body: string; embeds: Record<string, string> }>(
       `/api/public/page/${token}`,
     ),
+  /**
+   * B27 P2 — the app's landing page, with no token. 404 when the app names
+   * none, which is what an app without a front door looks like.
+   */
+  openAppLanding: (workspaceId: string, appId: string) =>
+    request<{
+      title: string;
+      body: string;
+      embeds: Record<string, string>;
+      appName: string;
+      appIcon: string | null;
+      whiteLabel: boolean;
+    }>(`/api/open/${workspaceId}/${appId}/landing`),
   pageShare: (workspaceId: string, appId: string, pageId: string) =>
     request<{ token: string | null; createdAt: string | null }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/pages/${pageId}/share`,

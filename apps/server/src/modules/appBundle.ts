@@ -72,6 +72,21 @@ export const appConfigPatchSchema = z
      * `workspace.selling` in the capability registry.
      */
     whiteLabel: z.boolean(),
+    /**
+     * B27 P2 — the notebook page this app shows a visitor at its own public
+     * URL (and at its M49 custom domain). An id rather than a flag on the
+     * page, because "which page is the front door" is a property of the app:
+     * exactly one page can hold it, and asking the app is how you find out
+     * without reading every page.
+     *
+     * Not validated as a live page id here: an app definition travels through
+     * exports, templates and backups, where ids are remapped, and a config
+     * that refused to import because a page had not been created yet would be
+     * worse than one that quietly names nothing. The public route resolves it
+     * and 404s when it names nothing, which is the same answer a visitor gets
+     * for an app that never had a landing.
+     */
+    landingPageId: z.string().max(64).nullable(),
     termsUrl: safeUrl(500),
     welcomeMessage: z.string().max(2000).nullable(),
     // Partial: absent means "off", matching the client type and the guest
