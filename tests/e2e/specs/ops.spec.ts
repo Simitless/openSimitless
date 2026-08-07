@@ -2,10 +2,10 @@ import { expect, request as pwRequest, test } from "@playwright/test";
 import { API_BASE, signUp } from "./helpers";
 
 /**
- * B26 ops surfaces. The admin screens themselves need ADMIN_EMAILS (unset
- * in the e2e server), so what is assertable here is the contract around
- * them: health carries the build identity the update banner polls, and the
- * new admin endpoints refuse non-admins.
+ * B26 ops surfaces: health carries the build identity the update banner polls,
+ * and the admin endpoints refuse non-admins. The refusals are the point here —
+ * the admin side of these screens is exercised in `admin-liveops.spec.ts`,
+ * which signs in as the one address `ADMIN_EMAILS` names.
  */
 
 test("health exposes the build identity for the update check", async () => {

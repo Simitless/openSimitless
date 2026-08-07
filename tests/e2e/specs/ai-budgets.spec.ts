@@ -53,8 +53,9 @@ test("the per-user call budget refuses before reaching the provider", async () =
 
 test("AI usage is visible to a platform admin", async () => {
   const { api, workspaceId } = await freshApp();
-  // Not a platform admin (ADMIN_EMAILS is empty in the test environment):
-  // the reporting surface must not leak spend across workspaces.
+  // Not a platform admin — ADMIN_EMAILS names exactly one fixed address and
+  // this account signed up with a random one — so the reporting surface must
+  // not leak spend across workspaces.
   const denied = await api.get("/api/admin/ai-usage");
   expect(denied.status()).toBe(403);
   expect(workspaceId).toBeTruthy();

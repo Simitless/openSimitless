@@ -41,6 +41,11 @@ export default defineConfig({
         // B32 feedback has somewhere to go, so `feedback.spec.ts` exercises the
         // route rather than its "not configured on this server" refusal.
         FEEDBACK_EMAIL: "ops@example.test",
+        // One fixed address is a platform admin, so the /admin screens are
+        // reachable from a test at all — they never were. Every other spec
+        // signs up a random address and therefore stays a non-admin, which is
+        // what keeps the "refuses non-admins" assertions meaningful.
+        ADMIN_EMAILS: "platform-admin@example.test",
       },
     },
     {

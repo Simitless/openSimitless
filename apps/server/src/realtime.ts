@@ -48,6 +48,15 @@ interface SocketLike {
 interface SocketMeta {
   userId: string;
   workspaceIds: Set<string>;
+  /** When this socket connected — the age column on the admin sessions screen. */
+  connectedAt?: Date;
+}
+
+/** B32 — one live socket, as the admin live-ops screen sees it. */
+export interface LiveConnection {
+  userId: string;
+  connectedAt: Date | null;
+  workspaceCount: number;
 }
 
 const OPEN = 1;
@@ -64,12 +73,31 @@ class EventBus {
   private sockets = new Map<SocketLike, SocketMeta>();
 
   add(socket: SocketLike, meta: SocketMeta): void {
-    this.sockets.set(socket, meta);
+    this.sockets.set(socket, { ...meta, connectedAt: meta.connectedAt ?? new Date() });
     this.announcePresence(meta);
     socket.on("close", () => {
       this.sockets.delete(socket);
       this.announcePresence(meta);
     });
+  }
+
+  /**
+   * Every socket that is open right now (B32 live-ops). This is the *connected*
+   * population, which is not the same thing as the signed-in one: a session in
+   * the `sessions` table with no socket here is somebody whose tab is closed.
+   * Legacy conflated the two because a Meteor DDP connection *was* the session.
+   */
+  liveConnections(): LiveConnection[] {
+    const live: LiveConnection[] = [];
+    for (const [socket, meta] of this.sockets) {
+      if (socket.readyState !== OPEN) continue;
+      live.push({
+        userId: meta.userId,
+        connectedAt: meta.connectedAt ?? null,
+        workspaceCount: meta.workspaceIds.size,
+      });
+    }
+    return live;
   }
 
   /** Online user ids among a workspace's members (connected sockets). */

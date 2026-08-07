@@ -47,6 +47,38 @@ export async function signUp(): Promise<AuthedApi> {
   return { api, email, password };
 }
 
+/** The address `playwright.config.ts` puts in ADMIN_EMAILS. */
+export const ADMIN_EMAIL = "platform-admin@example.test";
+
+/**
+ * An API context for the platform admin. Unlike `signUp`, the address is fixed
+ * — it has to match ADMIN_EMAILS — so the account survives between specs and
+ * between runs against a reused server. Sign-up is therefore attempted once and
+ * a failure falls through to signing in, rather than being asserted.
+ */
+export async function signInAsPlatformAdmin(): Promise<APIRequestContext> {
+  const password = "a-strong-password-1";
+  const api = await pwRequest.newContext({ baseURL: API_BASE });
+  const created = await api.post("/api/auth/sign-up/email", {
+    data: { email: ADMIN_EMAIL, password, name: "Platform Admin" },
+  });
+  if (!created.ok()) {
+    const signedIn = await api.post("/api/auth/sign-in/email", {
+      data: { email: ADMIN_EMAIL, password },
+    });
+    expect(
+      signedIn.ok(),
+      `admin sign-in failed: ${signedIn.status()} ${await signedIn.text()}`,
+    ).toBeTruthy();
+  }
+  const meta = await api.get("/api/meta/terms");
+  if (meta.ok()) {
+    const { version } = (await meta.json()) as { version: string };
+    await api.post("/api/me/terms/accept", { data: { version } });
+  }
+  return api;
+}
+
 async function postJson<T>(api: APIRequestContext, path: string, data: unknown): Promise<T> {
   const res = await api.post(path, { data });
   expect(res.ok(), `POST ${path} failed: ${res.status()} ${await res.text()}`).toBeTruthy();

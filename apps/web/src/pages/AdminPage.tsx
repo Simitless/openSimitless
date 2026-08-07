@@ -81,6 +81,226 @@ interface AdminWebhookCall {
   at: string;
 }
 
+interface ServerStatus {
+  cpu: {
+    utilization: number | null;
+    cores: number;
+    coresSource: "cgroup" | "host";
+    loadAvg: [number, number, number];
+    windowMs: number;
+  };
+  memory: {
+    limitBytes: number;
+    usedBytes: number;
+    limitSource: "cgroup" | "host";
+    processRssBytes: number;
+    heapUsedBytes: number;
+    heapTotalBytes: number;
+  };
+  uptime: { systemSeconds: number; processSeconds: number };
+  versions: { node: string; v8: string; platform: string; arch: string };
+}
+
+interface AdminSessions {
+  counts: {
+    connections: number;
+    connectedUsers: number;
+    multiDevice: number;
+    signedIn: number;
+    signedInAway: number;
+  };
+  sessions: {
+    id: string;
+    userId: string;
+    name: string;
+    email: string;
+    ipAddress: string | null;
+    userAgent: string | null;
+    createdAt: string;
+    updatedAt: string;
+    expiresAt: string;
+    connections: number;
+    connectedSince: string | null;
+  }[];
+}
+
+const gigabytes = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+
+/** Whole units, largest first — "3d 4h", "12m". Uptime does not need seconds. */
+function duration(seconds: number): string {
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  if (days > 0) return `${days}d ${hours}h`;
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  return `${minutes}m`;
+}
+
+/**
+ * B32 live-ops: what the machine is doing and who is on it. Both poll, because
+ * a status screen that needs a manual refresh is a status screen you stop
+ * trusting; 5s matches how fast either number meaningfully moves.
+ */
+function LiveOpsSections() {
+  const server = useQuery({
+    queryKey: ["admin", "server"],
+    queryFn: () => fetchJson<ServerStatus>("/api/admin/server"),
+    refetchInterval: 5000,
+  });
+  const sessions = useQuery({
+    queryKey: ["admin", "sessions"],
+    queryFn: () => fetchJson<AdminSessions>("/api/admin/sessions"),
+    refetchInterval: 5000,
+  });
+
+  const status = server.data;
+  const memoryPercent = status ? (status.memory.usedBytes / status.memory.limitBytes) * 100 : 0;
+
+  return (
+    <>
+      <h3 className="mb-2 mt-8 flex items-center gap-1 text-sm font-semibold uppercase tracking-wide text-gray-500">
+        Server status
+        <HelpTip label="Help about server status">
+          Memory and CPU are read from the container's cgroup limits where there are any, so the
+          numbers are the ones this process is actually held to rather than the whole machine's.
+          Load average is always the host's — a container cannot measure its own.
+        </HelpTip>
+      </h3>
+      {status ? (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="server-status">
+          <div className="rounded-lg border p-4">
+            <p className="text-xs uppercase tracking-wide text-gray-400">CPU</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">
+              {status.cpu.utilization === null
+                ? "—"
+                : `${(status.cpu.utilization * 100).toFixed(1)}%`}
+            </p>
+            <p className="mt-1 text-xs text-gray-400">
+              {status.cpu.cores.toFixed(status.cpu.cores % 1 === 0 ? 0 : 1)} cores
+              {status.cpu.coresSource === "cgroup" && " (limit)"}
+            </p>
+          </div>
+          <div className="rounded-lg border p-4">
+            <p className="text-xs uppercase tracking-wide text-gray-400">Memory</p>
+            <p
+              className={`mt-1 text-2xl font-semibold tabular-nums ${
+                memoryPercent > 90 ? "text-red-600" : ""
+              }`}
+            >
+              {memoryPercent.toFixed(0)}%
+            </p>
+            <p className="mt-1 text-xs text-gray-400">
+              {gigabytes(status.memory.usedBytes)} of {gigabytes(status.memory.limitBytes)}{" "}
+              {status.memory.limitSource === "cgroup" ? "(cgroup)" : "(host)"}
+            </p>
+          </div>
+          <div className="rounded-lg border p-4">
+            <p className="text-xs uppercase tracking-wide text-gray-400">Load average</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">
+              {status.cpu.loadAvg[0].toFixed(2)}
+            </p>
+            <p className="mt-1 text-xs text-gray-400">
+              {status.cpu.loadAvg[1].toFixed(2)} · {status.cpu.loadAvg[2].toFixed(2)}
+            </p>
+          </div>
+          <div className="rounded-lg border p-4">
+            <p className="text-xs uppercase tracking-wide text-gray-400">Uptime</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">
+              {duration(status.uptime.processSeconds)}
+            </p>
+            <p className="mt-1 text-xs text-gray-400">
+              host {duration(status.uptime.systemSeconds)}
+            </p>
+          </div>
+        </div>
+      ) : (
+        <p className="text-sm text-gray-400">Reading…</p>
+      )}
+      {status && (
+        <p className="mt-2 text-xs text-gray-400">
+          Node {status.versions.node} · V8 {status.versions.v8} · {status.versions.platform}/
+          {status.versions.arch} · heap {gigabytes(status.memory.heapUsedBytes)} of{" "}
+          {gigabytes(status.memory.heapTotalBytes)} · RSS {gigabytes(status.memory.processRssBytes)}
+        </p>
+      )}
+
+      <h3 className="mb-2 mt-8 flex items-center gap-1 text-sm font-semibold uppercase tracking-wide text-gray-500">
+        Sessions
+        <HelpTip label="Help about sessions">
+          Connected means a websocket is open — the app is on somebody's screen. Signed in counts
+          unexpired sessions, whether or not a tab is open. The difference is people who are signed
+          in but away.
+        </HelpTip>
+      </h3>
+      {sessions.data && (
+        <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-5" data-testid="session-counts">
+          {(
+            [
+              ["Connections", sessions.data.counts.connections],
+              ["Connected users", sessions.data.counts.connectedUsers],
+              ["Multi-device", sessions.data.counts.multiDevice],
+              ["Signed in", sessions.data.counts.signedIn],
+              ["Away", sessions.data.counts.signedInAway],
+            ] as [string, number][]
+          ).map(([label, value]) => (
+            <div key={label} className="rounded-lg border p-3">
+              <p className="text-xs uppercase tracking-wide text-gray-400">{label}</p>
+              <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="overflow-x-auto rounded-lg border">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-400">
+              <th className="px-3 py-2">Who</th>
+              <th className="px-3 py-2">State</th>
+              <th className="px-3 py-2">IP</th>
+              <th className="px-3 py-2">Device</th>
+              <th className="px-3 py-2">Last seen</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y" data-testid="session-list">
+            {(sessions.data?.sessions ?? []).map((session) => (
+              <tr key={session.id}>
+                <td className="px-3 py-2">
+                  <span className="font-medium">{session.name || "—"}</span>
+                  <span className="ml-1 text-xs text-gray-400">{session.email}</span>
+                </td>
+                <td className="whitespace-nowrap px-3 py-2">
+                  {session.connections > 0 ? (
+                    <span className="text-green-700">
+                      connected
+                      {session.connections > 1 && ` ×${session.connections}`}
+                    </span>
+                  ) : (
+                    <span className="text-gray-400">away</span>
+                  )}
+                </td>
+                <td className="px-3 py-2 font-mono text-xs">{session.ipAddress ?? "—"}</td>
+                <td className="max-w-64 truncate px-3 py-2 text-xs text-gray-500">
+                  {session.userAgent ?? "—"}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2 text-gray-400">
+                  {new Date(session.updatedAt).toLocaleString()}
+                </td>
+              </tr>
+            ))}
+            {sessions.data?.sessions.length === 0 && (
+              <tr>
+                <td className="px-3 py-3 text-gray-400" colSpan={5}>
+                  Nobody is signed in.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
 /** B26 ops screens: server error log + webhook call log. */
 function OpsSections() {
   const queryClient = useQueryClient();
@@ -481,6 +701,8 @@ export default function AdminPage() {
           </div>
         ))}
       </div>
+
+      <LiveOpsSections />
 
       <ManagementSections />
 
