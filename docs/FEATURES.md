@@ -88,8 +88,9 @@ components in the OpenAPI document —
 | --- | --- | --- |
 | CRUD + validation | plugin validate/normalize/generateDefault pipeline | Unit `validate.test.ts` · Live (all) |
 | Data-quality constraints (M53b) | generic, kind-agnostic field-config options enforced at every write path: `required`/`requiredIf` (AND-list of same-record conditions, maker-facing condition-builder in the schema editor), `unique` (advisory-lock atomic check), `pattern` (ReDoS-safe regex) | Unit `validate.test.ts`, `unique-concurrency` · e2e `unique-concurrency.spec.ts`, `required-if-ui.spec.ts` |
+| Record rules — valFilt (legacy `appTypeDataConstraints`) | cross-field rules on a table: *if* a record matches `when`, it must also match `must`. Both halves are ordinary filter trees, written with the same builder a view uses, so a rule and the view that finds its violations are the same object. Enforced on all eleven write paths (`validateEntryData` takes them as a required argument). Cardinality too: `childCount.max` on the create that would exceed it, `childCount.min` on the delete that would drop below it | Unit `constraints.test.ts`, `evaluateFilter.test.ts` · e2e `record-rules.spec.ts` |
 | Full-text search | generated tsvector, websearch syntax | Live #4 |
-| Filters | per-kind operators → SQL | Unit `filters.test.ts` |
+| Filters | per-kind operators → SQL **and** in memory, from one per-operator specification (`filterOps.ts`) so a rule and a query cannot describe different sets | Unit `filters.test.ts`, `filterDifferential.test.ts` (96 cases run twice — real Postgres vs the evaluator) |
 | Display labels | first text-ish non-empty toText | Unit `display.test.ts` |
 | History & restore | BEFORE-snapshots on every write path; restore any version | Live #21 |
 | Soft edit locks | 30s TTL, in-memory or Redis (`REDIS_URL`) | Unit `locks.test.ts` · Live #20 |
