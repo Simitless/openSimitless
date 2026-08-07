@@ -178,7 +178,11 @@ test("a file field converts away, and nothing converts into one", async () => {
   const listed = await api.get(
     `/api/workspaces/${workspaceId}/applications/${appId}/entries?typeId=${tableId}`,
   );
-  const { entries } = (await listed.json()) as { entries: { data: Record<string, unknown> }[] };
+  // A bare array, not `{entries}`. Destructuring the latter out of an array
+  // does not fail — it picks up `Array.prototype.entries`, whose `[0]` is
+  // undefined — so the mistake surfaced as "cannot read 'data' of undefined"
+  // inside a helper rather than anywhere near the wrong assumption.
+  const entries = (await listed.json()) as { data: Record<string, unknown> }[];
   const values = dataOf(entries[0]!);
   expect(typeof values[attachment.id], "the value is plain text now").toBe("string");
   expect(String(values[attachment.id])).toContain("photo.png");
