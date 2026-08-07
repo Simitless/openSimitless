@@ -5,15 +5,46 @@ function visibleFields(fields: FieldLike[], config: Record<string, unknown>): Fi
   return ids && ids.length > 0 ? fields.filter((field) => ids.includes(field.id)) : fields;
 }
 
-function CardsView({ entries, fields, config, renderCell, onEdit, onDelete }: ViewProps) {
+function CardsView({
+  entries,
+  fields,
+  config,
+  renderCell,
+  onEdit,
+  onDelete,
+  selected,
+  onToggleSelect,
+}: ViewProps) {
   const shown = visibleFields(fields, config);
   const [title, ...rest] = shown;
+  // B18 — the same ticks as the table's checkbox column: the host owns the
+  // set, so switching here from the table keeps it, and the bulk bar acts on
+  // it either way. No callback means the host has bulk actions off; drawing a
+  // tick then would offer a selection nothing can spend.
+  const ticked = new Set(selected ?? []);
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {entries.map((entry) => (
-        <div key={entry.id} className="rounded-lg border p-4 hover:shadow-sm">
-          {title && (
-            <div className="mb-2 font-medium">{renderCell(title, entry.data[title.id])}</div>
+        <div
+          key={entry.id}
+          className="rounded-lg border p-4 hover:shadow-sm"
+          data-testid="entry-card"
+        >
+          {(title || onToggleSelect) && (
+            <div className="mb-2 flex items-start gap-2 font-medium">
+              {onToggleSelect && (
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  aria-label="Select record"
+                  checked={ticked.has(entry.id)}
+                  onChange={(event) => onToggleSelect(entry.id, event.target.checked)}
+                />
+              )}
+              {title && (
+                <span className="min-w-0 flex-1">{renderCell(title, entry.data[title.id])}</span>
+              )}
+            </div>
           )}
           <dl className="space-y-1 text-sm">
             {rest.map((field) => (

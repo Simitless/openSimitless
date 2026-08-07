@@ -1376,6 +1376,64 @@ take down the request.
 definition of valid, and today there isn't one. P1 writes the definitions down;
 P2 is what makes them worth having to someone who is not a programmer.
 
+## The selection lift — one ticked set, shared by every view — ✅ shipped (2026-08-07)
+
+_Closes the SDK gap recorded three times over (B32's folder tiles, B32's
+discussion composer, B18's Stats follow-up): `ViewProps` had no selection API._
+
+**The bug was where the state lived.** `selected` was `useState` inside
+`EntriesTable`. Everything downstream of that followed: a gallery could not
+draw a tick because it had nothing to read; the Stats panel, which renders one
+level up in `EntriesArea`, could not answer "what do these four add up to?"
+because the ticks were one level down; and switching display type dropped the
+selection on the floor, because switching display type unmounts the table.
+
+None of those are three bugs. They are one placement error seen from three
+directions, and the fix is to put the selection where it belongs: **a selection
+is a property of the records, not of the thing drawing them.** It now lives in
+`EntriesArea`.
+
+**What that buys, concretely.** Ticks survive a switch from table to gallery
+and back. Statistics describe the ticked records when any are ticked — the
+panel says so, and offers "Describe all" to step back out. The bulk bar renders
+over a plugin view too, so a tick in a card view is actionable rather than
+decorative.
+
+**What deliberately did not change.**
+
+- *Filter-to-selection stays a table concern.* Narrowing to an id list is
+  something a paged table can do; a kanban grouped by status or a calendar laid
+  out by date cannot honour it. `BulkBar` takes the toggle as optional and
+  omits the button when the surface can't narrow, rather than offering a button
+  that does nothing.
+- *The two entry queries stay separate.* `EntriesTable` reads its own page with
+  its own sort and search; `EntriesArea` reads the resolved set for views and
+  Stats. Merging them is a bigger change with its own failure modes, and the
+  lift did not need it.
+- *A sub-table keeps its own ticks.* `EntriesTable` takes the selection as an
+  optional pair of props and falls back to local state, which is what an
+  `EntryDetail` sub-table gets — those ticks belong to that one nested list.
+
+**Two resets, both deliberate.** The selection clears when a *perspective* is
+applied (it brings its own filters, so the record set changes wholesale — the
+table used to be remounted here, which had the same effect) and when the maker
+picks a different table in the nav. That second one is a hazard the lift
+created: `AppPage` swaps the `table` prop instead of remounting, so without an
+explicit reset a bulk delete would have fired against ids from the table you
+just left. It is adjusted during render rather than in an effect, so no frame
+draws a bulk bar over records that are no longer on screen.
+
+**A selection can reach past what a view loaded** — select-all-matching returns
+every matching id while the view holds one page. Stats therefore describes the
+intersection and *says* it is doing so ("of 2,000 — the rest are on other
+pages") rather than presenting a smaller number as the whole answer. The rules
+live in `apps/web/src/selection.ts`, pure and unit-tested, so "ticked" means
+the same thing in the table, in a plugin view and in the panel.
+
+**Still not ported:** legacy's bulk create-by-upload (drop many files, get one
+record each). That is the *other* half of the same SDK gap — a create
+affordance — and is untouched here.
+
 ## valFilt — cross-field constraints (design note, unbuilt)
 
 _Read from the legacy source 2026-08-07. Written down so the next attempt
@@ -1593,7 +1651,10 @@ legacy spec files. Promote to milestones as needed.
   selection state that lives inside `EntriesTable`; "filter to selection"
   narrows what the *table* shows, not what Stats computes over. Wiring
   Stats to the live selection is a small, separate follow-up, not a
-  byproduct of this toggle.
+  byproduct of this toggle. **2026-08-07: that follow-up shipped**, by
+  moving the selection rather than by teaching Stats to reach down for it.
+  `selected` now lives in `EntriesArea`, above both the table and whichever
+  view plugin is drawing the records — see "the selection lift" below.
 - ~~**B19 — Import wizard II**~~ — ✅ shipped: per-column converter
   settings (comma-decimal numbers incl. thousands separators, D/M/Y and
   M/D/Y dates → ISO, custom list separators) applied before the plugin
