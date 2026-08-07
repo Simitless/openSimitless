@@ -797,19 +797,45 @@ export default function AdminPage() {
         Platform admin only — add your email to ADMIN_EMAILS on the server.
       </p>
     );
-  if (!stats.data) return <p className="text-gray-400">Loading…</p>;
 
-  const cards: [string, string | number][] = [
-    ["Users", stats.data.users],
-    ["Workspaces", stats.data.workspaces],
-    ["Apps", stats.data.applications],
-    ["Entries", stats.data.entries],
-    ["Emails sent", stats.data.emailsSent],
-    ["Entry quota", stats.data.quota ?? "unlimited"],
-    ["Storage", stats.data.storage],
-    ["Locks", stats.data.locks],
-    ["Monitoring", stats.data.monitoring],
-  ];
+  /**
+   * The cards wait for `/admin/stats`; **the rest of the page does not.**
+   *
+   * That endpoint walks every workspace to count entries and applications, so
+   * it gets slower as the platform grows — and gating the whole screen on it
+   * meant an operator opening /admin during an incident waited on a
+   * full-platform entry count before seeing whether the server was even
+   * healthy. Exactly backwards. (Found by an e2e assertion that started timing
+   * out once the suite had created enough workspaces; the flake was the symptom
+   * and this was the cause.)
+   *
+   * Rendering the sections before we know the answer is safe: every endpoint
+   * behind them enforces platform-admin on its own, so a non-admin sees empty
+   * sections for a moment and then the refusal above — never data.
+   */
+  const cards: [string, string | number][] = stats.data
+    ? [
+        ["Users", stats.data.users],
+        ["Workspaces", stats.data.workspaces],
+        ["Apps", stats.data.applications],
+        ["Entries", stats.data.entries],
+        ["Emails sent", stats.data.emailsSent],
+        ["Entry quota", stats.data.quota ?? "unlimited"],
+        ["Storage", stats.data.storage],
+        ["Locks", stats.data.locks],
+        ["Monitoring", stats.data.monitoring],
+      ]
+    : [
+        ["Users", "…"],
+        ["Workspaces", "…"],
+        ["Apps", "…"],
+        ["Entries", "…"],
+        ["Emails sent", "…"],
+        ["Entry quota", "…"],
+        ["Storage", "…"],
+        ["Locks", "…"],
+        ["Monitoring", "…"],
+      ];
 
   return (
     <div className="mx-auto max-w-4xl">

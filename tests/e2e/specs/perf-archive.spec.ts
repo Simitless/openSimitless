@@ -117,7 +117,13 @@ test("the browser sends a real beacon on load", async ({ browser }) => {
   );
   await page.goto("/account");
   const request = await posted;
-  const sent = JSON.parse(request.postData() ?? "{}") as Record<string, unknown>;
+  // `postDataBuffer`, not `postData`: the client sends a Blob through
+  // `sendBeacon` (so the request survives the page unloading), and Playwright
+  // hands a Blob body back as bytes rather than as a string.
+  const sent = JSON.parse(request.postDataBuffer()?.toString("utf8") ?? "{}") as Record<
+    string,
+    unknown
+  >;
   expect(sent.path).toBe("/account");
   // loadEventEnd is 0 until the load event finishes; a beacon carrying a zero
   // would poison every percentile, so the client must not have sent one.
