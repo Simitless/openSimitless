@@ -4,6 +4,7 @@ import {
   definePlugin,
   EMBED_ID_ATTR,
   EMBED_KIND_ATTR,
+  EMBED_TYPE_ATTR,
   embedAttrs,
   invalid,
   parseEmbedAttrs,
@@ -64,7 +65,7 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   ],
   allowedAttributes: {
     a: ["href", "target", "rel"],
-    div: [EMBED_KIND_ATTR, EMBED_ID_ATTR],
+    div: [EMBED_KIND_ATTR, EMBED_ID_ATTR, EMBED_TYPE_ATTR],
   },
   allowedSchemes: ["http", "https", "mailto"],
   transformTags: { div: embedTransform },

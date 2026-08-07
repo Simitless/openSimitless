@@ -80,3 +80,50 @@ describe("the pre-existing rules still hold", () => {
     expect(sanitize(`<a href="javascript:alert(1)">x</a>`)).toBe("<a>x</a>");
   });
 });
+
+/**
+ * M60 P3 — record embeds carry a third attribute, and it is not optional.
+ *
+ * Since M61 every type owns its own table, so a row id alone names nothing
+ * findable. A record embed without a resolvable table is not a repairable
+ * embed but an unanswerable one, and the sanitiser drops it like any other
+ * shape it does not understand.
+ */
+describe("record embeds (M60 P3)", () => {
+  const div = (attrs: string) => `<div ${attrs}></div>`;
+
+  it("keeps a record embed that names its table", () => {
+    const html = div(
+      'data-embed="record" data-embed-id="ent_01j0000000000000000000000b" data-embed-type="typ_01j0000000000000000000000c"',
+    );
+    expect(sanitize(html)).toBe(html);
+  });
+
+  it("drops a record embed with no table", () => {
+    // Nothing could resolve it, and keeping it would leave a hole a reader
+    // would take for a broken embed rather than a malformed one.
+    expect(
+      sanitize(div('data-embed="record" data-embed-id="ent_01j0000000000000000000000b"')),
+    ).toBe("");
+  });
+
+  it("drops a record embed whose table is not an id", () => {
+    for (const typeId of ["", "../etc", "typ 01", "<script>"]) {
+      const html = div(
+        `data-embed="record" data-embed-id="ent_01j0000000000000000000000b" data-embed-type="${typeId}"`,
+      );
+      expect(sanitize(html), `${typeId} must not survive`).toBe("");
+    }
+  });
+
+  it("strips the table attribute from kinds that do not use it", () => {
+    // An attribute nothing reads is one that will eventually disagree with
+    // the id beside it, so it does not survive on the other kinds.
+    const html = div(
+      'data-embed="table" data-embed-id="typ_01j0000000000000000000000a" data-embed-type="typ_01j0000000000000000000000d"',
+    );
+    expect(sanitize(html)).toBe(
+      div('data-embed="table" data-embed-id="typ_01j0000000000000000000000a"'),
+    );
+  });
+});
