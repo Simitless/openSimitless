@@ -2,7 +2,12 @@ import type { FastifyInstance } from "fastify";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { controlSchema } from "@simitless/core";
-import { currentUserId, requireRole, requireUser, requireWorkspaceMember } from "../auth/session";
+import {
+  currentUserId,
+  requireCapability,
+  requireUser,
+  requireWorkspaceMember,
+} from "../auth/session";
 import { controlDb } from "../db/control";
 import { logAction } from "../modules/audit";
 import { notifyUser } from "../modules/notify";
@@ -93,7 +98,7 @@ export default async function joinRequestRoutes(app: FastifyInstance) {
 
     scoped.get(
       "/workspaces/:workspaceId/join-requests",
-      { preHandler: requireRole("admin") },
+      { preHandler: requireCapability("workspace.manageMembers") },
       async (request) => {
         const { workspaceId } = request.params as { workspaceId: string };
         return controlDb
@@ -116,7 +121,7 @@ export default async function joinRequestRoutes(app: FastifyInstance) {
       scoped.post(
         `/workspaces/:workspaceId/join-requests/:requestId/${decision}`,
         {
-          preHandler: requireRole("admin"),
+          preHandler: requireCapability("workspace.manageMembers"),
           schema: {
             summary: `${decision === "approve" ? "Approve" : "Decline"} a join request`,
             zodBody: decideSchema,

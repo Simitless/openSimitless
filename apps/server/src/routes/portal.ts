@@ -3,7 +3,12 @@ import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { auth } from "../auth/auth";
-import { currentUserId, requireRole, requireUser, requireWorkspaceMember } from "../auth/session";
+import {
+  currentUserId,
+  requireCapability,
+  requireUser,
+  requireWorkspaceMember,
+} from "../auth/session";
 import { env } from "../config";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
@@ -616,7 +621,7 @@ export default async function portalRoutes(app: FastifyInstance) {
   app.register(async (maker) => {
     maker.addHook("preHandler", requireUser);
     maker.addHook("preHandler", requireWorkspaceMember);
-    maker.addHook("preHandler", requireRole("admin"));
+    maker.addHook("preHandler", requireCapability("portal.manage"));
 
     /** Who holds a portal grant for this app. */
     maker.get("/workspaces/:workspaceId/applications/:appId/portal-users", async (request) => {

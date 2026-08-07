@@ -603,11 +603,34 @@ runtime/marketplace loading of untrusted plugins remains backlog #11.
   custom role (base member + `app.edit`) lets them edit the app, while
   `app.delete` stays denied — granular, additive, exactly as legacy `rightsPanel`.
 
-**Backlog (P2+):** per-type / per-app scoped capability overrides (legacy had
-per-type rights panels); wire the remaining `requireRole` guards that would
-benefit from finer control (schema/dashboard/workflow edit are member-level
-today); a capability audit view. Billing/selling capabilities activate with the
-commercial layer.
+**P2 shipped — the guard sweep finished.** P1 migrated a *representative* set
+of guards and left the rest on `requireRole`. That left the feature half-built
+in a way easy to miss: a rank check is something a custom role can never
+satisfy, so a workspace could define an "App Manager" holding `app.edit` and
+that person still could not touch connectors, backups, AI settings, per-app
+SMTP, the portal or the audit bundle. Custom roles shipped a promise the guards
+did not keep.
+
+**There are now zero `requireRole` calls in the route layer.** Eight new
+capability keys carry the guards that were left: `app.lock`, `app.audit`,
+`app.smtp`, `portal.manage`, `connector.manage`, `backup.manage`,
+`ai.configure`, `page.share`.
+
+The property that makes this non-breaking is the **floors**: each key sits at
+the rank that guarded it before, so nobody's access moves and the only new
+ability is a custom role granting it. `app.lock` keeps an **owner** floor
+rather than admin — locking is what makes a certificate mean something (M41),
+and an admin floor would quietly widen who can freeze *and unfreeze* a
+certified configuration. That is the one place where "it was owner-guarded, so
+the floor is owner" is a decision rather than a transcription, so it has its own
+test. The floors are locked by unit tests asserting each key is reachable at
+its old rank and **not** at the rank below — the failure that would otherwise
+hand a member an admin power without any route test noticing.
+
+**Backlog (P3+):** per-type / per-app scoped capability overrides (legacy had
+per-type rights panels) — now unblocked, since scoping a capability per app is
+meaningless while the guard underneath reads rank; and a capability audit view.
+Billing/selling capabilities activate with the commercial layer.
 
 _Original design note:_
 

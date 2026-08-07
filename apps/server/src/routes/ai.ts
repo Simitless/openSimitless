@@ -8,7 +8,7 @@ import { roleAtLeast } from "../auth/roles";
 import {
   currentRole,
   currentUserId,
-  requireRole,
+  requireCapability,
   requireUser,
   requireWorkspaceMember,
 } from "../auth/session";
@@ -97,7 +97,7 @@ export default async function aiRoutes(app: FastifyInstance) {
   app.put(
     "/workspaces/:workspaceId/ai",
     {
-      preHandler: requireRole("admin"),
+      preHandler: requireCapability("ai.configure"),
       schema: {
         summary: "Set the workspace AI configuration",
         description:
@@ -145,7 +145,7 @@ export default async function aiRoutes(app: FastifyInstance) {
 
   app.delete(
     "/workspaces/:workspaceId/ai",
-    { preHandler: requireRole("admin") },
+    { preHandler: requireCapability("ai.configure") },
     async (request, reply) => {
       const { workspaceId } = request.params as { workspaceId: string };
       const [row] = await controlDb
