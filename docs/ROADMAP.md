@@ -1811,6 +1811,43 @@ legacy spec files. Promote to milestones as needed.
   pairs naturally with M49 custom domains and the M44 `WidgetPlugin` work
   (a landing section is a widget). Legacy refs: `sell/landing`,
   `app/client/views/`.
+
+  **P1 shipped (2026-08-07) — and it was smaller than the entry suggests,
+  because M60 had already built the hard part and left it unreachable.**
+  Reading the code before building found that the three named pieces already
+  existed: sections and prose are a notebook page, the live chart embed is
+  M60 P2's embed node, and the publish toggle is `page_shares` + `GET
+  /public/page/:token` + the `page.share` capability — all shipped, all
+  tested. What did not exist was **any way to reach them**: nothing in the web
+  app minted a share, and no route rendered one. The capability, the routes
+  and their tests described a feature nobody could use.
+
+  So P1 is the reader and the control, not a new subsystem: a `Publish` panel
+  on the page screen, and `/p/page/:token` — under `/p/` beside the
+  perspective share because it is the same kind of thing, an unguessable token
+  that *is* the grant.
+
+  **Embeds are iframes onto the embedded thing's own public share**, not
+  markup concatenated into the page body. That keeps one public boundary
+  rather than two: a page embed and an iframe a maker pastes into their own
+  site are the same mechanism, already built (`?embed=1`), and already the
+  thing M60 P2's composition rule was written against — an embed draws live
+  data only if it is published in its own right. An embed with no token draws
+  **nothing**, silently: the author may have unpublished the view since
+  writing the page, and telling a visitor that something they cannot see
+  exists is worse than showing them the prose around it.
+
+  The body is split into prose and embeds by a pure function
+  (`apps/web/src/publishedPage.ts`, unit-tested) rather than rewritten in
+  place — the prose is inserted as HTML because it is sanitised server-side on
+  save, and building an embed's markup by string concatenation into that same
+  HTML would put a token inside a string nobody is checking any more.
+
+  **P2 (next):** nominate one page as the app's **landing** — served at the
+  app's own public URL and its M49 custom domain, with no token. That is what
+  makes it a landing rather than a shared document: a share token is
+  unguessable by design, which is exactly wrong for the URL you put on a
+  business card.
 - **B28 — Portal social login (M48 P3)** — OAuth/OIDC sign-in for *portal
   end-users* (Better Auth has the plugins). The M48 P2 label is consumed by
   visibility rules + magic link; self-host maker SSO stays B6.

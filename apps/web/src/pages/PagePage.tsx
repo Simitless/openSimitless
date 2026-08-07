@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, PAGE_KIND } from "../api";
+import EmbedSnippet from "../components/EmbedSnippet";
 import EntryFormPanel from "../components/EntryFormPanel";
 import { usePageEmbedHost } from "../components/PageEmbeds";
 import { useT } from "../i18n";
@@ -157,6 +158,8 @@ export default function PagePage() {
             </button>
           </div>
 
+          <PublishControl workspaceId={workspaceId} appId={appId} pageId={pageId} />
+
           <div className="mt-6 border-t pt-4">
             <button
               type="button"
@@ -170,6 +173,98 @@ export default function PagePage() {
             </button>
           </div>
         </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * B27 — publishing a page.
+ *
+ * M60 P2 built the server half of this and no UI for it, which left the
+ * capability, the route and the public boundary all correct and all
+ * unreachable. The control is deliberately plain: an unguessable token IS the
+ * grant, so the only two states worth showing are "not published" and "here is
+ * the link, and here is how to take it back".
+ */
+function PublishControl({
+  workspaceId,
+  appId,
+  pageId,
+}: {
+  workspaceId: string;
+  appId: string;
+  pageId: string;
+}) {
+  const queryClient = useQueryClient();
+  const key = ["page-share", workspaceId, appId, pageId];
+  const share = useQuery({
+    queryKey: key,
+    queryFn: () => api.pageShare(workspaceId, appId, pageId),
+  });
+  const invalidate = () => void queryClient.invalidateQueries({ queryKey: key });
+  const publish = useMutation({
+    mutationFn: () => api.sharePage(workspaceId, appId, pageId),
+    onSuccess: invalidate,
+  });
+  const revoke = useMutation({
+    mutationFn: () => api.revokePageShare(workspaceId, appId, pageId),
+    onSuccess: invalidate,
+  });
+
+  const token = share.data?.token ?? null;
+  const url = token ? `${window.location.origin}/p/page/${token}` : null;
+
+  return (
+    <div className="mt-6 border-t pt-4" data-testid="page-publish">
+      <p className="mb-2 font-semibold text-gray-400 text-xs uppercase tracking-wide">Publish</p>
+      {!token ? (
+        <>
+          <button
+            type="button"
+            className="rounded-lg border px-3 py-1 text-sm disabled:opacity-50"
+            disabled={publish.isPending}
+            onClick={() => publish.mutate()}
+          >
+            Publish to a public link
+          </button>
+          <p className="mt-1 text-gray-400 text-xs">
+            Anyone with the link can read this page. Embedded views appear only if you have
+            published them in their own right.
+          </p>
+          {publish.isError && <p className="mt-1 text-red-600 text-xs">{publish.error.message}</p>}
+        </>
+      ) : (
+        <div className="text-sm">
+          <p className="mb-1 break-all">
+            <a
+              className="text-blue-600 underline"
+              href={url ?? "#"}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {url}
+            </a>
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              className="text-blue-600 text-xs hover:underline"
+              onClick={() => void navigator.clipboard?.writeText(url ?? "")}
+            >
+              Copy link
+            </button>
+            <button
+              type="button"
+              className="text-red-600 text-xs hover:underline disabled:opacity-50"
+              disabled={revoke.isPending}
+              onClick={() => revoke.mutate()}
+            >
+              Unpublish
+            </button>
+          </div>
+          {url && <EmbedSnippet url={url} title="Published page" />}
+        </div>
       )}
     </div>
   );
