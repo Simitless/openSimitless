@@ -2,9 +2,15 @@ import { useState } from "react";
 import { defineClientPlugin, type EntryLike, type ViewProps } from "@simitless/plugin-sdk/client";
 
 /**
- * Hierarchy views over nested records (legacy tree/folder): each entry
- * expands to reveal its sub-table children, fetched through the host's
+ * Hierarchy view over nested records (legacy tree): each entry expands to
+ * reveal its sub-table children, fetched through the host's
  * ViewContext.listChildren.
+ *
+ * B32 — `folder` used to be registered here too, as the same component with a
+ * 📁 for an icon. That was a misreading: legacy's folder view has no child
+ * expansion anywhere in it, it is a tiled wall of records showing each one's
+ * file. It now lives in `@simitless/view-gallery`, which is where tiled walls
+ * are built.
  */
 
 function ChildList({
@@ -125,8 +131,5 @@ function makeHierarchyView(icon: string): (props: ViewProps) => React.ReactNode 
 
 export default defineClientPlugin({
   name: "@simitless/view-tree",
-  views: [
-    { kind: "tree", name: "Tree", View: makeHierarchyView("🌿") },
-    { kind: "folder", name: "Folders", View: makeHierarchyView("📁") },
-  ],
+  views: [{ kind: "tree", name: "Tree", View: makeHierarchyView("🌿") }],
 });
