@@ -1477,10 +1477,26 @@ legacy spec files. Promote to milestones as needed.
   intact. Both ride the existing partial-PATCH semantics ("only the field
   ids present in `data` are changed"), so a cell commit is a one-field
   patch. `inline-editing.spec.ts` covers commit/cancel and the accordion
-  round-trip. **Still open, by size:** smaller standalone items —
-  a field-driven
-  display colour (`displc`, mirrors the already-shipped `displayFields`),
-  barcode-on-record / direct-access lookup, and a hidden-helper-field mode.
+  round-trip. **`displc` shipped** — a field-driven display colour, the label's sibling.
+  `config.displayColorField` names a colour field; `displayColorOf` in the
+  plugin SDK reads it off the record, so "the colour of a record" means one
+  thing in a folder tile, a kanban card and a calendar event rather than each
+  view inventing a lookup. The folder view tints its tile border with it, which
+  is what legacy did (`style="border-color: {{record.displc}}"`).
+
+  **Resolved on read, not stored.** Legacy denormalised the colour onto every
+  record and recomputed it on write, and then could not make the recompute
+  propagate — the commented-out block in `updateDisplayColor` is that attempt,
+  abandoned, with a `TODO see if this is necessary to propagate`. Deriving it
+  when the record is drawn has no such problem: nothing goes stale because
+  nothing is stored, and changing the field changes the colour on the next
+  render. Only `color` fields can be picked, because they are the only kind
+  that carries a colour today — legacy also read colours off selects via a
+  per-option `colors` map, which this platform's select config has no
+  equivalent for; adding one is a separate change, not a half-done part of this.
+
+  **Still open, by size:** smaller standalone items — barcode-on-record /
+  direct-access lookup, and a hidden-helper-field mode.
   **The spike is done, and the answer was yes:** formula evaluation bypassed
   field ACL entirely. Authoring a formula needs `schema.edit`, an *admin*
   capability, while `acl.read` may name `owner` — so an admin could read any

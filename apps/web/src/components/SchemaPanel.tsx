@@ -2277,6 +2277,47 @@ export default function SchemaPanel({
             breadcrumbs. Unset = automatic (first text field with a value).
           </p>
         </div>
+        {/* B15 `displc`: the label's sibling — which field gives each record its
+            colour. Only colour fields can, so the picker offers only those and
+            says so when the table has none, rather than listing fields that
+            could never produce a colour. */}
+        <div className="mt-3">
+          <label className="flex items-center gap-2 text-sm">
+            <span className="flex items-center gap-1 text-gray-500">
+              Record colour
+              <HelpTip label="Help about the record colour">
+                A colour field whose value tints each record where a view shows one — a folder
+                tile's border, for instance. Read from the field every time it is shown, so changing
+                the field changes the colour immediately.
+              </HelpTip>
+            </span>
+            <select
+              className="rounded border px-2 py-1"
+              value={
+                typeof table.config.displayColorField === "string"
+                  ? table.config.displayColorField
+                  : ""
+              }
+              onChange={(event) =>
+                patchTypeConfig.mutate({ displayColorField: event.target.value || undefined })
+              }
+            >
+              <option value="">none</option>
+              {fields
+                .filter((field) => field.kind === "color")
+                .map((field) => (
+                  <option key={field.id} value={field.id}>
+                    {field.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+          {fields.every((field) => field.kind !== "color") && (
+            <p className="mt-1 text-xs text-gray-400">
+              Add a colour field to this table to use this.
+            </p>
+          )}
+        </div>
         <CreateLinkControl
           workspaceId={workspaceId}
           appId={appId}

@@ -258,6 +258,13 @@ export interface ViewContext {
    * half-applied list if one failed.
    */
   reorder?: (fieldId: string, orderedIds: string[]) => Promise<void>;
+  /**
+   * B15 — the **table's** own config, distinct from `ViewProps.config`, which
+   * is the perspective's. A view needs both: the perspective says how to draw
+   * this particular saved view, the type says what is true of the records
+   * whichever view is drawing them (`displayColorField`, `displayFields`).
+   */
+  typeConfig?: Record<string, unknown>;
 }
 
 export interface ViewProps {
@@ -581,6 +588,44 @@ export function expandSpanOccurrences(
     wall = stepWallClock(wall, rule.freq, interval);
   }
   return occurrences;
+}
+
+/** A `#rgb` or `#rrggbb` colour, which is what `field-color` stores. */
+const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+/**
+ * B15 — the record's display **colour** (legacy `displc`), for views that tint
+ * a card, a tile border or a calendar event by one of the record's own fields.
+ *
+ * The type's `config.displayColorField` names a field; this reads that field's
+ * value off the record. One helper rather than each view inventing its own
+ * lookup, so "the colour of a record" means the same thing in a folder, a
+ * kanban card and a calendar.
+ *
+ * **Resolved at read time, not stored.** Legacy denormalised the colour onto
+ * every record and recomputed it on write, which left it with a propagation
+ * problem it never solved — the commented-out block in `updateDisplayColor`
+ * is the author trying to cascade the recompute to parents and linked types
+ * and giving up. Deriving it on read has no such problem: nothing can go
+ * stale because nothing is stored.
+ *
+ * Returns null when unset, when the field is gone, or when the value is not a
+ * colour — a view must be able to render a record that simply has no colour,
+ * and an unparseable value is "no colour", never a broken style attribute.
+ */
+export function displayColorOf(
+  entry: Pick<EntryLike, "data">,
+  fields: FieldLike[],
+  typeConfig: Record<string, unknown> | undefined,
+): string | null {
+  const fieldId = typeConfig?.displayColorField;
+  if (typeof fieldId !== "string" || fieldId === "") return null;
+  // A field deleted after the config was saved must not colour anything.
+  if (!fields.some((field) => field.id === fieldId)) return null;
+  const value = entry.data[fieldId];
+  return typeof value === "string" && HEX_COLOR.test(value.trim())
+    ? value.trim().toLowerCase()
+    : null;
 }
 
 export function defineClientPlugin(manifest: ClientPluginManifest): ClientPluginManifest {
