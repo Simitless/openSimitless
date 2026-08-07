@@ -1,4 +1,4 @@
-import { type APIRequestContext, expect, request as pwRequest } from "@playwright/test";
+import { type APIRequestContext, expect, type Page, request as pwRequest } from "@playwright/test";
 
 /** The API runs on :3001; the web app (baseURL in the config) on :5173. */
 export const API_BASE = "http://localhost:3001";
@@ -45,6 +45,34 @@ export async function signUp(): Promise<AuthedApi> {
     await api.post("/api/me/terms/accept", { data: { version } });
   }
   return { api, email, password };
+}
+
+/**
+ * Open a table's records in the browser.
+ *
+ * The app page opens on the app's landing screen with **no table selected**,
+ * and no route names a table (`/w/:ws/a/:app/t/:type` exists only with an entry
+ * id), so reaching a list means dismissing the first-run tour and clicking the
+ * table in the nav. A spec that skips that silently asserts against the landing
+ * screen instead of the records — which is exactly how it fails without saying
+ * why.
+ *
+ * `perspectiveId` rides along as `?ppv=` (B17's deep link). It is applied when
+ * the table's perspectives load, which only happens once the table is open —
+ * hence the ordering here.
+ */
+export async function openTable(
+  page: Page,
+  workspaceId: string,
+  appId: string,
+  perspectiveId?: string,
+): Promise<void> {
+  await page.goto(`/w/${workspaceId}/a/${appId}${perspectiveId ? `?ppv=${perspectiveId}` : ""}`);
+  // Shown once per account, and every spec here uses a fresh one — but tolerate
+  // its absence rather than making every list test depend on the tour existing.
+  const tour = page.getByRole("button", { name: /got it/i });
+  if (await tour.isVisible().catch(() => false)) await tour.click();
+  await page.getByRole("button", { name: /^🗂/ }).first().click();
 }
 
 /** The address `playwright.config.ts` puts in ADMIN_EMAILS. */

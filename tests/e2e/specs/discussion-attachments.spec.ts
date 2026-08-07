@@ -1,5 +1,5 @@
 import { type APIRequestContext, expect, test } from "@playwright/test";
-import { createField, entryPath, freshApp } from "./helpers";
+import { createField, entryPath, freshApp, openTable } from "./helpers";
 
 /**
  * B32 — a file attached to a message shows up **in** the thread.
@@ -74,7 +74,7 @@ test("a message's attachment renders inside the message", async ({ browser }) =>
 
   const context = await browser.newContext({ storageState: await api.storageState() });
   const page = await context.newPage();
-  await page.goto(`/w/${workspaceId}/a/${appId}?ppv=${perspectiveId}`);
+  await openTable(page, workspaceId, appId, perspectiveId);
 
   await expect(page.getByText("look at this")).toBeVisible();
   await expect(page.getByText("just talking")).toBeVisible();
@@ -106,7 +106,7 @@ test("unticking the field leaves it out of the thread", async ({ browser }) => {
 
   const context = await browser.newContext({ storageState: await api.storageState() });
   const page = await context.newPage();
-  await page.goto(`/w/${workspaceId}/a/${appId}?ppv=${perspectiveId}`);
+  await openTable(page, workspaceId, appId, perspectiveId);
 
   await expect(page.getByText("with a file")).toBeVisible();
   await expect(page.getByTestId("message-attachments")).toHaveCount(0);
