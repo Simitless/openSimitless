@@ -12,21 +12,33 @@ import type { FieldConfig, FieldValue, PluginRegistry } from "@simitless/plugin-
  * honest outcome (legacy flagged the same conversions "lossy").
  */
 
-/** Kinds excluded from conversion (either side): values that aren't plain
- * data — computed, provenance-carrying, file handles, or id references. */
+/**
+ * Kinds excluded from conversion in **both** directions: values that are not
+ * plain data — computed, provenance-carrying, or id references into rows and
+ * users this conversion knows nothing about.
+ */
 export const UNCONVERTIBLE_KINDS = new Set([
   "calculation",
   "enrichment",
-  "file",
-  "image",
-  "audio",
-  "video",
   "objectselect",
   "objectsuggest",
   "multiselect",
   "userselect",
   "userstags",
 ]);
+
+/**
+ * Kinds whose values are uploaded objects.
+ *
+ * Convertible **away** but never **into**: `toText` on a file gives its name,
+ * which is a reasonable thing to keep as text, while no amount of text
+ * becomes a file. Legacy converted file fields too, and deleted the objects
+ * as it went — which is what blocked this until storage deletion existed at
+ * all. The route marks them for the orphan sweep instead of deleting inline,
+ * for the same reason every other delete path does: a conversion must not
+ * fail because object storage is briefly unreachable.
+ */
+export const FILE_KINDS = new Set(["file", "image", "audio", "video"]);
 
 /**
  * Kinds that validate against a configured `options` list. Converting INTO

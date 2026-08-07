@@ -1311,10 +1311,17 @@ where it was, forever. A cost problem and a retention problem — a workspace
 deleted at somebody's request left their files on disk — quite apart from
 blocking this converter.
 
-**The primitive shipped 2026-08-07** as mark-and-sweep (see "Orphaned storage
-objects" below). File-field conversion can now sit on it: converting a file
-field away marks its objects and lets the sweep remove them, which is the
-effect legacy got by deleting inline.
+**Both shipped 2026-08-07.** The primitive is mark-and-sweep (see "Orphaned
+storage objects" below), and the converter now sits on it: a file field
+converts **away** and its objects are marked, which is the effect legacy got
+by deleting inline.
+
+**One direction only, and that is a decision.** `toText` on a file gives its
+name, which is a reasonable thing to keep as text; no amount of text becomes
+an uploaded object, so converting *into* a file kind is refused. That splits
+the old `UNCONVERTIBLE_KINDS` in two: computed and reference kinds stay
+excluded both ways (their values are not plain data), file kinds are
+source-only.
 
 ## Orphaned storage objects — ✅ shipped (2026-08-07)
 
@@ -1351,10 +1358,23 @@ own (same kind of work; a second scheduler is a second thing to notice has
 stopped), but is **not** opt-in the way the retention windows are: leaving
 deleted files on disk forever was a bug, not a policy somebody chose.
 
-**Wired so far:** record deletion, its cascade, and bulk delete. **Next:** app
-and workspace purge, which want a prefix delete on the driver rather than one
-key per file (both drivers store under `<workspaceId>/`, so a purge is one
-operation and not N), and then M59's file-field conversion on top.
+**Wired:** record deletion and its cascade, bulk delete, app purge, workspace
+purge, and M59's file-field conversion.
+
+The two purges differ, and the difference is forced. A **workspace** purge
+marks one `<workspaceId>/` **prefix**: it happens while the rows naming those
+files are being dropped, so enumerating them would mean reading what is about
+to cease to exist — and both drivers already keep a workspace's objects under
+that one prefix. An **app** purge cannot, because files are not foldered per
+app, so it reads the urls out of the tables first — but only from tables that
+actually hold a file field, which is why an app with no uploads pays nothing.
+
+`removePrefix` is the driver's second delete primitive: `rm -r` under the
+uploads root locally, and a paged list-then-delete on S3 (paged because a
+workspace can hold more than one page of objects, and a partial listing would
+leave the rest behind silently). Both refuse a prefix that resolves to the
+uploads root itself — an empty or malformed prefix must never become "delete
+every workspace's files".
 
 ## M62 — Typed field values (`defineFieldType`) + data quality
 

@@ -27,6 +27,15 @@ export interface StorageDriver {
    * able to finish rather than jam on the half it already did.
    */
   remove(key: string): Promise<void>;
+  /**
+   * Delete every object under a `<workspaceId>/` prefix.
+   *
+   * Purging a workspace orphans every file it ever held, and both drivers
+   * already store them under that one prefix — so this is one operation
+   * rather than a row per file, and it does not need the rows it is about to
+   * delete in order to know what to delete. Idempotent, like `remove`.
+   */
+  removePrefix(prefix: string): Promise<void>;
 }
 
 export const uploadsRoot = path.resolve(env.UPLOADS_DIR);
@@ -38,6 +47,15 @@ const localDriver: StorageDriver = {
     await mkdir(directory, { recursive: true });
     await writeFile(path.join(directory, fileName), bytes);
     return { url: `/files/${workspaceId}/${fileName}` };
+  },
+  async removePrefix(prefix) {
+    const target = path.resolve(uploadsRoot, prefix);
+    // Never the uploads root itself: an empty or malformed prefix must not
+    // become "delete every workspace's files".
+    if (target === uploadsRoot || !target.startsWith(`${uploadsRoot}${path.sep}`)) {
+      throw new Error(`refusing to delete the uploads root: ${prefix}`);
+    }
+    await rm(target, { recursive: true, force: true });
   },
   async remove(key) {
     const target = path.resolve(uploadsRoot, key);
@@ -75,6 +93,29 @@ function s3Driver(): StorageDriver {
       // Client-facing URL goes through our presign-redirect route so links
       // never expire in stored entry data and membership stays enforced.
       return { url: `/api/workspaces/${workspaceId}/files/${encodeURIComponent(fileName)}` };
+    },
+    async removePrefix(prefix) {
+      // S3 has no directory to delete, so the prefix is listed and its keys
+      // removed. Paged, because a workspace can hold more than one page of
+      // objects and a partial listing would leave the rest behind silently.
+      let token: string | undefined;
+      do {
+        const listUrl = new URL(`${endpoint}/${env.S3_BUCKET}`);
+        listUrl.searchParams.set("list-type", "2");
+        listUrl.searchParams.set("prefix", prefix);
+        if (token) listUrl.searchParams.set("continuation-token", token);
+        const listed = await client.fetch(listUrl.toString(), { method: "GET" });
+        if (!listed.ok) throw new Error(`S3 LIST failed: ${listed.status} ${await listed.text()}`);
+        const xml = await listed.text();
+        for (const match of xml.matchAll(/<Key>([^<]+)<\/Key>/g)) {
+          const key = match[1];
+          // Belt and braces: only keys actually under the prefix, whatever the
+          // listing returned.
+          if (key?.startsWith(prefix)) await this.remove(key);
+        }
+        const next = /<NextContinuationToken>([^<]+)<\/NextContinuationToken>/.exec(xml);
+        token = next?.[1];
+      } while (token);
     },
     async remove(key) {
       const response = await client.fetch(objectUrl(key), { method: "DELETE" });
