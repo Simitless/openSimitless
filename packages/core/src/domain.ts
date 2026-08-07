@@ -344,6 +344,76 @@ export const isFilterGroup = (
 ): node is { match: "all" | "any"; conditions: FilterNode[] } =>
   typeof node === "object" && node !== null && "conditions" in node;
 
+/**
+ * A cross-field rule on a table — legacy `valFilt`.
+ *
+ * *If* a record matches `when`, it must also match `must`. "If Status is
+ * Closed, Closed Date must not be empty." Both halves are ordinary filters,
+ * built with the same builder as a view's, which is the elegant part of the
+ * legacy design and the reason a rule and the report written to find its
+ * violations cannot mean different things.
+ *
+ * Legacy carried the unconditional case separately — a bare `constFilt`/
+ * `reqFilt` pair beside the array, meaning "every record must match this".
+ * Here it is the same shape with `when` left out: an empty filter matches
+ * everything, in the query and in the evaluator alike, so one form covers both
+ * rather than two that have to be kept in step.
+ */
+export const dataConstraintSchema = z.object({
+  id: z.string().min(1).max(64),
+  /** What the maker calls it, shown in the schema panel. */
+  name: z.string().max(200).optional(),
+  /** Which records the rule applies to. Absent or empty means all of them. */
+  when: filterTreeSchema.optional(),
+  /** What those records must then satisfy. */
+  must: filterTreeSchema,
+  /** Shown instead of the generated wording when the rule refuses a write. */
+  message: z.string().max(400).optional(),
+});
+export type DataConstraint = z.infer<typeof dataConstraintSchema>;
+
+/**
+ * How many children a record of a sub-table may have — legacy
+ * `appTypeObjectConstraints`, cardinality on a relation.
+ *
+ * Lives on the sub-table because in this platform the sub-table *is* the
+ * relation: `types.parentId` names the enclosing table, and every row of the
+ * sub-table belongs to exactly one record of it.
+ */
+export const childCountSchema = z.object({
+  min: z.number().int().min(0).max(100_000).optional(),
+  max: z.number().int().min(0).max(100_000).optional(),
+});
+export type ChildCount = z.infer<typeof childCountSchema>;
+
+/**
+ * Read a table's rules out of its free-form config.
+ *
+ * Config is workspace data parsed permissively (see `fieldConfigSchema`), so a
+ * malformed rule is dropped rather than taking the write path down with it —
+ * the same posture every plugin takes to its own config. A rule that cannot be
+ * parsed cannot be enforced, and refusing every write to the table would be a
+ * worse answer than enforcing the rules that are intact.
+ */
+export function constraintsOf(config: unknown): DataConstraint[] {
+  const raw = (config as { constraints?: unknown } | null)?.constraints;
+  if (!Array.isArray(raw)) return [];
+  const parsed: DataConstraint[] = [];
+  for (const item of raw) {
+    const result = dataConstraintSchema.safeParse(item);
+    if (result.success) parsed.push(result.data);
+  }
+  return parsed;
+}
+
+/** The same, for a sub-table's cardinality bounds. */
+export function childCountOf(config: unknown): ChildCount | null {
+  const raw = (config as { childCount?: unknown } | null)?.childCount;
+  const result = childCountSchema.safeParse(raw);
+  if (!result.success) return null;
+  return result.data.min === undefined && result.data.max === undefined ? null : result.data;
+}
+
 export const perspectiveConfigSchema = z
   .object({
     visibleFieldIds: z.array(idSchema("type")).optional(),

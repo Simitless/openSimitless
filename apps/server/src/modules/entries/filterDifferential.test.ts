@@ -65,7 +65,7 @@ afterAll(async () => {
 });
 
 const field = (kind: string, name: string, key: string, config: unknown = {}): FieldRow => ({
-  id: `typ_01kym9wg83ewntrgwz5vhydr${key}`,
+  id: `typ_01kym9wg83ewntrgwz5vhydrf${key}`,
   kind,
   name,
   config,

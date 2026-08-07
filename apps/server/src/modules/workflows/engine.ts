@@ -11,6 +11,7 @@ import type { DataConnection, DataDb } from "../../db/routing";
 import { registry } from "../../plugins";
 import { bus } from "../../realtime";
 import { AI_STEP_SYSTEM, aiConfigOf, runAi } from "../ai";
+import { writeRulesOf } from "../entries/constraints";
 import { entryTableFor } from "../entries/entryTable";
 import { prepareEntryData } from "../entries/prepare";
 import { applySequences } from "../entries/sequence";
@@ -119,7 +120,12 @@ function actionContext(
     const fields = typeId ? await fieldsOfType(db, context.workspaceId, typeId) : [];
     const prepared = prepareEntryData(fields, input, registry, { isCreate });
     if (isCreate) await applySequences(context.workspaceId, fields, prepared);
-    const errors = validateEntryData(fields, prepared, registry);
+    const errors = validateEntryData(
+      fields,
+      prepared,
+      registry,
+      await writeRulesOf(db, context.workspaceId, typeId),
+    );
     if (errors.length > 0) return { ok: false, errors: errors.map((issue) => issue.message) };
 
     const table = entryTableFor(typeId);

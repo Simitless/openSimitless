@@ -70,6 +70,11 @@ import {
 import { prefixTsquery } from "../modules/entries/tsquery";
 import { childTableTypeIdsOf, loadReferencedEntries } from "../modules/entries/typeScope";
 import { enforceUniqueInTx, uniqueConstraintErrors } from "../modules/entries/unique";
+import {
+  addChildRefusal,
+  removeChildrenRefusal,
+  writeRulesOf,
+} from "../modules/entries/constraints";
 import { type FieldError, type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { isNumericField, keyLiteral, sortExpr } from "../modules/entries/valueExpr";
 import { type StoredRow, toWire } from "../modules/entries/wire";
@@ -870,7 +875,12 @@ export default async function entryRoutes(app: FastifyInstance) {
       });
       // Re-validate: constraints (required/pattern/unique) may have been added
       // since the snapshot, so a historic value could now be invalid.
-      const restoreErrors = validateEntryData(fields, restored, registry);
+      const restoreErrors = validateEntryData(
+        fields,
+        restored,
+        registry,
+        await writeRulesOf(db, workspaceId, snapshot.typeId),
+      );
       if (restoreErrors.length > 0) return reply.code(422).send({ errors: restoreErrors });
       const restoreUnique = await uniqueConstraintErrors(
         db,
@@ -1200,6 +1210,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         .select({
           parentId: types.parentId,
           kind: types.kind,
+          name: types.name,
           config: types.config,
           storageKey: types.storageKey,
         })
@@ -1237,6 +1248,15 @@ export default async function entryRoutes(app: FastifyInstance) {
           .limit(1);
         if (!parent)
           return reply.code(404).send({ error: "parent entry not found in the enclosing table" });
+        // Cardinality (legacy appTypeObjectConstraints): a sub-table can cap
+        // how many rows one parent may have.
+        const tooMany = await addChildRefusal(
+          db,
+          workspaceId,
+          { id: body.typeId, name: typeNode.name, config: typeNode.config },
+          body.parentId,
+        );
+        if (tooMany) return reply.code(422).send({ errors: [{ message: tooMany }] });
       }
 
       const quotaError = await entryQuotaError(db, workspaceId, 1);
@@ -1260,7 +1280,12 @@ export default async function entryRoutes(app: FastifyInstance) {
         computeContext,
       });
       await applySequences(workspaceId, fields, data, { parentId: body.parentId ?? null });
-      const errors = validateEntryData(fields, data, registry);
+      const errors = validateEntryData(
+        fields,
+        data,
+        registry,
+        await writeRulesOf(db, workspaceId, body.typeId),
+      );
       if (errors.length > 0) return reply.code(422).send({ errors });
 
       let i18n: Record<string, Record<string, unknown>> = {};
@@ -1417,7 +1442,12 @@ export default async function entryRoutes(app: FastifyInstance) {
         isCreate: false,
         computeContext,
       });
-      const errors = validateEntryData(fields, merged, registry);
+      const errors = validateEntryData(
+        fields,
+        merged,
+        registry,
+        await writeRulesOf(db, workspaceId, typeId),
+      );
       if (errors.length > 0) return reply.code(422).send({ errors });
 
       let nextI18n = i18nFromStorage(fields, existing.i18n);
@@ -1516,7 +1546,7 @@ export default async function entryRoutes(app: FastifyInstance) {
       const { db } = await dataDbForWorkspace(workspaceId);
       const table = entryTableFor(typeId);
       const [target] = await db
-        .select({ createdBy: table.createdBy })
+        .select({ createdBy: table.createdBy, parentId: table.parentId })
         .from(table)
         .where(and(eq(table.workspaceId, workspaceId), eq(table.id, entryId)))
         .limit(1);
@@ -1531,6 +1561,27 @@ export default async function entryRoutes(app: FastifyInstance) {
         target.createdBy !== currentUserId(request)
       )
         return reply.code(403).send({ error: "you can only delete records you created" });
+
+      // Cardinality's floor, enforced where it can be: this record leaving its
+      // parent with too few. Only a direct delete — the cascade below removes
+      // children *with* their parent, and a rule about how many children a
+      // parent has does not apply to one that is going away.
+      if (target.parentId) {
+        const [childType] = await db
+          .select({ name: types.name, config: types.config })
+          .from(types)
+          .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
+          .limit(1);
+        const tooFew = childType
+          ? await removeChildrenRefusal(
+              db,
+              workspaceId,
+              { id: typeId, name: childType.name, config: childType.config },
+              new Map([[target.parentId, 1]]),
+            )
+          : null;
+        if (tooFew) return reply.code(422).send({ errors: [{ message: tooFew }] });
+      }
 
       // M60: a page's descendants are entries of its OWN type (the page tree
       // nests via parentId among siblings), not of a child type — so the BFS

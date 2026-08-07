@@ -18,6 +18,7 @@ import { readOnlyFieldErrors } from "../modules/entries/acl";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { translateFilters } from "../modules/entries/filters";
 import { resolveScopeZone } from "../modules/requestZone";
+import { writeRulesOf } from "../modules/entries/constraints";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { applySequences } from "../modules/entries/sequence";
 import { fromStorage, toStorage } from "../modules/entries/storageEncoding";
@@ -510,7 +511,12 @@ export default async function portalRoutes(app: FastifyInstance) {
         const fields = await fieldsOfType(db, workspaceId, body.typeId);
         const data = prepareEntryData(fields, body.data, registry, { isCreate: true });
         await applySequences(workspaceId, fields, data);
-        const errors = validateEntryData(fields, data, registry);
+        const errors = validateEntryData(
+          fields,
+          data,
+          registry,
+          await writeRulesOf(db, workspaceId, body.typeId),
+        );
         if (errors.length > 0) return reply.code(422).send({ errors });
         const uniqueErrors = await uniqueConstraintErrors(
           db,
@@ -587,7 +593,12 @@ export default async function portalRoutes(app: FastifyInstance) {
           registry,
           { isCreate: false },
         );
-        const errors = validateEntryData(fields, merged, registry);
+        const errors = validateEntryData(
+          fields,
+          merged,
+          registry,
+          await writeRulesOf(db, workspaceId, typeId),
+        );
         if (errors.length > 0) return reply.code(422).send({ errors });
         const uniqueErrors = await uniqueConstraintErrors(
           db,

@@ -13,6 +13,7 @@ import {
 import { type DataDb, dataDbForWorkspace } from "../db/routing";
 import { recordConfigHistory } from "../modules/configHistory";
 import { entryTableFor } from "../modules/entries/entryTable";
+import { writeRulesOf } from "../modules/entries/constraints";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { fromStorage, storageKeyOf, toStorage } from "../modules/entries/storageEncoding";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
@@ -280,7 +281,12 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
 
       const merged = existing ? { ...fromStorage(fields, existing.data), ...mapped } : mapped;
       const data = prepareEntryData(fields, merged, registry, { isCreate: !existing });
-      const errors = validateEntryData(fields, data, registry);
+      const errors = validateEntryData(
+        fields,
+        data,
+        registry,
+        await writeRulesOf(db, workspaceId, table.id),
+      );
       if (errors.length > 0) {
         log(422, errors.map((error) => error.message).join("; "));
         return reply.code(422).send({ errors });
