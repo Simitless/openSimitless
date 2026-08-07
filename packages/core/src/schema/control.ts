@@ -10,6 +10,7 @@
 import {
   bigint,
   boolean,
+  doublePrecision,
   integer,
   jsonb,
   pgTable,
@@ -316,6 +317,42 @@ export const errorLog = pgTable("error_log", {
   message: text("message").notNull(),
   stack: text("stack"),
   userId: text("user_id"),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * B32 — the page-load archive (legacy `recordPageTimeStats` on HistorySessions).
+ *
+ * Real-user monitoring: what the browser measured, not what a synthetic check
+ * from a datacentre measures. Legacy stored these on the session document and
+ * showed a list; a list of raw numbers answers no question an operator has, so
+ * these rows are read as percentiles.
+ *
+ * Deliberately *not* stored: session id, IP, or anything else joining a timing
+ * to a person. Legacy hung them off the session, which made every page load a
+ * behavioural record. Percentiles need none of that — a `userId` is kept only
+ * so a report can separate signed-in traffic from anonymous, and is null for
+ * anyone who never signed in.
+ */
+export const pageTimings = pgTable("page_timings", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("pageTiming")),
+  /** Route pattern, never the raw URL — `/w/:id/a/:id`, not the ids. */
+  route: text("route").notNull(),
+  userId: text("user_id"),
+  /** Build identity, so a regression can be pinned to a deploy. */
+  release: text("release"),
+  /** Milliseconds, all from PerformanceNavigationTiming. */
+  ttfbMs: integer("ttfb_ms"),
+  dnsMs: integer("dns_ms"),
+  responseMs: integer("response_ms"),
+  domCompleteMs: integer("dom_complete_ms"),
+  loadCompleteMs: integer("load_complete_ms"),
+  /** navigator.connection, where the browser offers it. */
+  effectiveType: text("effective_type"),
+  downlinkMbps: doublePrecision("downlink_mbps"),
+  rttMs: integer("rtt_ms"),
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
 });
 

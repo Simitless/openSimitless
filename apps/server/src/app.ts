@@ -30,6 +30,7 @@ import docTemplateRoutes from "./routes/docTemplates";
 import domainRoutes from "./routes/domains";
 import entryRoutes from "./routes/entries";
 import feedbackRoutes from "./routes/feedback";
+import telemetryRoutes from "./routes/telemetry";
 import fileRoutes, { uploadsRoot } from "./routes/files";
 import inboundHookRoutes from "./routes/inboundHooks";
 import ioRoutes from "./routes/io";
@@ -436,6 +437,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(docTemplateRoutes, { prefix: "/api" });
   await app.register(meRoutes, { prefix: "/api" });
   await app.register(feedbackRoutes, { prefix: "/api" });
+  await app.register(telemetryRoutes, { prefix: "/api" });
   await app.register(openRoutes, { prefix: "/api" });
   await app.register(createLinkRoutes, { prefix: "/api" });
   await app.register(inboundHookRoutes, { prefix: "/api" });

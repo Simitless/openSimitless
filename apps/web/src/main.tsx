@@ -4,11 +4,15 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { applyCachedDisplayPrefs } from "./displayPrefs";
 import { I18nProvider } from "./i18n";
+import { reportPageTiming } from "./pageTiming";
 import { registerServiceWorker } from "./registerServiceWorker";
 import { router } from "./router";
 import "./styles.css";
 
 registerServiceWorker();
+
+/** B32 — report what this browser measured loading this page. Fails silently. */
+reportPageTiming();
 
 /**
  * B34 — put the reader's contrast and text size on <html> BEFORE React mounts.

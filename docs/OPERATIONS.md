@@ -30,6 +30,7 @@ backups and scaling. Development setup lives in the root README.
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | unset | OTLP traces endpoint (e.g. `http://localhost:4318/v1/traces`); enables OpenTelemetry auto-instrumentation of http/fastify/pg. |
 | `HISTORY_RETENTION_DAYS` | `0` | `> 0` prunes entry-history snapshots older than N days. `0` = keep forever. **Destroys audit history** — see §Scheduled jobs. |
 | `ACTIONS_RETENTION_DAYS` | `0` | `> 0` prunes `user_actions` rows older than N days. `0` = keep forever. |
+| `TIMINGS_RETENTION_DAYS` | `90` | Prunes `page_timings` (B32 perf archive) older than N days. `0` = keep forever. **Defaults ON**, unlike the two above — this table grows with traffic, not with the platform. |
 | `DORMANT_ACCOUNT_DAYS` | `0` | `> 0` warns accounts dormant for N days, then **deletes** them after the grace period. `0` = never. |
 | `DORMANT_DELETE_GRACE_DAYS` | `60` | Days between the dormancy warning email and deletion. |
 | `DEMO_REAP_IDLE_DAYS` | `30` | Reclaim guest-only workspaces (one-click template demos) idle this long. `0` = never. Never touches a workspace with a signed-up member or more than one member. |
@@ -69,7 +70,7 @@ Four jobs run in-process (croner), started at boot:
 | --- | --- | --- |
 | Scheduled workflows | every minute | workflows with trigger kind `schedule` + a `cron` expression |
 | Workspace backups | 03:40 daily | `BACKUP_KEEP_DAILY > 0` |
-| Retention sweep | 04:22 daily | `HISTORY_RETENTION_DAYS > 0` or `ACTIONS_RETENTION_DAYS > 0` |
+| Retention sweep | 04:22 daily | `HISTORY_RETENTION_DAYS > 0`, `ACTIONS_RETENTION_DAYS > 0` or `TIMINGS_RETENTION_DAYS > 0` (the last defaults to 90, so this job is armed by default) |
 | Dormant accounts | 04:52 daily | `DORMANT_ACCOUNT_DAYS > 0` |
 | Custom-domain re-verification | 02:15 daily | always (expiry needs `DOMAIN_RECHECK_GRACE_DAYS > 0`) |
 | Demo reaper | 01:35 daily | `DEMO_REAP_IDLE_DAYS > 0` (default 30) |
@@ -85,6 +86,12 @@ the chain is hash-linked (M41), so pruning removes its oldest links: what
 remains stays internally consistent but its first row no longer has a stored
 parent. `ACTIONS_RETENTION_DAYS` prunes `user_actions` the same way. Both are
 off by default; turning them on is a deliberate choice, not hygiene.
+
+`TIMINGS_RETENTION_DAYS` is the exception that defaults **on** (90 days). The
+perf archive holds no audit value and no personal data — the route is stored as
+a pattern, never a URL — while its row count follows traffic rather than the
+size of the platform, so unbounded growth is the failure mode nobody chooses on
+purpose. 90 days is enough to compare a release against the one before it.
 
 **The demo reaper deletes workspaces.** The landing page mints a real
 workspace and a real app for every one-click template demo, from an anonymous

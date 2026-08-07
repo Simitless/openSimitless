@@ -38,6 +38,7 @@ b-tree-friendly on a mutualized instance.
 | workspaceDatabase | `wdb` | | customDomain | `dom` |
 | workspaceBackup | `bak` | | marketplaceListing | `mkl` |
 | prospect | `prs` | | termsAcceptance | `tac` |
+| pageTiming | `ptm` | | | |
 
 Rules:
 

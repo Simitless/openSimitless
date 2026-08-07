@@ -1786,9 +1786,38 @@ legacy spec files. Promote to milestones as needed.
   is teaching versus naming: a checkbox called "read-only" needs a sentence
   to be usable, a button called "Quick edit" does not.
 
-  **Still open:** folder view's real file-browser semantics; the perf archive
-  half of live-ops (legacy `recordPageTimeStats` — browser navigation timings
-  per session); discussion in-thread attachments.
+  **Still open:** folder view's real file-browser semantics; discussion
+  in-thread attachments.
+
+  **Also shipped:** the **perf archive** (legacy `recordPageTimeStats`), which
+  finishes the live-ops row. A beacon after load reports what the browser
+  measured — TTFB, DNS, response, DOM complete, load complete, plus
+  `navigator.connection` — and the admin screen reads those rows as **p50/p75/
+  p95 per route, slowest first**. Legacy listed the raw rows, which answers no
+  question anybody has: "is it slow" is a percentile question, and a mean hides
+  precisely the tail people complain about.
+
+  Two things it does that legacy did not. **The path is reduced to a route
+  pattern before storage** — `/w/:id/a/:id`, never the ids. Legacy stored the
+  last URL on the session document beside the IP and user agent, which turned
+  every page load into a record of one person's browsing; percentiles need none
+  of that, and the masking rule fails *safe* (mask anything unrecognised) rather
+  than fails open (mask only what matches a known id format). And **the beacon
+  is unauthenticated**, because public share pages are exactly the ones whose
+  slowness costs somebody a visitor — so everything about that endpoint is
+  bounded: closed shape, a ceiling on every number, per-IP limit, and a
+  malformed body gets 202-and-discarded rather than an error page a browser
+  could not act on anyway.
+
+  A mark of **0 means "not reached", never "instant"** — every navigation-timing
+  mark is 0 before the event that sets it, so a beacon sent mid-load would
+  report a 0 ms page and drag every percentile down. Caught by the unit test
+  rather than in production; `span()` had the rule and the raw marks did not.
+
+  Retention defaults **on** here (`TIMINGS_RETENTION_DAYS`, 90) where the other
+  two retention sweeps default off: this table grows with traffic rather than
+  with the platform, which makes "keep forever" a decision nobody makes on
+  purpose.
 
   **Also shipped:** the **live-ops screens** — server status and sessions.
 

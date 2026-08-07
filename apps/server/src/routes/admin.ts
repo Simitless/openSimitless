@@ -27,6 +27,13 @@ async function requirePlatformAdmin(request: FastifyRequest, reply: FastifyReply
   }
 }
 
+/**
+ * Most recent page timings a percentile report reads. Bounded because the table
+ * grows with traffic rather than with the platform, and an unbounded read would
+ * be fine right up until the day it wasn't.
+ */
+const SAMPLE_CAP = 50_000;
+
 /** Platform administration (legacy admin panel): stats + activity feed. */
 export default async function adminRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
@@ -229,6 +236,50 @@ export default async function adminRoutes(app: FastifyInstance) {
           ? new Date(oldestByUser.get(row.userId) as number).toISOString()
           : null,
       })),
+    };
+  });
+
+  /**
+   * The perf archive, read as percentiles per route (legacy showed the raw
+   * rows). A mean hides the tail, and the tail is what people complain about,
+   * so p50/p75/p95 — and the slowest route sorts first.
+   */
+  app.get("/admin/page-timings", async (request) => {
+    const { days, metric } = request.query as { days?: string; metric?: string };
+    const window = Math.min(Math.max(Number(days) || 7, 1), 90);
+    const since = new Date(Date.now() - window * 24 * 3600 * 1000);
+    const { TIMING_METRICS, reportByRoute } = await import("../modules/pageTimings");
+    const rankBy = (TIMING_METRICS as readonly string[]).includes(metric ?? "")
+      ? (metric as (typeof TIMING_METRICS)[number])
+      : "loadCompleteMs";
+
+    const rows = await controlDb
+      .select({
+        route: controlSchema.pageTimings.route,
+        userId: controlSchema.pageTimings.userId,
+        ttfbMs: controlSchema.pageTimings.ttfbMs,
+        dnsMs: controlSchema.pageTimings.dnsMs,
+        responseMs: controlSchema.pageTimings.responseMs,
+        domCompleteMs: controlSchema.pageTimings.domCompleteMs,
+        loadCompleteMs: controlSchema.pageTimings.loadCompleteMs,
+      })
+      .from(controlSchema.pageTimings)
+      .where(gt(controlSchema.pageTimings.at, since))
+      .orderBy(desc(controlSchema.pageTimings.at))
+      // Percentiles over a bounded sample. Say so in the response rather than
+      // letting a truncated read pass as the whole window.
+      .limit(SAMPLE_CAP);
+
+    return {
+      since: since.toISOString(),
+      days: window,
+      rankBy,
+      samples: rows.length,
+      truncated: rows.length === SAMPLE_CAP,
+      signedInShare: rows.length
+        ? rows.filter((row) => row.userId !== null).length / rows.length
+        : null,
+      routes: reportByRoute(rows, rankBy),
     };
   });
 
