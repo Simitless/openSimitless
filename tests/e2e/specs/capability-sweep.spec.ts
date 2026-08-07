@@ -87,7 +87,7 @@ test("locking an app stays owner-only, whatever a custom role says", async () =>
   // something (M41), so its floor is owner and stayed owner through the sweep.
   const asAdmin = await member.api.post(
     `/api/workspaces/${workspaceId}/applications/${appId}/lock`,
-    { data: {} },
+    { data: { level: "schema" } },
   );
   expect(asAdmin.status()).toBe(403);
 
@@ -96,7 +96,7 @@ test("locking an app stays owner-only, whatever a custom role says", async () =>
   await grantRole(owner, workspaceId, memberId, "Compliance", ["app.lock"]);
   const granted = await member.api.post(
     `/api/workspaces/${workspaceId}/applications/${appId}/lock`,
-    { data: {} },
+    { data: { level: "schema" } },
   );
   expect(granted.status(), await granted.text()).toBe(201);
 });
