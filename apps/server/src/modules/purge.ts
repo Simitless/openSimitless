@@ -3,7 +3,19 @@ import { and, eq, inArray } from "drizzle-orm";
 import { controlDb } from "../db/control";
 import { type DataConnection } from "../db/routing";
 import { dropWorkspaceSchema } from "../db/provision";
-import { forgetEntryTable } from "./entries/entryTable";
+import { entryTableFor, forgetEntryTable } from "./entries/entryTable";
+import { markOrphanPrefix, markOrphans } from "./orphanObjects";
+import { fileUrlsIn } from "./storageKeys";
+
+/**
+ * Field kinds whose values hold uploaded objects.
+ *
+ * The same list `convertKind.ts` excludes for being "not plain data"; kept
+ * here as its own constant rather than imported from there, because these two
+ * uses would drift for different reasons — that one is about what can be
+ * converted, this one about what leaves files behind.
+ */
+const FILE_KINDS = new Set(["file", "image", "audio", "video"]);
 import { dropTypeTable } from "./entries/typeTables";
 
 /**
@@ -47,7 +59,7 @@ export async function purgeApp(
   } = dataSchema;
 
   const typeRows = await db
-    .select({ id: types.id, kind: types.kind })
+    .select({ id: types.id, kind: types.kind, parentId: types.parentId })
     .from(types)
     .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId)));
   const typeIds = typeRows.map((row) => row.id);
@@ -66,6 +78,27 @@ export async function purgeApp(
   await db
     .delete(webhooksLog)
     .where(and(eq(webhooksLog.workspaceId, workspaceId), eq(webhooksLog.appId, appId)));
+  // The app's uploaded files, before the tables holding them are dropped.
+  //
+  // A workspace purge marks one prefix instead; an app cannot, because files
+  // are not foldered per app. So this reads them — but only from tables that
+  // actually hold a file field, which is why an app with no uploads pays
+  // nothing for the check.
+  const fileParents = new Set(
+    typeRows.filter((row) => FILE_KINDS.has(row.kind) && row.parentId).map((row) => row.parentId),
+  );
+  for (const row of typeRows) {
+    if (!isEntryHoldingKind(row.kind) || !fileParents.has(row.id)) continue;
+    const table = entryTableFor(row.id);
+    const held = await db
+      .select({ data: table.data })
+      .from(table)
+      .where(eq(table.workspaceId, workspaceId));
+    const urls = new Set<string>();
+    for (const entry of held) fileUrlsIn(entry.data, urls);
+    markOrphans(workspaceId, urls);
+  }
+
   for (const row of typeRows) {
     if (!isEntryHoldingKind(row.kind)) continue;
     await dropTypeTable(sql, schema, row.id);
@@ -125,6 +158,9 @@ export async function purgeApp(
  * rows behind. Dropping the schema cannot miss a table that exists.
  */
 export async function purgeWorkspace(workspaceId: string): Promise<void> {
+  // Before the schema goes: afterwards there is nothing left to say which
+  // files were this workspace's. One prefix covers all of them.
+  markOrphanPrefix(workspaceId);
   await dropWorkspaceSchema(workspaceId);
   await controlDb
     .delete(controlSchema.workspaces)

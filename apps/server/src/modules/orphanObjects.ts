@@ -50,6 +50,23 @@ export function markOrphans(workspaceId: string, urls: Iterable<string>): void {
 }
 
 /**
+ * Mark a whole workspace's files. Never throws, like `markOrphans`.
+ *
+ * One row, not one per file: purging a workspace happens *while* the rows
+ * naming those files are being dropped, so enumerating them would mean
+ * reading what is about to cease to exist. Both drivers store a workspace's
+ * objects under one `<workspaceId>/` prefix, which is exactly the handle this
+ * needs.
+ */
+export function markOrphanPrefix(workspaceId: string): void {
+  void controlDb
+    .insert(orphanObjects)
+    .values({ workspaceId, storageKey: `${workspaceId}/`, isPrefix: true })
+    .onConflictDoNothing()
+    .catch((error) => console.error("[orphans] marking the prefix failed:", error));
+}
+
+/**
  * Delete marked objects, oldest first.
  *
  * One object at a time rather than in parallel: this is a background sweep
@@ -68,6 +85,7 @@ export async function sweepOrphans(): Promise<{ deleted: number; failed: number 
     .select({
       id: orphanObjects.id,
       storageKey: orphanObjects.storageKey,
+      isPrefix: orphanObjects.isPrefix,
       attempts: orphanObjects.attempts,
     })
     .from(orphanObjects)
@@ -85,7 +103,8 @@ export async function sweepOrphans(): Promise<{ deleted: number; failed: number 
   let failed = 0;
   for (const row of pending) {
     try {
-      await storage.remove(row.storageKey);
+      if (row.isPrefix) await storage.removePrefix(row.storageKey);
+      else await storage.remove(row.storageKey);
       await controlDb
         .update(orphanObjects)
         .set({ deletedAt: new Date(), error: null })

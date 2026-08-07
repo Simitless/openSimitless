@@ -130,3 +130,56 @@ test("refusals: computed fields, unknown kinds, converting to itself", async () 
   });
   expect(table.status()).toBe(400);
 });
+
+/**
+ * M59's last open item: converting a file field.
+ *
+ * It stayed open not because the converter could not do it, but because
+ * nothing in the platform could delete a stored object — legacy deleted them
+ * inline as it converted, and there was no `remove` to call. With the orphan
+ * sweep in place, a file field converts away and its objects are marked.
+ *
+ * One direction only. `toText` on a file gives its name, which is a
+ * reasonable thing to keep as text; no amount of text becomes a file.
+ */
+test("a file field converts away, and nothing converts into one", async () => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const attachment = await createField(api, workspaceId, appId, tableId, "image", "Photo");
+  const note = await createField(api, workspaceId, appId, tableId, "text", "Note");
+
+  const created = await api.post(entryPath(workspaceId, appId), {
+    data: {
+      typeId: tableId,
+      data: {
+        [attachment.id]: {
+          url: `/files/${workspaceId}/photo.png`,
+          name: "photo.png",
+          size: 12,
+          mime: "image/png",
+        },
+        [note.id]: "hello",
+      },
+    },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+
+  // Nothing converts INTO a file field, whatever the source.
+  const intoFile = await api.post(convertPath(workspaceId, appId, note.id), {
+    data: { kind: "image" },
+  });
+  expect(intoFile.status(), "text should not become a file").toBe(400);
+
+  // Away from one: allowed, and the name survives as text.
+  const away = await api.post(convertPath(workspaceId, appId, attachment.id), {
+    data: { kind: "text" },
+  });
+  expect(away.status(), await away.text()).toBe(200);
+
+  const listed = await api.get(
+    `/api/workspaces/${workspaceId}/applications/${appId}/entries?typeId=${tableId}`,
+  );
+  const { entries } = (await listed.json()) as { entries: { data: Record<string, unknown> }[] };
+  const values = dataOf(entries[0]!);
+  expect(typeof values[attachment.id], "the value is plain text now").toBe("string");
+  expect(String(values[attachment.id])).toContain("photo.png");
+});

@@ -28,6 +28,8 @@ import type { DataDb } from "../db/routing";
 import { dataDbForWorkspace } from "../db/routing";
 import { appLockGuard } from "../modules/appLock";
 import { logAction, recordEntryHistory, schemaActionKind } from "../modules/audit";
+import { markOrphans } from "../modules/orphanObjects";
+import { fileUrlsIn } from "../modules/storageKeys";
 import { recordConfigHistory } from "../modules/configHistory";
 import { scrubEntryData } from "../modules/entries/acl";
 import { needsComputeContext, resolveComputeContext } from "../modules/entries/computeContext";
@@ -38,6 +40,7 @@ import {
   OPTION_SEEDED_KINDS,
   survivingConfig,
   tallyConversion,
+  FILE_KINDS,
   UNCONVERTIBLE_KINDS,
 } from "../modules/entries/convertKind";
 import { entryTableFor, forgetEntryTable } from "../modules/entries/entryTable";
@@ -521,8 +524,15 @@ export default async function typeRoutes(app: FastifyInstance) {
       if (UNCONVERTIBLE_KINDS.has(field.kind) || UNCONVERTIBLE_KINDS.has(body.kind))
         return reply.code(400).send({
           error:
-            "computed, file and reference fields cannot be converted — their values aren't plain data",
+            "computed and reference fields cannot be converted — their values aren't plain data",
         });
+      // A file field converts AWAY (its `toText` is the file's name, which is
+      // a reasonable thing to keep) but nothing converts INTO one: no amount
+      // of text becomes an uploaded object.
+      if (FILE_KINDS.has(body.kind))
+        return reply
+          .code(400)
+          .send({ error: "a field cannot be converted into a file field — upload the files" });
 
       // The records being converted belong to the field's OWN table, so their
       // values are keyed by that table's storage keys — not by anything derived
@@ -608,6 +618,11 @@ export default async function typeRoutes(app: FastifyInstance) {
           );
           tallyConversion(stats, before, outcome);
           if (body.dryRun) continue;
+          // Converting away from a file kind leaves every object it held
+          // unreachable — the new value is text at best. Marked, not deleted:
+          // the history snapshot written below can be rolled back, and the
+          // sweep's grace period is what makes that safe.
+          if (FILE_KINDS.has(field.kind)) markOrphans(workspaceId, fileUrlsIn(before));
           const changed = outcome.value === null ? before !== null : outcome.value !== before;
           if (!changed) continue;
           const next = { ...data };

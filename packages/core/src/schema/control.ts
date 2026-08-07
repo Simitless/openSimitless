@@ -177,6 +177,12 @@ export const orphanObjects = pgTable("orphan_objects", {
   workspaceId: text("workspace_id").notNull(),
   /** The `<workspaceId>/<fileName>` key, as `storageKeyOf` parsed it. */
   storageKey: text("storage_key").notNull(),
+  /**
+   * True when `storageKey` is a `<workspaceId>/` prefix rather than one
+   * object — how a whole workspace's files are marked when it is purged,
+   * since enumerating them would mean reading rows that are being dropped.
+   */
+  isPrefix: boolean("is_prefix").notNull().default(false),
   markedAt: timestamp("marked_at", { withTimezone: true }).notNull().defaultNow(),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
   error: text("error"),
