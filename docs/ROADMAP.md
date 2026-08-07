@@ -1592,10 +1592,33 @@ legacy spec files. Promote to milestones as needed.
   abandoned, with a `TODO see if this is necessary to propagate`. Deriving it
   when the record is drawn has no such problem: nothing goes stale because
   nothing is stored, and changing the field changes the colour on the next
-  render. Only `color` fields can be picked, because they are the only kind
-  that carries a colour today — legacy also read colours off selects via a
-  per-option `colors` map, which this platform's select config has no
-  equivalent for; adding one is a separate change, not a half-done part of this.
+  render.
+
+  **Per-option colours shipped 2026-08-07** — the half deliberately deferred
+  above. A dedicated colour field is the honest primitive, and nobody
+  maintains one: what people actually colour records by is where the record is
+  in a process, which is why legacy put a colour picker beside each option.
+  Selects now carry `config.optionColors`, a `{ storedValue: "#rrggbb" }` map,
+  and the record-colour picker offers any field that has one alongside the
+  `color` fields.
+
+  Three decisions worth keeping. The palette sits **beside** `options` rather
+  than inside the option lines — `namedselect` already parses those as
+  `value | label`, and a third delimiter is how a label ends up with a colour
+  in it. It is keyed by the value a record **stores**, which is the option
+  string for most kinds and the position for `indexselect`, so the SDK's
+  `fieldValueColor` resolves a record's colour without knowing anything about
+  select fields — it dispatches on the *shape* of the config, not on a list of
+  kinds, and a future field type that maps values to colours is picked up
+  without the SDK or the schema panel learning its name. And a value with no
+  colour still renders as **plain text**: a field whose palette is empty looks
+  exactly as it did, rather than every select in the product growing a grey
+  pill.
+
+  The YIQ contrast rule (legacy `tools/contrastColor.js`) moved from the web
+  app's brand palette into the SDK, since a plugin drawing a coloured chip
+  needs the same verdict the palette gives — two contrast rules in one product
+  means the same swatch gets white text in one place and black in another.
 
   **Still open, by size:** smaller standalone items — barcode-on-record /
   direct-access lookup, and a hidden-helper-field mode.
@@ -1958,7 +1981,8 @@ legacy spec files. Promote to milestones as needed.
   create-by-upload (drop many files, get one record each) and the per-tile
   bulk-select checkbox. `ViewProps` gives a view neither a create affordance nor
   a selection API — the same SDK gap the discussion composer hit — and the
-  per-record border colour wants B15's still-open `displc`.
+  per-record border colour wanted B15's `displc`, which has since shipped —
+  the tiles read it now, from a colour field or a select's option colours.
 
   **Also shipped:** **discussion in-thread attachments.** Legacy rendered a
   message's file inline (`filePreview inline=true`); this view drew only the

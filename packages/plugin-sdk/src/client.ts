@@ -613,6 +613,39 @@ export function expandSpanOccurrences(
 const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 /**
+ * Is this colour light enough to want dark text on it?
+ *
+ * Legacy `tools/contrastColor.js`: YIQ brightness against a 175 threshold.
+ * Lives in the SDK because a plugin drawing a coloured chip needs the same
+ * answer the app's brand palette gives — two contrast rules in one product
+ * means the same swatch gets white text in one place and black in another.
+ * An unparseable colour reads as dark, which is the safe default: white text
+ * on an unknown background beats black text on it.
+ */
+export function isLightColor(color: string): boolean {
+  const hex = color.trim().replace("#", "");
+  const full =
+    hex.length === 3
+      ? hex
+          .split("")
+          .map((digit) => digit + digit)
+          .join("")
+      : hex;
+  if (!/^[0-9a-f]{6}$/i.test(full)) return false;
+  const [r, g, b] = [0, 2, 4].map((at) => Number.parseInt(full.slice(at, at + 2), 16)) as [
+    number,
+    number,
+    number,
+  ];
+  return (r * 299 + g * 587 + b * 114) / 1000 >= 175;
+}
+
+/** Text colour readable on the given background (legacy `getContrastYIQ`). */
+export function contrastOf(color: string): string {
+  return isLightColor(color) ? "black" : "white";
+}
+
+/**
  * B15 — the record's display **colour** (legacy `displc`), for views that tint
  * a card, a tile border or a calendar event by one of the record's own fields.
  *
@@ -640,11 +673,54 @@ export function displayColorOf(
   const fieldId = typeConfig?.displayColorField;
   if (typeof fieldId !== "string" || fieldId === "") return null;
   // A field deleted after the config was saved must not colour anything.
-  if (!fields.some((field) => field.id === fieldId)) return null;
-  const value = entry.data[fieldId];
-  return typeof value === "string" && HEX_COLOR.test(value.trim())
-    ? value.trim().toLowerCase()
-    : null;
+  const field = fields.find((candidate) => candidate.id === fieldId);
+  if (!field) return null;
+  return fieldValueColor(field, entry.data[fieldId]);
+}
+
+/** The palette an option field carries: stored value → `#rgb` / `#rrggbb`. */
+export function optionColorsOf(config: FieldConfig | undefined): Record<string, string> {
+  const palette = config?.optionColors;
+  if (!palette || typeof palette !== "object" || Array.isArray(palette)) return {};
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(palette as Record<string, unknown>)) {
+    if (typeof value === "string" && HEX_COLOR.test(value.trim()))
+      out[key] = value.trim().toLowerCase();
+  }
+  return out;
+}
+
+/**
+ * The colour a field's own value stands for — the two shapes a value can
+ * express one, and nothing else.
+ *
+ * 1. **The value is the colour**: what `field-color` stores.
+ * 2. **The value keys into a palette the field's config carries**
+ *    (`optionColors`): what a select stores. "Status: blocked" being red is
+ *    the far commoner way people actually colour records, and legacy did
+ *    exactly this — a colour picker beside each option.
+ *
+ * Dispatch is on the **shape of the config**, not on the field's kind, so a
+ * field type that maps values to colours gets this by declaring
+ * `optionColors` rather than by the SDK holding a list of which kinds those
+ * are. A multi-value field (several options ticked) resolves to the first of
+ * its values that has a colour: a record has one display colour, and picking
+ * the first ticked one is at least the order the person ticked them in.
+ *
+ * Returns null for anything else, so an unrecognised value is "no colour",
+ * never a broken style attribute.
+ */
+export function fieldValueColor(field: Pick<FieldLike, "config">, value: unknown): string | null {
+  if (typeof value === "string" && HEX_COLOR.test(value.trim())) return value.trim().toLowerCase();
+  const palette = optionColorsOf(field.config);
+  const keys = Array.isArray(value) ? value : [value];
+  for (const key of keys) {
+    // Numbers are keys too: `indexselect` stores the option's position.
+    if (typeof key !== "string" && typeof key !== "number") continue;
+    const colour = palette[String(key)];
+    if (colour) return colour;
+  }
+  return null;
 }
 
 export function defineClientPlugin(manifest: ClientPluginManifest): ClientPluginManifest {
