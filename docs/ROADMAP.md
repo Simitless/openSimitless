@@ -1786,8 +1786,29 @@ legacy spec files. Promote to milestones as needed.
   is teaching versus naming: a checkbox called "read-only" needs a sentence
   to be usable, a button called "Quick edit" does not.
 
-  **Still open:** folder view's real file-browser semantics; discussion
-  in-thread attachments.
+  **Still open:** folder view's real file-browser semantics.
+
+  **Also shipped:** **discussion in-thread attachments.** Legacy rendered a
+  message's file inline (`filePreview inline=true`); this view drew only the
+  body, so a photo attached to a message was invisible unless you opened the
+  record — the data was there and the view simply did not say so. Attachment
+  fields now render inside the message, using the field's own Cell, which means
+  B13's preview overlay, video posters and the B30 `previewHeight` all come for
+  free rather than being reimplemented here.
+
+  **Unset means all of them**, deliberately: a file already on a message should
+  be visible without anybody configuring the view first — that is what legacy
+  did (it auto-detected the type's file field) and it is the bug being fixed, a
+  view that silently hides data until configured being the same failure in new
+  clothes. So an explicit empty list differs from an absent one, and the config
+  editor writes the full list on every change rather than leaving it absent.
+
+  **Not ported, and worth recording:** legacy's composer upload zone (with its
+  destination selector when a type had several image fields). `ViewProps` gives
+  a view no create affordance to hang one on, so messages are still written
+  through the ordinary record form. That is an SDK gap, not a discussion-view
+  one, and inventing a view-local composer would have put a second way to
+  create records beside the one every other view uses.
 
   **Also shipped:** the **perf archive** (legacy `recordPageTimeStats`), which
   finishes the live-ops row. A beacon after load reports what the browser
