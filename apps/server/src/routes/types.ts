@@ -27,7 +27,7 @@ import {
 import type { DataDb } from "../db/routing";
 import { dataDbForWorkspace } from "../db/routing";
 import { appLockGuard } from "../modules/appLock";
-import { recordEntryHistory } from "../modules/audit";
+import { logAction, recordEntryHistory, schemaActionKind } from "../modules/audit";
 import { recordConfigHistory } from "../modules/configHistory";
 import { scrubEntryData } from "../modules/entries/acl";
 import { needsComputeContext, resolveComputeContext } from "../modules/entries/computeContext";
@@ -324,6 +324,16 @@ export default async function typeRoutes(app: FastifyInstance) {
         }
       }
 
+      // Named per node kind ("table.created" / "field.created"), and only for
+      // the node the request asked for — the page container's Title and Body
+      // above are the platform's doing, and attributing them to whoever made
+      // the page would put work in their activity list they never did.
+      logAction({
+        userId: currentUserId(request),
+        workspaceId,
+        kind: schemaActionKind(type.kind, "created"),
+        detail: { appId, typeId: type.id, name: type.name, fieldKind: type.kind },
+      });
       bus.publish({ scope: "types", action: "created", workspaceId, appId, id: type.id });
       recordConfigHistory(db, {
         workspaceId,
@@ -675,8 +685,11 @@ export default async function typeRoutes(app: FastifyInstance) {
       const connection = await dataDbForWorkspace(workspaceId);
       const { db, sql: dataSql, schema: dataSchemaName } = connection;
 
+      // `name` rides along for the activity log: after the delete there is
+      // nothing left to look the id up against, so an entry saying only
+      // "field.deleted <uuid>" would answer "was that me?" with a shrug.
       const [node] = await db
-        .select({ kind: types.kind })
+        .select({ kind: types.kind, name: types.name })
         .from(types)
         .where(and(eq(types.workspaceId, workspaceId), eq(types.id, typeId)))
         .limit(1);
@@ -723,6 +736,12 @@ export default async function typeRoutes(app: FastifyInstance) {
         // Same lifecycle for a sequential identifier's counter rows (B30).
         await dropSequenceCounters(workspaceId, typeId);
       }
+      logAction({
+        userId: currentUserId(request),
+        workspaceId,
+        kind: schemaActionKind(node.kind, "deleted"),
+        detail: { appId, typeId, name: node.name, fieldKind: node.kind },
+      });
       bus.publish({ scope: "types", action: "deleted", workspaceId, appId, id: typeId });
       recordConfigHistory(db, {
         workspaceId,

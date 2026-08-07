@@ -214,6 +214,15 @@ export default async function applicationRoutes(app: FastifyInstance) {
         .returning();
       if (!application) throw new Error("insert returned no row");
 
+      // The app-level config history below records the schema *version*; this
+      // records who did it, on the account, across workspaces. Import has had
+      // its own `app.imported` line since M44 — plain creation never did.
+      logAction({
+        userId: currentUserId(request),
+        workspaceId,
+        kind: "app.created",
+        detail: { appId: application.id, name: application.name, slug: application.slug },
+      });
       bus.publish({ scope: "applications", action: "created", workspaceId, id: application.id });
       recordConfigHistory(db, {
         workspaceId,

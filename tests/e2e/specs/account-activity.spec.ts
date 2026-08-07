@@ -21,9 +21,10 @@ const activityOf = async (who: Awaited<ReturnType<typeof signUp>>, query = "") =
   (await (await who.api.get(`/api/me/activity${query}`)).json()) as Activity[];
 
 /**
- * Do something the log actually records. Creating a workspace, app or table is
- * not logged today — `entry.created` is — so the tests act through that rather
- * than asserting against actions nobody writes.
+ * Do a spread of the things the log records. Until 2026-08-07 that was only
+ * `entry.created` — building the workspace, the app and the schema left no
+ * trace at all — so these tests acted through records alone. They now cover
+ * the whole path.
  */
 async function makeEntries(who: Awaited<ReturnType<typeof signUp>>, count: number) {
   const workspace = await createWorkspace(who.api);
@@ -54,6 +55,47 @@ test("my own actions are recorded, newest first, with the workspace they happene
   // Workspace-scoped actions name their workspace.
   const scoped = rows.find((row) => row.workspaceId === workspace.id);
   expect(scoped?.workspaceName).toBe(workspace.name);
+});
+
+/**
+ * Building an app used to be invisible. `entry.created` was recorded but
+ * `workspace.created`, `app.created` and everything schema-shaped was not, so
+ * the panel could show a hundred rows added to a table nobody appeared to have
+ * made. The log is only ever as complete as its call sites; this pins the ones
+ * that make the trail continuous.
+ */
+test("building a workspace, an app and a schema is recorded, and so is tearing it down", async () => {
+  const me = await signUp();
+  const workspace = await createWorkspace(me.api);
+  const app = await createApp(me.api, workspace.id);
+  const table = await createTable(me.api, workspace.id, app.id, "Widgets");
+  const title = await createField(me.api, workspace.id, app.id, table.id, "text", "Title");
+
+  const removed = await me.api.delete(
+    `/api/workspaces/${workspace.id}/applications/${app.id}/types/${title.id}`,
+  );
+  expect(removed.ok(), await removed.text()).toBeTruthy();
+
+  // `logAction` is deliberately fire-and-forget — an audit write must never
+  // fail the request it describes — so the row can land just after the
+  // response. Poll rather than assume the two are ordered.
+  const kindsOf = async () =>
+    (await activityOf(me)).filter((row) => row.workspaceId === workspace.id).map((row) => row.kind);
+  await expect
+    .poll(kindsOf)
+    .toEqual(
+      expect.arrayContaining([
+        "workspace.created",
+        "app.created",
+        "table.created",
+        "field.created",
+        "field.deleted",
+      ]),
+    );
+
+  // A table and a field are both `types` rows; the log has to tell a reader
+  // which one they made, not that "a type" happened.
+  expect(await kindsOf(), "a field is not a table").not.toContain("type.created");
 });
 
 test("somebody else's actions are never in my list", async () => {

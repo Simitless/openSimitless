@@ -1,4 +1,10 @@
-import { controlSchema, dataSchema, type StoredData } from "@simitless/core";
+import {
+  controlSchema,
+  dataSchema,
+  OBJECT_KIND,
+  PAGE_KIND,
+  type StoredData,
+} from "@simitless/core";
 import { desc, eq } from "drizzle-orm";
 import { controlDb } from "../db/control";
 import type { DataDb } from "../db/routing";
@@ -56,4 +62,20 @@ export function logAction(input: {
     .insert(userActions)
     .values({ ...input, detail: input.detail ?? {} })
     .catch((error) => console.error("[audit] action log failed:", error));
+}
+
+/**
+ * The activity-log kind for a schema node's lifecycle event.
+ *
+ * One route creates all three things a `types` row can be — a table, an M60
+ * page container, a field — and the account-activity panel shows the kind
+ * verbatim. "type.created" would tell a reader asking "was that me?" nothing;
+ * "table.created" and "field.created" are the words they used when they did
+ * it. Kept here rather than inline so the two call sites (create and delete)
+ * cannot drift into naming the same node differently.
+ */
+export function schemaActionKind(typeKind: string, verb: "created" | "deleted"): string {
+  if (typeKind === OBJECT_KIND) return `table.${verb}`;
+  if (typeKind === PAGE_KIND) return `page.${verb}`;
+  return `field.${verb}`;
 }
