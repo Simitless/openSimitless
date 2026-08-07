@@ -24,6 +24,16 @@ const envSchema = z.object({
   CREDENTIALS_SECRET: z.string().default(""),
   /** Public URL of the web app, used in email links. */
   WEB_URL: z.string().default("http://localhost:5173"),
+  /**
+   * How long a deleted file's object waits before the sweep removes it.
+   *
+   * Not a tuning knob so much as a correctness one: a deleted record can be
+   * rolled back from `entries_history`, and a restored row pointing at files
+   * that were deleted the same second would be worse than the leak this
+   * whole mechanism exists to fix. Keep it at least as long as anybody is
+   * likely to notice a mistaken delete.
+   */
+  ORPHAN_GRACE_DAYS: z.coerce.number().default(7),
   /** B33: current platform terms version; bumping it re-prompts every user. */
   TERMS_VERSION: z.string().default("1"),
   /** B33: operator-hosted terms/privacy URLs; empty = the built-in pages. */

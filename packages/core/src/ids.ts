@@ -31,6 +31,7 @@ export const ID_PREFIXES = {
   userEmail: "uem",
   workspace: "ws",
   customRole: "rol",
+  orphanObject: "orp",
   appGrant: "grt",
   invitation: "inv",
   notification: "ntf",

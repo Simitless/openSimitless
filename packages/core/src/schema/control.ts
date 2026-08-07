@@ -164,6 +164,25 @@ export const customRoles = pgTable("custom_roles", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Storage objects whose owning rows are gone, awaiting deletion.
+ *
+ * See `0034_orphan_objects.sql` for why this is mark-and-sweep rather than an
+ * inline delete, and why it deliberately has no foreign key to `workspaces`.
+ */
+export const orphanObjects = pgTable("orphan_objects", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("orphanObject")),
+  workspaceId: text("workspace_id").notNull(),
+  /** The `<workspaceId>/<fileName>` key, as `storageKeyOf` parsed it. */
+  storageKey: text("storage_key").notNull(),
+  markedAt: timestamp("marked_at", { withTimezone: true }).notNull().defaultNow(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  error: text("error"),
+  attempts: integer("attempts").notNull().default(0),
+});
+
 export const workspaceMembers = pgTable(
   "workspace_members",
   {
