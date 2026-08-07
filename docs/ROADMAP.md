@@ -1925,11 +1925,36 @@ legacy spec files. Promote to milestones as needed.
   save, and building an embed's markup by string concatenation into that same
   HTML would put a token inside a string nobody is checking any more.
 
-  **P2 (next):** nominate one page as the app's **landing** — served at the
-  app's own public URL and its M49 custom domain, with no token. That is what
-  makes it a landing rather than a shared document: a share token is
-  unguessable by design, which is exactly wrong for the URL you put on a
-  business card.
+  **P2 shipped (2026-08-07): the landing.** `config.landingPageId` names one
+  page as the app's front door, served at `/open/:ws/:app` with **no token** —
+  which is what makes it a landing rather than a shared document. It rides M49
+  custom domains for free, since a verified domain already resolves to that
+  app.
+
+  Three deliberate choices, each of which a reasonable person could have made
+  the other way:
+
+  - **Not gated on `open`.** A private app can still have a public shopfront —
+    in fact that is the commonest case: the marketing page is public, the data
+    behind it is not.
+  - **Not gated on the passphrase.** The landing is where a maker *explains*
+    that there is a passphrase; putting it behind the passphrase leaves
+    nowhere to say so.
+  - **Neither widens anything**, which is what makes the first two safe. A
+    visitor gets the prose the maker wrote plus embeds of views published in
+    their own right — the same `loadPublicPage` the token route uses, extracted
+    so the two doors cannot drift. Nominating a page publishes that page and
+    nothing else.
+
+  The landing renders *before* the passphrase gate and offers "Open the app →":
+  a front door, not a wall. The id is stored on the app rather than a flag on
+  the page because "which page is the front door" is a property of the app —
+  exactly one page holds it, and asking the app is how you find out without
+  reading every page. It is not validated as a live page id at write time: an
+  app definition travels through exports, templates and backups where ids are
+  remapped, and a config that refused to import because a page did not exist
+  yet would be worse than one that names nothing. The public route resolves it
+  and 404s — the same answer an app that never had a landing gives.
 - **B28 — Portal social login (M48 P3)** — OAuth/OIDC sign-in for *portal
   end-users* (Better Auth has the plugins). The M48 P2 label is consumed by
   visibility rules + magic link; self-host maker SSO stays B6.
