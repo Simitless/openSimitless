@@ -83,6 +83,7 @@ function Toolbar({ editor }: { editor: Editor }) {
         </button>
       ))}
       {host && host.options.length > 0 && <EmbedPicker editor={editor} options={host.options} />}
+      {host?.searchRecords && <RecordPicker editor={editor} search={host.searchRecords} />}
     </div>
   );
 }
@@ -343,3 +344,99 @@ export default defineClientPlugin({
     },
   ],
 });
+
+/**
+ * M60 P3 — inserting one record.
+ *
+ * A separate control from the `<select>` above, and it has to be: that one is
+ * a list of everything embeddable, and records are the one kind that cannot
+ * be listed. A table has a handful of perspectives; it has as many records as
+ * it has records. So this is a query box, and the host answers it against
+ * what this author may actually see.
+ *
+ * Results replace the list rather than accumulating, and picking one clears
+ * the box: this is an action, not a filter left standing.
+ */
+function RecordPicker({
+  editor,
+  search,
+}: {
+  editor: Editor;
+  search: (query: string) => Promise<EmbedOption[]>;
+}) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<EmbedOption[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  // Every search is tagged, and a result is dropped unless it is the newest.
+  // Without this a slow early query can land after a fast later one and
+  // replace it — the list would show results for something the author has
+  // already finished typing over.
+  const latest = useRef(0);
+
+  const run = async (next: string) => {
+    setQuery(next);
+    if (next.trim() === "") {
+      setResults([]);
+      return;
+    }
+    const ticket = ++latest.current;
+    setBusy(true);
+    try {
+      const found = await search(next);
+      if (latest.current === ticket) setResults(found);
+    } catch {
+      // A failed lookup shows no results rather than an error inside a
+      // toolbar; the author can simply type again.
+      if (latest.current === ticket) setResults([]);
+    } finally {
+      if (latest.current === ticket) setBusy(false);
+    }
+  };
+
+  const insert = (option: EmbedOption) => {
+    editor
+      .chain()
+      .focus()
+      .insertEmbed({ kind: option.kind, id: option.id, typeId: option.typeId })
+      .run();
+    setQuery("");
+    setResults([]);
+  };
+
+  return (
+    <span className="relative inline-block">
+      <input
+        type="search"
+        className="w-40 rounded border px-2 py-0.5 text-sm"
+        placeholder="＋ Embed a record…"
+        aria-label="Search records to embed"
+        data-testid="record-embed-search"
+        value={query}
+        onChange={(event) => void run(event.target.value)}
+      />
+      {query.trim() !== "" && (
+        <ul
+          className="absolute z-30 mt-1 max-h-60 w-72 overflow-y-auto rounded-lg border bg-white p-1 text-sm shadow-lg dark:bg-gray-900"
+          data-testid="record-embed-results"
+        >
+          {results.map((option) => (
+            <li key={`${option.typeId}:${option.id}`}>
+              <button
+                type="button"
+                className="flex w-full flex-col items-start rounded px-2 py-1 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
+                onClick={() => insert(option)}
+              >
+                <span>{option.label}</span>
+                {option.group && <span className="text-gray-400 text-xs">{option.group}</span>}
+              </button>
+            </li>
+          ))}
+          {results.length === 0 && (
+            <li className="px-2 py-1 text-gray-400">{busy ? "Searching…" : "No records found."}</li>
+          )}
+        </ul>
+      )}
+    </span>
+  );
+}

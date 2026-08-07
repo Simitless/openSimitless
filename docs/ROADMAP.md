@@ -975,10 +975,40 @@ Chasing it turned up three defects on that path, all now fixed (see
    perspective, share it, embed that. See `modules/pageShareEmbeds.ts` and
    `page-publishing.spec.ts`, which tests the boundary from outside, over the
    HTTP surface an attacker would actually use.
-3. **P3 — authoring depth** — record embeds and their picker, page templates
+3. **P3 — authoring depth** — **record embeds ✅ (2026-08-07)**, page templates
    (`doc_templates` is adjacent and may merge), AI drafting ("write the
    how-to for this table" — pages also become corpus for ask-your-data), and
    only if genuinely needed, a block-level model instead of one document body.
+
+   **Record embeds, and the two reasons they were deferred.** The first was
+   known: a record needs a **picker**, because it is the one embeddable thing
+   that cannot be a list — a table has a handful of perspectives and as many
+   records as it has records. So it arrives by search: `EmbedHost` gained an
+   optional `searchRecords`, answered by the same global search ⌘K uses, which
+   is already scrubbed by field ACL and honours restricted apps. The author is
+   offered exactly the records they may see, with no second permission path to
+   keep in step with the first.
+
+   The second was found by building it. Since **M61 gave every type its own
+   table, a row id alone names nothing findable** — resolving it would mean
+   scanning every type in the app. So a record embed carries `data-embed-type`
+   as well, and that is a change to the *stored shape*, not a new option in an
+   existing menu: `parseEmbedAttrs` requires it for `record` and drops it for
+   every other kind (an attribute nothing reads is one that will eventually
+   disagree with the id beside it), the sanitiser allowlists it, and a record
+   embed without a resolvable table is dropped rather than repaired — it is
+   not a malformed embed but an unanswerable one.
+
+   **Publicly inert, for free and on purpose.** `publicEmbedTokens` is a
+   perspective-only allowlist, so `record` never publishes the moment it
+   exists — the same decision `table` and `dashboard` already carry, and for
+   the same reason: a single record has no filter standing between it and a
+   stranger. Pinned with a test so it keeps holding.
+
+   The renderer is deliberately **not** `EntryDetail`: that is a screen, with
+   sub-tables, history and actions, and a page holding three of them would be
+   three screens stacked inside a document. What a reader wants where prose
+   says "see this order" is the order, compactly, with a link through.
 
 ### Open questions — decided for P1
 

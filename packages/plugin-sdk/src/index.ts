@@ -743,6 +743,7 @@ export { ENTITY_ID_PATTERN, ENTITY_ID_RE, ENTITY_ID_SUFFIX_PATTERN } from "./ent
 export {
   EMBED_ID_ATTR,
   EMBED_KIND_ATTR,
+  EMBED_TYPE_ATTR,
   EMBED_KINDS,
   type EmbedKind,
   type EmbedTarget,

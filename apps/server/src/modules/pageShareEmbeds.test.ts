@@ -64,4 +64,17 @@ describe("publicEmbedTokens", () => {
     const body = embed("perspective", "psp_1") + embed("table", "typ_1");
     expect(publicEmbedTokens(body, new Map())).toEqual({});
   });
+
+  it("never publishes a record embed, the kind M60 P3 added", () => {
+    // Added to the closed set for the *authenticated* renderer, where it
+    // resolves against the reader's own permissions. Publicly it is inert for
+    // the same reason a table is: a single record has no filter standing
+    // between it and a stranger. The allowlist here is perspective-only, so
+    // this held the moment the kind existed — pinned so it keeps holding.
+    const tokens = publicEmbedTokens(
+      '<div data-embed="record" data-embed-id="ent_1" data-embed-type="typ_1"></div>',
+      new Map([["ent_1", "tok_abc"]]),
+    );
+    expect(tokens).toEqual({});
+  });
 });

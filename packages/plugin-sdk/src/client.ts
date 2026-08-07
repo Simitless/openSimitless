@@ -81,6 +81,7 @@ export {
 export {
   EMBED_ID_ATTR,
   EMBED_KIND_ATTR,
+  EMBED_TYPE_ATTR,
   EMBED_KINDS,
   type EmbedKind,
   type EmbedTarget,

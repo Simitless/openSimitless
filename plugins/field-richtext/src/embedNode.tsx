@@ -1,6 +1,7 @@
 import {
   EMBED_ID_ATTR,
   EMBED_KIND_ATTR,
+  EMBED_TYPE_ATTR,
   type EmbedKind,
   type EmbedTarget,
   embedAttrs,
@@ -55,8 +56,11 @@ function EmbedNodeView({ node }: { node: { attrs: Record<string, unknown> } }) {
   const host = useEmbedHost();
   const kind = node.attrs.kind;
   const id = node.attrs.id;
+  const typeId = node.attrs.typeId;
   const target: EmbedTarget | null =
-    isEmbedKind(kind) && typeof id === "string" ? { kind, id } : null;
+    isEmbedKind(kind) && typeof id === "string"
+      ? { kind, id, ...(typeof typeId === "string" ? { typeId } : {}) }
+      : null;
   // `contentEditable={false}` on the wrapper: the embed is a rendered app
   // surface with its own inputs and buttons, and without this the editor
   // treats every click inside it as a cursor placement and every keystroke as
@@ -95,6 +99,12 @@ export const EmbedNode = Node.create({
         parseHTML: (element: HTMLElement) => element.getAttribute(EMBED_ID_ATTR),
         renderHTML: () => ({}),
       },
+      /** M60 P3: only a `record` carries this — the table its row lives in. */
+      typeId: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute(EMBED_TYPE_ATTR),
+        renderHTML: () => ({}),
+      },
     };
   },
 
@@ -110,8 +120,11 @@ export const EmbedNode = Node.create({
           const target = parseEmbedAttrs({
             [EMBED_KIND_ATTR]: node.getAttribute(EMBED_KIND_ATTR) ?? "",
             [EMBED_ID_ATTR]: node.getAttribute(EMBED_ID_ATTR) ?? "",
+            [EMBED_TYPE_ATTR]: node.getAttribute(EMBED_TYPE_ATTR) ?? "",
           });
-          return target ? { kind: target.kind, id: target.id } : false;
+          return target
+            ? { kind: target.kind, id: target.id, typeId: target.typeId ?? null }
+            : false;
         },
       },
     ];
@@ -120,7 +133,8 @@ export const EmbedNode = Node.create({
   renderHTML({ node }) {
     const kind = node.attrs.kind as EmbedKind;
     const id = node.attrs.id as string;
-    return ["div", embedAttrs({ kind, id })];
+    const typeId = (node.attrs.typeId as string | null) ?? undefined;
+    return ["div", embedAttrs({ kind, id, typeId })];
   },
 
   addNodeView() {
@@ -134,7 +148,7 @@ export const EmbedNode = Node.create({
         ({ commands }) =>
           commands.insertContent({
             type: this.name,
-            attrs: { kind: target.kind, id: target.id },
+            attrs: { kind: target.kind, id: target.id, typeId: target.typeId ?? null },
           }),
     };
   },

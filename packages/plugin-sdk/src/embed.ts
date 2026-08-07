@@ -36,12 +36,23 @@ import { ENTITY_ID_RE } from "./index";
  * deliberately, rather than being kept in a shape a reader would mistake for
  * intact.
  */
-export type EmbedKind = "table" | "perspective" | "dashboard";
+export type EmbedKind = "table" | "perspective" | "dashboard" | "record";
 
-export const EMBED_KINDS: readonly EmbedKind[] = ["table", "perspective", "dashboard"];
+export const EMBED_KINDS: readonly EmbedKind[] = ["table", "perspective", "dashboard", "record"];
 
 export const EMBED_KIND_ATTR = "data-embed";
 export const EMBED_ID_ATTR = "data-embed-id";
+/**
+ * The table a `record` embed's row belongs to.
+ *
+ * Only `record` carries it, and it has to. Since M61 every type owns its own
+ * table, so a row id alone names nothing findable — resolving it would mean
+ * scanning every type in the app. The other kinds are already addressed by a
+ * single id (a table, a perspective and a dashboard each have their own
+ * registry), so giving them this attribute would be a second way to say what
+ * their id already says, and a second thing to disagree with itself.
+ */
+export const EMBED_TYPE_ATTR = "data-embed-type";
 
 export function isEmbedKind(value: unknown): value is EmbedKind {
   return typeof value === "string" && (EMBED_KINDS as readonly string[]).includes(value);
@@ -50,6 +61,8 @@ export function isEmbedKind(value: unknown): value is EmbedKind {
 export interface EmbedTarget {
   kind: EmbedKind;
   id: string;
+  /** The owning table — required for `record`, absent for every other kind. */
+  typeId?: string;
 }
 
 /**
@@ -66,10 +79,24 @@ export function parseEmbedAttrs(attribs: Record<string, string>): EmbedTarget | 
   const kind = attribs[EMBED_KIND_ATTR];
   const id = attribs[EMBED_ID_ATTR];
   if (!isEmbedKind(kind) || typeof id !== "string" || !ENTITY_ID_RE.test(id)) return null;
+  const typeId = attribs[EMBED_TYPE_ATTR];
+  if (kind === "record") {
+    // A record embed without a resolvable table is not a repairable embed, it
+    // is an unanswerable one — there is nowhere to look the row up.
+    if (typeof typeId !== "string" || !ENTITY_ID_RE.test(typeId)) return null;
+    return { kind, id, typeId };
+  }
+  // Dropped rather than carried for the other kinds: an attribute nothing
+  // reads is an attribute that will eventually disagree with the id beside it.
   return { kind, id };
 }
 
 /** The attributes for one embed — the only place they are spelled out. */
 export function embedAttrs(target: EmbedTarget): Record<string, string> {
-  return { [EMBED_KIND_ATTR]: target.kind, [EMBED_ID_ATTR]: target.id };
+  const attrs: Record<string, string> = {
+    [EMBED_KIND_ATTR]: target.kind,
+    [EMBED_ID_ATTR]: target.id,
+  };
+  if (target.kind === "record" && target.typeId) attrs[EMBED_TYPE_ATTR] = target.typeId;
+  return attrs;
 }

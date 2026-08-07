@@ -47,6 +47,20 @@ export interface EmbedHost {
   /** Everything this author may embed here, already filtered to what they can see. */
   options: EmbedOption[];
   /**
+   * M60 P3 — find records to embed, by text.
+   *
+   * Records are the one embeddable thing that cannot be a list: a table has a
+   * handful of perspectives and an app a handful of dashboards, but a table
+   * has as many records as it has records. So this kind arrives by search
+   * instead, and the host is the one that knows which records the author may
+   * see — the same filtering `options` already does, just answered per query.
+   *
+   * Optional, so a host that offers no records simply does not set it and the
+   * editor offers no record control. Returns `record` options, each carrying
+   * the `typeId` its id needs to be resolvable.
+   */
+  searchRecords?: (query: string) => Promise<EmbedOption[]>;
+  /**
    * Render one target, or `null` when the id is not this app's to render.
    * See the docblock: a `null` here is a refusal, not a loading state.
    */
