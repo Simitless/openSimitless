@@ -50,19 +50,28 @@ export default function RecordRulesEditor({
    * load, which is exactly the shape of a race.
    *
    * Server state still wins when it changes underneath (another tab, a
-   * different table): the seed is re-taken whenever the saved rules differ from
-   * what was last sent from here.
+   * different table): the seed is re-taken whenever the SAVED rules change,
+   * tracked against the last value the server gave rather than the last value
+   * this sent.
+   *
+   * That distinction is the whole of it, and getting it wrong undid the fix it
+   * was part of. Comparing against what was sent means the moment after an edit
+   * — draft ahead, server not yet answered — reads as "the server disagrees",
+   * so the draft was thrown away and replaced with the stale saved value. Add a
+   * rule and it vanished until the round trip landed, which is a flicker to a
+   * person and a failure to anything that clicks faster than the network.
+   * Comparing against what the server last said instead, an in-flight save is
+   * simply a value that has not changed yet.
    */
   const [draft, setDraft] = useState<DataConstraint[]>(value);
-  const [lastSent, setLastSent] = useState<DataConstraint[]>(value);
-  if (JSON.stringify(value) !== JSON.stringify(lastSent)) {
-    setLastSent(value);
+  const [saved, setSaved] = useState<DataConstraint[]>(value);
+  if (value !== saved && JSON.stringify(value) !== JSON.stringify(saved)) {
+    setSaved(value);
     setDraft(value);
   }
 
   const save = (rules: DataConstraint[]) => {
     setDraft(rules);
-    setLastSent(rules);
     onChange(rules);
   };
 
