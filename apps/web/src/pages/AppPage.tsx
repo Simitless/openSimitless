@@ -1,9 +1,9 @@
-import { appColorsCss } from "../appColors";
+import type { AppViewContext } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { lazy, Suspense, useState } from "react";
-import type { AppViewContext } from "@simitless/plugin-sdk/client";
 import { api, OBJECT_KIND } from "../api";
+import { appColorsCss } from "../appColors";
 import AppSettingsPanel from "../components/AppSettingsPanel";
 import AppSmtpPanel from "../components/AppSmtpPanel";
 import AskAiPanel from "../components/AskAiPanel";
@@ -13,8 +13,8 @@ import EntriesArea from "../components/EntriesArea";
 import PagesTree from "../components/PagesTree";
 import QuickTour from "../components/QuickTour";
 import SchemaPanel from "../components/SchemaPanel";
-import { EntityIcon } from "../icons";
 import { useT } from "../i18n";
+import { EntityIcon } from "../icons";
 import { getLicence } from "../licences";
 import { clientRegistry } from "../plugins";
 
@@ -313,6 +313,10 @@ export default function AppPage() {
   );
 
   const brandColor = application?.config?.brandColor ?? null;
+  // B32 (legacy `greyhead`): the header goes plain while the brand colour
+  // still drives the rest of the palette — a header that reads better without
+  // the tint is not a request to give up the colour everywhere else.
+  const greyHeader = application?.config?.greyHeader === true;
 
   return (
     <div className={`mx-auto max-w-6xl ${brandColor ? "app-brand" : ""}`}>
@@ -320,7 +324,9 @@ export default function AppPage() {
       {brandColor && <style>{appColorsCss(brandColor)}</style>}
       {application?.customCss && <style>{application.customCss}</style>}
       <QuickTour />
-      {brandColor && <div className="mb-3 h-1 rounded" style={{ backgroundColor: brandColor }} />}
+      {brandColor && !greyHeader && (
+        <div className="mb-3 h-1 rounded" style={{ backgroundColor: brandColor }} />
+      )}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-y-1">
         <span className="flex items-center gap-2">
           <button

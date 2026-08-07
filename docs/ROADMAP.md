@@ -1787,8 +1787,20 @@ legacy spec files. Promote to milestones as needed.
   to be usable, a button called "Quick edit" does not.
 
   **Still open:** folder view's real file-browser semantics; admin
-  live-ops screens (sessions/perf/status);
-  discussion in-thread attachments; white-label flags (`wl`, `greyhead`).
+  live-ops screens (sessions/perf/status); discussion in-thread attachments.
+
+  **Also shipped:** the **white-label flags**, which finish this row's legacy
+  chrome set. `nobread`/`nofoot` had already come across as
+  `hideBreadcrumbs`/`hideFooter`; `greyhead` is now `greyHeader` (the app
+  header without its brand tint — the colour still drives the rest of the
+  palette, since a header that reads better plain is not a request to give up
+  the colour everywhere), and `wl` is now `whiteLabel`, dropping the platform
+  attribution from an app's public pages. That is the app-level counterpart of
+  `noFootCopyright`, which B15 already shipped at record level, which is why
+  it sits in the open repo: it is attribution, not resale. **Reselling apps
+  under your own brand stays commercial** (`workspace.selling`, `products`).
+  Only `whiteLabel` crosses into the public bundle — an app's other config is
+  nobody's business out there, and a test holds that line.
 
   **Also shipped:** the **account-activity panel**. The `user_actions` log
   already existed and only platform admins could read it, which is backwards

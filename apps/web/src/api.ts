@@ -45,6 +45,10 @@ export interface AppConfig {
   iconUrl?: string | null;
   hideBreadcrumbs?: boolean;
   hideFooter?: boolean;
+  /** B32 (legacy `greyhead`): app header without the brand tint. */
+  greyHeader?: boolean;
+  /** B32 (legacy `wl`): no platform attribution on this app's public surfaces. */
+  whiteLabel?: boolean;
   useAppIcon?: boolean;
   termsUrl?: string | null;
   welcomeMessage?: string | null;
@@ -1487,6 +1491,8 @@ export const api = {
       name: string;
       tableName: string;
       viewKind: string;
+      /** B32 (legacy `wl`): the owning app asked for no platform attribution. */
+      whiteLabel?: boolean;
       config: Record<string, unknown> & { filters?: EntryFilter[] };
       fields: TypeNode[];
       entries: Entry[];

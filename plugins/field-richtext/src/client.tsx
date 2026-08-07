@@ -235,6 +235,12 @@ function CollabRichText(props: FieldInputProps) {
   // do not swap it under them if the socket recovers mid-sentence.
   const [deadlinePassed, setDeadlinePassed] = useState(false);
   const chosePlain = useRef(false);
+  // `room` is a deliberate key rather than a value the body reads: moving to a
+  // different room restarts the wait and clears the latch. Only `CollabEditor`
+  // is keyed by room, so this component is NOT remounted on that change — drop
+  // the dependency and a reader who opened a second field would inherit the
+  // first one's expired deadline and get the plain editor immediately.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the room, see above
   useEffect(() => {
     chosePlain.current = false;
     setDeadlinePassed(false);
