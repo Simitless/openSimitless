@@ -69,8 +69,9 @@ test("ticks survive a view switch, and statistics describe them", async ({ brows
   await expect(page.getByText("Describing the 2 selected records.")).toBeVisible();
   // Actionable here too — a tick with no bulk bar would be a dead end. The
   // table's own filter-to-selection is absent: a gallery cannot narrow itself
-  // to an id list, so it does not offer to.
-  await expect(page.getByText("2 selected")).toBeVisible();
+  // to an id list, so it does not offer to. Exact, because the stats line
+  // above ("Describing the 2 selected records.") contains this text too.
+  await expect(page.getByText("2 selected", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Show only selected" })).toHaveCount(0);
 
   // Ticking in the card view feeds the same set: 10 + 20 + 300 again.
@@ -82,13 +83,13 @@ test("ticks survive a view switch, and statistics describe them", async ({ brows
   // table-only action back with it.
   await switchView(page, "Table");
   await expect(page.getByRole("row", { name: /Gamma/ }).getByRole("checkbox")).toBeChecked();
-  await expect(page.getByText("3 selected")).toBeVisible();
+  await expect(page.getByText("3 selected", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Show only selected" })).toBeVisible();
 
   // "Describe all" drops the selection rather than only the scoping — one
   // selection, one meaning — so the bulk bar goes with it.
   await page.getByRole("button", { name: "Describe all" }).click();
-  await expect(page.getByText("3 selected")).toHaveCount(0);
+  await expect(page.getByText("3 selected", { exact: true })).toHaveCount(0);
   await expect(stats).toContainText("Σ 330 · avg 110");
 
   await context.close();
@@ -116,14 +117,14 @@ test("switching to another table clears the selection", async ({ browser }) => {
   await openTable(page, workspaceId, appId);
 
   await page.getByRole("row", { name: /Alpha/ }).getByRole("checkbox").check();
-  await expect(page.getByText("1 selected")).toBeVisible();
+  await expect(page.getByText("1 selected", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: /Second Table/ }).click();
   // Wait on the records changing rather than on a field name — "Name" also
   // labels the add-field form, and this is the sharper signal anyway: the rows
   // the selection referred to have left the screen.
   await expect(page.getByText("Alpha")).toHaveCount(0);
-  await expect(page.getByText("1 selected")).toHaveCount(0);
+  await expect(page.getByText("1 selected", { exact: true })).toHaveCount(0);
 
   await context.close();
 });
