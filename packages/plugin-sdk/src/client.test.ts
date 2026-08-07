@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   type AppViewPlugin,
   ClientPluginRegistry,
+  contrastOf,
   displayColorOf,
   expandSpanOccurrences,
+  optionColorsOf,
 } from "./client";
 
 const noopView = (() => null) as unknown as AppViewPlugin["View"];
@@ -131,5 +133,126 @@ describe("displayColorOf (B15 displc)", () => {
   it("has no colour when the record simply has no value", () => {
     // Every view must be able to draw a record that has not been coloured.
     expect(displayColorOf(entry({}), fields, { displayColorField: "f-tint" })).toBeNull();
+  });
+});
+
+describe("displayColorOf through an option palette (B15 displc, option colours)", () => {
+  const status = {
+    id: "f-status",
+    kind: "dropdownselect",
+    name: "Status",
+    config: {
+      options: ["Todo", "Blocked", "Done"],
+      optionColors: { Blocked: "#DC2626", Done: "#16a34a" },
+    },
+  };
+  const rank = {
+    id: "f-rank",
+    kind: "indexselect",
+    name: "Rank",
+    config: { options: ["low", "high"], optionColors: { "1": "#ff0000" } },
+  };
+  const tags = {
+    id: "f-tags",
+    kind: "multinamedselect",
+    name: "Tags",
+    config: { optionColors: { urgent: "#f00", later: "#00f" } },
+  };
+  const fields = [status, rank, tags];
+  const entry = (data: Record<string, unknown>) => ({ data });
+  const colorOf = (data: Record<string, unknown>, fieldId: string) =>
+    displayColorOf(entry(data), fields, { displayColorField: fieldId });
+
+  it("resolves the record's value through the field's palette", () => {
+    // The far commoner way people colour records: by their status, not by
+    // maintaining a hex value on every row.
+    expect(colorOf({ "f-status": "Blocked" }, "f-status")).toBe("#dc2626");
+    expect(colorOf({ "f-status": "Done" }, "f-status")).toBe("#16a34a");
+  });
+
+  it("leaves an option with no colour uncoloured", () => {
+    // A partly-filled palette is normal — one status is red, the rest are
+    // ordinary — and must not fall back to some other option's colour.
+    expect(colorOf({ "f-status": "Todo" }, "f-status")).toBeNull();
+  });
+
+  it("keys numbers too, for a field that stores the option's position", () => {
+    expect(colorOf({ "f-rank": 1 }, "f-rank")).toBe("#ff0000");
+    expect(colorOf({ "f-rank": 0 }, "f-rank")).toBeNull();
+  });
+
+  it("takes the first coloured value of a multi-value field", () => {
+    // A record has one display colour. First ticked that has one is at least
+    // the order the person ticked them in.
+    expect(colorOf({ "f-tags": ["later", "urgent"] }, "f-tags")).toBe("#00f");
+    expect(colorOf({ "f-tags": ["unknown", "urgent"] }, "f-tags")).toBe("#f00");
+    expect(colorOf({ "f-tags": [] }, "f-tags")).toBeNull();
+  });
+
+  it("ignores palette entries that are not colours", () => {
+    // Config is user-authored and travels through imports; a junk entry is
+    // "no colour", never a style attribute carrying whatever was in there.
+    const junk = [
+      {
+        id: "f-x",
+        kind: "dropdownselect",
+        name: "X",
+        config: {
+          optionColors: { a: "red", b: "", c: "javascript:alert(1)", d: 42, e: "#12345" },
+        },
+      },
+    ];
+    for (const value of ["a", "b", "c", "d", "e"]) {
+      expect(
+        displayColorOf(entry({ "f-x": value }), junk, { displayColorField: "f-x" }),
+        `${value} must not become a colour`,
+      ).toBeNull();
+    }
+  });
+
+  it("ignores a palette that is not an object", () => {
+    for (const optionColors of [["#f00"], "#f00", 7, null]) {
+      const broken = [{ id: "f-y", kind: "dropdownselect", name: "Y", config: { optionColors } }];
+      expect(
+        displayColorOf(entry({ "f-y": "0" }), broken, { displayColorField: "f-y" }),
+      ).toBeNull();
+    }
+  });
+});
+
+describe("optionColorsOf", () => {
+  it("returns an empty palette rather than undefined when there is none", () => {
+    // Callers iterate it to decide whether a field can colour a record; an
+    // empty object keeps that a one-liner at every call site.
+    expect(optionColorsOf(undefined)).toEqual({});
+    expect(optionColorsOf({})).toEqual({});
+  });
+
+  it("normalises to lower case, so two spellings of one colour compare equal", () => {
+    expect(optionColorsOf({ optionColors: { a: "#FF8800", b: "  #f80  " } })).toEqual({
+      a: "#ff8800",
+      b: "#f80",
+    });
+  });
+});
+
+describe("contrastOf (legacy getContrastYIQ, shared with the app palette)", () => {
+  it("puts dark text on light backgrounds and light text on dark ones", () => {
+    expect(contrastOf("#ffffff")).toBe("black");
+    expect(contrastOf("#000000")).toBe("white");
+    expect(contrastOf("#ffff00")).toBe("black"); // yellow is light despite saturation
+    expect(contrastOf("#2563eb")).toBe("white"); // the default brand blue
+  });
+
+  it("reads the short hex form the same as the long one", () => {
+    expect(contrastOf("#fff")).toBe(contrastOf("#ffffff"));
+    expect(contrastOf("#000")).toBe(contrastOf("#000000"));
+  });
+
+  it("treats an unreadable colour as dark", () => {
+    // White on an unknown background beats black on it: the failure mode is
+    // "hard to read", not "invisible".
+    expect(contrastOf("chartreuse")).toBe("white");
+    expect(contrastOf("")).toBe("white");
   });
 });

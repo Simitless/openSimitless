@@ -130,3 +130,95 @@ test("changing the field's value changes the colour, with nothing to recompute",
 
   await context.close();
 });
+
+/**
+ * B15 `displc`, second half — the colour comes from a **status**, not from a
+ * colour field somebody maintains by hand.
+ *
+ * A dedicated colour field is the honest primitive but nobody keeps one up to
+ * date; what people actually colour records by is where the record is in a
+ * process. Legacy put a colour picker beside each option for exactly this, and
+ * the resolution path is the same one — the type still just names a field.
+ */
+test("a select's option colour tints the record, and an uncoloured option does not", async ({
+  browser,
+}) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const name = await createField(api, workspaceId, appId, tableId, "text", "Name");
+  const status = await createField(
+    api,
+    workspaceId,
+    appId,
+    tableId,
+    "dropdownselect",
+    "Status",
+    // "Todo" is deliberately left out of the palette: a partly-filled palette
+    // is the normal case, and an uncoloured option must not borrow a colour.
+    { options: ["Todo", "Blocked"], optionColors: { Blocked: "#ff0000" } },
+  );
+  await createField(api, workspaceId, appId, tableId, "image", "Picture");
+
+  const patched = await api.patch(
+    `/api/workspaces/${workspaceId}/applications/${appId}/types/${tableId}`,
+    { data: { config: { displayColorField: status.id } } },
+  );
+  expect(patched.ok(), await patched.text()).toBeTruthy();
+
+  const perspective = await api.post(
+    `/api/workspaces/${workspaceId}/applications/${appId}/perspectives`,
+    { data: { typeId: tableId, name: "Files", viewKind: "folder", config: {} } },
+  );
+  const { id: perspectiveId } = (await perspective.json()) as { id: string };
+
+  for (const [label, value] of [
+    ["Stuck", "Blocked"],
+    ["Fine", "Todo"],
+  ] as const) {
+    const created = await api.post(entryPath(workspaceId, appId), {
+      data: { typeId: tableId, data: { [name.id]: label, [status.id]: value } },
+    });
+    expect(created.ok(), await created.text()).toBeTruthy();
+  }
+
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  await openTable(page, workspaceId, appId, perspectiveId);
+
+  const wall = page.getByTestId("folder-wall");
+  await expect(wall).toBeVisible();
+  await expect(wall.getByTestId("folder-tile").filter({ hasText: "Stuck" })).toHaveCSS(
+    "border-color",
+    "rgb(255, 0, 0)",
+  );
+  await expect(wall.getByTestId("folder-tile").filter({ hasText: "Fine" })).not.toHaveCSS(
+    "border-color",
+    "rgb(255, 0, 0)",
+  );
+
+  await context.close();
+});
+
+test("the coloured option is drawn as a tinted chip in the table", async ({ browser }) => {
+  // The colour is the option's, wherever the option is shown — not only where
+  // a view asked for a record tint.
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const name = await createField(api, workspaceId, appId, tableId, "text", "Name");
+  const status = await createField(api, workspaceId, appId, tableId, "buttonselect", "Status", {
+    options: ["Todo", "Blocked"],
+    optionColors: { Blocked: "#ff0000" },
+  });
+  const created = await api.post(entryPath(workspaceId, appId), {
+    data: { typeId: tableId, data: { [name.id]: "Stuck", [status.id]: "Blocked" } },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  await openTable(page, workspaceId, appId);
+
+  await expect(
+    page.getByRole("row", { name: /Stuck/ }).getByText("Blocked", { exact: true }),
+  ).toHaveCSS("background-color", "rgb(255, 0, 0)");
+
+  await context.close();
+});

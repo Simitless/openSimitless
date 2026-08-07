@@ -12,6 +12,8 @@
  * platform keeps working.
  */
 
+import { contrastOf, isLightColor } from "@simitless/plugin-sdk/client";
+
 const STEP = 0.15;
 
 // ---- colour math (Chromath replacement) -----------------------------------
@@ -94,18 +96,13 @@ const hueShift = (rgb: [number, number, number], degrees: number) =>
 
 // ---- legacy contrast rule --------------------------------------------------
 
-/** Legacy tools/contrastColor.js: YIQ brightness with the 175 threshold. */
-export function isLightColor(color: string): boolean {
-  const rgb = parseHex(color);
-  if (!rgb) return false;
-  const [r, g, b] = rgb;
-  return (r * 299 + g * 587 + b * 114) / 1000 >= 175;
-}
-
-/** Text colour readable on the given background (legacy getContrastYIQ). */
-export function contrastOf(color: string): string {
-  return isLightColor(color) ? "black" : "white";
-}
+/**
+ * Re-exported from the SDK, where the rule now lives so a plugin drawing a
+ * coloured chip reaches the same verdict this palette does. Kept exported
+ * from here too: the brand palette below is this module's subject, and the
+ * app's callers of the rule should not have to know it came from elsewhere.
+ */
+export { contrastOf, isLightColor };
 
 // ---- palette ---------------------------------------------------------------
 

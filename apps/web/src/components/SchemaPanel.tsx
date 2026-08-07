@@ -1,5 +1,5 @@
 import type { Condition } from "@simitless/plugin-sdk";
-import { HelpTip } from "@simitless/plugin-sdk/client";
+import { HelpTip, optionColorsOf } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, type ConnectorConfigField, type FieldIndexState, type TypeNode } from "../api";
@@ -1241,6 +1241,19 @@ export default function SchemaPanel({
     return queryClient.invalidateQueries({ queryKey: ["field-indexes", workspaceId, appId] });
   };
 
+  /**
+   * B15 `displc` — the fields that can stand for a record's colour.
+   *
+   * A dedicated colour field, or any field carrying a per-option palette (a
+   * status select where "blocked" is red). Detected by the config it holds,
+   * not by a list of kinds: the SDK resolves the colour the same way, so a
+   * field type that gains option colours later appears here without this
+   * picker learning its name.
+   */
+  const colorSources = fields.filter(
+    (field) => field.kind === "color" || Object.keys(optionColorsOf(field.config)).length > 0,
+  );
+
   const [name, setName] = useState("");
   const [kind, setKind] = useState("text");
   const [required, setRequired] = useState(false);
@@ -2286,9 +2299,10 @@ export default function SchemaPanel({
             <span className="flex items-center gap-1 text-gray-500">
               Record colour
               <HelpTip label="Help about the record colour">
-                A colour field whose value tints each record where a view shows one — a folder
-                tile's border, for instance. Read from the field every time it is shown, so changing
-                the field changes the colour immediately.
+                The field whose value tints each record where a view shows one — a folder tile's
+                border, for instance. Either a colour field, or any option field that has colours
+                set on its options ("blocked" is red). Read from the field every time it is shown,
+                so changing the field changes the colour immediately.
               </HelpTip>
             </span>
             <select
@@ -2303,18 +2317,17 @@ export default function SchemaPanel({
               }
             >
               <option value="">none</option>
-              {fields
-                .filter((field) => field.kind === "color")
-                .map((field) => (
-                  <option key={field.id} value={field.id}>
-                    {field.name}
-                  </option>
-                ))}
+              {colorSources.map((field) => (
+                <option key={field.id} value={field.id}>
+                  {field.name}
+                </option>
+              ))}
             </select>
           </label>
-          {fields.every((field) => field.kind !== "color") && (
+          {colorSources.length === 0 && (
             <p className="mt-1 text-xs text-gray-400">
-              Add a colour field to this table to use this.
+              Add a colour field to this table, or set colours on an option field's options, to use
+              this.
             </p>
           )}
         </div>
