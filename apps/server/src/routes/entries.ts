@@ -25,6 +25,8 @@ import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from 
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction, recordEntryHistory } from "../modules/audit";
+import { markOrphans } from "../modules/orphanObjects";
+import { fileUrlsIn } from "../modules/storageKeys";
 import {
   canReadField,
   lockedFieldErrors,
@@ -1627,6 +1629,10 @@ export default async function entryRoutes(app: FastifyInstance) {
             data: row.data,
             changedBy: currentUserId(request),
           });
+          // The files the row held are now unreachable. Marked rather than
+          // deleted: the history snapshot above can be rolled back, so the
+          // sweep waits out a grace period before the objects go.
+          markOrphans(workspaceId, fileUrlsIn(row.data));
         }
       }
       if (!removedTarget) return reply.code(404).send({ error: "entry not found" });

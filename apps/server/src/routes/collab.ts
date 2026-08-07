@@ -10,6 +10,8 @@ import { dataDbForWorkspace } from "../db/routing";
 import { appLockGuard } from "../modules/appLock";
 import { type AppMail, asAppSmtp, sendViaAppSmtp } from "../modules/appSmtp";
 import { recordEntryHistory } from "../modules/audit";
+import { markOrphans } from "../modules/orphanObjects";
+import { fileUrlsIn } from "../modules/storageKeys";
 import { sanitizeTemplateBody } from "../modules/docTemplates";
 import { sendMail } from "../modules/email";
 import {
@@ -453,6 +455,10 @@ export default async function collabRoutes(app: FastifyInstance) {
           data: gone.data,
           changedBy: currentUserId(request),
         });
+        // The files the row held are now unreachable. Marked rather than
+        // deleted: the snapshot above can be rolled back, so the sweep waits
+        // out a grace period first.
+        markOrphans(workspaceId, fileUrlsIn(gone.data));
       }
       bus.publish({ scope: "entries", action: "deleted", workspaceId, appId });
       return { deleted: deleted.length };

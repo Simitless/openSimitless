@@ -1271,8 +1271,60 @@ round-trip-verified so out-of-base digits never mis-parse) — applied
 between the source's `toText` and the target's parser, offered
 contextually in the converter UI (numeric targets get comma-decimals +
 radix, list targets get the separator) and honoured by both the dry-run
-preview and the option seeding. **Still open:** converting file fields
-(needs storage-object deletion, which legacy did).
+preview and the option seeding.
+
+**Still open: converting file fields — and the reason turned out to be bigger
+than M59.** Reading the code to build it found that *nothing in this platform
+ever deleted an uploaded object*: `StorageDriver` had `put` and `presignGet`
+and no `remove`, so purging a workspace dropped its rows and left every file
+where it was, forever. A cost problem and a retention problem — a workspace
+deleted at somebody's request left their files on disk — quite apart from
+blocking this converter.
+
+**The primitive shipped 2026-08-07** as mark-and-sweep (see "Orphaned storage
+objects" below). File-field conversion can now sit on it: converting a file
+field away marks its objects and lets the sweep remove them, which is the
+effect legacy got by deleting inline.
+
+## Orphaned storage objects — ✅ shipped (2026-08-07)
+
+`orphan_objects` (control migration `0034`) records a storage key whose owning
+row is gone; the nightly retention pass deletes them. **Mark-and-sweep rather
+than deleting inline**, for two reasons pulling the same way: a delete
+somebody asked for must not fail because object storage is briefly
+unreachable — the row is theirs to lose, the cleanup is ours to retry — and a
+mistake in the *marking* stays recoverable while the rows are still there,
+where an inline delete would already have happened.
+
+Four things worth keeping:
+
+- **The grace period is a correctness rule, not a tuning knob.** A deleted
+  record can be rolled back from `entries_history`; a restored row pointing at
+  files deleted the same second would be worse than the leak this fixes.
+  `ORPHAN_GRACE_DAYS` (7) is how long an object waits.
+- **No foreign key to `workspaces`.** The commonest reason to mark an object
+  is that its workspace is being purged, and a cascading FK would delete the
+  very rows recording what to clean up.
+- **`storageKeyOf` refuses rather than guesses.** It is the one function here
+  that can destroy data, so it recognises only the two URL shapes `put`
+  actually writes, anchored end to end, and re-checks the segments *after*
+  percent-decoding — `%2e%2e` passes any pattern written against the raw
+  string and is `..` by the time it reaches a filesystem. Anything else is
+  "not ours to delete". The local driver then re-checks that the resolved path
+  is under the uploads root: checking twice on a delete path costs nothing.
+- **Marking never throws**, the rule `logAction` already follows — a failed
+  bookkeeping write must not fail the delete it describes. The worst case is
+  an orphaned file, which is precisely the state everything was in before.
+
+The sweep rides the existing nightly retention job rather than a cron of its
+own (same kind of work; a second scheduler is a second thing to notice has
+stopped), but is **not** opt-in the way the retention windows are: leaving
+deleted files on disk forever was a bug, not a policy somebody chose.
+
+**Wired so far:** record deletion, its cascade, and bulk delete. **Next:** app
+and workspace purge, which want a prefix delete on the driver rather than one
+key per file (both drivers store under `<workspaceId>/`, so a purge is one
+operation and not N), and then M59's file-field conversion on top.
 
 ## M62 — Typed field values (`defineFieldType`) + data quality
 

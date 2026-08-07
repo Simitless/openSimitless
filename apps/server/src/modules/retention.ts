@@ -3,6 +3,7 @@ import { lt } from "drizzle-orm";
 import { controlSchema, dataSchema } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
+import { sweepOrphans } from "./orphanObjects";
 import { forEachWorkspace } from "../db/routing";
 
 /**
@@ -71,14 +72,19 @@ export async function runRetentionSweep(now = new Date()): Promise<{
 
 let job: Cron | null = null;
 
-/** Start the daily sweep (04:22, the legacy hour). No-op when disabled. */
+/**
+ * Start the daily sweep (04:22, the legacy hour).
+ *
+ * Two jobs on one schedule: pruning history/actions/timings past their
+ * retention windows, and deleting storage objects nothing points at any more.
+ * The retention windows are each opt-in; the orphan sweep is not, because
+ * leaving deleted files on disk forever was a bug rather than a policy.
+ */
 export function startRetention(): void {
-  if (
-    env.HISTORY_RETENTION_DAYS <= 0 &&
-    env.ACTIONS_RETENTION_DAYS <= 0 &&
-    env.TIMINGS_RETENTION_DAYS <= 0
-  )
-    return;
+  // Deliberately no early return when every retention window is off: the
+  // orphan sweep below is not opt-in. Leaving deleted files on disk forever
+  // is the bug this fixes, not a retention policy somebody chose.
+
   job = new Cron("22 4 * * *", async () => {
     try {
       const { historyDeleted, actionsDeleted, timingsDeleted } = await runRetentionSweep();
@@ -88,6 +94,18 @@ export function startRetention(): void {
         );
     } catch (error) {
       console.error("[retention] sweep failed:", error);
+    }
+    // Orphaned storage objects ride the same nightly pass rather than a cron
+    // of their own: it is the same kind of work (delete what nothing points
+    // at any more), and a second scheduler would be a second thing to notice
+    // has stopped running. Its own try/catch, so a failure here does not look
+    // like a retention failure and vice versa.
+    try {
+      const { deleted, failed } = await sweepOrphans();
+      if (deleted > 0 || failed > 0)
+        console.log(`[orphans] deleted ${deleted} object(s), ${failed} failed`);
+    } catch (error) {
+      console.error("[orphans] sweep failed:", error);
     }
   });
   console.log(
