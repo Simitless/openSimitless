@@ -37,6 +37,7 @@ import NotificationsPage from "./pages/NotificationsPage";
 import OpenAppPage from "./pages/OpenAppPage";
 import OpenLegalPage from "./pages/OpenLegalPage";
 import PortalPage from "./pages/PortalPage";
+import PublicPagePage from "./pages/PublicPagePage";
 import PublicPerspectivePage from "./pages/PublicPerspectivePage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import TemplateDemoPage from "./pages/TemplateDemoPage";
@@ -381,6 +382,17 @@ const publicPerspectiveRoute = createRoute({
   component: PublicPerspectivePage,
 });
 
+/**
+ * B27 — a published page. Under `/p/` beside the perspective share because it
+ * is the same kind of thing (an unguessable token IS the grant), and declared
+ * before it so the literal `page` segment is not eaten by `$token`.
+ */
+const publicPageRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/p/page/$token",
+  component: PublicPagePage,
+});
+
 const createLinkRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/create/$workspaceId/$secret",
@@ -500,6 +512,7 @@ const routeTree = rootRoute.addChildren([
   invitationsRoute,
   entryRoute,
   pageRoute,
+  publicPageRoute,
   publicPerspectiveRoute,
   openAppRoute,
   openLegalRoute,

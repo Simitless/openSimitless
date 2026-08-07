@@ -1486,6 +1486,28 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/perspectives/${perspectiveId}/share`,
       { method: "DELETE" },
     ),
+  /**
+   * B27 — a published page, as a stranger sees it. `embeds` carries one token
+   * per embed the workspace published in its own right; an embed missing from
+   * it draws nothing.
+   */
+  publicPage: (token: string) =>
+    request<{ title: string; body: string; embeds: Record<string, string> }>(
+      `/api/public/page/${token}`,
+    ),
+  pageShare: (workspaceId: string, appId: string, pageId: string) =>
+    request<{ token: string | null; createdAt: string | null }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/pages/${pageId}/share`,
+    ),
+  sharePage: (workspaceId: string, appId: string, pageId: string) =>
+    request<{ token: string }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/pages/${pageId}/share`,
+      { method: "POST" },
+    ),
+  revokePageShare: (workspaceId: string, appId: string, pageId: string) =>
+    request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/pages/${pageId}/share`, {
+      method: "DELETE",
+    }),
   publicPerspective: (token: string) =>
     request<{
       name: string;
