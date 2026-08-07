@@ -107,6 +107,28 @@ export function numericExpr(rawKey: string): SQL {
 }
 
 /**
+ * The boolean reading of a JSONB field, or NULL when the stored value is not
+ * one.
+ *
+ * Guarded for the same reason as {@link numericExpr}, and it was reachable the
+ * same way: whether a comparison is boolean is decided by the *submitted*
+ * value's JSON type, so `{"op":"eq","value":true}` against a text column
+ * compiled to a bare `(data->'x')::boolean`, and Postgres answers a jsonb
+ * string with `cannot cast jsonb string to type boolean` — a 500 on an
+ * ordinary filter request. A non-boolean now reads as NULL and fails the
+ * comparison instead of failing the request.
+ */
+export function booleanExpr(rawKey: string): SQL {
+  const key = keyLiteral(rawKey);
+  return sql`CASE WHEN jsonb_typeof(data->${key}) = 'boolean' THEN (data->${key})::boolean ELSE NULL END`;
+}
+
+/** Whether the record carries this key at all — what empty/notEmpty ask first. */
+export function presentExpr(rawKey: string): SQL {
+  return sql`(data ? ${keyLiteral(rawKey)})`;
+}
+
+/**
  * What `ORDER BY` sorts a field on: numerically when the kind is numeric,
  * case-insensitively otherwise.
  *
