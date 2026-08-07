@@ -158,6 +158,12 @@ export default async function workspaceRoutes(app: FastifyInstance) {
       // to write app data into it.
       await provisionWorkspace(workspace.id);
 
+      logAction({
+        userId,
+        workspaceId: workspace.id,
+        kind: "workspace.created",
+        detail: { name: workspace.name, slug: workspace.slug },
+      });
       bus.publish({ scope: "workspaces", action: "created", workspaceId: workspace.id });
       return reply.code(201).send(workspace);
     },

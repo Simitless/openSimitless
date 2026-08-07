@@ -2003,10 +2003,29 @@ legacy spec files. Promote to milestones as needed.
   offers. `GET /api/me/activity` returns strictly own rows, newest first,
   named with the workspace they happened in (left-joined, so an action
   outlives the workspace it happened in rather than vanishing with it).
-  Worth knowing for whoever reads the panel: workspace, app and table
-  creation are **not** logged today — `entry.created` and the app/backup/
-  credential actions are — so the panel is only ever as complete as
-  `logAction`'s call sites.
+  Worth knowing for whoever reads the panel: it is only ever as complete as
+  `logAction`'s call sites. **2026-08-07 closed the largest hole in them.**
+  Building an app left no trace at all: `entry.created` was recorded, so the
+  panel could show a hundred rows added to a table nobody appeared to have
+  made, in an app nobody appeared to have created, in a workspace that seemed
+  to have always been there. Now `workspace.created`, `app.created` and the
+  schema lifecycle are logged too.
+
+  Two decisions inside that. **Schema events are named per node kind** —
+  `table.created`, `page.created`, `field.created` — because one route creates
+  all three and the panel prints the kind verbatim; "type.created" tells the
+  person asking "was that me?" nothing. The mapping is `schemaActionKind` in
+  `modules/audit.ts`, unit-tested, so the create and delete call sites cannot
+  drift into naming the same node differently. And **deletions are logged
+  alongside creations**, carrying the node's `name` read *before* the delete —
+  a log that only grows is not an audit trail, and after the row is gone there
+  is nothing left to resolve the id against.
+
+  Not logged, and deliberately: the Title and Body fields an M60 page
+  container gets for free. Nobody asked for them, and attributing them to
+  whoever made the page would put work in their activity list they never did.
+  Schema *edits* stay with the per-app config history, which records a
+  digest-diffable version rather than a line of prose.
 
   **Also shipped:** the **in-app feedback widget and the exit-feedback
   prompt** (legacy `sendFeedbackEmail`, usersecurity.js:159). One route,
