@@ -38,19 +38,47 @@ export default function RecordRulesEditor({
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
 
+  /**
+   * The rules being edited, held here rather than read back from the server on
+   * every keystroke.
+   *
+   * Each edit saves, and a save is a round trip. Deriving the next edit from
+   * the *saved* rules means two edits made faster than the network answers are
+   * both computed from the same starting point, and the second silently
+   * discards the first — name a rule, immediately add a condition, and the name
+   * is gone. Found by the e2e suite: the case passes on its own and fails under
+   * load, which is exactly the shape of a race.
+   *
+   * Server state still wins when it changes underneath (another tab, a
+   * different table): the seed is re-taken whenever the saved rules differ from
+   * what was last sent from here.
+   */
+  const [draft, setDraft] = useState<DataConstraint[]>(value);
+  const [lastSent, setLastSent] = useState<DataConstraint[]>(value);
+  if (JSON.stringify(value) !== JSON.stringify(lastSent)) {
+    setLastSent(value);
+    setDraft(value);
+  }
+
+  const save = (rules: DataConstraint[]) => {
+    setDraft(rules);
+    setLastSent(rules);
+    onChange(rules);
+  };
+
   const operatorsFor = (fieldId: string): string[] => {
     const field = fields.find((candidate) => candidate.id === fieldId);
     return fieldTypes.find((meta) => meta.kind === field?.kind)?.operators ?? [];
   };
 
   const patch = (id: string, next: Partial<DataConstraint>) =>
-    onChange(value.map((rule) => (rule.id === id ? { ...rule, ...next } : rule)));
+    save(draft.map((rule) => (rule.id === id ? { ...rule, ...next } : rule)));
 
   const add = () => {
     // The id only has to be unique within this table's config; it never
     // addresses anything outside it.
     const id = `rule_${Date.now().toString(36)}`;
-    onChange([...value, { id, name: "", when: EMPTY_TREE, must: EMPTY_TREE }]);
+    save([...draft, { id, name: "", when: EMPTY_TREE, must: EMPTY_TREE }]);
     setOpenId(id);
   };
 
@@ -69,7 +97,7 @@ export default function RecordRulesEditor({
         <p className="mt-1 text-sm text-gray-400">Add a field first — a rule is about fields.</p>
       )}
       <ul className="mt-2 flex flex-col gap-2">
-        {value.map((rule) => {
+        {draft.map((rule) => {
           const open = openId === rule.id;
           return (
             <li key={rule.id} className="rounded-lg border bg-gray-50/60 p-2 dark:bg-gray-900/40">
@@ -99,7 +127,7 @@ export default function RecordRulesEditor({
                   type="button"
                   className="text-gray-400 hover:text-red-500"
                   title="Remove this rule"
-                  onClick={() => onChange(value.filter((other) => other.id !== rule.id))}
+                  onClick={() => save(draft.filter((other) => other.id !== rule.id))}
                 >
                   🗑
                 </button>
