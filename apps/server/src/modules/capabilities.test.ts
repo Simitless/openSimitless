@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { effectiveCapabilities, ROLE_CAPABILITIES } from "@simitless/core";
+import {
+  allGrantedCapabilities,
+  effectiveCapabilities,
+  normaliseScopedGrants,
+  parseScopeKey,
+  ROLE_CAPABILITIES,
+  scopeKey,
+  scopedCapabilities,
+} from "@simitless/core";
 
 describe("effectiveCapabilities (M56)", () => {
   it("returns the built-in role floor with no custom grants", () => {
@@ -93,5 +101,105 @@ describe("M56 P2 capability floors match the ranks they replaced", () => {
     expect(opsRole.has("app.delete")).toBe(false);
     expect(opsRole.has("workspace.manageMembers")).toBe(false);
     expect(opsRole.has("app.lock")).toBe(false);
+  });
+});
+
+describe("scoped grants (M56 P2)", () => {
+  const CRM = "app_crm";
+  const INVOICES = "typ_invoices";
+  const grants = {
+    [scopeKey("app", CRM)]: ["schema.edit"],
+    [scopeKey("type", INVOICES)]: ["data.delete"],
+  };
+
+  it("grants the capability inside its scope and nowhere else", () => {
+    // The whole point: "App Manager, but only for the CRM".
+    expect(scopedCapabilities(grants, { appId: CRM }).has("schema.edit")).toBe(true);
+    expect(scopedCapabilities(grants, { appId: "app_other" }).has("schema.edit")).toBe(false);
+    // No app named at all is not a wildcard.
+    expect(scopedCapabilities(grants, {}).has("schema.edit")).toBe(false);
+  });
+
+  it("does not leak a type-scoped grant to the app around it", () => {
+    // Deleting records in Invoices must not become deleting records anywhere
+    // in the app that happens to contain Invoices.
+    expect(scopedCapabilities(grants, { appId: CRM }).has("data.delete")).toBe(false);
+    expect(scopedCapabilities(grants, { typeIds: [INVOICES] }).has("data.delete")).toBe(true);
+  });
+
+  it("matches any of the types the route names, so a table covers its fields", () => {
+    // The caller passes the named type AND its parent; either matching is a hit.
+    expect(
+      scopedCapabilities(grants, { typeIds: ["typ_field", INVOICES] }).has("data.delete"),
+    ).toBe(true);
+    expect(scopedCapabilities(grants, { typeIds: [undefined, null] }).has("data.delete")).toBe(
+      false,
+    );
+  });
+
+  it("ignores unknown capabilities and malformed scopes", () => {
+    // The column is JSONB that travels through imports and backups; writing a
+    // key into it must not be a way to invent a capability or a wildcard.
+    const junk = {
+      "app:app_crm": ["not.a.capability", "schema.edit"],
+      everything: ["app.delete"],
+      "app:": ["app.delete"],
+      "user:u1": ["app.delete"],
+      "app:app_crm:extra": ["app.delete"],
+    };
+    const resolved = scopedCapabilities(junk, { appId: CRM });
+    expect(resolved.has("schema.edit")).toBe(true);
+    expect(resolved.has("not.a.capability")).toBe(false);
+    expect(resolved.has("app.delete")).toBe(false);
+  });
+
+  it("survives a column that is not an object at all", () => {
+    for (const raw of [null, undefined, [], "app:1", 7]) {
+      expect(normaliseScopedGrants(raw)).toEqual({});
+      expect(scopedCapabilities(raw, { appId: CRM }).size).toBe(0);
+    }
+  });
+
+  it("drops a scope whose capabilities were all rejected", () => {
+    // Otherwise an empty array survives into the panel as a row that says
+    // nothing, and into the escalation check as a scope to walk.
+    expect(normaliseScopedGrants({ "app:app_crm": ["nope"] })).toEqual({});
+  });
+
+  it("de-duplicates within a scope", () => {
+    expect(normaliseScopedGrants({ "app:app_crm": ["app.edit", "app.edit"] })).toEqual({
+      "app:app_crm": ["app.edit"],
+    });
+  });
+
+  it("parses and refuses scope keys by shape", () => {
+    expect(parseScopeKey("app:abc")).toEqual({ kind: "app", id: "abc" });
+    expect(parseScopeKey("type:abc")).toEqual({ kind: "type", id: "abc" });
+    expect(parseScopeKey("field:abc")).toBeNull();
+    expect(parseScopeKey("abc")).toBeNull();
+    expect(parseScopeKey("app:")).toBeNull();
+    expect(parseScopeKey(`app:${"x".repeat(200)}`)).toBeNull();
+  });
+
+  it("counts a scoped grant as granted, for the escalation check", () => {
+    // "Only in the CRM" is still handing out schema.edit; a manager who does
+    // not hold it must not be able to hand it out by narrowing the scope.
+    expect(allGrantedCapabilities([], grants).sort()).toEqual(["data.delete", "schema.edit"]);
+    expect(allGrantedCapabilities(["app.edit"], grants).sort()).toEqual([
+      "app.edit",
+      "data.delete",
+      "schema.edit",
+    ]);
+    expect(allGrantedCapabilities(["app.edit"], null)).toEqual(["app.edit"]);
+  });
+
+  it("never lets a scope reduce what the base role already allows", () => {
+    // Scoped grants are additive, like every other grant here. A member keeps
+    // data.create in every app whatever any scope says — removal is the type
+    // ACL's job, not this one's.
+    expect(effectiveCapabilities("member").has("data.create")).toBe(true);
+    expect(scopedCapabilities({ "app:app_crm": ["data.edit"] }, { appId: "app_other" }).size).toBe(
+      0,
+    );
   });
 });

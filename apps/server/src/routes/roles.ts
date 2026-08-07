@@ -1,9 +1,22 @@
 import type { FastifyInstance } from "fastify";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { idSchema, controlSchema, OPEN_CAPABILITIES, roleAtLeast, ROLES } from "@simitless/core";
+import {
+  allGrantedCapabilities,
+  controlSchema,
+  dataSchema,
+  ENTRY_HOLDING_KINDS,
+  idSchema,
+  normaliseScopedGrants,
+  OPEN_CAPABILITIES,
+  parseScopeKey,
+  roleAtLeast,
+  ROLES,
+  scopeKey,
+} from "@simitless/core";
 import type { Role } from "@simitless/core";
 import { controlDb } from "../db/control";
+import { dataDbForWorkspace } from "../db/routing";
 import {
   currentRole,
   currentUserId,
@@ -15,15 +28,34 @@ import {
 import type { CapabilityKey } from "@simitless/core";
 
 const { customRoles, workspaceMembers } = controlSchema;
+const { applications, types } = dataSchema;
 
 // Only capabilities the open platform exposes are grantable here; commercial
 // (billing/selling) capabilities are enforced by the closed layer, if present.
 const OPEN_KEYS = OPEN_CAPABILITIES.map((c) => c.key) as [string, ...string[]];
 
+/**
+ * M56 P2 — the same capabilities, narrowed to one app or one table.
+ *
+ * Validated here rather than trusted: the keys are `app:<id>` / `type:<id>`
+ * and the values are open capability keys, so a malformed scope is a 400 at
+ * the edit instead of a silently-ignored grant somebody thinks they made. A
+ * cap on the number of scopes keeps one role from becoming an ACL table.
+ */
+const scopedCapabilitiesSchema = z
+  .record(z.string(), z.array(z.enum(OPEN_KEYS)))
+  .refine((value) => Object.keys(value).every((key) => parseScopeKey(key) !== null), {
+    error: 'scope keys must look like "app:<id>" or "type:<id>"',
+  })
+  .refine((value) => Object.keys(value).length <= 100, {
+    error: "a role may not carry more than 100 scoped grants",
+  });
+
 const roleBodySchema = z.object({
   name: z.string().min(1).max(80),
   baseRole: z.enum(ROLES).default("member"),
   capabilities: z.array(z.enum(OPEN_KEYS)).default([]),
+  scopedCapabilities: scopedCapabilitiesSchema.default({}),
 });
 
 const assignRoleSchema = z.object({ customRoleId: idSchema("customRole").nullable() });
@@ -38,10 +70,13 @@ function grantExceedsCaller(
   request: Parameters<typeof currentRole>[0],
   baseRole: string | undefined,
   capabilities: readonly string[] | undefined,
+  scopedCapabilities?: unknown,
 ): string | null {
   if (baseRole && !roleAtLeast(currentRole(request), baseRole as Role))
     return `you cannot grant a role based on "${baseRole}" — it is above your own role`;
-  for (const cap of capabilities ?? []) {
+  // Scoped grants count here too: "only in the CRM app" is still granting it,
+  // and narrowing the scope must not become the way around this check.
+  for (const cap of allGrantedCapabilities(capabilities, scopedCapabilities)) {
     if (!hasCapability(request, cap as CapabilityKey))
       return `you cannot grant the "${cap}" capability, which you do not hold`;
   }
@@ -58,6 +93,50 @@ export default async function roleRoutes(app: FastifyInstance) {
     return controlDb.select().from(customRoles).where(eq(customRoles.workspaceId, workspaceId));
   });
 
+  /**
+   * M56 P2 — the places a grant can be narrowed to: every app, and every
+   * entry-holding type inside it.
+   *
+   * One query rather than an app list the panel then walks per app: a
+   * workspace with thirty apps would otherwise open the rights screen with
+   * thirty requests in flight, and the screen is read far more often than it
+   * is edited. Fields are excluded — a grant on a field is not a thing anybody
+   * asks for, and a grant on its table already covers it.
+   */
+  app.get(
+    "/workspaces/:workspaceId/capability-scopes",
+    { preHandler: requireCapability("workspace.manageMembers") },
+    async (request) => {
+      const { workspaceId } = request.params as { workspaceId: string };
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const apps = await db
+        .select({ id: applications.id, name: applications.name })
+        .from(applications)
+        .where(eq(applications.workspaceId, workspaceId))
+        .orderBy(asc(applications.name));
+      const tables = await db
+        .select({ id: types.id, name: types.name, appId: types.appId })
+        .from(types)
+        .where(
+          and(
+            eq(types.workspaceId, workspaceId),
+            inArray(types.kind, [...ENTRY_HOLDING_KINDS]),
+            isNull(types.parentId),
+          ),
+        )
+        .orderBy(asc(types.name));
+      const appName = new Map(apps.map((row) => [row.id, row.name]));
+      return [
+        ...apps.map((row) => ({ key: scopeKey("app", row.id), label: row.name })),
+        ...tables.map((row) => ({
+          key: scopeKey("type", row.id),
+          label: row.name,
+          appName: appName.get(row.appId) ?? "",
+        })),
+      ];
+    },
+  );
+
   app.post(
     "/workspaces/:workspaceId/roles",
     {
@@ -72,7 +151,12 @@ export default async function roleRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const { workspaceId } = request.params as { workspaceId: string };
       const body = roleBodySchema.parse(request.body);
-      const escalation = grantExceedsCaller(request, body.baseRole, body.capabilities);
+      const escalation = grantExceedsCaller(
+        request,
+        body.baseRole,
+        body.capabilities,
+        body.scopedCapabilities,
+      );
       if (escalation) return reply.code(403).send({ error: escalation });
       const [created] = await controlDb
         .insert(customRoles)
@@ -81,6 +165,7 @@ export default async function roleRoutes(app: FastifyInstance) {
           name: body.name,
           baseRole: body.baseRole,
           capabilities: body.capabilities,
+          scopedCapabilities: normaliseScopedGrants(body.scopedCapabilities),
         })
         .returning();
       return reply.code(201).send(created);
@@ -99,11 +184,20 @@ export default async function roleRoutes(app: FastifyInstance) {
         roleId: string;
       };
       const body = roleBodySchema.partial().parse(request.body);
-      const escalation = grantExceedsCaller(request, body.baseRole, body.capabilities);
+      const escalation = grantExceedsCaller(
+        request,
+        body.baseRole,
+        body.capabilities,
+        body.scopedCapabilities,
+      );
       if (escalation) return reply.code(403).send({ error: escalation });
       const [updated] = await controlDb
         .update(customRoles)
-        .set(body)
+        .set(
+          body.scopedCapabilities === undefined
+            ? body
+            : { ...body, scopedCapabilities: normaliseScopedGrants(body.scopedCapabilities) },
+        )
         .where(and(eq(customRoles.workspaceId, workspaceId), eq(customRoles.id, roleId)))
         .returning();
       if (!updated) return reply.code(404).send({ error: "role not found" });
@@ -155,6 +249,7 @@ export default async function roleRoutes(app: FastifyInstance) {
             id: customRoles.id,
             baseRole: customRoles.baseRole,
             capabilities: customRoles.capabilities,
+            scopedCapabilities: customRoles.scopedCapabilities,
           })
           .from(customRoles)
           .where(and(eq(customRoles.workspaceId, workspaceId), eq(customRoles.id, customRoleId)))
@@ -166,6 +261,7 @@ export default async function roleRoutes(app: FastifyInstance) {
           request,
           role.baseRole,
           (role.capabilities ?? []) as string[],
+          role.scopedCapabilities,
         );
         if (escalation) return reply.code(403).send({ error: escalation });
       }

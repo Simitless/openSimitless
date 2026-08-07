@@ -2,8 +2,17 @@ import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { fromNodeHeaders } from "better-auth/node";
-import { controlSchema, effectiveCapabilities, type CapabilityKey } from "@simitless/core";
+import {
+  type CapabilityKey,
+  controlSchema,
+  dataSchema,
+  effectiveCapabilities,
+  normaliseScopedGrants,
+  scopedCapabilities,
+  type ScopedGrants,
+} from "@simitless/core";
 import { controlDb } from "../db/control";
+import { dataDbForWorkspace } from "../db/routing";
 import { auth } from "./auth";
 import { roleAtLeast, type Role } from "./roles";
 
@@ -14,6 +23,14 @@ declare module "fastify" {
     /** M56: effective capability set in the route's workspace (role floor +
      * any custom-role grants). Populated by requireWorkspaceMember. */
     capabilities?: Set<string>;
+    /**
+     * M56 P2: the custom role's grants narrowed to one app or one table.
+     * Kept raw rather than folded into `capabilities`, because whether they
+     * apply depends on what the route is about — which `capabilities` alone
+     * cannot express. Absent for the overwhelming majority of members, and
+     * that absence is what keeps `requireCapability` free of extra reads.
+     */
+    scopedGrants?: ScopedGrants;
     /** True when authenticated with an API token instead of a session. */
     viaApiToken?: boolean;
     /** M38 token scope: set only when viaApiToken. */
@@ -105,6 +122,7 @@ export async function requireWorkspaceMember(request: FastifyRequest, reply: Fas
       role: controlSchema.workspaceMembers.role,
       customBaseRole: controlSchema.customRoles.baseRole,
       customCapabilities: controlSchema.customRoles.capabilities,
+      customScoped: controlSchema.customRoles.scopedCapabilities,
     })
     .from(controlSchema.workspaceMembers)
     .leftJoin(
@@ -134,6 +152,11 @@ export async function requireWorkspaceMember(request: FastifyRequest, reply: Fas
       ? custom.customBaseRole
       : request.memberRole;
   request.capabilities = effectiveCapabilities(floorRole, grants);
+  // M56 P2. Normalised once here rather than at each check: the value is
+  // JSONB that has travelled through imports and backups, and a guard is the
+  // wrong place to be discovering that.
+  const scoped = normaliseScopedGrants(custom?.customScoped);
+  if (Object.keys(scoped).length > 0) request.scopedGrants = scoped;
   // Viewers are read-only across the whole workspace surface — except
   // removing their own membership (leaving the workspace).
   const params = (request.params ?? {}) as { userId?: string };
@@ -164,20 +187,109 @@ export function requireRole(minimum: Role) {
 }
 
 /**
+ * M56 P2 — what the route in hand is *about*, for scoped grants.
+ *
+ * The app comes from the path. The type is read from the path, then the query,
+ * then the body, because that is where each family of routes puts it: schema
+ * routes name it in the path, entries routes in `?typeId=` or the JSON body
+ * (M61 gave every type its own table, and that field is how one is addressed).
+ *
+ * **The invariant this depends on:** a route acts on the type it names. The
+ * guard authorises exactly the id the handler will go on to use, so a request
+ * cannot name one table to get past the check and touch another — it would be
+ * touching the one it named. Any future route that derives its target from
+ * somewhere else must not be guarded by a type-scoped capability.
+ */
+function namedIds(request: FastifyRequest): { appId?: string; typeIds: string[] } {
+  const params = (request.params ?? {}) as { appId?: string; typeId?: string };
+  const query = (request.query ?? {}) as { typeId?: unknown };
+  const body = (request.body ?? {}) as { typeId?: unknown; parentId?: unknown };
+  // `parentId` too, because adding a field to a table names the table there
+  // and nowhere else — and a grant on a table that did not cover adding a
+  // field to it would be a rights panel lying about what it granted. On the
+  // entries routes the same key holds an *entry* id, which simply never
+  // matches a `type:` scope: ids carry their own prefixes.
+  const candidates = [params.typeId, query.typeId, body.typeId, body.parentId];
+  return {
+    appId: params.appId,
+    typeIds: candidates.filter(
+      (value): value is string => typeof value === "string" && value !== "",
+    ),
+  };
+}
+
+/**
+ * The parent of a named type, so a grant on a table covers its fields.
+ *
+ * Editing a field IS editing that table's schema; a rights panel offering
+ * "schema.edit on Invoices" and then refusing the field editor would be lying
+ * about what it granted. Costs one indexed read, and only for the members who
+ * have a type-scoped grant that did not already match — nobody else reaches
+ * this line.
+ */
+async function parentTypeOf(
+  workspaceId: string,
+  typeId: string | undefined,
+): Promise<string | undefined> {
+  if (!typeId) return undefined;
+  try {
+    const { db } = await dataDbForWorkspace(workspaceId);
+    const [row] = await db
+      .select({ parentId: dataSchema.types.parentId })
+      .from(dataSchema.types)
+      .where(and(eq(dataSchema.types.workspaceId, workspaceId), eq(dataSchema.types.id, typeId)))
+      .limit(1);
+    return row?.parentId ?? undefined;
+  } catch (error) {
+    // A lookup failure must deny, never widen: returning undefined leaves the
+    // scoped check with one fewer id to match, which is the safe direction.
+    console.error("[capabilities] parent type lookup failed:", error);
+    return undefined;
+  }
+}
+
+/**
  * Route-level preHandler factory (after requireWorkspaceMember): 403 unless the
  * member's effective capabilities include `capability`. For members without a
  * custom role this is identical to the built-in role's floor, so it is a safe
  * drop-in for requireRole where finer, capability-level control is wanted.
+ *
+ * M56 P2: a member whose custom role grants the capability *only inside one
+ * app or one table* passes when the route is about that app or that table.
+ * Checked after the workspace-wide set, so the common path is one Set lookup
+ * and nothing else.
  */
 export function requireCapability(capability: CapabilityKey) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
-    if (!request.capabilities?.has(capability)) {
-      return reply.code(403).send({ error: `requires the "${capability}" capability` });
-    }
+    if (request.capabilities?.has(capability)) return;
+    if (await hasScopedCapability(request, capability)) return;
+    return reply.code(403).send({ error: `requires the "${capability}" capability` });
   };
 }
 
-/** Whether the member has a capability in the route's workspace (post-member). */
+/** Does a scoped grant cover this capability on this particular route? */
+async function hasScopedCapability(
+  request: FastifyRequest,
+  capability: CapabilityKey,
+): Promise<boolean> {
+  const scoped = request.scopedGrants;
+  if (!scoped) return false;
+  const { workspaceId } = (request.params ?? {}) as { workspaceId?: string };
+  const { appId, typeIds } = namedIds(request);
+  if (scopedCapabilities(scoped, { appId, typeIds }).has(capability)) return true;
+  // Only now are the parents worth a read: the direct ids did not match.
+  if (!workspaceId || typeIds.length === 0) return false;
+  const parents = await Promise.all(typeIds.map((typeId) => parentTypeOf(workspaceId, typeId)));
+  return scopedCapabilities(scoped, { typeIds: parents }).has(capability);
+}
+
+/**
+ * Whether the member has a capability in the route's workspace (post-member).
+ *
+ * Workspace-wide only — a synchronous answer cannot resolve a scope, and the
+ * callers are privilege-escalation checks that must reason about what somebody
+ * holds *everywhere* before letting them hand it to someone else.
+ */
 export function hasCapability(request: FastifyRequest, capability: CapabilityKey): boolean {
   return request.capabilities?.has(capability) ?? false;
 }

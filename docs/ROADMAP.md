@@ -627,10 +627,53 @@ test. The floors are locked by unit tests asserting each key is reachable at
 its old rank and **not** at the rank below — the failure that would otherwise
 hand a member an admin power without any route test noticing.
 
-**Backlog (P3+):** per-type / per-app scoped capability overrides (legacy had
-per-type rights panels) — now unblocked, since scoping a capability per app is
-meaningless while the guard underneath reads rank; and a capability audit view.
-Billing/selling capabilities activate with the commercial layer.
+**Scoped overrides shipped (2026-08-07)** — the first backlog item, and the
+one the sweep existed to unblock: scoping a capability per app is meaningless
+while the guard underneath reads rank.
+
+Both P1 and the sweep were still all-or-nothing across the workspace. "App
+Manager" meant *every* app, forever, including the ones nobody has made yet.
+Legacy had per-type rights panels, and the shape people actually want is
+narrow: edit the CRM's schema, delete records in Invoices but not in Payroll.
+
+`custom_roles.scoped_capabilities` (control migration `0033`) holds
+`{ "app:<id>": ["schema.edit"], "type:<id>": ["data.delete"] }`. It stays
+**additive**, like every other grant in this model: a scope says *where* a
+grant applies, never what the base role already allows. Removing an access is
+the type ACL's job — conflating the two would give a workspace two mechanisms
+that disagree about the same table.
+
+Four things worth keeping:
+
+- **The workspace-wide set is checked first.** For the overwhelming majority of
+  members `requireCapability` is still one `Set.has` and nothing else; the
+  scoped path is only entered by someone who actually has scoped grants.
+- **A grant on a table covers its fields.** Editing a field is editing that
+  table's schema, so the guard resolves the named type's parent — one indexed
+  read, and only when the direct ids did not already match. It also reads
+  `body.parentId`, because adding a field names its table there and nowhere
+  else. A rights panel that granted "schema.edit on Invoices" and then refused
+  the field editor would be lying about what it granted.
+- **The guard authorises the id the handler will use.** App from the path; type
+  from the path, then `?typeId=`, then the body — which is exactly how each
+  family of routes addresses a table. A request cannot name one table to get
+  past the check and touch another, because it would be touching the one it
+  named. Any future route that derives its target from somewhere else must not
+  be guarded by a type-scoped capability, and that invariant is written above
+  the function that depends on it.
+- **A scoped grant is still a grant.** The privilege-escalation check walks
+  scoped grants too: "app.lock, but only in this one app" is still handing out
+  `app.lock`, and narrowing the scope must not become the way around a check
+  that exists precisely to stop that.
+
+The column is read back through `normaliseScopedGrants` rather than trusted —
+it is JSONB that travels through imports and backups, and a guard is the wrong
+place to discover that an unknown capability key or a malformed scope was
+written into it. Malformed scopes are also refused at the *edit*, so somebody
+who thinks they made a grant has not silently made nothing.
+
+**Backlog (P3+):** a capability audit view. Billing/selling capabilities
+activate with the commercial layer.
 
 _Original design note:_
 
