@@ -1,4 +1,5 @@
 import {
+  displayColorOf,
   type FieldLike,
   HelpTip,
   type ViewConfigEditorProps,
@@ -164,7 +165,7 @@ export function FolderConfigEditor({ config, onChange, fields }: ViewConfigEdito
   );
 }
 
-export function FolderView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
+export function FolderView({ entries, fields, config, renderCell, onEdit, context }: ViewProps) {
   const fileField = pickFileField(fields, config);
   const [title] = fields;
 
@@ -191,8 +192,17 @@ export function FolderView({ entries, fields, config, renderCell, onEdit }: View
       {entries.map((entry) => {
         const file = asFile(entry.data[fileField.id]);
         const index = browsable.findIndex((item) => item.entryId === entry.id);
+        // B15 `displc`: legacy tinted the tile's border from the record's own
+        // display colour (`style="border-color: {{record.displc}}"`). Border
+        // only — a filled tile would fight the thumbnail it exists to show.
+        const tint = displayColorOf(entry, fields, context?.typeConfig);
         return (
-          <div key={entry.id} className="overflow-hidden rounded-lg border hover:shadow">
+          <div
+            key={entry.id}
+            className="overflow-hidden rounded-lg border hover:shadow"
+            data-testid="folder-tile"
+            style={tint ? { borderColor: tint } : undefined}
+          >
             <button
               type="button"
               className="flex h-24 w-full items-center justify-center bg-gray-50"

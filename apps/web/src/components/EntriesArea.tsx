@@ -749,6 +749,10 @@ export default function EntriesArea({
   );
 
   const viewContext = {
+    // B15 `displc`: the TABLE's config, distinct from the perspective's, which
+    // arrives separately as `config`. A view needs both — what is true of these
+    // records, and how this saved view draws them.
+    typeConfig: (table.config ?? {}) as Record<string, unknown>,
     subTables: subTables.map((subTable) => ({ id: subTable.id, name: subTable.name })),
     listChildren: (typeId: string, parentEntryId: string) =>
       api.entries(workspaceId, appId, typeId, undefined, undefined, parentEntryId),

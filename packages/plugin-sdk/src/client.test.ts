@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { type AppViewPlugin, ClientPluginRegistry, expandSpanOccurrences } from "./client";
+import {
+  type AppViewPlugin,
+  ClientPluginRegistry,
+  displayColorOf,
+  expandSpanOccurrences,
+} from "./client";
 
 const noopView = (() => null) as unknown as AppViewPlugin["View"];
 
@@ -79,5 +84,52 @@ describe("expandSpanOccurrences (M14b recurrence)", () => {
     expect(expandSpanOccurrences(null, from, to)).toEqual([]);
     expect(expandSpanOccurrences("2026-07-01", from, to)).toEqual([]);
     expect(expandSpanOccurrences({ start: "garbage" }, from, to)).toEqual([]);
+  });
+});
+
+describe("displayColorOf (B15 displc)", () => {
+  const fields = [
+    { id: "f-name", kind: "text", name: "Name", config: {} },
+    { id: "f-tint", kind: "color", name: "Tint", config: {} },
+  ];
+  const entry = (data: Record<string, unknown>) => ({ data });
+
+  it("reads the colour from the field the type names", () => {
+    expect(
+      displayColorOf(entry({ "f-tint": "#FF8800" }), fields, { displayColorField: "f-tint" }),
+    ).toBe("#ff8800");
+  });
+
+  it("accepts the short hex form", () => {
+    expect(
+      displayColorOf(entry({ "f-tint": "#f80" }), fields, { displayColorField: "f-tint" }),
+    ).toBe("#f80");
+  });
+
+  it("has no colour when the type names none", () => {
+    expect(displayColorOf(entry({ "f-tint": "#ff8800" }), fields, {})).toBeNull();
+    expect(displayColorOf(entry({ "f-tint": "#ff8800" }), fields, undefined)).toBeNull();
+  });
+
+  it("has no colour when the named field was deleted", () => {
+    // A config outlives the field it points at; a stale id must not colour
+    // anything, and must not read some other record's value by accident.
+    expect(
+      displayColorOf(entry({ "f-tint": "#ff8800" }), fields, { displayColorField: "gone" }),
+    ).toBeNull();
+  });
+
+  it("refuses a value that is not a colour rather than emitting a broken style", () => {
+    for (const value of ["red", "", "  ", "#12345", "javascript:alert(1)", 42, null]) {
+      expect(
+        displayColorOf(entry({ "f-tint": value }), fields, { displayColorField: "f-tint" }),
+        `${String(value)} must not become a colour`,
+      ).toBeNull();
+    }
+  });
+
+  it("has no colour when the record simply has no value", () => {
+    // Every view must be able to draw a record that has not been coloured.
+    expect(displayColorOf(entry({}), fields, { displayColorField: "f-tint" })).toBeNull();
   });
 });
