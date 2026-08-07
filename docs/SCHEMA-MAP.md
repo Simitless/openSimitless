@@ -105,9 +105,9 @@ keyed by field id — migration `0031` moved those rows out and dropped it, and
 | `domains` | ✅ `custom_domains` table (M49) |
 | `icon` `{url,tn,key}` | ✅ `icon` (jsonb) |
 | `i18n.<lang>.{name,desc,tags,howto,long,services,passHint}`, `lang`, `langs` | `name` ✅; the rest 📦 `config` — per-language `i18n` is ➕ GAP |
-| `open`,`showSale`,`showWf`,`showViz`,`suggest`,`listed`,`market`,`nobread`,`nofoot`,`greyhead` | `open` ✅; UI/visibility flags 📦 `config` (hide-* toggles) |
+| `open`,`showSale`,`showWf`,`showViz`,`suggest`,`listed`,`market`,`nobread`,`nofoot`,`greyhead` | `open` ✅; `nobread`→`config.hideBreadcrumbs` ✅, `nofoot`→`config.hideFooter` ✅, `greyhead`→`config.greyHeader` ✅ (B32); the rest 📦 `config` |
 | `view.code`,`color`,`css`,`scss` | `css`→✅ `custom_css`; theme/color 📦 `config` |
-| `wl` (white-label) | 🔒 Commercial (resale/white-label) |
+| `wl` (white-label) | ✅ `config.whiteLabel` — drops platform attribution on public pages (B32). Resale under your own brand stays 🔒 Commercial |
 | `licence` | 📦 `config` |
 | `datatypes` (root type ids) | 🧮 derived (`types` with `parent_id IS NULL`) |
 | `dashboards`,`products` | `dashboards` 🧮 (dashboards table by app); `products` 🔒 Commercial |

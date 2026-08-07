@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { api, ApiError, OBJECT_KIND, type Application } from "../api";
+import { ApiError, type Application, api, OBJECT_KIND } from "../api";
 import { LOCALES } from "../i18n";
-import { clientRegistry } from "../plugins";
 import { IconPicker, type IconValue } from "../icons";
 import { getLicence } from "../licences";
+import { clientRegistry } from "../plugins";
 import { LicencePicker } from "./LicenceControls";
 
 /** M44: choose the app's landing view (a pluggable AppView) + its config. */
@@ -783,7 +783,10 @@ function AppearanceSection({
   const [terms, setTerms] = useState<string | null>(null);
   const [welcome, setWelcome] = useState<string | null>(null);
 
-  const toggle = (key: "hideBreadcrumbs" | "hideFooter" | "useAppIcon", label: string) => (
+  const toggle = (
+    key: "hideBreadcrumbs" | "hideFooter" | "useAppIcon" | "greyHeader" | "whiteLabel",
+    label: string,
+  ) => (
     <label className="flex items-center gap-2">
       <input
         type="checkbox"
@@ -818,6 +821,8 @@ function AppearanceSection({
         </label>
         {toggle("hideBreadcrumbs", "Hide breadcrumbs")}
         {toggle("hideFooter", "Hide footer")}
+        {toggle("greyHeader", "Plain header (no brand tint)")}
+        {toggle("whiteLabel", "No platform attribution on public pages")}
         {toggle("useAppIcon", "Use the app icon instead of the workspace icon")}
         <div>
           <span className="text-gray-500">

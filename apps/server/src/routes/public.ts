@@ -18,7 +18,7 @@ import { resolveScopeZone } from "../modules/requestZone";
 import { registry } from "../plugins";
 
 const { pageShares, perspectiveShares, users } = controlSchema;
-const { perspectives, types } = dataSchema;
+const { applications, perspectives, types } = dataSchema;
 
 const filterListSchema = z.array(filterSchema);
 
@@ -197,10 +197,26 @@ export default async function publicRoutes(app: FastifyInstance) {
       }
     }
 
+    // B32 (legacy `wl`): the app may ask for its public pages to carry no
+    // platform attribution. Only this one flag crosses to the public bundle —
+    // the rest of an app's config is nobody's business out here.
+    const [ownerApp] = await db
+      .select({ config: applications.config })
+      .from(applications)
+      .where(
+        and(
+          eq(applications.workspaceId, share.workspaceId),
+          eq(applications.id, perspective.appId),
+        ),
+      )
+      .limit(1);
+    const whiteLabel = ((ownerApp?.config ?? {}) as { whiteLabel?: boolean }).whiteLabel === true;
+
     return {
       name: perspective.name,
       tableName: tableNode?.name ?? "",
       viewKind: perspective.viewKind,
+      whiteLabel,
       config: perspective.config,
       fields: visibleFields,
       // Public viewers have no session, so sign any /files image URLs.

@@ -36,7 +36,8 @@ export default function PublicPerspectivePage() {
   if (bundle.isError || !bundle.data)
     return <p className="p-8 text-red-600">{bundle.error?.message ?? "Share not found."}</p>;
 
-  const { name, tableName, viewKind, config, fields, entries, refs, users } = bundle.data;
+  const { name, tableName, viewKind, whiteLabel, config, fields, entries, refs, users } =
+    bundle.data;
   const cellContext = buildCellContext(refs, users);
   const renderCell = (field: TypeNode, value: unknown) => {
     const fieldType = clientRegistry.getFieldType(field.kind);
@@ -54,7 +55,11 @@ export default function PublicPerspectivePage() {
           <h1 className="text-xl font-semibold">{name}</h1>
           <p className="text-sm text-gray-400">{tableName} · read-only</p>
         </div>
-        {!embed && <span className="text-xs text-gray-300">Powered by Simitless</span>}
+        {/* B32 (legacy `wl`): embeds already drop this, and an app that has
+            asked to be unbranded drops it on its own public pages too. */}
+        {!embed && !whiteLabel && (
+          <span className="text-xs text-gray-300">Powered by Simitless</span>
+        )}
       </header>
 
       {viewKind === "table" || !view ? (

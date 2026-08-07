@@ -1,15 +1,15 @@
-import { and, eq, sql } from "drizzle-orm";
-import { z } from "zod";
 import { dataSchema, isEntryHoldingKind, newId } from "@simitless/core";
 import type { PluginRegistry } from "@simitless/plugin-sdk";
+import { and, eq, sql } from "drizzle-orm";
+import { z } from "zod";
 import type { DataConnection, DataDb } from "../db/routing";
-import { remapIdsInJson } from "./remapIds";
 import { nextStorageKey } from "./entries/storageKeys";
 import {
   assertRelationBudget,
   createTypeTableStatements,
   RELATIONS_PER_TYPE,
 } from "./entries/typeTables";
+import { remapIdsInJson } from "./remapIds";
 
 const { applications, dashboards, perspectives, types, workflows } = dataSchema;
 
@@ -55,6 +55,23 @@ export const appConfigPatchSchema = z
     hideBreadcrumbs: z.boolean(),
     hideFooter: z.boolean(),
     useAppIcon: z.boolean(),
+    /**
+     * B32 (legacy `greyhead`): render the app header without the brand tint.
+     * The brand colour still drives the rest of the palette — this is for the
+     * app whose header reads better plain, not a way to unset the colour.
+     */
+    greyHeader: z.boolean(),
+    /**
+     * B32 (legacy `wl`): drop the platform attribution from this app's public
+     * surfaces. The record-level equivalent already shipped with B15's chrome
+     * flags (`noFootCopyright`); this is the same choice at app level, for the
+     * pages a stranger actually lands on.
+     *
+     * Note this is attribution only. Reselling apps under your own brand is a
+     * different thing entirely and lives in the commercial layer — see
+     * `workspace.selling` in the capability registry.
+     */
+    whiteLabel: z.boolean(),
     termsUrl: safeUrl(500),
     welcomeMessage: z.string().max(2000).nullable(),
     // Partial: absent means "off", matching the client type and the guest
