@@ -116,30 +116,34 @@ test("the browser sends a real beacon on load", async ({ browser }) => {
     { timeout: 20_000 },
   );
   await page.goto("/account");
-  const request = await posted;
-  // `postDataBuffer`, not `postData`: the client sends a Blob through
-  // `sendBeacon` (so the request survives the page unloading), and Playwright
-  // hands a Blob body back as bytes rather than as a string.
-  const sent = JSON.parse(request.postDataBuffer()?.toString("utf8") ?? "{}") as Record<
-    string,
-    unknown
-  >;
-  expect(sent.path).toBe("/account");
-  // loadEventEnd is 0 until the load event finishes; a beacon carrying a zero
-  // would poison every percentile, so the client must not have sent one.
-  expect(sent.loadCompleteMs === undefined || (sent.loadCompleteMs as number) > 0).toBeTruthy();
+  await posted;
 
+  // The body is asserted through the *report*, not through `request.postData()`.
+  // The client sends its beacon with `sendBeacon` so the request survives the
+  // page unloading, and Playwright does not expose a sendBeacon body at all —
+  // neither `postData()` nor `postDataBuffer()` returns it. Reading it back
+  // from the archive is the stronger assertion anyway: it proves the beacon was
+  // sent, parsed, masked to a route and stored, rather than merely dispatched.
   await expect
     .poll(
       async () => {
         const report = (await (await admin.get("/api/admin/page-timings?days=1")).json()) as {
-          routes: { route: string }[];
+          routes: { route: string; metrics: Record<string, { p50: number | null }> }[];
         };
-        return report.routes.some((entry) => entry.route === "/account");
+        return report.routes.find((entry) => entry.route === "/account") ?? null;
       },
       { timeout: 15_000 },
     )
-    .toBeTruthy();
+    .not.toBeNull();
+
+  const report = (await (await admin.get("/api/admin/page-timings?days=1")).json()) as {
+    routes: { route: string; metrics: Record<string, { p50: number | null }> }[];
+  };
+  const account = report.routes.find((entry) => entry.route === "/account");
+  // Every navigation-timing mark is 0 until the event that sets it fires, so a
+  // beacon sent mid-load would store a 0 ms page and drag the percentile down.
+  // A p50 above zero is that guarantee, observed from the far end.
+  expect(account?.metrics.loadCompleteMs.p50 ?? 0).toBeGreaterThan(0);
 
   await context.close();
 });
