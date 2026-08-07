@@ -1,5 +1,5 @@
 import { type APIRequestContext, expect, test } from "@playwright/test";
-import { createField, entryPath, freshApp } from "./helpers";
+import { createField, entryPath, freshApp, openTable } from "./helpers";
 
 /**
  * B32 — the folder view, as legacy actually had it.
@@ -60,7 +60,7 @@ test("a folder is a wall of tiles, one per record, showing its file", async ({ b
 
   const context = await browser.newContext({ storageState: await api.storageState() });
   const page = await context.newPage();
-  await page.goto(`/w/${workspaceId}/a/${appId}?ppv=${perspectiveId}`);
+  await openTable(page, workspaceId, appId, perspectiveId);
 
   const wall = page.getByTestId("folder-wall");
   await expect(wall).toBeVisible();
@@ -103,7 +103,7 @@ test("the folder view works before anybody configures it", async ({ browser }) =
 
   const context = await browser.newContext({ storageState: await api.storageState() });
   const page = await context.newPage();
-  await page.goto(`/w/${workspaceId}/a/${appId}?ppv=${perspectiveId}`);
+  await openTable(page, workspaceId, appId, perspectiveId);
 
   await expect(
     page.getByTestId("folder-wall").getByRole("img", { name: "auto.png" }),
@@ -129,7 +129,7 @@ test("a table with no file field says so instead of rendering an empty wall", as
 
   const context = await browser.newContext({ storageState: await api.storageState() });
   const page = await context.newPage();
-  await page.goto(`/w/${workspaceId}/a/${appId}?ppv=${perspectiveId}`);
+  await openTable(page, workspaceId, appId, perspectiveId);
 
   await expect(page.getByText(/Add a file, image, audio or video field/)).toBeVisible();
 
