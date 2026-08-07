@@ -1,10 +1,19 @@
 import { expect, type Page, test } from "@playwright/test";
 import { createField, createTable, entryPath, freshApp, openTable } from "./helpers";
 
-/** Pick a display type from the toolbar's "Display as" menu. */
+/**
+ * Pick a display type from the toolbar's "Display as" menu.
+ *
+ * Anchored to the end of the accessible name, which is "<glyph> <name>". A
+ * bare "Cards" is a substring of "Mini cards" and "Small cards" — three
+ * matches, and Playwright refuses ambiguity rather than guessing.
+ */
 async function switchView(page: Page, name: string): Promise<void> {
   await page.getByTitle("Display as").click();
-  await page.getByTestId("view-picker").getByRole("button", { name, exact: false }).click();
+  await page
+    .getByTestId("view-picker")
+    .getByRole("button", { name: new RegExp(`\\s${name}$`) })
+    .click();
 }
 
 /**
@@ -110,7 +119,10 @@ test("switching to another table clears the selection", async ({ browser }) => {
   await expect(page.getByText("1 selected")).toBeVisible();
 
   await page.getByRole("button", { name: /Second Table/ }).click();
-  await expect(page.getByText("Name")).toBeVisible();
+  // Wait on the records changing rather than on a field name — "Name" also
+  // labels the add-field form, and this is the sharper signal anyway: the rows
+  // the selection referred to have left the screen.
+  await expect(page.getByText("Alpha")).toHaveCount(0);
   await expect(page.getByText("1 selected")).toHaveCount(0);
 
   await context.close();
