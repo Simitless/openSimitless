@@ -1376,6 +1376,50 @@ take down the request.
 definition of valid, and today there isn't one. P1 writes the definitions down;
 P2 is what makes them worth having to someone who is not a programmer.
 
+## valFilt — cross-field constraints (design note, unbuilt)
+
+_Read from the legacy source 2026-08-07. Written down so the next attempt
+starts from the shape rather than from the name._
+
+**What it is.** `type.valFilt` is an array of `{_id, constFilt, reqFilt}`
+(`app/client/edition/appTypeDataConstraints.js`). Each entry is a **conditional
+constraint**: *if* a record matches `constFilt`, *then* it must also match
+`reqFilt`. "If Status is Closed, Closed Date must not be empty." Both halves are
+ordinary filter sets, built with the same filter UI as everything else — which
+is the elegant part of the legacy design and worth keeping.
+
+The type also carries a bare `constFilt`/`reqFilt` pair outside the array: the
+unconditional case, "every record must match this".
+
+Alongside it, `appTypeObjectConstraints` constrains **cardinality** on a
+relation — how many children a record may have.
+
+**Why it is not simply queued.** It needs one decision first, and getting it
+wrong is silent rather than loud.
+
+A constraint validates a record **on write**, when the record is not in the
+database yet. But `modules/entries/filters.ts` only knows how to *compile a
+filter to SQL* (`translateFilterTree`); there is no in-memory evaluator. So
+either:
+
+- **Evaluate in SQL** — a round-trip per write, against a row that does not
+  exist yet (so a CTE over the candidate values, not a plain SELECT); or
+- **Write an in-memory evaluator** — a second implementation that must agree
+  with the SQL one across every operator and every field kind.
+
+The second is the tempting one and it carries the trap: the two must agree
+about things the SQL side worked hard to get right. B35 P2 alone settled that
+`eq` on a bare date means *that whole day in the effective zone*, that `gt` on a
+day means after all of it, and that a `startend` comparison means overlap. An
+in-memory evaluator that quietly disagrees produces records which pass
+validation but do not appear in the filter that was written to describe them —
+a mismatch nobody sees until somebody asks why a report is missing a row.
+
+If the in-memory route is chosen, the honest way to do it is to derive both
+from one shared per-operator specification and test them against each other
+over generated values, rather than writing the evaluator against the filter
+UI's semantics and hoping.
+
 ## Legacy-review backlog (B13–B28, 2026-07 source review)
 
 Smaller gaps from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md); each cites its
