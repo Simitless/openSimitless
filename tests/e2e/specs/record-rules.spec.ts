@@ -163,8 +163,8 @@ test("a rule reads a date the way a filter does", async () => {
     )}`,
   );
   expect(listed.ok(), await listed.text()).toBeTruthy();
-  const rows = (await listed.json()) as { entries: unknown[] } | unknown[];
-  expect(Array.isArray(rows) ? rows.length : rows.entries.length).toBe(1);
+  const rows = (await listed.json()) as unknown[];
+  expect(rows).toHaveLength(1);
 });
 
 test("a sub-table can cap how many records one parent has, and keep a floor", async () => {
