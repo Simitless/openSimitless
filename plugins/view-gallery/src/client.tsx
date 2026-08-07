@@ -5,6 +5,7 @@ import {
   type ViewPlugin,
   type ViewProps,
 } from "@simitless/plugin-sdk/client";
+import { FolderConfigEditor, FolderView } from "./folder";
 
 /**
  * Gallery family (legacy gallery/cardgallery/minicardgallery/cardssm):
@@ -198,6 +199,18 @@ const views: ViewPlugin[] = [
       detailFields: 1,
     }),
     ConfigEditor: ImageFieldEditor,
+  },
+  /**
+   * B32 — `folder` moves here from `@simitless/view-tree`, which implemented
+   * it as a tree with a 📁 icon. Legacy's folder is a tiled wall of records
+   * showing each one's file, with no child expansion at all — a file browser,
+   * which is what this package already builds.
+   */
+  {
+    kind: "folder",
+    name: "Folders",
+    View: FolderView,
+    ConfigEditor: FolderConfigEditor,
   },
 ];
 

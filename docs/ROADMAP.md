@@ -1786,7 +1786,35 @@ legacy spec files. Promote to milestones as needed.
   is teaching versus naming: a checkbox called "read-only" needs a sentence
   to be usable, a button called "Quick edit" does not.
 
-  **Still open:** folder view's real file-browser semantics.
+  **Still open:** nothing. B32 is closed.
+
+  **Also shipped:** the **folder view**, as legacy actually had it. It had been
+  registered in `@simitless/view-tree` as the same hierarchy component with a 📁
+  for an icon — the right name on a different feature. Legacy's `folder.html`
+  renders a `tiled-wall` of **one card per record**, each showing that record's
+  file: an image thumbnail when the file is an image, and a format icon
+  otherwise (`FileTools.getIcon`). There is no child expansion anywhere in it.
+  So it moves to `@simitless/view-gallery`, which is where tiled walls are
+  built, and `view-tree` keeps `tree`, which genuinely is a hierarchy. The
+  view-kind lock still counts 23 — the kind did not change, only what it does.
+
+  Clicking the picture opens B13's preview overlay with **the whole folder as
+  the browsable set**, so ←/→ walk it — legacy's `siblingNav=files`, and the
+  thing a file browser exists for. Clicking the caption opens the record: two
+  targets, two intentions, which is what legacy's two handlers
+  (`event_openPreviews` / `event_openRecordDetailsPopup`) did.
+
+  The format icon is picked off the **extension first, MIME second**, because a
+  browser hands back `application/octet-stream` for precisely the formats
+  somebody most wants to recognise at a glance. The file field defaults to the
+  first one on the table (legacy `type.auto.file`) and falls back to it when a
+  configured field has since been deleted — a stale id must not blank the wall.
+
+  **Not ported, recorded rather than left to be rediscovered:** legacy's bulk
+  create-by-upload (drop many files, get one record each) and the per-tile
+  bulk-select checkbox. `ViewProps` gives a view neither a create affordance nor
+  a selection API — the same SDK gap the discussion composer hit — and the
+  per-record border colour wants B15's still-open `displc`.
 
   **Also shipped:** **discussion in-thread attachments.** Legacy rendered a
   message's file inline (`filePreview inline=true`); this view drew only the
