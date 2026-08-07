@@ -298,3 +298,104 @@ export function effectiveCapabilities(
   }
   return set;
 }
+
+// --- Scoped grants (M56 P2) ----------------------------------------------
+
+/**
+ * M56 P2 — a capability granted **only inside one app or one table**.
+ *
+ * Legacy had per-type rights panels, and the shape people actually want is
+ * narrow: "edit the schema of the CRM app, nothing else", "delete records in
+ * Invoices but not in Payroll". A workspace-wide grant is the wrong tool for
+ * that — it is all-or-nothing across everything the workspace will ever hold.
+ *
+ * Scoped grants stay **additive**, like every other grant in this model. They
+ * only ever add a capability inside their scope; they can never take one away
+ * from the role floor, so a scope can narrow what a *custom role* adds but
+ * never what a *built-in role* already allows. A workspace that wants a member
+ * kept out of a table uses the type ACL, which is the mechanism for removal;
+ * this one is for handing out a power in one place without handing it out
+ * everywhere.
+ */
+export type ScopeKind = "app" | "type";
+
+/** The key a scoped grant is filed under: `app:<id>` / `type:<id>`. */
+export function scopeKey(kind: ScopeKind, id: string): string {
+  return `${kind}:${id}`;
+}
+
+/** Read a scope key back, or null when it is not one. Ids never contain ":". */
+export function parseScopeKey(key: string): { kind: ScopeKind; id: string } | null {
+  const separator = key.indexOf(":");
+  if (separator === -1) return null;
+  const kind = key.slice(0, separator);
+  const id = key.slice(separator + 1);
+  if (kind !== "app" && kind !== "type") return null;
+  if (id === "" || id.length > 128 || id.includes(":")) return null;
+  return { kind, id };
+}
+
+/** `{ "app:<id>": ["schema.edit"], "type:<id>": ["data.delete"] }`. */
+export type ScopedGrants = Record<string, string[]>;
+
+/**
+ * Drop everything that is not a scope key mapped to known capabilities.
+ *
+ * This value is stored as JSONB and travels through app imports and backups,
+ * so it is read back as untrusted: an unknown capability key must not become
+ * grantable by being written into the column, and a malformed scope must not
+ * become a wildcard by failing to parse.
+ */
+export function normaliseScopedGrants(raw: unknown): ScopedGrants {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: ScopedGrants = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!parseScopeKey(key) || !Array.isArray(value)) continue;
+    const keys = value.filter(
+      (entry): entry is string => typeof entry === "string" && CAPABILITY_KEYS.includes(entry),
+    );
+    if (keys.length > 0) out[key] = [...new Set(keys)];
+  }
+  return out;
+}
+
+/** What a route is about: the app it names, and the types it names. */
+export interface CapabilityScope {
+  appId?: string | null;
+  /**
+   * Every type the route names. More than one because a grant on a *table*
+   * has to cover its fields: editing a field is editing that table's schema,
+   * and a rights panel that said otherwise would be lying about what it
+   * granted. The caller resolves the parent and passes both.
+   */
+  typeIds?: readonly (string | null | undefined)[];
+}
+
+/** The capabilities a role's scoped grants add for this particular route. */
+export function scopedCapabilities(raw: unknown, scope: CapabilityScope): Set<string> {
+  const grants = normaliseScopedGrants(raw);
+  const set = new Set<string>();
+  const wanted = new Set<string>();
+  if (scope.appId) wanted.add(scopeKey("app", scope.appId));
+  for (const typeId of scope.typeIds ?? []) if (typeId) wanted.add(scopeKey("type", typeId));
+  for (const key of wanted) for (const grant of grants[key] ?? []) set.add(grant);
+  return set;
+}
+
+/**
+ * Every capability a custom role hands out *anywhere*, scoped or not.
+ *
+ * Used by the privilege-escalation check when a role is created or assigned:
+ * you cannot grant what you do not hold, and "only in one app" is still
+ * granting it. Narrowing the scope must not become a way around that.
+ */
+export function allGrantedCapabilities(
+  capabilities: readonly string[] | null | undefined,
+  scoped: unknown,
+): string[] {
+  const set = new Set<string>(capabilities ?? []);
+  for (const keys of Object.values(normaliseScopedGrants(scoped))) {
+    for (const key of keys) set.add(key);
+  }
+  return [...set];
+}

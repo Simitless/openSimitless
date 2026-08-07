@@ -154,6 +154,13 @@ export const customRoles = pgTable("custom_roles", {
   baseRole: text("base_role").notNull().default("member"),
   /** Extra capability keys granted on top of the base role (string[]). */
   capabilities: jsonb("capabilities").notNull().default([]),
+  /**
+   * M56 P2 — the same grants, narrowed to one app or one table:
+   * `{ "app:<id>": ["schema.edit"], "type:<id>": ["data.delete"] }`.
+   * Additive like the workspace-wide list, and read back through
+   * `normaliseScopedGrants` because it travels through imports and backups.
+   */
+  scopedCapabilities: jsonb("scoped_capabilities").notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

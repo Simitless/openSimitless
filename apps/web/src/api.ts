@@ -410,6 +410,20 @@ export interface CustomRole {
   name: string;
   baseRole: string;
   capabilities: string[];
+  /**
+   * M56 P2 — grants narrowed to one app or one table, keyed `app:<id>` /
+   * `type:<id>`. Additive like `capabilities`; a scope limits where a grant
+   * applies, never what the base role already allows.
+   */
+  scopedCapabilities: Record<string, string[]>;
+}
+
+/** A place a grant can be narrowed to, for the scope picker. */
+export interface CapabilityScopeTarget {
+  key: string;
+  label: string;
+  /** Tables are listed under their app. */
+  appName?: string;
 }
 
 export interface CapabilityDef {
@@ -1787,14 +1801,26 @@ export const api = {
   capabilities: () => request<CapabilityDef[]>(`/api/meta/capabilities`),
   customRoles: (workspaceId: string) =>
     request<CustomRole[]>(`/api/workspaces/${workspaceId}/roles`),
+  capabilityScopes: (workspaceId: string) =>
+    request<CapabilityScopeTarget[]>(`/api/workspaces/${workspaceId}/capability-scopes`),
   createCustomRole: (
     workspaceId: string,
-    input: { name: string; baseRole: string; capabilities: string[] },
+    input: {
+      name: string;
+      baseRole: string;
+      capabilities: string[];
+      scopedCapabilities?: Record<string, string[]>;
+    },
   ) => request<CustomRole>(`/api/workspaces/${workspaceId}/roles`, json(input)),
   updateCustomRole: (
     workspaceId: string,
     roleId: string,
-    input: Partial<{ name: string; baseRole: string; capabilities: string[] }>,
+    input: Partial<{
+      name: string;
+      baseRole: string;
+      capabilities: string[];
+      scopedCapabilities: Record<string, string[]>;
+    }>,
   ) =>
     request<CustomRole>(`/api/workspaces/${workspaceId}/roles/${roleId}`, {
       method: "PATCH",
