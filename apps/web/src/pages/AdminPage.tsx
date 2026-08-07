@@ -301,6 +301,128 @@ function LiveOpsSections() {
   );
 }
 
+interface MetricSummary {
+  p50: number | null;
+  p75: number | null;
+  p95: number | null;
+  count: number;
+}
+
+interface TimingReport {
+  since: string;
+  days: number;
+  rankBy: string;
+  samples: number;
+  truncated: boolean;
+  signedInShare: number | null;
+  routes: {
+    route: string;
+    samples: number;
+    metrics: Record<string, MetricSummary>;
+  }[];
+}
+
+const TIMING_COLUMNS: [string, string][] = [
+  ["ttfbMs", "TTFB"],
+  ["responseMs", "Response"],
+  ["domCompleteMs", "DOM"],
+  ["loadCompleteMs", "Load"],
+];
+
+const millis = (value: number | null) => (value === null ? "—" : `${value} ms`);
+
+/**
+ * B32 perf archive: what real browsers measured, as percentiles per route.
+ * Legacy listed the raw rows, which answers nothing — "is it slow" is a
+ * percentile question, and a mean hides exactly the tail people complain about.
+ */
+function PerfSection() {
+  const [days, setDays] = useState(7);
+  const report = useQuery({
+    queryKey: ["admin", "page-timings", days],
+    queryFn: () => fetchJson<TimingReport>(`/api/admin/page-timings?days=${days}`),
+  });
+
+  return (
+    <>
+      <div className="mb-2 mt-8 flex items-baseline justify-between">
+        <h3 className="flex items-center gap-1 text-sm font-semibold uppercase tracking-wide text-gray-500">
+          Page load times
+          <HelpTip label="Help about page load times">
+            Measured by real browsers on real connections, not by a synthetic check. p95 is the slow
+            tail — the experience one visitor in twenty gets, and the one people describe when they
+            say the app feels slow. Paths are stored as route patterns, so a timing says which
+            screen was slow and never whose data was on it.
+          </HelpTip>
+        </h3>
+        <label className="text-sm text-gray-500">
+          <span className="sr-only">Window</span>
+          <select
+            className="rounded border px-2 py-1"
+            value={days}
+            onChange={(event) => setDays(Number(event.target.value))}
+          >
+            <option value={1}>Last day</option>
+            <option value={7}>Last 7 days</option>
+            <option value={30}>Last 30 days</option>
+            <option value={90}>Last 90 days</option>
+          </select>
+        </label>
+      </div>
+      {report.data && report.data.samples > 0 && (
+        <p className="mb-2 text-xs text-gray-400">
+          {report.data.samples} page load{report.data.samples === 1 ? "" : "s"}
+          {report.data.signedInShare !== null &&
+            ` · ${Math.round(report.data.signedInShare * 100)}% signed in`}
+          {report.data.truncated && " · sample capped, showing the most recent"}
+        </p>
+      )}
+      <div className="overflow-x-auto rounded-lg border">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-400">
+              <th className="px-3 py-2">Route</th>
+              <th className="px-3 py-2">Loads</th>
+              {TIMING_COLUMNS.map(([key, label]) => (
+                <th key={key} className="px-3 py-2">
+                  {label} p50 / p95
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y" data-testid="timing-report">
+            {(report.data?.routes ?? []).map((entry) => (
+              <tr key={entry.route}>
+                <td className="px-3 py-2 font-mono text-xs">{entry.route}</td>
+                <td className="px-3 py-2 tabular-nums">{entry.samples}</td>
+                {TIMING_COLUMNS.map(([key]) => {
+                  const summary = entry.metrics[key];
+                  return (
+                    <td key={key} className="whitespace-nowrap px-3 py-2 tabular-nums">
+                      {millis(summary?.p50 ?? null)}
+                      <span className="text-gray-300"> / </span>
+                      <span className={(summary?.p95 ?? 0) > 3000 ? "text-red-600" : ""}>
+                        {millis(summary?.p95 ?? null)}
+                      </span>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+            {report.data?.routes.length === 0 && (
+              <tr>
+                <td className="px-3 py-3 text-gray-400" colSpan={2 + TIMING_COLUMNS.length}>
+                  No page loads recorded in this window yet.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
 /** B26 ops screens: server error log + webhook call log. */
 function OpsSections() {
   const queryClient = useQueryClient();
@@ -675,19 +797,45 @@ export default function AdminPage() {
         Platform admin only — add your email to ADMIN_EMAILS on the server.
       </p>
     );
-  if (!stats.data) return <p className="text-gray-400">Loading…</p>;
 
-  const cards: [string, string | number][] = [
-    ["Users", stats.data.users],
-    ["Workspaces", stats.data.workspaces],
-    ["Apps", stats.data.applications],
-    ["Entries", stats.data.entries],
-    ["Emails sent", stats.data.emailsSent],
-    ["Entry quota", stats.data.quota ?? "unlimited"],
-    ["Storage", stats.data.storage],
-    ["Locks", stats.data.locks],
-    ["Monitoring", stats.data.monitoring],
-  ];
+  /**
+   * The cards wait for `/admin/stats`; **the rest of the page does not.**
+   *
+   * That endpoint walks every workspace to count entries and applications, so
+   * it gets slower as the platform grows — and gating the whole screen on it
+   * meant an operator opening /admin during an incident waited on a
+   * full-platform entry count before seeing whether the server was even
+   * healthy. Exactly backwards. (Found by an e2e assertion that started timing
+   * out once the suite had created enough workspaces; the flake was the symptom
+   * and this was the cause.)
+   *
+   * Rendering the sections before we know the answer is safe: every endpoint
+   * behind them enforces platform-admin on its own, so a non-admin sees empty
+   * sections for a moment and then the refusal above — never data.
+   */
+  const cards: [string, string | number][] = stats.data
+    ? [
+        ["Users", stats.data.users],
+        ["Workspaces", stats.data.workspaces],
+        ["Apps", stats.data.applications],
+        ["Entries", stats.data.entries],
+        ["Emails sent", stats.data.emailsSent],
+        ["Entry quota", stats.data.quota ?? "unlimited"],
+        ["Storage", stats.data.storage],
+        ["Locks", stats.data.locks],
+        ["Monitoring", stats.data.monitoring],
+      ]
+    : [
+        ["Users", "…"],
+        ["Workspaces", "…"],
+        ["Apps", "…"],
+        ["Entries", "…"],
+        ["Emails sent", "…"],
+        ["Entry quota", "…"],
+        ["Storage", "…"],
+        ["Locks", "…"],
+        ["Monitoring", "…"],
+      ];
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -703,6 +851,8 @@ export default function AdminPage() {
       </div>
 
       <LiveOpsSections />
+
+      <PerfSection />
 
       <ManagementSections />
 

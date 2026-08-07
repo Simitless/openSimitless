@@ -194,7 +194,7 @@ audit newly identified, none previously itemized anywhere:
 | User-to-user notification replies (notifications.js:210 mini-messaging) + a full notifications page (bell-dropdown only today) | small | → **B32** |
 | In-app feedback widget (`sendFeedbackEmail`) + exit-feedback email on account deletion (legacy usersecurity.js:159) | small | → **B32** |
 | Aggregate `/invitations` screen with accept **and reject** | small | → **B32** |
-| Admin live-ops screens (sessions list/counts, perf archive, server status) | small | 🟡 **B32**: sessions list + counts and server status shipped (cgroup-aware rather than legacy's host-wide reading; connected and signed-in counted separately, which legacy could not do); the `recordPageTimeStats` perf archive remains |
+| Admin live-ops screens (sessions list/counts, perf archive, server status) | small | ✅ **B32**: server status (cgroup-aware, where legacy read the host's memory), sessions (connected and signed-in counted separately, which legacy could not do), and the perf archive (`recordPageTimeStats` → percentiles per route, with the path masked to a pattern rather than stored as the URL) |
 | Account-activity panel (created/modified/last-login/IP) | small | → **B32** |
 | `valFilt` cross-field value constraints + object cardinality constraints (`appTypeObjectConstraints`) | medium | M50 gap note stands; unscheduled |
 | Export completeness: legacy `exportApplication` files/history options | small | unscheduled |

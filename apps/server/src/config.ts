@@ -35,6 +35,14 @@ const envSchema = z.object({
   HISTORY_RETENTION_DAYS: z.coerce.number().default(0),
   ACTIONS_RETENTION_DAYS: z.coerce.number().default(0),
   /**
+   * B32 page timings (days; 0 = keep forever). Unlike the two above this
+   * defaults ON, because the table grows with *traffic* rather than with the
+   * platform — it is the one store where keeping everything is a decision
+   * nobody makes deliberately. 90 days is long enough to compare a release
+   * against the one before it.
+   */
+  TIMINGS_RETENTION_DAYS: z.coerce.number().default(90),
+  /**
    * B23 P2 dormant accounts (days; 0 = never). Legacy marked at ~10 months
    * and deleted 2 months after the warning email.
    */

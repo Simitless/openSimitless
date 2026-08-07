@@ -39,6 +39,7 @@ export const ID_PREFIXES = {
   joinRequest: "jrq",
   emailLog: "eml",
   errorLog: "elg",
+  pageTiming: "ptm",
   workspaceDatabase: "wdb",
   workspaceBackup: "bak",
   aiUsage: "aiu",

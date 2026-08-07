@@ -13,6 +13,10 @@ import { forEachWorkspace } from "../db/routing";
  * - HISTORY_RETENTION_DAYS  — entry-history snapshots older than N days are
  *   deleted (legacy kept 6 months → 180).
  * - ACTIONS_RETENTION_DAYS  — control-plane activity-log rows older than N.
+ * - TIMINGS_RETENTION_DAYS  — B32 page-timing rows older than N. Unlike the
+ *   two above this defaults to ON (90 days), because the table grows with
+ *   traffic rather than with the platform: it is the one store where "keep
+ *   everything forever" is a decision nobody made and everybody regrets.
  *
  * Note for audited workspaces: entry history is hash-chained (M41). Pruning
  * removes the chain's oldest links — the remaining chain stays internally
@@ -27,9 +31,11 @@ export function retentionCutoff(now: Date, days: number): Date {
 export async function runRetentionSweep(now = new Date()): Promise<{
   historyDeleted: number;
   actionsDeleted: number;
+  timingsDeleted: number;
 }> {
   let historyDeleted = 0;
   let actionsDeleted = 0;
+  let timingsDeleted = 0;
 
   if (env.HISTORY_RETENTION_DAYS > 0) {
     const cutoff = retentionCutoff(now, env.HISTORY_RETENTION_DAYS);
@@ -51,27 +57,41 @@ export async function runRetentionSweep(now = new Date()): Promise<{
     actionsDeleted = gone.length;
   }
 
-  return { historyDeleted, actionsDeleted };
+  if (env.TIMINGS_RETENTION_DAYS > 0) {
+    const cutoff = retentionCutoff(now, env.TIMINGS_RETENTION_DAYS);
+    const gone = await controlDb
+      .delete(controlSchema.pageTimings)
+      .where(lt(controlSchema.pageTimings.at, cutoff))
+      .returning({ id: controlSchema.pageTimings.id });
+    timingsDeleted = gone.length;
+  }
+
+  return { historyDeleted, actionsDeleted, timingsDeleted };
 }
 
 let job: Cron | null = null;
 
 /** Start the daily sweep (04:22, the legacy hour). No-op when disabled. */
 export function startRetention(): void {
-  if (env.HISTORY_RETENTION_DAYS <= 0 && env.ACTIONS_RETENTION_DAYS <= 0) return;
+  if (
+    env.HISTORY_RETENTION_DAYS <= 0 &&
+    env.ACTIONS_RETENTION_DAYS <= 0 &&
+    env.TIMINGS_RETENTION_DAYS <= 0
+  )
+    return;
   job = new Cron("22 4 * * *", async () => {
     try {
-      const { historyDeleted, actionsDeleted } = await runRetentionSweep();
-      if (historyDeleted > 0 || actionsDeleted > 0)
+      const { historyDeleted, actionsDeleted, timingsDeleted } = await runRetentionSweep();
+      if (historyDeleted > 0 || actionsDeleted > 0 || timingsDeleted > 0)
         console.log(
-          `[retention] pruned ${historyDeleted} history snapshot(s), ${actionsDeleted} action log(s)`,
+          `[retention] pruned ${historyDeleted} history snapshot(s), ${actionsDeleted} action log(s), ${timingsDeleted} page timing(s)`,
         );
     } catch (error) {
       console.error("[retention] sweep failed:", error);
     }
   });
   console.log(
-    `[retention] daily sweep armed (history: ${env.HISTORY_RETENTION_DAYS || "off"}d, actions: ${env.ACTIONS_RETENTION_DAYS || "off"}d)`,
+    `[retention] daily sweep armed (history: ${env.HISTORY_RETENTION_DAYS || "off"}d, actions: ${env.ACTIONS_RETENTION_DAYS || "off"}d, timings: ${env.TIMINGS_RETENTION_DAYS || "off"}d)`,
   );
 }
 
