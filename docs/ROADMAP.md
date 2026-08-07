@@ -1787,8 +1787,20 @@ legacy spec files. Promote to milestones as needed.
   to be usable, a button called "Quick edit" does not.
 
   **Still open:** folder view's real file-browser semantics; admin
-  live-ops screens (sessions/perf/status); account-activity panel;
+  live-ops screens (sessions/perf/status);
   discussion in-thread attachments; white-label flags (`wl`, `greyhead`).
+
+  **Also shipped:** the **account-activity panel**. The `user_actions` log
+  already existed and only platform admins could read it, which is backwards
+  for the person it is about — "was that me?" is a question you ask about
+  your own account, and it belongs beside the session list B22 already
+  offers. `GET /api/me/activity` returns strictly own rows, newest first,
+  named with the workspace they happened in (left-joined, so an action
+  outlives the workspace it happened in rather than vanishing with it).
+  Worth knowing for whoever reads the panel: workspace, app and table
+  creation are **not** logged today — `entry.created` and the app/backup/
+  credential actions are — so the panel is only ever as complete as
+  `logAction`'s call sites.
 
   **Also shipped:** the **in-app feedback widget and the exit-feedback
   prompt** (legacy `sendFeedbackEmail`, usersecurity.js:159). One route,

@@ -532,6 +532,61 @@ function DisplayPreferences() {
 }
 
 /** Profile settings: display name, password change, email verification. */
+/**
+ * B32 — recent activity on this account.
+ *
+ * The log already existed and only platform admins could read it, which is
+ * backwards for the person it is about. "Was that me?" is a question you ask
+ * about your own account, and it belongs next to the session list: sessions
+ * say who is signed in, this says what has been done.
+ */
+function ActivitySection() {
+  const prefs = useQuery({ queryKey: ["me", "prefs"], queryFn: api.mePrefs });
+  const dateFormat = dateFormatOf((prefs.data?.displayPrefs ?? {}) as DisplayPrefs);
+  const activity = useQuery({ queryKey: ["me", "activity"], queryFn: () => api.myActivity() });
+  const rows = activity.data ?? [];
+
+  return (
+    <section className="mt-8">
+      <h3 className="mb-2 font-semibold text-sm uppercase tracking-wide">Recent activity</h3>
+      <p className="mb-3 text-gray-500 text-sm">
+        What has been done with this account, newest first.
+      </p>
+      {activity.isLoading && <p className="text-gray-400 text-sm">Loading…</p>}
+      {activity.isError && <p className="text-red-600 text-sm">{activity.error.message}</p>}
+      {activity.isSuccess && rows.length === 0 && (
+        <p className="rounded-lg border border-dashed p-6 text-center text-gray-500 text-sm">
+          Nothing recorded yet.
+        </p>
+      )}
+      {rows.length > 0 && (
+        <ul className="divide-y rounded-lg border text-sm" data-testid="activity-list">
+          {rows.map((row) => (
+            <li
+              key={row.id}
+              className="flex flex-wrap items-baseline justify-between gap-2 px-3 py-2"
+            >
+              <span>
+                <code className="text-xs">{row.kind}</code>
+                {row.workspaceId && (
+                  <span className="ml-2 text-gray-500">
+                    {/* An action outlives its workspace; say so rather than
+                        showing a blank where a name used to be. */}
+                    in {row.workspaceName ?? "(deleted workspace)"}
+                  </span>
+                )}
+              </span>
+              <span className="text-gray-400 text-xs">
+                {formatDate(new Date(row.at), dateFormat, { withTime: true })}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export default function AccountPage() {
   const session = useSession();
   const queryClient = useQueryClient();
@@ -799,6 +854,7 @@ export default function AccountPage() {
 
       <SessionsSection currentToken={session.data?.session.token} />
 
+      <ActivitySection />
       <ApiTokensSection />
 
       <section className="mt-6 rounded-lg border p-4">
