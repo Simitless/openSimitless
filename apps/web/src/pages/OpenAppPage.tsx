@@ -4,6 +4,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { api, type AppConfig, type CollectField, OBJECT_KIND, type TypeNode } from "../api";
 import EntryFormPanel from "../components/EntryFormPanel";
+import PublishedPageBody from "../components/PublishedPageBody";
 import { authClient, useSession } from "../auth-client";
 import { effectiveContentLang } from "../contentLang";
 import { LOCALES, useI18n } from "../i18n";
@@ -25,12 +26,27 @@ export default function OpenAppPage() {
   const [tableId, setTableId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [joinNote, setJoinNote] = useState<string | null>(null);
+  /**
+   * B27 P2 — the app's landing, if it has one. Queried independently of the
+   * app itself and rendered *before* the passphrase gate: the landing is
+   * where a maker explains that there is a passphrase, so putting it behind
+   * the passphrase would leave nowhere to say so. `showData` is the visitor
+   * stepping past the front door into the app proper.
+   */
+  const [showData, setShowData] = useState(false);
 
   const { language } = useI18n();
 
   const app = useQuery({
     queryKey: ["open", workspaceId, appId, unlocked],
     queryFn: () => api.openApp(workspaceId, appId, unlocked),
+    retry: false,
+  });
+  const landing = useQuery({
+    queryKey: ["open-landing", workspaceId, appId],
+    queryFn: () => api.openAppLanding(workspaceId, appId),
+    // 404 is the ordinary answer for an app with no landing, not a failure
+    // worth retrying — most apps will never have one.
     retry: false,
   });
   usePageMeta(
@@ -127,6 +143,34 @@ export default function OpenAppPage() {
       setCaptureToken(null);
     }
   }, [rows.isError, rowsError?.status, captureToken, appId]);
+
+  // The front door, before anything that could turn a visitor away: an app
+  // may be private, or passphrase-gated, and still want a public shopfront.
+  if (landing.data && !showData) {
+    const { title, body, embeds, appName, appIcon, whiteLabel } = landing.data;
+    return (
+      <div className="mx-auto max-w-3xl px-6 py-10 font-sans" data-testid="app-landing">
+        <p className="mb-2 text-gray-400 text-sm">
+          {appIcon && <span className="mr-1">{appIcon}</span>}
+          {appName}
+        </p>
+        <h1 className="mb-6 font-bold text-3xl">{title}</h1>
+        <PublishedPageBody body={body} embeds={embeds} />
+        <div className="mt-10 flex items-center justify-between border-t pt-4">
+          <button
+            type="button"
+            className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white"
+            onClick={() => setShowData(true)}
+          >
+            Open the app →
+          </button>
+          {/* B32 (legacy `wl`): an app that asked to be unbranded drops the
+              attribution on its own public pages too. */}
+          {!whiteLabel && <span className="text-gray-300 text-xs">Powered by Simitless</span>}
+        </div>
+      </div>
+    );
+  }
 
   const needsPassphrase =
     app.isError && (app.error as { status?: number } | undefined)?.status === 401;
