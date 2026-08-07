@@ -115,7 +115,11 @@ test("the admin page renders the status cards and the session list", async ({ br
 
   await expect(page.getByRole("heading", { name: "Server status" })).toBeVisible();
   await expect(page.getByTestId("server-status")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Sessions", exact: true })).toBeVisible();
+  // Not `exact`: both headings carry a ❔ HelpTip, and a button inside a heading
+  // contributes its own accessible name — the heading announces as "Sessions
+  // Help about sessions". Matching the exact string would assert the help is
+  // absent, which is the opposite of what B32 P2 put there.
+  await expect(page.getByRole("heading", { name: "Sessions" })).toBeVisible();
   await expect(page.getByTestId("session-counts")).toBeVisible();
   // The admin is looking at their own session, so the list cannot be empty.
   await expect(page.getByTestId("session-list").locator("tr")).not.toHaveCount(0);
