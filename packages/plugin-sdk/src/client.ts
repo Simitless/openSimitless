@@ -282,6 +282,25 @@ export interface ViewProps {
    * `onEdit`, which hands the record to a form, this IS the edit.
    */
   onPatch?: (entryId: string, data: Record<string, unknown>) => void;
+  /**
+   * B18 — the records ticked in this table, shared with the table view and the
+   * Stats panel rather than owned by whichever view is drawing right now. A
+   * view that renders a tick should read this, not keep its own: switching
+   * from the table to a gallery and back must not lose the selection, and a
+   * bulk action fires against one set, not two.
+   *
+   * May name records outside `entries` (select-all-matching holds every id in
+   * the result set while a view holds a page) — so test membership, never
+   * length, to decide whether a rendered record is ticked.
+   */
+  selected?: string[];
+  /**
+   * Tick or untick one record. Absent in isolated previews, and absent when
+   * the host has bulk actions switched off — a view offering a tick with
+   * nothing to do with it is worse than not offering one, so check before
+   * rendering the affordance.
+   */
+  onToggleSelect?: (entryId: string, on: boolean) => void;
   /** Provided by the host app; absent in isolated previews. */
   context?: ViewContext;
 }

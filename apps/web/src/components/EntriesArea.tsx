@@ -18,6 +18,8 @@ import {
 } from "../api";
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { clientRegistry } from "../plugins";
+import { statsScope, toggleSelected } from "../selection";
+import BulkBar from "./BulkBar";
 import Dropdown, { dropdownItem } from "./Dropdown";
 import EmbedSnippet from "./EmbedSnippet";
 import EntriesTable, { type TableViewState } from "./EntriesTable";
@@ -329,6 +331,26 @@ export default function EntriesArea({
   const [adding, setAdding] = useState(false);
   const [importingKind, setImportingKind] = useState<string | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
+  /**
+   * B18 — the ticked records, held here rather than in `EntriesTable`.
+   *
+   * Selection is a property of "these records", not of the thing drawing them:
+   * ticking four rows, switching to the gallery to look at their photos and
+   * switching back should leave four rows ticked. It also has to be readable
+   * by the Stats panel, which lives at this level and not inside the table.
+   */
+  const [selected, setSelected] = useState<string[]>([]);
+  // `AppPage` reuses this component when the maker picks a different table in
+  // the nav — it swaps the `table` prop instead of remounting — so the ticks
+  // have to be dropped explicitly. Bulk actions fire against bare ids, and an
+  // id from the previous table still resolves. Adjusted during render, not in
+  // an effect, so no frame ever draws the bulk bar over records that left the
+  // screen.
+  const [selectionTableId, setSelectionTableId] = useState(table.id);
+  if (selectionTableId !== table.id) {
+    setSelectionTableId(table.id);
+    setSelected([]);
+  }
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   /**
    * B35 — the zone this view reads its datetimes in. Starts at the reader's
@@ -391,6 +413,9 @@ export default function EntriesArea({
   // chrome flags for the ones that live there instead.
   const chrome = table.config as Record<string, unknown> | undefined;
   const noViewSwitch = Boolean(chrome?.noViewSwitch);
+  // Read here too (EntriesTable has its own copy): the flag governs the whole
+  // selection affordance, not just the table's checkbox column.
+  const noBulk = Boolean(chrome?.noBulk);
   const noImportBtn = Boolean(chrome?.noImportBtn);
   const noExportBtn = Boolean(chrome?.noExportBtn);
   const resolved = useQuery({
@@ -421,6 +446,15 @@ export default function EntriesArea({
   });
   const entries = { data: resolved.data?.entries };
   const cellContext = buildCellContext(resolved.data?.refs, resolved.data?.users);
+  /**
+   * B18 — statistics describe the ticked records when any are ticked.
+   *
+   * That is the whole point of a selection: "what do these four add up to?"
+   * is a question the panel could not answer before, because the ticks lived
+   * one component down. With nothing ticked it falls back to everything
+   * loaded, which is the behaviour that was there.
+   */
+  const statsRows = statsScope(entries.data ?? [], selected);
 
   /**
    * M62 P2 — data quality, surfaced in the table.
@@ -550,6 +584,11 @@ export default function EntriesArea({
     if (!perspective) return;
     setActivePerspectiveId(perspectiveId);
     setViewKind(perspective.viewKind);
+    // A perspective brings its own filters, so the records on screen change
+    // wholesale. The selection survives a *view* switch by design — same
+    // records, different drawing — but not this one, which is why the table
+    // used to be remounted here.
+    setSelected([]);
     const {
       filters: savedFilters,
       filterMatch: savedMatch,
@@ -790,7 +829,7 @@ export default function EntriesArea({
                 </span>
               }
             >
-              <div className="max-h-80 min-w-48 overflow-y-auto">
+              <div className="max-h-80 min-w-48 overflow-y-auto" data-testid="view-picker">
                 <button
                   type="button"
                   className={`${dropdownItem} ${viewKind === "table" ? "bg-blue-50 dark:bg-blue-950/40" : ""}`}
@@ -1118,29 +1157,55 @@ export default function EntriesArea({
         )}
 
         {statsOpen && (
-          <div className="mb-3 flex flex-wrap gap-4 rounded-lg border bg-gray-50/50 p-3">
-            {fields
-              .map((field) => ({ field, Stats: clientRegistry.getFieldType(field.kind)?.Stats }))
-              .filter((item): item is typeof item & { Stats: NonNullable<typeof item.Stats> } =>
-                Boolean(item.Stats),
-              )
-              .map(({ field, Stats }) => (
-                <div key={field.id} className="min-w-40">
-                  <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
-                    {field.name}
-                  </p>
-                  <Stats
-                    values={(entries.data ?? [])
-                      .map((entry) => entry.data[field.id])
-                      .filter((value) => value !== undefined && value !== null)}
-                    total={entries.data?.length ?? 0}
-                    config={field.config}
-                  />
-                </div>
-              ))}
-            {fields.every((field) => !clientRegistry.getFieldType(field.kind)?.Stats) && (
-              <p className="text-sm text-gray-400">No fields with statistics on this data type.</p>
+          <div className="mb-3 rounded-lg border bg-gray-50/50 p-3">
+            {statsRows.scoped && (
+              <p className="mb-2 flex items-center gap-2 text-xs text-gray-500">
+                <span>
+                  Describing the {statsRows.rows.length} selected record
+                  {statsRows.rows.length === 1 ? "" : "s"}
+                  {/* The selection can name records this page never loaded
+                      (select-all-matching), and those cannot be counted from
+                      here. Say so rather than present a smaller number as the
+                      whole answer. */}
+                  {statsRows.rows.length < selected.length &&
+                    ` of ${selected.length} — the rest are on other pages`}
+                  .
+                </span>
+                <button
+                  type="button"
+                  className="text-blue-600 hover:underline"
+                  onClick={() => setSelected([])}
+                >
+                  Describe all
+                </button>
+              </p>
             )}
+            <div className="flex flex-wrap gap-4" data-testid="stats-panel">
+              {fields
+                .map((field) => ({ field, Stats: clientRegistry.getFieldType(field.kind)?.Stats }))
+                .filter((item): item is typeof item & { Stats: NonNullable<typeof item.Stats> } =>
+                  Boolean(item.Stats),
+                )
+                .map(({ field, Stats }) => (
+                  <div key={field.id} className="min-w-40">
+                    <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                      {field.name}
+                    </p>
+                    <Stats
+                      values={statsRows.rows
+                        .map((entry) => entry.data[field.id])
+                        .filter((value) => value !== undefined && value !== null)}
+                      total={statsRows.rows.length}
+                      config={field.config}
+                    />
+                  </div>
+                ))}
+              {fields.every((field) => !clientRegistry.getFieldType(field.kind)?.Stats) && (
+                <p className="text-sm text-gray-400">
+                  No fields with statistics on this data type.
+                </p>
+              )}
+            </div>
           </div>
         )}
 
@@ -1176,9 +1241,27 @@ export default function EntriesArea({
             onViewChange={(view) => {
               tableViewRef.current = view;
             }}
+            selected={selected}
+            onSelectedChange={setSelected}
           />
         ) : (
           <>
+            {/* The table renders its own (it owns filter-to-selection, which
+              only a table can do). Here the same selection gets the same
+              actions minus that one — otherwise ticking a card would be a tick
+              with nowhere to go. */}
+            {!noBulk && selected.length > 0 && (
+              <BulkBar
+                workspaceId={workspaceId}
+                appId={appId}
+                tableId={table.id}
+                fields={fields}
+                selected={selected}
+                rows={(entries.data ?? []).filter((entry) => selected.includes(entry.id))}
+                onDone={() => setSelected([])}
+                inputContext={buildInputContext(workspaceId, appId)}
+              />
+            )}
             {adding && (
               <EntryFormPanel
                 context={buildInputContext(workspaceId, appId)}
@@ -1225,6 +1308,17 @@ export default function EntriesArea({
                 // `updateEntry`, whose success closes the open editor.
                 onPatch={(entryId, data) => patchEntry.mutate({ entryId, data })}
                 onDelete={(entryId) => deleteEntry.mutate(entryId)}
+                selected={selected}
+                // B15 `noBulk` hides the table's checkbox column; a view that
+                // drew a tick regardless would offer a selection with no bulk
+                // bar to spend it on. Withholding the callback is how a view
+                // is told not to render the affordance at all.
+                onToggleSelect={
+                  noBulk
+                    ? undefined
+                    : (entryId, on) =>
+                        setSelected((previous) => toggleSelected(previous, entryId, on))
+                }
               />
             )}
           </>

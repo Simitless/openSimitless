@@ -27,9 +27,15 @@ export default function BulkBar({
   rows?: Entry[];
   onDone: () => void;
   inputContext: FieldInputContext;
-  /** Legacy `event_toggleFilterInSelected`: is the table narrowed to just these rows? */
-  filterToSelection: boolean;
-  onToggleFilterToSelection: () => void;
+  /**
+   * Legacy `event_toggleFilterInSelected`: is the table narrowed to just these
+   * rows? Both are omitted where the surface has no such narrowing — B18's
+   * selection is shared with the gallery and kanban views, which page their
+   * own way and cannot honour an id list. Without the callback the button is
+   * not offered at all, rather than offered and inert.
+   */
+  filterToSelection?: boolean;
+  onToggleFilterToSelection?: () => void;
 }) {
   const queryClient = useQueryClient();
   const [mode, setMode] = useState<"idle" | "set" | "email">("idle");
@@ -144,16 +150,18 @@ export default function BulkBar({
         >
           Set field…
         </button>
-        <button
-          className={
-            filterToSelection ? "font-medium text-indigo-700" : "text-blue-600 hover:underline"
-          }
-          type="button"
-          title="Legacy filter-to-selection: narrow the table to only these rows"
-          onClick={onToggleFilterToSelection}
-        >
-          {filterToSelection ? "Showing only selected ✕" : "Show only selected"}
-        </button>
+        {onToggleFilterToSelection && (
+          <button
+            className={
+              filterToSelection ? "font-medium text-indigo-700" : "text-blue-600 hover:underline"
+            }
+            type="button"
+            title="Legacy filter-to-selection: narrow the table to only these rows"
+            onClick={onToggleFilterToSelection}
+          >
+            {filterToSelection ? "Showing only selected ✕" : "Show only selected"}
+          </button>
+        )}
         {emailFields.length > 0 && (
           <button
             className="text-blue-600 hover:underline"

@@ -6,7 +6,7 @@ import {
 } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { type Dispatch, Fragment, type SetStateAction, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   ApiError,
@@ -19,6 +19,7 @@ import {
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { singleValueError } from "../fieldValidation";
 import { clientRegistry } from "../plugins";
+import { toggleSelected } from "../selection";
 import { useEntryFieldLocks } from "../useEntryFieldLocks";
 import BulkBar from "./BulkBar";
 import Dropdown, { dropdownItem } from "./Dropdown";
@@ -551,6 +552,8 @@ export default function EntriesTable({
   onEditSchema,
   initialView,
   onViewChange,
+  selected: hostSelected,
+  onSelectedChange,
 }: {
   workspaceId: string;
   appId: string;
@@ -575,6 +578,16 @@ export default function EntriesTable({
   initialView?: TableViewState;
   /** Report the current view state up (so it can be saved into a perspective). */
   onViewChange?: (view: TableViewState) => void;
+  /**
+   * B18 — the ticked rows, when the host owns them. `EntriesArea` lifts the
+   * selection so it survives a switch to a gallery or a kanban and so the
+   * Stats panel can read it; pass both of these together or neither. Omitted
+   * (a sub-table inside `EntryDetail`), the table keeps its own, which is
+   * right there: those ticks belong to that one nested list, not to whatever
+   * the screen around it is showing.
+   */
+  selected?: string[];
+  onSelectedChange?: Dispatch<SetStateAction<string[]>>;
 }) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
@@ -583,7 +596,12 @@ export default function EntriesTable({
   const [editingId, setEditingId] = useState<string | null>(null);
   /** B15 accordion inline form: which row has the full form unfolded below it. */
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string[]>([]);
+  // The selection is the host's when it offers one, and ours otherwise — the
+  // fallback is what keeps a sub-table's ticks its own. `useState` still runs
+  // in the hosted case (rules of hooks); its value is simply never read.
+  const [ownSelected, setOwnSelected] = useState<string[]>([]);
+  const selected = hostSelected ?? ownSelected;
+  const setSelected = onSelectedChange ?? setOwnSelected;
   // Legacy `event_toggleFilterInSelected`: collapse the table to only the
   // ticked rows. Guarded by `selected.length > 0` rather than resetting the
   // flag everywhere the selection can empty out (a bulk action finishing, the
@@ -1178,9 +1196,7 @@ export default function EntriesTable({
                           checked={selected.includes(entry.id)}
                           onChange={(event) =>
                             setSelected((previous) =>
-                              event.target.checked
-                                ? [...previous, entry.id]
-                                : previous.filter((id) => id !== entry.id),
+                              toggleSelected(previous, entry.id, event.target.checked),
                             )
                           }
                         />
