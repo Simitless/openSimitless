@@ -159,6 +159,7 @@ export default function PagePage() {
           </div>
 
           <PublishControl workspaceId={workspaceId} appId={appId} pageId={pageId} />
+          <LandingControl workspaceId={workspaceId} appId={appId} pageId={pageId} />
 
           <div className="mt-6 border-t pt-4">
             <button
@@ -266,7 +267,6 @@ function PublishControl({
           {url && <EmbedSnippet url={url} title="Published page" />}
         </div>
       )}
-      <LandingControl workspaceId={workspaceId} appId={appId} pageId={pageId} />
     </div>
   );
 }
@@ -305,7 +305,29 @@ function LandingControl({
       api.updateApplication(workspaceId, appId, { config: { landingPageId } }),
     onSuccess: () =>
       void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] }),
+    onError: () => setIntent(null),
   });
+
+  /**
+   * What the box shows while the write is in flight.
+   *
+   * It is controlled by a server query, so a plain `checked={isLanding}` snaps
+   * back to the old state the instant it is clicked and only moves when the
+   * round trip lands. To a person that reads as a control that does not work;
+   * to Playwright it reads as "clicking the checkbox did not change its state",
+   * which is how it was found.
+   *
+   * Held here rather than derived from the mutation's own pending flag,
+   * deliberately: the flag lives in React Query's store and the re-render it
+   * causes is *scheduled*, so the paint immediately after the click can still
+   * carry the old value. A state update made inside the change handler is part
+   * of the same render pass as the click. The intent is dropped as soon as the
+   * server agrees with it, so a failed write falls back to the truth rather
+   * than leaving the box lying.
+   */
+  const [intent, setIntent] = useState<boolean | null>(null);
+  const checked = intent ?? isLanding;
+  if (intent !== null && intent === isLanding) setIntent(null);
 
   const landingUrl = `${window.location.origin}/open/${workspaceId}/${appId}`;
 
@@ -315,9 +337,12 @@ function LandingControl({
         <input
           type="checkbox"
           className="mt-1"
-          checked={isLanding}
+          checked={checked}
           disabled={setLanding.isPending || apps.isLoading}
-          onChange={(event) => setLanding.mutate(event.target.checked ? pageId : null)}
+          onChange={(event) => {
+            setIntent(event.target.checked);
+            setLanding.mutate(event.target.checked ? pageId : null);
+          }}
         />
         <span>
           Use as this app's landing page
