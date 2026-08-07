@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { count, desc, eq } from "drizzle-orm";
+import { count, desc, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 import { controlSchema, dataSchema } from "@simitless/core";
 import { requireUser } from "../auth/session";
@@ -156,6 +156,79 @@ export default async function adminRoutes(app: FastifyInstance) {
           totalTokens: row.inputTokens + row.outputTokens,
         }))
         .sort((a, b) => b.totalTokens - a.totalTokens),
+    };
+  });
+
+  // ---- B32 live-ops --------------------------------------------------------
+
+  /**
+   * What this machine is doing right now. Deliberately not cached: an operator
+   * asking is an operator who wants the reading at the moment they asked.
+   */
+  app.get("/admin/server", async () => {
+    const { collectServerStatus } = await import("../modules/serverStatus");
+    return collectServerStatus();
+  });
+
+  /**
+   * Who is here. Two populations, kept apart on purpose: `connections` are open
+   * websockets (the app is on somebody's screen), `sessions` are unexpired rows
+   * in the session table (somebody is signed in, tab open or not). Legacy had
+   * one number because a DDP connection *was* the session; splitting them is
+   * what makes "signed in but away" visible instead of counted as present.
+   */
+  app.get("/admin/sessions", async () => {
+    const { bus } = await import("../realtime");
+    const live = bus.liveConnections();
+
+    const rows = await controlDb
+      .select({
+        id: controlSchema.sessions.id,
+        userId: controlSchema.sessions.userId,
+        name: controlSchema.users.name,
+        email: controlSchema.users.email,
+        ipAddress: controlSchema.sessions.ipAddress,
+        userAgent: controlSchema.sessions.userAgent,
+        createdAt: controlSchema.sessions.createdAt,
+        updatedAt: controlSchema.sessions.updatedAt,
+        expiresAt: controlSchema.sessions.expiresAt,
+      })
+      .from(controlSchema.sessions)
+      .innerJoin(controlSchema.users, eq(controlSchema.users.id, controlSchema.sessions.userId))
+      .where(gt(controlSchema.sessions.expiresAt, new Date()))
+      .orderBy(desc(controlSchema.sessions.updatedAt))
+      .limit(500);
+
+    // Connections per user, so a row can say "2 tabs" rather than just "here".
+    const connectionsByUser = new Map<string, number>();
+    const oldestByUser = new Map<string, number>();
+    for (const connection of live) {
+      connectionsByUser.set(connection.userId, (connectionsByUser.get(connection.userId) ?? 0) + 1);
+      const at = connection.connectedAt?.getTime() ?? Date.now();
+      const known = oldestByUser.get(connection.userId);
+      if (known === undefined || at < known) oldestByUser.set(connection.userId, at);
+    }
+
+    const connectedUserIds = new Set(connectionsByUser.keys());
+    const multiDevice = [...connectionsByUser.values()].filter((count) => count > 1).length;
+
+    return {
+      counts: {
+        connections: live.length,
+        connectedUsers: connectedUserIds.size,
+        /** Users holding more than one socket — legacy's `multi` flag. */
+        multiDevice,
+        signedIn: rows.length,
+        /** Signed in with nothing open: the gap the two populations expose. */
+        signedInAway: rows.filter((row) => !connectedUserIds.has(row.userId)).length,
+      },
+      sessions: rows.map((row) => ({
+        ...row,
+        connections: connectionsByUser.get(row.userId) ?? 0,
+        connectedSince: oldestByUser.has(row.userId)
+          ? new Date(oldestByUser.get(row.userId) as number).toISOString()
+          : null,
+      })),
     };
   });
 

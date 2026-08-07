@@ -14,9 +14,10 @@ import { createField, createTable, entryPath, freshApp } from "./helpers";
  *
  * The quota is set as the per-workspace override rather than through the
  * environment, so this spec cannot change the limit any other spec runs under.
- * `ADMIN_EMAILS` is empty in the test environment (see `ai-budgets.spec.ts`,
- * which asserts the admin API refuses), so the override goes into the control
- * database directly — the same approach `portal.spec.ts` takes to a flag it
+ * This spec's accounts are not platform admins — `ADMIN_EMAILS` names one
+ * fixed address and `signUp` uses random ones (see `ai-budgets.spec.ts`, which
+ * asserts the admin API refuses) — so the override goes into the control
+ * database directly, the same approach `portal.spec.ts` takes to a flag it
  * cannot reach through the API.
  */
 

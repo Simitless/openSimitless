@@ -1786,8 +1786,41 @@ legacy spec files. Promote to milestones as needed.
   is teaching versus naming: a checkbox called "read-only" needs a sentence
   to be usable, a button called "Quick edit" does not.
 
-  **Still open:** folder view's real file-browser semantics; admin
-  live-ops screens (sessions/perf/status); discussion in-thread attachments.
+  **Still open:** folder view's real file-browser semantics; the perf archive
+  half of live-ops (legacy `recordPageTimeStats` — browser navigation timings
+  per session); discussion in-thread attachments.
+
+  **Also shipped:** the **live-ops screens** — server status and sessions.
+
+  *Server status* ports legacy's `tools/serverstats/` (cpu/memory/uptime/
+  loadavg/versions) and corrects the thing that port would otherwise inherit:
+  legacy read `os.totalmem()` and reported the **host's** memory, which was
+  right for a VM and is wrong for a container, where the process is killed at
+  the cgroup limit instead. The cgroup limit wins wherever one is readable —
+  v2's `memory.max`, then v1's `memory.limit_in_bytes` — and the response names
+  which source it used, because a percentage is meaningless without knowing its
+  denominator. cgroup **v1 writes a sentinel near 2^63 for "no limit"**, a
+  perfectly valid number that would report an 8-exabyte ceiling; only the "must
+  be below the host's own memory" rule catches it, and the container this was
+  written in reports exactly that, which is how it was found. CPU utilization
+  is a delta against the previous call rather than legacy's background sampler
+  torn down on a timer — same answer, no timer, and "since you last asked" is
+  what a polling screen wants. Load average stays host-wide and says so: a
+  container genuinely cannot measure its own.
+
+  *Sessions* splits what legacy could not. There, a DDP connection **was** the
+  session, so one number meant both. Here they are separate facts — an open
+  websocket (the app is on a screen) and an unexpired row in `sessions`
+  (somebody is signed in, tab open or not) — so the screen reports connections,
+  connected users, multi-device users, signed-in, and the difference between the
+  last two: signed in but away. That last count did not exist in legacy and is
+  the one most worth having.
+
+  *And the admin surface became testable at all.* `ADMIN_EMAILS` was unset in
+  the e2e server, so every admin screen was covered only by its own 403 —
+  `ops.spec.ts` said as much. One fixed address is now a platform admin, which
+  leaves every other spec (random addresses) a non-admin and their refusal
+  assertions intact.
 
   **Also shipped:** the **white-label flags**, which finish this row's legacy
   chrome set. `nobread`/`nofoot` had already come across as
