@@ -198,7 +198,7 @@ audit newly identified, none previously itemized anywhere:
 | Account-activity panel (created/modified/last-login/IP) | small | → **B32** |
 | `valFilt` cross-field value constraints + object cardinality constraints (`appTypeObjectConstraints`) | medium | M50 gap note stands; unscheduled |
 | Export completeness: legacy `exportApplication` files/history options | small | unscheduled |
-| Discussion view in-thread attachments | small | → **B32** |
+| Discussion view in-thread attachments | small | ✅ **B32**: attachment fields render inside the message via the field's own Cell (so B13's preview overlay and B30's `previewHeight` apply). Legacy's composer upload zone is **not** ported — `ViewProps` has no create affordance, so messages are still written through the record form |
 | `passphraseSensitive` declared but never enforced (open.ts compares exact) | bug | ✅ **B32 P1**: key removed — it could not work where it lived (the passphrase is hashed, so case-sensitivity is decided at hash time, while the flag sat in an independently-editable config bag). Passphrases now compare trimmed + case-folded, with the raw hash still tried so existing ones keep working |
 | Email opt-out categories 3→2 (the "help/suggestions" stream) | tiny | accept (no sender exists) |
 | Signup T&C/privacy acceptance with versioned consent records (legacy ran client trackers — Hotjar/Matomo/APM — the new build deliberately doesn't) | medium | ✅ **B33** shipped (#206) |
