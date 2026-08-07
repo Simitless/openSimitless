@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { registry } from "../../plugins";
+import { NO_RULES } from "../entries/constraints";
 import type { FieldRow } from "../entries/validate";
 import { _internal } from "./sync";
 
 const { planSyncRows } = _internal;
+
+/** These cases are about mapping and validation, not about table rules. */
+const rules = NO_RULES;
 
 /**
  * `syncConnector` needs a database and a plugin's real network fetch, so it
@@ -26,6 +30,7 @@ describe("planSyncRows", () => {
       registry,
       null,
       new Map(),
+      rules,
     );
     expect(errors).toEqual([]);
     expect(plan).toEqual([
@@ -34,7 +39,14 @@ describe("planSyncRows", () => {
   });
 
   it("skips a row where nothing matched a field, without erroring", () => {
-    const { plan, errors } = planSyncRows([{ unrelated: "x" }], fields, registry, null, new Map());
+    const { plan, errors } = planSyncRows(
+      [{ unrelated: "x" }],
+      fields,
+      registry,
+      null,
+      new Map(),
+      rules,
+    );
     expect(plan).toEqual([]);
     expect(errors).toEqual([]);
   });
@@ -46,6 +58,7 @@ describe("planSyncRows", () => {
       registry,
       null,
       new Map(),
+      rules,
     );
     expect(plan).toEqual([]);
     expect(errors).toHaveLength(1);
@@ -63,6 +76,7 @@ describe("planSyncRows", () => {
       registry,
       "f-email",
       existing,
+      rules,
     );
     expect(plan).toEqual([
       {
@@ -81,6 +95,7 @@ describe("planSyncRows", () => {
       registry,
       null,
       existing,
+      rules,
     );
     expect(plan[0]?.existingId).toBeNull();
   });
@@ -93,13 +108,14 @@ describe("planSyncRows", () => {
       registry,
       "f-email",
       existing,
+      rules,
     );
     expect(plan).toEqual([{ existingId: null, data: { "f-name": "No email in this row" } }]);
   });
 
   it("caps at 2000 rows", () => {
     const many = Array.from({ length: 2500 }, (_, index) => ({ name: `Row ${index}` }));
-    const { plan } = planSyncRows(many, [fields[1]!], registry, null, new Map());
+    const { plan } = planSyncRows(many, [fields[1]!], registry, null, new Map(), rules);
     expect(plan).toHaveLength(2000);
   });
 });

@@ -233,6 +233,19 @@ export type FilterTree = FilterGroup;
 /** True when a node is a group rather than a leaf condition. */
 export const isFilterGroup = (node: FilterNode): node is FilterGroup => "conditions" in node;
 
+/**
+ * A table's cross-field rule (valFilt), stored in `type.config.constraints`:
+ * if a record matches `when`, it must also match `must`. An absent or empty
+ * `when` applies the rule to every record.
+ */
+export interface DataConstraint {
+  id: string;
+  name?: string;
+  when?: FilterTree;
+  must: FilterTree;
+  message?: string;
+}
+
 export interface Perspective {
   id: string;
   typeId: string;

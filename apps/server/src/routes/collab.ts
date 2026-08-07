@@ -29,6 +29,7 @@ import {
   releaseFieldLock,
 } from "../modules/entries/fieldLocks";
 import { acquireLock, lockHolder, releaseLock } from "../modules/entries/locks";
+import { removeChildrenRefusal, writeRulesOf } from "../modules/entries/constraints";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { fromStorage, toStorage } from "../modules/entries/storageEncoding";
 import { enforceUniqueInTx } from "../modules/entries/unique";
@@ -369,6 +370,9 @@ export default async function collabRoutes(app: FastifyInstance) {
       // One table, so one field list — the per-row lookup the shared table
       // needed is gone along with the type column.
       const fields = await fieldsOfType(db, workspaceId, body.typeId);
+      // One table, so one set of rules too — loaded before the loop rather
+      // than per row.
+      const rules = await writeRulesOf(db, workspaceId, body.typeId);
       let updated = 0;
       const errors: { id: string; messages: string[] }[] = [];
       for (const row of rows) {
@@ -391,7 +395,7 @@ export default async function collabRoutes(app: FastifyInstance) {
           registry,
           { isCreate: false },
         );
-        const validation = validateEntryData(fields, merged, registry);
+        const validation = validateEntryData(fields, merged, registry, rules);
         if (validation.length > 0) {
           errors.push({ id: row.id, messages: validation.map((error) => error.message) });
           continue;
@@ -437,11 +441,39 @@ export default async function collabRoutes(app: FastifyInstance) {
   app.post(
     "/workspaces/:workspaceId/applications/:appId/entries/bulk-delete",
     { schema: { zodBody: bulkDeleteSchema } },
-    async (request) => {
+    async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const body = bulkDeleteSchema.parse(request.body);
       const { db } = await dataDbForWorkspace(workspaceId);
       const table = entryTableFor(body.typeId);
+
+      // The cardinality floor applies here too. A rule enforced by the
+      // single-record delete and not by the bulk one is a rule you get around
+      // by ticking two boxes.
+      const doomed = await db
+        .select({ id: table.id, parentId: table.parentId })
+        .from(table)
+        .where(and(eq(table.workspaceId, workspaceId), inArray(table.id, body.ids)));
+      const removing = new Map<string, number>();
+      for (const row of doomed)
+        if (row.parentId) removing.set(row.parentId, (removing.get(row.parentId) ?? 0) + 1);
+      if (removing.size > 0) {
+        const [childType] = await db
+          .select({ name: types.name, config: types.config })
+          .from(types)
+          .where(and(eq(types.workspaceId, workspaceId), eq(types.id, body.typeId)))
+          .limit(1);
+        const tooFew = childType
+          ? await removeChildrenRefusal(
+              db,
+              workspaceId,
+              { id: body.typeId, name: childType.name, config: childType.config },
+              removing,
+            )
+          : null;
+        if (tooFew) return reply.code(422).send({ errors: [{ message: tooFew }] });
+      }
+
       const deleted = await db
         .delete(table)
         .where(and(eq(table.workspaceId, workspaceId), inArray(table.id, body.ids)))

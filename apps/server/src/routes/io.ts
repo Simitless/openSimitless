@@ -16,6 +16,7 @@ import { ownRowsOnly } from "../modules/entries/acl";
 import { rowsToEntryData } from "../modules/entries/csv";
 import { displayValueOf } from "../modules/entries/display";
 import { contentLangsOf, scrubI18n, withTranslationColumns } from "../modules/entries/i18n";
+import { writeRulesOf } from "../modules/entries/constraints";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { applySequences } from "../modules/entries/sequence";
 import { entryTableFor } from "../modules/entries/entryTable";
@@ -450,10 +451,13 @@ export default async function ioRoutes(app: FastifyInstance) {
       // Bulk imports skip cross-entry compute context (a per-row resolve on up
       // to 5000 rows is prohibitive) — formulas using parent()/ref()/refs()
       // evaluate to null here and settle on the next edit or recompute pass.
+      const rules = await writeRulesOf(db, workspaceId, body.typeId);
       for (const [index, payload] of payloads.entries()) {
         const data = prepareEntryData(fields, payload, registry, { isCreate: true });
         await applySequences(workspaceId, fields, data);
-        const messages = validateEntryData(fields, data, registry).map((error) => error.message);
+        const messages = validateEntryData(fields, data, registry, rules).map(
+          (error) => error.message,
+        );
 
         // Within-batch duplicate detection for unique fields.
         for (const field of uniqueFields) {

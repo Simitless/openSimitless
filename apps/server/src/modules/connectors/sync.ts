@@ -4,6 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { DataDb } from "../../db/routing";
 import { bus } from "../../realtime";
 import { entryTableFor } from "../entries/entryTable";
+import { type WriteRules, writeRulesOf } from "../entries/constraints";
 import { prepareEntryData } from "../entries/prepare";
 import { applySequences } from "../entries/sequence";
 import { storageKeyOf, toStorage } from "../entries/storageEncoding";
@@ -42,6 +43,7 @@ function planSyncRows(
   registry: PluginRegistry,
   matchFieldId: string | null,
   existingByMatchValue: Map<string, string>,
+  rules: WriteRules,
 ): { plan: SyncPlanRow[]; errors: SyncPlanError[] } {
   const byName = new Map(fields.map((field) => [field.name.toLowerCase(), field.id]));
   const plan: SyncPlanRow[] = [];
@@ -58,7 +60,7 @@ function planSyncRows(
         ? (existingByMatchValue.get(String(mapped[matchFieldId])) ?? null)
         : null;
     const data = prepareEntryData(fields, mapped, registry, { isCreate: !existingId });
-    const validation = validateEntryData(fields, data, registry);
+    const validation = validateEntryData(fields, data, registry, rules);
     if (validation.length > 0) {
       if (errors.length < 20)
         errors.push({ row: index, message: validation.map((error) => error.message).join("; ") });
@@ -130,6 +132,7 @@ export async function syncConnector(
     registry,
     matchField ? matchFieldId : null,
     existingByMatchValue,
+    await writeRulesOf(db, connector.workspaceId, connector.typeId),
   );
 
   let inserted = 0;

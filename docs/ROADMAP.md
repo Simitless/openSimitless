@@ -1579,49 +1579,89 @@ the same thing in the table, in a plugin view and in the panel.
 record each). That is the *other* half of the same SDK gap — a create
 affordance — and is untouched here.
 
-## valFilt — cross-field constraints (design note, unbuilt)
+## valFilt — cross-field constraints ✅ shipped
 
-_Read from the legacy source 2026-08-07. Written down so the next attempt
-starts from the shape rather than from the name._
+_Design note read from the legacy source 2026-08-07; built the same day. The
+note asked one question before anything could be queued, and the answer it
+argued for is the one that shipped._
 
-**What it is.** `type.valFilt` is an array of `{_id, constFilt, reqFilt}`
-(`app/client/edition/appTypeDataConstraints.js`). Each entry is a **conditional
-constraint**: *if* a record matches `constFilt`, *then* it must also match
-`reqFilt`. "If Status is Closed, Closed Date must not be empty." Both halves are
-ordinary filter sets, built with the same filter UI as everything else — which
-is the elegant part of the legacy design and worth keeping.
+**What it is.** `type.valFilt` was an array of `{_id, constFilt, reqFilt}`
+(`app/client/edition/appTypeDataConstraints.js`): *if* a record matches
+`constFilt`, it must also match `reqFilt`. "If Status is Closed, Closed Date
+must not be empty." Both halves are ordinary filter sets, built with the same
+filter UI as everything else — the elegant part of the legacy design, and kept.
 
-The type also carries a bare `constFilt`/`reqFilt` pair outside the array: the
-unconditional case, "every record must match this".
+Here it is `table.config.constraints`, an array of `{id, name?, when?, must,
+message?}`. Legacy's bare `constFilt`/`reqFilt` pair beside the array — the
+unconditional "every record must match this" — is the same shape with `when`
+left out, because an empty filter matches everything on both sides. One form
+instead of two that have to be kept in step.
 
-Alongside it, `appTypeObjectConstraints` constrains **cardinality** on a
-relation — how many children a record may have.
+**The question the note asked.** A constraint validates a record on write, when
+the record is not in the database yet, and `filters.ts` only knew how to compile
+a filter to SQL. Either evaluate in SQL (a round trip per write, against a row
+that does not exist, so a CTE over the candidate values) or write an in-memory
+evaluator — a second implementation that has to agree with the SQL one about
+everything B35 worked out: that `eq` on a bare date means that whole day in the
+effective zone, that `gt` on a day means after all of it, that a `startend`
+comparison means overlap.
 
-**Why it is not simply queued.** It needs one decision first, and getting it
-wrong is silent rather than loud.
+The note's own condition on choosing the second: *"the honest way to do it is to
+derive both from one shared per-operator specification and test them against
+each other over generated values, rather than writing the evaluator against the
+filter UI's semantics and hoping."* That is what `filterOps.ts` is. Every
+operator is one entry with two spellings side by side — `sql` and `test` —
+`filters.ts` and `evaluateFilter.ts` are both thin walks over it, and
+`filterDifferential.test.ts` runs 96 cases twice, once as a `WHERE` clause
+against a real Postgres and once in memory, over rows holding what real tables
+hold: absent keys, empty strings, text left in a numeric column by an import,
+half-filled spans. Mutation-checked in both directions — making an absent value
+answer "false" instead of "unknown" breaks 8 cases, dropping the LIKE escaping
+breaks 2.
 
-A constraint validates a record **on write**, when the record is not in the
-database yet. But `modules/entries/filters.ts` only knows how to *compile a
-filter to SQL* (`translateFilterTree`); there is no in-memory evaluator. So
-either:
+**Three-valued logic, not two.** `NULL` is not `false`. `WHERE NOT (span
+overlaps …)` drops a row with no span, so an evaluator that collapses unknown to
+false one level too early *accepts* the record the query then refuses to show.
+Unknown collapses exactly once, where `WHERE` collapses it.
 
-- **Evaluate in SQL** — a round-trip per write, against a row that does not
-  exist yet (so a CTE over the candidate values, not a plain SELECT); or
-- **Write an in-memory evaluator** — a second implementation that must agree
-  with the SQL one across every operator and every field kind.
+**Where the two readers cannot agree**, documented at the top of `filterOps.ts`
+rather than discovered later: text ordering is the database's collation and JS
+is code units (unreachable for instants, which are fixed-width ASCII);
+`ILIKE` folds case with the database's ctype; `numeric` is arbitrary precision
+and a JS number is a float64; jsonb re-renders what it stores. The differential
+suite steers around exactly these, visibly.
 
-The second is the tempting one and it carries the trap: the two must agree
-about things the SQL side worked hard to get right. B35 P2 alone settled that
-`eq` on a bare date means *that whole day in the effective zone*, that `gt` on a
-day means after all of it, and that a `startend` comparison means overlap. An
-in-memory evaluator that quietly disagrees produces records which pass
-validation but do not appear in the filter that was written to describe them —
-a mismatch nobody sees until somebody asks why a report is missing a row.
+**Enforced by every write path**, because `validateEntryData` takes the rules as
+a *required* argument. There are eleven ways a record gets written — the API,
+the guest form, the portal, a create link, an import, a connector sync, an
+inbound webhook, a workflow, a collaborative cell edit, a bulk update, a history
+rollback — and a rule that eight of them enforce is not a rule. The compiler now
+asks each of them, including the next one somebody adds.
 
-If the in-memory route is chosen, the honest way to do it is to derive both
-from one shared per-operator specification and test them against each other
-over generated values, rather than writing the evaluator against the filter
-UI's semantics and hoping.
+**Cardinality** (`appTypeObjectConstraints`) ships alongside as
+`table.config.childCount` on a sub-table, and is deliberately asymmetric: `max`
+is enforced on the create that would exceed it, `min` on the **delete** that
+would drop below it. Enforcing a floor on create is the tempting reading and is
+unimplementable — a record exists before its children do, so "an order needs at
+least one line" would refuse every order. Cascades are exempt: a rule about how
+many children a parent has says nothing about a parent that is going away. Both
+the single and the bulk delete check it, since a rule one path enforces is one
+you get around by ticking two boxes.
+
+**Two bugs found on the way**, both 500s reachable through an ordinary filter
+because whether a comparison is boolean or numeric is decided by the submitted
+value's JSON type rather than the column's kind. `eq` with a boolean operand
+compiled to a bare `(data->'k')::boolean`, which Postgres answers with "cannot
+cast jsonb string to type boolean" as soon as any scanned row holds a string;
+and `contains` built its LIKE pattern unescaped, so `%` and `_` typed into a
+search box were wildcards — searching for "50%" returned "50" followed by
+anything, and nothing said so.
+
+**Not built:** existing records are not re-checked when a rule is added. A rule
+refuses new writes; data that predates it stays as it is, and finding it is what
+the filter builder is for — build the rule's inverse as a view. Folding
+constraint violations into the M62 issue report is the natural next step and is
+one scan away.
 
 ## Legacy-review backlog (B13–B28, 2026-07 source review)
 

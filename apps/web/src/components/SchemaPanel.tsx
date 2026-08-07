@@ -2,11 +2,18 @@ import type { Condition } from "@simitless/plugin-sdk";
 import { HelpTip, optionColorsOf } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { api, type ConnectorConfigField, type FieldIndexState, type TypeNode } from "../api";
+import {
+  api,
+  type ConnectorConfigField,
+  type DataConstraint,
+  type FieldIndexState,
+  type TypeNode,
+} from "../api";
 import { relicenseWarning } from "../licences";
 import { clientRegistry } from "../plugins";
 import AiSchemaTools from "./AiSchemaTools";
 import EmbedSnippet from "./EmbedSnippet";
+import RecordRulesEditor from "./RecordRulesEditor";
 import { LicencePicker } from "./LicenceControls";
 
 const CONDITION_OPS: { value: Condition["op"]; label: string; needsValue: boolean }[] = [
@@ -1374,6 +1381,7 @@ export default function SchemaPanel({
     if (!role) delete next[key];
     patchTypeConfig.mutate({ acl: Object.keys(next).length > 0 ? next : undefined });
   };
+  const childCount = { ...((table.config.childCount ?? {}) as { min?: number; max?: number }) };
   const rowLevel = (table.config.rowLevel ?? {}) as { read?: boolean; write?: boolean };
   const setRowLevel = (key: "read" | "write", on: boolean) => {
     const next = { ...rowLevel, [key]: on };
@@ -2244,6 +2252,58 @@ export default function SchemaPanel({
           Overrides app-level access for this table's records; the colour tints its title.
           Own-records limits apply to members and viewers; admins always see everything.
         </p>
+        <RecordRulesEditor
+          fields={fields.filter((field) => field.kind !== "object")}
+          fieldTypes={fieldTypes.data ?? []}
+          value={(table.config.constraints as DataConstraint[] | undefined) ?? []}
+          onChange={(constraints) =>
+            patchTypeConfig.mutate({
+              constraints: constraints.length > 0 ? constraints : undefined,
+            })
+          }
+        />
+        {table.parentId !== null && (
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-gray-500">
+            <span className="w-full text-xs font-semibold uppercase tracking-wide text-gray-400">
+              Records per parent (legacy object constraints)
+            </span>
+            {(
+              [
+                ["min", "at least"],
+                ["max", "at most"],
+              ] as const
+            ).map(([bound, label]) => (
+              <label key={bound} className="flex items-center gap-1">
+                {label}
+                <input
+                  type="number"
+                  min={0}
+                  className="w-20 rounded-lg border px-2 py-1.5"
+                  placeholder="—"
+                  defaultValue={childCount[bound] ?? ""}
+                  onBlur={(event) => {
+                    const raw = event.target.value.trim();
+                    const parsed = Number(raw);
+                    const next = {
+                      ...childCount,
+                      [bound]:
+                        raw !== "" && Number.isInteger(parsed) && parsed >= 0 ? parsed : undefined,
+                    };
+                    if (next[bound] === undefined) delete next[bound];
+                    patchTypeConfig.mutate({
+                      childCount: Object.keys(next).length > 0 ? next : undefined,
+                    });
+                  }}
+                />
+              </label>
+            ))}
+            <span className="text-xs text-gray-400">
+              “At most” refuses the record that would exceed it; “at least” refuses the delete that
+              would drop below it — a parent has no children when it is created, so a floor can only
+              be enforced on the way down.
+            </span>
+          </div>
+        )}
         <div className="mt-3">
           <span className="flex items-center gap-1 text-sm text-gray-500">
             Record label

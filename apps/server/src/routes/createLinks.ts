@@ -13,6 +13,7 @@ import {
 import { type DataDb, dataDbForWorkspace } from "../db/routing";
 import { recordConfigHistory } from "../modules/configHistory";
 import { entryTableFor } from "../modules/entries/entryTable";
+import { writeRulesOf } from "../modules/entries/constraints";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { applySequences } from "../modules/entries/sequence";
 import { toStorage } from "../modules/entries/storageEncoding";
@@ -198,7 +199,12 @@ export default async function createLinkRoutes(app: FastifyInstance) {
         )) as FieldRow[];
       const data = prepareEntryData(fields, body.data, registry, { isCreate: true });
       await applySequences(workspaceId, fields, data);
-      const errors = validateEntryData(fields, data, registry);
+      const errors = validateEntryData(
+        fields,
+        data,
+        registry,
+        await writeRulesOf(db, workspaceId, table.id),
+      );
       if (errors.length > 0) return reply.code(422).send({ errors });
       const uniqueErrors = await uniqueConstraintErrors(db, workspaceId, table.id, fields, data);
       if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
