@@ -87,6 +87,65 @@ export const CAPABILITIES = [
     label: "Delete app",
     description: "Delete an application and its data.",
   },
+  /**
+   * M56 P2 — the capabilities the P1 sweep left as bare role checks.
+   *
+   * P1 migrated a representative handful of guards and left the rest on
+   * `requireRole`, which a custom role can never satisfy: a workspace could
+   * define an "App Manager" with `app.edit` and that person still could not
+   * touch connectors, backups, AI settings or SMTP. The feature shipped a
+   * promise the guards did not keep. Each key below gets a role floor matching
+   * the rank that guarded it before, so nobody's access changes — the only new
+   * thing is that a custom role can now grant it.
+   */
+  {
+    key: "app.lock",
+    scope: "app",
+    label: "Lock & certify app",
+    description: "Freeze an app's configuration, and unlock it again (M41).",
+  },
+  {
+    key: "app.audit",
+    scope: "app",
+    label: "Download audit bundle",
+    description: "Export the certification bundle an auditor asks for.",
+  },
+  {
+    key: "app.smtp",
+    scope: "app",
+    label: "Configure app email",
+    description: "Set the app's own SMTP server and send test mail through it.",
+  },
+  {
+    key: "portal.manage",
+    scope: "app",
+    label: "Manage the portal",
+    description: "Configure external end-user access and the portal's visibility rules.",
+  },
+  {
+    key: "connector.manage",
+    scope: "workspace",
+    label: "Manage connectors",
+    description: "Create and configure external data sources, and run their syncs.",
+  },
+  {
+    key: "backup.manage",
+    scope: "workspace",
+    label: "Manage backups",
+    description: "Take, list and restore workspace backups.",
+  },
+  {
+    key: "ai.configure",
+    scope: "workspace",
+    label: "Configure AI",
+    description: "Set the workspace's AI provider, key and budgets.",
+  },
+  {
+    key: "page.share",
+    scope: "data",
+    label: "Share pages publicly",
+    description: "Publish a notebook page to a public link, and revoke it.",
+  },
   {
     key: "schema.edit",
     scope: "app",
@@ -167,6 +226,8 @@ const MEMBER: readonly string[] = [
   "data.import",
   "wizard.start",
   "wizard.cancel",
+  // Guarded by requireRole("member") before M56 P2.
+  "page.share",
 ];
 
 const ADMIN: readonly string[] = [
@@ -179,6 +240,14 @@ const ADMIN: readonly string[] = [
   "schema.edit",
   "dashboard.edit",
   "workflow.edit",
+  // M56 P2: all guarded by requireRole("admin") before the sweep, so the floor
+  // is admin and nobody's access changes.
+  "app.audit",
+  "app.smtp",
+  "portal.manage",
+  "connector.manage",
+  "backup.manage",
+  "ai.configure",
 ];
 
 const OWNER: readonly string[] = [
@@ -186,6 +255,10 @@ const OWNER: readonly string[] = [
   "workspace.delete",
   "workspace.billing",
   "workspace.selling",
+  // Locking an app is what makes its certificate mean something, so it stayed
+  // owner-only in M41 and stays owner-only here: an admin floor would quietly
+  // widen who can freeze — and unfreeze — a certified configuration.
+  "app.lock",
 ];
 
 /** The fixed capability floor granted by each built-in role. */

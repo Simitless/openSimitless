@@ -2,7 +2,12 @@ import type { FastifyInstance } from "fastify";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { controlSchema, idSchema, newId } from "@simitless/core";
-import { currentUserId, requireRole, requireUser, requireWorkspaceMember } from "../auth/session";
+import {
+  currentUserId,
+  requireCapability,
+  requireUser,
+  requireWorkspaceMember,
+} from "../auth/session";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import {
@@ -40,7 +45,7 @@ const restoreSchema = z.object({ appId: idSchema("application") });
 export default async function backupRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
-  app.addHook("preHandler", requireRole("admin"));
+  app.addHook("preHandler", requireCapability("backup.manage"));
 
   const backupOf = async (workspaceId: string, backupId: string) => {
     const [row] = await controlDb

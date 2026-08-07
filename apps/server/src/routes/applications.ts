@@ -16,7 +16,6 @@ import {
   currentRole,
   currentUserId,
   requireCapability,
-  requireRole,
   requireUser,
   requireWorkspaceMember,
 } from "../auth/session";
@@ -374,7 +373,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
   app.post(
     "/workspaces/:workspaceId/applications/:appId/lock",
     {
-      preHandler: requireRole("owner"),
+      preHandler: requireCapability("app.lock"),
       schema: {
         summary: "Lock an application",
         description:
@@ -414,7 +413,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
   /** Unlock (owner) — itself an audited event; the old attestation is logged. */
   app.delete(
     "/workspaces/:workspaceId/applications/:appId/lock",
-    { preHandler: requireRole("owner") },
+    { preHandler: requireCapability("app.lock") },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const { db } = await dataDbForWorkspace(workspaceId);
@@ -454,7 +453,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
   /** Everything an auditor needs, in one attachment (admin+). */
   app.get(
     "/workspaces/:workspaceId/applications/:appId/audit-bundle",
-    { preHandler: requireRole("admin") },
+    { preHandler: requireCapability("app.audit") },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const { db } = await dataDbForWorkspace(workspaceId);
@@ -574,7 +573,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
   /** Settings without the password (admin+). */
   app.get(
     "/workspaces/:workspaceId/applications/:appId/smtp",
-    { preHandler: requireRole("admin") },
+    { preHandler: requireCapability("app.smtp") },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const { db } = await dataDbForWorkspace(workspaceId);
@@ -601,7 +600,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
   app.put(
     "/workspaces/:workspaceId/applications/:appId/smtp",
     {
-      preHandler: requireRole("admin"),
+      preHandler: requireCapability("app.smtp"),
       schema: {
         summary: "Set the application's SMTP settings",
         description: "A blank password keeps the stored one.",
@@ -652,7 +651,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
   /** Verify the stored settings and send a test email to the current user (admin+). */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/smtp/test",
-    { preHandler: requireRole("admin") },
+    { preHandler: requireCapability("app.smtp") },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const { db } = await dataDbForWorkspace(workspaceId);

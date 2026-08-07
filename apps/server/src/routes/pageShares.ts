@@ -2,7 +2,12 @@ import { controlSchema, dataSchema, PAGE_KIND } from "@simitless/core";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { requireAppAccess } from "../auth/appAccess";
-import { currentUserId, requireRole, requireUser, requireWorkspaceMember } from "../auth/session";
+import {
+  currentUserId,
+  requireCapability,
+  requireUser,
+  requireWorkspaceMember,
+} from "../auth/session";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { entryTableFor } from "../modules/entries/entryTable";
@@ -69,7 +74,7 @@ export default async function pageShareRoutes(app: FastifyInstance) {
       return { token: share?.token ?? null, createdAt: share?.createdAt ?? null };
     });
 
-    scoped.post(base, { preHandler: requireRole("member") }, async (request, reply) => {
+    scoped.post(base, { preHandler: requireCapability("page.share") }, async (request, reply) => {
       const { workspaceId, appId, pageId } = request.params as {
         workspaceId: string;
         appId: string;
@@ -93,7 +98,7 @@ export default async function pageShareRoutes(app: FastifyInstance) {
       return reply.code(201).send({ token });
     });
 
-    scoped.delete(base, { preHandler: requireRole("member") }, async (request, reply) => {
+    scoped.delete(base, { preHandler: requireCapability("page.share") }, async (request, reply) => {
       const { pageId } = request.params as { pageId: string };
       await controlDb.delete(pageShares).where(eq(pageShares.pageId, pageId));
       return reply.code(204).send();

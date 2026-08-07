@@ -43,3 +43,55 @@ describe("effectiveCapabilities (M56)", () => {
     expect(caps.has("workspace.delete")).toBe(true);
   });
 });
+
+/**
+ * M56 P2 — the sweep that replaced the last bare `requireRole` guards.
+ *
+ * These lock the **floors**, which is the whole non-breaking claim: each new
+ * capability was previously guarded by a role rank, so its floor must be that
+ * same rank. Get one wrong and either somebody silently loses access they had,
+ * or — worse — a member silently gains an admin power. Neither shows up in a
+ * route test that only exercises an owner.
+ */
+describe("M56 P2 capability floors match the ranks they replaced", () => {
+  const wasAdminGuarded = [
+    "app.audit",
+    "app.smtp",
+    "portal.manage",
+    "connector.manage",
+    "backup.manage",
+    "ai.configure",
+  ];
+
+  it('gives admin exactly what requireRole("admin") gave', () => {
+    const admin = effectiveCapabilities("admin");
+    const member = effectiveCapabilities("member");
+    for (const key of wasAdminGuarded) {
+      expect(admin.has(key), `${key} must stay reachable for an admin`).toBe(true);
+      expect(member.has(key), `${key} must NOT become a member power`).toBe(false);
+    }
+  });
+
+  it("keeps app locking owner-only", () => {
+    // Locking is what makes a certificate mean something (M41). An admin floor
+    // would quietly widen who can freeze — and unfreeze — a certified config.
+    expect(effectiveCapabilities("owner").has("app.lock")).toBe(true);
+    expect(effectiveCapabilities("admin").has("app.lock")).toBe(false);
+  });
+
+  it("keeps page sharing at the member rank it already had", () => {
+    expect(effectiveCapabilities("member").has("page.share")).toBe(true);
+    expect(effectiveCapabilities("viewer").has("page.share")).toBe(false);
+  });
+
+  it("lets a custom role grant what only a rank could reach before", () => {
+    // The point of the sweep: this was impossible while the guards read rank.
+    const opsRole = effectiveCapabilities("member", ["connector.manage", "backup.manage"]);
+    expect(opsRole.has("connector.manage")).toBe(true);
+    expect(opsRole.has("backup.manage")).toBe(true);
+    // …without smuggling in the rest of admin.
+    expect(opsRole.has("app.delete")).toBe(false);
+    expect(opsRole.has("workspace.manageMembers")).toBe(false);
+    expect(opsRole.has("app.lock")).toBe(false);
+  });
+});

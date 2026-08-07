@@ -4,7 +4,12 @@ import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
-import { currentUserId, requireRole, requireUser, requireWorkspaceMember } from "../auth/session";
+import {
+  currentUserId,
+  requireCapability,
+  requireUser,
+  requireWorkspaceMember,
+} from "../auth/session";
 import { dataDbForWorkspace } from "../db/routing";
 import { fieldsOfType } from "../modules/connectors/fields";
 import { syncConnector } from "../modules/connectors/sync";
@@ -57,7 +62,7 @@ export default async function connectorRoutes(app: FastifyInstance) {
   // keys/credentials — not for every member with app access to read.
   app.get(
     "/workspaces/:workspaceId/applications/:appId/connectors",
-    { preHandler: requireRole("admin") },
+    { preHandler: requireCapability("connector.manage") },
     async (request, reply) => {
       const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
       const { typeId } = request.query as { typeId?: string };
@@ -80,7 +85,7 @@ export default async function connectorRoutes(app: FastifyInstance) {
   app.post(
     "/workspaces/:workspaceId/applications/:appId/connectors",
     {
-      preHandler: requireRole("admin"),
+      preHandler: requireCapability("connector.manage"),
       schema: {
         summary: "Create a connector",
         description:
@@ -137,7 +142,7 @@ export default async function connectorRoutes(app: FastifyInstance) {
   app.patch(
     "/workspaces/:workspaceId/applications/:appId/connectors/:connectorId",
     {
-      preHandler: requireRole("admin"),
+      preHandler: requireCapability("connector.manage"),
       schema: {
         summary: "Update a connector's config",
         description: "Merges into the stored config; keys not present are left unchanged.",
@@ -172,7 +177,7 @@ export default async function connectorRoutes(app: FastifyInstance) {
 
   app.delete(
     "/workspaces/:workspaceId/applications/:appId/connectors/:connectorId",
-    { preHandler: requireRole("admin") },
+    { preHandler: requireCapability("connector.manage") },
     async (request, reply) => {
       const { workspaceId, connectorId } = request.params as {
         workspaceId: string;
@@ -193,7 +198,7 @@ export default async function connectorRoutes(app: FastifyInstance) {
    */
   app.post(
     "/workspaces/:workspaceId/applications/:appId/connectors/:connectorId/sync",
-    { preHandler: requireRole("admin") },
+    { preHandler: requireCapability("connector.manage") },
     async (request, reply) => {
       const { workspaceId, connectorId } = request.params as {
         workspaceId: string;
