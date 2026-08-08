@@ -679,6 +679,47 @@ export function displayColorOf(
   return fieldValueColor(field, entry.data[fieldId]);
 }
 
+/**
+ * B15 — a field somebody could scan or type to find one record.
+ *
+ * The same rule the server's lookup applies, and it has to be: the toolbar
+ * offers the box only when the table has something to match on, and offering
+ * it where the server would always answer "no match" is worse than not
+ * offering it. Kept beside the other field-shape questions rather than in the
+ * app, so a view that wants a scan affordance asks the same question.
+ */
+export function isCodeField(field: Pick<FieldLike, "kind" | "config">): boolean {
+  if (["barcode", "identitext", "identicode"].includes(field.kind)) return true;
+  return field.config?.unique === true;
+}
+
+/**
+ * B15 — a **helper field**: one that holds a value without appearing on the
+ * form or in the table (legacy's hidden field).
+ *
+ * What it is for: the working parts of a calculation. A subtotal a formula
+ * needs, a code an import carries, a flag a workflow sets — data the app
+ * depends on and nobody should have to scroll past. Marking one hidden takes
+ * it off the form and out of the column list; every formula, export, API read
+ * and workflow that used it goes on working, because none of those are the
+ * screen.
+ *
+ * **This is not a permission, and the distinction matters more than the
+ * feature.** The value is still in every response, still in an export, still
+ * visible to anyone who opens the API — hiding it is tidying, not secrecy.
+ * The thing that withholds a value from a reader is `config.acl.read`, which
+ * is enforced on the server by `scrubEntryData`. A maker who ticks this box
+ * expecting the other one has hidden nothing, so the schema editor's help says
+ * so in as many words.
+ *
+ * Lives in the SDK because a view renders fields too: if this stopped at the
+ * app boundary, a helper field would be absent from the form and present in
+ * somebody's kanban card.
+ */
+export function isHelperField(config: FieldConfig | undefined): boolean {
+  return config?.hidden === true;
+}
+
 /** The palette an option field carries: stored value → `#rgb` / `#rrggbb`. */
 export function optionColorsOf(config: FieldConfig | undefined): Record<string, string> {
   const palette = config?.optionColors;

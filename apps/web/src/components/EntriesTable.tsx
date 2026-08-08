@@ -1,11 +1,13 @@
 import {
   type FieldCellContext,
   type FieldInputContext,
+  isCodeField,
+  isHelperField,
   useDisplayZone,
   useFormatDate,
 } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { type Dispatch, Fragment, type SetStateAction, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -146,6 +148,86 @@ function InlineCell({
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * B15 — scan or type a code, open the record.
+ *
+ * Legacy's direct access, and what an inventory or asset app is actually used
+ * for. The list already has search; what this adds is the absence of steps —
+ * no field to pick, no operator, no results to read. A code goes in, a record
+ * opens.
+ *
+ * **A plain text box, and that is not a compromise.** The scanners people
+ * actually use on a warehouse floor are keyboard wedges: they type the code
+ * and press Enter, so a focused input is the whole integration. Camera
+ * scanning lives in the barcode *field*, where the zxing dependency already
+ * is — putting a viewfinder here would ship a camera stack to every table
+ * toolbar in the product for the minority case.
+ *
+ * Shown only when the table has something to match on, so a table with no
+ * codes does not grow a box that can never find anything.
+ */
+function CodeLookup({
+  workspaceId,
+  appId,
+  typeId,
+  fields,
+}: {
+  workspaceId: string;
+  appId: string;
+  typeId: string;
+  fields: TypeNode[];
+}) {
+  const [code, setCode] = useState("");
+  const [missing, setMissing] = useState(false);
+  const navigate = useNavigate();
+  const lookup = useMutation({
+    mutationFn: (value: string) => api.lookupByCode(workspaceId, appId, typeId, value),
+    onSuccess: (found) => {
+      if (!found.entryId) {
+        setMissing(true);
+        return;
+      }
+      setCode("");
+      void navigate({
+        to: "/w/$workspaceId/a/$appId/t/$typeId/e/$entryId",
+        params: { workspaceId, appId, typeId, entryId: found.entryId },
+      });
+    },
+  });
+
+  if (!fields.some((field) => isCodeField(field))) return null;
+
+  return (
+    <span className="flex items-center gap-1">
+      <input
+        className="w-32 rounded-lg border px-2 py-1.5 text-sm"
+        placeholder="Code…"
+        aria-label="Find a record by its code"
+        data-testid="code-lookup"
+        value={code}
+        onChange={(event) => {
+          setCode(event.target.value);
+          setMissing(false);
+        }}
+        onKeyDown={(event) => {
+          // Enter here, not the surrounding form's submit: a scanner sends the
+          // code and a newline, and that newline must find the record rather
+          // than run the search this box sits next to.
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (code.trim() !== "") lookup.mutate(code.trim());
+        }}
+      />
+      {missing && (
+        <span className="text-red-600 text-xs" data-testid="code-lookup-missing">
+          No match
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -543,7 +625,7 @@ export default function EntriesTable({
   workspaceId,
   appId,
   table,
-  fields,
+  fields: allFields,
   filters = [],
   filterMatch = "all",
   filterTree,
@@ -613,6 +695,11 @@ export default function EntriesTable({
   // Client-side view controls (legacy dataSort / dataColumns / dataPaginate):
   // multi-field sort, hidden columns, page size. Seeded from a loaded
   // perspective's saved view state when present.
+  // B15 — helper fields are not columns, are not offered in the column picker,
+  // and are not sortable: they are the working parts of a calculation, not
+  // something to read. Filtered once here so everything below — including the
+  // accordion form and the inline editor — agrees without each remembering.
+  const fields = allFields.filter((field) => !isHelperField(field.config));
   const [sort, setSort] = useState<{ fieldId: string; dir: 1 | -1 }[]>(initialView?.sort ?? []);
   const [hidden, setHidden] = useState<string[]>(initialView?.hidden ?? []);
   const [metaCols, setMetaCols] = useState<string[]>(initialView?.metaCols ?? []);
@@ -910,6 +997,12 @@ export default function EntriesTable({
               </button>
             </>
           )}
+          <CodeLookup
+            workspaceId={workspaceId}
+            appId={appId}
+            typeId={table.id}
+            fields={allFields}
+          />
           <select
             className="rounded-lg border px-2 py-1.5 text-sm text-gray-600"
             title="Group rows by a field"

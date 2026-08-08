@@ -1,4 +1,4 @@
-import { type FieldInputContext, HelpTip } from "@simitless/plugin-sdk/client";
+import { type FieldInputContext, HelpTip, isHelperField } from "@simitless/plugin-sdk/client";
 import { useState } from "react";
 import { ApiError, type TypeNode } from "../api";
 import { authClient } from "../auth-client";
@@ -119,101 +119,106 @@ export default function EntryFormPanel({
   return (
     <div className="mb-4 rounded-lg border bg-blue-50/40 p-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {fields.map((field) => {
-          const fieldType = clientRegistry.getFieldType(field.kind);
-          const fieldError = fieldErrors.find((candidate) => candidate.fieldId === field.id);
-          const Input = fieldType?.Input;
-          // Each field's Input is a plugin-provided widget. For the large
-          // majority of kinds it renders exactly one native control, and a
-          // wrapping <label> correctly associates with it (both for browser
-          // AT and for testing-library-style `getByLabel` queries, which is
-          // how the e2e suite drives these forms). A handful of kinds render
-          // more than one control (datetime's date+time split, the relation
-          // picker's search box); a wrapping label still associates with the
-          // *first* one there rather than nothing, which is what already
-          // shipped and is no worse than before. biome's noLabelWithoutControl
-          // can't see through the opaque `Input` import to tell those cases
-          // apart, so it can't be satisfied without guessing wrong for one
-          // side or the other — an earlier attempt at this used
-          // <fieldset>/<legend> (biome's own suggested fix), which turned out
-          // to be a real regression: legends label the *group*, not each
-          // control inside, so `getByLabel` (and most AT) stopped resolving
-          // simple single-input fields at all. Suppressed with this
-          // reasoning instead of shipping that.
-          return (
-            // biome-ignore lint/a11y/noLabelWithoutControl: see above
-            <label key={field.id} className="block text-sm">
-              <span className="text-gray-500">
-                {field.name}
-                {field.config.required === true && <span className="text-red-500">*</span>}
-              </span>
-              <div className="mt-1">
-                {field.config.readOnly === true && lockScope ? (
-                  // Read-only fields (legacy `ro`) are write-once: settable at
-                  // creation, shown but not editable afterwards. The server
-                  // refuses changes too — this just keeps the form honest.
-                  <span className="flex items-center gap-1 text-gray-500">
-                    {data[field.id] === undefined || data[field.id] === null
-                      ? "—"
-                      : String(data[field.id])}
-                    <HelpTip label="Help about this read-only field">
-                      Set once, when the record is created, and fixed afterwards — for you and for
-                      everyone else, admins included.
-                    </HelpTip>
-                  </span>
-                ) : Input ? (
-                  (() => {
-                    const input = (
-                      <Input
-                        value={data[field.id]}
-                        config={field.config}
-                        context={contextFor(field)}
-                        onChange={(value) =>
-                          setData((previous) => {
-                            const next = { ...previous };
-                            if (value === null || value === undefined) delete next[field.id];
-                            else next[field.id] = value;
-                            return next;
-                          })
-                        }
-                      />
-                    );
-                    // Rich text collaborates via Yjs (multi-cursor) instead of a
-                    // pessimistic lock; other fields get the field lock.
-                    return lockScope && field.kind !== "richtext" ? (
-                      <LockableField
-                        fieldId={field.id}
-                        holderId={fieldLocks.locks[field.id]}
-                        holderName={fieldLocks.nameOf(fieldLocks.locks[field.id] ?? "")}
-                        myId={fieldLocks.myId}
-                        acquire={fieldLocks.acquire}
-                        release={fieldLocks.release}
-                      >
-                        {input}
-                      </LockableField>
-                    ) : (
-                      input
-                    );
-                  })()
+        {/* B15 — a helper field holds a value for a formula or an import; it
+            is not something to fill in, so it is not on the form. Not a
+            permission: see `isHelperField`. */}
+        {fields
+          .filter((field) => !isHelperField(field.config))
+          .map((field) => {
+            const fieldType = clientRegistry.getFieldType(field.kind);
+            const fieldError = fieldErrors.find((candidate) => candidate.fieldId === field.id);
+            const Input = fieldType?.Input;
+            // Each field's Input is a plugin-provided widget. For the large
+            // majority of kinds it renders exactly one native control, and a
+            // wrapping <label> correctly associates with it (both for browser
+            // AT and for testing-library-style `getByLabel` queries, which is
+            // how the e2e suite drives these forms). A handful of kinds render
+            // more than one control (datetime's date+time split, the relation
+            // picker's search box); a wrapping label still associates with the
+            // *first* one there rather than nothing, which is what already
+            // shipped and is no worse than before. biome's noLabelWithoutControl
+            // can't see through the opaque `Input` import to tell those cases
+            // apart, so it can't be satisfied without guessing wrong for one
+            // side or the other — an earlier attempt at this used
+            // <fieldset>/<legend> (biome's own suggested fix), which turned out
+            // to be a real regression: legends label the *group*, not each
+            // control inside, so `getByLabel` (and most AT) stopped resolving
+            // simple single-input fields at all. Suppressed with this
+            // reasoning instead of shipping that.
+            return (
+              // biome-ignore lint/a11y/noLabelWithoutControl: see above
+              <label key={field.id} className="block text-sm">
+                <span className="text-gray-500">
+                  {field.name}
+                  {field.config.required === true && <span className="text-red-500">*</span>}
+                </span>
+                <div className="mt-1">
+                  {field.config.readOnly === true && lockScope ? (
+                    // Read-only fields (legacy `ro`) are write-once: settable at
+                    // creation, shown but not editable afterwards. The server
+                    // refuses changes too — this just keeps the form honest.
+                    <span className="flex items-center gap-1 text-gray-500">
+                      {data[field.id] === undefined || data[field.id] === null
+                        ? "—"
+                        : String(data[field.id])}
+                      <HelpTip label="Help about this read-only field">
+                        Set once, when the record is created, and fixed afterwards — for you and for
+                        everyone else, admins included.
+                      </HelpTip>
+                    </span>
+                  ) : Input ? (
+                    (() => {
+                      const input = (
+                        <Input
+                          value={data[field.id]}
+                          config={field.config}
+                          context={contextFor(field)}
+                          onChange={(value) =>
+                            setData((previous) => {
+                              const next = { ...previous };
+                              if (value === null || value === undefined) delete next[field.id];
+                              else next[field.id] = value;
+                              return next;
+                            })
+                          }
+                        />
+                      );
+                      // Rich text collaborates via Yjs (multi-cursor) instead of a
+                      // pessimistic lock; other fields get the field lock.
+                      return lockScope && field.kind !== "richtext" ? (
+                        <LockableField
+                          fieldId={field.id}
+                          holderId={fieldLocks.locks[field.id]}
+                          holderName={fieldLocks.nameOf(fieldLocks.locks[field.id] ?? "")}
+                          myId={fieldLocks.myId}
+                          acquire={fieldLocks.acquire}
+                          release={fieldLocks.release}
+                        >
+                          {input}
+                        </LockableField>
+                      ) : (
+                        input
+                      );
+                    })()
+                  ) : (
+                    <span className="text-gray-400">unsupported: {field.kind}</span>
+                  )}
+                </div>
+                {fieldError ? (
+                  <p className="mt-1 text-xs text-red-600">{fieldError.message}</p>
                 ) : (
-                  <span className="text-gray-400">unsupported: {field.kind}</span>
+                  (() => {
+                    const local = localErrorFor(field.id);
+                    return local ? (
+                      <p className="mt-1 text-xs text-red-600" data-testid="local-field-error">
+                        {local}
+                      </p>
+                    ) : null;
+                  })()
                 )}
-              </div>
-              {fieldError ? (
-                <p className="mt-1 text-xs text-red-600">{fieldError.message}</p>
-              ) : (
-                (() => {
-                  const local = localErrorFor(field.id);
-                  return local ? (
-                    <p className="mt-1 text-xs text-red-600" data-testid="local-field-error">
-                      {local}
-                    </p>
-                  ) : null;
-                })()
-              )}
-            </label>
-          );
-        })}
+              </label>
+            );
+          })}
       </div>
       <div className="mt-3 flex items-center gap-3">
         <button
