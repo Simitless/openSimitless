@@ -37,7 +37,7 @@ Rules of maintenance:
 | M57 | **Guided workflow wizards** (the real legacy workflow feature) | ✅ P1 | section below — runner + editor + run journal shipped; visual editor joins M45 |
 | M58 | Per-record multilingual content (`i18n.<lang>.<field>`) | ✅ P1 | section below |
 | M59 | Field-kind conversion (data migration matrix) | ✅ | shipped — see section below |
-| M60 | **Notebook pages** (Notion-like docs inside an app) | 🟡 | section below — P1 shipped (page tree, title/body editing, search, quota, cascade delete); **P2 shipped**: embeds (live table / perspective / dashboard, resolved against the viewer), public page publishing, the app landing page, record embeds, and **comments with `@`-mentions** and **backlinks** — all on a *record*, so a page gets them by being one. Portal page publishing remains |
+| M60 | **Notebook pages** (Notion-like docs inside an app) | ✅ | section below — P1 shipped (page tree, title/body editing, search, quota, cascade delete); **P2 shipped**: embeds (live table / perspective / dashboard, resolved against the viewer), public page publishing, the app landing page, record embeds, and **comments with `@`-mentions**, **backlinks** and **portal page publishing** — the record-shaped ones (comments, backlinks) reach a page by it being a record |
 | M61 | **Record storage rework** (table per type, short keys, workspace schemas) | ✅ | [DESIGN-STORAGE.md](DESIGN-STORAGE.md) — schema per workspace, storage keys, table per type (5a+5b), per-field indexes with the field-editor toggle, keyset paging and the bounded count, all shipped. Re-benchmarking on the real shape (§2) disproved three of the document's own claims and each was then fixed: the list ORDER BY never matched the index every table carries (356.4 ms → 0.0 ms on the commonest query), a cursor never seeked (269.6 ms → 0.1 ms), and every per-field index would have been abandoned the moment the driver prepared a statement. The per-database ceiling question §10 left open was measured and declined on 2026-07-30 — see §10 |
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
@@ -955,9 +955,9 @@ Chasing it turned up three defects on that path, all now fixed (see
    server-side ACL resolution, search integration. *(Embeds moved to P2 and
    shipped there; `record` embeds deferred — see above.)*
 2. **P2 — embeds ✅**, **public page publishing ✅**, **comments +
-   `@`-mentions ✅ (2026-08-08)**, **backlinks ✅ (2026-08-08)**, then the rest
-   of sharing & collaboration — portal page publishing. The stale-room note
-   above belonged to this slice and is fixed.
+   `@`-mentions ✅ (2026-08-08)**, **backlinks ✅ (2026-08-08)** and **portal
+   page publishing ✅ (2026-08-08)** — which completes the milestone. The
+   stale-room note above belonged to this slice and is fixed.
 
    **Comments are on a *record*, which is how a page gets them.** A page is a
    record, so one table, one route and one panel serve the notebook's "should
@@ -1027,6 +1027,34 @@ Chasing it turned up three defects on that path, all now fixed (see
    record mention carries its type too, for the same reason a record embed does.
    Text rather than HTML because a body reaches an email, an export and a
    terminal, none of which want markup they would have to trust.
+
+   **Portal pages: the third door, and the only one that needs an account.**
+   A page can now leave the workspace three ways, and they are three rather than
+   one because each answers a different question about *who*: a **share** hands
+   a stranger an unguessable URL, a **landing** puts one page at the app's own
+   front door, and a **portal page** is read by the end-users who signed in to
+   that app's portal (M48). The third is the customer-facing knowledge base this
+   milestone opened by promising — "your app comes with its own documentation
+   site" — and what a portal reader gets that a stranger cannot is the page
+   itself: it has no public token, so the grant is the only way to it.
+
+   The list lives on the app (`config.portalPageIds`) for the same reason
+   `landingPageId` does: which pages the portal shows is a property of the
+   portal, one read builds its whole navigation, and the ids ride the existing
+   export/template/backup remapping. Deliberately **not** a flag on the page
+   type, which is the shape a *table* uses (`config.portal`) — a type-level flag
+   would publish the whole notebook, and the notebook is where a maker keeps
+   their runbooks next to their help pages. The granularity has to be the page.
+
+   Reading goes through `loadPublicPage`, the same function the token route and
+   the landing use, so the composition rule below reaches the third door
+   unchanged: **an embed draws live data only if the thing embedded is published
+   in its own right.** Putting a page in the portal grants prose and nothing
+   else, which is what stops it becoming a second, weaker way to republish a
+   table to everyone who signed up. And it is deliberately **not** gated on a
+   verified email, unlike the portal's data routes: verification guards records,
+   while the page a maker most wants an unverified reader to see is often the
+   one explaining verification.
 
    **The rule publishing follows — a page share grants prose, not data.**
    A page body can embed live data, and the tempting implementation resolves

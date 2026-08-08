@@ -6,7 +6,77 @@ import { api, type Entry, type TypeNode } from "../api";
 import { authClient, useSession } from "../auth-client";
 import { buildInputContext } from "../fieldContext";
 import { clientRegistry } from "../plugins";
+import PublishedPageBody from "../components/PublishedPageBody";
 import { clearServiceWorkerCaches } from "../registerServiceWorker";
+
+/**
+ * M60 — the pages the maker put in this portal.
+ *
+ * A knowledge base rather than a notebook: the reader is shown a chosen few
+ * pages in a chosen order, not the run of the tree, so there is no hierarchy
+ * here and no search. Prose only — an embedded view inside one draws live data
+ * only if that view is published in its own right, which is the same rule the
+ * public page reader follows and the reason both go through the same body.
+ *
+ * Rendered above the verification notice, deliberately: verification guards
+ * records, and the page that explains what to do about an unverified account is
+ * exactly the page an unverified reader needs.
+ */
+function PortalPages({ workspaceId, appId }: { workspaceId: string; appId: string }) {
+  const pages = useQuery({
+    queryKey: ["portal", workspaceId, appId, "pages"],
+    queryFn: () => api.portalPages(workspaceId, appId),
+  });
+  const [openId, setOpenId] = useState<string | null>(null);
+  const page = useQuery({
+    queryKey: ["portal", workspaceId, appId, "page", openId],
+    queryFn: () => api.portalPage(workspaceId, appId, openId as string),
+    enabled: openId !== null,
+  });
+
+  const listed = pages.data ?? [];
+  if (listed.length === 0) return null;
+
+  if (openId !== null) {
+    return (
+      <section className="mb-8" data-testid="portal-page">
+        <button
+          type="button"
+          className="mb-4 text-sm text-blue-600 hover:underline"
+          onClick={() => setOpenId(null)}
+        >
+          ← All pages
+        </button>
+        {page.isLoading && <p className="text-gray-400">Loading…</p>}
+        {page.data && (
+          <>
+            <h2 className="mb-4 font-bold text-xl">{page.data.title}</h2>
+            <PublishedPageBody body={page.data.body} embeds={page.data.embeds} />
+          </>
+        )}
+      </section>
+    );
+  }
+
+  return (
+    <section className="mb-8" data-testid="portal-pages">
+      <h2 className="mb-2 font-semibold text-gray-400 text-xs uppercase tracking-wide">Pages</h2>
+      <ul className="flex flex-col gap-0.5">
+        {listed.map((one) => (
+          <li key={one.id}>
+            <button
+              type="button"
+              className="block w-full rounded-lg px-2 py-1 text-left text-blue-600 text-sm hover:bg-gray-50 hover:underline dark:hover:bg-gray-800"
+              onClick={() => setOpenId(one.id)}
+            >
+              📄 {one.title}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 /** Sign-up / log-in card for external portal users. */
 function PortalAuth({ workspaceId, appId }: { workspaceId: string; appId: string }) {
@@ -437,6 +507,7 @@ export default function PortalPage() {
       {me.data.appConfig?.welcomeMessage && (
         <p className="mb-6 whitespace-pre-line text-gray-600">{me.data.appConfig.welcomeMessage}</p>
       )}
+      <PortalPages workspaceId={workspaceId} appId={appId} />
       {!me.data.verified ? (
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800">
           <p className="font-medium">Please verify your email address.</p>
