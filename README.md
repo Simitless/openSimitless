@@ -134,6 +134,34 @@ pnpm turbo typecheck test          # types + unit suites, every package
 pnpm --filter @simitless/e2e e2e   # Playwright end-to-end (starts server + web)
 ```
 
+#### Running the whole suite on your own machine
+
+Everything below works on Linux, macOS, and Windows **inside WSL2** — run it
+from the WSL filesystem (`~/…`), not from `/mnt/c/…`, where filesystem watching
+and Playwright are both far slower.
+
+```sh
+git clone … && cd Platform
+cp .env.example .env               # the defaults are the dev values
+pnpm install
+docker compose -f docker-compose.dev.yml up -d    # Postgres on :5433
+pnpm db:migrate                                   # both planes
+pnpm exec playwright install --with-deps chromium # once
+pnpm turbo typecheck test          # ~1 min, no database needed
+pnpm --filter @simitless/e2e e2e   # ~6-9 min from a fresh database
+```
+
+`pnpm dev` runs the stack itself (server :3001, web :5173) if you want to click
+around; **stop it before running e2e** — see the first warning below.
+
+To re-run from clean, which you should before any full run:
+
+```sh
+docker compose -f docker-compose.dev.yml down -v  # drops the volume
+docker compose -f docker-compose.dev.yml up -d
+pnpm db:migrate
+```
+
 The end-to-end suite drives a browser for the UI journeys. If the sandbox or
 CI image already ships a Chromium that doesn't match the build Playwright
 expects (`Executable doesn't exist at …`), point it at the installed one
