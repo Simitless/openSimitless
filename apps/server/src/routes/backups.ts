@@ -1,7 +1,7 @@
-import type { FastifyInstance } from "fastify";
-import { and, desc, eq } from "drizzle-orm";
-import { z } from "zod";
 import { controlSchema, idSchema, newId } from "@simitless/core";
+import { and, desc, eq } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import {
   currentUserId,
   requireCapability,
@@ -22,11 +22,12 @@ import {
   readSnapshotApp,
   readSnapshotManifest,
   rotateWorkspaceBackups,
-  takeWorkspaceBackup,
   type SnapshotEntry,
+  takeWorkspaceBackup,
 } from "../modules/backups";
 import { recordConfigHistory } from "../modules/configHistory";
 import { entryTableFor } from "../modules/entries/entryTable";
+import { rebuildEntryLinks } from "../modules/entryLinks";
 import { appQuotaError, entryQuotaError } from "../modules/quota";
 import { remapIdsInJson } from "../modules/remapIds";
 import { registry } from "../plugins";
@@ -190,6 +191,10 @@ export default async function backupRoutes(app: FastifyInstance) {
           await db.insert(table).values(typeRows.slice(offset, offset + 500) as never);
         restored += typeRows.length;
       }
+      // M60 P2: the restored bodies carry their embeds, but nothing indexed
+      // them on the way in — a bulk insert is not an authoring route. Computed
+      // once here rather than per row, which is what the rebuild is for.
+      await rebuildEntryLinks(db, workspaceId, application.id);
 
       logAction({
         userId: currentUserId(request),

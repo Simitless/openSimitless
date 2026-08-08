@@ -25,8 +25,6 @@ import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from 
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction, recordEntryHistory } from "../modules/audit";
-import { markOrphans } from "../modules/orphanObjects";
-import { fileUrlsIn } from "../modules/storageKeys";
 import {
   canReadField,
   lockedFieldErrors,
@@ -37,6 +35,11 @@ import {
 } from "../modules/entries/acl";
 import { needsComputeContext, resolveComputeContext } from "../modules/entries/computeContext";
 import {
+  addChildRefusal,
+  removeChildrenRefusal,
+  writeRulesOf,
+} from "../modules/entries/constraints";
+import {
   collectRefIds,
   displayValueOf,
   fullPathTypeIds,
@@ -46,7 +49,6 @@ import { scheduleEnrichment } from "../modules/entries/enrich";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { scheduleFieldIndexes } from "../modules/entries/fieldIndexes";
 import { filterFieldIds, translateFilters, translateFilterTree } from "../modules/entries/filters";
-import { resolveRequestZone } from "../modules/requestZone";
 import { contentLangsOf, mergeI18nPatch } from "../modules/entries/i18n";
 import { scanIssues } from "../modules/entries/issues";
 import {
@@ -57,9 +59,9 @@ import {
   type SortKey,
 } from "../modules/entries/keyset";
 import { prepareEntryData } from "../modules/entries/prepare";
-import { applySequences } from "../modules/entries/sequence";
 import { entryReadAccess } from "../modules/entries/read";
 import { scheduleRecompute } from "../modules/entries/recompute";
+import { applySequences } from "../modules/entries/sequence";
 import {
   fromStorage,
   i18nFromStorage,
@@ -70,15 +72,15 @@ import {
 import { prefixTsquery } from "../modules/entries/tsquery";
 import { childTableTypeIdsOf, loadReferencedEntries } from "../modules/entries/typeScope";
 import { enforceUniqueInTx, uniqueConstraintErrors } from "../modules/entries/unique";
-import {
-  addChildRefusal,
-  removeChildrenRefusal,
-  writeRulesOf,
-} from "../modules/entries/constraints";
 import { type FieldError, type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { isNumericField, keyLiteral, sortExpr } from "../modules/entries/valueExpr";
 import { type StoredRow, toWire } from "../modules/entries/wire";
+import { forgetComments } from "../modules/comments";
+import { forgetEntryLinks, indexLinks, referencesInData } from "../modules/entryLinks";
+import { markOrphans } from "../modules/orphanObjects";
 import { entryQuotaError } from "../modules/quota";
+import { resolveRequestZone } from "../modules/requestZone";
+import { fileUrlsIn } from "../modules/storageKeys";
 import { triggerWorkflows } from "../modules/workflows/engine";
 
 const filterListSchema = z.array(filterSchema);
@@ -908,6 +910,13 @@ export default async function entryRoutes(app: FastifyInstance) {
         })
         .where(and(eq(table.workspaceId, workspaceId), eq(table.id, entryId)))
         .returning();
+      // A rolled-back body is a rewritten body: the embeds it had a week ago
+      // are the embeds it has now.
+      await indexLinks(
+        db,
+        { workspaceId, appId, entryId, typeId: snapshot.typeId },
+        referencesInData(toStorage(fields, restored)),
+      );
       bus.publish({
         scope: "entries",
         action: "updated",
@@ -1368,6 +1377,13 @@ export default async function entryRoutes(app: FastifyInstance) {
         data: toStorage(fields, data),
         changedBy: currentUserId(request),
       });
+      // M60 P2: what this record's body points at, so the records it points at
+      // can say who links to them.
+      await indexLinks(
+        db,
+        { workspaceId, appId, entryId: entry.id, typeId: body.typeId },
+        referencesInData(toStorage(fields, data)),
+      );
       logAction({
         userId: currentUserId(request),
         workspaceId,
@@ -1529,6 +1545,13 @@ export default async function entryRoutes(app: FastifyInstance) {
         data: existing.data, // snapshot BEFORE the change
         changedBy: currentUserId(request),
       });
+      // The body may have gained or lost an embed, so the index is rewritten
+      // from the merged record rather than diffed against the patch.
+      await indexLinks(
+        db,
+        { workspaceId, appId, entryId, typeId },
+        referencesInData(toStorage(fields, merged)),
+      );
       return updated;
     },
   );
@@ -1655,6 +1678,7 @@ export default async function entryRoutes(app: FastifyInstance) {
 
       let cascaded = 0;
       let removedTarget = false;
+      const goneIds: string[] = [];
       for (const [doomedTypeId, rows] of doomed) {
         const doomedTable = entryTableFor(doomedTypeId);
         const gone = await db
@@ -1672,6 +1696,7 @@ export default async function entryRoutes(app: FastifyInstance) {
         for (const row of gone) {
           if (row.id === entryId) removedTarget = true;
           else cascaded++;
+          goneIds.push(row.id);
           recordEntryHistory(db, {
             workspaceId,
             entryId: row.id,
@@ -1686,6 +1711,11 @@ export default async function entryRoutes(app: FastifyInstance) {
           markOrphans(workspaceId, fileUrlsIn(row.data));
         }
       }
+      // Unlike the files, these go straight away: a deleted record cannot be
+      // restored, so there is nothing left for a thread or a backlink to come
+      // back to.
+      await forgetEntryLinks(db, workspaceId, goneIds);
+      await forgetComments(db, workspaceId, goneIds);
       if (!removedTarget) return reply.code(404).send({ error: "entry not found" });
       logAction({
         userId: currentUserId(request),

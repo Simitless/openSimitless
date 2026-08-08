@@ -406,6 +406,36 @@ export interface DocTemplate {
   body: string;
 }
 
+/** M60 P2 — one comment on a record, as the thread endpoint returns it. */
+export interface Comment {
+  id: string;
+  parentId: string | null;
+  body: string;
+  authorId: string | null;
+  authorName: string;
+  resolvedAt: string | null;
+  resolvedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * M60 P2 — one record whose *prose* points at the record being looked at.
+ *
+ * Not `BacklinkGroup`, which is the other sense of the same word: a relation
+ * field's value, i.e. data. This is something somebody wrote — an embed in a
+ * body or a mention in a comment — and it is shown as "Linked from" rather than
+ * "Referenced by" so the two are never mistaken for each other.
+ */
+export interface LinkedFrom {
+  entryId: string;
+  typeId: string;
+  label: string;
+  isPage: boolean;
+  /** Written in a comment *on* that record rather than in its body. */
+  viaComment: boolean;
+}
+
 export interface Member {
   userId: string;
   role: string;
@@ -1839,6 +1869,38 @@ export const api = {
     request<{ ok: boolean; primary: string }>(`/api/me/emails/${emailId}/primary`, json({})),
 
   members: (workspaceId: string) => request<Member[]>(`/api/workspaces/${workspaceId}/members`),
+
+  /**
+   * M60 P2 — a record's comment thread. A page is a record, so the notebook
+   * and the CRM use the same four calls.
+   */
+  comments: (workspaceId: string, appId: string, entryId: string, typeId: string) =>
+    request<{ comments: Comment[] }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/comments?typeId=${typeId}`,
+    ).then((result) => result.comments),
+  addComment: (
+    workspaceId: string,
+    appId: string,
+    entryId: string,
+    body: { typeId: string; body: string; parentId?: string },
+  ) =>
+    request<Comment>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/comments`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+  resolveComment: (workspaceId: string, appId: string, commentId: string, resolved: boolean) =>
+    request<Comment>(`/api/workspaces/${workspaceId}/applications/${appId}/comments/${commentId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ resolved }),
+    }),
+  deleteComment: (workspaceId: string, appId: string, commentId: string) =>
+    request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/comments/${commentId}`, {
+      method: "DELETE",
+    }),
+  linkedFrom: (workspaceId: string, appId: string, entryId: string, typeId: string) =>
+    request<{ links: LinkedFrom[] }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/linked-from?typeId=${typeId}`,
+    ).then((result) => result.links),
   invitations: (workspaceId: string) =>
     request<Invitation[]>(`/api/workspaces/${workspaceId}/invitations`),
   invite: (workspaceId: string, input: { email: string; role?: string }) =>

@@ -189,6 +189,83 @@ export const webhooksLog = pgTable("webhooks_log", {
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * M60 P2 — comments on a record.
+ *
+ * On a *record*, not on a page, because a page **is** a record (`PAGE_KIND`),
+ * so writing this once gives both. Shaped like `entries_history` for the same
+ * reason: one table per workspace carrying the `type_id`, since M61 gave every
+ * type its own table and an entry id alone no longer says where its record
+ * lives.
+ *
+ * Not a sub-table of records, which is the other obvious home and the one
+ * legacy's discussion view uses. A comment is metadata about a record rather
+ * than data belonging to the app: it must not appear in the schema designer,
+ * count against the record quota, or show up in an export of the table's data.
+ */
+export const entryComments = pgTable("entry_comments", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("comment")),
+  workspaceId: text("workspace_id").notNull(),
+  appId: text("app_id").notNull(),
+  typeId: text("type_id").notNull(),
+  entryId: text("entry_id").notNull(),
+  /**
+   * One level of replies, and deliberately only one. A thread that nests
+   * without limit renders as a staircase and reads worse than the flat list it
+   * replaced; the reply-to-a-reply case is served by mentioning the person.
+   */
+  parentId: text("parent_id"),
+  /** Plain text, with `@[label](kind:id)` mention tokens — see `mentions.ts`. */
+  body: text("body").notNull(),
+  authorId: text("author_id"),
+  /** Set when somebody marks the thread dealt with; the comment is kept. */
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  resolvedBy: text("resolved_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * M60 P2 — what points at a record: the index behind "linked from".
+ *
+ * A backlink is the half of a reference the reference itself does not carry. A
+ * page body holding `<div data-embed="record" …>` knows where it points; the
+ * record it points at knows nothing, and finding out means asking every table
+ * in the app whether any of its rows mention this id. Since M61 that is a scan
+ * per type, so the answer is written down when the reference is written rather
+ * than searched for when somebody asks.
+ *
+ * **Derived, never authoritative.** Every row here restates something already
+ * stored in a body or a comment — the same relationship `entry_history` has to
+ * the record, or the orphan-object marks have to the files. A row that goes
+ * missing costs a backlink, not data, and `rebuildEntryLinks` recomputes the
+ * lot from the bodies that are the truth.
+ *
+ * The source is identified in two parts on purpose: `source_entry_id` is the
+ * record a reader would be sent to, and `source_comment_id` says the reference
+ * was made *about* that record rather than in it. Both are needed — "the
+ * runbook links here" and "somebody mentioned this in a comment on the runbook"
+ * are different sentences, and the second one is not a link on the page.
+ */
+export const entryLinks = pgTable("entry_links", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("entryLink")),
+  workspaceId: text("workspace_id").notNull(),
+  appId: text("app_id").notNull(),
+  /** The record the reference was written on or about. */
+  sourceEntryId: text("source_entry_id").notNull(),
+  sourceTypeId: text("source_type_id").notNull(),
+  /** Set when the reference is a comment's `@`-mention rather than a body's embed. */
+  sourceCommentId: text("source_comment_id"),
+  targetEntryId: text("target_entry_id").notNull(),
+  /** M61: an entry id alone does not say which table holds the record. */
+  targetTypeId: text("target_type_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Per-user vote records; the entry's field value stores the aggregate. */
 export const entryVotes = pgTable(
   "entry_votes",

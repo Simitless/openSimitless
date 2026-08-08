@@ -29,7 +29,7 @@ whole suite runs on every push (GitHub Actions).
 | Feature | Notes | Tests |
 | --- | --- | --- |
 | Workspace CRUD | create, rename (admin+), delete w/ data purge (owner) | Live #22 |
-| Role hierarchy | viewer < member < admin < owner; viewers read-only; last-owner protection | Unit `acl.test.ts` · Live #22 |
+| Role hierarchy | viewer < member < admin < owner; viewers read-only for data and schema, but may comment ("can comment, cannot edit"); last-owner protection | Unit `acl.test.ts` · e2e `comments.spec.ts` · Live #22 |
 | Member management | role changes, remove, self-leave; owner-only owner grants | Live #22 |
 | Invitations | email invite w/ token + TTL, accept/revoke, roles | Unit `email.test.ts` · Live #8 |
 | Per-field ACL (fieldLocker) | `config.acl.read/write`; scrubbed reads, rejected writes on every path | Unit `acl.test.ts` · Live #22 |
@@ -89,6 +89,8 @@ components in the OpenAPI document —
 | CRUD + validation | plugin validate/normalize/generateDefault pipeline | Unit `validate.test.ts` · Live (all) |
 | Data-quality constraints (M53b) | generic, kind-agnostic field-config options enforced at every write path: `required`/`requiredIf` (AND-list of same-record conditions, maker-facing condition-builder in the schema editor), `unique` (advisory-lock atomic check), `pattern` (ReDoS-safe regex) | Unit `validate.test.ts`, `unique-concurrency` · e2e `unique-concurrency.spec.ts`, `required-if-ui.spec.ts` |
 | Record rules — valFilt (legacy `appTypeDataConstraints`) | cross-field rules on a table: *if* a record matches `when`, it must also match `must`. Both halves are ordinary filter trees, written with the same builder a view uses, so a rule and the view that finds its violations are the same object. Enforced on all eleven write paths (`validateEntryData` takes them as a required argument). Cardinality too: `childCount.max` on the create that would exceed it, `childCount.min` on the delete that would drop below it | Unit `constraints.test.ts`, `evaluateFilter.test.ts` · e2e `record-rules.spec.ts` |
+| Comments + `@`-mentions (M60 P2) | a thread on any **record**, which is how a page gets one (a page is a record). Replies one level deep, resolve without deleting, delete your own or an admin's call. Open to a **viewer** — "can comment, cannot edit" — because read-only is about the app's data, not about having a voice. Mentions are stored as `@[label](user:id)` text — label and id together, so a rename does not rewrite history — and notify the person named, never the author | Unit `mentions.test.ts` · e2e `comments.spec.ts` |
+| Backlinks — "linked from" (M60 P2) | the other end of a reference somebody *wrote*: a page that embeds this record, a comment that `@`-mentioned it. Distinct from the relation sense (`backlinks()` / "Referenced by"), which is a field's value. Indexed in `entry_links` when the reference is written, confirmed against the body on read, and re-checked against the *reader's* access rather than the writer's | Unit `entryLinks.test.ts` · e2e `backlinks.spec.ts` |
 | Full-text search | generated tsvector, websearch syntax | Live #4 |
 | Filters | per-kind operators → SQL **and** in memory, from one per-operator specification (`filterOps.ts`) so a rule and a query cannot describe different sets | Unit `filters.test.ts`, `filterDifferential.test.ts` (96 cases run twice — real Postgres vs the evaluator) |
 | Display labels | first text-ish non-empty toText | Unit `display.test.ts` |

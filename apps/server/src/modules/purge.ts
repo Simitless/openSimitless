@@ -1,8 +1,8 @@
 import { controlSchema, dataSchema, isEntryHoldingKind } from "@simitless/core";
 import { and, eq, inArray } from "drizzle-orm";
 import { controlDb } from "../db/control";
-import { type DataConnection } from "../db/routing";
 import { dropWorkspaceSchema } from "../db/provision";
+import { type DataConnection } from "../db/routing";
 import { entryTableFor, forgetEntryTable } from "./entries/entryTable";
 import { markOrphanPrefix, markOrphans } from "./orphanObjects";
 import { fileUrlsIn } from "./storageKeys";
@@ -16,6 +16,7 @@ import { fileUrlsIn } from "./storageKeys";
  * converted, this one about what leaves files behind.
  */
 const FILE_KINDS = new Set(["file", "image", "audio", "video"]);
+
 import { dropTypeTable } from "./entries/typeTables";
 
 /**
@@ -52,6 +53,8 @@ export async function purgeApp(
     entryVotes,
     perspectives,
     types,
+    entryComments,
+    entryLinks,
     webhooksLog,
     wizardRuns,
     wizards,
@@ -75,6 +78,15 @@ export async function purgeApp(
         and(eq(entriesHistory.workspaceId, workspaceId), inArray(entriesHistory.typeId, typeIds)),
       );
   }
+  // Comments are keyed by app directly — they are metadata about records, so
+  // they go with the app whether or not the record's type is still listed.
+  await db
+    .delete(entryComments)
+    .where(and(eq(entryComments.workspaceId, workspaceId), eq(entryComments.appId, appId)));
+  // Links are the same: metadata about records, keyed by app.
+  await db
+    .delete(entryLinks)
+    .where(and(eq(entryLinks.workspaceId, workspaceId), eq(entryLinks.appId, appId)));
   await db
     .delete(webhooksLog)
     .where(and(eq(webhooksLog.workspaceId, workspaceId), eq(webhooksLog.appId, appId)));

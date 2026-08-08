@@ -57,6 +57,8 @@ export const ID_PREFIXES = {
   entryHistory: "hst",
   configHistory: "cfg",
   webhookLog: "whl",
+  comment: "cmt",
+  entryLink: "lnk",
   workflow: "wfl",
   wizard: "wiz",
   wizardRun: "run",

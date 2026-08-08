@@ -1,4 +1,4 @@
-import { EMBED_ID_ATTR, EMBED_KIND_ATTR, isEmbedKind } from "@simitless/plugin-sdk";
+import { findEmbedTargets } from "@simitless/plugin-sdk";
 
 /**
  * Which embeds in a published page's body may show live data — and the answer
@@ -36,24 +36,16 @@ export interface FoundEmbed {
 }
 
 /**
- * Read the embeds out of a body without parsing it as a document.
+ * Read the embeds out of a body.
  *
- * The body is already sanitized on write, and the sanitiser only lets these two
- * attributes through on an embed node, so a regex over the stored HTML is
- * enough to enumerate them. We are reading ids to look them up, not deciding
- * anything from the markup's shape.
+ * The walk itself lives in the SDK, beside the attribute names it reads and the
+ * validation it applies — publishing was the first thing to need it and
+ * backlinks the second, and two regexes over the same security-relevant markup
+ * is one more than there should be. What is local here is the *question*: which
+ * of them a stranger may be shown.
  */
 export function findEmbeds(html: string): FoundEmbed[] {
-  const found: FoundEmbed[] = [];
-  const tag = /<[^>]+>/g;
-  const kindAttr = new RegExp(`${EMBED_KIND_ATTR}="([^"]*)"`);
-  const idAttr = new RegExp(`${EMBED_ID_ATTR}="([^"]*)"`);
-  for (const match of html.matchAll(tag)) {
-    const kind = kindAttr.exec(match[0])?.[1];
-    const id = idAttr.exec(match[0])?.[1];
-    if (kind && id && isEmbedKind(kind)) found.push({ kind, id });
-  }
-  return found;
+  return findEmbedTargets(html).map(({ kind, id }) => ({ kind, id }));
 }
 
 /**

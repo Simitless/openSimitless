@@ -36,6 +36,24 @@ declare module "fastify" {
     /** M38 token scope: set only when viaApiToken. */
     tokenScope?: { workspaceId: string | null; readOnly: boolean };
   }
+  interface FastifyContextConfig {
+    /**
+     * M60 P2: this route is open to a `viewer`, even though it writes.
+     *
+     * "Read-only" is about the *app's data* — records, schema, settings — not
+     * about being unable to speak. A viewer who may read a record may say
+     * something about it, which is the Notion-style "can comment, cannot edit"
+     * position and the one most workspaces actually want: reviewers, clients
+     * and stakeholders need a voice without an edit button.
+     *
+     * Declared by the route rather than sniffed from the URL here, so the
+     * exception is visible where it is taken and `grep viewersMayWrite` finds
+     * every one of them. It only skips the read-only refusal: membership, the
+     * record's own read access, and read-only API tokens (refused earlier, in
+     * `requireUser`) all still apply.
+     */
+    viewersMayWrite?: boolean;
+  }
 }
 
 export function hashApiToken(token: string): string {
@@ -158,7 +176,8 @@ export async function requireWorkspaceMember(request: FastifyRequest, reply: Fas
   const scoped = normaliseScopedGrants(custom?.customScoped);
   if (Object.keys(scoped).length > 0) request.scopedGrants = scoped;
   // Viewers are read-only across the whole workspace surface — except
-  // removing their own membership (leaving the workspace).
+  // removing their own membership (leaving the workspace), and except routes
+  // that declare themselves open to them (`viewersMayWrite`, above).
   const params = (request.params ?? {}) as { userId?: string };
   const isSelfLeave =
     request.method === "DELETE" &&
@@ -167,6 +186,7 @@ export async function requireWorkspaceMember(request: FastifyRequest, reply: Fas
   if (
     !roleAtLeast(request.memberRole, "member") &&
     !isSelfLeave &&
+    request.routeOptions?.config?.viewersMayWrite !== true &&
     request.method !== "GET" &&
     request.method !== "HEAD"
   ) {

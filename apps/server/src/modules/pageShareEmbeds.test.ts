@@ -1,22 +1,30 @@
 import { describe, expect, it } from "vitest";
 import { findEmbeds, publicEmbedTokens } from "./pageShareEmbeds";
 
+const PSP_SHARED = "psp_01kym9wg83ewntrgwz5vhydrf1";
+const PSP_PRIVATE = "psp_01kym9wg83ewntrgwz5vhydrf2";
+const PSP_OTHER = "psp_01kym9wg83ewntrgwz5vhydrf3";
+const TYP = "typ_01kym9wg83ewntrgwz5vhydrf4";
+const TYP_2 = "typ_01kym9wg83ewntrgwz5vhydrf5";
+const DSH = "dsh_01kym9wg83ewntrgwz5vhydrf6";
+const REC = "rec_01kym9wg83ewntrgwz5vhydrf7";
+
 const embed = (kind: string, id: string) =>
   `<div data-embed="${kind}" data-embed-id="${id}"></div>`;
 
 describe("findEmbeds", () => {
   it("reads the embeds out of a body", () => {
-    const body = `<p>Intro</p>${embed("perspective", "psp_1")}<p>Then</p>${embed("table", "typ_2")}`;
+    const body = `<p>Intro</p>${embed("perspective", PSP_SHARED)}<p>Then</p>${embed("table", TYP)}`;
     expect(findEmbeds(body)).toEqual([
-      { kind: "perspective", id: "psp_1" },
-      { kind: "table", id: "typ_2" },
+      { kind: "perspective", id: PSP_SHARED },
+      { kind: "table", id: TYP },
     ]);
   });
 
   it("ignores a kind that is not an embed kind", () => {
     // Bodies travel — exported, re-imported, translated, edited by anyone who
     // can write the field — so an unknown kind is untrusted input, not a bug.
-    expect(findEmbeds(embed("secrets", "typ_1"))).toEqual([]);
+    expect(findEmbeds(embed("secrets", TYP))).toEqual([]);
   });
 
   it("finds nothing in a body with no embeds", () => {
@@ -26,27 +34,24 @@ describe("findEmbeds", () => {
 
 describe("publicEmbedTokens", () => {
   it("publishes an embedded perspective only when that perspective is itself shared", () => {
-    const body = embed("perspective", "psp_shared") + embed("perspective", "psp_private");
-    const tokens = publicEmbedTokens(body, new Map([["psp_shared", "tok_abc"]]));
-    expect(tokens).toEqual({ "perspective:psp_shared": "tok_abc" });
+    const body = embed("perspective", PSP_SHARED) + embed("perspective", PSP_PRIVATE);
+    const tokens = publicEmbedTokens(body, new Map([[PSP_SHARED, "tok_abc"]]));
+    expect(tokens).toEqual({ [`perspective:${PSP_SHARED}`]: "tok_abc" });
     // The unshared one is absent rather than present-and-empty: the client
     // renders only what is in the map, so absence is what makes it inert.
-    expect(tokens["perspective:psp_private"]).toBeUndefined();
+    expect(tokens[`perspective:${PSP_PRIVATE}`]).toBeUndefined();
   });
 
   it("never publishes a table embed, even when the workspace shares other things", () => {
     // A whole table has no filter standing between it and a stranger, which is
     // exactly why perspective shares exist. Publishing a page must not become a
     // second, weaker way to expose one.
-    const tokens = publicEmbedTokens(
-      embed("table", "typ_customers"),
-      new Map([["psp_shared", "tok_abc"]]),
-    );
+    const tokens = publicEmbedTokens(embed("table", TYP_2), new Map([[PSP_SHARED, "tok_abc"]]));
     expect(tokens).toEqual({});
   });
 
   it("never publishes a dashboard embed", () => {
-    const tokens = publicEmbedTokens(embed("dashboard", "dsh_1"), new Map([["dsh_1", "tok_abc"]]));
+    const tokens = publicEmbedTokens(embed("dashboard", DSH), new Map([[DSH, "tok_abc"]]));
     expect(tokens).toEqual({});
   });
 
@@ -54,14 +59,14 @@ describe("publicEmbedTokens", () => {
     // The map is keyed by perspective id on purpose: a body naming one
     // perspective must not be served another's grant.
     const tokens = publicEmbedTokens(
-      embed("perspective", "psp_wanted"),
-      new Map([["psp_other", "tok_other"]]),
+      embed("perspective", PSP_SHARED),
+      new Map([[PSP_OTHER, "tok_other"]]),
     );
     expect(tokens).toEqual({});
   });
 
   it("grants nothing when the workspace has published nothing", () => {
-    const body = embed("perspective", "psp_1") + embed("table", "typ_1");
+    const body = embed("perspective", PSP_SHARED) + embed("table", TYP);
     expect(publicEmbedTokens(body, new Map())).toEqual({});
   });
 
@@ -72,8 +77,8 @@ describe("publicEmbedTokens", () => {
     // between it and a stranger. The allowlist here is perspective-only, so
     // this held the moment the kind existed — pinned so it keeps holding.
     const tokens = publicEmbedTokens(
-      '<div data-embed="record" data-embed-id="ent_1" data-embed-type="typ_1"></div>',
-      new Map([["ent_1", "tok_abc"]]),
+      `<div data-embed="record" data-embed-id="${REC}" data-embed-type="${TYP}"></div>`,
+      new Map([[REC, "tok_abc"]]),
     );
     expect(tokens).toEqual({});
   });
