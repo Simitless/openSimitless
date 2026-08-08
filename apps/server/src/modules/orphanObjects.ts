@@ -2,6 +2,7 @@ import { controlSchema } from "@simitless/core";
 import { and, asc, eq, isNull, lt, sql } from "drizzle-orm";
 import { env } from "../config";
 import { controlDb } from "../db/control";
+import { liveFileKeys } from "./liveFileUrls";
 import { storage } from "./storage";
 import { storageKeyOf } from "./storageKeys";
 
@@ -67,15 +68,73 @@ export function markOrphanPrefix(workspaceId: string): void {
 }
 
 /**
- * Delete marked objects, oldest first.
+ * What to do with one marked object, given what its workspace still points at.
+ *
+ * Separated from the sweep because this is the whole of the correctness
+ * argument and it is four lines: a **prefix** goes unconditionally; otherwise
+ * **delete** only what a *complete* live set says nothing references, **spare**
+ * what it says something does, and **defer** whenever the live set is missing
+ * or partial.
+ *
+ * The defer case is the one worth stating out loud. An incomplete answer looks
+ * exactly like "unreferenced" if you squint — every url the scan did not reach
+ * is absent from the set — so treating partial as authoritative would delete
+ * objects out from under live records precisely on the largest workspaces.
+ * Leaking is recoverable. Deleting is not.
+ *
+ * The prefix exemption is not a shortcut, it is the only thing that works. A
+ * prefix is minted in exactly one situation — a workspace being destroyed
+ * (`markOrphanPrefix`) — so by the time the grace period is up there is no
+ * schema left to read and `liveFileKeys` answers `null` for it. Running the
+ * check would defer those rows on every pass forever, which is to say a purged
+ * workspace's files would never actually be deleted: the whole point of the
+ * prefix. And there is nothing to protect, because everything that could have
+ * referenced them went with the workspace.
+ */
+export function orphanVerdict(
+  storageKey: string,
+  live: { keys: Set<string>; complete: boolean } | null,
+  isPrefix = false,
+): "delete" | "spare" | "defer" {
+  if (isPrefix) return "delete";
+  if (!live || !live.complete) return "defer";
+  return live.keys.has(storageKey) ? "spare" : "delete";
+}
+
+/**
+ * Delete marked objects, oldest first — the ones nothing still points at.
  *
  * One object at a time rather than in parallel: this is a background sweep
  * with no deadline, and a burst of concurrent DELETEs against object storage
  * buys nothing while making rate-limit failures likelier. A failure is
  * recorded on its own row and the pass continues — one unreachable object
  * must not stop the rest.
+ *
+ * ## Why a mark is not enough on its own
+ *
+ * A mark says the thing that named an object went away. It does not say the
+ * object is unreferenced, because one object can be named twice: duplicating a
+ * record copies its file field verbatim, so deleting the original marked a
+ * picture the copy was still displaying — and seven days later the copy lost
+ * it. That is data loss produced by a cleanup, which is worse than the leak the
+ * cleanup exists to fix.
+ *
+ * So the marks are candidates and `liveFileKeys` is the check, run once per
+ * workspace per pass rather than once per object. Anything still referenced is
+ * unmarked outright: it is not an orphan, and leaving the row would have it
+ * re-examined on every future pass forever.
+ *
+ * A workspace whose live set cannot be established — unreachable, or capped
+ * because it is very large — keeps its marks untouched for this pass. Not an
+ * error and not an attempt: nothing was tried, so nothing is counted against
+ * the object's retry budget.
  */
-export async function sweepOrphans(): Promise<{ deleted: number; failed: number }> {
+export async function sweepOrphans(): Promise<{
+  deleted: number;
+  failed: number;
+  spared: number;
+  deferred: number;
+}> {
   // The grace period is a correctness rule, not a tuning knob: a deleted
   // record can be rolled back from `entries_history`, and a restored row
   // pointing at files deleted the same second would be worse than the leak
@@ -84,6 +143,7 @@ export async function sweepOrphans(): Promise<{ deleted: number; failed: number 
   const pending = await controlDb
     .select({
       id: orphanObjects.id,
+      workspaceId: orphanObjects.workspaceId,
       storageKey: orphanObjects.storageKey,
       isPrefix: orphanObjects.isPrefix,
       attempts: orphanObjects.attempts,
@@ -99,9 +159,37 @@ export async function sweepOrphans(): Promise<{ deleted: number; failed: number 
     .orderBy(asc(orphanObjects.markedAt))
     .limit(SWEEP_BATCH);
 
+  // One live-set scan per workspace, shared by every one of its marks — and
+  // only for workspaces that have a key to check. A workspace with nothing but
+  // a purge prefix has no schema left to scan, and asking would be one failing
+  // round trip per pass to reach an answer that is not consulted.
+  const live = new Map<string, Awaited<ReturnType<typeof liveFileKeys>>>();
+  for (const workspaceId of new Set(
+    pending.filter((row) => !row.isPrefix).map((row) => row.workspaceId),
+  ))
+    live.set(workspaceId, await liveFileKeys(workspaceId));
+
   let deleted = 0;
   let failed = 0;
+  let spared = 0;
+  let deferred = 0;
   for (const row of pending) {
+    const verdict = orphanVerdict(row.storageKey, live.get(row.workspaceId) ?? null, row.isPrefix);
+    if (verdict === "defer") {
+      deferred += 1;
+      continue;
+    }
+    if (verdict === "spare") {
+      // Still in use — by a duplicate, an import that echoed the url, or prose
+      // that embeds it. Not an orphan, so the row goes rather than lingering
+      // to be re-examined on every future pass forever.
+      spared += 1;
+      await controlDb
+        .delete(orphanObjects)
+        .where(eq(orphanObjects.id, row.id))
+        .catch(() => {});
+      continue;
+    }
     try {
       if (row.isPrefix) await storage.removePrefix(row.storageKey);
       else await storage.remove(row.storageKey);
@@ -125,5 +213,9 @@ export async function sweepOrphans(): Promise<{ deleted: number; failed: number 
         .catch(() => {});
     }
   }
-  return { deleted, failed };
+  if (deferred > 0)
+    console.warn(
+      `[orphans] ${deferred} object(s) left marked: their workspace's live set could not be established this pass`,
+    );
+  return { deleted, failed, spared, deferred };
 }
