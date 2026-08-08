@@ -150,11 +150,23 @@ admin, and every spec that signs up an account fails at the door
 (`429 too many accounts created from this address`, `platform admin only`).
 274 failures, none of them real. Nothing in the output points at the cause.
 
-**Reset the database when the suite starts crawling.** Each run leaves its
-workspaces behind, one schema apiece, and they are never collected. After a day
-of runs the data plane was 906 MB across 792 schemas and the suite had gone
-from 8 minutes to over 20 — slow enough to turn a latent UI race into a
-reproducible failure. Recreating it takes seconds:
+**Reset the database before a full run, not when it starts crawling.** Each
+test leaves its workspace behind, one schema apiece with a table per type, and
+nothing collects them. This was first written as "when it starts crawling";
+2026-08-08 showed that is too late, because the suite bloats *within a single
+run*:
+
+| starting state | wall clock | outcome |
+|---|---|---|
+| fresh database (413 relations) | **8.6 min** | 331 passed, 0 failed |
+| after a day of runs (101k relations) | — | mass 60 s timeouts from ~test 60 |
+| partly bloated, ending at 64k relations | **29.6 min** | 6 failed, all timeouts |
+
+Those six re-ran green in **43 seconds** on a fresh database. Nothing in the
+output says "the database is slow": they present as ordinary timeouts, an empty
+dropdown, a locator that never appears — indistinguishable from a real
+regression, and they will send you looking for one. Recreating the databases
+takes seconds:
 
 ```sh
 su postgres -c "psql -p 5433 -c 'DROP DATABASE simitless_data' -c 'DROP DATABASE simitless_control' \
