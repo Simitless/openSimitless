@@ -96,11 +96,6 @@ test("resolving keeps the words; deleting a comment takes its replies", async ()
 test("a member who may not edit this table can still comment on it", async () => {
   // The point of the permission choice: somebody who could edit the record
   // would have fixed the thing they are commenting about.
-  //
-  // A workspace *viewer* cannot comment — `requireWorkspaceMember` refuses
-  // every non-GET for that role across the whole surface, and carving out an
-  // exception would redefine the role everywhere. Notion-style "can comment,
-  // cannot edit" is a decision about the role, not about comments.
   const { api, workspaceId, appId, tableId, entryId } = await aRecord();
   const member = await addMember(api, workspaceId, "member");
   const base = `/api/workspaces/${workspaceId}/applications/${appId}`;
@@ -119,6 +114,41 @@ test("a member who may not edit this table can still comment on it", async () =>
     data: { typeId: tableId, body: "This price looks wrong" },
   });
   expect(said.ok(), await said.text()).toBeTruthy();
+});
+
+test("a viewer can comment, and still cannot edit", async () => {
+  // "Can comment, cannot edit": read-only is about the app's data, not about
+  // having a voice. The reviewers and clients who get this role are exactly
+  // the people whose remarks a record is waiting for.
+  const { api, workspaceId, appId, tableId, entryId } = await aRecord();
+  const viewer = await addMember(api, workspaceId, "viewer");
+  const base = `/api/workspaces/${workspaceId}/applications/${appId}`;
+
+  const edit = await viewer.api.patch(`${base}/entries/${entryId}?typeId=${tableId}`, {
+    data: { data: {} },
+  });
+  expect(edit.status(), "the role is still read-only for records").toBe(403);
+
+  const said = await viewer.api.post(`${base}/entries/${entryId}/comments`, {
+    data: { typeId: tableId, body: "Was this meant to say Widget?" },
+  });
+  expect(said.ok(), await said.text()).toBeTruthy();
+  const saidId = ((await said.json()) as { id: string }).id;
+
+  // Resolving is thread-keeping rather than editing, and taking back your own
+  // words is part of being able to say them.
+  expect(
+    (await viewer.api.patch(`${base}/comments/${saidId}`, { data: { resolved: true } })).ok(),
+  ).toBeTruthy();
+  expect((await viewer.api.delete(`${base}/comments/${saidId}`)).ok()).toBeTruthy();
+
+  // …but nothing else about the role moved: no new records, no schema.
+  const created = await viewer.api.post(entryPath(workspaceId, appId), {
+    data: { typeId: tableId, data: {} },
+  });
+  expect(created.status(), "commenting is not a licence to write records").toBe(403);
+  const renamed = await viewer.api.patch(`${base}/types/${tableId}`, { data: { name: "Mine" } });
+  expect(renamed.status(), "nor to change the schema").toBe(403);
 });
 
 test("somebody who cannot read the record cannot read or write its thread", async () => {

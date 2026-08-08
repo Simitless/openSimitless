@@ -970,12 +970,17 @@ Chasing it turned up three defects on that path, all now fixed (see
    needs, and writing one needs the same. That is weaker than the rule for
    *editing*: a member who may read an admin-write table can still say "this
    price looks wrong", which is the point — anyone who could edit it would have
-   fixed it. It is **not** weaker than the workspace's read-only role: a
-   `viewer` cannot comment, because that guard covers every non-GET across the
-   surface, and carving out an exception here would redefine the role
-   everywhere. Notion-style "can comment, cannot edit" is a reasonable position
-   and a decision about the **role**, to be taken deliberately rather than as a
-   side effect of building comments — **open question, not a gap.**
+   fixed it. It is weaker than the workspace's read-only role too, deliberately:
+   a `viewer` **can** comment — Notion-style "can comment, cannot edit" —
+   because read-only is about the app's *data* rather than about having a voice,
+   and the people given that role (reviewers, clients, stakeholders) are exactly
+   the ones whose remarks a record is waiting for. The three comment routes
+   declare `config: { viewersMayWrite: true }`, which is the single thing that
+   lifts `requireWorkspaceMember`'s refusal — a route declaration rather than a
+   URL sniffed inside the guard, so `grep viewersMayWrite` finds every exception
+   there is. Nothing else about the role moves: a viewer still cannot create a
+   record, edit one, or touch the schema, and a read-only API token is refused
+   earlier, in `requireUser`, whatever role its owner holds.
 
    **Mentions are stored text, not markup**: `@[Ada](user:usr_01…)` carries the
    label and the id together, so renaming somebody does not rewrite what was

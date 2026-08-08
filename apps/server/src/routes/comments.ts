@@ -129,7 +129,9 @@ export default async function commentRoutes(app: FastifyInstance) {
 
   app.post(
     "/workspaces/:workspaceId/applications/:appId/entries/:entryId/comments",
-    { schema: { zodBody: createSchema } },
+    // "Can comment, cannot edit": a viewer may say something about a record
+    // they can read. See the config's own doc in `auth/session.ts`.
+    { schema: { zodBody: createSchema }, config: { viewersMayWrite: true } },
     async (request, reply) => {
       const { workspaceId, appId, entryId } = request.params as {
         workspaceId: string;
@@ -227,7 +229,13 @@ export default async function commentRoutes(app: FastifyInstance) {
   /** Mark a thread dealt with, or reopen it. The words are kept either way. */
   app.patch(
     "/workspaces/:workspaceId/applications/:appId/comments/:commentId",
-    { schema: { zodBody: z.object({ resolved: z.boolean() }) } },
+    {
+      schema: { zodBody: z.object({ resolved: z.boolean() }) },
+      // Marking a thread dealt with is thread-keeping, not editing, and it is
+      // reversible by the same call — so it belongs to whoever could have
+      // written the comment.
+      config: { viewersMayWrite: true },
+    },
     async (request, reply) => {
       const { workspaceId, commentId } = request.params as {
         workspaceId: string;
@@ -274,6 +282,10 @@ export default async function commentRoutes(app: FastifyInstance) {
   /** Your own words, or an admin's judgement. */
   app.delete(
     "/workspaces/:workspaceId/applications/:appId/comments/:commentId",
+    // A viewer reaches this route only for a comment they wrote: the
+    // author-or-admin check below is what bounds it, and taking back your own
+    // words is part of being able to say them.
+    { config: { viewersMayWrite: true } },
     async (request, reply) => {
       const { workspaceId, commentId } = request.params as {
         workspaceId: string;

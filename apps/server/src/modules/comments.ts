@@ -13,23 +13,23 @@ const { entryComments } = dataSchema;
  * ## Who may say something
  *
  * Reading a record's comments needs exactly what reading the record needs, and
- * writing one needs the same *plus* a role that may write at all. So the
- * boundary is the record's own read access — its type ACL and its row-level
- * rule, checked by the route before anything here runs — and there is no
- * separate capability to forget to grant.
+ * so does writing one. The boundary is the record's own read access — its type
+ * ACL and its row-level rule, checked by the route before anything here runs —
+ * and there is no separate capability to forget to grant.
  *
- * That is deliberately weaker than the rule for *editing* the record: a member
+ * That is deliberately weaker than the rule for *editing* the record. A member
  * who may read a table whose `acl.write` is admin-only can still say "this
- * price looks wrong", which is the whole point of a comment. Somebody who could
+ * price looks wrong", which is the whole point of a comment: somebody who could
  * edit it would have fixed it instead.
  *
- * It is **not**, however, weaker than the workspace's own read-only role. A
- * `viewer` cannot comment, because `requireWorkspaceMember` refuses every
- * non-GET for that role across the whole surface, and carving out an exception
- * here would quietly redefine what "viewer" means everywhere. Notion-style
- * "can comment but not edit" is a real product position and a reasonable one —
- * it is a decision about the role, to be taken deliberately, not a side effect
- * of building comments.
+ * It is weaker than the workspace's read-only role too, and that is the point.
+ * A `viewer` may comment — Notion-style "can comment, cannot edit" — because
+ * read-only is about the app's data rather than about having a voice, and the
+ * people given that role (reviewers, clients, stakeholders) are exactly the
+ * people whose remarks the record is waiting for. The comment routes declare
+ * `config: { viewersMayWrite: true }`, which is the only thing that lifts
+ * `requireWorkspaceMember`'s refusal; nothing else about the role moves, so a
+ * viewer still cannot touch a record, a schema, or a setting.
  *
  * Deleting is narrower, because deletion destroys someone else's words: your
  * own comment, or an admin's judgement. Resolving is not deletion — the comment
