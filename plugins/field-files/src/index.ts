@@ -41,9 +41,30 @@ export function asFileMeta(value: unknown): FileMeta | null {
 }
 
 /**
+ * A URL one of our storage drivers produced.
+ *
+ * **Both** shapes, which is a fix rather than a nicety: the local driver
+ * writes `/files/<key>` and the S3 driver writes
+ * `/api/workspaces/<id>/files/<key>` (its presign-redirect route, so stored
+ * links never expire). This check only accepted the first, so **saving a file
+ * field on an S3 deployment failed validation** — "invalid file url" on a URL
+ * the platform had itself just minted.
+ *
+ * It survived because the S3 driver had no test coverage at all: every file
+ * spec ran on local disk. `tests/e2e/specs/direct-upload.spec.ts` runs against
+ * a real S3-shaped store and is what surfaced it.
+ *
+ * Written out here rather than imported from the server because a plugin
+ * cannot import server internals — that is the boundary doing its job — so
+ * the shapes are duplicated deliberately, and named so a change to either
+ * driver's URL is a grep away.
+ */
+const STORED_URL = /^\/files\/|^\/api\/workspaces\/[^/]+\/files\//;
+
+/**
  * File attachments (legacy file/image/audio/video over Slingshot/S3).
  * Values store metadata {url, name, size, mime}; bytes live in the
- * storage backend (local disk driver in apps/server; S3 later).
+ * storage backend (local disk or S3, chosen by `S3_BUCKET`).
  */
 function fileKind(kind: string, name: string, mimePrefix?: string) {
   return defineFieldType({
@@ -55,7 +76,7 @@ function fileKind(kind: string, name: string, mimePrefix?: string) {
     config: z.object({ previewHeight: z.number().optional().catch(undefined) }),
     value: fileMetaSchema,
     validate(value) {
-      if (!value.url.startsWith("/files/") && !/^https?:\/\//.test(value.url))
+      if (!STORED_URL.test(value.url) && !/^https?:\/\//.test(value.url))
         return invalid("invalid file url");
       if (mimePrefix && value.mime && !value.mime.startsWith(mimePrefix))
         return invalid(`expected a ${mimePrefix}* file`);

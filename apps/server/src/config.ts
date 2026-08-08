@@ -170,6 +170,17 @@ const envSchema = z.object({
    * platform does not presume a ceiling — but an operator who sets one gets
    * it enforced before the provider request, not after.
    */
+  /**
+   * The biggest file a direct-to-bucket upload may claim, in MB. `0` = no
+   * platform ceiling (the store's own still applies: 5 TB on S3).
+   *
+   * This does NOT bound the proxy upload, which is capped far lower by
+   * `@fastify/multipart` because those bytes go through server memory. The
+   * default here is generous on purpose — the customers this exists for
+   * collaborate on video and 3D assets — and an operator selling storage
+   * should lower it.
+   */
+  MAX_UPLOAD_MB: z.coerce.number().default(5120),
   AI_CALLS_PER_HOUR_PER_USER: z.coerce.number().default(0),
   AI_TOKENS_PER_DAY_PER_WORKSPACE: z.coerce.number().default(0),
 });

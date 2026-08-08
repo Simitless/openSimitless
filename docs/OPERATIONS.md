@@ -74,11 +74,51 @@ its URL is already stored in rich-text bodies, exports and share pages by then.
 
 - **Local (default):** bytes under `UPLOADS_DIR/<key>`, served at `/files/<key>`.
   Back this directory up together with the databases.
-- **S3:** set `S3_BUCKET` (+ endpoint/credentials). Uploads `PUT` directly to the
-  bucket; clients receive a stable `/api/workspaces/:id/files/<rest of key>` URL
-  that 302-redirects to a fresh presigned GET on every request, so stored links
-  never expire and workspace membership is enforced. Works with any
-  S3-compatible store.
+- **S3:** set `S3_BUCKET` (+ endpoint/credentials). Clients receive a stable
+  `/api/workspaces/:id/files/<rest of key>` URL that 302-redirects to a fresh
+  presigned GET on every request, so stored links never expire and workspace
+  membership is enforced. Works with any S3-compatible store — MinIO, R2,
+  Scaleway, Backblaze.
+
+### Direct-to-bucket upload (S3 only)
+
+With S3 configured, the browser uploads **straight to the bucket**; the bytes
+never pass through the server. This is what makes multi-gigabyte files
+possible at all — the proxy upload reads the whole file into server memory, so
+twenty concurrent 2 GB uploads would be forty gigabytes of RSS.
+
+Files over 16 MiB use S3 **multipart upload**: 8 MiB parts (doubling as needed
+to stay under S3's 10,000-part limit), uploaded a few at a time, each retried
+on its own. A failed part does not restart the file. The ceiling is
+`MAX_UPLOAD_MB` (default 5120) or S3's own 5 TB, whichever is lower.
+
+The server never accepts a key from the client — it mints one and signs a write
+to that object only. A presigned URL is a capability, and a client that could
+name its own key could write anywhere in the bucket.
+
+**Two bucket settings are required, and neither fails loudly if missed:**
+
+1. **CORS**, allowing `PUT` and `POST` from your web origin, and — the one
+   people miss — **exposing the `ETag` header**. Multipart completion names
+   each part by its ETag; without `ExposeHeaders: ETag` the browser cannot read
+   it and every large upload fails at the last step. The client says so
+   explicitly when it happens.
+
+   ```json
+   [{"AllowedOrigins": ["https://app.example.com"],
+     "AllowedMethods": ["GET", "PUT", "POST", "HEAD"],
+     "AllowedHeaders": ["*"],
+     "ExposeHeaders": ["ETag"]}]
+   ```
+
+2. **An `AbortIncompleteMultipartUpload` lifecycle rule** (7 days is a sensible
+   value). Object stores **bill for the parts of an incomplete multipart
+   upload**, and those parts do not appear in an ordinary listing — an upload
+   abandoned by a closed browser tab is a charge nobody can see. The client
+   aborts explicitly when it can; this rule covers when it cannot.
+
+`docker-compose.dev.yml --profile s3` brings up MinIO with both configured, for
+checking this locally before you trust it in production.
 
 A flat `<workspaceId>/<uuid>-<name>` was written before this and is still read
 and still deletable; nothing produces it any more, and there is no migration —
