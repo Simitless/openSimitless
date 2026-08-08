@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { dataSchema, roleAtLeast } from "@simitless/core";
+import { dataSchema, type Role, roleAtLeast } from "@simitless/core";
 import { controlDb } from "../db/control";
 import { controlSchema } from "@simitless/core";
 import { dataDbForWorkspace } from "../db/routing";
@@ -40,9 +40,21 @@ export async function authorizeCollabJoin(params: {
   const { userId, workspaceId, appId, typeId, entryId, fieldId } = params;
 
   // Workspace membership + effective role.
+  //
+  // The custom role's base role is joined in for the same reason `session.ts`
+  // reads it: a custom role can only ADD to what its base allows, so the floor
+  // is the higher of the two. Reading only `workspaceMembers.role` here would
+  // lock out somebody a custom role had explicitly lifted above viewer.
   const [member] = await controlDb
-    .select({ role: controlSchema.workspaceMembers.role })
+    .select({
+      role: controlSchema.workspaceMembers.role,
+      customBaseRole: controlSchema.customRoles.baseRole,
+    })
     .from(controlSchema.workspaceMembers)
+    .leftJoin(
+      controlSchema.customRoles,
+      eq(controlSchema.workspaceMembers.customRoleId, controlSchema.customRoles.id),
+    )
     .where(
       and(
         eq(controlSchema.workspaceMembers.workspaceId, workspaceId),
@@ -51,7 +63,25 @@ export async function authorizeCollabJoin(params: {
     )
     .limit(1);
   if (!member) return null;
-  const role = member.role;
+  const role =
+    member.customBaseRole && roleAtLeast(member.customBaseRole, member.role as Role)
+      ? member.customBaseRole
+      : member.role;
+
+  // Viewers are read-only across the whole workspace surface, and joining a
+  // room is a write. This is the same gate `requireWorkspaceMember` applies to
+  // every non-GET request — restated because a WebSocket upgrade does not pass
+  // through that hook, which is exactly how it came to be missing here.
+  //
+  // Field ACLs alone did not cover it: they are unset by default, so
+  // `canWriteField` said yes to a viewer on an ordinary field. The room is not
+  // a read-only view of the text — a participant's keystrokes go into the
+  // shared document, so they appear live on every other editor's screen, and
+  // the next member to press Save serialises that document and persists it.
+  // The viewer's own PATCH would have been refused; the member's is not. Text
+  // nobody could write directly arrived through somebody else's save, under
+  // their name.
+  if (!roleAtLeast(role, "member")) return null;
 
   const { db } = await dataDbForWorkspace(workspaceId);
 
