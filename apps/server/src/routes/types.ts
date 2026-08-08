@@ -52,7 +52,9 @@ import {
   scheduleFieldIndexes,
 } from "../modules/entries/fieldIndexes";
 import { issueStorageKey } from "../modules/entries/issueStorageKey";
+import { codeFields } from "../modules/entries/lookup";
 import { scanConfigImpact } from "../modules/entries/issues";
+import { entryReadAccess } from "../modules/entries/read";
 import { dropSequenceCounters } from "../modules/entries/sequence";
 import { fromStorage, storageKeyOf, toStorage } from "../modules/entries/storageEncoding";
 import { createTypeTable, dropTypeTable } from "../modules/entries/typeTables";
@@ -203,6 +205,92 @@ export default async function typeRoutes(app: FastifyInstance) {
         .from(types)
         .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId)))
         .orderBy(asc(types.sortOrder), asc(types.createdAt));
+    },
+  );
+
+  /**
+   * B15 — open the record carrying this code.
+   *
+   * Legacy's direct access, and the workflow an inventory app is built around:
+   * point the scanner at the label, get the record. What it adds over the
+   * list's own search is the *absence* of steps — no field to pick, no
+   * operator, no result list to read.
+   *
+   * **Exact match, and never a partial one.** A scan that half-matched and
+   * opened the wrong asset is worse than one that found nothing, because the
+   * person acts on what opens. `codeFields` decides where to look; see that
+   * module for why that is derived from the schema rather than configured.
+   *
+   * The reader's own access decides what can be found: the type's ACL refuses
+   * outright, and row-level ownership means somebody who may only see their own
+   * records gets "no match" for a code belonging to somebody else's — which is
+   * the same answer they would get if the record did not exist, and is meant
+   * to be.
+   */
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/types/:typeId/lookup",
+    {
+      schema: {
+        summary: "Find one record by a scanned or typed code",
+        zodResponse: {
+          200: z.object({ entryId: z.string().nullable(), typeId: z.string() }),
+        },
+      },
+    },
+    async (request, reply) => {
+      const { workspaceId, appId, typeId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        typeId: string;
+      };
+      const { code } = request.query as { code?: string };
+      if (!code || code.trim() === "")
+        return reply.code(400).send({ error: "code query param is required" });
+
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const [type] = await db
+        .select({ id: types.id, config: types.config })
+        .from(types)
+        .where(
+          and(eq(types.workspaceId, workspaceId), eq(types.appId, appId), eq(types.id, typeId)),
+        )
+        .limit(1);
+      if (!type) return reply.code(404).send({ error: "type not found" });
+
+      const fields = await fieldRowsOf(db, workspaceId, typeId);
+      const access = entryReadAccess(
+        typeId,
+        type.config,
+        fields,
+        currentRole(request),
+        currentUserId(request) ?? "",
+      );
+      if (access.denied)
+        return reply.code(403).send({ error: "you don't have permission to read this data type" });
+
+      const candidates = codeFields(fields);
+      if (candidates.length === 0) return { entryId: null, typeId };
+
+      // One statement over one table: the candidates are all columns of the
+      // same JSONB blob, so this is an OR rather than a query per field.
+      const table = entryTableFor(typeId);
+      const wanted = code.trim();
+      const [row] = await db
+        .select({ id: table.id })
+        .from(table)
+        .where(
+          and(
+            eq(table.workspaceId, workspaceId),
+            eq(table.appId, appId),
+            ...access.rowConditions,
+            sql`(${sql.join(
+              candidates.map((field) => sql`${table.data}->>${storageKeyOf(field)} = ${wanted}`),
+              sql` OR `,
+            )})`,
+          ),
+        )
+        .limit(1);
+      return { entryId: row?.id ?? null, typeId };
     },
   );
 

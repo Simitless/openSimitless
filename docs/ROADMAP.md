@@ -1809,7 +1809,7 @@ legacy spec files. Promote to milestones as needed.
   (one record fills the page like a document, first field as title). Both
   render the first record and *say so* when more exist (legacy hid that).
   View-kind lock test now 23 kinds.
-- **B15 — Type/app option sweep** — 🟡 core shipped: the **per-type public
+- **B15 — Type/app option sweep** — ✅ closed 2026-08-08. Core shipped: the **per-type public
   create link** (legacy `linkcreate` / `?createRecord=<secret>`) — a
   server-minted secret URL (rotate/revoke in the schema panel) that lets
   anyone submit one kind of record through the full validation/quota/unique
@@ -1924,8 +1924,45 @@ legacy spec files. Promote to milestones as needed.
   needs the same verdict the palette gives — two contrast rules in one product
   means the same swatch gets white text in one place and black in another.
 
-  **Still open, by size:** smaller standalone items — barcode-on-record /
-  direct-access lookup, and a hidden-helper-field mode.
+  **Both remaining items shipped 2026-08-08, and B15 is closed.**
+
+  **Direct access — scan or type a code, open the record** (legacy `?dt=`).
+  What it adds over the list's own search is the *absence* of steps: no field
+  to pick, no operator, no result list. **Exact match, never partial**, because
+  a scan that half-matched and opened the wrong asset is worse than one that
+  found nothing — the person acts on what opens. Which fields count as a code
+  is **derived from the schema, not configured**: the identifier kinds
+  (`barcode`, `identitext`, `identicode`) plus anything the maker declared
+  `unique`, since `unique` already promises at most one record per value, which
+  is precisely the promise a lookup rests on. A maker who has declared their SKU
+  unique should not have to declare it scannable as well.
+
+  The toolbar box is a plain text input, and that is not a compromise: the
+  scanners used on a warehouse floor are keyboard wedges that type the code and
+  press Enter, so a focused input *is* the integration. Camera scanning stays in
+  the barcode field, where the zxing dependency already lives — a viewfinder in
+  every table toolbar would ship a camera stack to the whole product for the
+  minority case. The reader's own access decides what can be found: an
+  admin-read type answers 403, and row-level ownership means somebody's own-rows
+  view gets "no match" for a code belonging to somebody else's record, which is
+  the same answer a non-existent code gets and is meant to be.
+
+  **Helper fields** — hold a value, show nothing. The working parts of a
+  calculation: a subtotal a formula needs, a code an import carries, a flag a
+  workflow sets. Off the form, out of the column list; every formula, export,
+  API read and workflow that used the field goes on working, because none of
+  those is the screen.
+
+  **It is not a permission, and the distinction matters more than the
+  feature.** The value is still in every response and every export — hiding is
+  tidying, not secrecy. What withholds a value from a reader is
+  `config.acl.read`, enforced server-side by `scrubEntryData`. A maker who ticks
+  this expecting the other has hidden nothing, so the schema editor's help says
+  exactly that, and the e2e spec asserts the value is *still there* through the
+  API rather than only that it left the screen — a test that checked the hiding
+  alone would let the misunderstanding ship. `isHelperField` lives in the plugin
+  SDK because a view renders fields too: stopping at the app boundary would mean
+  a helper absent from the form and present on somebody's kanban card.
   **The spike is done, and the answer was yes:** formula evaluation bypassed
   field ACL entirely. Authoring a formula needs `schema.edit`, an *admin*
   capability, while `acl.read` may name `owner` — so an admin could read any

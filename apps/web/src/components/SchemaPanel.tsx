@@ -1644,6 +1644,29 @@ export default function SchemaPanel({
                   <label className="flex items-center gap-1">
                     <input
                       type="checkbox"
+                      data-testid="field-hidden"
+                      checked={efConfig.hidden === true}
+                      onChange={(event) =>
+                        setEfConfig((previous) => ({
+                          ...previous,
+                          hidden: event.target.checked || undefined,
+                        }))
+                      }
+                    />
+                    helper field
+                  </label>
+                  <HelpTip label="Help about helper fields">
+                    Keeps the value, hides the field: off the form, out of the column list. For the
+                    working parts of a calculation — a subtotal a formula needs, a code an import
+                    carries. <strong>Not a privacy setting</strong>: the value is still in exports
+                    and in the API. To withhold it from people, set the field's read permission
+                    instead.
+                  </HelpTip>
+                </span>
+                <span className="flex items-center gap-1">
+                  <label className="flex items-center gap-1">
+                    <input
+                      type="checkbox"
                       data-testid="field-indexed"
                       checked={efConfig.indexed === true}
                       onChange={(event) =>

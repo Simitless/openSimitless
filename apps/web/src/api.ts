@@ -1484,6 +1484,11 @@ export const api = {
     request<{ entry: Entry; refs: Record<string, string>; users: Record<string, string> }>(
       `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}?typeId=${typeId}`,
     ),
+  /** B15 — the record carrying this code, or `null` when nothing matches. */
+  lookupByCode: (workspaceId: string, appId: string, typeId: string, code: string) =>
+    request<{ entryId: string | null; typeId: string }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/types/${typeId}/lookup?code=${encodeURIComponent(code)}`,
+    ),
   backlinks: (workspaceId: string, appId: string, typeId: string, entryId: string) =>
     request<BacklinkGroup[]>(
       `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/backlinks?typeId=${typeId}`,
