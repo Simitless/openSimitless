@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, OBJECT_KIND } from "../api";
+import { authClient } from "../auth-client";
+import CommentsPanel from "./CommentsPanel";
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { useT } from "../i18n";
 import { effectiveLicenceId } from "../licences";
@@ -341,6 +343,7 @@ export default function EntryDetail({
 }) {
   const queryClient = useQueryClient();
   const t = useT();
+  const session = authClient.useSession();
   const [editing, setEditing] = useState(forceEdit || initialEditing);
 
   const detail = useQuery({
@@ -734,6 +737,19 @@ export default function EntryDetail({
             </div>
           ))}
         </section>
+      )}
+
+      {/* M60 P2 — the same thread a page gets, because a page is a record.
+          Not shown in the popup: a comment is a conversation, and a panel you
+          opened to change one cell is the wrong place to start one. */}
+      {!embedded && (
+        <CommentsPanel
+          workspaceId={workspaceId}
+          appId={appId}
+          entryId={entryId}
+          typeId={typeId}
+          currentUserId={session.data?.user?.id ?? null}
+        />
       )}
 
       {/* B15 record footer (legacy data.html footer row): nav back / create /

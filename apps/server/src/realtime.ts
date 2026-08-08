@@ -24,7 +24,9 @@ export interface PlatformEvent {
     | "wizards"
     | "notifications"
     | "presence"
-    | "locks";
+    | "locks"
+    // M60 P2 — a comment arriving on a record somebody else has open.
+    | "comments";
   action: "created" | "updated" | "deleted";
   /** Workspace-scoped events: delivered to that workspace's members. */
   workspaceId?: string;

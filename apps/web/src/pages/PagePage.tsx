@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, PAGE_KIND } from "../api";
+import { authClient } from "../auth-client";
+import CommentsPanel from "../components/CommentsPanel";
 import EmbedSnippet from "../components/EmbedSnippet";
 import EntryFormPanel from "../components/EntryFormPanel";
 import { usePageEmbedHost } from "../components/PageEmbeds";
@@ -30,6 +32,7 @@ export default function PagePage() {
     queryKey: ["types", workspaceId, appId],
     queryFn: () => api.types(workspaceId, appId),
   });
+  const session = authClient.useSession();
   const pageType = (types.data ?? []).find(
     (node) => node.kind === PAGE_KIND && node.parentId === null,
   );
@@ -160,6 +163,17 @@ export default function PagePage() {
 
           <PublishControl workspaceId={workspaceId} appId={appId} pageId={pageId} />
           <LandingControl workspaceId={workspaceId} appId={appId} pageId={pageId} />
+
+          {/* M60 P2 — a page is a record, so the record's thread is the page's. */}
+          {pageType && (
+            <CommentsPanel
+              workspaceId={workspaceId}
+              appId={appId}
+              entryId={pageId}
+              typeId={pageType.id}
+              currentUserId={session.data?.user?.id ?? null}
+            />
+          )}
 
           <div className="mt-6 border-t pt-4">
             <button

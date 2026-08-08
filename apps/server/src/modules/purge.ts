@@ -52,6 +52,7 @@ export async function purgeApp(
     entryVotes,
     perspectives,
     types,
+    entryComments,
     webhooksLog,
     wizardRuns,
     wizards,
@@ -75,6 +76,11 @@ export async function purgeApp(
         and(eq(entriesHistory.workspaceId, workspaceId), inArray(entriesHistory.typeId, typeIds)),
       );
   }
+  // Comments are keyed by app directly — they are metadata about records, so
+  // they go with the app whether or not the record's type is still listed.
+  await db
+    .delete(entryComments)
+    .where(and(eq(entryComments.workspaceId, workspaceId), eq(entryComments.appId, appId)));
   await db
     .delete(webhooksLog)
     .where(and(eq(webhooksLog.workspaceId, workspaceId), eq(webhooksLog.appId, appId)));

@@ -189,6 +189,44 @@ export const webhooksLog = pgTable("webhooks_log", {
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * M60 P2 — comments on a record.
+ *
+ * On a *record*, not on a page, because a page **is** a record (`PAGE_KIND`),
+ * so writing this once gives both. Shaped like `entries_history` for the same
+ * reason: one table per workspace carrying the `type_id`, since M61 gave every
+ * type its own table and an entry id alone no longer says where its record
+ * lives.
+ *
+ * Not a sub-table of records, which is the other obvious home and the one
+ * legacy's discussion view uses. A comment is metadata about a record rather
+ * than data belonging to the app: it must not appear in the schema designer,
+ * count against the record quota, or show up in an export of the table's data.
+ */
+export const entryComments = pgTable("entry_comments", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("comment")),
+  workspaceId: text("workspace_id").notNull(),
+  appId: text("app_id").notNull(),
+  typeId: text("type_id").notNull(),
+  entryId: text("entry_id").notNull(),
+  /**
+   * One level of replies, and deliberately only one. A thread that nests
+   * without limit renders as a staircase and reads worse than the flat list it
+   * replaced; the reply-to-a-reply case is served by mentioning the person.
+   */
+  parentId: text("parent_id"),
+  /** Plain text, with `@[label](kind:id)` mention tokens — see `mentions.ts`. */
+  body: text("body").notNull(),
+  authorId: text("author_id"),
+  /** Set when somebody marks the thread dealt with; the comment is kept. */
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  resolvedBy: text("resolved_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Per-user vote records; the entry's field value stores the aggregate. */
 export const entryVotes = pgTable(
   "entry_votes",

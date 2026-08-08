@@ -406,6 +406,19 @@ export interface DocTemplate {
   body: string;
 }
 
+/** M60 P2 — one comment on a record, as the thread endpoint returns it. */
+export interface Comment {
+  id: string;
+  parentId: string | null;
+  body: string;
+  authorId: string | null;
+  authorName: string;
+  resolvedAt: string | null;
+  resolvedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Member {
   userId: string;
   role: string;
@@ -1839,6 +1852,34 @@ export const api = {
     request<{ ok: boolean; primary: string }>(`/api/me/emails/${emailId}/primary`, json({})),
 
   members: (workspaceId: string) => request<Member[]>(`/api/workspaces/${workspaceId}/members`),
+
+  /**
+   * M60 P2 — a record's comment thread. A page is a record, so the notebook
+   * and the CRM use the same four calls.
+   */
+  comments: (workspaceId: string, appId: string, entryId: string, typeId: string) =>
+    request<{ comments: Comment[] }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/comments?typeId=${typeId}`,
+    ).then((result) => result.comments),
+  addComment: (
+    workspaceId: string,
+    appId: string,
+    entryId: string,
+    body: { typeId: string; body: string; parentId?: string },
+  ) =>
+    request<Comment>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/comments`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+  resolveComment: (workspaceId: string, appId: string, commentId: string, resolved: boolean) =>
+    request<Comment>(`/api/workspaces/${workspaceId}/applications/${appId}/comments/${commentId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ resolved }),
+    }),
+  deleteComment: (workspaceId: string, appId: string, commentId: string) =>
+    request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/comments/${commentId}`, {
+      method: "DELETE",
+    }),
   invitations: (workspaceId: string) =>
     request<Invitation[]>(`/api/workspaces/${workspaceId}/invitations`),
   invite: (workspaceId: string, input: { email: string; role?: string }) =>
