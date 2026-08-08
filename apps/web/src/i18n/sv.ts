@@ -92,6 +92,7 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "account.currentPassword": "Nuvarande lösenord",
   "account.passwordChanged": "Lösenordet är bytt. Övriga sessioner loggades ut.",
 
+  "breadcrumbs.appMenu": "Applikationsmeny",
   "app.dashboards": "Instrumentpaneler",
   "app.workflows": "Automatiseringar",
   "app.newTablePlaceholder": "Namn på ny datatyp",

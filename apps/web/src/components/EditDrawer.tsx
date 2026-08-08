@@ -28,7 +28,11 @@ export default function EditDrawer({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: backdrop click-to-close is a mouse-only convenience; Escape (above) and the Close button already close it for keyboard/AT users
     // biome-ignore lint/a11y/useKeyWithClickEvents: see above
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-40 flex justify-end bg-black/30"
+      data-testid="edit-drawer"
+      onClick={onClose}
+    >
       {/* biome-ignore lint/a11y/noStaticElementInteractions: only stops the backdrop's click-to-close from firing when clicking inside the drawer; not a control of its own */}
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
       <div

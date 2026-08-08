@@ -17,11 +17,19 @@ import { useT } from "../i18n";
 import { EntityIcon } from "../icons";
 import { getLicence } from "../licences";
 import { clientRegistry } from "../plugins";
+import { useUrlEnum, useUrlParam } from "../urlState";
 
 // Lazy so ECharts (used by the `dash` app view) stays out of the main bundle.
 const DashboardInline = lazy(() => import("../components/dashboardRender"));
 
 type DrawerSurface = "schema" | "documents" | "email" | "settings";
+
+/**
+ * M43 follow-up 2 — the edit panels are addressed by `?edit=`, as legacy's
+ * were. A drawer somebody is looking at can be linked to, survives a reload,
+ * and closes on Back; see `urlState.ts` for why that is worth a query param.
+ */
+const DRAWERS = ["schema", "documents", "email", "settings"] as const;
 
 /**
  * M43/M44 layout: entering an app shows its configured **main view** (a
@@ -54,7 +62,10 @@ export default function AppPage() {
   const allTypes = types.data ?? [];
   const tables = allTypes.filter((node) => node.kind === OBJECT_KIND && node.parentId === null);
   // null = show the app main view (the landing); otherwise the table's data.
-  const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
+  // M43 follow-up 3 — the selected table is in the address bar, which is what
+  // lets the breadcrumb name it and what makes a table a link somebody can
+  // send. Replaced rather than pushed: see `urlState.ts`.
+  const [selectedTableId, setSelectedTableId] = useUrlParam("table", { push: false });
   const selectedTable = selectedTableId
     ? tables.find((table) => table.id === selectedTableId)
     : undefined;
@@ -77,7 +88,7 @@ export default function AppPage() {
     },
   });
 
-  const [drawer, setDrawer] = useState<DrawerSurface | null>(null);
+  const [drawer, setDrawer] = useUrlEnum<DrawerSurface>("edit", DRAWERS);
   const [navOpen, setNavOpen] = useState(false);
 
   // Context handed to the app main view plugin.

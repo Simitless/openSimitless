@@ -92,6 +92,7 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "account.currentPassword": "Jelenlegi jelszó",
   "account.passwordChanged": "Jelszó módosítva. A többi munkamenetet kijelentkeztettük.",
 
+  "breadcrumbs.appMenu": "Alkalmazás menü",
   "app.dashboards": "Irányítópultok",
   "app.workflows": "Automatizálások",
   "app.newTablePlaceholder": "Új adattípus neve",

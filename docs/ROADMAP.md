@@ -27,7 +27,7 @@ Rules of maintenance:
 | M41 | App locking, auditability & certification path | ✅ #44 | section below |
 | R1–R4 | AI risk workstreams (scoped tokens, injection, metering, bias) | 🟡 | section below — R1 ✅ (#43); R2 ✅ red-team pass done; R3 metering ✅ (budgets + usage), hosted credits 🔒; R4 with M37 |
 | M42 | Global search (⌘K palette + cross-workspace endpoint) | ✅ #45 | promoted from the backlog |
-| M43 | UX parity shell (breadcrumbs, tour, responsive pass) | ✅ P1 | section below — follow-ups open |
+| M43 | UX parity shell (breadcrumbs, tour, responsive pass) | ✅ | section below — the six UX follow-ups are done; items 7 (global nav drawer) and 8 (UI fidelity) stay open by their own terms |
 | M44 | Everything-is-a-plugin (SDK extension-point completion) | ✅ | section below — field/view/app-view/exporter/connector, **both workflow contracts, dashboard widgets, the document renderer, email transport, and `ImporterPlugin`** shipped (Phase 1+2+3 done). This row's own note had gone stale: `ConnectorPlugin` scheduled sync shipped with M39 P2, and M39 P3 (below) later added `ConnectorPlugin.configFields`, so every extension point this milestone named is now built |
 | M45 | Workflows: visual editor + the n8n question | ✅ | section below — n8n bridge ✅ [docs/INTEGRATIONS.md](INTEGRATIONS.md); visual editor now a react-flow canvas |
 | M48 | **External end-user accounts (app portals)** | ✅ P1+P2+P3 | section below — MVP portal, visibility rules/magic link, and OAuth sign-in (B28) shipped |
@@ -384,18 +384,37 @@ Shipped in the first pass: explicit light theme base (bug fix),
 breadcrumbs, left drawer (tables + app menu), right edit drawers for
 schema/documents/email/settings.
 
-**UX follow-ups** (in legacy-fidelity order):
-1. Record detail as a centered modal over the table (deep-linkable query
-   param) in addition to the full page.
-2. Deep-linkable drawers (`?edit=schema|settings|…` via router search
-   params) — legacy behaviour, shareable/bookmarkable.
-3. Breadcrumb [⋮] shortcut menu (app hub) + type-level crumb.
-4. Workspace settings as an edit drawer over the workspace page.
-5. Per-app colors (legacy `appColors` dynamic CSS) — the customCss
-   mechanism already exists; add a color picker preset.
-6. Configurable app main views (legacy `AppViewsConfig`: lists, sun,
-   mobile, dash, puzzle, tab, accordion, buttons) — the app's landing
-   arrangement, distinct from per-table views.
+**UX follow-ups**, audited 2026-08-08 before building — four of the six
+had shipped under other headings, which is why this list is now mostly
+ticks:
+1. ✅ Record detail as a centered modal over the table — shipped with
+   B15's popup cascade (`EntryPopup.tsx`).
+2. ✅ **Deep-linkable drawers** (2026-08-08) — `?edit=schema|documents|
+   email|settings`. Not the router's typed search params but plain
+   `URLSearchParams`, the way B17's `?ppv=` already works: one mechanism
+   for "state in the query string" rather than two fighting over the same
+   URL. **Panels push a history entry and view state replaces one** — Back
+   should close the drawer you opened, and should not step back through
+   every table you clicked on the way here.
+3. ✅ **Breadcrumb [⋮] menu + table crumb** (2026-08-08). Both needed the
+   same thing and arrived together: the breadcrumb lives in the shell,
+   above every page, so it cannot see a `useState` inside one. The table
+   is now `?table=` and the panels `?edit=`, which is also what makes each
+   of them a link somebody can send.
+4. ✅ **Workspace settings as a drawer** over the workspace page
+   (2026-08-08), with `/w/:id/settings` still its own address — the panel
+   was extracted from the page rather than moved, so both render the same
+   component instead of two that must be kept saying the same thing.
+5. ✅ Per-app colours — shipped (`appColors.ts`, brand colour → palette).
+6. ✅ Configurable app main views — shipped with M44's `AppViewPlugin`
+   (`application.mainView.kind`, picked in app settings).
+
+   *Found while building 2 and 3:* `pushState` does not fire `popstate` —
+   that event is for the **user** navigating — so two components sharing a
+   parameter never see each other's writes. The breadcrumb menu changed
+   the URL while the drawer stayed shut. `urlState.ts` is therefore a
+   subscribed store: every write announces, and `popstate` feeds the same
+   channel, so Back is indistinguishable from a write.
 7. Global left drawer for account/workspace nav (legacy headerContent)
    if the header row gets crowded.
 8. **UI fidelity pass** (user directive 2026-07-18): reproduce legacy

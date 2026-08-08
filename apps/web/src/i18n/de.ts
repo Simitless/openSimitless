@@ -92,6 +92,7 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "account.currentPassword": "Aktuelles Passwort",
   "account.passwordChanged": "Passwort geändert. Andere Sitzungen wurden abgemeldet.",
 
+  "breadcrumbs.appMenu": "Anwendungsmenü",
   "app.dashboards": "Dashboards",
   "app.workflows": "Automatisierungen",
   "app.newTablePlaceholder": "Name des neuen Datentyps",
