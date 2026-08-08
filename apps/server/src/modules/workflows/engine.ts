@@ -13,6 +13,7 @@ import { bus } from "../../realtime";
 import { AI_STEP_SYSTEM, aiConfigOf, runAi } from "../ai";
 import { writeRulesOf } from "../entries/constraints";
 import { entryTableFor } from "../entries/entryTable";
+import { indexLinks, referencesInData } from "../entryLinks";
 import { prepareEntryData } from "../entries/prepare";
 import { applySequences } from "../entries/sequence";
 import { toStorage } from "../entries/storageEncoding";
@@ -138,6 +139,20 @@ function actionContext(
           data: toStorage(fields, prepared),
         })
         .returning({ id: table.id });
+      // M60 P2: a workflow writing a body writes whatever references are in
+      // it. Indexed here rather than at each action because this is the one
+      // place every action's write goes through.
+      if (created?.id)
+        await indexLinks(
+          db,
+          {
+            workspaceId: context.workspaceId,
+            appId: context.appId,
+            entryId: created.id,
+            typeId,
+          },
+          referencesInData(toStorage(fields, prepared)),
+        );
       bus.publish({
         scope: "entries",
         action: "created",
@@ -152,6 +167,16 @@ function actionContext(
       .update(table)
       .set({ data: toStorage(fields, prepared), updatedAt: new Date() })
       .where(and(eq(table.workspaceId, context.workspaceId), eq(table.id, context.entryId!)));
+    await indexLinks(
+      db,
+      {
+        workspaceId: context.workspaceId,
+        appId: context.appId,
+        entryId: context.entryId as string,
+        typeId,
+      },
+      referencesInData(toStorage(fields, prepared)),
+    );
     // Later actions in this workflow see what this one wrote.
     context.data = prepared;
     bus.publish({

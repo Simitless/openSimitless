@@ -1,5 +1,5 @@
 import { dataSchema } from "@simitless/core";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { DataDb } from "../db/routing";
 import { entryTableFor } from "./entries/entryTable";
 import { mentionedUserIds, mentionsToText } from "./mentions";
@@ -98,6 +98,32 @@ export async function entryExists(
     .where(and(eq(table.workspaceId, workspaceId), eq(table.id, entryId)))
     .limit(1);
   return row !== undefined;
+}
+
+/**
+ * Delete the threads of records that are gone.
+ *
+ * A comment is only ever read through its record, so one left behind by a
+ * delete is invisible rather than wrong — which is exactly why it would never
+ * be noticed. It is also somebody's words about somebody's data, sitting in a
+ * table after the thing it was about was deleted, and "delete this record" has
+ * to mean it.
+ *
+ * Safe to do at once rather than on a grace period like the orphaned files: a
+ * deleted record cannot be restored (the rollback route needs the row to still
+ * exist), so there is nothing left for the thread to come back to.
+ */
+export async function forgetComments(
+  db: DataDb,
+  workspaceId: string,
+  entryIds: string[],
+): Promise<void> {
+  if (entryIds.length === 0) return;
+  await db
+    .delete(entryComments)
+    .where(
+      and(eq(entryComments.workspaceId, workspaceId), inArray(entryComments.entryId, entryIds)),
+    );
 }
 
 /**

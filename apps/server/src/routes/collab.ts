@@ -10,8 +10,6 @@ import { dataDbForWorkspace } from "../db/routing";
 import { appLockGuard } from "../modules/appLock";
 import { type AppMail, asAppSmtp, sendViaAppSmtp } from "../modules/appSmtp";
 import { recordEntryHistory } from "../modules/audit";
-import { markOrphans } from "../modules/orphanObjects";
-import { fileUrlsIn } from "../modules/storageKeys";
 import { sanitizeTemplateBody } from "../modules/docTemplates";
 import { sendMail } from "../modules/email";
 import {
@@ -21,6 +19,7 @@ import {
   readOnlyFieldErrors,
   typeAccessDenied,
 } from "../modules/entries/acl";
+import { removeChildrenRefusal, writeRulesOf } from "../modules/entries/constraints";
 import { fillTemplate } from "../modules/entries/emailTemplate";
 import { entryTableFor } from "../modules/entries/entryTable";
 import {
@@ -29,11 +28,14 @@ import {
   releaseFieldLock,
 } from "../modules/entries/fieldLocks";
 import { acquireLock, lockHolder, releaseLock } from "../modules/entries/locks";
-import { removeChildrenRefusal, writeRulesOf } from "../modules/entries/constraints";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { fromStorage, toStorage } from "../modules/entries/storageEncoding";
 import { enforceUniqueInTx } from "../modules/entries/unique";
 import { type FieldRow, validateEntryData } from "../modules/entries/validate";
+import { forgetComments } from "../modules/comments";
+import { forgetEntryLinks, indexLinks, referencesInData } from "../modules/entryLinks";
+import { markOrphans } from "../modules/orphanObjects";
+import { fileUrlsIn } from "../modules/storageKeys";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
@@ -431,6 +433,15 @@ export default async function collabRoutes(app: FastifyInstance) {
           data: row.data,
           changedBy: currentUserId(request),
         });
+        // A bulk edit can set a richtext field across many rows, so the same
+        // index the single-record route maintains is maintained here. A rule
+        // kept by one write path and not the other is a rule you get around by
+        // ticking two boxes — the same reasoning as the cardinality floor above.
+        await indexLinks(
+          db,
+          { workspaceId, appId, entryId: row.id, typeId: body.typeId },
+          referencesInData(toStorage(fields, merged)),
+        );
         updated++;
       }
       bus.publish({ scope: "entries", action: "updated", workspaceId, appId });
@@ -492,6 +503,9 @@ export default async function collabRoutes(app: FastifyInstance) {
         // out a grace period first.
         markOrphans(workspaceId, fileUrlsIn(gone.data));
       }
+      const goneIds = deleted.map((gone) => gone.id);
+      await forgetEntryLinks(db, workspaceId, goneIds);
+      await forgetComments(db, workspaceId, goneIds);
       bus.publish({ scope: "entries", action: "deleted", workspaceId, appId });
       return { deleted: deleted.length };
     },

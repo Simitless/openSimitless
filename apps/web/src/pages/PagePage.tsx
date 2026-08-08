@@ -7,6 +7,7 @@ import { authClient } from "../auth-client";
 import CommentsPanel from "../components/CommentsPanel";
 import EmbedSnippet from "../components/EmbedSnippet";
 import EntryFormPanel from "../components/EntryFormPanel";
+import LinkedFrom from "../components/LinkedFrom";
 import { usePageEmbedHost } from "../components/PageEmbeds";
 import { useT } from "../i18n";
 
@@ -164,7 +165,17 @@ export default function PagePage() {
           <PublishControl workspaceId={workspaceId} appId={appId} pageId={pageId} />
           <LandingControl workspaceId={workspaceId} appId={appId} pageId={pageId} />
 
-          {/* M60 P2 — a page is a record, so the record's thread is the page's. */}
+          {/* M60 P2 — a page is a record, so it gets the record's backlinks
+              and the record's thread. */}
+          {pageType && (
+            <LinkedFrom
+              workspaceId={workspaceId}
+              appId={appId}
+              entryId={pageId}
+              typeId={pageType.id}
+            />
+          )}
+
           {pageType && (
             <CommentsPanel
               workspaceId={workspaceId}

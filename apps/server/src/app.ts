@@ -22,6 +22,7 @@ import applicationRoutes from "./routes/applications";
 import backupRoutes from "./routes/backups";
 import collabRoutes from "./routes/collab";
 import commentRoutes from "./routes/comments";
+import linkedFromRoutes from "./routes/linkedFrom";
 import configHistoryRoutes from "./routes/configHistory";
 import connectorRoutes from "./routes/connectors";
 import createLinkRoutes from "./routes/createLinks";
@@ -435,6 +436,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(publicRoutes, { prefix: "/api" });
   await app.register(collabRoutes, { prefix: "/api" });
   await app.register(commentRoutes, { prefix: "/api" });
+  await app.register(linkedFromRoutes, { prefix: "/api" });
   await app.register(adminRoutes, { prefix: "/api" });
   await app.register(docTemplateRoutes, { prefix: "/api" });
   await app.register(meRoutes, { prefix: "/api" });

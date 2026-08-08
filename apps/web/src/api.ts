@@ -419,6 +419,23 @@ export interface Comment {
   updatedAt: string;
 }
 
+/**
+ * M60 P2 — one record whose *prose* points at the record being looked at.
+ *
+ * Not `BacklinkGroup`, which is the other sense of the same word: a relation
+ * field's value, i.e. data. This is something somebody wrote — an embed in a
+ * body or a mention in a comment — and it is shown as "Linked from" rather than
+ * "Referenced by" so the two are never mistaken for each other.
+ */
+export interface LinkedFrom {
+  entryId: string;
+  typeId: string;
+  label: string;
+  isPage: boolean;
+  /** Written in a comment *on* that record rather than in its body. */
+  viaComment: boolean;
+}
+
 export interface Member {
   userId: string;
   role: string;
@@ -1880,6 +1897,10 @@ export const api = {
     request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/comments/${commentId}`, {
       method: "DELETE",
     }),
+  linkedFrom: (workspaceId: string, appId: string, entryId: string, typeId: string) =>
+    request<{ links: LinkedFrom[] }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/linked-from?typeId=${typeId}`,
+    ).then((result) => result.links),
   invitations: (workspaceId: string) =>
     request<Invitation[]>(`/api/workspaces/${workspaceId}/invitations`),
   invite: (workspaceId: string, input: { email: string; role?: string }) =>

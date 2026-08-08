@@ -4,16 +4,17 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, OBJECT_KIND } from "../api";
 import { authClient } from "../auth-client";
-import CommentsPanel from "./CommentsPanel";
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { useT } from "../i18n";
 import { effectiveLicenceId } from "../licences";
 import { clientRegistry } from "../plugins";
 import { trackingCentrale, useBackgroundTracking } from "../tracking";
 import { useEntryLock } from "../useEntryLock";
+import CommentsPanel from "./CommentsPanel";
 import EntriesTable from "./EntriesTable";
 import EntryFormPanel from "./EntryFormPanel";
 import { LicenceBadge } from "./LicenceControls";
+import LinkedFrom from "./LinkedFrom";
 
 const VOTE_KINDS = new Set(["voting", "cumulvote"]);
 
@@ -742,6 +743,12 @@ export default function EntryDetail({
       {/* M60 P2 — the same thread a page gets, because a page is a record.
           Not shown in the popup: a comment is a conversation, and a panel you
           opened to change one cell is the wrong place to start one. */}
+      {/* M60 P2 — pages and comments that point at this record. Above the
+          thread, because it is context for reading it rather than part of it. */}
+      {!embedded && (
+        <LinkedFrom workspaceId={workspaceId} appId={appId} entryId={entryId} typeId={typeId} />
+      )}
+
       {!embedded && (
         <CommentsPanel
           workspaceId={workspaceId}

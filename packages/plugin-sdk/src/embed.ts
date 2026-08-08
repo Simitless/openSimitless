@@ -91,6 +91,35 @@ export function parseEmbedAttrs(attribs: Record<string, string>): EmbedTarget | 
   return { kind, id };
 }
 
+/**
+ * Every embed in a stored body, in the order they appear.
+ *
+ * The server reads bodies back for two unrelated reasons — deciding which
+ * embeds a published page may render, and indexing what a page points at for
+ * backlinks — and both were about to grow their own regex over the same
+ * markup. One walk, here, beside the attribute names it is walking over.
+ *
+ * A regex rather than a document parse, deliberately: the body was sanitized on
+ * write, so an embed node is exactly a `div` with these attributes and nothing
+ * else, and every candidate still goes through `parseEmbedAttrs` before it
+ * counts. We are collecting ids to look up, not deciding anything from the
+ * markup's shape.
+ */
+export function findEmbedTargets(html: string): EmbedTarget[] {
+  const found: EmbedTarget[] = [];
+  const attr = (tag: string, name: string) =>
+    new RegExp(`${name}\\s*=\\s*["']([^"']*)["']`).exec(tag)?.[1] ?? "";
+  for (const tag of html.matchAll(/<[^>]+>/g)) {
+    const target = parseEmbedAttrs({
+      [EMBED_KIND_ATTR]: attr(tag[0], EMBED_KIND_ATTR),
+      [EMBED_ID_ATTR]: attr(tag[0], EMBED_ID_ATTR),
+      [EMBED_TYPE_ATTR]: attr(tag[0], EMBED_TYPE_ATTR),
+    });
+    if (target) found.push(target);
+  }
+  return found;
+}
+
 /** The attributes for one embed — the only place they are spelled out. */
 export function embedAttrs(target: EmbedTarget): Record<string, string> {
   const attrs: Record<string, string> = {

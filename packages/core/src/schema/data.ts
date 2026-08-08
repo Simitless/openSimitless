@@ -227,6 +227,45 @@ export const entryComments = pgTable("entry_comments", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * M60 P2 — what points at a record: the index behind "linked from".
+ *
+ * A backlink is the half of a reference the reference itself does not carry. A
+ * page body holding `<div data-embed="record" …>` knows where it points; the
+ * record it points at knows nothing, and finding out means asking every table
+ * in the app whether any of its rows mention this id. Since M61 that is a scan
+ * per type, so the answer is written down when the reference is written rather
+ * than searched for when somebody asks.
+ *
+ * **Derived, never authoritative.** Every row here restates something already
+ * stored in a body or a comment — the same relationship `entry_history` has to
+ * the record, or the orphan-object marks have to the files. A row that goes
+ * missing costs a backlink, not data, and `rebuildEntryLinks` recomputes the
+ * lot from the bodies that are the truth.
+ *
+ * The source is identified in two parts on purpose: `source_entry_id` is the
+ * record a reader would be sent to, and `source_comment_id` says the reference
+ * was made *about* that record rather than in it. Both are needed — "the
+ * runbook links here" and "somebody mentioned this in a comment on the runbook"
+ * are different sentences, and the second one is not a link on the page.
+ */
+export const entryLinks = pgTable("entry_links", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("entryLink")),
+  workspaceId: text("workspace_id").notNull(),
+  appId: text("app_id").notNull(),
+  /** The record the reference was written on or about. */
+  sourceEntryId: text("source_entry_id").notNull(),
+  sourceTypeId: text("source_type_id").notNull(),
+  /** Set when the reference is a comment's `@`-mention rather than a body's embed. */
+  sourceCommentId: text("source_comment_id"),
+  targetEntryId: text("target_entry_id").notNull(),
+  /** M61: an entry id alone does not say which table holds the record. */
+  targetTypeId: text("target_type_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Per-user vote records; the entry's field value stores the aggregate. */
 export const entryVotes = pgTable(
   "entry_votes",

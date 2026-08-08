@@ -1,4 +1,4 @@
-import { dataSchema, idSchema } from "@simitless/core";
+import { controlSchema, dataSchema, idSchema } from "@simitless/core";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -9,12 +9,11 @@ import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { logAction } from "../modules/audit";
 import { commentsOf, entryExists, notifyMentioned } from "../modules/comments";
-import { ownRowsOnly, typeAccessDenied } from "../modules/entries/acl";
-import { entryTableFor } from "../modules/entries/entryTable";
+import { readableEntry } from "../modules/entries/recordAccess";
+import { forgetCommentLinks, indexLinks, referencesInComment } from "../modules/entryLinks";
 import { bus } from "../realtime";
-import { controlSchema } from "@simitless/core";
 
-const { entryComments, types } = dataSchema;
+const { entryComments } = dataSchema;
 
 /**
  * M60 P2 — comments on a record, and therefore on a page.
@@ -35,49 +34,6 @@ const createSchema = z.object({
   /** One level of replies; a reply to a reply attaches to the same parent. */
   parentId: idSchema("comment").optional(),
 });
-
-/**
- * Whether this caller may see this record — the whole of the comment
- * permission model.
- *
- * Deliberately re-derived here rather than passed in: the type's ACL and its
- * row-level rule are properties of the record, and a comment route that took
- * somebody's word for them would be a second door into the same house.
- */
-async function readableEntry(
-  db: Awaited<ReturnType<typeof dataDbForWorkspace>>["db"],
-  input: {
-    workspaceId: string;
-    appId: string;
-    typeId: string;
-    entryId: string;
-    role: string | undefined;
-    userId: string;
-  },
-): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
-  const [type] = await db
-    .select({ config: types.config, appId: types.appId })
-    .from(types)
-    .where(and(eq(types.workspaceId, input.workspaceId), eq(types.id, input.typeId)))
-    .limit(1);
-  if (!type) return { ok: false, status: 404, error: "type not found" };
-  // The type must belong to the app in the URL, or an app's access check is
-  // bypassed by naming a type from another one.
-  if (type.appId !== input.appId) return { ok: false, status: 404, error: "type not found" };
-  if (typeAccessDenied(type.config, input.role, "read"))
-    return { ok: false, status: 403, error: "you don't have permission to read this data type" };
-
-  const table = entryTableFor(input.typeId);
-  const [row] = await db
-    .select({ id: table.id, createdBy: table.createdBy })
-    .from(table)
-    .where(and(eq(table.workspaceId, input.workspaceId), eq(table.id, input.entryId)))
-    .limit(1);
-  if (!row) return { ok: false, status: 404, error: "entry not found" };
-  if (ownRowsOnly(type.config, input.role, "read") && row.createdBy !== input.userId)
-    return { ok: false, status: 403, error: "you can only see records you created" };
-  return { ok: true };
-}
 
 export default async function commentRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
@@ -189,6 +145,20 @@ export default async function commentRoutes(app: FastifyInstance) {
         })
         .returning();
       if (!created) throw new Error("insert returned no row");
+
+      // A comment mentioning a record points at it — the second half of M60's
+      // backlinks, and the reason a mention carries its target's table.
+      await indexLinks(
+        db,
+        {
+          workspaceId,
+          appId,
+          entryId,
+          typeId: body.typeId,
+          commentId: created.id,
+        },
+        referencesInComment(body.body),
+      );
 
       logAction({
         userId,
@@ -305,14 +275,17 @@ export default async function commentRoutes(app: FastifyInstance) {
 
       // Replies go with the comment they answer: a thread whose opening is
       // gone reads as a conversation with a hole in it.
-      await db
+      const replies = await db
         .delete(entryComments)
         .where(
           and(eq(entryComments.workspaceId, workspaceId), eq(entryComments.parentId, commentId)),
-        );
+        )
+        .returning({ id: entryComments.id });
       await db
         .delete(entryComments)
         .where(and(eq(entryComments.workspaceId, workspaceId), eq(entryComments.id, commentId)));
+      // Words that are gone stop pointing at anything.
+      await forgetCommentLinks(db, workspaceId, [commentId, ...replies.map((row) => row.id)]);
       logAction({ userId, workspaceId, kind: "comment.deleted", detail: { commentId } });
       return reply.code(204).send();
     },

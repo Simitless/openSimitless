@@ -748,6 +748,7 @@ export {
   type EmbedKind,
   type EmbedTarget,
   embedAttrs,
+  findEmbedTargets,
   isEmbedKind,
   parseEmbedAttrs,
 } from "./embed";
