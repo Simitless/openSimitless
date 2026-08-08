@@ -2,7 +2,7 @@ import { controlSchema, dataSchema, idSchema } from "@simitless/core";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { auth } from "../auth/auth";
+import { auth, portalSocialProviders } from "../auth/auth";
 import {
   currentUserId,
   requireCapability,
@@ -267,6 +267,10 @@ export default async function portalRoutes(app: FastifyInstance) {
   app.get("/portal/:workspaceId/:appId/signup-mode", async () => ({
     mode: outOfBandSignup() ? "verify-email" : "instant",
     magicLink: registry.emailTransport()?.isConfigured() ?? false,
+    // B28: which OAuth buttons to draw. Deployment-wide, like the two flags
+    // above, and revealed for the same reason — the portal page cannot offer a
+    // way in that this server has not been configured to answer.
+    social: portalSocialProviders(),
   }));
 
   /**

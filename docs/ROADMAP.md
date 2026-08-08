@@ -30,7 +30,7 @@ Rules of maintenance:
 | M43 | UX parity shell (breadcrumbs, tour, responsive pass) | ✅ P1 | section below — follow-ups open |
 | M44 | Everything-is-a-plugin (SDK extension-point completion) | ✅ | section below — field/view/app-view/exporter/connector, **both workflow contracts, dashboard widgets, the document renderer, email transport, and `ImporterPlugin`** shipped (Phase 1+2+3 done). This row's own note had gone stale: `ConnectorPlugin` scheduled sync shipped with M39 P2, and M39 P3 (below) later added `ConnectorPlugin.configFields`, so every extension point this milestone named is now built |
 | M45 | Workflows: visual editor + the n8n question | ✅ | section below — n8n bridge ✅ [docs/INTEGRATIONS.md](INTEGRATIONS.md); visual editor now a react-flow canvas |
-| M48 | **External end-user accounts (app portals)** | ✅ P1+P2 | section below — MVP portal + visibility rules/magic link shipped |
+| M48 | **External end-user accounts (app portals)** | ✅ P1+P2+P3 | section below — MVP portal, visibility rules/magic link, and OAuth sign-in (B28) shipped |
 | M49 | Custom domains (portals at app.customer.com) | ✅ P1+P2 | section below — verified domains + public resolver; re-verification/expiry + per-domain session scoping shipped |
 | M50 | Permissions / constraints / licences parity audit | ✅ | section below — findings folded into M56 + field ACL |
 | M56 | Custom roles + granular rights engine | ✅ P1 | section below — additive capabilities (Option A) |
@@ -2115,9 +2115,36 @@ legacy spec files. Promote to milestones as needed.
   remapped, and a config that refused to import because a page did not exist
   yet would be worse than one that names nothing. The public route resolves it
   and 404s — the same answer an app that never had a landing gives.
-- **B28 — Portal social login (M48 P3)** — OAuth/OIDC sign-in for *portal
-  end-users* (Better Auth has the plugins). The M48 P2 label is consumed by
-  visibility rules + magic link; self-host maker SSO stays B6.
+- **B28 — Portal social login (M48 P3)** — ✅ shipped (2026-08-08). OAuth
+  sign-in for *portal end-users*; self-host maker SSO stays B6.
+
+  **It was small, because the hard part was already built.** A social sign-in
+  produces a session and nothing else — no workspace membership, no portal
+  grant — and "signed in but with no grant" is exactly the state the magic link
+  introduced and `/claim` already resolves. So this is a provider config, a
+  button, and a redirect back to the portal page; arriving holding a session is
+  all a new sign-in method has to do.
+
+  **Credentials are deployment-wide, not per app**, and that is the design
+  rather than a shortcut. A per-app client id would mean every maker
+  registering their own OAuth application with the provider, proving a domain,
+  and handing this platform a client secret to store — a large ask and a
+  secret-custody problem, bought for a consent screen that says their name
+  instead of the operator's. One client per deployment is what a hosted
+  platform normally is, and a self-hoster registering their own is the same two
+  variables.
+
+  **What is actually tested is what counts as configured.** Not "does OAuth
+  work" — Better Auth's job — but that a *half*-set pair offers nothing: a
+  client id pasted in while somebody goes to fetch the secret must leave the
+  portal looking exactly as it did. `configuredSocialProviders` is a pure
+  function of the environment for that reason, and a deployment that has not
+  asked for any of this gets `social: []` and no buttons.
+
+  An OAuth provider has already proved the address it hands over, so those
+  accounts are trusted for linking — which matters because the portal's data
+  routes gate on a verified email, and a user who has just proved who they are
+  to Google should not then be sent hunting for a confirmation mail.
 - **B29 — Marketplace** — ✅ shipped (2026-08-03), product-requested
   explicitly over the smaller options this could have stayed. Legacy's
   `market` flag was thin: a self-serve per-app toggle plus a static

@@ -61,8 +61,12 @@ test("portal signup-mode reports which flow is active", async () => {
 
   const res = await api.get(`/api/portal/${ws.id}/${app.id}/signup-mode`);
   expect(res.ok()).toBeTruthy();
-  const { mode } = (await res.json()) as { mode: string };
+  const { mode, social } = (await res.json()) as { mode: string; social: string[] };
   // "verify-email" once SMTP_URL is configured; "instant" (with a UI warning)
   // when it is not — the dev stack has no SMTP, so this is normally "instant".
   expect(["verify-email", "instant"]).toContain(mode);
+  // B28: an OAuth button is drawn only for a provider this deployment has
+  // credentials for. The dev stack has none, so the portal offers none — which
+  // is also the answer every existing deployment gets without changing a thing.
+  expect(social, "no credentials, no buttons").toEqual([]);
 });

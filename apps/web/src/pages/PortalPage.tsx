@@ -224,6 +224,55 @@ function PortalAuth({ workspaceId, appId }: { workspaceId: string; appId: string
         )}
         {error && <p className="text-sm text-red-600">{error}</p>}
       </form>
+      <SocialButtons providers={signupMode.data?.social ?? []} onError={setError} />
+    </div>
+  );
+}
+
+/**
+ * B28 (M48 P3) — OAuth sign-in for portal end-users.
+ *
+ * One row of buttons under the form rather than a separate mode, because it is
+ * not a third way to *do* the form: it replaces the form. Drawn only for
+ * providers this deployment configured (see `config.ts` for why that is
+ * deployment-wide), so a portal never offers a door the server cannot open.
+ *
+ * The redirect comes back to this same portal page, which is what makes the
+ * rest work with no new code: the page already claims a portal grant for a
+ * signed-in visitor who has none, which is the flow the magic link introduced.
+ * A social sign-in is one more way to arrive holding a session, and arriving is
+ * all it has to do.
+ */
+function SocialButtons({
+  providers,
+  onError,
+}: {
+  providers: string[];
+  onError: (message: string) => void;
+}) {
+  if (providers.length === 0) return null;
+  const label: Record<string, string> = { google: "Google", github: "GitHub" };
+  return (
+    <div className="mt-4 border-t pt-4" data-testid="portal-social">
+      <p className="mb-2 text-center text-gray-400 text-xs">or continue with</p>
+      <div className="flex justify-center gap-2">
+        {providers.map((provider) => (
+          <button
+            key={provider}
+            type="button"
+            className="rounded-lg border px-3 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-800"
+            onClick={() => {
+              void authClient.signIn
+                .social({ provider, callbackURL: window.location.href })
+                .catch((caught: unknown) =>
+                  onError(caught instanceof Error ? caught.message : String(caught)),
+                );
+            }}
+          >
+            {label[provider] ?? provider}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

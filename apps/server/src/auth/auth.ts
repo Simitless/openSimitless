@@ -5,6 +5,21 @@ import { eq } from "drizzle-orm";
 import { controlSchema, newId } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
+import { configuredSocialProviders, type OAuthCredentials } from "./socialProviders";
+
+/**
+ * The providers to hand Better Auth, and the list the portal draws buttons
+ * from. Both come from one place — see `socialProviders.ts` for what "offered"
+ * means and why the credentials are deployment-wide.
+ */
+function socialProviders(): Record<string, OAuthCredentials> {
+  return configuredSocialProviders(env as unknown as Record<string, string | undefined>);
+}
+
+/** Which providers are on offer — read by the portal to draw its buttons. */
+export function portalSocialProviders(): string[] {
+  return Object.keys(socialProviders());
+}
 
 export const auth = betterAuth({
   plugins: [
@@ -47,6 +62,33 @@ export const auth = betterAuth({
       },
     }),
   ],
+  /**
+   * B28 (M48 P3) — OAuth sign-in, offered to **portal end-users**.
+   *
+   * Built from whichever providers the deployment configured; an unconfigured
+   * one is not listed, so Better Auth never mounts a route that could only
+   * fail. See `config.ts` for why the credentials are deployment-wide rather
+   * than per app, and `portalSocialProviders()` for what the portal shows.
+   *
+   * A social sign-in produces a session and nothing else — no workspace
+   * membership, and no portal grant. The grant is claimed afterwards by the
+   * portal page through the `/claim` route the magic link already uses, which
+   * is what keeps "who is this person" and "what may they reach" separate.
+   */
+  socialProviders: socialProviders(),
+  /**
+   * An OAuth provider has already proved the address it hands over, and
+   * Better Auth records that on the account. Trusting it is what makes social
+   * sign-in useful for a portal at all: the portal's data routes gate on a
+   * verified email, and a user who has just proved their identity to Google
+   * should not then be asked to find a confirmation mail.
+   */
+  account: {
+    accountLinking: {
+      enabled: true,
+      trustedProviders: [...portalSocialProviders(), "email-password"],
+    },
+  },
   baseURL: env.BETTER_AUTH_URL,
   basePath: "/api/auth",
   secret: env.BETTER_AUTH_SECRET,

@@ -2031,9 +2031,12 @@ export const api = {
     ),
   /** How sign-up behaves on this deployment: "verify-email" (secure) or "instant". */
   portalSignupMode: (workspaceId: string, appId: string) =>
-    request<{ mode: "verify-email" | "instant"; magicLink: boolean }>(
-      `/api/portal/${workspaceId}/${appId}/signup-mode`,
-    ),
+    request<{
+      mode: "verify-email" | "instant";
+      magicLink: boolean;
+      /** B28: the OAuth providers this deployment offers portal end-users. */
+      social: string[];
+    }>(`/api/portal/${workspaceId}/${appId}/signup-mode`),
   /** Passwordless sign-in: always a neutral 202 ("check your inbox"). */
   portalMagicLink: (workspaceId: string, appId: string, input: { email: string; name?: string }) =>
     request<{ ok: boolean; pending: boolean }>(

@@ -116,6 +116,28 @@ const envSchema = z.object({
   /** Comma-separated emails with access to /api/admin. */
   ADMIN_EMAILS: z.string().default(""),
   /**
+   * B28 — OAuth sign-in for **portal end-users** (M48 P3).
+   *
+   * Deployment-wide rather than per app, and that is the design rather than a
+   * shortcut. A per-app client id would mean every maker registering their own
+   * OAuth application with Google or GitHub, proving a domain, and handing this
+   * platform a client secret to store — a large ask, and a secret-custody
+   * problem, in exchange for a consent screen that says their name instead of
+   * the operator's. One client per deployment is what a hosted platform
+   * normally is, and a self-hoster registering their own is exactly the same
+   * two variables.
+   *
+   * Absent = the provider is simply not offered. Nothing here is required, and
+   * a deployment with none configured behaves precisely as it did before.
+   *
+   * Maker sign-in is deliberately untouched: that is B6 (SSO), a different
+   * question with different requirements (directories, domain claims, SCIM).
+   */
+  GOOGLE_CLIENT_ID: z.string().default(""),
+  GOOGLE_CLIENT_SECRET: z.string().default(""),
+  GITHUB_CLIENT_ID: z.string().default(""),
+  GITHUB_CLIENT_SECRET: z.string().default(""),
+  /**
    * B32: where in-app and exit feedback is sent. Comma-separated. Falls back to
    * ADMIN_EMAILS when unset, so a server that has admins configured already has
    * somewhere for feedback to land.
