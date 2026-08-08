@@ -183,6 +183,8 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "ai.save": "Lagre",
   "ai.clear": "Fjern konfigurasjonen",
   "ai.configured": "Konfigurert: {provider} — {model}",
+  "ai.fromPlatform":
+    "KI leveres av denne plattformen ({model}) — ingenting å sette opp. Legg til din egen nøkkel nedenfor for å bruke din egen leverandør og fakturering.",
 
   // Builder AI (M36)
   "ai.suggestFields": "Foreslå felter",

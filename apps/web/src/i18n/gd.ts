@@ -193,6 +193,8 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "ai.save": "Sàbhail",
   "ai.clear": "Thoir air falbh an rèiteachadh",
   "ai.configured": "Air a rèiteachadh: {provider} — {model}",
+  "ai.fromPlatform":
+    "Tha AI ga sholarachadh leis an ùrlar seo ({model}) — chan eil dad ri shuidheachadh. Cuir d' iuchair fhèin ris gu h-ìosal gus do sholaraiche 's do bhileadh fhèin a chleachdadh.",
 
   // Builder AI (M36)
   "ai.suggestFields": "Mol raointean",

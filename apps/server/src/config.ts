@@ -172,6 +172,45 @@ const envSchema = z.object({
    */
   AI_CALLS_PER_HOUR_PER_USER: z.coerce.number().default(0),
   AI_TOKENS_PER_DAY_PER_WORKSPACE: z.coerce.number().default(0),
+  /**
+   * The platform's own AI provider (R3).
+   *
+   * Without this every workspace has to bring its own key before a single AI
+   * feature does anything — which is a fine story for a self-hoster and a poor
+   * one for a hosted product: "paste an API key" is the first thing a new user
+   * sees, and most of them do not have one. Set these and AI works out of the
+   * box; a workspace that configures its own still overrides it, which is what
+   * "bring your own key" now means — an escape valve for people who want their
+   * own billing, rather than the price of entry.
+   *
+   * Unset (the default) is exactly the behaviour that existed before: no
+   * platform key, workspace config or nothing.
+   */
+  AI_PROVIDER: z.enum(["", "anthropic", "openai-compatible"]).default(""),
+  AI_MODEL: z.string().default(""),
+  AI_BASE_URL: z.string().default(""),
+  AI_API_KEY: z.string().default(""),
+  /**
+   * Spend, in money rather than tokens. `AI_PRICES` is a JSON object of
+   * `{"<model prefix>": {"input": µ¢/Mtok, "output": µ¢/Mtok}}` and overrides
+   * the built-in table completely; see `modules/ai/pricing.ts` for why the
+   * built-in one is a starting point and not a fact.
+   *
+   * `AI_PRICE_DEFAULT_*` price a model the table does not know. Zero — a model
+   * we cannot price is free — is right for a self-hoster running a local
+   * model and wrong for anyone selling AI, who should set it high enough that
+   * an unrecognised model is bounded rather than unmetered.
+   */
+  AI_PRICES: z.string().default(""),
+  AI_PRICE_DEFAULT_INPUT: z.coerce.number().default(0),
+  AI_PRICE_DEFAULT_OUTPUT: z.coerce.number().default(0),
+  /**
+   * A ceiling on what one workspace may spend per UTC day, in micro-cents
+   * (1¢ = 1000 µ¢; `AI_MAX_SPEND_PER_DAY_PER_WORKSPACE=50000` is 50¢). This is
+   * what `AI_TOKENS_PER_DAY_PER_WORKSPACE` was reaching for and could not
+   * express. Both work; either one tripping refuses the call.
+   */
+  AI_MAX_SPEND_PER_DAY_PER_WORKSPACE: z.coerce.number().default(0),
 });
 
 export const env = envSchema.parse(process.env);

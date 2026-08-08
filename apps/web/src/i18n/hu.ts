@@ -184,6 +184,8 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "ai.save": "Mentés",
   "ai.clear": "Beállítás törlése",
   "ai.configured": "Beállítva: {provider} — {model}",
+  "ai.fromPlatform":
+    "Az MI-t ez a platform biztosítja ({model}) — nincs mit beállítani. Adja meg saját kulcsát alább, ha saját szolgáltatót és számlázást szeretne.",
 
   // Builder AI (M36)
   "ai.suggestFields": "Mezők javaslása",

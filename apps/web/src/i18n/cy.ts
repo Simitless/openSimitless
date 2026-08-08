@@ -185,6 +185,8 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "ai.save": "Cadw",
   "ai.clear": "Dileu'r ffurfweddiad",
   "ai.configured": "Wedi'i ffurfweddu: {provider} — {model}",
+  "ai.fromPlatform":
+    "Darperir AI gan y platfform hwn ({model}) — dim i'w osod. Ychwanegwch eich allwedd eich hun isod i ddefnyddio eich darparwr a'ch bilio eich hun.",
 
   // Builder AI (M36)
   "ai.suggestFields": "Awgrymu meysydd",

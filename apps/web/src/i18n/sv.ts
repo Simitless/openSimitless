@@ -183,6 +183,8 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "ai.save": "Spara",
   "ai.clear": "Ta bort konfigurationen",
   "ai.configured": "Konfigurerad: {provider} — {model}",
+  "ai.fromPlatform":
+    "AI tillhandahålls av denna plattform ({model}) — inget att ställa in. Lägg till din egen nyckel nedan för att använda din egen leverantör och fakturering.",
 
   // Builder AI (M36)
   "ai.suggestFields": "Föreslå fält",

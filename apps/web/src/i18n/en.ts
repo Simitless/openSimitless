@@ -191,6 +191,8 @@ export const en = {
   "ai.save": "Save",
   "ai.clear": "Remove configuration",
   "ai.configured": "Configured: {provider} — {model}",
+  "ai.fromPlatform":
+    "AI is provided by this platform ({model}) — nothing to set up. Add your own key below to use your own provider and billing instead.",
 
   // Builder AI (M36)
   "ai.suggestFields": "Suggest fields",

@@ -182,6 +182,8 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "ai.save": "Tallenna",
   "ai.clear": "Poista määritys",
   "ai.configured": "Määritetty: {provider} — {model}",
+  "ai.fromPlatform":
+    "Tekoälyn tarjoaa tämä alusta ({model}) — mitään ei tarvitse määrittää. Lisää alle oma avaimesi käyttääksesi omaa palveluntarjoajaasi ja laskutustasi.",
 
   // Builder AI (M36)
   "ai.suggestFields": "Ehdota kenttiä",

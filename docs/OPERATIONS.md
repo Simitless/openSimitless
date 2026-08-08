@@ -45,8 +45,13 @@ backups and scaling. Development setup lives in the root README.
 | `TRUST_PROXY` | unset | Trust `X-Forwarded-For` when behind a reverse proxy: `1` (one hop — Caddy/nginx on the same host), `true` (whole chain), or a comma-separated list of trusted addresses/CIDRs. **Required for the per-IP limits below to mean anything** — see §Abuse protection. |
 | `RATE_LIMIT_SIGNUP_PER_HOUR` | `50` | Accounts one address may mint per hour (sign-up, guest sign-in, magic link). `0` = off. |
 | `RATE_LIMIT_WORKSPACES_PER_HOUR` | `30` | Workspaces one address may create per hour. `0` = off. |
+| `AI_PROVIDER` | unset | `anthropic` or `openai-compatible`. Set it (with `AI_MODEL`) and **every workspace gets AI without configuring anything** — see §AI below. Unset = each workspace must bring its own key. |
+| `AI_MODEL` / `AI_BASE_URL` / `AI_API_KEY` | unset | The platform provider's model, endpoint and key. A workspace's own configuration always overrides them. |
+| `AI_PRICES` | unset | JSON `{"<model prefix>": {"input": µ¢/Mtok, "output": µ¢/Mtok}}`. Overrides the built-in table completely. **Set this from your provider's current rate card if you charge for AI** — the built-in one is a starting point, not a promise. |
+| `AI_PRICE_DEFAULT_INPUT` / `_OUTPUT` | `0` | What a model the price table does not know costs, µ¢ per million tokens. Zero suits a local model that genuinely costs nothing; anyone selling AI should set it so an unrecognised model is bounded rather than unmetered. |
+| `AI_MAX_SPEND_PER_DAY_PER_WORKSPACE` | `0` | Money one workspace may spend per UTC day, in micro-cents (`50000` = 50¢). `0` = unlimited. |
 | `AI_CALLS_PER_HOUR_PER_USER` | `0` | AI requests one user may make per hour across every AI feature. `0` = unlimited. |
-| `AI_TOKENS_PER_DAY_PER_WORKSPACE` | `0` | Tokens (input + output) a workspace may spend per UTC day. `0` = unlimited. |
+| `AI_TOKENS_PER_DAY_PER_WORKSPACE` | `0` | Tokens (input + output) a workspace may spend per UTC day. `0` = unlimited. The blunter form of the spend cap above; both may be set, and either tripping refuses the call. |
 | `RATE_LIMIT_PUBLIC_PER_MINUTE` | `120` | Requests one address may make per minute to the unauthenticated read surfaces (open apps, shared views, create links, the template catalogue, portals). `0` = off. |
 | `BACKUP_KEEP_DAILY` | `0` | `> 0` arms the nightly per-workspace snapshot sweep (03:40) and keeps the newest N snapshots. `0` = sweep off (manual backups still work). |
 | `BACKUP_KEEP_WEEKLY` | `0` | Additionally keep the newest snapshot of each of the last M ISO weeks. |
@@ -185,28 +190,69 @@ Quotas complement these: `MAX_APPS_PER_USER_PER_HOUR` (always on),
 `MAX_ENTRIES_PER_WORKSPACE`, `MAX_APPS_PER_WORKSPACE`,
 `MAX_STORAGE_MB_PER_WORKSPACE`.
 
-## AI spend
+## AI: whose key, and what it costs
+
+### Who provides the key
+
+Two ways a workspace gets AI, and the difference decides who pays:
+
+- **The platform's key** — set `AI_PROVIDER` and `AI_MODEL` (plus `AI_API_KEY`,
+  and `AI_BASE_URL` for an OpenAI-compatible endpoint). Every workspace then
+  has working AI with nothing to configure, and **your** provider account is
+  billed. This is what a hosted deployment wants: without it, each new user
+  meets "paste an API key" before they have seen a single feature work.
+- **The workspace's own** — a workspace admin configures a provider in
+  settings. It always overrides the platform's, and that workspace's usage
+  goes on their bill instead.
+
+`GET /api/workspaces/:id/ai` reports which is in play as `source`, and the
+settings screen says so rather than implying the workspace set it up. Clearing
+a workspace's configuration falls back to the platform's, if there is one.
+
+Leaving `AI_PROVIDER` unset is the pre-R3 behaviour and is the right choice for
+a self-host where each workspace brings its own key.
+
+### What it costs
 
 Every completion is recorded in `ai_usage` (workspace, user, feature, model,
-input/output tokens) — including the workflow AI step, which fires once per
-matching record write and is the easiest way to run up a bill without
-noticing. Recording happens whether or not a budget is set, so an operator
-has real numbers before choosing one; `GET /api/admin/ai-usage?days=30`
-reports spend per workspace, biggest first.
+tokens, **cost**, and whose key paid) — including the workflow AI step, which
+fires once per matching record write and is the easiest way to run up a bill
+without noticing. Recording happens whether or not a budget is set, so an
+operator has real numbers before choosing one; `GET
+/api/admin/ai-usage?days=30` reports spend per workspace, most expensive first.
 
-Two optional budgets, both checked **before** the provider request (refusing
-afterwards would already have spent the tokens):
+Cost is computed per call in **micro-cents** (1¢ = 1000 µ¢) from a price table
+of µ¢ per million tokens, matched on a model-name *prefix* so a dated revision
+(`claude-haiku-4-5-20251001`) still prices. `AI_PRICES` replaces the table
+completely.
 
+**Check the built-in prices before you charge anyone.** They exist so a fresh
+deployment meters something, and a rate card compiled into a server goes stale
+without anything looking wrong. The boot log says whether prices came from
+`AI_PRICES` or the defaults. A model in neither costs `AI_PRICE_DEFAULT_*`,
+which is zero by default — correct for a local Ollama or vLLM where a token
+costs nothing, and wrong for anyone selling AI.
+
+### Budgets
+
+Three optional limits, all checked **before** the provider request (refusing
+afterwards would already have spent the money), any one of which refuses with
+**429** and a reason:
+
+- `AI_MAX_SPEND_PER_DAY_PER_WORKSPACE` — money, in µ¢, per UTC day. The one to
+  set when the platform's key is paying.
 - `AI_CALLS_PER_HOUR_PER_USER` — bounds a runaway loop or a stuck retry
   quickly, while it is still cheap.
-- `AI_TOKENS_PER_DAY_PER_WORKSPACE` — bounds the actual cost across everyone
-  in the workspace; resets at midnight UTC, which the refusal message says.
+- `AI_TOKENS_PER_DAY_PER_WORKSPACE` — the older, blunter form of the spend cap:
+  a token ceiling treats a cheap model's token and an expensive one's as the
+  same thing, which is why the µ¢ cap exists. Still enforced, so nothing that
+  relied on it breaks.
 
-Both default to off: the provider key belongs to the operator, so the
-platform does not presume a ceiling. A refusal returns **429** with the
-reason. Note that the *provider* is what charges you — these limits bound
-usage, they cannot cap a bill you have already incurred, so set them
-alongside a spend cap in the provider's own console.
+All default to off. Note that the *provider* is what charges you — these limits
+bound usage, they cannot cap a bill already incurred, so set them alongside a
+spend cap in the provider's own console. The server warns at boot if a platform
+key is configured with no spend cap behind it, which is the combination that
+costs real money by surprise.
 
 ## Monitoring
 

@@ -184,6 +184,8 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "ai.save": "Save",
   "ai.clear": "Remuive settins",
   "ai.configured": "Set up: {provider} — {model}",
+  "ai.fromPlatform":
+    "AI is gien by this platform ({model}) — naethin tae set up. Eik yer ain key ablo tae uise yer ain provider an billin.",
 
   // Builder AI (M36)
   "ai.suggestFields": "Propone fields",

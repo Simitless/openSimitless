@@ -17,6 +17,7 @@ import { dataDbForWorkspace } from "../db/routing";
 import {
   ASK_SYSTEM,
   aiConfigOf,
+  workspaceAiConfig,
   aiConfigSchema,
   appGenerationSystem,
   csvMappingSystem,
@@ -82,15 +83,31 @@ export default async function aiRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireUser);
   app.addHook("preHandler", requireWorkspaceMember);
 
-  /** Redacted status; members see enough to know the assistant is usable. */
+  /**
+   * Redacted status; members see enough to know the assistant is usable.
+   *
+   * `source` says whose key would pay — the platform's, or one this workspace
+   * configured. The settings screen needs the difference: "AI is on, provided
+   * by the platform" and "AI is on, and you are paying for it" are the same
+   * `configured: true` and very different things to be told.
+   */
   app.get("/workspaces/:workspaceId/ai", async (request) => {
     const { workspaceId } = request.params as { workspaceId: string };
     const config = await aiConfigOf(workspaceId);
-    if (!config) return { configured: false };
-    const base = { configured: true, provider: config.provider, model: config.model };
-    return roleAtLeast(currentRole(request), "admin")
-      ? { ...base, baseUrl: config.baseUrl, hasKey: config.apiKey !== "" }
-      : base;
+    if (!config) return { configured: false, source: null };
+    const base = {
+      configured: true,
+      source: config.source,
+      provider: config.provider,
+      model: config.model,
+    };
+    if (!roleAtLeast(currentRole(request), "admin")) return base;
+    // The platform's own base URL and whether it holds a key are the
+    // operator's business, not a workspace admin's — and this workspace has
+    // no key of its own to report when it is riding the platform's.
+    return config.source === "platform"
+      ? { ...base, baseUrl: "", hasKey: false }
+      : { ...base, baseUrl: config.baseUrl, hasKey: config.apiKey !== "" };
   });
 
   /** Save the provider config (admin+). Blank apiKey keeps the stored one. */
@@ -108,10 +125,16 @@ export default async function aiRoutes(app: FastifyInstance) {
     async (request) => {
       const { workspaceId } = request.params as { workspaceId: string };
       const body = putConfigSchema.parse(request.body);
-      // aiConfigOf decrypts, so a blank submitted key carries the previous one
-      // forward in plaintext here and is re-encrypted below — which also
-      // upgrades any row still holding a pre-encryption plaintext key.
-      const previous = await aiConfigOf(workspaceId);
+      // The workspace's OWN config, not `aiConfigOf` — which would fall back
+      // to the platform's key, and a blank submitted key would then copy the
+      // operator's credential into this workspace's settings, where a
+      // workspace admin could go on using it after the platform rotated or
+      // withdrew it.
+      //
+      // It decrypts, so a blank submitted key carries the previous one forward
+      // in plaintext here and is re-encrypted below — which also upgrades any
+      // row still holding a pre-encryption plaintext key.
+      const previous = await workspaceAiConfig(workspaceId);
       const apiKey = body.apiKey || previous?.apiKey || "";
       const config = { ...body, apiKey };
       const [row] = await controlDb
