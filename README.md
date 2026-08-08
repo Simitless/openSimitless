@@ -40,13 +40,28 @@ events on `/ws`; clients invalidate their queries on receipt.
 
 ## Development
 
-Requirements: Node >= 22, pnpm 10, Docker.
+Requirements: Node >= 22, pnpm 10, and Postgres — via Docker, or installed
+natively.
 
 ```sh
 pnpm install
 pnpm db:up        # start Postgres (docker-compose.dev.yml)
 pnpm dev          # server on :3001 (migrates on boot), web on :5173
 ```
+
+Everything in the repo expects Postgres on **:5433** (`.env`), including the
+default connection string each DB-backed test falls back to. With a native
+install rather than Docker, move the cluster's port there rather than
+overriding the variable in each place that reads it:
+
+```sh
+sed -i 's/^port = .*/port = 5433/' /etc/postgresql/<ver>/main/postgresql.conf
+pg_ctlcluster <ver> main restart
+pnpm db:migrate
+```
+
+`.claude/hooks/session-start.sh` does all of that automatically, so a sandbox
+with no Docker still gets a working database.
 
 Auth is Better Auth (email/password + cookie sessions) mounted at
 `/api/auth/*`; create an account from the web app's sign-up form. All
@@ -124,6 +139,28 @@ CI image already ships a Chromium that doesn't match the build Playwright
 expects (`Executable doesn't exist at …`), point it at the installed one
 instead of downloading another: `PLAYWRIGHT_CHROMIUM_PATH=/path/to/chrome
 pnpm --filter @simitless/e2e e2e`.
+
+Two things that waste an afternoon if you meet them without warning:
+
+**Stop your own dev servers first.** `reuseExistingServer` is on outside CI, so
+if `pnpm dev` is already running, Playwright uses *that* rather than starting
+its own — and yours does not carry the environment `playwright.config.ts`
+injects. The suite then runs under production abuse limits with no platform
+admin, and every spec that signs up an account fails at the door
+(`429 too many accounts created from this address`, `platform admin only`).
+274 failures, none of them real. Nothing in the output points at the cause.
+
+**Reset the database when the suite starts crawling.** Each run leaves its
+workspaces behind, one schema apiece, and they are never collected. After a day
+of runs the data plane was 906 MB across 792 schemas and the suite had gone
+from 8 minutes to over 20 — slow enough to turn a latent UI race into a
+reproducible failure. Recreating it takes seconds:
+
+```sh
+su postgres -c "psql -p 5433 -c 'DROP DATABASE simitless_data' -c 'DROP DATABASE simitless_control' \
+  -c 'CREATE DATABASE simitless_control OWNER simitless' -c 'CREATE DATABASE simitless_data OWNER simitless'"
+pnpm db:migrate
+```
 
 ## Production
 
