@@ -1,66 +1,103 @@
-import { expect, test } from "@playwright/test";
-import { createField, entryPath, freshApp } from "./helpers";
+import { expect, type Page, test } from "@playwright/test";
+import { createField, entryPath, freshApp, openTable } from "./helpers";
 
-// FIXME(live-pass): scaffold from #87 — the group-by control is not reachable by the scripted flow. Needs iterating against a
-// running app to script the real UI flow; this environment cannot run the
-// stack (no database), so it is skipped VISIBLY rather than left red.
 /**
- * M18 — "Save as perspective" must persist the table's own view state (sort,
- * hidden columns, group-by, page size), and applying the perspective must
- * restore it. M15 — group-by orders on the server so groups stay contiguous.
+ * M18 — "Save as perspective" persists the table's own view state (sort, hidden
+ * columns, group-by, page size), and loading the perspective restores it.
  *
- * NOTE: this drives the real UI; the selectors below follow the current
- * EntriesTable markup and may need a small pass if labels change. The API-level
- * setup is stable; the browser assertions are the part to sanity-check first.
+ * Worth driving through the browser rather than the API, because the bug this
+ * catches is not in the stored shape. `EntriesTable` owns sort/hidden/groupBy
+ * in its own state and reports it upward through `onViewChange`; `EntriesArea`
+ * holds the latest report and hands it to `createPerspective`. Two components,
+ * a callback and a ref between them — a perspective that saves an empty view
+ * state, or applies one the table then ignores, is a wiring failure that reads
+ * perfectly at both ends.
+ *
+ * It was `test.fixme` from #87 — scaffolded before this environment could run a
+ * database, against routes and selectors that never existed (`getByLabel(/group
+ * by/i)`, `/workspaces/:id/applications/:id`). Rewritten against the real UI:
+ * the column-header menu, the Columns dropdown, and the 🔭 Perspective menu.
  */
-test.fixme("a saved perspective restores sort, hidden columns and group-by", async ({
-  browser,
-}) => {
-  // Seed a table with two fields and a handful of records via the API.
+
+/** The column header button, which is also the menu trigger. */
+const header = (page: Page, name: string) =>
+  page.getByRole("button", { name: new RegExp(`^${name}`), exact: false }).first();
+
+async function columnMenu(page: Page, field: string, item: RegExp) {
+  await header(page, field).click();
+  await page.getByRole("button", { name: item }).first().click();
+}
+
+test("a saved perspective restores sort, hidden columns and group-by", async ({ browser }) => {
   const { api, workspaceId, appId, tableId } = await freshApp();
   const title = await createField(api, workspaceId, appId, tableId, "text", "Title");
   const priority = await createField(api, workspaceId, appId, tableId, "number", "Priority");
+  const owner = await createField(api, workspaceId, appId, tableId, "text", "Owner");
   const path = entryPath(workspaceId, appId);
-  for (const [t, p] of [
-    ["Alpha", 3],
-    ["Bravo", 1],
-    ["Charlie", 2],
-    ["Delta", 1],
+  for (const [t, p, o] of [
+    ["Alpha", 3, "ana"],
+    ["Bravo", 1, "bo"],
+    ["Charlie", 2, "cy"],
+    ["Delta", 1, "di"],
   ] as const) {
-    await api.post(path, { data: { typeId: tableId, data: { [title.id]: t, [priority.id]: p } } });
+    const created = await api.post(path, {
+      data: { typeId: tableId, data: { [title.id]: t, [priority.id]: p, [owner.id]: o } },
+    });
+    expect(created.ok(), await created.text()).toBeTruthy();
   }
 
-  // Open the app already signed-in (reuse the API session cookie).
   const context = await browser.newContext({ storageState: await api.storageState() });
   const page = await context.newPage();
-  await page.goto(`/workspaces/${workspaceId}/applications/${appId}`);
+  await openTable(page, workspaceId, appId);
+  await expect(page.getByText("Alpha")).toBeVisible({ timeout: 15_000 });
 
-  // Group by Priority (server-ordered) and hide the Title column.
-  await page
-    .getByLabel(/group by/i)
-    .selectOption({ label: "Priority" })
-    .catch(async () => {
-      // Fallback: some builds render group-by as a plain select without a label.
-      await page
-        .locator("select")
-        .filter({ hasText: /group/i })
-        .selectOption({ label: "Priority" });
-    });
-  await page.getByRole("button", { name: /columns/i }).click();
-  await page.getByRole("checkbox", { name: "Title" }).uncheck();
-  await page.keyboard.press("Escape");
+  // Build a view worth saving: sorted by Title descending, grouped by Priority,
+  // with Owner hidden. Three different pieces of state, set three different
+  // ways, so a perspective that only carried one of them still fails.
+  await columnMenu(page, "Title", /Sort descending/);
+  await columnMenu(page, "Priority", /Group by this field/);
+  await columnMenu(page, "Owner", /Hide column/);
 
-  // Save the current view as a perspective.
+  await expect(header(page, "Owner")).toHaveCount(0);
+  await expect(page.getByTitle("Group rows by a field")).toHaveValue(priority.id);
+
+  // Save it. The name comes through window.prompt, so the dialog handler has
+  // to be armed before the click that opens it.
   page.once("dialog", (dialog) => dialog.accept("My View"));
-  await page.getByRole("button", { name: /save current as perspective/i }).click();
+  await page.getByTitle("Perspectives — saved views of this data").click();
+  await page.getByRole("button", { name: /Save current as perspective/ }).click();
+  await expect(page.getByText("My View")).toBeVisible({ timeout: 10_000 });
 
-  // Reload, then apply the saved perspective.
-  await page.reload();
-  await page.getByRole("button", { name: /my view/i }).click();
+  // Back to a clean table: everything above is component state, so this is
+  // what makes the restore below mean something.
+  await openTable(page, workspaceId, appId);
+  await expect(page.getByText("Alpha")).toBeVisible({ timeout: 15_000 });
+  await expect(header(page, "Owner")).toHaveCount(1);
+  await expect(page.getByTitle("Group rows by a field")).toHaveValue("");
 
-  // The Title column stays hidden and the group headers (Priority values) show.
-  await expect(page.getByRole("columnheader", { name: "Title" })).toHaveCount(0);
-  await expect(page.getByText("1", { exact: true }).first()).toBeVisible();
+  // Load the perspective.
+  await page.getByTitle("Perspectives — saved views of this data").click();
+  await page.getByRole("button", { name: "My View", exact: true }).click();
+
+  // All three pieces come back.
+  await expect(header(page, "Owner")).toHaveCount(0);
+  await expect(page.getByTitle("Group rows by a field")).toHaveValue(priority.id);
+  await expect(header(page, "Title")).toContainText("↓");
+
+  // And the rows are actually in that order — grouping sorts by the grouped
+  // field first, so Priority 1 leads, and within it Title descending puts
+  // Delta before Bravo. Asserting the order rather than the controls is what
+  // distinguishes "the perspective restored the state" from "the table redrew
+  // the chrome".
+  //
+  // `toHaveText` over an array rather than `allInnerTexts()`: the snapshot
+  // reader does not retry, and loading a perspective refetches, so on a loaded
+  // machine it reads an empty tbody and reports it as a wrong order. This
+  // polls until the table settles, which is the assertion actually intended.
+  await expect(page.locator("tbody tr td:nth-child(2)")).toHaveText(
+    ["Delta", "Bravo", "Charlie", "Alpha"],
+    { timeout: 15_000 },
+  );
 
   await context.close();
 });

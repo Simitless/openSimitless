@@ -1,57 +1,121 @@
-import { expect, test } from "@playwright/test";
-import { createField, entryPath, freshApp } from "./helpers";
+import { expect, type Page, test } from "@playwright/test";
+import { addMember, createField, entryPath, freshApp } from "./helpers";
 
-// FIXME(live-pass): scaffold from #87 — the flow never reaches the rich-text editor (.ProseMirror stays hidden). Needs iterating against a
-// running app to script the real UI flow; this environment cannot run the
-// stack (no database), so it is skipped VISIBLY rather than left red.
 /**
- * H6 — rich-text collaboration authorises the join (write-ACL) and syncs edits
- * between two clients over the Yjs WebSocket. This opens the SAME record's
- * rich-text field in two browser contexts and checks an edit in one appears in
- * the other.
+ * H6 — two *people* in one rich-text field.
  *
- * NOTE: best-effort UI spec. The collab editor mounts only for an EXISTING
- * record's richtext field; selectors follow the current EntryForm/richtext
- * markup and may need a pass. Verify H6 by hand first if this doesn't go green.
+ * `collab-staleness.spec.ts` already opens one record twice and checks the text
+ * crosses; both of those pages are the same account, so the join is authorised
+ * against the same membership row and the awareness state carries one name.
+ * This is the case the feature exists for and the one where the authorisation
+ * can actually be wrong: a second member of the workspace, with their own
+ * session, joining the same document.
+ *
+ * It was `test.fixme` from #87 — scaffolded before this environment could run a
+ * database, against routes (`/workspaces/:id/applications/:id/entries/:id`)
+ * that no longer exist. Rewritten rather than repaired.
  */
-test.fixme("rich-text edits sync between two clients on the same field", async ({ browser }) => {
+
+/** Open the record, wait for it to have loaded, then go into edit mode. */
+async function openForEditing(page: Page, url: string, expected: string) {
+  await page.goto(url);
+  // Read mode first: reaching for Edit before the record has loaded tests the
+  // loading state rather than the thing under test.
+  await expect(page.getByText(expected)).toBeVisible({ timeout: 15_000 });
+  await page
+    .getByRole("button", { name: /^edit$/i })
+    .first()
+    .click();
+  await expect(page.locator(".ProseMirror").first()).toBeVisible();
+}
+
+test("two members of a workspace edit one field and see each other's typing", async ({
+  browser,
+}) => {
   const { api, workspaceId, appId, tableId } = await freshApp();
   const notes = await createField(api, workspaceId, appId, tableId, "richtext", "Notes");
-  const entry = await api.post(entryPath(workspaceId, appId), {
-    data: { typeId: tableId, data: { [notes.id]: "<p>start</p>" } },
+  const created = await api.post(entryPath(workspaceId, appId), {
+    data: { typeId: tableId, data: { [notes.id]: "<p>agenda</p>" } },
   });
-  expect(entry.ok()).toBeTruthy();
-  const { id: entryId } = (await entry.json()) as { id: string };
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const { id: entryId } = (await created.json()) as { id: string };
 
-  const storageState = await api.storageState();
-  const url = `/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}`;
+  // A colleague: their own account, invited into the workspace as a member.
+  const colleague = await addMember(api, workspaceId, "member");
 
-  const ctxA = await browser.newContext({ storageState });
-  const ctxB = await browser.newContext({ storageState });
-  const a = await ctxA.newPage();
-  const b = await ctxB.newPage();
-  await a.goto(url);
-  await b.goto(url);
+  const url = `/w/${workspaceId}/a/${appId}/t/${tableId}/e/${entryId}`;
+  const ownerContext = await browser.newContext({ storageState: await api.storageState() });
+  const colleagueContext = await browser.newContext({
+    storageState: await colleague.api.storageState(),
+  });
+  const owner = await ownerContext.newPage();
+  const other = await colleagueContext.newPage();
+  await openForEditing(owner, url, "agenda");
+  await openForEditing(other, url, "agenda");
 
-  // Put both into edit mode and focus the rich-text editor.
-  for (const p of [a, b]) {
-    await p
-      .getByRole("button", { name: /^edit$/i })
-      .first()
-      .click()
-      .catch(() => {});
-  }
-  const editorA = a.locator(".ProseMirror").first();
-  const editorB = b.locator(".ProseMirror").first();
-  await expect(editorA).toBeVisible();
-  await expect(editorB).toBeVisible();
+  // Both directions. One-way would pass with a document that only ever
+  // broadcasts from whoever joined first.
+  await owner.locator(".ProseMirror").first().click();
+  await owner.keyboard.press("End");
+  await owner.keyboard.type(" — from the owner");
+  await expect(other.locator(".ProseMirror").first()).toContainText("from the owner", {
+    timeout: 20_000,
+  });
 
-  // Type in A; it should propagate to B over the shared Yjs doc.
-  const token = `sync-${Date.now()}`;
-  await editorA.click();
-  await editorA.type(` ${token}`);
-  await expect(editorB).toContainText(token, { timeout: 10_000 });
+  await other.locator(".ProseMirror").first().click();
+  await other.keyboard.press("End");
+  await other.keyboard.type(" — and the colleague");
+  await expect(owner.locator(".ProseMirror").first()).toContainText("and the colleague", {
+    timeout: 20_000,
+  });
 
-  await ctxA.close();
-  await ctxB.close();
+  await ownerContext.close();
+  await colleagueContext.close();
+});
+
+/**
+ * The same room, for somebody whose role says read-only.
+ *
+ * A viewer may open the record — that is what viewing is — but joining the
+ * collaborative document is a WRITE, authorised against the field's write ACL
+ * before the socket is upgraded. If that check ever stopped refusing, a viewer
+ * would get a live editing channel into a record they cannot edit, and the
+ * saved result would carry no trace of who did it.
+ */
+test("a viewer can read the record but not join its editing room", async ({ browser }) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const notes = await createField(api, workspaceId, appId, tableId, "richtext", "Notes");
+  const created = await api.post(entryPath(workspaceId, appId), {
+    data: { typeId: tableId, data: { [notes.id]: "<p>read only</p>" } },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const { id: entryId } = (await created.json()) as { id: string };
+
+  const viewer = await addMember(api, workspaceId, "viewer");
+  const context = await browser.newContext({ storageState: await viewer.api.storageState() });
+  const page = await context.newPage();
+  await page.goto(`/w/${workspaceId}/a/${appId}/t/${tableId}/e/${entryId}`);
+  await expect(page.getByText("read only")).toBeVisible({ timeout: 15_000 });
+
+  // The socket, asked for directly rather than through whatever the UI happens
+  // to render: the refusal must be the server's, not the absence of a button.
+  const outcome = await page.evaluate(
+    (qs) =>
+      new Promise<string>((resolve) => {
+        const socket = new WebSocket(`ws://localhost:5173/ws/collab/room?${qs}`);
+        const timer = setTimeout(() => resolve("no-open"), 8000);
+        socket.onopen = () => {
+          clearTimeout(timer);
+          resolve("opened");
+        };
+        socket.onclose = () => {
+          clearTimeout(timer);
+          resolve("refused");
+        };
+      }),
+    `workspaceId=${workspaceId}&appId=${appId}&typeId=${tableId}&entryId=${entryId}&fieldId=${notes.id}`,
+  );
+  expect(outcome, "a viewer must not get a live editing channel").not.toBe("opened");
+
+  await context.close();
 });

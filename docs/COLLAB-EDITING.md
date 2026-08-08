@@ -100,8 +100,25 @@ service; keeps self-hosting one process.
   The server does not need to understand Yjs to relay — it's a dumb, ACL-gated
   fan-out. (Optional later: load `yjs` server-side to keep an authoritative doc
   and compute the HTML snapshot server-side.)
-- **Auth/ACL:** joining a room requires the same write check as Part A. Read-only
-  viewers may receive awareness + updates but their editor is non-editable.
+- **Auth/ACL:** joining a room requires the same write check as Part A.
+
+  This originally read "read-only viewers may receive awareness + updates but
+  their editor is non-editable", and that is **wrong** — corrected 2026-08-08
+  after an e2e spec caught it. A room is not a read-only view of the text: every
+  participant's keystrokes go into the one shared document. A viewer who joins
+  appears live on every other editor's screen, and the next member to press Save
+  serialises that document — the viewer's text included — and PATCHes it. The
+  viewer's own PATCH would have been refused; the member's is not. Text nobody
+  could write directly arrives through somebody else's save, under their name.
+
+  Field ACLs did not cover it on their own: they are unset by default, so
+  `canWriteField` said yes to a viewer on an ordinary field, and the workspace
+  role gate that refuses every other viewer write lives in
+  `requireWorkspaceMember` — an HTTP preHandler a WebSocket upgrade never
+  reaches. `authorizeCollabJoin` now restates it (`roleAtLeast(role, "member")`,
+  honouring a custom role's base role the way `session.ts` does). A refused
+  viewer still reads the record, and the editor degrades to the single-user one
+  exactly as it does when a room is unreachable.
 
 **Persistence (unchanged storage contract).** The field value stays sanitized
 **HTML** in `entries.data` — history, exports, doc-templates and search keep
