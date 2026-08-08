@@ -57,12 +57,32 @@ backups and scaling. Development setup lives in the root README.
 
 ## File storage
 
-- **Local (default):** bytes under `UPLOADS_DIR/<workspaceId>/…`, served at `/files/…`.
+Objects are keyed by where they belong, as deep as the uploader could say:
+
+```
+<workspaceId>/<appId>/<typeId>/<name>-<8 hex>.<ext>   a record's file
+<workspaceId>/<appId>/<name>-<8 hex>.<ext>            an app's own asset (its icon)
+<workspaceId>/<name>-<8 hex>.<ext>                    a workspace asset
+```
+
+The name is the one the uploader chose, folded to lowercase ASCII with one
+separator, so a bucket listing or a restored directory says what is in it. The
+eight hex characters are what make two uploads of `scan.pdf` two objects. The
+record id is deliberately **not** in the path: a file is uploaded before the
+record exists, so it could only be added by moving the object afterwards, and
+its URL is already stored in rich-text bodies, exports and share pages by then.
+
+- **Local (default):** bytes under `UPLOADS_DIR/<key>`, served at `/files/<key>`.
   Back this directory up together with the databases.
 - **S3:** set `S3_BUCKET` (+ endpoint/credentials). Uploads `PUT` directly to the
-  bucket; clients receive a stable `/api/workspaces/:id/files/:name` URL that
-  302-redirects to a fresh presigned GET on every request, so stored links never
-  expire and workspace membership is enforced. Works with any S3-compatible store.
+  bucket; clients receive a stable `/api/workspaces/:id/files/<rest of key>` URL
+  that 302-redirects to a fresh presigned GET on every request, so stored links
+  never expire and workspace membership is enforced. Works with any
+  S3-compatible store.
+
+A flat `<workspaceId>/<uuid>-<name>` was written before this and is still read
+and still deletable; nothing produces it any more, and there is no migration —
+old objects keep their old keys.
 
 ## Scheduled jobs
 

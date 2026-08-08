@@ -78,16 +78,22 @@ export interface IconValue {
 /**
  * Pick an entity icon: upload a custom image, choose a ready-made placeholder,
  * or type an emoji. Uploads go through the workspace file store.
+ *
+ * `appId` says whose icon this is, and is absent for a workspace's own: it
+ * decides where the image is stored, so an app's branding sits under the app
+ * rather than loose beside every other workspace-level upload.
  */
 export function IconPicker({
   category,
   workspaceId,
+  appId,
   value,
   onChange,
   disabled = false,
 }: {
   category: PlaceholderCategory;
   workspaceId: string;
+  appId?: string;
   value: IconValue;
   onChange: (next: IconValue) => void;
   disabled?: boolean;
@@ -104,7 +110,7 @@ export function IconPicker({
     setUploading(true);
     setError(null);
     try {
-      const uploaded = await api.uploadFile(workspaceId, file);
+      const uploaded = await api.uploadFile(workspaceId, file, appId ? { appId } : undefined);
       onChange({ icon: null, imageUrl: uploaded.url });
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : "upload failed");

@@ -298,7 +298,7 @@ function PortalTable({
   const [draft, setDraft] = useState<Record<string, unknown>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<Record<string, unknown>>({});
-  const context = buildInputContext(workspaceId, appId);
+  const context = buildInputContext(workspaceId, appId, table.id);
 
   const entries = useQuery({
     queryKey: ["portal", workspaceId, appId, "entries", table.id],

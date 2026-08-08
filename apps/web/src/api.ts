@@ -1682,10 +1682,25 @@ export const api = {
     }>(`/api/workspaces/${workspaceId}/applications/${appId}/stats?${search}`);
   },
 
-  uploadFile: async (workspaceId: string, file: File) => {
+  /**
+   * Upload one file, as deep in the tree as the caller can say where it
+   * belongs: a record's file knows its app and table, an app icon knows only
+   * its app, a workspace icon neither. The scope decides the storage path, so
+   * passing what you know is what keeps a bucket legible later.
+   */
+  uploadFile: async (
+    workspaceId: string,
+    file: File,
+    scope?: { appId?: string; typeId?: string },
+  ) => {
     const body = new FormData();
     body.append("file", file);
-    const response = await fetch(`/api/workspaces/${workspaceId}/files`, {
+    const path = scope?.appId
+      ? `/api/workspaces/${workspaceId}/applications/${scope.appId}/files${
+          scope.typeId ? `?typeId=${encodeURIComponent(scope.typeId)}` : ""
+        }`
+      : `/api/workspaces/${workspaceId}/files`;
+    const response = await fetch(path, {
       method: "POST",
       body,
     });

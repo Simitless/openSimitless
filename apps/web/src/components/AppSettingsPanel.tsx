@@ -1342,6 +1342,7 @@ export default function AppSettingsPanel({
             <IconPicker
               category="app"
               workspaceId={workspaceId}
+              appId={application.id}
               value={effectiveIcon}
               onChange={setIconVal}
             />

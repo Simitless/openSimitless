@@ -6,15 +6,24 @@ import { API_BASE, freshApp } from "./helpers";
  * EITHER a signed, expiring URL OR a member session; anything else is 403.
  */
 
-async function uploadImage(api: APIRequestContext, workspaceId: string): Promise<string> {
+async function uploadImage(
+  api: APIRequestContext,
+  workspaceId: string,
+  scope?: { appId: string; typeId?: string },
+): Promise<string> {
   // A tiny valid PNG (1×1). Content doesn't matter for the access checks.
   const png = Buffer.from(
     "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000155a30a2c0000000049454e44ae426082",
     "hex",
   );
-  const res = await api.post(`/api/workspaces/${workspaceId}/files`, {
+  const path = scope
+    ? `/api/workspaces/${workspaceId}/applications/${scope.appId}/files${
+        scope.typeId ? `?typeId=${scope.typeId}` : ""
+      }`
+    : `/api/workspaces/${workspaceId}/files`;
+  const res = await api.post(path, {
     multipart: {
-      file: { name: "pic.png", mimeType: "image/png", buffer: png },
+      file: { name: "Photo de l'été (1).PNG", mimeType: "image/png", buffer: png },
     },
   });
   expect(res.ok(), `upload failed: ${res.status()} ${await res.text()}`).toBeTruthy();
@@ -22,6 +31,35 @@ async function uploadImage(api: APIRequestContext, workspaceId: string): Promise
   expect(url.startsWith("/files/")).toBeTruthy();
   return url;
 }
+
+/**
+ * The name a user chose survives into the key, standardised — that is the
+ * whole reason for keeping it rather than storing a uuid. It also has to come
+ * back out through a URL without percent-encoding, since every one of the
+ * checks below compares paths.
+ */
+test("a file lands under its app and table, under a name a person can read", async () => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const url = await uploadImage(api, workspaceId, { appId, typeId: tableId });
+  expect(url).toMatch(
+    new RegExp(`^/files/${workspaceId}/${appId}/${tableId}/photo-de-l-ete-1-[0-9a-f]{8}\\.png$`),
+  );
+  // Fetchable at that path, by the member who uploaded it.
+  expect((await api.get(url)).status()).toBe(200);
+  // And the same name twice is two objects, not one overwriting the other —
+  // which is what the suffix is for.
+  expect(await uploadImage(api, workspaceId, { appId, typeId: tableId })).not.toBe(url);
+});
+
+test("an app asset stops at the app, and a workspace asset at the workspace", async () => {
+  const { api, workspaceId, appId } = await freshApp();
+  expect(await uploadImage(api, workspaceId, { appId })).toMatch(
+    new RegExp(`^/files/${workspaceId}/${appId}/photo-de-l-ete-1-[0-9a-f]{8}\\.png$`),
+  );
+  expect(await uploadImage(api, workspaceId)).toMatch(
+    new RegExp(`^/files/${workspaceId}/photo-de-l-ete-1-[0-9a-f]{8}\\.png$`),
+  );
+});
 
 test("a member with a session can fetch their workspace's file", async () => {
   const { api, workspaceId } = await freshApp();

@@ -92,10 +92,18 @@ export async function purgeApp(
     .where(and(eq(webhooksLog.workspaceId, workspaceId), eq(webhooksLog.appId, appId)));
   // The app's uploaded files, before the tables holding them are dropped.
   //
-  // A workspace purge marks one prefix instead; an app cannot, because files
-  // are not foldered per app. So this reads them — but only from tables that
-  // actually hold a file field, which is why an app with no uploads pays
-  // nothing for the check.
+  // Files ARE foldered per app now, so `<ws>/<app>/` names them all and a
+  // prefix mark would be one row instead of this scan. It is deliberately not
+  // used: `orphanVerdict` deletes a prefix unconditionally, which is only safe
+  // because the one thing that mints prefixes today is a workspace being
+  // destroyed — nothing survives to reference them. An app is different. Its
+  // workspace lives on, and a url copied into another app (an import, an API
+  // client, a record duplicated across apps) would be deleted out from under a
+  // record that still shows it.
+  //
+  // So this reads the rows and marks each key, which the sweep then re-checks
+  // against the live set — and only from tables that actually hold a file
+  // field, which is why an app with no uploads pays nothing for the check.
   const fileParents = new Set(
     typeRows.filter((row) => FILE_KINDS.has(row.kind) && row.parentId).map((row) => row.parentId),
   );

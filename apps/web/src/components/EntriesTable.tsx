@@ -861,7 +861,7 @@ export default function EntriesTable({
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["entries", workspaceId, appId, table.id] });
 
-  const inputContext: FieldInputContext = buildInputContext(workspaceId, appId);
+  const inputContext: FieldInputContext = buildInputContext(workspaceId, appId, table.id);
 
   const create = useMutation({
     mutationFn: (data: Record<string, unknown>) =>

@@ -4,12 +4,17 @@ import { env } from "../config";
 /**
  * Signed, expiring URLs for uploaded files (local driver).
  *
- * Uploads are served from `/files/:workspaceId/:fileName`. That path is
+ * Uploads are served from `/files/<workspaceId>/<path>`. That path is
  * authorised two ways (see app.ts): a logged-in member of the workspace (their
  * session cookie), OR a valid signed token — so public/portal/share pages can
  * expose an image to logged-out viewers for a bounded time without opening the
  * whole uploads directory to the world. The signature is over
  * `${workspaceId}/${fileName}:${exp}`, HMAC-SHA256 with the auth secret.
+ *
+ * `fileName` is everything below the workspace, which since files are foldered
+ * per app and table is usually `<appId>/<typeId>/<name>`. It is signed and
+ * compared **decoded**, on both sides, so the token does not depend on which
+ * characters a client happened to escape.
  */
 const DEFAULT_TTL_SECONDS = 10 * 60; // 10 minutes — enough to render a page
 
@@ -31,7 +36,10 @@ export function signFileUrl(
 ): string {
   const exp = Math.floor(nowSeconds) + ttlSeconds;
   const sig = sign(workspaceId, fileName, exp);
-  return `/files/${workspaceId}/${encodeURIComponent(fileName)}?exp=${exp}&sig=${sig}`;
+  // Per segment: `encodeURIComponent` over the whole thing would turn the
+  // folder separators into `%2F` and address a file that does not exist.
+  const encoded = fileName.split("/").map(encodeURIComponent).join("/");
+  return `/files/${encodeURIComponent(workspaceId)}/${encoded}?exp=${exp}&sig=${sig}`;
 }
 
 /** Verify a signed file request: signature matches and not expired. */

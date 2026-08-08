@@ -12,25 +12,32 @@ import { prepareImage, videoPosterFile } from "./imageTools";
  * for every field input that uploads through the context, so no plugin
  * needs to know about it. Non-images (and gif/svg) upload untouched.
  */
-async function uploadWithThumbnail(workspaceId: string, file: File): Promise<UploadedFile> {
+async function uploadWithThumbnail(
+  workspaceId: string,
+  file: File,
+  scope?: { appId?: string; typeId?: string },
+): Promise<UploadedFile> {
   // B13 P2: videos get a captured poster frame as their thumb, so lists and
   // cells can show a real image without fetching video bytes.
   if (file.type.startsWith("video/")) {
-    const main = await api.uploadFile(workspaceId, file);
+    const main = await api.uploadFile(workspaceId, file, scope);
     try {
       const poster = await videoPosterFile(file);
       if (!poster) return main;
-      const thumb = await api.uploadFile(workspaceId, poster);
+      // The thumb goes beside its file, not in the workspace root: two objects
+      // for one value, and a per-table prefix that missed half of them would
+      // be no use for accounting or for an export.
+      const thumb = await api.uploadFile(workspaceId, poster, scope);
       return { ...main, thumb: { url: thumb.url } };
     } catch {
       return main; // a missing poster must never fail the upload
     }
   }
   const prepared = await prepareImage(file);
-  const main = await api.uploadFile(workspaceId, prepared.main);
+  const main = await api.uploadFile(workspaceId, prepared.main, scope);
   if (!prepared.thumbnail) return main;
   try {
-    const thumb = await api.uploadFile(workspaceId, prepared.thumbnail);
+    const thumb = await api.uploadFile(workspaceId, prepared.thumbnail, scope);
     return {
       ...main,
       width: prepared.width,
@@ -43,12 +50,23 @@ async function uploadWithThumbnail(workspaceId: string, file: File): Promise<Upl
   }
 }
 
-/** Host-app services handed to field Input components. */
-export function buildInputContext(workspaceId: string, appId: string): FieldInputContext {
+/**
+ * Host-app services handed to field Input components.
+ *
+ * `typeId` is the table whose record is being edited, and it is optional
+ * because not every form has one — a wizard step before its table is chosen,
+ * a preview. Where it is known it should be passed: it is what puts an upload
+ * under its own table's prefix rather than loose in the app's.
+ */
+export function buildInputContext(
+  workspaceId: string,
+  appId: string,
+  typeId?: string,
+): FieldInputContext {
   return {
     workspaceId,
     appId,
-    uploadFile: (file) => uploadWithThumbnail(workspaceId, file),
+    uploadFile: (file) => uploadWithThumbnail(workspaceId, file, { appId, typeId }),
     searchEntries: (targetTypeId, query) =>
       api.entriesLookup(workspaceId, appId, targetTypeId, query),
     listMembers: async () =>
