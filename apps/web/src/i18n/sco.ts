@@ -93,6 +93,7 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "account.currentPassword": "Current passwird",
   "account.passwordChanged": "Passwird chynged. The ither sessions war signed oot.",
 
+  "breadcrumbs.appMenu": "Application menu",
   "app.dashboards": "Dashboards",
   "app.workflows": "Workflows",
   "app.newTablePlaceholder": "New data type name",

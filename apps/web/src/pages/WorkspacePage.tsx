@@ -4,16 +4,21 @@ import { useState } from "react";
 import { api, slugify } from "../api";
 import { useSession } from "../auth-client";
 import BuildWithAiPanel from "../components/BuildWithAiPanel";
+import EditDrawer from "../components/EditDrawer";
 import MembersPanel from "../components/MembersPanel";
 import TemplateGallery from "../components/TemplateGallery";
 import { EntityIcon } from "../icons";
 import { useT } from "../i18n";
+import { useUrlEnum } from "../urlState";
+import { WorkspaceSettingsPanel } from "./WorkspaceSettingsPage";
 
 export default function WorkspacePage() {
   const { workspaceId } = useParams({ from: "/w/$workspaceId" });
   const queryClient = useQueryClient();
   const session = useSession();
   const t = useT();
+
+  const [drawer, setDrawer] = useUrlEnum("edit", ["settings"] as const);
 
   const workspaces = useQuery({ queryKey: ["workspaces"], queryFn: api.workspaces });
   const workspace = workspaces.data?.find((candidate) => candidate.id === workspaceId);
@@ -83,13 +88,17 @@ export default function WorkspacePage() {
         <h2 className="text-lg font-semibold">
           {workspace?.name ?? "Workspace"} — {t("workspace.apps")}
         </h2>
-        <Link
+        {/* M43 follow-up 4 — settings open over this page, as legacy's did,
+            rather than navigating away from the list somebody is working in.
+            `/w/:id/settings` remains its own address for anyone holding a link
+            to it. */}
+        <button
+          type="button"
           className="text-sm text-blue-600 hover:underline"
-          to="/w/$workspaceId/settings"
-          params={{ workspaceId }}
+          onClick={() => setDrawer("settings")}
         >
           {t("workspace.settings")}
-        </Link>
+        </button>
       </div>
       {/* Search + label filter appear only once there are enough apps to need them. */}
       {(allApps.length > 5 || allLabels.length > 0) && (
@@ -239,6 +248,12 @@ export default function WorkspacePage() {
         myRole={workspace?.role}
         myUserId={session.data?.user.id}
       />
+
+      {drawer === "settings" && (
+        <EditDrawer title={t("workspace.settings")} wide onClose={() => setDrawer(null)}>
+          <WorkspaceSettingsPanel workspaceId={workspaceId} />
+        </EditDrawer>
+      )}
     </div>
   );
 }

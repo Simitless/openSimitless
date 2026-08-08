@@ -27,17 +27,17 @@ Rules of maintenance:
 | M41 | App locking, auditability & certification path | ✅ #44 | section below |
 | R1–R4 | AI risk workstreams (scoped tokens, injection, metering, bias) | 🟡 | section below — R1 ✅ (#43); R2 ✅ red-team pass done; R3 metering ✅ (budgets + usage), hosted credits 🔒; R4 with M37 |
 | M42 | Global search (⌘K palette + cross-workspace endpoint) | ✅ #45 | promoted from the backlog |
-| M43 | UX parity shell (breadcrumbs, tour, responsive pass) | ✅ P1 | section below — follow-ups open |
+| M43 | UX parity shell (breadcrumbs, tour, responsive pass) | ✅ | section below — the six UX follow-ups are done; items 7 (global nav drawer) and 8 (UI fidelity) stay open by their own terms |
 | M44 | Everything-is-a-plugin (SDK extension-point completion) | ✅ | section below — field/view/app-view/exporter/connector, **both workflow contracts, dashboard widgets, the document renderer, email transport, and `ImporterPlugin`** shipped (Phase 1+2+3 done). This row's own note had gone stale: `ConnectorPlugin` scheduled sync shipped with M39 P2, and M39 P3 (below) later added `ConnectorPlugin.configFields`, so every extension point this milestone named is now built |
 | M45 | Workflows: visual editor + the n8n question | ✅ | section below — n8n bridge ✅ [docs/INTEGRATIONS.md](INTEGRATIONS.md); visual editor now a react-flow canvas |
-| M48 | **External end-user accounts (app portals)** | ✅ P1+P2 | section below — MVP portal + visibility rules/magic link shipped |
+| M48 | **External end-user accounts (app portals)** | ✅ P1+P2+P3 | section below — MVP portal, visibility rules/magic link, and OAuth sign-in (B28) shipped |
 | M49 | Custom domains (portals at app.customer.com) | ✅ P1+P2 | section below — verified domains + public resolver; re-verification/expiry + per-domain session scoping shipped |
 | M50 | Permissions / constraints / licences parity audit | ✅ | section below — findings folded into M56 + field ACL |
 | M56 | Custom roles + granular rights engine | ✅ P1 | section below — additive capabilities (Option A) |
 | M57 | **Guided workflow wizards** (the real legacy workflow feature) | ✅ P1 | section below — runner + editor + run journal shipped; visual editor joins M45 |
 | M58 | Per-record multilingual content (`i18n.<lang>.<field>`) | ✅ P1 | section below |
 | M59 | Field-kind conversion (data migration matrix) | ✅ | shipped — see section below |
-| M60 | **Notebook pages** (Notion-like docs inside an app) | 🟡 | section below — P1 shipped (page tree, title/body editing, search, quota, cascade delete); **P2 shipped**: embeds (live table / perspective / dashboard, resolved against the viewer), public page publishing, the app landing page, record embeds, and **comments with `@`-mentions** and **backlinks** — all on a *record*, so a page gets them by being one. Portal page publishing remains |
+| M60 | **Notebook pages** (Notion-like docs inside an app) | ✅ | section below — P1 shipped (page tree, title/body editing, search, quota, cascade delete); **P2 shipped**: embeds (live table / perspective / dashboard, resolved against the viewer), public page publishing, the app landing page, record embeds, and **comments with `@`-mentions**, **backlinks** and **portal page publishing** — the record-shaped ones (comments, backlinks) reach a page by it being a record |
 | M61 | **Record storage rework** (table per type, short keys, workspace schemas) | ✅ | [DESIGN-STORAGE.md](DESIGN-STORAGE.md) — schema per workspace, storage keys, table per type (5a+5b), per-field indexes with the field-editor toggle, keyset paging and the bounded count, all shipped. Re-benchmarking on the real shape (§2) disproved three of the document's own claims and each was then fixed: the list ORDER BY never matched the index every table carries (356.4 ms → 0.0 ms on the commonest query), a cursor never seeked (269.6 ms → 0.1 ms), and every per-field index would have been abandoned the moment the driver prepared a statement. The per-database ceiling question §10 left open was measured and declined on 2026-07-30 — see §10 |
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
@@ -384,18 +384,37 @@ Shipped in the first pass: explicit light theme base (bug fix),
 breadcrumbs, left drawer (tables + app menu), right edit drawers for
 schema/documents/email/settings.
 
-**UX follow-ups** (in legacy-fidelity order):
-1. Record detail as a centered modal over the table (deep-linkable query
-   param) in addition to the full page.
-2. Deep-linkable drawers (`?edit=schema|settings|…` via router search
-   params) — legacy behaviour, shareable/bookmarkable.
-3. Breadcrumb [⋮] shortcut menu (app hub) + type-level crumb.
-4. Workspace settings as an edit drawer over the workspace page.
-5. Per-app colors (legacy `appColors` dynamic CSS) — the customCss
-   mechanism already exists; add a color picker preset.
-6. Configurable app main views (legacy `AppViewsConfig`: lists, sun,
-   mobile, dash, puzzle, tab, accordion, buttons) — the app's landing
-   arrangement, distinct from per-table views.
+**UX follow-ups**, audited 2026-08-08 before building — four of the six
+had shipped under other headings, which is why this list is now mostly
+ticks:
+1. ✅ Record detail as a centered modal over the table — shipped with
+   B15's popup cascade (`EntryPopup.tsx`).
+2. ✅ **Deep-linkable drawers** (2026-08-08) — `?edit=schema|documents|
+   email|settings`. Not the router's typed search params but plain
+   `URLSearchParams`, the way B17's `?ppv=` already works: one mechanism
+   for "state in the query string" rather than two fighting over the same
+   URL. **Panels push a history entry and view state replaces one** — Back
+   should close the drawer you opened, and should not step back through
+   every table you clicked on the way here.
+3. ✅ **Breadcrumb [⋮] menu + table crumb** (2026-08-08). Both needed the
+   same thing and arrived together: the breadcrumb lives in the shell,
+   above every page, so it cannot see a `useState` inside one. The table
+   is now `?table=` and the panels `?edit=`, which is also what makes each
+   of them a link somebody can send.
+4. ✅ **Workspace settings as a drawer** over the workspace page
+   (2026-08-08), with `/w/:id/settings` still its own address — the panel
+   was extracted from the page rather than moved, so both render the same
+   component instead of two that must be kept saying the same thing.
+5. ✅ Per-app colours — shipped (`appColors.ts`, brand colour → palette).
+6. ✅ Configurable app main views — shipped with M44's `AppViewPlugin`
+   (`application.mainView.kind`, picked in app settings).
+
+   *Found while building 2 and 3:* `pushState` does not fire `popstate` —
+   that event is for the **user** navigating — so two components sharing a
+   parameter never see each other's writes. The breadcrumb menu changed
+   the URL while the drawer stayed shut. `urlState.ts` is therefore a
+   subscribed store: every write announces, and `popstate` feeds the same
+   channel, so Back is indistinguishable from a write.
 7. Global left drawer for account/workspace nav (legacy headerContent)
    if the header row gets crowded.
 8. **UI fidelity pass** (user directive 2026-07-18): reproduce legacy
@@ -955,9 +974,9 @@ Chasing it turned up three defects on that path, all now fixed (see
    server-side ACL resolution, search integration. *(Embeds moved to P2 and
    shipped there; `record` embeds deferred — see above.)*
 2. **P2 — embeds ✅**, **public page publishing ✅**, **comments +
-   `@`-mentions ✅ (2026-08-08)**, **backlinks ✅ (2026-08-08)**, then the rest
-   of sharing & collaboration — portal page publishing. The stale-room note
-   above belonged to this slice and is fixed.
+   `@`-mentions ✅ (2026-08-08)**, **backlinks ✅ (2026-08-08)** and **portal
+   page publishing ✅ (2026-08-08)** — which completes the milestone. The
+   stale-room note above belonged to this slice and is fixed.
 
    **Comments are on a *record*, which is how a page gets them.** A page is a
    record, so one table, one route and one panel serve the notebook's "should
@@ -1027,6 +1046,34 @@ Chasing it turned up three defects on that path, all now fixed (see
    record mention carries its type too, for the same reason a record embed does.
    Text rather than HTML because a body reaches an email, an export and a
    terminal, none of which want markup they would have to trust.
+
+   **Portal pages: the third door, and the only one that needs an account.**
+   A page can now leave the workspace three ways, and they are three rather than
+   one because each answers a different question about *who*: a **share** hands
+   a stranger an unguessable URL, a **landing** puts one page at the app's own
+   front door, and a **portal page** is read by the end-users who signed in to
+   that app's portal (M48). The third is the customer-facing knowledge base this
+   milestone opened by promising — "your app comes with its own documentation
+   site" — and what a portal reader gets that a stranger cannot is the page
+   itself: it has no public token, so the grant is the only way to it.
+
+   The list lives on the app (`config.portalPageIds`) for the same reason
+   `landingPageId` does: which pages the portal shows is a property of the
+   portal, one read builds its whole navigation, and the ids ride the existing
+   export/template/backup remapping. Deliberately **not** a flag on the page
+   type, which is the shape a *table* uses (`config.portal`) — a type-level flag
+   would publish the whole notebook, and the notebook is where a maker keeps
+   their runbooks next to their help pages. The granularity has to be the page.
+
+   Reading goes through `loadPublicPage`, the same function the token route and
+   the landing use, so the composition rule below reaches the third door
+   unchanged: **an embed draws live data only if the thing embedded is published
+   in its own right.** Putting a page in the portal grants prose and nothing
+   else, which is what stops it becoming a second, weaker way to republish a
+   table to everyone who signed up. And it is deliberately **not** gated on a
+   verified email, unlike the portal's data routes: verification guards records,
+   while the page a maker most wants an unverified reader to see is often the
+   one explaining verification.
 
    **The rule publishing follows — a page share grants prose, not data.**
    A page body can embed live data, and the tempting implementation resolves
@@ -2087,9 +2134,36 @@ legacy spec files. Promote to milestones as needed.
   remapped, and a config that refused to import because a page did not exist
   yet would be worse than one that names nothing. The public route resolves it
   and 404s — the same answer an app that never had a landing gives.
-- **B28 — Portal social login (M48 P3)** — OAuth/OIDC sign-in for *portal
-  end-users* (Better Auth has the plugins). The M48 P2 label is consumed by
-  visibility rules + magic link; self-host maker SSO stays B6.
+- **B28 — Portal social login (M48 P3)** — ✅ shipped (2026-08-08). OAuth
+  sign-in for *portal end-users*; self-host maker SSO stays B6.
+
+  **It was small, because the hard part was already built.** A social sign-in
+  produces a session and nothing else — no workspace membership, no portal
+  grant — and "signed in but with no grant" is exactly the state the magic link
+  introduced and `/claim` already resolves. So this is a provider config, a
+  button, and a redirect back to the portal page; arriving holding a session is
+  all a new sign-in method has to do.
+
+  **Credentials are deployment-wide, not per app**, and that is the design
+  rather than a shortcut. A per-app client id would mean every maker
+  registering their own OAuth application with the provider, proving a domain,
+  and handing this platform a client secret to store — a large ask and a
+  secret-custody problem, bought for a consent screen that says their name
+  instead of the operator's. One client per deployment is what a hosted
+  platform normally is, and a self-hoster registering their own is the same two
+  variables.
+
+  **What is actually tested is what counts as configured.** Not "does OAuth
+  work" — Better Auth's job — but that a *half*-set pair offers nothing: a
+  client id pasted in while somebody goes to fetch the secret must leave the
+  portal looking exactly as it did. `configuredSocialProviders` is a pure
+  function of the environment for that reason, and a deployment that has not
+  asked for any of this gets `social: []` and no buttons.
+
+  An OAuth provider has already proved the address it hands over, so those
+  accounts are trusted for linking — which matters because the portal's data
+  routes gate on a verified email, and a user who has just proved who they are
+  to Google should not then be sent hunting for a confirmation mail.
 - **B29 — Marketplace** — ✅ shipped (2026-08-03), product-requested
   explicitly over the smaller options this could have stayed. Legacy's
   `market` flag was thin: a self-serve per-app toggle plus a static

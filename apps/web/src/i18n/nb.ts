@@ -92,6 +92,7 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "account.currentPassword": "Nåværende passord",
   "account.passwordChanged": "Passordet er byttet. Andre økter ble logget ut.",
 
+  "breadcrumbs.appMenu": "Applikasjonsmeny",
   "app.dashboards": "Dashbord",
   "app.workflows": "Automatiseringer",
   "app.newTablePlaceholder": "Navn på ny datatype",

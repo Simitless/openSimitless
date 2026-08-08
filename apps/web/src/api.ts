@@ -67,6 +67,12 @@ export interface AppConfig {
    * nominating a second one replaces the first.
    */
   landingPageId?: string | null;
+  /**
+   * M60 — the notebook pages this app's portal shows its end-users, in the
+   * order the maker chose. A list rather than a flag on each page: which pages
+   * the portal shows is a property of the portal.
+   */
+  portalPageIds?: string[] | null;
 }
 
 /** One workspace backup snapshot (or failed attempt) in the catalog. */
@@ -2025,9 +2031,12 @@ export const api = {
     ),
   /** How sign-up behaves on this deployment: "verify-email" (secure) or "instant". */
   portalSignupMode: (workspaceId: string, appId: string) =>
-    request<{ mode: "verify-email" | "instant"; magicLink: boolean }>(
-      `/api/portal/${workspaceId}/${appId}/signup-mode`,
-    ),
+    request<{
+      mode: "verify-email" | "instant";
+      magicLink: boolean;
+      /** B28: the OAuth providers this deployment offers portal end-users. */
+      social: string[];
+    }>(`/api/portal/${workspaceId}/${appId}/signup-mode`),
   /** Passwordless sign-in: always a neutral 202 ("check your inbox"). */
   portalMagicLink: (workspaceId: string, appId: string, input: { email: string; name?: string }) =>
     request<{ ok: boolean; pending: boolean }>(
@@ -2037,6 +2046,15 @@ export const api = {
   /** Claim portal access after a magic-link sign-in (signup-enabled apps). */
   portalClaim: (workspaceId: string, appId: string) =>
     request<{ ok: boolean }>(`/api/portal/${workspaceId}/${appId}/claim`, json({})),
+  /** M60 — the pages this portal offers, in the maker's order. */
+  portalPages: (workspaceId: string, appId: string) =>
+    request<{ pages: { id: string; title: string }[] }>(
+      `/api/portal/${workspaceId}/${appId}/pages`,
+    ).then((result) => result.pages),
+  portalPage: (workspaceId: string, appId: string, pageId: string) =>
+    request<{ title: string; body: string; embeds: Record<string, string> }>(
+      `/api/portal/${workspaceId}/${appId}/pages/${pageId}`,
+    ),
   portalMe: (workspaceId: string, appId: string) =>
     request<{
       appName: string;

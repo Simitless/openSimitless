@@ -40,6 +40,8 @@ backups and scaling. Development setup lives in the root README.
 | `MAX_APPS_PER_USER` | `0` | Apps one user may create in a workspace; `0` = unlimited. |
 | `MAX_APPS_PER_USER_PER_HOUR` | `30` | Apps one user may create per hour (anti-runaway); `0` = off. |
 | `ADMIN_EMAILS` | empty | Comma-separated emails allowed on `/api/admin` + `/admin`. |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | empty | B28: offer Google sign-in to **portal end-users**. Both or neither — a half-set pair offers nothing. Redirect URI to register with the provider: `<BETTER_AUTH_URL>/api/auth/callback/google`. Maker sign-in is unaffected. |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | empty | The same for GitHub; callback `<BETTER_AUTH_URL>/api/auth/callback/github`. |
 | `TRUST_PROXY` | unset | Trust `X-Forwarded-For` when behind a reverse proxy: `1` (one hop — Caddy/nginx on the same host), `true` (whole chain), or a comma-separated list of trusted addresses/CIDRs. **Required for the per-IP limits below to mean anything** — see §Abuse protection. |
 | `RATE_LIMIT_SIGNUP_PER_HOUR` | `50` | Accounts one address may mint per hour (sign-up, guest sign-in, magic link). `0` = off. |
 | `RATE_LIMIT_WORKSPACES_PER_HOUR` | `30` | Workspaces one address may create per hour. `0` = off. |

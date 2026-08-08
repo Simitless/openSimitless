@@ -65,9 +65,16 @@ function JoinRequestsPanel({ workspaceId }: { workspaceId: string }) {
   );
 }
 
-/** Workspace settings: rename (admin+), member roles, danger zone (owner). */
-export default function WorkspaceSettingsPage() {
-  const { workspaceId } = useParams({ from: "/w/$workspaceId/settings" });
+/**
+ * The settings themselves, taking the workspace as an argument.
+ *
+ * M43 follow-up 4 wanted these over the workspace page as a drawer, the way
+ * legacy had them, and a component that read its own route param could only
+ * ever be a page. The route below is now a four-line wrapper, which is the
+ * shape `AppSettingsPanel` already had — the drawer and the page render the
+ * same thing rather than two things that must be kept saying it.
+ */
+export function WorkspaceSettingsPanel({ workspaceId }: { workspaceId: string }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const session = useSession();
@@ -317,4 +324,10 @@ export default function WorkspaceSettingsPage() {
       )}
     </div>
   );
+}
+
+/** The full-page route (`/w/:workspaceId/settings`), still its own address. */
+export default function WorkspaceSettingsPage() {
+  const { workspaceId } = useParams({ from: "/w/$workspaceId/settings" });
+  return <WorkspaceSettingsPanel workspaceId={workspaceId} />;
 }

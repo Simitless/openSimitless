@@ -1,4 +1,4 @@
-import { controlSchema, dataSchema, PAGE_KIND } from "@simitless/core";
+import { controlSchema } from "@simitless/core";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { requireAppAccess } from "../auth/appAccess";
@@ -11,9 +11,9 @@ import {
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { entryTableFor } from "../modules/entries/entryTable";
+import { pageTypeIdOf } from "../modules/publicPage";
 
 const { pageShares } = controlSchema;
-const { types } = dataSchema;
 
 /**
  * Publishing a page (M60 P2).
@@ -40,19 +40,9 @@ export default async function pageShareRoutes(app: FastifyInstance) {
      */
     async function findPage(workspaceId: string, appId: string, pageId: string) {
       const { db } = await dataDbForWorkspace(workspaceId);
-      const [pageType] = await db
-        .select({ id: types.id })
-        .from(types)
-        .where(
-          and(
-            eq(types.workspaceId, workspaceId),
-            eq(types.appId, appId),
-            eq(types.kind, PAGE_KIND),
-          ),
-        )
-        .limit(1);
-      if (!pageType) return null;
-      const table = entryTableFor(pageType.id);
+      const pageTypeId = await pageTypeIdOf(db, workspaceId, appId);
+      if (!pageTypeId) return null;
+      const table = entryTableFor(pageTypeId);
       const [page] = await db
         .select({ id: table.id })
         .from(table)
@@ -60,7 +50,7 @@ export default async function pageShareRoutes(app: FastifyInstance) {
           and(eq(table.workspaceId, workspaceId), eq(table.appId, appId), eq(table.id, pageId)),
         )
         .limit(1);
-      return page ? { pageTypeId: pageType.id } : null;
+      return page ? { pageTypeId } : null;
     }
 
     /** Is this page published, and if so under which token? */

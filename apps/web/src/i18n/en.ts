@@ -97,6 +97,7 @@ export const en = {
   "account.passwordChanged": "Password changed. Other sessions were signed out.",
 
   // App page chrome
+  "breadcrumbs.appMenu": "Application menu",
   "app.dashboards": "Dashboards",
   "app.workflows": "Workflows",
   "app.newTablePlaceholder": "New data type name",

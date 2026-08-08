@@ -87,6 +87,24 @@ export const appConfigPatchSchema = z
      * for an app that never had a landing.
      */
     landingPageId: z.string().max(64).nullable(),
+    /**
+     * M60 — the notebook pages this app's **portal** shows its end-users.
+     *
+     * A list on the app for the same reason `landingPageId` is one: "which
+     * pages the portal shows" is a property of the app's portal, one read
+     * serves the portal's whole navigation, and it travels through export,
+     * template and backup id-remapping the way every other id in this config
+     * does.
+     *
+     * Not a flag on the page type, which is the shape a *table* uses
+     * (`config.portal`). A type-level flag would expose the whole notebook,
+     * and the notebook is where makers keep their runbooks as well as their
+     * help pages — the granularity has to be the page.
+     *
+     * Not validated as live page ids here, for the same reason as the landing
+     * above: an id that names nothing simply does not appear in the portal.
+     */
+    portalPageIds: z.array(z.string().max(64)).max(200).nullable(),
     termsUrl: safeUrl(500),
     welcomeMessage: z.string().max(2000).nullable(),
     // Partial: absent means "off", matching the client type and the guest

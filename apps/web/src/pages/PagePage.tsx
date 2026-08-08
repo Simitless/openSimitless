@@ -164,6 +164,7 @@ export default function PagePage() {
 
           <PublishControl workspaceId={workspaceId} appId={appId} pageId={pageId} />
           <LandingControl workspaceId={workspaceId} appId={appId} pageId={pageId} />
+          <PortalControl workspaceId={workspaceId} appId={appId} pageId={pageId} />
 
           {/* M60 P2 — a page is a record, so it gets the record's backlinks
               and the record's thread. */}
@@ -383,6 +384,85 @@ function LandingControl({
       {setLanding.isError && (
         <p className="mt-1 text-red-600 text-xs">{setLanding.error.message}</p>
       )}
+    </div>
+  );
+}
+
+/**
+ * M60 — showing a page to the app's portal end-users.
+ *
+ * The third of the three ways a page can leave the maker's workspace, and they
+ * are deliberately three rather than one: a **share** hands a stranger an
+ * unguessable URL, a **landing** puts a page at the app's own front door, and
+ * this one shows it to the people who signed in to the portal. Each answers a
+ * different question about who, so each is its own control rather than a
+ * "visibility" dropdown that would make them look like settings of one thing.
+ *
+ * The list lives on the app (`config.portalPageIds`) rather than as a flag on
+ * the page, which is what lets the portal build its navigation from one read —
+ * and what lets the maker put the pages in the order a reader should meet them.
+ * This control appends and removes; ordering is the app-settings screen's job
+ * if it is ever wanted.
+ */
+function PortalControl({
+  workspaceId,
+  appId,
+  pageId,
+}: {
+  workspaceId: string;
+  appId: string;
+  pageId: string;
+}) {
+  const queryClient = useQueryClient();
+  const apps = useQuery({
+    queryKey: ["applications", workspaceId],
+    queryFn: () => api.applications(workspaceId),
+  });
+  const application = (apps.data ?? []).find((one) => one.id === appId);
+  const chosen = application?.config?.portalPageIds ?? [];
+  const inPortal = chosen.includes(pageId);
+
+  const setPortal = useMutation({
+    mutationFn: (next: boolean) =>
+      api.updateApplication(workspaceId, appId, {
+        config: {
+          portalPageIds: next ? [...chosen, pageId] : chosen.filter((id) => id !== pageId),
+        },
+      }),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] }),
+    onError: () => setIntent(null),
+  });
+
+  // Same sentinel as the landing box above, for the same reason: the checkbox
+  // is controlled by a server query, so without it a click reads as a control
+  // that does nothing until the round trip lands.
+  const [intent, setIntent] = useState<boolean | null>(null);
+  const checked = intent ?? inPortal;
+  if (intent !== null && intent === inPortal) setIntent(null);
+
+  return (
+    <div className="mt-4 border-t pt-3" data-testid="page-portal">
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={checked}
+          disabled={setPortal.isPending || apps.isLoading}
+          onChange={(event) => {
+            setIntent(event.target.checked);
+            setPortal.mutate(event.target.checked);
+          }}
+        />
+        <span>
+          Show in this app's portal
+          <span className="block text-gray-400 text-xs">
+            Readable by the end-users who have signed in to the portal — prose only, no records. An
+            embedded view draws live data only if that view is published in its own right.
+          </span>
+        </span>
+      </label>
+      {setPortal.isError && <p className="mt-1 text-red-600 text-xs">{setPortal.error.message}</p>}
     </div>
   );
 }

@@ -100,6 +100,7 @@ export const fr: Record<TranslationKey, string> = {
   "account.passwordChanged": "Mot de passe modifié. Les autres sessions ont été déconnectées.",
 
   // App page chrome
+  "breadcrumbs.appMenu": "Menu de l'application",
   "app.dashboards": "Tableaux de bord",
   "app.workflows": "Automatisations",
   "app.newTablePlaceholder": "Nom du nouveau type de données",

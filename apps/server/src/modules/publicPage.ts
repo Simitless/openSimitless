@@ -1,5 +1,5 @@
-import { controlSchema, dataSchema } from "@simitless/core";
-import { and, eq } from "drizzle-orm";
+import { controlSchema, dataSchema, PAGE_KIND } from "@simitless/core";
+import { and, eq, inArray } from "drizzle-orm";
 import { controlDb } from "../db/control";
 import type { DataDb } from "../db/routing";
 import { entryTableFor } from "./entries/entryTable";
@@ -15,6 +15,81 @@ export interface PublicPage {
   title: string;
   body: string;
   embeds: Record<string, string>;
+}
+
+/**
+ * Which type is this app's notebook.
+ *
+ * Every door onto a page starts by asking this, because a page is a record and
+ * a record needs its table (M61). One page-kind type per app, so the first row
+ * is the answer; `null` for an app that never made a notebook, which every
+ * caller turns into "not found" rather than an error.
+ */
+export async function pageTypeIdOf(
+  db: DataDb,
+  workspaceId: string,
+  appId: string,
+): Promise<string | null> {
+  const [pageType] = await db
+    .select({ id: types.id })
+    .from(types)
+    .where(
+      and(eq(types.workspaceId, workspaceId), eq(types.appId, appId), eq(types.kind, PAGE_KIND)),
+    )
+    .limit(1);
+  return pageType?.id ?? null;
+}
+
+/**
+ * The titles of some pages, for a list that is not going to render them.
+ *
+ * Kept separate from `loadPublicPage` rather than folded into it: a navigation
+ * list wants one row per page and nothing else, and reading each page in full
+ * to show its name would fetch every body and resolve every embed to throw all
+ * of it away.
+ *
+ * Returned in the order asked for, missing ids dropped. The caller's order is
+ * the maker's — the sequence they put the pages in — and a page deleted since
+ * simply is not there.
+ */
+export async function pageTitles(
+  db: DataDb,
+  scope: { workspaceId: string; appId: string; pageTypeId: string },
+  pageIds: string[],
+): Promise<{ id: string; title: string }[]> {
+  if (pageIds.length === 0) return [];
+  const pageFields = (await db
+    .select({
+      id: types.id,
+      kind: types.kind,
+      name: types.name,
+      config: types.config,
+      storageKey: types.storageKey,
+    })
+    .from(types)
+    .where(
+      and(eq(types.workspaceId, scope.workspaceId), eq(types.parentId, scope.pageTypeId)),
+    )) as FieldRow[];
+  const titleField = pageFields.find((field) => field.kind === "text");
+
+  const table = entryTableFor(scope.pageTypeId);
+  const rows = await db
+    .select({ id: table.id, data: table.data })
+    .from(table)
+    .where(
+      and(
+        eq(table.workspaceId, scope.workspaceId),
+        eq(table.appId, scope.appId),
+        inArray(table.id, pageIds),
+      ),
+    );
+  const byId = new Map(
+    rows.map((row) => {
+      const value = titleField ? fromStorage(pageFields, row.data)[titleField.id] : undefined;
+      return [row.id, typeof value === "string" && value !== "" ? value : "Untitled"];
+    }),
+  );
+  return pageIds.filter((id) => byId.has(id)).map((id) => ({ id, title: byId.get(id) as string }));
 }
 
 /**

@@ -2,7 +2,7 @@ import { controlSchema, dataSchema, idSchema } from "@simitless/core";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { auth } from "../auth/auth";
+import { auth, portalSocialProviders } from "../auth/auth";
 import {
   currentUserId,
   requireCapability,
@@ -27,6 +27,7 @@ import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { toWire } from "../modules/entries/wire";
 import { signConfigFileUrls, signFileUrlsInRows } from "../modules/fileUrls";
 import { type PortalIdentity, portalAccessOf, substituteMeTokens } from "../modules/portalAccess";
+import { loadPublicPage, pageTitles, pageTypeIdOf } from "../modules/publicPage";
 import { rateLimit } from "../modules/rateLimit";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
@@ -111,6 +112,20 @@ async function loadApp(workspaceId: string, appId: string) {
     .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
     .limit(1);
   return { db, app };
+}
+
+/**
+ * The pages the maker put in this app's portal.
+ *
+ * Read defensively rather than trusted: the value has travelled through
+ * exports, templates and backups, and a config that arrives holding something
+ * other than a list of ids should show no pages, not throw on the way to
+ * showing none.
+ */
+function portalPageIdsOf(config: unknown): string[] {
+  const value = (config ?? {}) as { portalPageIds?: unknown };
+  if (!Array.isArray(value.portalPageIds)) return [];
+  return value.portalPageIds.filter((id): id is string => typeof id === "string" && id !== "");
 }
 
 /** A root, portal-exposed table (its config.portal is true). */
@@ -252,6 +267,10 @@ export default async function portalRoutes(app: FastifyInstance) {
   app.get("/portal/:workspaceId/:appId/signup-mode", async () => ({
     mode: outOfBandSignup() ? "verify-email" : "instant",
     magicLink: registry.emailTransport()?.isConfigured() ?? false,
+    // B28: which OAuth buttons to draw. Deployment-wide, like the two flags
+    // above, and revealed for the same reason — the portal page cannot offer a
+    // way in that this server has not been configured to answer.
+    social: portalSocialProviders(),
   }));
 
   /**
@@ -626,6 +645,61 @@ export default async function portalRoutes(app: FastifyInstance) {
         return toWire(updated, { fields, registry, typeId, role: "viewer" });
       },
     );
+
+    /**
+     * M60 — the notebook pages this portal shows: a customer-facing knowledge
+     * base, in the same notebook the makers write their runbooks in.
+     *
+     * **Not gated on a verified email**, unlike the data routes above, and
+     * deliberately: verification guards *records*. Prose the maker chose to put
+     * in front of their customers is the thing an unverified user most needs to
+     * read — including, quite often, the page explaining what verification is.
+     *
+     * The list is the maker's list, in the maker's order. There is no tree
+     * here: a portal reader is being shown a handful of chosen pages, not given
+     * the run of the notebook, and reconstructing the authoring hierarchy would
+     * imply a completeness the selection does not have.
+     */
+    portal.get("/portal/:workspaceId/:appId/pages", async (request) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const { db, app: application } = await loadApp(workspaceId, appId);
+      const chosen = portalPageIdsOf(application?.config);
+      if (chosen.length === 0) return { pages: [] };
+      const pageTypeId = await pageTypeIdOf(db, workspaceId, appId);
+      if (!pageTypeId) return { pages: [] };
+      return { pages: await pageTitles(db, { workspaceId, appId, pageTypeId }, chosen) };
+    });
+
+    /**
+     * One page, read exactly as the public reader reads it.
+     *
+     * `loadPublicPage` rather than a second reader, which carries M60 P2's
+     * composition rule across for free: an embed draws live data **only if the
+     * thing embedded is published in its own right**. So putting a page in the
+     * portal grants prose and nothing else — a portal grant is not a set of
+     * data permissions, and a page must not become the door that turns it into
+     * one.
+     *
+     * What a portal reader gets that a stranger does not is the *page*: it has
+     * no public token, and the grant is what reaches it.
+     */
+    portal.get("/portal/:workspaceId/:appId/pages/:pageId", async (request, reply) => {
+      const { workspaceId, appId, pageId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        pageId: string;
+      };
+      const { db, app: application } = await loadApp(workspaceId, appId);
+      // Membership of the maker's list is the whole permission check: a page id
+      // from elsewhere in the notebook is not "forbidden", it is not on offer.
+      if (!portalPageIdsOf(application?.config).includes(pageId))
+        return reply.code(404).send({ error: "page not found" });
+      const pageTypeId = await pageTypeIdOf(db, workspaceId, appId);
+      if (!pageTypeId) return reply.code(404).send({ error: "page not found" });
+      const page = await loadPublicPage(db, { workspaceId, pageTypeId, pageId });
+      if (!page) return reply.code(404).send({ error: "page not found" });
+      return page;
+    });
   });
 
   // ---- Maker side: portal end-user management (admin+) ---------------------

@@ -94,6 +94,7 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "account.currentPassword": "Cyfrinair cyfredol",
   "account.passwordChanged": "Cyfrinair wedi'i newid. Allgofnodwyd y sesiynau eraill.",
 
+  "breadcrumbs.appMenu": "Dewislen y rhaglen",
   "app.dashboards": "Dangosfyrddau",
   "app.workflows": "Awtomatiaethau",
   "app.newTablePlaceholder": "Enw'r math data newydd",

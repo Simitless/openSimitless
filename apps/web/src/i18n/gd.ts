@@ -96,6 +96,7 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "account.passwordChanged":
     "Facal-faire air atharrachadh. Chaidh na seiseanan eile a chlàradh a-mach.",
 
+  "breadcrumbs.appMenu": "Clàr-taice na h-aplacaid",
   "app.dashboards": "Deas-bhùird",
   "app.workflows": "Fèin-obrachaidhean",
   "app.newTablePlaceholder": "Ainm an t-seòrsa dàta ùir",

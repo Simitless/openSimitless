@@ -91,6 +91,7 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "account.currentPassword": "Nykyinen salasana",
   "account.passwordChanged": "Salasana vaihdettu. Muut istunnot kirjattiin ulos.",
 
+  "breadcrumbs.appMenu": "Sovellusvalikko",
   "app.dashboards": "Koontinäytöt",
   "app.workflows": "Automaatiot",
   "app.newTablePlaceholder": "Uuden tietotyypin nimi",
