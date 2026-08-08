@@ -32,17 +32,28 @@ async function markedKeys(workspaceId: string): Promise<string[]> {
   }
 }
 
-/** Upload a file the way the browser does, and return its stored URL. */
+/**
+ * Upload a file the way the browser does, and return its stored URL.
+ *
+ * Through the app-scoped route, which is what a record's file field uses, so
+ * the whole mark-and-sweep path here runs against the foldered key shape
+ * (`<ws>/<app>/<type>/<name>-<hex>.png`) rather than a flat one.
+ */
 async function upload(
   api: import("@playwright/test").APIRequestContext,
   workspaceId: string,
+  appId: string,
+  typeId: string,
   name: string,
 ): Promise<string> {
-  const res = await api.post(`/api/workspaces/${workspaceId}/files`, {
-    multipart: {
-      file: { name, mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47]) },
+  const res = await api.post(
+    `/api/workspaces/${workspaceId}/applications/${appId}/files?typeId=${typeId}`,
+    {
+      multipart: {
+        file: { name, mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47]) },
+      },
     },
-  });
+  );
   expect(res.ok(), `upload failed: ${res.status()} ${await res.text()}`).toBeTruthy();
   return ((await res.json()) as { url: string }).url;
 }
@@ -56,7 +67,11 @@ test("a file two records share is still marked, and the survivor keeps it", asyn
   // up with two referents.
   const { api, workspaceId, appId, tableId } = await freshApp();
   const photo = await createField(api, workspaceId, appId, tableId, "image", "Photo");
-  const url = await upload(api, workspaceId, "shared.png");
+  const url = await upload(api, workspaceId, appId, tableId, "shared.png");
+  // The key is a tree, and its leaf is a name a person could read.
+  expect(url).toMatch(
+    new RegExp(`^/files/${workspaceId}/${appId}/${tableId}/shared-[0-9a-f]{8}\\.png$`),
+  );
   const value = { url, name: "shared.png", size: 4, mime: "image/png" };
 
   const first = await api.post(entryPath(workspaceId, appId), {

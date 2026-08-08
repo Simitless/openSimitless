@@ -130,7 +130,13 @@ export interface SnapshotApp {
   entries: SnapshotEntry[];
 }
 
-/** Stored-file names referenced by entry data (uploads live per-workspace). */
+/**
+ * Stored-file keys referenced by entry data, relative to the workspace.
+ *
+ * A path rather than a name since uploads are foldered (`<appId>/<typeId>/…`);
+ * it goes in the manifest as a record of what the snapshot's rows point at,
+ * which is what tells a restore whether the objects are still there.
+ */
 export function referencedFiles(workspaceId: string, rows: { data: unknown }[]): string[] {
   const prefixes = [`/files/${workspaceId}/`, `/api/workspaces/${workspaceId}/files/`];
   const names = new Set<string>();

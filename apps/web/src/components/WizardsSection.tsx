@@ -189,7 +189,7 @@ function StepRunner({
         error={error}
         onSave={(data) => (step.kind === "create" ? create.mutate(data) : update.mutate(data))}
         onCancel={onCancelRun}
-        context={buildInputContext(workspaceId, appId)}
+        context={buildInputContext(workspaceId, appId, step.typeId ?? undefined)}
         {...(step.kind === "edit" && targetEntryId && targetTypeId
           ? { lockScope: { workspaceId, appId, typeId: targetTypeId, entryId: targetEntryId } }
           : {})}

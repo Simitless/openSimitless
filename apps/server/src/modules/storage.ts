@@ -10,7 +10,16 @@ export interface StoredFile {
 
 export interface StorageDriver {
   readonly kind: "local" | "s3";
-  put(workspaceId: string, fileName: string, bytes: Buffer, mime: string): Promise<StoredFile>;
+  /**
+   * Store bytes under a `<workspaceId>/…/<fileName>` key and return the URL to
+   * put in a record.
+   *
+   * The key is the whole address, nested or not — a driver does not compose one
+   * out of parts, because `buildStorageKey` is where the shape is decided and
+   * two places deciding it is how they come to disagree. Everything a driver
+   * still needs (which workspace, how deep) it reads off the key.
+   */
+  put(key: string, bytes: Buffer, mime: string): Promise<StoredFile>;
   /** S3 only: a fresh presigned GET url for a stored object key. */
   presignGet?(key: string): Promise<string>;
   /**
@@ -40,13 +49,32 @@ export interface StorageDriver {
 
 export const uploadsRoot = path.resolve(env.UPLOADS_DIR);
 
+/**
+ * Percent-encode a key for a URL without encoding its separators.
+ *
+ * `encodeURIComponent` on a whole key turns every `/` into `%2F`, which is a
+ * different path — @fastify/static and S3 both read it as one long file name.
+ * Names minted by `standardiseFileName` need no encoding at all; this is here
+ * for the legacy ones that do, and for the ids, which are ours but still
+ * arrive from a request.
+ */
+function encodeKey(key: string): string {
+  return key.split("/").map(encodeURIComponent).join("/");
+}
+
 const localDriver: StorageDriver = {
   kind: "local",
-  async put(workspaceId, fileName, bytes) {
-    const directory = path.join(uploadsRoot, workspaceId);
-    await mkdir(directory, { recursive: true });
-    await writeFile(path.join(directory, fileName), bytes);
-    return { url: `/files/${workspaceId}/${fileName}` };
+  async put(key, bytes) {
+    const target = path.resolve(uploadsRoot, key);
+    // The key comes from `buildStorageKey`, which checks every segment — but
+    // this is a write to a path assembled from request data, so it is checked
+    // again here rather than trusted across a module boundary.
+    if (!target.startsWith(`${uploadsRoot}${path.sep}`)) {
+      throw new Error(`refusing to write outside the uploads root: ${key}`);
+    }
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, bytes);
+    return { url: `/files/${encodeKey(key)}` };
   },
   async removePrefix(prefix) {
     const target = path.resolve(uploadsRoot, prefix);
@@ -77,12 +105,14 @@ function s3Driver(): StorageDriver {
     service: "s3",
   });
   const endpoint = (env.S3_ENDPOINT ?? "https://s3.amazonaws.com").replace(/\/$/, "");
-  const objectUrl = (key: string) => `${endpoint}/${env.S3_BUCKET}/${key}`;
+  // Encoded here, once, so every verb addresses an object the same way — a
+  // PUT that encoded and a DELETE that did not would leak every file whose
+  // name needed escaping, and nothing would report it.
+  const objectUrl = (key: string) => `${endpoint}/${env.S3_BUCKET}/${encodeKey(key)}`;
 
   return {
     kind: "s3",
-    async put(workspaceId, fileName, bytes, mime) {
-      const key = `${workspaceId}/${fileName}`;
+    async put(key, bytes, mime) {
       const response = await client.fetch(objectUrl(key), {
         method: "PUT",
         headers: { "Content-Type": mime, "Content-Length": String(bytes.byteLength) },
@@ -91,8 +121,12 @@ function s3Driver(): StorageDriver {
       if (!response.ok)
         throw new Error(`S3 PUT failed: ${response.status} ${await response.text()}`);
       // Client-facing URL goes through our presign-redirect route so links
-      // never expire in stored entry data and membership stays enforced.
-      return { url: `/api/workspaces/${workspaceId}/files/${encodeURIComponent(fileName)}` };
+      // never expire in stored entry data and membership stays enforced. The
+      // workspace stays a route param — it is what the route authorises on —
+      // and the rest of the key is the object below it.
+      const slash = key.indexOf("/");
+      const workspaceId = key.slice(0, slash);
+      return { url: `/api/workspaces/${workspaceId}/files/${encodeKey(key.slice(slash + 1))}` };
     },
     async removePrefix(prefix) {
       // S3 has no directory to delete, so the prefix is listed and its keys

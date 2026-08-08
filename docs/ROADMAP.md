@@ -1484,9 +1484,18 @@ The two purges differ, and the difference is forced. A **workspace** purge
 marks one `<workspaceId>/` **prefix**: it happens while the rows naming those
 files are being dropped, so enumerating them would mean reading what is about
 to cease to exist — and both drivers already keep a workspace's objects under
-that one prefix. An **app** purge cannot, because files are not foldered per
-app, so it reads the urls out of the tables first — but only from tables that
-actually hold a file field, which is why an app with no uploads pays nothing.
+that one prefix. An **app** purge reads the urls out of the tables first —
+but only from tables that actually hold a file field, which is why an app
+with no uploads pays nothing.
+
+Files are foldered per app now (below), so `<ws>/<app>/` names an app's
+objects and the row scan *looks* replaceable by a second prefix mark. It is
+not, and the reason is `orphanVerdict`: a prefix is deleted unconditionally,
+which is safe only because the one thing minting prefixes is a workspace being
+destroyed — nothing survives that could still reference them. An app's
+workspace lives on, and a url copied into another app (an import, an API
+client) would be deleted out from under a record still showing it. The scan
+marks keys, and the sweep re-checks each against the live set.
 
 `removePrefix` is the driver's second delete primitive: `rm -r` under the
 uploads root locally, and a paged list-then-delete on S3 (paged because a
@@ -1494,6 +1503,56 @@ workspace can hold more than one page of objects, and a partial listing would
 leave the rest behind silently). Both refuse a prefix that resolves to the
 uploads root itself — an empty or malformed prefix must never become "delete
 every workspace's files".
+
+## Foldered file storage — ✅ shipped (2026-08-08)
+
+Uploads were flat: `<workspaceId>/<uuid>-<original name>`, one directory per
+workspace holding every object it ever had. The key said nothing about what a
+file was or what it belonged to, so "how much is this app storing", "export
+everything under this table" and "what is this?" were all questions about the
+filesystem that only the database could answer. Done now, deliberately, while
+there was no production data — flattening a tree later is trivial, rebuilding
+one from flat keys is not.
+
+```
+<workspaceId>/<appId>/<typeId>/<name>-<8 hex>.<ext>   a record's file
+<workspaceId>/<appId>/<name>-<8 hex>.<ext>            an app's own asset
+<workspaceId>/<name>-<8 hex>.<ext>                    a workspace asset
+```
+
+Four decisions worth keeping:
+
+- **The record id is not in the path**, and this is the one place the shape
+  falls short of what you would draw on a whiteboard. A file is uploaded from a
+  form *before* the record is saved — on a create there is no entry id yet. The
+  only way to get one in is a staging area plus a move once the record lands,
+  which changes the stored URL after the fact, and stored URLs are already
+  embedded in rich-text bodies, exports, notifications and share pages by then.
+  The rewrite pass over all of those is a far bigger risk than the tidiness
+  buys. So the table is as deep as it goes, and the random suffix — not the
+  entry id — is what keeps two uploads of `scan.pdf` apart.
+- **Depth varies rather than padding.** An app icon has no table and a
+  workspace icon has no app; a placeholder segment would put a lie in the path
+  to buy a fixed depth that nothing needs. `<ws>/<app>/` already covers an
+  app's own assets and all of its tables.
+- **The uploader's name survives, standardised.** Folding to lowercase ASCII
+  with one separator (`Facture n°3 (final).pdf` → `facture-n-3-final-…pdf`)
+  is what makes a bucket listing or a restored directory legible at all — and
+  it removes the percent-encoding the old names needed in every URL they
+  appeared in. Accents fold rather than drop, so `Résumé` is `resume`, not
+  `r-sum`. A name with no ASCII in it falls back to `file`; the suffix still
+  makes it unique.
+- **The parser stayed narrow and grew a loop.** `storageKeyPartsOf` now
+  accepts one to three segments below the workspace, decodes **per segment**
+  before checking it (a `%2f` decoded before the split would invent a folder
+  boundary), and still refuses everything else. A property test closes the
+  circle: whatever a user names a file, the key built from it must be one the
+  parser reads back — otherwise the object could never be deleted.
+
+The flat shape is still read and still deletable, because URLs written under it
+name real objects. Nothing produces it any more and there is no migration:
+old objects keep their old keys, which is exactly what "the parser accepts
+both" is for.
 
 ## M62 — Typed field values (`defineFieldType`) + data quality
 

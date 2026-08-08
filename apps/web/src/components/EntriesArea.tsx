@@ -1066,12 +1066,12 @@ export default function EntriesArea({
                 selected={selected}
                 rows={(entries.data ?? []).filter((entry) => selected.includes(entry.id))}
                 onDone={() => setSelected([])}
-                inputContext={buildInputContext(workspaceId, appId)}
+                inputContext={buildInputContext(workspaceId, appId, table.id)}
               />
             )}
             {adding && (
               <EntryFormPanel
-                context={buildInputContext(workspaceId, appId)}
+                context={buildInputContext(workspaceId, appId, table.id)}
                 fields={fields}
                 initial={{}}
                 pending={createEntry.isPending}
@@ -1082,7 +1082,7 @@ export default function EntriesArea({
             )}
             {editingEntry && (
               <EntryFormPanel
-                context={buildInputContext(workspaceId, appId)}
+                context={buildInputContext(workspaceId, appId, table.id)}
                 key={editingEntry.id}
                 fields={fields}
                 initial={editingEntry.data}

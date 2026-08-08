@@ -576,7 +576,7 @@ export default function EntryDetail({
           error={update.error}
           onSave={(data) => update.mutate(data)}
           onCancel={() => (forceEdit ? undefined : setEditing(false))}
-          context={buildInputContext(workspaceId, appId)}
+          context={buildInputContext(workspaceId, appId, typeId)}
           lockScope={{ workspaceId, appId, typeId, entryId }}
         />
       ) : (
