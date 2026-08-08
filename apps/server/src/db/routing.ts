@@ -76,7 +76,7 @@ export function schemaForWorkspace(workspaceId: string): string {
  * evicts least-recently-used, which bounds the worst case even when a burst
  * touches thousands of workspaces at once.
  */
-const POOL_MAX = 4;
+const POOL_MAX = env.DB_POOL_MAX;
 const POOL_IDLE_SECONDS = 20;
 /**
  * 16 × 4 = 64 connections at the absolute worst, which fits inside Postgres's

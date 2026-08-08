@@ -181,6 +181,22 @@ const envSchema = z.object({
    * should lower it.
    */
   MAX_UPLOAD_MB: z.coerce.number().default(5120),
+  /**
+   * Postgres connections one server process may hold.
+   *
+   * `DB_POOL_MAX` is per *data-plane* pool (one per active workspace database,
+   * itself LRU-capped — see db/routing.ts), `DB_CONTROL_POOL_MAX` is the single
+   * control pool.
+   *
+   * Configurable because the ceiling is not ours: Postgres has one
+   * `max_connections` and every instance draws on it. Run three servers behind
+   * a load balancer against a default `max_connections = 100` and the
+   * arithmetic stops working — which surfaces as `sorry, too many clients
+   * already` on whatever request happened to be next, nowhere near the cause.
+   * The defaults are what a single instance has always used.
+   */
+  DB_POOL_MAX: z.coerce.number().min(1).default(4),
+  DB_CONTROL_POOL_MAX: z.coerce.number().min(1).default(10),
   AI_CALLS_PER_HOUR_PER_USER: z.coerce.number().default(0),
   AI_TOKENS_PER_DAY_PER_WORKSPACE: z.coerce.number().default(0),
 });

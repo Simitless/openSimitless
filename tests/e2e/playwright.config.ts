@@ -57,6 +57,13 @@ export default defineConfig({
         // point is to exercise splitting and reassembly, not to move
         // gigabytes through a test.
         MAX_UPLOAD_MB: "64",
+        // Two server processes share one Postgres, and its `max_connections`
+        // is 100 by default. This instance serves one spec file, so it gets a
+        // thin allowance and leaves the ceiling to :3001 — without which the
+        // suite fails as `sorry, too many clients already` on whichever
+        // request came next, nowhere near the cause.
+        DB_POOL_MAX: "2",
+        DB_CONTROL_POOL_MAX: "4",
       },
     },
     {
