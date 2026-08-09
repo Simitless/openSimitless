@@ -31,6 +31,7 @@ backups and scaling. Development setup lives in the root README.
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | unset | OTLP traces endpoint (e.g. `http://localhost:4318/v1/traces`); enables OpenTelemetry auto-instrumentation of http/fastify/pg. |
 | `HISTORY_RETENTION_DAYS` | `0` | `> 0` prunes entry-history snapshots older than N days. `0` = keep forever. **Destroys audit history** — see §Scheduled jobs. |
 | `ACTIONS_RETENTION_DAYS` | `0` | `> 0` prunes `user_actions` rows older than N days. `0` = keep forever. |
+| `BANDWIDTH_RETENTION_DAYS` | `400` | Prunes `workspace_bandwidth` day-rows older than N days. **Defaults ON**, like the perf archive. 400 rather than 365 so this month can still be compared with the same month last year. |
 | `TIMINGS_RETENTION_DAYS` | `90` | Prunes `page_timings` (B32 perf archive) older than N days. `0` = keep forever. **Defaults ON**, unlike the two above — this table grows with traffic, not with the platform. |
 | `DORMANT_ACCOUNT_DAYS` | `0` | `> 0` warns accounts dormant for N days, then **deletes** them after the grace period. `0` = never. |
 | `DORMANT_DELETE_GRACE_DAYS` | `60` | Days between the dormancy warning email and deletion. |
@@ -172,6 +173,48 @@ platform total.
 is deliberate — backfilling a number nothing observed would turn a guess into
 data — and the wait is at most one night. `POST /api/admin/storage/audit` runs
 the whole platform now, `POST /api/admin/workspaces/:id/storage/audit` runs one.
+
+### Bandwidth: how much a workspace *serves*
+
+Storage is a level; bandwidth is a flow, and on an object store it is usually
+the larger line — egress is billed per gigabyte served, storage per
+gigabyte-month. A workspace collaborating on video is cheap to keep and
+expensive to serve, and until `workspace_bandwidth` existed nothing counted it.
+
+`workspace_bandwidth` holds bytes, response count and `unmeasured` per
+workspace **per day** (UTC). Read it at `GET /api/workspaces/:id/bandwidth`
+(month-to-date plus a row per day), on the admin workspaces list, and as a
+platform month-to-date total on `/api/admin/stats`.
+
+Bytes are attributed from the `:workspaceId` route parameter, or from the first
+segment of a `/files/` path. A response belonging to no workspace — sign-in,
+health, the public template catalogue — is **not attributed** rather than
+attributed to whichever workspace was handy.
+
+**What the figure is worth depends on the driver, and the column that says so
+is `unmeasured`:**
+
+- **Local:** measured. The bytes leave through this process and the response's
+  own `Content-Length` is counted.
+- **S3:** the bytes go from the bucket to the browser without touching this
+  server, so what is counted is the **size of the object whose download was
+  authorised**. That over-counts a cancelled download, a 304 and a range
+  request. Sizes are learned for free from uploads and, on a miss, by a
+  background HEAD that never delays the redirect; a read whose size is not yet
+  known is recorded in `unmeasured` rather than estimated. Your store's own
+  access logs remain the authority for what is billed.
+
+Counts are buffered in memory and flushed every 30 seconds (and on shutdown),
+because a row per HTTP response would roughly double the platform's write load
+to maintain a number whose reporting window is a month. A hard kill loses at
+most the last interval. Rows are pruned after `BANDWIDTH_RETENTION_DAYS`.
+
+**There is no egress cap, and that is deliberate.** A storage cap refuses an
+upload: bounded, reversible, and the person can delete something. An egress cap
+takes a customer's public app off the air mid-month, for visitors who did
+nothing wrong and can do nothing about it — the hard wall COMMERCIAL.md §3.1
+argues against, in its most damaging form. Measure it, show it, bill it. The
+per-IP limits under §Abuse protection are what bound a scraper.
 
 ### The nightly storage audit
 

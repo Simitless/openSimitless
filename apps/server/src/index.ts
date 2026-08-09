@@ -9,6 +9,7 @@ import { startBackups, stopBackups } from "./modules/backups";
 import { startConnectorScheduler, stopConnectorScheduler } from "./modules/connectors/scheduler";
 import { startDomainRecheck, stopDomainRecheck } from "./modules/domains";
 import { startDormancy, stopDormancy } from "./modules/dormancy";
+import { startEgressFlush, stopEgressFlush } from "./modules/egress";
 import { startReaper, stopReaper } from "./modules/reaper";
 import { startRetention, stopRetention } from "./modules/retention";
 import { startWorkflowScheduler, stopWorkflowScheduler } from "./modules/workflows/scheduler";
@@ -56,8 +57,12 @@ async function main() {
   startBackups();
   startDomainRecheck();
   startReaper();
+  startEgressFlush();
 
   const shutdown = async () => {
+    // Before `app.close()`: the buffered counts belong to responses already
+    // sent, and an orderly shutdown should not be the thing that loses them.
+    await stopEgressFlush();
     stopWorkflowScheduler();
     stopConnectorScheduler();
     stopRetention();

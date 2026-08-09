@@ -14,6 +14,7 @@ interface AdminStats {
   storage: string;
   storageBytes: number;
   storageObjects: number;
+  bandwidthBytesThisMonth: number;
   locks: string;
   monitoring: string;
 }
@@ -63,6 +64,8 @@ interface AdminWorkspace {
   storageBytes: number;
   /** Null when the figure has never been checked against the store. */
   storageMeasuredAt: string | null;
+  /** Egress month-to-date, UTC. */
+  bandwidthBytesThisMonth: number;
   quotaStorageMb: number | null;
   lastBackupAt: string | null;
   lastBackupStatus: "ok" | "error" | null;
@@ -649,6 +652,7 @@ function ManagementSections() {
               <th className="px-3 py-2">Members</th>
               <th className="px-3 py-2">Entries</th>
               <th className="px-3 py-2">Storage</th>
+              <th className="px-3 py-2">Served (MTD)</th>
               <th className="px-3 py-2">Last backup</th>
               <th className="px-3 py-2">Entry quota</th>
               <th className="px-3 py-2">Storage MB</th>
@@ -676,6 +680,12 @@ function ManagementSections() {
                   {workspace.storageMeasuredAt ? null : (
                     <span className="ml-1 text-gray-400">~</span>
                   )}
+                </td>
+                <td
+                  className="px-3 py-2 tabular-nums"
+                  title="Bytes served on this workspace's behalf so far this month (UTC)"
+                >
+                  {formatBytes(workspace.bandwidthBytesThisMonth)}
                 </td>
                 <td className="px-3 py-2 text-xs">
                   {workspace.lastBackupAt ? (
@@ -887,6 +897,8 @@ export default function AdminPage() {
             stats.data.storageObjects === 1 ? "" : "s"
           }`,
         ],
+        // The flow beside the level: storage creeps, bandwidth arrives.
+        ["Served this month", formatBytes(stats.data.bandwidthBytesThisMonth)],
         ["Locks", stats.data.locks],
         ["Monitoring", stats.data.monitoring],
       ]

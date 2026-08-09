@@ -4,6 +4,7 @@ import { requireAppAccess } from "../auth/appAccess";
 import { requireUser, requireWorkspaceMember } from "../auth/session";
 import { env } from "../config";
 import { needsMultipart, planMultipart } from "../modules/directUpload";
+import { rememberObjectSize } from "../modules/objectSizes";
 import { storage } from "../modules/storage";
 import { buildStorageKey, storageKeyPartsOf } from "../modules/storageKeys";
 import { addUsage, storageQuotaError } from "../modules/storageUsage";
@@ -87,8 +88,13 @@ export default async function fileRoutes(app: FastifyInstance) {
     const overQuota = await storageQuotaError(scope.workspaceId, buffer.byteLength);
     if (overQuota) return reply.code(403).send({ error: overQuota });
 
-    const stored = await storage.put(buildStorageKey(scope, part.filename), buffer, part.mimetype);
+    const key = buildStorageKey(scope, part.filename);
+    const stored = await storage.put(key, buffer, part.mimetype);
     await addUsage(scope.workspaceId, buffer.byteLength);
+    // Free, here: the size is in our hands. Learning it now is what stops the
+    // first read of this object being an unmeasured one on S3, where the bytes
+    // of a download never pass through us.
+    rememberObjectSize(key, buffer.byteLength);
 
     // `name` is the name the user chose, untouched — it is what the UI shows
     // and what a download is called. Only the key is standardised.
@@ -240,6 +246,7 @@ export default async function fileRoutes(app: FastifyInstance) {
         return reply.code(403).send({ error: overQuota });
       }
       await addUsage(workspaceId, head.size);
+      rememberObjectSize(key, head.size);
 
       return reply.code(201).send({
         url: storage.urlFor(key),
