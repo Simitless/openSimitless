@@ -85,6 +85,23 @@ its URL is already stored in rich-text bodies, exports and share pages by then.
   membership is enforced. Works with any S3-compatible store — MinIO, R2,
   Scaleway, Backblaze.
 
+### Who may read a stored file
+
+Both drivers answer this the same way, and the rule is **either** of:
+
+- a **signed, expiring token** on the URL — how a public app, a portal or a
+  share link shows an image to somebody with no account; or
+- a **session belonging to a member** of the file's workspace.
+
+Anything else is 403. On local disk that is `/files/*`, checked in `app.ts`; on
+S3 it is `/api/workspaces/:id/files/*` (`routes/fileAccess.ts`), which then
+redirects to a short-lived presigned GET. The signature covers *the object*,
+not the URL, so one token cannot be lifted onto a neighbouring file.
+
+Tokens are minted on the way out, by the public/portal/share routes
+themselves, and last ten minutes — long enough to render a page, short enough
+that a forwarded link stops working.
+
 ### Direct-to-bucket upload (S3 only)
 
 With S3 configured, the browser uploads **straight to the bucket**; the bytes

@@ -33,6 +33,7 @@ import domainRoutes from "./routes/domains";
 import entryRoutes from "./routes/entries";
 import feedbackRoutes from "./routes/feedback";
 import telemetryRoutes from "./routes/telemetry";
+import fileAccessRoutes from "./routes/fileAccess";
 import fileRoutes, { uploadsRoot } from "./routes/files";
 import inboundHookRoutes from "./routes/inboundHooks";
 import ioRoutes from "./routes/io";
@@ -433,6 +434,10 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(memberRoutes, { prefix: "/api" });
   await app.register(credentialRoutes, { prefix: "/api" });
   await app.register(fileRoutes, { prefix: "/api" });
+  // Reading a stored file: signed token OR member session, so a guest on a
+  // public app can load an image. Registered separately from `fileRoutes`,
+  // whose hooks are members-only — see routes/fileAccess.ts.
+  await app.register(fileAccessRoutes, { prefix: "/api" });
   await app.register(publicRoutes, { prefix: "/api" });
   await app.register(collabRoutes, { prefix: "/api" });
   await app.register(commentRoutes, { prefix: "/api" });
