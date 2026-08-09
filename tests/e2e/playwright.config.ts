@@ -107,6 +107,10 @@ export default defineConfig({
         AI_FREE_BASE_URL: "http://platform-free-ai.invalid/v1",
         AI_FREE_API_KEY: "sk-free-not-a-real-key",
         AI_PAID_PLANS: "team,business",
+        // M37 phase 0: the deployment gate open, so `schema-telemetry.spec.ts`
+        // can exercise the *workspace* gate — which is the one that defaults
+        // to off and is therefore the one worth testing.
+        SCHEMA_TELEMETRY: "true",
         // B32 feedback has somewhere to go, so `feedback.spec.ts` exercises the
         // route rather than its "not configured on this server" refusal.
         FEEDBACK_EMAIL: "ops@example.test",

@@ -14,6 +14,8 @@ export interface Workspace {
     website?: string;
     supportContact?: string;
     defaultLanguage?: string;
+    /** M37 phase 0: absent reads as no, which is why it is never written false-by-default. */
+    schemaTelemetry?: boolean;
   };
   createdAt: string;
   role?: string;
@@ -182,6 +184,19 @@ export interface BacklinkGroup {
 }
 
 /** Portable app definition (import/export + AI generation preview). */
+/**
+ * What every AI response carries about which model produced it.
+ *
+ * `tier` is the steady state (`platform-free` means the free model answered);
+ * `degraded` means *this* call fell back because the budget was spent, which
+ * is a different sentence and the one worth an upgrade prompt. See
+ * `AiTierNote`.
+ */
+export interface AiTier {
+  tier?: string;
+  degraded?: boolean;
+}
+
 export interface AppDefinition {
   version: 1;
   name: string;
@@ -841,6 +856,8 @@ export const api = {
       website?: string | null;
       supportContact?: string | null;
       defaultLanguage?: string | null;
+      /** Turning this off also deletes what this workspace already contributed. */
+      schemaTelemetry?: boolean;
     },
   ) =>
     request<Workspace>(`/api/workspaces/${workspaceId}`, {
@@ -933,9 +950,17 @@ export const api = {
     request<Prospect[]>(`/api/workspaces/${workspaceId}/applications/${appId}/prospects`),
   /** B33 consent: what the signup form needs, before any session exists. */
   termsMeta: () =>
-    request<{ version: string; termsUrl: string | null; privacyUrl: string | null }>(
-      `/api/meta/terms`,
-    ),
+    request<{
+      version: string;
+      termsUrl: string | null;
+      privacyUrl: string | null;
+      /**
+       * M37 phase 0: whether this deployment collects the learning corpus at
+       * all. False hides the research-consent checkbox entirely — a consent
+       * question nobody can act on teaches people to ignore consent questions.
+       */
+      schemaTelemetry: boolean;
+    }>(`/api/meta/terms`),
   /** B33: where the signed-in user stands against the current terms. */
   myTerms: () =>
     request<{
@@ -984,6 +1009,11 @@ export const api = {
        * contrast, text size. An absent key means "follow my browser/device".
        */
       displayPrefs: DisplayPrefs;
+      /**
+       * M37 phase 0 research consent. `null` means never answered, which is
+       * not the same fact as `false` (declined) and shows differently.
+       */
+      schemaTelemetry: boolean | null;
     }>("/api/me/prefs"),
   setMePrefs: (input: {
     locale?: string;
@@ -991,6 +1021,8 @@ export const api = {
     profile?: UserProfile;
     /** A `null` on any key clears it and goes back to following the device. */
     displayPrefs?: DisplayPrefsUpdate;
+    /** Seeds every workspace created afterwards; never changes existing ones. */
+    schemaTelemetry?: boolean;
   }) => request<{ ok: boolean }>("/api/me/prefs", json(input)),
   convertFieldKind: (
     workspaceId: string,
@@ -1263,25 +1295,42 @@ export const api = {
   clearAiConfig: (workspaceId: string) =>
     request<void>(`/api/workspaces/${workspaceId}/ai`, { method: "DELETE" }),
   aiGenerateApp: (workspaceId: string, prompt: string) =>
-    request<{ definition: AppDefinition; model: string }>(
+    request<{ definition: AppDefinition; model: string } & AiTier>(
       `/api/workspaces/${workspaceId}/ai/generate-app`,
       json({ prompt }),
     ),
   aiAsk: (workspaceId: string, appId: string, typeId: string, question: string) =>
-    request<{ answer: string; records: number }>(
+    request<{ answer: string; records: number } & AiTier>(
       `/api/workspaces/${workspaceId}/applications/${appId}/ai/ask`,
       json({ typeId, question }),
     ),
   aiFormula: (workspaceId: string, appId: string, typeId: string, description: string) =>
-    request<{ formula: string; preview: unknown }>(
+    request<{ formula: string; preview: unknown } & AiTier>(
       `/api/workspaces/${workspaceId}/applications/${appId}/ai/formula`,
       json({ typeId, description }),
     ),
   aiSuggestFields: (workspaceId: string, appId: string, typeId: string) =>
-    request<{ fields: { name: string; kind: string; config: Record<string, unknown> }[] }>(
+    request<{ fields: { name: string; kind: string; config: Record<string, unknown> }[] } & AiTier>(
       `/api/workspaces/${workspaceId}/applications/${appId}/ai/suggest-fields`,
       json({ typeId }),
     ),
+  /**
+   * M37 phase 0 — tell the server what became of a suggestion.
+   *
+   * Refused server-side unless the deployment collects and this workspace
+   * consented, so calling it unconditionally is safe: the server answers 204
+   * and records nothing. Fire-and-forget at every call site — research
+   * bookkeeping must never fail a real action.
+   */
+  reportAiOutcome: (
+    workspaceId: string,
+    event: {
+      feature: "suggest-fields" | "generate-app" | "formula" | "csv-mapping";
+      outcome: "accepted" | "edited" | "rejected";
+      suggestion?: { kind: string; name: string };
+      final?: { kind: string; name: string };
+    },
+  ) => request<void>(`/api/workspaces/${workspaceId}/ai/telemetry`, json(event)).catch(() => {}),
   aiCsvMapping: (
     workspaceId: string,
     appId: string,
@@ -1289,7 +1338,7 @@ export const api = {
     header: string[],
     sample: string[][],
   ) =>
-    request<{ columns: (string | null)[] }>(
+    request<{ columns: (string | null)[] } & AiTier>(
       `/api/workspaces/${workspaceId}/applications/${appId}/ai/csv-mapping`,
       json({ typeId, header, sample }),
     ),

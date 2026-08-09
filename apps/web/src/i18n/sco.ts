@@ -175,6 +175,8 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "ai.askPlaceholder": "Speir a question aboot this table's records…",
   "ai.askButton": "Speir",
   "ai.askRecords": "Foondit on the {count} maist recent records.",
+  "ai.tierFree": "Answert bi the free model.",
+  "ai.tierDegraded": "The day's AI allouance is aw uised up — this answer cam frae the free model.",
   "ai.fields": "fields",
   "ai.settingsTitle": "AI provider",
   "ai.provider": "Provider",
@@ -223,4 +225,16 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "terms.updated": "Oor terms haes been updatit.",
   "terms.review": "Tak a leuk at the terms",
   "terms.accept": "Accept",
+
+  // Research consent (M37 phase 0)
+  "research.title": "Resairch an betterment",
+  "research.consent": "Help mak the app suggestions better",
+  "research.consentHint":
+    "Shares the shape o whit ye big — names o types an fields, an hou they jyne — niver the data inben them.",
+  "research.accountHint":
+    "Applies tae warkspaces ye mak frae nou on; the anes ye hae awready keep their ain settin.",
+  "research.unanswered": "Ye haena answert this yet.",
+  "research.workspaceConsent": "Gie this warkspace's structur",
+  "research.withdrawHint":
+    "Switchin this aff stops the gaitherin an dichts whit this warkspace haes awready gien.",
 };

@@ -1,5 +1,5 @@
 import { type Browser, expect, test } from "@playwright/test";
-import { addMember, createField, freshApp } from "./helpers";
+import { addMember, createField, freshApp, selectWhenReady } from "./helpers";
 
 /**
  * M57 P2: the wizard editor moved off a hand-rolled `<ul>` onto the same
@@ -41,13 +41,13 @@ test("building a wizard on the canvas: a create step then a notify step, run to 
   // First step: create a record, showing only the Name field.
   await editor.getByTitle("Insert a step here").first().click();
   const stepEditor = editor.getByTestId("wizard-step-editor");
-  await stepEditor.getByTestId("wizard-step-type").selectOption(tableId);
+  await selectWhenReady(stepEditor.getByTestId("wizard-step-type"), tableId);
   await stepEditor.getByRole("button", { name: "Name", exact: true }).click();
 
   // Second step, inserted after the first: notify, templated off the record
   // the first step just produced.
   await editor.getByTitle("Insert a step here").nth(1).click();
-  await stepEditor.getByTestId("wizard-step-kind").selectOption("notify");
+  await selectWhenReady(stepEditor.getByTestId("wizard-step-kind"), "notify");
   await stepEditor.getByTestId("wizard-notify-to").fill("ops@example.com");
   await stepEditor.getByTestId("wizard-notify-subject").fill(`New signup: {{${name.id}}}`);
 
@@ -59,7 +59,7 @@ test("building a wizard on the canvas: a create step then a notify step, run to 
   // notify step — move/remove is exercised separately, as a round trip that
   // restores the original [create, notify] order.
   await editor.getByTitle("Insert a step here").last().click();
-  await stepEditor.getByTestId("wizard-step-type").selectOption(tableId);
+  await selectWhenReady(stepEditor.getByTestId("wizard-step-type"), tableId);
   await expect(editor.getByTitle("Remove")).toHaveCount(3);
   await editor.getByTitle("Remove").last().click();
   await expect(editor.getByTitle("Remove")).toHaveCount(2);

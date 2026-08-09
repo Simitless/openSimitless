@@ -173,6 +173,8 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "ai.askPlaceholder": "Faça uma pergunta sobre os registos desta tabela…",
   "ai.askButton": "Perguntar",
   "ai.askRecords": "Com base nos {count} registos mais recentes.",
+  "ai.tierFree": "Respondido pelo modelo gratuito.",
+  "ai.tierDegraded": "A quota de IA de hoje esgotou — esta resposta veio do modelo gratuito.",
   "ai.fields": "campos",
   "ai.settingsTitle": "Fornecedor de IA",
   "ai.provider": "Fornecedor",
@@ -221,4 +223,16 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "terms.updated": "Os nossos termos foram atualizados.",
   "terms.review": "Rever os termos",
   "terms.accept": "Aceitar",
+
+  // Research consent (M37 phase 0)
+  "research.title": "Investigação e melhoria",
+  "research.consent": "Ajudar a melhorar as sugestões de aplicações",
+  "research.consentHint":
+    "Partilha a estrutura do que constrói — nomes de tipos e campos, e como se ligam — nunca os dados que contêm.",
+  "research.accountHint":
+    "Aplica-se aos espaços de trabalho que criar a partir de agora; os existentes mantêm a sua própria definição.",
+  "research.unanswered": "Ainda não respondeu a isto.",
+  "research.workspaceConsent": "Contribuir com a estrutura deste espaço de trabalho",
+  "research.withdrawHint":
+    "Desativar interrompe a recolha e apaga o que este espaço de trabalho já contribuiu.",
 };

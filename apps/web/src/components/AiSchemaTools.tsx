@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type TypeNode } from "../api";
 import { useT } from "../i18n";
+import AiTierNote from "./AiTierNote";
 
 /**
  * M36 builder AI inside the schema designer: "suggest fields" and
@@ -44,6 +45,16 @@ export default function AiSchemaTools({
     onSuccess: (_created, field) => {
       setSuggestions((previous) => previous?.filter((entry) => entry !== field) ?? null);
       void invalidateTypes();
+      // M37 phase 0: only the client knows a suggestion was taken — the
+      // server saw itself offer five fields and nothing after that. The
+      // accept rate is what phase 1 exists to measure, and it is the number
+      // that decides whether a small model is worth training at all.
+      // Fire-and-forget: research bookkeeping must never fail a real action.
+      void api.reportAiOutcome(workspaceId, {
+        feature: "suggest-fields",
+        outcome: "accepted",
+        suggestion: { kind: field.kind, name: field.name },
+      });
     },
   });
 
@@ -105,6 +116,7 @@ export default function AiSchemaTools({
           )}
         </ul>
       )}
+      {suggest.data && <AiTierNote tier={suggest.data.tier} degraded={suggest.data.degraded} />}
 
       <form
         className="flex flex-wrap items-center gap-2"
@@ -148,6 +160,7 @@ export default function AiSchemaTools({
           >
             {t("ai.addCalculation")}
           </button>
+          <AiTierNote tier={formula.data.tier} degraded={formula.data.degraded} />
         </div>
       )}
     </div>

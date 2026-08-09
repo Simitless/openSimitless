@@ -174,6 +174,8 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "ai.askPlaceholder": "Ställ en fråga om tabellens poster…",
   "ai.askButton": "Fråga",
   "ai.askRecords": "Baserat på de {count} senaste posterna.",
+  "ai.tierFree": "Besvarat av gratismodellen.",
+  "ai.tierDegraded": "Dagens AI-kvot är slut — det här svaret kom från gratismodellen.",
   "ai.fields": "fält",
   "ai.settingsTitle": "AI-leverantör",
   "ai.provider": "Leverantör",
@@ -222,4 +224,16 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "terms.updated": "Våra villkor har uppdaterats.",
   "terms.review": "Granska villkoren",
   "terms.accept": "Godkänn",
+
+  // Research consent (M37 phase 0)
+  "research.title": "Forskning och förbättring",
+  "research.consent": "Hjälp till att förbättra appförslagen",
+  "research.consentHint":
+    "Delar strukturen i det du bygger — namn på typer och fält och hur de hänger ihop — aldrig data i dem.",
+  "research.accountHint":
+    "Gäller arbetsytor du skapar från och med nu; befintliga behåller sin egen inställning.",
+  "research.unanswered": "Du har inte svarat på detta än.",
+  "research.workspaceConsent": "Bidra med den här arbetsytans struktur",
+  "research.withdrawHint":
+    "Att stänga av detta stoppar insamlingen och raderar det arbetsytan redan har bidragit med.",
 };

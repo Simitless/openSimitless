@@ -175,6 +175,8 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "ai.askPlaceholder": "Tegyen fel kérdést a tábla rekordjairól…",
   "ai.askButton": "Kérdezés",
   "ai.askRecords": "A {count} legfrissebb rekord alapján.",
+  "ai.tierFree": "Az ingyenes modell válaszolt.",
+  "ai.tierDegraded": "A mai MI-keret elfogyott — ez a válasz az ingyenes modelltől érkezett.",
   "ai.fields": "mező",
   "ai.settingsTitle": "MI-szolgáltató",
   "ai.provider": "Szolgáltató",
@@ -223,4 +225,16 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "terms.updated": "Feltételeink frissültek.",
   "terms.review": "Feltételek megtekintése",
   "terms.accept": "Elfogadom",
+
+  // Research consent (M37 phase 0)
+  "research.title": "Kutatás és fejlesztés",
+  "research.consent": "Segítsen jobbá tenni az alkalmazásjavaslatokat",
+  "research.consentHint":
+    "Megosztja annak szerkezetét, amit épít — a típusok és mezők nevét, és azt, hogyan kapcsolódnak —, sosem a bennük lévő adatokat.",
+  "research.accountHint":
+    "A mostantól létrehozott munkaterületekre vonatkozik; a meglévők megtartják a saját beállításukat.",
+  "research.unanswered": "Erre még nem válaszolt.",
+  "research.workspaceConsent": "Ennek a munkaterületnek a szerkezetével való hozzájárulás",
+  "research.withdrawHint":
+    "A kikapcsolás leállítja a gyűjtést, és törli azt, amivel ez a munkaterület már hozzájárult.",
 };

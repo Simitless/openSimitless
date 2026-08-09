@@ -184,6 +184,9 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "ai.askPlaceholder": "Cuir ceist mu chlàran a' chlàir seo…",
   "ai.askButton": "Faighnich",
   "ai.askRecords": "Stèidhichte air na {count} clàran as ùire.",
+  "ai.tierFree": "Air a fhreagairt leis a' mhodail an-asgaidh.",
+  "ai.tierDegraded":
+    "Chaidh cuota IF an latha a chleachdadh — thàinig am freagairt seo on mhodail an-asgaidh.",
   "ai.fields": "raointean",
   "ai.settingsTitle": "Solaraiche AI",
   "ai.provider": "Solaraiche",
@@ -233,4 +236,16 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "terms.updated": "Chaidh na teirmichean againn ùrachadh.",
   "terms.review": "Thoir sùil air na teirmichean",
   "terms.accept": "Gabh ris",
+
+  // Research consent (M37 phase 0)
+  "research.title": "Rannsachadh is leasachadh",
+  "research.consent": "Cuidich le molaidhean nan aplacaidean a leasachadh",
+  "research.consentHint":
+    "Bidh e a' co-roinn cumadh na tha thu a' togail — ainmean sheòrsaichean is raointean, agus mar a tha iad ceangailte — chan e an dàta a tha annta idir.",
+  "research.accountHint":
+    "Buinidh seo do rumannan-obrach a chruthaicheas tu bho seo a-mach; cumaidh an fheadhainn a tha ann mar-thà an roghainn aca fhèin.",
+  "research.unanswered": "Cha do fhreagair thu seo fhathast.",
+  "research.workspaceConsent": "Cuir structar an rum-obrach seo ris",
+  "research.withdrawHint":
+    "Ma chuireas tu dheth e, sguiridh an cruinneachadh agus thèid na chuir an rum-obrach seo ris mu thràth a sguabadh às.",
 };

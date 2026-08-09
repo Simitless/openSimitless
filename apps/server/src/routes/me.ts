@@ -75,6 +75,20 @@ const prefsSchema = z.object({
       textSize: z.enum(["auto", "large", "larger"]).nullable().optional(),
     })
     .optional(),
+  /**
+   * M37 phase 0 — this person's answer to "may we learn from the structure of
+   * what you build".
+   *
+   * A *user* preference rather than a workspace setting, because it is asked
+   * at signup and a person has no workspace yet. It becomes the default for
+   * every workspace they create (`routes/workspaces.ts`); the workspace
+   * setting stays the authority, so changing it later on one workspace does
+   * not disturb the others, and changing this does not retroactively opt in
+   * workspaces that already exist.
+   *
+   * Absent reads as no, and stays absent unless somebody ticks a box.
+   */
+  schemaTelemetry: z.boolean().optional(),
 });
 
 /**
@@ -203,6 +217,7 @@ export default async function meRoutes(app: FastifyInstance) {
           emailPrefs: users.emailPrefs,
           profile: users.profile,
           displayPrefs: users.displayPrefs,
+          schemaTelemetry: users.schemaTelemetry,
         })
         .from(users)
         .where(eq(users.id, currentUserId(request)))
@@ -215,6 +230,10 @@ export default async function meRoutes(app: FastifyInstance) {
         emailPrefs: user?.emailPrefs ?? {},
         profile: user?.profile ?? {},
         displayPrefs: user?.displayPrefs ?? {},
+        // null rather than false when never answered: "declined" and "never
+        // got the question" are different facts, and the account screen shows
+        // a different thing for each.
+        schemaTelemetry: user?.schemaTelemetry ?? null,
       };
     });
 
@@ -235,6 +254,13 @@ export default async function meRoutes(app: FastifyInstance) {
             ...(body.displayPrefs
               ? { displayPrefs: mergeJsonb(users.displayPrefs, body.displayPrefs, true) }
               : {}),
+            // Stamped whenever it is *answered*, including a withdrawal —
+            // "when did they say no" is as much a consent record as "when did
+            // they say yes", and it is the question asked if a corpus row
+            // turns out to postdate an opt-out.
+            ...(body.schemaTelemetry === undefined
+              ? {}
+              : { schemaTelemetry: body.schemaTelemetry, schemaTelemetryAt: new Date() }),
             updatedAt: new Date(),
           })
           .where(eq(users.id, userId));

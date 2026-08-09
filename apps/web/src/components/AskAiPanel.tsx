@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type TypeNode } from "../api";
 import { useT } from "../i18n";
+import AiTierNote from "./AiTierNote";
 
 /** Ask-your-data (M35): natural-language questions over the selected table. */
 export default function AskAiPanel({
@@ -58,6 +59,7 @@ export default function AskAiPanel({
           <p className="mt-2 text-xs text-gray-400">
             {t("ai.askRecords", { count: String(ask.data.records) })}
           </p>
+          <AiTierNote tier={ask.data.tier} degraded={ask.data.degraded} />
         </div>
       )}
     </section>

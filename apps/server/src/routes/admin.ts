@@ -10,6 +10,7 @@ import { formatMicrocents } from "../modules/ai/pricing";
 import { aiUsageByWorkspace } from "../modules/aiUsage";
 import { countEntriesOfTypes, tableTypeIdsOfWorkspace } from "../modules/entries/typeScope";
 import { flushEgress, monthStart } from "../modules/egress";
+import { schemaCorpus, schemaCorpusSummary } from "../modules/ai/schemaTelemetry";
 import { auditWorkspaceStorage, runStorageAudit } from "../modules/storageAudit";
 
 const adminEmails = new Set(
@@ -542,6 +543,34 @@ export default async function adminRoutes(app: FastifyInstance) {
    * listed it, and an operator upgrading a deployment full of files should not
    * have to wait a night to find out what they are storing.
    */
+  /**
+   * M37 phase 0 — how much corpus exists, and of what.
+   *
+   * The phase-1 gate is "weeks of real usage", and this is how anybody knows
+   * whether that has happened. The accept/shown ratio it exposes is also the
+   * number that decides whether a student model is worth building at all.
+   */
+  app.get("/admin/telemetry/schema", async () => schemaCorpusSummary());
+
+  /**
+   * The corpus itself, as NDJSON — "an export that produces the corpus
+   * without a database dump", which is what phase 0 was asked for.
+   *
+   * One JSON object per line rather than an array, because a corpus is read
+   * by a training script that streams it and appends to it, and a bracketed
+   * array has to be complete before it parses. No workspace identifiers of
+   * any kind travel in it — see `schemaTelemetry.ts` on `corpus_key`.
+   */
+  app.get("/admin/telemetry/schema/export", async (request, reply) => {
+    const { since, limit } = request.query as { since?: string; limit?: string };
+    const from = since ? new Date(since) : new Date(0);
+    if (Number.isNaN(from.getTime()))
+      return reply.code(400).send({ error: "`since` is not a date" });
+    const rows = await schemaCorpus(from, Number(limit) || 5_000);
+    reply.header("Content-Type", "application/x-ndjson; charset=utf-8");
+    return rows.map((row) => JSON.stringify(row)).join("\n");
+  });
+
   app.post("/admin/storage/audit", async () => runStorageAudit());
 
   /**

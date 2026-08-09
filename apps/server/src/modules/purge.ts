@@ -3,6 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { controlDb } from "../db/control";
 import { dropWorkspaceSchema } from "../db/provision";
 import { type DataConnection } from "../db/routing";
+import { forgetSchemaEvents } from "./ai/schemaTelemetry";
 import { entryTableFor, forgetEntryTable } from "./entries/entryTable";
 import { markOrphanPrefix, markOrphans } from "./orphanObjects";
 import { fileUrlsIn } from "./storageKeys";
@@ -181,6 +182,12 @@ export async function purgeWorkspace(workspaceId: string): Promise<void> {
   // Before the schema goes: afterwards there is nothing left to say which
   // files were this workspace's. One prefix covers all of them.
   markOrphanPrefix(workspaceId);
+  // Likewise before the workspace row goes: the corpus key is derived from
+  // the id, so once the workspace is gone the rows it contributed can no
+  // longer be found. A corpus of structure is not personal data, but a
+  // deletion request that silently could not be honoured is worse than one
+  // that was refused out loud.
+  await forgetSchemaEvents(workspaceId);
   await dropWorkspaceSchema(workspaceId);
   await controlDb
     .delete(controlSchema.workspaces)

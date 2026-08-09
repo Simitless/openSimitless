@@ -11,6 +11,7 @@ import {
   bigint,
   boolean,
   doublePrecision,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -49,6 +50,18 @@ export const users = pgTable("users", {
    * others see).
    */
   displayPrefs: jsonb("display_prefs").notNull().default({}),
+  /**
+   * M37 phase 0 — consent to contribute schema-level structure to the learning
+   * corpus. Seeds `workspaces.settings.schemaTelemetry` on the workspaces this
+   * person creates; that setting stays the authority for collection.
+   *
+   * **Nullable on purpose**: null is "never asked or never answered", which is
+   * the same as no for collection but a different thing to know — a deployment
+   * that turns collection on later can tell who still needs the question.
+   */
+  schemaTelemetry: boolean("schema_telemetry"),
+  /** When they answered. Consent is a thing somebody did, at a moment. */
+  schemaTelemetryAt: timestamp("schema_telemetry_at", { withTimezone: true }),
   /** B23 P2 dormancy: when the "account will be deleted" warning was sent. */
   dormantNotifiedAt: timestamp("dormant_notified_at", { withTimezone: true }),
   /** Operator protection: never swept by the dormant-account cycle. */
@@ -210,6 +223,33 @@ export const workspaceStorage = pgTable("workspace_storage", {
   measuredAt: timestamp("measured_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * M37 phase 0 — schema-level signals for the learning corpus.
+ *
+ * See `0039_schema_events.sql` for what is and is not in here, why
+ * `corpusKey` is pseudonymous rather than anonymous, and the two consent
+ * gates that must both be open before a row is ever written.
+ */
+export const schemaEvents = pgTable(
+  "schema_events",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => newId("schemaEvent")),
+    /** HMAC of the workspace id — never the id itself. */
+    corpusKey: text("corpus_key").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    feature: text("feature").notNull(),
+    /** shown | accepted | edited | rejected */
+    outcome: text("outcome").notNull(),
+    suggestion: jsonb("suggestion"),
+    final: jsonb("final"),
+    context: jsonb("context"),
+    structureHash: text("structure_hash"),
+  },
+  (table) => [index("schema_events_at_idx").on(table.at)],
+);
 
 /**
  * Bytes a workspace sent to the outside world, per day.

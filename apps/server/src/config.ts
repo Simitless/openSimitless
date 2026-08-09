@@ -280,6 +280,22 @@ const envSchema = z.object({
    */
   AI_PAID_PLANS: z.string().default(""),
   /**
+   * M37 phase 0 — collect schema-level signals for the learning corpus.
+   *
+   * **Off by default, and one of two gates.** A workspace must also have
+   * `settings.schemaTelemetry === true`; an operator turning this on does not
+   * opt their customers in. Nothing leaves the deployment either way — the
+   * rows land in this instance's own control database, and the platform calls
+   * home nowhere.
+   *
+   * What is recorded is structure: which field kinds a table had, what was
+   * suggested, whether it was taken. Never record data, never config values,
+   * never ids — see `modules/ai/canonical.ts`.
+   */
+  SCHEMA_TELEMETRY: z.coerce.boolean().default(false),
+  /** Days of corpus kept; 0 = forever (the point of a corpus). */
+  SCHEMA_TELEMETRY_RETENTION_DAYS: z.coerce.number().default(0),
+  /**
    * Spend, in money rather than tokens. `AI_PRICES` is a JSON object of
    * `{"<model prefix>": {"input": µ¢/Mtok, "output": µ¢/Mtok}}` and overrides
    * the built-in table completely; see `modules/ai/pricing.ts` for why the

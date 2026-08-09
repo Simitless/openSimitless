@@ -604,6 +604,15 @@ export default function AccountPage() {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["me", "prefs"] }),
   });
 
+  // M37 phase 0. `termsMeta` is where a deployment says whether it collects at
+  // all; when it does not, the whole section stays away rather than offering a
+  // switch that governs nothing.
+  const collects = useQuery({ queryKey: ["terms-meta"], queryFn: api.termsMeta });
+  const setResearch = useMutation({
+    mutationFn: (schemaTelemetry: boolean) => api.setMePrefs({ schemaTelemetry }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["me", "prefs"] }),
+  });
+
   // Extended profile (legacy `profile.*`): edited locally, saved via setMePrefs.
   const [profileDraft, setProfileDraft] = useState<UserProfile | null>(null);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
@@ -883,6 +892,33 @@ export default function AccountPage() {
           </p>
         </div>
       </section>
+
+      {collects.data?.schemaTelemetry && (
+        <section className="mt-6 rounded-lg border p-4">
+          <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+            {t("research.title")}
+          </h3>
+          <div className="flex flex-col gap-2 text-sm">
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                data-testid="research-toggle"
+                checked={prefs.data?.schemaTelemetry === true}
+                onChange={(event) => setResearch.mutate(event.target.checked)}
+              />
+              {t("research.consent")}
+            </label>
+            <p className="text-xs text-gray-400">{t("research.consentHint")}</p>
+            <p className="text-xs text-gray-400">{t("research.accountHint")}</p>
+            {/* Explicit `null` — never answered — rather than a decline. Worth
+                saying out loud, because an unticked box looks the same either
+                way and only one of the two is a decision this person made. */}
+            {prefs.data?.schemaTelemetry === null && (
+              <p className="text-xs text-gray-400">{t("research.unanswered")}</p>
+            )}
+          </div>
+        </section>
+      )}
 
       <section className="mt-6 rounded-lg border border-red-200 p-4">
         <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-red-500">

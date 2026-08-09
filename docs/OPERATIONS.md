@@ -32,6 +32,8 @@ backups and scaling. Development setup lives in the root README.
 | `HISTORY_RETENTION_DAYS` | `0` | `> 0` prunes entry-history snapshots older than N days. `0` = keep forever. **Destroys audit history** — see §Scheduled jobs. |
 | `ACTIONS_RETENTION_DAYS` | `0` | `> 0` prunes `user_actions` rows older than N days. `0` = keep forever. |
 | `AI_FREE_PROVIDER` / `AI_FREE_MODEL` / `AI_FREE_BASE_URL` / `AI_FREE_API_KEY` | unset | A cheaper provider for workspaces not on a paying plan. Unset = no tiering. |
+| `SCHEMA_TELEMETRY` | `false` | M37 phase 0 corpus collection. **One of two gates** — the workspace must consent too. Nothing leaves the instance. |
+| `SCHEMA_TELEMETRY_RETENTION_DAYS` | `0` | Days of corpus kept; `0` = forever, which is rather the point of a corpus. |
 | `AI_PAID_PLANS` | unset | Comma-separated `settings.plan` values that get the standard provider. Anything else is free. |
 | `AI_MAX_CONCURRENCY` | `0` | AI calls in flight at once; `0` = unbounded. **Set it when you run the model yourself** — see §Self-hosted AI. |
 | `AI_QUEUE_MAX_WAIT_MS` / `AI_QUEUE_MAX_DEPTH` | `30000` / `100` | How long a caller waits for capacity, and how many may wait. Past either: 503 + `Retry-After`. |
@@ -535,6 +537,55 @@ For production, prefer **vLLM** (or HF TGI) on a GPU host — same
   (helpful for GDPR/residency) but is *not* the same as never leaving your
   infrastructure. Self-host the weights when strict sovereignty is the goal.
 
+### Schema telemetry (M37 phase 0)
+
+**Off by default, and it needs two gates open**: `SCHEMA_TELEMETRY` on the
+deployment, and `settings.schemaTelemetry` on the workspace (via
+`PATCH /api/workspaces/:id`, or the **Research & improvement** section of
+workspace settings, admin-only). An operator turning collection on does not opt
+their customers in, and a workspace saying yes on a deployment that collects
+nothing changes nothing.
+
+**Where the answer is asked for.** `SCHEMA_TELEMETRY` on makes
+`GET /api/meta/terms` report `schemaTelemetry: true`, which is what puts a
+second, **optional** checkbox on the signup form — separate from the required
+terms box, because research consent cannot be a condition of having an account.
+The answer is stored on the *user* (`users.schema_telemetry`, with
+`schema_telemetry_at`), which is a default rather than an authority: it seeds
+`settings.schemaTelemetry` on workspaces created afterwards and never touches
+one that already exists. `null` there means never asked, which is a different
+fact from a decline and the reason the column is nullable — a deployment that
+turns collection on later can tell who still needs the question. The account
+screen shows the same toggle for changing the answer.
+
+**Withdrawal takes back what was given.** Setting `settings.schemaTelemetry`
+to `false` deletes that workspace's rows as well as stopping the next one.
+Consent that can only be withdrawn going forward is a subscription, not a
+consent — and the corpus key is recomputable precisely so this is answerable.
+
+**Nothing leaves the instance.** Rows land in this deployment's own control
+database; the platform calls home nowhere, on any setting.
+
+What is recorded is *structure*: which field kinds a table already had, what
+the assistant suggested, and whether somebody took it. Never record data,
+never config **values** (only which keys were set — a default value or a
+filter can quote a real customer), never ids, never a user id. The
+canonicalisation in `modules/ai/canonical.ts` enforces it on the way in, and
+its tests are where the promise is asserted rather than described.
+
+Rows carry an HMAC of the workspace id, which makes them **pseudonymous, not
+anonymous** — an operator holding `CREDENTIALS_SECRET` can recompute the key.
+That is deliberate: a deletion request has to be serviceable. Purging a
+workspace deletes its rows automatically. Rotating the secret unlinks the
+history rather than corrupting it — old rows stay valid as structure, and a
+later deletion request cannot reach them. Say so if anybody asks.
+
+- `GET /api/admin/telemetry/schema` — how much corpus exists, by outcome and
+  feature. This is the phase-1 gate: "weeks of real usage" is a number you
+  read here.
+- `GET /api/admin/telemetry/schema/export?since=&limit=` — NDJSON, one object
+  per line, no identifiers of any kind.
+
 ### Two tiers: a cheap model for the free tier
 
 `AI_FREE_PROVIDER` / `AI_FREE_MODEL` / `AI_FREE_BASE_URL` / `AI_FREE_API_KEY`
@@ -573,10 +624,12 @@ key, and never onto the same model that blew the budget. Usage is recorded with
 `billed_to = 'platform-free'`, which is how you tell how much of a month's
 spend was the expensive model.
 
-Not built: telling the *user*, in the moment, that a particular answer came
-from the fallback. The status route says which tier they are on; a per-response
-"this one was degraded" badge would need `runAi` to report it back through
-every call site.
+Every AI response also carries `tier` and `degraded`, and the UI says so under
+the answer — "answered by the free model" as a steady state, or "today's
+allowance is used up, this came from the free model" when *this* call fell
+back. Two different sentences on purpose: one is a fact about the plan, the
+other is a change worth an upgrade prompt. Nothing is shown on a paid tier or
+a workspace's own key, because a note under every answer is noise.
 
 ### Capacity: the queue in front of your own model
 

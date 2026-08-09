@@ -11,6 +11,10 @@ export default function AuthForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [termsAccepted, setTermsAccepted] = useState(false);
+  // M37 phase 0. Deliberately a *second* box, unchecked, and not `required`:
+  // bundling research consent into the terms checkbox would make it a
+  // condition of having an account, which is the one thing consent cannot be.
+  const [researchConsent, setResearchConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -46,6 +50,14 @@ export default function AuthForm() {
       // The consent record: who accepted which terms version, when. The
       // checkbox gated getting here; the row is the durable evidence.
       await api.acceptTerms(terms.data?.version ?? "1").catch(() => {});
+      // The research answer, recorded either way — an unticked box somebody
+      // was shown is a decline, which is a different fact from never having
+      // been asked, and only the second should be asked again later. Saved
+      // only when the question was actually put: on a deployment that
+      // collects nothing the box never rendered, so there is no answer.
+      if (terms.data?.schemaTelemetry) {
+        await api.setMePrefs({ schemaTelemetry: researchConsent }).catch(() => {});
+      }
     }
     setPending(false);
     if (result.error) setError(result.error.message ?? "authentication failed");
@@ -121,6 +133,21 @@ export default function AuthForm() {
               >
                 {t("auth.privacyPolicy")}
               </a>
+            </span>
+          </label>
+        )}
+        {mode === "signup" && terms.data?.schemaTelemetry && (
+          <label className="flex items-start gap-2 text-xs text-gray-500">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              data-testid="research-checkbox"
+              checked={researchConsent}
+              onChange={(event) => setResearchConsent(event.target.checked)}
+            />
+            <span>
+              {t("research.consent")}{" "}
+              <span className="text-gray-400">{t("research.consentHint")}</span>
             </span>
           </label>
         )}

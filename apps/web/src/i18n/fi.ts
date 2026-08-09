@@ -173,6 +173,9 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "ai.askPlaceholder": "Kysy kysymys tämän taulun tietueista…",
   "ai.askButton": "Kysy",
   "ai.askRecords": "Perustuu {count} uusimpaan tietueeseen.",
+  "ai.tierFree": "Vastauksen antoi ilmainen malli.",
+  "ai.tierDegraded":
+    "Tämän päivän tekoälykiintiö on käytetty — tämä vastaus tuli ilmaisesta mallista.",
   "ai.fields": "kenttää",
   "ai.settingsTitle": "Tekoälyn tarjoaja",
   "ai.provider": "Tarjoaja",
@@ -221,4 +224,16 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "terms.updated": "Ehtomme on päivitetty.",
   "terms.review": "Tarkista ehdot",
   "terms.accept": "Hyväksy",
+
+  // Research consent (M37 phase 0)
+  "research.title": "Tutkimus ja kehittäminen",
+  "research.consent": "Auta parantamaan sovellusehdotuksia",
+  "research.consentHint":
+    "Jakaa rakentamasi rakenteen — tyyppien ja kenttien nimet ja niiden yhteydet — ei koskaan niiden sisältämiä tietoja.",
+  "research.accountHint":
+    "Koskee työtiloja, jotka luot tästä lähtien; olemassa olevat säilyttävät oman asetuksensa.",
+  "research.unanswered": "Et ole vielä vastannut tähän.",
+  "research.workspaceConsent": "Jaa tämän työtilan rakenne",
+  "research.withdrawHint":
+    "Poistaminen käytöstä lopettaa keräämisen ja poistaa sen, mitä tämä työtila on jo jakanut.",
 };

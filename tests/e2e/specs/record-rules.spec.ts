@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createField, entryPath, freshApp, oneEntryPath } from "./helpers";
+import { createField, entryPath, freshApp, oneEntryPath, selectWhenReady } from "./helpers";
 
 /**
  * valFilt — a rule about the *record*, enforced wherever a record is written.
@@ -229,8 +229,13 @@ test("a maker writes a rule in the schema panel and the form obeys it", async ({
   await rules.getByPlaceholder("Rule name (shown when it refuses a record)").fill("Needs a title");
   // Leave the "if" half empty — the rule then applies to every record — and
   // require the one field to be non-empty.
-  await rules.getByRole("button", { name: "+ condition" }).nth(1).click();
-  await rules.getByRole("combobox").last().selectOption("notEmpty");
+  // Both groups must have rendered before `nth(1)` means the *second* one:
+  // clicking too early adds the condition to whichever button existed, and
+  // the operator list that follows then belongs to the wrong group.
+  const addCondition = rules.getByRole("button", { name: "+ condition" });
+  await expect(addCondition).toHaveCount(2);
+  await addCondition.nth(1).click();
+  await selectWhenReady(rules.getByRole("combobox").last(), "notEmpty");
 
   // Each edit saves, so the proof is a write that the rule now refuses.
   await expect

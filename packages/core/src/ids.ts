@@ -48,6 +48,8 @@ export const ID_PREFIXES = {
   marketplaceListing: "mkl",
   prospect: "prs",
   termsAcceptance: "tac",
+  /** M37 phase 0 — a schema-level signal for the learning corpus. */
+  schemaEvent: "sev",
   // data plane
   application: "app",
   type: "typ", // tables AND fields — both are nodes of the type tree
