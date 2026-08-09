@@ -219,6 +219,12 @@ passed **374/374 in 7.2 min** from a fresh database minutes later. Before
 debugging a mid-run connection failure, check how long the run took: roughly
 double the usual wall clock is the tell.
 
+**Reset before *every* full run, including a re-run of one you just did.** A
+single pass leaves ~380 workspace schemas behind, which is already enough to
+put the next pass into the timeout band — so "reset, run, see one flake, run
+again" is a trap: the second run starts bloated and fails far worse than the
+first. That is not a re-run confirming a problem, it is a different problem.
+
 Recreating the databases takes seconds:
 
 ```sh

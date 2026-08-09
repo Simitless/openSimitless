@@ -1,10 +1,14 @@
-# Commercial strategy — options, not decisions
+# Commercial strategy
 
-**Status: a decision document, deliberately unfinished.** It lays out the
-choices, what each one costs, and a recommendation for each. Nothing here is
-settled, and several of the numbers can only be filled in from real usage —
-which the R3 meter now records. Where that is the case it says so rather than
-inventing a figure.
+**Status: the pricing model is decided (§2bis). The rest is still options.**
+This lays out the choices, what each one costs, and a recommendation for each.
+Several numbers can only be filled in from real usage — which the meters now
+record. Where that is the case it says so rather than inventing a figure.
+
+**§2bis is the one section that is a decision rather than an argument.** It is
+written down here because it was settled in a discussion outside the repo and
+then could not be found again; a strategy nobody can locate is a strategy
+nobody has.
 
 The question that prompted it: *bring-your-own-key is a nice story for
 self-hosters and probably fatal for traction, because "first, go and get an API
@@ -121,6 +125,80 @@ overrides it.
 
 ---
 
+## 2bis. The pricing model — DECIDED
+
+Written down here because it was decided in a discussion outside the repo and
+then could not be found again. **This section is the record; §3 below is the
+reasoning that led to it and is kept for the arguments, not as an open
+question.**
+
+**Charge per workspace, never per seat.** Per-seat pricing punishes exactly
+what this product is best at — inviting the whole association, the whole crew,
+the external portal users — and "invite everyone, pay for the workspace" is a
+genuinely differentiated pitch against Airtable's per-seat tax. It also suits
+the French TPE psychology it is aimed at: a fixed, predictable line, not a
+headcount tax. The per-workspace quota substrate that already exists is the
+billing system saying what it wants to be.
+
+| Tier | Indicative, EUR | What it is |
+| --- | --- | --- |
+| **Autonome** (self-host) | free forever, AGPL | Everything. The sovereignty proof. |
+| **Hosted Découverte** | €0 | 1 workspace, modest entry/storage quota, community support. The guest/try-without-an-account flow feeds it. |
+| **Hosted Atelier** | ~€19 / workspace / mo | Serious quotas, unlimited members, email/SMTP, workflows. The TPE/association tier. |
+| **Hosted Studio** | ~€49–79 / workspace / mo | Big quotas, portals + custom domain + branding (M48–52), priority support. The agency/PME tier — one workspace per client is an agency's natural unit, so this tier quietly *is* the partner programme. |
+| **Souverain / Enterprise** | from ~€300–500 / mo, or annual | Dedicated Postgres (BYO-database), certification/audit features, SSO when it lands, support contract, optional assisted self-host. |
+
+**Two rules that are not negotiable:**
+
+1. The free hosted tier must be **genuinely useful but workspace-bounded**. The
+   quota system is what makes an upgrade trigger natural and fair rather than
+   arbitrary.
+2. **Nothing in the AGPL platform is ever removed from self-host.** The paid
+   tiers sell hosting, convenience, scale and accountability — never ransomed
+   features. That discipline is what makes the AGPL badge credible.
+
+**AI:** BYO-key free at every tier; hosted credits at cost-plus-margin *later*.
+"No AI bill shock — your key, your model, even local" is the counter-position
+to the industry's disliked credit meters. **Do not build credit resale before
+launch.**
+
+**Win-back:** a v1 importer (the whole-app JSON import is 90% of it), a
+personal letter rather than a campaign, and a lifetime *tarif fondateur* on
+Atelier. Even a handful of returning users are testimonials with a ten-year
+story. Size it from the legacy user count.
+
+### What the platform now provides for this, and what it does not
+
+Everything the tiers meter is measured and enforceable:
+
+- **entries** — `MAX_ENTRIES_PER_WORKSPACE` + per-workspace override (existing);
+- **storage** — `workspace_storage`, enforced on both drivers, override via
+  `settings.quotaStorageMb` (#260);
+- **bandwidth** — `workspace_bandwidth`, measured, deliberately uncapped (#261);
+- **AI spend** — priced in micro-cents per call, per model, per feature (#255);
+- **plan** — `settings.plan`, settable by an operator, read by the AI tiering.
+
+So a COGS-per-workspace figure is now computable from real data rather than
+estimated, which is what the €19 and €49–79 numbers should be sanity-checked
+against once a month of it exists.
+
+**Not built, and out of scope for this repo:** subscriptions, invoices,
+payment, dunning, proration. Those live in the commercial build
+(ARCHITECTURE.md). The open platform's whole contribution is the meters and a
+`plan` string it can compare against a list.
+
+**One tension worth naming.** The decision says BYO-key is the launch story and
+credit resale comes later; the platform-provided AI (#255) and the free-tier
+model (§2.1) sit alongside that rather than against it — they exist because
+BYO-key as the *price of entry* was judged likely to kill traction, since
+somebody evaluating a low-code tool will not go and get an API key first. The
+reconciliation: platform AI on a cheap model is the **default so the feature
+works on first contact**, BYO-key is the **escape valve for anyone who wants
+their own provider**, and neither is a credit meter. If that reading is wrong,
+this is the paragraph to correct.
+
+---
+
 ## 3. "Buy more credits" — and what is better than it
 
 Credits-at-zero is not wrong, it is *incomplete*. Three problems:
@@ -180,9 +258,10 @@ then comes out of a margin you already have rather than being a separate
 revenue line that has to justify itself. This is the lowest-friction option and
 the one that scales best if AI prices keep falling (they have, consistently).
 
-**Recommendation:** 3.3 as the primary model, 3.1 as the behaviour at the
-ceiling, 3.2's credits only if measurement shows a heavy tail worth serving.
-Start metering now (R3 does), decide once there is a month of real data.
+**Settled** (see §2bis): 3.3 is the model — the plan is priced on the product,
+per workspace, and AI is metered inside it. 3.1 is the behaviour at the
+ceiling and is now implemented. 3.2's credits are explicitly deferred until
+after launch, and only if measurement shows a heavy tail worth serving.
 
 ---
 
