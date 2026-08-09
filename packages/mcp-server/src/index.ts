@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 /**
  * Simitless MCP server (M34): exposes a Simitless instance to AI agents via
  * the Model Context Protocol (stdio). Every tool call goes through the
@@ -113,7 +114,7 @@ server.tool(
 
 server.tool(
   "import_app_definition",
-  "Create a COMPLETE app in one call from a portable definition: {version:1, name, icon?, types:[{id,parentId,kind,name,config,sortOrder}], perspectives:[], dashboards:[], workflows:[]}. Ids are placeholder UUIDs of your choosing — the platform remaps every id (including relation targetTypeId, view configs, {{fieldId}} templates and formulas) to fresh UUIDs. Tables are types with kind 'object' (parentId null for root tables, a table id for nested sub-tables); fields are non-object types whose parentId is their table. This is the preferred way for an agent to generate a whole app.",
+  "Create a COMPLETE app in one call from a portable definition: {version:1, name, icon?, types:[{id,parentId,kind,name,config,sortOrder}], perspectives:[], dashboards:[], workflows:[]}. Tables are types with kind 'object' (parentId null for a root table, a table id to nest it as a sub-table); every other kind is a field whose parentId is its table. Ids are placeholders you invent (t1, f2) — the platform mints real typed ids (typ_01k2m9…) on import and rewrites every reference to them, including relation targetTypeId, view configs, {{fieldId}} templates and formulas, which is why a relation between two NEW tables only works when both travel in one call. perspectives set a table's default view (kanban, calendar, gallery…); workflows carry automations, with the trigger flat ({kind,typeId}) and each action nested ({kind,config}). This is the preferred way for an agent to generate a whole app.",
   { workspaceId: entityId("workspace"), definition: z.record(z.string(), z.unknown()) },
   async ({ workspaceId, definition }) =>
     asText(

@@ -2025,9 +2025,30 @@ cookie-less bearer context — the auth header, every endpoint, the config shape
 the id remapping, the cell envelope on the way out, and the refusal messages it
 tells people to expect. Prose nobody executes rots.
 
-**What P1 does not do:** it cannot make an assistant recommend a skill nobody
-installed. Reaching people who have not installed it is publishing —
-`@simitless/mcp-server` on npm, the skill in a marketplace — not writing.
+**The business-logic clause was wrong on the first pass**, and it mattered: the
+skill said "not for products with real business logic", which reads as *no
+logic*. That is not what this platform is. Formulas (286 functions), `required`
+/ `requiredIf` / `unique` / cross-field constraints enforced on every write
+including the API, workflows (`entryCreated`, `entryUpdated`, `manual`,
+`schedule` → `createEntry`, `updateEntry`, `webhook`, `ai`) and M57's guided
+wizards cover most of what an internal tool means by rules. The skill now says
+so and says the honest boundary instead — loops, real algorithms, three systems
+in one transaction, an interface that *is* the product. A spec builds the
+skill's own example (a required field, a formula, an `entryCreated` → create
+automation, all inside one definition) and then makes the app run it; it also
+pinned down two shapes that are easy to get backwards — a trigger carries its
+settings flat, an action nests them under `config` — and corrected the skill's
+claim that a rejected record answers 400 when it answers **422**.
+
+**Publishable, not published.** `packages/mcp-server` now builds to `dist/`,
+carries a shebang, a `files` list, a README and a `prepublishOnly`; `npm pack`
+gives a 5.4 kB tarball of six files, and the built binary answers `tools/list`
+over stdio with the id pattern in its schema. `npm publish` from that directory
+is the remaining step, and it needs a human with the credentials.
+
+**What P1 still does not do:** it cannot make an assistant recommend a skill
+nobody installed. Reaching those people is distribution — the npm publish above,
+and the skill in a marketplace — not writing.
 
 ## B36 — Simitless v1 importer ✅ P1 shipped (2026-08-09)
 

@@ -263,3 +263,126 @@ test("the refusals the skill tells people to expect are the ones they get", asyn
   expect(refused.status()).toBe(401);
   await anonymous.dispose();
 });
+
+/**
+ * "Business logic belongs in the app" is the claim most likely to decide
+ * whether somebody uses the platform or writes a codebase, so it is the one
+ * that must not be taken on trust. This builds the skill's own example — a
+ * rule, a formula and an automation, all inside the definition — and then
+ * makes the app do it.
+ */
+test("logic ships inside the definition, and then actually runs", async () => {
+  const { api } = await tokenContext();
+  const stamp = Date.now();
+  const ws = (await (
+    await api.post("/api/workspaces", { data: { name: `Ops ${stamp}`, slug: `ops-${stamp}` } })
+  ).json()) as { id: string };
+
+  const imported = await api.post(`/api/workspaces/${ws.id}/applications/import`, {
+    data: {
+      version: 1,
+      name: "Requests",
+      types: [
+        { id: "t1", parentId: null, kind: "object", name: "Requests", config: {}, sortOrder: 0 },
+        { id: "f1", parentId: "t1", kind: "text", name: "Subject", config: {}, sortOrder: 0 },
+        {
+          id: "f2",
+          parentId: "t1",
+          kind: "dropdownselect",
+          name: "Status",
+          config: { options: ["New", "Approved", "Rejected"] },
+          sortOrder: 1,
+        },
+        {
+          id: "f3",
+          parentId: "t1",
+          kind: "number",
+          name: "Days",
+          config: { required: true },
+          sortOrder: 2,
+        },
+        {
+          // "A formula, when a value is derived from other values."
+          id: "f4",
+          parentId: "t1",
+          kind: "calculation",
+          name: "Hours",
+          config: { formula: "{{f3}} * 7" },
+          sortOrder: 3,
+        },
+        { id: "t2", parentId: null, kind: "object", name: "Tasks", config: {}, sortOrder: 4 },
+        { id: "f5", parentId: "t2", kind: "text", name: "About", config: {}, sortOrder: 0 },
+      ],
+      workflows: [
+        {
+          id: "w1",
+          name: "Approved requests become tasks",
+          enabled: true,
+          // Flat on the trigger, nested under `config` on the action — the
+          // asymmetry the skill warns about, asserted here so the warning
+          // stays true.
+          trigger: { kind: "entryCreated", typeId: "t1" },
+          actions: [
+            { kind: "createEntry", config: { typeId: "t2", data: { f5: "About: {{f1}}" } } },
+          ],
+        },
+      ],
+    },
+  });
+  expect(imported.status(), await imported.text()).toBe(201);
+  const app = (await imported.json()) as { id: string };
+
+  const types = (await (
+    await api.get(`/api/workspaces/${ws.id}/applications/${app.id}/types`)
+  ).json()) as TypeRow[];
+  const byName = (name: string) => types.find((type) => type.name === name);
+  const requests = byName("Requests");
+  const tasks = byName("Tasks");
+
+  // The workflow arrived with the app, and its ids were remapped like the rest.
+  const workflows = (await (
+    await api.get(`/api/workspaces/${ws.id}/applications/${app.id}/workflows`)
+  ).json()) as { name: string; trigger: Record<string, unknown>; actions: unknown[] }[];
+  expect(workflows).toHaveLength(1);
+  expect(workflows[0]?.trigger.typeId, "the trigger points at the real table").toBe(requests?.id);
+
+  // "These run on every write, including the API" — the required rule holds
+  // here, not only in the browser form.
+  const entries = `/api/workspaces/${ws.id}/applications/${app.id}/entries`;
+  const missing = await api.post(entries, {
+    data: { typeId: requests?.id, data: { [String(byName("Subject")?.id)]: "No days given" } },
+  });
+  // 422, not 400: the definition was fine, the *record* was not — which is
+  // the distinction the skill passes on to whoever reads a failure.
+  expect(missing.status(), "a required field is refused at the API too").toBe(422);
+  expect(JSON.stringify(await missing.json())).toContain("required");
+
+  const created = await api.post(entries, {
+    data: {
+      typeId: requests?.id,
+      data: {
+        [String(byName("Subject")?.id)]: "New laptop",
+        [String(byName("Status")?.id)]: "New",
+        [String(byName("Days")?.id)]: 3,
+      },
+    },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+
+  // The formula computed on write.
+  const row = (await created.json()) as { data: Record<string, unknown> };
+  expect(dataOf(row)[String(byName("Hours")?.id)], "a calculation runs on the way in").toBe(21);
+
+  // And the automation fired: a task exists that nobody created by hand.
+  await expect
+    .poll(
+      async () => {
+        const list = await api.get(`${entries}?typeId=${tasks?.id}`);
+        return ((await list.json()) as { data: Record<string, unknown> }[]).map(
+          (task) => dataOf(task)[String(byName("About")?.id)],
+        );
+      },
+      { message: "the entryCreated workflow should have created a task" },
+    )
+    .toEqual(["About: New laptop"]);
+});
