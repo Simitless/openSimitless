@@ -3,6 +3,7 @@ import { z } from "zod";
 import { controlSchema } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
+import { runQueued } from "./ai/queue";
 import { decryptSecret } from "./credentials";
 import {
   aiBudgetError,
@@ -214,11 +215,17 @@ async function chatComplete(
 
 /**
  * The only way to reach a provider: refuses when the workspace is over
- * budget, runs the completion, then records what it cost.
+ * budget, waits for capacity, runs the completion, then records what it cost.
  *
  * The budget is checked *before* the request — refusing after spending the
  * tokens would be theatre — and the usage row is written even when a budget
  * is not configured, so an operator has the numbers to set one.
+ *
+ * The budget check comes before the queue, deliberately: a workspace that has
+ * run out of money should be told so immediately rather than after waiting
+ * thirty seconds for a slot it was never going to be allowed to use. The queue
+ * is inert unless `AI_MAX_CONCURRENCY` is set — see `modules/ai/queue.ts` for
+ * why running your own model needs it and a hosted API does not.
  */
 export async function runAi(
   config: AiConfig | ResolvedAiConfig,
@@ -227,7 +234,7 @@ export async function runAi(
 ): Promise<string> {
   const refusal = await aiBudgetError(context);
   if (refusal) throw Object.assign(new Error(refusal), { statusCode: 429 });
-  const { text, usage } = await chatComplete(config, input);
+  const { text, usage } = await runQueued(() => chatComplete(config, input));
   // A config assembled by hand rather than resolved (a test, a plugin) has no
   // source; "workspace" is the honest reading, since the platform's own key
   // only ever arrives through `aiConfigOf`.

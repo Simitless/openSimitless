@@ -257,6 +257,24 @@ const envSchema = z.object({
    * model and wrong for anyone selling AI, who should set it high enough that
    * an unrecognised model is bounded rather than unmetered.
    */
+  /**
+   * How many AI calls may be in flight at once; `0` = unbounded.
+   *
+   * Unbounded is right against a hosted API — concurrency is the provider's
+   * problem — and wrong against a model you run yourself. An inference box
+   * that serves four completions comfortably serves forty *badly*: all of
+   * them crawl, none finishes, and the requests time out in a heap. Setting
+   * this to what the hardware actually sustains turns overload into a queue,
+   * which is a wait somebody can be told about.
+   *
+   * `AI_QUEUE_MAX_WAIT_MS` bounds how long any one caller waits, and
+   * `AI_QUEUE_MAX_DEPTH` how many may wait at all. Past either, the call is
+   * refused with 503 and a `Retry-After` rather than joining a pile of
+   * requests whose callers have long since given up. See `modules/ai/queue.ts`.
+   */
+  AI_MAX_CONCURRENCY: z.coerce.number().default(0),
+  AI_QUEUE_MAX_WAIT_MS: z.coerce.number().default(30_000),
+  AI_QUEUE_MAX_DEPTH: z.coerce.number().default(100),
   AI_PRICES: z.string().default(""),
   AI_PRICE_DEFAULT_INPUT: z.coerce.number().default(0),
   AI_PRICE_DEFAULT_OUTPUT: z.coerce.number().default(0),

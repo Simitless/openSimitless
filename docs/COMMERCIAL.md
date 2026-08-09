@@ -63,6 +63,23 @@ very far from open-ended reasoning.
 per model. Run both models over the same prompts for a week and compare the
 accept rate. Decide with a number, not a hunch.
 
+**And the version of this that costs nothing per call: run the small model
+yourself.** `AI_PROVIDER=openai-compatible` + `AI_BASE_URL` already points at
+llama.cpp, vLLM or Ollama — no code, it is the same setting a sovereignty-minded
+self-hoster uses. On hardware you already rent, the marginal cost of a free-tier
+completion is approximately zero, so the free tier stops being bounded by spend
+and starts being bounded by **capacity** — which is a queue, and a queue is
+something a person can be told about. `AI_MAX_CONCURRENCY` is that gate
+(OPERATIONS.md §Capacity).
+
+The arithmetic that decides whether to rent a *dedicated* box for it: a small
+hosted model costs roughly $0.0003 for a call of this shape (≈2k in, ≈300 out).
+A GPU instance at €200/month therefore only breaks even somewhere around
+**600,000 free calls a month**. So the honest sequencing is: start on a hosted
+small model, keep the queue from day one, and move to your own box when volume
+— not enthusiasm — says so. What makes the queue worth having immediately is
+that it is also what stops a burst of free users degrading the paid ones.
+
 ### 2.2 Cache the parts of the prompt that never change
 
 The app-generation system prompt is large and identical on every call — the

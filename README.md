@@ -203,12 +203,23 @@ run*:
 | fresh database (413 relations) | **8.6 min** | 331 passed, 0 failed |
 | after a day of runs (101k relations) | — | mass 60 s timeouts from ~test 60 |
 | partly bloated, ending at 64k relations | **29.6 min** | 6 failed, all timeouts |
+| ~349 schemas carried over | **14.8 min** | 5 failed — **the API server died mid-run** |
 
 Those six re-ran green in **43 seconds** on a fresh database. Nothing in the
 output says "the database is slow": they present as ordinary timeouts, an empty
 dropdown, a locator that never appears — indistinguishable from a real
-regression, and they will send you looking for one. Recreating the databases
-takes seconds:
+regression, and they will send you looking for one.
+
+**And it does not always present as a timeout.** On 2026-08-09 the fourth row
+above killed the `:3001` process outright around test 297: four specs failed
+with `socket hang up` and `connect ECONNREFUSED 127.0.0.1:3001`, the server
+came back, and the run finished. A dead server reads as a far more serious
+regression than a slow one, and it is the same cause — the identical commit
+passed **374/374 in 7.2 min** from a fresh database minutes later. Before
+debugging a mid-run connection failure, check how long the run took: roughly
+double the usual wall clock is the tell.
+
+Recreating the databases takes seconds:
 
 ```sh
 su postgres -c "psql -p 5433 -c 'DROP DATABASE simitless_data' -c 'DROP DATABASE simitless_control' \
