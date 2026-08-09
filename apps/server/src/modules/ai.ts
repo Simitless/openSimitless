@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { controlSchema } from "@simitless/core";
+import { env } from "../config";
 import { controlDb } from "../db/control";
 import { decryptSecret } from "./credentials";
 import {
@@ -60,7 +61,62 @@ export function readAiKey(stored: unknown): string {
   }
 }
 
-export async function aiConfigOf(workspaceId: string): Promise<AiConfig | null> {
+/**
+ * The platform's own provider, from the environment — what a hosted
+ * deployment uses for workspaces that have not configured anything.
+ *
+ * Before this, `aiConfigOf` returned null unless the *workspace* had pasted a
+ * key, so every AI feature on a hosted build was dead until each new user went
+ * and got an API key of their own. That is a large ask of somebody evaluating
+ * a low-code tool, and it is the first thing they meet. The open build still
+ * defaults to unset, so nothing changes for a self-hoster who wants BYO-key.
+ */
+export function platformAiConfig(): AiConfig | null {
+  if (!env.AI_PROVIDER || !env.AI_MODEL) return null;
+  return {
+    provider: env.AI_PROVIDER,
+    model: env.AI_MODEL,
+    baseUrl: env.AI_BASE_URL,
+    apiKey: env.AI_API_KEY,
+  };
+}
+
+/** Whose key a call bills: the workspace's own, or the platform's. */
+export type AiConfigSource = "workspace" | "platform";
+
+/**
+ * A config plus where it came from.
+ *
+ * The source rides on the config rather than being passed beside it because
+ * it is a property *of this config* — the one thing every caller has and
+ * hands to `runAi`. Threading it separately through six call sites is six
+ * chances to pass the wrong one, and the value ends up in a billing column.
+ */
+export type ResolvedAiConfig = AiConfig & { source: AiConfigSource };
+
+/**
+ * The provider a workspace's AI calls should use, and whose key pays.
+ *
+ * A workspace's own configuration always wins: it is the more specific
+ * answer, and it is the one whose bill the workspace is paying. Only when
+ * there is none does the platform's key stand in — which is the whole of
+ * "AI works out of the box on a hosted deployment".
+ */
+export async function aiConfigOf(workspaceId: string): Promise<ResolvedAiConfig | null> {
+  const [row] = await controlDb
+    .select({ settings: workspaces.settings })
+    .from(workspaces)
+    .where(eq(workspaces.id, workspaceId))
+    .limit(1);
+  const settings = (row?.settings ?? {}) as Record<string, unknown>;
+  const config = asAiConfig(settings.ai);
+  if (config) return { ...config, apiKey: readAiKey(config.apiKey), source: "workspace" };
+  const platform = platformAiConfig();
+  return platform ? { ...platform, source: "platform" } : null;
+}
+
+/** The workspace's OWN config, ignoring the platform default. */
+export async function workspaceAiConfig(workspaceId: string): Promise<AiConfig | null> {
   const [row] = await controlDb
     .select({ settings: workspaces.settings })
     .from(workspaces)
@@ -165,14 +221,18 @@ async function chatComplete(
  * is not configured, so an operator has the numbers to set one.
  */
 export async function runAi(
-  config: AiConfig,
+  config: AiConfig | ResolvedAiConfig,
   input: ChatInput,
   context: Omit<AiCallContext, "model">,
 ): Promise<string> {
   const refusal = await aiBudgetError(context);
   if (refusal) throw Object.assign(new Error(refusal), { statusCode: 429 });
   const { text, usage } = await chatComplete(config, input);
-  await recordAiUsage({ ...context, model: config.model }, usage);
+  // A config assembled by hand rather than resolved (a test, a plugin) has no
+  // source; "workspace" is the honest reading, since the platform's own key
+  // only ever arrives through `aiConfigOf`.
+  const billedTo = "source" in config ? config.source : "workspace";
+  await recordAiUsage({ ...context, model: config.model, billedTo }, usage);
   return text;
 }
 

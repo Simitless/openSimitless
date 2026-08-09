@@ -198,6 +198,8 @@ export const fr: Record<TranslationKey, string> = {
   "ai.save": "Enregistrer",
   "ai.clear": "Supprimer la configuration",
   "ai.configured": "Configuré : {provider} — {model}",
+  "ai.fromPlatform":
+    "L'IA est fournie par cette plateforme ({model}) — rien à configurer. Ajoutez votre propre clé ci-dessous pour utiliser votre fournisseur et votre facturation.",
 
   // Builder AI (M36)
   "ai.suggestFields": "Suggérer des champs",

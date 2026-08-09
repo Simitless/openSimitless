@@ -455,6 +455,19 @@ export const aiUsage = pgTable("ai_usage", {
   model: text("model").notNull().default(""),
   inputTokens: integer("input_tokens").notNull().default(0),
   outputTokens: integer("output_tokens").notNull().default(0),
+  /**
+   * What the call cost, in micro-cents (1¢ = 1000 µ¢), priced at the time it
+   * was made — see `modules/ai/pricing.ts`.
+   *
+   * Stored rather than derived on read, because the rate card changes: a
+   * report that re-prices last quarter's calls at today's rates is not what
+   * anybody was charged. `bigint`-free on purpose — a signed 32-bit integer
+   * tops out around $21,000 per *call*, which is not a completion anybody is
+   * making, and the sums that could overflow it are done in SQL as bigint.
+   */
+  costMicrocents: integer("cost_microcents").notNull().default(0),
+  /** Whose key paid: "platform" or "workspace". Null for rows predating R3. */
+  billedTo: text("billed_to"),
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
 });
 

@@ -38,6 +38,17 @@ export default defineConfig({
         // bucket is keyed by user id and every test signs up a fresh one, so
         // this cannot leak into another spec.
         AI_CALLS_PER_HOUR_PER_USER: "2",
+        // R3: the deployment provides AI, so `ai-platform-key.spec.ts` can
+        // exercise a hosted setup. The endpoint is RFC 6761's reserved
+        // `.invalid` and cannot resolve — the point of these specs is which
+        // configuration is *chosen* and what it reports, never a completion.
+        AI_PROVIDER: "openai-compatible",
+        AI_MODEL: "platform-test-model",
+        AI_BASE_URL: "http://platform-ai.invalid/v1",
+        AI_API_KEY: "sk-platform-not-a-real-key",
+        // Priced so a metered call is not silently free, and so the admin
+        // report has a number to show.
+        AI_PRICES: '{"platform-test-model":{"input":100000,"output":500000}}',
         // B32 feedback has somewhere to go, so `feedback.spec.ts` exercises the
         // route rather than its "not configured on this server" refusal.
         FEEDBACK_EMAIL: "ops@example.test",

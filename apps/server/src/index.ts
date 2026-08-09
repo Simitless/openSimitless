@@ -4,6 +4,7 @@ import { env } from "./config";
 import { controlSql } from "./db/control";
 import { migrateControl } from "./db/migrate";
 import { closeDataConnections } from "./db/routing";
+import { logAiProvisioning } from "./modules/ai/provisioning";
 import { startBackups, stopBackups } from "./modules/backups";
 import { startConnectorScheduler, stopConnectorScheduler } from "./modules/connectors/scheduler";
 import { startDomainRecheck, stopDomainRecheck } from "./modules/domains";
@@ -39,6 +40,10 @@ async function main() {
   // number of tenants — see db/migrate.ts.
   await migrateControl();
   await loadCommercialPlugins(registry);
+  // Said out loud at boot rather than left to be discovered: whether this
+  // deployment provides AI at all, and on whose rate card its spend is
+  // metered. Both are things an operator can be wrong about for months.
+  logAiProvisioning();
 
   const app = await buildApp();
   // B29 P2: after the open routes — a pro build may add its own (billing).

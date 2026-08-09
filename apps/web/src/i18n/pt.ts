@@ -182,6 +182,8 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "ai.save": "Guardar",
   "ai.clear": "Remover configuração",
   "ai.configured": "Configurado: {provider} — {model}",
+  "ai.fromPlatform":
+    "A IA é fornecida por esta plataforma ({model}) — nada a configurar. Adicione a sua própria chave abaixo para usar o seu fornecedor e faturação.",
 
   // Builder AI (M36)
   "ai.suggestFields": "Sugerir campos",

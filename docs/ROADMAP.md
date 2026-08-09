@@ -369,8 +369,72 @@ sketch (2026-07-17):
 |---|---|---|---|
 | R1 | Tokens carry full user access | **Scoped tokens**: per-workspace + read-only scopes on `api_tokens`, enforced in `requireUser`; UI scope picker. Precedes any hosted "connect your agent" marketing. | ✅ M38 (#43): per-workspace + read-only scopes enforced everywhere; UI picker + badges |
 | R2 | Prompt injection via record data | Assistant prompts must wrap record content in data-only framing; no raw HTML into prompts; tool allow-list per assistant feature; "ask" endpoints never write. Red-team checklist before hosted launch. | ✅ pass done 2026-07-27 ([AI.md §5](AI.md)): found and fixed the AI step writing model output past validation, and the workflow webhook action having no SSRF guard; ask prompt scoped to provided data; properties pinned by tests |
-| R3 | AI cost control | BYO key externalizes it for self-host; hosted metered credits need billing integration | 🔒 pro repo |
+| R3 | AI cost control | BYO key externalizes it for self-host; hosted metered credits need billing integration | ✅ open half shipped (2026-08-08, below); 🔒 credits + checkout stay in the pro repo |
 | R4 | Synthetic-data bias (M37) | Real telemetry weighted above synthetic in training; eval against the M21 real-app corpus only | ⬜ (with M37) |
+
+### R3 open half — a platform key, and spend measured in money (2026-08-08)
+
+Two things stood between this and a hostable AI product, and neither was
+billing.
+
+**Every workspace had to bring its own key.** `aiConfigOf` read
+`workspaces.settings.ai` and returned null when it was unset, so on a hosted
+deployment every AI feature was dead until each new user went and got an API
+key. That is a large ask of somebody evaluating a low-code tool, and it is the
+*first* thing they meet — before they have seen anything work. `AI_PROVIDER` /
+`AI_MODEL` / `AI_API_KEY` now give the platform its own provider, used by any
+workspace that has not configured one. The open build still defaults to unset,
+so a self-hoster's BYO-key setup is untouched; what changes is that BYO-key
+becomes the *escape valve* for people who want their own billing rather than
+the toll gate everybody pays.
+
+Two places had to learn the difference, and both would have been quiet bugs:
+`PUT /workspaces/:id/ai` carries a blank submitted key forward from the
+previous config, and reading that through `aiConfigOf` would have copied the
+**operator's** credential into a workspace's settings — where a workspace
+admin could keep using it after the platform rotated or withdrew it. And the
+settings form pre-filled from the status endpoint, so an admin pressing Save on
+a platform-provided deployment would have adopted the operator's model as their
+own config with no key behind it, breaking AI that was working. Both now read
+the workspace's *own* config (`workspaceAiConfig`), and the status endpoint
+reports `source` so the UI can say "provided by the platform" rather than
+implying the workspace set it up.
+
+**The budget counted the wrong thing.** `AI_TOKENS_PER_DAY_PER_WORKSPACE` is a
+ceiling in tokens, and a token is not a unit of cost: between a small model and
+a frontier one the same token differs by more than an order of magnitude, and
+output tokens cost several times input tokens. A workspace on a cheap model
+hits a token ceiling long before it has spent anything worth bounding; one on
+an expensive model burns a month of margin while still under it.
+
+So `ai_usage` now carries `cost_microcents`, priced per call from a table
+(`modules/ai/pricing.ts`), and `AI_MAX_SPEND_PER_DAY_PER_WORKSPACE` bounds
+money. Four decisions in that module worth keeping:
+
+- **Micro-cents, integers.** Money in floats accumulates error and this column
+  is summed over every call a workspace ever makes. A coarser unit rounds a
+  small completion to zero, which is a meter that reads zero.
+- **Priced at the time of the call and stored**, not derived on read. Rate
+  cards change; re-pricing last quarter's calls at today's rates reports
+  something nobody was ever charged.
+- **Prefix matching, longest wins.** Providers append dates
+  (`claude-haiku-4-5-20251001`); a table keyed on exact ids stops matching the
+  day a model is refreshed, and nothing looks wrong — the calls just quietly
+  become free.
+- **The built-in table is a starting point, not a fact.** `AI_PRICES`
+  overrides it entirely, and the boot log says which is in use, because a stale
+  compiled-in rate card means billing people wrong for months with nothing to
+  notice. An unpriced model costs `AI_PRICE_DEFAULT_*`, which defaults to zero
+  — right for a self-hoster on a local model that genuinely costs nothing per
+  token, and wrong for anyone selling AI, who should set it so an unrecognised
+  model is bounded rather than unmetered.
+
+The boot line also warns on the one combination that costs real money by
+surprise: a platform key configured with no spend cap behind it.
+
+**Still in the pro repo, by design:** credit balances, checkout, invoices,
+plan entitlements. Nothing here needs a payment processor — it is the meter, and
+a meter is what the open build owes a self-hoster too.
 
 ## M43 — UX parity shell — ✅ first pass shipped (#46), follow-ups open
 

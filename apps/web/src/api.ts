@@ -198,6 +198,13 @@ export interface AppDefinition {
 
 export interface AiStatus {
   configured: boolean;
+  /**
+   * Whose key pays. `"platform"` means this deployment provides AI and the
+   * workspace configured nothing — the settings form must not treat the
+   * provider and model below as its own, or saving would adopt the operator's
+   * choice as a workspace config with no key behind it.
+   */
+  source?: "workspace" | "platform" | null;
   provider?: string;
   model?: string;
   baseUrl?: string;

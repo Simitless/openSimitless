@@ -6,6 +6,7 @@ import { requireUser } from "../auth/session";
 import { env } from "../config";
 import { controlDb } from "../db/control";
 import { forEachWorkspace } from "../db/routing";
+import { formatMicrocents } from "../modules/ai/pricing";
 import { aiUsageByWorkspace } from "../modules/aiUsage";
 import { countEntriesOfTypes, tableTypeIdsOfWorkspace } from "../modules/entries/typeScope";
 
@@ -155,14 +156,25 @@ export default async function adminRoutes(app: FastifyInstance) {
       budgets: {
         callsPerHourPerUser: env.AI_CALLS_PER_HOUR_PER_USER || null,
         tokensPerDayPerWorkspace: env.AI_TOKENS_PER_DAY_PER_WORKSPACE || null,
+        spendPerDayPerWorkspaceMicrocents: env.AI_MAX_SPEND_PER_DAY_PER_WORKSPACE || null,
       },
+      /**
+       * Whether the platform is paying. Without it the spend column below is
+       * ambiguous: the same numbers mean "our bill" on a hosted deployment
+       * and "our customers' own bills" on a BYO-key one.
+       */
+      platformProvider: env.AI_PROVIDER ? { provider: env.AI_PROVIDER, model: env.AI_MODEL } : null,
+      // Sorted by money, not tokens: the expensive workspace and the chatty
+      // one are different workspaces, and only one of them is a problem.
       workspaces: rows
         .map((row) => ({
           ...row,
           name: names.get(row.workspaceId) ?? "(deleted)",
           totalTokens: row.inputTokens + row.outputTokens,
+          cost: formatMicrocents(row.costMicrocents),
         }))
-        .sort((a, b) => b.totalTokens - a.totalTokens),
+        .sort((a, b) => b.costMicrocents - a.costMicrocents || b.totalTokens - a.totalTokens),
+      totalCost: formatMicrocents(rows.reduce((sum, row) => sum + row.costMicrocents, 0)),
     };
   });
 

@@ -20,10 +20,17 @@ export default function AiProviderSection({ workspaceId }: { workspaceId: string
   const [baseUrl, setBaseUrl] = useState<string | null>(null);
   const [apiKey, setApiKey] = useState("");
 
-  const effectiveProvider = provider ?? status.data?.provider ?? "anthropic";
+  // Only this workspace's OWN configuration pre-fills the form. When AI comes
+  // from the platform, `status` describes the operator's provider — filling
+  // the form with it would make "Save" adopt somebody else's model as this
+  // workspace's config, with no key behind it, and break AI that was working.
+  const own = status.data?.source === "workspace" ? status.data : undefined;
+  const fromPlatform = status.data?.configured === true && status.data.source === "platform";
+
+  const effectiveProvider = provider ?? own?.provider ?? "anthropic";
   const effectiveModel =
-    model ?? status.data?.model ?? (effectiveProvider === "anthropic" ? "claude-sonnet-5" : "");
-  const effectiveBaseUrl = baseUrl ?? status.data?.baseUrl ?? "";
+    model ?? own?.model ?? (effectiveProvider === "anthropic" ? "claude-sonnet-5" : "");
+  const effectiveBaseUrl = baseUrl ?? own?.baseUrl ?? "";
 
   const save = useMutation({
     mutationFn: () =>
@@ -46,12 +53,14 @@ export default function AiProviderSection({ workspaceId }: { workspaceId: string
   return (
     <section className="mt-6 rounded-lg border p-4">
       <h3 className="mb-2 font-semibold">✨ {t("ai.settingsTitle")}</h3>
-      {status.data?.configured && (
+      {fromPlatform && (
+        <p className="mb-3 rounded-lg bg-blue-50 p-2 text-sm text-blue-800 dark:bg-blue-950/40 dark:text-blue-200">
+          {t("ai.fromPlatform", { model: status.data?.model ?? "" })}
+        </p>
+      )}
+      {own && (
         <p className="mb-3 text-sm text-green-700 dark:text-green-400">
-          {t("ai.configured", {
-            provider: status.data.provider ?? "",
-            model: status.data.model ?? "",
-          })}
+          {t("ai.configured", { provider: own.provider ?? "", model: own.model ?? "" })}
         </p>
       )}
       <form
@@ -112,7 +121,9 @@ export default function AiProviderSection({ workspaceId }: { workspaceId: string
           >
             {t("ai.save")}
           </button>
-          {status.data?.configured && (
+          {/* Only offered when there is a workspace config to clear. On the
+              platform's key it would be a button that does nothing. */}
+          {own && (
             <button
               className="rounded-lg border px-4 py-2 text-red-600 disabled:opacity-50"
               disabled={clear.isPending}

@@ -2,6 +2,7 @@ import { and, eq, gte, sql } from "drizzle-orm";
 import { controlSchema } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
+import { costOf, formatMicrocents } from "./ai/pricing";
 import { rateLimit } from "./rateLimit";
 
 const { aiUsage } = controlSchema;
@@ -57,10 +58,20 @@ export interface AiCallContext {
   /** Which surface spent this — "ask", "generate-app", "workflow"… */
   feature: string;
   model: string;
+  /** Whose key paid: the platform's, or the workspace's own. */
+  billedTo?: "platform" | "workspace";
 }
 
-/** Persist one call's usage. Never throws: accounting must not fail a feature. */
-export async function recordAiUsage(context: AiCallContext, usage: TokenUsage): Promise<void> {
+/**
+ * Persist one call's usage. Never throws: accounting must not fail a feature.
+ *
+ * Returns what the call cost in micro-cents, so a caller that meters against
+ * a balance does not have to price it a second time — two independent
+ * pricings of the same call is exactly how a meter and a bill come to
+ * disagree.
+ */
+export async function recordAiUsage(context: AiCallContext, usage: TokenUsage): Promise<number> {
+  const costMicrocents = costOf(context.model, usage);
   try {
     await controlDb.insert(aiUsage).values({
       workspaceId: context.workspaceId,
@@ -69,10 +80,33 @@ export async function recordAiUsage(context: AiCallContext, usage: TokenUsage): 
       model: context.model,
       inputTokens: usage.inputTokens,
       outputTokens: usage.outputTokens,
+      costMicrocents,
+      billedTo: context.billedTo ?? null,
     });
   } catch (error) {
     console.error("[ai] could not record usage:", (error as Error).message);
   }
+  return costMicrocents;
+}
+
+/**
+ * Micro-cents a workspace has spent since `since`.
+ *
+ * Summed as `bigint` and returned as a JS number: the per-row column is a
+ * 32-bit integer, and a busy workspace's yearly total can pass 2^31 µ¢ (about
+ * $21,000) even though no single call ever could. `Number` is exact to 2^53,
+ * which is $90bn — comfortably beyond an AI bill.
+ */
+export async function spendSince(workspaceId: string, since: Date): Promise<number> {
+  const [row] = (await controlDb
+    .select({
+      total: sql<string>`coalesce(sum(${aiUsage.costMicrocents}), 0)::bigint`,
+    })
+    .from(aiUsage)
+    .where(and(eq(aiUsage.workspaceId, workspaceId), gte(aiUsage.at, since)))) as {
+    total: string;
+  }[];
+  return Number(row?.total ?? 0);
 }
 
 /** Tokens a workspace has spent since `since`. */
@@ -119,21 +153,46 @@ export async function aiBudgetError(
       return `this workspace has reached today's AI budget (${env.AI_TOKENS_PER_DAY_PER_WORKSPACE.toLocaleString("en")} tokens) — it resets at midnight UTC`;
   }
 
+  // The same ceiling in the unit the bill is actually made of. Both may be
+  // set; either tripping refuses the call, because an operator who configured
+  // two limits meant both of them.
+  if (env.AI_MAX_SPEND_PER_DAY_PER_WORKSPACE > 0) {
+    const spent = await spendSince(context.workspaceId, startOfDay(now));
+    if (spent >= env.AI_MAX_SPEND_PER_DAY_PER_WORKSPACE)
+      return `this workspace has reached today's AI budget (${formatMicrocents(env.AI_MAX_SPEND_PER_DAY_PER_WORKSPACE)}) — it resets at midnight UTC`;
+  }
+
   return null;
 }
 
 /** Per-workspace totals for the admin screen, newest window first. */
-export async function aiUsageByWorkspace(
-  since: Date,
-): Promise<{ workspaceId: string; calls: number; inputTokens: number; outputTokens: number }[]> {
-  return controlDb
+export async function aiUsageByWorkspace(since: Date): Promise<
+  {
+    workspaceId: string;
+    calls: number;
+    inputTokens: number;
+    outputTokens: number;
+    /** Micro-cents. The column an operator selling AI actually reads. */
+    costMicrocents: number;
+  }[]
+> {
+  const rows = await controlDb
     .select({
       workspaceId: aiUsage.workspaceId,
       calls: sql<number>`count(*)::int`,
-      inputTokens: sql<number>`coalesce(sum(${aiUsage.inputTokens}), 0)::int`,
-      outputTokens: sql<number>`coalesce(sum(${aiUsage.outputTokens}), 0)::int`,
+      inputTokens: sql<string>`coalesce(sum(${aiUsage.inputTokens}), 0)::bigint`,
+      outputTokens: sql<string>`coalesce(sum(${aiUsage.outputTokens}), 0)::bigint`,
+      costMicrocents: sql<string>`coalesce(sum(${aiUsage.costMicrocents}), 0)::bigint`,
     })
     .from(aiUsage)
     .where(gte(aiUsage.at, since))
     .groupBy(aiUsage.workspaceId);
+  // Summed as bigint (a year of calls can pass a 32-bit total) and widened
+  // here rather than in every caller.
+  return rows.map((row) => ({
+    ...row,
+    inputTokens: Number(row.inputTokens),
+    outputTokens: Number(row.outputTokens),
+    costMicrocents: Number(row.costMicrocents),
+  }));
 }
