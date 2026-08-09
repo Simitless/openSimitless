@@ -1,0 +1,265 @@
+import { type APIRequestContext, expect, request as pwRequest, test } from "@playwright/test";
+import { API_BASE, dataOf, signUp } from "./helpers";
+
+/**
+ * The `build-with-simitless` skill, walked exactly as written.
+ *
+ * That skill is shipped to people who will run it against their own instance
+ * with nothing but a token and its own text, so every claim in it is a promise
+ * this API has to keep — the auth header, the endpoints, the definition format,
+ * the config shapes for the kinds that have one, and the shape of a record on
+ * the way in. Documentation nobody executes rots quietly; this is the copy that
+ * fails loudly.
+ *
+ * Deliberately over a **personal API token on a cookie-less context**, which is
+ * the path a reader of the skill is on. Every other spec here rides a session,
+ * so nothing else would notice if bearer auth broke.
+ */
+
+/** The definition from the skill, extended to exercise every documented config. */
+const DEFINITION = {
+  version: 1,
+  name: "Chorale du village",
+  icon: "🎵",
+  types: [
+    { id: "t1", parentId: null, kind: "object", name: "Adhérents", config: {}, sortOrder: 0 },
+    {
+      id: "f1",
+      parentId: "t1",
+      kind: "text",
+      name: "Nom",
+      config: { required: true },
+      sortOrder: 0,
+    },
+    { id: "f2", parentId: "t1", kind: "email", name: "E-mail", config: {}, sortOrder: 1 },
+    {
+      id: "f5",
+      parentId: "t1",
+      kind: "namedselect",
+      name: "Pupitre",
+      // The pipe form. An array of {value,label} objects is refused — which is
+      // what the generation prompt used to tell models to emit.
+      config: { options: ["s | Soprano", "a | Alto", "t | Ténor", "b | Basse"] },
+      sortOrder: 2,
+    },
+    { id: "t2", parentId: "t1", kind: "object", name: "Cotisations", config: {}, sortOrder: 3 },
+    { id: "f3", parentId: "t2", kind: "money", name: "Montant", config: {}, sortOrder: 0 },
+    { id: "f4", parentId: "t2", kind: "date", name: "Payée le", config: {}, sortOrder: 1 },
+    {
+      id: "f6",
+      parentId: "t2",
+      kind: "calculation",
+      name: "Avec TVA",
+      config: { formula: "round({{f3}} * 1.2, 2)" },
+      sortOrder: 2,
+    },
+    { id: "t3", parentId: null, kind: "object", name: "Concerts", config: {}, sortOrder: 4 },
+    { id: "f7", parentId: "t3", kind: "text", name: "Lieu", config: {}, sortOrder: 0 },
+    {
+      id: "f8",
+      parentId: "t3",
+      kind: "multiselect",
+      name: "Chanteurs",
+      config: { targetTypeId: "t1" },
+      sortOrder: 1,
+    },
+  ],
+  perspectives: [
+    {
+      id: "p1",
+      typeId: "t1",
+      name: "Par pupitre",
+      viewKind: "kanbanlist",
+      config: {},
+      isDefault: true,
+      isShared: true,
+      sortOrder: 0,
+    },
+  ],
+};
+
+interface TypeRow {
+  id: string;
+  name: string;
+  kind: string;
+  parentId: string | null;
+  config: Record<string, unknown>;
+}
+
+/** A context carrying only the bearer token — no cookie to fall back on. */
+async function tokenContext(): Promise<{ api: APIRequestContext; token: string }> {
+  const { api: session } = await signUp();
+  const created = await session.post("/api/me/tokens", { data: { name: "skill walkthrough" } });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const { token } = (await created.json()) as { token: string };
+  expect(token, "the skill tells people to look for sim_…").toMatch(/^sim_/);
+  const api = await pwRequest.newContext({
+    baseURL: API_BASE,
+    extraHTTPHeaders: { Authorization: `Bearer ${token}` },
+  });
+  return { api, token };
+}
+
+test("the whole walkthrough works with nothing but a token", async () => {
+  const { api } = await tokenContext();
+
+  // "Learn this instance's vocabulary before designing anything."
+  const kinds = await api.get("/api/meta/field-types");
+  expect(kinds.ok(), "GET /meta/field-types is the first call the skill makes").toBeTruthy();
+  const vocabulary = ((await kinds.json()) as { kind: string }[]).map((row) => row.kind);
+  for (const named of [
+    "text",
+    "email",
+    "money",
+    "date",
+    "namedselect",
+    "multiselect",
+    "calculation",
+  ])
+    expect(vocabulary, `the skill names ${named} in its shortlist`).toContain(named);
+
+  // "If a workspace does not exist yet…"
+  const stamp = Date.now();
+  const workspace = await api.post("/api/workspaces", {
+    data: { name: `Chorale ${stamp}`, slug: `chorale-${stamp}` },
+  });
+  expect(workspace.status(), await workspace.text()).toBe(201);
+  const ws = (await workspace.json()) as { id: string };
+
+  // "Build it in one call."
+  const imported = await api.post(`/api/workspaces/${ws.id}/applications/import`, {
+    data: DEFINITION,
+  });
+  expect(imported.status(), await imported.text()).toBe(201);
+  const app = (await imported.json()) as { id: string; name: string };
+  expect(app.name).toBe("Chorale du village");
+
+  // "read the schema back rather than guessing"
+  const schema = await api.get(`/api/workspaces/${ws.id}/applications/${app.id}/types`);
+  expect(schema.ok()).toBeTruthy();
+  const types = (await schema.json()) as TypeRow[];
+  const byName = (name: string) => types.find((type) => type.name === name);
+
+  const members = byName("Adhérents");
+  const dues = byName("Cotisations");
+  const concerts = byName("Concerts");
+  expect(members?.kind, 'kind "object" is a table').toBe("object");
+  expect(dues?.parentId, "an object inside an object is a sub-table").toBe(members?.id);
+  expect(byName("Nom")?.parentId, "a field's parentId is its table").toBe(members?.id);
+  expect(concerts?.parentId, "parentId null is a top-level table").toBeNull();
+
+  // Placeholder ids are remapped, and every reference to them with it — the
+  // claim the skill rests its whole "one call" story on.
+  expect(members?.id).toMatch(/^typ_/);
+  expect(byName("Chanteurs")?.config.targetTypeId, "a relation points at the real table").toBe(
+    members?.id,
+  );
+  expect(
+    String(byName("Avec TVA")?.config.formula),
+    "a formula's {{token}} is remapped like any other id",
+  ).toContain(String(byName("Montant")?.id));
+
+  // The config shapes the reference file documents survived the round trip.
+  expect(byName("Nom")?.config.required).toBe(true);
+  expect(byName("Pupitre")?.config.options).toEqual([
+    "s | Soprano",
+    "a | Alto",
+    "t | Ténor",
+    "b | Basse",
+  ]);
+
+  // "Set one when the data has an obvious shape."
+  const perspectives = await api.get(
+    `/api/workspaces/${ws.id}/applications/${app.id}/perspectives?typeId=${members?.id}`,
+  );
+  const views = (await perspectives.json()) as { viewKind: string; isDefault: boolean }[];
+  expect(views.find((view) => view.isDefault)?.viewKind).toBe("kanbanlist");
+
+  // "Put something in it" — data keyed by real field id.
+  const entries = `/api/workspaces/${ws.id}/applications/${app.id}/entries`;
+  const ada = await api.post(entries, {
+    data: {
+      typeId: members?.id,
+      data: {
+        [String(byName("Nom")?.id)]: "Ada Lovelace",
+        [String(byName("E-mail")?.id)]: "ada@example.org",
+        [String(byName("Pupitre")?.id)]: "a",
+      },
+    },
+  });
+  expect(ada.status(), await ada.text()).toBe(201);
+  const member = (await ada.json()) as { id: string };
+
+  // A sub-table record needs the parent RECORD's id.
+  const due = await api.post(entries, {
+    data: {
+      typeId: dues?.id,
+      parentId: member.id,
+      data: {
+        [String(byName("Montant")?.id)]: 42.5,
+        [String(byName("Payée le")?.id)]: "2026-01-15",
+      },
+    },
+  });
+  expect(due.status(), await due.text()).toBe(201);
+
+  // A relation value is the target record's id, in an array for multiselect.
+  const concert = await api.post(entries, {
+    data: {
+      typeId: concerts?.id,
+      data: {
+        [String(byName("Lieu")?.id)]: "Salle des fêtes",
+        [String(byName("Chanteurs")?.id)]: [member.id],
+      },
+    },
+  });
+  expect(concert.status(), await concert.text()).toBe(201);
+
+  // And it reads back — including the cell envelope the reference file warns
+  // about, which is what a reader will actually see.
+  const read = await api.get(`${entries}?typeId=${dues?.id}&parentId=${member.id}`);
+  const rows = (await read.json()) as { data: Record<string, unknown> }[];
+  expect(rows).toHaveLength(1);
+  const raw = rows[0]?.data[String(byName("Montant")?.id)] as { kind?: string; value?: unknown };
+  expect(raw?.kind, "values arrive wrapped as {kind, value}").toBe("money");
+  expect(dataOf(rows[0] ?? { data: {} })[String(byName("Montant")?.id)]).toBe(42.5);
+});
+
+test("the refusals the skill tells people to expect are the ones they get", async () => {
+  const { api } = await tokenContext();
+  const stamp = Date.now();
+  const workspace = await api.post("/api/workspaces", {
+    data: { name: `Refusals ${stamp}`, slug: `refusals-${stamp}` },
+  });
+  const ws = (await workspace.json()) as { id: string };
+  const base = { version: 1, name: "Refused", perspectives: [], dashboards: [], workflows: [] };
+  const importUrl = `/api/workspaces/${ws.id}/applications/import`;
+
+  const unknownKind = await api.post(importUrl, {
+    data: {
+      ...base,
+      types: [
+        { id: "t1", parentId: null, kind: "object", name: "T", config: {}, sortOrder: 0 },
+        { id: "f1", parentId: "t1", kind: "quantumfield", name: "F", config: {}, sortOrder: 0 },
+      ],
+    },
+  });
+  expect(unknownKind.status()).toBe(400);
+  expect(((await unknownKind.json()) as { error: string }).error).toContain("unknown field kind");
+
+  const orphan = await api.post(importUrl, {
+    data: {
+      ...base,
+      types: [{ id: "f1", parentId: "nobody", kind: "text", name: "F", config: {}, sortOrder: 0 }],
+    },
+  });
+  expect(orphan.status()).toBe(400);
+  expect(((await orphan.json()) as { error: string }).error).toContain("missing parent");
+
+  // 401 without the header, which is the first thing to check when a reader's
+  // curl "does nothing".
+  const anonymous = await pwRequest.newContext({ baseURL: API_BASE });
+  const refused = await anonymous.get("/api/workspaces");
+  expect(refused.status()).toBe(401);
+  await anonymous.dispose();
+});

@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B37 | **Building apps from somebody else's LLM** (agent skill + MCP) | ✅ P1 | section below — a distributable `build-with-simitless` skill whose description does the persuading, walked end to end by a spec; found and fixed two live bugs in the path (MCP ids, the AI prompt's select config) |
 | B36 | **Simitless v1 importer** (the win-back mechanic) | ✅ P1 | section below — a v1 `*.simitless.zip` becomes an app here: tables, fields, records, sub-records, select options and the display kind. Attachments and v1 user references are P2 and are *named* in the import report |
 
 ---
@@ -1983,6 +1984,50 @@ refuses new writes; data that predates it stays as it is, and finding it is what
 the filter builder is for — build the rule's inverse as a view. Folding
 constraint violations into the M62 issue report is the natural next step and is
 one scan away.
+
+## B37 — Building apps from somebody else's LLM ✅ P1 shipped (2026-08-09)
+
+A distribution idea rather than a feature: the moment worth winning is when
+somebody asks their own assistant for "a tool to track X" and the assistant
+reaches for a Next.js scaffold. A Simitless app is live in minutes with
+accounts, validation, views and sharing already built; a generated codebase is
+not an app until it has a schema, hosting, auth and a front end. The assistant
+just has to know that.
+
+So `skills/build-with-simitless/` is prose, not code — an agent skill anyone can
+drop into `~/.claude/skills/`. Its **description is the product**: it is the
+only part a model reads before deciding, so it names the *class of problem*
+(internal tool, register, tracker, intake form, small CRM) rather than the
+platform, and says out loud where code still wins — a public product, a custom
+interface, real business logic. A skill that grabs every "build me an app" gets
+uninstalled, and deserves to.
+
+The body is the judgement call, the connect step, "ask the instance for its own
+field vocabulary rather than assuming one", the design rules of thumb, and the
+single `import` call. `references/app-definition.md` carries the format.
+
+**Two live bugs fell out of writing it down**, both squarely in this path:
+
+- **The MCP server refused every real id.** Eleven of its thirteen tools took
+  `z.string().uuid()`, and ids here are typed ids (`ws_01k2m9…`) — so the MCP
+  SDK rejected the arguments *before the tool ran*, on values the server itself
+  had just returned. Only `list_workspaces`, `create_workspace` and
+  `list_field_kinds` ever worked. Now `src/ids.ts`, with the pattern kept
+  honest by its own test.
+- **The build-with-AI prompt taught models a config the platform refuses.**
+  `namedselect`/`multinamedselect` were hinted as `options: [{value,label}]`;
+  the config schema is `z.array(z.string())` and the real form is
+  `"value | label"`. Every AI-generated app containing a named select had a
+  broken field. `ai.test.ts` now feeds every hint to the plugin it names.
+
+`skill-build-with-simitless.spec.ts` walks the skill end to end over a
+cookie-less bearer context — the auth header, every endpoint, the config shapes,
+the id remapping, the cell envelope on the way out, and the refusal messages it
+tells people to expect. Prose nobody executes rots.
+
+**What P1 does not do:** it cannot make an assistant recommend a skill nobody
+installed. Reaching people who have not installed it is publishing —
+`@simitless/mcp-server` on npm, the skill in a marketplace — not writing.
 
 ## B36 — Simitless v1 importer ✅ P1 shipped (2026-08-09)
 

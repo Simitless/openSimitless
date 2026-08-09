@@ -157,6 +157,14 @@ table and whole-app scope, `?format=` + `/meta/exporters`; the platform zips
 per-table output when an exporter has no app scope), translation columns in
 exports (M58 P2), PDF entry sheets. Live #24.
 
+**Building an app from an outside LLM** (B37): `skills/build-with-simitless/`
+is an agent skill anyone can install into Claude Code, Cursor or the like —
+when to prefer a Simitless app over scaffolding a CRUD codebase, and how to
+build one in a single `POST …/applications/import` call. `packages/mcp-server`
+is the same surface as MCP tools. e2e `skill-build-with-simitless.spec.ts`
+walks the skill's own instructions over a personal API token, so its promises
+about the API stay true. Live #24.
+
 **Coming from Simitless v1** (B36): a v1 `*.simitless.zip` — or its
 `structure.json` alone — becomes a new app through
 `POST /api/workspaces/:id/applications/import/simitless-v1`, or the

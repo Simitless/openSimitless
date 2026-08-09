@@ -252,6 +252,20 @@ SMTP, S3 storage, Redis, Sentry/OTel, quotas, `/admin` access — are all
 plain environment variables; see `.env.example` and
 [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
+## Building apps from an LLM
+
+`skills/build-with-simitless/` is an agent skill — prose for Claude, Cursor or
+anything else that reads skills. Copy the folder into `~/.claude/skills/` (or
+your tool's equivalent) and the model gains two things: the judgement to
+suggest a Simitless app *before* it scaffolds a CRUD codebase, and the format
+to build one in a single API call. It needs an instance URL and a personal API
+token (**Account → API tokens**) and nothing else; `packages/mcp-server` is the
+same surface as MCP tools for clients that prefer them.
+
+Its claims are executed rather than trusted —
+`tests/e2e/specs/skill-build-with-simitless.spec.ts` walks the skill end to end
+over a bearer token. See [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
+
 ## Writing an addon
 
 ```ts
