@@ -168,6 +168,20 @@ expects (`Executable doesn't exist at …`), point it at the installed one
 instead of downloading another: `PLAYWRIGHT_CHROMIUM_PATH=/path/to/chrome
 pnpm --filter @simitless/e2e e2e`.
 
+**GitHub Actions is exhausted, and that is not a signal.** The org's Actions
+minutes ran out on 2026-08-07; since then **every** run fails after two or
+three seconds — on branches and on `main` alike — with no runner assigned and
+no logs to download (the check run comes back with an empty title, summary and
+text, and the log endpoint 404s). It looks exactly like a catastrophic build
+failure and is nothing of the kind. Minutes replenish on the billing cycle;
+until then a red ❌ on a PR means only that.
+
+That makes the **local full run the gate**: reset the database, run the whole
+suite, and record the numbers in the PR. Do not go looking for a code cause
+when the job died in three seconds — check
+[the run list](https://github.com/Simitless/Platform/actions) first, and if
+everything including `main` is failing in seconds, it is the billing, not you.
+
 Two things that waste an afternoon if you meet them without warning:
 
 **Stop your own dev servers first.** `reuseExistingServer` is on outside CI, so
