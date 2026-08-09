@@ -7,7 +7,7 @@ import { requireUser, requireWorkspaceMember } from "../auth/session";
 import { env } from "../config";
 import { needsMultipart, planMultipart } from "../modules/directUpload";
 import { storage, uploadsRoot } from "../modules/storage";
-import { buildStorageKey, storageKeyOf, storageKeyPartsOf } from "../modules/storageKeys";
+import { buildStorageKey, storageKeyPartsOf } from "../modules/storageKeys";
 
 export { uploadsRoot } from "../modules/storage";
 
@@ -286,23 +286,9 @@ export default async function fileRoutes(app: FastifyInstance) {
     },
   );
 
-  /**
-   * S3 driver: redirect to a fresh presigned GET url.
-   *
-   * A wildcard, not a `:fileName`: the key below the workspace is now a path
-   * (`<appId>/<typeId>/<file>`), and a single-segment param would 404 every
-   * file uploaded since the tree.
-   */
-  app.get("/workspaces/:workspaceId/files/*", async (request, reply) => {
-    const { workspaceId } = request.params as { workspaceId: string };
-    const rest = (request.params as Record<string, string>)["*"] ?? "";
-    if (!storage.presignGet)
-      return reply.code(404).send({ error: "not using a presigning storage driver" });
-    // Through the parser rather than concatenated: this is request-controlled
-    // path data reaching a storage key, and `storageKeyOf` is what refuses a
-    // traversal segment. A key it will not parse is not a key we wrote.
-    const key = storageKeyOf(`/api/workspaces/${workspaceId}/files/${rest}`);
-    if (!key) return reply.code(404).send({ error: "not found" });
-    return reply.redirect(await storage.presignGet(key), 302);
-  });
+  // Reading a stored file lives in `routes/fileAccess.ts`, NOT here. The hooks
+  // at the top make every route in this plugin members-only, which is right
+  // for uploading and wrong for reading: a guest on a public app or a portal
+  // end-user has to be able to load an image. That route takes a signed token
+  // OR a member session, exactly as `/files/*` does for the local driver.
 }
