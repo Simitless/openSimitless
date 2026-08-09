@@ -193,6 +193,54 @@ Synthetic-data bias (textbook apps) — keep real telemetry in the loop;
 cold start — seed with M21 + synthetic only until opt-in volume exists;
 drift — retrain on a schedule, version the model artifact like a migration.
 
+### Strategy outline (2026-08-09) — **not final, and cannot be**
+
+Written because the shape is worth agreeing on early; deliberately stopping
+short of decisions that need data nobody has yet. The platform has no organic
+usage, so every number below is a placeholder with a note about what would
+replace it.
+
+**The ordering constraint that decides everything.** This is a data problem
+wearing an ML costume. You cannot evaluate a model without a held-out set of
+*real* apps, and you cannot get real apps without users. So the sequencing is
+forced:
+
+| Phase | Gate that opens it | What it produces |
+| --- | --- | --- |
+| **0 — Collect** | nothing; buildable now | the opt-in telemetry pipeline, canonicalisation, and a corpus that accumulates from day one of launch |
+| **1 — Measure** | ~weeks of real usage | a baseline: what people actually build, and how often the LLM's suggestions are accepted, edited or thrown away |
+| **2 — Baseline model** | a held-out set large enough to mean something | n-gram / Naive Bayes field suggestion, evaluated against the real corpus, shipped only if it beats "suggest nothing" |
+| **3 — Student** | phase 2 beating the baseline, and enough accepted LLM generations to train on | the small model absorbing the high-frequency suggestions; LLM keeps the open-ended work |
+| **4 — Offline** | phase 3 good enough to stand alone | the student ships *with* the platform: no API key, no latency, no cost — the self-host differentiator |
+
+**Phase 0 is the only phase to build now**, and it is worth building now
+precisely because it is cheap and its value compounds: every day it is not
+collecting is a day of corpus that does not exist. It is also the phase with
+the sharpest privacy constraints, which is another reason not to bolt it on
+later — see the guardrails above: **schema-level signals only, never user
+data**, opt-in, and anonymised at the point of collection rather than in a
+later pass.
+
+**What phase 0 needs, concretely:** a canonical form for an app definition
+(stable field ordering, names lower-cased and lemmatised, ids stripped) so two
+apps that are structurally the same hash the same; an events table for
+suggestion outcomes (shown / accepted / edited / rejected, with the suggestion
+and the final value); and an export that produces the corpus without a
+database dump.
+
+**The decision this outline will NOT make.** Whether the student model is worth
+building at all depends on a number nobody has: how much of the AI traffic is
+the high-frequency, low-variety kind that a small model can absorb. If most of
+the value turns out to be in open-ended generation — "build me a CRM" — then
+the LLM does that work forever and the student is a footnote. If most of it is
+"what field comes next", the student is the moat. **R3's per-feature cost
+accounting is what answers this**: `ai_usage` records feature and cost per
+call, so a month of real usage says directly where the money goes and therefore
+what is worth replacing.
+
+Revisit when there is a month of organic data. Not before — an ML plan built on
+synthetic usage would be a plan for a product nobody has used.
+
 ---
 
 ## M39 — External data connectors (aggregation & analysis)
@@ -369,7 +417,7 @@ sketch (2026-07-17):
 |---|---|---|---|
 | R1 | Tokens carry full user access | **Scoped tokens**: per-workspace + read-only scopes on `api_tokens`, enforced in `requireUser`; UI scope picker. Precedes any hosted "connect your agent" marketing. | ✅ M38 (#43): per-workspace + read-only scopes enforced everywhere; UI picker + badges |
 | R2 | Prompt injection via record data | Assistant prompts must wrap record content in data-only framing; no raw HTML into prompts; tool allow-list per assistant feature; "ask" endpoints never write. Red-team checklist before hosted launch. | ✅ pass done 2026-07-27 ([AI.md §5](AI.md)): found and fixed the AI step writing model output past validation, and the workflow webhook action having no SSRF guard; ask prompt scoped to provided data; properties pinned by tests |
-| R3 | AI cost control | BYO key externalizes it for self-host; hosted metered credits need billing integration | ✅ open half shipped (2026-08-08, below); 🔒 credits + checkout stay in the pro repo |
+| R3 | AI cost control | BYO key externalizes it for self-host; hosted metered credits need billing integration | ✅ open half shipped (2026-08-08, below); 🔒 credits + checkout stay in the pro repo. Pricing options, undecided: [COMMERCIAL.md](COMMERCIAL.md) |
 | R4 | Synthetic-data bias (M37) | Real telemetry weighted above synthetic in training; eval against the M21 real-app corpus only | ⬜ (with M37) |
 
 ### R3 open half — a platform key, and spend measured in money (2026-08-08)
