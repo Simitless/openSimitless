@@ -24,7 +24,8 @@ backups and scaling. Development setup lives in the root README.
 | `S3_REGION` | `auto` | S3 region. |
 | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | — | S3 credentials. |
 | `S3_SIGNED_URL_TTL` | `3600` | Presigned GET lifetime (seconds). |
-| `MAX_STORAGE_MB_PER_WORKSPACE` | `0` | Per-workspace upload cap in MB (local driver); `0` = unlimited. |
+| `MAX_STORAGE_MB_PER_WORKSPACE` | `0` | Per-workspace storage cap in MB, **both drivers**; `0` = unlimited. Override per workspace with `settings.quotaStorageMb`. |
+| `INCOMPLETE_UPLOAD_DAYS` | `7` | Multipart uploads left unfinished this long are aborted by the nightly audit. Set the bucket's lifecycle rule too — that one works when the server does not. |
 | `REDIS_URL` | unset | Shared store for **edit locks, rate-limit counters and scheduler dedup** across instances. Without it each process counts alone — see §Scaling. |
 | `SENTRY_DSN` | unset | Enables Sentry error monitoring. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | unset | OTLP traces endpoint (e.g. `http://localhost:4318/v1/traces`); enables OpenTelemetry auto-instrumentation of http/fastify/pg. |
@@ -137,7 +138,9 @@ name its own key could write anywhere in the bucket.
    value). Object stores **bill for the parts of an incomplete multipart
    upload**, and those parts do not appear in an ordinary listing — an upload
    abandoned by a closed browser tab is a charge nobody can see. The client
-   aborts explicitly when it can; this rule covers when it cannot.
+   aborts explicitly when it can, and the nightly storage audit aborts what it
+   finds older than `INCOMPLETE_UPLOAD_DAYS`; this rule is what still works
+   when the server is not running, so set it anyway.
 
 `docker-compose.dev.yml --profile s3` brings up MinIO with both configured, for
 checking this locally before you trust it in production.
@@ -145,6 +148,51 @@ checking this locally before you trust it in production.
 A flat `<workspaceId>/<uuid>-<name>` was written before this and is still read
 and still deletable; nothing produces it any more, and there is no migration —
 old objects keep their old keys.
+
+### How much a workspace is storing
+
+`workspace_storage` holds bytes and object count per workspace. Uploads and
+deletes adjust it as they happen; the nightly audit lists the store and *sets*
+it, stamping `measured_at`. Both halves matter: the increment is what makes
+`MAX_STORAGE_MB_PER_WORKSPACE` enforceable before bytes are accepted, and the
+measurement is what makes it true. A figure with no `measured_at` is an
+accumulated total that has never been checked against the bucket.
+
+The cap applies to **both drivers**. It used to be a walk of the uploads
+directory, which meant it applied on local disk and nowhere else — the one
+deployment where storage is a bill had no cap on it. Override it per workspace
+with `workspaces.settings.quotaStorageMb` (`PATCH /api/admin/workspaces/:id/quota`).
+`0` means unlimited, in the environment and in the override alike.
+
+Members read their own figure at `GET /api/workspaces/:id/storage`; the admin
+workspaces list carries it per workspace, and `/api/admin/stats` carries the
+platform total.
+
+**Workspaces that predate this read as 0 bytes until their first audit.** That
+is deliberate — backfilling a number nothing observed would turn a guess into
+data — and the wait is at most one night. `POST /api/admin/storage/audit` runs
+the whole platform now, `POST /api/admin/workspaces/:id/storage/audit` runs one.
+
+### The nightly storage audit
+
+Runs at 04:22, after the orphan sweep. For each workspace it lists the store,
+records the usage, and marks objects nothing references as orphan *candidates*
+— which the sweep then re-checks against a freshly-read live set before
+deleting anything. An abandoned upload is therefore removed about two grace
+periods after it was made, having been found unreferenced twice by two
+different passes.
+
+It only ever judges `<ws>/<app>/<type>/<file>` objects, and that restriction is
+the safety argument rather than a convenience: what a workspace references is
+established by scanning entry data, which is complete for a record's files and
+is not complete for anything else. An app icon lives in `applications.config`
+and a workspace icon in `workspaces.settings` — neither is an entry, so an
+audit that judged them would mark every branding image on the platform.
+
+It also leaves alone anything written within `ORPHAN_GRACE_DAYS`: a direct
+upload reaches the bucket *before* its record is saved, so "unreferenced" is
+the normal state of a perfectly good upload while somebody is still filling in
+the form.
 
 ## Scheduled jobs
 
@@ -154,7 +202,7 @@ Four jobs run in-process (croner), started at boot:
 | --- | --- | --- |
 | Scheduled workflows | every minute | workflows with trigger kind `schedule` + a `cron` expression |
 | Workspace backups | 03:40 daily | `BACKUP_KEEP_DAILY > 0` |
-| Retention sweep | 04:22 daily | `HISTORY_RETENTION_DAYS > 0`, `ACTIONS_RETENTION_DAYS > 0` or `TIMINGS_RETENTION_DAYS > 0` (the last defaults to 90, so this job is armed by default) |
+| Retention sweep, orphan sweep and storage audit | 04:22 daily | always — the retention *windows* are each opt-in, but the orphan sweep and the storage audit are not |
 | Dormant accounts | 04:52 daily | `DORMANT_ACCOUNT_DAYS > 0` |
 | Custom-domain re-verification | 02:15 daily | always (expiry needs `DOMAIN_RECHECK_GRACE_DAYS > 0`) |
 | Demo reaper | 01:35 daily | `DEMO_REAP_IDLE_DAYS > 0` (default 30) |

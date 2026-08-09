@@ -5,6 +5,7 @@ import { controlDb } from "../db/control";
 import { liveFileKeys } from "./liveFileUrls";
 import { storage } from "./storage";
 import { storageKeyOf } from "./storageKeys";
+import { clearUsage } from "./storageUsage";
 
 const { orphanObjects } = controlSchema;
 
@@ -28,6 +29,26 @@ export const SWEEP_BATCH = 500;
 export const MAX_ATTEMPTS = 10;
 
 /**
+ * Whether a key is one this workspace is entitled to have deleted.
+ *
+ * A mark pairs a workspace id the *caller* supplied with a key parsed out of a
+ * url that came from a **record**, and nothing made the two agree. A url is
+ * just text in a JSONB value: paste another workspace's file url into a field,
+ * delete the record, and the sweep is handed that workspace's key filed under
+ * yours. It then checks the key against *your* live set — which of course does
+ * not contain it — and deletes a file belonging to somebody who never touched
+ * this platform's UI that day.
+ *
+ * Every key we write begins with the workspace that owns it, so the check is
+ * one comparison. Refusing here rather than at the sweep is deliberate: a row
+ * that should never have existed is better not written than reasoned about
+ * later by code that has forgotten where it came from.
+ */
+export function ownsKey(workspaceId: string, storageKey: string): boolean {
+  return workspaceId !== "" && storageKey.startsWith(`${workspaceId}/`);
+}
+
+/**
  * Record objects for deletion. Never throws.
  *
  * Called from delete paths, where a failure to write the bookkeeping must not
@@ -36,18 +57,36 @@ export const MAX_ATTEMPTS = 10;
  * was in before this existed.
  */
 export function markOrphans(workspaceId: string, urls: Iterable<string>): void {
-  const rows = [...urls]
+  const keys = [...urls]
     .map((url) => storageKeyOf(url))
-    .filter((key): key is string => key !== null)
+    .filter((key): key is string => key !== null);
+  void markOrphanKeys(workspaceId, keys).catch((error) =>
+    console.error("[orphans] marking failed:", error),
+  );
+}
+
+/**
+ * The same, by key rather than by url, awaited, and reporting how many rows
+ * were new.
+ *
+ * The storage audit needs all three: it has keys from a bucket listing rather
+ * than urls from a record, it runs in a sweep that reports what it did, and
+ * "how many objects did this pass newly suspect" is the number an operator
+ * reads to decide whether the audit is behaving.
+ */
+export async function markOrphanKeys(workspaceId: string, keys: Iterable<string>): Promise<number> {
+  const rows = [...new Set(keys)]
+    .filter((storageKey) => ownsKey(workspaceId, storageKey))
     .map((storageKey) => ({ workspaceId, storageKey }));
-  if (rows.length === 0) return;
-  void controlDb
+  if (rows.length === 0) return 0;
+  const inserted = await controlDb
     .insert(orphanObjects)
     .values(rows)
     // The same object marked twice is one row: a record deleted, restored
     // from history and deleted again would otherwise queue it repeatedly.
     .onConflictDoNothing()
-    .catch((error) => console.error("[orphans] marking failed:", error));
+    .returning({ id: orphanObjects.id });
+  return inserted.length;
 }
 
 /**
@@ -191,8 +230,14 @@ export async function sweepOrphans(): Promise<{
       continue;
     }
     try {
-      if (row.isPrefix) await storage.removePrefix(row.storageKey);
-      else await storage.remove(row.storageKey);
+      if (row.isPrefix) {
+        await storage.removePrefix(row.storageKey);
+        // The workspace's objects are now actually gone, which is the moment
+        // its accounting stops describing anything. Not at purge time: the
+        // files outlive the rows by the grace period, and until they are
+        // deleted somebody is still paying for them.
+        await clearUsage(row.workspaceId);
+      } else await storage.remove(row.storageKey);
       await controlDb
         .update(orphanObjects)
         .set({ deletedAt: new Date(), error: null })

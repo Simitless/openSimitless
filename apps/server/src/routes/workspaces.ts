@@ -22,6 +22,7 @@ import { purgeWorkspace } from "../modules/purge";
 import { invalidateZoneCache } from "../modules/requestZone";
 import { HOUR_MS, tooManyRequests } from "../modules/rateLimit";
 import { nextPastSlugs } from "../modules/slugs";
+import { storageQuotaMbFor, usageOf } from "../modules/storageUsage";
 import { bus } from "../realtime";
 
 const { workspaces, workspaceMembers, workspaceDatabases } = controlSchema;
@@ -109,6 +110,28 @@ export default async function workspaceRoutes(app: FastifyInstance) {
         .limit(1);
       if (!workspace) return reply.code(404).send({ error: "workspace not found" });
       return workspace;
+    },
+  );
+
+  /**
+   * How much of the object store this workspace is using, and its cap.
+   *
+   * Readable by any member rather than admins only: on a hosted deployment
+   * this is what somebody is being charged for, and a number you are billed
+   * on that you cannot see is not a number, it is a surprise. `measuredAt`
+   * travels with it because the figure between audits is accumulated rather
+   * than checked, and saying so is cheaper than being asked.
+   */
+  app.get(
+    "/workspaces/:workspaceId/storage",
+    { schema: { summary: "Storage used by a workspace" } },
+    async (request) => {
+      const { workspaceId } = request.params as { workspaceId: string };
+      const [usage, quotaMb] = await Promise.all([
+        usageOf(workspaceId),
+        storageQuotaMbFor(workspaceId),
+      ]);
+      return { ...usage, quotaMb: quotaMb > 0 ? quotaMb : null };
     },
   );
 

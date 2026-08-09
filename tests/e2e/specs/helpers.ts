@@ -95,9 +95,11 @@ export const ADMIN_EMAIL = "platform-admin@example.test";
  * between runs against a reused server. Sign-up is therefore attempted once and
  * a failure falls through to signing in, rather than being asserted.
  */
-export async function signInAsPlatformAdmin(): Promise<APIRequestContext> {
+export async function signInAsPlatformAdmin(
+  baseURL: string = API_BASE,
+): Promise<APIRequestContext> {
   const password = "a-strong-password-1";
-  const api = await pwRequest.newContext({ baseURL: API_BASE });
+  const api = await pwRequest.newContext({ baseURL });
   const created = await api.post("/api/auth/sign-up/email", {
     data: { email: ADMIN_EMAIL, password, name: "Platform Admin" },
   });

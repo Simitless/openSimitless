@@ -34,6 +34,17 @@ const envSchema = z.object({
    * likely to notice a mistaken delete.
    */
   ORPHAN_GRACE_DAYS: z.coerce.number().default(7),
+  /**
+   * How long a multipart upload may sit unfinished before the audit aborts it.
+   *
+   * Days rather than hours, and for a reason worth stating: an upload of a
+   * 40 GB asset over a domestic connection is legitimately old and legitimately
+   * incomplete, and aborting one because a cron job ran destroys hours of
+   * somebody's transfer with nothing to show for it. The cost of waiting is
+   * storage on parts nobody can see; the cost of not waiting is a customer's
+   * afternoon.
+   */
+  INCOMPLETE_UPLOAD_DAYS: z.coerce.number().default(7),
   /** B33: current platform terms version; bumping it re-prompts every user. */
   TERMS_VERSION: z.string().default("1"),
   /** B33: operator-hosted terms/privacy URLs; empty = the built-in pages. */
@@ -111,7 +122,15 @@ const envSchema = z.object({
    * script can do, without limiting how many apps a legitimate user owns.
    */
   MAX_APPS_PER_USER_PER_HOUR: z.coerce.number().default(30),
-  /** Per-workspace upload cap in MB (local driver); 0 = unlimited. */
+  /**
+   * Per-workspace storage cap in MB; 0 = unlimited. Overridable per workspace
+   * via `workspaces.settings.quotaStorageMb`, like the entry and app caps.
+   *
+   * Applies to both drivers since the usage counter exists (`storageUsage.ts`).
+   * It used to be enforced by walking the uploads directory, which meant it
+   * was enforced on local disk and nowhere else — an S3 deployment had no cap
+   * at all, which is the wrong way round for the one that costs money.
+   */
   MAX_STORAGE_MB_PER_WORKSPACE: z.coerce.number().default(0),
   /** Comma-separated emails with access to /api/admin. */
   ADMIN_EMAILS: z.string().default(""),

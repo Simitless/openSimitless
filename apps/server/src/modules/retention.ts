@@ -4,6 +4,7 @@ import { controlSchema, dataSchema } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
 import { sweepOrphans } from "./orphanObjects";
+import { runStorageAudit } from "./storageAudit";
 import { forEachWorkspace } from "../db/routing";
 
 /**
@@ -75,10 +76,12 @@ let job: Cron | null = null;
 /**
  * Start the daily sweep (04:22, the legacy hour).
  *
- * Two jobs on one schedule: pruning history/actions/timings past their
- * retention windows, and deleting storage objects nothing points at any more.
- * The retention windows are each opt-in; the orphan sweep is not, because
- * leaving deleted files on disk forever was a bug rather than a policy.
+ * Three jobs on one schedule, in order: pruning history/actions/timings past
+ * their retention windows, deleting storage objects nothing points at any
+ * more, and reconciling the object store against what the platform believes it
+ * holds. The retention windows are each opt-in; the other two are not, because
+ * leaving deleted files on disk forever was a bug rather than a policy, and
+ * not knowing how much a workspace stores is not a policy either.
  */
 export function startRetention(): void {
   // Deliberately no early return when every retention window is off: the
@@ -108,6 +111,20 @@ export function startRetention(): void {
         );
     } catch (error) {
       console.error("[orphans] sweep failed:", error);
+    }
+    // And last, the reconciliation: what the store actually holds, versus what
+    // we think it holds. After the sweep on purpose — the sweep is what makes
+    // the store agree with the records, so measuring first would record a
+    // figure that was already stale by the time it was written.
+    try {
+      const audit = await runStorageAudit();
+      console.log(
+        `[storage] audited ${audit.workspaces} workspace(s): ${audit.objects} object(s), ` +
+          `${Math.round(audit.bytes / 1024 / 1024)} MB, ${audit.marked} newly unreferenced, ` +
+          `${audit.aborted} incomplete upload(s) aborted, ${audit.failed} failed`,
+      );
+    } catch (error) {
+      console.error("[storage] audit failed:", error);
     }
   });
   console.log(

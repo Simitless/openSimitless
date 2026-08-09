@@ -189,6 +189,28 @@ export const orphanObjects = pgTable("orphan_objects", {
   attempts: integer("attempts").notNull().default(0),
 });
 
+/**
+ * How much of the object store a workspace is using.
+ *
+ * See `0037_workspace_storage.sql` for why this is a stored counter rather
+ * than a measurement taken when somebody asks.
+ */
+export const workspaceStorage = pgTable("workspace_storage", {
+  workspaceId: text("workspace_id").primaryKey(),
+  /** Bytes stored. `bigint` because a workspace can hold more than 2 GB. */
+  bytes: bigint("bytes", { mode: "number" }).notNull().default(0),
+  objects: integer("objects").notNull().default(0),
+  /**
+   * When a listing of the store last established these numbers, or NULL if
+   * only increments have been applied. The difference matters: increments
+   * drift (a delete this counter never saw, an upload that failed after the
+   * increment), and `measuredAt` is how an operator tells a figure that was
+   * checked against the bucket from one that was merely accumulated.
+   */
+  measuredAt: timestamp("measured_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const workspaceMembers = pgTable(
   "workspace_members",
   {

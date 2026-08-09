@@ -1,4 +1,5 @@
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import type { Dirent } from "node:fs";
+import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { AwsClient } from "aws4fetch";
 import { env } from "../config";
@@ -19,6 +20,29 @@ export interface UploadedPart {
 export interface ObjectHead {
   size: number;
   mime: string;
+}
+
+/**
+ * One object as a listing reported it.
+ *
+ * `lastModified` is the *store's* clock, not ours, and it is load-bearing: the
+ * storage audit uses it to leave recently-written objects alone, because an
+ * object written a minute ago may well be a direct upload whose record has not
+ * been saved yet. A store whose clock is far from ours makes that window the
+ * wrong length, which is a reason to keep the window generous rather than a
+ * reason to use our own clock — we do not know when the bytes landed.
+ */
+export interface ListedObject {
+  key: string;
+  size: number;
+  lastModified: Date;
+}
+
+/** A multipart upload that was begun and never finished or aborted. */
+export interface PendingUpload {
+  key: string;
+  uploadId: string;
+  initiated: Date;
 }
 
 /**
@@ -59,6 +83,16 @@ export interface DirectUploadDriver {
   abortMultipart(key: string, uploadId: string): Promise<void>;
   /** What is actually stored under a key, or null when nothing is. */
   head(key: string): Promise<ObjectHead | null>;
+  /**
+   * Multipart uploads under a prefix that were begun and never finished.
+   *
+   * The counterpart to `abortMultipart`, and the only way to find the ones
+   * nobody tidied up: an incomplete upload's parts are billed and do **not**
+   * appear in `list`, so without this they are a charge that no listing, no
+   * quota and no audit can see. The browser that was closed mid-upload never
+   * calls `/direct/abort`, so this is the common case rather than the odd one.
+   */
+  listMultipart(prefix: string): Promise<PendingUpload[]>;
 }
 
 export interface StorageDriver {
@@ -112,6 +146,20 @@ export interface StorageDriver {
    */
   remove(key: string): Promise<void>;
   /**
+   * Every object under a prefix, with its size and age.
+   *
+   * An async iterable rather than an array because the caller decides how much
+   * of it to hold: a workspace's listing is bounded by nothing but how many
+   * files it has, and both S3 and a disk walk produce it in pages anyway. The
+   * two callers — the quota measurement and the storage audit — both fold it
+   * into counters as it arrives and never materialise the whole thing.
+   *
+   * A prefix that names nothing yields nothing. That is not an error: a
+   * workspace that has never uploaded is indistinguishable from one whose
+   * files are all gone, and both use zero bytes.
+   */
+  list(prefix: string): AsyncIterable<ListedObject>;
+  /**
    * Delete every object under a `<workspaceId>/` prefix.
    *
    * Purging a workspace orphans every file it ever held, and both drivers
@@ -137,6 +185,24 @@ function encodeKey(key: string): string {
   return key.split("/").map(encodeURIComponent).join("/");
 }
 
+/**
+ * Undo the escaping S3 applies to keys inside a listing's XML.
+ *
+ * Only matters for keys holding `&`, `<` or `>`, which `standardiseFileName`
+ * never mints — but a listing is what tells a delete what to delete, and a key
+ * read back as `a&amp;b` addresses a different object than `a&b`. S3 answers
+ * 204 for a DELETE of a key that is not there, so getting this wrong looks
+ * exactly like success while the object stays and keeps being billed.
+ */
+function unescapeXml(text: string): string {
+  return text
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, "&");
+}
+
 const localDriver: StorageDriver = {
   kind: "local",
   async put(key, bytes) {
@@ -153,6 +219,39 @@ const localDriver: StorageDriver = {
   },
   urlFor(key) {
     return `/files/${encodeKey(key)}`;
+  },
+  async *list(prefix) {
+    const root = path.resolve(uploadsRoot, prefix);
+    // A prefix that escapes the uploads root would have this walk the disk. It
+    // cannot arrive that way today — the only callers pass `<workspaceId>/` —
+    // but a listing is how a delete decides what to delete, so it is checked
+    // here rather than assumed to have been checked upstream.
+    if (root !== uploadsRoot && !root.startsWith(`${uploadsRoot}${path.sep}`)) return;
+    const walk = async function* (directory: string): AsyncGenerator<ListedObject> {
+      let items: Dirent[];
+      try {
+        items = await readdir(directory, { withFileTypes: true });
+      } catch {
+        return; // never uploaded to, or removed under us mid-walk
+      }
+      for (const item of items) {
+        const full = path.join(directory, item.name);
+        if (item.isDirectory()) {
+          yield* walk(full);
+          continue;
+        }
+        const info = await stat(full).catch(() => null);
+        if (!info?.isFile()) continue;
+        yield {
+          // Back to a storage key: relative to the uploads root, and with the
+          // platform's separator normalised to the one keys are written with.
+          key: path.relative(uploadsRoot, full).split(path.sep).join("/"),
+          size: info.size,
+          lastModified: info.mtime,
+        };
+      }
+    };
+    yield* walk(root);
   },
   async removePrefix(prefix) {
     const target = path.resolve(uploadsRoot, prefix);
@@ -209,10 +308,10 @@ function s3Driver(): StorageDriver {
       const workspaceId = key.slice(0, slash);
       return `/api/workspaces/${workspaceId}/files/${encodeKey(key.slice(slash + 1))}`;
     },
-    async removePrefix(prefix) {
-      // S3 has no directory to delete, so the prefix is listed and its keys
-      // removed. Paged, because a workspace can hold more than one page of
-      // objects and a partial listing would leave the rest behind silently.
+    async *list(prefix) {
+      // Paged, because a workspace can hold more than one page of objects and
+      // a partial listing would leave the rest behind silently — as a quota
+      // that under-counts, or as a delete that misses half a purge.
       let token: string | undefined;
       do {
         const listUrl = new URL(`${endpoint}/${env.S3_BUCKET}`);
@@ -222,15 +321,26 @@ function s3Driver(): StorageDriver {
         const listed = await client.fetch(listUrl.toString(), { method: "GET" });
         if (!listed.ok) throw new Error(`S3 LIST failed: ${listed.status} ${await listed.text()}`);
         const xml = await listed.text();
-        for (const match of xml.matchAll(/<Key>([^<]+)<\/Key>/g)) {
-          const key = match[1];
+        for (const entry of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
+          const chunk = entry[1] ?? "";
+          const key = unescapeXml(/<Key>([^<]*)<\/Key>/.exec(chunk)?.[1] ?? "");
           // Belt and braces: only keys actually under the prefix, whatever the
           // listing returned.
-          if (key?.startsWith(prefix)) await this.remove(key);
+          if (!key.startsWith(prefix)) continue;
+          yield {
+            key,
+            size: Number(/<Size>(\d+)<\/Size>/.exec(chunk)?.[1] ?? 0),
+            lastModified: new Date(/<LastModified>([^<]*)<\/LastModified>/.exec(chunk)?.[1] ?? 0),
+          };
         }
         const next = /<NextContinuationToken>([^<]+)<\/NextContinuationToken>/.exec(xml);
         token = next?.[1];
       } while (token);
+    },
+    async removePrefix(prefix) {
+      // S3 has no directory to delete, so the prefix is listed and its keys
+      // removed one at a time.
+      for await (const object of this.list(prefix)) await this.remove(object.key);
     },
     async remove(key) {
       const response = await client.fetch(objectUrl(key), { method: "DELETE" });
@@ -324,6 +434,47 @@ function s3Driver(): StorageDriver {
           throw new Error(
             `S3 AbortMultipartUpload failed: ${response.status} ${await response.text()}`,
           );
+      },
+
+      async listMultipart(prefix) {
+        // ListMultipartUploads pages on TWO markers, not one: uploads are
+        // ordered by (key, uploadId), so resuming needs both or a key with
+        // several pending uploads pages forever on the first of them.
+        const pending: PendingUpload[] = [];
+        let keyMarker: string | undefined;
+        let uploadIdMarker: string | undefined;
+        do {
+          const listUrl = new URL(`${endpoint}/${env.S3_BUCKET}`);
+          listUrl.searchParams.set("uploads", "");
+          listUrl.searchParams.set("prefix", prefix);
+          if (keyMarker) listUrl.searchParams.set("key-marker", keyMarker);
+          if (uploadIdMarker) listUrl.searchParams.set("upload-id-marker", uploadIdMarker);
+          const listed = await client.fetch(listUrl.toString(), { method: "GET" });
+          if (!listed.ok)
+            throw new Error(
+              `S3 ListMultipartUploads failed: ${listed.status} ${await listed.text()}`,
+            );
+          const xml = await listed.text();
+          for (const entry of xml.matchAll(/<Upload>([\s\S]*?)<\/Upload>/g)) {
+            const chunk = entry[1] ?? "";
+            const key = unescapeXml(/<Key>([^<]*)<\/Key>/.exec(chunk)?.[1] ?? "");
+            const uploadId = /<UploadId>([^<]*)<\/UploadId>/.exec(chunk)?.[1] ?? "";
+            if (!key.startsWith(prefix) || !uploadId) continue;
+            pending.push({
+              key,
+              uploadId,
+              initiated: new Date(/<Initiated>([^<]*)<\/Initiated>/.exec(chunk)?.[1] ?? 0),
+            });
+          }
+          const truncated = /<IsTruncated>true<\/IsTruncated>/.test(xml);
+          keyMarker = truncated
+            ? (/<NextKeyMarker>([^<]*)<\/NextKeyMarker>/.exec(xml)?.[1] ?? undefined)
+            : undefined;
+          uploadIdMarker = truncated
+            ? (/<NextUploadIdMarker>([^<]*)<\/NextUploadIdMarker>/.exec(xml)?.[1] ?? undefined)
+            : undefined;
+        } while (keyMarker);
+        return pending;
       },
 
       async head(key) {
