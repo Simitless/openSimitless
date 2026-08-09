@@ -283,3 +283,7 @@ is a later phase). Built-in field types use exactly the same API.
 
 - Platform (apps, core, built-in plugins): **AGPL-3.0-only**
 - `@simitless/plugin-sdk`: **MIT** — addons may use any license
+
+Where the line between the open build and a commercial one sits, and what a
+hosted offering would meter, is in [docs/COMMERCIAL.md](docs/COMMERCIAL.md) —
+a decision document rather than a decided one.

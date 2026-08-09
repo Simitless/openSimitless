@@ -1,0 +1,210 @@
+# Commercial strategy — options, not decisions
+
+**Status: a decision document, deliberately unfinished.** It lays out the
+choices, what each one costs, and a recommendation for each. Nothing here is
+settled, and several of the numbers can only be filled in from real usage —
+which the R3 meter now records. Where that is the case it says so rather than
+inventing a figure.
+
+The question that prompted it: *bring-your-own-key is a nice story for
+self-hosters and probably fatal for traction, because "first, go and get an API
+key" is what a new user meets before they have seen anything work. What can we
+offer as a free trial at close to zero cost — and once somebody is at zero, is
+"buy more credits" really the best we can do?*
+
+---
+
+## 1. The principle that decides most of the rest
+
+**A metered resource must be an accelerant, not the product.**
+
+When a user runs out of whatever you meter, one of two things happens:
+
+- If the metered thing *is* the product, they stop using the product. Every
+  free user who exhausts their allowance churns, and the ones who convert are
+  the ones who would have paid anyway.
+- If the metered thing is an *accelerant* — it makes the product faster or
+  nicer, but the product works without it — they keep using it, keep building,
+  and hit the upsell every time they want the accelerant back.
+
+For this platform the product is **apps, records, portals and workflows**. The
+accelerant is **AI**. So the rule is:
+
+> Running out of AI credit must never stop a record being saved, a portal
+> answering, a workflow firing, or an app being opened. Only AI stops.
+
+This is not a nicety, it is the difference between a free tier that grows a
+funnel and one that produces a churn statistic. It also means the *quota* and
+the *credit* systems must stay separate: entry/app/storage quotas describe how
+much product you may have (a plan), AI credit describes how much accelerant you
+have left (a meter). Conflating them makes running out of AI feel like eviction.
+
+---
+
+## 2. Making a free trial cost almost nothing
+
+Five levers, roughly in order of how much they buy per unit of effort.
+
+### 2.1 Route the free tier to a small model
+
+This is the largest single lever and it is nearly free to implement — one
+config value. Between a small model and a frontier one, the same completion
+differs by more than an order of magnitude in price. A free tier on a small
+model can offer **ten times as many actions for the same money** as one on a
+frontier model.
+
+It also usually costs less quality than you fear for *this* workload. The AI
+surfaces here are structured and constrained — "suggest fields for a table
+called Invoices", "map these CSV headers", "draft a formula" — with a schema
+validating the output. That is close to the best case for a small model, and
+very far from open-ended reasoning.
+
+**What to do:** measure it. R3 records `cost_microcents` per call, per feature,
+per model. Run both models over the same prompts for a week and compare the
+accept rate. Decide with a number, not a hunch.
+
+### 2.2 Cache the parts of the prompt that never change
+
+The app-generation system prompt is large and identical on every call — the
+field-kind vocabulary, the view kinds, the config hints. Prompt caching charges
+a fraction for repeated prefixes. For a workload where the system prompt
+dominates and the user turn is one sentence, that is a large discount on the
+majority of the tokens, and it costs one API parameter.
+
+### 2.3 Make the free grant *refill* rather than run out
+
+A one-shot signup grant is spent once and then the user is permanently at zero,
+staring at a paywall on a product they have not learned yet. A monthly
+allowance that resets — say a handful of AI actions a month — costs the same
+per month at worst, is bounded and predictable, and **gives them a reason to
+come back**. Retention is the thing a free tier is actually buying.
+
+### 2.4 Count actions, not tokens, in the user-facing story
+
+Internally the meter is money (R3) and it must be, because that is what the
+bill is made of. But "12 AI actions left this month" is something a person can
+plan around; "137,000 tokens" is not. Show actions, meter money.
+
+The two stay reconciled by pricing an action generously: pick a per-action
+allowance from the measured p95 cost of that feature, so the overwhelming
+majority of actions cost less than budgeted and the meter is never the thing
+that surprises somebody mid-task.
+
+### 2.5 Keep BYO-key, and reposition it
+
+It stops being the price of entry and becomes the escape valve: *unlimited AI,
+on your own account, your own billing*. That is genuinely attractive to exactly
+the people who ask for it — self-hosters, the privacy-sensitive, and anyone
+whose usage is heavy enough that a plan looks expensive — and it costs nothing
+to offer once the platform key is the default.
+
+This is what PR #255 already implements: `AI_PROVIDER`/`AI_MODEL`/`AI_API_KEY`
+give the deployment its own provider, and a workspace that configures its own
+overrides it.
+
+---
+
+## 3. "Buy more credits" — and what is better than it
+
+Credits-at-zero is not wrong, it is *incomplete*. Three problems:
+
+1. **A hard wall at zero converts badly.** The moment somebody is most engaged
+   — mid-build, mid-task — is the moment you stop them and ask for a credit
+   card. Some convert. Most leave and do not come back, because the thing they
+   were doing is now un-finishable.
+2. **Credits are a second currency to understand.** Users have to learn what a
+   credit is worth before they can decide whether to buy any. Every unit of
+   explanation between "I want this" and "I paid" costs conversions.
+3. **Prepaid balances are a liability**, in the accounting sense and the
+   support sense: refunds, expiry policy, unused balances at cancellation.
+
+Three better shapes, which compose:
+
+### 3.1 Soft landing: degrade, don't stop
+
+At zero, fall back to the small model rather than refusing. The feature stays
+alive, the quality drops, and the upsell is visible *at the moment of use*
+("you're on the free model — upgrade for the good one") instead of being a
+locked door. This keeps the user in the product, which is the whole game.
+
+The R3 meter makes this cheap: the budget check already runs before the
+provider request and already knows the balance. The fallback is a second model
+name in config and a branch.
+
+### 3.2 Subscription first, credits as top-up
+
+People understand **seats**. A plan that includes a monthly AI allowance per
+seat, refilling, with overage purchasable, is the shape Notion, Airtable and
+Linear all converged on for AI — not because it is fashionable but because it
+solves the two problems above: one currency to reason about (the plan),
+recurring revenue rather than lumpy prepayment, and no wall at zero if the
+allowance refills.
+
+Credits then exist only for the minority who genuinely exceed their plan, and
+those people have already demonstrated willingness to pay.
+
+### 3.3 Price the plan on the product, meter AI inside it
+
+Charge for what the customer values and can predict — seats, apps, records,
+storage — and treat AI as an included benefit with a fair-use ceiling. AI cost
+then comes out of a margin you already have rather than being a separate
+revenue line that has to justify itself. This is the lowest-friction option and
+the one that scales best if AI prices keep falling (they have, consistently).
+
+**Recommendation:** 3.3 as the primary model, 3.1 as the behaviour at the
+ceiling, 3.2's credits only if measurement shows a heavy tail worth serving.
+Start metering now (R3 does), decide once there is a month of real data.
+
+---
+
+## 4. What exists, and what the pro repo still owes
+
+**Built, in the open repo:**
+
+- A platform-provided AI key, so AI works out of the box (#255).
+- Cost per call in money, not tokens, stored at the time of the call, priced
+  from an operator-overridable table (#255).
+- A daily per-workspace spend ceiling, plus the older per-user call limit.
+- Per-workspace spend reporting for the operator (`/api/admin/ai-usage`).
+- The commercial extension point (`SIMITLESS_COMMERCIAL_SERVER`) for server
+  plugins, routes, and the marketplace install/commerce hooks.
+
+**Not built, and deliberately not in the open repo** — a self-hoster needs the
+meter, not the till:
+
+- Credit balances and a ledger.
+- Checkout, invoices, tax, dunning.
+- Plan entitlements (which features, which limits, which model).
+- The soft-landing fallback model (§3.1) — this one is arguably open-build
+  behaviour and could go either way; it is small.
+
+**Open questions that need real data before they can be answered:**
+
+| Question | What answers it |
+| --- | --- |
+| What does one app generation actually cost? | `ai_usage.cost_microcents` grouped by feature, after a week of use |
+| Is a small model good enough for the free tier? | Accept/edit/reject rate per model on the same prompts |
+| How many AI actions does a converting user take before converting? | Usage per workspace, correlated with conversion, once there are conversions |
+| Where is the heavy tail? | Spend distribution per workspace — decides whether credits are needed at all |
+| What is the storage cost per workspace? | Not yet measured on S3 — see the gap below |
+
+---
+
+## 5. Known gaps that affect pricing
+
+- **No per-workspace storage accounting on S3.** `MAX_STORAGE_MB_PER_WORKSPACE`
+  is enforced only for the local-disk driver, so a hosted deployment has *no*
+  storage quota at all and no measurement of who is storing what. With
+  multi-gigabyte assets now uploadable (#256) this is a real commercial hole,
+  not a tidiness one. The foldered key shape makes it tractable — `<ws>/` is a
+  prefix to size — but the accounting does not exist yet.
+- **Abandoned uploads leak.** A file uploaded to a form that is never saved is
+  never referenced and never marked, so it is stored and paid for forever. The
+  orphan sweep only deletes what something told it about.
+- **Incomplete multipart uploads are billed and invisible.** Mitigated by the
+  bucket lifecycle rule documented in OPERATIONS.md, and by the explicit abort
+  the client issues — but nothing on the platform side reaps them if both are
+  missed.
+
+All three are storage-cost questions, and all three should be closed before
+storage is something customers pay for.
