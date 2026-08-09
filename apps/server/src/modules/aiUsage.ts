@@ -58,8 +58,13 @@ export interface AiCallContext {
   /** Which surface spent this — "ask", "generate-app", "workflow"… */
   feature: string;
   model: string;
-  /** Whose key paid: the platform's, or the workspace's own. */
-  billedTo?: "platform" | "workspace";
+  /**
+   * Whose key paid, and on which tier. `platform-free` is the platform's own
+   * key on the cheap provider — a distinct value rather than folded into
+   * `platform` because the whole question a free tier's economics turn on is
+   * how much of the spend was the *expensive* model.
+   */
+  billedTo?: "platform" | "platform-free" | "workspace";
 }
 
 /**
@@ -127,16 +132,33 @@ export function startOfDay(now = new Date()): Date {
 }
 
 /**
- * Whether this call is allowed. Returns a caller-facing message when it is
- * not, or null to proceed.
+ * Why a call was refused.
+ *
+ * The two kinds are not interchangeable, and one caller depends on the
+ * difference. **`budget`** means this workspace has spent its allowance —
+ * a commercial state, and one a cheaper model can still serve, which is the
+ * soft landing COMMERCIAL.md §3.1 argues for. **`rate`** means one *user* is
+ * making too many requests too fast, which is an abuse control: serving those
+ * requests on a cheaper model would defeat it entirely, since the limit exists
+ * to bound what a stolen session or a runaway script can do rather than what
+ * it costs.
+ */
+export interface AiRefusal {
+  kind: "rate" | "budget";
+  message: string;
+}
+
+/**
+ * Whether this call is allowed. Returns a refusal when it is not, or null to
+ * proceed.
  *
  * Deliberately checked BEFORE the provider request: refusing after spending
  * the tokens would defeat the purpose.
  */
-export async function aiBudgetError(
+export async function aiRefusal(
   context: Pick<AiCallContext, "workspaceId" | "userId">,
   now = new Date(),
-): Promise<string | null> {
+): Promise<AiRefusal | null> {
   if (env.AI_CALLS_PER_HOUR_PER_USER > 0 && context.userId) {
     const { limited } = await rateLimit(
       `ai-calls:${context.userId}`,
@@ -144,13 +166,19 @@ export async function aiBudgetError(
       env.AI_CALLS_PER_HOUR_PER_USER,
     );
     if (limited)
-      return `too many AI requests in the last hour (limit ${env.AI_CALLS_PER_HOUR_PER_USER}) — try again later`;
+      return {
+        kind: "rate",
+        message: `too many AI requests in the last hour (limit ${env.AI_CALLS_PER_HOUR_PER_USER}) — try again later`,
+      };
   }
 
   if (env.AI_TOKENS_PER_DAY_PER_WORKSPACE > 0) {
     const spent = await tokensSince(context.workspaceId, startOfDay(now));
     if (spent >= env.AI_TOKENS_PER_DAY_PER_WORKSPACE)
-      return `this workspace has reached today's AI budget (${env.AI_TOKENS_PER_DAY_PER_WORKSPACE.toLocaleString("en")} tokens) — it resets at midnight UTC`;
+      return {
+        kind: "budget",
+        message: `this workspace has reached today's AI budget (${env.AI_TOKENS_PER_DAY_PER_WORKSPACE.toLocaleString("en")} tokens) — it resets at midnight UTC`,
+      };
   }
 
   // The same ceiling in the unit the bill is actually made of. Both may be
@@ -159,10 +187,21 @@ export async function aiBudgetError(
   if (env.AI_MAX_SPEND_PER_DAY_PER_WORKSPACE > 0) {
     const spent = await spendSince(context.workspaceId, startOfDay(now));
     if (spent >= env.AI_MAX_SPEND_PER_DAY_PER_WORKSPACE)
-      return `this workspace has reached today's AI budget (${formatMicrocents(env.AI_MAX_SPEND_PER_DAY_PER_WORKSPACE)}) — it resets at midnight UTC`;
+      return {
+        kind: "budget",
+        message: `this workspace has reached today's AI budget (${formatMicrocents(env.AI_MAX_SPEND_PER_DAY_PER_WORKSPACE)}) — it resets at midnight UTC`,
+      };
   }
 
   return null;
+}
+
+/** The refusal's message, or null. The shape callers wanted before `AiRefusal`. */
+export async function aiBudgetError(
+  context: Pick<AiCallContext, "workspaceId" | "userId">,
+  now = new Date(),
+): Promise<string | null> {
+  return (await aiRefusal(context, now))?.message ?? null;
 }
 
 /** Per-workspace totals for the admin screen, newest window first. */

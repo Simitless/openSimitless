@@ -3,12 +3,14 @@ import { z } from "zod";
 import { controlSchema } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
+import { runQueued } from "./ai/queue";
 import { decryptSecret } from "./credentials";
 import {
-  aiBudgetError,
+  aiRefusal,
   recordAiUsage,
   usageOf,
   type AiCallContext,
+  type AiRefusal,
   type TokenUsage,
 } from "./aiUsage";
 import { registry } from "../plugins";
@@ -81,8 +83,56 @@ export function platformAiConfig(): AiConfig | null {
   };
 }
 
-/** Whose key a call bills: the workspace's own, or the platform's. */
-export type AiConfigSource = "workspace" | "platform";
+/**
+ * A cheaper provider for workspaces that are not paying — COMMERCIAL.md §2.1.
+ *
+ * Null unless `AI_FREE_MODEL` is set, and that is the switch for the whole
+ * tiering mechanism: leaving it unset is exactly the behaviour that existed
+ * before, one platform provider for everybody, so no deployment changes shape
+ * by being upgraded.
+ */
+export function freeAiConfig(): AiConfig | null {
+  if (!env.AI_FREE_PROVIDER || !env.AI_FREE_MODEL) return null;
+  return {
+    provider: env.AI_FREE_PROVIDER,
+    model: env.AI_FREE_MODEL,
+    baseUrl: env.AI_FREE_BASE_URL,
+    apiKey: env.AI_FREE_API_KEY,
+  };
+}
+
+/** The plan names `AI_PAID_PLANS` lists, lowercased. */
+function paidPlans(): Set<string> {
+  return new Set(
+    env.AI_PAID_PLANS.split(",")
+      .map((plan) => plan.trim().toLowerCase())
+      .filter(Boolean),
+  );
+}
+
+/**
+ * Whether a workspace's stored plan is one that pays.
+ *
+ * This repo deliberately knows nothing about subscriptions — billing lives in
+ * the commercial build (ARCHITECTURE.md) — so a plan is just a string somebody
+ * else writes into `workspaces.settings.plan`, and the open platform's only
+ * question is whether that string is on a list. Anything not on it, **including
+ * a workspace with no plan at all**, is on the free tier. That default is the
+ * safe direction: a misconfiguration puts somebody on the cheap model, not on
+ * the expensive one.
+ */
+export function isPaidPlan(plan: unknown, plans = paidPlans()): boolean {
+  return typeof plan === "string" && plans.has(plan.trim().toLowerCase());
+}
+
+/**
+ * Whose key a call bills, and on which tier.
+ *
+ * `platform-free` is separate from `platform` because the economics of a free
+ * tier turn on exactly one number: how much of the spend was the expensive
+ * model. Folding the two together would make that unanswerable.
+ */
+export type AiConfigSource = "workspace" | "platform" | "platform-free";
 
 /**
  * A config plus where it came from.
@@ -97,10 +147,20 @@ export type ResolvedAiConfig = AiConfig & { source: AiConfigSource };
 /**
  * The provider a workspace's AI calls should use, and whose key pays.
  *
- * A workspace's own configuration always wins: it is the more specific
- * answer, and it is the one whose bill the workspace is paying. Only when
- * there is none does the platform's key stand in — which is the whole of
- * "AI works out of the box on a hosted deployment".
+ * Three answers, in order of specificity:
+ *
+ * 1. **The workspace's own configuration**, always. It is the more specific
+ *    answer and it is the one whose bill the workspace is paying — a workspace
+ *    on its own key is not on anybody's tier.
+ * 2. **The free provider**, when one is configured and the workspace is not on
+ *    a paying plan. This is COMMERCIAL.md §2.1: the same completion on a small
+ *    model costs an order of magnitude less, and for these prompts — short,
+ *    structured, schema-validated — it costs far less quality than that.
+ * 3. **The platform's standard provider** otherwise, which is the whole of
+ *    "AI works out of the box on a hosted deployment".
+ *
+ * With `AI_FREE_MODEL` unset, step 2 cannot fire and this is exactly the
+ * two-way resolution it replaced.
  */
 export async function aiConfigOf(workspaceId: string): Promise<ResolvedAiConfig | null> {
   const [row] = await controlDb
@@ -111,8 +171,16 @@ export async function aiConfigOf(workspaceId: string): Promise<ResolvedAiConfig 
   const settings = (row?.settings ?? {}) as Record<string, unknown>;
   const config = asAiConfig(settings.ai);
   if (config) return { ...config, apiKey: readAiKey(config.apiKey), source: "workspace" };
+
+  const free = freeAiConfig();
+  if (free && !isPaidPlan(settings.plan)) return { ...free, source: "platform-free" };
+
   const platform = platformAiConfig();
-  return platform ? { ...platform, source: "platform" } : null;
+  if (platform) return { ...platform, source: "platform" };
+  // A deployment that configured only a free provider still has AI: falling
+  // back to it here is what stops "free tier only" being a broken deployment
+  // rather than a cheap one.
+  return free ? { ...free, source: "platform-free" } : null;
 }
 
 /** The workspace's OWN config, ignoring the platform default. */
@@ -214,26 +282,70 @@ async function chatComplete(
 
 /**
  * The only way to reach a provider: refuses when the workspace is over
- * budget, runs the completion, then records what it cost.
+ * budget, waits for capacity, runs the completion, then records what it cost.
  *
  * The budget is checked *before* the request — refusing after spending the
  * tokens would be theatre — and the usage row is written even when a budget
  * is not configured, so an operator has the numbers to set one.
+ *
+ * The budget check comes before the queue, deliberately: a workspace that has
+ * run out of money should be told so immediately rather than after waiting
+ * thirty seconds for a slot it was never going to be allowed to use. The queue
+ * is inert unless `AI_MAX_CONCURRENCY` is set — see `modules/ai/queue.ts` for
+ * why running your own model needs it and a hosted API does not.
  */
 export async function runAi(
   config: AiConfig | ResolvedAiConfig,
   input: ChatInput,
   context: Omit<AiCallContext, "model">,
 ): Promise<string> {
-  const refusal = await aiBudgetError(context);
-  if (refusal) throw Object.assign(new Error(refusal), { statusCode: 429 });
-  const { text, usage } = await chatComplete(config, input);
+  let effective = config;
+  const refusal = await aiRefusal(context);
+  if (refusal) {
+    const landing = softLanding(config, refusal);
+    if (!landing) throw Object.assign(new Error(refusal.message), { statusCode: 429 });
+    effective = landing;
+  }
+  const { text, usage } = await runQueued(() => chatComplete(effective, input));
   // A config assembled by hand rather than resolved (a test, a plugin) has no
   // source; "workspace" is the honest reading, since the platform's own key
   // only ever arrives through `aiConfigOf`.
-  const billedTo = "source" in config ? config.source : "workspace";
-  await recordAiUsage({ ...context, model: config.model, billedTo }, usage);
+  const billedTo = "source" in effective ? effective.source : "workspace";
+  await recordAiUsage({ ...context, model: effective.model, billedTo }, usage);
   return text;
+}
+
+/**
+ * What to run instead of refusing — COMMERCIAL.md §3.1, "degrade, don't stop".
+ *
+ * A hard wall at zero stops somebody at the moment they are most engaged,
+ * mid-task, and asks for a credit card for a thing that is now un-finishable.
+ * Most leave. Falling back to the small model keeps them in the product, and
+ * the upsell becomes visible at the point of use rather than being a locked
+ * door.
+ *
+ * Four conditions, each of which would be a bug to drop:
+ *
+ * - **only for `budget`**, never for `rate`. A rate limit bounds what a stolen
+ *   session or a runaway script can do; serving those calls on a cheaper model
+ *   would honour the letter of the limit and defeat all of its purpose.
+ * - **only for the platform's standard provider.** A workspace on *its own*
+ *   key that hits a budget must be refused, not quietly rerouted through our
+ *   provider: their key, their spend, their data, and nobody asked us.
+ * - **only when a free provider exists**, obviously.
+ * - **never onto the model that just blew the budget.** Identical
+ *   `AI_FREE_MODEL` and `AI_MODEL` is a misconfiguration, and honouring it
+ *   would turn a spend ceiling into no ceiling at all.
+ */
+export function softLanding(
+  config: AiConfig | ResolvedAiConfig,
+  refusal: AiRefusal,
+): ResolvedAiConfig | null {
+  if (refusal.kind !== "budget") return null;
+  if (!("source" in config) || config.source !== "platform") return null;
+  const free = freeAiConfig();
+  if (!free || free.model === config.model) return null;
+  return { ...free, source: "platform-free" };
 }
 
 /** Test seam — production code must use `runAi`. */

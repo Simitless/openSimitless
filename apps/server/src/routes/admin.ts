@@ -498,7 +498,7 @@ export default async function adminRoutes(app: FastifyInstance) {
     { schema: { zodBody: quotaSchema } },
     async (request, reply) => {
       const { workspaceId } = request.params as { workspaceId: string };
-      const { quotaEntries, quotaStorageMb } = quotaSchema.parse(request.body);
+      const { quotaEntries, quotaStorageMb, plan } = quotaSchema.parse(request.body);
       const [workspace] = await controlDb
         .select({ settings: controlSchema.workspaces.settings })
         .from(controlSchema.workspaces)
@@ -516,13 +516,20 @@ export default async function adminRoutes(app: FastifyInstance) {
         if (quotaStorageMb === null) delete settings.quotaStorageMb;
         else settings.quotaStorageMb = quotaStorageMb;
       }
+      // Same omitted-vs-null rule: a client that does not mention the plan
+      // must not clear it, or editing a quota would silently downgrade
+      // somebody's tier.
+      if (plan !== undefined) {
+        if (plan === null) delete settings.plan;
+        else settings.plan = plan;
+      }
       await controlDb
         .update(controlSchema.workspaces)
         .set({ settings })
         .where(eq(controlSchema.workspaces.id, workspaceId));
       const { invalidateQuotaCache } = await import("../modules/quota");
       invalidateQuotaCache(workspaceId);
-      return { ok: true, quotaEntries, quotaStorageMb };
+      return { ok: true, quotaEntries, quotaStorageMb, plan };
     },
   );
 
@@ -606,4 +613,12 @@ const quotaSchema = z.object({
    * keeps working and does not silently clear the storage cap by omission.
    */
   quotaStorageMb: z.number().int().min(0).nullable().optional(),
+  /**
+   * The workspace's plan name, compared against `AI_PAID_PLANS` to decide
+   * which AI provider it gets. Free-form because this repo does not know what
+   * a plan is — billing lives in the commercial build, and all the open
+   * platform needs is a string it can look up in a list. Null clears it, which
+   * puts the workspace back on the free tier.
+   */
+  plan: z.string().max(60).nullable().optional(),
 });
