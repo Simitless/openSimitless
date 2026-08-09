@@ -174,6 +174,8 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "ai.askPlaceholder": "Still et spørsmål om postene i denne tabellen…",
   "ai.askButton": "Spør",
   "ai.askRecords": "Basert på de {count} nyeste postene.",
+  "ai.tierFree": "Besvart av gratismodellen.",
+  "ai.tierDegraded": "Dagens KI-kvote er brukt opp — dette svaret kom fra gratismodellen.",
   "ai.fields": "felter",
   "ai.settingsTitle": "KI-leverandør",
   "ai.provider": "Leverandør",

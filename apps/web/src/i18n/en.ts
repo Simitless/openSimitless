@@ -182,6 +182,8 @@ export const en = {
   "ai.askPlaceholder": "Ask a question about this data type's records…",
   "ai.askButton": "Ask",
   "ai.askRecords": "Based on the {count} most recent records.",
+  "ai.tierFree": "Answered by the free model.",
+  "ai.tierDegraded": "Today's AI allowance is used up — this answer came from the free model.",
   "ai.fields": "fields",
   "ai.settingsTitle": "AI provider",
   "ai.provider": "Provider",

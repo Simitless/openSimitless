@@ -281,6 +281,42 @@ async function chatComplete(
 }
 
 /**
+ * What a completion produced, and under what circumstances.
+ *
+ * `runAi` used to return the text alone, which made the soft landing
+ * invisible: a workspace over its budget got a quietly worse answer from a
+ * quietly different model and nothing could tell the person. That is the half
+ * of "degrade, don't stop" that makes it an upsell rather than a silent
+ * downgrade — COMMERCIAL.md §3.1 wants the offer visible *at the moment of
+ * use*, and a caller cannot show what it was never told.
+ *
+ * Returning a record rather than smuggling the flag through a mutable
+ * argument or module state: there are seven call sites, they each already
+ * destructure something, and a value that travels with the result cannot get
+ * out of step with it.
+ */
+export interface AiResult {
+  text: string;
+  /**
+   * The model that actually answered.
+   *
+   * Not the one the caller resolved: the soft landing can move a call to
+   * another provider after the config was chosen, and a route that reported
+   * the resolved model would name one that did not produce this text.
+   */
+  model: string;
+  /** Which provider actually answered — the free tier is a distinct answer. */
+  tier: AiConfigSource;
+  /**
+   * True when this specific call fell back because the budget was spent, as
+   * opposed to a workspace that is simply *on* the free tier. Two different
+   * sentences: "you are on the free model" and "you have run out for today,
+   * here is the free model instead".
+   */
+  degraded: boolean;
+}
+
+/**
  * The only way to reach a provider: refuses when the workspace is over
  * budget, waits for capacity, runs the completion, then records what it cost.
  *
@@ -298,13 +334,15 @@ export async function runAi(
   config: AiConfig | ResolvedAiConfig,
   input: ChatInput,
   context: Omit<AiCallContext, "model">,
-): Promise<string> {
+): Promise<AiResult> {
   let effective = config;
+  let degraded = false;
   const refusal = await aiRefusal(context);
   if (refusal) {
     const landing = softLanding(config, refusal);
     if (!landing) throw Object.assign(new Error(refusal.message), { statusCode: 429 });
     effective = landing;
+    degraded = true;
   }
   const { text, usage } = await runQueued(() => chatComplete(effective, input));
   // A config assembled by hand rather than resolved (a test, a plugin) has no
@@ -312,7 +350,7 @@ export async function runAi(
   // only ever arrives through `aiConfigOf`.
   const billedTo = "source" in effective ? effective.source : "workspace";
   await recordAiUsage({ ...context, model: effective.model, billedTo }, usage);
-  return text;
+  return { text, model: effective.model, tier: billedTo, degraded };
 }
 
 /**

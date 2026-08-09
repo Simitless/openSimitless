@@ -175,6 +175,8 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "ai.askPlaceholder": "Tegyen fel kérdést a tábla rekordjairól…",
   "ai.askButton": "Kérdezés",
   "ai.askRecords": "A {count} legfrissebb rekord alapján.",
+  "ai.tierFree": "Az ingyenes modell válaszolt.",
+  "ai.tierDegraded": "A mai MI-keret elfogyott — ez a válasz az ingyenes modelltől érkezett.",
   "ai.fields": "mező",
   "ai.settingsTitle": "MI-szolgáltató",
   "ai.provider": "Szolgáltató",

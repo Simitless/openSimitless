@@ -176,6 +176,8 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "ai.askPlaceholder": "Gofynnwch gwestiwn am gofnodion y tabl hwn…",
   "ai.askButton": "Gofyn",
   "ai.askRecords": "Yn seiliedig ar y {count} cofnod diweddaraf.",
+  "ai.tierFree": "Atebwyd gan y model am ddim.",
+  "ai.tierDegraded": "Mae cwota AI heddiw wedi'i ddefnyddio — daeth yr ateb hwn o'r model am ddim.",
   "ai.fields": "meysydd",
   "ai.settingsTitle": "Darparwr AI",
   "ai.provider": "Darparwr",

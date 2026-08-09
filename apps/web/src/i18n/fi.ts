@@ -173,6 +173,9 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "ai.askPlaceholder": "Kysy kysymys tämän taulun tietueista…",
   "ai.askButton": "Kysy",
   "ai.askRecords": "Perustuu {count} uusimpaan tietueeseen.",
+  "ai.tierFree": "Vastauksen antoi ilmainen malli.",
+  "ai.tierDegraded":
+    "Tämän päivän tekoälykiintiö on käytetty — tämä vastaus tuli ilmaisesta mallista.",
   "ai.fields": "kenttää",
   "ai.settingsTitle": "Tekoälyn tarjoaja",
   "ai.provider": "Tarjoaja",

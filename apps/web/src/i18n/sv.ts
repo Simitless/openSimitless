@@ -174,6 +174,8 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "ai.askPlaceholder": "Ställ en fråga om tabellens poster…",
   "ai.askButton": "Fråga",
   "ai.askRecords": "Baserat på de {count} senaste posterna.",
+  "ai.tierFree": "Besvarat av gratismodellen.",
+  "ai.tierDegraded": "Dagens AI-kvot är slut — det här svaret kom från gratismodellen.",
   "ai.fields": "fält",
   "ai.settingsTitle": "AI-leverantör",
   "ai.provider": "Leverantör",

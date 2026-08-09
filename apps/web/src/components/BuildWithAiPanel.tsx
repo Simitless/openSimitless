@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, OBJECT_KIND, type AppDefinition } from "../api";
 import { useT } from "../i18n";
+import AiTierNote from "./AiTierNote";
 
 /** Schema preview of a generated definition — nothing exists server-side yet. */
 function DefinitionPreview({ definition }: { definition: AppDefinition }) {
@@ -124,6 +125,7 @@ export default function BuildWithAiPanel({
                 {t("ai.previewTitle")} — {t("ai.previewHint")}
               </p>
               <DefinitionPreview definition={definition} />
+              <AiTierNote tier={generate.data?.tier} degraded={generate.data?.degraded} />
               <div className="mt-3 flex gap-2">
                 <button
                   className="rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50"

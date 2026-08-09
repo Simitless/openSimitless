@@ -233,10 +233,12 @@ never for the per-user rate limit (that bounds a stolen session, and serving it
 more cheaply would defeat it), never for a workspace on its own key, and never
 onto the model that just blew the budget. See OPERATIONS.md §Two tiers.
 
-What is still missing is the *telling*: the status route says which tier a
-workspace is on, so the UI can show a badge and an upgrade prompt, but there is
-no per-response "this answer came from the fallback". That is the visible half
-of the upsell and it needs `runAi` to report back through every call site.
+And the telling, which is the half that makes it an upsell rather than a
+silent downgrade: every AI response carries `tier` and `degraded`, and the UI
+shows a line under the answer. "Answered by the free model" is a fact about
+the plan; "today's allowance is used up — this answer came from the free
+model" is a change, and the moment §3.1 says the offer should be visible.
+Nothing is shown on a paid tier or a workspace's own key.
 
 ### 3.2 Subscription first, credits as top-up
 

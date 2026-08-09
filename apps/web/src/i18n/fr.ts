@@ -189,6 +189,8 @@ export const fr: Record<TranslationKey, string> = {
   "ai.askPlaceholder": "Posez une question sur les fiches de ce type de données…",
   "ai.askButton": "Demander",
   "ai.askRecords": "D'après les {count} fiches les plus récentes.",
+  "ai.tierFree": "Réponse fournie par le modèle gratuit.",
+  "ai.tierDegraded": "Le quota d'IA du jour est épuisé — cette réponse vient du modèle gratuit.",
   "ai.fields": "champs",
   "ai.settingsTitle": "Fournisseur d'IA",
   "ai.provider": "Fournisseur",

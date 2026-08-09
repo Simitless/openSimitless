@@ -174,6 +174,9 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "ai.askPlaceholder": "Haz una pregunta sobre los registros de esta tabla…",
   "ai.askButton": "Preguntar",
   "ai.askRecords": "Basado en los {count} registros más recientes.",
+  "ai.tierFree": "Respondido por el modelo gratuito.",
+  "ai.tierDegraded":
+    "La cuota de IA de hoy se ha agotado: esta respuesta viene del modelo gratuito.",
   "ai.fields": "campos",
   "ai.settingsTitle": "Proveedor de IA",
   "ai.provider": "Proveedor",

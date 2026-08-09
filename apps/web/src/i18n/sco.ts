@@ -175,6 +175,8 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "ai.askPlaceholder": "Speir a question aboot this table's records…",
   "ai.askButton": "Speir",
   "ai.askRecords": "Foondit on the {count} maist recent records.",
+  "ai.tierFree": "Answert bi the free model.",
+  "ai.tierDegraded": "The day's AI allouance is aw uised up — this answer cam frae the free model.",
   "ai.fields": "fields",
   "ai.settingsTitle": "AI provider",
   "ai.provider": "Provider",

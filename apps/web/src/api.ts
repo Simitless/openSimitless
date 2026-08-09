@@ -182,6 +182,19 @@ export interface BacklinkGroup {
 }
 
 /** Portable app definition (import/export + AI generation preview). */
+/**
+ * What every AI response carries about which model produced it.
+ *
+ * `tier` is the steady state (`platform-free` means the free model answered);
+ * `degraded` means *this* call fell back because the budget was spent, which
+ * is a different sentence and the one worth an upgrade prompt. See
+ * `AiTierNote`.
+ */
+export interface AiTier {
+  tier?: string;
+  degraded?: boolean;
+}
+
 export interface AppDefinition {
   version: 1;
   name: string;
@@ -1263,22 +1276,22 @@ export const api = {
   clearAiConfig: (workspaceId: string) =>
     request<void>(`/api/workspaces/${workspaceId}/ai`, { method: "DELETE" }),
   aiGenerateApp: (workspaceId: string, prompt: string) =>
-    request<{ definition: AppDefinition; model: string }>(
+    request<{ definition: AppDefinition; model: string } & AiTier>(
       `/api/workspaces/${workspaceId}/ai/generate-app`,
       json({ prompt }),
     ),
   aiAsk: (workspaceId: string, appId: string, typeId: string, question: string) =>
-    request<{ answer: string; records: number }>(
+    request<{ answer: string; records: number } & AiTier>(
       `/api/workspaces/${workspaceId}/applications/${appId}/ai/ask`,
       json({ typeId, question }),
     ),
   aiFormula: (workspaceId: string, appId: string, typeId: string, description: string) =>
-    request<{ formula: string; preview: unknown }>(
+    request<{ formula: string; preview: unknown } & AiTier>(
       `/api/workspaces/${workspaceId}/applications/${appId}/ai/formula`,
       json({ typeId, description }),
     ),
   aiSuggestFields: (workspaceId: string, appId: string, typeId: string) =>
-    request<{ fields: { name: string; kind: string; config: Record<string, unknown> }[] }>(
+    request<{ fields: { name: string; kind: string; config: Record<string, unknown> }[] } & AiTier>(
       `/api/workspaces/${workspaceId}/applications/${appId}/ai/suggest-fields`,
       json({ typeId }),
     ),
@@ -1289,7 +1302,7 @@ export const api = {
     header: string[],
     sample: string[][],
   ) =>
-    request<{ columns: (string | null)[] }>(
+    request<{ columns: (string | null)[] } & AiTier>(
       `/api/workspaces/${workspaceId}/applications/${appId}/ai/csv-mapping`,
       json({ typeId, header, sample }),
     ),

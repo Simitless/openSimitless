@@ -258,12 +258,15 @@ function actionContext(
       // matching record write, so it is the easiest to run up a bill with. A
       // refusal (over budget) throws, and the engine logs it like any other
       // failing action rather than taking the workflow down.
-      const answer = await runAi(
+      // Only the text: a workflow step writes its answer into a record, with
+      // nobody watching to be told which model produced it. The tier is still
+      // recorded in `ai_usage` where the spend is read.
+      const { text } = await runAi(
         aiConfig,
         { system: AI_STEP_SYSTEM, user: prompt, maxTokens: 1024 },
         { workspaceId: context.workspaceId, userId: null, feature: "workflow" },
       );
-      return answer;
+      return text;
     },
 
     warn,

@@ -573,10 +573,12 @@ key, and never onto the same model that blew the budget. Usage is recorded with
 `billed_to = 'platform-free'`, which is how you tell how much of a month's
 spend was the expensive model.
 
-Not built: telling the *user*, in the moment, that a particular answer came
-from the fallback. The status route says which tier they are on; a per-response
-"this one was degraded" badge would need `runAi` to report it back through
-every call site.
+Every AI response also carries `tier` and `degraded`, and the UI says so under
+the answer — "answered by the free model" as a steady state, or "today's
+allowance is used up, this came from the free model" when *this* call fell
+back. Two different sentences on purpose: one is a fact about the plan, the
+other is a change worth an upgrade prompt. Nothing is shown on a paid tier or
+a workspace's own key, because a note under every answer is noise.
 
 ### Capacity: the queue in front of your own model
 

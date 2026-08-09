@@ -184,6 +184,9 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "ai.askPlaceholder": "Cuir ceist mu chlàran a' chlàir seo…",
   "ai.askButton": "Faighnich",
   "ai.askRecords": "Stèidhichte air na {count} clàran as ùire.",
+  "ai.tierFree": "Air a fhreagairt leis a' mhodail an-asgaidh.",
+  "ai.tierDegraded":
+    "Chaidh cuota IF an latha a chleachdadh — thàinig am freagairt seo on mhodail an-asgaidh.",
   "ai.fields": "raointean",
   "ai.settingsTitle": "Solaraiche AI",
   "ai.provider": "Solaraiche",

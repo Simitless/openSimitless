@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type TypeNode } from "../api";
 import { useT } from "../i18n";
+import AiTierNote from "./AiTierNote";
 
 /**
  * M36 builder AI inside the schema designer: "suggest fields" and
@@ -105,6 +106,7 @@ export default function AiSchemaTools({
           )}
         </ul>
       )}
+      {suggest.data && <AiTierNote tier={suggest.data.tier} degraded={suggest.data.degraded} />}
 
       <form
         className="flex flex-wrap items-center gap-2"
@@ -148,6 +150,7 @@ export default function AiSchemaTools({
           >
             {t("ai.addCalculation")}
           </button>
+          <AiTierNote tier={formula.data.tier} degraded={formula.data.degraded} />
         </div>
       )}
     </div>
