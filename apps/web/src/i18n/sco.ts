@@ -237,4 +237,10 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "research.workspaceConsent": "Gie this warkspace's structur",
   "research.withdrawHint":
     "Switchin this aff stops the gaitherin an dichts whit this warkspace haes awready gien.",
+
+  // Simitless v1 import (COMMERCIAL.md §2bis win-back)
+  "importV1.button": "Import frae v1",
+  "importV1.working": "Importin…",
+  "importV1.done": "Importit {tables} table(s), {fields} field(s) an {records} record(s).",
+  "importV1.notCarried": "Whit didna come ower:",
 };

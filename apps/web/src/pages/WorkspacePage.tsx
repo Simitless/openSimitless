@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
-import { api, slugify } from "../api";
+import { api, type LegacyImportReport, slugify } from "../api";
 import { useSession } from "../auth-client";
 import BuildWithAiPanel from "../components/BuildWithAiPanel";
 import EditDrawer from "../components/EditDrawer";
@@ -64,6 +64,30 @@ export default function WorkspacePage() {
     onSuccess: () =>
       void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] }),
   });
+  // COMMERCIAL.md §2bis win-back: a v1 `.simitless.zip`, straight in. The
+  // report is kept in state rather than flashed, because "what did not come
+  // across" is the part somebody needs to read twice and act on.
+  const [legacyReport, setLegacyReport] = useState<LegacyImportReport | null>(null);
+  const importLegacy = useMutation({
+    mutationFn: (file: File) => api.importLegacyApplication(workspaceId, file),
+    onSuccess: (application) => {
+      setLegacyReport(application.report);
+      void queryClient.invalidateQueries({ queryKey: ["applications", workspaceId] });
+    },
+  });
+  const pickLegacyExport = () => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".zip,.json,application/zip,application/json";
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      setLegacyReport(null);
+      importLegacy.mutate(file);
+    };
+    input.click();
+  };
+
   const pickDefinitionFile = () => {
     const input = document.createElement("input");
     input.type = "file";
@@ -223,9 +247,51 @@ export default function WorkspacePage() {
         >
           Import .json
         </button>
+        <button
+          className="rounded-lg border px-4 py-2 disabled:opacity-50"
+          data-testid="import-v1"
+          disabled={importLegacy.isPending}
+          type="button"
+          title="Bring an app over from Simitless v1 (a .simitless.zip export)"
+          onClick={pickLegacyExport}
+        >
+          {importLegacy.isPending ? t("importV1.working") : t("importV1.button")}
+        </button>
       </form>
       {create.isError && <p className="mt-2 text-sm text-red-600">{create.error.message}</p>}
       {importApp.isError && <p className="mt-2 text-sm text-red-600">{importApp.error.message}</p>}
+      {importLegacy.isError && (
+        <p className="mt-2 text-sm text-red-600">{importLegacy.error.message}</p>
+      )}
+      {legacyReport && (
+        <section
+          className="mt-3 rounded-lg border border-green-200 bg-green-50 p-3 text-sm"
+          data-testid="import-v1-report"
+        >
+          <p className="font-medium">
+            {t("importV1.done", {
+              tables: String(legacyReport.tables),
+              fields: String(legacyReport.fields),
+              records: String(legacyReport.records),
+            })}
+          </p>
+          {legacyReport.skipped.length > 0 && (
+            <>
+              {/* Named, not buried: somebody moving years of work has to be
+                  able to see what is missing before they throw the old one
+                  away. */}
+              <p className="mt-2 text-gray-600">{t("importV1.notCarried")}</p>
+              <ul className="mt-1 list-disc pl-5 text-gray-600">
+                {legacyReport.skipped.map((skip) => (
+                  <li key={skip.kind}>
+                    {skip.detail} ({skip.count})
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
 
       <TemplateGallery
         workspaceId={workspaceId}

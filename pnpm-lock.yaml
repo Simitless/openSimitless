@@ -1542,6 +1542,9 @@ importers:
       '@simitless/core':
         specifier: workspace:*
         version: link:../../packages/core
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       postgres:
         specifier: ^3.4.5
         version: 3.4.9

@@ -244,6 +244,12 @@ export const en = {
   "research.workspaceConsent": "Contribute this workspace's structure",
   "research.withdrawHint":
     "Turning this off stops collection and deletes what this workspace already contributed.",
+
+  // Simitless v1 import (COMMERCIAL.md §2bis win-back)
+  "importV1.button": "Import from v1",
+  "importV1.working": "Importing…",
+  "importV1.done": "Imported {tables} table(s), {fields} field(s) and {records} record(s).",
+  "importV1.notCarried": "What did not come across:",
 } as const;
 
 export type TranslationKey = keyof typeof en;

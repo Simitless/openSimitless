@@ -237,4 +237,10 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "research.workspaceConsent": "Ennek a munkaterületnek a szerkezetével való hozzájárulás",
   "research.withdrawHint":
     "A kikapcsolás leállítja a gyűjtést, és törli azt, amivel ez a munkaterület már hozzájárult.",
+
+  // Simitless v1 import (COMMERCIAL.md §2bis win-back)
+  "importV1.button": "Importálás v1-ből",
+  "importV1.working": "Importálás…",
+  "importV1.done": "{tables} tábla, {fields} mező és {records} rekord importálva.",
+  "importV1.notCarried": "Ami nem jött át:",
 };

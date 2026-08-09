@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B36 | **Simitless v1 importer** (the win-back mechanic) | ✅ P1 | section below — a v1 `*.simitless.zip` becomes an app here: tables, fields, records, sub-records, select options and the display kind. Attachments and v1 user references are P2 and are *named* in the import report |
 
 ---
 
@@ -1982,6 +1983,63 @@ refuses new writes; data that predates it stays as it is, and finding it is what
 the filter builder is for — build the rule's inverse as a view. Folding
 constraint violations into the M62 issue report is the natural next step and is
 one scan away.
+
+## B36 — Simitless v1 importer ✅ P1 shipped (2026-08-09)
+
+The win-back mechanic [COMMERCIAL.md](COMMERCIAL.md) §2bis names. A returning
+v1 customer is a testimonial with a ten-year story, and the thing standing
+between them and one was that their app lived in a Meteor/Mongo database this
+platform cannot read.
+
+**It was small, because the two models are nearly the same shape** — this
+platform was ported from that one. A legacy `Type` is a node in a tree that is
+either a table or a field, which is exactly our `types` row, and the 46 live
+field codes in `tools/systemfields.js` are 46 of the 56 kind names our plugins
+register, character for character. `legacyImport.test.ts` asserts that identity
+against the live registry rather than trusting it, so a rename says which code
+lost its home instead of an importer quietly turning somebody's column into
+text.
+
+Three places the models genuinely differ, and those are the whole of the work:
+
+1. **The parent link points the other way.** v1 kept a sub-table's records as
+   an array of ids *on the parent record*; we keep `parent_id` on the child. The
+   conversion reads those arrays, writes the link the other way round, and drops
+   the array — which would otherwise be a field-shaped value in a record with no
+   such field.
+2. **A table's `as` was its display.** `as: 'kanbanlist'` meant "this table
+   shows as a kanban list". We put that on a perspective, so it becomes one
+   default perspective; a table that displayed as a `table` gets none, because
+   that is already the default. v1's `namedlink` — a one-record sub-table with
+   an auto title and url — becomes a `panel`, which is what it behaved as; our
+   own `namedlink` is a *field*, and mapping the table onto it would have
+   rewritten the structure.
+3. **Values are keyed by storage key here**, and the keys are issued at insert
+   time. So the converter keys by field id and the route translates after the
+   insert, reading the keys back rather than recomputing them — a second copy of
+   the numbering rule would drift the day the first one changes.
+
+Everything else is the existing machinery: one id map over types *and* records,
+applied in a single string-level pass (the discipline backup restore uses,
+because a relation value, a `displayFields` list and a formula all mention ids),
+then `insertAppFromDefinition`, then batched entry inserts and
+`rebuildEntryLinks`.
+
+**What P1 does not carry, and says so.** Attachments — the bytes are in the
+zip's `files/`, and putting them into workspace storage is P2 — and references
+to v1 *user* accounts, which name accounts in a database this deployment does
+not have; carrying the string would produce a relation pointing at nobody, which
+reads downstream as corruption rather than as an import boundary. Also counted:
+option labels on the select kinds that cannot hold a label apart from the stored
+value, relations to records outside the export, sub-records whose parent was not
+exported, and records for a table the structure never described. Every one of
+them is a line in the import report, on screen, with a count. A partial import
+nobody was told about is discovered months later by somebody who has already
+thrown the old system away.
+
+Also open for P2: perspectives, print models, workflows, landings and graphs are
+in `structure.json` and are not read yet — v1 workflows were human-guided
+wizards (see M57) rather than automations, so they map onto M57 rather than M45.
 
 ## Legacy-review backlog (B13–B28, 2026-07 source review)
 

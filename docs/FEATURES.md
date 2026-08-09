@@ -157,6 +157,15 @@ table and whole-app scope, `?format=` + `/meta/exporters`; the platform zips
 per-table output when an exporter has no app scope), translation columns in
 exports (M58 P2), PDF entry sheets. Live #24.
 
+**Coming from Simitless v1** (B36): a v1 `*.simitless.zip` — or its
+`structure.json` alone — becomes a new app through
+`POST /api/workspaces/:id/applications/import/simitless-v1`, or the
+**Import from v1** button on the workspace app list. Tables, fields, records,
+sub-records, select options and the display kind all come across; attachments
+and v1 user references do not yet, and the response names what it could not
+carry rather than leaving somebody to find out. Unit `legacyImport.test.ts`,
+e2e `import-v1.spec.ts`.
+
 ## 10. Workflows (M5, M20) & guided wizards (M57)
 
 | Feature | Notes | Tests |

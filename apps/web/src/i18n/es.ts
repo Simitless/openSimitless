@@ -237,4 +237,10 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "research.workspaceConsent": "Contribuir con la estructura de este espacio de trabajo",
   "research.withdrawHint":
     "Desactivarlo detiene la recogida y borra lo que este espacio de trabajo ya aportó.",
+
+  // Simitless v1 import (COMMERCIAL.md §2bis win-back)
+  "importV1.button": "Importar desde v1",
+  "importV1.working": "Importando…",
+  "importV1.done": "Se importaron {tables} tabla(s), {fields} campo(s) y {records} registro(s).",
+  "importV1.notCarried": "Lo que no vino con ello:",
 };

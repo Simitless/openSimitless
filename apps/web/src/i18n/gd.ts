@@ -248,4 +248,11 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "research.workspaceConsent": "Cuir structar an rum-obrach seo ris",
   "research.withdrawHint":
     "Ma chuireas tu dheth e, sguiridh an cruinneachadh agus thèid na chuir an rum-obrach seo ris mu thràth a sguabadh às.",
+
+  // Simitless v1 import (COMMERCIAL.md §2bis win-back)
+  "importV1.button": "Ion-phortaich o v1",
+  "importV1.working": "'Ga ion-phortachadh…",
+  "importV1.done":
+    "Chaidh {tables} clàr, {fields} raon agus {records} clàr-innteart ion-phortachadh.",
+  "importV1.notCarried": "Na thàinig nach do thàinig:",
 };

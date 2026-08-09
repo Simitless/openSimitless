@@ -236,4 +236,10 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "research.workspaceConsent": "Bidra med den här arbetsytans struktur",
   "research.withdrawHint":
     "Att stänga av detta stoppar insamlingen och raderar det arbetsytan redan har bidragit med.",
+
+  // Simitless v1 import (COMMERCIAL.md §2bis win-back)
+  "importV1.button": "Importera från v1",
+  "importV1.working": "Importerar…",
+  "importV1.done": "Importerade {tables} tabell(er), {fields} fält och {records} poster.",
+  "importV1.notCarried": "Det som inte följde med:",
 };

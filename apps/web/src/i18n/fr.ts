@@ -251,4 +251,11 @@ export const fr: Record<TranslationKey, string> = {
   "research.workspaceConsent": "Contribuer avec la structure de cet espace de travail",
   "research.withdrawHint":
     "Désactiver arrête la collecte et supprime ce que cet espace de travail a déjà transmis.",
+
+  // Simitless v1 import (COMMERCIAL.md §2bis win-back)
+  "importV1.button": "Importer depuis v1",
+  "importV1.working": "Import en cours…",
+  "importV1.done":
+    "{tables} type(s) de données, {fields} champ(s) et {records} enregistrement(s) importés.",
+  "importV1.notCarried": "Ce qui n'a pas suivi :",
 };
