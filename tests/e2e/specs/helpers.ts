@@ -3,6 +3,17 @@ import { type APIRequestContext, expect, type Page, request as pwRequest } from 
 /** The API runs on :3001; the web app (baseURL in the config) on :5173. */
 export const API_BASE = "http://localhost:3001";
 
+/**
+ * A second server instance on :3002, configured for S3 against the in-memory
+ * double (`s3-double.mjs`).
+ *
+ * A separate instance rather than switching the whole suite, because the
+ * storage driver is chosen at boot from `S3_BUCKET` and the local-disk
+ * assertions in `files-access.spec.ts` are worth keeping. Both instances share
+ * one database, so an account made against either is the same account.
+ */
+export const API_BASE_S3 = "http://localhost:3002";
+
 let counter = 0;
 function unique(prefix: string): string {
   counter += 1;
@@ -28,10 +39,10 @@ export interface AuthedApi {
 }
 
 /** Create a fresh account and return an API context carrying its session cookie. */
-export async function signUp(): Promise<AuthedApi> {
+export async function signUp(baseURL: string = API_BASE): Promise<AuthedApi> {
   const email = `${unique("e2e")}@example.com`;
   const password = "a-strong-password-1";
-  const api = await pwRequest.newContext({ baseURL: API_BASE });
+  const api = await pwRequest.newContext({ baseURL });
   const res = await api.post("/api/auth/sign-up/email", {
     data: { email, password, name: "E2E User" },
   });
@@ -226,8 +237,8 @@ export async function addMember(
 }
 
 /** Convenience: sign up and build a workspace → app → table in one call. */
-export async function freshApp() {
-  const { api, email } = await signUp();
+export async function freshApp(baseURL: string = API_BASE) {
+  const { api, email } = await signUp(baseURL);
   const ws = await createWorkspace(api);
   const app = await createApp(api, ws.id);
   const table = await createTable(api, ws.id, app.id);

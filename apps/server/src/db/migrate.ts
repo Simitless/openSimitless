@@ -17,25 +17,57 @@ import { schemaForWorkspace } from "./routing";
 
 const migrationsRoot = fileURLToPath(new URL("./migrations", import.meta.url));
 
+/**
+ * An arbitrary but fixed key for the migration advisory lock. Any constant
+ * works — what matters is that every process picks the same one.
+ */
+const MIGRATION_LOCK_KEY = 0x5_11_11_e5;
+
 async function migrateDatabase(url: string, dir: string, label: string): Promise<void> {
   const sql = postgres(url, { max: 1, onnotice: () => {} });
   try {
-    await sql`CREATE TABLE IF NOT EXISTS _migrations (
-      name text PRIMARY KEY,
-      applied_at timestamptz NOT NULL DEFAULT now()
-    )`;
-    const applied = new Set(
-      (await sql`SELECT name FROM _migrations`).map((row) => row.name as string),
-    );
-    const files = (await readdir(dir)).filter((f) => f.endsWith(".sql")).sort();
-    for (const file of files) {
-      if (applied.has(file)) continue;
-      const body = await readFile(path.join(dir, file), "utf8");
-      await sql.begin(async (tx) => {
-        await tx.unsafe(body);
-        await tx`INSERT INTO _migrations (name) VALUES (${file})`;
-      });
-      console.log(`[migrate] ${label}: applied ${file}`);
+    /**
+     * One migrator at a time, across every process pointed at this database.
+     *
+     * Migrating is idempotent per file — `applied` skips what is already
+     * recorded — but only if nobody else is doing it *concurrently*. Two
+     * servers booting together both read an empty `applied` set and both try
+     * to apply the same file: one wins, the other's transaction fails on a
+     * duplicate key or an object that now already exists, and that process
+     * dies at boot.
+     *
+     * Which is not hypothetical. It is exactly what a rolling deploy does,
+     * what `docker compose up --scale` does, and what the e2e suite started
+     * doing the moment it grew a second server instance — where it presented
+     * as the whole suite failing to connect, with nothing in the output
+     * naming migrations.
+     *
+     * A session-level advisory lock is the right tool: it is held by the
+     * connection, so a process that dies mid-migration releases it rather
+     * than wedging every future boot. The waiters then re-read `applied` and
+     * find the work already done.
+     */
+    await sql`SELECT pg_advisory_lock(${MIGRATION_LOCK_KEY})`;
+    try {
+      await sql`CREATE TABLE IF NOT EXISTS _migrations (
+        name text PRIMARY KEY,
+        applied_at timestamptz NOT NULL DEFAULT now()
+      )`;
+      const applied = new Set(
+        (await sql`SELECT name FROM _migrations`).map((row) => row.name as string),
+      );
+      const files = (await readdir(dir)).filter((f) => f.endsWith(".sql")).sort();
+      for (const file of files) {
+        if (applied.has(file)) continue;
+        const body = await readFile(path.join(dir, file), "utf8");
+        await sql.begin(async (tx) => {
+          await tx.unsafe(body);
+          await tx`INSERT INTO _migrations (name) VALUES (${file})`;
+        });
+        console.log(`[migrate] ${label}: applied ${file}`);
+      }
+    } finally {
+      await sql`SELECT pg_advisory_unlock(${MIGRATION_LOCK_KEY})`;
     }
   } finally {
     await sql.end();

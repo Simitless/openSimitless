@@ -1,4 +1,7 @@
 import type { DisplayPrefs, DisplayPrefsUpdate } from "./displayPrefs";
+import { uploadFile as uploadOne, type UploadOptions } from "./upload";
+
+export type { UploadOptions } from "./upload";
 
 export interface Workspace {
   id: string;
@@ -1695,25 +1698,12 @@ export const api = {
    * its app, a workspace icon neither. The scope decides the storage path, so
    * passing what you know is what keeps a bucket legible later.
    */
-  uploadFile: async (
+  uploadFile: (
     workspaceId: string,
     file: File,
     scope?: { appId?: string; typeId?: string },
-  ) => {
-    const body = new FormData();
-    body.append("file", file);
-    const path = scope?.appId
-      ? `/api/workspaces/${workspaceId}/applications/${scope.appId}/files${
-          scope.typeId ? `?typeId=${encodeURIComponent(scope.typeId)}` : ""
-        }`
-      : `/api/workspaces/${workspaceId}/files`;
-    const response = await fetch(path, {
-      method: "POST",
-      body,
-    });
-    if (!response.ok) throw new ApiError(response.status, `upload failed (${response.status})`);
-    return response.json() as Promise<{ url: string; name: string; size: number; mime: string }>;
-  },
+    options?: UploadOptions,
+  ) => uploadOne(workspaceId, file, scope ?? {}, options),
 
   exportUrl: (workspaceId: string, appId: string, typeId: string, format = "csv") =>
     `/api/workspaces/${workspaceId}/applications/${appId}/export?typeId=${typeId}&format=${format}`,

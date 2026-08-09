@@ -21,6 +21,52 @@ export default defineConfig({
   },
   webServer: [
     {
+      // A tiny in-memory S3, so the S3 driver and the direct-upload path are
+      // actually exercised. Both were previously shipped on inspection alone —
+      // every other file spec runs on the local-disk driver. See s3-double.mjs
+      // for what it does and does not prove.
+      command: "node s3-double.mjs",
+      url: "http://localhost:4569/simitless-test?list-type=2",
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+      // 403 without a signature is the double working correctly, and is what
+      // Playwright's readiness probe will see.
+      ignoreHTTPSErrors: true,
+    },
+    {
+      // A second server instance, configured for S3 against that double. A
+      // separate process rather than switching the whole suite: the driver is
+      // chosen at boot, and the local-disk assertions elsewhere are worth
+      // keeping. Same database, so accounts are shared.
+      command: "pnpm --filter @simitless/server dev",
+      url: "http://localhost:3002/api/health",
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+      cwd: "../..",
+      env: {
+        PORT: "3002",
+        RATE_LIMIT_SIGNUP_PER_HOUR: "100000",
+        RATE_LIMIT_WORKSPACES_PER_HOUR: "100000",
+        RATE_LIMIT_PUBLIC_PER_MINUTE: "100000",
+        S3_BUCKET: "simitless-test",
+        S3_ENDPOINT: "http://localhost:4569",
+        S3_REGION: "us-east-1",
+        S3_ACCESS_KEY_ID: "test-access-key",
+        S3_SECRET_ACCESS_KEY: "test-secret-key",
+        // Small enough that a modest test file is genuinely multipart: the
+        // point is to exercise splitting and reassembly, not to move
+        // gigabytes through a test.
+        MAX_UPLOAD_MB: "64",
+        // Two server processes share one Postgres, and its `max_connections`
+        // is 100 by default. This instance serves one spec file, so it gets a
+        // thin allowance and leaves the ceiling to :3001 — without which the
+        // suite fails as `sorry, too many clients already` on whichever
+        // request came next, nowhere near the cause.
+        DB_POOL_MAX: "2",
+        DB_CONTROL_POOL_MAX: "4",
+      },
+    },
+    {
       command: "pnpm --filter @simitless/server dev",
       url: "http://localhost:3001/api/health",
       reuseExistingServer: !process.env.CI,
