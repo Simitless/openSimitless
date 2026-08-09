@@ -232,6 +232,18 @@ export const en = {
   "terms.updated": "Our terms have been updated.",
   "terms.review": "Review the terms",
   "terms.accept": "Accept",
+
+  // Research consent (M37 phase 0)
+  "research.title": "Research & improvement",
+  "research.consent": "Help improve app suggestions",
+  "research.consentHint":
+    "Shares the shape of what you build — type and field names, and how they connect — never the data inside them.",
+  "research.accountHint":
+    "Applies to workspaces you create from now on; existing ones keep their own setting.",
+  "research.unanswered": "You haven't answered this yet.",
+  "research.workspaceConsent": "Contribute this workspace's structure",
+  "research.withdrawHint":
+    "Turning this off stops collection and deletes what this workspace already contributed.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

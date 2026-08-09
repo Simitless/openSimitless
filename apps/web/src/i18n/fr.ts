@@ -239,4 +239,16 @@ export const fr: Record<TranslationKey, string> = {
   "terms.updated": "Nos conditions générales ont été mises à jour.",
   "terms.review": "Consulter les conditions",
   "terms.accept": "Accepter",
+
+  // Research consent (M37 phase 0)
+  "research.title": "Recherche et amélioration",
+  "research.consent": "Aider à améliorer les suggestions d'applications",
+  "research.consentHint":
+    "Partage la structure de ce que vous construisez — noms des types et des champs, et leurs liens — jamais les données qu'ils contiennent.",
+  "research.accountHint":
+    "S'applique aux espaces de travail que vous créerez désormais ; les espaces existants conservent leur propre réglage.",
+  "research.unanswered": "Vous n'avez pas encore répondu.",
+  "research.workspaceConsent": "Contribuer avec la structure de cet espace de travail",
+  "research.withdrawHint":
+    "Désactiver arrête la collecte et supprime ce que cet espace de travail a déjà transmis.",
 };

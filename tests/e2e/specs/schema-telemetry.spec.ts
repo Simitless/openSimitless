@@ -1,6 +1,13 @@
 import { type APIRequestContext, expect, test } from "@playwright/test";
 import postgres from "postgres";
-import { createField, createTable, freshApp, signInAsPlatformAdmin } from "./helpers";
+import {
+  createField,
+  createTable,
+  createWorkspace,
+  freshApp,
+  signInAsPlatformAdmin,
+  signUp,
+} from "./helpers";
 
 /**
  * M37 phase 0 — the corpus, and the two gates in front of it.
@@ -21,6 +28,11 @@ import { createField, createTable, freshApp, signInAsPlatformAdmin } from "./hel
 const CONTROL_DB =
   process.env.CONTROL_DATABASE_URL ??
   "postgres://simitless:simitless@localhost:5433/simitless_control";
+
+interface WorkspaceRow {
+  id: string;
+  settings?: { schemaTelemetry?: boolean } | null;
+}
 
 interface CorpusRow {
   feature: string;
@@ -98,7 +110,7 @@ test("with consent, an outcome is recorded — and carries no workspace id", asy
   expect(row.corpus_key).toMatch(/^[0-9a-f]{64}$/);
 });
 
-test("withdrawing consent stops collection", async () => {
+test("withdrawing consent stops collection and takes back what was given", async () => {
   const { api, workspaceId } = await freshApp();
   await consent(api, workspaceId, true);
   await report(api, workspaceId, {
@@ -106,6 +118,13 @@ test("withdrawing consent stops collection", async () => {
     outcome: "accepted",
     suggestion: { kind: "text", name: "Before Withdrawal" },
   });
+  const names = () =>
+    corpusRows().then((rows) =>
+      rows.map((row) => (row.suggestion as { name?: string } | null)?.name ?? ""),
+    );
+  expect(await names(), "the event should have landed while consent held").toContain(
+    "before withdrawal",
+  );
 
   await consent(api, workspaceId, false);
   await report(api, workspaceId, {
@@ -114,11 +133,55 @@ test("withdrawing consent stops collection", async () => {
     suggestion: { kind: "text", name: "After Withdrawal" },
   });
 
-  const names = (await corpusRows()).map(
-    (row) => (row.suggestion as { name?: string } | null)?.name ?? "",
-  );
-  expect(names).toContain("before withdrawal");
-  expect(names).not.toContain("after withdrawal");
+  const after = await names();
+  expect(after, "collection should have stopped").not.toContain("after withdrawal");
+  // The stronger half: consent that can only be withdrawn going forward is a
+  // subscription, not a consent. The rows already contributed go too.
+  expect(after, "the earlier contribution should be gone").not.toContain("before withdrawal");
+});
+
+test("a new workspace starts on the creator's answer, and only that one", async () => {
+  const { api } = await signUp();
+  // Before answering: no seeding, because "never asked" is not a yes.
+  const silent = await createWorkspace(api);
+  const before = await api.get("/api/workspaces");
+  const beforeRow = ((await before.json()) as WorkspaceRow[]).find(
+    (row) => row.id === silent.id,
+  ) as WorkspaceRow;
+  expect(beforeRow.settings?.schemaTelemetry).toBeFalsy();
+
+  const saved = await api.post("/api/me/prefs", { data: { schemaTelemetry: true } });
+  expect(saved.ok(), await saved.text()).toBeTruthy();
+
+  const seeded = await createWorkspace(api);
+  const after = await api.get("/api/workspaces");
+  const rows = (await after.json()) as WorkspaceRow[];
+  expect(
+    (rows.find((row) => row.id === seeded.id) as WorkspaceRow).settings?.schemaTelemetry,
+    "a workspace created after the answer should carry it",
+  ).toBe(true);
+  // And the answer is a default, not a retro-active switch: the workspace that
+  // existed before it was given stays exactly as it was.
+  expect(
+    (rows.find((row) => row.id === silent.id) as WorkspaceRow).settings?.schemaTelemetry,
+    "an existing workspace must not be opted in behind its members' backs",
+  ).toBeFalsy();
+});
+
+test("the preference round-trips, and distinguishes declined from never asked", async () => {
+  const { api } = await signUp();
+  const fresh = await api.get("/api/me/prefs");
+  expect(
+    ((await fresh.json()) as { schemaTelemetry: boolean | null }).schemaTelemetry,
+    "never answered is null, not false",
+  ).toBeNull();
+
+  await api.post("/api/me/prefs", { data: { schemaTelemetry: false } });
+  const declined = await api.get("/api/me/prefs");
+  expect(
+    ((await declined.json()) as { schemaTelemetry: boolean | null }).schemaTelemetry,
+    "a decline is an answer and is stored as one",
+  ).toBe(false);
 });
 
 test("the corpus refuses anything that is not a kind and a name", async () => {
@@ -186,6 +249,59 @@ test("the admin summary counts the corpus, and the export carries no identifiers
   // researcher's.
   expect(body).not.toContain(workspaceId);
   expect(body).not.toContain("corpusKey");
+});
+
+test("the signup form asks, separately from the terms, and takes no for an answer", async ({
+  page,
+}) => {
+  const stamp = Date.now();
+  await page.goto("/");
+  await page.getByRole("button", { name: /create one/i }).click();
+  await page.getByPlaceholder(/name/i).first().fill("Research Decliner");
+  await page.getByPlaceholder(/email/i).fill(`research-no-${stamp}@example.com`);
+  await page.getByPlaceholder(/password/i).fill("a-strong-password-1");
+
+  // Unticked, and it stays that way unless somebody ticks it.
+  await expect(page.getByTestId("research-checkbox")).not.toBeChecked();
+  // The whole point of a second box: accepting the terms is enough to sign up.
+  // If this button were still disabled, research consent would be a condition
+  // of having an account, which is the one thing consent cannot be.
+  await page.getByTestId("terms-checkbox").check();
+  await expect(page.getByRole("button", { name: /create account/i })).toBeEnabled();
+  await page.getByRole("button", { name: /create account/i }).click();
+  await expect(page.getByText(/welcome to simitless/i)).toBeVisible();
+
+  const declined = await page.request.get("/api/me/prefs");
+  expect(
+    ((await declined.json()) as { schemaTelemetry: boolean | null }).schemaTelemetry,
+    "a box they were shown and left unticked is a decline, not a silence",
+  ).toBe(false);
+});
+
+test("ticking it at signup carries through to the workspaces that follow", async ({ page }) => {
+  const stamp = Date.now();
+  await page.goto("/");
+  await page.getByRole("button", { name: /create one/i }).click();
+  await page.getByPlaceholder(/name/i).first().fill("Research Contributor");
+  await page.getByPlaceholder(/email/i).fill(`research-yes-${stamp}@example.com`);
+  await page.getByPlaceholder(/password/i).fill("a-strong-password-1");
+  await page.getByTestId("terms-checkbox").check();
+  await page.getByTestId("research-checkbox").check();
+  await page.getByRole("button", { name: /create account/i }).click();
+  await expect(page.getByText(/welcome to simitless/i)).toBeVisible();
+
+  const prefs = await page.request.get("/api/me/prefs");
+  expect(((await prefs.json()) as { schemaTelemetry: boolean | null }).schemaTelemetry).toBe(true);
+
+  const created = await page.request.post("/api/workspaces", {
+    data: { name: `Research WS ${stamp}`, slug: `research-ws-${stamp}` },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const workspace = (await created.json()) as WorkspaceRow;
+  expect(
+    workspace.settings?.schemaTelemetry,
+    "the answer given at signup seeds the workspace",
+  ).toBe(true);
 });
 
 test("a real suggestion request records what was offered, and in what shape", async () => {

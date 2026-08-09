@@ -1,0 +1,26 @@
+-- M37 phase 0 — where a person's answer to "may we learn from the structure of
+-- what you build" is kept.
+--
+-- On the **user**, not the workspace, because it is asked at signup and a
+-- person has no workspace yet. It becomes the default for every workspace they
+-- create; `workspaces.settings.schemaTelemetry` remains the authority for what
+-- is actually collected, so changing one workspace later does not disturb the
+-- others, and changing this preference does not retroactively opt in
+-- workspaces that already exist.
+--
+-- ## Why a timestamp and not just a boolean
+--
+-- Consent is a thing somebody *did*, at a moment, and "when" is the question
+-- that gets asked when it is ever disputed — by a user, by a regulator, or by
+-- us wondering whether a corpus row predates an opt-out. It costs one column.
+-- The same reasoning gave B33's terms acceptance its own table; this is
+-- lighter because research consent is revocable and non-contractual, so a
+-- current-state pair is enough where terms needed a history.
+--
+-- NULL means never asked or never answered, which is the same as no. The
+-- default is emphatically not `false`-because-we-defaulted-it: the column is
+-- nullable so "declined" and "never got the question" stay distinguishable,
+-- and a deployment that turns collection on later can tell who still needs
+-- asking.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS schema_telemetry boolean;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS schema_telemetry_at timestamptz;

@@ -224,4 +224,16 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "terms.updated": "Vilkårene våre er oppdatert.",
   "terms.review": "Se gjennom vilkårene",
   "terms.accept": "Godta",
+
+  // Research consent (M37 phase 0)
+  "research.title": "Forskning og forbedring",
+  "research.consent": "Hjelp til med å forbedre appforslagene",
+  "research.consentHint":
+    "Deler strukturen i det du bygger — navn på typer og felter, og hvordan de henger sammen — aldri dataene i dem.",
+  "research.accountHint":
+    "Gjelder arbeidsområder du oppretter fra nå av; eksisterende beholder sin egen innstilling.",
+  "research.unanswered": "Du har ikke svart på dette ennå.",
+  "research.workspaceConsent": "Bidra med strukturen til dette arbeidsområdet",
+  "research.withdrawHint":
+    "Å slå dette av stopper innsamlingen og sletter det arbeidsområdet allerede har bidratt med.",
 };

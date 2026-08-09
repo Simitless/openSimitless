@@ -228,4 +228,16 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "terms.updated": "Unsere Nutzungsbedingungen wurden aktualisiert.",
   "terms.review": "Bedingungen ansehen",
   "terms.accept": "Akzeptieren",
+
+  // Research consent (M37 phase 0)
+  "research.title": "Forschung und Verbesserung",
+  "research.consent": "App-Vorschläge verbessern helfen",
+  "research.consentHint":
+    "Teilt die Struktur dessen, was Sie bauen — Namen von Typen und Feldern und ihre Verbindungen — niemals die darin enthaltenen Daten.",
+  "research.accountHint":
+    "Gilt für Arbeitsbereiche, die Sie ab jetzt anlegen; bestehende behalten ihre eigene Einstellung.",
+  "research.unanswered": "Sie haben darauf noch nicht geantwortet.",
+  "research.workspaceConsent": "Struktur dieses Arbeitsbereichs beitragen",
+  "research.withdrawHint":
+    "Ausschalten beendet die Erfassung und löscht, was dieser Arbeitsbereich bereits beigetragen hat.",
 };

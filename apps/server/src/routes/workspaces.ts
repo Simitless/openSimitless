@@ -17,6 +17,7 @@ import {
 import { env } from "../config";
 import { controlDb } from "../db/control";
 import { provisionWorkspace } from "../db/provision";
+import { forgetSchemaEvents } from "../modules/ai/schemaTelemetry";
 import { logAction } from "../modules/audit";
 import { bandwidthDaysOf, bandwidthOf, dayOf, monthStart } from "../modules/egress";
 import { purgeWorkspace } from "../modules/purge";
@@ -26,7 +27,7 @@ import { nextPastSlugs } from "../modules/slugs";
 import { storageQuotaMbFor, usageOf } from "../modules/storageUsage";
 import { bus } from "../realtime";
 
-const { workspaces, workspaceMembers, workspaceDatabases } = controlSchema;
+const { workspaces, workspaceMembers, workspaceDatabases, users } = controlSchema;
 
 const updateWorkspaceSchema = z.object({
   name: z.string().min(1).max(200).optional(),
@@ -201,9 +202,25 @@ export default async function workspaceRoutes(app: FastifyInstance) {
       const body = createWorkspaceSchema.parse(request.body);
       const userId = currentUserId(request);
 
+      // M37 phase 0: the creator answered "may we learn from the structure of
+      // what you build" once, at signup; a new workspace of theirs starts on
+      // that answer rather than asking again. Only a `true` seeds anything —
+      // NULL (never asked) and `false` both leave `settings` empty, so the
+      // absence of the key keeps meaning no.
+      const [creator] = await controlDb
+        .select({ schemaTelemetry: users.schemaTelemetry })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+
       const [workspace] = await controlDb
         .insert(workspaces)
-        .values({ name: body.name, slug: body.slug, createdBy: userId })
+        .values({
+          name: body.name,
+          slug: body.slug,
+          createdBy: userId,
+          ...(creator?.schemaTelemetry === true ? { settings: { schemaTelemetry: true } } : {}),
+        })
         .returning();
       if (!workspace) throw new Error("insert returned no row");
 
@@ -296,6 +313,16 @@ export default async function workspaceRoutes(app: FastifyInstance) {
       // takes effect on filters up to half a minute later, which reads as the
       // setting not having worked.
       if ("defaultZone" in settingsUpdates) invalidateZoneCache(workspaceId);
+      // M37 phase 0: withdrawing research consent takes back what was already
+      // contributed, rather than merely stopping the next event. Consent that
+      // can only be withdrawn going forward is a subscription, not a consent —
+      // and the corpus key is recomputable precisely so this is answerable.
+      // Awaited, unlike the collection itself: a person who just said "stop"
+      // is owed a response that means it, and the UI says the rows are gone.
+      if (settingsUpdates.schemaTelemetry === false) {
+        const forgotten = await forgetSchemaEvents(workspaceId);
+        if (forgotten > 0) console.info(`[telemetry] forgot ${forgotten} event(s) on withdrawal`);
+      }
       logAction({
         userId: currentUserId(request),
         workspaceId,

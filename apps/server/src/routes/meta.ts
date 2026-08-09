@@ -43,6 +43,16 @@ export default async function metaRoutes(app: FastifyInstance) {
     version: env.TERMS_VERSION,
     termsUrl: env.PLATFORM_TERMS_URL || null,
     privacyUrl: env.PLATFORM_PRIVACY_URL || null,
+    /**
+     * Whether this deployment collects the M37 corpus at all.
+     *
+     * The signup form asks for research consent only when the answer is yes.
+     * Asking otherwise would be worse than pointless: it puts a question in
+     * front of somebody that this deployment cannot act on either way, and a
+     * consent screen that does nothing teaches people that consent screens do
+     * nothing.
+     */
+    schemaTelemetry: env.SCHEMA_TELEMETRY,
   }));
 
   app.get("/meta/field-types", async () => {

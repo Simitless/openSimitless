@@ -541,9 +541,27 @@ For production, prefer **vLLM** (or HF TGI) on a GPU host — same
 
 **Off by default, and it needs two gates open**: `SCHEMA_TELEMETRY` on the
 deployment, and `settings.schemaTelemetry` on the workspace (via
-`PATCH /api/workspaces/:id`). An operator turning collection on does not opt
+`PATCH /api/workspaces/:id`, or the **Research & improvement** section of
+workspace settings, admin-only). An operator turning collection on does not opt
 their customers in, and a workspace saying yes on a deployment that collects
 nothing changes nothing.
+
+**Where the answer is asked for.** `SCHEMA_TELEMETRY` on makes
+`GET /api/meta/terms` report `schemaTelemetry: true`, which is what puts a
+second, **optional** checkbox on the signup form — separate from the required
+terms box, because research consent cannot be a condition of having an account.
+The answer is stored on the *user* (`users.schema_telemetry`, with
+`schema_telemetry_at`), which is a default rather than an authority: it seeds
+`settings.schemaTelemetry` on workspaces created afterwards and never touches
+one that already exists. `null` there means never asked, which is a different
+fact from a decline and the reason the column is nullable — a deployment that
+turns collection on later can tell who still needs the question. The account
+screen shows the same toggle for changing the answer.
+
+**Withdrawal takes back what was given.** Setting `settings.schemaTelemetry`
+to `false` deletes that workspace's rows as well as stopping the next one.
+Consent that can only be withdrawn going forward is a subscription, not a
+consent — and the corpus key is recomputable precisely so this is answerable.
 
 **Nothing leaves the instance.** Rows land in this deployment's own control
 database; the platform calls home nowhere, on any setting.

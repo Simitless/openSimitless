@@ -50,6 +50,18 @@ export const users = pgTable("users", {
    * others see).
    */
   displayPrefs: jsonb("display_prefs").notNull().default({}),
+  /**
+   * M37 phase 0 — consent to contribute schema-level structure to the learning
+   * corpus. Seeds `workspaces.settings.schemaTelemetry` on the workspaces this
+   * person creates; that setting stays the authority for collection.
+   *
+   * **Nullable on purpose**: null is "never asked or never answered", which is
+   * the same as no for collection but a different thing to know — a deployment
+   * that turns collection on later can tell who still needs the question.
+   */
+  schemaTelemetry: boolean("schema_telemetry"),
+  /** When they answered. Consent is a thing somebody did, at a moment. */
+  schemaTelemetryAt: timestamp("schema_telemetry_at", { withTimezone: true }),
   /** B23 P2 dormancy: when the "account will be deleted" warning was sent. */
   dormantNotifiedAt: timestamp("dormant_notified_at", { withTimezone: true }),
   /** Operator protection: never swept by the dormant-account cycle. */

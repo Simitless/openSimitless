@@ -66,6 +66,48 @@ function JoinRequestsPanel({ workspaceId }: { workspaceId: string }) {
 }
 
 /**
+ * M37 phase 0 — whether this workspace contributes to the learning corpus.
+ *
+ * The workspace setting is the authority for what is actually collected; the
+ * account preference only seeds it at creation. Admin-only, because it is a
+ * decision about everybody's work in here rather than about the person
+ * clicking, and absent entirely on a deployment that collects nothing.
+ */
+function ResearchSection({ workspaceId }: { workspaceId: string }) {
+  const t = useT();
+  const queryClient = useQueryClient();
+  const collects = useQuery({ queryKey: ["terms-meta"], queryFn: api.termsMeta });
+  const workspaces = useQuery({ queryKey: ["workspaces"], queryFn: api.workspaces });
+  const workspace = workspaces.data?.find((candidate) => candidate.id === workspaceId);
+  const set = useMutation({
+    mutationFn: (schemaTelemetry: boolean) => api.updateWorkspace(workspaceId, { schemaTelemetry }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["workspaces"] }),
+  });
+  if (!collects.data?.schemaTelemetry) return null;
+  return (
+    <section className="mt-6 rounded-lg border p-4">
+      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+        {t("research.title")}
+      </h3>
+      <div className="flex flex-col gap-2 text-sm">
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            data-testid="workspace-research-toggle"
+            checked={workspace?.settings?.schemaTelemetry === true}
+            onChange={(event) => set.mutate(event.target.checked)}
+          />
+          {t("research.workspaceConsent")}
+        </label>
+        <p className="text-xs text-gray-400">{t("research.consentHint")}</p>
+        <p className="text-xs text-gray-400">{t("research.withdrawHint")}</p>
+        {set.isError && <p className="text-sm text-red-600">{set.error.message}</p>}
+      </div>
+    </section>
+  );
+}
+
+/**
  * The settings themselves, taking the workspace as an argument.
  *
  * M43 follow-up 4 wanted these over the workspace page as a drawer, the way
@@ -289,6 +331,8 @@ export function WorkspaceSettingsPanel({ workspaceId }: { workspaceId: string })
           </div>
         </form>
       </section>
+
+      {isAdmin && <ResearchSection workspaceId={workspaceId} />}
 
       {isAdmin && <AiProviderSection workspaceId={workspaceId} />}
 

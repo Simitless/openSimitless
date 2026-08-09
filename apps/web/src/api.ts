@@ -14,6 +14,8 @@ export interface Workspace {
     website?: string;
     supportContact?: string;
     defaultLanguage?: string;
+    /** M37 phase 0: absent reads as no, which is why it is never written false-by-default. */
+    schemaTelemetry?: boolean;
   };
   createdAt: string;
   role?: string;
@@ -854,6 +856,8 @@ export const api = {
       website?: string | null;
       supportContact?: string | null;
       defaultLanguage?: string | null;
+      /** Turning this off also deletes what this workspace already contributed. */
+      schemaTelemetry?: boolean;
     },
   ) =>
     request<Workspace>(`/api/workspaces/${workspaceId}`, {
@@ -946,9 +950,17 @@ export const api = {
     request<Prospect[]>(`/api/workspaces/${workspaceId}/applications/${appId}/prospects`),
   /** B33 consent: what the signup form needs, before any session exists. */
   termsMeta: () =>
-    request<{ version: string; termsUrl: string | null; privacyUrl: string | null }>(
-      `/api/meta/terms`,
-    ),
+    request<{
+      version: string;
+      termsUrl: string | null;
+      privacyUrl: string | null;
+      /**
+       * M37 phase 0: whether this deployment collects the learning corpus at
+       * all. False hides the research-consent checkbox entirely — a consent
+       * question nobody can act on teaches people to ignore consent questions.
+       */
+      schemaTelemetry: boolean;
+    }>(`/api/meta/terms`),
   /** B33: where the signed-in user stands against the current terms. */
   myTerms: () =>
     request<{
@@ -997,6 +1009,11 @@ export const api = {
        * contrast, text size. An absent key means "follow my browser/device".
        */
       displayPrefs: DisplayPrefs;
+      /**
+       * M37 phase 0 research consent. `null` means never answered, which is
+       * not the same fact as `false` (declined) and shows differently.
+       */
+      schemaTelemetry: boolean | null;
     }>("/api/me/prefs"),
   setMePrefs: (input: {
     locale?: string;
@@ -1004,6 +1021,8 @@ export const api = {
     profile?: UserProfile;
     /** A `null` on any key clears it and goes back to following the device. */
     displayPrefs?: DisplayPrefsUpdate;
+    /** Seeds every workspace created afterwards; never changes existing ones. */
+    schemaTelemetry?: boolean;
   }) => request<{ ok: boolean }>("/api/me/prefs", json(input)),
   convertFieldKind: (
     workspaceId: string,

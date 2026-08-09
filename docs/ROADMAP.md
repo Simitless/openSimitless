@@ -233,6 +233,14 @@ Rows are **pseudonymous, not anonymous** — an HMAC of the workspace id, so a
 deletion request stays serviceable (and fires automatically on purge). Calling
 that anonymous would be a lie; see `0039_schema_events.sql`.
 
+**The consent is asked for, not assumed** (2026-08-09). An optional checkbox at
+signup, separate from the required terms box; the answer lands on the user
+(`users.schema_telemetry`, nullable so "declined" and "never asked" stay
+distinguishable) and seeds `settings.schemaTelemetry` on workspaces created
+afterwards, never on ones that already exist. Both the account screen and
+workspace settings show a toggle. Withdrawing at the workspace deletes what it
+already contributed rather than merely stopping the next event.
+
 The original reasoning, unchanged:
 
 **Phase 0 is the only phase to build now**, and it is worth building now

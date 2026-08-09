@@ -226,4 +226,16 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "terms.updated": "Mae ein telerau wedi'u diweddaru.",
   "terms.review": "Adolygu'r telerau",
   "terms.accept": "Derbyn",
+
+  // Research consent (M37 phase 0)
+  "research.title": "Ymchwil a gwella",
+  "research.consent": "Helpu i wella'r awgrymiadau apiau",
+  "research.consentHint":
+    "Yn rhannu siâp yr hyn rydych yn ei adeiladu — enwau mathau a meysydd, a sut maent yn cysylltu — byth y data sydd ynddynt.",
+  "research.accountHint":
+    "Yn berthnasol i weithleoedd a grëwch o hyn ymlaen; mae'r rhai presennol yn cadw eu gosodiad eu hunain.",
+  "research.unanswered": "Nid ydych wedi ateb hyn eto.",
+  "research.workspaceConsent": "Cyfrannu strwythur y gweithle hwn",
+  "research.withdrawHint":
+    "Mae diffodd hyn yn atal y casglu ac yn dileu'r hyn y mae'r gweithle hwn eisoes wedi'i gyfrannu.",
 };
