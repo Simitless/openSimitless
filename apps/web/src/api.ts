@@ -1295,6 +1295,23 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/ai/suggest-fields`,
       json({ typeId }),
     ),
+  /**
+   * M37 phase 0 — tell the server what became of a suggestion.
+   *
+   * Refused server-side unless the deployment collects and this workspace
+   * consented, so calling it unconditionally is safe: the server answers 204
+   * and records nothing. Fire-and-forget at every call site — research
+   * bookkeeping must never fail a real action.
+   */
+  reportAiOutcome: (
+    workspaceId: string,
+    event: {
+      feature: "suggest-fields" | "generate-app" | "formula" | "csv-mapping";
+      outcome: "accepted" | "edited" | "rejected";
+      suggestion?: { kind: string; name: string };
+      final?: { kind: string; name: string };
+    },
+  ) => request<void>(`/api/workspaces/${workspaceId}/ai/telemetry`, json(event)).catch(() => {}),
   aiCsvMapping: (
     workspaceId: string,
     appId: string,

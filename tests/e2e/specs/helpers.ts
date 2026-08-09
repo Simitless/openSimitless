@@ -1,4 +1,10 @@
-import { type APIRequestContext, expect, type Page, request as pwRequest } from "@playwright/test";
+import {
+  type APIRequestContext,
+  expect,
+  type Locator,
+  type Page,
+  request as pwRequest,
+} from "@playwright/test";
 
 /** The API runs on :3001; the web app (baseURL in the config) on :5173. */
 export const API_BASE = "http://localhost:3001";
@@ -30,6 +36,27 @@ function slugify(name: string): string {
       .replace(/^-+|-+$/g, "")
       .slice(0, 60) || "x"
   );
+}
+
+/**
+ * Choose an option from a `<select>` whose options arrive asynchronously.
+ *
+ * `selectOption` retries, but only ever reports "did not find some options" —
+ * so a select whose list never loads burns the whole 60-second budget and then
+ * says nothing about why. Both of the browser specs that flake on a loaded
+ * machine fail exactly this way (`record-rules`, `wizards-ui`), because the
+ * options depend on a query that has not resolved when the click that opened
+ * the row lands.
+ *
+ * Waiting for the option itself turns that into a normal assertion: it fails
+ * in seconds, and it names the value that never appeared.
+ */
+export async function selectWhenReady(select: Locator, value: string): Promise<void> {
+  await expect(
+    select.locator(`option[value="${value}"]`),
+    `the option "${value}" never appeared in this select`,
+  ).toHaveCount(1);
+  await select.selectOption(value);
 }
 
 export interface AuthedApi {

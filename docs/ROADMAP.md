@@ -213,6 +213,28 @@ forced:
 | **3 — Student** | phase 2 beating the baseline, and enough accepted LLM generations to train on | the small model absorbing the high-frequency suggestions; LLM keeps the open-ended work |
 | **4 — Offline** | phase 3 good enough to stand alone | the student ships *with* the platform: no API key, no latency, no cost — the self-host differentiator |
 
+**Phase 0 is built** (2026-08-09). `schema_events` collects, behind two
+consent gates that must both be open: `SCHEMA_TELEMETRY` (deployment, default
+off) and `workspaces.settings.schemaTelemetry` (per workspace, default off).
+`modules/ai/canonical.ts` is the canonical form — ids stripped, ordering and
+case normalised, config **keys** kept and their **values** dropped, because a
+default value or a filter can quote a real customer. `GET
+/api/admin/telemetry/schema` counts the corpus (the phase-1 gate) and
+`…/export` streams it as NDJSON without a database dump.
+
+One deliberate departure from the sketch below: **no lemmatisation or
+stemming.** "Invoices" → "invoice" needs per-language rules and this platform
+runs in twelve locales, so a crude English plural-strip would be wrong for
+most of the corpus and *irreversibly* so. Stemming is a modelling decision,
+revisable at training time against a real corpus; discarding the original
+token is not. Collection destroys only what is certainly noise.
+
+Rows are **pseudonymous, not anonymous** — an HMAC of the workspace id, so a
+deletion request stays serviceable (and fires automatically on purge). Calling
+that anonymous would be a lie; see `0039_schema_events.sql`.
+
+The original reasoning, unchanged:
+
 **Phase 0 is the only phase to build now**, and it is worth building now
 precisely because it is cheap and its value compounds: every day it is not
 collecting is a day of corpus that does not exist. It is also the phase with

@@ -58,6 +58,15 @@ const updateWorkspaceSchema = z.object({
     .refine((zone) => isValidZone(zone), { error: "not a valid IANA time zone" })
     .nullable()
     .optional(),
+  /**
+   * M37 phase 0 — consent to contribute schema-level signals to the learning
+   * corpus. One of two gates: `SCHEMA_TELEMETRY` must also be on, so an
+   * operator cannot opt a workspace in and a workspace cannot opt into a
+   * deployment that collects nothing.
+   *
+   * Default absent, which reads as no. Opt-in has to be an act.
+   */
+  schemaTelemetry: z.boolean().optional(),
 });
 
 /** Keys merged into the workspace `settings` JSONB rather than table columns. */
@@ -69,6 +78,7 @@ const SETTINGS_KEYS = [
   "supportContact",
   "defaultLanguage",
   "defaultZone",
+  "schemaTelemetry",
 ] as const;
 
 export default async function workspaceRoutes(app: FastifyInstance) {

@@ -11,6 +11,7 @@ import {
   bigint,
   boolean,
   doublePrecision,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -210,6 +211,33 @@ export const workspaceStorage = pgTable("workspace_storage", {
   measuredAt: timestamp("measured_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * M37 phase 0 — schema-level signals for the learning corpus.
+ *
+ * See `0039_schema_events.sql` for what is and is not in here, why
+ * `corpusKey` is pseudonymous rather than anonymous, and the two consent
+ * gates that must both be open before a row is ever written.
+ */
+export const schemaEvents = pgTable(
+  "schema_events",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => newId("schemaEvent")),
+    /** HMAC of the workspace id — never the id itself. */
+    corpusKey: text("corpus_key").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    feature: text("feature").notNull(),
+    /** shown | accepted | edited | rejected */
+    outcome: text("outcome").notNull(),
+    suggestion: jsonb("suggestion"),
+    final: jsonb("final"),
+    context: jsonb("context"),
+    structureHash: text("structure_hash"),
+  },
+  (table) => [index("schema_events_at_idx").on(table.at)],
+);
 
 /**
  * Bytes a workspace sent to the outside world, per day.

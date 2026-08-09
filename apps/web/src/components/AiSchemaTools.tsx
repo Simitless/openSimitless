@@ -45,6 +45,16 @@ export default function AiSchemaTools({
     onSuccess: (_created, field) => {
       setSuggestions((previous) => previous?.filter((entry) => entry !== field) ?? null);
       void invalidateTypes();
+      // M37 phase 0: only the client knows a suggestion was taken — the
+      // server saw itself offer five fields and nothing after that. The
+      // accept rate is what phase 1 exists to measure, and it is the number
+      // that decides whether a small model is worth training at all.
+      // Fire-and-forget: research bookkeeping must never fail a real action.
+      void api.reportAiOutcome(workspaceId, {
+        feature: "suggest-fields",
+        outcome: "accepted",
+        suggestion: { kind: field.kind, name: field.name },
+      });
     },
   });
 

@@ -28,6 +28,8 @@ import {
   suggestFieldsSystem,
   workflowSystem,
 } from "../modules/ai";
+import { definitionHash, normaliseName } from "../modules/ai/canonical";
+import { collectsSchemaTelemetry, recordSchemaEvent } from "../modules/ai/schemaTelemetry";
 import { logAction } from "../modules/audit";
 import { encryptSecret } from "../modules/credentials";
 import { scrubEntryData } from "../modules/entries/acl";
@@ -65,6 +67,21 @@ const csvMappingSchema = z.object({
     .default([]),
 });
 const workflowDraftSchema = z.object({ description: z.string().min(1).max(1000) });
+
+/**
+ * M37 phase 0 — a suggestion's outcome, reported by the client.
+ *
+ * Narrow on purpose. A `kind` is from a fixed vocabulary and a `name` is
+ * normalised before storage; nothing else is accepted, because "the client
+ * sends the telemetry" is exactly how free text ends up in a corpus that
+ * promised to hold none.
+ */
+const telemetrySchema = z.object({
+  feature: z.enum(["suggest-fields", "generate-app", "formula", "csv-mapping"]),
+  outcome: z.enum(["accepted", "edited", "rejected"]),
+  suggestion: z.object({ kind: z.string().max(100), name: z.string().max(300) }).optional(),
+  final: z.object({ kind: z.string().max(100), name: z.string().max(300) }).optional(),
+});
 
 /** Dummy per-kind values so a proposed formula can be dry-evaluated. */
 function dummyValueFor(kind: string): unknown {
@@ -119,6 +136,39 @@ export default async function aiRoutes(app: FastifyInstance) {
       ? { ...base, baseUrl: "", hasKey: false }
       : { ...base, baseUrl: config.baseUrl, hasKey: config.apiKey !== "" };
   });
+
+  /**
+   * M37 phase 0 — what happened to a suggestion.
+   *
+   * Only the client knows: the server sees that it offered five fields and
+   * never that one was added, edited or ignored. And the accept rate is the
+   * whole point of phase 1 — it is what says whether the LLM's suggestions are
+   * worth anything and, later, what a small model would have to beat.
+   *
+   * Refused unless both consent gates are open, and the payload is narrowed
+   * to `{kind, name}` here rather than trusted: this is a route a client
+   * posts to, and "the client sends the telemetry" is how free text ends up
+   * in a corpus that promised to hold none.
+   */
+  app.post(
+    "/workspaces/:workspaceId/ai/telemetry",
+    { schema: { zodBody: telemetrySchema } },
+    async (request, reply) => {
+      const { workspaceId } = request.params as { workspaceId: string };
+      const body = telemetrySchema.parse(request.body);
+      if (!(await collectsSchemaTelemetry(workspaceId))) return reply.code(204).send();
+      recordSchemaEvent({
+        workspaceId,
+        feature: body.feature,
+        outcome: body.outcome,
+        suggestion: body.suggestion
+          ? { kind: body.suggestion.kind, name: normaliseName(body.suggestion.name) }
+          : null,
+        final: body.final ? { kind: body.final.kind, name: normaliseName(body.final.name) } : null,
+      });
+      return reply.code(204).send();
+    },
+  );
 
   /** Save the provider config (admin+). Blank apiKey keeps the stored one. */
   app.put(
@@ -232,6 +282,16 @@ export default async function aiRoutes(app: FastifyInstance) {
       // `ai.model`, not `config.model`: the soft landing can have moved the
       // call to another provider after the config was resolved, and the model
       // named here has to be the one that actually produced this definition.
+      // The structure only — `definitionHash` strips ids and config values,
+      // so what lands is "an app of this shape was generated", never the
+      // prompt or anything in it.
+      recordSchemaEvent({
+        workspaceId,
+        feature: "generate-app",
+        outcome: "shown",
+        structureHash: definitionHash(definition),
+        context: { types: definition.types.length },
+      });
       return { definition, model: ai.model, tier: ai.tier, degraded: ai.degraded };
     },
   );
@@ -419,6 +479,22 @@ export async function aiAppRoutes(app: FastifyInstance) {
           field.kind !== "object" &&
           !existingNames.has(field.name.toLowerCase()),
       );
+      // M37 phase 0: what was offered, and in what shape of table. The
+      // outcome — whether anybody took it — arrives separately from the
+      // client, because only the client knows.
+      recordSchemaEvent({
+        workspaceId,
+        feature: "suggest-fields",
+        outcome: "shown",
+        suggestion: fields.map((field) => ({
+          kind: field.kind,
+          name: normaliseName(field.name),
+        })),
+        context: {
+          table: normaliseName(table.name),
+          kinds: [...new Set(existing.map((field) => field.kind))].sort(),
+        },
+      });
       return { fields, tier: ai.tier, degraded: ai.degraded };
     },
   );
