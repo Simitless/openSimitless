@@ -90,6 +90,11 @@ export default async function aiRoutes(app: FastifyInstance) {
    * configured. The settings screen needs the difference: "AI is on, provided
    * by the platform" and "AI is on, and you are paying for it" are the same
    * `configured: true` and very different things to be told.
+   *
+   * `platform-free` is the third answer: the platform's key, on the cheap
+   * model, because this workspace is not on a paying plan. It is reported
+   * rather than hidden — a person should know which model is answering them
+   * *before* they judge the answer, and it is where an upgrade prompt belongs.
    */
   app.get("/workspaces/:workspaceId/ai", async (request) => {
     const { workspaceId } = request.params as { workspaceId: string };
@@ -105,7 +110,12 @@ export default async function aiRoutes(app: FastifyInstance) {
     // The platform's own base URL and whether it holds a key are the
     // operator's business, not a workspace admin's — and this workspace has
     // no key of its own to report when it is riding the platform's.
-    return config.source === "platform"
+    //
+    // Tested against `!== "workspace"` rather than `=== "platform"`: the free
+    // tier is also the platform's key, and naming the sources that must be
+    // redacted is a list that goes stale the next time one is added. The
+    // question is "is this config theirs", and only one answer means yes.
+    return config.source !== "workspace"
       ? { ...base, baseUrl: "", hasKey: false }
       : { ...base, baseUrl: config.baseUrl, hasKey: config.apiKey !== "" };
   });

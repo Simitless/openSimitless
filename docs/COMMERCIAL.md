@@ -148,6 +148,18 @@ The R3 meter makes this cheap: the budget check already runs before the
 provider request and already knows the balance. The fallback is a second model
 name in config and a branch.
 
+**Built.** `AI_FREE_*` configures the cheaper provider, `AI_PAID_PLANS` says
+which plans opt out of it, and a *spend* refusal on the platform's standard
+provider now lands on the free model instead of throwing. Deliberately narrow:
+never for the per-user rate limit (that bounds a stolen session, and serving it
+more cheaply would defeat it), never for a workspace on its own key, and never
+onto the model that just blew the budget. See OPERATIONS.md §Two tiers.
+
+What is still missing is the *telling*: the status route says which tier a
+workspace is on, so the UI can show a badge and an upgrade prompt, but there is
+no per-response "this answer came from the fallback". That is the visible half
+of the upsell and it needs `runAi` to report back through every call site.
+
 ### 3.2 Subscription first, credits as top-up
 
 People understand **seats**. A plan that includes a monthly AI allowance per

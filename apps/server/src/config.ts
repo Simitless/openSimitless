@@ -247,6 +247,39 @@ const envSchema = z.object({
   AI_BASE_URL: z.string().default(""),
   AI_API_KEY: z.string().default(""),
   /**
+   * A second, cheaper provider for the free tier — COMMERCIAL.md §2.1's
+   * largest single lever, and the one that costs a config value rather than
+   * an engineering project.
+   *
+   * Point it at a small hosted model, or at a model you run yourself
+   * (`openai-compatible` + a `llama.cpp`/vLLM/Ollama URL, with
+   * `AI_MAX_CONCURRENCY` set). A completion from hardware you already rent has
+   * a marginal cost of approximately zero, which is what makes a free tier
+   * bounded by capacity rather than by spend.
+   *
+   * **Tiering is off unless `AI_FREE_MODEL` is set.** Leaving it unset is
+   * exactly today's behaviour — one platform provider for everybody — so no
+   * deployment changes shape by upgrading.
+   */
+  AI_FREE_PROVIDER: z.enum(["", "anthropic", "openai-compatible"]).default(""),
+  AI_FREE_MODEL: z.string().default(""),
+  AI_FREE_BASE_URL: z.string().default(""),
+  AI_FREE_API_KEY: z.string().default(""),
+  /**
+   * Which `workspaces.settings.plan` values count as paying, comma-separated
+   * (e.g. `team,business,enterprise`).
+   *
+   * Named rather than inferred because *this* repo does not know what a plan
+   * is — billing lives in the commercial build (ARCHITECTURE.md). All the open
+   * platform needs is a list of strings it can compare against, so a paid
+   * deployment can set the plan from wherever its subscriptions live without
+   * this code learning anything about subscriptions.
+   *
+   * A workspace whose plan is not on the list — including every workspace that
+   * has none — is on the free tier.
+   */
+  AI_PAID_PLANS: z.string().default(""),
+  /**
    * Spend, in money rather than tokens. `AI_PRICES` is a JSON object of
    * `{"<model prefix>": {"input": µ¢/Mtok, "output": µ¢/Mtok}}` and overrides
    * the built-in table completely; see `modules/ai/pricing.ts` for why the

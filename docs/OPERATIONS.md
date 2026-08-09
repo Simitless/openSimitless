@@ -31,6 +31,8 @@ backups and scaling. Development setup lives in the root README.
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | unset | OTLP traces endpoint (e.g. `http://localhost:4318/v1/traces`); enables OpenTelemetry auto-instrumentation of http/fastify/pg. |
 | `HISTORY_RETENTION_DAYS` | `0` | `> 0` prunes entry-history snapshots older than N days. `0` = keep forever. **Destroys audit history** — see §Scheduled jobs. |
 | `ACTIONS_RETENTION_DAYS` | `0` | `> 0` prunes `user_actions` rows older than N days. `0` = keep forever. |
+| `AI_FREE_PROVIDER` / `AI_FREE_MODEL` / `AI_FREE_BASE_URL` / `AI_FREE_API_KEY` | unset | A cheaper provider for workspaces not on a paying plan. Unset = no tiering. |
+| `AI_PAID_PLANS` | unset | Comma-separated `settings.plan` values that get the standard provider. Anything else is free. |
 | `AI_MAX_CONCURRENCY` | `0` | AI calls in flight at once; `0` = unbounded. **Set it when you run the model yourself** — see §Self-hosted AI. |
 | `AI_QUEUE_MAX_WAIT_MS` / `AI_QUEUE_MAX_DEPTH` | `30000` / `100` | How long a caller waits for capacity, and how many may wait. Past either: 503 + `Retry-After`. |
 | `BANDWIDTH_RETENTION_DAYS` | `400` | Prunes `workspace_bandwidth` day-rows older than N days. **Defaults ON**, like the perf archive. 400 rather than 365 so this month can still be compared with the same month last year. |
@@ -532,6 +534,49 @@ For production, prefer **vLLM** (or HF TGI) on a GPU host — same
 - **Hosted EU alternative:** using Mistral's own hosted API keeps data in the EU
   (helpful for GDPR/residency) but is *not* the same as never leaving your
   infrastructure. Self-host the weights when strict sovereignty is the goal.
+
+### Two tiers: a cheap model for the free tier
+
+`AI_FREE_PROVIDER` / `AI_FREE_MODEL` / `AI_FREE_BASE_URL` / `AI_FREE_API_KEY`
+configure a **second, cheaper provider**. A workspace whose
+`workspaces.settings.plan` is not listed in `AI_PAID_PLANS` — including every
+workspace that has no plan — is served by it.
+
+Resolution, most specific first:
+
+1. **the workspace's own configuration**, always. BYO-key is not a tier: a
+   workspace paying its own provider is never rerouted to ours;
+2. **the free provider**, when configured and the plan is not a paying one;
+3. **the standard platform provider** otherwise.
+
+`AI_FREE_MODEL` unset disables the whole mechanism, which is exactly the
+behaviour that existed before it: one provider for everybody.
+
+This repo knows nothing about subscriptions — billing lives in the commercial
+build (ARCHITECTURE.md). A plan is just a string somebody else writes into
+`workspaces.settings.plan`; the open platform's only question is whether that
+string is on a list. `PATCH /api/admin/workspaces/:id/quota` takes `plan` so an
+operator can set it without a commercial build at all. **Anything unrecognised
+is free**, which is the safe direction for a typo: the cheap model, never the
+expensive one.
+
+`GET /api/workspaces/:id/ai` reports `source: "platform-free"` so the UI can
+say which model is answering — a person should know that *before* judging the
+answer, and it is where an upgrade prompt belongs. The operator's endpoint and
+whether they hold a key stay redacted on both platform tiers.
+
+**Over budget, a paid workspace lands on the free model rather than being
+refused** (COMMERCIAL.md §3.1). Deliberately narrow: only for a *spend*
+refusal, never for the per-user rate limit (that one bounds a stolen session,
+and serving it more cheaply would defeat it), never for a workspace on its own
+key, and never onto the same model that blew the budget. Usage is recorded with
+`billed_to = 'platform-free'`, which is how you tell how much of a month's
+spend was the expensive model.
+
+Not built: telling the *user*, in the moment, that a particular answer came
+from the fallback. The status route says which tier they are on; a per-response
+"this one was degraded" badge would need `runAi` to report it back through
+every call site.
 
 ### Capacity: the queue in front of your own model
 

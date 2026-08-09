@@ -14,7 +14,7 @@ import { freshApp, signInAsPlatformAdmin } from "./helpers";
 
 interface AiStatus {
   configured: boolean;
-  source: "workspace" | "platform" | null;
+  source: "workspace" | "platform" | "platform-free" | null;
   provider?: string;
   model?: string;
   baseUrl?: string;
@@ -35,11 +35,16 @@ test("a brand-new workspace has working AI, provided by the platform", async () 
   const status = await statusOf(api, workspaceId);
 
   expect(status.configured, "AI must work without the workspace configuring it").toBe(true);
-  expect(status.source).toBe("platform");
-  expect(status.model).toBe("platform-test-model");
+  // On the free tier, because the test deployment configures one and a new
+  // workspace has no plan. `platform-free` is still the platform providing it
+  // — the difference from `platform` is which model, and it is reported rather
+  // than hidden so a person knows what is answering them.
+  expect(status.source).toBe("platform-free");
+  expect(status.model).toBe("platform-free-test-model");
 
   // The operator's endpoint and whether they hold a key are the operator's
-  // business. A workspace admin is told AI works, not how it is plumbed.
+  // business. A workspace admin is told AI works, not how it is plumbed —
+  // and that holds on either platform tier.
   expect(status.baseUrl).toBe("");
   expect(status.hasKey).toBe(false);
 });
@@ -68,8 +73,8 @@ test("a workspace's own configuration overrides the platform's", async () => {
   expect(cleared.status()).toBe(204);
   expect(await statusOf(api, workspaceId)).toMatchObject({
     configured: true,
-    source: "platform",
-    model: "platform-test-model",
+    source: "platform-free",
+    model: "platform-free-test-model",
   });
 });
 
@@ -88,7 +93,7 @@ test("a workspace's own configuration overrides the platform's", async () => {
 test("saving with a blank key does not adopt the platform's", async () => {
   const { api, workspaceId } = await freshApp();
   // Precondition: this workspace has no key of its own, only the platform's.
-  expect((await statusOf(api, workspaceId)).source).toBe("platform");
+  expect((await statusOf(api, workspaceId)).source).toBe("platform-free");
 
   const saved = await api.put(`/api/workspaces/${workspaceId}/ai`, {
     data: {

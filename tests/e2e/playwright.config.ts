@@ -99,6 +99,14 @@ export default defineConfig({
         // Priced so a metered call is not silently free, and so the admin
         // report has a number to show.
         AI_PRICES: '{"platform-test-model":{"input":100000,"output":500000}}',
+        // The free tier: a second, cheaper provider, and the plan names that
+        // opt out of it. Same `.invalid` endpoint — these specs assert which
+        // configuration is *chosen*, never a completion.
+        AI_FREE_PROVIDER: "openai-compatible",
+        AI_FREE_MODEL: "platform-free-test-model",
+        AI_FREE_BASE_URL: "http://platform-free-ai.invalid/v1",
+        AI_FREE_API_KEY: "sk-free-not-a-real-key",
+        AI_PAID_PLANS: "team,business",
         // B32 feedback has somewhere to go, so `feedback.spec.ts` exercises the
         // route rather than its "not configured on this server" refusal.
         FEEDBACK_EMAIL: "ops@example.test",
