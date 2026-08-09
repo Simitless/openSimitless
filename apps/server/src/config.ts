@@ -45,6 +45,16 @@ const envSchema = z.object({
    * afternoon.
    */
   INCOMPLETE_UPLOAD_DAYS: z.coerce.number().default(7),
+  /**
+   * How long per-day bandwidth rows are kept.
+   *
+   * Defaults ON, like `TIMINGS_RETENTION_DAYS` and for the same reason: the
+   * table grows with time and tenants rather than with the platform, so
+   * "forever" is a decision nobody makes deliberately. 400 days rather than a
+   * round year so this month can still be compared with the same month last
+   * year, which is the one comparison a bandwidth figure is actually for.
+   */
+  BANDWIDTH_RETENTION_DAYS: z.coerce.number().default(400),
   /** B33: current platform terms version; bumping it re-prompts every user. */
   TERMS_VERSION: z.string().default("1"),
   /** B33: operator-hosted terms/privacy URLs; empty = the built-in pages. */

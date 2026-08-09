@@ -34,10 +34,12 @@ export async function runRetentionSweep(now = new Date()): Promise<{
   historyDeleted: number;
   actionsDeleted: number;
   timingsDeleted: number;
+  bandwidthDeleted: number;
 }> {
   let historyDeleted = 0;
   let actionsDeleted = 0;
   let timingsDeleted = 0;
+  let bandwidthDeleted = 0;
 
   if (env.HISTORY_RETENTION_DAYS > 0) {
     const cutoff = retentionCutoff(now, env.HISTORY_RETENTION_DAYS);
@@ -68,7 +70,18 @@ export async function runRetentionSweep(now = new Date()): Promise<{
     timingsDeleted = gone.length;
   }
 
-  return { historyDeleted, actionsDeleted, timingsDeleted };
+  if (env.BANDWIDTH_RETENTION_DAYS > 0) {
+    // Compared as text, because the column is a `YYYY-MM-DD` day rather than an
+    // instant — and that ordering is exactly why the format was chosen.
+    const cutoff = retentionCutoff(now, env.BANDWIDTH_RETENTION_DAYS).toISOString().slice(0, 10);
+    const gone = await controlDb
+      .delete(controlSchema.workspaceBandwidth)
+      .where(lt(controlSchema.workspaceBandwidth.day, cutoff))
+      .returning({ day: controlSchema.workspaceBandwidth.day });
+    bandwidthDeleted = gone.length;
+  }
+
+  return { historyDeleted, actionsDeleted, timingsDeleted, bandwidthDeleted };
 }
 
 let job: Cron | null = null;
@@ -90,10 +103,12 @@ export function startRetention(): void {
 
   job = new Cron("22 4 * * *", async () => {
     try {
-      const { historyDeleted, actionsDeleted, timingsDeleted } = await runRetentionSweep();
-      if (historyDeleted > 0 || actionsDeleted > 0 || timingsDeleted > 0)
+      const { historyDeleted, actionsDeleted, timingsDeleted, bandwidthDeleted } =
+        await runRetentionSweep();
+      if (historyDeleted > 0 || actionsDeleted > 0 || timingsDeleted > 0 || bandwidthDeleted > 0)
         console.log(
-          `[retention] pruned ${historyDeleted} history snapshot(s), ${actionsDeleted} action log(s), ${timingsDeleted} page timing(s)`,
+          `[retention] pruned ${historyDeleted} history snapshot(s), ${actionsDeleted} action log(s), ` +
+            `${timingsDeleted} page timing(s), ${bandwidthDeleted} bandwidth day(s)`,
         );
     } catch (error) {
       console.error("[retention] sweep failed:", error);

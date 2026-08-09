@@ -11,6 +11,7 @@ import { auth } from "./auth/auth";
 import { env } from "./config";
 import { authorizeCollabJoin } from "./modules/collabAuth";
 import { isAllowedOrigin } from "./modules/domainOrigins";
+import { recordEgress } from "./modules/egress";
 import { verifyFileSig } from "./modules/fileUrls";
 import { clearRecordedRoutes, recordRoute } from "./modules/openapi";
 import { HOUR_MS, MINUTE_MS, tooManyRequests } from "./modules/rateLimit";
@@ -73,6 +74,29 @@ function trustProxyOption(): boolean | number | string[] {
     .filter(Boolean);
 }
 
+/**
+ * Which workspace a response should be billed to, or null.
+ *
+ * Two sources, and no third: the `:workspaceId` route parameter, which every
+ * workspace-scoped route in the API carries, and the first path segment of
+ * `/files/`, which is where the local driver's uploads live. Guessing from
+ * anything looser — a body field, a referer — would attribute bytes to a
+ * workspace on somebody else's say-so, and an attribution that can be wrong is
+ * worse than one that is absent.
+ */
+export function workspaceOfRequest(request: { params?: unknown; url?: string }): string | null {
+  const fromParams = (request.params as { workspaceId?: unknown } | undefined)?.workspaceId;
+  if (typeof fromParams === "string" && fromParams) return fromParams;
+  const url = request.url ?? "";
+  if (!url.startsWith("/files/")) return null;
+  const segment = url.slice("/files/".length).split(/[?#/]/)[0] ?? "";
+  try {
+    return decodeURIComponent(segment) || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({ logger: true, trustProxy: trustProxyOption() });
 
@@ -81,6 +105,37 @@ export async function buildApp(): Promise<FastifyInstance> {
   // route registrations below.
   clearRecordedRoutes();
   app.addHook("onRoute", recordRoute);
+
+  /**
+   * Count what leaves, per workspace (docs/OPERATIONS.md §Bandwidth).
+   *
+   * `onResponse` rather than `onSend`, because it fires for **every** response
+   * including the static-file ones @fastify/static serves and the 302 the S3
+   * driver answers with — and those two are the whole reason this exists.
+   * Egress is billed per gigabyte, and until now nothing counted a byte of it.
+   *
+   * The workspace comes from the route parameter where there is one, and from
+   * the `/files/<workspaceId>/…` path otherwise. A response that belongs to no
+   * workspace — sign-in, health, the template catalogue — is not attributed to
+   * one rather than being attributed to the wrong one.
+   *
+   * Deliberately cheap and synchronous: no database write happens here, only a
+   * counter in a Map (see `modules/egress.ts` for why it buffers).
+   */
+  app.addHook("onResponse", async (request, reply) => {
+    try {
+      const workspaceId = workspaceOfRequest(request);
+      if (!workspaceId) return;
+      // 302s carry no body; the object's bytes are counted in
+      // `routes/fileAccess.ts`, which is the only place that knows which
+      // object was authorised.
+      if (reply.statusCode === 302) return;
+      const length = Number(reply.getHeader("content-length"));
+      recordEgress(workspaceId, Number.isFinite(length) ? length : null);
+    } catch {
+      // Accounting must never turn a served response into a logged error.
+    }
+  });
 
   await app.register(cors, {
     // Same allow-list Better Auth trusts: the configured origins plus every

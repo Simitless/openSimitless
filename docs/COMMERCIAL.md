@@ -214,8 +214,20 @@ are closed. What exists now, in pricing terms:
 - **Incomplete multipart uploads are aborted** after
   `INCOMPLETE_UPLOAD_DAYS`, in addition to the bucket lifecycle rule.
 
-What is still **not** priced: the audit only measures objects. Bandwidth —
-egress on downloads, which on S3-compatible stores is usually the larger line —
-is not counted anywhere, and a media-heavy workspace can be cheap to store and
-expensive to serve. That is the next storage-cost question, and it needs a
-different mechanism (counting at the read path, not the write path).
+- **Egress is counted too.** `workspace_bandwidth` records bytes served per
+  workspace per day, from the read path rather than the write path — the other
+  half of the storage bill, and usually the larger one. On S3 it is the size of
+  the object whose download was authorised rather than a measurement (the bytes
+  never reach us), and the `unmeasured` column says how much of any figure to
+  believe. See OPERATIONS.md §Bandwidth.
+
+Deliberately **no egress ceiling**. A storage cap refuses an upload — bounded,
+reversible, and the person can delete something. An egress cap takes a
+customer's public app off the air mid-month, for visitors who did nothing
+wrong: §3.1's hard wall, in its most damaging form. The commercial answer to
+heavy egress is a plan that includes an allowance and bills the overage, not a
+switch that turns somebody's site off.
+
+So the inputs a storage/bandwidth line would be priced from now all exist and
+are measured. What does **not** exist is any billing on top of them: no plan,
+no allowance, no overage, no invoice. That is §3's decision, not a gap.

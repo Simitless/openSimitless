@@ -2,7 +2,9 @@ import { fromNodeHeaders } from "better-auth/node";
 import type { FastifyInstance } from "fastify";
 import { auth } from "../auth/auth";
 import { loadWorkspaceIds } from "../realtime";
+import { recordEgress } from "../modules/egress";
 import { verifyFileSig } from "../modules/fileUrls";
+import { learnObjectSize, objectSizeOf } from "../modules/objectSizes";
 import { storage } from "../modules/storage";
 import { storageKeyOf, storageKeyPartsOf } from "../modules/storageKeys";
 
@@ -28,6 +30,24 @@ import { storageKeyOf, storageKeyPartsOf } from "../modules/storageKeys";
  * twice over: our token has a short life, and so does the URL it leads to.
  */
 export default async function fileAccessRoutes(app: FastifyInstance) {
+  /**
+   * Count a download we authorised but will never see.
+   *
+   * The bytes go from the bucket to the browser without passing through this
+   * process, so the response's own length is 302 bytes of redirect and means
+   * nothing. What can be attributed is the size of the object — from the
+   * cache, filled by uploads and by background HEADs.
+   *
+   * A miss is recorded as *unmeasured* rather than estimated, and the HEAD it
+   * starts is never awaited: a picture must not load more slowly because we are
+   * doing bookkeeping about it.
+   */
+  const countRedirect = (workspaceId: string, key: string) => {
+    const size = objectSizeOf(key);
+    recordEgress(workspaceId, size);
+    if (size === null) learnObjectSize(key);
+  };
+
   app.get("/workspaces/:workspaceId/files/*", async (request, reply) => {
     const { workspaceId } = request.params as { workspaceId: string };
     const rest = (request.params as Record<string, string>)["*"] ?? "";
@@ -46,13 +66,18 @@ export default async function fileAccessRoutes(app: FastifyInstance) {
     // below the workspace, which is what `signFileUrl` signed.
     const { exp, sig } = request.query as { exp?: string; sig?: string };
     const fileName = [...parts.scope, parts.fileName].join("/");
-    if (verifyFileSig(workspaceId, fileName, exp, sig, Date.now() / 1000))
+    if (verifyFileSig(workspaceId, fileName, exp, sig, Date.now() / 1000)) {
+      countRedirect(workspaceId, key);
       return reply.redirect(await storage.presignGet(key), 302);
+    }
 
     const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
     if (session) {
       const memberOf = await loadWorkspaceIds(session.user.id);
-      if (memberOf.has(workspaceId)) return reply.redirect(await storage.presignGet(key), 302);
+      if (memberOf.has(workspaceId)) {
+        countRedirect(workspaceId, key);
+        return reply.redirect(await storage.presignGet(key), 302);
+      }
     }
     return reply.code(403).send({ error: "forbidden" });
   });

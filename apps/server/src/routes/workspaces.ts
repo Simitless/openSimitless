@@ -18,6 +18,7 @@ import { env } from "../config";
 import { controlDb } from "../db/control";
 import { provisionWorkspace } from "../db/provision";
 import { logAction } from "../modules/audit";
+import { bandwidthDaysOf, bandwidthOf, dayOf, monthStart } from "../modules/egress";
 import { purgeWorkspace } from "../modules/purge";
 import { invalidateZoneCache } from "../modules/requestZone";
 import { HOUR_MS, tooManyRequests } from "../modules/rateLimit";
@@ -132,6 +133,30 @@ export default async function workspaceRoutes(app: FastifyInstance) {
         storageQuotaMbFor(workspaceId),
       ]);
       return { ...usage, quotaMb: quotaMb > 0 ? quotaMb : null };
+    },
+  );
+
+  /**
+   * Bytes this workspace has sent, this month and per day.
+   *
+   * The companion to `/storage`, and the one an operator is more likely to be
+   * surprised by: storage accrues slowly and predictably, bandwidth arrives
+   * the day somebody links to a public app. `unmeasured` travels with it
+   * because on S3 the bytes never pass through us — see OPERATIONS.md.
+   */
+  app.get(
+    "/workspaces/:workspaceId/bandwidth",
+    { schema: { summary: "Bandwidth a workspace has used" } },
+    async (request) => {
+      const { workspaceId } = request.params as { workspaceId: string };
+      const now = new Date();
+      const from = monthStart(now);
+      const to = dayOf(now);
+      const [month, days] = await Promise.all([
+        bandwidthOf(workspaceId, from, to),
+        bandwidthDaysOf(workspaceId, from, to),
+      ]);
+      return { month, days };
     },
   );
 

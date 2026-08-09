@@ -211,6 +211,34 @@ export const workspaceStorage = pgTable("workspace_storage", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Bytes a workspace sent to the outside world, per day.
+ *
+ * See `0038_workspace_bandwidth.sql` for why this is per-day rather than a
+ * running total, and for what the figure does and does not include on S3.
+ */
+export const workspaceBandwidth = pgTable(
+  "workspace_bandwidth",
+  {
+    workspaceId: text("workspace_id").notNull(),
+    /** `YYYY-MM-DD`, UTC. A text day, like `platform_stats.day`. */
+    day: text("day").notNull(),
+    bytes: bigint("bytes", { mode: "number" }).notNull().default(0),
+    responses: integer("responses").notNull().default(0),
+    /**
+     * Responses counted with no byte figure attached — an S3 redirect whose
+     * object size was not known yet, a streamed response with no
+     * `Content-Length`. Kept separate rather than folded into `responses`,
+     * because a bandwidth number's credibility is exactly how much of it was
+     * measured, and a column that says "this many were not" is the cheapest
+     * way to never overstate it.
+     */
+    unmeasured: integer("unmeasured").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.workspaceId, table.day] })],
+);
+
 export const workspaceMembers = pgTable(
   "workspace_members",
   {

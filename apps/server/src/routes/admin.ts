@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { count, desc, eq, gt, sql } from "drizzle-orm";
+import { count, desc, eq, gt, gte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { controlSchema, dataSchema } from "@simitless/core";
 import { requireUser } from "../auth/session";
@@ -9,6 +9,7 @@ import { forEachWorkspace } from "../db/routing";
 import { formatMicrocents } from "../modules/ai/pricing";
 import { aiUsageByWorkspace } from "../modules/aiUsage";
 import { countEntriesOfTypes, tableTypeIdsOfWorkspace } from "../modules/entries/typeScope";
+import { flushEgress, monthStart } from "../modules/egress";
 import { auditWorkspaceStorage, runStorageAudit } from "../modules/storageAudit";
 
 const adminEmails = new Set(
@@ -71,6 +72,16 @@ export default async function adminRoutes(app: FastifyInstance) {
       })
       .from(controlSchema.workspaceStorage);
 
+    // Egress this month, platform-wide. Storage is a level and creeps;
+    // bandwidth is a flow and arrives — the month-to-date figure is the one
+    // that moves when somebody's public app gets linked from somewhere large.
+    const [served] = await controlDb
+      .select({
+        bytes: sql<number>`COALESCE(SUM(${controlSchema.workspaceBandwidth.bytes}), 0)::bigint`,
+      })
+      .from(controlSchema.workspaceBandwidth)
+      .where(gte(controlSchema.workspaceBandwidth.day, monthStart()));
+
     const stats = {
       users: users?.total ?? 0,
       workspaces: workspaces?.total ?? 0,
@@ -79,6 +90,8 @@ export default async function adminRoutes(app: FastifyInstance) {
       emailsSent: emails?.total ?? 0,
       storageBytes: Number(stored?.bytes ?? 0),
       storageObjects: Number(stored?.objects ?? 0),
+      /** Egress month-to-date, UTC. See OPERATIONS.md §Bandwidth. */
+      bandwidthBytesThisMonth: Number(served?.bytes ?? 0),
       quota: env.MAX_ENTRIES_PER_WORKSPACE || null,
       storage: env.S3_BUCKET ? "s3" : "local",
       locks: env.REDIS_URL ? "redis" : "memory",
@@ -428,6 +441,21 @@ export default async function adminRoutes(app: FastifyInstance) {
     for (const row of backupRows)
       if (!lastBackups.has(row.workspaceId))
         lastBackups.set(row.workspaceId, { takenAt: row.takenAt, status: row.status });
+    // Bandwidth month-to-date per workspace. Flushed first so the figures on
+    // an admin screen are not up to a flush interval stale — this is the one
+    // reader that would otherwise be confused by the buffering.
+    await flushEgress();
+    const servedThisMonth = new Map<string, number>();
+    for (const row of await controlDb
+      .select({
+        workspaceId: controlSchema.workspaceBandwidth.workspaceId,
+        bytes: sql<number>`COALESCE(SUM(${controlSchema.workspaceBandwidth.bytes}), 0)::bigint`,
+      })
+      .from(controlSchema.workspaceBandwidth)
+      .where(gte(controlSchema.workspaceBandwidth.day, monthStart()))
+      .groupBy(controlSchema.workspaceBandwidth.workspaceId))
+      servedThisMonth.set(row.workspaceId, Number(row.bytes));
+
     // Storage per workspace, straight off the counter: one query for the whole
     // page rather than a listing per workspace, which is exactly why the
     // counter exists (see 0037_workspace_storage.sql).
@@ -449,6 +477,7 @@ export default async function adminRoutes(app: FastifyInstance) {
       // rounding away: it is the difference between "uses nothing" and "was
       // never looked at".
       storageMeasuredAt: storageUsed.get(row.id)?.measuredAt ?? null,
+      bandwidthBytesThisMonth: servedThisMonth.get(row.id) ?? 0,
       lastBackupAt: lastBackups.get(row.id)?.takenAt ?? null,
       lastBackupStatus: lastBackups.get(row.id)?.status ?? null,
       quotaEntries:
