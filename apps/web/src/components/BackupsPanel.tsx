@@ -1,12 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type WorkspaceBackup } from "../api";
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
+import { formatBytes } from "../formatBytes";
 
 /** The apps inside one snapshot, each restorable as a new app. */
 function SnapshotApps({ workspaceId, backup }: { workspaceId: string; backup: WorkspaceBackup }) {

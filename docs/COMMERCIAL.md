@@ -190,21 +190,32 @@ meter, not the till:
 
 ---
 
-## 5. Known gaps that affect pricing
+## 5. Storage cost: what was missing, and what is there now
 
-- **No per-workspace storage accounting on S3.** `MAX_STORAGE_MB_PER_WORKSPACE`
-  is enforced only for the local-disk driver, so a hosted deployment has *no*
-  storage quota at all and no measurement of who is storing what. With
-  multi-gigabyte assets now uploadable (#256) this is a real commercial hole,
-  not a tidiness one. The foldered key shape makes it tractable — `<ws>/` is a
-  prefix to size — but the accounting does not exist yet.
-- **Abandoned uploads leak.** A file uploaded to a form that is never saved is
-  never referenced and never marked, so it is stored and paid for forever. The
-  orphan sweep only deletes what something told it about.
-- **Incomplete multipart uploads are billed and invisible.** Mitigated by the
-  bucket lifecycle rule documented in OPERATIONS.md, and by the explicit abort
-  the client issues — but nothing on the platform side reaps them if both are
-  missed.
+Three gaps sat here — no accounting on S3, abandoned uploads leaking, and
+incomplete multipart uploads billed but invisible. They were one problem in
+three shapes (*objects in the bucket that nothing is accounting for*), and they
+are closed. What exists now, in pricing terms:
 
-All three are storage-cost questions, and all three should be closed before
-storage is something customers pay for.
+- **Every workspace's storage is a number.** `workspace_storage` carries bytes
+  and object count; uploads and deletes adjust it, and the nightly audit lists
+  the store and sets it. Readable per workspace, per admin-list row, and as a
+  platform total — which is the figure a storage line on an invoice has to be
+  derived from.
+- **The cap applies on S3.** `MAX_STORAGE_MB_PER_WORKSPACE` is enforced from
+  the counter on both drivers and on both upload paths, including a re-check at
+  multipart completion against the object's real size (the ticket only ever saw
+  a number the client chose). Per-workspace override via
+  `settings.quotaStorageMb`, which is the mechanism a paid tier would raise.
+- **Abandoned uploads are reclaimed.** The audit marks unreferenced
+  table-scoped objects as orphan candidates; the existing sweep re-checks them
+  against a live set and deletes after the grace period. Two passes, two
+  independent checks, before anything irreversible.
+- **Incomplete multipart uploads are aborted** after
+  `INCOMPLETE_UPLOAD_DAYS`, in addition to the bucket lifecycle rule.
+
+What is still **not** priced: the audit only measures objects. Bandwidth —
+egress on downloads, which on S3-compatible stores is usually the larger line —
+is not counted anywhere, and a media-heavy workspace can be cheap to store and
+expensive to serve. That is the next storage-cost question, and it needs a
+different mechanism (counting at the read path, not the write path).

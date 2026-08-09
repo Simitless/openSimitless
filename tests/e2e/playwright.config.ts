@@ -64,6 +64,10 @@ export default defineConfig({
         // request came next, nowhere near the cause.
         DB_POOL_MAX: "2",
         DB_CONTROL_POOL_MAX: "4",
+        // The storage audit is an admin operation, and the only instance with
+        // a bucket to audit is this one. Same address as :3001 so one account
+        // is an admin on both — they share the database.
+        ADMIN_EMAILS: "platform-admin@example.test",
       },
     },
     {

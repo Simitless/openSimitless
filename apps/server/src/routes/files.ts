@@ -1,13 +1,12 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { readdir, stat } from "node:fs/promises";
-import path from "node:path";
 import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
 import { requireUser, requireWorkspaceMember } from "../auth/session";
 import { env } from "../config";
 import { needsMultipart, planMultipart } from "../modules/directUpload";
-import { storage, uploadsRoot } from "../modules/storage";
+import { storage } from "../modules/storage";
 import { buildStorageKey, storageKeyPartsOf } from "../modules/storageKeys";
+import { addUsage, storageQuotaError } from "../modules/storageUsage";
 
 export { uploadsRoot } from "../modules/storage";
 
@@ -56,33 +55,6 @@ const directAbortSchema = z.object({
 });
 
 /**
- * Bytes used by a workspace's uploads (local driver, legacy file quotas).
- *
- * Recursive since files are foldered per app and table: a flat `readdir` would
- * see three directories, count none of them, and report every workspace as
- * using nothing — a quota that silently stops applying.
- */
-async function workspaceStorageBytes(workspaceId: string): Promise<number> {
-  const walk = async (directory: string): Promise<number> => {
-    let total = 0;
-    for (const item of await readdir(directory, { withFileTypes: true })) {
-      const full = path.join(directory, item.name);
-      if (item.isDirectory()) total += await walk(full);
-      else {
-        const info = await stat(full).catch(() => null);
-        if (info?.isFile()) total += info.size;
-      }
-    }
-    return total;
-  };
-  try {
-    return await walk(path.join(uploadsRoot, workspaceId));
-  } catch {
-    return 0; // no uploads yet
-  }
-}
-
-/**
  * File uploads (legacy tools/uploadZone + Slingshot/S3), behind a storage
  * driver: local disk (served by @fastify/static at /files/…) or S3 when
  * S3_BUCKET is set. S3 objects are reached through the presign-redirect
@@ -109,15 +81,14 @@ export default async function fileRoutes(app: FastifyInstance) {
     if (!part) return reply.code(400).send({ error: "no file in request" });
 
     const buffer = await part.toBuffer();
-    if (storage.kind === "local" && env.MAX_STORAGE_MB_PER_WORKSPACE > 0) {
-      const used = await workspaceStorageBytes(scope.workspaceId);
-      if (used + buffer.byteLength > env.MAX_STORAGE_MB_PER_WORKSPACE * 1024 * 1024) {
-        return reply.code(403).send({
-          error: `workspace storage quota reached (${Math.round(used / 1024 / 1024)}/${env.MAX_STORAGE_MB_PER_WORKSPACE} MB)`,
-        });
-      }
-    }
+    // Both drivers now, from the stored counter rather than a directory walk:
+    // the walk only ever worked on local disk, so the one deployment where
+    // storage is a bill — S3 — was the one with no cap on it.
+    const overQuota = await storageQuotaError(scope.workspaceId, buffer.byteLength);
+    if (overQuota) return reply.code(403).send({ error: overQuota });
+
     const stored = await storage.put(buildStorageKey(scope, part.filename), buffer, part.mimetype);
+    await addUsage(scope.workspaceId, buffer.byteLength);
 
     // `name` is the name the user chose, untouched — it is what the UI shows
     // and what a download is called. Only the key is standardised.
@@ -179,6 +150,12 @@ export default async function fileRoutes(app: FastifyInstance) {
           error: `file too large (${Math.round(size / 1024 / 1024)} MB); the limit is ${env.MAX_UPLOAD_MB} MB`,
         });
       }
+      // On the declared size, which is a claim — so it is checked again at
+      // completion against what the object turned out to be. Refusing here
+      // too is what stops an honest client from uploading gigabytes before
+      // being told there was never room for them.
+      const overQuota = await storageQuotaError(workspaceId, size);
+      if (overQuota) return reply.code(403).send({ error: overQuota });
 
       // Minted here, never accepted from the client: a presigned URL is a
       // capability to write one named object, and letting the caller name it
@@ -251,6 +228,18 @@ export default async function fileRoutes(app: FastifyInstance) {
       if (uploadId) await storage.direct.completeMultipart(key, uploadId, parts);
       const head = await storage.direct.head(key);
       if (!head) return reply.code(422).send({ error: "the upload did not produce an object" });
+
+      // The quota, now against a fact rather than a claim. The ticket route
+      // checked a number the client chose, so without this a workspace at its
+      // limit uploads whatever it likes by declaring `size: 0`. The object is
+      // removed rather than left: it is over the line, it is unreferenced, and
+      // charging somebody for bytes we refused to acknowledge is not on.
+      const overQuota = await storageQuotaError(workspaceId, head.size);
+      if (overQuota) {
+        await storage.remove(key).catch(() => {});
+        return reply.code(403).send({ error: overQuota });
+      }
+      await addUsage(workspaceId, head.size);
 
       return reply.code(201).send({
         url: storage.urlFor(key),

@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { count, desc, eq, gt } from "drizzle-orm";
+import { count, desc, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { controlSchema, dataSchema } from "@simitless/core";
 import { requireUser } from "../auth/session";
@@ -9,6 +9,7 @@ import { forEachWorkspace } from "../db/routing";
 import { formatMicrocents } from "../modules/ai/pricing";
 import { aiUsageByWorkspace } from "../modules/aiUsage";
 import { countEntriesOfTypes, tableTypeIdsOfWorkspace } from "../modules/entries/typeScope";
+import { auditWorkspaceStorage, runStorageAudit } from "../modules/storageAudit";
 
 const adminEmails = new Set(
   env.ADMIN_EMAILS.split(",")
@@ -59,12 +60,25 @@ export default async function adminRoutes(app: FastifyInstance) {
       applicationsTotal += appCount?.total ?? 0;
     });
 
+    // What the platform is storing, summed off the counter. Snapshotted into
+    // platform_stats with everything else, so the trend is answerable later —
+    // storage growth is the cost line that creeps rather than spikes, and it
+    // is the one nobody has a graph of until they need one.
+    const [stored] = await controlDb
+      .select({
+        bytes: sql<number>`COALESCE(SUM(${controlSchema.workspaceStorage.bytes}), 0)::bigint`,
+        objects: sql<number>`COALESCE(SUM(${controlSchema.workspaceStorage.objects}), 0)::bigint`,
+      })
+      .from(controlSchema.workspaceStorage);
+
     const stats = {
       users: users?.total ?? 0,
       workspaces: workspaces?.total ?? 0,
       applications: applicationsTotal,
       entries: entriesTotal,
       emailsSent: emails?.total ?? 0,
+      storageBytes: Number(stored?.bytes ?? 0),
+      storageObjects: Number(stored?.objects ?? 0),
       quota: env.MAX_ENTRIES_PER_WORKSPACE || null,
       storage: env.S3_BUCKET ? "s3" : "local",
       locks: env.REDIS_URL ? "redis" : "memory",
@@ -414,14 +428,36 @@ export default async function adminRoutes(app: FastifyInstance) {
     for (const row of backupRows)
       if (!lastBackups.has(row.workspaceId))
         lastBackups.set(row.workspaceId, { takenAt: row.takenAt, status: row.status });
+    // Storage per workspace, straight off the counter: one query for the whole
+    // page rather than a listing per workspace, which is exactly why the
+    // counter exists (see 0037_workspace_storage.sql).
+    const storageUsed = new Map<string, { bytes: number; measuredAt: Date | null }>();
+    for (const row of await controlDb
+      .select({
+        workspaceId: controlSchema.workspaceStorage.workspaceId,
+        bytes: controlSchema.workspaceStorage.bytes,
+        measuredAt: controlSchema.workspaceStorage.measuredAt,
+      })
+      .from(controlSchema.workspaceStorage))
+      storageUsed.set(row.workspaceId, { bytes: row.bytes, measuredAt: row.measuredAt });
     return rows.map((row) => ({
       ...row,
       entryCount: usage.get(row.id) ?? 0,
+      storageBytes: storageUsed.get(row.id)?.bytes ?? 0,
+      // Null means the figure has never been checked against the store — an
+      // accumulated total, not a measured one. Worth showing rather than
+      // rounding away: it is the difference between "uses nothing" and "was
+      // never looked at".
+      storageMeasuredAt: storageUsed.get(row.id)?.measuredAt ?? null,
       lastBackupAt: lastBackups.get(row.id)?.takenAt ?? null,
       lastBackupStatus: lastBackups.get(row.id)?.status ?? null,
       quotaEntries:
         typeof (row.settings as { quotaEntries?: unknown })?.quotaEntries === "number"
           ? (row.settings as { quotaEntries: number }).quotaEntries
+          : null,
+      quotaStorageMb:
+        typeof (row.settings as { quotaStorageMb?: unknown })?.quotaStorageMb === "number"
+          ? (row.settings as { quotaStorageMb: number }).quotaStorageMb
           : null,
       settings: undefined,
     }));
@@ -433,7 +469,7 @@ export default async function adminRoutes(app: FastifyInstance) {
     { schema: { zodBody: quotaSchema } },
     async (request, reply) => {
       const { workspaceId } = request.params as { workspaceId: string };
-      const { quotaEntries } = quotaSchema.parse(request.body);
+      const { quotaEntries, quotaStorageMb } = quotaSchema.parse(request.body);
       const [workspace] = await controlDb
         .select({ settings: controlSchema.workspaces.settings })
         .from(controlSchema.workspaces)
@@ -443,15 +479,44 @@ export default async function adminRoutes(app: FastifyInstance) {
       const settings = { ...((workspace.settings ?? {}) as Record<string, unknown>) };
       if (quotaEntries === null) delete settings.quotaEntries;
       else settings.quotaEntries = quotaEntries;
+      // `undefined` means the caller did not mention storage at all, which is
+      // not the same as `null` (clear the override) — otherwise the existing
+      // admin screen, which only sends `quotaEntries`, would wipe the storage
+      // cap every time somebody edited the entry one.
+      if (quotaStorageMb !== undefined) {
+        if (quotaStorageMb === null) delete settings.quotaStorageMb;
+        else settings.quotaStorageMb = quotaStorageMb;
+      }
       await controlDb
         .update(controlSchema.workspaces)
         .set({ settings })
         .where(eq(controlSchema.workspaces.id, workspaceId));
       const { invalidateQuotaCache } = await import("../modules/quota");
       invalidateQuotaCache(workspaceId);
-      return { ok: true, quotaEntries };
+      return { ok: true, quotaEntries, quotaStorageMb };
     },
   );
+
+  /**
+   * Reconcile the object store against the accounting, now rather than at
+   * 04:22.
+   *
+   * The lever that makes the counter's one honest weakness bearable: a
+   * workspace that predates the counter reads as zero bytes until an audit has
+   * listed it, and an operator upgrading a deployment full of files should not
+   * have to wait a night to find out what they are storing.
+   */
+  app.post("/admin/storage/audit", async () => runStorageAudit());
+
+  /**
+   * The same for one workspace, which is what an operator actually reaches for
+   * — "how much is this customer storing, right now" — and what a whole-platform
+   * pass is too blunt for once there are more than a handful of workspaces.
+   */
+  app.post("/admin/workspaces/:workspaceId/storage/audit", async (request) => {
+    const { workspaceId } = request.params as { workspaceId: string };
+    return auditWorkspaceStorage(workspaceId);
+  });
 
   /** Force-delete a workspace (full purge). */
   app.delete("/admin/workspaces/:workspaceId", async (request, reply) => {
@@ -506,4 +571,10 @@ const protectSchema = z.object({ undeletable: z.boolean() });
 const quotaSchema = z.object({
   /** Entries allowed in the workspace; null clears the override. */
   quotaEntries: z.number().int().min(0).nullable(),
+  /**
+   * Megabytes of storage allowed; null clears the override, 0 means
+   * unlimited. Optional so an older client that only sends `quotaEntries`
+   * keeps working and does not silently clear the storage cap by omission.
+   */
+  quotaStorageMb: z.number().int().min(0).nullable().optional(),
 });

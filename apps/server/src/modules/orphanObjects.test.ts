@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { orphanVerdict } from "./orphanObjects";
+import { orphanVerdict, ownsKey } from "./orphanObjects";
 
 /**
  * The rule that decides whether a marked object is actually deleted.
@@ -13,6 +13,37 @@ import { orphanVerdict } from "./orphanObjects";
  */
 
 const live = (keys: string[], complete = true) => ({ keys: new Set(keys), complete });
+
+/**
+ * A mark pairs a workspace id the caller supplied with a key parsed out of a
+ * url that came from a record — and a url in a record is just text somebody
+ * typed. Without this check, pasting another workspace's file url into a field
+ * and deleting the record hands the sweep that workspace's key filed under
+ * yours; the reference check then consults *your* live set, does not find it,
+ * and deletes a stranger's file.
+ */
+describe("whose object a mark may name", () => {
+  it("accepts a key under the marking workspace", () => {
+    expect(ownsKey("ws_1", "ws_1/app_1/typ_1/photo-1a2b3c4d.png")).toBe(true);
+    expect(ownsKey("ws_1", "ws_1/")).toBe(true);
+  });
+
+  it("refuses another workspace's key", () => {
+    expect(ownsKey("ws_1", "ws_2/app_1/typ_1/photo-1a2b3c4d.png")).toBe(false);
+    expect(ownsKey("ws_1", "ws_2/")).toBe(false);
+  });
+
+  it("refuses a key that merely starts with the same characters", () => {
+    // `ws_1` is not a parent of `ws_10`; only the separator makes it one.
+    expect(ownsKey("ws_1", "ws_10/photo-1a2b3c4d.png")).toBe(false);
+  });
+
+  it("refuses everything when the workspace id is empty", () => {
+    // An empty prefix matches nothing rather than matching every key, which is
+    // what a bare `startsWith("/")`-style check would have done.
+    expect(ownsKey("", "ws_1/photo.png")).toBe(false);
+  });
+});
 
 describe("what to do with a marked object", () => {
   it("deletes what a complete answer says nothing points at", () => {

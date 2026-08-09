@@ -12,7 +12,14 @@ import { createServer } from "node:http";
  * ## What it does and does not check
  *
  * It implements the subset the driver uses: PUT/GET/HEAD/DELETE object,
- * ListObjectsV2, and the three multipart calls. It stores bytes in memory.
+ * ListObjectsV2, ListMultipartUploads, and the three multipart calls. It
+ * stores bytes in memory.
+ *
+ * Two endpoints outside the S3 API (`/__test/backdate`, `/__test/state`) exist
+ * because the storage audit's rules are about age — an object older than the
+ * grace period, an upload begun days ago — and the alternative to backdating
+ * is either a test that waits a week or a production knob that lets somebody
+ * turn the grace period off.
  *
  * It deliberately does **not** verify AWS SigV4. Verifying a signature here
  * would mean writing a second implementation of SigV4 and comparing it to
@@ -31,9 +38,9 @@ import { createServer } from "node:http";
 const PORT = Number(process.env.S3_DOUBLE_PORT ?? 4569);
 const BUCKET = process.env.S3_DOUBLE_BUCKET ?? "simitless-test";
 
-/** key → { body: Buffer, mime: string } */
+/** key → { body: Buffer, mime: string, at: Date } */
 const objects = new Map();
-/** uploadId → { key, mime, parts: Map<number, Buffer> } */
+/** uploadId → { key, mime, parts: Map<number, Buffer>, at: Date } */
 const uploads = new Map();
 
 const xmlEscape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -88,6 +95,44 @@ const server = createServer(async (request, response) => {
   };
   if (request.method === "OPTIONS") return send(204, "", cors);
 
+  // ---- Test-only control surface, outside the S3 API ------------------------
+  //
+  // Deliberately NOT an S3 verb: the rules being exercised are about *age*
+  // ("an object older than the grace period", "an upload begun days ago"), and
+  // the alternative to backdating is either waiting seven days or making the
+  // rule's clock configurable — which would mean shipping a knob whose only
+  // purpose is to let a test turn the safety off.
+  if (url.pathname === "/__test/backdate" && request.method === "POST") {
+    const wanted = url.searchParams.get("prefix") ?? "";
+    const days = Number(url.searchParams.get("days") ?? 30);
+    const at = new Date(Date.now() - days * 24 * 3600 * 1000);
+    let moved = 0;
+    for (const [candidate, object] of objects)
+      if (candidate.startsWith(wanted)) {
+        object.at = at;
+        moved += 1;
+      }
+    for (const upload of uploads.values())
+      if (upload.key.startsWith(wanted)) {
+        upload.at = at;
+        moved += 1;
+      }
+    return send(200, JSON.stringify({ moved }), { "Content-Type": "application/json" });
+  }
+  if (url.pathname === "/__test/state" && request.method === "GET") {
+    const wanted = url.searchParams.get("prefix") ?? "";
+    const stored = [...objects].filter(([key]) => key.startsWith(wanted));
+    return send(
+      200,
+      JSON.stringify({
+        objects: stored.length,
+        bytes: stored.reduce((total, [, object]) => total + object.body.byteLength, 0),
+        uploads: [...uploads.values()].filter((upload) => upload.key.startsWith(wanted)).length,
+      }),
+      { "Content-Type": "application/json" },
+    );
+  }
+
   const prefix = `/${BUCKET}/`;
   if (!url.pathname.startsWith(`/${BUCKET}`)) return send(404, "<Error>NoSuchBucket</Error>", cors);
   if (!looksSigned(request, url)) return send(403, "<Error>AccessDenied</Error>", cors);
@@ -97,12 +142,34 @@ const server = createServer(async (request, response) => {
   // ListObjectsV2 — the bucket itself, with ?list-type=2.
   if (request.method === "GET" && url.searchParams.get("list-type") === "2") {
     const wanted = url.searchParams.get("prefix") ?? "";
-    const keys = [...objects.keys()].filter((candidate) => candidate.startsWith(wanted));
+    const listed = [...objects].filter(([candidate]) => candidate.startsWith(wanted));
     return send(
       200,
-      `<ListBucketResult>${keys
-        .map((k) => `<Contents><Key>${xmlEscape(k)}</Key></Contents>`)
+      `<ListBucketResult>${listed
+        .map(
+          ([k, object]) =>
+            `<Contents><Key>${xmlEscape(k)}</Key><Size>${object.body.byteLength}</Size>` +
+            `<LastModified>${object.at.toISOString()}</LastModified></Contents>`,
+        )
         .join("")}</ListBucketResult>`,
+      { ...cors, "Content-Type": "application/xml" },
+    );
+  }
+
+  // ListMultipartUploads — GET ?uploads. The uploads a listing cannot see and
+  // a bucket still bills for.
+  if (request.method === "GET" && url.searchParams.has("uploads")) {
+    const wanted = url.searchParams.get("prefix") ?? "";
+    const pending = [...uploads].filter(([, upload]) => upload.key.startsWith(wanted));
+    return send(
+      200,
+      `<ListMultipartUploadsResult><Bucket>${BUCKET}</Bucket><IsTruncated>false</IsTruncated>${pending
+        .map(
+          ([uploadId, upload]) =>
+            `<Upload><Key>${xmlEscape(upload.key)}</Key><UploadId>${xmlEscape(uploadId)}</UploadId>` +
+            `<Initiated>${upload.at.toISOString()}</Initiated></Upload>`,
+        )
+        .join("")}</ListMultipartUploadsResult>`,
       { ...cors, "Content-Type": "application/xml" },
     );
   }
@@ -114,6 +181,7 @@ const server = createServer(async (request, response) => {
       key,
       mime: request.headers["content-type"] ?? "application/octet-stream",
       parts: new Map(),
+      at: new Date(),
     });
     return send(
       200,
@@ -142,7 +210,11 @@ const server = createServer(async (request, response) => {
       if (!part) return send(400, "<Error>InvalidPart</Error>", cors);
       assembled.push(part);
     }
-    objects.set(upload.key, { body: Buffer.concat(assembled), mime: upload.mime });
+    objects.set(upload.key, {
+      body: Buffer.concat(assembled),
+      mime: upload.mime,
+      at: new Date(),
+    });
     uploads.delete(uploadId);
     return send(
       200,
@@ -173,6 +245,7 @@ const server = createServer(async (request, response) => {
     objects.set(key, {
       body: bytes,
       mime: request.headers["content-type"] ?? "application/octet-stream",
+      at: new Date(),
     });
     return send(200, "", { ...cors, ETag: etagOf(bytes) });
   }

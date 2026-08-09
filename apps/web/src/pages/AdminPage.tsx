@@ -1,6 +1,7 @@
 import { HelpTip } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { formatBytes } from "../formatBytes";
 
 interface AdminStats {
   users: number;
@@ -9,7 +10,10 @@ interface AdminStats {
   entries: number;
   emailsSent: number;
   quota: number | null;
+  /** Which driver — "local" or "s3". */
   storage: string;
+  storageBytes: number;
+  storageObjects: number;
   locks: string;
   monitoring: string;
 }
@@ -56,6 +60,10 @@ interface AdminWorkspace {
   memberCount: number;
   entryCount: number;
   quotaEntries: number | null;
+  storageBytes: number;
+  /** Null when the figure has never been checked against the store. */
+  storageMeasuredAt: string | null;
+  quotaStorageMb: number | null;
   lastBackupAt: string | null;
   lastBackupStatus: "ok" | "error" | null;
 }
@@ -607,17 +615,25 @@ function ManagementSections() {
     mutationFn: ({
       workspaceId,
       quotaEntries,
+      quotaStorageMb,
     }: {
       workspaceId: string;
       quotaEntries: number | null;
+      quotaStorageMb?: number | null;
     }) =>
       fetchJson<{ ok: boolean }>(`/api/admin/workspaces/${workspaceId}/quota`, {
         method: "PATCH",
-        body: JSON.stringify({ quotaEntries }),
+        // `quotaStorageMb` is omitted rather than sent as null when it is not
+        // being edited: null clears the override, and editing the entry quota
+        // must not silently lift somebody's storage cap.
+        body: JSON.stringify(
+          quotaStorageMb === undefined ? { quotaEntries } : { quotaEntries, quotaStorageMb },
+        ),
       }),
     onSuccess: () => void invalidate(),
   });
   const [quotaDrafts, setQuotaDrafts] = useState<Record<string, string>>({});
+  const [storageDrafts, setStorageDrafts] = useState<Record<string, string>>({});
   const anyError = deleteUser.error ?? deleteWorkspace.error ?? setQuota.error ?? protect.error;
 
   return (
@@ -632,8 +648,10 @@ function ManagementSections() {
               <th className="px-3 py-2">Name</th>
               <th className="px-3 py-2">Members</th>
               <th className="px-3 py-2">Entries</th>
+              <th className="px-3 py-2">Storage</th>
               <th className="px-3 py-2">Last backup</th>
-              <th className="px-3 py-2">Quota override</th>
+              <th className="px-3 py-2">Entry quota</th>
+              <th className="px-3 py-2">Storage MB</th>
               <th className="px-3 py-2" />
             </tr>
           </thead>
@@ -643,6 +661,22 @@ function ManagementSections() {
                 <td className="px-3 py-2 font-medium">{workspace.name}</td>
                 <td className="px-3 py-2 tabular-nums">{workspace.memberCount}</td>
                 <td className="px-3 py-2 tabular-nums">{workspace.entryCount}</td>
+                <td
+                  className="px-3 py-2 tabular-nums"
+                  title={
+                    workspace.storageMeasuredAt
+                      ? `Measured ${new Date(workspace.storageMeasuredAt).toLocaleString()}`
+                      : "Never checked against the store — this is an accumulated total. The nightly audit measures it."
+                  }
+                >
+                  {formatBytes(workspace.storageBytes)}
+                  {/* An unmeasured figure is not the same claim as a measured
+                      one, and the difference is exactly what somebody is about
+                      to be billed on. */}
+                  {workspace.storageMeasuredAt ? null : (
+                    <span className="ml-1 text-gray-400">~</span>
+                  )}
+                </td>
                 <td className="px-3 py-2 text-xs">
                   {workspace.lastBackupAt ? (
                     <span
@@ -675,6 +709,31 @@ function ManagementSections() {
                       const next = raw === "" ? null : Number(raw);
                       if (next !== (workspace.quotaEntries ?? null))
                         setQuota.mutate({ workspaceId: workspace.id, quotaEntries: next });
+                    }}
+                  />
+                </td>
+                <td className="px-3 py-2">
+                  <input
+                    className="w-24 rounded border px-2 py-1 tabular-nums"
+                    type="number"
+                    min={0}
+                    placeholder="default"
+                    value={storageDrafts[workspace.id] ?? workspace.quotaStorageMb ?? ""}
+                    onChange={(event) =>
+                      setStorageDrafts((previous) => ({
+                        ...previous,
+                        [workspace.id]: event.target.value,
+                      }))
+                    }
+                    onBlur={(event) => {
+                      const raw = event.target.value.trim();
+                      const next = raw === "" ? null : Number(raw);
+                      if (next !== (workspace.quotaStorageMb ?? null))
+                        setQuota.mutate({
+                          workspaceId: workspace.id,
+                          quotaEntries: workspace.quotaEntries,
+                          quotaStorageMb: next,
+                        });
                     }}
                   />
                 </td>
@@ -822,6 +881,12 @@ export default function AdminPage() {
         ["Emails sent", stats.data.emailsSent],
         ["Entry quota", stats.data.quota ?? "unlimited"],
         ["Storage", stats.data.storage],
+        [
+          "Files stored",
+          `${formatBytes(stats.data.storageBytes)} · ${stats.data.storageObjects} object${
+            stats.data.storageObjects === 1 ? "" : "s"
+          }`,
+        ],
         ["Locks", stats.data.locks],
         ["Monitoring", stats.data.monitoring],
       ]
