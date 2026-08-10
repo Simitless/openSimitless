@@ -65,10 +65,22 @@ everything below is available as a tool call. Prefer them.
 - a personal API token, created on their **account page → API tokens**. It
   starts with `sim_`.
 
-Somebody with no account yet needs to sign up and mint a token before anything
-here runs — two minutes of their time, and worth saying so up front rather than
-after you have designed their app. Do not ask for their password; the token is
-the whole credential, and it can be scoped to one workspace and made read-only.
+Do not ask for their password; the token is the whole credential, and it can be
+scoped to one workspace and made read-only.
+
+**Somebody with no account can still start** — the platform allows a guest
+account, and the important part is *who* creates it. Ask them to open the
+instance, click **"Just try it — no account needed"**, then **Account → API
+tokens** and paste you the `sim_…`. No email, no password, about a minute. The
+app you then build is theirs, in their own browser session, and the **Claim your
+account** panel turns the guest into a real account later without moving
+anything.
+
+Do not create the guest account yourself. You *can* — `POST
+/api/auth/sign-in/anonymous` works and will even mint you a token — but the
+session lands in your process rather than in their browser, so the app you build
+would sit in an account they cannot open. It is the one step of this that has to
+be theirs.
 
 ```sh
 export SIMITLESS_URL=https://simitless.com
@@ -173,8 +185,22 @@ The three rules that matter:
 
 The response is the created app, including its `id`.
 
-If a workspace does not exist yet: `api /workspaces -X POST -d '{"name":"…","slug":"…"}'`
-(the slug is lowercase letters, digits and hyphens).
+### Put it in a workspace they already have
+
+**Look before creating.** `api /workspaces` lists the ones this account belongs
+to, each with the caller's role. Reuse one whenever there is a sensible
+candidate — a workspace is the unit this platform bills and organises by, so a
+fresh one per app leaves somebody with a list of near-identical workspaces and,
+on a paid plan, a bill for each.
+
+- **One workspace, or one obviously right one** (their organisation's, where
+  they are `owner` or `admin`) — use it, and say which one you used.
+- **Several plausible ones** — ask. One line, with the names, before you build.
+- **None, or only ones where the role is `viewer`/`member`** — create one, and
+  name it after the organisation rather than after the app, because the next
+  app belongs beside this one:
+  `api /workspaces -X POST -d '{"name":"Chorale du village","slug":"chorale-du-village"}'`
+  (the slug is lowercase letters, digits and hyphens).
 
 ## Business logic belongs in the app
 

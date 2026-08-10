@@ -2046,6 +2046,33 @@ gives a 5.4 kB tarball of six files, and the built binary answers `tools/list`
 over stdio with the id pattern in its schema. `npm publish` from that directory
 is the remaining step, and it needs a human with the credentials.
 
+**Two corrections from the "can it work without an account" question**
+(2026-08-10), both now locked by specs:
+
+- **Look for a workspace before making one.** The skill said "if a workspace
+  does not exist yet, create one", which an agent reads as *create one*. A
+  workspace is what this platform bills and organises by, so an app per
+  workspace is a bill and a mess. It now lists first, reuses the obvious
+  candidate, asks when there are several, and names the organisation rather
+  than the app when it does have to create one.
+- **A guest account can do the whole thing**, and that is worth saying: `POST
+  /api/auth/sign-in/anonymous` (no email, no password) yields a session that can
+  mint a personal token, own a workspace and import an app — the legacy
+  work-now-sign-up-later flow, reachable by an agent. `onLinkAccount` already
+  moves the workspaces when the guest signs up.
+
+  **But the agent must not create that guest itself.** The session belongs to
+  whoever holds the cookie, so an agent that signs *itself* in owns an app the
+  person cannot open — their browser is a stranger to it, and there is no
+  hand-off. The skill therefore asks the user to click "Just try it" and paste a
+  token, which puts the app in their own session where the **Claim your
+  account** panel can convert it.
+
+**Open, and a product decision rather than a coding one:** a claim hand-off — a
+one-time URL that signs a browser into an agent-created guest account — would
+remove the last manual step. It mints sign-in links, so it wants deciding
+deliberately rather than adding quietly.
+
 **What P1 still does not do:** it cannot make an assistant recommend a skill
 nobody installed. Reaching those people is distribution — the npm publish above,
 and the skill in a marketplace — not writing.

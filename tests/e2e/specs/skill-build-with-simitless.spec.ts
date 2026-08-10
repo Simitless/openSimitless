@@ -386,3 +386,74 @@ test("logic ships inside the definition, and then actually runs", async () => {
     )
     .toEqual(["About: New laptop"]);
 });
+
+/**
+ * "Somebody with no account can still start."
+ *
+ * The legacy platform let a visitor work immediately and sign up afterwards,
+ * and this one keeps that: a guest account can hold workspaces, mint a token,
+ * and build. The skill tells the *user* to make that account rather than making
+ * one itself, and the reason is the second assertion here — the guest session
+ * belongs to whoever holds the cookie, so an agent that signs itself in owns an
+ * app the person cannot open.
+ */
+test("a guest account can hold a token, a workspace and an app", async () => {
+  const guest = await pwRequest.newContext({ baseURL: API_BASE });
+  const signedIn = await guest.post("/api/auth/sign-in/anonymous");
+  expect(signedIn.status(), "no email, no password").toBe(200);
+  const session = (await signedIn.json()) as { user: { emailVerified: boolean } };
+  expect(session.user.emailVerified, "nothing was validated").toBe(false);
+
+  // The same token flow the skill walks a person through, from a guest session.
+  const minted = await guest.post("/api/me/tokens", { data: { name: "agent" } });
+  expect(minted.status(), await minted.text()).toBe(201);
+  const { token } = (await minted.json()) as { token: string };
+
+  const api = await pwRequest.newContext({
+    baseURL: API_BASE,
+    extraHTTPHeaders: { Authorization: `Bearer ${token}` },
+  });
+  const stamp = Date.now();
+  const ws = await api.post("/api/workspaces", {
+    data: { name: `Guest ${stamp}`, slug: `guest-${stamp}` },
+  });
+  expect(ws.status(), "a guest may own a workspace").toBe(201);
+  const workspace = (await ws.json()) as { id: string };
+  const app = await api.post(`/api/workspaces/${workspace.id}/applications/import`, {
+    data: DEFINITION,
+  });
+  expect(app.status(), await app.text()).toBe(201);
+
+  // And the reason the *user* must be the one to click "just try it": a
+  // stranger — which is what their browser is, holding no cookie of this
+  // session — cannot reach any of it.
+  const stranger = await pwRequest.newContext({ baseURL: API_BASE });
+  expect((await stranger.get("/api/workspaces")).status()).toBe(401);
+  await stranger.dispose();
+  await guest.dispose();
+  await api.dispose();
+});
+
+/**
+ * "Look before creating." A workspace is what this platform bills and
+ * organises by, so an agent that mints one per app is a bill and a mess. The
+ * list call the skill opens with is what makes reuse possible, so it has to
+ * carry enough to choose on.
+ */
+test("the workspace list says enough to reuse one", async () => {
+  const { api } = await tokenContext();
+  const stamp = Date.now();
+  const created = await api.post("/api/workspaces", {
+    data: { name: `Acme ${stamp}`, slug: `acme-${stamp}` },
+  });
+  expect(created.status()).toBe(201);
+
+  const listed = await api.get("/api/workspaces");
+  expect(listed.ok()).toBeTruthy();
+  const rows = (await listed.json()) as { id: string; name: string; role: string }[];
+  const mine = rows.find((row) => row.name === `Acme ${stamp}`);
+  expect(mine, "the workspace the caller just made is in their list").toBeTruthy();
+  // The role decides whether an app can go in it at all, so a chooser that
+  // could not see it would have to try and fail to find out.
+  expect(mine?.role, "creating one makes you its owner").toBe("owner");
+});
