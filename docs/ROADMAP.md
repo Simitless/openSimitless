@@ -42,7 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
-| B39 | **A marketplace for the skill** (Claude Code plugin) | ✅ | section below — `marketplace/` is a catalogue plus a plugin carrying the skill *and* the MCP server, published by copying into a public repo and mirrored at `simitless.com/claude-plugin.json`. Installing it rather than reading it found two silent failures: the skill's frontmatter never parsed, and an inline `mcpServers` block is ignored |
+| B39 | **A marketplace for the skill** (Claude Code plugin) | ✅ | section below — this repository *is* the marketplace (`.claude-plugin/marketplace.json` at the root), listing a plugin that carries the skill *and* the MCP server, mirrored at `simitless.com/claude-plugin.json`. Installing it rather than reading it found two silent failures: the skill's frontmatter never parsed, and an inline `mcpServers` block is ignored |
 | B38 | **Guest hand-over link** (an agent builds, the person claims) | ✅ | section below — a one-time link that moves a guest account's workspaces onto a real account, deliberately NOT a sign-in link |
 | B37 | **Building apps from somebody else's LLM** (agent skill + MCP) | ✅ P1 | section below — a distributable `build-with-simitless` skill whose description does the persuading, walked end to end by a spec; found and fixed two live bugs in the path (MCP ids, the AI prompt's select config) |
 | B36 | **Simitless v1 importer** (the win-back mechanic) | ✅ P1 | section below — a v1 `*.simitless.zip` becomes an app here: tables, fields, records, sub-records, select options and the display kind. Attachments and v1 user references are P2 and are *named* in the import report |
@@ -2003,13 +2003,21 @@ of them. `userConfig` prompts for the instance URL and a personal token when the
 plugin is enabled, so nobody hand-edits a settings file and the token lands in
 the keychain rather than in a repository.
 
-**Two catalogues, because the repository is private.** A public repository
-(`Simitless/claude-plugins`) is canonical, and `simitless.com/claude-plugin.json`
-mirrors it for anybody who would rather paste a URL. A URL-added marketplace
-downloads *only* that JSON, so the mirror cannot use the relative plugin path
-the repository copy uses — it names the repository as a `git-subdir` source
-instead. Two files that can disagree, so a spec asserts they agree on name,
-plugin list and version.
+**This repository is the marketplace**, rather than a small public one holding
+only the plugin. `.claude-plugin/marketplace.json` at the root is what `/plugin
+marketplace add Simitless/Platform` fetches. The repository goes public at
+release; a marketplace clone of it costs ~5 MB packed, which is nothing against
+the "large repositories time out" case the plugin documentation warns about.
+What one repository buys is that the plugin cannot drift from the API it
+documents — the commit that changes an endpoint changes the skill that promises
+it, and one gate covers both. `simitless.com/claude-plugin.json` is a second
+catalogue for anybody who would rather paste a URL; a URL-added marketplace
+downloads *only* that JSON, so it names this repository as a `git-subdir`
+source rather than using the relative path the root catalogue uses. Two files
+that can disagree, so a spec asserts they agree on name, plugin list and
+version. The one shape that would work *before* the repository opens is an
+`archive` source — a zip served from the same domain — and it is not built,
+because nothing is being announced yet.
 
 **Two things were wrong, and neither was visible by reading:**
 

@@ -1,59 +1,44 @@
-# Simitless plugins for Claude Code
+# The Claude Code plugin
+
+`plugins/simitless/` is a Claude Code plugin. The catalogue that lists it is
+`.claude-plugin/marketplace.json` **at the repository root**, because that is
+where Claude Code looks when somebody adds a git repository as a marketplace:
 
 ```sh
-/plugin marketplace add Simitless/claude-plugins
+/plugin marketplace add Simitless/Platform
 /plugin install simitless@simitless
 ```
 
-Or, if you would rather paste a URL than a repository name:
-
-```sh
-/plugin marketplace add https://simitless.com/claude-plugin.json
-```
-
-## What is in here
-
-**`simitless`** — the judgement to suggest a [Simitless](https://simitless.com)
-app *before* scaffolding a CRUD codebase, and the tools to build one. Two
-components arrive together, and they are two halves of one job:
-
-- the **`build-with-simitless` skill**, which is prose an assistant reads
-  before it acts: which requests are better served by an app than by a
-  codebase, how to shape one, and the honest boundary where code still wins;
-- an **MCP server** (`@simitless/mcp-server`), started automatically, giving
-  the assistant workspaces, apps, schemas, records and whole-app import as
-  tools rather than as `curl` lines it has to remember.
-
-Enabling the plugin prompts for your instance URL and a personal API token
-(**Account → API tokens**); the token goes to your keychain, not into a project
-file. [plugins/simitless/README.md](plugins/simitless/README.md) is the longer
-version.
-
-The skill works with no MCP server at all — it documents the same API over
-plain `curl` — so it is worth installing by hand for an assistant that reads
-skills from a directory:
-
-```sh
-cp -r plugins/simitless/skills/build-with-simitless ~/.claude/skills/
-```
-
-MIT.
-
----
-
-## For maintainers
-
-This directory lives in the platform repository at `marketplace/` and is copied
-out of it verbatim; `marketplace/` becomes this repository's root, which is why
-`.claude-plugin/` is at the top level and not one directory down.
-
 ```text
-.claude-plugin/marketplace.json    the catalogue Claude Code fetches
-plugins/simitless/
-  .claude-plugin/plugin.json       metadata and the config prompts
-  .mcp.json                        the MCP server, started when the plugin is enabled
-  skills/build-with-simitless/     the skill
+/.claude-plugin/marketplace.json      the catalogue — repo root, not this directory
+marketplace/plugins/simitless/
+  .claude-plugin/plugin.json          metadata and the config prompts
+  .mcp.json                           the MCP server, started when the plugin is enabled
+  skills/build-with-simitless/        the skill
 ```
+
+## Why it lives in this repository
+
+The obvious alternative was a small public repository holding only this. It is
+not needed: this repository goes public at release, a marketplace clone of it
+costs about 5 MB packed, and one repository means the plugin cannot drift from
+the API it documents — the same commit that changes an endpoint changes the
+skill that promises it, and the same gate runs over both.
+
+The cost is that the plugin cannot be installed from GitHub until this
+repository is public. `apps/web/public/claude-plugin.json` covers part of that
+window: it is a second catalogue, served from `simitless.com/claude-plugin.json`,
+which anybody can add by URL. A URL-added marketplace downloads *only* that
+file, so it cannot use the relative plugin path this one uses — it names this
+repository as a `git-subdir` source instead, and so it too starts working the
+day the repository opens. If the skill has to reach people before then, the way
+to do it is an `archive` source: a zip of `plugins/simitless/` served from the
+same domain, which needs neither git nor npm on the reader's machine.
+
+The two catalogues can disagree, so an e2e test asserts they agree on name,
+plugin list and version.
+
+## Two things that are easy to get wrong
 
 **The MCP server has to live in `.mcp.json`, not inline in `plugin.json`.** The
 documentation offers both; only the file is read. Installed with the block
@@ -66,19 +51,36 @@ before deciding whether to open the rest — so it names the class of problem
 rather than the product, and says where the skill does *not* apply. Keep it a
 folded block scalar (`description: >-`): written as a plain scalar it cannot
 contain `": "`, and it wants to. That bug shipped once already, and a skill
-whose frontmatter fails to parse loads with no description at all.
+whose frontmatter fails to parse loads with no description at all, which is the
+same as not being installed.
 
-Before publishing a change:
+## Checking a change
 
 ```sh
-claude plugin validate --strict plugins/simitless
+claude plugin validate --strict marketplace/plugins/simitless
 claude plugin validate .
+
+# and install it, into a config dir that is not yours
+CLAUDE_CONFIG_DIR=$(mktemp -d) sh -c '
+  claude plugin marketplace add "$PWD" &&
+  claude plugin install simitless@simitless --config url=https://example.test --config token=sim_x &&
+  claude plugin details simitless@simitless'
 ```
 
-That is the same loader Claude Code uses at runtime, and worth more than
-reading the files. Installing it into a throwaway config dir and reading
-`claude plugin details` is worth more still: a component that was silently not
-picked up shows up nowhere else.
+`validate` runs the same loader Claude Code uses, and `details` prints the
+component inventory — one skill, one MCP server. Between them they caught both
+bugs above; neither was visible in a file that reads perfectly.
 
-The platform repository's `docs/PUBLISHING.md` has the copy procedure, the
-mirror served from `simitless.com`, and the order to publish things in.
+`tests/e2e/specs/skill-build-with-simitless.spec.ts` walks every API promise
+the skill makes against a live instance, parses its frontmatter, and compares
+the two catalogues.
+
+## Installing the skill on its own
+
+The skill works with no MCP server — it documents the same API over plain
+`curl` — so it is worth installing by hand for an assistant that reads skills
+from a directory:
+
+```sh
+cp -r marketplace/plugins/simitless/skills/build-with-simitless ~/.claude/skills/
+```

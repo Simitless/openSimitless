@@ -125,57 +125,57 @@ before the second publish, not after.
 
 ## The Claude Code plugin
 
-`marketplace/` is a complete Claude Code marketplace — a catalogue plus the
-plugin it lists — written to be **copied out of this repository** rather than
-built:
+**This repository is the marketplace.** `.claude-plugin/marketplace.json` at
+the root is the catalogue Claude Code fetches when somebody runs `/plugin
+marketplace add Simitless/Platform`, and it points at
+`marketplace/plugins/simitless`. There is nothing to build and nothing to copy;
+publishing is this repository becoming public.
 
-```sh
-# once, by a human with the org's credentials:
-#   create github.com/Simitless/claude-plugins — public, empty
+**A separate public repository was the obvious alternative, and it is not
+needed.** This one goes public at release; a marketplace clone of it costs
+about 5 MB packed and 19 MB checked out, which is nothing against the "large
+repositories can time out" case the plugin documentation warns about. What one
+repository buys is that the plugin cannot drift from the API it documents: the
+commit that changes an endpoint changes the skill that promises it, and one
+gate runs over both. Two repositories would have made that a synchronisation
+problem nobody would remember to do.
 
-git clone git@github.com:Simitless/claude-plugins.git /tmp/claude-plugins
-rsync -a --delete --exclude .git marketplace/ /tmp/claude-plugins/
-cd /tmp/claude-plugins && git add -A && git commit && git push
-```
+The cost is that **nothing installs from GitHub until this repository is
+public**, and there are two ways round that if the skill has to travel first:
 
-`marketplace/` becomes that repository's **root** — which is why its layout has
-`.claude-plugin/` at the top level rather than one directory down, and why its
-README opens with an install command rather than with notes to ourselves.
-
-**The catalogue has to be reachable by people who cannot see this repository,
-and this repository is private.** That leaves two destinations, and the plugin
-is published to both:
-
-- **A public git repository** (`Simitless/claude-plugins`) is the canonical
-  one — `/plugin marketplace add Simitless/claude-plugins`. It is what the
-  documentation recommends, it is browsable, and it gives the skill an issue
-  tracker. Nothing else from this repository goes public with it:
-  `marketplace/` is seven files and 32 kB — a skill, two READMEs, three
-  manifests.
-- **`simitless.com/claude-plugin.json`** is the mirror, served straight out of
-  `apps/web/public/`, for anybody who would rather paste a URL. A marketplace
-  added by URL downloads *only* that file, so the mirror cannot use the
-  relative plugin path the repository copy uses — it names the public
-  repository as a `git-subdir` source instead. The two files are a necessity,
-  not a design, so an e2e test asserts they agree on name, plugins and version.
+- **`simitless.com/claude-plugin.json`** — a second catalogue, served straight
+  out of `apps/web/public/`, that anybody can add by URL. A URL-added
+  marketplace downloads *only* that file, so it cannot use the relative plugin
+  path the root catalogue uses; it names this repository as a `git-subdir`
+  source, which means it too starts working the day the repository opens. It is
+  live now and it is the right thing to hand somebody in a chat. Two files that
+  can disagree, so an e2e test asserts they agree on name, plugins and version.
+- **An `archive` source** — a zip of `marketplace/plugins/simitless/` served
+  from the same domain, needing neither git nor npm on the reader's machine.
+  That is the one shape that works *before* the repository is public. It is not
+  built, because nothing is being announced yet; it is half an hour of work the
+  day that changes.
 
 **The MCP server must be in `.mcp.json`, not inline in `plugin.json`.** The
 documentation offers both spellings; only the file is read. Inline, the plugin
 installs and looks complete and `claude plugin details` quietly reports
 `MCP servers (0)`. Verified both ways round.
 
-### Before publishing it
+### Before shipping a change to it
 
 ```sh
 claude plugin validate --strict marketplace/plugins/simitless
-claude plugin validate marketplace
+claude plugin validate .
 
 # and actually install it, into a config dir that is not yours
 CLAUDE_CONFIG_DIR=$(mktemp -d) sh -c '
-  claude plugin marketplace add ./marketplace &&
+  claude plugin marketplace add "$PWD" &&
   claude plugin install simitless@simitless --config url=https://example.test --config token=sim_x &&
   claude plugin details simitless@simitless'
 ```
+
+(`marketplace add` wants `owner/repo`, a URL, or a path it recognises as one —
+a bare `.` is refused, so pass `"$PWD"`.)
 
 Both halves earned their place. `validate` runs the same loader Claude Code
 uses at runtime, and it is what caught the skill's frontmatter failing to parse
@@ -193,12 +193,17 @@ worse than no skill.
 
 ### The order
 
-The plugin's MCP server runs `npx -y @simitless/mcp-server`, so **publish that
-package before announcing the marketplace**. Until then the skill half installs
-and works and the MCP half fails to start with a package-not-found. If the
-marketplace has to go first, ship a version with no `.mcp.json` and add it back
-in the next one — a broken server in a fresh install is a worse first
-impression than a missing one.
+Two dependencies, and they run the other way from how they were built:
+
+1. **`@simitless/mcp-server` on npm.** The plugin's MCP server runs `npx -y
+   @simitless/mcp-server`; until that package exists the skill half installs
+   and works and the MCP half fails with a package-not-found. If the plugin has
+   to go first, ship a version with no `.mcp.json` and add it back in the next
+   one — a broken server in a fresh install is a worse first impression than a
+   missing one.
+2. **This repository being public.** Everything else is already in place, so
+   the day it opens, `/plugin marketplace add Simitless/Platform` works with no
+   further step.
 
 ---
 

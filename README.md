@@ -269,7 +269,7 @@ For Claude Code it ships as a plugin, with `packages/mcp-server` wired up beside
 it so the tools arrive with the judgement:
 
 ```sh
-/plugin marketplace add Simitless/claude-plugins
+/plugin marketplace add Simitless/Platform
 /plugin install simitless@simitless
 ```
 
@@ -349,8 +349,14 @@ must be published with `pnpm` rather than `npm`.
 
 ## Licensing
 
-- Platform (apps, core, built-in plugins): **AGPL-3.0-only**
+- Platform (apps, core, built-in plugins): **AGPL-3.0-only** — [LICENSE](LICENSE)
 - `@simitless/plugin-sdk`: **MIT** — addons may use any license
+  ([packages/plugin-sdk/LICENSE](packages/plugin-sdk/LICENSE))
+- `@simitless/mcp-server` and the Claude Code plugin: **MIT**
+
+Each `package.json` declares its own `license`, and the two MIT packages carry
+their text so it travels with the npm tarball. The root `LICENSE` is the AGPL
+that covers everything else.
 
 Where the line between the open build and a commercial one sits, and what a
 hosted offering would meter, is in [docs/COMMERCIAL.md](docs/COMMERCIAL.md) —

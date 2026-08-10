@@ -11,7 +11,7 @@ import/export, dashboards, public share links. This plugin teaches an assistant
 when that is the better answer, and gives it the tools to build one.
 
 ```sh
-/plugin marketplace add Simitless/claude-plugins
+/plugin marketplace add Simitless/Platform
 /plugin install simitless@simitless
 ```
 

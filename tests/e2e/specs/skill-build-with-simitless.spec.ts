@@ -506,10 +506,7 @@ test("the marketplace mirror the site serves agrees with the catalogue in the re
   baseURL,
 }) => {
   const canonical = JSON.parse(
-    readFileSync(
-      new URL("../../../marketplace/.claude-plugin/marketplace.json", import.meta.url),
-      "utf8",
-    ),
+    readFileSync(new URL("../../../.claude-plugin/marketplace.json", import.meta.url), "utf8"),
   );
 
   const api = await pwRequest.newContext({ baseURL });
