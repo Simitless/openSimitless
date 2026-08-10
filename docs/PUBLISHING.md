@@ -53,6 +53,51 @@ under plain Node with no bundler, and React stays an optional peer so a
 server-only plugin never pulls it in. It is what somebody writing a field kind
 against a hosted instance installs.
 
+### The dress rehearsal (2026-08-10): both consumed for real, from a registry
+
+"Packaged" is a claim about our side; a rehearsal tested the consumer's. Both
+packages were published to a **local Verdaccio registry** configured to serve
+`@simitless/*` from local publishes only — no npmjs uplink for the scope, so a
+"pass" could not be quietly served by the public registry — and then consumed
+exactly as a stranger would:
+
+- **`pnpm publish` applied the `publishConfig.exports` swap on a real publish**,
+  not just on `pack`: the registry's copy of `plugin-sdk` serves `exports`
+  pointing at `dist/*.js`.
+- **`plugin-sdk`, server half:** a fresh out-of-repo project ran `npm install
+  @simitless/plugin-sdk zod typescript`; the SDK's README example — extracted
+  from the *installed* README, verbatim — compiled under `--strict` NodeNext
+  with `skipLibCheck: false`, and the compiled addon ran under plain Node:
+  schema-refused a malformed value, rule-refused a branch SIRET, formatted via
+  `toText`. React was absent from `node_modules` throughout — the optional peer
+  stays optional.
+- **`plugin-sdk`, client half:** after adding `react` + `@types/react`, a
+  `.tsx` component importing `HelpTip`, `useAutofocusRef` and `FieldInputProps`
+  from `@simitless/plugin-sdk/client` compiled and both entries loaded under
+  Node (38 and 41 exports). The published types caught a deliberate misuse
+  (`HelpTip` takes children, not a `text` prop) at compile time.
+- **`mcp-server` via real `npx`:** with the npx cache cleared first, `npx -y
+  @simitless/mcp-server` resolved cold from the registry and, against a live
+  local instance with a fresh account's `sim_…` token, ran the whole journey
+  the skill describes: `initialize` → `tools/list` (13 tools) →
+  `create_workspace` → `list_field_kinds` (56) → `import_app_definition`
+  (namedselect in pipe form) → `get_app_schema` for the real ids →
+  `create_entry` → `list_entries` (the cell envelope came back) → and a 422
+  refusal, not a crash, for a value outside the select's options.
+
+**No product bugs.** The one failure the rehearsal produced was in the test
+driver itself (`listed.entries ?? listed` — on a bare-array response,
+`.entries` is `Array.prototype.entries`, a truthy *method*), which is worth a
+line here because an agent consuming `list_entries` could write the same guard:
+the response is a JSON **array**, so test `Array.isArray` first. Diagnosed by
+putting a logging proxy between the MCP server and the API and reading what
+actually crossed the wire.
+
+One journey fact worth knowing before writing a client: `import_app_definition`
+returns the created application row, **not** an id map — the real type and
+field ids are read from `get_app_schema` afterwards, which is the documented
+flow and what the skill teaches.
+
 ### Publishing either of them
 
 ```sh
@@ -72,6 +117,15 @@ performs that swap at pack time — and `publishConfig` field overrides are a
 besides. Every consumer would fail to resolve it, and the version would be
 burnt. `pnpm pack --dry-run` shows the swapped `package.json`, so check it
 rather than trusting the source file.
+
+To re-run the rehearsal before the real publish (worth it if anything in
+either package changed since 2026-08-10): `npx verdaccio` with `@simitless/*`
+scoped to local-only, publish both packages at it with
+`NPM_CONFIG_USERCONFIG=<authfile> pnpm publish --registry http://localhost:4873
+--no-git-checks`, then consume — `npm install` in a fresh directory for the
+SDK, `npm_config_registry=… npx -y @simitless/mcp-server` against a running
+instance for the server. The consumer is the test; reading the tarball again
+is not.
 
 Check before pressing it:
 
