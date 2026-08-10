@@ -2202,6 +2202,12 @@ the simpler one.
 nobody installed. Reaching those people is distribution — the npm publish above,
 and the skill in a marketplace — not writing. The marketplace is **B39**, built;
 the npm publish is the remaining human step, and it gates the plugin's MCP half.
+The "extensive local testing" that step was waiting on happened on 2026-08-10:
+both packages were published to a local Verdaccio registry and consumed as a
+stranger would — the SDK compiled and ran an out-of-repo addon against the
+published tarball, and `npx -y @simitless/mcp-server`, resolved cold from that
+registry, built and read back an app over MCP against a live instance. No
+product bugs; [PUBLISHING.md](PUBLISHING.md) §dress rehearsal has the detail.
 
 ## B36 — Simitless v1 importer ✅ P1 shipped (2026-08-09)
 
