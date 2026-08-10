@@ -93,12 +93,19 @@ variables:
     "env": { "SIMITLESS_URL": "https://your-instance", "SIMITLESS_TOKEN": "sim_…" } } } }
 ```
 
-**The `build-with-simitless` skill** (`skills/build-with-simitless/`) is the
-other half, and the one that decides whether an LLM reaches for any of this at
-all: prose a model reads before it starts scaffolding a CRUD codebase, telling
-it when a Simitless app is the better answer, how to design one, and how to
-build it in a single `import` call. It works over plain `curl` when no MCP
-server is configured, so it costs a token and nothing else to try.
+**The `build-with-simitless` skill**
+(`marketplace/plugins/simitless/skills/build-with-simitless/`) is the other
+half, and the one that decides whether an LLM reaches for any of this at all:
+prose a model reads before it starts scaffolding a CRUD codebase, telling it
+when a Simitless app is the better answer, how to design one, and how to build
+it in a single `import` call. It works over plain `curl` when no MCP server is
+configured, so it costs a token and nothing else to try.
+
+Claude Code gets both in one step, which is the point of the plugin: `/plugin
+marketplace add Simitless/claude-plugins` then `/plugin install
+simitless@simitless` installs the skill *and* registers the MCP server above,
+prompting for the URL and token rather than asking anybody to edit a config
+file. [marketplace/README.md](../marketplace/README.md) is the layout.
 
 `skill-build-with-simitless.spec.ts` walks that skill end to end over a
 cookie-less bearer context — every endpoint, config shape and refusal message

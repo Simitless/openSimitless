@@ -157,13 +157,15 @@ table and whole-app scope, `?format=` + `/meta/exporters`; the platform zips
 per-table output when an exporter has no app scope), translation columns in
 exports (M58 P2), PDF entry sheets. Live #24.
 
-**Building an app from an outside LLM** (B37): `skills/build-with-simitless/`
-is an agent skill anyone can install into Claude Code, Cursor or the like —
-when to prefer a Simitless app over scaffolding a CRUD codebase, and how to
-build one in a single `POST …/applications/import` call. `packages/mcp-server`
-is the same surface as MCP tools. e2e `skill-build-with-simitless.spec.ts`
-walks the skill's own instructions over a personal API token, so its promises
-about the API stay true. Live #24.
+**Building an app from an outside LLM** (B37): `build-with-simitless` is an
+agent skill anyone can install into Claude Code, Cursor or the like — when to
+prefer a Simitless app over scaffolding a CRUD codebase, and how to build one in
+a single `POST …/applications/import` call. `packages/mcp-server` is the same
+surface as MCP tools. It ships as a **Claude Code plugin** (`marketplace/`,
+B39) that brings the skill and that MCP server together, with a catalogue
+mirrored at `/claude-plugin.json`. e2e `skill-build-with-simitless.spec.ts`
+walks the skill's own instructions over a personal API token, checks its
+frontmatter parses, and checks the two catalogues agree. Live #24.
 
 **Handing over an agent-built app** (B38): an assistant that built in a guest
 account mints a one-time link (`POST /api/me/claim-link`); opening it shows what

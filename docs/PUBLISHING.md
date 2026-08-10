@@ -8,7 +8,7 @@ not deploy anything, and deploying does not publish anything:
 | Artefact | Where | Who consumes it |
 | --- | --- | --- |
 | **npm packages** (`@simitless/mcp-server`, `@simitless/plugin-sdk`, …) | npm registry | somebody wiring an agent to an instance, or writing a plugin |
-| **Agent skills** (`skills/build-with-simitless/`) | copied from the repo, later a marketplace | somebody's LLM |
+| **The Claude Code plugin** (`marketplace/`) | a public git repository, mirrored at `simitless.com/claude-plugin.json` | somebody's LLM |
 | **The application** (server + web + Postgres + Caddy) | your own hosts, via `docker-compose.prod.yml` | end users |
 
 ## Before any of it: the gate
@@ -123,17 +123,82 @@ before the second publish, not after.
 
 ---
 
-## Agent skills
+## The Claude Code plugin
 
-`skills/build-with-simitless/` is installed by copying, so "publishing" it means
-committing it — done. What is *not* done is distribution: a marketplace listing
-is how somebody who has never seen this repo ends up with the skill, and no
-amount of writing inside the repo substitutes for that.
+`marketplace/` is a complete Claude Code marketplace — a catalogue plus the
+plugin it lists — written to be **copied out of this repository** rather than
+built:
 
-Whatever the destination, the same rule applies as for npm: the skill's promises
-about the API are asserted by `tests/e2e/specs/skill-build-with-simitless.spec.ts`,
-so run it before shipping a change to the skill. A skill that documents an
-endpoint the deployment no longer has is worse than no skill.
+```sh
+# once, by a human with the org's credentials:
+#   create github.com/Simitless/claude-plugins — public, empty
+
+git clone git@github.com:Simitless/claude-plugins.git /tmp/claude-plugins
+rsync -a --delete --exclude .git marketplace/ /tmp/claude-plugins/
+cd /tmp/claude-plugins && git add -A && git commit && git push
+```
+
+`marketplace/` becomes that repository's **root** — which is why its layout has
+`.claude-plugin/` at the top level rather than one directory down, and why its
+README opens with an install command rather than with notes to ourselves.
+
+**The catalogue has to be reachable by people who cannot see this repository,
+and this repository is private.** That leaves two destinations, and the plugin
+is published to both:
+
+- **A public git repository** (`Simitless/claude-plugins`) is the canonical
+  one — `/plugin marketplace add Simitless/claude-plugins`. It is what the
+  documentation recommends, it is browsable, and it gives the skill an issue
+  tracker. Nothing else from this repository goes public with it:
+  `marketplace/` is seven files and 32 kB — a skill, two READMEs, three
+  manifests.
+- **`simitless.com/claude-plugin.json`** is the mirror, served straight out of
+  `apps/web/public/`, for anybody who would rather paste a URL. A marketplace
+  added by URL downloads *only* that file, so the mirror cannot use the
+  relative plugin path the repository copy uses — it names the public
+  repository as a `git-subdir` source instead. The two files are a necessity,
+  not a design, so an e2e test asserts they agree on name, plugins and version.
+
+**The MCP server must be in `.mcp.json`, not inline in `plugin.json`.** The
+documentation offers both spellings; only the file is read. Inline, the plugin
+installs and looks complete and `claude plugin details` quietly reports
+`MCP servers (0)`. Verified both ways round.
+
+### Before publishing it
+
+```sh
+claude plugin validate --strict marketplace/plugins/simitless
+claude plugin validate marketplace
+
+# and actually install it, into a config dir that is not yours
+CLAUDE_CONFIG_DIR=$(mktemp -d) sh -c '
+  claude plugin marketplace add ./marketplace &&
+  claude plugin install simitless@simitless --config url=https://example.test --config token=sim_x &&
+  claude plugin details simitless@simitless'
+```
+
+Both halves earned their place. `validate` runs the same loader Claude Code
+uses at runtime, and it is what caught the skill's frontmatter failing to parse
+— which had been dropping the description, the entire trigger, since the day it
+was written. `details` prints the component inventory (one skill, one MCP
+server), and that is what caught the `.mcp.json` requirement: a component
+silently not picked up shows up nowhere else, least of all in a file that reads
+correctly.
+
+The API promises the skill makes are asserted by
+`tests/e2e/specs/skill-build-with-simitless.spec.ts`, which also parses the
+frontmatter and compares the two catalogues. Run it before shipping a change to
+the skill: a skill that documents an endpoint the deployment no longer has is
+worse than no skill.
+
+### The order
+
+The plugin's MCP server runs `npx -y @simitless/mcp-server`, so **publish that
+package before announcing the marketplace**. Until then the skill half installs
+and works and the MCP half fails to start with a package-not-found. If the
+marketplace has to go first, ship a version with no `.mcp.json` and add it back
+in the next one — a broken server in a fresh install is a worse first
+impression than a missing one.
 
 ---
 

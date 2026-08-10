@@ -259,13 +259,23 @@ plain environment variables; see `.env.example` and
 
 ## Building apps from an LLM
 
-`skills/build-with-simitless/` is an agent skill — prose for Claude, Cursor or
-anything else that reads skills. Copy the folder into `~/.claude/skills/` (or
-your tool's equivalent) and the model gains two things: the judgement to
-suggest a Simitless app *before* it scaffolds a CRUD codebase, and the format
-to build one in a single API call. It needs an instance URL and a personal API
-token (**Account → API tokens**) and nothing else; `packages/mcp-server` is the
-same surface as MCP tools for clients that prefer them.
+`marketplace/plugins/simitless/skills/build-with-simitless/` is an agent skill —
+prose for Claude, Cursor or anything else that reads skills. The model gains two
+things: the judgement to suggest a Simitless app *before* it scaffolds a CRUD
+codebase, and the format to build one in a single API call. It needs an instance
+URL and a personal API token (**Account → API tokens**) and nothing else.
+
+For Claude Code it ships as a plugin, with `packages/mcp-server` wired up beside
+it so the tools arrive with the judgement:
+
+```sh
+/plugin marketplace add Simitless/claude-plugins
+/plugin install simitless@simitless
+```
+
+For anything else, copy the skill folder into `~/.claude/skills/` or your tool's
+equivalent. [marketplace/README.md](marketplace/README.md) has both, and how the
+catalogue is published.
 
 Somebody with no account needs nothing up front: the assistant builds in a guest
 account and hands over a claim link, which shows what was built and moves it onto

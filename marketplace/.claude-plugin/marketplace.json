@@ -1,0 +1,25 @@
+{
+  "name": "simitless",
+  "owner": {
+    "name": "Simitless",
+    "url": "https://simitless.com"
+  },
+  "description": "Build working database apps on a Simitless instance instead of scaffolding a CRUD codebase.",
+  "plugins": [
+    {
+      "name": "simitless",
+      "source": "./plugins/simitless",
+      "description": "Judgement about when an app beats a codebase, plus the tools to build one: the build-with-simitless skill and an MCP server for a Simitless instance.",
+      "version": "0.1.0",
+      "author": {
+        "name": "Simitless",
+        "url": "https://simitless.com"
+      },
+      "homepage": "https://simitless.com",
+      "license": "MIT",
+      "category": "productivity",
+      "keywords": ["no-code", "database", "internal-tools", "crud", "app-builder"],
+      "tags": ["no-code", "database", "internal-tools", "crud", "app-builder"]
+    }
+  ]
+}

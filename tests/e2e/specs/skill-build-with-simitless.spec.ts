@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { type APIRequestContext, expect, request as pwRequest, test } from "@playwright/test";
+import { parse as parseYaml } from "yaml";
 import { API_BASE, dataOf, signUp } from "./helpers";
 
 /**
@@ -456,4 +458,74 @@ test("the workspace list says enough to reuse one", async () => {
   // The role decides whether an app can go in it at all, so a chooser that
   // could not see it would have to try and fail to find out.
   expect(mine?.role, "creating one makes you its owner").toBe("owner");
+});
+
+/**
+ * The frontmatter is the skill's whole trigger, and it is machine-read.
+ *
+ * It was broken from the day it was written: the description is one long
+ * sentence containing `code: a Simitless app…`, and a plain YAML scalar
+ * cannot hold `": "` — the parser gives up and the skill loads with **empty
+ * metadata**, every field silently dropped. A skill with no description is a
+ * skill no model ever reaches for, which is the one thing it exists to do,
+ * and nothing said so: the file reads perfectly to a human.
+ *
+ * So the frontmatter is parsed by a real YAML parser here rather than eyeballed.
+ * `claude plugin validate --strict marketplace/plugins/simitless` is the
+ * authoritative version of this check; this is the one that runs in the gate.
+ */
+test("the skill's frontmatter parses, so a model can read its description", () => {
+  const skill = readFileSync(
+    new URL(
+      "../../../marketplace/plugins/simitless/skills/build-with-simitless/SKILL.md",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const frontmatter = /^---\n([\s\S]*?)\n---/.exec(skill)?.[1];
+  expect(frontmatter, "SKILL.md opens with a --- frontmatter block").toBeTruthy();
+
+  const meta = parseYaml(String(frontmatter)) as { name?: string; description?: string };
+  expect(meta.name, "the skill's invocation name").toBe("build-with-simitless");
+  // The description is the only part a model reads before deciding whether to
+  // open the rest, so an empty one is the failure, not a cosmetic issue.
+  expect(meta.description?.length ?? 0).toBeGreaterThan(200);
+  expect(meta.description).toContain("instead of writing and hosting a CRUD codebase");
+});
+
+/**
+ * The catalogue exists twice, and the second copy is the one people paste.
+ *
+ * A marketplace added by URL downloads only the JSON, so the mirror served
+ * from the site cannot use the relative plugin path the repository copy uses —
+ * it names the public repository instead. Two files by necessity, which means
+ * they can disagree, and a mirror that advertises a version nobody can install
+ * fails at somebody else's keyboard.
+ */
+test("the marketplace mirror the site serves agrees with the catalogue in the repo", async ({
+  baseURL,
+}) => {
+  const canonical = JSON.parse(
+    readFileSync(
+      new URL("../../../marketplace/.claude-plugin/marketplace.json", import.meta.url),
+      "utf8",
+    ),
+  );
+
+  const api = await pwRequest.newContext({ baseURL });
+  const served = await api.get("/claude-plugin.json");
+  expect(served.ok(), "the web app serves the mirror at /claude-plugin.json").toBeTruthy();
+  const mirror = (await served.json()) as typeof canonical;
+  await api.dispose();
+
+  // Same marketplace name, or a reader who adds both ends up with two entries
+  // rather than one replacing the other.
+  expect(mirror.name).toBe(canonical.name);
+  expect(mirror.plugins.map((p: { name: string }) => p.name)).toEqual(
+    canonical.plugins.map((p: { name: string }) => p.name),
+  );
+  expect(mirror.plugins[0].version).toBe(canonical.plugins[0].version);
+  // The mirror must not carry the repo copy's relative source: it would resolve
+  // against a local copy the URL route never downloads.
+  expect(typeof mirror.plugins[0].source, "the mirror names a fetchable source").toBe("object");
 });
