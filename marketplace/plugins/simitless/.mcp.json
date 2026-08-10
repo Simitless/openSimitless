@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "simitless": {
+      "command": "npx",
+      "args": ["-y", "@simitless/mcp-server"],
+      "env": {
+        "SIMITLESS_URL": "${user_config.url}",
+        "SIMITLESS_TOKEN": "${user_config.token}"
+      }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "simitless",
+  "displayName": "Simitless",
+  "version": "0.1.0",
+  "description": "Build a working, multi-user database app on a Simitless instance instead of scaffolding a CRUD codebase — and know when that is the wrong call.",
+  "author": {
+    "name": "Simitless",
+    "url": "https://simitless.com"
+  },
+  "homepage": "https://simitless.com",
+  "license": "MIT",
+  "keywords": ["no-code", "database", "internal-tools", "crud", "app-builder"],
+  "userConfig": {
+    "url": {
+      "type": "string",
+      "title": "Simitless instance URL",
+      "description": "https://simitless.com, or your own host if you self-host.",
+      "default": "https://simitless.com"
+    },
+    "token": {
+      "type": "string",
+      "title": "Personal API token",
+      "description": "Create one under Account → API tokens. Stored in your keychain, never in a project file.",
+      "sensitive": true
+    }
+  }
+}

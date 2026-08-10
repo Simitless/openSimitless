@@ -7,7 +7,7 @@ import type {
   FieldValue,
   FilterOperator,
   ValidationResult,
-} from "./index";
+} from "./index.js";
 
 /**
  * One declaration per kind: the value schema, the config schema and the hooks

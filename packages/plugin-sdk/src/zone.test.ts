@@ -7,7 +7,7 @@ import {
   wallToInstant,
   zoneAbbrev,
   zoneOffsetMinutes,
-} from "./zone";
+} from "./zone.js";
 
 /** Shorthand: the instant a zone's clock reads `wall`, as an ISO string. */
 function iso(wall: string, zone: string): string {

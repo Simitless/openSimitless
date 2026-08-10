@@ -1,0 +1,22 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist",
+    "rootDir": "src",
+    "declaration": true,
+    // NodeNext, not the workspace's bundler resolution: the published package
+    // is resolved by Node and by third-party bundlers rather than by this
+    // repo's, so the emitted imports must carry the `.js` extensions Node
+    // insists on. The sources carry them for the same reason — TypeScript
+    // resolves `./cell.js` back to `cell.ts`, so one spelling serves both.
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    // The SDK ships React components (HelpTip, DisplayZone, …) as compiled
+    // JS rather than JSX, so a consumer needs no JSX toolchain to use them.
+    // `react-jsx` keeps React itself out of the output — it stays a peer.
+    "jsx": "react-jsx"
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx"]
+}

@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, useContext } from "react";
-import type { EmbedTarget } from "./embed";
+import type { EmbedTarget } from "./embed.js";
 
 /**
  * M60 P2 — live data inside prose.

@@ -6,7 +6,7 @@ import {
   displayColorOf,
   expandSpanOccurrences,
   optionColorsOf,
-} from "./client";
+} from "./client.js";
 
 const noopView = (() => null) as unknown as AppViewPlugin["View"];
 

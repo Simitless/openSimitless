@@ -8,7 +8,7 @@ not deploy anything, and deploying does not publish anything:
 | Artefact | Where | Who consumes it |
 | --- | --- | --- |
 | **npm packages** (`@simitless/mcp-server`, `@simitless/plugin-sdk`, …) | npm registry | somebody wiring an agent to an instance, or writing a plugin |
-| **Agent skills** (`skills/build-with-simitless/`) | copied from the repo, later a marketplace | somebody's LLM |
+| **The Claude Code plugin** (`marketplace/`) | a public git repository, mirrored at `simitless.com/claude-plugin.json` | somebody's LLM |
 | **The application** (server + web + Postgres + Caddy) | your own hosts, via `docker-compose.prod.yml` | end users |
 
 ## Before any of it: the gate
@@ -42,18 +42,36 @@ automate a process nobody has performed.
 ### What is ready
 
 `@simitless/mcp-server` is packaged and smoke-tested: it builds to `dist/`,
-carries a shebang, ships six files (5.4 kB), and its binary answers `tools/list`
-over stdio. It is the one worth publishing first, because it is what makes the
-`npx -y @simitless/mcp-server` line in every configuration example true.
+carries a shebang, ships seven files (5.9 kB), and its binary answers
+`tools/list` over stdio. It is the one worth publishing first, because it is
+what makes the `npx -y @simitless/mcp-server` line in every configuration
+example true.
 
-### Publishing it
+`@simitless/plugin-sdk` is packaged too: it builds to `dist/` (28 emitted files
+plus `LICENSE`, `package.json` and `README.md` — 54 kB), both entry points load
+under plain Node with no bundler, and React stays an optional peer so a
+server-only plugin never pulls it in. It is what somebody writing a field kind
+against a hosted instance installs.
+
+### Publishing either of them
 
 ```sh
-cd packages/mcp-server
+cd packages/mcp-server          # or packages/plugin-sdk
 pnpm build                      # prepublishOnly runs this too; run it yourself to see it
-npm pack --dry-run              # read the file list before it is public
-npm publish --access public     # scoped packages default to private
+pnpm pack --dry-run             # read the file list before it is public
+pnpm publish --access public    # scoped packages default to private
 ```
+
+**`pnpm publish`, not `npm publish` — this is not a preference.** `plugin-sdk`
+ships two module graphs: the repo resolves `@simitless/plugin-sdk` straight to
+`src/*.ts` so an edit is visible to all 53 plugins with no build step, and the
+tarball has to point at `dist/*.js` instead. A `publishConfig.exports` block
+performs that swap at pack time — and `publishConfig` field overrides are a
+**pnpm** feature. `npm publish` ignores them and would upload a package whose
+`exports` point at `./src/index.ts`, which is not in `files` and is TypeScript
+besides. Every consumer would fail to resolve it, and the version would be
+burnt. `pnpm pack --dry-run` shows the swapped `package.json`, so check it
+rather than trusting the source file.
 
 Check before pressing it:
 
@@ -65,17 +83,27 @@ Check before pressing it:
 - **The version is not already taken.** npm refuses a re-publish of the same
   version, and unpublishing is limited to 72 hours and leaves the version burnt
   either way. Bump rather than force.
-- **`npm pack --dry-run` lists only `dist/`, `package.json` and `README.md`.**
-  No `.env`, no source, no tests. `files` in `package.json` is what controls
-  this; changing it changes what the world sees.
-- **The README renders.** It is the package's whole landing page.
+- **`pnpm pack --dry-run` lists only `dist/`, `LICENSE`, `package.json` and
+  `README.md`.** No `.env`, no source, no tests. `files` in `package.json` is
+  what controls this; changing it changes what the world sees.
+- **The tarball's `exports` point at `dist/`** (plugin-sdk — see above).
+- **The built entry points load under Node**, which is the one thing a
+  typecheck cannot tell you:
+  ```sh
+  node -e 'import("./dist/index.js").then(m => console.log(Object.keys(m).length))'
+  node -e 'import("./dist/client.js").then(m => console.log(Object.keys(m).length))'
+  ```
+  A missing `.js` on a relative import compiles clean and throws here. That is
+  why the SDK sources spell their own imports `./cell.js` — TypeScript resolves
+  that back to `cell.ts`, so one spelling serves the repo and Node both.
+- **The README renders, and every link in it resolves for a logged-out
+  reader.** It is the package's whole landing page, and **this repository is
+  private** — a `github.com/Simitless/Platform/...` link shows a 404 to
+  everybody who is not a member, which reads as an abandoned project rather
+  than a closed one. Both package READMEs say where the source is in prose
+  instead. Revisit them the day the repository opens.
 
 ### The other packages
-
-`@simitless/plugin-sdk` is the next candidate — somebody writing a field kind
-against a hosted instance needs it — but it is `exports: ./src/*.ts` today,
-which works in this monorepo and not from npm. It needs the same `dist/` build
-`mcp-server` now has before it can go.
 
 `@simitless/core` is AGPL-3.0 and carries the database schema; publishing it
 would be a decision about what the open platform *offers as a library* rather
@@ -95,17 +123,87 @@ before the second publish, not after.
 
 ---
 
-## Agent skills
+## The Claude Code plugin
 
-`skills/build-with-simitless/` is installed by copying, so "publishing" it means
-committing it — done. What is *not* done is distribution: a marketplace listing
-is how somebody who has never seen this repo ends up with the skill, and no
-amount of writing inside the repo substitutes for that.
+**This repository is the marketplace.** `.claude-plugin/marketplace.json` at
+the root is the catalogue Claude Code fetches when somebody runs `/plugin
+marketplace add Simitless/Platform`, and it points at
+`marketplace/plugins/simitless`. There is nothing to build and nothing to copy;
+publishing is this repository becoming public.
 
-Whatever the destination, the same rule applies as for npm: the skill's promises
-about the API are asserted by `tests/e2e/specs/skill-build-with-simitless.spec.ts`,
-so run it before shipping a change to the skill. A skill that documents an
-endpoint the deployment no longer has is worse than no skill.
+**A separate public repository was the obvious alternative, and it is not
+needed.** This one goes public at release; a marketplace clone of it costs
+about 5 MB packed and 19 MB checked out, which is nothing against the "large
+repositories can time out" case the plugin documentation warns about. What one
+repository buys is that the plugin cannot drift from the API it documents: the
+commit that changes an endpoint changes the skill that promises it, and one
+gate runs over both. Two repositories would have made that a synchronisation
+problem nobody would remember to do.
+
+The cost is that **nothing installs from GitHub until this repository is
+public**, and there are two ways round that if the skill has to travel first:
+
+- **`simitless.com/claude-plugin.json`** — a second catalogue, served straight
+  out of `apps/web/public/`, that anybody can add by URL. A URL-added
+  marketplace downloads *only* that file, so it cannot use the relative plugin
+  path the root catalogue uses; it names this repository as a `git-subdir`
+  source, which means it too starts working the day the repository opens. It is
+  live now and it is the right thing to hand somebody in a chat. Two files that
+  can disagree, so an e2e test asserts they agree on name, plugins and version.
+- **An `archive` source** — a zip of `marketplace/plugins/simitless/` served
+  from the same domain, needing neither git nor npm on the reader's machine.
+  That is the one shape that works *before* the repository is public. It is not
+  built, because nothing is being announced yet; it is half an hour of work the
+  day that changes.
+
+**The MCP server must be in `.mcp.json`, not inline in `plugin.json`.** The
+documentation offers both spellings; only the file is read. Inline, the plugin
+installs and looks complete and `claude plugin details` quietly reports
+`MCP servers (0)`. Verified both ways round.
+
+### Before shipping a change to it
+
+```sh
+claude plugin validate --strict marketplace/plugins/simitless
+claude plugin validate .
+
+# and actually install it, into a config dir that is not yours
+CLAUDE_CONFIG_DIR=$(mktemp -d) sh -c '
+  claude plugin marketplace add "$PWD" &&
+  claude plugin install simitless@simitless --config url=https://example.test --config token=sim_x &&
+  claude plugin details simitless@simitless'
+```
+
+(`marketplace add` wants `owner/repo`, a URL, or a path it recognises as one —
+a bare `.` is refused, so pass `"$PWD"`.)
+
+Both halves earned their place. `validate` runs the same loader Claude Code
+uses at runtime, and it is what caught the skill's frontmatter failing to parse
+— which had been dropping the description, the entire trigger, since the day it
+was written. `details` prints the component inventory (one skill, one MCP
+server), and that is what caught the `.mcp.json` requirement: a component
+silently not picked up shows up nowhere else, least of all in a file that reads
+correctly.
+
+The API promises the skill makes are asserted by
+`tests/e2e/specs/skill-build-with-simitless.spec.ts`, which also parses the
+frontmatter and compares the two catalogues. Run it before shipping a change to
+the skill: a skill that documents an endpoint the deployment no longer has is
+worse than no skill.
+
+### The order
+
+Two dependencies, and they run the other way from how they were built:
+
+1. **`@simitless/mcp-server` on npm.** The plugin's MCP server runs `npx -y
+   @simitless/mcp-server`; until that package exists the skill half installs
+   and works and the MCP half fails with a package-not-found. If the plugin has
+   to go first, ship a version with no `.mcp.json` and add it back in the next
+   one — a broken server in a fresh install is a worse first impression than a
+   missing one.
+2. **This repository being public.** Everything else is already in place, so
+   the day it opens, `/plugin marketplace add Simitless/Platform` works with no
+   further step.
 
 ---
 

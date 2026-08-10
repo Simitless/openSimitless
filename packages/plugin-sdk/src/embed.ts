@@ -1,4 +1,4 @@
-import { ENTITY_ID_RE } from "./index";
+import { ENTITY_ID_RE } from "./index.js";
 
 /**
  * M60 P2 — how an embed is written into a page's stored HTML.

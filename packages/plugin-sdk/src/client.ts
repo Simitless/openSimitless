@@ -9,8 +9,8 @@
 
 import type { ComponentType, ReactNode } from "react";
 import { useEffect, useRef } from "react";
-import type { FieldConfig, FieldValue } from "./index";
-import { instantToWall, parseStoredInstant, wallToInstant } from "./zone";
+import type { FieldConfig, FieldValue } from "./index.js";
+import { instantToWall, parseStoredInstant, wallToInstant } from "./zone.js";
 
 /**
  * Ref-based substitute for the `autoFocus` JSX attribute (flagged by
@@ -40,7 +40,7 @@ export function useAutofocusRef<T extends HTMLElement>(enabled = true) {
  * package boundary would leave one half of the same form explaining itself
  * and the other half silent.
  */
-export { default as HelpTip } from "./HelpTip";
+export { default as HelpTip } from "./HelpTip.js";
 
 /**
  * B35 — the view's display zone, and the precedence that resolves it against
@@ -52,7 +52,7 @@ export {
   useDisplayZone,
   useFieldZone,
   ZoneSwitcher,
-} from "./DisplayZone";
+} from "./DisplayZone.js";
 /**
  * B34 — how the reader wants dates written. Travels by context for the same
  * reason the zone does: every surface showing a date renders a field `Cell`,
@@ -63,14 +63,14 @@ export {
   DateFormatProvider,
   useDateFormat,
   useFormatDate,
-} from "./DateFormatContext";
+} from "./DateFormatContext.js";
 export {
   type DateFormatPreference,
   type DateMonthStyle,
   type DateOrder,
   formatDate,
   isDefaultDateFormat,
-} from "./dateFormat";
+} from "./dateFormat.js";
 /**
  * M60 P2 — live tables, perspectives and dashboards inside a page's prose.
  * The host renders them; the field plugin only holds the reference, because a
@@ -88,13 +88,13 @@ export {
   embedAttrs,
   isEmbedKind,
   parseEmbedAttrs,
-} from "./embed";
+} from "./embed.js";
 export {
   type EmbedHost,
   EmbedHostProvider,
   type EmbedOption,
   useEmbedHost,
-} from "./EmbedContext";
+} from "./EmbedContext.js";
 /**
  * B35 — zone conversion, re-exported here so a view or a field's Input can
  * render an instant in the viewer's zone without importing the server entry.
@@ -110,7 +110,7 @@ export {
   wallToInstant,
   zoneAbbrev,
   zoneOffsetMinutes,
-} from "./zone";
+} from "./zone.js";
 
 /** Stored representation of an uploaded file. */
 export interface UploadedFile {

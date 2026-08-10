@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B39 | **A marketplace for the skill** (Claude Code plugin) | ✅ | section below — this repository *is* the marketplace (`.claude-plugin/marketplace.json` at the root), listing a plugin that carries the skill *and* the MCP server, mirrored at `simitless.com/claude-plugin.json`. Installing it rather than reading it found two silent failures: the skill's frontmatter never parsed, and an inline `mcpServers` block is ignored |
 | B38 | **Guest hand-over link** (an agent builds, the person claims) | ✅ | section below — a one-time link that moves a guest account's workspaces onto a real account, deliberately NOT a sign-in link |
 | B37 | **Building apps from somebody else's LLM** (agent skill + MCP) | ✅ P1 | section below — a distributable `build-with-simitless` skill whose description does the persuading, walked end to end by a spec; found and fixed two live bugs in the path (MCP ids, the AI prompt's select config) |
 | B36 | **Simitless v1 importer** (the win-back mechanic) | ✅ P1 | section below — a v1 `*.simitless.zip` becomes an app here: tables, fields, records, sub-records, select options and the display kind. Attachments and v1 user references are P2 and are *named* in the import report |
@@ -1986,6 +1987,59 @@ the filter builder is for — build the rule's inverse as a view. Folding
 constraint violations into the M62 issue report is the natural next step and is
 one scan away.
 
+## B39 — a marketplace for the skill ✅ shipped (2026-08-10)
+
+B37 ended on the honest admission that it "cannot make an assistant recommend a
+skill nobody installed". This is that gap: `marketplace/` is a Claude Code
+marketplace — a catalogue plus the plugin it lists — laid out exactly as the
+public repository serves it, so publishing is a copy rather than a build.
+`docs/PUBLISHING.md` carries the procedure; what follows is what the shape cost
+to find out.
+
+**The skill and the MCP server ship together**, and that is the point rather
+than a convenience. The skill is the judgement — when an app beats a codebase —
+and the MCP server is the hands. Installed separately, most people would get one
+of them. `userConfig` prompts for the instance URL and a personal token when the
+plugin is enabled, so nobody hand-edits a settings file and the token lands in
+the keychain rather than in a repository.
+
+**This repository is the marketplace**, rather than a small public one holding
+only the plugin. `.claude-plugin/marketplace.json` at the root is what `/plugin
+marketplace add Simitless/Platform` fetches. The repository goes public at
+release; a marketplace clone of it costs ~5 MB packed, which is nothing against
+the "large repositories time out" case the plugin documentation warns about.
+What one repository buys is that the plugin cannot drift from the API it
+documents — the commit that changes an endpoint changes the skill that promises
+it, and one gate covers both. `simitless.com/claude-plugin.json` is a second
+catalogue for anybody who would rather paste a URL; a URL-added marketplace
+downloads *only* that JSON, so it names this repository as a `git-subdir`
+source rather than using the relative path the root catalogue uses. Two files
+that can disagree, so a spec asserts they agree on name, plugin list and
+version. The one shape that would work *before* the repository opens is an
+`archive` source — a zip served from the same domain — and it is not built,
+because nothing is being announced yet.
+
+**Two things were wrong, and neither was visible by reading:**
+
+- **The skill's frontmatter never parsed.** The description is one long
+  sentence containing `code: a Simitless app…`, and a plain YAML scalar cannot
+  hold `": "`. The parser gave up and the skill loaded with **empty metadata** —
+  every field silently dropped. A skill with no description is a skill no model
+  ever reaches for, which is the single thing it exists to do, and it had been
+  that way since the day it was written. It is a folded block scalar (`>-`) now,
+  byte-identical once parsed, and the gate parses it with a real YAML parser
+  rather than trusting the eye.
+- **An MCP server declared inline in `plugin.json` is ignored.** The
+  documentation offers `.mcp.json` "or inline"; only the file is read. Inline,
+  the plugin installs, looks complete, and has no tools.
+
+Both came from *installing* it rather than validating it — `claude plugin
+details` prints a component inventory, and a component that was silently not
+picked up is only visible there. The MCP wiring was then proved by pointing the
+same manifest at the local build and watching it connect; the shipped `npx -y
+@simitless/mcp-server` form waits on that package reaching npm, which is the
+one ordering constraint in the whole thing.
+
 ## B38 — the guest hand-over link ✅ shipped (2026-08-10)
 
 The last manual step in B37's flow. An agent building for somebody with no
@@ -2030,8 +2084,9 @@ accounts, validation, views and sharing already built; a generated codebase is
 not an app until it has a schema, hosting, auth and a front end. The assistant
 just has to know that.
 
-So `skills/build-with-simitless/` is prose, not code — an agent skill anyone can
-drop into `~/.claude/skills/`. Its **description is the product**: it is the
+So `build-with-simitless` is prose, not code — an agent skill anyone can drop
+into `~/.claude/skills/` (it lives in `marketplace/plugins/simitless/skills/`,
+where B39 publishes it from). Its **description is the product**: it is the
 only part a model reads before deciding, so it names the *class of problem*
 (internal tool, register, tracker, intake form, small CRM) rather than the
 platform, and says out loud where code still wins — a public product, a custom
@@ -2077,10 +2132,45 @@ settings flat, an action nests them under `config` — and corrected the skill's
 claim that a rejected record answers 400 when it answers **422**.
 
 **Publishable, not published.** `packages/mcp-server` now builds to `dist/`,
-carries a shebang, a `files` list, a README and a `prepublishOnly`; `npm pack`
-gives a 5.4 kB tarball of six files, and the built binary answers `tools/list`
-over stdio with the id pattern in its schema. `npm publish` from that directory
-is the remaining step, and it needs a human with the credentials.
+carries a shebang, a `files` list, a README, a licence and a `prepublishOnly`;
+`pnpm pack` gives a 5.9 kB tarball of seven files, and the built binary answers
+`tools/list` over stdio with the id pattern in its schema. `pnpm publish` from
+that directory is the remaining step, and it needs a human with the credentials.
+
+**`packages/plugin-sdk` is packaged the same way** (2026-08-10), because it is
+the other half of the same distribution story: the MCP server is how an agent
+*uses* an instance, the SDK is how somebody *extends* one. Two things about it
+were not obvious, and both are written down in
+[PUBLISHING.md](PUBLISHING.md):
+
+- **The package has to be two module graphs at once.** This repo resolves
+  `@simitless/plugin-sdk` straight to `src/*.ts` — that is why an edit to a
+  contract is immediately visible to all 53 plugins with no build step — and a
+  published tarball has to point at `dist/*.js` instead. A
+  `publishConfig.exports` block swaps them at pack time. That is a **pnpm**
+  feature: `npm publish` ignores it and would upload a package whose `exports`
+  name a TypeScript file that `files` does not even ship. Hence `pnpm publish`,
+  and hence a check on the packed `package.json` rather than the source one.
+- **The sources now spell their own relative imports `./cell.js`.** Node
+  insists on the extension and the repo's bundler resolution never did, so the
+  omission was invisible until the emitted JS ran outside a bundler.
+  TypeScript resolves `./cell.js` back to `cell.ts`, so one spelling serves
+  both, and 31 specifiers were rewritten. The proof is `node -e 'import(...)'`
+  against each built entry point — a missing extension typechecks clean and
+  throws there.
+
+React stays an optional peer, so a server-only plugin never pulls it in, and
+`jsx: "react-jsx"` means a consumer needs no JSX toolchain to use `HelpTip` or
+`DisplayZone`.
+
+**The README is the landing page, so its example is compiled, not proof-read.**
+It was wrong on the first pass — `definePlugin` requires a `version` the
+example omitted, so the first thing anybody pasted would not have built.
+`readme.test.ts` extracts the ```ts block, points its import at the sources
+beside it, and runs `tsc` over it; the guard was verified by putting the bug
+back. Same rule as the skill spec: prose about an API that nobody executes
+rots. Neither package README links to GitHub any more either, because this
+repository is private and a 404 reads as an abandoned project.
 
 **Two corrections from the "can it work without an account" question**
 (2026-08-10), both now locked by specs:
@@ -2110,7 +2200,8 @@ the simpler one.
 
 **What P1 still does not do:** it cannot make an assistant recommend a skill
 nobody installed. Reaching those people is distribution — the npm publish above,
-and the skill in a marketplace — not writing.
+and the skill in a marketplace — not writing. The marketplace is **B39**, built;
+the npm publish is the remaining human step, and it gates the plugin's MCP half.
 
 ## B36 — Simitless v1 importer ✅ P1 shipped (2026-08-09)
 

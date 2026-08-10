@@ -731,10 +731,10 @@ export {
   isRiskyRegex,
   safePatternTest,
   safeRegexInputLimit,
-} from "./safeRegex";
+} from "./safeRegex.js";
 
 /** The id shape, from its own leaf module — see entityId.ts for why. */
-export { ENTITY_ID_PATTERN, ENTITY_ID_RE, ENTITY_ID_SUFFIX_PATTERN } from "./entityId";
+export { ENTITY_ID_PATTERN, ENTITY_ID_RE, ENTITY_ID_SUFFIX_PATTERN } from "./entityId.js";
 /**
  * M60 P2 — how an embed is written into a page's stored HTML. Exported from
  * the server entry too, because the sanitiser is the half that decides
@@ -751,7 +751,7 @@ export {
   findEmbedTargets,
   isEmbedKind,
   parseEmbedAttrs,
-} from "./embed";
+} from "./embed.js";
 export {
   type Cell,
   type CellMap,
@@ -762,8 +762,12 @@ export {
   invalidCell,
   isCell,
   type ValidCell,
-} from "./cell";
-export { defineFieldType, type TypedFieldType, type TypedFieldTypeSpec } from "./defineFieldType";
+} from "./cell.js";
+export {
+  defineFieldType,
+  type TypedFieldType,
+  type TypedFieldTypeSpec,
+} from "./defineFieldType.js";
 export {
   conditionHolds,
   type FieldError,
@@ -771,7 +775,7 @@ export {
   requiredNow,
   type ValidateEntryOptions,
   validateEntryData,
-} from "./validateEntry";
+} from "./validateEntry.js";
 /**
  * B35 — the wall-clock ↔ UTC-instant boundary. Exported from both entry
  * points because both sides of it are real: the browser converts what someone
@@ -789,4 +793,4 @@ export {
   wallToInstant,
   zoneAbbrev,
   zoneOffsetMinutes,
-} from "./zone";
+} from "./zone.js";

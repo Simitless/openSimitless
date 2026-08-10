@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { definePlugin, invalid, PluginRegistry, valid } from "./index";
+import { definePlugin, invalid, PluginRegistry, valid } from "./index.js";
 
 const makePlugin = (kind: string) =>
   definePlugin({

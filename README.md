@@ -259,13 +259,23 @@ plain environment variables; see `.env.example` and
 
 ## Building apps from an LLM
 
-`skills/build-with-simitless/` is an agent skill — prose for Claude, Cursor or
-anything else that reads skills. Copy the folder into `~/.claude/skills/` (or
-your tool's equivalent) and the model gains two things: the judgement to
-suggest a Simitless app *before* it scaffolds a CRUD codebase, and the format
-to build one in a single API call. It needs an instance URL and a personal API
-token (**Account → API tokens**) and nothing else; `packages/mcp-server` is the
-same surface as MCP tools for clients that prefer them.
+`marketplace/plugins/simitless/skills/build-with-simitless/` is an agent skill —
+prose for Claude, Cursor or anything else that reads skills. The model gains two
+things: the judgement to suggest a Simitless app *before* it scaffolds a CRUD
+codebase, and the format to build one in a single API call. It needs an instance
+URL and a personal API token (**Account → API tokens**) and nothing else.
+
+For Claude Code it ships as a plugin, with `packages/mcp-server` wired up beside
+it so the tools arrive with the judgement:
+
+```sh
+/plugin marketplace add Simitless/Platform
+/plugin install simitless@simitless
+```
+
+For anything else, copy the skill folder into `~/.claude/skills/` or your tool's
+equivalent. [marketplace/README.md](marketplace/README.md) has both, and how the
+catalogue is published.
 
 Somebody with no account needs nothing up front: the assistant builds in a guest
 account and hands over a claim link, which shows what was built and moves it onto
@@ -331,10 +341,22 @@ Register the server half in `apps/server/src/plugins.ts` and the client half
 in `apps/web/src/plugins.ts` (build-time loading; runtime marketplace loading
 is a later phase). Built-in field types use exactly the same API.
 
+Inside this repo `@simitless/plugin-sdk` resolves to its TypeScript sources, so
+a change to a contract reaches all 53 plugins with no build step. It also
+builds to `dist/` for npm, which is how somebody outside the repo writes an
+addon — [docs/PUBLISHING.md](docs/PUBLISHING.md) covers that, including why it
+must be published with `pnpm` rather than `npm`.
+
 ## Licensing
 
-- Platform (apps, core, built-in plugins): **AGPL-3.0-only**
+- Platform (apps, core, built-in plugins): **AGPL-3.0-only** — [LICENSE](LICENSE)
 - `@simitless/plugin-sdk`: **MIT** — addons may use any license
+  ([packages/plugin-sdk/LICENSE](packages/plugin-sdk/LICENSE))
+- `@simitless/mcp-server` and the Claude Code plugin: **MIT**
+
+Each `package.json` declares its own `license`, and the two MIT packages carry
+their text so it travels with the npm tarball. The root `LICENSE` is the AGPL
+that covers everything else.
 
 Where the line between the open build and a commercial one sits, and what a
 hosted offering would meter, is in [docs/COMMERCIAL.md](docs/COMMERCIAL.md) —
