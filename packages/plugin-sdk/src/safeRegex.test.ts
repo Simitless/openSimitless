@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isRiskyRegex, safePatternTest } from "./safeRegex";
+import { isRiskyRegex, safePatternTest } from "./safeRegex.js";
 
 describe("safeRegex ReDoS guard", () => {
   it("flags classic catastrophic-backtracking shapes", () => {

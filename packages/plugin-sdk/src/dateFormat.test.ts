@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type DateFormatPreference, formatDate, isDefaultDateFormat } from "./dateFormat";
+import { type DateFormatPreference, formatDate, isDefaultDateFormat } from "./dateFormat.js";
 
 const AUGUST = new Date("2026-08-04T12:00:00Z");
 

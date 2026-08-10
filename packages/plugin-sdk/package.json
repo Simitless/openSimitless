@@ -9,8 +9,10 @@
     "./client": "./src/client.ts"
   },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepublishOnly": "pnpm build"
   },
   "peerDependencies": {
     "react": "^19.0.0"
@@ -21,11 +23,42 @@
     }
   },
   "devDependencies": {
+    "@types/node": "^22.20.0",
     "@types/react": "^19.1.0",
     "typescript": "^5.8.3",
     "vitest": "^3.1.0"
   },
   "dependencies": {
     "zod": "^4.0.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./client": {
+        "types": "./dist/client.d.ts",
+        "default": "./dist/client.js"
+      }
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "simitless",
+    "no-code",
+    "plugin",
+    "sdk",
+    "field-types",
+    "low-code"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Simitless/Platform.git",
+    "directory": "packages/plugin-sdk"
   }
 }

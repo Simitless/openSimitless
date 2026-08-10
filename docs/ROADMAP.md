@@ -2077,10 +2077,45 @@ settings flat, an action nests them under `config` — and corrected the skill's
 claim that a rejected record answers 400 when it answers **422**.
 
 **Publishable, not published.** `packages/mcp-server` now builds to `dist/`,
-carries a shebang, a `files` list, a README and a `prepublishOnly`; `npm pack`
-gives a 5.4 kB tarball of six files, and the built binary answers `tools/list`
-over stdio with the id pattern in its schema. `npm publish` from that directory
-is the remaining step, and it needs a human with the credentials.
+carries a shebang, a `files` list, a README, a licence and a `prepublishOnly`;
+`pnpm pack` gives a 5.9 kB tarball of seven files, and the built binary answers
+`tools/list` over stdio with the id pattern in its schema. `pnpm publish` from
+that directory is the remaining step, and it needs a human with the credentials.
+
+**`packages/plugin-sdk` is packaged the same way** (2026-08-10), because it is
+the other half of the same distribution story: the MCP server is how an agent
+*uses* an instance, the SDK is how somebody *extends* one. Two things about it
+were not obvious, and both are written down in
+[PUBLISHING.md](PUBLISHING.md):
+
+- **The package has to be two module graphs at once.** This repo resolves
+  `@simitless/plugin-sdk` straight to `src/*.ts` — that is why an edit to a
+  contract is immediately visible to all 53 plugins with no build step — and a
+  published tarball has to point at `dist/*.js` instead. A
+  `publishConfig.exports` block swaps them at pack time. That is a **pnpm**
+  feature: `npm publish` ignores it and would upload a package whose `exports`
+  name a TypeScript file that `files` does not even ship. Hence `pnpm publish`,
+  and hence a check on the packed `package.json` rather than the source one.
+- **The sources now spell their own relative imports `./cell.js`.** Node
+  insists on the extension and the repo's bundler resolution never did, so the
+  omission was invisible until the emitted JS ran outside a bundler.
+  TypeScript resolves `./cell.js` back to `cell.ts`, so one spelling serves
+  both, and 31 specifiers were rewritten. The proof is `node -e 'import(...)'`
+  against each built entry point — a missing extension typechecks clean and
+  throws there.
+
+React stays an optional peer, so a server-only plugin never pulls it in, and
+`jsx: "react-jsx"` means a consumer needs no JSX toolchain to use `HelpTip` or
+`DisplayZone`.
+
+**The README is the landing page, so its example is compiled, not proof-read.**
+It was wrong on the first pass — `definePlugin` requires a `version` the
+example omitted, so the first thing anybody pasted would not have built.
+`readme.test.ts` extracts the ```ts block, points its import at the sources
+beside it, and runs `tsc` over it; the guard was verified by putting the bug
+back. Same rule as the skill spec: prose about an API that nobody executes
+rots. Neither package README links to GitHub any more either, because this
+repository is private and a 404 reads as an abandoned project.
 
 **Two corrections from the "can it work without an account" question**
 (2026-08-10), both now locked by specs:

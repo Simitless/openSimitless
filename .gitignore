@@ -12,3 +12,6 @@ tests/e2e/test-results/
 tests/e2e/playwright-report/
 *.tsbuildinfo
 test-results/
+
+# A crashed README-example check can leave one of these behind (plugin-sdk).
+packages/plugin-sdk/.readme-example-*/

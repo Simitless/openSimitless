@@ -1,4 +1,4 @@
-import type { FieldValue } from "./index";
+import type { FieldValue } from "./index.js";
 
 /**
  * A field's value with its kind attached — what a record's `data` carries on

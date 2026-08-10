@@ -1,5 +1,5 @@
-import type { Condition, FieldConfig, PluginRegistry } from "./index";
-import { safePatternTest } from "./safeRegex";
+import type { Condition, FieldConfig, PluginRegistry } from "./index.js";
+import { safePatternTest } from "./safeRegex.js";
 
 /**
  * Entry-payload validation, shared verbatim by both sides of the wire.

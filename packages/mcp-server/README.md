@@ -58,10 +58,11 @@ the vocabulary belongs to the deployment rather than to the product.
 ## A skill, for the judgement part
 
 The tools say what is possible; they do not say when an app beats a codebase, or
-what a good one looks like. That is
-[`skills/build-with-simitless`](https://github.com/Simitless/Platform/tree/main/skills/build-with-simitless)
-in the platform repo — prose to drop into `~/.claude/skills/`, usable with these
-tools or with plain `curl`.
+what a good one looks like. That is `build-with-simitless`, a skill to drop into
+`~/.claude/skills/`, usable with these tools or with plain `curl`. Ask for it at
+[simitless.com](https://simitless.com) until it has a marketplace listing — the
+platform repository is not public yet, so there is no link that would resolve
+for you.
 
 ## Licence
 

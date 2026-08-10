@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { defineFieldType } from "./defineFieldType";
+import { defineFieldType } from "./defineFieldType.js";
 
 /**
  * The checks DESIGN-FIELD-TYPES.md §8 asks for, plus what the adapter has to

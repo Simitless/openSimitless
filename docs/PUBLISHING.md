@@ -42,18 +42,36 @@ automate a process nobody has performed.
 ### What is ready
 
 `@simitless/mcp-server` is packaged and smoke-tested: it builds to `dist/`,
-carries a shebang, ships six files (5.4 kB), and its binary answers `tools/list`
-over stdio. It is the one worth publishing first, because it is what makes the
-`npx -y @simitless/mcp-server` line in every configuration example true.
+carries a shebang, ships seven files (5.9 kB), and its binary answers
+`tools/list` over stdio. It is the one worth publishing first, because it is
+what makes the `npx -y @simitless/mcp-server` line in every configuration
+example true.
 
-### Publishing it
+`@simitless/plugin-sdk` is packaged too: it builds to `dist/` (28 emitted files
+plus `LICENSE`, `package.json` and `README.md` — 54 kB), both entry points load
+under plain Node with no bundler, and React stays an optional peer so a
+server-only plugin never pulls it in. It is what somebody writing a field kind
+against a hosted instance installs.
+
+### Publishing either of them
 
 ```sh
-cd packages/mcp-server
+cd packages/mcp-server          # or packages/plugin-sdk
 pnpm build                      # prepublishOnly runs this too; run it yourself to see it
-npm pack --dry-run              # read the file list before it is public
-npm publish --access public     # scoped packages default to private
+pnpm pack --dry-run             # read the file list before it is public
+pnpm publish --access public    # scoped packages default to private
 ```
+
+**`pnpm publish`, not `npm publish` — this is not a preference.** `plugin-sdk`
+ships two module graphs: the repo resolves `@simitless/plugin-sdk` straight to
+`src/*.ts` so an edit is visible to all 53 plugins with no build step, and the
+tarball has to point at `dist/*.js` instead. A `publishConfig.exports` block
+performs that swap at pack time — and `publishConfig` field overrides are a
+**pnpm** feature. `npm publish` ignores them and would upload a package whose
+`exports` point at `./src/index.ts`, which is not in `files` and is TypeScript
+besides. Every consumer would fail to resolve it, and the version would be
+burnt. `pnpm pack --dry-run` shows the swapped `package.json`, so check it
+rather than trusting the source file.
 
 Check before pressing it:
 
@@ -65,17 +83,27 @@ Check before pressing it:
 - **The version is not already taken.** npm refuses a re-publish of the same
   version, and unpublishing is limited to 72 hours and leaves the version burnt
   either way. Bump rather than force.
-- **`npm pack --dry-run` lists only `dist/`, `package.json` and `README.md`.**
-  No `.env`, no source, no tests. `files` in `package.json` is what controls
-  this; changing it changes what the world sees.
-- **The README renders.** It is the package's whole landing page.
+- **`pnpm pack --dry-run` lists only `dist/`, `LICENSE`, `package.json` and
+  `README.md`.** No `.env`, no source, no tests. `files` in `package.json` is
+  what controls this; changing it changes what the world sees.
+- **The tarball's `exports` point at `dist/`** (plugin-sdk — see above).
+- **The built entry points load under Node**, which is the one thing a
+  typecheck cannot tell you:
+  ```sh
+  node -e 'import("./dist/index.js").then(m => console.log(Object.keys(m).length))'
+  node -e 'import("./dist/client.js").then(m => console.log(Object.keys(m).length))'
+  ```
+  A missing `.js` on a relative import compiles clean and throws here. That is
+  why the SDK sources spell their own imports `./cell.js` — TypeScript resolves
+  that back to `cell.ts`, so one spelling serves the repo and Node both.
+- **The README renders, and every link in it resolves for a logged-out
+  reader.** It is the package's whole landing page, and **this repository is
+  private** — a `github.com/Simitless/Platform/...` link shows a 404 to
+  everybody who is not a member, which reads as an abandoned project rather
+  than a closed one. Both package READMEs say where the source is in prose
+  instead. Revisit them the day the repository opens.
 
 ### The other packages
-
-`@simitless/plugin-sdk` is the next candidate — somebody writing a field kind
-against a hosted instance needs it — but it is `exports: ./src/*.ts` today,
-which works in this monorepo and not from npm. It needs the same `dist/` build
-`mcp-server` now has before it can go.
 
 `@simitless/core` is AGPL-3.0 and carries the database schema; publishing it
 would be a decision about what the open platform *offers as a library* rather

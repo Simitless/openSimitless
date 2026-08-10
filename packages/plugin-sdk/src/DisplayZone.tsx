@@ -1,6 +1,6 @@
 import { createContext, type ReactNode, useContext } from "react";
-import type { FieldConfig } from "./index";
-import { isValidZone, localZone, sameClock, zoneAbbrev } from "./zone";
+import type { FieldConfig } from "./index.js";
+import { isValidZone, localZone, sameClock, zoneAbbrev } from "./zone.js";
 
 /**
  * B35 — which zone a view is currently reading its datetimes in.

@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext } from "react";
-import { type DateFormatPreference, formatDate } from "./dateFormat";
+import { type DateFormatPreference, formatDate } from "./dateFormat.js";
 
 /**
  * B34 — the reader's date format, available to every field `Cell` and view.
