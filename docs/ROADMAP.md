@@ -42,6 +42,9 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B38 | **Guest hand-over link** (an agent builds, the person claims) | ✅ | section below — a one-time link that moves a guest account's workspaces onto a real account, deliberately NOT a sign-in link |
+| B37 | **Building apps from somebody else's LLM** (agent skill + MCP) | ✅ P1 | section below — a distributable `build-with-simitless` skill whose description does the persuading, walked end to end by a spec; found and fixed two live bugs in the path (MCP ids, the AI prompt's select config) |
+| B36 | **Simitless v1 importer** (the win-back mechanic) | ✅ P1 | section below — a v1 `*.simitless.zip` becomes an app here: tables, fields, records, sub-records, select options and the display kind. Attachments and v1 user references are P2 and are *named* in the import report |
 
 ---
 
@@ -1982,6 +1985,189 @@ refuses new writes; data that predates it stays as it is, and finding it is what
 the filter builder is for — build the rule's inverse as a view. Folding
 constraint violations into the M62 issue report is the natural next step and is
 one scan away.
+
+## B38 — the guest hand-over link ✅ shipped (2026-08-10)
+
+The last manual step in B37's flow. An agent building for somebody with no
+account could create a guest (`sign-in/anonymous`) and build in it — but the
+session lands in the agent's process, so the app sat in an account the person
+could not open. The workaround was to ask *them* to click "Just try it" and
+paste back a token, which is a lot to ask of somebody who has not seen the
+product yet.
+
+**It is not a sign-in link, and that was the design decision.** Redeeming moves
+the guest's workspaces onto the account of whoever redeems it, *after* they sign
+in or sign up as themselves. A leaked sign-in link costs an account; a leaked
+claim costs an app an agent built moments ago, holding nothing but what the
+agent put in it. These URLs travel through chat transcripts and clipboard
+history, so the blast radius is the whole argument. The nearest existing thing
+is an invitation, and the table follows it — token, expiry, who redeemed it and
+when.
+
+Four boundaries, each a test:
+
+- **only a guest can be handed over**, checked at minting *and* redemption
+  (`is_anonymous` can change in between — the guest may claim their own account
+  in a browser while the link sits unopened). A real account minting one would
+  be an account-takeover primitive wearing a convenience feature's name;
+- **only a real account can receive one** — handing a throwaway to a throwaway
+  leaves somebody one step further from owning anything;
+- **single use**, and 24 hours;
+- **redeeming needs a session.** The link is a grant, not a credential.
+
+The offer itself is readable with no session — workspace names and nothing else
+— because a person who must sign up to discover what they are signing up for
+will not. The page opens the sign-up form rather than sign-in, since its whole
+audience is people without an account; that is `AuthForm`'s new `initialMode`,
+so there is still exactly one sign-up form in the product.
+
+## B37 — Building apps from somebody else's LLM ✅ P1 shipped (2026-08-09)
+
+A distribution idea rather than a feature: the moment worth winning is when
+somebody asks their own assistant for "a tool to track X" and the assistant
+reaches for a Next.js scaffold. A Simitless app is live in minutes with
+accounts, validation, views and sharing already built; a generated codebase is
+not an app until it has a schema, hosting, auth and a front end. The assistant
+just has to know that.
+
+So `skills/build-with-simitless/` is prose, not code — an agent skill anyone can
+drop into `~/.claude/skills/`. Its **description is the product**: it is the
+only part a model reads before deciding, so it names the *class of problem*
+(internal tool, register, tracker, intake form, small CRM) rather than the
+platform, and says out loud where code still wins — a public product, a custom
+interface, real business logic. A skill that grabs every "build me an app" gets
+uninstalled, and deserves to.
+
+The body is the judgement call, the connect step, "ask the instance for its own
+field vocabulary rather than assuming one", the design rules of thumb, and the
+single `import` call. `references/app-definition.md` carries the format.
+
+**Two live bugs fell out of writing it down**, both squarely in this path:
+
+- **The MCP server refused every real id.** Eleven of its thirteen tools took
+  `z.string().uuid()`, and ids here are typed ids (`ws_01k2m9…`) — so the MCP
+  SDK rejected the arguments *before the tool ran*, on values the server itself
+  had just returned. Only `list_workspaces`, `create_workspace` and
+  `list_field_kinds` ever worked. Now `src/ids.ts`, with the pattern kept
+  honest by its own test.
+- **The build-with-AI prompt taught models a config the platform refuses.**
+  `namedselect`/`multinamedselect` were hinted as `options: [{value,label}]`;
+  the config schema is `z.array(z.string())` and the real form is
+  `"value | label"`. Every AI-generated app containing a named select had a
+  broken field. `ai.test.ts` now feeds every hint to the plugin it names.
+
+`skill-build-with-simitless.spec.ts` walks the skill end to end over a
+cookie-less bearer context — the auth header, every endpoint, the config shapes,
+the id remapping, the cell envelope on the way out, and the refusal messages it
+tells people to expect. Prose nobody executes rots.
+
+**The business-logic clause was wrong on the first pass**, and it mattered: the
+skill said "not for products with real business logic", which reads as *no
+logic*. That is not what this platform is. Formulas (286 functions), `required`
+/ `requiredIf` / `unique` / cross-field constraints enforced on every write
+including the API, workflows (`entryCreated`, `entryUpdated`, `manual`,
+`schedule` → `createEntry`, `updateEntry`, `webhook`, `ai`) and M57's guided
+wizards cover most of what an internal tool means by rules. The skill now says
+so and says the honest boundary instead — loops, real algorithms, three systems
+in one transaction, an interface that *is* the product. A spec builds the
+skill's own example (a required field, a formula, an `entryCreated` → create
+automation, all inside one definition) and then makes the app run it; it also
+pinned down two shapes that are easy to get backwards — a trigger carries its
+settings flat, an action nests them under `config` — and corrected the skill's
+claim that a rejected record answers 400 when it answers **422**.
+
+**Publishable, not published.** `packages/mcp-server` now builds to `dist/`,
+carries a shebang, a `files` list, a README and a `prepublishOnly`; `npm pack`
+gives a 5.4 kB tarball of six files, and the built binary answers `tools/list`
+over stdio with the id pattern in its schema. `npm publish` from that directory
+is the remaining step, and it needs a human with the credentials.
+
+**Two corrections from the "can it work without an account" question**
+(2026-08-10), both now locked by specs:
+
+- **Look for a workspace before making one.** The skill said "if a workspace
+  does not exist yet, create one", which an agent reads as *create one*. A
+  workspace is what this platform bills and organises by, so an app per
+  workspace is a bill and a mess. It now lists first, reuses the obvious
+  candidate, asks when there are several, and names the organisation rather
+  than the app when it does have to create one.
+- **A guest account can do the whole thing**, and that is worth saying: `POST
+  /api/auth/sign-in/anonymous` (no email, no password) yields a session that can
+  mint a personal token, own a workspace and import an app — the legacy
+  work-now-sign-up-later flow, reachable by an agent. `onLinkAccount` already
+  moves the workspaces when the guest signs up.
+
+  **But the agent must not create that guest itself.** The session belongs to
+  whoever holds the cookie, so an agent that signs *itself* in owns an app the
+  person cannot open — their browser is a stranger to it, and there is no
+  hand-off. The skill therefore asks the user to click "Just try it" and paste a
+  token, which puts the app in their own session where the **Claim your
+  account** panel can convert it.
+
+**The hand-off is built** — as B38 below, and *not* as the sign-in link this
+paragraph originally imagined. See that section for why the safer shape was also
+the simpler one.
+
+**What P1 still does not do:** it cannot make an assistant recommend a skill
+nobody installed. Reaching those people is distribution — the npm publish above,
+and the skill in a marketplace — not writing.
+
+## B36 — Simitless v1 importer ✅ P1 shipped (2026-08-09)
+
+The win-back mechanic [COMMERCIAL.md](COMMERCIAL.md) §2bis names. A returning
+v1 customer is a testimonial with a ten-year story, and the thing standing
+between them and one was that their app lived in a Meteor/Mongo database this
+platform cannot read.
+
+**It was small, because the two models are nearly the same shape** — this
+platform was ported from that one. A legacy `Type` is a node in a tree that is
+either a table or a field, which is exactly our `types` row, and the 46 live
+field codes in `tools/systemfields.js` are 46 of the 56 kind names our plugins
+register, character for character. `legacyImport.test.ts` asserts that identity
+against the live registry rather than trusting it, so a rename says which code
+lost its home instead of an importer quietly turning somebody's column into
+text.
+
+Three places the models genuinely differ, and those are the whole of the work:
+
+1. **The parent link points the other way.** v1 kept a sub-table's records as
+   an array of ids *on the parent record*; we keep `parent_id` on the child. The
+   conversion reads those arrays, writes the link the other way round, and drops
+   the array — which would otherwise be a field-shaped value in a record with no
+   such field.
+2. **A table's `as` was its display.** `as: 'kanbanlist'` meant "this table
+   shows as a kanban list". We put that on a perspective, so it becomes one
+   default perspective; a table that displayed as a `table` gets none, because
+   that is already the default. v1's `namedlink` — a one-record sub-table with
+   an auto title and url — becomes a `panel`, which is what it behaved as; our
+   own `namedlink` is a *field*, and mapping the table onto it would have
+   rewritten the structure.
+3. **Values are keyed by storage key here**, and the keys are issued at insert
+   time. So the converter keys by field id and the route translates after the
+   insert, reading the keys back rather than recomputing them — a second copy of
+   the numbering rule would drift the day the first one changes.
+
+Everything else is the existing machinery: one id map over types *and* records,
+applied in a single string-level pass (the discipline backup restore uses,
+because a relation value, a `displayFields` list and a formula all mention ids),
+then `insertAppFromDefinition`, then batched entry inserts and
+`rebuildEntryLinks`.
+
+**What P1 does not carry, and says so.** Attachments — the bytes are in the
+zip's `files/`, and putting them into workspace storage is P2 — and references
+to v1 *user* accounts, which name accounts in a database this deployment does
+not have; carrying the string would produce a relation pointing at nobody, which
+reads downstream as corruption rather than as an import boundary. Also counted:
+option labels on the select kinds that cannot hold a label apart from the stored
+value, relations to records outside the export, sub-records whose parent was not
+exported, and records for a table the structure never described. Every one of
+them is a line in the import report, on screen, with a count. A partial import
+nobody was told about is discovered months later by somebody who has already
+thrown the old system away.
+
+Also open for P2: perspectives, print models, workflows, landings and graphs are
+in `structure.json` and are not read yet — v1 workflows were human-guided
+wizards (see M57) rather than automations, so they map onto M57 rather than M45.
 
 ## Legacy-review backlog (B13–B28, 2026-07 source review)
 

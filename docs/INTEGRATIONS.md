@@ -77,6 +77,34 @@ from **Account → API tokens** and use n8n's HTTP Request node with
 ROADMAP.md item 3). A token can be scoped to one workspace and made
 read-only, so an n8n workflow only holds the access it actually needs.
 
+## Building apps from an LLM
+
+Two surfaces, both over the same REST API and the same personal token.
+
+**The MCP server** (`packages/mcp-server`) exposes the instance to any
+MCP-speaking client as thirteen tools — list workspaces and apps, read a
+schema, list the field kinds *this deployment registers*, import a whole app
+definition, and CRUD records. Point it at an instance with two environment
+variables:
+
+```json
+{ "mcpServers": { "simitless": {
+    "command": "npx", "args": ["-y", "@simitless/mcp-server"],
+    "env": { "SIMITLESS_URL": "https://your-instance", "SIMITLESS_TOKEN": "sim_…" } } } }
+```
+
+**The `build-with-simitless` skill** (`skills/build-with-simitless/`) is the
+other half, and the one that decides whether an LLM reaches for any of this at
+all: prose a model reads before it starts scaffolding a CRUD codebase, telling
+it when a Simitless app is the better answer, how to design one, and how to
+build it in a single `import` call. It works over plain `curl` when no MCP
+server is configured, so it costs a token and nothing else to try.
+
+`skill-build-with-simitless.spec.ts` walks that skill end to end over a
+cookie-less bearer context — every endpoint, config shape and refusal message
+it promises. Prose nobody executes rots; that spec is the copy that fails
+loudly.
+
 ## What this is not
 
 - **Not a published n8n community node.** There is no `n8n-nodes-simitless`

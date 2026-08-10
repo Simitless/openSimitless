@@ -235,4 +235,17 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "research.workspaceConsent": "Contribuir com a estrutura deste espaço de trabalho",
   "research.withdrawHint":
     "Desativar interrompe a recolha e apaga o que este espaço de trabalho já contribuiu.",
+
+  // Simitless v1 import (COMMERCIAL.md §2bis win-back)
+  "importV1.button": "Importar da v1",
+  "importV1.working": "A importar…",
+  "importV1.done": "Importados {tables} tabela(s), {fields} campo(s) e {records} registo(s).",
+  "importV1.notCarried": "O que não veio junto:",
+
+  // Guest hand-over link (B38)
+  "claim.title": "Assumir este trabalho",
+  "claim.explainer":
+    "Um assistente criou isto para si. Passa para a sua conta quando o aceitar; nada é partilhado de volta.",
+  "claim.accept": "Adicionar à minha conta",
+  "claim.signInFirst": "Inicie sessão ou crie uma conta abaixo para o aceitar.",
 };

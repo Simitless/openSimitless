@@ -244,6 +244,19 @@ export const en = {
   "research.workspaceConsent": "Contribute this workspace's structure",
   "research.withdrawHint":
     "Turning this off stops collection and deletes what this workspace already contributed.",
+
+  // Simitless v1 import (COMMERCIAL.md §2bis win-back)
+  "importV1.button": "Import from v1",
+  "importV1.working": "Importing…",
+  "importV1.done": "Imported {tables} table(s), {fields} field(s) and {records} record(s).",
+  "importV1.notCarried": "What did not come across:",
+
+  // Guest hand-over link (B38)
+  "claim.title": "Take over this work",
+  "claim.explainer":
+    "An assistant built this for you. It moves to your account when you take it — nothing is shared back.",
+  "claim.accept": "Add to my account",
+  "claim.signInFirst": "Sign in or create an account below to take it.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

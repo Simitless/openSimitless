@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 /**
  * Simitless MCP server (M34): exposes a Simitless instance to AI agents via
  * the Model Context Protocol (stdio). Every tool call goes through the
@@ -17,6 +18,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { entityId } from "./ids.js";
 
 const BASE_URL = (process.env.SIMITLESS_URL ?? "http://localhost:3001").replace(/\/$/, "");
 const TOKEN = process.env.SIMITLESS_TOKEN ?? "";
@@ -55,21 +57,21 @@ server.tool(
 server.tool(
   "list_apps",
   "List the applications of a workspace.",
-  { workspaceId: z.string().uuid() },
+  { workspaceId: entityId("workspace") },
   async ({ workspaceId }) => asText(await api(`/workspaces/${workspaceId}/applications`)),
 );
 
 server.tool(
   "get_app_schema",
   "The full schema tree of an app: tables (kind 'object'), their fields (kind/name/config) and nested sub-tables. Field ids are the keys used in record data.",
-  { workspaceId: z.string().uuid(), appId: z.string().uuid() },
+  { workspaceId: entityId("workspace"), appId: entityId("application") },
   async ({ workspaceId, appId }) =>
     asText(await api(`/workspaces/${workspaceId}/applications/${appId}/types`)),
 );
 
 server.tool(
   "list_field_kinds",
-  "Every field kind the platform supports (52 kinds: text, number, email, date, startend, objectselect relations, calculation formulas, geoshape, …) with their filter operators.",
+  "Every field kind THIS deployment registers, with the filter operators each supports. Call it before designing a schema rather than assuming a vocabulary: field kinds are plugins, so a deployment can carry more or fewer than the stock set.",
   {},
   async () => asText(await api("/meta/field-types")),
 );
@@ -94,7 +96,7 @@ server.tool(
   "create_app",
   "Create an empty application in a workspace.",
   {
-    workspaceId: z.string().uuid(),
+    workspaceId: entityId("workspace"),
     name: z.string().min(1).max(200),
     slug: z
       .string()
@@ -112,8 +114,8 @@ server.tool(
 
 server.tool(
   "import_app_definition",
-  "Create a COMPLETE app in one call from a portable definition: {version:1, name, icon?, types:[{id,parentId,kind,name,config,sortOrder}], perspectives:[], dashboards:[], workflows:[]}. Ids are placeholder UUIDs of your choosing — the platform remaps every id (including relation targetTypeId, view configs, {{fieldId}} templates and formulas) to fresh UUIDs. Tables are types with kind 'object' (parentId null for root tables, a table id for nested sub-tables); fields are non-object types whose parentId is their table. This is the preferred way for an agent to generate a whole app.",
-  { workspaceId: z.string().uuid(), definition: z.record(z.string(), z.unknown()) },
+  "Create a COMPLETE app in one call from a portable definition: {version:1, name, icon?, types:[{id,parentId,kind,name,config,sortOrder}], perspectives:[], dashboards:[], workflows:[]}. Tables are types with kind 'object' (parentId null for a root table, a table id to nest it as a sub-table); every other kind is a field whose parentId is its table. Ids are placeholders you invent (t1, f2) — the platform mints real typed ids (typ_01k2m9…) on import and rewrites every reference to them, including relation targetTypeId, view configs, {{fieldId}} templates and formulas, which is why a relation between two NEW tables only works when both travel in one call. perspectives set a table's default view (kanban, calendar, gallery…); workflows carry automations, with the trigger flat ({kind,typeId}) and each action nested ({kind,config}). This is the preferred way for an agent to generate a whole app.",
+  { workspaceId: entityId("workspace"), definition: z.record(z.string(), z.unknown()) },
   async ({ workspaceId, definition }) =>
     asText(
       await api(`/workspaces/${workspaceId}/applications/import`, {
@@ -126,7 +128,7 @@ server.tool(
 server.tool(
   "export_app_definition",
   "Export an app as a portable definition (schema + views + dashboards + workflows, no records) — useful as a template or to study structure before modifying.",
-  { workspaceId: z.string().uuid(), appId: z.string().uuid() },
+  { workspaceId: entityId("workspace"), appId: entityId("application") },
   async ({ workspaceId, appId }) =>
     asText(await api(`/workspaces/${workspaceId}/applications/${appId}/definition`)),
 );
@@ -135,9 +137,11 @@ server.tool(
   "create_type",
   "Add one node to an app's schema: a table (kind 'object', parentId null or a table id for nesting) or a field (any field kind, parentId = its table id, config per kind — e.g. {required:true}, {options:[…]} for selects, {targetTypeId} for relations, {formula} for calculations).",
   {
-    workspaceId: z.string().uuid(),
-    appId: z.string().uuid(),
-    parentId: z.string().uuid().nullable().optional(),
+    workspaceId: entityId("workspace"),
+    appId: entityId("application"),
+    // A *type* id here — the table this node hangs under — unlike `parentId`
+    // on a record, which names the parent record.
+    parentId: entityId("table").nullable().optional(),
     kind: z.string().max(100),
     name: z.string().min(1).max(300),
     config: z.record(z.string(), z.unknown()).optional(),
@@ -157,12 +161,12 @@ server.tool(
   "list_entries",
   "List records of a table. Optional full-text query q, JSON filters [{fieldId,op,value}], parentId for nested tables. Data is keyed by field id.",
   {
-    workspaceId: z.string().uuid(),
-    appId: z.string().uuid(),
-    typeId: z.string().uuid(),
+    workspaceId: entityId("workspace"),
+    appId: entityId("application"),
+    typeId: entityId("table"),
     q: z.string().optional(),
     filters: z.array(z.record(z.string(), z.unknown())).optional(),
-    parentId: z.string().uuid().optional(),
+    parentId: entityId("record").optional(),
     limit: z.number().int().min(1).max(200).optional(),
   },
   async ({ workspaceId, appId, typeId, q, filters, parentId, limit }) => {
@@ -179,11 +183,11 @@ server.tool(
   "create_entry",
   "Create a record. data maps field ids to values (see get_app_schema for the fields and list_field_kinds for value shapes). parentId is required for nested-table records.",
   {
-    workspaceId: z.string().uuid(),
-    appId: z.string().uuid(),
-    typeId: z.string().uuid(),
+    workspaceId: entityId("workspace"),
+    appId: entityId("application"),
+    typeId: entityId("table"),
     data: z.record(z.string(), z.unknown()),
-    parentId: z.string().uuid().optional(),
+    parentId: entityId("record").optional(),
   },
   async ({ workspaceId, appId, ...body }) =>
     asText(
@@ -198,10 +202,10 @@ server.tool(
   "update_entry",
   "Update fields of a record (partial data, keyed by field id). typeId is the record's table — records live in one table per type, so an id alone does not say where to look.",
   {
-    workspaceId: z.string().uuid(),
-    appId: z.string().uuid(),
-    typeId: z.string().uuid(),
-    entryId: z.string().uuid(),
+    workspaceId: entityId("workspace"),
+    appId: entityId("application"),
+    typeId: entityId("table"),
+    entryId: entityId("record"),
     data: z.record(z.string(), z.unknown()),
   },
   async ({ workspaceId, appId, typeId, entryId, data }) =>
@@ -220,10 +224,10 @@ server.tool(
   "delete_entry",
   "Delete a record (nested children cascade). A pre-delete snapshot lands in the record history. typeId is the record's table.",
   {
-    workspaceId: z.string().uuid(),
-    appId: z.string().uuid(),
-    typeId: z.string().uuid(),
-    entryId: z.string().uuid(),
+    workspaceId: entityId("workspace"),
+    appId: entityId("application"),
+    typeId: entityId("table"),
+    entryId: entityId("record"),
   },
   async ({ workspaceId, appId, typeId, entryId }) => {
     await api(

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { registry } from "../plugins";
 import {
   appGenerationSystem,
   asAiConfig,
   ASK_SYSTEM,
+  CONFIG_HINTS,
   buildChatRequest,
   csvMappingSystem,
   extractJson,
@@ -146,5 +148,52 @@ describe("prompts", () => {
     expect(system).toContain('"slackMessage" (When Slack says so)');
     expect(system).toContain('"postToSlack" (Post to Slack)');
     expect(system).toContain("a draft using one is rejected");
+  });
+});
+
+/**
+ * The generation prompt's config hints are a contract with the model, and a
+ * model told the wrong shape emits the wrong shape — the field then arrives
+ * broken in somebody's app, which nobody notices until they try to use it.
+ * So every hint is fed to the plugin it names.
+ *
+ * This caught `namedselect`/`multinamedselect` telling models to emit
+ * `[{value,label}]` objects while the config schema is `z.array(z.string())`:
+ * "field configuration is invalid — options.0: expected string, received
+ * object", on every named select any generated app ever contained.
+ */
+describe("generation prompt config hints", () => {
+  /** `config {...}` → the object; hints that are prose have nothing to check. */
+  const configOf = (hint: string): Record<string, unknown> | null => {
+    const start = hint.indexOf("{");
+    if (start === -1) return null;
+    try {
+      return JSON.parse(hint.slice(start)) as Record<string, unknown>;
+    } catch {
+      return null;
+    }
+  };
+
+  it("every hint is a configuration its own plugin accepts", () => {
+    const rejected: string[] = [];
+    for (const [kind, hint] of Object.entries(CONFIG_HINTS)) {
+      const config = configOf(hint);
+      if (!config) continue;
+      const plugin = registry.getFieldType(kind);
+      expect(plugin, `${kind} is hinted but not registered`).toBeTruthy();
+      // A value the config itself implies, so the check is about the config
+      // rather than about picking a valid value for each kind.
+      const options = config.options as string[] | undefined;
+      const value = options?.[0]?.split("|")[0]?.trim() ?? null;
+      const result = plugin?.validate(value, config);
+      const message = result && "message" in result ? String(result.message) : "";
+      if (/configuration is invalid/.test(message)) rejected.push(`${kind}: ${message}`);
+    }
+    expect(rejected, "a hint the platform would refuse").toEqual([]);
+  });
+
+  it("hints only name kinds this deployment registers", () => {
+    const unknown = Object.keys(CONFIG_HINTS).filter((kind) => !registry.getFieldType(kind));
+    expect(unknown, "a hint for a kind nobody can use").toEqual([]);
   });
 });

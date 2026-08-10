@@ -1,18 +1,24 @@
 {
   "name": "@simitless/mcp-server",
   "version": "0.1.0",
-  "description": "MCP server exposing a Simitless instance to AI agents: workspaces, apps, schemas, records, templates.",
+  "description": "MCP server exposing a Simitless instance to AI agents: workspaces, apps, schemas, records, and whole-app import.",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "simitless-mcp": "./bin/simitless-mcp.js"
+    "simitless-mcp": "./dist/index.js"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
   },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "start": "tsx src/index.ts"
+    "test": "vitest run",
+    "start": "tsx src/index.ts",
+    "prepublishOnly": "pnpm build"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.0",
@@ -21,6 +27,24 @@
   "devDependencies": {
     "@types/node": "^22.20.0",
     "tsx": "^4.19.0",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "mcp",
+    "modelcontextprotocol",
+    "simitless",
+    "no-code",
+    "database",
+    "ai-agent"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Simitless/Platform.git",
+    "directory": "packages/mcp-server"
   }
 }

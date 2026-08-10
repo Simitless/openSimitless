@@ -157,6 +157,30 @@ table and whole-app scope, `?format=` + `/meta/exporters`; the platform zips
 per-table output when an exporter has no app scope), translation columns in
 exports (M58 P2), PDF entry sheets. Live #24.
 
+**Building an app from an outside LLM** (B37): `skills/build-with-simitless/`
+is an agent skill anyone can install into Claude Code, Cursor or the like —
+when to prefer a Simitless app over scaffolding a CRUD codebase, and how to
+build one in a single `POST …/applications/import` call. `packages/mcp-server`
+is the same surface as MCP tools. e2e `skill-build-with-simitless.spec.ts`
+walks the skill's own instructions over a personal API token, so its promises
+about the API stay true. Live #24.
+
+**Handing over an agent-built app** (B38): an assistant that built in a guest
+account mints a one-time link (`POST /api/me/claim-link`); opening it shows what
+was built, and signing up there moves the workspaces onto the new account. It is
+deliberately not a sign-in link — see ROADMAP B38. Unit `guestClaim.test.ts`
+(every refusal), e2e `guest-claim.spec.ts` (the hand-over, single use, and the
+three boundaries).
+
+**Coming from Simitless v1** (B36): a v1 `*.simitless.zip` — or its
+`structure.json` alone — becomes a new app through
+`POST /api/workspaces/:id/applications/import/simitless-v1`, or the
+**Import from v1** button on the workspace app list. Tables, fields, records,
+sub-records, select options and the display kind all come across; attachments
+and v1 user references do not yet, and the response names what it could not
+carry rather than leaving somebody to find out. Unit `legacyImport.test.ts`,
+e2e `import-v1.spec.ts`.
+
 ## 10. Workflows (M5, M20) & guided wizards (M57)
 
 | Feature | Notes | Tests |

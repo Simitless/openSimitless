@@ -238,4 +238,17 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "research.workspaceConsent": "Cyfrannu strwythur y gweithle hwn",
   "research.withdrawHint":
     "Mae diffodd hyn yn atal y casglu ac yn dileu'r hyn y mae'r gweithle hwn eisoes wedi'i gyfrannu.",
+
+  // Simitless v1 import (COMMERCIAL.md §2bis win-back)
+  "importV1.button": "Mewnforio o v1",
+  "importV1.working": "Wrthi'n mewnforio…",
+  "importV1.done": "Mewnforiwyd {tables} tabl, {fields} maes a {records} cofnod.",
+  "importV1.notCarried": "Yr hyn na ddaeth drosodd:",
+
+  // Guest hand-over link (B38)
+  "claim.title": "Cymryd y gwaith hwn drosodd",
+  "claim.explainer":
+    "Adeiladodd cynorthwyydd hwn i chi. Mae'n symud i'ch cyfrif pan fyddwch yn ei gymryd — nid oes dim yn cael ei rannu'n ôl.",
+  "claim.accept": "Ychwanegu at fy nghyfrif",
+  "claim.signInFirst": "Mewngofnodwch neu crëwch gyfrif isod i'w gymryd.",
 };

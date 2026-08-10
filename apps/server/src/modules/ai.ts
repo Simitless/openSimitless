@@ -402,11 +402,21 @@ export function extractJson(text: string): unknown {
   return JSON.parse(candidate.slice(start, end + 1));
 }
 
-/** Kinds that need a config hint in the generation prompt. */
-const CONFIG_HINTS: Record<string, string> = {
+/**
+ * Kinds that need a config hint in the generation prompt.
+ *
+ * These are contracts, not documentation: a model told the wrong shape emits
+ * the wrong shape, and the field arrives broken in somebody's app. So
+ * `ai.test.ts` feeds every hint here to the plugin it names and fails if the
+ * plugin refuses it — which is how the two named-select hints were caught
+ * telling models to emit `[{value,label}]` objects that the config schema
+ * (`z.array(z.string())`) rejected outright.
+ */
+export const CONFIG_HINTS: Record<string, string> = {
   dropdownselect: 'config {"options":["A","B"]}',
-  namedselect: 'config {"options":[{"value":"a","label":"A"}]}',
-  multinamedselect: 'config {"options":[{"value":"a","label":"A"}]}',
+  // One string per option, value and label either side of a pipe.
+  namedselect: 'config {"options":["a | Label A","b | Label B"]}',
+  multinamedselect: 'config {"options":["a | Label A","b | Label B"]}',
   buttonselect: 'config {"options":["A","B"]}',
   indexselect: 'config {"options":["Low","Medium","High"]}',
   carouselselect: 'config {"options":["A","B"]}',

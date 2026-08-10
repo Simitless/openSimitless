@@ -48,6 +48,8 @@ export const ID_PREFIXES = {
   marketplaceListing: "mkl",
   prospect: "prs",
   termsAcceptance: "tac",
+  /** B38 — a one-time hand-over of a guest account's work to a real account. */
+  guestClaim: "gcl",
   /** M37 phase 0 — a schema-level signal for the learning corpus. */
   schemaEvent: "sev",
   // data plane

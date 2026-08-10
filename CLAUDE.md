@@ -1,0 +1,107 @@
+# Working in this repo
+
+Notes for an AI agent (or a new human) working on Simitless Platform. This file
+is only the things that are expensive to rediscover — everything else lives in
+`README.md` and `docs/`, and this points at them rather than repeating them.
+
+## What this is
+
+A low-code/no-code app platform, rebooted from a Meteor codebase that ran for a
+decade. **The legacy source is archived in-repo at `legacy/simitless-pro/`** and
+it is the authority on what a ported feature did. Read it before building
+anything with a legacy counterpart — this project's own review found the *docs*
+wrong three times (formulas and workflows were both misread from documentation;
+a B15 file citation named a file that never existed) and the source right every
+time. `docs/LEGACY-COVERAGE.md` is the feature-by-feature map.
+
+Monorepo: `apps/server` (Fastify + Drizzle), `apps/web` (React + TanStack),
+`packages/{core,plugin-sdk,templates,mcp-server}`, and 53 plugins under
+`plugins/`. Almost everything user-facing is a plugin — field kinds, views,
+exporters, importers, connectors, workflow steps, widgets, email transports.
+Adding a capability usually means adding a plugin, not editing the core.
+
+## The test gate, and why it is the gate
+
+**GitHub Actions minutes are exhausted** (since 2026-08-07). Every run fails in
+two or three seconds with no runner and no logs, on branches and on `main`
+alike. It looks exactly like a catastrophic failure and is nothing of the kind.
+A red ✗ on a PR means only that, so do not go hunting for a code cause — check
+whether `main` is failing the same way first.
+
+That makes **a local full run the gate**. Two things about it will cost you an
+afternoon if you meet them without warning:
+
+1. **Reset the database before every full run, including a re-run of one you
+   just did.** Each spec leaves a workspace schema behind and nothing collects
+   them; a single pass leaves ~380, which is already enough to put the next pass
+   into the timeout band. A bloated database does not announce itself — it
+   presents as ordinary 60-second timeouts, an empty dropdown, a locator that
+   never appears, and (at the far end) as the API server *dying mid-run* with
+   `socket hang up`. All of it reads as a real regression. Roughly double the
+   usual wall clock is the tell.
+2. **Stop your own dev servers first.** `reuseExistingServer` is on outside CI,
+   so a running `pnpm dev` gets used instead of the one `playwright.config.ts`
+   configures — and yours has none of the environment the suite needs. Every
+   spec that signs up an account then fails at the door.
+
+The `/ship` skill runs the whole gate in order. Use it rather than reassembling
+the sequence by hand.
+
+In sandboxes whose installed Chromium does not match the build Playwright
+expects (`Executable doesn't exist at …`), point at the installed one:
+`PLAYWRIGHT_CHROMIUM_PATH=/path/to/chrome`. README §Tests has the detail.
+
+## Things that fail the build for reasons you would not guess
+
+- **A new English UI string needs all 12 locales.** `i18n.test.ts` asserts that
+  every key in `en.ts` exists in every other dictionary, that no dictionary has
+  a key English lacks, that `{placeholders}` match, and that no value is empty.
+  Use the `/i18n-key` skill; hand-editing twelve files is how one gets missed.
+- **A new config key needs documenting in `.env.example`.** `config.test.ts`
+  compares the two and fails on any key the file does not mention.
+- **A new field kind changes a count.** `plugins.test.ts` locks the registered
+  kinds by name and number, deliberately — a kind appearing or vanishing without
+  anybody noticing is exactly what it is there to catch. Update the list in the
+  same commit.
+
+## House style
+
+**Comments explain why, not what.** The code says what it does; a comment earns
+its place by recording the reasoning, the alternative that was rejected, or the
+bug that would otherwise come back. Match the density and voice of the file
+you are in. This matters more here than in most codebases: a great deal of the
+design reasoning lives in comments and in `docs/`, and it is the only reason a
+later reader can tell a deliberate choice from an accident.
+
+Prefer a pure function plus a thin caller over logic embedded in a route — the
+pure half gets unit tests, and the route keeps only what genuinely needs a
+database. `modules/legacyImport.ts` beside `routes/legacyImport.ts` is the shape.
+
+Never write a model identifier (the assistant's own name or version) into a
+commit message, PR body, code comment, or anything else pushed to the repo.
+
+## Where the reasoning lives
+
+| Question | Read |
+| --- | --- |
+| What exists, and what proves it | `docs/FEATURES.md` |
+| What is planned, and what shipped when | `docs/ROADMAP.md` |
+| Pricing, tiers, and what the platform owes the commercial build | `docs/COMMERCIAL.md` |
+| How records are stored (schema per workspace, table per type, storage keys) | `docs/DESIGN-STORAGE.md` |
+| How field kinds are declared and validated | `docs/DESIGN-FIELD-TYPES.md` |
+| Running it: env vars, storage, backups, telemetry, AI tiers | `docs/OPERATIONS.md` |
+| What the legacy platform did | `docs/LEGACY-COVERAGE.md` + `legacy/simitless-pro/` |
+| Ids, and why they are typed | `docs/IDS.md` |
+| Shipping an artefact: npm, skills, deploys | `docs/PUBLISHING.md` |
+
+Two storage facts worth knowing before touching records: each workspace gets its
+own Postgres schema with **a table per type**, and record `data` is keyed by a
+short **storage key** (`a`, `b`, …`aa`) rather than by field id — measured at
+roughly half the table size. `modules/entries/storageEncoding.ts` translates,
+and application code above it always speaks field ids.
+
+## Git
+
+Work on a branch named for the change (`claude/<topic>`), never on `main`.
+Do not open a pull request unless asked. Every comment posted to GitHub ends
+with the Claude Code attribution footer.

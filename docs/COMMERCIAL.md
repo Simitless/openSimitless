@@ -167,6 +167,19 @@ personal letter rather than a campaign, and a lifetime *tarif fondateur* on
 Atelier. Even a handful of returning users are testimonials with a ten-year
 story. Size it from the legacy user count.
 
+**The importer is built** (2026-08-09). `POST
+/api/workspaces/:id/applications/import/simitless-v1` takes a v1
+`*.simitless.zip` — or its `structure.json` alone — and creates a new app with
+its tables, fields, records and sub-records. It really was mostly the existing
+import path: `modules/legacyImport.ts` converts, and the same id remap and
+insert that backup restore uses does the rest. **What it does not carry yet:
+attachments** (the bytes are in the zip; uploading them into workspace storage
+is a P2) **and references to v1 user accounts**, which name accounts in a
+database this deployment does not have. Both are counted and named in the
+response rather than dropped in silence — a partial import nobody was told
+about is discovered months later, by somebody who has already thrown the old
+system away.
+
 ### What the platform now provides for this, and what it does not
 
 Everything the tiers meter is measured and enforceable:

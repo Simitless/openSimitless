@@ -240,4 +240,18 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "research.workspaceConsent": "Struktur dieses Arbeitsbereichs beitragen",
   "research.withdrawHint":
     "Ausschalten beendet die Erfassung und löscht, was dieser Arbeitsbereich bereits beigetragen hat.",
+
+  // Simitless v1 import (COMMERCIAL.md §2bis win-back)
+  "importV1.button": "Aus v1 importieren",
+  "importV1.working": "Import läuft…",
+  "importV1.done": "{tables} Tabelle(n), {fields} Feld(er) und {records} Datensätze importiert.",
+  "importV1.notCarried": "Was nicht mitgekommen ist:",
+
+  // Guest hand-over link (B38)
+  "claim.title": "Diese Arbeit übernehmen",
+  "claim.explainer":
+    "Ein Assistent hat das für Sie gebaut. Es geht in Ihr Konto über, wenn Sie es übernehmen — nichts wird zurückgeteilt.",
+  "claim.accept": "Zu meinem Konto hinzufügen",
+  "claim.signInFirst":
+    "Melden Sie sich unten an oder erstellen Sie ein Konto, um es zu übernehmen.",
 };

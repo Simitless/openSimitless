@@ -3,6 +3,14 @@ import { uploadFile as uploadOne, type UploadOptions } from "./upload";
 
 export type { UploadOptions } from "./upload";
 
+/** What a v1 import could not bring across, counted rather than hidden. */
+export interface LegacyImportReport {
+  tables: number;
+  fields: number;
+  records: number;
+  skipped: { kind: string; detail: string; count: number }[];
+}
+
 export interface Workspace {
   id: string;
   slug: string;
@@ -972,6 +980,18 @@ export const api = {
     }>(`/api/me/terms`),
   acceptTerms: (version: string) =>
     request<{ accepted: boolean }>(`/api/me/terms/accept`, json({ version })),
+  /**
+   * B38 — what a hand-over link would give you. Public: the token IS the
+   * grant, so requiring a session to *read* it would mean signing up before
+   * knowing whether the link is even live.
+   */
+  claimOffer: (token: string) =>
+    request<{ workspaces: { id: string; name: string }[] }>(`/api/claim/${token}`),
+  /** Take it — moves the guest's workspaces onto the signed-in account. */
+  redeemClaim: (token: string) =>
+    request<{ workspaces: { id: string; name: string }[] }>(`/api/claim/${token}`, json({})),
+  /** Mint a hand-over link for the caller's own guest account. */
+  claimLink: () => request<{ url: string; expiresInHours: number }>("/api/me/claim-link", json({})),
   requestJoin: (workspaceId: string, message?: string) =>
     request<{ id: string; status: string }>(
       `/api/workspaces/${workspaceId}/join-requests`,
@@ -1138,6 +1158,28 @@ export const api = {
     request<void>(`/api/workspaces/${workspaceId}/applications/${appId}`, { method: "DELETE" }),
   importApplication: (workspaceId: string, definition: unknown) =>
     request<Application>(`/api/workspaces/${workspaceId}/applications/import`, json(definition)),
+  /**
+   * Import a Simitless v1 export (COMMERCIAL.md §2bis win-back).
+   *
+   * Posted as multipart rather than through `request`, which sets a JSON
+   * content-type on any body — a `FormData` needs the browser to write the
+   * boundary, and a hand-set content-type silently breaks the upload.
+   */
+  importLegacyApplication: async (workspaceId: string, file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    const response = await fetch(
+      `/api/workspaces/${workspaceId}/applications/import/simitless-v1`,
+      { method: "POST", body },
+    );
+    if (!response.ok) {
+      const parsed = (await response.json().catch(() => undefined)) as
+        | { error?: string }
+        | undefined;
+      throw new ApiError(response.status, parsed?.error ?? `${response.status}`);
+    }
+    return (await response.json()) as Application & { report: LegacyImportReport };
+  },
   // Workspace backups & one-click restore (admin+).
   backups: (workspaceId: string) =>
     request<WorkspaceBackup[]>(`/api/workspaces/${workspaceId}/backups`),
