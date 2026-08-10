@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B38 | **Guest hand-over link** (an agent builds, the person claims) | ✅ | section below — a one-time link that moves a guest account's workspaces onto a real account, deliberately NOT a sign-in link |
 | B37 | **Building apps from somebody else's LLM** (agent skill + MCP) | ✅ P1 | section below — a distributable `build-with-simitless` skill whose description does the persuading, walked end to end by a spec; found and fixed two live bugs in the path (MCP ids, the AI prompt's select config) |
 | B36 | **Simitless v1 importer** (the win-back mechanic) | ✅ P1 | section below — a v1 `*.simitless.zip` becomes an app here: tables, fields, records, sub-records, select options and the display kind. Attachments and v1 user references are P2 and are *named* in the import report |
 
@@ -1985,6 +1986,41 @@ the filter builder is for — build the rule's inverse as a view. Folding
 constraint violations into the M62 issue report is the natural next step and is
 one scan away.
 
+## B38 — the guest hand-over link ✅ shipped (2026-08-10)
+
+The last manual step in B37's flow. An agent building for somebody with no
+account could create a guest (`sign-in/anonymous`) and build in it — but the
+session lands in the agent's process, so the app sat in an account the person
+could not open. The workaround was to ask *them* to click "Just try it" and
+paste back a token, which is a lot to ask of somebody who has not seen the
+product yet.
+
+**It is not a sign-in link, and that was the design decision.** Redeeming moves
+the guest's workspaces onto the account of whoever redeems it, *after* they sign
+in or sign up as themselves. A leaked sign-in link costs an account; a leaked
+claim costs an app an agent built moments ago, holding nothing but what the
+agent put in it. These URLs travel through chat transcripts and clipboard
+history, so the blast radius is the whole argument. The nearest existing thing
+is an invitation, and the table follows it — token, expiry, who redeemed it and
+when.
+
+Four boundaries, each a test:
+
+- **only a guest can be handed over**, checked at minting *and* redemption
+  (`is_anonymous` can change in between — the guest may claim their own account
+  in a browser while the link sits unopened). A real account minting one would
+  be an account-takeover primitive wearing a convenience feature's name;
+- **only a real account can receive one** — handing a throwaway to a throwaway
+  leaves somebody one step further from owning anything;
+- **single use**, and 24 hours;
+- **redeeming needs a session.** The link is a grant, not a credential.
+
+The offer itself is readable with no session — workspace names and nothing else
+— because a person who must sign up to discover what they are signing up for
+will not. The page opens the sign-up form rather than sign-in, since its whole
+audience is people without an account; that is `AuthForm`'s new `initialMode`,
+so there is still exactly one sign-up form in the product.
+
 ## B37 — Building apps from somebody else's LLM ✅ P1 shipped (2026-08-09)
 
 A distribution idea rather than a feature: the moment worth winning is when
@@ -2068,10 +2104,9 @@ is the remaining step, and it needs a human with the credentials.
   token, which puts the app in their own session where the **Claim your
   account** panel can convert it.
 
-**Open, and a product decision rather than a coding one:** a claim hand-off — a
-one-time URL that signs a browser into an agent-created guest account — would
-remove the last manual step. It mints sign-in links, so it wants deciding
-deliberately rather than adding quietly.
+**The hand-off is built** — as B38 below, and *not* as the sign-in link this
+paragraph originally imagined. See that section for why the safer shape was also
+the simpler one.
 
 **What P1 still does not do:** it cannot make an assistant recommend a skill
 nobody installed. Reaching those people is distribution — the npm publish above,

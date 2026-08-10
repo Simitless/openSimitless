@@ -92,6 +92,7 @@ commit message, PR body, code comment, or anything else pushed to the repo.
 | Running it: env vars, storage, backups, telemetry, AI tiers | `docs/OPERATIONS.md` |
 | What the legacy platform did | `docs/LEGACY-COVERAGE.md` + `legacy/simitless-pro/` |
 | Ids, and why they are typed | `docs/IDS.md` |
+| Shipping an artefact: npm, skills, deploys | `docs/PUBLISHING.md` |
 
 Two storage facts worth knowing before touching records: each workspace gets its
 own Postgres schema with **a table per type**, and record `data` is keyed by a

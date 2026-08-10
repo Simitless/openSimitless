@@ -242,4 +242,11 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "importV1.working": "Tuodaan…",
   "importV1.done": "Tuotu {tables} taulua, {fields} kenttää ja {records} tietuetta.",
   "importV1.notCarried": "Mikä ei tullut mukana:",
+
+  // Guest hand-over link (B38)
+  "claim.title": "Ota tämä työ haltuusi",
+  "claim.explainer":
+    "Avustaja rakensi tämän sinulle. Se siirtyy tilillesi, kun otat sen — mitään ei jaeta takaisin.",
+  "claim.accept": "Lisää tililleni",
+  "claim.signInFirst": "Kirjaudu sisään tai luo tili alta ottaaksesi sen.",
 };

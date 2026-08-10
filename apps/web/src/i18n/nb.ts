@@ -242,4 +242,11 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "importV1.working": "Importerer…",
   "importV1.done": "Importerte {tables} tabell(er), {fields} felt og {records} poster.",
   "importV1.notCarried": "Det som ikke ble med:",
+
+  // Guest hand-over link (B38)
+  "claim.title": "Overta dette arbeidet",
+  "claim.explainer":
+    "En assistent bygde dette for deg. Det flyttes til kontoen din når du overtar — ingenting deles tilbake.",
+  "claim.accept": "Legg til på kontoen min",
+  "claim.signInFirst": "Logg inn eller opprett en konto nedenfor for å overta det.",
 };

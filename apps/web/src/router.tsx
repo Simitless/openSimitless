@@ -29,6 +29,7 @@ import AppPage from "./pages/AppPage";
 import CreateLinkPage from "./pages/CreateLinkPage";
 import EntryPage from "./pages/EntryPage";
 import InvitationsPage from "./pages/InvitationsPage";
+import ClaimPage from "./pages/ClaimPage";
 import InvitePage from "./pages/InvitePage";
 import { PrivacyPage, TermsPage } from "./pages/LegalPage";
 import MarketplaceListingPage from "./pages/MarketplaceListingPage";
@@ -109,6 +110,9 @@ function AuthedShell() {
     pathname.startsWith("/p/") ||
     pathname.startsWith("/open/") ||
     pathname.startsWith("/create/") ||
+    // B38: a hand-over link must render its offer to somebody with no session
+    // — that is the whole audience. The page carries its own sign-up form.
+    pathname.startsWith("/claim/") ||
     pathname.startsWith("/portal/") ||
     pathname.startsWith("/reset-password") ||
     pathname.startsWith("/terms") ||
@@ -376,6 +380,17 @@ const pageRoute = createRoute({
   component: lazyRouteComponent(() => import("./pages/PagePage")),
 });
 
+/**
+ * B38 — a guest account's work, handed over. Public like `/invite/$token`:
+ * the token is the grant, and the page shows what is on offer before asking
+ * anybody to sign in.
+ */
+const claimRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/claim/$token",
+  component: ClaimPage,
+});
+
 const publicPerspectiveRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/p/$token",
@@ -508,6 +523,7 @@ const routeTree = rootRoute.addChildren([
   dashboardsRoute,
   workflowsRoute,
   inviteRoute,
+  claimRoute,
   notificationsRoute,
   invitationsRoute,
   entryRoute,

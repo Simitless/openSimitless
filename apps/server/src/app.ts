@@ -38,6 +38,7 @@ import fileAccessRoutes from "./routes/fileAccess";
 import fileRoutes, { uploadsRoot } from "./routes/files";
 import inboundHookRoutes from "./routes/inboundHooks";
 import ioRoutes from "./routes/io";
+import guestClaimRoutes from "./routes/guestClaim";
 import joinRequestRoutes from "./routes/joinRequests";
 import legacyImportRoutes from "./routes/legacyImport";
 import marketplaceRoutes from "./routes/marketplace";
@@ -502,6 +503,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(adminRoutes, { prefix: "/api" });
   await app.register(docTemplateRoutes, { prefix: "/api" });
   await app.register(meRoutes, { prefix: "/api" });
+  await app.register(guestClaimRoutes, { prefix: "/api" });
   await app.register(feedbackRoutes, { prefix: "/api" });
   await app.register(telemetryRoutes, { prefix: "/api" });
   await app.register(openRoutes, { prefix: "/api" });

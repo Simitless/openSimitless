@@ -165,6 +165,13 @@ is the same surface as MCP tools. e2e `skill-build-with-simitless.spec.ts`
 walks the skill's own instructions over a personal API token, so its promises
 about the API stay true. Live #24.
 
+**Handing over an agent-built app** (B38): an assistant that built in a guest
+account mints a one-time link (`POST /api/me/claim-link`); opening it shows what
+was built, and signing up there moves the workspaces onto the new account. It is
+deliberately not a sign-in link — see ROADMAP B38. Unit `guestClaim.test.ts`
+(every refusal), e2e `guest-claim.spec.ts` (the hand-over, single use, and the
+three boundaries).
+
 **Coming from Simitless v1** (B36): a v1 `*.simitless.zip` — or its
 `structure.json` alone — becomes a new app through
 `POST /api/workspaces/:id/applications/import/simitless-v1`, or the

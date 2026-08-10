@@ -233,6 +233,11 @@ su postgres -c "psql -p 5433 -c 'DROP DATABASE simitless_data' -c 'DROP DATABASE
 pnpm db:migrate
 ```
 
+## Publishing
+
+npm packages, agent skills and deploys each have their own pre-flight — see
+[docs/PUBLISHING.md](docs/PUBLISHING.md). Nothing is on npm yet, deliberately.
+
 ## Production
 
 ```sh
@@ -262,7 +267,9 @@ to build one in a single API call. It needs an instance URL and a personal API
 token (**Account → API tokens**) and nothing else; `packages/mcp-server` is the
 same surface as MCP tools for clients that prefer them.
 
-Its claims are executed rather than trusted —
+Somebody with no account needs nothing up front: the assistant builds in a guest
+account and hands over a claim link, which shows what was built and moves it onto
+a real account at sign-up. Its claims are executed rather than trusted —
 `tests/e2e/specs/skill-build-with-simitless.spec.ts` walks the skill end to end
 over a bearer token. See [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
 

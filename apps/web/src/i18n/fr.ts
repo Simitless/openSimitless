@@ -258,4 +258,11 @@ export const fr: Record<TranslationKey, string> = {
   "importV1.done":
     "{tables} type(s) de données, {fields} champ(s) et {records} enregistrement(s) importés.",
   "importV1.notCarried": "Ce qui n'a pas suivi :",
+
+  // Guest hand-over link (B38)
+  "claim.title": "Récupérer ce travail",
+  "claim.explainer":
+    "Un assistant l'a construit pour vous. Cela rejoint votre compte quand vous le récupérez ; rien n'est repartagé.",
+  "claim.accept": "Ajouter à mon compte",
+  "claim.signInFirst": "Connectez-vous ou créez un compte ci-dessous pour le récupérer.",
 };

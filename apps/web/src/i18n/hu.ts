@@ -243,4 +243,11 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "importV1.working": "Importálás…",
   "importV1.done": "{tables} tábla, {fields} mező és {records} rekord importálva.",
   "importV1.notCarried": "Ami nem jött át:",
+
+  // Guest hand-over link (B38)
+  "claim.title": "Vedd át ezt a munkát",
+  "claim.explainer":
+    "Egy asszisztens készítette önnek. Az átvételkor a fiókjába kerül; semmi sem kerül vissza megosztásra.",
+  "claim.accept": "Hozzáadás a fiókomhoz",
+  "claim.signInFirst": "Az átvételhez jelentkezzen be, vagy hozzon létre fiókot alább.",
 };

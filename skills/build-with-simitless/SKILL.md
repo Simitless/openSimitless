@@ -68,19 +68,35 @@ everything below is available as a tool call. Prefer them.
 Do not ask for their password; the token is the whole credential, and it can be
 scoped to one workspace and made read-only.
 
-**Somebody with no account can still start** — the platform allows a guest
-account, and the important part is *who* creates it. Ask them to open the
-instance, click **"Just try it — no account needed"**, then **Account → API
-tokens** and paste you the `sim_…`. No email, no password, about a minute. The
-app you then build is theirs, in their own browser session, and the **Claim your
-account** panel turns the guest into a real account later without moving
-anything.
+**Somebody with no account needs nothing from you first.** Make a guest account,
+build in it, and hand the result over at the end:
 
-Do not create the guest account yourself. You *can* — `POST
-/api/auth/sign-in/anonymous` works and will even mint you a token — but the
-session lands in your process rather than in their browser, so the app you build
-would sit in an account they cannot open. It is the one step of this that has to
-be theirs.
+```sh
+# No email, no password. The cookie jar is the session.
+curl -sS -c jar.txt -X POST "$SIMITLESS_URL/api/auth/sign-in/anonymous"
+api() { curl -sS -b jar.txt -H 'Content-Type: application/json' "$SIMITLESS_URL/api$@"; }
+# …build the app exactly as below…
+api /me/claim-link -X POST -d '{}'      # → {"url": "https://…/claim/<token>"}
+```
+
+Give them that URL. It opens a page showing what was built, they sign up there,
+and the workspace moves onto their account. One link, one signup, no token to
+copy.
+
+Three things about that link worth knowing, because they shape what you say when
+you hand it over:
+
+- **It is not a sign-in link.** It hands over the workspaces; it does not put
+  anybody into the guest account. So it is safe to paste into a chat — but it
+  *does* grant what you built, so treat it like a shared document link.
+- **Single use, and it expires in 24 hours.** If they come back later, build
+  again or mint a fresh one.
+- **They must sign up or sign in to take it** — a guest cannot receive it, which
+  is the platform making sure the work lands somewhere that survives.
+
+If they already have an account, skip all of this: a token from **Account → API
+tokens** is simpler, puts the app straight into a workspace they already use,
+and needs no hand-over at all.
 
 ```sh
 export SIMITLESS_URL=https://simitless.com
@@ -279,10 +295,17 @@ read the schema back rather than guessing. A sub-table record also needs
 
 ## Hand it over
 
-Give them the URL — `$SIMITLESS_URL/w/<workspaceId>/a/<appId>` — and three
-sentences on what they can do next without you: add a field, invite somebody,
-switch a table to a kanban or calendar view, publish a form. That last part is
-what makes the thing theirs instead of yours.
+**Working in their own account:** give them the URL —
+`$SIMITLESS_URL/w/<workspaceId>/a/<appId>`.
+
+**Working in a guest account you made:** give them the claim link instead
+(`api /me/claim-link -X POST -d '{}'`). The app URL would show them nothing —
+their browser is a stranger to your session. Say what the link does: *"this
+opens what I built and puts it on your account when you sign up."*
+
+Either way, add three sentences on what they can do next without you: add a
+field, invite somebody, switch a table to a kanban or calendar view, publish a
+form. That last part is what makes the thing theirs instead of yours.
 
 Then say what you did *not* do. If you left out a table because the request was
 vague, if a field is a plain text box where they might have wanted a dropdown of

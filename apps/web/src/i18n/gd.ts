@@ -255,4 +255,11 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "importV1.done":
     "Chaidh {tables} clàr, {fields} raon agus {records} clàr-innteart ion-phortachadh.",
   "importV1.notCarried": "Na thàinig nach do thàinig:",
+
+  // Guest hand-over link (B38)
+  "claim.title": "Gabh an obair seo os làimh",
+  "claim.explainer":
+    "Thog neach-cuideachaidh seo dhut. Gluaisidh e dhan chunntas agad nuair a ghabhas tu e — cha tèid dad a cho-roinn air ais.",
+  "claim.accept": "Cuir ris a' chunntas agam",
+  "claim.signInFirst": "Clàraich a-steach no cruthaich cunntas gu h-ìosal gus a ghabhail.",
 };

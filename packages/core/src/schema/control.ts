@@ -694,3 +694,31 @@ export const customDomains = pgTable("custom_domains", {
   lastCheckError: text("last_check_error"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * B38 — a one-time hand-over of a guest account's work to a real account.
+ *
+ * An agent can create a guest (`sign-in/anonymous`) and build in it, but the
+ * session lands in the agent's process rather than the person's browser. This
+ * is how the work crosses: redeeming moves the guest's workspaces onto the
+ * account of whoever redeems it, *after* they sign in as themselves.
+ *
+ * It is deliberately **not** a sign-in link. A leaked one costs an app the
+ * agent just built; a sign-in link would cost the account. See
+ * `0041_guest_claims.sql` for the argument in full.
+ */
+export const guestClaims = pgTable("guest_claims", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("guestClaim")),
+  /** The guest whose workspaces are on offer. */
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  token: text("token").notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  /** Who took it, and when — the same record `invitations` keeps. */
+  redeemedBy: text("redeemed_by").references(() => users.id, { onDelete: "set null" }),
+  redeemedAt: timestamp("redeemed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

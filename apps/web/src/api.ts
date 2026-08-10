@@ -980,6 +980,18 @@ export const api = {
     }>(`/api/me/terms`),
   acceptTerms: (version: string) =>
     request<{ accepted: boolean }>(`/api/me/terms/accept`, json({ version })),
+  /**
+   * B38 — what a hand-over link would give you. Public: the token IS the
+   * grant, so requiring a session to *read* it would mean signing up before
+   * knowing whether the link is even live.
+   */
+  claimOffer: (token: string) =>
+    request<{ workspaces: { id: string; name: string }[] }>(`/api/claim/${token}`),
+  /** Take it — moves the guest's workspaces onto the signed-in account. */
+  redeemClaim: (token: string) =>
+    request<{ workspaces: { id: string; name: string }[] }>(`/api/claim/${token}`, json({})),
+  /** Mint a hand-over link for the caller's own guest account. */
+  claimLink: () => request<{ url: string; expiresInHours: number }>("/api/me/claim-link", json({})),
   requestJoin: (workspaceId: string, message?: string) =>
     request<{ id: string; status: string }>(
       `/api/workspaces/${workspaceId}/join-requests`,

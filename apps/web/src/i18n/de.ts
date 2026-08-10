@@ -246,4 +246,12 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "importV1.working": "Import läuft…",
   "importV1.done": "{tables} Tabelle(n), {fields} Feld(er) und {records} Datensätze importiert.",
   "importV1.notCarried": "Was nicht mitgekommen ist:",
+
+  // Guest hand-over link (B38)
+  "claim.title": "Diese Arbeit übernehmen",
+  "claim.explainer":
+    "Ein Assistent hat das für Sie gebaut. Es geht in Ihr Konto über, wenn Sie es übernehmen — nichts wird zurückgeteilt.",
+  "claim.accept": "Zu meinem Konto hinzufügen",
+  "claim.signInFirst":
+    "Melden Sie sich unten an oder erstellen Sie ein Konto, um es zu übernehmen.",
 };

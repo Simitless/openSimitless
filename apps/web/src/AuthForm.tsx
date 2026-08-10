@@ -4,9 +4,19 @@ import { api } from "./api";
 import { authClient, requestPasswordReset, signIn, signUp } from "./auth-client";
 import { useT } from "./i18n";
 
-export default function AuthForm() {
+export default function AuthForm({
+  initialMode = "signin",
+}: {
+  /**
+   * Which side of the form opens. Signing in is the right default on the app's
+   * own door, where most arrivals already have an account — but a page that
+   * exists *for* people who do not (B38's hand-over link) should open on
+   * sign-up rather than make them find the small link first.
+   */
+  initialMode?: "signin" | "signup";
+} = {}) {
   const t = useT();
-  const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot">(initialMode);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
