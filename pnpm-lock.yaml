@@ -375,6 +375,9 @@ importers:
       '@simitless/view-media':
         specifier: workspace:*
         version: link:../../plugins/view-media
+      '@simitless/view-pivot':
+        specifier: workspace:*
+        version: link:../../plugins/view-pivot
       '@simitless/view-singleton':
         specifier: workspace:*
         version: link:../../plugins/view-singleton
@@ -1443,6 +1446,25 @@ importers:
       typescript:
         specifier: ^5.8.3
         version: 5.9.3
+
+  plugins/view-pivot:
+    dependencies:
+      '@simitless/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      react:
+        specifier: ^19.0.0
+        version: 19.2.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+      vitest:
+        specifier: ^3.1.0
+        version: 3.2.7(@types/node@22.20.0)(happy-dom@17.6.3)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.23.0)(yaml@2.9.0)
 
   plugins/view-singleton:
     dependencies:

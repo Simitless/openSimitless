@@ -20,6 +20,7 @@ import {
   typeAccessDenied,
 } from "../modules/entries/acl";
 import { removeChildrenRefusal, writeRulesOf } from "../modules/entries/constraints";
+import { aggregateRuleErrors, deleteAggregateErrors } from "../modules/entries/childAggregates";
 import { fillTemplate } from "../modules/entries/emailTemplate";
 import { entryTableFor } from "../modules/entries/entryTable";
 import {
@@ -415,6 +416,15 @@ export default async function collabRoutes(app: FastifyInstance) {
             row.id,
           );
           if (errs.length > 0) return errs;
+          // Aggregate rules ride the same per-row transaction — a bulk edit
+          // rewriting amounts across a posted group is still a write to it.
+          const aggErrs = await aggregateRuleErrors(
+            tx,
+            workspaceId,
+            { typeId: body.typeId, entryId: row.id, parentId: row.parentId, data: merged },
+            registry,
+          );
+          if (aggErrs.length > 0) return aggErrs;
           await tx
             .update(table)
             .set({ data: toStorage(fields, merged), updatedAt: new Date() })
@@ -483,6 +493,21 @@ export default async function collabRoutes(app: FastifyInstance) {
             )
           : null;
         if (tooFew) return reply.code(422).send({ errors: [{ message: tooFew }] });
+
+        // Aggregate rules: each affected group must still balance without
+        // the rows this delete takes from it.
+        const removingIds = new Map<string, string[]>();
+        for (const row of doomed)
+          if (row.parentId)
+            removingIds.set(row.parentId, [...(removingIds.get(row.parentId) ?? []), row.id]);
+        const unbalanced = await deleteAggregateErrors(
+          db,
+          workspaceId,
+          body.typeId,
+          removingIds,
+          registry,
+        );
+        if (unbalanced) return reply.code(422).send({ errors: [{ message: unbalanced }] });
       }
 
       const deleted = await db

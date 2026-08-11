@@ -14,6 +14,7 @@ import { type DataDb, dataDbForWorkspace } from "../db/routing";
 import { recordConfigHistory } from "../modules/configHistory";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { writeRulesOf } from "../modules/entries/constraints";
+import { aggregateRuleErrors } from "../modules/entries/childAggregates";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { fromStorage, storageKeyOf, toStorage } from "../modules/entries/storageEncoding";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
@@ -251,10 +252,10 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
       }
 
       // Upsert: a match value that already exists updates that record.
-      let existing: { id: string; data: StoredData } | null = null;
+      let existing: { id: string; data: StoredData; parentId: string | null } | null = null;
       if (hook.matchFieldId && mapped[hook.matchFieldId] !== undefined) {
         const [found] = await db
-          .select({ id: entryTable.id, data: entryTable.data })
+          .select({ id: entryTable.id, data: entryTable.data, parentId: entryTable.parentId })
           .from(entryTable)
           .where(
             and(
@@ -302,6 +303,21 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
       if (uniqueErrors.length > 0) {
         log(422, uniqueErrors.map((error) => error.message).join("; "));
         return reply.code(422).send({ errors: uniqueErrors });
+      }
+      const aggregateErrors = await aggregateRuleErrors(
+        db,
+        workspaceId,
+        {
+          typeId: table.id,
+          entryId: existing?.id ?? null,
+          parentId: existing?.parentId ?? null,
+          data,
+        },
+        registry,
+      );
+      if (aggregateErrors.length > 0) {
+        log(422, aggregateErrors.map((error) => error.message).join("; "));
+        return reply.code(422).send({ errors: aggregateErrors });
       }
 
       if (existing) {

@@ -266,6 +266,32 @@ export interface ViewContext {
    * whichever view is drawing them (`displayColorField`, `displayFields`).
    */
   typeConfig?: Record<string, unknown>;
+  /**
+   * Grouped aggregation over the WHOLE table — the query a pivot or a report
+   * view asks, answered the size of the groups rather than the rows. The
+   * host injects its live filter state, so a view built on this respects the
+   * filter bar exactly as the record views do. Sums arrive as decimal
+   * strings: they were computed in exact decimal and must not pick up float
+   * dust on the way to the screen.
+   */
+  aggregate?: (params: AggregateParams) => Promise<AggregateResult>;
+}
+
+export interface AggregateParams {
+  groupBy: { fieldId: string; bucket?: "day" | "month" | "year" }[];
+  measures: { fieldId: string; fn: "sum" | "avg" | "min" | "max" }[];
+}
+
+export interface AggregateResult {
+  groups: {
+    /** One value per groupBy fieldId; null for records with none. */
+    key: Record<string, string | null>;
+    count: number;
+    /** Keyed `<fieldId>:<fn>`, decimal strings; null when the group had no values. */
+    measures: Record<string, string | null>;
+  }[];
+  /** True when more groups exist than the server returns (cap: 1000). */
+  truncated: boolean;
 }
 
 export interface ViewProps {

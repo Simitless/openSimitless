@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import {
   api,
   type ConnectorConfigField,
+  type ChildAggregate,
   type DataConstraint,
   type FieldIndexState,
   type TypeNode,
@@ -13,6 +14,7 @@ import { relicenseWarning } from "../licences";
 import { clientRegistry } from "../plugins";
 import AiSchemaTools from "./AiSchemaTools";
 import EmbedSnippet from "./EmbedSnippet";
+import GroupRulesEditor from "./GroupRulesEditor";
 import RecordRulesEditor from "./RecordRulesEditor";
 import { LicencePicker } from "./LicenceControls";
 
@@ -1203,6 +1205,7 @@ export default function SchemaPanel({
   fields,
   subTables = [],
   allTables = [],
+  parentFields = [],
 }: {
   workspaceId: string;
   appId: string;
@@ -1212,6 +1215,8 @@ export default function SchemaPanel({
   subTables?: TypeNode[];
   /** Every table in the app (relation targets). */
   allTables?: { id: string; name: string }[];
+  /** The enclosing table's fields, when this is a sub-table (group rules). */
+  parentFields?: TypeNode[];
 }) {
   const queryClient = useQueryClient();
   const fieldTypes = useQuery({ queryKey: ["field-types"], queryFn: api.fieldTypes });
@@ -2285,6 +2290,20 @@ export default function SchemaPanel({
             })
           }
         />
+        {table.parentId !== null && (
+          <GroupRulesEditor
+            childName={table.name}
+            fields={fields.filter((field) => field.kind !== "object")}
+            parentFields={parentFields.filter((field) => field.kind !== "object")}
+            fieldTypes={fieldTypes.data ?? []}
+            value={(table.config.childAggregates as ChildAggregate[] | undefined) ?? []}
+            onChange={(childAggregates) =>
+              patchTypeConfig.mutate({
+                childAggregates: childAggregates.length > 0 ? childAggregates : undefined,
+              })
+            }
+          />
+        )}
         {table.parentId !== null && (
           <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-gray-500">
             <span className="w-full text-xs font-semibold uppercase tracking-wide text-gray-400">

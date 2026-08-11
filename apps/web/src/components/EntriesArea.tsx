@@ -53,6 +53,7 @@ const VIEW_ICONS: Record<string, string> = {
   map: "🗺",
   discussion: "💬",
   gant: "📊",
+  pivot: "Σ",
 };
 const viewIcon = (kind: string): string => VIEW_ICONS[kind] ?? "▦";
 
@@ -606,6 +607,20 @@ export default function EntriesArea({
       id: member.userId,
       label: member.name || member.email,
     })),
+    // The pivot view's query. The live filter bar rides along, so a report
+    // over "this quarter, region = EU" means exactly what the table shows.
+    aggregate: (params: {
+      groupBy: { fieldId: string; bucket?: "day" | "month" | "year" }[];
+      measures: { fieldId: string; fn: "sum" | "avg" | "min" | "max" }[];
+    }) =>
+      api.aggregateEntries(
+        workspaceId,
+        appId,
+        table.id,
+        params.groupBy,
+        params.measures,
+        filterTree,
+      ),
     // B32 drag-to-reorder: one atomic renumber, then re-read.
     reorder: async (fieldId: string, orderedIds: string[]) => {
       await api.reorderEntries(workspaceId, appId, table.id, fieldId, orderedIds);

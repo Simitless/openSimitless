@@ -19,6 +19,7 @@ import { entryTableFor } from "../modules/entries/entryTable";
 import { translateFilters } from "../modules/entries/filters";
 import { resolveScopeZone } from "../modules/requestZone";
 import { writeRulesOf } from "../modules/entries/constraints";
+import { aggregateRuleErrors } from "../modules/entries/childAggregates";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { applySequences } from "../modules/entries/sequence";
 import { fromStorage, toStorage } from "../modules/entries/storageEncoding";
@@ -545,6 +546,13 @@ export default async function portalRoutes(app: FastifyInstance) {
           data,
         );
         if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
+        const aggregateErrors = await aggregateRuleErrors(
+          db,
+          workspaceId,
+          { typeId: body.typeId, entryId: null, parentId: null, data },
+          registry,
+        );
+        if (aggregateErrors.length > 0) return reply.code(422).send({ errors: aggregateErrors });
         const entryTable = entryTableFor(body.typeId);
         const [entry] = await db
           .insert(entryTable)
@@ -628,6 +636,13 @@ export default async function portalRoutes(app: FastifyInstance) {
           entryId,
         );
         if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
+        const aggregateErrors = await aggregateRuleErrors(
+          db,
+          workspaceId,
+          { typeId, entryId, parentId: existing.parentId ?? null, data: merged },
+          registry,
+        );
+        if (aggregateErrors.length > 0) return reply.code(422).send({ errors: aggregateErrors });
         const [updated] = await db
           .update(entryTable)
           .set({ data: toStorage(fields, merged), updatedAt: new Date() })

@@ -285,6 +285,24 @@ export interface DataConstraint {
   message?: string;
 }
 
+/**
+ * An aggregate rule on a sub-table: what one parent's children must sum to,
+ * optionally only while the parent matches `when`. Mirrors core's
+ * `childAggregateSchema`.
+ */
+export interface ChildAggregate {
+  id: string;
+  name?: string;
+  sumFieldId: string;
+  op: "eq" | "lte" | "gte";
+  against:
+    | { kind: "sum"; fieldId: string }
+    | { kind: "const"; value: number }
+    | { kind: "parentField"; fieldId: string };
+  when?: FilterTree;
+  message?: string;
+}
+
 export interface Perspective {
   id: string;
   typeId: string;
@@ -1481,6 +1499,31 @@ export const api = {
     return request<Entry[]>(
       `/api/workspaces/${workspaceId}/applications/${appId}/entries?${params}`,
     );
+  },
+  /** Grouped aggregation — the pivot view's query. Sums are decimal strings. */
+  aggregateEntries: (
+    workspaceId: string,
+    appId: string,
+    typeId: string,
+    groupBy: { fieldId: string; bucket?: "day" | "month" | "year" }[],
+    measures: { fieldId: string; fn: "sum" | "avg" | "min" | "max" }[],
+    filterTree?: FilterTree,
+  ) => {
+    const params = new URLSearchParams({
+      typeId,
+      groupBy: JSON.stringify(groupBy),
+      measures: JSON.stringify(measures),
+    });
+    if (filterTree && filterTree.conditions.length > 0)
+      params.set("filterTree", JSON.stringify(filterTree));
+    return request<{
+      groups: {
+        key: Record<string, string | null>;
+        count: number;
+        measures: Record<string, string | null>;
+      }[];
+      truncated: boolean;
+    }>(`/api/workspaces/${workspaceId}/applications/${appId}/entries/aggregate?${params}`);
   },
   entriesResolved: (
     workspaceId: string,
