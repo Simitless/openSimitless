@@ -260,4 +260,7 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "plugins.uninstall": "Desinstalar",
   "plugins.fetchFailed": "No se pudo obtener el manifiesto: {error}",
   "plugins.viewMissing": "Esta vista proviene de un complemento que ya no está instalado.",
+
+  // Self-host SSO sign-in (B6)
+  "auth.continueWithSso": "Continuar con {name}",
 };

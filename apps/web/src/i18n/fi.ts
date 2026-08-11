@@ -259,4 +259,7 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "plugins.uninstall": "Poista asennus",
   "plugins.fetchFailed": "Manifestia ei voitu noutaa: {error}",
   "plugins.viewMissing": "Tämä näkymä on peräisin liitännäisestä, jota ei ole enää asennettu.",
+
+  // Self-host SSO sign-in (B6)
+  "auth.continueWithSso": "Jatka palvelulla {name}",
 };

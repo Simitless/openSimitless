@@ -167,6 +167,18 @@ const envSchema = z.object({
   GITHUB_CLIENT_ID: z.string().default(""),
   GITHUB_CLIENT_SECRET: z.string().default(""),
   /**
+   * B6 — maker sign-in through the deployment's own IdP (Keycloak, Entra,
+   * Okta, Authelia…). One OIDC provider per deployment: a self-hosted
+   * instance is one organisation's install with one directory behind it.
+   * Issuer + client id + client secret are complete-or-absent (see
+   * `auth/oidcProvider.ts`); name and scopes are cosmetic/optional.
+   */
+  OIDC_ISSUER: z.string().default(""),
+  OIDC_CLIENT_ID: z.string().default(""),
+  OIDC_CLIENT_SECRET: z.string().default(""),
+  OIDC_NAME: z.string().default(""),
+  OIDC_SCOPES: z.string().default(""),
+  /**
    * B32: where in-app and exit feedback is sent. Comma-separated. Falls back to
    * ADMIN_EMAILS when unset, so a server that has admins configured already has
    * somewhere for feedback to land.

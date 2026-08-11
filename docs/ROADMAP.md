@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B6 | **Self-host SSO** (maker sign-in through your own IdP, OIDC) | ✅ P1 | section below — one OIDC provider per deployment from four env vars (Keycloak, Entra, Okta, Authelia…), complete-or-absent like the social providers; discovery does the endpoint work, the IdP is a trusted email authority for account linking, and the sign-in button carries the deployment's own name for it. SAML and per-workspace IdPs deliberately later |
 | B43 | **generateSeries workflow action** (schedules that add up) | ✅ | section below — one record fans out into a dated series: instalments under a loan, depreciation lines, recurring invoices; month steps clamp to short months without drifting, a divided total splits largest-remainder so the lines sum back exactly, and every line goes through the same guarded write pipeline (period locks, aggregate rules, quotas, cardinality) |
 | B42 | **Runtime plugin loading P1** (external views) | ✅ | section below — install a third-party plugin into a workspace by manifest URL, no rebuild: its views run in members' browsers inside a sandboxed iframe fed over a MessageChannel bridge; the server never fetches or executes anything (backlog #11's browser half — the server registry stays build-time, deliberately) |
 | B41 | **Period locking** (close the month) | ✅ | section below — `periodLock {fieldId, until}` on a table: records dated on or before `until` are settled (no edit, no delete, nothing new dated in, lines settle with their parent), read in the workspace zone, enforced on every write path; closing and reopening are config edits, so they land in the hash-chained config history |
@@ -1991,6 +1992,41 @@ the filter builder is for — build the rule's inverse as a view. Folding
 constraint violations into the M62 issue report is the natural next step and is
 one scan away.
 
+## B6 — Self-host SSO: sign in with your own IdP ✅ shipped P1 (2026-08-11)
+
+The enterprise self-host ask, verbatim: "our people sign in with our IdP".
+One OIDC provider per deployment, because that is what a self-hosted
+instance IS — one organisation's install with one directory behind it.
+Multi-tenant SSO (per-workspace IdPs, domain claims, SCIM provisioning) is
+a different product surface and deliberately not this; SAML likewise later.
+
+**Configuration is four variables** (`OIDC_ISSUER`, `OIDC_CLIENT_ID`,
+`OIDC_CLIENT_SECRET`, plus a cosmetic `OIDC_NAME`/`OIDC_SCOPES`) — all a
+Keycloak/Entra/Okta admin has to hand over, with discovery doing the
+endpoint work. `auth/oidcProvider.ts` follows `socialProviders.ts`
+deliberately: a pure function of the environment, complete-or-absent, so a
+half-configured provider never draws a button that leads to an error page
+nobody reading it can fix. Better Auth's `genericOAuth` mounts only when
+configured; `/api/meta/auth` advertises `{sso: {name}}` (a deployment-wide
+capability the sign-in page needs before any session exists, same posture
+as the portal's signup-mode) and the AuthForm draws "Continue with
+{name}" from it.
+
+**The IdP is a trusted email authority for account linking** — a stronger
+claim than the social providers' and the point of the purchase: for
+enterprise SSO, the directory being the authority on who someone is IS the
+feature. A directory user signing in twice, from different browsers, lands
+on one account.
+
+**Proved, not inspected**: `oidc-idp.mjs` is a minimal IdP double on a
+fixed port (discovery, authorize, token, RS256-signed id_token with a real
+JWKS, userinfo), booted by the Playwright config like the S3 double, so
+`sso-oidc.spec.ts` walks the real authorization-code exchange in a real
+browser — button → IdP → callback → session — and then proves the
+same-account property on a second sign-in. The double's header says
+honestly what it does not prove (it is not a conformance harness; it
+verifies nothing the platform sends — the flow is what is under test).
+
 ## B43 — generateSeries: schedules that add up ✅ shipped (2026-08-11)
 
 The accounting sweep (B40/B41) left one everyday shape unserved: one record
@@ -3643,8 +3679,10 @@ artifact the API/MCP/LLM story needs — in progress next.
    whether to render them in a frame. A deployment not using the provided
    Caddy config needs to replicate this itself — see
    [docs/OPERATIONS.md](OPERATIONS.md) §Embedding.
-6. **SSO for self-host** — OIDC (Better Auth has plugins) → enterprise
-   self-host adoption; SAML later. Pairs with the M30 admin package.
+6. ~~**SSO for self-host**~~ — ✅ P1 shipped as B6 (section above): one
+   env-configured OIDC provider per deployment, discovery-driven, proved by
+   a real code exchange against an IdP double in e2e. Still later: SAML,
+   per-workspace IdPs, SCIM provisioning.
 7. ~~**Import from competitors**~~ — ✅ shipped, split across two SDK
    extension points once the shapes turned out not to match: Excel is a
    local file a browser can parse, exactly what M44 Phase 3's

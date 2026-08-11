@@ -272,4 +272,7 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "plugins.uninstall": "Dì-stàlaich",
   "plugins.fetchFailed": "Cha b' urrainn dhuinn am manifest fhaighinn: {error}",
   "plugins.viewMissing": "Tha an sealladh seo a' tighinn o phlugan nach eil stàlaichte tuilleadh.",
+
+  // Self-host SSO sign-in (B6)
+  "auth.continueWithSso": "Lean air adhart le {name}",
 };

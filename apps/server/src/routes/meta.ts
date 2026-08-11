@@ -55,6 +55,17 @@ export default async function metaRoutes(app: FastifyInstance) {
     schemaTelemetry: env.SCHEMA_TELEMETRY,
   }));
 
+  /**
+   * B6 — how this deployment signs makers in, beyond email/password. Public
+   * for the same reason `signup-mode` is: it reveals a deployment-wide
+   * capability the sign-in page needs before anyone is signed in, and
+   * nothing per-account.
+   */
+  app.get("/meta/auth", async () => {
+    const { configuredSso } = await import("../auth/auth");
+    return { sso: configuredSso() };
+  });
+
   app.get("/meta/field-types", async () => {
     return registry.listFieldTypes().map((fieldType) => ({
       kind: fieldType.kind,

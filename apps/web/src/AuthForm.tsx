@@ -37,6 +37,11 @@ export default function AuthForm({
     enabled: mode === "signup",
   });
 
+  // B6 — whether this deployment offers SSO (self-host, one IdP). Public
+  // deployment capability, like the terms metadata above.
+  const authMeta = useQuery({ queryKey: ["auth-meta"], queryFn: api.authMeta });
+  const sso = authMeta.data?.sso ?? null;
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
@@ -171,6 +176,31 @@ export default function AuthForm({
           {mode === "forgot" && t("auth.sendResetLink")}
         </button>
       </form>
+
+      {sso && mode !== "forgot" && (
+        <button
+          className="mt-3 w-full rounded-lg border px-4 py-2 disabled:opacity-50"
+          type="button"
+          disabled={pending}
+          data-testid="sso-button"
+          onClick={() => {
+            setError(null);
+            setPending(true);
+            // The IdP redirects back here; Better Auth finishes the exchange
+            // and useSession() picks the session up on return.
+            void authClient.signIn
+              .oauth2({ providerId: "oidc", callbackURL: `${window.location.origin}/` })
+              .then((result) => {
+                if (result.error) {
+                  setPending(false);
+                  setError(result.error.message ?? "SSO sign-in failed");
+                }
+              });
+          }}
+        >
+          {t("auth.continueWithSso", { name: sso.name })}
+        </button>
+      )}
 
       {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
       {notice && <p className="mt-3 text-sm text-green-700">{notice}</p>}

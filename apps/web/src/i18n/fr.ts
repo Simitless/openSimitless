@@ -275,4 +275,7 @@ export const fr: Record<TranslationKey, string> = {
   "plugins.uninstall": "Désinstaller",
   "plugins.fetchFailed": "Le manifeste n'a pas pu être récupéré : {error}",
   "plugins.viewMissing": "Cette vue provient d'une extension qui n'est plus installée.",
+
+  // Self-host SSO sign-in (B6)
+  "auth.continueWithSso": "Continuer avec {name}",
 };

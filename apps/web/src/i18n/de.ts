@@ -264,4 +264,7 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "plugins.uninstall": "Deinstallieren",
   "plugins.fetchFailed": "Das Manifest konnte nicht geladen werden: {error}",
   "plugins.viewMissing": "Diese Ansicht stammt aus einem Plugin, das nicht mehr installiert ist.",
+
+  // Self-host SSO sign-in (B6)
+  "auth.continueWithSso": "Weiter mit {name}",
 };
