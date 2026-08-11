@@ -91,15 +91,97 @@ function InlineCell({
   cellContext,
   inputContext,
   onSave,
+  lockScope,
 }: {
   field: TypeNode;
   value: unknown;
   cellContext?: FieldCellContext;
   inputContext?: FieldInputContext;
   onSave: (value: unknown) => void;
+  /** B44 (#12): when set, editing takes the (record × field) lock first. */
+  lockScope?: { workspaceId: string; appId: string; typeId: string; entryId: string };
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<unknown>(value);
+  // B44 — who refused us, shown as a transient chip. Inline cells take the
+  // lock at the click (the moment that matters) rather than keeping a
+  // standing per-row lock query alive for a table of rows nobody is editing.
+  const [heldBy, setHeldBy] = useState<string | null>(null);
+  // Same cache key as useEntryFieldLocks' members query, so every cell in the
+  // table shares one fetch; it only exists to put a name on the refusal chip.
+  const members = useQuery({
+    queryKey: ["workspaces", lockScope?.workspaceId, "members"],
+    queryFn: () => api.members(lockScope?.workspaceId ?? ""),
+    enabled: Boolean(lockScope),
+    staleTime: 60_000,
+  });
+  const nameOf = (userId: string): string => {
+    const member = members.data?.find((candidate) => candidate.userId === userId);
+    return member?.name || member?.email || "Someone else";
+  };
+  const startEdit = () => {
+    if (!lockScope) {
+      setDraft(value);
+      setEditing(true);
+      return;
+    }
+    void api
+      .acquireFieldLock(
+        lockScope.workspaceId,
+        lockScope.appId,
+        lockScope.typeId,
+        lockScope.entryId,
+        field.id,
+      )
+      .then((result) => {
+        if (result.acquired) {
+          setHeldBy(null);
+          setDraft(value);
+          setEditing(true);
+        } else {
+          setHeldBy(result.holderId);
+          window.setTimeout(() => setHeldBy(null), 4000);
+        }
+      })
+      // Locks are advisory: if the lock service itself fails, editing must
+      // not become impossible — degrade to the pre-lock behaviour.
+      .catch(() => {
+        setDraft(value);
+        setEditing(true);
+      });
+  };
+  // Renew while the editor is open (TTL is 30s server-side), release when it
+  // closes — commit and cancel alike end the claim on the cell.
+  const scopeEntryId = lockScope?.entryId;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: lockScope is rebuilt per render; its primitive parts are the real deps
+  useEffect(() => {
+    if (!editing || !lockScope) return;
+    const renew = window.setInterval(
+      () =>
+        void api
+          .acquireFieldLock(
+            lockScope.workspaceId,
+            lockScope.appId,
+            lockScope.typeId,
+            lockScope.entryId,
+            field.id,
+          )
+          .catch(() => {}),
+      20_000,
+    );
+    return () => {
+      window.clearInterval(renew);
+      void api
+        .releaseFieldLock(
+          lockScope.workspaceId,
+          lockScope.appId,
+          lockScope.typeId,
+          lockScope.entryId,
+          field.id,
+        )
+        .catch(() => {});
+    };
+  }, [editing, scopeEntryId, field.id]);
   // Immediate validation (legacy checked locally before the server did): a
   // draft the save would refuse keeps the editor open and says why, instead
   // of firing a PATCH destined for a 422.
@@ -116,11 +198,16 @@ function InlineCell({
         type="button"
         className="block w-full cursor-text rounded px-0.5 text-left hover:bg-amber-50 dark:hover:bg-amber-950/30"
         title="Click to edit in place"
-        onClick={() => {
-          setDraft(value);
-          setEditing(true);
-        }}
+        onClick={startEdit}
       >
+        {heldBy && (
+          <span
+            className="mr-1 inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+            data-testid="inline-cell-locked"
+          >
+            🔒 {nameOf(heldBy)}
+          </span>
+        )}
         <FieldCell field={field} value={value} context={cellContext} />
       </button>
     );
@@ -268,6 +355,35 @@ function EntryEditorRow({
   leadingCheckboxCol?: boolean;
 }) {
   const [data, setData] = useState<Record<string, unknown>>(initial);
+  // B44 (#12) — same dirty-field discipline as EntryFormPanel: save only what
+  // this row's session touched (the server merges per field, so a colleague's
+  // concurrent edit to another column survives), and fold their saved values
+  // into untouched columns when the row's data refetches underneath.
+  const [touched, setTouched] = useState<Set<string>>(new Set());
+  const initialRef = useRef(initial);
+  useEffect(() => {
+    if (initialRef.current === initial) return;
+    initialRef.current = initial;
+    setData((previous) => {
+      const next = { ...previous };
+      for (const field of fields) {
+        if (touched.has(field.id) || field.kind === "richtext") continue;
+        const incoming = initial[field.id];
+        if (incoming === undefined) delete next[field.id];
+        else next[field.id] = incoming;
+      }
+      return next;
+    });
+  }, [initial, fields, touched]);
+  const savePayload = () =>
+    lockScope
+      ? Object.fromEntries(
+          [...touched].map((fieldId) => [
+            fieldId,
+            data[fieldId] === undefined ? null : data[fieldId],
+          ]),
+        )
+      : data;
   const fieldErrors = error instanceof ApiError ? error.fieldErrors : [];
   const fieldLocks = useEntryFieldLocks(
     lockScope?.workspaceId ?? "",
@@ -287,14 +403,15 @@ function EntryEditorRow({
             value={data[field.id]}
             autoFocus={index === 0}
             context={context}
-            onChange={(value) =>
+            onChange={(value) => {
+              setTouched((previous) => new Set(previous).add(field.id));
               setData((previous) => {
                 const next = { ...previous };
                 if (value === null || value === undefined) delete next[field.id];
                 else next[field.id] = value;
                 return next;
-              })
-            }
+              });
+            }}
           />
         );
         return (
@@ -307,6 +424,7 @@ function EntryEditorRow({
                 myId={fieldLocks.myId}
                 acquire={fieldLocks.acquire}
                 release={fieldLocks.release}
+                holdOpen={touched.has(field.id)}
               >
                 {input}
               </LockableField>
@@ -325,7 +443,7 @@ function EntryEditorRow({
           className="mr-2 rounded bg-blue-600 px-3 py-1 text-sm text-white disabled:opacity-50"
           disabled={pending}
           type="button"
-          onClick={() => onSave(data)}
+          onClick={() => onSave(savePayload())}
         >
           Save
         </button>
@@ -1303,6 +1421,7 @@ export default function EntriesTable({
                             value={entry.data[field.id]}
                             cellContext={cellContext}
                             inputContext={inputContext}
+                            lockScope={{ workspaceId, appId, typeId: table.id, entryId: entry.id }}
                             onSave={(value) =>
                               update.mutate({ entryId: entry.id, data: { [field.id]: value } })
                             }

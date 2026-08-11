@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B44 | **Co-editing depth P1** (#12: merge + cell claims) | ✅ | section below — two sessions editing different fields of one record both survive: forms save only what their session touched and the server merges per field; a peer's save flows live into every untouched field of a still-open form; inline cells take the (record × field) lock at the click and refuse a second editor with a named chip |
 | B6 | **Self-host SSO** (maker sign-in through your own IdP, OIDC) | ✅ P1 | section below — one OIDC provider per deployment from four env vars (Keycloak, Entra, Okta, Authelia…), complete-or-absent like the social providers; discovery does the endpoint work, the IdP is a trusted email authority for account linking, and the sign-in button carries the deployment's own name for it. SAML and per-workspace IdPs deliberately later |
 | B43 | **generateSeries workflow action** (schedules that add up) | ✅ | section below — one record fans out into a dated series: instalments under a loan, depreciation lines, recurring invoices; month steps clamp to short months without drifting, a divided total splits largest-remainder so the lines sum back exactly, and every line goes through the same guarded write pipeline (period locks, aggregate rules, quotas, cardinality) |
 | B42 | **Runtime plugin loading P1** (external views) | ✅ | section below — install a third-party plugin into a workspace by manifest URL, no rebuild: its views run in members' browsers inside a sandboxed iframe fed over a MessageChannel bridge; the server never fetches or executes anything (backlog #11's browser half — the server registry stays build-time, deliberately) |
@@ -1992,6 +1993,65 @@ the filter builder is for — build the rule's inverse as a view. Folding
 constraint violations into the M62 issue report is the natural next step and is
 one scan away.
 
+## B44 — Co-editing depth P1: merge and cell claims ✅ shipped (2026-08-11)
+
+Backlog #12 asked for "cell-level presence and merge instead of whole-record
+soft locks". Reading the code first found most of the substrate already
+built — (record × field) locks with TTL and Redis, a bus scope carrying
+`entryId`/`fieldId`/`holderId`, per-cell Yjs rooms for richtext — and three
+real holes, which are what this ships:
+
+**The merge.** Every editor (the standalone form, the table's row editor,
+the accordion) used to save the WHOLE data object, so two people editing
+different fields of one record silently lost the earlier save: the later
+form carried a stale snapshot of the other person's field. Each editor now
+tracks which fields ITS session touched and saves only that subset — the
+server has always merged per field (`{...stored, ...patch}`) — so disjoint
+edits compose. A cleared field travels as an explicit null, which is what
+deletes through a merge (and quietly fixes clearing, which an absent key
+never did). Same-field conflicts stay the locks' job: a merge that guessed
+between two values for one field would be a confidently wrong answer.
+
+**Live reconciliation.** An open form was a snapshot of the moment it
+opened — a peer's save was invisible until close. The refetch that the
+realtime `entries` event already triggers now folds into the open draft:
+every field this session has NOT touched takes the incoming value; touched
+fields keep the local draft; richtext is skipped (its truth is the shared
+Yjs doc, and a fetched snapshot must not fight the CRDT).
+
+**Cell claims for inline editing.** PR C's click-to-edit cells had no lock
+integration at all — two people could inline-edit one cell blind. A cell
+now takes the (record × field) lock at the click — the moment that matters,
+rather than keeping standing lock queries alive for a table of rows nobody
+is editing — renews while the editor is open, releases on commit and cancel
+alike, and a refusal shows a transient `🔒 name` chip instead of an editor.
+Locks stay advisory: if the lock service itself fails, editing degrades to
+the pre-lock behaviour rather than becoming impossible.
+
+**Lock lifetime follows the draft, not the focus** (review finding on this
+feature's first cut, and the correction that makes the locks mean
+something). Legacy released a field's lock at blur because blur WAS commit
+— a released lock always meant "the stored value is current". A draft
+form's blur is not a commit: the first cut released at blur while the edit
+sat pending invisibly, so another screen could say "free" about a field
+that was about to change. A TOUCHED field now keeps its claim (renewed on
+the same 20s cadence) until the editor unmounts — and Save commits before
+the editor closes, so the release always follows the write: other screens
+see locked-while-pending → refreshed → unlocked, which is legacy's
+ordering reproduced over the draft model.
+
+Proved in `realtime-merge.spec.ts` with two real browsers: A and B edit
+different fields of one record, B saves, B's value appears inside A's
+still-open form, A saves, both values survive — the exact sequence that
+lost data before; the same-cell refusal with the named chip, while a
+different row edits freely; and the lock-lifetime sequence above,
+including the untouched field staying free. Deliberately not yet:
+presence beyond the editing claim (avatar stacks on views), multi-node
+bus fan-out (the event bus is in-process; the lock stores already speak
+Redis), and inline cells release on commit rather than on PATCH
+acknowledgement — a ~100ms advisory window the per-field server merge
+makes harmless.
+
 ## B6 — Self-host SSO: sign in with your own IdP ✅ shipped P1 (2026-08-11)
 
 The enterprise self-host ask, verbatim: "our people sign in with our IdP".
@@ -3782,8 +3842,10 @@ artifact the API/MCP/LLM story needs — in progress next.
     code, and server-side extension stays build-time as policy. Still open:
     writes from the frame, external field kinds/widgets, and a curated
     catalogue on top of install-by-URL.
-12. **Realtime co-editing depth** — cell-level presence and merge instead
-    of whole-record soft locks (current TTL locks are fine for v1).
+12. **Realtime co-editing depth** — 🟡 P1 shipped as B44 (section above):
+    dirty-field merge saves, live draft reconciliation, and inline cells
+    claiming the (record × field) lock at the click. Still open: presence
+    beyond the editing claim (avatar stacks), multi-node bus fan-out.
 13. **Enable the Biome linter** — 🟡 slice 1 and the accessibility slice
     shipped, the rest deliberately deferred. The policy is an explicit
     allow-list, never the recommended preset: a rule goes into `biome.json`

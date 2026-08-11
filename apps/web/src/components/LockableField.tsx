@@ -4,6 +4,13 @@ import { useEffect, useRef, useState } from "react";
  * Wraps a field input with legacy-style field locking: focusing acquires the
  * lock (and renews it while focused), blurring releases it. When another user
  * holds it, a "🔒 Name" tag shows and the input is disabled (via <fieldset>).
+ *
+ * B44 — `holdOpen` extends the claim past blur. Legacy could release at blur
+ * because blur WAS commit; a draft form's blur is not — the edit is still
+ * pending, invisibly, until Save. A touched field therefore stays locked (and
+ * renewed) until the editor unmounts, so what other people's screens say
+ * ("free") never disagrees with what is about to happen to the value. Save
+ * commits BEFORE the editor closes, so the release always follows the write.
  */
 export default function LockableField({
   fieldId,
@@ -12,6 +19,7 @@ export default function LockableField({
   myId,
   acquire,
   release,
+  holdOpen = false,
   children,
 }: {
   fieldId: string;
@@ -20,33 +28,36 @@ export default function LockableField({
   myId: string | null;
   acquire: (fieldId: string) => void;
   release: (fieldId: string) => void;
+  /** Keep the claim while this session holds an uncommitted draft. */
+  holdOpen?: boolean;
   children: React.ReactNode;
 }) {
   const heldByOther = Boolean(holderId) && holderId !== myId;
   const [focused, setFocused] = useState(false);
 
-  // Renew the lock every 20s while the field is focused (TTL is 30s server-side).
-  // `acquire` has a stable identity, so this effect runs on focus changes only,
-  // not on every render.
+  // Renew the lock every 20s while the field is focused OR drafted (TTL is
+  // 30s server-side). `acquire` has a stable identity, so this effect runs on
+  // claim changes only, not on every render.
+  const claimed = focused || holdOpen;
   useEffect(() => {
-    if (!focused || heldByOther) return;
+    if (!claimed || heldByOther) return;
     acquire(fieldId);
     const timer = window.setInterval(() => acquire(fieldId), 20_000);
     return () => window.clearInterval(timer);
-  }, [focused, heldByOther, fieldId, acquire]);
+  }, [claimed, heldByOther, fieldId, acquire]);
 
   // Release on unmount if we still hold focus (blur may not fire on teardown).
   // Track `focused` through a ref so the cleanup sees the latest value — an
   // empty-dep cleanup would close over the first render's `focused` (always
   // false), making release-on-unmount a no-op and leaving the lock held the
   // full TTL after a save/cancel.
-  const focusedRef = useRef(false);
+  const claimedRef = useRef(false);
   useEffect(() => {
-    focusedRef.current = focused;
-  }, [focused]);
+    claimedRef.current = claimed;
+  }, [claimed]);
   useEffect(() => {
     return () => {
-      if (focusedRef.current) release(fieldId);
+      if (claimedRef.current) release(fieldId);
     };
   }, [fieldId, release]);
 
@@ -56,11 +67,16 @@ export default function LockableField({
       onFocusCapture={() => setFocused(true)}
       onBlurCapture={() => {
         setFocused(false);
-        release(fieldId);
+        // A drafted field keeps its claim across blur — the release happens
+        // when the editor unmounts (save or cancel), after any commit.
+        if (!holdOpen) release(fieldId);
       }}
     >
       {heldByOther && (
-        <span className="mb-1 inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+        <span
+          className="mb-1 inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+          data-testid="field-locked"
+        >
           🔒 {holderName}
         </span>
       )}

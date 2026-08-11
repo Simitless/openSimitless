@@ -1,5 +1,5 @@
 import { type FieldInputContext, HelpTip, isHelperField } from "@simitless/plugin-sdk/client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, type TypeNode } from "../api";
 import { authClient } from "../auth-client";
 import { draftValueErrors, type LocalFieldError, missingRequired } from "../fieldValidation";
@@ -48,6 +48,34 @@ export default function EntryFormPanel({
   lockScope?: { workspaceId: string; appId: string; typeId: string; entryId: string };
 }) {
   const [data, setData] = useState<Record<string, unknown>>(initial);
+  // B44 (#12) — which fields THIS session actually edited. Two jobs, both
+  // about co-editing the same record:
+  //  - Save sends only the touched subset (the server merges per field), so
+  //    two people editing DIFFERENT fields both survive — the whole-object
+  //    save this replaces silently reverted the other person's field to
+  //    whatever this form was opened with.
+  //  - Reconciliation below folds a peer's saved values into every field this
+  //    session has NOT touched, so an open form shows live data instead of a
+  //    snapshot of the moment it opened. A touched field keeps the local
+  //    draft — same-field conflicts are the field locks' job, not a merge's.
+  const [touched, setTouched] = useState<Set<string>>(new Set());
+  const initialRef = useRef(initial);
+  useEffect(() => {
+    if (initialRef.current === initial) return;
+    initialRef.current = initial;
+    setData((previous) => {
+      const next = { ...previous };
+      for (const field of fields) {
+        // Richtext is Yjs-collaborative — its truth lives in the shared doc,
+        // and writing a fetched snapshot over it would fight the CRDT.
+        if (touched.has(field.id) || field.kind === "richtext") continue;
+        const incoming = initial[field.id];
+        if (incoming === undefined) delete next[field.id];
+        else next[field.id] = incoming;
+      }
+      return next;
+    });
+  }, [initial, fields, touched]);
   // B30 follow-up — immediate validation (legacy checked every input locally
   // AND at save): value-level problems surface as the user types, via the
   // same shared validateEntryData the server runs; `required` waits for the
@@ -74,7 +102,23 @@ export default function EntryFormPanel({
   const trySave = () => {
     const missing = missingRequired(fields, data);
     setRequiredErrors(missing);
-    if (missing.length === 0 && localErrors.length === 0) onSave(data);
+    if (missing.length > 0 || localErrors.length > 0) return;
+    // Editing an existing record sends ONLY what this session touched — a
+    // cleared field travels as an explicit null, which is what deletes it
+    // through the server's per-field merge (an absent key preserves).
+    // Creation still sends everything: there is nothing stored to merge over.
+    if (lockScope) {
+      onSave(
+        Object.fromEntries(
+          [...touched].map((fieldId) => [
+            fieldId,
+            data[fieldId] === undefined ? null : data[fieldId],
+          ]),
+        ),
+      );
+    } else {
+      onSave(data);
+    }
   };
   const fieldLocks = useEntryFieldLocks(
     lockScope?.workspaceId ?? "",
@@ -173,14 +217,15 @@ export default function EntryFormPanel({
                           value={data[field.id]}
                           config={field.config}
                           context={contextFor(field)}
-                          onChange={(value) =>
+                          onChange={(value) => {
+                            setTouched((previous) => new Set(previous).add(field.id));
                             setData((previous) => {
                               const next = { ...previous };
                               if (value === null || value === undefined) delete next[field.id];
                               else next[field.id] = value;
                               return next;
-                            })
-                          }
+                            });
+                          }}
                         />
                       );
                       // Rich text collaborates via Yjs (multi-cursor) instead of a
@@ -193,6 +238,7 @@ export default function EntryFormPanel({
                           myId={fieldLocks.myId}
                           acquire={fieldLocks.acquire}
                           release={fieldLocks.release}
+                          holdOpen={touched.has(field.id)}
                         >
                           {input}
                         </LockableField>
