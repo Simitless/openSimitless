@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B41 | **Period locking** (close the month) | ✅ | section below — `periodLock {fieldId, until}` on a table: records dated on or before `until` are settled (no edit, no delete, nothing new dated in, lines settle with their parent), read in the workspace zone, enforced on every write path; closing and reopening are config edits, so they land in the hash-chained config history |
 | B40 | **Aggregate invariants + the pivot view** (the accounting test) | ✅ | section below — write-time rules a GROUP of children must satisfy (double-entry's "debits equal credits", guarded by a parent condition so drafting stays free and posting is the moment of truth), enforced atomically on every write path; plus a `/entries/aggregate` endpoint (grouped sums in exact decimal) and a `pivot` view with subtotals that never touch float arithmetic |
 | B39 | **A marketplace for the skill** (Claude Code plugin) | ✅ | section below — this repository *is* the marketplace (`.claude-plugin/marketplace.json` at the root), listing a plugin that carries the skill *and* the MCP server, mirrored at `simitless.com/claude-plugin.json`. Installing it rather than reading it found two silent failures: the skill's frontmatter never parsed, and an inline `mcpServers` block is ignored |
 | B38 | **Guest hand-over link** (an agent builds, the person claims) | ✅ | section below — a one-time link that moves a guest account's workspaces onto a real account, deliberately NOT a sign-in link |
@@ -1987,6 +1988,42 @@ refuses new writes; data that predates it stays as it is, and finding it is what
 the filter builder is for — build the rule's inverse as a view. Folding
 constraint violations into the M62 issue report is the natural next step and is
 one scan away.
+
+## B41 — Period locking ✅ shipped (2026-08-11)
+
+The third accounting primitive, and the one B40's PR named as next. M41's app
+lock is all-or-nothing — "the append-only mode regulated apps need" — but
+accounting closes MONTHS: March is settled, April is open, and the difference
+between the two is one date.
+
+`periodLock: {fieldId, until}` on a table's config. Three refusals, each for
+its own reason: **editing or deleting a record dated on or before `until`**
+(the ledger is settled); **dating a record INTO the closed period** — a
+create, or an edit moving the date back — because a backdated row rewrites a
+total somebody already reported, and the STORED date decides whether a record
+is frozen, otherwise moving the date forward would be the one edit that
+unfreezes it; and **any write to a sub-table row whose parent is settled** — a
+journal entry's lines settle with the entry, the same parent-guard shape as
+B40's aggregate rules.
+
+Decisions worth recording: days are read in the **workspace zone**
+(`resolveScopeZone`'s reasoning — where the month ends is the maker's clock,
+not each writer's request header; the unit test pins 23:30 UTC on March 31
+being April 1st in Paris). An undated or unparseable record is in **no**
+period and never frozen — the lock is about settled books, not about forcing
+dates, and it matches how filters read unparseable values. Cascades are
+exempt like every group rule's, which costs nothing here: a frozen parent
+cannot be deleted, so a cascade never reaches settled lines through an open
+door. Closing and reopening are config edits — they land in the hash-chained
+config history (M41), which is the audit story: who closed March, and who
+reopened it.
+
+Enforced on the same eleven write paths as B40, riding the same transactions;
+the connector sync checks the incoming day only (its plan does not carry the
+stored row) and says so in place. The schema panel gains a "Closed period"
+block on any table with a date field. `period-lock.spec.ts` walks
+close-the-month end to end, including a workflow refused mid-automation and
+the reopen freeing everything.
 
 ## B40 — Aggregate invariants + the pivot view ✅ shipped (2026-08-11)
 

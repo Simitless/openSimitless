@@ -18,6 +18,7 @@ import { displayValueOf } from "../modules/entries/display";
 import { contentLangsOf, scrubI18n, withTranslationColumns } from "../modules/entries/i18n";
 import { writeRulesOf } from "../modules/entries/constraints";
 import { batchAggregateErrors } from "../modules/entries/childAggregates";
+import { periodImportRefusal } from "../modules/entries/periodLock";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { applySequences } from "../modules/entries/sequence";
 import { entryTableFor } from "../modules/entries/entryTable";
@@ -513,6 +514,16 @@ export default async function ioRoutes(app: FastifyInstance) {
         );
         if (unbalanced) return reply.code(422).send({ errors: [{ message: unbalanced }] });
       }
+
+      // Period locks, batch-shaped: no imported row may land in a closed
+      // period, and none may join a group whose parent is settled.
+      const periodRefused = await periodImportRefusal(
+        db,
+        workspaceId,
+        body.typeId,
+        validPayloads.map(({ data, parentId }) => ({ data, parentId })),
+      );
+      if (periodRefused) return reply.code(422).send({ errors: [{ message: periodRefused }] });
 
       let imported = 0;
       if (validPayloads.length > 0) {

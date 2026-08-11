@@ -15,6 +15,7 @@ import { recordConfigHistory } from "../modules/configHistory";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { writeRulesOf } from "../modules/entries/constraints";
 import { aggregateRuleErrors } from "../modules/entries/childAggregates";
+import { periodLockErrors } from "../modules/entries/periodLock";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { fromStorage, storageKeyOf, toStorage } from "../modules/entries/storageEncoding";
 import { uniqueConstraintErrors } from "../modules/entries/unique";
@@ -318,6 +319,17 @@ export default async function inboundHookRoutes(app: FastifyInstance) {
       if (aggregateErrors.length > 0) {
         log(422, aggregateErrors.map((error) => error.message).join("; "));
         return reply.code(422).send({ errors: aggregateErrors });
+      }
+      const periodErrors = await periodLockErrors(db, workspaceId, {
+        typeId: table.id,
+        entryId: existing?.id ?? null,
+        parentId: existing?.parentId ?? null,
+        data,
+        storedData: existing ? fromStorage(fields, existing.data) : undefined,
+      });
+      if (periodErrors.length > 0) {
+        log(422, periodErrors.map((error) => error.message).join("; "));
+        return reply.code(422).send({ errors: periodErrors });
       }
 
       if (existing) {

@@ -12,12 +12,13 @@ import { registry } from "../../plugins";
 import { bus } from "../../realtime";
 import { AI_STEP_SYSTEM, aiConfigOf, runAi } from "../ai";
 import { aggregateRuleErrors } from "../entries/childAggregates";
+import { periodLockErrors } from "../entries/periodLock";
 import { writeRulesOf } from "../entries/constraints";
 import { entryTableFor } from "../entries/entryTable";
 import { indexLinks, referencesInData } from "../entryLinks";
 import { prepareEntryData } from "../entries/prepare";
 import { applySequences } from "../entries/sequence";
-import { toStorage } from "../entries/storageEncoding";
+import { fromStorage, toStorage } from "../entries/storageEncoding";
 import { type FieldRow, validateEntryData } from "../entries/validate";
 
 const { types, workflows } = dataSchema;
@@ -136,28 +137,37 @@ function actionContext(
     // refused exactly like the API write it imitates. Workflow creates are
     // top-level rows (no parentId below), so only the parent role can apply
     // to them.
-    const existingParentId = isCreate
+    const existingRow = isCreate
       ? null
       : ((
           await db
-            .select({ parentId: table.parentId })
+            .select({ parentId: table.parentId, data: table.data })
             .from(table)
             .where(and(eq(table.workspaceId, context.workspaceId), eq(table.id, context.entryId!)))
             .limit(1)
-        )[0]?.parentId ?? null);
+        )[0] ?? null);
     const aggregateErrors = await aggregateRuleErrors(
       db,
       context.workspaceId,
       {
         typeId,
         entryId: isCreate ? null : (context.entryId ?? null),
-        parentId: existingParentId,
+        parentId: existingRow?.parentId ?? null,
         data: prepared,
       },
       registry,
     );
     if (aggregateErrors.length > 0)
       return { ok: false, errors: aggregateErrors.map((issue) => issue.message) };
+    const periodErrors = await periodLockErrors(db, context.workspaceId, {
+      typeId,
+      entryId: isCreate ? null : (context.entryId ?? null),
+      parentId: existingRow?.parentId ?? null,
+      data: prepared,
+      storedData: existingRow ? fromStorage(fields, existingRow.data) : undefined,
+    });
+    if (periodErrors.length > 0)
+      return { ok: false, errors: periodErrors.map((issue) => issue.message) };
     if (isCreate) {
       const [created] = await db
         .insert(table)
