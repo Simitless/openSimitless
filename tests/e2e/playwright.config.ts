@@ -21,6 +21,15 @@ export default defineConfig({
   },
   webServer: [
     {
+      // B6 — a minimal OIDC IdP, so SSO sign-in is a real code exchange with
+      // a real RS256 id_token rather than an inspection. See oidc-idp.mjs for
+      // what it does and does not prove.
+      command: "node oidc-idp.mjs",
+      url: "http://localhost:5556/.well-known/openid-configuration",
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+    },
+    {
       // A tiny in-memory S3, so the S3 driver and the direct-upload path are
       // actually exercised. Both were previously shipped on inspection alone —
       // every other file spec runs on the local-disk driver. See s3-double.mjs
@@ -119,6 +128,13 @@ export default defineConfig({
         // signs up a random address and therefore stays a non-admin, which is
         // what keeps the "refuses non-admins" assertions meaningful.
         ADMIN_EMAILS: "platform-admin@example.test",
+        // B6 — the deployment's own IdP is the double above, so
+        // `sso-oidc.spec.ts` exercises a real code exchange. Every other
+        // spec merely gains an extra button on the sign-in form.
+        OIDC_ISSUER: "http://localhost:5556",
+        OIDC_CLIENT_ID: "simitless-e2e",
+        OIDC_CLIENT_SECRET: "e2e-not-a-real-secret",
+        OIDC_NAME: "Acme SSO",
       },
     },
     {

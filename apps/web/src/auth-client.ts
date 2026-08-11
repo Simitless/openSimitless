@@ -1,8 +1,11 @@
-import { anonymousClient } from "better-auth/client/plugins";
+import { anonymousClient, genericOAuthClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
 // Same-origin in dev (Vite proxies /api to the server) and in prod (Caddy).
-export const authClient = createAuthClient({ plugins: [anonymousClient()] });
+export const authClient = createAuthClient({
+  // B6: genericOAuthClient adds `signIn.oauth2` for the deployment's own IdP.
+  plugins: [anonymousClient(), genericOAuthClient()],
+});
 
 export const { useSession, signIn, signUp, signOut } = authClient;
 export const requestPasswordReset = authClient.requestPasswordReset;

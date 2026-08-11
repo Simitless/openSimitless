@@ -267,6 +267,9 @@ export const en = {
   "plugins.uninstall": "Uninstall",
   "plugins.fetchFailed": "The manifest could not be fetched: {error}",
   "plugins.viewMissing": "This view comes from a plugin that is no longer installed.",
+
+  // Self-host SSO sign-in (B6)
+  "auth.continueWithSso": "Continue with {name}",
 } as const;
 
 export type TranslationKey = keyof typeof en;

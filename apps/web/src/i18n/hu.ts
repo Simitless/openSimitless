@@ -260,4 +260,7 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "plugins.uninstall": "Eltávolítás",
   "plugins.fetchFailed": "A manifest nem tölthető be: {error}",
   "plugins.viewMissing": "Ez a nézet egy olyan bővítményből származik, amely már nincs telepítve.",
+
+  // Self-host SSO sign-in (B6)
+  "auth.continueWithSso": "Folytatás ezzel: {name}",
 };

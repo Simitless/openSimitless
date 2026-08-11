@@ -259,4 +259,7 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "plugins.uninstall": "Avinstaller",
   "plugins.fetchFailed": "Manifestet kunne ikke hentes: {error}",
   "plugins.viewMissing": "Denne visningen kommer fra en utvidelse som ikke lenger er installert.",
+
+  // Self-host SSO sign-in (B6)
+  "auth.continueWithSso": "Fortsett med {name}",
 };

@@ -1,10 +1,11 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { anonymous, magicLink } from "better-auth/plugins";
+import { anonymous, genericOAuth, magicLink } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import { controlSchema, newId } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
+import { configuredOidcProvider } from "./oidcProvider";
 import { configuredSocialProviders, type OAuthCredentials } from "./socialProviders";
 
 /**
@@ -19,6 +20,20 @@ function socialProviders(): Record<string, OAuthCredentials> {
 /** Which providers are on offer — read by the portal to draw its buttons. */
 export function portalSocialProviders(): string[] {
   return Object.keys(socialProviders());
+}
+
+/**
+ * B6 — the deployment's own IdP for MAKER sign-in, or null. The provider id
+ * is what the client passes to `signIn.oauth2`; the name is what the button
+ * says. Resolved once at boot, like the social providers: an auth config is
+ * not a thing to rebuild per request.
+ */
+export const OIDC_PROVIDER_ID = "oidc";
+const oidcProvider = configuredOidcProvider(env as unknown as Record<string, string | undefined>);
+
+/** What the sign-in form should advertise — read by `/api/meta/auth`. */
+export function configuredSso(): { name: string } | null {
+  return oidcProvider ? { name: oidcProvider.name } : null;
 }
 
 export const auth = betterAuth({
@@ -61,6 +76,25 @@ export const auth = betterAuth({
         });
       },
     }),
+    // B6 — maker sign-in through the deployment's own IdP. Mounted only when
+    // configured, so an instance without SSO carries no route that could only
+    // fail. Discovery does the endpoint work: the four variables are all a
+    // Keycloak/Entra/Okta admin has to hand over.
+    ...(oidcProvider
+      ? [
+          genericOAuth({
+            config: [
+              {
+                providerId: OIDC_PROVIDER_ID,
+                discoveryUrl: `${oidcProvider.issuer}/.well-known/openid-configuration`,
+                clientId: oidcProvider.clientId,
+                clientSecret: oidcProvider.clientSecret,
+                scopes: oidcProvider.scopes,
+              },
+            ],
+          }),
+        ]
+      : []),
   ],
   /**
    * B28 (M48 P3) — OAuth sign-in, offered to **portal end-users**.
@@ -86,7 +120,15 @@ export const auth = betterAuth({
   account: {
     accountLinking: {
       enabled: true,
-      trustedProviders: [...portalSocialProviders(), "email-password"],
+      // The deployment's own IdP is trusted for the same reason the social
+      // providers are — it has proved the email it hands over — and with a
+      // stronger claim: for enterprise SSO, the directory being the authority
+      // on who someone is IS the feature being bought.
+      trustedProviders: [
+        ...portalSocialProviders(),
+        ...(oidcProvider ? [OIDC_PROVIDER_ID] : []),
+        "email-password",
+      ],
     },
   },
   baseURL: env.BETTER_AUTH_URL,

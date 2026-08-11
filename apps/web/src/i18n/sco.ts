@@ -260,4 +260,7 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "plugins.uninstall": "Uninstal",
   "plugins.fetchFailed": "The manifest couldna be fetched: {error}",
   "plugins.viewMissing": "This view comes frae a plug-in that's no instawed ony mair.",
+
+  // Self-host SSO sign-in (B6)
+  "auth.continueWithSso": "Gang on wi {name}",
 };

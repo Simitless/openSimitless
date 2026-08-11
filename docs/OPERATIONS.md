@@ -1010,3 +1010,29 @@ Nothing here needs proxy or CSP work beyond what the Embedding section
 already prescribes: the plugin page is framed *by* the app, not the other
 way around, and the iframe's `sandbox` attribute travels with the app
 bundle.
+
+## Self-host SSO (B6)
+
+Maker sign-in through your own IdP — anything speaking OIDC with discovery
+(Keycloak, Entra ID, Okta, Authelia…). Four variables:
+
+```sh
+OIDC_ISSUER=https://id.example.com/realms/acme   # discovery is <issuer>/.well-known/openid-configuration
+OIDC_CLIENT_ID=simitless
+OIDC_CLIENT_SECRET=…
+OIDC_NAME="Acme SSO"                             # the sign-in button's label (default "SSO")
+# OIDC_SCOPES="openid profile email"             # space-separated (this is the default)
+```
+
+Register the redirect URI `<BETTER_AUTH_URL>/api/auth/oauth2/callback/oidc`
+with the IdP. Issuer, client id and client secret are complete-or-absent —
+set all three or the button simply does not appear (`/api/meta/auth` is
+what the sign-in page reads).
+
+Two operational facts worth knowing. **The IdP is trusted for account
+linking**: a directory user whose email matches an existing account signs
+into that account — for enterprise SSO the directory being the authority
+on who someone is is the point, but it means the IdP's email claims must
+be ones you actually trust before you configure it. **One provider per
+deployment**: per-workspace IdPs, domain claims, SAML and SCIM are later
+phases, not variables you missed.

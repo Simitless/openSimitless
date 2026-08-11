@@ -259,4 +259,7 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "plugins.uninstall": "Avinstallera",
   "plugins.fetchFailed": "Manifestet kunde inte hämtas: {error}",
   "plugins.viewMissing": "Den här vyn kommer från ett tillägg som inte längre är installerat.",
+
+  // Self-host SSO sign-in (B6)
+  "auth.continueWithSso": "Fortsätt med {name}",
 };

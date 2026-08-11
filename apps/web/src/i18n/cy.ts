@@ -261,4 +261,7 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "plugins.uninstall": "Dadosod",
   "plugins.fetchFailed": "Nid oedd modd nôl y maniffest: {error}",
   "plugins.viewMissing": "Daw'r olygfa hon o ategyn nad yw wedi'i osod mwyach.",
+
+  // Self-host SSO sign-in (B6)
+  "auth.continueWithSso": "Parhau gyda {name}",
 };

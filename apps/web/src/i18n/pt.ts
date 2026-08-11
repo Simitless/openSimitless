@@ -258,4 +258,7 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "plugins.uninstall": "Desinstalar",
   "plugins.fetchFailed": "Não foi possível obter o manifesto: {error}",
   "plugins.viewMissing": "Esta vista vem de uma extensão que já não está instalada.",
+
+  // Self-host SSO sign-in (B6)
+  "auth.continueWithSso": "Continuar com {name}",
 };
