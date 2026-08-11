@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B43 | **generateSeries workflow action** (schedules that add up) | ✅ | section below — one record fans out into a dated series: instalments under a loan, depreciation lines, recurring invoices; month steps clamp to short months without drifting, a divided total splits largest-remainder so the lines sum back exactly, and every line goes through the same guarded write pipeline (period locks, aggregate rules, quotas, cardinality) |
 | B42 | **Runtime plugin loading P1** (external views) | ✅ | section below — install a third-party plugin into a workspace by manifest URL, no rebuild: its views run in members' browsers inside a sandboxed iframe fed over a MessageChannel bridge; the server never fetches or executes anything (backlog #11's browser half — the server registry stays build-time, deliberately) |
 | B41 | **Period locking** (close the month) | ✅ | section below — `periodLock {fieldId, until}` on a table: records dated on or before `until` are settled (no edit, no delete, nothing new dated in, lines settle with their parent), read in the workspace zone, enforced on every write path; closing and reopening are config edits, so they land in the hash-chained config history |
 | B40 | **Aggregate invariants + the pivot view** (the accounting test) | ✅ | section below — write-time rules a GROUP of children must satisfy (double-entry's "debits equal credits", guarded by a parent condition so drafting stays free and posting is the moment of truth), enforced atomically on every write path; plus a `/entries/aggregate` endpoint (grouped sums in exact decimal, relation keys resolved to labels + a self-parent map) and a `pivot` view with subtotals that never touch float arithmetic — including a chart-of-accounts tree rollup over a self-referential relation |
@@ -1990,6 +1991,46 @@ the filter builder is for — build the rule's inverse as a view. Folding
 constraint violations into the M62 issue report is the natural next step and is
 one scan away.
 
+## B43 — generateSeries: schedules that add up ✅ shipped (2026-08-11)
+
+The accounting sweep (B40/B41) left one everyday shape unserved: one record
+fanning out into a dated schedule — instalments under a loan, depreciation
+lines, a run of recurring invoices. The `schedule` trigger plus `createEntry`
+makes one row per tick; this makes N rows from one event, and the N rows are
+where naive implementations quietly produce wrong money. Both failure modes
+live in `plugins/workflow-actions/src/series.ts`, pure and unit-tested:
+
+- **Dates never touch `Date`.** A month step is calendar arithmetic on
+  `YYYY-MM-DD` parts, clamped to the target month — Jan 31 steps to Feb 28
+  (29 in a leap year) and stays anchored to the 31st where a month has one,
+  which is what "monthly on the 31st" means on paper. `Date` answers Mar 2
+  or 3 for the same question, time-zone depending.
+- **Division is largest-remainder over scaled integers.** 100.00 over three
+  is 33.34 + 33.33 + 33.33 — the extra cents go to the first lines, one
+  each, and the lines sum back to the total exactly. Rounding per line loses
+  or invents a cent, the difference between a schedule an accountant posts
+  and one they retype. The scale is the total's own: "100" splits to whole
+  units, "100.00" to cents.
+
+The action (`generateSeries`, the fifth built-in) is a thin wrapper: config
+in, per-line tokens substituted (`{{n}}`, `{{seriesDate}}` — before the
+host's resolve, which empties tokens it does not know), each line written
+through `context.createEntry`. A refused line STOPS the series, because a
+schedule with a silent hole still looks complete; the warn says how far it
+got. A count above 120 (a ten-year monthly schedule) or an unknown step
+refuses whole rather than clamping or defaulting — a typo must not generate
+a plausible-looking schedule on the wrong cadence.
+
+**`attachToTrigger`** is the contract addition that makes the lines real
+children: `createEntry` gained an optional flag, and the capability is
+deliberately "attach to what started this run", never "attach anywhere" —
+the engine refuses unless the target is a sub-table of the triggering
+record's own table, applies the same child-cardinality cap a form insert
+meets, and threads the parentId through sequences, aggregate rules and
+period locks, so a series into a posted group or a closed period is refused
+line-by-line with the same words an API write would get. While there:
+workflow creates now meet the entry quota, which they had silently bypassed
+— tolerable when one run made one row, not when one action makes 120.
 ## B42 — Runtime plugin loading P1: external views ✅ shipped (2026-08-11)
 
 Backlog #11 asked for "a manifest format, sandbox policy, and a registry
