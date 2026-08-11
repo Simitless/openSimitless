@@ -251,4 +251,14 @@ export const cy: Partial<Record<TranslationKey, string>> = {
     "Adeiladodd cynorthwyydd hwn i chi. Mae'n symud i'ch cyfrif pan fyddwch yn ei gymryd — nid oes dim yn cael ei rannu'n ôl.",
   "claim.accept": "Ychwanegu at fy nghyfrif",
   "claim.signInFirst": "Mewngofnodwch neu crëwch gyfrif isod i'w gymryd.",
+
+  // Runtime-installed plugins (B42)
+  "plugins.title": "Ategion",
+  "plugins.hint":
+    "Mae ategion yn ychwanegu golygfeydd ychwanegol a adeiladwyd gan drydydd partïon. Mae eu tudalennau'n rhedeg ym mhorwr pob aelod, mewn blwch tywod, a dim ond y cofnodion y gall yr aelod eu gweld eisoes a ddangosir iddynt — gosodwch ffynonellau rydych yn ymddiried ynddynt yn unig.",
+  "plugins.empty": "Dim ategion wedi'u gosod.",
+  "plugins.install": "Gosod",
+  "plugins.uninstall": "Dadosod",
+  "plugins.fetchFailed": "Nid oedd modd nôl y maniffest: {error}",
+  "plugins.viewMissing": "Daw'r olygfa hon o ategyn nad yw wedi'i osod mwyach.",
 };

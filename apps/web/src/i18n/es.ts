@@ -250,4 +250,14 @@ export const es: Partial<Record<TranslationKey, string>> = {
     "Un asistente lo creó para ti. Pasa a tu cuenta cuando lo aceptas; no se comparte nada de vuelta.",
   "claim.accept": "Añadir a mi cuenta",
   "claim.signInFirst": "Inicia sesión o crea una cuenta abajo para aceptarlo.",
+
+  // Runtime-installed plugins (B42)
+  "plugins.title": "Complementos",
+  "plugins.hint":
+    "Los complementos añaden vistas adicionales creadas por terceros. Sus páginas se ejecutan en el navegador de cada miembro, dentro de un entorno aislado, y solo ven los registros que ese miembro ya puede consultar; instala únicamente fuentes de confianza.",
+  "plugins.empty": "No hay complementos instalados.",
+  "plugins.install": "Instalar",
+  "plugins.uninstall": "Desinstalar",
+  "plugins.fetchFailed": "No se pudo obtener el manifiesto: {error}",
+  "plugins.viewMissing": "Esta vista proviene de un complemento que ya no está instalado.",
 };

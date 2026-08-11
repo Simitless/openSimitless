@@ -94,11 +94,18 @@ test("with consent, an outcome is recorded — and carries no workspace id", asy
   });
   expect(response.status()).toBe(204);
 
-  const rows = await corpusRows();
-  const mine = rows.filter(
-    (row) => (row.suggestion as { name?: string } | null)?.name === "contact email",
-  );
-  expect(mine.length, "the event should have been recorded").toBeGreaterThan(0);
+  // `recordSchemaEvent` is fire-and-forget by design (the 204 must not wait
+  // on research bookkeeping), so the row lands shortly AFTER the response —
+  // poll rather than read once, or this races the insert and loses under
+  // suite load.
+  const mineOf = async () =>
+    (await corpusRows()).filter(
+      (row) => (row.suggestion as { name?: string } | null)?.name === "contact email",
+    );
+  await expect
+    .poll(async () => (await mineOf()).length, { message: "the event should have been recorded" })
+    .toBeGreaterThan(0);
+  const mine = await mineOf();
 
   const row = mine[0] as CorpusRow;
   expect(row.feature).toBe("suggest-fields");
@@ -122,9 +129,13 @@ test("withdrawing consent stops collection and takes back what was given", async
     corpusRows().then((rows) =>
       rows.map((row) => (row.suggestion as { name?: string } | null)?.name ?? ""),
     );
-  expect(await names(), "the event should have landed while consent held").toContain(
-    "before withdrawal",
-  );
+  // Poll: the insert is async behind the 204 (see the test above). Waiting
+  // until it is VISIBLE also orders it before the withdrawal below — without
+  // this, an insert still in flight when `forgetSchemaEvents` runs would land
+  // after the delete and survive it.
+  await expect
+    .poll(names, { message: "the event should have landed while consent held" })
+    .toContain("before withdrawal");
 
   await consent(api, workspaceId, false);
   await report(api, workspaceId, {

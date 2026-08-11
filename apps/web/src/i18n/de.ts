@@ -254,4 +254,14 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "claim.accept": "Zu meinem Konto hinzufügen",
   "claim.signInFirst":
     "Melden Sie sich unten an oder erstellen Sie ein Konto, um es zu übernehmen.",
+
+  // Runtime-installed plugins (B42)
+  "plugins.title": "Plugins",
+  "plugins.hint":
+    "Plugins ergänzen zusätzliche Ansichten von Drittanbietern. Ihre Seiten laufen im Browser jedes Mitglieds in einer Sandbox und sehen nur die Einträge, die das Mitglied ohnehin sehen kann — installieren Sie nur Quellen, denen Sie vertrauen.",
+  "plugins.empty": "Keine Plugins installiert.",
+  "plugins.install": "Installieren",
+  "plugins.uninstall": "Deinstallieren",
+  "plugins.fetchFailed": "Das Manifest konnte nicht geladen werden: {error}",
+  "plugins.viewMissing": "Diese Ansicht stammt aus einem Plugin, das nicht mehr installiert ist.",
 };

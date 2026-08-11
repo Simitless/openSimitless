@@ -108,6 +108,118 @@ function ResearchSection({ workspaceId }: { workspaceId: string }) {
 }
 
 /**
+ * B42 — runtime-installed third-party plugins.
+ *
+ * The install is the trust decision, so the section carries the whole model
+ * in one hint: the plugin's views run in every member's browser (sandboxed,
+ * but fed this workspace's records), which is why the button sits behind
+ * `workspace.edit` and not behind mere membership. The BROWSER fetches the
+ * manifest — the server only ever stores what an admin's client reviewed —
+ * so a manifest must be served with open CORS to be installable, which is a
+ * plugin author's explicit opt-in.
+ */
+function PluginsSection({ workspaceId }: { workspaceId: string }) {
+  const t = useT();
+  const queryClient = useQueryClient();
+  const [url, setUrl] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const plugins = useQuery({
+    queryKey: ["workspace-plugins", workspaceId],
+    queryFn: () => api.workspacePlugins(workspaceId),
+  });
+  const refresh = () =>
+    void queryClient.invalidateQueries({ queryKey: ["workspace-plugins", workspaceId] });
+  const install = useMutation({
+    mutationFn: async (manifestUrl: string) => {
+      let manifest: unknown;
+      try {
+        const response = await fetch(manifestUrl);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        manifest = await response.json();
+      } catch (cause) {
+        throw new Error(
+          t("plugins.fetchFailed", {
+            error: cause instanceof Error ? cause.message : String(cause),
+          }),
+        );
+      }
+      return api.installPlugin(workspaceId, manifestUrl, manifest);
+    },
+    onSuccess: () => {
+      setUrl("");
+      setError(null);
+      refresh();
+    },
+    onError: (cause) => setError(cause.message),
+  });
+  const uninstall = useMutation({
+    mutationFn: (pluginId: string) => api.uninstallPlugin(workspaceId, pluginId),
+    onSuccess: refresh,
+  });
+  const installed = plugins.data?.plugins ?? [];
+  return (
+    <section className="mt-6 rounded-lg border p-4">
+      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+        {t("plugins.title")}
+      </h3>
+      <p className="mb-3 text-xs text-gray-400">{t("plugins.hint")}</p>
+      {installed.length === 0 && <p className="text-sm text-gray-400">{t("plugins.empty")}</p>}
+      <ul className="flex flex-col gap-2">
+        {installed.map((plugin) => (
+          <li
+            key={plugin.id}
+            className="flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm"
+            data-testid="installed-plugin"
+          >
+            <span className="font-medium">{plugin.manifest.displayName}</span>
+            <span className="text-xs text-gray-400">
+              {plugin.name} · v{plugin.manifest.version} ·{" "}
+              {plugin.manifest.views.map((view) => view.name).join(", ")}
+            </span>
+            <button
+              type="button"
+              className="ml-auto text-xs text-gray-500 hover:text-red-600"
+              onClick={() => uninstall.mutate(plugin.id)}
+            >
+              {t("plugins.uninstall")}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="mt-3 flex flex-wrap items-center gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (url.trim()) install.mutate(url.trim());
+        }}
+      >
+        <input
+          type="url"
+          required
+          className="min-w-64 flex-1 rounded-lg border px-3 py-1.5 text-sm"
+          placeholder="https://example.com/simitless-plugin.json"
+          value={url}
+          onChange={(event) => setUrl(event.target.value)}
+          data-testid="plugin-url"
+        />
+        <button
+          type="submit"
+          disabled={install.isPending}
+          className="rounded-lg border px-3 py-1.5 text-sm disabled:opacity-50"
+        >
+          {t("plugins.install")}
+        </button>
+      </form>
+      {error && (
+        <p className="mt-2 text-sm text-red-600" data-testid="plugin-install-error">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/**
  * The settings themselves, taking the workspace as an argument.
  *
  * M43 follow-up 4 wanted these over the workspace page as a drawer, the way
@@ -331,6 +443,8 @@ export function WorkspaceSettingsPanel({ workspaceId }: { workspaceId: string })
           </div>
         </form>
       </section>
+
+      {isAdmin && <PluginsSection workspaceId={workspaceId} />}
 
       {isAdmin && <ResearchSection workspaceId={workspaceId} />}
 

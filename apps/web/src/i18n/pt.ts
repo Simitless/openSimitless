@@ -248,4 +248,14 @@ export const pt: Partial<Record<TranslationKey, string>> = {
     "Um assistente criou isto para si. Passa para a sua conta quando o aceitar; nada é partilhado de volta.",
   "claim.accept": "Adicionar à minha conta",
   "claim.signInFirst": "Inicie sessão ou crie uma conta abaixo para o aceitar.",
+
+  // Runtime-installed plugins (B42)
+  "plugins.title": "Extensões",
+  "plugins.hint":
+    "As extensões acrescentam vistas adicionais criadas por terceiros. As suas páginas correm no navegador de cada membro, numa sandbox, e só veem os registos que o membro já pode consultar — instale apenas fontes em que confia.",
+  "plugins.empty": "Nenhuma extensão instalada.",
+  "plugins.install": "Instalar",
+  "plugins.uninstall": "Desinstalar",
+  "plugins.fetchFailed": "Não foi possível obter o manifesto: {error}",
+  "plugins.viewMissing": "Esta vista vem de uma extensão que já não está instalada.",
 };

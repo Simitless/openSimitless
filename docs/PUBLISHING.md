@@ -107,6 +107,12 @@ pnpm pack --dry-run             # read the file list before it is public
 pnpm publish --access public    # scoped packages default to private
 ```
 
+Since B42 the package carries a third entry, `./external` — the author-side
+connector for runtime-installed views (`connectSimitlessView`). It is
+React-free on purpose, and both `exports` maps (dev and `publishConfig`)
+name it; a publish that drops it breaks every externally-hosted plugin page
+importing from `@simitless/plugin-sdk/external`.
+
 **`pnpm publish`, not `npm publish` — this is not a preference.** `plugin-sdk`
 ships two module graphs: the repo resolves `@simitless/plugin-sdk` straight to
 `src/*.ts` so an edit is visible to all 53 plugins with no build step, and the

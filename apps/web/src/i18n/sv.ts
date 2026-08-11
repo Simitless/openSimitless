@@ -249,4 +249,14 @@ export const sv: Partial<Record<TranslationKey, string>> = {
     "En assistent byggde det här åt dig. Det flyttas till ditt konto när du tar över — inget delas tillbaka.",
   "claim.accept": "Lägg till på mitt konto",
   "claim.signInFirst": "Logga in eller skapa ett konto nedan för att ta över det.",
+
+  // Runtime-installed plugins (B42)
+  "plugins.title": "Tillägg",
+  "plugins.hint":
+    "Tillägg lägger till extra vyer byggda av tredje part. Deras sidor körs i varje medlems webbläsare, i en sandlåda, och ser bara de poster medlemmen redan kan se — installera bara källor du litar på.",
+  "plugins.empty": "Inga tillägg installerade.",
+  "plugins.install": "Installera",
+  "plugins.uninstall": "Avinstallera",
+  "plugins.fetchFailed": "Manifestet kunde inte hämtas: {error}",
+  "plugins.viewMissing": "Den här vyn kommer från ett tillägg som inte längre är installerat.",
 };

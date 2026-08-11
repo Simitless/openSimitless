@@ -250,4 +250,14 @@ export const hu: Partial<Record<TranslationKey, string>> = {
     "Egy asszisztens készítette önnek. Az átvételkor a fiókjába kerül; semmi sem kerül vissza megosztásra.",
   "claim.accept": "Hozzáadás a fiókomhoz",
   "claim.signInFirst": "Az átvételhez jelentkezzen be, vagy hozzon létre fiókot alább.",
+
+  // Runtime-installed plugins (B42)
+  "plugins.title": "Bővítmények",
+  "plugins.hint":
+    "A bővítmények harmadik felek által készített nézetekkel egészítik ki a rendszert. Oldalaik minden tag böngészőjében, elszigetelt környezetben futnak, és csak azokat a rekordokat látják, amelyeket a tag amúgy is láthat — csak megbízható forrásból telepítsen.",
+  "plugins.empty": "Nincs telepített bővítmény.",
+  "plugins.install": "Telepítés",
+  "plugins.uninstall": "Eltávolítás",
+  "plugins.fetchFailed": "A manifest nem tölthető be: {error}",
+  "plugins.viewMissing": "Ez a nézet egy olyan bővítményből származik, amely már nincs telepítve.",
 };
