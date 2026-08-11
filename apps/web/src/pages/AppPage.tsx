@@ -408,6 +408,7 @@ export default function AppPage() {
             fields={fieldsOf(drawerTable.id)}
             subTables={subTablesOf(drawerTable.id)}
             allTables={tables.map((node) => ({ id: node.id, name: node.name }))}
+            parentFields={drawerTable.parentId ? fieldsOf(drawerTable.parentId) : []}
           />
         </EditDrawer>
       )}

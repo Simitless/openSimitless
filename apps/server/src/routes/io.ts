@@ -17,6 +17,7 @@ import { rowsToEntryData } from "../modules/entries/csv";
 import { displayValueOf } from "../modules/entries/display";
 import { contentLangsOf, scrubI18n, withTranslationColumns } from "../modules/entries/i18n";
 import { writeRulesOf } from "../modules/entries/constraints";
+import { batchAggregateErrors } from "../modules/entries/childAggregates";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { applySequences } from "../modules/entries/sequence";
 import { entryTableFor } from "../modules/entries/entryTable";
@@ -493,6 +494,24 @@ export default async function ioRoutes(app: FastifyInstance) {
 
         if (messages.length > 0) rowErrors.push({ row: index + 1, messages });
         else validPayloads.push({ data, parentId: isNested ? rowParent : null });
+      }
+
+      // Aggregate rules, per GROUP rather than per row: a batch import into a
+      // guarded group must leave it satisfying its rules with the whole batch
+      // counted at once — no single row is the culprit, so the refusal names
+      // the group and stops the import before anything lands.
+      if (validPayloads.some((payload) => payload.parentId)) {
+        const groups = new Map<string, Record<string, unknown>[]>();
+        for (const { data, parentId } of validPayloads)
+          if (parentId) groups.set(parentId, [...(groups.get(parentId) ?? []), data]);
+        const unbalanced = await batchAggregateErrors(
+          db,
+          workspaceId,
+          body.typeId,
+          groups,
+          registry,
+        );
+        if (unbalanced) return reply.code(422).send({ errors: [{ message: unbalanced }] });
       }
 
       let imported = 0;

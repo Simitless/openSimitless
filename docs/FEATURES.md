@@ -102,6 +102,8 @@ components in the OpenAPI document —
 | History & restore | BEFORE-snapshots on every write path; restore any version | Live #21 |
 | Soft edit locks | 30s TTL, in-memory or Redis (`REDIS_URL`) | Unit `locks.test.ts` · Live #20 |
 | Per-user votes | `entry_votes`, aggregate on the entry | Live #20 |
+| Aggregate rules — group invariants (B40) | what one parent's children must SUM to (`childAggregates` on a sub-table): debits equal credits, payments within the parent's total, a fixed budget ceiling — optionally guarded by a `when` filter on the parent, so drafting is free and posting is the moment of truth. Atomic per (sub-table, parent) via the advisory-lock pattern; enforced on every write path incl. workflows, imports (per group), webhooks and syncs; exact decimal end to end | Unit `childAggregates.test.ts` · e2e `aggregate-rules.spec.ts` |
+| Server aggregation + pivot view (B40) | `GET …/entries/aggregate`: GROUP BY ≤3 fields (dates bucket day/month/year in the requester's zone) with count + sum/avg/min/max, same filters and field ACL as the list; sums are decimal strings. The `pivot` view (kind 24) crosstabs it: two row levels with subtotals, optional column dimension, grand total, live filter bar folded in; subtotals added over BigInt, avg/min/max honestly dashed on subtotal rows | Unit `pivot.test.ts` · e2e `entries-aggregate.spec.ts` (incl. browser render) |
 | Bulk update/delete | validation + unique-constraint + ACL per row, history recorded | e2e `bulk-update.spec.ts` · Live #20/#22 |
 | Entry quota | `MAX_ENTRIES_PER_WORKSPACE` on create/import | Live #24 |
 | PDF sheet export | pdfkit, ACL-scrubbed | Live #24 |

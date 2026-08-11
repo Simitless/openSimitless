@@ -4,6 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { DataDb } from "../../db/routing";
 import { bus } from "../../realtime";
 import { entryTableFor } from "../entries/entryTable";
+import { aggregateRuleErrors } from "../entries/childAggregates";
 import { type WriteRules, writeRulesOf } from "../entries/constraints";
 import { prepareEntryData } from "../entries/prepare";
 import { applySequences } from "../entries/sequence";
@@ -138,6 +139,28 @@ export async function syncConnector(
   let inserted = 0;
   let updated = 0;
   for (const item of plan) {
+    // Aggregate rules bind synced rows too — connector rows are top-level
+    // (no parent below), so only the parent role can apply, but a sync must
+    // not move a record into its guarded state with the group unbalanced.
+    const aggregateErrors = await aggregateRuleErrors(
+      db,
+      connector.workspaceId,
+      {
+        typeId: connector.typeId,
+        entryId: item.existingId ?? null,
+        parentId: null,
+        data: item.data,
+      },
+      registry,
+    );
+    if (aggregateErrors.length > 0) {
+      if (errors.length < 20)
+        errors.push({
+          row: -1,
+          message: aggregateErrors.map((error) => error.message).join("; "),
+        });
+      continue;
+    }
     if (item.existingId) {
       await db
         .update(table)

@@ -414,6 +414,65 @@ export function childCountOf(config: unknown): ChildCount | null {
   return result.data.min === undefined && result.data.max === undefined ? null : result.data;
 }
 
+/**
+ * An aggregate rule on a sub-table — the invariant a *group* of children must
+ * satisfy, where a `DataConstraint` is about one record at a time.
+ *
+ * "The debits of this journal entry's lines must equal its credits" is the
+ * canonical case, and the reason for the `when` guard on the PARENT record:
+ * double-entry apps are edited line by line, so the invariant is necessarily
+ * false mid-entry. The guard makes posting the moment of truth — while the
+ * parent is a draft the lines are free, the transition into `when` refuses
+ * unless the group balances, and any later line write under a matching parent
+ * is refused if it would break the balance.
+ *
+ * SUM is deliberately the only aggregate. COUNT bounds already exist
+ * (`childCount`), and every accounting-shaped invariant met in the legacy
+ * review reduces to comparing two sums or a sum against a bound; a family of
+ * aggregate functions can grow here the day a real app needs one.
+ */
+export const childAggregateSchema = z.object({
+  id: z.string().min(1).max(64),
+  /** What the maker calls it — "Balanced", "Not over budget". */
+  name: z.string().max(200).optional(),
+  /** The field of THIS sub-table summed over one parent's children. */
+  sumFieldId: idSchema("type"),
+  op: z.enum(["eq", "lte", "gte"]),
+  /** What the sum is measured against. */
+  against: z.discriminatedUnion("kind", [
+    // Another field of this sub-table, summed over the same children.
+    z.object({ kind: z.literal("sum"), fieldId: idSchema("type") }),
+    // A fixed bound.
+    z.object({ kind: z.literal("const"), value: z.number() }),
+    // A numeric field on the parent record ("payments must not exceed Total").
+    z.object({ kind: z.literal("parentField"), fieldId: idSchema("type") }),
+  ]),
+  /**
+   * Enforced only while the PARENT record matches — e.g. Status is "posted".
+   * Absent means always, which suits bounds (`lte`) that hold even mid-entry.
+   */
+  when: filterTreeSchema.optional(),
+  /** Shown instead of the generated wording when the rule refuses a write. */
+  message: z.string().max(400).optional(),
+});
+export type ChildAggregate = z.infer<typeof childAggregateSchema>;
+
+/**
+ * Read a sub-table's aggregate rules out of its free-form config — permissive
+ * for the same reason as `constraintsOf`: a malformed rule is dropped rather
+ * than taking every write to the table down with it.
+ */
+export function childAggregatesOf(config: unknown): ChildAggregate[] {
+  const raw = (config as { childAggregates?: unknown } | null)?.childAggregates;
+  if (!Array.isArray(raw)) return [];
+  const parsed: ChildAggregate[] = [];
+  for (const item of raw) {
+    const result = childAggregateSchema.safeParse(item);
+    if (result.success) parsed.push(result.data);
+  }
+  return parsed;
+}
+
 export const perspectiveConfigSchema = z
   .object({
     visibleFieldIds: z.array(idSchema("type")).optional(),

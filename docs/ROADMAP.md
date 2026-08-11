@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B40 | **Aggregate invariants + the pivot view** (the accounting test) | ✅ | section below — write-time rules a GROUP of children must satisfy (double-entry's "debits equal credits", guarded by a parent condition so drafting stays free and posting is the moment of truth), enforced atomically on every write path; plus a `/entries/aggregate` endpoint (grouped sums in exact decimal) and a `pivot` view with subtotals that never touch float arithmetic |
 | B39 | **A marketplace for the skill** (Claude Code plugin) | ✅ | section below — this repository *is* the marketplace (`.claude-plugin/marketplace.json` at the root), listing a plugin that carries the skill *and* the MCP server, mirrored at `simitless.com/claude-plugin.json`. Installing it rather than reading it found two silent failures: the skill's frontmatter never parsed, and an inline `mcpServers` block is ignored |
 | B38 | **Guest hand-over link** (an agent builds, the person claims) | ✅ | section below — a one-time link that moves a guest account's workspaces onto a real account, deliberately NOT a sign-in link |
 | B37 | **Building apps from somebody else's LLM** (agent skill + MCP) | ✅ P1 | section below — a distributable `build-with-simitless` skill whose description does the persuading, walked end to end by a spec; found and fixed two live bugs in the path (MCP ids, the AI prompt's select config) |
@@ -1986,6 +1987,65 @@ refuses new writes; data that predates it stays as it is, and finding it is what
 the filter builder is for — build the rule's inverse as a view. Folding
 constraint violations into the M62 issue report is the natural next step and is
 one scan away.
+
+## B40 — Aggregate invariants + the pivot view ✅ shipped (2026-08-11)
+
+The two primitives the "could you build Odoo's accounting on this" question
+exposed (2026-08-10), built together because a ledger needs both: a rule that
+REFUSES an unbalanced entry, and a report that reads fifty thousand lines as
+one number per account.
+
+**Aggregate rules** (`childAggregates` on a sub-table's config): what one
+parent's children must sum to — `sum(Debit) eq sum(Credit)`, `sum(Amount) lte
+parent.Total`, `sum(Cost) lte 10000` — optionally guarded by a `when` filter
+on the PARENT record. The guard is the design's centre: double-entry is
+necessarily false mid-entry, so drafting is free, the transition into `when`
+(posting) is the moment of truth, and a posted group is protected against
+every later write that would break it — edits, deletes, bulk edits, imports,
+webhooks, connector syncs and workflow actions alike, which is eleven write
+paths and the same all-or-nothing reasoning `constraints.ts` records. Checks
+ride the write's own transaction where there is one, serialised per
+(sub-table, parent) by the `unique.ts` advisory-lock pattern — two concurrent
+line inserts must not each see a balanced group and commit an unbalanced one.
+Sums happen in Postgres `numeric` end to end; the pending write's value joins
+as a SQL literal, never JS float addition. Batch imports are checked per
+GROUP with the whole batch counted at once, because no single row of an
+unbalanced batch is the culprit. Cascades stay exempt (a rule about a
+parent's children says nothing about a parent that is going away), and
+reopening the parent frees the group again — the guard is the parent's state,
+not a ratchet. `aggregate-rules.spec.ts` walks the whole story, including a
+workflow refused mid-automation with the record proved untouched.
+
+**The aggregation endpoint** (`GET …/entries/aggregate`): GROUP BY up to
+three fields — dates bucket day/month/year *in the requester's zone* (B35),
+numbers group numerically — with count plus sum/avg/min/max measures,
+filtered by the same filter machinery as the list route and gated by the
+same ACL (a grouped sum leaks a hidden column as surely as a list does, so
+every referenced field is checked before anything runs). Sums travel as the
+decimal strings Postgres produced. One trap worth its comment: a bucketed
+group expression carries bound parameters, and repeating it in GROUP BY
+binds a SECOND set — `$1` in SELECT, `$4` in GROUP BY — which Postgres reads
+as two different expressions and refuses. The query groups by ordinal
+(`GROUP BY 1`), which names the output column, parameters and all.
+
+**The pivot view** (`plugins/view-pivot`, kind 24): rows (two levels, with
+subtotal rows per first-level prefix), an optional column dimension, count
+plus up to three measures, a grand total, and the host's live filter bar
+folded into every aggregate call so the report means what the table shows.
+It reaches the endpoint through a new `context.aggregate` handed to views by
+the host — the same shape as `listChildren` and `reorder` — because a pivot
+is the first view whose data is not a page of records. Subtotals are added
+as decimal strings over BigInt (`addDecimal`), never floats: 0.1 + 0.2 must
+be 0.3 on a page a bookkeeper reads. And an average of averages is wrong
+whenever group sizes differ, so subtotal cells show a dash for avg/min/max
+rather than a number that lies — leaves keep them.
+
+**What this deliberately does not do yet:** true chart-of-accounts tree
+rollup (subtotals follow row-dimension prefixes, not a self-referential
+relation's hierarchy); COUNT-shaped aggregate rules (`childCount` covers
+cardinality; every accounting invariant met in the legacy review reduces to
+sums); and period locking, which is the next accounting primitive and its
+own feature.
 
 ## B39 — a marketplace for the skill ✅ shipped (2026-08-10)
 

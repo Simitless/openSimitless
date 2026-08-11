@@ -291,6 +291,17 @@ intake, an onboarding, an inspection round, an application review — anything
 where the process matters as much as the record. `POST …/wizards` with
 `{name, steps: [{kind, typeId, …}]}`.
 
+**A group rule, when a SUM of child records is the law.** On a sub-table's
+config, `childAggregates` names what one parent's children must sum to —
+`{"id":"balanced","name":"Balanced","sumFieldId":"<debit>","op":"eq",
+"against":{"kind":"sum","fieldId":"<credit>"},"when":{...filter on the parent...}}`.
+With a `when` guard on the parent (Status = posted, say) the group is free to
+edit until the parent enters that state; the transition is refused while the
+rule is broken, and so is any later write that would break it. `op` is
+`eq`/`lte`/`gte`; `against` is another field's sum, `{"kind":"const","value":N}`,
+or `{"kind":"parentField","fieldId":...}` — payments within an invoice's
+total. This is double-entry's shape, and budgets', and stock floors'.
+
 What none of this does: loops, recursion, arbitrary algorithms, or calling three
 systems inside one transaction. When you hit that, say so plainly — a webhook
 out to a small service the user does own is often the honest middle, and it

@@ -40,6 +40,15 @@ import {
   writeRulesOf,
 } from "../modules/entries/constraints";
 import {
+  groupBySchema,
+  groupExprFor,
+  MAX_GROUPS,
+  measureExprFor,
+  measureKey,
+  measuresSchema,
+} from "../modules/entries/aggregate";
+import { aggregateRuleErrors, deleteAggregateErrors } from "../modules/entries/childAggregates";
+import {
   collectRefIds,
   displayValueOf,
   fullPathTypeIds,
@@ -645,6 +654,177 @@ export default async function entryRoutes(app: FastifyInstance) {
     },
   );
 
+  /**
+   * Server-side aggregation: grouped measures the size of the GROUPS, never
+   * the rows — the query a trial balance or a pivot view asks. The rollup
+   * formulas answer the per-record reading of the same question; this is the
+   * whole-table one, and it must stay a query (aggregate.ts says why).
+   */
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/entries/aggregate",
+    {
+      schema: {
+        summary: "Grouped aggregation over a table",
+        description:
+          "GROUP BY up to 3 fields (dates take a day/month/year bucket, read in the requester's zone) " +
+          "with count plus up to 8 numeric measures (sum/avg/min/max). Sums travel as decimal strings. " +
+          "Filters and access rules apply exactly as on the list route.",
+      },
+    },
+    async (request, reply) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const query = request.query as {
+        typeId?: string;
+        groupBy?: string;
+        measures?: string;
+        filters?: string;
+        filterTree?: string;
+        match?: string;
+        parentId?: string;
+      };
+      if (!query.typeId) return reply.code(400).send({ error: "typeId query param is required" });
+
+      let groupBy: z.infer<typeof groupBySchema>;
+      let measures: z.infer<typeof measuresSchema>;
+      try {
+        groupBy = groupBySchema.parse(JSON.parse(query.groupBy ?? "[]"));
+      } catch {
+        return reply
+          .code(400)
+          .send({ error: "groupBy must be a JSON array of 1-3 {fieldId, bucket?}" });
+      }
+      try {
+        measures = measuresSchema.parse(JSON.parse(query.measures ?? "[]"));
+      } catch {
+        return reply.code(400).send({ error: "measures must be a JSON array of {fieldId, fn}" });
+      }
+
+      const connection = await dataDbForWorkspace(workspaceId);
+      const { db } = connection;
+      const typeConfig = await typeConfigOf(db, workspaceId, query.typeId);
+      if (typeAccessDenied(typeConfig, currentRole(request), "read"))
+        return reply.code(403).send({ error: "you don't have access to this data type" });
+      const fields = await fieldsOfType(db, workspaceId, query.typeId);
+      const fieldsById = new Map(fields.map((field) => [field.id, field]));
+      const role = currentRole(request);
+
+      // Every field this request reads — grouped, measured or filtered — must
+      // be readable by this role. An aggregate leaks a hidden column as surely
+      // as a list does (M62's lesson, applied before it is re-learnt).
+      const referenced = [
+        ...groupBy.map((entry) => entry.fieldId),
+        ...measures.map((entry) => entry.fieldId),
+      ];
+      for (const fieldId of referenced) {
+        const field = fieldsById.get(fieldId);
+        if (!field) return reply.code(400).send({ error: `unknown field ${fieldId}` });
+        if (!canReadField(field, role))
+          return reply.code(403).send({ error: `you don't have access to "${field.name}"` });
+      }
+
+      const table = entryTableFor(query.typeId);
+      const conditions = [eq(table.workspaceId, workspaceId), eq(table.appId, appId)];
+      if (ownRowsOnly(typeConfig, role, "read"))
+        conditions.push(eq(table.createdBy, currentUserId(request)));
+      if (query.parentId) conditions.push(eq(table.parentId, query.parentId));
+
+      const zone = await resolveRequestZone(request, workspaceId);
+      if (query.filterTree) {
+        let tree: z.infer<typeof filterTreeSchema>;
+        try {
+          tree = filterTreeSchema.parse(JSON.parse(query.filterTree));
+        } catch {
+          return reply
+            .code(400)
+            .send({ error: "filterTree must be a JSON {match, conditions[]} group" });
+        }
+        for (const fieldId of filterFieldIds(tree)) {
+          const field = fieldsById.get(fieldId);
+          if (field && !canReadField(field, role))
+            return reply.code(403).send({ error: `you don't have access to "${field.name}"` });
+        }
+        const { condition, errors } = translateFilterTree(fields, tree, registry, zone);
+        if (errors.length > 0) return reply.code(400).send({ error: errors.join("; ") });
+        if (condition) conditions.push(condition);
+      } else if (query.filters) {
+        let parsed: z.infer<typeof filterListSchema>;
+        try {
+          parsed = filterListSchema.parse(JSON.parse(query.filters));
+        } catch {
+          return reply
+            .code(400)
+            .send({ error: "filters must be a JSON array of {fieldId, op, value}" });
+        }
+        for (const fieldId of filterFieldIds(parsed)) {
+          const field = fieldsById.get(fieldId);
+          if (field && !canReadField(field, role))
+            return reply.code(403).send({ error: `you don't have access to "${field.name}"` });
+        }
+        const { conditions: filterConditions, errors } = translateFilters(
+          fields,
+          parsed,
+          registry,
+          zone,
+        );
+        if (errors.length > 0) return reply.code(400).send({ error: errors.join("; ") });
+        const combined = query.match === "any" ? or(...filterConditions) : and(...filterConditions);
+        if (combined) conditions.push(combined);
+      }
+
+      // Group keys FIRST in the selection, then grouped by ordinal position
+      // (GROUP BY 1, 2). Not a style choice: a bucketed key carries bound
+      // parameters (the zone, the format), and repeating the expression in
+      // GROUP BY binds a SECOND set — $1 in SELECT, $4 in GROUP BY — which
+      // Postgres reads as two different expressions and refuses. An ordinal
+      // names the output column, parameters and all.
+      const selection: Record<string, SQL> = {};
+      for (const [index, entry] of groupBy.entries()) {
+        const field = fieldsById.get(entry.fieldId);
+        if (!field) continue; // refused above; keeps the compiler honest
+        const built = groupExprFor(field, entry.bucket, zone);
+        if ("error" in built) return reply.code(400).send({ error: built.error });
+        selection[`g${index}`] = sql`${built.expr}`;
+      }
+      const positions = groupBy.map((_, index) => sql.raw(String(index + 1)));
+      selection.count = sql`count(*)::int`;
+      for (const [index, measure] of measures.entries()) {
+        const field = fieldsById.get(measure.fieldId);
+        if (!field) continue;
+        const built = measureExprFor(field, measure.fn);
+        if ("error" in built) return reply.code(400).send({ error: built.error });
+        selection[`m${index}`] = built.expr;
+      }
+
+      // One page more than the cap, so "truncated" is an observation and not
+      // a guess. Ordered by the group key: a report reads top to bottom.
+      const rows = (await db
+        .select(selection)
+        .from(table)
+        .where(and(...conditions))
+        .groupBy(...positions)
+        .orderBy(...positions)
+        .limit(MAX_GROUPS + 1)) as Record<string, unknown>[];
+
+      const truncated = rows.length > MAX_GROUPS;
+      const groups = (truncated ? rows.slice(0, MAX_GROUPS) : rows).map((row) => ({
+        key: Object.fromEntries(
+          groupBy.map((entry, index) => [
+            entry.fieldId,
+            (row[`g${index}`] as string | null) ?? null,
+          ]),
+        ),
+        count: Number(row.count ?? 0),
+        measures: Object.fromEntries(
+          measures.map((measure, index) => [
+            measureKey(measure),
+            (row[`m${index}`] as string | null) ?? null,
+          ]),
+        ),
+      }));
+      return { groups, truncated };
+    },
+  );
+
   /** Lightweight lookup for relation pickers: [{id, label}]. */
   app.get(
     "/workspaces/:workspaceId/applications/:appId/entries-lookup",
@@ -893,6 +1073,15 @@ export default async function entryRoutes(app: FastifyInstance) {
         entryId,
       );
       if (restoreUnique.length > 0) return reply.code(422).send({ errors: restoreUnique });
+      // A restored snapshot is a write like any other: bringing back last
+      // week's amounts must not unbalance a since-posted group.
+      const restoreAggregates = await aggregateRuleErrors(
+        db,
+        workspaceId,
+        { typeId: snapshot.typeId, entryId, parentId: existing.parentId, data: restored },
+        registry,
+      );
+      if (restoreAggregates.length > 0) return reply.code(422).send({ errors: restoreAggregates });
       recordEntryHistory(db, {
         workspaceId,
         entryId,
@@ -1314,11 +1503,20 @@ export default async function entryRoutes(app: FastifyInstance) {
 
       // Atomic unique check + insert: the advisory lock inside the transaction
       // serialises concurrent creates of the same value (plain check-then-insert
-      // would let both pass).
+      // would let both pass). Aggregate rules ride the same transaction — a
+      // line added to a posted journal entry has to be summed against the
+      // group nobody else is changing.
       const table = entryTableFor(body.typeId);
       const created = await db.transaction(async (tx) => {
         const uniqueErrors = await enforceUniqueInTx(tx, workspaceId, body.typeId, fields, data);
         if (uniqueErrors.length > 0) return { uniqueErrors };
+        const aggregateErrors = await aggregateRuleErrors(
+          tx,
+          workspaceId,
+          { typeId: body.typeId, entryId: null, parentId: body.parentId ?? null, data },
+          registry,
+        );
+        if (aggregateErrors.length > 0) return { uniqueErrors: aggregateErrors };
         const [row] = await tx
           .insert(table)
           .values({
@@ -1483,6 +1681,9 @@ export default async function entryRoutes(app: FastifyInstance) {
 
       // Atomic unique check + update (advisory lock serialises concurrent
       // writers of the same value); the row itself is excluded from the check.
+      // Aggregate rules ride the same transaction, in both roles this write
+      // can play: as a line changing a guarded group's sums, and as a parent
+      // moving into the guarded state (posting).
       const result = await db.transaction(async (tx) => {
         const uniqueErrors = await enforceUniqueInTx(
           tx,
@@ -1493,6 +1694,13 @@ export default async function entryRoutes(app: FastifyInstance) {
           entryId,
         );
         if (uniqueErrors.length > 0) return { uniqueErrors };
+        const aggregateErrors = await aggregateRuleErrors(
+          tx,
+          workspaceId,
+          { typeId, entryId, parentId: existing.parentId, data: merged },
+          registry,
+        );
+        if (aggregateErrors.length > 0) return { uniqueErrors: aggregateErrors };
         const [row] = await tx
           .update(table)
           .set({
@@ -1604,6 +1812,17 @@ export default async function entryRoutes(app: FastifyInstance) {
             )
           : null;
         if (tooFew) return reply.code(422).send({ errors: [{ message: tooFew }] });
+
+        // Aggregate rules: removing a line from a posted group must not
+        // unbalance it. Same direct-delete-only scope as the floor above.
+        const unbalanced = await deleteAggregateErrors(
+          db,
+          workspaceId,
+          typeId,
+          new Map([[target.parentId, [entryId]]]),
+          registry,
+        );
+        if (unbalanced) return reply.code(422).send({ errors: [{ message: unbalanced }] });
       }
 
       // M60: a page's descendants are entries of its OWN type (the page tree

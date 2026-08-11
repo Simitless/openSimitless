@@ -11,6 +11,7 @@ import type { DataConnection, DataDb } from "../../db/routing";
 import { registry } from "../../plugins";
 import { bus } from "../../realtime";
 import { AI_STEP_SYSTEM, aiConfigOf, runAi } from "../ai";
+import { aggregateRuleErrors } from "../entries/childAggregates";
 import { writeRulesOf } from "../entries/constraints";
 import { entryTableFor } from "../entries/entryTable";
 import { indexLinks, referencesInData } from "../entryLinks";
@@ -130,6 +131,33 @@ function actionContext(
     if (errors.length > 0) return { ok: false, errors: errors.map((issue) => issue.message) };
 
     const table = entryTableFor(typeId);
+    // Aggregate rules bind automations too — an updateEntry action rewriting
+    // an amount inside a posted group, or posting the parent itself, is
+    // refused exactly like the API write it imitates. Workflow creates are
+    // top-level rows (no parentId below), so only the parent role can apply
+    // to them.
+    const existingParentId = isCreate
+      ? null
+      : ((
+          await db
+            .select({ parentId: table.parentId })
+            .from(table)
+            .where(and(eq(table.workspaceId, context.workspaceId), eq(table.id, context.entryId!)))
+            .limit(1)
+        )[0]?.parentId ?? null);
+    const aggregateErrors = await aggregateRuleErrors(
+      db,
+      context.workspaceId,
+      {
+        typeId,
+        entryId: isCreate ? null : (context.entryId ?? null),
+        parentId: existingParentId,
+        data: prepared,
+      },
+      registry,
+    );
+    if (aggregateErrors.length > 0)
+      return { ok: false, errors: aggregateErrors.map((issue) => issue.message) };
     if (isCreate) {
       const [created] = await db
         .insert(table)

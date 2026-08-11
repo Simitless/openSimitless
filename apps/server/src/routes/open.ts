@@ -23,6 +23,7 @@ import { collectRefIds, displayValueOf } from "../modules/entries/display";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { contentLangsOf, resolveEntryData, translateOptionLabels } from "../modules/entries/i18n";
 import { writeRulesOf } from "../modules/entries/constraints";
+import { aggregateRuleErrors } from "../modules/entries/childAggregates";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { applySequences } from "../modules/entries/sequence";
 import { fromStorage, i18nFromStorage, toStorage } from "../modules/entries/storageEncoding";
@@ -468,6 +469,15 @@ export default async function openRoutes(app: FastifyInstance) {
       // Unique constraints apply to anonymous guest submissions too.
       const uniqueErrors = await uniqueConstraintErrors(db, workspaceId, body.typeId, fields, data);
       if (uniqueErrors.length > 0) return reply.code(422).send({ errors: uniqueErrors });
+      // Aggregate rules: a guest cannot create a record born in its guarded
+      // state unless the (empty) group already satisfies the rules.
+      const aggregateErrors = await aggregateRuleErrors(
+        db,
+        workspaceId,
+        { typeId: body.typeId, entryId: null, parentId: null, data },
+        registry,
+      );
+      if (aggregateErrors.length > 0) return reply.code(422).send({ errors: aggregateErrors });
 
       const submitTable = entryTableFor(body.typeId);
       const [entry] = await db
