@@ -502,6 +502,33 @@ export interface Member {
   image?: string | null;
 }
 
+/**
+ * B42 — a runtime-installed plugin's manifest (mirrors @simitless/core's
+ * `externalPluginManifestSchema`; the server is the validator, this is the
+ * shape the client renders from).
+ */
+export interface ExternalPluginManifest {
+  name: string;
+  version: string;
+  displayName: string;
+  description?: string;
+  views: { kind: string; name: string; url: string }[];
+}
+
+export interface InstalledPlugin {
+  id: string;
+  name: string;
+  url: string;
+  manifest: ExternalPluginManifest;
+  createdAt: string;
+}
+
+/** The perspective viewKind an external view is stored under (mirrors core). */
+export const externalViewKind = (manifestName: string, viewKind: string): string =>
+  `ext:${manifestName}:${viewKind}`;
+
+export const isExternalViewKind = (kind: string): boolean => kind.startsWith("ext:");
+
 /** Secondary email address (B22). */
 export interface MeEmail {
   id: string;
@@ -2030,6 +2057,19 @@ export const api = {
     request<{ ok: boolean; primary: string }>(`/api/me/emails/${emailId}/primary`, json({})),
 
   members: (workspaceId: string) => request<Member[]>(`/api/workspaces/${workspaceId}/members`),
+
+  /**
+   * B42 — runtime-installed third-party plugins. The browser (not the server)
+   * fetches the manifest URL on install; see `installPluginFromUrl` below.
+   */
+  workspacePlugins: (workspaceId: string) =>
+    request<{ plugins: InstalledPlugin[] }>(`/api/workspaces/${workspaceId}/plugins`),
+  installPlugin: (workspaceId: string, url: string, manifest: unknown) =>
+    request<InstalledPlugin>(`/api/workspaces/${workspaceId}/plugins`, json({ url, manifest })),
+  uninstallPlugin: (workspaceId: string, pluginId: string) =>
+    request<{ ok: true }>(`/api/workspaces/${workspaceId}/plugins/${pluginId}`, {
+      method: "DELETE",
+    }),
 
   /**
    * M60 P2 — a record's comment thread. A page is a record, so the notebook

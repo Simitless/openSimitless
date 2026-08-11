@@ -250,4 +250,14 @@ export const sco: Partial<Record<TranslationKey, string>> = {
     "An assistant biggit this for ye. It flits tae yer accoont whan ye tak it — naethin is shared back.",
   "claim.accept": "Eik tae ma accoont",
   "claim.signInFirst": "Sign in or mak an accoont ablo tae tak it.",
+
+  // Runtime-installed plugins (B42)
+  "plugins.title": "Plug-ins",
+  "plugins.hint":
+    "Plug-ins eik on extra views biggit by third pairties. Their pages rin in ilka member's brouser, in a sandbox, an juist see the records the member can awready see — anely instal soorces ye lippen til.",
+  "plugins.empty": "Nae plug-ins instawed.",
+  "plugins.install": "Instal",
+  "plugins.uninstall": "Uninstal",
+  "plugins.fetchFailed": "The manifest couldna be fetched: {error}",
+  "plugins.viewMissing": "This view comes frae a plug-in that's no instawed ony mair.",
 };

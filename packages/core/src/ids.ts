@@ -52,6 +52,8 @@ export const ID_PREFIXES = {
   guestClaim: "gcl",
   /** M37 phase 0 — a schema-level signal for the learning corpus. */
   schemaEvent: "sev",
+  /** B42 — a third-party plugin installed into a workspace at runtime. */
+  workspacePlugin: "wpl",
   // data plane
   application: "app",
   type: "typ", // tables AND fields — both are nodes of the type tree

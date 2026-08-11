@@ -249,4 +249,14 @@ export const fi: Partial<Record<TranslationKey, string>> = {
     "Avustaja rakensi tämän sinulle. Se siirtyy tilillesi, kun otat sen — mitään ei jaeta takaisin.",
   "claim.accept": "Lisää tililleni",
   "claim.signInFirst": "Kirjaudu sisään tai luo tili alta ottaaksesi sen.",
+
+  // Runtime-installed plugins (B42)
+  "plugins.title": "Liitännäiset",
+  "plugins.hint":
+    "Liitännäiset lisäävät kolmansien osapuolten rakentamia näkymiä. Niiden sivut toimivat jokaisen jäsenen selaimessa hiekkalaatikossa ja näkevät vain tietueet, jotka jäsen voi jo nähdä — asenna vain luotettavia lähteitä.",
+  "plugins.empty": "Ei asennettuja liitännäisiä.",
+  "plugins.install": "Asenna",
+  "plugins.uninstall": "Poista asennus",
+  "plugins.fetchFailed": "Manifestia ei voitu noutaa: {error}",
+  "plugins.viewMissing": "Tämä näkymä on peräisin liitännäisestä, jota ei ole enää asennettu.",
 };
