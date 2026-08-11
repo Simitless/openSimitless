@@ -292,6 +292,16 @@ export interface AggregateResult {
   }[];
   /** True when more groups exist than the server returns (cap: 1000). */
   truncated: boolean;
+  /**
+   * For relation-kind dimensions: target record id → display label, and —
+   * when the target table has exactly one self-referential relation (the
+   * chart-of-accounts shape) — id → its parent record, ancestors included,
+   * which is what a tree rollup climbs.
+   */
+  refs?: Record<
+    string,
+    { labels: Record<string, string>; parentOf?: Record<string, string | null> }
+  >;
 }
 
 export interface ViewProps {

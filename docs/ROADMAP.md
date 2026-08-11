@@ -43,7 +43,7 @@ Rules of maintenance:
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
 | B41 | **Period locking** (close the month) | ✅ | section below — `periodLock {fieldId, until}` on a table: records dated on or before `until` are settled (no edit, no delete, nothing new dated in, lines settle with their parent), read in the workspace zone, enforced on every write path; closing and reopening are config edits, so they land in the hash-chained config history |
-| B40 | **Aggregate invariants + the pivot view** (the accounting test) | ✅ | section below — write-time rules a GROUP of children must satisfy (double-entry's "debits equal credits", guarded by a parent condition so drafting stays free and posting is the moment of truth), enforced atomically on every write path; plus a `/entries/aggregate` endpoint (grouped sums in exact decimal) and a `pivot` view with subtotals that never touch float arithmetic |
+| B40 | **Aggregate invariants + the pivot view** (the accounting test) | ✅ | section below — write-time rules a GROUP of children must satisfy (double-entry's "debits equal credits", guarded by a parent condition so drafting stays free and posting is the moment of truth), enforced atomically on every write path; plus a `/entries/aggregate` endpoint (grouped sums in exact decimal, relation keys resolved to labels + a self-parent map) and a `pivot` view with subtotals that never touch float arithmetic — including a chart-of-accounts tree rollup over a self-referential relation |
 | B39 | **A marketplace for the skill** (Claude Code plugin) | ✅ | section below — this repository *is* the marketplace (`.claude-plugin/marketplace.json` at the root), listing a plugin that carries the skill *and* the MCP server, mirrored at `simitless.com/claude-plugin.json`. Installing it rather than reading it found two silent failures: the skill's frontmatter never parsed, and an inline `mcpServers` block is ignored |
 | B38 | **Guest hand-over link** (an agent builds, the person claims) | ✅ | section below — a one-time link that moves a guest account's workspaces onto a real account, deliberately NOT a sign-in link |
 | B37 | **Building apps from somebody else's LLM** (agent skill + MCP) | ✅ P1 | section below — a distributable `build-with-simitless` skill whose description does the persuading, walked end to end by a spec; found and fixed two live bugs in the path (MCP ids, the AI prompt's select config) |
@@ -2077,12 +2077,27 @@ be 0.3 on a page a bookkeeper reads. And an average of averages is wrong
 whenever group sizes differ, so subtotal cells show a dash for avg/min/max
 rather than a number that lies — leaves keep them.
 
-**What this deliberately does not do yet:** true chart-of-accounts tree
-rollup (subtotals follow row-dimension prefixes, not a self-referential
-relation's hierarchy); COUNT-shaped aggregate rules (`childCount` covers
-cardinality; every accounting invariant met in the legacy review reduces to
-sums); and period locking, which is the next accounting primitive and its
-own feature.
+**The tree rollup** (added 2026-08-11) closes the gap the first cut named:
+a relation-kind row dimension can roll up a self-referential hierarchy —
+the chart-of-accounts shape, "6 Charges" folding "61 Personnel" folding
+"6110 Salaries". The endpoint resolves relation group keys server-side
+(`resolveGroupRefs`): display labels for every id that appears, ancestors
+included, plus a `parentOf` map — sent only when the target table has
+exactly one self-relation, because two would make "the" parent ambiguous
+and guessing wrong builds a confidently incorrect report. The label's
+ingredients pass the same field ACL as a list `resolve=refs`, and an
+unreadable target table is simply not resolved — raw ids beat leaked
+labels. Client-side, `buildTreePivot` walks the tree depth-first, folds
+every ancestor's total as own postings plus descendants' totals in exact
+decimal, and takes the grand total from the roots only, so nothing counts
+twice; a parent cycle in the data truncates instead of hanging. Without a
+parent map the view degrades to the flat pivot with labels substituted for
+ids — which every relation-dimension pivot now gets for free.
+
+**What this deliberately does not do yet:** COUNT-shaped aggregate rules
+(`childCount` covers cardinality; every accounting invariant met in the
+legacy review reduces to sums). Period locking followed as its own feature
+(B41, below).
 
 ## B39 — a marketplace for the skill ✅ shipped (2026-08-10)
 

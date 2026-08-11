@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDecimal, buildPivot, type PivotConfig } from "./pivot";
+import { addDecimal, buildPivot, buildTreePivot, type PivotConfig } from "./pivot";
 
 /**
  * The reason this file exists is one number: 0.1 + 0.2. A pivot that shows
@@ -114,5 +114,88 @@ describe("buildPivot", () => {
       groups: [{ key: { acc: "cash", month: null }, count: 1, measures: { "amt:sum": "7" } }],
     });
     expect(table.columns[0]).toBe("—");
+  });
+});
+
+describe("buildTreePivot", () => {
+  // A chart of accounts: 6 Charges ← 61 Personnel ← 6110 Salaries, and a
+  // root 7 Produits. Postings land on 6110 (twice, exact decimals), on 61
+  // itself (a parent that is also posted to), and on 7.
+  const refs = {
+    acc: {
+      labels: {
+        a6: "6 Charges",
+        a61: "61 Personnel",
+        a6110: "6110 Salaries",
+        a7: "7 Produits",
+      },
+      parentOf: { a6: null, a61: "a6", a6110: "a61", a7: null },
+    },
+  };
+  const tree: PivotConfig = {
+    rows: [{ fieldId: "acc", rollup: true }],
+    measures: [{ fieldId: "amt", fn: "sum" }],
+  };
+  const result = {
+    truncated: false,
+    refs,
+    groups: [
+      { key: { acc: "a6110" }, count: 2, measures: { "amt:sum": "0.3" } },
+      { key: { acc: "a61" }, count: 1, measures: { "amt:sum": "10" } },
+      { key: { acc: "a7" }, count: 1, measures: { "amt:sum": "-5.25" } },
+    ],
+  };
+
+  it("rolls sums up the hierarchy exactly, parents before children, labelled", () => {
+    const table = buildTreePivot(tree, result);
+    const byLabel = Object.fromEntries(table.rows.map((row) => [row.labels[0], row]));
+
+    // The leaf keeps its own numbers.
+    expect(byLabel["6110 Salaries"]?.cells[""]?.values["amt:sum"]).toBe("0.3");
+    expect(byLabel["6110 Salaries"]?.indent).toBe(2);
+    expect(byLabel["6110 Salaries"]?.depth).toBe(0);
+
+    // 61 is posted to AND a parent: its total is its own 10 plus 6110's 0.3.
+    expect(byLabel["61 Personnel"]?.cells[""]?.values["amt:sum"]).toBe("10.3");
+    expect(byLabel["61 Personnel"]?.depth).toBe(1);
+
+    // The root folds the whole branch; the other root stands alone.
+    expect(byLabel["6 Charges"]?.cells[""]?.values["amt:sum"]).toBe("10.3");
+    expect(byLabel["6 Charges"]?.indent).toBe(0);
+    expect(byLabel["7 Produits"]?.cells[""]?.values["amt:sum"]).toBe("-5.25");
+
+    // Ancestors render before their descendants.
+    const order = table.rows.map((row) => row.labels[0]);
+    expect(order.indexOf("6 Charges")).toBeLessThan(order.indexOf("61 Personnel"));
+    expect(order.indexOf("61 Personnel")).toBeLessThan(order.indexOf("6110 Salaries"));
+
+    // The grand total closes the report: 0.3 + 10 - 5.25, exactly.
+    const grand = table.rows.at(-1);
+    expect(grand?.cells[""]?.values["amt:sum"]).toBe("5.05");
+    expect(grand?.cells[""]?.values.count).toBe("4");
+  });
+
+  it("without a parent map it degrades to the flat pivot, labels applied", () => {
+    const flatRefs = { acc: { labels: refs.acc.labels } };
+    const table = buildTreePivot(tree, { ...result, refs: flatRefs });
+    expect(table.rows.map((row) => row.labels[0])).toContain("6110 Salaries");
+    expect(table.rows.every((row) => row.indent === undefined)).toBe(true);
+  });
+
+  it("a parent cycle truncates instead of hanging", () => {
+    const cyclic = {
+      acc: {
+        labels: { x: "X", y: "Y" },
+        parentOf: { x: "y", y: "x" },
+      },
+    };
+    const table = buildTreePivot(tree, {
+      truncated: false,
+      refs: cyclic,
+      groups: [{ key: { acc: "x" }, count: 1, measures: { "amt:sum": "1" } }],
+    });
+    // Both nodes exist, nothing loops, and the report still ends in a total.
+    expect(table.rows.length).toBeGreaterThan(0);
+    expect(table.rows.at(-1)?.labels[0]).toBeNull();
   });
 });

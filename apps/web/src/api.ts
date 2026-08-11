@@ -1523,6 +1523,10 @@ export const api = {
         measures: Record<string, string | null>;
       }[];
       truncated: boolean;
+      refs?: Record<
+        string,
+        { labels: Record<string, string>; parentOf?: Record<string, string | null> }
+      >;
     }>(`/api/workspaces/${workspaceId}/applications/${appId}/entries/aggregate?${params}`);
   },
   entriesResolved: (

@@ -37,7 +37,7 @@ export function addDecimal(a: string | null, b: string | null): string | null {
 }
 
 export interface PivotConfig {
-  rows: { fieldId: string; bucket?: "day" | "month" | "year" }[];
+  rows: { fieldId: string; bucket?: "day" | "month" | "year"; rollup?: boolean }[];
   column?: { fieldId: string; bucket?: "day" | "month" | "year" };
   measures: { fieldId: string; fn: "sum" | "avg" | "min" | "max" }[];
 }
@@ -52,6 +52,8 @@ export interface PivotRow {
   labels: (string | null)[];
   /** 0 = leaf; 1 = subtotal over the last dimension; rows.length = grand total. */
   depth: number;
+  /** Tree mode: how deep this node sits in the rolled-up hierarchy. */
+  indent?: number;
   /** One cell per column label (single "" column when no column dimension). */
   cells: Record<string, PivotCell>;
 }
@@ -197,4 +199,166 @@ function mergeSums(into: PivotCell, from: PivotCell, keys: string[]): void {
       into.values[key] = null;
     }
   }
+}
+
+/**
+ * Substitute relation ids for their labels in every group key the refs cover,
+ * so the flat pivot reads "6110 Salaries" instead of `rec_01k2…`. Ids with no
+ * label (deleted target, unreadable table) stay raw — visible beats wrong.
+ */
+export function labelledGroups(result: AggregateResult): AggregateResult {
+  const refs = result.refs;
+  if (!refs) return result;
+  return {
+    ...result,
+    groups: result.groups.map((group) => ({
+      ...group,
+      key: Object.fromEntries(
+        Object.entries(group.key).map(([fieldId, value]) => [
+          fieldId,
+          value !== null ? (refs[fieldId]?.labels[value] ?? value) : null,
+        ]),
+      ),
+    })),
+  };
+}
+
+/**
+ * The chart-of-accounts reading: one row dimension whose keys are records of
+ * a self-referential table, rolled up their hierarchy. Every ancestor row's
+ * sums are the exact decimal fold of its own postings and every descendant's
+ * — an account that is both posted to and a parent contributes both.
+ *
+ * Column dimension and measures behave exactly as in `buildPivot`; the
+ * difference is the row axis, which is a tree walked depth-first with
+ * children sorted by label.
+ */
+export function buildTreePivot(config: PivotConfig, result: AggregateResult): PivotTable {
+  const dim = config.rows[0];
+  const refs = dim ? result.refs?.[dim.fieldId] : undefined;
+  const parentOf = refs?.parentOf;
+  if (!dim || !parentOf) return buildPivot(config, labelledGroups(result));
+
+  const keys = ["count", ...config.measures.map((measure) => `${measure.fieldId}:${measure.fn}`)];
+  const columnDim = config.column?.fieldId;
+  const columnRefs = columnDim ? result.refs?.[columnDim] : undefined;
+
+  const columns: string[] = [];
+  const seenColumns = new Set<string>();
+  const emptyCell = (): PivotCell => ({ values: {} });
+
+  // One node per id that appears as a group key or as an ancestor.
+  interface Node {
+    id: string | null;
+    own: Map<string, PivotCell>;
+    total: Map<string, PivotCell>;
+    children: Node[];
+  }
+  const nodes = new Map<string | null, Node>();
+  const nodeFor = (id: string | null): Node => {
+    let node = nodes.get(id);
+    if (!node) {
+      node = { id, own: new Map(), total: new Map(), children: [] };
+      nodes.set(id, node);
+    }
+    return node;
+  };
+  const cellIn = (map: Map<string, PivotCell>, column: string): PivotCell => {
+    let cell = map.get(column);
+    if (!cell) {
+      cell = emptyCell();
+      map.set(column, cell);
+    }
+    return cell;
+  };
+
+  for (const group of result.groups) {
+    const id = group.key[dim.fieldId] ?? null;
+    const rawColumn = columnDim ? (group.key[columnDim] ?? null) : "";
+    const column =
+      rawColumn === ""
+        ? ""
+        : rawColumn === null
+          ? NONE
+          : (columnRefs?.labels[rawColumn] ?? rawColumn);
+    if (columnDim && !seenColumns.has(column)) {
+      seenColumns.add(column);
+      columns.push(column);
+    }
+    const node = nodeFor(id);
+    // Own cells keep the server's numbers verbatim (avg/min/max included) —
+    // each (node, column) group arrives exactly once.
+    const cell = cellIn(node.own, column);
+    cell.values.count = addDecimal(cell.values.count ?? null, String(group.count));
+    for (const key of keys) {
+      if (key === "count") continue;
+      cell.values[key] = addDecimal(cell.values[key] ?? null, group.measures[key] ?? null);
+    }
+    if (columnDim) mergeSums(cellIn(node.own, "__total"), cell, keys);
+  }
+  if (!columnDim) columns.push("");
+  const columnList = columnDim ? [...columns, "__total"] : columns;
+
+  // Materialise ancestors and attach children; a visited guard makes a data
+  // cycle a truncation rather than a hang.
+  for (const id of [...nodes.keys()]) {
+    let current = id;
+    const seen = new Set<string | null>();
+    while (current !== null && !seen.has(current)) {
+      seen.add(current);
+      const parent = parentOf[current] ?? null;
+      const parentNode = parent === null ? null : nodeFor(parent);
+      const currentNode = nodeFor(current);
+      if (parentNode && !parentNode.children.includes(currentNode))
+        parentNode.children.push(currentNode);
+      current = parent;
+    }
+  }
+  const roots = [...nodes.values()].filter(
+    (node) => node.id === null || (parentOf[node.id] ?? null) === null,
+  );
+
+  const labelOf = (id: string | null): string => (id === null ? NONE : (refs?.labels[id] ?? id));
+
+  // Totals fold bottom-up: own postings plus every child's total, exactly.
+  const totalsOf = (node: Node, visited = new Set<Node>()): Map<string, PivotCell> => {
+    if (node.total.size > 0 || visited.has(node)) return node.total;
+    visited.add(node);
+    for (const [column, cell] of node.own) mergeSums(cellIn(node.total, column), cell, keys);
+    for (const child of node.children) {
+      for (const [column, cell] of totalsOf(child, visited))
+        mergeSums(cellIn(node.total, column), cell, keys);
+    }
+    // A node that aggregates nothing but its own single group per column may
+    // keep the exact avg/min/max the server computed.
+    if (node.children.length === 0) {
+      node.total = new Map(node.own);
+    }
+    return node.total;
+  };
+
+  const rows: PivotRow[] = [];
+  const emit = (node: Node, indent: number, visited = new Set<Node>()) => {
+    if (visited.has(node)) return;
+    visited.add(node);
+    rows.push({
+      labels: [labelOf(node.id)],
+      depth: node.children.length > 0 ? 1 : 0,
+      indent,
+      cells: Object.fromEntries(totalsOf(node)),
+    });
+    for (const child of [...node.children].sort((a, b) =>
+      labelOf(a.id).localeCompare(labelOf(b.id)),
+    ))
+      emit(child, indent + 1, visited);
+  };
+  for (const root of [...roots].sort((a, b) => labelOf(a.id).localeCompare(labelOf(b.id))))
+    emit(root, 0);
+
+  const grand: Map<string, PivotCell> = new Map();
+  for (const root of roots)
+    for (const [column, cell] of totalsOf(root)) mergeSums(cellIn(grand, column), cell, keys);
+  rows.push({ labels: [null], depth: 1, indent: 0, cells: Object.fromEntries(grand) });
+
+  return { columns: columnList, rows };
 }

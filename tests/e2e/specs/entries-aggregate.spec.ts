@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { API_BASE, createField, entryPath, freshApp, openTable } from "./helpers";
+import { API_BASE, createField, createTable, entryPath, freshApp, openTable } from "./helpers";
 
 /**
  * The aggregation endpoint — grouped measures the size of the groups, not the
@@ -157,6 +157,129 @@ test("the pivot view renders the report in the browser, subtotalled exactly", as
   // The grand total row folds every account together: 300.3 - 300.3 + 12.5.
   const total = pivot.locator("tr[data-depth='1']");
   await expect(total).toContainText("12.5");
+
+  await context.close();
+});
+
+test("relation keys resolve to labels and a parent map; the pivot rolls the tree up", async ({
+  browser,
+}) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+
+  // A chart of accounts: a table that relates to itself. Exactly one
+  // self-relation is what makes the endpoint send `parentOf` back.
+  const accounts = await createTable(api, workspaceId, appId, "Accounts");
+  const accName = await createField(api, workspaceId, appId, accounts.id, "text", "Name");
+  const accParent = await createField(
+    api,
+    workspaceId,
+    appId,
+    accounts.id,
+    "objectselect",
+    "Parent",
+    {
+      targetTypeId: accounts.id,
+    },
+  );
+  const mkAccount = async (name: string, parentId?: string): Promise<string> => {
+    const created = await api.post(entryPath(workspaceId, appId), {
+      data: {
+        typeId: accounts.id,
+        data: { [accName.id]: name, ...(parentId ? { [accParent.id]: parentId } : {}) },
+      },
+    });
+    expect(created.ok(), await created.text()).toBeTruthy();
+    return ((await created.json()) as { id: string }).id;
+  };
+  const charges = await mkAccount("6 Charges");
+  const personnel = await mkAccount("61 Personnel", charges);
+  const salaries = await mkAccount("6110 Salaries", personnel);
+  const produits = await mkAccount("7 Produits");
+
+  const account = await createField(api, workspaceId, appId, tableId, "objectselect", "Account", {
+    targetTypeId: accounts.id,
+  });
+  const amount = await createField(api, workspaceId, appId, tableId, "number", "Amount");
+  // 6 Charges itself is never posted to — its row exists only because its
+  // descendants do, which is exactly what the rollup must surface.
+  const postings: [string, number][] = [
+    [salaries, 100.1],
+    [salaries, 200.2],
+    [personnel, 10],
+    [produits, -5.25],
+  ];
+  for (const [target, value] of postings) {
+    const created = await api.post(entryPath(workspaceId, appId), {
+      data: { typeId: tableId, data: { [account.id]: target, [amount.id]: value } },
+    });
+    expect(created.ok(), await created.text()).toBeTruthy();
+  }
+
+  const response = await api.get(
+    aggregateUrl(workspaceId, appId, {
+      typeId: tableId,
+      groupBy: JSON.stringify([{ fieldId: account.id }]),
+      measures: JSON.stringify([{ fieldId: amount.id, fn: "sum" }]),
+    }),
+  );
+  expect(response.ok(), await response.text()).toBeTruthy();
+  const { refs } = (await response.json()) as {
+    refs: Record<
+      string,
+      { labels: Record<string, string>; parentOf?: Record<string, string | null> }
+    >;
+  };
+  const accountRefs = refs[account.id];
+  // Labels cover the posted ids AND the never-posted ancestor.
+  expect(accountRefs?.labels[salaries]).toBe("6110 Salaries");
+  expect(accountRefs?.labels[charges]).toBe("6 Charges");
+  expect(accountRefs?.parentOf).toEqual({
+    [salaries]: personnel,
+    [personnel]: charges,
+    [charges]: null,
+    [produits]: null,
+  });
+
+  const perspective = await api.post(
+    `/api/workspaces/${workspaceId}/applications/${appId}/perspectives`,
+    {
+      data: {
+        typeId: tableId,
+        name: "Trial balance",
+        viewKind: "pivot",
+        config: {
+          pivot: {
+            rows: [{ fieldId: account.id, rollup: true }],
+            measures: [{ fieldId: amount.id, fn: "sum" }],
+          },
+        },
+      },
+    },
+  );
+  expect(perspective.ok(), await perspective.text()).toBeTruthy();
+  const { id: perspectiveId } = (await perspective.json()) as { id: string };
+
+  const context = await browser.newContext({ storageState: await api.storageState() });
+  const page = await context.newPage();
+  await openTable(page, workspaceId, appId, perspectiveId);
+
+  const pivot = page.getByTestId("pivot-view");
+  await expect(pivot).toBeVisible();
+  // Every ancestor's sum is the exact fold of its own postings and its
+  // descendants': 6 Charges = 100.1 + 200.2 + 10, decimal all the way.
+  const rowFor = (name: string) => pivot.locator("tr").filter({ hasText: name }).first();
+  await expect(rowFor("6 Charges")).toContainText("310.3");
+  await expect(rowFor("61 Personnel")).toContainText("310.3");
+  await expect(rowFor("6110 Salaries")).toContainText("300.3");
+  await expect(rowFor("7 Produits")).toContainText("-5.25");
+  // Depth is drawn as indentation on the label cell, two levels down.
+  await expect(rowFor("6110 Salaries").locator("td").first()).toHaveAttribute(
+    "style",
+    /padding-left: 2\.75rem/,
+  );
+  // The grand total folds only the roots — descendants must not double-count.
+  const total = pivot.locator("tr").filter({ hasText: "Total" }).last();
+  await expect(total).toContainText("305.05");
 
   await context.close();
 });
