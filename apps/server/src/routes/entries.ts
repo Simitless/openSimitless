@@ -46,6 +46,7 @@ import {
   measureExprFor,
   measureKey,
   measuresSchema,
+  resolveGroupRefs,
 } from "../modules/entries/aggregate";
 import { aggregateRuleErrors, deleteAggregateErrors } from "../modules/entries/childAggregates";
 import { periodDeleteRefusal, periodLockErrors } from "../modules/entries/periodLock";
@@ -822,7 +823,19 @@ export default async function entryRoutes(app: FastifyInstance) {
           ]),
         ),
       }));
-      return { groups, truncated };
+      // Relation group keys are record ids; a report reads labels. Resolved
+      // here (with the target's self-relation, when it has exactly one) so
+      // the pivot can both name accounts and roll their hierarchy up.
+      const refs = await resolveGroupRefs(
+        db,
+        workspaceId,
+        registry,
+        fieldsById,
+        groupBy,
+        groups,
+        role,
+      );
+      return { groups, truncated, refs };
     },
   );
 

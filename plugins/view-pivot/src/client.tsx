@@ -6,7 +6,13 @@ import {
   type ViewProps,
 } from "@simitless/plugin-sdk/client";
 import { useEffect, useState } from "react";
-import { buildPivot, type PivotConfig, type PivotTable } from "./pivot";
+import {
+  buildPivot,
+  buildTreePivot,
+  labelledGroups,
+  type PivotConfig,
+  type PivotTable,
+} from "./pivot";
 
 /**
  * Pivot — grouped sums with subtotals, over the WHOLE table.
@@ -22,6 +28,7 @@ import { buildPivot, type PivotConfig, type PivotTable } from "./pivot";
 
 const NUMERIC_KINDS = new Set(["number", "money", "rating", "slider", "duration"]);
 const DATE_KINDS = new Set(["datetime", "date"]);
+const RELATION_KINDS = new Set(["objectselect", "objectsuggest"]);
 const FN_LABEL = { sum: "Sum", avg: "Average", min: "Min", max: "Max" } as const;
 
 function parseConfig(raw: Record<string, unknown>): PivotConfig {
@@ -53,7 +60,13 @@ function PivotView({ fields, config, context }: ViewProps) {
     aggregate({ groupBy, measures: pivot.measures })
       .then((result) => {
         if (cancelled) return;
-        setTable(buildPivot(pivot, result));
+        // Rollup mode reads the row axis as a tree (refs carry the labels and
+        // the parent map); otherwise labels still replace raw relation ids.
+        setTable(
+          pivot.rows[0]?.rollup
+            ? buildTreePivot(pivot, result)
+            : buildPivot(pivot, labelledGroups(result)),
+        );
         setTruncated(result.truncated);
         setError(null);
       })
@@ -129,7 +142,15 @@ function PivotView({ fields, config, context }: ViewProps) {
               data-depth={row.depth}
             >
               {row.labels.map((label, index) => (
-                <td key={`${index}-${label}`} className="border-b px-3 py-1.5">
+                <td
+                  key={`${index}-${label}`}
+                  className="border-b px-3 py-1.5"
+                  style={
+                    index === 0 && row.indent !== undefined
+                      ? { paddingLeft: `${0.75 + row.indent}rem` }
+                      : undefined
+                  }
+                >
                   {label ??
                     (row.depth > index
                       ? index === 0 && row.depth >= pivot.rows.length
@@ -219,7 +240,28 @@ function PivotConfigEditor({ config, onChange, fields }: ViewConfigEditorProps) 
           (next) => save({ ...pivot, rows: next ? [next, ...pivot.rows.slice(1)] : [] }),
           false,
         )}
+        {pivot.rows[0] &&
+          RELATION_KINDS.has(
+            fields.find((field) => field.id === pivot.rows[0]?.fieldId)?.kind ?? "",
+          ) && (
+            <label className="flex items-center gap-1 text-gray-500">
+              <input
+                type="checkbox"
+                checked={pivot.rows[0]?.rollup === true}
+                onChange={(event) =>
+                  save({
+                    ...pivot,
+                    // A rolled-up tree IS the row axis; a second dimension
+                    // has no place on it.
+                    rows: [{ ...pivot.rows[0]!, rollup: event.target.checked || undefined }],
+                  })
+                }
+              />
+              roll up the hierarchy
+            </label>
+          )}
         {pivot.rows.length > 0 &&
+          !pivot.rows[0]?.rollup &&
           dimensionPicker(
             pivot.rows[1],
             (next) => save({ ...pivot, rows: next ? [pivot.rows[0]!, next] : [pivot.rows[0]!] }),
