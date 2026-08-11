@@ -2028,13 +2028,29 @@ alike, and a refusal shows a transient `🔒 name` chip instead of an editor.
 Locks stay advisory: if the lock service itself fails, editing degrades to
 the pre-lock behaviour rather than becoming impossible.
 
+**Lock lifetime follows the draft, not the focus** (review finding on this
+feature's first cut, and the correction that makes the locks mean
+something). Legacy released a field's lock at blur because blur WAS commit
+— a released lock always meant "the stored value is current". A draft
+form's blur is not a commit: the first cut released at blur while the edit
+sat pending invisibly, so another screen could say "free" about a field
+that was about to change. A TOUCHED field now keeps its claim (renewed on
+the same 20s cadence) until the editor unmounts — and Save commits before
+the editor closes, so the release always follows the write: other screens
+see locked-while-pending → refreshed → unlocked, which is legacy's
+ordering reproduced over the draft model.
+
 Proved in `realtime-merge.spec.ts` with two real browsers: A and B edit
 different fields of one record, B saves, B's value appears inside A's
 still-open form, A saves, both values survive — the exact sequence that
-lost data before; and the same-cell refusal with the named chip, while a
-different row edits freely. Deliberately not yet: presence beyond the
-editing claim (avatar stacks on views), and multi-node bus fan-out (the
-event bus is in-process; the lock stores already speak Redis).
+lost data before; the same-cell refusal with the named chip, while a
+different row edits freely; and the lock-lifetime sequence above,
+including the untouched field staying free. Deliberately not yet:
+presence beyond the editing claim (avatar stacks on views), multi-node
+bus fan-out (the event bus is in-process; the lock stores already speak
+Redis), and inline cells release on commit rather than on PATCH
+acknowledgement — a ~100ms advisory window the per-field server merge
+makes harmless.
 
 ## B6 — Self-host SSO: sign in with your own IdP ✅ shipped P1 (2026-08-11)
 

@@ -115,3 +115,60 @@ test("the same cell refuses a second inline editor, named; another row edits fre
   await ownerContext.close();
   await memberContext.close();
 });
+
+/**
+ * The lock-lifetime claim (review finding on this feature's first cut): a
+ * DRAFTED field must stay locked for others until its save lands — not until
+ * blur. Legacy could release at blur because blur was commit; a draft form's
+ * blur is not, so releasing there advertised "free" while an invisible edit
+ * was pending. The sequence pinned here is legacy's ordering reproduced:
+ * locked while pending → committed → refreshed on the other screen → unlocked.
+ */
+test("a drafted field stays locked for others until its save lands, then refreshes and unlocks", async ({
+  browser,
+}) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const alpha = await createField(api, workspaceId, appId, tableId, "text", "Alpha");
+  const beta = await createField(api, workspaceId, appId, tableId, "text", "Beta");
+  const gamma = await createField(api, workspaceId, appId, tableId, "text", "Gamma");
+  const created = await api.post(entryPath(workspaceId, appId), {
+    data: { typeId: tableId, data: { [alpha.id]: "a0", [beta.id]: "b0", [gamma.id]: "g0" } },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const colleague = await addMember(api, workspaceId, "member");
+
+  const url = `/w/${workspaceId}/a/${appId}`;
+  const ownerContext = await browser.newContext({ storageState: await api.storageState() });
+  const memberContext = await browser.newContext({
+    storageState: await colleague.api.storageState(),
+  });
+  const ownerPage = await ownerContext.newPage();
+  const memberPage = await memberContext.newPage();
+  await openTable(ownerPage, url);
+  await openTable(memberPage, url);
+
+  // Owner drafts Alpha, then moves focus into Beta — Alpha is now edited,
+  // blurred, and UNCOMMITTED. This is the moment the first cut released
+  // Alpha's lock.
+  await ownerPage.getByRole("button", { name: /Form/ }).click();
+  await ownerPage.getByLabel("Alpha").fill("owner-draft");
+  await ownerPage.getByLabel("Beta").click();
+
+  // The colleague's form: Alpha wears the owner's claim; Gamma — untouched
+  // and unfocused — is free.
+  await memberPage.getByRole("button", { name: /Form/ }).click();
+  const alphaBlock = memberPage.locator("label", { hasText: "Alpha" });
+  const gammaBlock = memberPage.locator("label", { hasText: "Gamma" });
+  await expect(alphaBlock.getByTestId("field-locked")).toBeVisible({ timeout: 15_000 });
+  await expect(gammaBlock.getByTestId("field-locked")).toHaveCount(0);
+
+  // Owner saves. The commit lands before the form closes and releases, so by
+  // the time the colleague's chip lifts, the value it was protecting is
+  // already on their screen — legacy's refresh-before-unlock, reproduced.
+  await ownerPage.getByRole("button", { name: "Save" }).click();
+  await expect(alphaBlock.getByTestId("field-locked")).toHaveCount(0, { timeout: 15_000 });
+  await expect(memberPage.getByLabel("Alpha")).toHaveValue("owner-draft");
+
+  await ownerContext.close();
+  await memberContext.close();
+});

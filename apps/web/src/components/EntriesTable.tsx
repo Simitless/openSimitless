@@ -424,6 +424,7 @@ function EntryEditorRow({
                 myId={fieldLocks.myId}
                 acquire={fieldLocks.acquire}
                 release={fieldLocks.release}
+                holdOpen={touched.has(field.id)}
               >
                 {input}
               </LockableField>
