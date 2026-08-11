@@ -265,4 +265,14 @@ export const fr: Record<TranslationKey, string> = {
     "Un assistant l'a construit pour vous. Cela rejoint votre compte quand vous le récupérez ; rien n'est repartagé.",
   "claim.accept": "Ajouter à mon compte",
   "claim.signInFirst": "Connectez-vous ou créez un compte ci-dessous pour le récupérer.",
+
+  // Runtime-installed plugins (B42)
+  "plugins.title": "Extensions",
+  "plugins.hint":
+    "Les extensions ajoutent des vues supplémentaires créées par des tiers. Leurs pages s'exécutent dans le navigateur de chaque membre, dans un bac à sable, et ne voient que les fiches que ce membre peut déjà consulter — n'installez que des sources de confiance.",
+  "plugins.empty": "Aucune extension installée.",
+  "plugins.install": "Installer",
+  "plugins.uninstall": "Désinstaller",
+  "plugins.fetchFailed": "Le manifeste n'a pas pu être récupéré : {error}",
+  "plugins.viewMissing": "Cette vue provient d'une extension qui n'est plus installée.",
 };

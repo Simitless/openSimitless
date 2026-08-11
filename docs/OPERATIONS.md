@@ -984,3 +984,29 @@ per-share/per-app allow-lists, reusing the custom-domain verification
 pattern above for provenance — but isn't built; today "embeddable" means
 "embeddable anywhere," matching how the share link itself already works
 (anyone holding the URL can open it).
+
+## Runtime plugins (B42)
+
+A workspace admin can install a third-party plugin by manifest URL
+(workspace settings → Plugins). What that means operationally, in one
+paragraph: the **server never fetches the manifest and never executes
+anything a plugin ships** — the installing admin's browser fetches the
+document (the plugin host must serve it with open CORS, which is the
+author's opt-in to installability) and the server stores a shape-validated
+snapshot. The plugin's views are ordinary web pages loaded in members'
+browsers inside `<iframe sandbox="allow-scripts">` — opaque origin, no
+cookies, no popups — and fed the current view's records over a MessageChannel
+bridge, push-only, with no token ever crossing.
+
+The trust decision is the install: the plugin page runs in every member's
+browser and is shown the records that member could already see, and the
+page load itself reaches the plugin author's server from each viewer's
+network. That is why install sits behind `workspace.edit` and lands in the
+activity log (`plugin.installed` / `plugin.uninstalled`). Uninstalling
+removes the offer everywhere; perspectives that stored the plugin's view
+kind show a "no longer installed" notice and are otherwise untouched.
+
+Nothing here needs proxy or CSP work beyond what the Embedding section
+already prescribes: the plugin page is framed *by* the app, not the other
+way around, and the iframe's `sandbox` attribute travels with the app
+bundle.

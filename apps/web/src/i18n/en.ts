@@ -257,6 +257,16 @@ export const en = {
     "An assistant built this for you. It moves to your account when you take it — nothing is shared back.",
   "claim.accept": "Add to my account",
   "claim.signInFirst": "Sign in or create an account below to take it.",
+
+  // Runtime-installed plugins (B42)
+  "plugins.title": "Plugins",
+  "plugins.hint":
+    "Plugins add extra views built by third parties. Their pages run in every member's browser, in a sandbox, and are shown the records the member can already see — install only sources you trust.",
+  "plugins.empty": "No plugins installed.",
+  "plugins.install": "Install",
+  "plugins.uninstall": "Uninstall",
+  "plugins.fetchFailed": "The manifest could not be fetched: {error}",
+  "plugins.viewMissing": "This view comes from a plugin that is no longer installed.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

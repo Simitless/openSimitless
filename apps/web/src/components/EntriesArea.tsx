@@ -9,11 +9,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   api,
   type EntryFilter,
+  externalViewKind,
   type FilterTree,
+  isExternalViewKind,
   isFilterGroup,
   setRequestZone,
   type TypeNode,
 } from "../api";
+import { useT } from "../i18n";
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { clientRegistry } from "../plugins";
 import { statsScope, toggleSelected } from "../selection";
@@ -21,6 +24,7 @@ import BulkBar from "./BulkBar";
 import Dropdown, { dropdownItem } from "./Dropdown";
 import EmbedSnippet from "./EmbedSnippet";
 import EntriesTable, { type TableViewState } from "./EntriesTable";
+import { ExternalViewFrame } from "./ExternalViewFrame";
 import FilterGroupBuilder, { countConditions, EMPTY_TREE } from "./FilterBuilder";
 import EntryFormPanel from "./EntryFormPanel";
 import ImportPanel from "./ImportPanel";
@@ -112,6 +116,7 @@ export default function EntriesArea({
   initialPerspectiveId?: string;
 }) {
   const queryClient = useQueryClient();
+  const t = useT();
   const [viewKind, setViewKind] = useState("table");
   const [viewConfig, setViewConfig] = useState<Record<string, unknown>>({});
   // Live table view state (sort / hidden columns / group / page size) reported
@@ -202,6 +207,22 @@ export default function EntriesArea({
 
   const views = clientRegistry.listViews();
   const activeView = clientRegistry.getView(viewKind);
+
+  // B42 — runtime-installed plugins add view kinds beside the built-ins. The
+  // kinds are namespaced (`ext:<manifest>:<view>`), so a stored perspective
+  // survives a reinstall and an uninstall breaks only its own views.
+  const installedPlugins = useQuery({
+    queryKey: ["workspace-plugins", workspaceId],
+    queryFn: () => api.workspacePlugins(workspaceId),
+  });
+  const externalViews = (installedPlugins.data?.plugins ?? []).flatMap((plugin) =>
+    plugin.manifest.views.map((view) => ({
+      kind: externalViewKind(plugin.manifest.name, view.kind),
+      name: view.name,
+      url: view.url,
+    })),
+  );
+  const activeExternalView = externalViews.find((view) => view.kind === viewKind);
 
   // Operators per field (legacy operator whitelist) — shared by every row of
   // the recursive filter builder.
@@ -647,7 +668,11 @@ export default function EntriesArea({
               label={
                 <span className="inline-flex items-center gap-1.5" title="Display as">
                   <span className="text-base leading-none">{viewIcon(viewKind)}</span>
-                  <span>{viewKind === "table" ? "Table" : (activeView?.name ?? viewKind)}</span>
+                  <span>
+                    {viewKind === "table"
+                      ? "Table"
+                      : (activeView?.name ?? activeExternalView?.name ?? viewKind)}
+                  </span>
                 </span>
               }
             >
@@ -676,6 +701,20 @@ export default function EntriesArea({
                   >
                     <span className="w-5 text-center text-base">{viewIcon(view.kind)}</span>{" "}
                     {view.name}
+                  </button>
+                ))}
+                {externalViews.map((view) => (
+                  <button
+                    key={view.kind}
+                    type="button"
+                    className={`${dropdownItem} ${viewKind === view.kind ? "bg-blue-50 dark:bg-blue-950/40" : ""}`}
+                    onClick={() => {
+                      setViewKind(view.kind);
+                      setEditingId(null);
+                      setAdding(false);
+                    }}
+                  >
+                    <span className="w-5 text-center text-base">🧩</span> {view.name}
                   </button>
                 ))}
               </div>
@@ -1142,6 +1181,20 @@ export default function EntriesArea({
                         setSelected((previous) => toggleSelected(previous, entryId, on))
                 }
               />
+            )}
+            {!ViewComponent && activeExternalView && (
+              <ExternalViewFrame
+                url={activeExternalView.url}
+                name={activeExternalView.name}
+                entries={entries.data ?? []}
+                fields={fields}
+                config={viewConfig}
+              />
+            )}
+            {!ViewComponent && !activeExternalView && isExternalViewKind(viewKind) && (
+              <p className="text-sm text-gray-400" data-testid="external-view-missing">
+                {t("plugins.viewMissing")}
+              </p>
             )}
           </>
         )}

@@ -707,6 +707,31 @@ export const customDomains = pgTable("custom_domains", {
  * agent just built; a sign-in link would cost the account. See
  * `0041_guest_claims.sql` for the argument in full.
  */
+/**
+ * B42 — third-party plugins installed into a workspace at runtime.
+ *
+ * `manifest` is the validated snapshot of what the installing admin's browser
+ * fetched (see `externalPlugin.ts` for why the server itself never fetches
+ * it). Snapshot, not reference: what members' browsers render is what was
+ * reviewed at install time, and a plugin author editing their hosted manifest
+ * changes nothing here until somebody reinstalls. `url` is kept for
+ * provenance and future update checks, not consulted at render time.
+ */
+export const workspacePlugins = pgTable("workspace_plugins", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => newId("workspacePlugin")),
+  workspaceId: text("workspace_id")
+    .notNull()
+    .references(() => workspaces.id, { onDelete: "cascade" }),
+  /** The manifest's own name — unique per workspace (index in 0042). */
+  name: text("name").notNull(),
+  url: text("url").notNull(),
+  manifest: jsonb("manifest").notNull(),
+  createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const guestClaims = pgTable("guest_claims", {
   id: text("id")
     .primaryKey()

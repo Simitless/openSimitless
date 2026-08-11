@@ -43,6 +43,7 @@ Rules of maintenance:
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
 | B43 | **generateSeries workflow action** (schedules that add up) | ✅ | section below — one record fans out into a dated series: instalments under a loan, depreciation lines, recurring invoices; month steps clamp to short months without drifting, a divided total splits largest-remainder so the lines sum back exactly, and every line goes through the same guarded write pipeline (period locks, aggregate rules, quotas, cardinality) |
+| B42 | **Runtime plugin loading P1** (external views) | ✅ | section below — install a third-party plugin into a workspace by manifest URL, no rebuild: its views run in members' browsers inside a sandboxed iframe fed over a MessageChannel bridge; the server never fetches or executes anything (backlog #11's browser half — the server registry stays build-time, deliberately) |
 | B41 | **Period locking** (close the month) | ✅ | section below — `periodLock {fieldId, until}` on a table: records dated on or before `until` are settled (no edit, no delete, nothing new dated in, lines settle with their parent), read in the workspace zone, enforced on every write path; closing and reopening are config edits, so they land in the hash-chained config history |
 | B40 | **Aggregate invariants + the pivot view** (the accounting test) | ✅ | section below — write-time rules a GROUP of children must satisfy (double-entry's "debits equal credits", guarded by a parent condition so drafting stays free and posting is the moment of truth), enforced atomically on every write path; plus a `/entries/aggregate` endpoint (grouped sums in exact decimal, relation keys resolved to labels + a self-parent map) and a `pivot` view with subtotals that never touch float arithmetic — including a chart-of-accounts tree rollup over a self-referential relation |
 | B39 | **A marketplace for the skill** (Claude Code plugin) | ✅ | section below — this repository *is* the marketplace (`.claude-plugin/marketplace.json` at the root), listing a plugin that carries the skill *and* the MCP server, mirrored at `simitless.com/claude-plugin.json`. Installing it rather than reading it found two silent failures: the skill's frontmatter never parsed, and an inline `mcpServers` block is ignored |
@@ -2030,6 +2031,66 @@ period locks, so a series into a posted group or a closed period is refused
 line-by-line with the same words an API write would get. While there:
 workflow creates now meet the entry quota, which they had silently bypassed
 — tolerable when one run made one row, not when one action makes 120.
+## B42 — Runtime plugin loading P1: external views ✅ shipped (2026-08-11)
+
+Backlog #11 asked for "a manifest format, sandbox policy, and a registry
+story". The sandbox policy came first, because it decides everything else:
+**third-party code runs only where a sandbox actually exists — the browser —
+and the API server never fetches, stores-as-code, or executes anything a
+plugin ships.** Server-side extension (field kinds, workflow actions,
+connectors) stays build-time, exactly as `apps/server/src/plugins.ts` says;
+that is restated as policy now rather than left as a gap. What CAN be
+sandboxed for real is custom UI, which is also most of what "third-party
+plugin" means in practice — so P1 is external **views**.
+
+**The manifest** (`externalPlugin.ts` in core): name (reverse-DNS-ish,
+the namespace for its view kinds), version, displayName, and up to ten views
+`{kind, name, url}`. The installing admin's **browser** fetches it and posts
+the document; the server validates the shape and stores a snapshot
+(`workspace_plugins`, migration 0042). Three consequences worth the price of
+that choice: there is no server-side fetch and therefore no SSRF surface at
+all (the connector suite's `assertPublicUrl` lesson, sidestepped rather than
+re-fought); a plugin author opts into installability by serving the manifest
+with open CORS; and the install is testable end to end, which
+`external-plugins.spec.ts` does against a real local plugin host. Snapshot,
+not reference: what members render is what the admin reviewed — a hosted
+manifest edit changes nothing until somebody reinstalls, and reinstalling the
+same name is an explicit replace (unique per workspace).
+
+**The sandbox** (`ExternalViewFrame.tsx`): `sandbox="allow-scripts"` — opaque
+origin, no cookies, no storage, no popups, no app navigation. That choice
+costs `postMessage` origin checks (a sandboxed frame's origin is the literal
+string "null", which everyone shares), so the channel is a **MessageChannel
+port handed over at load**: a capability object, unforgeable, dead with the
+document that received it. The handshake message carries only the port; data
+flows through the port. What crosses is exactly a built-in view's diet — the
+entries/fields/config this member's client already holds, ACL-scrubbed by
+the server like any list. No token ever crosses, and the page cannot reach
+the API. The frame can ask for `resize` (clamped 120–4000px) and nothing
+else.
+
+**The registry story**: per-workspace, in the product — a Plugins section in
+workspace settings (install by URL, list, uninstall), `workspace.edit` to
+install because deciding what runs in every member's browser is a
+settings-weight act; plain membership to list, because every member's client
+needs the manifests to offer the views. Perspectives store the namespaced
+kind (`ext:<manifest>:<view>`) like any other view kind, so an uninstall
+degrades stored perspectives to a "plugin no longer installed" notice and
+touches nothing else. Installs and uninstalls land in the activity log.
+
+**The author story**: `@simitless/plugin-sdk/external` —
+`connectSimitlessView(onData)` plus `resize()`, React-free and
+dependency-free, so a plugin is a static HTML page with a `<script
+type="module">`. The e2e fixture deliberately speaks the wire protocol by
+hand instead of importing the SDK, so the contract an author programs
+against is what the suite pins.
+
+**What P1 deliberately does not do**: no writes from the frame (the bridge is
+push-only — an edit affordance needs its own design against the write-path
+guards), no external field kinds/widgets (same bridge, more surface — after
+the view proves the shape), no curated catalogue (install is by URL; the
+marketplace listing story can layer on top), and no server-side execution
+ever.
 
 ## B41 — Period locking ✅ shipped (2026-08-11)
 
@@ -3676,8 +3737,13 @@ artifact the API/MCP/LLM story needs — in progress next.
     would fight a caching SW for no benefit dev needs), so `pnpm --filter
     @simitless/web build` was used to confirm `sw.js`/`manifest.webmanifest`/
     icons land at the dist root instead.
-11. **Plugin marketplace / third-party plugin loading** — the SDK exists;
-    needs a manifest format, sandbox policy, and a registry story.
+11. **Plugin marketplace / third-party plugin loading** — 🟡 P1 shipped as
+    B42 (section above): manifest format, sandbox policy and per-workspace
+    registry for external **views**, loaded at runtime into a sandboxed
+    iframe with a MessageChannel bridge; the server never executes plugin
+    code, and server-side extension stays build-time as policy. Still open:
+    writes from the frame, external field kinds/widgets, and a curated
+    catalogue on top of install-by-URL.
 12. **Realtime co-editing depth** — cell-level presence and merge instead
     of whole-record soft locks (current TTL locks are fine for v1).
 13. **Enable the Biome linter** — 🟡 slice 1 and the accessibility slice

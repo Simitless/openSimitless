@@ -249,4 +249,14 @@ export const nb: Partial<Record<TranslationKey, string>> = {
     "En assistent bygde dette for deg. Det flyttes til kontoen din når du overtar — ingenting deles tilbake.",
   "claim.accept": "Legg til på kontoen min",
   "claim.signInFirst": "Logg inn eller opprett en konto nedenfor for å overta det.",
+
+  // Runtime-installed plugins (B42)
+  "plugins.title": "Utvidelser",
+  "plugins.hint":
+    "Utvidelser legger til ekstra visninger laget av tredjeparter. Sidene deres kjører i hvert medlems nettleser, i en sandkasse, og ser bare postene medlemmet allerede kan se — installer bare kilder du stoler på.",
+  "plugins.empty": "Ingen utvidelser installert.",
+  "plugins.install": "Installer",
+  "plugins.uninstall": "Avinstaller",
+  "plugins.fetchFailed": "Manifestet kunne ikke hentes: {error}",
+  "plugins.viewMissing": "Denne visningen kommer fra en utvidelse som ikke lenger er installert.",
 };
