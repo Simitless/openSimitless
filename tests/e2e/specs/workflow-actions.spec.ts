@@ -157,10 +157,151 @@ test("the deployment advertises its workflow actions, with their config shape", 
   expect(actions.map((action) => action.kind).sort()).toEqual([
     "ai",
     "createEntry",
+    "generateSeries",
     "updateEntry",
     "webhook",
   ]);
   const webhook = actions.find((action) => action.kind === "webhook")!;
   expect(webhook.label).toBe("Call a webhook");
   expect(webhook.configFields).toEqual([{ key: "url", label: "URL", kind: "url", required: true }]);
+});
+
+/**
+ * B43 — generateSeries: one record fans out into a dated, exactly-divided
+ * schedule. The assertions are the two ways a schedule lies (see series.ts):
+ * month steps drifting past short months, and per-line rounding losing a
+ * cent — plus the attachment being real (the lines are the loan's children,
+ * not orphans that merely mention it).
+ */
+test("generateSeries builds instalments under the loan: clamped dates, exact split", async () => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const amount = await createField(api, workspaceId, appId, tableId, "number", "Amount");
+  const firstDue = await createField(api, workspaceId, appId, tableId, "date", "First due");
+  const instalments = await createField(api, workspaceId, appId, tableId, "object", "Instalments");
+  const due = await createField(api, workspaceId, appId, instalments.id, "date", "Due");
+  const share = await createField(api, workspaceId, appId, instalments.id, "number", "Share");
+  const label = await createField(api, workspaceId, appId, instalments.id, "text", "Label");
+
+  const workflow = await api.post(
+    `/api/workspaces/${workspaceId}/applications/${appId}/workflows`,
+    {
+      data: {
+        name: "Schedule instalments",
+        enabled: true,
+        trigger: { kind: "entryCreated", typeId: tableId },
+        actions: [
+          {
+            kind: "generateSeries",
+            config: {
+              typeId: instalments.id,
+              count: "3",
+              start: `{{${firstDue.id}}}`,
+              step: "month",
+              dateFieldId: due.id,
+              amountFieldId: share.id,
+              total: "100.00",
+              attach: "yes",
+              data: { [label.id]: "Instalment {{n}} of {{seriesDate}}" },
+            },
+          },
+        ],
+      },
+    },
+  );
+  expect(workflow.status(), await workflow.text()).toBe(201);
+
+  const created = await api.post(entryPath(workspaceId, appId), {
+    data: { typeId: tableId, data: { [amount.id]: 100, [firstDue.id]: "2026-01-31" } },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const loanId = ((await created.json()) as { id: string }).id;
+
+  // parentId in the query IS the attachment assertion: only real children of
+  // the loan come back here.
+  const lines = await waitFor(async () => {
+    const rows = (await (
+      await api.get(`${entryPath(workspaceId, appId)}?typeId=${instalments.id}&parentId=${loanId}`)
+    ).json()) as { data: Record<string, unknown> }[];
+    return rows.length === 3 ? rows : undefined;
+  }, "the workflow should have written three instalments under the loan");
+
+  const byDate = lines
+    .map((row) => dataOf(row))
+    .sort((a, b) => String(a[due.id]).localeCompare(String(b[due.id])));
+  // Jan 31 steps to Feb 28 and back to Mar 31 — anchored, clamped, no drift.
+  expect(byDate.map((row) => row[due.id])).toEqual(["2026-01-31", "2026-02-28", "2026-03-31"]);
+  // 100.00 over three: the extra cent goes to the first line, and the three
+  // sum back to the total exactly.
+  expect(byDate.map((row) => row[share.id])).toEqual([33.34, 33.33, 33.33]);
+  expect(byDate[0]?.[label.id]).toBe("Instalment 1 of 2026-01-31");
+  expect(byDate[2]?.[label.id]).toBe("Instalment 3 of 2026-03-31");
+});
+
+test("generateSeries refuses a foreign sub-table and an oversized count, leaving no rows", async () => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const name = await createField(api, workspaceId, appId, tableId, "text", "Name");
+
+  const other = await createTable(api, workspaceId, appId, "Other");
+  const otherLines = await createField(api, workspaceId, appId, other.id, "object", "Lines");
+  const otherNote = await createField(api, workspaceId, appId, otherLines.id, "text", "Note");
+
+  const marker = await createTable(api, workspaceId, appId, "Marker");
+  const markerNote = await createField(api, workspaceId, appId, marker.id, "text", "Note");
+
+  const workflow = await api.post(
+    `/api/workspaces/${workspaceId}/applications/${appId}/workflows`,
+    {
+      data: {
+        name: "Bad series",
+        enabled: true,
+        trigger: { kind: "entryCreated", typeId: tableId },
+        actions: [
+          // Attaching into a sub-table of a DIFFERENT table: the capability is
+          // "under the triggering record", so this must refuse.
+          {
+            kind: "generateSeries",
+            config: {
+              typeId: otherLines.id,
+              count: "2",
+              attach: "yes",
+              data: { [otherNote.id]: "must not land" },
+            },
+          },
+          // Beyond the cap: refused whole, not clamped to a smaller schedule.
+          {
+            kind: "generateSeries",
+            config: { typeId: marker.id, count: "500", data: { [markerNote.id]: "x" } },
+          },
+          // A failing action warns and the workflow continues — this marker
+          // landing is how the test knows both refusals already happened.
+          { kind: "createEntry", config: { typeId: marker.id, data: { [markerNote.id]: "done" } } },
+        ],
+      },
+    },
+  );
+  expect(workflow.status(), await workflow.text()).toBe(201);
+
+  const created = await api.post(entryPath(workspaceId, appId), {
+    data: { typeId: tableId, data: { [name.id]: "trigger" } },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+
+  await waitFor(async () => {
+    const rows = (await (
+      await api.get(`${entryPath(workspaceId, appId)}?typeId=${marker.id}`)
+    ).json()) as { data: Record<string, unknown> }[];
+    return rows.some((row) => dataOf(row)[markerNote.id] === "done") ? rows : undefined;
+  }, "the marker action should have run after the refused series");
+
+  const foreign = (await (
+    await api.get(`${entryPath(workspaceId, appId)}?typeId=${otherLines.id}`)
+  ).json()) as unknown[];
+  expect(foreign, "nothing may land in another table's sub-table").toHaveLength(0);
+  const markers = (await (
+    await api.get(`${entryPath(workspaceId, appId)}?typeId=${marker.id}`)
+  ).json()) as { data: Record<string, unknown> }[];
+  expect(
+    markers.filter((row) => dataOf(row)[markerNote.id] === "x"),
+    "an oversized count is refused whole, never clamped",
+  ).toHaveLength(0);
 });

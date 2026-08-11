@@ -13,7 +13,8 @@ import { bus } from "../../realtime";
 import { AI_STEP_SYSTEM, aiConfigOf, runAi } from "../ai";
 import { aggregateRuleErrors } from "../entries/childAggregates";
 import { periodLockErrors } from "../entries/periodLock";
-import { writeRulesOf } from "../entries/constraints";
+import { addChildRefusal, writeRulesOf } from "../entries/constraints";
+import { entryQuotaError } from "../quota";
 import { entryTableFor } from "../entries/entryTable";
 import { indexLinks, referencesInData } from "../entryLinks";
 import { prepareEntryData } from "../entries/prepare";
@@ -119,10 +120,45 @@ function actionContext(
     typeId: string,
     input: Record<string, unknown>,
     isCreate: boolean,
+    attachToTrigger = false,
   ): Promise<ActionWriteResult> => {
+    // B43 — a created row may attach to the record that started the run, and
+    // ONLY to that record: the capability is "add a line under what
+    // triggered this", never "add a line under anything". The target must be
+    // a sub-table of the trigger's own table, and the same cardinality cap a
+    // form insert meets applies.
+    let parentId: string | null = null;
+    if (isCreate && attachToTrigger) {
+      if (!context.entryId)
+        return { ok: false, errors: ["nothing to attach to — this run has no triggering record"] };
+      const [targetNode] = await db
+        .select({ parentId: types.parentId, name: types.name, config: types.config })
+        .from(types)
+        .where(and(eq(types.workspaceId, context.workspaceId), eq(types.id, typeId)))
+        .limit(1);
+      if (!targetNode || targetNode.parentId !== context.typeId)
+        return {
+          ok: false,
+          errors: ["the target table is not a sub-table of the triggering record's table"],
+        };
+      const tooMany = await addChildRefusal(
+        db,
+        context.workspaceId,
+        { id: typeId, name: targetNode.name, config: targetNode.config },
+        context.entryId,
+      );
+      if (tooMany) return { ok: false, errors: [tooMany] };
+      parentId = context.entryId;
+    }
+    if (isCreate) {
+      // Workflow creates used to bypass the entry quota entirely — tolerable
+      // when one run made one row, not now that a series action makes 120.
+      const quotaError = await entryQuotaError(db, context.workspaceId, 1);
+      if (quotaError) return { ok: false, errors: [quotaError] };
+    }
     const fields = typeId ? await fieldsOfType(db, context.workspaceId, typeId) : [];
     const prepared = prepareEntryData(fields, input, registry, { isCreate });
-    if (isCreate) await applySequences(context.workspaceId, fields, prepared);
+    if (isCreate) await applySequences(context.workspaceId, fields, prepared, { parentId });
     const errors = validateEntryData(
       fields,
       prepared,
@@ -152,7 +188,7 @@ function actionContext(
       {
         typeId,
         entryId: isCreate ? null : (context.entryId ?? null),
-        parentId: existingRow?.parentId ?? null,
+        parentId: isCreate ? parentId : (existingRow?.parentId ?? null),
         data: prepared,
       },
       registry,
@@ -162,7 +198,7 @@ function actionContext(
     const periodErrors = await periodLockErrors(db, context.workspaceId, {
       typeId,
       entryId: isCreate ? null : (context.entryId ?? null),
-      parentId: existingRow?.parentId ?? null,
+      parentId: isCreate ? parentId : (existingRow?.parentId ?? null),
       data: prepared,
       storedData: existingRow ? fromStorage(fields, existingRow.data) : undefined,
     });
@@ -174,6 +210,7 @@ function actionContext(
         .values({
           workspaceId: context.workspaceId,
           appId: context.appId,
+          parentId,
           data: toStorage(fields, prepared),
         })
         .returning({ id: table.id });
@@ -239,7 +276,8 @@ function actionContext(
     resolve: (template) => resolveTemplate(template, context.data),
     resolveText: (template) => resolveTemplateString(template, context.data),
 
-    createEntry: (typeId, data) => writeThroughPipeline(typeId, data, true),
+    createEntry: (typeId, data, options) =>
+      writeThroughPipeline(typeId, data, true, options?.attachToTrigger === true),
     updateEntry: (patch) =>
       context.entryId
         ? writeThroughPipeline(context.typeId, { ...context.data, ...patch }, false)

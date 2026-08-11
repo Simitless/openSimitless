@@ -59,12 +59,13 @@ function fakeContext(overrides: Partial<WorkflowActionContext> = {}) {
 const action = (kind: string) => plugin.workflowActions!.find((a) => a.kind === kind)!;
 
 describe("workflow actions", () => {
-  it("registers the four the engine has always had", () => {
+  it("registers the four the engine has always had, plus generateSeries (B43)", () => {
     expect(plugin.workflowActions?.map((a) => a.kind)).toEqual([
       "createEntry",
       "updateEntry",
       "webhook",
       "ai",
+      "generateSeries",
     ]);
   });
 

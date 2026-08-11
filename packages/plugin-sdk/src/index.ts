@@ -220,8 +220,19 @@ export interface WorkflowActionContext {
   /** `{{fieldId}}` substitution in one string. */
   resolveText(template: string): string;
 
-  /** Create a record in `typeId`, through the ordinary write pipeline. */
-  createEntry(typeId: string, data: Record<string, unknown>): Promise<ActionWriteResult>;
+  /**
+   * Create a record in `typeId`, through the ordinary write pipeline.
+   *
+   * `attachToTrigger` makes the new row a child of the triggering record —
+   * refused unless `typeId` is a sub-table of the trigger's own table, so
+   * the capability stays "attach to what started this" and never "attach
+   * anywhere". Child-cardinality caps and quotas apply like any API write.
+   */
+  createEntry(
+    typeId: string,
+    data: Record<string, unknown>,
+    options?: { attachToTrigger?: boolean },
+  ): Promise<ActionWriteResult>;
   /** Patch the triggering record, through the ordinary write pipeline. */
   updateEntry(patch: Record<string, unknown>): Promise<ActionWriteResult>;
   /** POST JSON through the SSRF guard; the attempt is logged either way. */

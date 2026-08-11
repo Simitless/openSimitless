@@ -57,6 +57,7 @@ test("the trigger and action pickers list what this deployment registers, not a 
     "Update the triggering record",
     "Call a webhook",
     "Ask the AI about this record",
+    "Generate a series of records",
   ]);
 
   await context.close();
