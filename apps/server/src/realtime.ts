@@ -130,9 +130,29 @@ class EventBus {
     return false;
   }
 
+  /**
+   * B45 — hand every locally-published event to the fan-out bridge (when one
+   * is wired), alongside local dispatch. Remote events arrive through
+   * `deliverRemote` instead, which is what stops an event forwarded to the
+   * channel from being forwarded again by every instance that hears it.
+   */
+  private forward: ((event: PlatformEvent) => void) | null = null;
+
+  setForward(forward: ((event: PlatformEvent) => void) | null): void {
+    this.forward = forward;
+  }
+
   publish(event: PlatformEvent): void {
+    this.forward?.(event);
     void this.dispatch(event).catch((error) => {
       console.error("[realtime] dispatch failed:", error);
+    });
+  }
+
+  /** Dispatch an event that arrived from another instance — never re-forwarded. */
+  deliverRemote(event: PlatformEvent): void {
+    void this.dispatch(event).catch((error) => {
+      console.error("[realtime] remote dispatch failed:", error);
     });
   }
 

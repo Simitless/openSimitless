@@ -26,7 +26,7 @@ backups and scaling. Development setup lives in the root README.
 | `S3_SIGNED_URL_TTL` | `3600` | Presigned GET lifetime (seconds). |
 | `MAX_STORAGE_MB_PER_WORKSPACE` | `0` | Per-workspace storage cap in MB, **both drivers**; `0` = unlimited. Override per workspace with `settings.quotaStorageMb`. |
 | `INCOMPLETE_UPLOAD_DAYS` | `7` | Multipart uploads left unfinished this long are aborted by the nightly audit. Set the bucket's lifecycle rule too — that one works when the server does not. |
-| `REDIS_URL` | unset | Shared store for **edit locks, rate-limit counters and scheduler dedup** across instances. Without it each process counts alone — see §Scaling. |
+| `REDIS_URL` | unset | Shared store for **edit locks, rate-limit counters, scheduler dedup and the realtime event fan-out** across instances. Without it each process counts alone and realtime events stay in-process — see §Scaling. |
 | `SENTRY_DSN` | unset | Enables Sentry error monitoring. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | unset | OTLP traces endpoint (e.g. `http://localhost:4318/v1/traces`); enables OpenTelemetry auto-instrumentation of http/fastify/pg. |
 | `HISTORY_RETENTION_DAYS` | `0` | `> 0` prunes entry-history snapshots older than N days. `0` = keep forever. **Destroys audit history** — see §Scheduled jobs. |
@@ -423,13 +423,20 @@ costs real money by surprise.
 
 ## Scaling
 
-- **Multiple API instances:** set `REDIS_URL`. It backs three shared stores at
-  once: soft edit locks **and field-level edit locks**, the rate-limit counters
-  (portal sign-up, per-user app creation), and scheduler dedup. Without it each
-  process keeps its own counters, so a per-hour limit becomes "per hour, per
-  instance" — the case an abuser exploits. WS presence and the Yjs
-  collaboration rooms remain per-instance (best-effort) — pin collaborative
-  editing to one instance, or accept per-instance rooms. Postgres does the rest.
+- **Multiple API instances:** set `REDIS_URL`. It backs four shared facilities
+  at once: soft edit locks **and field-level edit locks**, the rate-limit
+  counters (portal sign-up, per-user app creation), scheduler dedup, and — since
+  B45 — the **realtime event fan-out**, one pub/sub channel over which every
+  instance's websockets hear every instance's events. Without it each process
+  keeps its own counters, so a per-hour limit becomes "per hour, per instance" —
+  the case an abuser exploits — and realtime becomes per-instance too: the locks
+  would still be shared and correct, but the *notifications* about them would
+  not cross, so a colleague on another instance would see a lock chip appear
+  only on the client's 25-second safety poll. Two things remain genuinely
+  per-instance: **WS presence counts** (the online-members dots aggregate local
+  sockets only) and the **Yjs collaboration rooms** for rich text — pin
+  collaborative rich-text editing to one instance, or accept per-instance rooms.
+  Postgres does the rest.
 - **Data-plane growth:** any workspace can move to its own Postgres — insert its
   URL in `workspace_databases.database_url`, run migrations against the new DB
   (automatic at boot), copy the workspace's rows across. Since M61 the record

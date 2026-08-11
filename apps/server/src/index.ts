@@ -10,6 +10,7 @@ import { startConnectorScheduler, stopConnectorScheduler } from "./modules/conne
 import { startDomainRecheck, stopDomainRecheck } from "./modules/domains";
 import { startDormancy, stopDormancy } from "./modules/dormancy";
 import { startEgressFlush, stopEgressFlush } from "./modules/egress";
+import { startEventFanout, stopEventFanout } from "./modules/eventFanout";
 import { startReaper, stopReaper } from "./modules/reaper";
 import { startRetention, stopRetention } from "./modules/retention";
 import { startWorkflowScheduler, stopWorkflowScheduler } from "./modules/workflows/scheduler";
@@ -58,6 +59,9 @@ async function main() {
   startDomainRecheck();
   startReaper();
   startEgressFlush();
+  // B45 — with Redis configured, realtime events reach every instance's
+  // sockets, matching the lock stores that already share state through it.
+  if (env.REDIS_URL) startEventFanout(env.REDIS_URL);
 
   const shutdown = async () => {
     // Before `app.close()`: the buffered counts belong to responses already
@@ -70,6 +74,7 @@ async function main() {
     stopBackups();
     stopDomainRecheck();
     stopReaper();
+    await stopEventFanout();
     await app.close();
     await closeDataConnections();
     await controlSql.end();

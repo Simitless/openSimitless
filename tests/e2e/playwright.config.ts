@@ -21,6 +21,16 @@ export default defineConfig({
   },
   webServer: [
     {
+      // B45 — a real Redis, so the suite runs the multi-node paths the way a
+      // scaled deployment does: shared lock stores AND the event fan-out
+      // between the two API instances below. No persistence — state that
+      // matters across runs would defeat the fresh-database discipline.
+      command: 'redis-server --port 6390 --save "" --appendonly no',
+      port: 6390,
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+    },
+    {
       // B6 — a minimal OIDC IdP, so SSO sign-in is a real code exchange with
       // a real RS256 id_token rather than an inspection. See oidc-idp.mjs for
       // what it does and does not prove.
@@ -73,6 +83,9 @@ export default defineConfig({
         // request came next, nowhere near the cause.
         DB_POOL_MAX: "2",
         DB_CONTROL_POOL_MAX: "4",
+        // B45 — same Redis as :3001, so a lock or event on either instance
+        // is real on both. This is what `realtime-fanout.spec.ts` proves.
+        REDIS_URL: "redis://localhost:6390",
         // The storage audit is an admin operation, and the only instance with
         // a bucket to audit is this one. Same address as :3001 so one account
         // is an admin on both — they share the database.
@@ -128,6 +141,9 @@ export default defineConfig({
         // signs up a random address and therefore stays a non-admin, which is
         // what keeps the "refuses non-admins" assertions meaningful.
         ADMIN_EMAILS: "platform-admin@example.test",
+        // B45 — locks and events shared with the :3002 instance through the
+        // Redis above; the whole suite now runs the multi-node code paths.
+        REDIS_URL: "redis://localhost:6390",
         // B6 — the deployment's own IdP is the double above, so
         // `sso-oidc.spec.ts` exercises a real code exchange. Every other
         // spec merely gains an extra button on the sign-in form.
