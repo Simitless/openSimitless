@@ -302,6 +302,12 @@ rule is broken, and so is any later write that would break it. `op` is
 or `{"kind":"parentField","fieldId":...}` — payments within an invoice's
 total. This is double-entry's shape, and budgets', and stock floors'.
 
+**A closed period, when settled records must stay settled.** On a table's
+config, `periodLock: {"fieldId": "<date field>", "until": "YYYY-MM-DD"}` —
+records dated on or before `until` refuse edits and deletes, nothing new can
+be dated into the period, and sub-table rows settle with their parent.
+Closing a month is moving `until` forward; reopening is moving it back.
+
 What none of this does: loops, recursion, arbitrary algorithms, or calling three
 systems inside one transaction. When you hit that, say so plainly — a webhook
 out to a small service the user does own is often the honest middle, and it

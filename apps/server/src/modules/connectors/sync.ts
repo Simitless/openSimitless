@@ -5,6 +5,7 @@ import type { DataDb } from "../../db/routing";
 import { bus } from "../../realtime";
 import { entryTableFor } from "../entries/entryTable";
 import { aggregateRuleErrors } from "../entries/childAggregates";
+import { periodLockErrors } from "../entries/periodLock";
 import { type WriteRules, writeRulesOf } from "../entries/constraints";
 import { prepareEntryData } from "../entries/prepare";
 import { applySequences } from "../entries/sequence";
@@ -158,6 +159,23 @@ export async function syncConnector(
         errors.push({
           row: -1,
           message: aggregateErrors.map((error) => error.message).join("; "),
+        });
+      continue;
+    }
+    // Period locks: the incoming day only — the sync plan does not carry the
+    // stored row, so an update to a frozen record is caught by the incoming
+    // date when the source still sends it, and by the API paths otherwise.
+    const periodErrors = await periodLockErrors(db, connector.workspaceId, {
+      typeId: connector.typeId,
+      entryId: item.existingId ?? null,
+      parentId: null,
+      data: item.data,
+    });
+    if (periodErrors.length > 0) {
+      if (errors.length < 20)
+        errors.push({
+          row: -1,
+          message: periodErrors.map((error) => error.message).join("; "),
         });
       continue;
     }

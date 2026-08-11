@@ -1387,6 +1387,11 @@ export default function SchemaPanel({
     patchTypeConfig.mutate({ acl: Object.keys(next).length > 0 ? next : undefined });
   };
   const childCount = { ...((table.config.childCount ?? {}) as { min?: number; max?: number }) };
+  const periodLock = (table.config.periodLock ?? null) as {
+    fieldId: string;
+    until: string;
+  } | null;
+  const periodFields = fields.filter((field) => field.kind === "date" || field.kind === "datetime");
   const rowLevel = (table.config.rowLevel ?? {}) as { read?: boolean; write?: boolean };
   const setRowLevel = (key: "read" | "write", on: boolean) => {
     const next = { ...rowLevel, [key]: on };
@@ -2280,6 +2285,55 @@ export default function SchemaPanel({
           Overrides app-level access for this table's records; the colour tints its title.
           Own-records limits apply to members and viewers; admins always see everything.
         </p>
+        {periodFields.length > 0 && (
+          <div className="mt-3 text-sm text-gray-500" data-testid="period-lock">
+            <span className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+              Closed period
+              <HelpTip label="Help about closed periods">
+                Records dated on or before the closing day are settled: no edits, no deletes, and
+                nothing new dated into the period — sub-table rows settle with their parent. Closing
+                a month is moving the day forward; reopening is moving it back, and both land in the
+                app's config history.
+              </HelpTip>
+            </span>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <select
+                className="rounded-lg border px-2 py-1"
+                value={periodLock?.fieldId ?? ""}
+                onChange={(event) => {
+                  const fieldId = event.target.value;
+                  if (!fieldId) return patchTypeConfig.mutate({ periodLock: undefined });
+                  patchTypeConfig.mutate({
+                    periodLock: { fieldId, until: periodLock?.until ?? "" },
+                  });
+                }}
+              >
+                <option value="">no closed period</option>
+                {periodFields.map((field) => (
+                  <option key={field.id} value={field.id}>
+                    by {field.name}
+                  </option>
+                ))}
+              </select>
+              {periodLock?.fieldId && (
+                <label className="flex items-center gap-1">
+                  closed through
+                  <input
+                    type="date"
+                    className="rounded-lg border px-2 py-1"
+                    defaultValue={periodLock.until}
+                    onBlur={(event) => {
+                      const until = event.target.value;
+                      patchTypeConfig.mutate({
+                        periodLock: until ? { fieldId: periodLock.fieldId, until } : undefined,
+                      });
+                    }}
+                  />
+                </label>
+              )}
+            </div>
+          </div>
+        )}
         <RecordRulesEditor
           fields={fields.filter((field) => field.kind !== "object")}
           fieldTypes={fieldTypes.data ?? []}

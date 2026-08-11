@@ -21,6 +21,7 @@ import {
 } from "../modules/entries/acl";
 import { removeChildrenRefusal, writeRulesOf } from "../modules/entries/constraints";
 import { aggregateRuleErrors, deleteAggregateErrors } from "../modules/entries/childAggregates";
+import { periodDeleteRefusal, periodLockErrors } from "../modules/entries/periodLock";
 import { fillTemplate } from "../modules/entries/emailTemplate";
 import { entryTableFor } from "../modules/entries/entryTable";
 import {
@@ -425,6 +426,14 @@ export default async function collabRoutes(app: FastifyInstance) {
             registry,
           );
           if (aggErrs.length > 0) return aggErrs;
+          const periodErrs = await periodLockErrors(tx, workspaceId, {
+            typeId: body.typeId,
+            entryId: row.id,
+            parentId: row.parentId,
+            data: merged,
+            storedData: fromStorage(fields, row.data),
+          });
+          if (periodErrs.length > 0) return periodErrs;
           await tx
             .update(table)
             .set({ data: toStorage(fields, merged), updatedAt: new Date() })
@@ -472,9 +481,13 @@ export default async function collabRoutes(app: FastifyInstance) {
       // single-record delete and not by the bulk one is a rule you get around
       // by ticking two boxes.
       const doomed = await db
-        .select({ id: table.id, parentId: table.parentId })
+        .select({ id: table.id, parentId: table.parentId, data: table.data })
         .from(table)
         .where(and(eq(table.workspaceId, workspaceId), inArray(table.id, body.ids)));
+      // A settled record cannot be bulk-deleted either; lines settle with
+      // their parent. Direct deletes only, like the cardinality floor below.
+      const periodRefused = await periodDeleteRefusal(db, workspaceId, body.typeId, doomed);
+      if (periodRefused) return reply.code(422).send({ errors: [{ message: periodRefused }] });
       const removing = new Map<string, number>();
       for (const row of doomed)
         if (row.parentId) removing.set(row.parentId, (removing.get(row.parentId) ?? 0) + 1);

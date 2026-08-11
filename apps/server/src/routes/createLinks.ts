@@ -15,6 +15,7 @@ import { recordConfigHistory } from "../modules/configHistory";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { writeRulesOf } from "../modules/entries/constraints";
 import { aggregateRuleErrors } from "../modules/entries/childAggregates";
+import { periodLockErrors } from "../modules/entries/periodLock";
 import { prepareEntryData } from "../modules/entries/prepare";
 import { applySequences } from "../modules/entries/sequence";
 import { toStorage } from "../modules/entries/storageEncoding";
@@ -216,6 +217,13 @@ export default async function createLinkRoutes(app: FastifyInstance) {
         registry,
       );
       if (aggregateErrors.length > 0) return reply.code(422).send({ errors: aggregateErrors });
+      const periodErrors = await periodLockErrors(db, workspaceId, {
+        typeId: table.id,
+        entryId: null,
+        parentId: null,
+        data,
+      });
+      if (periodErrors.length > 0) return reply.code(422).send({ errors: periodErrors });
 
       const entryTable = entryTableFor(table.id);
       const [created] = await db

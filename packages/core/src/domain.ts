@@ -458,6 +458,32 @@ export const childAggregateSchema = z.object({
 export type ChildAggregate = z.infer<typeof childAggregateSchema>;
 
 /**
+ * A closed period on a table — the accounting primitive M41's app lock is too
+ * blunt for. The app lock freezes everything forever; a period lock says
+ * "records dated on or before `until` are settled" and leaves the current
+ * period open. Closing a month is moving `until` forward; reopening is moving
+ * it back, and both are config edits, so they land in the hash-chained config
+ * history like every other change to the schema.
+ *
+ * `until` is a plain date, inclusive, read in the workspace's zone — where
+ * the day boundary falls is the maker's clock, not each writer's.
+ */
+export const periodLockSchema = z.object({
+  /** The date/datetime field that says which period a record belongs to. */
+  fieldId: idSchema("type"),
+  /** Last closed day, YYYY-MM-DD inclusive. */
+  until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+export type PeriodLock = z.infer<typeof periodLockSchema>;
+
+/** Read a table's period lock out of its free-form config, permissively. */
+export function periodLockOf(config: unknown): PeriodLock | null {
+  const raw = (config as { periodLock?: unknown } | null)?.periodLock;
+  const result = periodLockSchema.safeParse(raw);
+  return result.success ? result.data : null;
+}
+
+/**
  * Read a sub-table's aggregate rules out of its free-form config — permissive
  * for the same reason as `constraintsOf`: a malformed rule is dropped rather
  * than taking every write to the table down with it.

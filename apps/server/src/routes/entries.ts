@@ -48,6 +48,7 @@ import {
   measuresSchema,
 } from "../modules/entries/aggregate";
 import { aggregateRuleErrors, deleteAggregateErrors } from "../modules/entries/childAggregates";
+import { periodDeleteRefusal, periodLockErrors } from "../modules/entries/periodLock";
 import {
   collectRefIds,
   displayValueOf,
@@ -1082,6 +1083,15 @@ export default async function entryRoutes(app: FastifyInstance) {
         registry,
       );
       if (restoreAggregates.length > 0) return reply.code(422).send({ errors: restoreAggregates });
+      // A settled record cannot be rolled back into either.
+      const restorePeriod = await periodLockErrors(db, workspaceId, {
+        typeId: snapshot.typeId,
+        entryId,
+        parentId: existing.parentId,
+        data: restored,
+        storedData: fromStorage(fields, existing.data),
+      });
+      if (restorePeriod.length > 0) return reply.code(422).send({ errors: restorePeriod });
       recordEntryHistory(db, {
         workspaceId,
         entryId,
@@ -1517,6 +1527,13 @@ export default async function entryRoutes(app: FastifyInstance) {
           registry,
         );
         if (aggregateErrors.length > 0) return { uniqueErrors: aggregateErrors };
+        const periodErrors = await periodLockErrors(tx, workspaceId, {
+          typeId: body.typeId,
+          entryId: null,
+          parentId: body.parentId ?? null,
+          data,
+        });
+        if (periodErrors.length > 0) return { uniqueErrors: periodErrors };
         const [row] = await tx
           .insert(table)
           .values({
@@ -1701,6 +1718,14 @@ export default async function entryRoutes(app: FastifyInstance) {
           registry,
         );
         if (aggregateErrors.length > 0) return { uniqueErrors: aggregateErrors };
+        const periodErrors = await periodLockErrors(tx, workspaceId, {
+          typeId,
+          entryId,
+          parentId: existing.parentId,
+          data: merged,
+          storedData: fromStorage(fields, existing.data),
+        });
+        if (periodErrors.length > 0) return { uniqueErrors: periodErrors };
         const [row] = await tx
           .update(table)
           .set({
@@ -1777,11 +1802,17 @@ export default async function entryRoutes(app: FastifyInstance) {
       const { db } = await dataDbForWorkspace(workspaceId);
       const table = entryTableFor(typeId);
       const [target] = await db
-        .select({ createdBy: table.createdBy, parentId: table.parentId })
+        .select({ createdBy: table.createdBy, parentId: table.parentId, data: table.data })
         .from(table)
         .where(and(eq(table.workspaceId, workspaceId), eq(table.id, entryId)))
         .limit(1);
       if (!target) return reply.code(404).send({ error: "entry not found" });
+      // A settled record cannot be deleted; a line settles with its parent.
+      // Direct deletes only — a cascade cannot start from a frozen parent.
+      const periodRefused = await periodDeleteRefusal(db, workspaceId, typeId, [
+        { data: target.data, parentId: target.parentId },
+      ]);
+      if (periodRefused) return reply.code(422).send({ errors: [{ message: periodRefused }] });
       const deleteConfig = await typeConfigOf(db, workspaceId, typeId);
       if (typeAccessDenied(deleteConfig, currentRole(request), "write"))
         return reply
