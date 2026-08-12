@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B46 | **Presence stack** (#12 P2: who is on this screen) | ✅ | section below — an avatar stack of the colleagues on a table, from a TTL'd presence store (Redis when configured, so it is correct across instances now that B45 fans the events out). Presence grants and refuses nothing: it is what tells you somebody is here *before* you start typing, where B44's chip only speaks once two people are already in the same field |
 | B45 | **Realtime fan-out** (the bus across instances) | ✅ | section below — with `REDIS_URL` set, every realtime event reaches every instance's websockets through one pub/sub channel, matching the lock stores that already share state through Redis; without it, single-node behaviour is unchanged. Proved by a two-instance e2e: a lock taken through one instance surfaces as B44's chip in a browser connected to the other, within push latency |
 | B44 | **Co-editing depth P1** (#12: merge + cell claims) | ✅ | section below — two sessions editing different fields of one record both survive: forms save only what their session touched and the server merges per field; a peer's save flows live into every untouched field of a still-open form; inline cells take the (record × field) lock at the click and refuse a second editor with a named chip |
 | B6 | **Self-host SSO** (maker sign-in through your own IdP, OIDC) | ✅ P1 | section below — one OIDC provider per deployment from four env vars (Keycloak, Entra, Okta, Authelia…), complete-or-absent like the social providers; discovery does the endpoint work, the IdP is a trusted email authority for account linking, and the sign-in button carries the deployment's own name for it. SAML and per-workspace IdPs deliberately later |
@@ -1994,6 +1995,48 @@ the filter builder is for — build the rule's inverse as a view. Folding
 constraint violations into the M62 issue report is the natural next step and is
 one scan away.
 
+## B46 — Presence: who is on this screen ✅ shipped (2026-08-12)
+
+The visible half of #12. B44 made the editing CLAIM visible — the 🔒 chip on
+a field somebody is drafting — which only speaks once two people are already
+in the same field. This is the earlier signal: an avatar stack of the people
+simply *here*, so a maker knows before they start typing. It grants and
+refuses nothing, deliberately: a presence indicator that blocked anything
+would be a lock wearing a friendlier face.
+
+**The store** (`modules/presence.ts`) follows the lock stores exactly —
+ephemeral, TTL'd, in-memory by default and Redis when configured, which
+with B45's fan-out makes an avatar stack correct across instances rather
+than showing only the people who happen to share a node. A 45-second TTL
+(longer than a lock's, since presence should survive a slow tab rather than
+a walk away), a 20-second heartbeat while a screen is open, and an explicit
+leave on unmount.
+
+**One trap, caught by a unit test rather than by a user**: a table's place
+string is a PREFIX of every record place inside it (`typ_1` vs
+`typ_1:rec_1`), so the obvious prefix scan reports everyone reading any
+record as viewing the table. The separator before the viewer id is `|`,
+which no id contains, and `presence.test.ts` pins exactly that case.
+
+**The place is derived server-side** from access-checked ids — the client
+names a `typeId` (and optionally an `entryId`), never a place string — so
+presence cannot be turned into a probe for another workspace's rows; the
+e2e asserts the 404. Arrival is broadcast only when somebody actually
+arrives: publishing on every heartbeat would turn a workspace-wide
+invalidation into a 20-second metronome.
+
+The e2e runs two browsers and asserts both halves, appearing and leaving.
+Its timeouts are deliberately generous: arrival normally lands in under a
+second over the push, but the hook also polls every 30s because a push can
+be lost (the dev server's websocket proxy drops one now and then, and a
+real deployment can too) — asserting only the push made the spec fail on a
+transport artefact rather than on the feature, which is exactly the kind of
+flake that teaches people to re-run a suite instead of reading it.
+
+Deliberately not yet: presence on the record screen (the store and the hook
+already take an `entryId`; only the placement is unbuilt), and cursor-level
+presence outside rich text.
+
 ## B45 — Realtime fan-out: the bus across instances ✅ shipped (2026-08-11)
 
 The event bus was in-process while the lock stores have spoken Redis since
@@ -3883,8 +3926,9 @@ artifact the API/MCP/LLM story needs — in progress next.
 12. **Realtime co-editing depth** — 🟡 P1 shipped as B44 (section above):
     dirty-field merge saves, live draft reconciliation, and inline cells
     claiming the (record × field) lock at the click; multi-node bus fan-out
-    then shipped as B45. Still open: presence beyond the editing claim
-    (avatar stacks, and the cross-instance aggregation it would need).
+    then shipped as B45, and the presence stack as B46. Still open: presence
+    on the record screen (the store already takes an entryId), and
+    cursor-level presence outside rich text.
 13. **Enable the Biome linter** — 🟡 slice 1 and the accessibility slice
     shipped, the rest deliberately deferred. The policy is an explicit
     allow-list, never the recommended preset: a rule goes into `biome.json`

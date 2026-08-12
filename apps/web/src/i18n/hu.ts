@@ -263,4 +263,8 @@ export const hu: Partial<Record<TranslationKey, string>> = {
 
   // Self-host SSO sign-in (B6)
   "auth.continueWithSso": "Folytatás ezzel: {name}",
+
+  // Presence stack — who else is on this screen (#12 P2)
+  "presence.here": "Most itt: {names}",
+  "presence.someone": "Valaki más",
 };

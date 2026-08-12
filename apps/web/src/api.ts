@@ -2203,6 +2203,31 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/restore/${historyId}`,
       json({}),
     ),
+  /**
+   * #12 P2 — who is on one screen (a table, or one record of it). The place
+   * is derived server-side from these ids; the client never names it.
+   */
+  placePresence: (workspaceId: string, appId: string, typeId: string, entryId?: string | null) =>
+    request<{ viewers: string[] }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/presence?typeId=${typeId}${
+        entryId ? `&entryId=${entryId}` : ""
+      }`,
+    ),
+  enterPlace: (workspaceId: string, appId: string, typeId: string, entryId?: string | null) =>
+    request<{ viewers: string[] }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/presence?typeId=${typeId}${
+        entryId ? `&entryId=${entryId}` : ""
+      }`,
+      json({}),
+    ),
+  leavePlace: (workspaceId: string, appId: string, typeId: string, entryId?: string | null) =>
+    request<void>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/presence?typeId=${typeId}${
+        entryId ? `&entryId=${entryId}` : ""
+      }`,
+      { method: "DELETE" },
+    ),
+
   presence: (workspaceId: string) =>
     request<{ online: string[] }>(`/api/workspaces/${workspaceId}/presence`),
   acquireLock: (workspaceId: string, appId: string, typeId: string, entryId: string) =>

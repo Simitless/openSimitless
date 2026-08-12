@@ -262,4 +262,8 @@ export const sv: Partial<Record<TranslationKey, string>> = {
 
   // Self-host SSO sign-in (B6)
   "auth.continueWithSso": "Fortsätt med {name}",
+
+  // Presence stack — who else is on this screen (#12 P2)
+  "presence.here": "Här nu: {names}",
+  "presence.someone": "Någon annan",
 };

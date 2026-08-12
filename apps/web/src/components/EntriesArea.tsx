@@ -17,6 +17,7 @@ import {
   type TypeNode,
 } from "../api";
 import { useT } from "../i18n";
+import { usePlacePresence } from "../usePlacePresence";
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { clientRegistry } from "../plugins";
 import { statsScope, toggleSelected } from "../selection";
@@ -25,6 +26,7 @@ import Dropdown, { dropdownItem } from "./Dropdown";
 import EmbedSnippet from "./EmbedSnippet";
 import EntriesTable, { type TableViewState } from "./EntriesTable";
 import { ExternalViewFrame } from "./ExternalViewFrame";
+import PresenceStack from "./PresenceStack";
 import FilterGroupBuilder, { countConditions, EMPTY_TREE } from "./FilterBuilder";
 import EntryFormPanel from "./EntryFormPanel";
 import ImportPanel from "./ImportPanel";
@@ -117,6 +119,9 @@ export default function EntriesArea({
 }) {
   const queryClient = useQueryClient();
   const t = useT();
+  // #12 P2 — presence for this table (the record-level stack lives on the
+  // record screen; this one is "who is looking at this data").
+  const presence = usePlacePresence(workspaceId, appId, table.id);
   const [viewKind, setViewKind] = useState("table");
   const [viewConfig, setViewConfig] = useState<Record<string, unknown>>({});
   // Live table view state (sort / hidden columns / group / page size) reported
@@ -661,6 +666,10 @@ export default function EntriesArea({
           type · perspective · filters · utilities · new-entry. The data is the
           star; controls stay compact icons with tooltips. */}
         <div className="mb-3 flex flex-wrap items-center gap-2">
+          {/* #12 P2 — who else is on this table, before anybody starts
+            typing. Leads the toolbar because it is about the people, not
+            about the controls. */}
+          <PresenceStack workspaceId={workspaceId} userIds={presence.others} />
           {/* Display type — icon picker (legacy per-view glyphs). B15's
             noViewSwitch just hides the picker; the view itself doesn't reset. */}
           {!noViewSwitch && (

@@ -264,4 +264,8 @@ export const cy: Partial<Record<TranslationKey, string>> = {
 
   // Self-host SSO sign-in (B6)
   "auth.continueWithSso": "Parhau gyda {name}",
+
+  // Presence stack — who else is on this screen (#12 P2)
+  "presence.here": "Yma nawr: {names}",
+  "presence.someone": "Rhywun arall",
 };

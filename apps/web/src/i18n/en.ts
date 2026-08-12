@@ -270,6 +270,10 @@ export const en = {
 
   // Self-host SSO sign-in (B6)
   "auth.continueWithSso": "Continue with {name}",
+
+  // Presence stack — who else is on this screen (#12 P2)
+  "presence.here": "Here now: {names}",
+  "presence.someone": "Someone else",
 } as const;
 
 export type TranslationKey = keyof typeof en;
