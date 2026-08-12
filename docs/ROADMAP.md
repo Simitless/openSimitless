@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B45 | **Realtime fan-out** (the bus across instances) | ✅ | section below — with `REDIS_URL` set, every realtime event reaches every instance's websockets through one pub/sub channel, matching the lock stores that already share state through Redis; without it, single-node behaviour is unchanged. Proved by a two-instance e2e: a lock taken through one instance surfaces as B44's chip in a browser connected to the other, within push latency |
 | B44 | **Co-editing depth P1** (#12: merge + cell claims) | ✅ | section below — two sessions editing different fields of one record both survive: forms save only what their session touched and the server merges per field; a peer's save flows live into every untouched field of a still-open form; inline cells take the (record × field) lock at the click and refuse a second editor with a named chip |
 | B6 | **Self-host SSO** (maker sign-in through your own IdP, OIDC) | ✅ P1 | section below — one OIDC provider per deployment from four env vars (Keycloak, Entra, Okta, Authelia…), complete-or-absent like the social providers; discovery does the endpoint work, the IdP is a trusted email authority for account linking, and the sign-in button carries the deployment's own name for it. SAML and per-workspace IdPs deliberately later |
 | B43 | **generateSeries workflow action** (schedules that add up) | ✅ | section below — one record fans out into a dated series: instalments under a loan, depreciation lines, recurring invoices; month steps clamp to short months without drifting, a divided total splits largest-remainder so the lines sum back exactly, and every line goes through the same guarded write pipeline (period locks, aggregate rules, quotas, cardinality) |
@@ -1993,6 +1994,43 @@ the filter builder is for — build the rule's inverse as a view. Folding
 constraint violations into the M62 issue report is the natural next step and is
 one scan away.
 
+## B45 — Realtime fan-out: the bus across instances ✅ shipped (2026-08-11)
+
+The event bus was in-process while the lock stores have spoken Redis since
+day one — a quietly broken middle state on any deployment running two
+instances: locks shared, the events announcing them not. A field lock taken
+through instance A was real on instance B and invisible to it until the
+25-second safety poll; everything B44 built (chips, live reconciliation)
+would lag exactly when a deployment is busy enough to need a second
+instance.
+
+**The bridge** (`modules/eventFanout.ts`) is one Redis pub/sub channel.
+Every locally-published event is forwarded stamped with the instance's id;
+a received message from another instance dispatches to local sockets only
+and is never re-forwarded (the channel is flat — re-forwarding would echo
+forever). Messages that are malformed or from a different protocol version
+are dropped, not crashed on: a rolling deploy briefly runs two versions
+against one channel. The failure posture is the lock stores': log and
+carry on — events are invalidation hints, and a Redis outage degrades
+remote clients to the polls they already have rather than taking a request
+down. Without `REDIS_URL` nothing changes; the bus stays purely in-process.
+
+**Proved with two real instances**: the e2e suite now boots a real
+`redis-server` beside the OIDC and S3 doubles, both API instances get
+`REDIS_URL` (so the whole suite exercises the Redis lock paths it never
+did before), and `realtime-fanout.spec.ts` takes a field lock through the
+:3002 instance and watches it surface as B44's 🔒 chip in a browser whose
+websocket is on :3001 — with assertion timeouts well under the safety
+poll, so the push is what passed, not the poll. Writing the spec found a
+real subtlety worth recording: the colleague's form autofocuses its first
+field, which correctly claims that field's lock for THEM — so the spec
+locks the second field, and an acquire that loses the race publishes
+nothing, exactly as it should.
+
+Presence queries (`onlineUserIds`, `isConnected`) still read local sockets
+only — cross-instance presence aggregation belongs to #12 P2's avatar
+work, not to event delivery.
+
 ## B44 — Co-editing depth P1: merge and cell claims ✅ shipped (2026-08-11)
 
 Backlog #12 asked for "cell-level presence and merge instead of whole-record
@@ -3844,8 +3882,9 @@ artifact the API/MCP/LLM story needs — in progress next.
     catalogue on top of install-by-URL.
 12. **Realtime co-editing depth** — 🟡 P1 shipped as B44 (section above):
     dirty-field merge saves, live draft reconciliation, and inline cells
-    claiming the (record × field) lock at the click. Still open: presence
-    beyond the editing claim (avatar stacks), multi-node bus fan-out.
+    claiming the (record × field) lock at the click; multi-node bus fan-out
+    then shipped as B45. Still open: presence beyond the editing claim
+    (avatar stacks, and the cross-instance aggregation it would need).
 13. **Enable the Biome linter** — 🟡 slice 1 and the accessibility slice
     shipped, the rest deliberately deferred. The policy is an explicit
     allow-list, never the recommended preset: a rule goes into `biome.json`
