@@ -266,4 +266,21 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   // Presence stack — who else is on this screen (#12 P2)
   "presence.here": "Her nå: {names}",
   "presence.someone": "Noen andre",
+
+  // Force-released field claims (B47)
+  "locks.revoked": "frigjort av en administrator",
+  "locks.revokedDraft":
+    "Den ulagrede endringen din i {fields} ble forkastet: en administrator frigjorde feltet slik at noen andre kunne redigere det.",
+  "locks.title": "Hvem jobber nå",
+  "locks.hint":
+    "Felt som redaktører holder akkurat nå. Å frigjøre ett forkaster innehaverens ulagrede endring — bruk det når et skjema som står åpent blokkerer andre.",
+  "locks.none": "Ingen holder et felt akkurat nå.",
+  "locks.release": "Frigjør",
+  "locks.expiresIn": "utløper om {seconds}s",
+
+  // Who is working — the admin's live editing view (B47)
+  "locks.onTable": "i {table}",
+  "locks.onRecord": "på en post i {table}",
+  "locks.releaseConfirm":
+    "Frigjøre {field}? Enhver ulagret endring {name} har gjort i det feltet blir forkastet.",
 };

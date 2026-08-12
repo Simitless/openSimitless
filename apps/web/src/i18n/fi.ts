@@ -266,4 +266,21 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   // Presence stack — who else is on this screen (#12 P2)
   "presence.here": "Paikalla nyt: {names}",
   "presence.someone": "Joku muu",
+
+  // Force-released field claims (B47)
+  "locks.revoked": "ylläpitäjä vapautti",
+  "locks.revokedDraft":
+    "Tallentamaton muutoksesi kenttään {fields} hylättiin: ylläpitäjä vapautti kentän, jotta joku muu voi muokata sitä.",
+  "locks.title": "Kuka työskentelee",
+  "locks.hint":
+    "Kentät, joita muokkaajat pitävät juuri nyt. Vapauttaminen hylkää pitäjän tallentamattoman muutoksen — käytä sitä, kun auki jätetty lomake estää muita.",
+  "locks.none": "Kukaan ei pidä kenttää juuri nyt.",
+  "locks.release": "Vapauta",
+  "locks.expiresIn": "vanhenee {seconds}s kuluttua",
+
+  // Who is working — the admin's live editing view (B47)
+  "locks.onTable": "taulukossa {table}",
+  "locks.onRecord": "tietueella taulukossa {table}",
+  "locks.releaseConfirm":
+    "Vapautetaanko {field}? Kaikki käyttäjän {name} tallentamattomat muutokset kyseiseen kenttään hylätään.",
 };

@@ -1,8 +1,9 @@
 import { type FieldInputContext, HelpTip, isHelperField } from "@simitless/plugin-sdk/client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, type TypeNode } from "../api";
 import { authClient } from "../auth-client";
 import { draftValueErrors, type LocalFieldError, missingRequired } from "../fieldValidation";
+import { useT } from "../i18n";
 import { clientRegistry } from "../plugins";
 import { useEntryFieldLocks } from "../useEntryFieldLocks";
 import LockableField from "./LockableField";
@@ -120,6 +121,31 @@ export default function EntryFormPanel({
       onSave(data);
     }
   };
+  /**
+   * B47 — an admin took this session's claim on a field. The draft for that
+   * field is dropped (back to what is stored) and named in a notice: keeping
+   * it would let a later Save land on top of whoever picked the field up,
+   * which is the clobber the touched-subset save exists to prevent.
+   */
+  const [revokedFields, setRevokedFields] = useState<string[]>([]);
+  const handleRevoked = useCallback((fieldId: string) => {
+    setTouched((previous) => {
+      const next = new Set(previous);
+      next.delete(fieldId);
+      return next;
+    });
+    setData((previous) => {
+      const next = { ...previous };
+      const stored = initialRef.current[fieldId];
+      if (stored === undefined) delete next[fieldId];
+      else next[fieldId] = stored;
+      return next;
+    });
+    setRevokedFields((previous) =>
+      previous.includes(fieldId) ? previous : [...previous, fieldId],
+    );
+  }, []);
+
   const fieldLocks = useEntryFieldLocks(
     lockScope?.workspaceId ?? "",
     lockScope?.appId ?? "",
@@ -160,8 +186,22 @@ export default function EntryFormPanel({
     return context;
   };
 
+  const t = useT();
+
   return (
     <div className="mb-4 rounded-lg border bg-blue-50/40 p-4">
+      {revokedFields.length > 0 && (
+        <p
+          className="mb-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+          data-testid="revoked-notice"
+        >
+          {t("locks.revokedDraft", {
+            fields: revokedFields
+              .map((fieldId) => fields.find((field) => field.id === fieldId)?.name ?? fieldId)
+              .join(", "),
+          })}
+        </p>
+      )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {/* B15 — a helper field holds a value for a formula or an import; it
             is not something to fill in, so it is not on the form. Not a
@@ -239,6 +279,7 @@ export default function EntryFormPanel({
                           acquire={fieldLocks.acquire}
                           release={fieldLocks.release}
                           holdOpen={touched.has(field.id)}
+                          onRevoked={handleRevoked}
                         >
                           {input}
                         </LockableField>

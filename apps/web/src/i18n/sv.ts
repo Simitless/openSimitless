@@ -266,4 +266,21 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   // Presence stack — who else is on this screen (#12 P2)
   "presence.here": "Här nu: {names}",
   "presence.someone": "Någon annan",
+
+  // Force-released field claims (B47)
+  "locks.revoked": "frigjord av en administratör",
+  "locks.revokedDraft":
+    "Din osparade ändring i {fields} kastades: en administratör frigjorde fältet så att någon annan kunde redigera det.",
+  "locks.title": "Vem arbetar",
+  "locks.hint":
+    "Fält som redigerare håller just nu. Att frigöra ett kastar innehavarens osparade ändring — använd det när ett formulär som lämnats öppet blockerar andra.",
+  "locks.none": "Ingen håller ett fält just nu.",
+  "locks.release": "Frigör",
+  "locks.expiresIn": "går ut om {seconds}s",
+
+  // Who is working — the admin's live editing view (B47)
+  "locks.onTable": "i {table}",
+  "locks.onRecord": "på en post i {table}",
+  "locks.releaseConfirm":
+    "Frigöra {field}? Alla osparade ändringar som {name} gjort i det fältet kastas.",
 };
