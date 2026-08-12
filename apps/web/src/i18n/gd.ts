@@ -279,4 +279,21 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   // Presence stack — who else is on this screen (#12 P2)
   "presence.here": "An seo an-dràsta: {names}",
   "presence.someone": "Cuideigin eile",
+
+  // Force-released field claims (B47)
+  "locks.revoked": "air a shaoradh le rianaire",
+  "locks.revokedDraft":
+    "Chaidh an t-atharrachadh gun sàbhaladh agad air {fields} a leigeil seachad: shaor rianaire an raon gus am b' urrainn do chuideigin eile a dheasachadh.",
+  "locks.title": "Cò tha ag obair",
+  "locks.hint":
+    "Raointean a tha luchd-deasachaidh a' cumail an-dràsta. Ma shaoras tu fear, thèid an t-atharrachadh gun sàbhaladh aca a leigeil seachad — cleachd e nuair a tha foirm fhosgailte a' bacadh chàich.",
+  "locks.none": "Chan eil duine a' cumail raon an-dràsta.",
+  "locks.release": "Saor",
+  "locks.expiresIn": "falbhaidh e an ceann {seconds}s",
+
+  // Who is working — the admin's live editing view (B47)
+  "locks.onTable": "ann an {table}",
+  "locks.onRecord": "air clàr ann an {table}",
+  "locks.releaseConfirm":
+    "A bheil thu airson {field} a shaoradh? Thèid atharrachadh sam bith gun sàbhaladh a rinn {name} air an raon sin a leigeil seachad.",
 };

@@ -282,4 +282,21 @@ export const fr: Record<TranslationKey, string> = {
   // Presence stack — who else is on this screen (#12 P2)
   "presence.here": "Ici en ce moment : {names}",
   "presence.someone": "Quelqu'un d'autre",
+
+  // Force-released field claims (B47)
+  "locks.revoked": "libéré par un administrateur",
+  "locks.revokedDraft":
+    "Votre modification non enregistrée sur {fields} a été abandonnée : un administrateur a libéré le champ pour qu'une autre personne puisse le modifier.",
+  "locks.title": "Qui travaille",
+  "locks.hint":
+    "Champs actuellement retenus par des éditeurs. En libérer un abandonne la modification non enregistrée de la personne qui le retient — à utiliser quand un formulaire resté ouvert bloque les autres.",
+  "locks.none": "Personne ne retient de champ pour le moment.",
+  "locks.release": "Libérer",
+  "locks.expiresIn": "expire dans {seconds}s",
+
+  // Who is working — the admin's live editing view (B47)
+  "locks.onTable": "dans {table}",
+  "locks.onRecord": "sur un enregistrement de {table}",
+  "locks.releaseConfirm":
+    "Libérer {field} ? Toute modification non enregistrée de {name} sur ce champ sera abandonnée.",
 };

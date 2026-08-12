@@ -2346,6 +2346,34 @@ export const api = {
       `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/fields/${fieldId}/lock?typeId=${typeId}`,
       { method: "DELETE" },
     ),
+  /**
+   * B47 — who is in this app and what they hold (admin+). The server scopes
+   * it to the app's own tables, so this never shows a neighbouring app's
+   * editors even though both stores are keyed by workspace.
+   */
+  appActivity: (workspaceId: string, appId: string) =>
+    request<{
+      locks: {
+        typeId: string;
+        typeName: string;
+        entryId: string;
+        fieldId: string;
+        holderId: string;
+        expiresInMs: number;
+      }[];
+      viewers: { typeId: string; typeName: string; entryId: string | null; userId: string }[];
+    }>(`/api/workspaces/${workspaceId}/applications/${appId}/activity`),
+  forceReleaseFieldLock: (
+    workspaceId: string,
+    appId: string,
+    typeId: string,
+    entryId: string,
+    fieldId: string,
+  ) =>
+    request<{ released: boolean; holderId: string | null }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/entries/${entryId}/fields/${fieldId}/lock/force?typeId=${typeId}`,
+      { method: "DELETE" },
+    ),
   castVote: (
     workspaceId: string,
     appId: string,

@@ -274,6 +274,23 @@ export const en = {
   // Presence stack — who else is on this screen (#12 P2)
   "presence.here": "Here now: {names}",
   "presence.someone": "Someone else",
+
+  // Force-released field claims (B47)
+  "locks.revoked": "released by an administrator",
+  "locks.revokedDraft":
+    "Your unsaved change to {fields} was discarded: an administrator released the field so somebody else could edit it.",
+  "locks.title": "Who is working",
+  "locks.hint":
+    "Fields currently held by editors. Releasing one discards the holder's unsaved change — use it when a form left open is blocking other people.",
+  "locks.none": "Nobody is holding a field right now.",
+  "locks.release": "Release",
+  "locks.expiresIn": "expires in {seconds}s",
+
+  // Who is working — the admin's live editing view (B47)
+  "locks.onTable": "in {table}",
+  "locks.onRecord": "on a record in {table}",
+  "locks.releaseConfirm":
+    "Release {field}? Any unsaved change {name} made to that field will be discarded.",
 } as const;
 
 export type TranslationKey = keyof typeof en;
