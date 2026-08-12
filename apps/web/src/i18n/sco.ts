@@ -267,4 +267,21 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   // Presence stack — who else is on this screen (#12 P2)
   "presence.here": "Here the nou: {names}",
   "presence.someone": "Somebody else",
+
+  // Force-released field claims (B47)
+  "locks.revoked": "lowsed by an administrator",
+  "locks.revokedDraft":
+    "Yer unsaved chynge tae {fields} wis cuisten oot: an administrator lowsed the field sae somebody else could edit it.",
+  "locks.title": "Wha's warkin",
+  "locks.hint":
+    "Fields haudit the nou by editors. Lowsin ane cuists oot the hauder's unsaved chynge — uise it whan a form left open is blockin ither fowk.",
+  "locks.none": "Naebody's haudin a field the nou.",
+  "locks.release": "Lowse",
+  "locks.expiresIn": "rins oot in {seconds}s",
+
+  // Who is working — the admin's live editing view (B47)
+  "locks.onTable": "in {table}",
+  "locks.onRecord": "on a record in {table}",
+  "locks.releaseConfirm":
+    "Lowse {field}? Ony unsaved chynge {name} made tae yon field will be cuisten oot.",
 };

@@ -265,4 +265,21 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   // Presence stack — who else is on this screen (#12 P2)
   "presence.here": "Aqui agora: {names}",
   "presence.someone": "Outra pessoa",
+
+  // Force-released field claims (B47)
+  "locks.revoked": "libertado por um administrador",
+  "locks.revokedDraft":
+    "A sua alteração não guardada em {fields} foi descartada: um administrador libertou o campo para que outra pessoa o pudesse editar.",
+  "locks.title": "Quem está a trabalhar",
+  "locks.hint":
+    "Campos atualmente retidos por editores. Libertar um descarta a alteração não guardada de quem o retém — use-o quando um formulário deixado aberto está a bloquear outras pessoas.",
+  "locks.none": "Ninguém está a reter um campo neste momento.",
+  "locks.release": "Libertar",
+  "locks.expiresIn": "expira em {seconds}s",
+
+  // Who is working — the admin's live editing view (B47)
+  "locks.onTable": "em {table}",
+  "locks.onRecord": "num registo em {table}",
+  "locks.releaseConfirm":
+    "Libertar {field}? Qualquer alteração não guardada que {name} tenha feito nesse campo será descartada.",
 };

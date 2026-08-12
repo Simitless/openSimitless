@@ -268,4 +268,21 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   // Presence stack — who else is on this screen (#12 P2)
   "presence.here": "Yma nawr: {names}",
   "presence.someone": "Rhywun arall",
+
+  // Force-released field claims (B47)
+  "locks.revoked": "rhyddhawyd gan weinyddwr",
+  "locks.revokedDraft":
+    "Cafodd eich newid heb ei gadw i {fields} ei ollwng: rhyddhaodd gweinyddwr y maes fel y gallai rhywun arall ei olygu.",
+  "locks.title": "Pwy sy'n gweithio",
+  "locks.hint":
+    "Meysydd sy'n cael eu dal gan olygyddion ar hyn o bryd. Mae rhyddhau maes yn gollwng newid heb ei gadw'r deiliad — defnyddiwch ef pan fo ffurflen agored yn rhwystro pobl eraill.",
+  "locks.none": "Nid oes neb yn dal maes ar hyn o bryd.",
+  "locks.release": "Rhyddhau",
+  "locks.expiresIn": "yn dod i ben ymhen {seconds}s",
+
+  // Who is working — the admin's live editing view (B47)
+  "locks.onTable": "yn nhabl {table}",
+  "locks.onRecord": "ar gofnod yn {table}",
+  "locks.releaseConfirm":
+    "Rhyddhau {field}? Bydd unrhyw newid heb ei gadw gan {name} i'r maes hwnnw'n cael ei ollwng.",
 };

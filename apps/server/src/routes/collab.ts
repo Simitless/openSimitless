@@ -4,15 +4,27 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAppAccess } from "../auth/appAccess";
 import { roleAtLeast } from "../auth/roles";
-import { currentRole, currentUserId, requireUser, requireWorkspaceMember } from "../auth/session";
+import {
+  currentRole,
+  currentUserId,
+  requireCapability,
+  requireUser,
+  requireWorkspaceMember,
+} from "../auth/session";
 import { controlDb } from "../db/control";
 import { dataDbForWorkspace } from "../db/routing";
 import { appLockGuard } from "../modules/appLock";
 import { type AppMail, asAppSmtp, sendViaAppSmtp } from "../modules/appSmtp";
-import { recordEntryHistory } from "../modules/audit";
+import { logAction, recordEntryHistory } from "../modules/audit";
 import { sanitizeTemplateBody } from "../modules/docTemplates";
 import { sendMail } from "../modules/email";
-import { clearPresence, markPresent, placeOf, presentIn } from "../modules/presence";
+import {
+  clearPresence,
+  markPresent,
+  placeOf,
+  presentIn,
+  presentInWorkspace,
+} from "../modules/presence";
 import {
   canReadField,
   lockedFieldErrors,
@@ -28,6 +40,8 @@ import { entryTableFor } from "../modules/entries/entryTable";
 import {
   acquireFieldLock,
   fieldLocksForEntry,
+  fieldLocksInWorkspace,
+  forceReleaseFieldLock,
   releaseFieldLock,
 } from "../modules/entries/fieldLocks";
 import { acquireLock, lockHolder, releaseLock } from "../modules/entries/locks";
@@ -166,7 +180,7 @@ export default async function collabRoutes(app: FastifyInstance) {
       .limit(1);
     if (!type) return null;
     if (entryId && !(await entryInApp(workspaceId, appId, typeId, entryId))) return null;
-    return placeOf(typeId, entryId);
+    return placeOf(workspaceId, typeId, entryId);
   }
 
   const presenceBase = "/workspaces/:workspaceId/applications/:appId/presence";
@@ -264,7 +278,7 @@ export default async function collabRoutes(app: FastifyInstance) {
       if (!typeId) return reply.code(400).send({ error: "typeId query param is required" });
       if (!(await entryInApp(workspaceId, appId, typeId, entryId)))
         return reply.code(404).send({ error: "entry not found" });
-      return { locks: await fieldLocksForEntry(entryId) };
+      return { locks: await fieldLocksForEntry({ workspaceId, typeId, entryId }) };
     },
   );
   app.post(
@@ -285,7 +299,10 @@ export default async function collabRoutes(app: FastifyInstance) {
       if (!typeId) return reply.code(400).send({ error: "typeId query param is required" });
       if (!(await entryInApp(workspaceId, appId, typeId, entryId)))
         return reply.code(404).send({ error: "entry not found" });
-      const result = await acquireFieldLock(entryId, fieldId, currentUserId(request));
+      const result = await acquireFieldLock(
+        { workspaceId, typeId, entryId, fieldId },
+        currentUserId(request),
+      );
       if (result.acquired) {
         bus.publish({
           scope: "locks",
@@ -313,9 +330,103 @@ export default async function collabRoutes(app: FastifyInstance) {
       if (!typeId) return reply.code(400).send({ error: "typeId query param is required" });
       if (!(await entryInApp(workspaceId, appId, typeId, entryId)))
         return reply.code(404).send({ error: "entry not found" });
-      await releaseFieldLock(entryId, fieldId, currentUserId(request));
+      await releaseFieldLock({ workspaceId, typeId, entryId, fieldId }, currentUserId(request));
       bus.publish({ scope: "locks", action: "deleted", workspaceId, appId, entryId, fieldId });
       return reply.code(204).send();
+    },
+  );
+
+  // ---- B47: who is working, and unsticking a claim -------------------------
+  /**
+   * Who is in this app right now: every screen somebody has open, and every
+   * field claim they hold, with the ids to link to the record and the time
+   * left on each claim.
+   *
+   * `app.edit`, not membership: the list names who is editing what, which is
+   * a supervision view rather than a collaboration one — the avatar stack
+   * (B46) is the part everybody gets, and it only ever shows the screen you
+   * are already on.
+   *
+   * One endpoint rather than two because the screen is one table: a viewer
+   * with no claim and a claim whose holder has since closed the tab are both
+   * rows on it, and fetching them separately would let them disagree.
+   */
+  app.get(
+    "/workspaces/:workspaceId/applications/:appId/activity",
+    { preHandler: requireCapability("app.edit") },
+    async (request) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const { db } = await dataDbForWorkspace(workspaceId);
+      const appTypes = await db
+        .select({ id: types.id, name: types.name })
+        .from(types)
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId)));
+      // Both stores are keyed by workspace, so an app's list is the
+      // workspace's filtered by its own tables — never the other way round,
+      // or one app's admin would see another app's editors.
+      const names = new Map(appTypes.map((type) => [type.id, type.name]));
+      const [held, viewers] = await Promise.all([
+        fieldLocksInWorkspace(workspaceId),
+        presentInWorkspace(workspaceId),
+      ]);
+      const named = <T extends { typeId: string }>(row: T) => ({
+        ...row,
+        typeName: names.get(row.typeId) ?? "",
+      });
+      return {
+        locks: held.filter((lock) => names.has(lock.typeId)).map(named),
+        viewers: viewers.filter((viewer) => names.has(viewer.typeId)).map(named),
+      };
+    },
+  );
+
+  /**
+   * Take a claim off a field somebody left held.
+   *
+   * The reason this exists: since B44 a *drafted* field renews its claim for
+   * as long as the editor stays open, so a form left open over lunch holds a
+   * field indefinitely — the TTL never gets a chance to expire it. That is
+   * the price of not losing anybody's uncommitted work, and this is its
+   * counterweight.
+   *
+   * The broadcast carries the holder so their own client can disarm the
+   * draft: locks are advisory, and a release that only freed the field would
+   * let the original holder's pending save land on top of whoever picked the
+   * field up next — exactly the clobber B44 removed.
+   */
+  app.delete(
+    "/workspaces/:workspaceId/applications/:appId/entries/:entryId/fields/:fieldId/lock/force",
+    { preHandler: requireCapability("app.edit") },
+    async (request, reply) => {
+      const { workspaceId, appId, entryId, fieldId } = request.params as {
+        workspaceId: string;
+        appId: string;
+        entryId: string;
+        fieldId: string;
+      };
+      const typeId = requiredTypeId(request);
+      if (!typeId) return reply.code(400).send({ error: "typeId query param is required" });
+      if (!(await entryInApp(workspaceId, appId, typeId, entryId)))
+        return reply.code(404).send({ error: "entry not found" });
+      const holderId = await forceReleaseFieldLock({ workspaceId, typeId, entryId, fieldId });
+      if (holderId) {
+        logAction({
+          userId: currentUserId(request),
+          workspaceId,
+          kind: "lock.forceReleased",
+          detail: { appId, typeId, entryId, fieldId, holderId },
+        });
+        bus.publish({
+          scope: "locks",
+          action: "deleted",
+          workspaceId,
+          appId,
+          entryId,
+          fieldId,
+          holderId,
+        });
+      }
+      return { released: Boolean(holderId), holderId };
     },
   );
 

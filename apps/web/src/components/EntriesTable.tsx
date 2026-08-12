@@ -8,7 +8,15 @@ import {
 } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { type Dispatch, Fragment, type SetStateAction, useEffect, useRef, useState } from "react";
+import {
+  type Dispatch,
+  Fragment,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import {
   ApiError,
@@ -375,6 +383,22 @@ function EntryEditorRow({
       return next;
     });
   }, [initial, fields, touched]);
+  // B47 — same disarm as EntryFormPanel: a claim taken by an admin drops that
+  // column's draft rather than letting a later Save clobber its new editor.
+  const handleRevoked = useCallback((fieldId: string) => {
+    setTouched((previous) => {
+      const next = new Set(previous);
+      next.delete(fieldId);
+      return next;
+    });
+    setData((previous) => {
+      const next = { ...previous };
+      const stored = initialRef.current[fieldId];
+      if (stored === undefined) delete next[fieldId];
+      else next[fieldId] = stored;
+      return next;
+    });
+  }, []);
   const savePayload = () =>
     lockScope
       ? Object.fromEntries(
@@ -425,6 +449,7 @@ function EntryEditorRow({
                 acquire={fieldLocks.acquire}
                 release={fieldLocks.release}
                 holdOpen={touched.has(field.id)}
+                onRevoked={handleRevoked}
               >
                 {input}
               </LockableField>

@@ -271,4 +271,21 @@ export const de: Partial<Record<TranslationKey, string>> = {
   // Presence stack — who else is on this screen (#12 P2)
   "presence.here": "Gerade hier: {names}",
   "presence.someone": "Jemand anderes",
+
+  // Force-released field claims (B47)
+  "locks.revoked": "von einer Administratorin freigegeben",
+  "locks.revokedDraft":
+    "Ihre ungespeicherte Änderung an {fields} wurde verworfen: Eine Administratorin hat das Feld freigegeben, damit jemand anderes es bearbeiten kann.",
+  "locks.title": "Wer gerade arbeitet",
+  "locks.hint":
+    "Felder, die Bearbeitende gerade halten. Ein Feld freizugeben verwirft die ungespeicherte Änderung der haltenden Person — nutzen Sie das, wenn ein offenes Formular andere blockiert.",
+  "locks.none": "Gerade hält niemand ein Feld.",
+  "locks.release": "Freigeben",
+  "locks.expiresIn": "läuft in {seconds}s ab",
+
+  // Who is working — the admin's live editing view (B47)
+  "locks.onTable": "in der Tabelle {table}",
+  "locks.onRecord": "auf einem Datensatz in {table}",
+  "locks.releaseConfirm":
+    "{field} freigeben? Eine ungespeicherte Änderung von {name} an diesem Feld geht dabei verloren.",
 };

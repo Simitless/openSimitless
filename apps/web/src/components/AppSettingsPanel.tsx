@@ -7,6 +7,7 @@ import { IconPicker, type IconValue } from "../icons";
 import { getLicence } from "../licences";
 import { clientRegistry } from "../plugins";
 import { LicencePicker } from "./LicenceControls";
+import WhoIsWorkingPanel from "./WhoIsWorkingPanel";
 
 /** M44: choose the app's landing view (a pluggable AppView) + its config. */
 function MainViewSection({
@@ -1407,6 +1408,7 @@ export default function AppSettingsPanel({
             </span>
           </p>
 
+          <WhoIsWorkingPanel workspaceId={workspaceId} appId={application.id} />
           <MainViewSection workspaceId={workspaceId} application={application} />
           <AppearanceSection workspaceId={workspaceId} application={application} />
           <LabelsSection workspaceId={workspaceId} application={application} />

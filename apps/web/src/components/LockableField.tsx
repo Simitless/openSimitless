@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useT } from "../i18n";
 
 /**
  * Wraps a field input with legacy-style field locking: focusing acquires the
@@ -11,6 +12,15 @@ import { useEffect, useRef, useState } from "react";
  * renewed) until the editor unmounts, so what other people's screens say
  * ("free") never disagrees with what is about to happen to the value. Save
  * commits BEFORE the editor closes, so the release always follows the write.
+ *
+ * B47 — and an admin can take the claim away (a form left open over lunch
+ * holds its drafted field indefinitely, since `holdOpen` keeps renewing).
+ * When that happens this component has to NOTICE, because locks are advisory:
+ * a claim silently re-acquired on the next renewal would undo the admin's
+ * action, and a draft still sitting in the form would land on top of whoever
+ * picked the field up next. `onRevoked` is how it tells the form to drop that
+ * field's draft — the change is lost, deliberately and visibly, which is the
+ * honest outcome when somebody with authority decides the field must be free.
  */
 export default function LockableField({
   fieldId,
@@ -20,6 +30,7 @@ export default function LockableField({
   acquire,
   release,
   holdOpen = false,
+  onRevoked,
   children,
 }: {
   fieldId: string;
@@ -30,15 +41,42 @@ export default function LockableField({
   release: (fieldId: string) => void;
   /** Keep the claim while this session holds an uncommitted draft. */
   holdOpen?: boolean;
+  /** Called once when this session's claim is taken while it held a draft. */
+  onRevoked?: (fieldId: string) => void;
   children: React.ReactNode;
 }) {
+  const t = useT();
   const heldByOther = Boolean(holderId) && holderId !== myId;
   const [focused, setFocused] = useState(false);
+  const [revoked, setRevoked] = useState(false);
+
+  /**
+   * Did this session's claim disappear out from under it?
+   *
+   * "No holder" alone cannot mean revoked — that is also the state before the
+   * first acquire lands. So the claim has to have been OBSERVED as ours at
+   * least once; only then does it stopping being ours mean somebody took it.
+   */
+  const observedMine = useRef(false);
+  useEffect(() => {
+    if (myId && holderId === myId) {
+      observedMine.current = true;
+      return;
+    }
+    if (observedMine.current && holdOpen && holderId !== myId) {
+      observedMine.current = false;
+      setRevoked(true);
+      onRevoked?.(fieldId);
+    }
+  }, [holderId, myId, holdOpen, fieldId, onRevoked]);
 
   // Renew the lock every 20s while the field is focused OR drafted (TTL is
   // 30s server-side). `acquire` has a stable identity, so this effect runs on
   // claim changes only, not on every render.
-  const claimed = focused || holdOpen;
+  // A revoked claim is not renewed: re-acquiring on the next tick would undo
+  // the admin's release. Focusing again clears it — that is a fresh, deliberate
+  // intent to take the field, which nothing should stand in the way of.
+  const claimed = (focused || holdOpen) && !revoked;
   useEffect(() => {
     if (!claimed || heldByOther) return;
     acquire(fieldId);
@@ -64,7 +102,10 @@ export default function LockableField({
   return (
     <div
       className="relative"
-      onFocusCapture={() => setFocused(true)}
+      onFocusCapture={() => {
+        setRevoked(false);
+        setFocused(true);
+      }}
       onBlurCapture={() => {
         setFocused(false);
         // A drafted field keeps its claim across blur — the release happens
@@ -72,6 +113,14 @@ export default function LockableField({
         if (!holdOpen) release(fieldId);
       }}
     >
+      {revoked && !heldByOther && (
+        <span
+          className="mb-1 inline-flex items-center gap-1 rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-800 dark:bg-red-950 dark:text-red-300"
+          data-testid="field-revoked"
+        >
+          ⚠ {t("locks.revoked")}
+        </span>
+      )}
       {heldByOther && (
         <span
           className="mb-1 inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300"

@@ -267,4 +267,21 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   // Presence stack — who else is on this screen (#12 P2)
   "presence.here": "Most itt: {names}",
   "presence.someone": "Valaki más",
+
+  // Force-released field claims (B47)
+  "locks.revoked": "rendszergazda feloldotta",
+  "locks.revokedDraft":
+    "A(z) {fields} mezőn végzett mentetlen módosítása elveszett: egy rendszergazda feloldotta a mezőt, hogy más szerkeszthesse.",
+  "locks.title": "Ki dolgozik éppen",
+  "locks.hint":
+    "A szerkesztők által éppen fogott mezők. A feloldás elveti a fogó fél mentetlen módosítását — akkor használja, ha egy nyitva hagyott űrlap másokat blokkol.",
+  "locks.none": "Jelenleg senki sem fog mezőt.",
+  "locks.release": "Feloldás",
+  "locks.expiresIn": "lejár {seconds}mp múlva",
+
+  // Who is working — the admin's live editing view (B47)
+  "locks.onTable": "a(z) {table} táblában",
+  "locks.onRecord": "a(z) {table} tábla egyik rekordján",
+  "locks.releaseConfirm":
+    "Feloldja a(z) {field} mezőt? {name} minden mentetlen módosítása ezen a mezőn elveszik.",
 };
