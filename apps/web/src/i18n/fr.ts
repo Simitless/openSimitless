@@ -278,4 +278,8 @@ export const fr: Record<TranslationKey, string> = {
 
   // Self-host SSO sign-in (B6)
   "auth.continueWithSso": "Continuer avec {name}",
+
+  // Presence stack — who else is on this screen (#12 P2)
+  "presence.here": "Ici en ce moment : {names}",
+  "presence.someone": "Quelqu'un d'autre",
 };

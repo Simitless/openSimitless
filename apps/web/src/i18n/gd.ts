@@ -275,4 +275,8 @@ export const gd: Partial<Record<TranslationKey, string>> = {
 
   // Self-host SSO sign-in (B6)
   "auth.continueWithSso": "Lean air adhart le {name}",
+
+  // Presence stack — who else is on this screen (#12 P2)
+  "presence.here": "An seo an-dràsta: {names}",
+  "presence.someone": "Cuideigin eile",
 };

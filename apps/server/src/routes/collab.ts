@@ -12,6 +12,7 @@ import { type AppMail, asAppSmtp, sendViaAppSmtp } from "../modules/appSmtp";
 import { recordEntryHistory } from "../modules/audit";
 import { sanitizeTemplateBody } from "../modules/docTemplates";
 import { sendMail } from "../modules/email";
+import { clearPresence, markPresent, placeOf, presentIn } from "../modules/presence";
 import {
   canReadField,
   lockedFieldErrors,
@@ -132,6 +133,72 @@ export default async function collabRoutes(app: FastifyInstance) {
   app.get("/workspaces/:workspaceId/presence", async (request) => {
     const { workspaceId } = request.params as { workspaceId: string };
     return { online: bus.onlineUserIds(workspaceId) };
+  });
+
+  // ---- #12 P2: who is on this screen --------------------------------------
+  /**
+   * Presence for one place — a table, or one record of it. Unlike the locks
+   * above it grants and refuses nothing; it exists so a maker can see they
+   * are not alone before they start typing. The place is derived from
+   * access-checked ids, never taken as an opaque string from the client, so
+   * presence cannot be used to probe another workspace's rows.
+   */
+  async function placeFor(
+    request: unknown,
+    workspaceId: string,
+    appId: string,
+  ): Promise<string | null> {
+    const query = (request as { query?: Record<string, unknown> }).query ?? {};
+    const typeId = typeof query.typeId === "string" ? query.typeId : "";
+    const entryId = typeof query.entryId === "string" && query.entryId ? query.entryId : null;
+    if (!typeId) return null;
+    const { db } = await dataDbForWorkspace(workspaceId);
+    const [type] = await db
+      .select({ id: dataSchema.types.id })
+      .from(dataSchema.types)
+      .where(
+        and(
+          eq(dataSchema.types.workspaceId, workspaceId),
+          eq(dataSchema.types.appId, appId),
+          eq(dataSchema.types.id, typeId),
+        ),
+      )
+      .limit(1);
+    if (!type) return null;
+    if (entryId && !(await entryInApp(workspaceId, appId, typeId, entryId))) return null;
+    return placeOf(typeId, entryId);
+  }
+
+  const presenceBase = "/workspaces/:workspaceId/applications/:appId/presence";
+
+  app.get(presenceBase, async (request, reply) => {
+    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+    const place = await placeFor(request, workspaceId, appId);
+    if (!place) return reply.code(404).send({ error: "place not found" });
+    return { viewers: await presentIn(place) };
+  });
+
+  app.post(presenceBase, async (request, reply) => {
+    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+    const place = await placeFor(request, workspaceId, appId);
+    if (!place) return reply.code(404).send({ error: "place not found" });
+    const userId = currentUserId(request);
+    const before = await presentIn(place);
+    await markPresent(place, userId);
+    // Announce only an actual arrival: a heartbeat every 20s from every open
+    // screen would otherwise broadcast a workspace-wide invalidation storm.
+    if (!before.includes(userId))
+      bus.publish({ scope: "presence", action: "updated", workspaceId, appId });
+    return { viewers: await presentIn(place) };
+  });
+
+  app.delete(presenceBase, async (request, reply) => {
+    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+    const place = await placeFor(request, workspaceId, appId);
+    if (!place) return reply.code(404).send({ error: "place not found" });
+    await clearPresence(place, currentUserId(request));
+    bus.publish({ scope: "presence", action: "updated", workspaceId, appId });
+    return reply.code(204).send();
   });
 
   // ---- soft edit locks -----------------------------------------------------

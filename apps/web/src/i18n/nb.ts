@@ -262,4 +262,8 @@ export const nb: Partial<Record<TranslationKey, string>> = {
 
   // Self-host SSO sign-in (B6)
   "auth.continueWithSso": "Fortsett med {name}",
+
+  // Presence stack — who else is on this screen (#12 P2)
+  "presence.here": "Her nå: {names}",
+  "presence.someone": "Noen andre",
 };
