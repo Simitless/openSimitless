@@ -7,6 +7,7 @@ import {
   type ConnectorConfigField,
   type ChildAggregate,
   type DataConstraint,
+  externalWidgetKind,
   type FieldIndexState,
   type TypeNode,
 } from "../api";
@@ -1246,6 +1247,27 @@ export default function SchemaPanel({
   });
   const indexStateOf = (fieldId: string): FieldIndexState | undefined =>
     indexStates.data?.[fieldId];
+
+  /**
+   * B42 P2 — the third-party editors installed in this workspace, grouped by
+   * the built-in kind each stands in for. A field only offers the picker when
+   * something can actually replace its input, so the common case (no plugins
+   * installed) adds no control at all.
+   */
+  const installedPlugins = useQuery({
+    queryKey: ["workspace-plugins", workspaceId],
+    queryFn: () => api.workspacePlugins(workspaceId),
+    staleTime: 60_000,
+  });
+  const widgetsFor = (kind: string): { value: string; label: string }[] =>
+    (installedPlugins.data?.plugins ?? []).flatMap((plugin) =>
+      (plugin.manifest.widgets ?? [])
+        .filter((widget) => widget.for.includes(kind))
+        .map((widget) => ({
+          value: externalWidgetKind(plugin.manifest.name, widget.kind),
+          label: `${widget.name} — ${plugin.manifest.displayName}`,
+        })),
+    );
   const invalidateIndexes = () => {
     // Long enough for a concurrent drop to clear, which waits on open readers
     // rather than on anything this code controls; short enough to stop.
@@ -1731,6 +1753,42 @@ export default function SchemaPanel({
                     inline edition). Not offered on read-only or calculated fields.
                   </HelpTip>
                 </span>
+                {/* B42 P2 — a runtime-installed plugin may offer an editor
+                    for this field's kind. It replaces the input only: the
+                    value stays the base kind's, so choosing one is reversible
+                    and an uninstall silently restores the built-in control. */}
+                {widgetsFor(field.kind).length > 0 && (
+                  <span className="flex items-center gap-1">
+                    <select
+                      className="rounded-lg border px-2 py-1.5"
+                      data-testid="field-widget"
+                      value={typeof efConfig.widget === "string" ? efConfig.widget : ""}
+                      onChange={(event) =>
+                        setEfConfig((previous) => ({
+                          ...previous,
+                          widget: event.target.value || undefined,
+                        }))
+                      }
+                    >
+                      {/* Untranslated, like every other label in this panel —
+                          the schema editor is English throughout, and one
+                          translated string beside eleven English ones reads
+                          as a bug rather than as progress. */}
+                      <option value="">built-in editor</option>
+                      {widgetsFor(field.kind).map((widget) => (
+                        <option key={widget.value} value={widget.value}>
+                          {widget.label}
+                        </option>
+                      ))}
+                    </select>
+                    <HelpTip label="Help about the field editor">
+                      Which control people use to fill this field in. A plugin's editor changes only
+                      that — what gets stored is still this field kind's own value, validated the
+                      same way, and readable by exports, formulas and the API whether the plugin is
+                      installed or not.
+                    </HelpTip>
+                  </span>
+                )}
                 {TRANSLATABLE_KINDS.has(field.kind) && (
                   <span className="flex items-center gap-1">
                     <label className="flex items-center gap-1">

@@ -291,6 +291,13 @@ export const en = {
   "locks.onRecord": "on a record in {table}",
   "locks.releaseConfirm":
     "Release {field}? Any unsaved change {name} made to that field will be discarded.",
+
+  // Runtime plugins P2 — writes, widgets and the curated catalogue (B42 P2)
+  "plugins.writes": "edits records",
+  "plugins.catalogue": "Available to install",
+  "plugins.choose": "Choose",
+  "plugins.installed": "Installed",
+  "plugins.about": "Learn more",
 } as const;
 
 export type TranslationKey = keyof typeof en;

@@ -296,4 +296,11 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "locks.onRecord": "air clàr ann an {table}",
   "locks.releaseConfirm":
     "A bheil thu airson {field} a shaoradh? Thèid atharrachadh sam bith gun sàbhaladh a rinn {name} air an raon sin a leigeil seachad.",
+
+  // Runtime plugins P2 — writes, widgets and the curated catalogue (B42 P2)
+  "plugins.writes": "a' deasachadh chlàran",
+  "plugins.catalogue": "Ri fhaighinn airson a stàladh",
+  "plugins.choose": "Tagh",
+  "plugins.installed": "Air a stàladh",
+  "plugins.about": "Barrachd fiosrachaidh",
 };

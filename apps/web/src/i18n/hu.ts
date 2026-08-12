@@ -284,4 +284,11 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "locks.onRecord": "a(z) {table} tábla egyik rekordján",
   "locks.releaseConfirm":
     "Feloldja a(z) {field} mezőt? {name} minden mentetlen módosítása ezen a mezőn elveszik.",
+
+  // Runtime plugins P2 — writes, widgets and the curated catalogue (B42 P2)
+  "plugins.writes": "rekordokat szerkeszt",
+  "plugins.catalogue": "Telepíthető bővítmények",
+  "plugins.choose": "Kiválasztás",
+  "plugins.installed": "Telepítve",
+  "plugins.about": "További információ",
 };

@@ -1,4 +1,8 @@
-import { controlSchema, externalPluginManifestSchema } from "@simitless/core";
+import {
+  controlSchema,
+  externalPluginManifestSchema,
+  manifestOffersSomething,
+} from "@simitless/core";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -103,6 +107,10 @@ export default async function workspacePluginRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const { workspaceId } = request.params as { workspaceId: string };
       const body = installSchema.parse(request.body);
+      // Shape is the schema's job; "offers nothing" is a cross-field rule and
+      // lives outside it, so the OpenAPI document keeps a plain object shape.
+      if (!manifestOffersSomething(body.manifest))
+        return reply.code(400).send({ error: "manifest offers no views and no widgets" });
       // Replace-on-reinstall via the unique (workspace, name) index: an admin
       // reviewing a new version of a manifest should not need an uninstall
       // step that briefly breaks every perspective using the plugin's views.

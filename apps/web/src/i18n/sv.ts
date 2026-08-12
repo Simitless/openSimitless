@@ -283,4 +283,11 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "locks.onRecord": "på en post i {table}",
   "locks.releaseConfirm":
     "Frigöra {field}? Alla osparade ändringar som {name} gjort i det fältet kastas.",
+
+  // Runtime plugins P2 — writes, widgets and the curated catalogue (B42 P2)
+  "plugins.writes": "redigerar poster",
+  "plugins.catalogue": "Tillgängliga att installera",
+  "plugins.choose": "Välj",
+  "plugins.installed": "Installerad",
+  "plugins.about": "Läs mer",
 };

@@ -179,6 +179,19 @@ const envSchema = z.object({
   OIDC_NAME: z.string().default(""),
   OIDC_SCOPES: z.string().default(""),
   /**
+   * B42 P2 — where admins discover installable plugins. A JSON document of
+   * `{entries: [{name, displayName, description, manifestUrl}]}`, fetched by
+   * the ADMIN'S BROWSER (never by this server, so no SSRF surface — the same
+   * reasoning manifests themselves follow) and served with open CORS.
+   *
+   * Unset means no catalogue section at all, which is the right default: a
+   * curated list is one operator's judgement, and shipping ours to every
+   * self-hoster would be a recommendation we cannot stand behind for their
+   * deployment. A listed plugin is a bookmark, not a blessing — installing
+   * one goes through the same fetch-validate-snapshot path as a typed URL.
+   */
+  PLUGIN_CATALOGUE_URL: z.string().default(""),
+  /**
    * B32: where in-app and exit feedback is sent. Comma-separated. Falls back to
    * ADMIN_EMAILS when unset, so a server that has admins configured already has
    * somewhere for feedback to land.

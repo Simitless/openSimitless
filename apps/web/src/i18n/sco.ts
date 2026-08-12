@@ -284,4 +284,11 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "locks.onRecord": "on a record in {table}",
   "locks.releaseConfirm":
     "Lowse {field}? Ony unsaved chynge {name} made tae yon field will be cuisten oot.",
+
+  // Runtime plugins P2 — writes, widgets and the curated catalogue (B42 P2)
+  "plugins.writes": "edits records",
+  "plugins.catalogue": "Available tae install",
+  "plugins.choose": "Wale",
+  "plugins.installed": "Installt",
+  "plugins.about": "Read mair",
 };

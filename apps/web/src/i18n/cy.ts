@@ -285,4 +285,11 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "locks.onRecord": "ar gofnod yn {table}",
   "locks.releaseConfirm":
     "Rhyddhau {field}? Bydd unrhyw newid heb ei gadw gan {name} i'r maes hwnnw'n cael ei ollwng.",
+
+  // Runtime plugins P2 — writes, widgets and the curated catalogue (B42 P2)
+  "plugins.writes": "yn golygu cofnodion",
+  "plugins.catalogue": "Ar gael i'w gosod",
+  "plugins.choose": "Dewis",
+  "plugins.installed": "Wedi'i gosod",
+  "plugins.about": "Rhagor o wybodaeth",
 };

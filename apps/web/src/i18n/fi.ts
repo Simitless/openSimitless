@@ -283,4 +283,11 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "locks.onRecord": "tietueella taulukossa {table}",
   "locks.releaseConfirm":
     "Vapautetaanko {field}? Kaikki käyttäjän {name} tallentamattomat muutokset kyseiseen kenttään hylätään.",
+
+  // Runtime plugins P2 — writes, widgets and the curated catalogue (B42 P2)
+  "plugins.writes": "muokkaa tietueita",
+  "plugins.catalogue": "Asennettavissa",
+  "plugins.choose": "Valitse",
+  "plugins.installed": "Asennettu",
+  "plugins.about": "Lue lisää",
 };

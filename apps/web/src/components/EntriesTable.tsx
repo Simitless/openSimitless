@@ -35,6 +35,7 @@ import BulkBar from "./BulkBar";
 import Dropdown, { dropdownItem } from "./Dropdown";
 import EntryFormPanel from "./EntryFormPanel";
 import EntryPopup from "./EntryPopup";
+import { ExternalWidgetFrame, useExternalWidget } from "./ExternalFieldWidget";
 import LockableField from "./LockableField";
 
 /** The table's client-side view state, persisted into / restored from a perspective. */
@@ -74,8 +75,24 @@ function FieldInput({
   autoFocus?: boolean;
   context?: FieldInputContext;
 }) {
+  // B42 P2 — a field may name a third-party widget as its editor. The value
+  // stays the base kind's, so everything else about the field is unchanged;
+  // only the control the member touches is different.
+  const widget = useExternalWidget(context?.workspaceId, field);
   const fieldType = clientRegistry.getFieldType(field.kind);
   if (!fieldType) return <span className="text-gray-400">unsupported: {field.kind}</span>;
+  if (widget)
+    return (
+      <ExternalWidgetFrame
+        url={widget.url}
+        name={widget.name}
+        value={value}
+        config={field.config}
+        kind={field.kind}
+        fieldName={field.name}
+        onChange={onChange}
+      />
+    );
   const Input = fieldType.Input;
   return (
     <Input

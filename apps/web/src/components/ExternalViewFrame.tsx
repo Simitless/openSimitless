@@ -17,6 +17,19 @@ import type { TypeNode } from "../api";
  * fields and config this member's client already holds. No token ever
  * crosses: the page cannot reach the API, and everything it will ever see
  * is what the host pushes.
+ *
+ * **P2 — the frame may also write, if it said so.** `canWrite` comes from
+ * the installed manifest snapshot — what the admin reviewed, not what the
+ * page claims today; a write arriving from a frame without it is dropped
+ * with a refusal, so a page cannot acquire the power by asking for it at
+ * runtime. What it CAN do is exactly what the member could do by hand:
+ * the write is the same client call the built-in views make, so field ACL,
+ * data-quality rules, period locks, aggregate invariants and quotas all
+ * apply, and the frame never learns anything a refusal did not already tell
+ * the member. It cannot name a table, an app or a workspace — those come
+ * from this mount — and it cannot delete, which is deliberate: an
+ * irreversible act needs an affordance the host draws, not one a third
+ * party can trigger silently.
  */
 
 interface ExternalViewFrameProps {
@@ -26,13 +39,32 @@ interface ExternalViewFrameProps {
   entries: { id: string; data: Record<string, unknown> }[];
   fields: TypeNode[];
   config: Record<string, unknown>;
+  /**
+   * The installed manifest declared `write` on this view. Not a permission
+   * answer — whether this member may edit is the server's to give, exactly
+   * as it is for a built-in view's own gestures.
+   */
+  canWrite?: boolean;
+  /** Write one record's fields. Rejects with the server's message. */
+  onPatch?: (entryId: string, data: Record<string, unknown>) => Promise<void>;
+  /** Add a record to the table being viewed. Resolves with its id. */
+  onCreate?: (data: Record<string, unknown>) => Promise<{ id: string }>;
 }
 
 const PROTOCOL = "simitless-view";
 const MIN_HEIGHT = 120;
 const MAX_HEIGHT = 4000;
 
-export function ExternalViewFrame({ url, name, entries, fields, config }: ExternalViewFrameProps) {
+export function ExternalViewFrame({
+  url,
+  name,
+  entries,
+  fields,
+  config,
+  canWrite = false,
+  onPatch,
+  onCreate,
+}: ExternalViewFrameProps) {
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const portRef = useRef<MessagePort | null>(null);
   const [height, setHeight] = useState(360);
@@ -46,7 +78,8 @@ export function ExternalViewFrame({ url, name, entries, fields, config }: Extern
     entries: { id: string; data: Record<string, unknown> }[];
     fields: { id: string; kind: string; name: string; config: Record<string, unknown> }[];
     config: Record<string, unknown>;
-  }>({ entries: [], fields: [], config: {} });
+    canWrite: boolean;
+  }>({ entries: [], fields: [], config: {}, canWrite: false });
   payloadRef.current = {
     entries: entries.map((entry) => ({ id: entry.id, data: entry.data })),
     fields: fields.map((field) => ({
@@ -56,13 +89,21 @@ export function ExternalViewFrame({ url, name, entries, fields, config }: Extern
       config: field.config ?? {},
     })),
     config,
+    canWrite,
   };
+
+  // The write handlers change identity on every render (they close over
+  // mutations), so the handshake effect reads them through a ref rather than
+  // depending on them — a re-handshake would drop the frame's port and make
+  // it repaint from scratch on every keystroke elsewhere on the page.
+  const writeRef = useRef({ canWrite, onPatch, onCreate });
+  writeRef.current = { canWrite, onPatch, onCreate };
 
   const push = () => {
     portRef.current?.postMessage({ type: "data", data: payloadRef.current });
   };
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the handshake is keyed by the frame's URL; data rides the port via payloadRef
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the handshake is keyed by the frame's URL; data and write handlers ride refs
   useEffect(() => {
     const frame = frameRef.current;
     if (!frame) return;
@@ -72,15 +113,65 @@ export function ExternalViewFrame({ url, name, entries, fields, config }: Extern
       const channel = new MessageChannel();
       portRef.current?.close();
       portRef.current = channel.port1;
-      channel.port1.onmessage = (event: MessageEvent) => {
-        const message = event.data as { type?: string; height?: number } | null;
+      const port = channel.port1;
+
+      const settle = (requestId: unknown, result: { ok: boolean; id?: string; error?: string }) => {
+        if (typeof requestId !== "number") return;
+        port.postMessage({ type: "result", requestId, ...result });
+      };
+
+      port.onmessage = (event: MessageEvent) => {
+        const message = event.data as {
+          type?: string;
+          height?: number;
+          requestId?: number;
+          entryId?: string;
+          data?: Record<string, unknown>;
+        } | null;
         if (message?.type === "ready") {
           setReady(true);
           push();
-        } else if (message?.type === "resize" && typeof message.height === "number") {
-          setHeight(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.round(message.height))));
+          return;
         }
+        if (message?.type === "resize" && typeof message.height === "number") {
+          setHeight(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.round(message.height))));
+          return;
+        }
+        if (message?.type !== "patch" && message?.type !== "create") return;
+
+        // The capability is read from the host's own state, never from the
+        // message — a frame asking to write is not a frame allowed to.
+        const { canWrite: allowed, onPatch: patch, onCreate: create } = writeRef.current;
+        if (!allowed) {
+          settle(message.requestId, { ok: false, error: "this view may not write records" });
+          return;
+        }
+        const data = isPlainRecord(message.data) ? message.data : null;
+        if (!data) {
+          settle(message.requestId, { ok: false, error: "data must be an object of field values" });
+          return;
+        }
+        if (message.type === "patch") {
+          if (!message.entryId || !patch) {
+            settle(message.requestId, { ok: false, error: "no such record" });
+            return;
+          }
+          patch(message.entryId, data)
+            .then(() => settle(message.requestId, { ok: true }))
+            .catch((error: Error) =>
+              settle(message.requestId, { ok: false, error: error.message }),
+            );
+          return;
+        }
+        if (!create) {
+          settle(message.requestId, { ok: false, error: "this view may not write records" });
+          return;
+        }
+        create(data)
+          .then((created) => settle(message.requestId, { ok: true, id: created.id }))
+          .catch((error: Error) => settle(message.requestId, { ok: false, error: error.message }));
       };
+
       // targetOrigin "*" is deliberate and safe HERE ONLY: a sandboxed frame's
       // origin is "null" (untargetable), the message carries nothing but the
       // port, and the window reference itself addresses the delivery.
@@ -102,7 +193,7 @@ export function ExternalViewFrame({ url, name, entries, fields, config }: Extern
   // biome-ignore lint/correctness/useExhaustiveDependencies: push reads payloadRef, refreshed synchronously above
   useEffect(() => {
     if (ready) push();
-  }, [entries, fields, config, ready]);
+  }, [entries, fields, config, canWrite, ready]);
 
   return (
     <div data-testid="external-view">
@@ -116,4 +207,13 @@ export function ExternalViewFrame({ url, name, entries, fields, config }: Extern
       />
     </div>
   );
+}
+
+/**
+ * A write body has to be an object of field values. An array would pass a
+ * bare `typeof === "object"` and reach the API as one, where it would either
+ * be rejected confusingly or — worse — silently write nothing.
+ */
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

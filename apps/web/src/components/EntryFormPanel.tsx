@@ -6,6 +6,7 @@ import { draftValueErrors, type LocalFieldError, missingRequired } from "../fiel
 import { useT } from "../i18n";
 import { clientRegistry } from "../plugins";
 import { useEntryFieldLocks } from "../useEntryFieldLocks";
+import { ExternalWidgetFrame, useExternalWidgets } from "./ExternalFieldWidget";
 import LockableField from "./LockableField";
 
 /** Stable pleasant colour from a user id (for the collaboration cursor). */
@@ -187,6 +188,7 @@ export default function EntryFormPanel({
   };
 
   const t = useT();
+  const widgets = useExternalWidgets(lockScope?.workspaceId ?? context?.workspaceId, fields);
 
   return (
     <div className="mb-4 rounded-lg border bg-blue-50/40 p-4">
@@ -252,20 +254,36 @@ export default function EntryFormPanel({
                     </span>
                   ) : Input ? (
                     (() => {
-                      const input = (
+                      const change = (value: unknown) => {
+                        setTouched((previous) => new Set(previous).add(field.id));
+                        setData((previous) => {
+                          const next = { ...previous };
+                          if (value === null || value === undefined) delete next[field.id];
+                          else next[field.id] = value;
+                          return next;
+                        });
+                      };
+                      // B42 P2 — a third-party widget stands in for the base
+                      // kind's input. The draft, the touched set, the field
+                      // lock and the save are all unchanged: only the control
+                      // differs, and the value it produces is still the base
+                      // kind's, validated by the base kind's plugin at save.
+                      const input = widgets[field.id] ? (
+                        <ExternalWidgetFrame
+                          url={widgets[field.id]?.url ?? ""}
+                          name={widgets[field.id]?.name ?? ""}
+                          value={data[field.id]}
+                          config={field.config}
+                          kind={field.kind}
+                          fieldName={field.name}
+                          onChange={change}
+                        />
+                      ) : (
                         <Input
                           value={data[field.id]}
                           config={field.config}
                           context={contextFor(field)}
-                          onChange={(value) => {
-                            setTouched((previous) => new Set(previous).add(field.id));
-                            setData((previous) => {
-                              const next = { ...previous };
-                              if (value === null || value === undefined) delete next[field.id];
-                              else next[field.id] = value;
-                              return next;
-                            });
-                          }}
+                          onChange={change}
                         />
                       );
                       // Rich text collaborates via Yjs (multi-cursor) instead of a
