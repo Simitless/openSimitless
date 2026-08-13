@@ -17,10 +17,14 @@ test("a lock taken through the OTHER instance reaches this one's browsers as a p
   browser,
 }) => {
   const { api, workspaceId, appId, tableId } = await freshApp();
-  // Two fields, and the lock lands on the SECOND: the colleague's form
-  // autofocuses the first field, which (correctly) claims its lock for them —
-  // an acquire against a held field publishes nothing, and this spec would
-  // silently be testing the refusal path instead of the fan-out.
+  // Two fields: one to warm the second instance with (below) and one to take
+  // the lock under test on. Whichever this spec locks, it must be a field the
+  // colleague's own browser is NOT holding — an acquire against a held field
+  // publishes nothing, and the spec would then be testing the refusal path
+  // while reporting it as a lost event. It used to be, intermittently: every
+  // field Input focused itself on mount, so opening the form claimed a lock
+  // on whichever field mounted last. `expect(acquired)` below is what says so
+  // out loud if that ever returns.
   const alpha = await createField(api, workspaceId, appId, tableId, "text", "Alpha");
   const beta = await createField(api, workspaceId, appId, tableId, "text", "Beta");
   const created = await api.post(entryPath(workspaceId, appId), {
@@ -43,6 +47,18 @@ test("a lock taken through the OTHER instance reaches this one's browsers as a p
   await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
   const betaBlock = page.locator("label", { hasText: "Beta" });
   await expect(betaBlock.getByTestId("field-locked")).toHaveCount(0);
+
+  // A record opened to look at claims nothing. Asserted here rather than left
+  // implicit because the fan-out below cannot work if it is false — and when
+  // it was false, what failed was the fan-out assertion 20 seconds later,
+  // which is the wrong place to find out.
+  const idle = await api.get(
+    `/api/workspaces/${workspaceId}/applications/${appId}` +
+      `/entries/${entryId}/field-locks?typeId=${tableId}`,
+  );
+  expect(await idle.json(), "opening a record must not claim any field lock").toEqual({
+    locks: {},
+  });
 
   // …while the owner's lock arrives through :3002. Same account, same
   // cookie jar — the two instances share one database.
@@ -67,8 +83,14 @@ test("a lock taken through the OTHER instance reaches this one's browsers as a p
   expect((await api.post(warmUrl, { data: {} })).ok()).toBeTruthy();
   expect((await api.delete(warmUrl)).ok()).toBeTruthy();
 
+  // `acquired`, not `ok()`: a refused claim is a 200 carrying
+  // `{acquired:false}` — an advisory lock somebody else holds is an answer,
+  // not an error — and it publishes nothing. Asserting only the status let a
+  // refusal here surface as a missing chip 20 seconds further down, pointing
+  // at the fan-out for something that never travelled.
   const acquired = await api.post(lockUrl, { data: {} });
   expect(acquired.ok(), await acquired.text()).toBeTruthy();
+  expect((await acquired.json()) as { acquired: boolean }).toMatchObject({ acquired: true });
 
   // Still strictly under the 25s catch-up poll, so this remains a claim
   // about the PUSH rather than about the fallback — but with headroom. At

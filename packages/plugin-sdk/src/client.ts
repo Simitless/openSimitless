@@ -23,8 +23,20 @@ import { instantToWall, parseStoredInstant, wallToInstant } from "./zone.js";
  * mount-only effect does the same thing (React only ever honoured
  * `autoFocus` on mount too) without tripping the lint rule that can't tell
  * the two situations apart.
+ *
+ * `enabled` defaults to FALSE, matching native `autoFocus`: an input that was
+ * not asked to take focus must not take it. It defaulted to true until
+ * 2026-08-13, and since every caller passes the prop straight through, that
+ * meant every field Input rendered WITHOUT the prop — the record form, the
+ * record detail, the public portal form — focused itself on mount. The last
+ * one to mount won, so opening a record put the cursor in its *last* field,
+ * which is precisely the page-load focus jump the paragraph above says never
+ * happens. It also claimed that field's edit lock: a record merely opened to
+ * read showed colleagues a 🔒 on a field nobody was typing in, for the full
+ * 30-second TTL, and left `realtime-fanout.spec.ts` intermittently unable to
+ * take the lock it was there to fan out.
  */
-export function useAutofocusRef<T extends HTMLElement>(enabled = true) {
+export function useAutofocusRef<T extends HTMLElement>(enabled = false) {
   const ref = useRef<T>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only by design (matches native autoFocus, which also never reacts to a later prop change), see above
   useEffect(() => {
