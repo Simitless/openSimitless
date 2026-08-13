@@ -550,7 +550,7 @@ export default function EntriesArea({
         <button
           type="button"
           className="min-w-0 flex-1 truncate px-1 py-1 text-left"
-          title="Load this perspective"
+          title={t("data.perspectiveLoad")}
           onClick={() => applyPerspective(perspective.id)}
         >
           {perspective.name}
@@ -561,7 +561,9 @@ export default function EntriesArea({
       <button
         type="button"
         className="px-1 text-gray-400 hover:text-amber-500"
-        title={perspective.isDefault ? "Default perspective" : "Make default for everyone"}
+        title={
+          perspective.isDefault ? t("data.perspectiveDefault") : t("data.perspectiveMakeDefault")
+        }
         onClick={(event) => {
           event.stopPropagation();
           setDefault.mutate(perspective.id);
@@ -574,7 +576,7 @@ export default function EntriesArea({
           <button
             type="button"
             className="px-1 text-gray-400 hover:text-emerald-600"
-            title="Rename & save the current filters/sort/display into this perspective"
+            title={t("data.perspectiveSaveInto")}
             onClick={(event) => {
               event.stopPropagation();
               if (renamingId === perspective.id) commitRename(perspective.id);
@@ -588,8 +590,8 @@ export default function EntriesArea({
             className={`px-1 ${perspective.isShared ? "text-emerald-600" : "text-gray-400 hover:text-emerald-600"}`}
             title={
               perspective.isShared
-                ? "Shared with the workspace — click to make private"
-                : "Share with everyone in the workspace"
+                ? t("data.perspectiveSharedClickPrivate")
+                : t("data.perspectiveShare")
             }
             onClick={(event) => {
               event.stopPropagation();
@@ -601,7 +603,7 @@ export default function EntriesArea({
           <button
             type="button"
             className="px-1 text-gray-400 hover:text-blue-500"
-            title="Public read-only link (anyone with the link)"
+            title={t("data.perspectivePublicLink")}
             onClick={(event) => {
               event.stopPropagation();
               share.mutate(perspective.id);
@@ -612,10 +614,10 @@ export default function EntriesArea({
           <button
             type="button"
             className="px-1 text-gray-400 hover:text-red-500"
-            title="Delete perspective"
+            title={t("data.perspectiveDelete")}
             onClick={(event) => {
               event.stopPropagation();
-              if (window.confirm(`Delete the perspective “${perspective.name}”?`))
+              if (window.confirm(t("data.perspectiveDeleteConfirm", { name: perspective.name })))
                 deletePerspective.mutate(perspective.id);
             }}
           >
@@ -680,11 +682,11 @@ export default function EntriesArea({
           {!noViewSwitch && (
             <Dropdown
               label={
-                <span className="inline-flex items-center gap-1.5" title="Display as">
+                <span className="inline-flex items-center gap-1.5" title={t("data.displayAs")}>
                   <span className="text-base leading-none">{viewIcon(viewKind)}</span>
                   <span>
                     {viewKind === "table"
-                      ? "Table"
+                      ? t("data.viewTable")
                       : (activeView?.name ?? activeExternalView?.name ?? viewKind)}
                   </span>
                 </span>
@@ -700,7 +702,8 @@ export default function EntriesArea({
                     setAdding(false);
                   }}
                 >
-                  <span className="w-5 text-center text-base">{viewIcon("table")}</span> Table
+                  <span className="w-5 text-center text-base">{viewIcon("table")}</span>{" "}
+                  {t("data.viewTable")}
                 </button>
                 {views.map((view) => (
                   <button
@@ -738,27 +741,24 @@ export default function EntriesArea({
           {/* Perspectives — saved filter/sort/view combos (legacy telescope). */}
           <Dropdown
             label={
-              <span
-                className="inline-flex items-center gap-1.5"
-                title="Perspectives — saved views of this data"
-              >
+              <span className="inline-flex items-center gap-1.5" title={t("data.perspectiveMenu")}>
                 🔭
                 <span>
                   {activePerspectiveId
                     ? (allPerspectives.find((candidate) => candidate.id === activePerspectiveId)
-                        ?.name ?? "Perspective")
-                    : "Perspective"}
+                        ?.name ?? t("data.perspectiveLabel"))
+                    : t("data.perspectiveLabel")}
                 </span>
               </span>
             }
           >
             <div className="min-w-64">
               <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
-                Your perspectives
+                {t("data.perspectivesYours")}
               </div>
               {myPerspectives.length === 0 && (
                 <div className="px-2 py-1 text-sm text-gray-400">
-                  None yet — save the current view below.
+                  {t("data.perspectivesNoneYet")}
                 </div>
               )}
               {myPerspectives.map(perspectiveRow)}
@@ -766,7 +766,7 @@ export default function EntriesArea({
                 <>
                   <hr className="my-1 border-gray-100 dark:border-gray-800" />
                   <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
-                    Shared with the workspace
+                    {t("data.perspectivesShared")}
                   </div>
                   {sharedPerspectives.map(perspectiveRow)}
                 </>
@@ -776,11 +776,14 @@ export default function EntriesArea({
                 type="button"
                 className={dropdownItem}
                 onClick={() => {
-                  const name = window.prompt("Name this perspective:", `${table.name} ${viewKind}`);
+                  const name = window.prompt(
+                    t("data.perspectiveNamePrompt"),
+                    `${table.name} ${viewKind}`,
+                  );
                   if (name?.trim()) savePerspective.mutate(name.trim());
                 }}
               >
-                💾 Save current as perspective…
+                💾 {t("data.perspectiveSaveCurrent")}
               </button>
               <button
                 type="button"
@@ -790,7 +793,7 @@ export default function EntriesArea({
                   setActivePerspectiveId(null);
                 }}
               >
-                ↺ Clear filters
+                ↺ {t("data.clearFilters")}
               </button>
             </div>
           </Dropdown>
@@ -805,16 +808,17 @@ export default function EntriesArea({
                 ? "border-blue-300 bg-blue-50 text-blue-700 dark:bg-blue-950/40"
                 : "text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800"
             }`}
-            title="Filter — nested AND/OR conditions"
+            title={t("data.filterMenu")}
             onClick={() => setFilterOpen((previous) => !previous)}
           >
-            🔎 Filter{filterCount > 0 ? ` · ${filterCount}` : ""}
+            🔎 {t("data.filter")}
+            {filterCount > 0 ? ` · ${filterCount}` : ""}
           </button>
           {filterCount > 0 && (
             <button
               type="button"
               className="text-sm text-gray-400 hover:text-red-500"
-              title="Clear all filters"
+              title={t("data.filterClear")}
               onClick={() => {
                 setFilterTree(EMPTY_TREE);
                 setActivePerspectiveId(null);
@@ -830,7 +834,7 @@ export default function EntriesArea({
               label={
                 <span
                   className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-500"
-                  title="Records holding a value their field no longer accepts"
+                  title={t("data.issuesTitle")}
                 >
                   ⚠ {issues.data?.records}
                   {issues.data?.exact === false ? "+" : ""}
@@ -839,14 +843,14 @@ export default function EntriesArea({
             >
               <div className="min-w-72 max-w-96">
                 <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
-                  Values their field no longer accepts
+                  {t("data.issuesHeading")}
                 </div>
                 {issues.data?.fields.map((field) => (
                   <div key={field.fieldId} className="px-2 py-1">
                     <div className="text-sm font-medium">
                       {field.name}{" "}
                       <span className="text-xs font-normal text-gray-400">
-                        · {field.count} record{field.count === 1 ? "" : "s"}
+                        · {t("data.issuesRecordCount", { count: String(field.count) })}
                       </span>
                     </div>
                     {field.rules.map((rule) => (
@@ -854,7 +858,7 @@ export default function EntriesArea({
                         key={rule.error}
                         type="button"
                         className={`${dropdownItem} text-left`}
-                        title="Show only these records"
+                        title={t("data.issuesOnly")}
                         onClick={() =>
                           setIssueFilter({
                             label: `${field.name}: ${rule.error}`,
@@ -869,8 +873,7 @@ export default function EntriesArea({
                 ))}
                 {issues.data?.exact === false && (
                   <div className="border-t border-gray-100 px-2 py-1 text-xs text-gray-400 dark:border-gray-800">
-                    Counted in the first {issues.data.scanned.toLocaleString()} records — there may
-                    be more.
+                    {t("data.issuesPartial", { scanned: issues.data.scanned.toLocaleString() })}
                   </div>
                 )}
               </div>
@@ -880,7 +883,7 @@ export default function EntriesArea({
             <button
               type="button"
               className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
-              title="Stop showing only the records with this issue"
+              title={t("data.issuesStopOnly")}
               onClick={() => setIssueFilter(null)}
             >
               ⚠ {issueFilter.label} ✕
@@ -916,7 +919,7 @@ export default function EntriesArea({
               <button
                 className="inline-flex h-8 items-center rounded-lg border px-2.5 text-base text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800"
                 type="button"
-                title="Fields, settings & access rights"
+                title={t("data.fieldsSettings")}
                 onClick={onEditSchema}
               >
                 🛠
@@ -925,12 +928,12 @@ export default function EntriesArea({
             <button
               className={`inline-flex h-8 items-center rounded-lg border px-2.5 text-base ${statsOpen ? "bg-gray-800 text-white" : "text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800"}`}
               type="button"
-              title="Statistics panels"
+              title={t("data.statsPanels")}
               onClick={() => setStatsOpen((previous) => !previous)}
             >
               Σ
             </button>
-            <Dropdown label={<span title="Import / export data">⇅</span>} align="right">
+            <Dropdown label={<span title={t("data.importExport")}>⇅</span>} align="right">
               {!noExportBtn &&
                 (exporters.data ?? [{ kind: "csv", label: "CSV", app: false }]).map((exporter) => (
                   <a
@@ -939,7 +942,7 @@ export default function EntriesArea({
                     href={api.exportUrl(workspaceId, appId, table.id, exporter.kind)}
                     download
                   >
-                    ⬇ Export {exporter.label}
+                    ⬇ {t("data.exportAs", { label: exporter.label })}
                   </a>
                 ))}
               {!noImportBtn &&
@@ -954,7 +957,7 @@ export default function EntriesArea({
                       )
                     }
                   >
-                    ⬆ Import {importer.label}
+                    ⬆ {t("data.importFrom", { label: importer.label })}
                   </button>
                 ))}
               {fields.some((field) => field.kind === "calculation") && (
@@ -962,14 +965,17 @@ export default function EntriesArea({
                   className={dropdownItem}
                   type="button"
                   disabled={recalculate.isPending}
-                  title="Re-evaluate all computed fields of this data type"
+                  title={t("data.recalculate")}
                   onClick={() => recalculate.mutate()}
                 >
                   {recalculate.isPending
-                    ? "↻ Recalculating…"
+                    ? `↻ ${t("data.recalculating")}`
                     : recalculate.data
-                      ? `↻ ${recalculate.data.updated}/${recalculate.data.scanned} updated`
-                      : "↻ Recalculate"}
+                      ? `↻ ${t("data.recalculateProgress", {
+                          updated: String(recalculate.data.updated),
+                          scanned: String(recalculate.data.scanned),
+                        })}`
+                      : `↻ ${t("data.recalculateAction")}`}
                 </button>
               )}
             </Dropdown>
@@ -984,7 +990,7 @@ export default function EntriesArea({
                 setEditingId(null);
               }}
             >
-              New entry
+              {t("data.newEntry")}
             </button>
           )}
         </div>
@@ -1006,7 +1012,7 @@ export default function EntriesArea({
 
         {shareUrl && (
           <p className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border bg-green-50 px-3 py-2 text-sm">
-            Public link:{" "}
+            {t("data.publicLink")}{" "}
             <a className="text-blue-600 underline" href={shareUrl} target="_blank" rel="noreferrer">
               {shareUrl}
             </a>
@@ -1015,9 +1021,9 @@ export default function EntriesArea({
               type="button"
               onClick={() => void navigator.clipboard?.writeText(shareUrl)}
             >
-              Copy
+              {t("data.copy")}
             </button>
-            <EmbedSnippet url={shareUrl} title="Shared view" />
+            <EmbedSnippet url={shareUrl} title={t("data.sharedView")} />
             <button
               className="text-red-500 hover:underline"
               type="button"
@@ -1026,7 +1032,7 @@ export default function EntriesArea({
                 setShareUrl(null);
               }}
             >
-              Revoke
+              {t("data.revoke")}
             </button>
           </p>
         )}
@@ -1036,22 +1042,28 @@ export default function EntriesArea({
             {statsRows.scoped && (
               <p className="mb-2 flex items-center gap-2 text-xs text-gray-500">
                 <span>
-                  Describing the {statsRows.rows.length} selected record
-                  {statsRows.rows.length === 1 ? "" : "s"}
                   {/* The selection can name records this page never loaded
                       (select-all-matching), and those cannot be counted from
                       here. Say so rather than present a smaller number as the
-                      whole answer. */}
-                  {statsRows.rows.length < selected.length &&
-                    ` of ${selected.length} — the rest are on other pages`}
-                  .
+                      whole answer. Three whole sentences rather than one built
+                      from fragments: the count sits in a different place in
+                      several of the twelve locales, and a concatenation can
+                      only ever be right in English. */}
+                  {statsRows.rows.length < selected.length
+                    ? t("data.statsDescribingPartial", {
+                        count: String(statsRows.rows.length),
+                        total: String(selected.length),
+                      })
+                    : statsRows.rows.length === 1
+                      ? t("data.statsDescribingOne")
+                      : t("data.statsDescribingMany", { count: String(statsRows.rows.length) })}
                 </span>
                 <button
                   type="button"
                   className="text-blue-600 hover:underline"
                   onClick={() => setSelected([])}
                 >
-                  Describe all
+                  {t("data.statsDescribeAll")}
                 </button>
               </p>
             )}
@@ -1076,9 +1088,7 @@ export default function EntriesArea({
                   </div>
                 ))}
               {fields.every((field) => !clientRegistry.getFieldType(field.kind)?.Stats) && (
-                <p className="text-sm text-gray-400">
-                  No fields with statistics on this data type.
-                </p>
+                <p className="text-sm text-gray-400">{t("data.statsNone")}</p>
               )}
             </div>
           </div>

@@ -1,5 +1,8 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { en, type TranslationKey } from "./en";
+// Re-exported because a caller building a table of columns at module scope has
+// to name a key before it can call `t` — a hook it cannot reach from there.
+export type { TranslationKey };
 import { fr } from "./fr";
 import { de } from "./de";
 import { es } from "./es";

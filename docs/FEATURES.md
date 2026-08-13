@@ -242,8 +242,9 @@ Live #21 · Unit `configHistory.test.ts`, `certify.test.ts` · e2e
 `config-history.spec.ts`.
 
 ## 16. Polish (M19, M29) — i18n in **12 locales** (en, fr, de, es, pt, sco, gd,
-cy, hu, sv, nb, fi; ~165 typed keys, full-dictionary lock tests, auto-detect,
-switcher, account-locale sync — Unit `i18n.test.ts`), dark theme
+cy, hu, sv, nb, fi; ~360 typed keys including the maker's own data surface —
+the records table and its toolbar, B48 P1 — full-dictionary lock tests,
+auto-detect, switcher, account-locale sync — Unit `i18n.test.ts`), dark theme
 (light/dark/system), onboarding welcome + quick tour, responsive/mobile pass.
 Live #23.
 

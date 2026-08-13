@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B48 | **Translating the data surface** (the maker's own screens, in 12 locales) | ✅ P1 | section below — `EntriesArea` and `EntriesTable` are through the dictionaries: 92 keys × 12 locales, with the assembled-sentence fragments rewritten as whole sentences (a count sits in a different place in half these languages) and every English value byte-identical, so the e2e suite proves nothing moved. `SchemaPanel` is P2 — its 43 HelpTip prose blocks are a different kind of work from a control label |
 | B47 | **Who is working** (the admin's live editing view, and force-release) | ✅ | section below — an app admin sees everybody in the app, the screen each is on with a link to it, and the fields they hold with the time left, and can take a field back. The counterweight to B44: a drafted field renews its claim for as long as its form stays open, so a form left open over lunch holds a field until that laptop closes. Releasing also *disarms the holder's draft* — locks are advisory, and freeing the field without telling the holder would let their pending Save land on the next editor's value |
 | B46 | **Presence stack** (#12 P2: who is on this screen) | ✅ | section below — an avatar stack of the colleagues on a table, from a TTL'd presence store (Redis when configured, so it is correct across instances now that B45 fans the events out). Presence grants and refuses nothing: it is what tells you somebody is here *before* you start typing, where B44's chip only speaks once two people are already in the same field |
 | B45 | **Realtime fan-out** (the bus across instances) | ✅ | section below — with `REDIS_URL` set, every realtime event reaches every instance's websockets through one pub/sub channel, matching the lock stores that already share state through Redis; without it, single-node behaviour is unchanged. Proved by a two-instance e2e: a lock taken through one instance surfaces as B44's chip in a browser connected to the other, within push latency |
@@ -2228,11 +2229,51 @@ edit, so they are written down rather than half-done:
   — the two screens a maker actually lives in — are hardcoded English. A
   Welsh or Finnish user gets a translated frame around an English product,
   which is arguably worse than a consistently English one because it implies
-  a completeness that is not there.
+  a completeness that is not there. **Half-fixed by B48 (2026-08-13):**
+  `EntriesArea` and `EntriesTable` are through the dictionaries;
+  `SchemaPanel` is not, and its 43 HelpTip prose blocks are why.
 - *An empty table leads with Ask AI.* On a table with no fields and no
   records, the most prominent element is a bordered panel inviting a
   question about records that do not exist. The prominence should follow
   what there is to do.
+
+## B48 — Translating the data surface ✅ P1 shipped (2026-08-13)
+
+The sweep above found the shell translated into twelve locales and the two
+screens a maker actually lives in hardcoded English. P1 closes the larger
+half: **`EntriesArea` and `EntriesTable`** — the toolbar, the perspective
+menu, the filter and data-quality chips, the column menu, the Columns and
+grouping dropdowns, paging, the row actions, the empty states and the inline
+editor — **92 new keys across 12 locales**, all through `/i18n-key` so
+`i18n.test.ts`'s parity, placeholder and non-empty assertions hold.
+
+Three things were decided rather than mechanically converted:
+
+- **Sentences, not fragments.** The stats line used to be assembled from
+  `"Describing the "` + a count + `"record"` + `"s"` + an optional tail. That
+  is correct in English and nowhere else — the count sits in a different
+  place in several of these locales, and a concatenation cannot follow it. It
+  is now three complete sentences (`statsDescribingOne` /
+  `…Many` / `…Partial`) chosen by the same condition. The
+  select-all-matching banner got the same treatment.
+- **Where a hook cannot reach.** `META_COLUMNS` is built once at module
+  scope, so it can no more call `t` than it could call `useFormatDate` — the
+  existing code already passes the formatter in as an argument for exactly
+  this reason. The column now carries a `labelKey`, and the word is chosen
+  where the header is drawn. `TranslationKey` is re-exported from `../i18n`
+  to make that expressible.
+- **English stays byte-identical.** Twelve e2e specs locate controls by their
+  English title or label (`getByTitle("Display as")`,
+  `getByText("Describing the 2 selected records.")`). Every `en` value
+  reproduces the string it replaced exactly, so the suite proves the
+  translation did not move anything — 445/445 on a fresh database, no spec
+  edits.
+
+**Deliberately not in P1:** `SchemaPanel`. Its 33 controls are the same kind
+of work, but its **43 HelpTip prose blocks** are not — they are paragraphs of
+explanation, and translating them badly is worse than leaving them in a
+language the reader can at least recognise as untranslated. That is P2, and
+it wants more care per string than a control label does.
 
 ## B6 P2 — SCIM: the directory decides who is a member ✅ shipped (2026-08-13)
 
