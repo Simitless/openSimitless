@@ -136,7 +136,7 @@ export function orphanVerdict(
   isPrefix = false,
 ): "delete" | "spare" | "defer" {
   if (isPrefix) return "delete";
-  if (!live || !live.complete) return "defer";
+  if (!live?.complete) return "defer";
   return live.keys.has(storageKey) ? "spare" : "delete";
 }
 

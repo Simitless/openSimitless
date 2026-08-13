@@ -132,7 +132,7 @@ export function scimError(status: number, detail: string, scimType?: string) {
 export function parseUserFilter(
   filter: string | undefined,
 ): { kind: "all" } | { kind: "userName"; value: string } | { kind: "unsupported" } {
-  if (!filter || !filter.trim()) return { kind: "all" };
+  if (!filter?.trim()) return { kind: "all" };
   // Attribute names are case-insensitive per RFC 7644 §3.4.2.2, and the
   // operator likewise; the value's quoting is not optional.
   const match = /^\s*userName\s+eq\s+"([^"]*)"\s*$/i.exec(filter);

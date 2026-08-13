@@ -21,6 +21,9 @@ describe("chooseMemoryLimit", () => {
     // 9223372036854771712 is what an unlimited v1 cgroup writes. It parses as a
     // perfectly good number, so only the "below the host" rule catches it — and
     // this container really does report exactly that, which is how it was found.
+    // This is the literal value a real container reported; rounding it to
+    // something representable would test a number nobody ever saw.
+    // biome-ignore lint/correctness/noPrecisionLoss: see above
     expect(chooseMemoryLimit([null, 9223372036854771712], HOST)).toEqual({
       bytes: HOST,
       source: "host",

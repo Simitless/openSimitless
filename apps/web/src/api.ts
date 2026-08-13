@@ -1034,7 +1034,7 @@ export const api = {
        * question nobody can act on teaches people to ignore consent questions.
        */
       schemaTelemetry: boolean;
-    }>(`/api/meta/terms`),
+    }>("/api/meta/terms"),
   /** B33: where the signed-in user stands against the current terms. */
   myTerms: () =>
     request<{
@@ -1043,9 +1043,9 @@ export const api = {
       required: boolean;
       termsUrl: string | null;
       privacyUrl: string | null;
-    }>(`/api/me/terms`),
+    }>("/api/me/terms"),
   acceptTerms: (version: string) =>
-    request<{ accepted: boolean }>(`/api/me/terms/accept`, json({ version })),
+    request<{ accepted: boolean }>("/api/me/terms/accept", json({ version })),
   /**
    * B38 — what a hand-over link would give you. Public: the token IS the
    * grant, so requiring a session to *read* it would mean signing up before
@@ -1263,7 +1263,7 @@ export const api = {
       json({ appId }),
     ),
   // M21 template catalog.
-  templates: () => request<TemplateSummary[]>(`/api/templates`),
+  templates: () => request<TemplateSummary[]>("/api/templates"),
   templateDefinition: (slug: string) => request<unknown>(`/api/templates/${slug}`),
   /** M32 public demo: what the template contains (tables, fields, extras). */
   templatePreview: (slug: string) => request<TemplatePreview>(`/api/templates/${slug}/preview`),
@@ -1895,7 +1895,7 @@ export const api = {
     `/api/workspaces/${workspaceId}/applications/${appId}/export?typeId=${typeId}&format=${format}`,
   exportAppUrl: (workspaceId: string, appId: string, format = "csv") =>
     `/api/workspaces/${workspaceId}/applications/${appId}/export-app?format=${format}`,
-  exporters: () => request<{ kind: string; label: string; app: boolean }[]>(`/api/meta/exporters`),
+  exporters: () => request<{ kind: string; label: string; app: boolean }[]>("/api/meta/exporters"),
 
   // M49 custom domains.
   domains: (workspaceId: string, appId: string) =>
@@ -1916,7 +1916,7 @@ export const api = {
     }),
 
   // M39 external data connectors.
-  connectorKinds: () => request<ConnectorMeta[]>(`/api/meta/connectors`),
+  connectorKinds: () => request<ConnectorMeta[]>("/api/meta/connectors"),
   connectors: (workspaceId: string, appId: string, typeId: string) =>
     request<
       { id: string; kind: string; config: Record<string, unknown>; lastSyncAt: string | null }[]
@@ -1983,8 +1983,8 @@ export const api = {
    * hard-coded list, so an installed third-party action or trigger appears
    * with no UI change.
    */
-  workflowActionKinds: () => request<WorkflowActionMeta[]>(`/api/meta/workflow-actions`),
-  workflowTriggerKinds: () => request<WorkflowTriggerMeta[]>(`/api/meta/workflow-triggers`),
+  workflowActionKinds: () => request<WorkflowActionMeta[]>("/api/meta/workflow-actions"),
+  workflowTriggerKinds: () => request<WorkflowTriggerMeta[]>("/api/meta/workflow-triggers"),
 
   workflows: (workspaceId: string, appId: string) =>
     request<Workflow[]>(`/api/workspaces/${workspaceId}/applications/${appId}/workflows`),
@@ -2068,8 +2068,8 @@ export const api = {
     ),
 
   // B22 secondary emails.
-  meEmails: () => request<MeEmail[]>(`/api/me/emails`),
-  addMeEmail: (email: string) => request<MeEmail>(`/api/me/emails`, json({ email })),
+  meEmails: () => request<MeEmail[]>("/api/me/emails"),
+  addMeEmail: (email: string) => request<MeEmail>("/api/me/emails", json({ email })),
   removeMeEmail: (emailId: string) =>
     request<void>(`/api/me/emails/${emailId}`, { method: "DELETE" }),
   resendMeEmail: (emailId: string) =>
@@ -2165,7 +2165,7 @@ export const api = {
     request<void>(`/api/workspaces/${workspaceId}/members/${userId}`, { method: "DELETE" }),
 
   // M56 custom roles + capabilities.
-  capabilities: () => request<CapabilityDef[]>(`/api/meta/capabilities`),
+  capabilities: () => request<CapabilityDef[]>("/api/meta/capabilities"),
   customRoles: (workspaceId: string) =>
     request<CustomRole[]>(`/api/workspaces/${workspaceId}/roles`),
   capabilityScopes: (workspaceId: string) =>

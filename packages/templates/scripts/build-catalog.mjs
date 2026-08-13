@@ -302,7 +302,7 @@ writeFileSync(join(outDir, "index.json"), JSON.stringify(manifest, null, 2));
 // --- report ----------------------------------------------------------------
 const ok = report.filter((r) => r.status === "OK");
 const skipped = report.filter((r) => r.status === "SKIPPED");
-console.log(`\n=== M21 template ETL ===`);
+console.log("\n=== M21 template ETL ===");
 console.log(`input model apps : ${data.apps.length}`);
 console.log(`emitted templates: ${ok.length}`);
 console.log(

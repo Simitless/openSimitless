@@ -26,7 +26,7 @@ describe("safeRegex ReDoS guard", () => {
   it("does not run a risky pattern — returns satisfied instead of hanging", () => {
     // With a live RegExp this input would backtrack ~forever; the guard skips it.
     const evil = "(a+)+$";
-    const value = "a".repeat(40) + "!";
+    const value = `${"a".repeat(40)}!`;
     // Should return quickly and treat the constraint as satisfied.
     expect(safePatternTest(evil, value)).toBe(true);
   });

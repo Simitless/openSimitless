@@ -58,7 +58,7 @@ export default async function domainRoutes(app: FastifyInstance) {
       .from(customDomains)
       .where(eq(customDomains.domain, domain))
       .limit(1);
-    if (!row || !row.verifiedAt) return reply.code(404).send({ matched: false });
+    if (!row?.verifiedAt) return reply.code(404).send({ matched: false });
     return { matched: true, workspaceId: row.workspaceId, appId: row.appId };
   });
 

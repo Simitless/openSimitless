@@ -2,7 +2,7 @@ import { controlSchema, dataSchema, isEntryHoldingKind } from "@simitless/core";
 import { and, eq, inArray } from "drizzle-orm";
 import { controlDb } from "../db/control";
 import { dropWorkspaceSchema } from "../db/provision";
-import { type DataConnection } from "../db/routing";
+import type { DataConnection } from "../db/routing";
 import { forgetSchemaEvents } from "./ai/schemaTelemetry";
 import { entryTableFor, forgetEntryTable } from "./entries/entryTable";
 import { markOrphanPrefix, markOrphans } from "./orphanObjects";

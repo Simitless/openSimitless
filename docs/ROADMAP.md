@@ -4153,8 +4153,24 @@ artifact the API/MCP/LLM story needs — in progress next.
     working" view with force-release as B47. Still open: presence on the
     record screen (the store already takes an entryId), and cursor-level
     presence outside rich text.
-13. **Enable the Biome linter** — 🟡 slice 1 and the accessibility slice
-    shipped, the rest deliberately deferred. The policy is an explicit
+13. **Enable the Biome linter** — ✅ the allow-list is now wide (2026-08-13):
+    **114 rules**, up from 16, across correctness, suspicious, complexity,
+    performance, security, style and a11y. The measurement that made it
+    cheap: running the whole `recommended` preset as a probe found findings
+    for **three rules only**, so almost everything in it was already at zero
+    and could be adopted at once rather than one slice at a time.
+    Four rules were tried and left OUT, each because it is not at zero and
+    fixing it would trade something real for the rule:
+    `noEmptyBlockStatements` (13 sites, and they are `.catch(() => {})` on
+    fire-and-forget work where swallowing IS the behaviour — the fix is 13
+    comments saying "yes, on purpose"), `noDelete` (`delete obj[key]` is not
+    interchangeable with `= undefined` where a key must be ABSENT, which the
+    touched-subset save and the form draft both rely on), `noArrayIndexKey`
+    (18 sites, each needing a per-site judgement about what a stable key is,
+    and several lists genuinely have no id), and `noNonNullAssertion` (19).
+    One `noPrecisionLoss` site is suppressed at the line with its reason: it
+    is the literal a real container reported, and rounding it would test a
+    number nobody ever saw. The policy is an explicit
     allow-list, never the recommended preset: a rule goes into `biome.json`
     only once it is at zero, so `pnpm lint` in CI fails on new findings
     rather than reporting a standing backlog. Enabled so far: unused

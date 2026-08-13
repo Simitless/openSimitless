@@ -89,7 +89,7 @@ export default async function seoRoutes(app: FastifyInstance) {
       .from(applications)
       .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
       .limit(1);
-    if (!application || !application.open) return null;
+    if (!application?.open) return null;
     const config = signConfigFileUrls(application.config, Date.now() / 1000) as {
       description?: string;
       iconUrl?: string;

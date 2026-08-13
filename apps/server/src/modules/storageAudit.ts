@@ -89,7 +89,7 @@ export function auditVerdict(
 ): "mark" | "keep" {
   if (!auditable(object.key)) return "keep";
   if (object.lastModified.getTime() >= cutoff.getTime()) return "keep";
-  if (!live || !live.complete) return "keep";
+  if (!live?.complete) return "keep";
   return live.keys.has(object.key) ? "keep" : "mark";
 }
 

@@ -122,7 +122,7 @@ test("entryUpdated fires on an edit and not on a create", async () => {
     actions: [
       {
         kind: "createEntry",
-        config: { typeId: log.id, data: { [note.id]: "now {{" + name.id + "}}" } },
+        config: { typeId: log.id, data: { [note.id]: `now {{${name.id}}}` } },
       },
     ],
   });

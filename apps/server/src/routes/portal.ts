@@ -79,9 +79,9 @@ async function sendExistingAccountNotice(
     text:
       `Hello ${name || ""},\n\n` +
       `Someone (probably you) tried to sign up for ${appName} with this email ` +
-      `address, but an account already exists for it.\n\n` +
-      `You can simply log in instead. If you have forgotten your password, use ` +
-      `the password-reset link on the login page.\n\n` +
+      "address, but an account already exists for it.\n\n" +
+      "You can simply log in instead. If you have forgotten your password, use " +
+      "the password-reset link on the login page.\n\n" +
       `If this wasn't you, no action is needed — no account was created or changed.`,
   });
 }

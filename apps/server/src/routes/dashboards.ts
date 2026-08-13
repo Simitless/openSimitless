@@ -285,7 +285,7 @@ export default async function dashboardRoutes(app: FastifyInstance) {
       if (!xField) return reply.code(400).send({ error: "unknown x field" });
       const xIsDate = X_DATE_KINDS.has(xField.kind);
       if (!xIsDate && !Y_NUMERIC_KINDS.has(xField.kind))
-        return reply.code(400).send({ error: `x must be a numeric or date field` });
+        return reply.code(400).send({ error: "x must be a numeric or date field" });
       const yFields = [];
       for (const id of parsedY.yFieldIds) {
         const field = dashFields.find((candidate) => candidate.id === id);

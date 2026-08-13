@@ -70,7 +70,7 @@ describe("regex functions", () => {
    * match" — and must NOT be silently treated as matching everything.
    */
   it("refuses a catastrophic-backtracking pattern instead of running it", () => {
-    const evil = '"' + "a".repeat(40) + '!", "(a+)+$"';
+    const evil = `"${"a".repeat(40)}!", "(a+)+$"`;
     const started = Date.now();
     expect(run(`regexmatch(${evil})`)).toBe(false);
     expect(run(`regexextract(${evil})`)).toBeNull();

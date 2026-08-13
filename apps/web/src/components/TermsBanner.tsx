@@ -16,7 +16,7 @@ export default function TermsBanner() {
     mutationFn: () => api.acceptTerms(terms.data?.currentVersion ?? "1"),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["me", "terms"] }),
   });
-  if (!terms.data || !terms.data.required || terms.data.accepted) return null;
+  if (!terms.data?.required || terms.data.accepted) return null;
   return (
     <div
       className="border-b bg-amber-50 px-4 py-2 text-center text-sm text-amber-900"

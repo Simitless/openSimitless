@@ -777,7 +777,7 @@ export default function EntriesArea({
                 className={dropdownItem}
                 onClick={() => {
                   const name = window.prompt("Name this perspective:", `${table.name} ${viewKind}`);
-                  if (name !== null && name.trim()) savePerspective.mutate(name.trim());
+                  if (name?.trim()) savePerspective.mutate(name.trim());
                 }}
               >
                 💾 Save current as perspective…

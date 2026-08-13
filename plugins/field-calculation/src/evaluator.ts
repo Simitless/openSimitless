@@ -464,8 +464,8 @@ const CORE_FUNCTIONS: Record<string, FormulaFn> = {
       : text.slice(0, -1) + String.fromCharCode(text.charCodeAt(text.length - 1) + 1);
   },
   levenshtein: (a, b) => {
-    const s = str(a),
-      t = str(b);
+    const s = str(a);
+    const t = str(b);
     const previous = Array.from({ length: t.length + 1 }, (_, i) => i);
     for (let i = 0; i < s.length; i++) {
       let diagonal = previous[0]!;
@@ -596,12 +596,12 @@ const CORE_FUNCTIONS: Record<string, FormulaFn> = {
         ? { lat: candidate.lat, lng: candidate.lng }
         : null;
     };
-    const p1 = pointOf(a),
-      p2 = pointOf(b);
+    const p1 = pointOf(a);
+    const p2 = pointOf(b);
     if (!p1 || !p2) return null;
     const rad = (deg: number) => (deg * Math.PI) / 180;
-    const dLat = rad(p2.lat - p1.lat),
-      dLng = rad(p2.lng - p1.lng);
+    const dLat = rad(p2.lat - p1.lat);
+    const dLng = rad(p2.lng - p1.lng);
     const h =
       Math.sin(dLat / 2) ** 2 +
       Math.cos(rad(p1.lat)) * Math.cos(rad(p2.lat)) * Math.sin(dLng / 2) ** 2;

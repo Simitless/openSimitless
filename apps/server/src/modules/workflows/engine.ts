@@ -81,7 +81,7 @@ export function resolveTemplate(
   for (const [key, value] of Object.entries(template)) {
     if (typeof value === "string") {
       const exact = value.match(/^\{\{([^}]+)\}\}$/);
-      if (exact && exact[1]) {
+      if (exact?.[1]) {
         const replacement = source[exact[1].trim()];
         if (replacement !== undefined) resolved[key] = replacement;
         continue;
