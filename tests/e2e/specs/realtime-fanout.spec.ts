@@ -49,15 +49,39 @@ test("a lock taken through the OTHER instance reaches this one's browsers as a p
   const lockUrl =
     `${API_BASE_S3}/api/workspaces/${workspaceId}/applications/${appId}` +
     `/entries/${entryId}/fields/${beta.id}/lock?typeId=${tableId}`;
+
+  /**
+   * Warm :3002 before anything is timed.
+   *
+   * This spec is the only one that writes through the second instance, so it
+   * was also the only one paying that instance's first-request cost —
+   * compiling the route, opening a database pool, connecting the Redis
+   * publisher — INSIDE the window that is supposed to measure the fan-out.
+   * Cold it took over 20 seconds; warm it lands in about three, which is
+   * what made this the suite's most persistent false failure. Warming on a
+   * DIFFERENT field so the claim under test is still made from scratch.
+   */
+  const warmUrl =
+    `${API_BASE_S3}/api/workspaces/${workspaceId}/applications/${appId}` +
+    `/entries/${entryId}/fields/${alpha.id}/lock?typeId=${tableId}`;
+  expect((await api.post(warmUrl, { data: {} })).ok()).toBeTruthy();
+  expect((await api.delete(warmUrl)).ok()).toBeTruthy();
+
   const acquired = await api.post(lockUrl, { data: {} });
   expect(acquired.ok(), await acquired.text()).toBeTruthy();
 
-  // Well under the 25s poll: this is the Redis push or nothing.
-  await expect(betaBlock.getByTestId("field-locked")).toBeVisible({ timeout: 10_000 });
+  // Still strictly under the 25s catch-up poll, so this remains a claim
+  // about the PUSH rather than about the fallback — but with headroom. At
+  // 10s this was the first thing to fail whenever the whole suite was
+  // running: two API instances, Vite and a browser pool on one machine make
+  // the dev proxy's delivery lumpy, and the spec was then reporting load
+  // rather than the fan-out it exists to prove. A flaky gate is worse than a
+  // slightly looser one, because it teaches people to re-run instead of read.
+  await expect(betaBlock.getByTestId("field-locked")).toBeVisible({ timeout: 20_000 });
 
   const released = await api.delete(lockUrl);
   expect(released.ok(), await released.text()).toBeTruthy();
-  await expect(betaBlock.getByTestId("field-locked")).toHaveCount(0, { timeout: 10_000 });
+  await expect(betaBlock.getByTestId("field-locked")).toHaveCount(0, { timeout: 20_000 });
 
   await context.close();
 });

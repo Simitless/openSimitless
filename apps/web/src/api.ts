@@ -2086,6 +2086,28 @@ export const api = {
   workspacePlugins: (workspaceId: string) =>
     request<{ plugins: InstalledPlugin[] }>(`/api/workspaces/${workspaceId}/plugins`),
   /**
+   * B6 P2 — SCIM directory connections. The token comes back exactly once,
+   * from `createScimConnection`; nothing can read it again, because only its
+   * hash is stored.
+   */
+  scimConnections: (workspaceId: string) =>
+    request<{
+      connections: {
+        id: string;
+        name: string;
+        defaultRole: string;
+        createdAt: string;
+        lastUsedAt: string | null;
+      }[];
+    }>(`/api/workspaces/${workspaceId}/scim`).then((result) => result.connections),
+  createScimConnection: (workspaceId: string, input: { name: string; defaultRole: string }) =>
+    request<{ id: string; name: string; token: string }>(
+      `/api/workspaces/${workspaceId}/scim`,
+      json(input),
+    ),
+  revokeScimConnection: (workspaceId: string, connectionId: string) =>
+    request<void>(`/api/workspaces/${workspaceId}/scim/${connectionId}`, { method: "DELETE" }),
+  /**
    * B42 P2 — where this deployment points admins for installable plugins.
    * Only the URL: the browser fetches the catalogue itself, so the server
    * never makes an outbound request on an admin's behalf.

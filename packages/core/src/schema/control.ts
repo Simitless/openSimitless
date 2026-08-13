@@ -392,6 +392,36 @@ export const apiTokens = pgTable("api_tokens", {
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
 });
 
+/**
+ * B6 P2 — a workspace's SCIM directory connection.
+ *
+ * Deliberately not an `api_tokens` row: a SCIM token acts as the directory,
+ * not as a person. Its member additions and removals are the directory's
+ * decisions, and hanging them off an employee's token would both misattribute
+ * them and cascade-delete provisioning the day that account went away — the
+ * very day an IdP is most likely to be deprovisioning people.
+ */
+export const scimConnections = pgTable(
+  "scim_connections",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => newId("scimConnection")),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** SHA-256; the plaintext is shown once at creation and never again. */
+    tokenHash: text("token_hash").notNull().unique(),
+    /** The workspace role a provisioned member gets (SCIM has no notion of it). */
+    defaultRole: text("default_role").notNull().default("member"),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  },
+  (table) => [index("scim_connections_workspace").on(table.workspaceId)],
+);
+
 /** Daily platform stats snapshots (legacy platformstats). */
 export const platformStats = pgTable("platform_stats", {
   day: text("day").primaryKey(), // date, kept as text for portability

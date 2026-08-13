@@ -306,4 +306,21 @@ export const fr: Record<TranslationKey, string> = {
   "plugins.choose": "Choisir",
   "plugins.installed": "Installé",
   "plugins.about": "En savoir plus",
+
+  // SCIM directory provisioning (B6 P2)
+  "scim.title": "Provisionnement par annuaire (SCIM)",
+  "scim.hint":
+    "Laissez votre annuaire ajouter et retirer les membres de cet espace automatiquement. Retirer quelqu'un dans l'annuaire met fin à son adhésion ici — pas à son compte, qui peut appartenir à d'autres espaces.",
+  "scim.endpoint": "Donnez cette URL à votre annuaire :",
+  "scim.empty": "Aucune connexion d'annuaire pour l'instant.",
+  "scim.namePlaceholder": "Nom de la connexion (p. ex. Entra, Okta)",
+  "scim.create": "Créer un jeton",
+  "scim.tokenOnce":
+    "Jeton pour {name}. C'est la seule fois où il s'affiche — copiez-le dans votre annuaire maintenant.",
+  "scim.provisionsAs": "ajoute les personnes comme {role}",
+  "scim.lastUsed": "dernière utilisation {when}",
+  "scim.neverUsed": "jamais utilisé",
+  "scim.revoke": "Révoquer",
+  "scim.revokeConfirm":
+    "Révoquer {name} ? Votre annuaire ne pourra plus ajouter ni retirer de membres, et les membres actuels restent.",
 };

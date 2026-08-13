@@ -8,6 +8,7 @@ import BackupsPanel from "../components/BackupsPanel";
 import CredentialsPanel from "../components/CredentialsPanel";
 import MembersPanel from "../components/MembersPanel";
 import RolesPanel from "../components/RolesPanel";
+import ScimPanel from "../components/ScimPanel";
 import { IconPicker, type IconValue } from "../icons";
 import { LOCALES, useT } from "../i18n";
 import { readPluginCatalogue } from "../pluginCatalogue";
@@ -533,6 +534,8 @@ export function WorkspaceSettingsPanel({ workspaceId }: { workspaceId: string })
       </section>
 
       {isAdmin && <PluginsSection workspaceId={workspaceId} />}
+
+      {isAdmin && <ScimPanel workspaceId={workspaceId} />}
 
       {isAdmin && <ResearchSection workspaceId={workspaceId} />}
 

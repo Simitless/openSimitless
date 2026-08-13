@@ -290,4 +290,21 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "plugins.choose": "Välj",
   "plugins.installed": "Installerad",
   "plugins.about": "Läs mer",
+
+  // SCIM directory provisioning (B6 P2)
+  "scim.title": "Katalogetablering (SCIM)",
+  "scim.hint":
+    "Låt din katalog lägga till och ta bort medlemmar i det här arbetsytan automatiskt. Att ta bort någon i katalogen avslutar medlemskapet här — inte kontot, som kan tillhöra andra arbetsytor.",
+  "scim.endpoint": "Ge din katalog denna URL:",
+  "scim.empty": "Ingen kataloganslutning ännu.",
+  "scim.namePlaceholder": "Anslutningens namn (t.ex. Entra, Okta)",
+  "scim.create": "Skapa token",
+  "scim.tokenOnce":
+    "Token för {name}. Detta är enda gången den visas — kopiera in den i din katalog nu.",
+  "scim.provisionsAs": "lägger till personer som {role}",
+  "scim.lastUsed": "senast använd {when}",
+  "scim.neverUsed": "ännu inte använd",
+  "scim.revoke": "Återkalla",
+  "scim.revokeConfirm":
+    "Återkalla {name}? Din katalog kommer inte längre att kunna lägga till eller ta bort medlemmar, och nuvarande medlemmar stannar.",
 };

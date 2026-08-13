@@ -290,4 +290,21 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "plugins.choose": "Velg",
   "plugins.installed": "Installert",
   "plugins.about": "Les mer",
+
+  // SCIM directory provisioning (B6 P2)
+  "scim.title": "Katalogklargjøring (SCIM)",
+  "scim.hint":
+    "La katalogen din legge til og fjerne medlemmer i dette arbeidsområdet automatisk. Å fjerne noen i katalogen avslutter medlemskapet her — ikke kontoen, som kan tilhøre andre arbeidsområder.",
+  "scim.endpoint": "Gi katalogen din denne URL-en:",
+  "scim.empty": "Ingen katalogtilkobling ennå.",
+  "scim.namePlaceholder": "Navn på tilkoblingen (f.eks. Entra, Okta)",
+  "scim.create": "Opprett token",
+  "scim.tokenOnce":
+    "Token for {name}. Dette er eneste gang det vises — kopier det inn i katalogen din nå.",
+  "scim.provisionsAs": "legger til folk som {role}",
+  "scim.lastUsed": "sist brukt {when}",
+  "scim.neverUsed": "ikke brukt ennå",
+  "scim.revoke": "Trekk tilbake",
+  "scim.revokeConfirm":
+    "Trekke tilbake {name}? Katalogen din vil ikke lenger kunne legge til eller fjerne medlemmer, og de nåværende medlemmene blir.",
 };

@@ -303,4 +303,21 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "plugins.choose": "Tagh",
   "plugins.installed": "Air a stàladh",
   "plugins.about": "Barrachd fiosrachaidh",
+
+  // SCIM directory provisioning (B6 P2)
+  "scim.title": "Solar o eòlaire (SCIM)",
+  "scim.hint":
+    "Leig leis an eòlaire agad buill an rùm-obrach seo a chur ris agus a thoirt air falbh gu fèin-obrachail. Ma thèid cuideigin a thoirt às an eòlaire, thig ballrachd an-seo gu crìch — chan e an cunntas aca, a dh'fhaodadh a bhith ann an rumannan-obrach eile.",
+  "scim.endpoint": "Thoir an URL seo dhan eòlaire agad:",
+  "scim.empty": "Chan eil ceangal eòlaire ann fhathast.",
+  "scim.namePlaceholder": "Ainm a' cheangail (m.e. Entra, Okta)",
+  "scim.create": "Cruthaich tòcan",
+  "scim.tokenOnce":
+    "Tòcan airson {name}. Seo an aon turas a thèid a shealltainn — dèan lethbhreac dheth dhan eòlaire agad a-nis.",
+  "scim.provisionsAs": "a' cur dhaoine ris mar {role}",
+  "scim.lastUsed": "air a chleachdadh mu dheireadh {when}",
+  "scim.neverUsed": "cha deach a chleachdadh fhathast",
+  "scim.revoke": "Cùl-ghairm",
+  "scim.revokeConfirm":
+    "A bheil thu airson {name} a chùl-ghairm? Chan urrainn dhan eòlaire agad buill a chur ris no a thoirt air falbh tuilleadh, agus fanaidh na buill làithreach.",
 };
