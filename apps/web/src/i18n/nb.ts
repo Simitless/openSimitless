@@ -436,4 +436,173 @@ export const nb: Partial<Record<TranslationKey, string>> = {
 
   // The record-id metadata column header (B48 P1)
   "data.metaId": "ID",
+
+  // SchemaPanel HelpTip labels (B48 P2)
+  "schema.helpSyncSchedule": "Hjelp om synkroniseringsplanen",
+  "schema.helpConnectorMatch": "Hjelp om koblingens samsvarsfelt",
+  "schema.helpDeliveryMatch": "Hjelp om leveransens samsvarsfelt",
+  "schema.helpCommaDecimals": "Hjelp om kommadesimaler",
+  "schema.helpNumberBase": "Hjelp om tallbasen",
+  "schema.helpListSeparator": "Hjelp om listeskilletegnet",
+  "schema.helpCreateLink": "Hjelp om den offentlige opprettingslenken",
+  "schema.helpReadOnly": "Hjelp om skrivebeskyttet",
+  "schema.helpHelperField": "Hjelp om hjelpefelt",
+  "schema.helpIndexing": "Hjelp om indeksering",
+  "schema.helpInlineEdit": "Hjelp om direkte redigering",
+  "schema.helpFieldEditor": "Hjelp om feltredigereren",
+  "schema.helpTranslatable": "Hjelp om oversettbart",
+  "schema.helpValuePattern": "Hjelp om verdimønsteret",
+  "schema.helpPortalVisibility": "Hjelp om portalsynlighet",
+  "schema.helpClosedPeriods": "Hjelp om lukkede perioder",
+  "schema.helpRecordLabel": "Hjelp om postetiketten",
+  "schema.helpRecordColour": "Hjelp om postfargen",
+
+  // SchemaPanel HelpTip prose (B48 P2)
+  "schema.proseSyncSchedule":
+    "Synkroniser automatisk etter denne planen, skrevet som cron — {example} for hver time. Tomt betyr bare manuelt.",
+  "schema.proseConnectorMatch":
+    "En synkronisert rad hvis verdi allerede finnes her, oppdaterer den posten i stedet for å sette inn en ny.",
+  "schema.proseDeliveryMatch":
+    "En leveranse hvis verdi allerede finnes her, oppdaterer den posten i stedet for å lage en ny. Bare felt du tilordner ovenfor kan velges.",
+  "schema.proseCommaDecimals":
+    "Behandle komma som desimalskilletegn, slik at «1 234,56» blir 1234.56.",
+  "schema.proseNumberBase":
+    "Tolk heltall i denne basen (2–36) — 16 for heksadesimal, 2 for binær. Tomt betyr desimal.",
+  "schema.proseListSeparator": "Del listeelementer på denne strengen i stedet for på komma.",
+  "schema.proseCreateLink":
+    "En hemmelig URL hvem som helst kan bruke til å sende inn én post til denne tabellen — uten konto, og uten tilgang til resten av appen.",
+  "schema.proseReadOnly":
+    "Ingen kan endre verdier etter oppretting — heller ikke administratorer. For maskinstyrte data eller data som skrives én gang.",
+  "schema.proseHelperFieldA":
+    "Beholder verdien, skjuler feltet: bort fra skjemaet, ut av kolonnelisten. For arbeidsdelene i en beregning — en delsum en formel trenger, en kode en import bærer med seg.",
+  "schema.proseHelperFieldStrong": "Ikke en personverninnstilling",
+  "schema.proseHelperFieldB":
+    ": verdien er fortsatt med i eksporter og i API-et. For å holde den skjult for folk, sett feltets lesetillatelse i stedet.",
+  "schema.proseIndexing":
+    "Behold en indeks på dette feltet slik at filtrering og sortering holder seg raske etter hvert som tabellen vokser. Bygges i bakgrunnen; du kan fortsette å jobbe.",
+  "schema.proseInlineEdit":
+    "Rediger verdien i dette feltet direkte i tabellen ved å klikke på cellen (arvet direkte redigering). Tilbys ikke på skrivebeskyttede eller beregnede felt.",
+  "schema.proseFieldEditor":
+    "Hvilken kontroll folk bruker til å fylle ut dette feltet. En utvidelses redigerer endrer bare det — det som lagres er fortsatt denne felttypens egen verdi, validert på samme måte og lesbar for eksporter, formler og API-et enten utvidelsen er installert eller ikke.",
+  "schema.proseTranslatable":
+    "Poster kan bære oversettelser av dette feltet i appens innholdsspråk (M58); den lagrede verdien blir værende på standardspråket.",
+  "schema.proseValuePattern":
+    "Verdier må samsvare med dette regulære uttrykket, som sjekkes mens du skriver og igjen når posten lagres.",
+  "schema.prosePortalVisibility":
+    "Eksterne portalbrukere — folk uten plass i dette arbeidsområdet — kan sende inn poster her og se dem de selv har sendt inn, ikke noe mer.",
+  "schema.proseClosedPeriods":
+    "Poster datert på eller før avslutningsdagen er låst: ingen redigeringer, ingen slettinger, og ingenting nytt datert inn i perioden — undertabellrader låses sammen med forelderen sin. Å lukke en måned er å flytte dagen fremover; å gjenåpne er å flytte den tilbake, og begge havner i appens konfigurasjonshistorikk.",
+  "schema.proseRecordLabel":
+    "Feltene som utgjør visningsetiketten til hver post — overalt der en post navngis i stedet for å vises i sin helhet. Klikk på dem i den rekkefølgen du vil at de skal leses.",
+  "schema.proseRecordColour":
+    "Feltet hvis verdi farger hver post der en visning viser farge — kanten på en mappeflis, for eksempel. Enten et fargefelt, eller et hvilket som helst valgfelt som har farger satt på alternativene sine («blokkert» er rødt). Leses fra feltet hver gang det vises, så en endring i feltet endrer fargen umiddelbart.",
+
+  // SchemaPanel controls, part 1: field row, flags, actions (B48 P2)
+  "schema.dataType": "Datatype",
+  "schema.rename": "Gi nytt navn",
+  "schema.fieldName": "Feltnavn",
+  "schema.required": "påkrevd",
+  "schema.unique": "unik",
+  "schema.readOnly": "skrivebeskyttet",
+  "schema.helperField": "hjelpefelt",
+  "schema.indexed": "indeksert",
+  "schema.inlineEdit": "direkte redigering",
+  "schema.builtInEditor": "innebygd redigerer",
+  "schema.translatable": "oversettbart",
+  "schema.editableBy": "kan redigeres av",
+  "schema.visibleTo": "synlig for",
+  "schema.viewableBy": "kan ses av",
+  "schema.save": "Lagre",
+  "schema.cancel": "Avbryt",
+  "schema.delete": "Slett",
+  "schema.addField": "Legg til felt",
+  "schema.editFieldTitle": "Rediger feltets innstillinger og tilgang",
+  "schema.uniqueValues": "unike verdier",
+  "schema.requiredConditionally": "påkrevd, betinget",
+  "schema.roleRestricted": "rollebegrenset felt",
+  "schema.valuePatternPlaceholder": "mønster (regex)",
+  "schema.defaultPlaceholder": "standard",
+  "schema.prefillsNewRecords": "Forhåndsutfyller nye poster",
+  "schema.strandedWarning":
+    "⚠ Å lagre dette ville etterlate {count}{more} post(er) med en verdi dette feltet ikke lenger ville godta — for eksempel «{sample}». Ingenting slettes: de blir værende, flagget, og vises i tabellens problemliste.",
+  "schema.subTypes": "Undertyper",
+  "schema.noSubTypes": "Ingen — poster av en undertype lever inne i en overordnet post.",
+  "schema.addSubType": "Legg til undertype",
+  "schema.newSubTypeName": "Navn på ny undertype",
+
+  // SchemaPanel controls, part 2: type settings, connectors, links (B48 P2)
+  "schema.colour": "farge",
+  "schema.reset": "tilbakestill",
+  "schema.pageSize": "sidestørrelse",
+  "schema.hideDisplayOnly": "Skjul (kun visning — ikke tilgangskontroll)",
+  "schema.recordOpening": "Åpning av poster (arvet popup-redigerer)",
+  "schema.opensAs": "åpnes som",
+  "schema.popupMode": "popup-modus",
+  "schema.popupWidth": "popup-bredde",
+  "schema.hideOnRecordView": "Skjul i postvisningen (popup eller helside)",
+  "schema.showAsTab": "vis som en fane på den overordnede posten (i stedet for en stablet seksjon)",
+  "schema.membersSeeOwn": "medlemmer ser bare sine egne poster",
+  "schema.membersEditOwn": "medlemmer redigerer bare sine egne poster",
+  "schema.portalVisible": "synlig i portalen (eksterne brukere)",
+  "schema.closedPeriod": "Lukket periode",
+  "schema.closedThrough": "lukket til og med",
+  "schema.recordsPerParent": "Poster per forelder (arvede objektbegrensninger)",
+  "schema.childCountHint":
+    "«Høyst» avviser posten som ville overskride det; «minst» avviser slettingen som ville falle under det — en forelder har ingen barn når den opprettes, så en nedre grense kan bare håndheves på vei ned.",
+  "schema.recordLabel": "Postetikett",
+  "schema.recordLabelHint":
+    "Velg feltene (i rekkefølge) som navngir hver post overalt — relasjoner, søk, brødsmuler. Ikke satt = automatisk (første tekstfelt med en verdi).",
+  "schema.recordColour": "Postfarge",
+  "schema.noColourSources":
+    "Legg til et fargefelt i denne tabellen, eller sett farger på alternativene i et valgfelt, for å bruke dette.",
+  "schema.dataLicence": "Datalisens",
+  "schema.overrideForTable": "Overstyr for denne tabellen",
+  "schema.dataConnectors": "Datakoblinger",
+  "schema.connectorsHint":
+    "Hent rader fra en ekstern kilde inn i denne tabellen. Kildekolonner tilordnes felt etter navn. Et samsvarsfelt gjør en gjentatt synkronisering av samme verdi til en oppdatering i stedet for en ny rad; en plan synkroniserer automatisk i stedet for bare på forespørsel.",
+  "schema.syncNow": "Synkroniser nå",
+  "schema.addConnector": "Legg til kobling",
+  "schema.matchOn": "samsvar på",
+  "schema.syncSchedulePlaceholder": "cron (av)",
+  "schema.syncSchedule": "Synkroniseringsplan",
+  "schema.matchField": "Samsvarsfelt",
+  "schema.deliveryMatchField": "Leveransens samsvarsfelt",
+  "schema.inboundWebhook": "Innkommende webhook",
+  "schema.webhookHint":
+    "En URL som et eksternt system (n8n, Zapier, Stripe…) POSTer JSON til, og som oppretter eller oppdaterer én post her — uten konto, uten skjema.",
+  "schema.incomingKeyPlaceholder": "innkommende JSON-nøkkel (customer.email)",
+  "schema.revoke": "opphev",
+  "schema.rotate": "roter",
+  "schema.mintNewSecret": "Lag en ny hemmelighet — den gamle lenken slutter å virke",
+  "schema.publicCreateLink": "Offentlig opprettingslenke",
+  "schema.createLink": "Opprett lenke",
+  "schema.portalUsersSee": "portalbrukere ser",
+  "schema.acceptSubmissions": "ta imot innsendinger",
+  "schema.remove": "fjern",
+  "schema.valuePlaceholder": "verdi",
+  "schema.valueOrMePlaceholder": "verdi eller {{me.email}}",
+  "schema.optionLabelsIn": "alternativetiketter på",
+  "schema.saveLabels": "Lagre etiketter",
+  "schema.changeKindTo": "endre type til",
+  "schema.commaDecimals": "kommadesimaler",
+  "schema.radixPlaceholder": "base",
+  "schema.numberBase": "Tallbase",
+  "schema.separatorPlaceholder": "skilletegn",
+  "schema.listSeparator": "Listeskilletegn",
+  "schema.previewConversion": "Forhåndsvis konvertering",
+
+  // The value-pattern input's accessible name (B48 P2)
+  "schema.valuePatternLabel": "Verdimønster",
+
+  // SchemaPanel stragglers: match-on option, portal rule hint, add rule (B48 P2)
+  "schema.matchOnField": "samsvar på {name}",
+  "schema.addRule": "＋ legg til regel",
+  "schema.portalRulesA":
+    "Regler kombineres med OG. Verdier kan referere til den innloggede brukeren:",
+  "schema.portalRulesB": "Det klassiske oppsettet: et e-postfelt som",
+  "schema.portalRulesEquals": "er lik",
+  "schema.portalRulesC": "viser hver kunde radene en utformer har lagt inn under adressen deres.",
+
+  // The inline save link on the connector schedule (B48 P2)
+  "schema.saveLower": "lagre",
 };

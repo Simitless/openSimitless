@@ -437,4 +437,174 @@ export const fi: Partial<Record<TranslationKey, string>> = {
 
   // The record-id metadata column header (B48 P1)
   "data.metaId": "Tunnus",
+
+  // SchemaPanel HelpTip labels (B48 P2)
+  "schema.helpSyncSchedule": "Ohje synkronointiaikataulusta",
+  "schema.helpConnectorMatch": "Ohje liittimen vastaavuuskentästä",
+  "schema.helpDeliveryMatch": "Ohje toimituksen vastaavuuskentästä",
+  "schema.helpCommaDecimals": "Ohje pilkkudesimaaleista",
+  "schema.helpNumberBase": "Ohje lukujärjestelmästä",
+  "schema.helpListSeparator": "Ohje luettelon erottimesta",
+  "schema.helpCreateLink": "Ohje julkisesta luontilinkistä",
+  "schema.helpReadOnly": "Ohje vain luku -asetuksesta",
+  "schema.helpHelperField": "Ohje apukentistä",
+  "schema.helpIndexing": "Ohje indeksoinnista",
+  "schema.helpInlineEdit": "Ohje suorasta muokkauksesta",
+  "schema.helpFieldEditor": "Ohje kentän muokkaimesta",
+  "schema.helpTranslatable": "Ohje käännettävyydestä",
+  "schema.helpValuePattern": "Ohje arvon mallista",
+  "schema.helpPortalVisibility": "Ohje portaalinäkyvyydestä",
+  "schema.helpClosedPeriods": "Ohje suljetuista jaksoista",
+  "schema.helpRecordLabel": "Ohje tietueen nimestä",
+  "schema.helpRecordColour": "Ohje tietueen väristä",
+
+  // SchemaPanel HelpTip prose (B48 P2)
+  "schema.proseSyncSchedule":
+    "Synkronoi automaattisesti tämän aikataulun mukaan, cron-muodossa — {example} tunneittain. Tyhjä tarkoittaa vain manuaalista.",
+  "schema.proseConnectorMatch":
+    "Synkronoitu rivi, jonka arvo on täällä jo olemassa, päivittää kyseisen tietueen sen sijaan että lisäisi uuden.",
+  "schema.proseDeliveryMatch":
+    "Toimitus, jonka arvo on täällä jo olemassa, päivittää kyseisen tietueen sen sijaan että loisi uuden. Vain yllä liittämäsi kentät ovat valittavissa.",
+  "schema.proseCommaDecimals":
+    "Käsittele pilkkua desimaalierottimena, jolloin ”1 234,56” muuntuu arvoksi 1234.56.",
+  "schema.proseNumberBase":
+    "Tulkitse kokonaisluvut tässä kannassa (2–36) — 16 heksadesimaalille, 2 binäärille. Tyhjä tarkoittaa desimaalia.",
+  "schema.proseListSeparator": "Jaa luettelon kohteet tällä merkkijonolla pilkkujen sijaan.",
+  "schema.proseCreateLink":
+    "Salainen URL-osoite, jolla kuka tahansa voi lähettää yhden tietueen tähän taulukkoon — tiliä ei tarvita eikä sovelluksen muihin osiin pääse.",
+  "schema.proseReadOnly":
+    "Kukaan ei voi muuttaa arvoja luonnin jälkeen — ei myöskään ylläpitäjä. Koneen hallitsemalle tai kerran kirjoitettavalle datalle.",
+  "schema.proseHelperFieldA":
+    "Säilyttää arvon, piilottaa kentän: pois lomakkeelta, pois sarakeluettelosta. Laskennan työosille — välisummalle, jota kaava tarvitsee, koodille, jonka tuonti tuo mukanaan.",
+  "schema.proseHelperFieldStrong": "Ei ole yksityisyysasetus",
+  "schema.proseHelperFieldB":
+    ": arvo on edelleen vienneissä ja API:ssa. Jos haluat pitää sen ihmisiltä salassa, aseta kentän lukuoikeus.",
+  "schema.proseIndexing":
+    "Pidä tälle kentälle indeksi, jotta suodatus ja järjestäminen pysyvät nopeina taulukon kasvaessa. Rakennetaan taustalla; voit jatkaa työskentelyä.",
+  "schema.proseInlineEdit":
+    "Muokkaa tämän kentän arvoa suoraan taulukossa napsauttamalla sen solua (vanhan järjestelmän suora muokkaus). Ei tarjolla vain luku- tai laskettuihin kenttiin.",
+  "schema.proseFieldEditor":
+    "Millä säätimellä ihmiset täyttävät tämän kentän. Lisäosan muokkain muuttaa vain sen — tallennettava on edelleen tämän kenttätyypin oma arvo, samalla tavalla validoitu ja luettavissa vienneille, kaavoille ja API:lle riippumatta siitä, onko lisäosa asennettu.",
+  "schema.proseTranslatable":
+    "Tietueet voivat sisältää tämän kentän käännöksiä sovelluksen sisältökielillä (M58); tallennettu arvo pysyy oletuskielellä.",
+  "schema.proseValuePattern":
+    "Arvojen on vastattava tätä säännöllistä lauseketta; tarkistetaan kirjoittaessa ja uudelleen tietuetta tallennettaessa.",
+  "schema.prosePortalVisibility":
+    "Ulkoiset portaalin käyttäjät — ihmiset, joilla ei ole paikkaa tässä työtilassa — voivat lähettää tänne tietueita ja nähdä lähettämänsä, ei muuta.",
+  "schema.proseClosedPeriods":
+    "Sulkemispäivänä tai sitä ennen päivätyt tietueet ovat lukittuja: ei muokkauksia, ei poistoja eikä mitään uutta jaksolle päivättynä — alitaulukon rivit lukittuvat emonsa mukana. Kuukauden sulkeminen on päivän siirtämistä eteenpäin; avaaminen on sen siirtämistä taaksepäin, ja molemmat päätyvät sovelluksen asetushistoriaan.",
+  "schema.proseRecordLabel":
+    "Kentät, joista kunkin tietueen näyttönimi koostuu — kaikkialla, missä tietue nimetään sen sijaan että se näytettäisiin kokonaan. Napsauta niitä siinä järjestyksessä, jossa haluat ne luettavan.",
+  "schema.proseRecordColour":
+    "Kenttä, jonka arvo värittää kunkin tietueen siellä missä näkymä väriä näyttää — esimerkiksi kansioruudun reunan. Joko värikenttä tai mikä tahansa valintakenttä, jonka vaihtoehdoille on asetettu värit (”estetty” on punainen). Luetaan kentästä joka näyttökerralla, joten kentän muuttaminen muuttaa värin heti.",
+
+  // SchemaPanel controls, part 1: field row, flags, actions (B48 P2)
+  "schema.dataType": "Tietotyyppi",
+  "schema.rename": "Nimeä uudelleen",
+  "schema.fieldName": "Kentän nimi",
+  "schema.required": "pakollinen",
+  "schema.unique": "yksilöllinen",
+  "schema.readOnly": "vain luku",
+  "schema.helperField": "apukenttä",
+  "schema.indexed": "indeksoitu",
+  "schema.inlineEdit": "suora muokkaus",
+  "schema.builtInEditor": "sisäänrakennettu muokkain",
+  "schema.translatable": "käännettävä",
+  "schema.editableBy": "muokattavissa",
+  "schema.visibleTo": "näkyy",
+  "schema.viewableBy": "katseltavissa",
+  "schema.save": "Tallenna",
+  "schema.cancel": "Peruuta",
+  "schema.delete": "Poista",
+  "schema.addField": "Lisää kenttä",
+  "schema.editFieldTitle": "Muokkaa kentän asetuksia ja käyttöoikeuksia",
+  "schema.uniqueValues": "yksilölliset arvot",
+  "schema.requiredConditionally": "pakollinen, ehdollisesti",
+  "schema.roleRestricted": "roolirajoitettu kenttä",
+  "schema.valuePatternPlaceholder": "malli (regex)",
+  "schema.defaultPlaceholder": "oletus",
+  "schema.prefillsNewRecords": "Esitäyttää uudet tietueet",
+  "schema.strandedWarning":
+    "⚠ Tämän tallentaminen jättäisi {count}{more} tietuetta, joissa on arvo jota tämä kenttä ei enää hyväksyisi — esimerkiksi ”{sample}”. Mitään ei poisteta: ne jäävät merkittyinä ja näkyvät taulukon ongelmaluettelossa.",
+  "schema.subTypes": "Alityypit",
+  "schema.noSubTypes": "Ei yhtään — alityypin tietueet elävät emotietueen sisällä.",
+  "schema.addSubType": "Lisää alityyppi",
+  "schema.newSubTypeName": "Uuden alityypin nimi",
+
+  // SchemaPanel controls, part 2: type settings, connectors, links (B48 P2)
+  "schema.colour": "väri",
+  "schema.reset": "palauta",
+  "schema.pageSize": "sivun koko",
+  "schema.hideDisplayOnly": "Piilota (vain näyttö — ei käyttöoikeuksien hallinta)",
+  "schema.recordOpening": "Tietueen avaaminen (vanha ponnahdusmuokkain)",
+  "schema.opensAs": "avautuu muodossa",
+  "schema.popupMode": "ponnahdustila",
+  "schema.popupWidth": "ponnahdusikkunan leveys",
+  "schema.hideOnRecordView": "Piilota tietuenäkymässä (ponnahdus tai koko sivu)",
+  "schema.showAsTab": "näytä välilehtenä emotietueessa (pinotun osion sijaan)",
+  "schema.membersSeeOwn": "jäsenet näkevät vain omat tietueensa",
+  "schema.membersEditOwn": "jäsenet muokkaavat vain omia tietueitaan",
+  "schema.portalVisible": "näkyy portaalissa (ulkoiset käyttäjät)",
+  "schema.closedPeriod": "Suljettu jakso",
+  "schema.closedThrough": "suljettu asti",
+  "schema.recordsPerParent": "Tietueita emoa kohden (vanhat objektirajoitteet)",
+  "schema.childCountHint":
+    "”Enintään” hylkää tietueen, joka ylittäisi sen; ”vähintään” hylkää poiston, joka alittaisi sen — emolla ei ole lapsia kun se luodaan, joten alarajaa voi valvoa vain alaspäin mentäessä.",
+  "schema.recordLabel": "Tietueen nimi",
+  "schema.recordLabelHint":
+    "Valitse kentät (järjestyksessä), jotka nimeävät kunkin tietueen kaikkialla — suhteet, haku, murupolut. Asettamatta = automaattinen (ensimmäinen tekstikenttä jolla on arvo).",
+  "schema.recordColour": "Tietueen väri",
+  "schema.noColourSources":
+    "Lisää tähän taulukkoon värikenttä tai aseta värit valintakentän vaihtoehdoille käyttääksesi tätä.",
+  "schema.dataLicence": "Datalisenssi",
+  "schema.overrideForTable": "Ohita tälle taulukolle",
+  "schema.dataConnectors": "Tietoliittimet",
+  "schema.connectorsHint":
+    "Hae rivejä ulkoisesta lähteestä tähän taulukkoon. Lähdesarakkeet liitetään kenttiin nimen perusteella. Vastaavuuskenttä muuttaa saman arvon toistuvan synkronoinnin päivitykseksi uuden rivin sijaan; aikataulu synkronoi automaattisesti eikä vain pyynnöstä.",
+  "schema.syncNow": "Synkronoi nyt",
+  "schema.addConnector": "Lisää liitin",
+  "schema.matchOn": "vastaavuus",
+  "schema.syncSchedulePlaceholder": "cron (pois)",
+  "schema.syncSchedule": "Synkronointiaikataulu",
+  "schema.matchField": "Vastaavuuskenttä",
+  "schema.deliveryMatchField": "Toimituksen vastaavuuskenttä",
+  "schema.inboundWebhook": "Saapuva webhook",
+  "schema.webhookHint":
+    "URL-osoite, johon ulkoinen järjestelmä (n8n, Zapier, Stripe…) lähettää JSONia POSTilla luoden tai päivittäen yhden tietueen tänne — ei tiliä, ei lomaketta.",
+  "schema.incomingKeyPlaceholder": "saapuva JSON-avain (customer.email)",
+  "schema.revoke": "peruuta",
+  "schema.rotate": "vaihda",
+  "schema.mintNewSecret": "Luo uusi salaisuus — vanha linkki lakkaa toimimasta",
+  "schema.publicCreateLink": "Julkinen luontilinkki",
+  "schema.createLink": "Luo linkki",
+  "schema.portalUsersSee": "portaalin käyttäjät näkevät",
+  "schema.acceptSubmissions": "hyväksy lähetykset",
+  "schema.remove": "poista",
+  "schema.valuePlaceholder": "arvo",
+  "schema.valueOrMePlaceholder": "arvo tai {{me.email}}",
+  "schema.optionLabelsIn": "vaihtoehtojen nimet kielellä",
+  "schema.saveLabels": "Tallenna nimet",
+  "schema.changeKindTo": "muuta tyypiksi",
+  "schema.commaDecimals": "pilkkudesimaalit",
+  "schema.radixPlaceholder": "kantaluku",
+  "schema.numberBase": "Lukujärjestelmä",
+  "schema.separatorPlaceholder": "erotin",
+  "schema.listSeparator": "Luettelon erotin",
+  "schema.previewConversion": "Esikatsele muunnos",
+
+  // The value-pattern input's accessible name (B48 P2)
+  "schema.valuePatternLabel": "Arvon malli",
+
+  // SchemaPanel stragglers: match-on option, portal rule hint, add rule (B48 P2)
+  "schema.matchOnField": "vastaavuus: {name}",
+  "schema.addRule": "＋ lisää sääntö",
+  "schema.portalRulesA":
+    "Säännöt yhdistyvät JA-operaattorilla. Arvot voivat viitata kirjautuneeseen käyttäjään:",
+  "schema.portalRulesB": "Klassinen asetelma: sähköpostikenttä, joka",
+  "schema.portalRulesEquals": "on yhtä kuin",
+  "schema.portalRulesC":
+    "näyttää kullekin asiakkaalle rivit, jotka tekijä on kirjannut hänen osoitteensa alle.",
+
+  // The inline save link on the connector schedule (B48 P2)
+  "schema.saveLower": "tallenna",
 };

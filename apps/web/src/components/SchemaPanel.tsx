@@ -18,6 +18,7 @@ import EmbedSnippet from "./EmbedSnippet";
 import GroupRulesEditor from "./GroupRulesEditor";
 import RecordRulesEditor from "./RecordRulesEditor";
 import { LicencePicker } from "./LicenceControls";
+import { useT } from "../i18n";
 
 const CONDITION_OPS: { value: Condition["op"]; label: string; needsValue: boolean }[] = [
   { value: "notEmpty", label: "is not empty", needsValue: false },
@@ -48,6 +49,7 @@ function RequiredIfEditor({
   value: Condition[];
   onChange: (next: Condition[]) => void;
 }) {
+  const t = useT();
   const candidates = siblingFields.filter((field) => field.id !== fieldId);
   const update = (index: number, patch: Partial<Condition>) =>
     onChange(value.map((condition, i) => (i === index ? { ...condition, ...patch } : condition)));
@@ -87,7 +89,7 @@ function RequiredIfEditor({
             {opMeta?.needsValue && (
               <input
                 className="w-20 rounded border px-1 py-0.5"
-                placeholder="value"
+                placeholder={t("schema.valuePlaceholder")}
                 value={String(condition.value ?? "")}
                 onChange={(event) => {
                   const raw = event.target.value;
@@ -138,6 +140,7 @@ function ScheduleEditor({
   connector: { id: string; config: Record<string, unknown> };
   onChanged: () => void;
 }) {
+  const t = useT();
   const stored = typeof connector.config.schedule === "string" ? connector.config.schedule : "";
   const [draft, setDraft] = useState<string | null>(null);
   const value = draft ?? stored;
@@ -153,14 +156,13 @@ function ScheduleEditor({
     <span className="flex items-center gap-1">
       <input
         className="w-32 rounded border px-1.5 py-0.5 text-xs"
-        placeholder="cron (off)"
-        aria-label="Sync schedule"
+        placeholder={t("schema.syncSchedulePlaceholder")}
+        aria-label={t("schema.syncSchedule")}
         value={value}
         onChange={(event) => setDraft(event.target.value)}
       />
-      <HelpTip label="Help about the sync schedule">
-        Sync automatically on this schedule, written as cron — <code>0 * * * *</code> for hourly.
-        Blank means manual only.
+      <HelpTip label={t("schema.helpSyncSchedule")}>
+        {t("schema.proseSyncSchedule", { example: "0 * * * *" })}
       </HelpTip>
       {draft !== null && draft !== stored && (
         <button
@@ -169,7 +171,7 @@ function ScheduleEditor({
           disabled={save.isPending}
           onClick={() => save.mutate()}
         >
-          save
+          {t("schema.saveLower")}
         </button>
       )}
       {save.isError && <span className="text-xs text-red-600">{save.error.message}</span>}
@@ -194,6 +196,7 @@ function ConnectorsSection({
   table: TypeNode;
   fields: TypeNode[];
 }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const [kind, setKind] = useState("http-json");
   const [configValues, setConfigValues] = useState<Record<string, string>>({});
@@ -257,13 +260,9 @@ function ConnectorsSection({
   return (
     <div className="mt-4 border-t pt-3">
       <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
-        Data connectors
+        {t("schema.dataConnectors")}
       </h4>
-      <p className="mb-2 text-xs text-gray-400">
-        Pull rows from an external source into this table. Source columns map to fields by name. A
-        match field turns a repeat sync of the same value into an update instead of a new row; a
-        schedule syncs automatically instead of only on demand.
-      </p>
+      <p className="mb-2 text-xs text-gray-400">{t("schema.connectorsHint")}</p>
       <ul className="mb-2 flex flex-col gap-1 text-sm">
         {(list.data ?? []).map((connector) => (
           <li
@@ -282,9 +281,8 @@ function ConnectorsSection({
                 <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-xs text-indigo-800">
                   match: {fieldName(connector.config.matchFieldId)}
                 </span>
-                <HelpTip label="Help about the connector match field">
-                  A synced row whose value here already exists updates that record instead of
-                  inserting another.
+                <HelpTip label={t("schema.helpConnectorMatch")}>
+                  {t("schema.proseConnectorMatch")}
                 </HelpTip>
               </span>
             )}
@@ -305,14 +303,14 @@ function ConnectorsSection({
               disabled={sync.isPending}
               onClick={() => sync.mutate(connector.id)}
             >
-              Sync now
+              {t("schema.syncNow")}
             </button>
             <button
               className="text-xs text-red-500 hover:underline"
               type="button"
               onClick={() => remove.mutate(connector.id)}
             >
-              Delete
+              {t("schema.delete")}
             </button>
           </li>
         ))}
@@ -353,7 +351,7 @@ function ConnectorsSection({
         ))}
         <select
           className="rounded-lg border px-2 py-1.5"
-          aria-label="Match field"
+          aria-label={t("schema.matchField")}
           value={matchFieldId}
           onChange={(event) => setMatchFieldId(event.target.value)}
         >
@@ -362,20 +360,17 @@ function ConnectorsSection({
             .filter((field) => field.kind !== "object")
             .map((field) => (
               <option key={field.id} value={field.id}>
-                match on {field.name}
+                {t("schema.matchOnField", { name: field.name })}
               </option>
             ))}
         </select>
-        <HelpTip label="Help about the connector match field">
-          A synced row whose value here already exists updates that record instead of inserting a
-          new one.
-        </HelpTip>
+        <HelpTip label={t("schema.helpConnectorMatch")}>{t("schema.proseConnectorMatch")}</HelpTip>
         <button
           className="rounded-lg border px-3 py-1.5 disabled:opacity-50"
           type="submit"
           disabled={add.isPending || !canSubmit}
         >
-          Add connector
+          {t("schema.addConnector")}
         </button>
       </form>
       {add.isError && <p className="mt-1 text-xs text-red-600">{add.error.message}</p>}
@@ -400,6 +395,8 @@ function ConnectorConfigInput({
   value: string;
   onChange: (value: string) => void;
 }) {
+  // No `t` here on purpose: every label this renders comes from the connector
+  // plugin's own config schema, which is the plugin author's text, not ours.
   if (field.kind === "secret") {
     return (
       <input
@@ -450,6 +447,7 @@ function InboundHookSection({
   fields: TypeNode[];
   onChanged: () => void;
 }) {
+  const t = useT();
   const hook = (table.config.inboundHook as InboundHookValue | undefined) ?? null;
   const [copied, setCopied] = useState(false);
   const [draftMap, setDraftMap] = useState<Record<string, string> | null>(null);
@@ -492,12 +490,9 @@ function InboundHookSection({
   return (
     <div className="mt-4 border-t pt-3">
       <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
-        Inbound webhook
+        {t("schema.inboundWebhook")}
       </h4>
-      <p className="mb-2 text-xs text-gray-400">
-        A URL an external system (n8n, Zapier, Stripe…) POSTs JSON to, creating or updating one
-        record here — no account, no form.
-      </p>
+      <p className="mb-2 text-xs text-gray-400">{t("schema.webhookHint")}</p>
       {url && (
         <p className="mb-2 flex flex-wrap items-center gap-2 text-sm text-gray-500">
           <code className="max-w-72 truncate rounded bg-gray-100 px-2 py-0.5 text-xs">{url}</code>
@@ -548,7 +543,7 @@ function InboundHookSection({
       >
         <input
           className="w-48 rounded-lg border px-2 py-1 text-xs"
-          placeholder="incoming JSON key (customer.email)"
+          placeholder={t("schema.incomingKeyPlaceholder")}
           value={newKey}
           onChange={(event) => setNewKey(event.target.value)}
         />
@@ -571,10 +566,10 @@ function InboundHookSection({
       </form>
       <div className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
         <label className="flex items-center gap-1">
-          match on
+          {t("schema.matchOn")}
           <select
             className="rounded-lg border px-2 py-1"
-            aria-label="Delivery match field"
+            aria-label={t("schema.deliveryMatchField")}
             value={mappedFieldIds.includes(matchFieldId) ? matchFieldId : ""}
             onChange={(event) => setMatchOverride(event.target.value)}
           >
@@ -586,10 +581,7 @@ function InboundHookSection({
             ))}
           </select>
         </label>
-        <HelpTip label="Help about the delivery match field">
-          A delivery whose value here already exists updates that record instead of creating
-          another. Only fields you map above can be picked.
-        </HelpTip>
+        <HelpTip label={t("schema.helpDeliveryMatch")}>{t("schema.proseDeliveryMatch")}</HelpTip>
         <button
           className="rounded-lg border px-3 py-1.5 text-xs disabled:opacity-50"
           type="button"
@@ -604,7 +596,7 @@ function InboundHookSection({
             type="button"
             onClick={() => revoke.mutate()}
           >
-            revoke
+            {t("schema.revoke")}
           </button>
         )}
       </div>
@@ -705,6 +697,7 @@ function OptionLabelsEditor({
   field: TypeNode;
   contentLangs: string[];
 }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const [lang, setLang] = useState<string | null>(null);
   const [draft, setDraft] = useState<Record<string, string> | null>(null);
@@ -741,7 +734,7 @@ function OptionLabelsEditor({
   return (
     <div className="mt-3 border-t pt-2 text-sm">
       <div className="flex flex-wrap items-center gap-2 text-gray-500">
-        option labels in
+        {t("schema.optionLabelsIn")}
         {contentLangs.map((code) => (
           <button
             key={code}
@@ -779,7 +772,7 @@ function OptionLabelsEditor({
             disabled={draft === null || save.isPending}
             onClick={() => save.mutate()}
           >
-            Save labels
+            {t("schema.saveLabels")}
           </button>
           {save.isError && <span className="text-xs text-red-600">{save.error.message}</span>}
         </div>
@@ -822,6 +815,7 @@ function KindConverter({
   kinds: string[];
   onConverted: () => void;
 }) {
+  const t = useT();
   const [target, setTarget] = useState("");
   // M59 P2 args (legacy format/joint/radix), sent with preview AND convert.
   const [decimalComma, setDecimalComma] = useState(false);
@@ -850,7 +844,7 @@ function KindConverter({
   return (
     <div className="mt-3 border-t pt-2 text-sm">
       <div className="flex flex-wrap items-center gap-2 text-gray-500">
-        change kind to
+        {t("schema.changeKindTo")}
         <select
           className="rounded-lg border px-2 py-1"
           value={target}
@@ -880,10 +874,10 @@ function KindConverter({
                   preview.reset();
                 }}
               />
-              comma decimals
+              {t("schema.commaDecimals")}
             </label>
-            <HelpTip label="Help about comma decimals">
-              Treat the comma as the decimal separator, so “1 234,56” converts to 1234.56.
+            <HelpTip label={t("schema.helpCommaDecimals")}>
+              {t("schema.proseCommaDecimals")}
             </HelpTip>
           </span>
         )}
@@ -891,34 +885,31 @@ function KindConverter({
           <span className="flex items-center gap-1">
             <input
               className="w-16 rounded border px-2 py-1 text-xs"
-              placeholder="radix"
-              aria-label="Number base"
+              placeholder={t("schema.radixPlaceholder")}
+              aria-label={t("schema.numberBase")}
               value={radix}
               onChange={(event) => {
                 setRadix(event.target.value.replaceAll(/\D/g, ""));
                 preview.reset();
               }}
             />
-            <HelpTip label="Help about the number base">
-              Parse whole numbers in this base (2–36) — 16 for hexadecimal, 2 for binary. Blank
-              means decimal.
-            </HelpTip>
+            <HelpTip label={t("schema.helpNumberBase")}>{t("schema.proseNumberBase")}</HelpTip>
           </span>
         )}
         {target && LIST_TARGETS.has(target) && (
           <span className="flex items-center gap-1">
             <input
               className="w-20 rounded border px-2 py-1 text-xs"
-              placeholder="separator"
-              aria-label="List separator"
+              placeholder={t("schema.separatorPlaceholder")}
+              aria-label={t("schema.listSeparator")}
               value={separator}
               onChange={(event) => {
                 setSeparator(event.target.value);
                 preview.reset();
               }}
             />
-            <HelpTip label="Help about the list separator">
-              Split list items on this string instead of on commas.
+            <HelpTip label={t("schema.helpListSeparator")}>
+              {t("schema.proseListSeparator")}
             </HelpTip>
           </span>
         )}
@@ -928,7 +919,7 @@ function KindConverter({
           disabled={!target || preview.isPending}
           onClick={() => preview.mutate()}
         >
-          Preview conversion
+          {t("schema.previewConversion")}
         </button>
         {result && (
           <button
@@ -1006,6 +997,7 @@ function PortalAccessEditor({
   value: PortalAccessValue;
   onChange: (next: PortalAccessValue) => void;
 }) {
+  const t = useT();
   const mode = value.mode ?? "own";
   const filters = value.filters ?? [];
   const patch = (next: Partial<PortalAccessValue>) => onChange({ ...value, ...next });
@@ -1021,7 +1013,7 @@ function PortalAccessEditor({
     <div className="mt-2 rounded-lg border border-indigo-100 bg-indigo-50/40 p-3 text-sm">
       <div className="flex flex-wrap items-center gap-4">
         <label className="flex items-center gap-1 text-gray-600">
-          portal users see
+          {t("schema.portalUsersSee")}
           <select
             className="rounded-lg border px-2 py-1.5"
             value={mode}
@@ -1038,7 +1030,7 @@ function PortalAccessEditor({
             checked={value.submit !== false}
             onChange={(event) => patch({ submit: event.target.checked ? undefined : false })}
           />
-          accept submissions
+          {t("schema.acceptSubmissions")}
         </label>
       </div>
       {mode === "filter" && (
@@ -1070,7 +1062,7 @@ function PortalAccessEditor({
               {filter.op !== "empty" && filter.op !== "notEmpty" && (
                 <input
                   className="rounded-lg border px-2 py-1"
-                  placeholder="value or {{me.email}}"
+                  placeholder={t("schema.valueOrMePlaceholder")}
                   value={
                     typeof filter.value === "string" ? filter.value : String(filter.value ?? "")
                   }
@@ -1082,7 +1074,7 @@ function PortalAccessEditor({
                 className="text-xs text-red-500 hover:underline"
                 onClick={() => patch({ filters: filters.filter((_, i) => i !== index) })}
               >
-                remove
+                {t("schema.remove")}
               </button>
             </div>
           ))}
@@ -1100,14 +1092,14 @@ function PortalAccessEditor({
                 })
               }
             >
-              + add rule
+              {t("schema.addRule")}
             </button>
           </div>
           <p className="text-xs text-gray-400">
-            Rules combine with AND. Values may reference the signed-in user:{" "}
-            <code>{"{{me.email}}"}</code>, <code>{"{{me.name}}"}</code>, <code>{"{{me.id}}"}</code>.
-            The classic setup: an email field <em>equals</em> <code>{"{{me.email}}"}</code> shows
-            each customer the rows a maker filed under their address.
+            {t("schema.portalRulesA")} <code>{"{{me.email}}"}</code>, <code>{"{{me.name}}"}</code>,{" "}
+            <code>{"{{me.id}}"}</code>. {t("schema.portalRulesB")}{" "}
+            <em>{t("schema.portalRulesEquals")}</em> <code>{"{{me.email}}"}</code>{" "}
+            {t("schema.portalRulesC")}
           </p>
         </div>
       )}
@@ -1126,6 +1118,7 @@ function CreateLinkControl({
   table: TypeNode;
   onChanged: () => void;
 }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   const mint = useMutation({
     mutationFn: () => api.mintCreateLink(workspaceId, appId, table.id),
@@ -1140,11 +1133,8 @@ function CreateLinkControl({
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-gray-500">
       <span className="flex items-center gap-1">
-        Public create link
-        <HelpTip label="Help about the public create link">
-          A secret URL anyone can use to submit one record to this table — no account needed, and no
-          access to the rest of the app.
-        </HelpTip>
+        {t("schema.publicCreateLink")}
+        <HelpTip label={t("schema.helpCreateLink")}>{t("schema.proseCreateLink")}</HelpTip>
       </span>
       {url ? (
         <>
@@ -1164,17 +1154,17 @@ function CreateLinkControl({
           <button
             className="text-xs hover:underline"
             type="button"
-            title="Mint a new secret — the old link stops working"
+            title={t("schema.mintNewSecret")}
             onClick={() => mint.mutate()}
           >
-            rotate
+            {t("schema.rotate")}
           </button>
           <button
             className="text-xs text-red-600 hover:underline"
             type="button"
             onClick={() => revoke.mutate()}
           >
-            revoke
+            {t("schema.revoke")}
           </button>
         </>
       ) : (
@@ -1184,7 +1174,7 @@ function CreateLinkControl({
           disabled={mint.isPending}
           onClick={() => mint.mutate()}
         >
-          Create link
+          {t("schema.createLink")}
         </button>
       )}
       {(mint.isError || revoke.isError) && (
@@ -1219,6 +1209,7 @@ export default function SchemaPanel({
   /** The enclosing table's fields, when this is a sub-table (group rules). */
   parentFields?: TypeNode[];
 }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const fieldTypes = useQuery({ queryKey: ["field-types"], queryFn: api.fieldTypes });
   /**
@@ -1556,7 +1547,7 @@ export default function SchemaPanel({
         }}
       >
         <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-          Data type
+          {t("schema.dataType")}
         </span>
         <input
           className="rounded-lg border px-3 py-1.5 text-sm font-medium"
@@ -1564,7 +1555,7 @@ export default function SchemaPanel({
           onChange={(event) => setRenameValue(event.target.value)}
         />
         <button className="rounded-lg border px-2 py-1 text-sm" type="submit">
-          Rename
+          {t("schema.rename")}
         </button>
         {renameType.isSuccess && <span className="text-xs text-green-700">Saved.</span>}
       </form>
@@ -1575,7 +1566,7 @@ export default function SchemaPanel({
           <li key={field.id}>
             <button
               type="button"
-              title="Edit this field's settings & access"
+              title={t("schema.editFieldTitle")}
               className={`rounded-full px-3 py-1 text-sm hover:ring-2 hover:ring-blue-300 ${
                 editingFieldId === field.id ? "bg-blue-100 ring-2 ring-blue-400" : "bg-gray-100"
               }`}
@@ -1585,7 +1576,7 @@ export default function SchemaPanel({
               <span className="ml-1 text-gray-400">({field.kind})</span>
               {field.config.required === true && <span className="ml-1 text-red-500">*</span>}
               {field.config.unique === true && (
-                <span className="ml-1 text-blue-500" title="unique values">
+                <span className="ml-1 text-blue-500" title={t("schema.uniqueValues")}>
                   ⭑
                 </span>
               )}
@@ -1598,12 +1589,12 @@ export default function SchemaPanel({
                 </span>
               )}
               {Array.isArray(field.config.requiredIf) && field.config.requiredIf.length > 0 && (
-                <span className="ml-1 text-red-400" title="required, conditionally">
+                <span className="ml-1 text-red-400" title={t("schema.requiredConditionally")}>
                   *?
                 </span>
               )}
               {Boolean(field.config.acl) && (
-                <span className="ml-1" title="role-restricted field">
+                <span className="ml-1" title={t("schema.roleRestricted")}>
                   🔒
                 </span>
               )}
@@ -1630,7 +1621,7 @@ export default function SchemaPanel({
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <input
                   className="rounded-lg border px-3 py-1.5"
-                  placeholder="Field name"
+                  placeholder={t("schema.fieldName")}
                   value={ef.name}
                   onChange={(event) =>
                     setEf((previous) => ({ ...previous, name: event.target.value }))
@@ -1644,7 +1635,7 @@ export default function SchemaPanel({
                       setEf((previous) => ({ ...previous, required: event.target.checked }))
                     }
                   />
-                  required
+                  {t("schema.required")}
                 </label>
                 <label className="flex items-center gap-1">
                   <input
@@ -1654,7 +1645,7 @@ export default function SchemaPanel({
                       setEf((previous) => ({ ...previous, unique: event.target.checked }))
                     }
                   />
-                  unique
+                  {t("schema.unique")}
                 </label>
                 <span className="flex items-center gap-1">
                   <label className="flex items-center gap-1">
@@ -1665,12 +1656,9 @@ export default function SchemaPanel({
                         setEf((previous) => ({ ...previous, readOnly: event.target.checked }))
                       }
                     />
-                    read-only
+                    {t("schema.readOnly")}
                   </label>
-                  <HelpTip label="Help about read-only">
-                    Nobody can change values after creation — including admins. For machine-managed
-                    or write-once data.
-                  </HelpTip>
+                  <HelpTip label={t("schema.helpReadOnly")}>{t("schema.proseReadOnly")}</HelpTip>
                 </span>
                 <span className="flex items-center gap-1">
                   <label className="flex items-center gap-1">
@@ -1685,14 +1673,12 @@ export default function SchemaPanel({
                         }))
                       }
                     />
-                    helper field
+                    {t("schema.helperField")}
                   </label>
-                  <HelpTip label="Help about helper fields">
-                    Keeps the value, hides the field: off the form, out of the column list. For the
-                    working parts of a calculation — a subtotal a formula needs, a code an import
-                    carries. <strong>Not a privacy setting</strong>: the value is still in exports
-                    and in the API. To withhold it from people, set the field's read permission
-                    instead.
+                  <HelpTip label={t("schema.helpHelperField")}>
+                    {t("schema.proseHelperFieldA")}{" "}
+                    <strong>{t("schema.proseHelperFieldStrong")}</strong>
+                    {t("schema.proseHelperFieldB")}
                   </HelpTip>
                 </span>
                 <span className="flex items-center gap-1">
@@ -1708,12 +1694,9 @@ export default function SchemaPanel({
                         }))
                       }
                     />
-                    indexed
+                    {t("schema.indexed")}
                   </label>
-                  <HelpTip label="Help about indexing">
-                    Keep an index on this field so filtering and sorting stay fast as the table
-                    grows. Built in the background; you can keep working.
-                  </HelpTip>
+                  <HelpTip label={t("schema.helpIndexing")}>{t("schema.proseIndexing")}</HelpTip>
                 </span>
                 {(() => {
                   // The state, next to the tick that asks for it — they are not
@@ -1746,11 +1729,10 @@ export default function SchemaPanel({
                         }))
                       }
                     />
-                    inline edit
+                    {t("schema.inlineEdit")}
                   </label>
-                  <HelpTip label="Help about inline edit">
-                    Edit this field's value directly in the table by clicking its cell (legacy
-                    inline edition). Not offered on read-only or calculated fields.
+                  <HelpTip label={t("schema.helpInlineEdit")}>
+                    {t("schema.proseInlineEdit")}
                   </HelpTip>
                 </span>
                 {/* B42 P2 — a runtime-installed plugin may offer an editor
@@ -1770,22 +1752,15 @@ export default function SchemaPanel({
                         }))
                       }
                     >
-                      {/* Untranslated, like every other label in this panel —
-                          the schema editor is English throughout, and one
-                          translated string beside eleven English ones reads
-                          as a bug rather than as progress. */}
-                      <option value="">built-in editor</option>
+                      <option value="">{t("schema.builtInEditor")}</option>
                       {widgetsFor(field.kind).map((widget) => (
                         <option key={widget.value} value={widget.value}>
                           {widget.label}
                         </option>
                       ))}
                     </select>
-                    <HelpTip label="Help about the field editor">
-                      Which control people use to fill this field in. A plugin's editor changes only
-                      that — what gets stored is still this field kind's own value, validated the
-                      same way, and readable by exports, formulas and the API whether the plugin is
-                      installed or not.
+                    <HelpTip label={t("schema.helpFieldEditor")}>
+                      {t("schema.proseFieldEditor")}
                     </HelpTip>
                   </span>
                 )}
@@ -1802,17 +1777,16 @@ export default function SchemaPanel({
                           }))
                         }
                       />
-                      translatable
+                      {t("schema.translatable")}
                     </label>
-                    <HelpTip label="Help about translatable">
-                      Records can carry translations of this field in the app's content languages
-                      (M58); the stored value stays the default language.
+                    <HelpTip label={t("schema.helpTranslatable")}>
+                      {t("schema.proseTranslatable")}
                     </HelpTip>
                   </span>
                 )}
                 <input
                   className="w-32 rounded-lg border px-2 py-1.5"
-                  placeholder="pattern (regex)"
+                  placeholder={t("schema.valuePatternPlaceholder")}
                   value={ef.pattern}
                   onChange={(event) =>
                     setEf((previous) => ({ ...previous, pattern: event.target.value }))
@@ -1827,7 +1801,7 @@ export default function SchemaPanel({
                   />
                 </div>
                 <label className="flex items-center gap-1 text-gray-500">
-                  editable by
+                  {t("schema.editableBy")}
                   <select
                     className="rounded-lg border px-2 py-1.5"
                     value={ef.aclWrite}
@@ -1841,7 +1815,7 @@ export default function SchemaPanel({
                   </select>
                 </label>
                 <label className="flex items-center gap-1 text-gray-500">
-                  visible to
+                  {t("schema.visibleTo")}
                   <select
                     className="rounded-lg border px-2 py-1.5"
                     value={ef.aclRead}
@@ -1859,11 +1833,11 @@ export default function SchemaPanel({
                     className="basis-full rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
                     data-testid="config-impact"
                   >
-                    ⚠ Saving this would leave <strong>{impact.data?.stranded}</strong>
-                    {impact.data?.exact === false ? "+" : ""} record
-                    {impact.data?.stranded === 1 ? "" : "s"} holding a value this field would no
-                    longer accept — for example “{String(impact.data?.samples[0]?.value ?? "")}”.
-                    Nothing is deleted: they stay, flagged, and show in the table's issues list.
+                    {t("schema.strandedWarning", {
+                      count: String(impact.data?.stranded ?? 0),
+                      more: impact.data?.exact === false ? "+" : "",
+                      sample: String(impact.data?.samples[0]?.value ?? ""),
+                    })}
                   </p>
                 )}
                 <button
@@ -1872,14 +1846,14 @@ export default function SchemaPanel({
                   disabled={saveField.isPending}
                   onClick={() => saveField.mutate(field)}
                 >
-                  Save
+                  {t("schema.save")}
                 </button>
                 <button
                   className="text-gray-500 hover:underline"
                   type="button"
                   onClick={() => setEditingFieldId(null)}
                 >
-                  Cancel
+                  {t("schema.cancel")}
                 </button>
                 <button
                   className="text-red-500 hover:underline"
@@ -1893,7 +1867,7 @@ export default function SchemaPanel({
                       deleteField.mutate(field.id);
                   }}
                 >
-                  Delete
+                  {t("schema.delete")}
                 </button>
               </div>
               {(() => {
@@ -1947,7 +1921,7 @@ export default function SchemaPanel({
       >
         <input
           className="rounded-lg border px-3 py-1.5"
-          placeholder="Field name"
+          placeholder={t("schema.fieldName")}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
@@ -1971,7 +1945,7 @@ export default function SchemaPanel({
             checked={required}
             onChange={(event) => setRequired(event.target.checked)}
           />
-          required
+          {t("schema.required")}
         </label>
         <label className="flex items-center gap-1 text-sm">
           <input
@@ -1979,7 +1953,7 @@ export default function SchemaPanel({
             checked={unique}
             onChange={(event) => setUnique(event.target.checked)}
           />
-          unique
+          {t("schema.unique")}
         </label>
         <span className="flex items-center gap-1">
           <label className="flex items-center gap-1 text-sm">
@@ -1988,12 +1962,9 @@ export default function SchemaPanel({
               checked={readOnly}
               onChange={(event) => setReadOnly(event.target.checked)}
             />
-            read-only
+            {t("schema.readOnly")}
           </label>
-          <HelpTip label="Help about read-only">
-            Nobody can change values after creation — including admins. For machine-managed or
-            write-once data.
-          </HelpTip>
+          <HelpTip label={t("schema.helpReadOnly")}>{t("schema.proseReadOnly")}</HelpTip>
         </span>
         <span className="flex items-center gap-1">
           <label className="flex items-center gap-1 text-sm">
@@ -2003,35 +1974,29 @@ export default function SchemaPanel({
               checked={indexed}
               onChange={(event) => setIndexed(event.target.checked)}
             />
-            indexed
+            {t("schema.indexed")}
           </label>
-          <HelpTip label="Help about indexing">
-            Keep an index on this field so filtering and sorting stay fast as the table grows. Built
-            in the background; you can keep working.
-          </HelpTip>
+          <HelpTip label={t("schema.helpIndexing")}>{t("schema.proseIndexing")}</HelpTip>
         </span>
         <span className="flex items-center gap-1">
           <input
             className="w-32 rounded-lg border px-2 py-1.5 text-sm"
-            placeholder="pattern (regex)"
-            aria-label="Value pattern"
+            placeholder={t("schema.valuePatternPlaceholder")}
+            aria-label={t("schema.valuePatternLabel")}
             value={pattern}
             onChange={(event) => setPattern(event.target.value)}
           />
-          <HelpTip label="Help about the value pattern">
-            Values must match this regular expression, checked as you type and again when the record
-            is saved.
-          </HelpTip>
+          <HelpTip label={t("schema.helpValuePattern")}>{t("schema.proseValuePattern")}</HelpTip>
         </span>
         <input
           className="w-28 rounded-lg border px-2 py-1.5 text-sm"
-          placeholder="default"
-          title="Pre-fills new records"
+          placeholder={t("schema.defaultPlaceholder")}
+          title={t("schema.prefillsNewRecords")}
           value={defaultValue}
           onChange={(event) => setDefaultValue(event.target.value)}
         />
         <label className="flex items-center gap-1 text-sm text-gray-500">
-          editable by
+          {t("schema.editableBy")}
           <select
             className="rounded-lg border px-2 py-1.5"
             value={aclWrite}
@@ -2043,7 +2008,7 @@ export default function SchemaPanel({
           </select>
         </label>
         <label className="flex items-center gap-1 text-sm text-gray-500">
-          visible to
+          {t("schema.visibleTo")}
           <select
             className="rounded-lg border px-2 py-1.5"
             value={aclRead}
@@ -2059,7 +2024,7 @@ export default function SchemaPanel({
           disabled={addField.isPending}
           type="submit"
         >
-          Add field
+          {t("schema.addField")}
         </button>
       </form>
       {ConfigEditor && (
@@ -2074,7 +2039,7 @@ export default function SchemaPanel({
 
       <div className="mt-4 border-t pt-3">
         <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
-          Sub-types
+          {t("schema.subTypes")}
         </h4>
         <ul className="mb-2 flex flex-wrap gap-2">
           {subTables.map((subTable) => (
@@ -2086,9 +2051,7 @@ export default function SchemaPanel({
             </li>
           ))}
           {subTables.length === 0 && (
-            <li className="text-sm text-gray-400">
-              None — records of a sub-type live inside a parent record.
-            </li>
+            <li className="text-sm text-gray-400">{t("schema.noSubTypes")}</li>
           )}
         </ul>
         <form
@@ -2100,12 +2063,12 @@ export default function SchemaPanel({
         >
           <input
             className="rounded-lg border px-3 py-1.5 text-sm"
-            placeholder="New sub-type name"
+            placeholder={t("schema.newSubTypeName")}
             value={subTableName}
             onChange={(event) => setSubTableName(event.target.value)}
           />
           <button className="rounded-lg border px-3 py-1.5 text-sm" type="submit">
-            Add sub-type
+            {t("schema.addSubType")}
           </button>
         </form>
       </div>
@@ -2116,7 +2079,7 @@ export default function SchemaPanel({
         </h4>
         <div className="flex flex-wrap items-center gap-3 text-sm text-gray-500">
           <label className="flex items-center gap-1">
-            viewable by
+            {t("schema.viewableBy")}
             <select
               className="rounded-lg border px-2 py-1.5"
               value={typeAcl.read ?? ""}
@@ -2128,7 +2091,7 @@ export default function SchemaPanel({
             </select>
           </label>
           <label className="flex items-center gap-1">
-            editable by
+            {t("schema.editableBy")}
             <select
               className="rounded-lg border px-2 py-1.5"
               value={typeAcl.write ?? ""}
@@ -2140,7 +2103,7 @@ export default function SchemaPanel({
             </select>
           </label>
           <label className="flex items-center gap-1">
-            colour
+            {t("schema.colour")}
             <input
               type="color"
               className="h-7 w-10 rounded border"
@@ -2153,12 +2116,12 @@ export default function SchemaPanel({
                 className="text-xs hover:underline"
                 onClick={() => patchTypeConfig.mutate({ color: undefined })}
               >
-                reset
+                {t("schema.reset")}
               </button>
             )}
           </label>
           <label className="flex items-center gap-1">
-            page size
+            {t("schema.pageSize")}
             <input
               type="number"
               min={1}
@@ -2175,7 +2138,7 @@ export default function SchemaPanel({
         </div>
         <div className="mt-2 flex flex-wrap gap-3 text-sm text-gray-500">
           <span className="w-full text-xs font-semibold uppercase tracking-wide text-gray-400">
-            Hide (display only — not access control)
+            {t("schema.hideDisplayOnly")}
           </span>
           {(
             [
@@ -2204,10 +2167,10 @@ export default function SchemaPanel({
         </div>
         <div className="mt-3 flex flex-wrap items-end gap-4 text-sm text-gray-500">
           <span className="w-full text-xs font-semibold uppercase tracking-wide text-gray-400">
-            Record opening (legacy popup editor)
+            {t("schema.recordOpening")}
           </span>
           <label className="flex items-center gap-1">
-            opens as
+            {t("schema.opensAs")}
             <select
               className="rounded-lg border px-2 py-1.5"
               value={(table.config.openScreen as string | undefined) ?? ""}
@@ -2221,7 +2184,7 @@ export default function SchemaPanel({
             </select>
           </label>
           <label className="flex items-center gap-1">
-            popup mode
+            {t("schema.popupMode")}
             <select
               className="rounded-lg border px-2 py-1.5"
               value={(table.config.popMode as string | undefined) ?? ""}
@@ -2235,7 +2198,7 @@ export default function SchemaPanel({
             </select>
           </label>
           <label className="flex items-center gap-1">
-            popup width
+            {t("schema.popupWidth")}
             <select
               className="rounded-lg border px-2 py-1.5"
               value={(table.config.popupWidth as string | undefined) ?? ""}
@@ -2253,7 +2216,7 @@ export default function SchemaPanel({
         </div>
         <div className="mt-2 flex flex-wrap gap-3 text-sm text-gray-500">
           <span className="w-full text-xs font-semibold uppercase tracking-wide text-gray-400">
-            Hide on the record view (popup or full-page)
+            {t("schema.hideOnRecordView")}
           </span>
           {(
             [
@@ -2292,7 +2255,7 @@ export default function SchemaPanel({
                   patchTypeConfig.mutate({ tab: event.target.checked ? true : undefined })
                 }
               />
-              show as a tab on the parent record (instead of a stacked section)
+              {t("schema.showAsTab")}
             </label>
           )}
         </div>
@@ -2303,7 +2266,7 @@ export default function SchemaPanel({
               checked={rowLevel.read === true}
               onChange={(event) => setRowLevel("read", event.target.checked)}
             />
-            members see only their own records
+            {t("schema.membersSeeOwn")}
           </label>
           <label className="flex items-center gap-1">
             <input
@@ -2311,7 +2274,7 @@ export default function SchemaPanel({
               checked={rowLevel.write === true}
               onChange={(event) => setRowLevel("write", event.target.checked)}
             />
-            members edit only their own records
+            {t("schema.membersEditOwn")}
           </label>
           <span className="flex items-center gap-1">
             <label className="flex items-center gap-1">
@@ -2322,11 +2285,10 @@ export default function SchemaPanel({
                   patchTypeConfig.mutate({ portal: event.target.checked || undefined })
                 }
               />
-              portal-visible (external users)
+              {t("schema.portalVisible")}
             </label>
-            <HelpTip label="Help about portal visibility">
-              External portal users — people with no seat in this workspace — can submit records
-              here and see the ones they submitted, nothing more.
+            <HelpTip label={t("schema.helpPortalVisibility")}>
+              {t("schema.prosePortalVisibility")}
             </HelpTip>
           </span>
         </div>
@@ -2346,12 +2308,9 @@ export default function SchemaPanel({
         {periodFields.length > 0 && (
           <div className="mt-3 text-sm text-gray-500" data-testid="period-lock">
             <span className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
-              Closed period
-              <HelpTip label="Help about closed periods">
-                Records dated on or before the closing day are settled: no edits, no deletes, and
-                nothing new dated into the period — sub-table rows settle with their parent. Closing
-                a month is moving the day forward; reopening is moving it back, and both land in the
-                app's config history.
+              {t("schema.closedPeriod")}
+              <HelpTip label={t("schema.helpClosedPeriods")}>
+                {t("schema.proseClosedPeriods")}
               </HelpTip>
             </span>
             <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -2375,7 +2334,7 @@ export default function SchemaPanel({
               </select>
               {periodLock?.fieldId && (
                 <label className="flex items-center gap-1">
-                  closed through
+                  {t("schema.closedThrough")}
                   <input
                     type="date"
                     className="rounded-lg border px-2 py-1"
@@ -2419,7 +2378,7 @@ export default function SchemaPanel({
         {table.parentId !== null && (
           <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-gray-500">
             <span className="w-full text-xs font-semibold uppercase tracking-wide text-gray-400">
-              Records per parent (legacy object constraints)
+              {t("schema.recordsPerParent")}
             </span>
             {(
               [
@@ -2451,20 +2410,13 @@ export default function SchemaPanel({
                 />
               </label>
             ))}
-            <span className="text-xs text-gray-400">
-              “At most” refuses the record that would exceed it; “at least” refuses the delete that
-              would drop below it — a parent has no children when it is created, so a floor can only
-              be enforced on the way down.
-            </span>
+            <span className="text-xs text-gray-400">{t("schema.childCountHint")}</span>
           </div>
         )}
         <div className="mt-3">
           <span className="flex items-center gap-1 text-sm text-gray-500">
-            Record label
-            <HelpTip label="Help about the record label">
-              The fields that compose each record's display label — everywhere a record is named
-              rather than shown in full. Click them in the order you want them read.
-            </HelpTip>
+            {t("schema.recordLabel")}
+            <HelpTip label={t("schema.helpRecordLabel")}>{t("schema.proseRecordLabel")}</HelpTip>
           </span>
           <div className="mt-1 flex flex-wrap gap-1.5">
             {fields
@@ -2499,10 +2451,7 @@ export default function SchemaPanel({
                 );
               })}
           </div>
-          <p className="mt-1 text-xs text-gray-400">
-            Pick the fields (in order) that name each record everywhere — relations, search,
-            breadcrumbs. Unset = automatic (first text field with a value).
-          </p>
+          <p className="mt-1 text-xs text-gray-400">{t("schema.recordLabelHint")}</p>
         </div>
         {/* B15 `displc`: the label's sibling — which field gives each record its
             colour. Only colour fields can, so the picker offers only those and
@@ -2511,12 +2460,9 @@ export default function SchemaPanel({
         <div className="mt-3">
           <label className="flex items-center gap-2 text-sm">
             <span className="flex items-center gap-1 text-gray-500">
-              Record colour
-              <HelpTip label="Help about the record colour">
-                The field whose value tints each record where a view shows one — a folder tile's
-                border, for instance. Either a colour field, or any option field that has colours
-                set on its options ("blocked" is red). Read from the field every time it is shown,
-                so changing the field changes the colour immediately.
+              {t("schema.recordColour")}
+              <HelpTip label={t("schema.helpRecordColour")}>
+                {t("schema.proseRecordColour")}
               </HelpTip>
             </span>
             <select
@@ -2539,10 +2485,7 @@ export default function SchemaPanel({
             </select>
           </label>
           {colorSources.length === 0 && (
-            <p className="mt-1 text-xs text-gray-400">
-              Add a colour field to this table, or set colours on an option field's options, to use
-              this.
-            </p>
+            <p className="mt-1 text-xs text-gray-400">{t("schema.noColourSources")}</p>
           )}
         </div>
         <CreateLinkControl
@@ -2555,13 +2498,13 @@ export default function SchemaPanel({
 
       <div className="mt-4 border-t pt-3">
         <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
-          Data licence
+          {t("schema.dataLicence")}
         </h4>
         <label
           className="flex flex-wrap items-center gap-2 text-sm text-gray-500"
           htmlFor={`table-licence-${table.id}`}
         >
-          Override for this table
+          {t("schema.overrideForTable")}
           <LicencePicker
             id={`table-licence-${table.id}`}
             value={(table.config.licence as string | undefined) ?? null}

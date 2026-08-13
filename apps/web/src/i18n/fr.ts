@@ -455,4 +455,177 @@ export const fr: Record<TranslationKey, string> = {
 
   // The record-id metadata column header (B48 P1)
   "data.metaId": "ID",
+
+  // SchemaPanel HelpTip labels (B48 P2)
+  "schema.helpSyncSchedule": "Aide sur la planification de synchronisation",
+  "schema.helpConnectorMatch": "Aide sur le champ de correspondance du connecteur",
+  "schema.helpDeliveryMatch": "Aide sur le champ de correspondance de la livraison",
+  "schema.helpCommaDecimals": "Aide sur les décimales à virgule",
+  "schema.helpNumberBase": "Aide sur la base numérique",
+  "schema.helpListSeparator": "Aide sur le séparateur de liste",
+  "schema.helpCreateLink": "Aide sur le lien public de création",
+  "schema.helpReadOnly": "Aide sur la lecture seule",
+  "schema.helpHelperField": "Aide sur les champs auxiliaires",
+  "schema.helpIndexing": "Aide sur l'indexation",
+  "schema.helpInlineEdit": "Aide sur l'édition sur place",
+  "schema.helpFieldEditor": "Aide sur l'éditeur du champ",
+  "schema.helpTranslatable": "Aide sur les champs traduisibles",
+  "schema.helpValuePattern": "Aide sur le motif de la valeur",
+  "schema.helpPortalVisibility": "Aide sur la visibilité dans le portail",
+  "schema.helpClosedPeriods": "Aide sur les périodes clôturées",
+  "schema.helpRecordLabel": "Aide sur l'intitulé de l'enregistrement",
+  "schema.helpRecordColour": "Aide sur la couleur de l'enregistrement",
+
+  // SchemaPanel HelpTip prose (B48 P2)
+  "schema.proseSyncSchedule":
+    "Synchroniser automatiquement selon cette planification, écrite en cron — {example} pour toutes les heures. Vide signifie manuel seulement.",
+  "schema.proseConnectorMatch":
+    "Une ligne synchronisée dont la valeur existe déjà ici met à jour cet enregistrement au lieu d'en insérer un autre.",
+  "schema.proseDeliveryMatch":
+    "Une livraison dont la valeur existe déjà ici met à jour cet enregistrement au lieu d'en créer un autre. Seuls les champs mis en correspondance ci-dessus peuvent être choisis.",
+  "schema.proseCommaDecimals":
+    "Traiter la virgule comme séparateur décimal, de sorte que « 1 234,56 » devienne 1234.56.",
+  "schema.proseNumberBase":
+    "Interpréter les nombres entiers dans cette base (2–36) — 16 pour hexadécimal, 2 pour binaire. Vide signifie décimal.",
+  "schema.proseListSeparator":
+    "Découper les éléments de la liste sur cette chaîne plutôt que sur les virgules.",
+  "schema.proseCreateLink":
+    "Une URL secrète permettant à quiconque de soumettre un enregistrement dans ce tableau — sans compte, et sans accès au reste de l'application.",
+  "schema.proseReadOnly":
+    "Personne ne peut modifier les valeurs après leur création — les administrateurs non plus. Pour des données gérées par une machine ou écrites une seule fois.",
+  "schema.proseHelperFieldA":
+    "Conserve la valeur, masque le champ : hors du formulaire, hors de la liste des colonnes. Pour les rouages d'un calcul — un sous-total dont une formule a besoin, un code qu'un import transporte.",
+  "schema.proseHelperFieldStrong": "Ce n'est pas un réglage de confidentialité",
+  "schema.proseHelperFieldB":
+    " : la valeur reste présente dans les exports et dans l'API. Pour la soustraire aux personnes, réglez plutôt le droit de lecture du champ.",
+  "schema.proseIndexing":
+    "Conserver un index sur ce champ pour que le filtrage et le tri restent rapides à mesure que le tableau grandit. Construit en arrière-plan ; vous pouvez continuer à travailler.",
+  "schema.proseInlineEdit":
+    "Modifier la valeur de ce champ directement dans le tableau en cliquant sur sa cellule (édition sur place de l'ancien système). Non proposé sur les champs en lecture seule ou calculés.",
+  "schema.proseFieldEditor":
+    "Quel contrôle les personnes utilisent pour remplir ce champ. L'éditeur d'un plugin ne change que cela — ce qui est stocké reste la valeur propre à ce type de champ, validée de la même façon et lisible par les exports, les formules et l'API, que le plugin soit installé ou non.",
+  "schema.proseTranslatable":
+    "Les enregistrements peuvent porter des traductions de ce champ dans les langues de contenu de l'application (M58) ; la valeur stockée reste dans la langue par défaut.",
+  "schema.proseValuePattern":
+    "Les valeurs doivent correspondre à cette expression régulière, vérifiée à la saisie puis de nouveau à l'enregistrement.",
+  "schema.prosePortalVisibility":
+    "Les utilisateurs externes du portail — les personnes sans siège dans cet espace — peuvent soumettre des enregistrements ici et voir ceux qu'ils ont soumis, rien de plus.",
+  "schema.proseClosedPeriods":
+    "Les enregistrements datés du jour de clôture ou avant sont arrêtés : pas de modification, pas de suppression, et rien de nouveau daté dans la période — les lignes des sous-tableaux sont arrêtées avec leur parent. Clôturer un mois, c'est avancer le jour ; rouvrir, c'est le reculer, et les deux atterrissent dans l'historique de configuration de l'application.",
+  "schema.proseRecordLabel":
+    "Les champs qui composent l'intitulé d'affichage de chaque enregistrement — partout où un enregistrement est nommé plutôt que montré en entier. Cliquez-les dans l'ordre où vous voulez qu'ils se lisent.",
+  "schema.proseRecordColour":
+    "Le champ dont la valeur teinte chaque enregistrement là où une vue en montre une — la bordure d'une tuile de dossier, par exemple. Soit un champ couleur, soit tout champ à options dont les options portent des couleurs (« bloqué » est rouge). Relu depuis le champ à chaque affichage, si bien que modifier le champ change la couleur immédiatement.",
+
+  // SchemaPanel controls, part 1: field row, flags, actions (B48 P2)
+  "schema.dataType": "Type de données",
+  "schema.rename": "Renommer",
+  "schema.fieldName": "Nom du champ",
+  "schema.required": "obligatoire",
+  "schema.unique": "unique",
+  "schema.readOnly": "lecture seule",
+  "schema.helperField": "champ auxiliaire",
+  "schema.indexed": "indexé",
+  "schema.inlineEdit": "édition sur place",
+  "schema.builtInEditor": "éditeur intégré",
+  "schema.translatable": "traduisible",
+  "schema.editableBy": "modifiable par",
+  "schema.visibleTo": "visible par",
+  "schema.viewableBy": "consultable par",
+  "schema.save": "Enregistrer",
+  "schema.cancel": "Annuler",
+  "schema.delete": "Supprimer",
+  "schema.addField": "Ajouter un champ",
+  "schema.editFieldTitle": "Modifier les réglages et l'accès de ce champ",
+  "schema.uniqueValues": "valeurs uniques",
+  "schema.requiredConditionally": "obligatoire, sous condition",
+  "schema.roleRestricted": "champ restreint par rôle",
+  "schema.valuePatternPlaceholder": "motif (regex)",
+  "schema.defaultPlaceholder": "valeur par défaut",
+  "schema.prefillsNewRecords": "Pré-remplit les nouveaux enregistrements",
+  "schema.strandedWarning":
+    "⚠ Enregistrer ceci laisserait {count}{more} enregistrement(s) portant une valeur que ce champ n'accepterait plus — par exemple « {sample} ». Rien n'est supprimé : ils restent, signalés, et apparaissent dans la liste des problèmes du tableau.",
+  "schema.subTypes": "Sous-types",
+  "schema.noSubTypes":
+    "Aucun — les enregistrements d'un sous-type vivent à l'intérieur d'un enregistrement parent.",
+  "schema.addSubType": "Ajouter un sous-type",
+  "schema.newSubTypeName": "Nom du nouveau sous-type",
+
+  // SchemaPanel controls, part 2: type settings, connectors, links (B48 P2)
+  "schema.colour": "couleur",
+  "schema.reset": "réinitialiser",
+  "schema.pageSize": "taille de page",
+  "schema.hideDisplayOnly": "Masquer (affichage seulement — pas un contrôle d'accès)",
+  "schema.recordOpening": "Ouverture des enregistrements (éditeur en popup de l'ancien système)",
+  "schema.opensAs": "s'ouvre en",
+  "schema.popupMode": "mode popup",
+  "schema.popupWidth": "largeur du popup",
+  "schema.hideOnRecordView": "Masquer sur la vue de l'enregistrement (popup ou pleine page)",
+  "schema.showAsTab":
+    "afficher comme onglet sur l'enregistrement parent (au lieu d'une section empilée)",
+  "schema.membersSeeOwn": "les membres ne voient que leurs propres enregistrements",
+  "schema.membersEditOwn": "les membres ne modifient que leurs propres enregistrements",
+  "schema.portalVisible": "visible dans le portail (utilisateurs externes)",
+  "schema.closedPeriod": "Période clôturée",
+  "schema.closedThrough": "clôturé jusqu'au",
+  "schema.recordsPerParent": "Enregistrements par parent (contraintes d'objet de l'ancien système)",
+  "schema.childCountHint":
+    "« Au plus » refuse l'enregistrement qui le dépasserait ; « au moins » refuse la suppression qui passerait en dessous — un parent n'a pas d'enfants à sa création, un plancher ne peut donc être imposé qu'à la baisse.",
+  "schema.recordLabel": "Intitulé de l'enregistrement",
+  "schema.recordLabelHint":
+    "Choisissez les champs (dans l'ordre) qui nomment chaque enregistrement partout — relations, recherche, fil d'Ariane. Non défini = automatique (premier champ texte ayant une valeur).",
+  "schema.recordColour": "Couleur de l'enregistrement",
+  "schema.noColourSources":
+    "Ajoutez un champ couleur à ce tableau, ou définissez des couleurs sur les options d'un champ à options, pour utiliser ceci.",
+  "schema.dataLicence": "Licence des données",
+  "schema.overrideForTable": "Remplacer pour ce tableau",
+  "schema.dataConnectors": "Connecteurs de données",
+  "schema.connectorsHint":
+    "Récupérer des lignes depuis une source externe vers ce tableau. Les colonnes source sont associées aux champs par leur nom. Un champ de correspondance transforme une nouvelle synchronisation de la même valeur en mise à jour plutôt qu'en nouvelle ligne ; une planification synchronise automatiquement au lieu d'à la demande seulement.",
+  "schema.syncNow": "Synchroniser maintenant",
+  "schema.addConnector": "Ajouter un connecteur",
+  "schema.matchOn": "correspondance sur",
+  "schema.syncSchedulePlaceholder": "cron (désactivé)",
+  "schema.syncSchedule": "Planification de synchronisation",
+  "schema.matchField": "Champ de correspondance",
+  "schema.deliveryMatchField": "Champ de correspondance de la livraison",
+  "schema.inboundWebhook": "Webhook entrant",
+  "schema.webhookHint":
+    "Une URL vers laquelle un système externe (n8n, Zapier, Stripe…) envoie du JSON en POST, créant ou mettant à jour un enregistrement ici — sans compte, sans formulaire.",
+  "schema.incomingKeyPlaceholder": "clé JSON entrante (customer.email)",
+  "schema.revoke": "révoquer",
+  "schema.rotate": "renouveler",
+  "schema.mintNewSecret": "Générer un nouveau secret — l'ancien lien cesse de fonctionner",
+  "schema.publicCreateLink": "Lien public de création",
+  "schema.createLink": "Créer un lien",
+  "schema.portalUsersSee": "les utilisateurs du portail voient",
+  "schema.acceptSubmissions": "accepter les soumissions",
+  "schema.remove": "retirer",
+  "schema.valuePlaceholder": "valeur",
+  "schema.valueOrMePlaceholder": "valeur ou {{me.email}}",
+  "schema.optionLabelsIn": "libellés des options en",
+  "schema.saveLabels": "Enregistrer les libellés",
+  "schema.changeKindTo": "changer le type en",
+  "schema.commaDecimals": "décimales à virgule",
+  "schema.radixPlaceholder": "base",
+  "schema.numberBase": "Base numérique",
+  "schema.separatorPlaceholder": "séparateur",
+  "schema.listSeparator": "Séparateur de liste",
+  "schema.previewConversion": "Prévisualiser la conversion",
+
+  // The value-pattern input's accessible name (B48 P2)
+  "schema.valuePatternLabel": "Motif de la valeur",
+
+  // SchemaPanel stragglers: match-on option, portal rule hint, add rule (B48 P2)
+  "schema.matchOnField": "correspondance sur {name}",
+  "schema.addRule": "＋ ajouter une règle",
+  "schema.portalRulesA":
+    "Les règles se combinent avec ET. Les valeurs peuvent référencer la personne connectée :",
+  "schema.portalRulesB": "Le montage classique : un champ e-mail qui",
+  "schema.portalRulesEquals": "égale",
+  "schema.portalRulesC":
+    "montre à chaque client les lignes qu'un créateur a classées sous son adresse.",
+
+  // The inline save link on the connector schedule (B48 P2)
+  "schema.saveLower": "enregistrer",
 };

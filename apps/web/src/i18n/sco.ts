@@ -437,4 +437,172 @@ export const sco: Partial<Record<TranslationKey, string>> = {
 
   // The record-id metadata column header (B48 P1)
   "data.metaId": "ID",
+
+  // SchemaPanel HelpTip labels (B48 P2)
+  "schema.helpSyncSchedule": "Help anent the sync schedule",
+  "schema.helpConnectorMatch": "Help anent the connector match field",
+  "schema.helpDeliveryMatch": "Help anent the delivery match field",
+  "schema.helpCommaDecimals": "Help anent comma decimals",
+  "schema.helpNumberBase": "Help anent the nummer base",
+  "schema.helpListSeparator": "Help anent the leet separator",
+  "schema.helpCreateLink": "Help anent the public create link",
+  "schema.helpReadOnly": "Help anent read-ainly",
+  "schema.helpHelperField": "Help anent helper fields",
+  "schema.helpIndexing": "Help anent indexin",
+  "schema.helpInlineEdit": "Help anent inline editin",
+  "schema.helpFieldEditor": "Help anent the field editor",
+  "schema.helpTranslatable": "Help anent owerset-able",
+  "schema.helpValuePattern": "Help anent the value pattren",
+  "schema.helpPortalVisibility": "Help anent portal veesibility",
+  "schema.helpClosedPeriods": "Help anent steekit periods",
+  "schema.helpRecordLabel": "Help anent the record label",
+  "schema.helpRecordColour": "Help anent the record colour",
+
+  // SchemaPanel HelpTip prose (B48 P2)
+  "schema.proseSyncSchedule":
+    "Sync automatical on this schedule, written as cron — {example} for ilka oor. Blank means haund-wrocht ainly.",
+  "schema.proseConnectorMatch":
+    "A synced raw whase value here is thare else updates that record insteid o pittin in anither.",
+  "schema.proseDeliveryMatch":
+    "A delivery whase value here is thare else updates that record insteid o makkin anither. Ainly fields ye map abuin can be waled.",
+  "schema.proseCommaDecimals":
+    "Tak the comma as the decimal separator, sae “1 234,56” turns intae 1234.56.",
+  "schema.proseNumberBase":
+    "Read hail nummers in this base (2–36) — 16 for hexadecimal, 2 for binary. Blank means decimal.",
+  "schema.proseListSeparator": "Sinder leet items on this string insteid o on commas.",
+  "schema.proseCreateLink":
+    "A saicret URL onybody can uise tae send the ae record tae this table — nae accoont needit, an nae access tae the lave o the app.",
+  "schema.proseReadOnly":
+    "Naebody can chynge values efter creation — admins forby. For machine-managed or write-aince data.",
+  "schema.proseHelperFieldA":
+    "Hauds the value, hides the field: aff the form, oot the column leet. For the wirkin pairts o a rackonin — a subtotal a formula needs, a code an import cairries.",
+  "schema.proseHelperFieldStrong": "No a privacy settin",
+  "schema.proseHelperFieldB":
+    ": the value is aye in exports an in the API. Tae haud it back frae fowk, set the field's read permission insteid.",
+  "schema.proseIndexing":
+    "Haud an index on this field sae filterin an sortin bide swipper as the table growes. Biggit in the backgrund; ye can wirk on.",
+  "schema.proseInlineEdit":
+    "Edit this field's value straucht in the table by clappin its cell (auld-farrant inline edition). No offert on read-ainly or rackont fields.",
+  "schema.proseFieldEditor":
+    "Whit control fowk uise tae fill this field in. A plugin's editor chynges ainly that — whit gets stored is aye this field kind's ain value, validatit the same gate, an readable by exports, formulas an the API whether the plugin is installt or no.",
+  "schema.proseTranslatable":
+    "Records can cairry owersettins o this field in the app's content leids (M58); the stored value bides in the defaut leid.",
+  "schema.proseValuePattern":
+    "Values maun match this regular expression, checkit as ye type an again whan the record is saved.",
+  "schema.prosePortalVisibility":
+    "Ootside portal uisers — fowk wi nae sate in this warkspace — can send in records here an see the anes they sent, an nae mair.",
+  "schema.proseClosedPeriods":
+    "Records datit on or afore the steekin day are sattelt: nae edits, nae deletes, an naething new datit intae the period — sub-table raws sattle wi thair parent. Steekin a month is muivin the day forrit; openin it again is muivin it back, an baith land in the app's config historie.",
+  "schema.proseRecordLabel":
+    "The fields that mak up ilka record's display label — awgates a record is named raither nor shawn hail. Clap them in the order ye want them read.",
+  "schema.proseRecordColour":
+    "The field whase value tints ilka record whaur a view shaws ane — a folder tile's border, for ensaumple. Aither a colour field, or ony option field that haes colours set on its options (“blockit” is reid). Read frae the field ilka time it is shawn, sae chyngin the field chynges the colour straucht awa.",
+
+  // SchemaPanel controls, part 1: field row, flags, actions (B48 P2)
+  "schema.dataType": "Data type",
+  "schema.rename": "Rename",
+  "schema.fieldName": "Field name",
+  "schema.required": "requirit",
+  "schema.unique": "unique",
+  "schema.readOnly": "read-ainly",
+  "schema.helperField": "helper field",
+  "schema.indexed": "indexed",
+  "schema.inlineEdit": "inline edit",
+  "schema.builtInEditor": "biggit-in editor",
+  "schema.translatable": "owerset-able",
+  "schema.editableBy": "editable by",
+  "schema.visibleTo": "veesible tae",
+  "schema.viewableBy": "viewable by",
+  "schema.save": "Save",
+  "schema.cancel": "Cancel",
+  "schema.delete": "Delete",
+  "schema.addField": "Eik on field",
+  "schema.editFieldTitle": "Edit this field's settins an access",
+  "schema.uniqueValues": "unique values",
+  "schema.requiredConditionally": "requirit, condeetional",
+  "schema.roleRestricted": "role-restrictit field",
+  "schema.valuePatternPlaceholder": "pattren (regex)",
+  "schema.defaultPlaceholder": "defaut",
+  "schema.prefillsNewRecords": "Pre-fills new records",
+  "schema.strandedWarning":
+    "⚠ Savin this wad lea {count}{more} record(s) haudin a value this field wadna tak ony mair — for ensaumple “{sample}”. Naething is deletit: they bide, flaggit, an shaw in the table's issues leet.",
+  "schema.subTypes": "Sub-types",
+  "schema.noSubTypes": "Nane — records o a sub-type bide inben a parent record.",
+  "schema.addSubType": "Eik on sub-type",
+  "schema.newSubTypeName": "New sub-type name",
+
+  // SchemaPanel controls, part 2: type settings, connectors, links (B48 P2)
+  "schema.colour": "colour",
+  "schema.reset": "reset",
+  "schema.pageSize": "page size",
+  "schema.hideDisplayOnly": "Hide (display ainly — no access control)",
+  "schema.recordOpening": "Record openin (auld-farrant popup editor)",
+  "schema.opensAs": "opens as",
+  "schema.popupMode": "popup mode",
+  "schema.popupWidth": "popup braidth",
+  "schema.hideOnRecordView": "Hide on the record view (popup or hail-page)",
+  "schema.showAsTab": "shaw as a tab on the parent record (insteid o a stackit section)",
+  "schema.membersSeeOwn": "members see ainly thair ain records",
+  "schema.membersEditOwn": "members edit ainly thair ain records",
+  "schema.portalVisible": "portal-veesible (ootside uisers)",
+  "schema.closedPeriod": "Steekit period",
+  "schema.closedThrough": "steekit throu",
+  "schema.recordsPerParent": "Records per parent (auld-farrant object constraints)",
+  "schema.childCountHint":
+    "“At maist” refuises the record that wad gang ower it; “at least” refuises the delete that wad faw ablow it — a parent haes nae bairns whan it is made, sae a fluir can ainly be enforced on the wey doun.",
+  "schema.recordLabel": "Record label",
+  "schema.recordLabelHint":
+    "Wale the fields (in order) that name ilka record awgates — relations, rakin, breid-crumbs. No set = automatic (first text field wi a value).",
+  "schema.recordColour": "Record colour",
+  "schema.noColourSources":
+    "Eik on a colour field tae this table, or set colours on an option field's options, tae uise this.",
+  "schema.dataLicence": "Data licence",
+  "schema.overrideForTable": "Owerride for this table",
+  "schema.dataConnectors": "Data connectors",
+  "schema.connectorsHint":
+    "Poo raws frae an ootside soorce intae this table. Soorce columns map tae fields by name. A match field turns a repeat sync o the same value intae an update insteid o a new raw; a schedule syncs automatical insteid o ainly on demand.",
+  "schema.syncNow": "Sync nou",
+  "schema.addConnector": "Eik on connector",
+  "schema.matchOn": "match on",
+  "schema.syncSchedulePlaceholder": "cron (aff)",
+  "schema.syncSchedule": "Sync schedule",
+  "schema.matchField": "Match field",
+  "schema.deliveryMatchField": "Delivery match field",
+  "schema.inboundWebhook": "Incomin webhook",
+  "schema.webhookHint":
+    "A URL an ootside seestem (n8n, Zapier, Stripe…) POSTs JSON tae, makkin or updatin the ae record here — nae accoont, nae form.",
+  "schema.incomingKeyPlaceholder": "incomin JSON key (customer.email)",
+  "schema.revoke": "revoke",
+  "schema.rotate": "rotate",
+  "schema.mintNewSecret": "Mak a new saicret — the auld link devalls warkin",
+  "schema.publicCreateLink": "Public create link",
+  "schema.createLink": "Mak link",
+  "schema.portalUsersSee": "portal uisers see",
+  "schema.acceptSubmissions": "tak in submissions",
+  "schema.remove": "tak awa",
+  "schema.valuePlaceholder": "value",
+  "schema.valueOrMePlaceholder": "value or {{me.email}}",
+  "schema.optionLabelsIn": "option labels in",
+  "schema.saveLabels": "Save labels",
+  "schema.changeKindTo": "chynge kind tae",
+  "schema.commaDecimals": "comma decimals",
+  "schema.radixPlaceholder": "radix",
+  "schema.numberBase": "Nummer base",
+  "schema.separatorPlaceholder": "separator",
+  "schema.listSeparator": "Leet separator",
+  "schema.previewConversion": "Preview conversion",
+
+  // The value-pattern input's accessible name (B48 P2)
+  "schema.valuePatternLabel": "Value pattren",
+
+  // SchemaPanel stragglers: match-on option, portal rule hint, add rule (B48 P2)
+  "schema.matchOnField": "match on {name}",
+  "schema.addRule": "＋ eik on rule",
+  "schema.portalRulesA": "Rules jyne wi AND. Values may refer tae the signed-in uiser:",
+  "schema.portalRulesB": "The classic set-up: an email field that",
+  "schema.portalRulesEquals": "equals",
+  "schema.portalRulesC": "shaws ilka customer the raws a makker filed unner thair address.",
+
+  // The inline save link on the connector schedule (B48 P2)
+  "schema.saveLower": "save",
 };

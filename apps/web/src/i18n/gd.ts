@@ -453,4 +453,174 @@ export const gd: Partial<Record<TranslationKey, string>> = {
 
   // The record-id metadata column header (B48 P1)
   "data.metaId": "ID",
+
+  // SchemaPanel HelpTip labels (B48 P2)
+  "schema.helpSyncSchedule": "Cuideachadh mu chlàr-ama an t-sioncronachaidh",
+  "schema.helpConnectorMatch": "Cuideachadh mu raon maidsidh a' cheangladair",
+  "schema.helpDeliveryMatch": "Cuideachadh mu raon maidsidh an lìbhrigidh",
+  "schema.helpCommaDecimals": "Cuideachadh mu dheicheadan cromaige",
+  "schema.helpNumberBase": "Cuideachadh mu bhonn nan àireamhan",
+  "schema.helpListSeparator": "Cuideachadh mu sgaradair na liosta",
+  "schema.helpCreateLink": "Cuideachadh mun cheangal cruthachaidh phoblach",
+  "schema.helpReadOnly": "Cuideachadh mu leughadh a-mhàin",
+  "schema.helpHelperField": "Cuideachadh mu raointean-cuideachaidh",
+  "schema.helpIndexing": "Cuideachadh mu chlàr-amais",
+  "schema.helpInlineEdit": "Cuideachadh mu dheasachadh na bhroinn",
+  "schema.helpFieldEditor": "Cuideachadh mu dheasaiche an raoin",
+  "schema.helpTranslatable": "Cuideachadh mu bhith ion-eadar-theangachaidh",
+  "schema.helpValuePattern": "Cuideachadh mu phàtran an luach",
+  "schema.helpPortalVisibility": "Cuideachadh mu fhaicsinneachd sa phortal",
+  "schema.helpClosedPeriods": "Cuideachadh mu ùinean dùinte",
+  "schema.helpRecordLabel": "Cuideachadh mu leubail a' chlàir",
+  "schema.helpRecordColour": "Cuideachadh mu dhath a' chlàir",
+
+  // SchemaPanel HelpTip prose (B48 P2)
+  "schema.proseSyncSchedule":
+    "Sioncronaich gu fèin-obrachail a rèir a' chlàir seo, sgrìobhte mar cron — {example} gach uair. Bàn a' ciallachadh a làimh a-mhàin.",
+  "schema.proseConnectorMatch":
+    "Ùraichidh sreath shioncronaichte aig a bheil luach a tha ann mar-thà an clàr sin an àite fear eile a chur ris.",
+  "schema.proseDeliveryMatch":
+    "Ùraichidh lìbhrigeadh aig a bheil luach a tha ann mar-thà an clàr sin an àite fear eile a chruthachadh. Chan urrainn dhut ach na raointean a mhapaich thu gu h-àrd a thaghadh.",
+  "schema.proseCommaDecimals":
+    "Làimhsich an cromag mar an sgaradair deicheach, gus an tionndaidh “1 234,56” gu 1234.56.",
+  "schema.proseNumberBase":
+    "Leugh àireamhan slàna sa bhonn seo (2–36) — 16 airson sia-dheicheach, 2 airson dà-fhillte. Bàn a' ciallachadh deicheach.",
+  "schema.proseListSeparator": "Sgar nithean na liosta air an t-sreang seo an àite air cromagan.",
+  "schema.proseCreateLink":
+    "URL dìomhair as urrainn do dhuine sam bith cleachdadh gus aon chlàr a chur dhan chlàr seo — chan fheum cunntas, is chan fhaigh iad chun a' chòrr dhen aplacaid.",
+  "schema.proseReadOnly":
+    "Chan urrainn do dhuine sam bith na luachan atharrachadh às dèidh an cruthachadh — a' gabhail a-steach rianairean. Airson dàta fo smachd inneil no dàta a sgrìobhar aon turas.",
+  "schema.proseHelperFieldA":
+    "Cumaidh e an luach is falaichidh e an raon: far an fhoirm, a-mach às liosta nan colbhan. Airson pàirtean obrach àireamhachaidh — fo-shuim a tha a dhìth air foirmle, còd a bheir ion-phortadh leis.",
+  "schema.proseHelperFieldStrong": "Chan e roghainn prìobhaideachd a th' ann",
+  "schema.proseHelperFieldB":
+    ": tha an luach fhathast anns na h-às-phortaidhean is san API. Gus a chumail bho dhaoine, suidhich cead leughaidh an raoin an àite sin.",
+  "schema.proseIndexing":
+    "Cum clàr-amais air an raon seo gus am fuirich criathradh is seòrsachadh luath fhad 's a dh'fhàsas an clàr. Air a thogail sa chùlaibh; faodaidh tu cumail ort ag obair.",
+  "schema.proseInlineEdit":
+    "Deasaich luach an raoin seo gu dìreach sa chlàr le briogadh air a' chill aige (deasachadh na bhroinn on t-seann shiostam). Cha tèid a thabhann air raointean leughaidh a-mhàin no àireamhaichte.",
+  "schema.proseFieldEditor":
+    "Dè an t-uidheam-smachd a chleachdas daoine gus an raon seo a lìonadh. Chan atharraich deasaiche plugain ach sin — 's e luach an t-seòrsa raoin fhèin a thèid a stòradh fhathast, air a dhearbhadh san aon dòigh, agus ri leughadh le às-phortaidhean, foirmlean is an API ge b' e a bheil am plugan air a stàladh gus nach eil.",
+  "schema.proseTranslatable":
+    "Faodaidh clàran eadar-theangachaidhean dhen raon seo a ghiùlan ann an cànanan susbaint na h-aplacaid (M58); fanaidh an luach stòraichte sa chànan bhunaiteach.",
+  "schema.proseValuePattern":
+    "Feumaidh luachan a bhith a rèir na h-abairt riaghailtich seo; thèid a sgrùdadh fhad 's a bhios tu a' sgrìobhadh is a-rithist nuair a shàbhalar an clàr.",
+  "schema.prosePortalVisibility":
+    "'S urrainn do chleachdaichean portail bhon taobh a-muigh — daoine gun àite san rùm-obrach seo — clàran a chur a-steach an seo agus an fheadhainn a chuir iad fhèin a-steach fhaicinn, 's chan eil an còrr.",
+  "schema.proseClosedPeriods":
+    "Tha clàran le ceann-latha air neo ron latha dùnaidh air an socrachadh: gun deasachadh, gun sguabadh às, is gun dad ùr le ceann-latha san ùine — socraichidh sreathan fo-chlàir còmhla ris a' phàrant aca. 'S e gluasad an latha air adhart a th' ann am mìos a dhùnadh; 's e a ghluasad air ais a th' ann ath-fhosgladh, is thig an dà chuid a-steach do dh'eachdraidh rèiteachaidh na h-aplacaid.",
+  "schema.proseRecordLabel":
+    "Na raointean a nì suas leubail taisbeanaidh gach clàir — anns a h-uile àite far an tèid clàr ainmeachadh seach a shealltainn slàn. Briog orra san òrdugh a tha thu ag iarraidh gun tèid an leughadh.",
+  "schema.proseRecordColour":
+    "An raon a dhathaicheas gach clàr far an seall sealladh fear — oir leacag pasgain, mar eisimpleir. An dàrna cuid raon dhathan, no raon roghainnean sam bith aig a bheil dathan air na roghainnean aige (tha “bacte” dearg). Air a leughadh on raon gach turas a thèid a shealltainn, agus mar sin atharraichidh atharrachadh an raoin an dath sa bhad.",
+
+  // SchemaPanel controls, part 1: field row, flags, actions (B48 P2)
+  "schema.dataType": "Seòrsa dàta",
+  "schema.rename": "Ath-ainmich",
+  "schema.fieldName": "Ainm an raoin",
+  "schema.required": "riatanach",
+  "schema.unique": "gun leithid",
+  "schema.readOnly": "leughadh a-mhàin",
+  "schema.helperField": "raon-cuideachaidh",
+  "schema.indexed": "clàraichte",
+  "schema.inlineEdit": "deasachadh na bhroinn",
+  "schema.builtInEditor": "deasaiche na bhroinn",
+  "schema.translatable": "ion-eadar-theangachaidh",
+  "schema.editableBy": "gabhaidh a dheasachadh le",
+  "schema.visibleTo": "ri fhaicinn le",
+  "schema.viewableBy": "ri shealltainn le",
+  "schema.save": "Sàbhail",
+  "schema.cancel": "Sguir dheth",
+  "schema.delete": "Sguab às",
+  "schema.addField": "Cuir raon ris",
+  "schema.editFieldTitle": "Deasaich roghainnean is inntrigeadh an raoin seo",
+  "schema.uniqueValues": "luachan gun leithid",
+  "schema.requiredConditionally": "riatanach, a rèir suidheachaidh",
+  "schema.roleRestricted": "raon cuingichte a rèir dreuchd",
+  "schema.valuePatternPlaceholder": "pàtran (regex)",
+  "schema.defaultPlaceholder": "bunaiteach",
+  "schema.prefillsNewRecords": "Ro-lìonaidh e clàran ùra",
+  "schema.strandedWarning":
+    "⚠ Dh'fhàgadh sàbhaladh seo {count}{more} clàr le luach nach gabhadh an raon seo ris tuilleadh — mar eisimpleir “{sample}”. Cha tèid dad a sguabadh às: fanaidh iad, air am bratachadh, is nochdaidh iad ann an liosta dhuilgheadasan a' chlàir.",
+  "schema.subTypes": "Fo-sheòrsan",
+  "schema.noSubTypes": "Chan eil gin — bidh clàran fo-sheòrsa a' fuireach am broinn clàr pàrant.",
+  "schema.addSubType": "Cuir fo-sheòrsa ris",
+  "schema.newSubTypeName": "Ainm an fho-sheòrsa ùir",
+
+  // SchemaPanel controls, part 2: type settings, connectors, links (B48 P2)
+  "schema.colour": "dath",
+  "schema.reset": "ath-shuidhich",
+  "schema.pageSize": "meud na duilleige",
+  "schema.hideDisplayOnly": "Falaich (taisbeanadh a-mhàin — chan e smachd inntrigidh)",
+  "schema.recordOpening": "Fosgladh chlàran (deasaiche priob-uinneige on t-seann shiostam)",
+  "schema.opensAs": "fosglaidh e mar",
+  "schema.popupMode": "modh priob-uinneige",
+  "schema.popupWidth": "leud na priob-uinneige",
+  "schema.hideOnRecordView": "Falaich air sealladh a' chlàir (priob-uinneag no duilleag shlàn)",
+  "schema.showAsTab": "seall mar taba air a' chlàr phàrant (an àite earrann chàrnte)",
+  "schema.membersSeeOwn": "chì buill na clàran aca fhèin a-mhàin",
+  "schema.membersEditOwn": "deasaichidh buill na clàran aca fhèin a-mhàin",
+  "schema.portalVisible": "ri fhaicinn sa phortal (cleachdaichean bhon taobh a-muigh)",
+  "schema.closedPeriod": "Ùine dhùinte",
+  "schema.closedThrough": "dùinte gu ruige",
+  "schema.recordsPerParent": "Clàran gach pàrant (cuingeachaidhean oibseict on t-seann shiostam)",
+  "schema.childCountHint":
+    "Diùltaidh “aig a' char as motha” an clàr a rachadh thairis air; diùltaidh “aig a' char as lugha” an sguabadh às a thuiteadh fodha — chan eil clann aig pàrant nuair a thèid a chruthachadh, agus mar sin chan urrainnear ìre as ìsle a chur an gnìomh ach air an t-slighe sìos.",
+  "schema.recordLabel": "Leubail a' chlàir",
+  "schema.recordLabelHint":
+    "Tagh na raointean (san òrdugh) a dh'ainmicheas gach clàr anns a h-uile àite — dàimhean, lorg, criomagan-arain. Gun a shuidheachadh = fèin-obrachail (a' chiad raon teacsa aig a bheil luach).",
+  "schema.recordColour": "Dath a' chlàir",
+  "schema.noColourSources":
+    "Cuir raon dhathan ris a' chlàr seo, no suidhich dathan air roghainnean raon roghainnean, gus seo a chleachdadh.",
+  "schema.dataLicence": "Ceadachas dàta",
+  "schema.overrideForTable": "Tar-àithn airson a' chlàir seo",
+  "schema.dataConnectors": "Ceangladairean dàta",
+  "schema.connectorsHint":
+    "Tarraing sreathan o thùs bhon taobh a-muigh a-steach dhan chlàr seo. Thèid colbhan an tùis a mhapadh gu raointean a rèir ainm. Nì raon maidsidh ùrachadh de shioncronachadh a-rithist dhen aon luach an àite sreath ùr; nì clàr-ama sioncronachadh gu fèin-obrachail seach a-mhàin nuair a dh'iarrar.",
+  "schema.syncNow": "Sioncronaich a-nis",
+  "schema.addConnector": "Cuir ceangladair ris",
+  "schema.matchOn": "maids air",
+  "schema.syncSchedulePlaceholder": "cron (dheth)",
+  "schema.syncSchedule": "Clàr-ama an t-sioncronachaidh",
+  "schema.matchField": "Raon maidsidh",
+  "schema.deliveryMatchField": "Raon maidsidh an lìbhrigidh",
+  "schema.inboundWebhook": "Dubhan-lìn a-steach",
+  "schema.webhookHint":
+    "URL a chuireas siostam bhon taobh a-muigh (n8n, Zapier, Stripe…) JSON thuige le POST, a' cruthachadh no ag ùrachadh aon chlàr an seo — gun chunntas, gun fhoirm.",
+  "schema.incomingKeyPlaceholder": "iuchair JSON a-steach (customer.email)",
+  "schema.revoke": "cùl-ghairm",
+  "schema.rotate": "cuairtich",
+  "schema.mintNewSecret": "Cruthaich rùn ùr — sguiridh an seann cheangal a dh'obair",
+  "schema.publicCreateLink": "Ceangal cruthachaidh poblach",
+  "schema.createLink": "Cruthaich ceangal",
+  "schema.portalUsersSee": "chì cleachdaichean a' phortail",
+  "schema.acceptSubmissions": "gabh ri tagraidhean",
+  "schema.remove": "thoir air falbh",
+  "schema.valuePlaceholder": "luach",
+  "schema.valueOrMePlaceholder": "luach no {{me.email}}",
+  "schema.optionLabelsIn": "leubailean nan roghainnean ann an",
+  "schema.saveLabels": "Sàbhail na leubailean",
+  "schema.changeKindTo": "atharraich an seòrsa gu",
+  "schema.commaDecimals": "deicheadan cromaige",
+  "schema.radixPlaceholder": "bonn",
+  "schema.numberBase": "Bonn nan àireamhan",
+  "schema.separatorPlaceholder": "sgaradair",
+  "schema.listSeparator": "Sgaradair na liosta",
+  "schema.previewConversion": "Ro-shealladh air an tionndadh",
+
+  // The value-pattern input's accessible name (B48 P2)
+  "schema.valuePatternLabel": "Pàtran an luach",
+
+  // SchemaPanel stragglers: match-on option, portal rule hint, add rule (B48 P2)
+  "schema.matchOnField": "maids air {name}",
+  "schema.addRule": "＋ cuir riaghailt ris",
+  "schema.portalRulesA":
+    "Thig riaghailtean còmhla le AGUS. Faodaidh luachan iomradh a thoirt air a' chleachdaiche a chlàraich a-steach:",
+  "schema.portalRulesB": "An suidheachadh clasaigeach: raon puist-d a tha",
+  "schema.portalRulesEquals": "co-ionann ri",
+  "schema.portalRulesC":
+    "seallaidh e do gach neach-ceannach na sreathan a chlàraich neach-dèanaimh fon t-seòladh aca.",
+
+  // The inline save link on the connector schedule (B48 P2)
+  "schema.saveLower": "sàbhail",
 };
