@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api";
 import { useT } from "../i18n";
+import SettingsSection from "./SettingsSection";
 
 /**
  * Workspace AI provider settings (M35, admin+). The key is write-only:
@@ -51,8 +52,7 @@ export default function AiProviderSection({ workspaceId }: { workspaceId: string
   });
 
   return (
-    <section className="mt-6 rounded-lg border p-4">
-      <h3 className="mb-2 font-semibold">✨ {t("ai.settingsTitle")}</h3>
+    <SettingsSection title={`✨ ${t("ai.settingsTitle")}`}>
       {fromPlatform && (
         <p className="mb-3 rounded-lg bg-blue-50 p-2 text-sm text-blue-800 dark:bg-blue-950/40 dark:text-blue-200">
           {t("ai.fromPlatform", { model: status.data?.model ?? "" })}
@@ -137,6 +137,6 @@ export default function AiProviderSection({ workspaceId }: { workspaceId: string
       </form>
       {save.isError && <p className="mt-2 text-sm text-red-600">{save.error.message}</p>}
       {save.isSuccess && <p className="mt-2 text-sm text-green-600">{t("wsSettings.saved")}</p>}
-    </section>
+    </SettingsSection>
   );
 }

@@ -1,7 +1,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test } from "@playwright/test";
-import { API_BASE, createField, dataOf, entryPath, freshApp } from "./helpers";
+import { API_BASE, createField, dataOf, entryPath, freshApp, openSettingsSection } from "./helpers";
 
 /**
  * B42 P2 — a plugin that WRITES, a plugin that replaces a field's editor,
@@ -327,6 +327,7 @@ test("the catalogue offers a plugin, and choosing it installs through the same p
     const context = await browser.newContext({ storageState: await api.storageState() });
     const page = await context.newPage();
     await page.goto(`/w/${workspaceId}/settings`);
+    await openSettingsSection(page, /plugins/i);
 
     // One good entry beside one malformed one: the bad row is dropped rather
     // than taking discovery down with it.

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type CapabilityDef, type CapabilityScopeTarget, type CustomRole } from "../api";
+import SettingsSection from "./SettingsSection";
 
 const BASE_ROLES = ["viewer", "member", "admin", "owner"] as const;
 
@@ -79,12 +80,10 @@ export default function RolesPanel({ workspaceId }: { workspaceId: string }) {
     capabilities: string[];
     scopedCapabilities: Record<string, string[]>;
   }>({ name: "", baseRole: "member", capabilities: [], scopedCapabilities: {} });
+  const [creating, setCreating] = useState(false);
 
   return (
-    <section className="mt-6 rounded-lg border p-4">
-      <h3 className="mb-1 text-sm font-semibold uppercase tracking-wide text-gray-500">
-        Custom roles
-      </h3>
+    <SettingsSection title="Custom roles">
       <p className="mb-3 text-xs text-gray-400">
         A custom role grants extra capabilities on top of a base role. Assign it to a member below
         to give them finer permissions without changing their base role.
@@ -108,69 +107,100 @@ export default function RolesPanel({ workspaceId }: { workspaceId: string }) {
         )}
       </ul>
 
-      {/* Create form */}
-      <form
-        className="rounded-lg border border-dashed p-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!draft.name.trim()) return;
-          create.mutate(draft, {
-            onSuccess: () =>
-              setDraft({ name: "", baseRole: "member", capabilities: [], scopedCapabilities: {} }),
-          });
-        }}
-      >
-        <div className="mb-2 flex flex-wrap items-center gap-2">
-          <input
-            className="flex-1 rounded-lg border px-3 py-1.5 text-sm"
-            placeholder="New role name (e.g. App Manager)"
-            value={draft.name}
-            onChange={(event) => setDraft((d) => ({ ...d, name: event.target.value }))}
-          />
-          <label className="flex items-center gap-1 text-sm text-gray-500">
-            base
-            <select
-              className="rounded-lg border px-2 py-1.5"
-              value={draft.baseRole}
-              onChange={(event) => setDraft((d) => ({ ...d, baseRole: event.target.value }))}
-            >
-              {BASE_ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <CapabilityGrid
-          byScope={byScope}
-          selected={draft.capabilities}
-          onToggle={(key) =>
-            setDraft((d) => ({
-              ...d,
-              capabilities: d.capabilities.includes(key)
-                ? d.capabilities.filter((c) => c !== key)
-                : [...d.capabilities, key],
-            }))
-          }
-        />
-        <ScopedGrantsEditor
-          capabilities={capList}
-          targets={scopes.data ?? []}
-          workspaceWide={draft.capabilities}
-          value={draft.scopedCapabilities}
-          onChange={(scopedCapabilities) => setDraft((d) => ({ ...d, scopedCapabilities }))}
-        />
+      {/* Create form. Behind a button rather than always open: the grid below
+          is 25 checkboxes plus a scoped-grants editor, and the pre-launch
+          sweep found it to be the largest thing on the settings page in every
+          workspace that has no custom roles at all — which is nearly all of
+          them. Opening it is one click, and it is a click somebody wanting a
+          role will make. */}
+      {!creating && (
         <button
-          className="mt-2 rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white disabled:opacity-50"
-          disabled={create.isPending || !draft.name.trim()}
-          type="submit"
+          className="rounded-lg border px-3 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-800"
+          type="button"
+          data-testid="new-role"
+          onClick={() => setCreating(true)}
         >
-          Create role
+          ＋ New role
         </button>
-        {create.isError && <p className="mt-1 text-xs text-red-600">{create.error.message}</p>}
-      </form>
-    </section>
+      )}
+      {creating && (
+        <form
+          className="rounded-lg border border-dashed p-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!draft.name.trim()) return;
+            create.mutate(draft, {
+              onSuccess: () => {
+                setDraft({
+                  name: "",
+                  baseRole: "member",
+                  capabilities: [],
+                  scopedCapabilities: {},
+                });
+                setCreating(false);
+              },
+            });
+          }}
+        >
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <input
+              className="flex-1 rounded-lg border px-3 py-1.5 text-sm"
+              placeholder="New role name (e.g. App Manager)"
+              value={draft.name}
+              onChange={(event) => setDraft((d) => ({ ...d, name: event.target.value }))}
+            />
+            <label className="flex items-center gap-1 text-sm text-gray-500">
+              base
+              <select
+                className="rounded-lg border px-2 py-1.5"
+                value={draft.baseRole}
+                onChange={(event) => setDraft((d) => ({ ...d, baseRole: event.target.value }))}
+              >
+                {BASE_ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <CapabilityGrid
+            byScope={byScope}
+            selected={draft.capabilities}
+            onToggle={(key) =>
+              setDraft((d) => ({
+                ...d,
+                capabilities: d.capabilities.includes(key)
+                  ? d.capabilities.filter((c) => c !== key)
+                  : [...d.capabilities, key],
+              }))
+            }
+          />
+          <ScopedGrantsEditor
+            capabilities={capList}
+            targets={scopes.data ?? []}
+            workspaceWide={draft.capabilities}
+            value={draft.scopedCapabilities}
+            onChange={(scopedCapabilities) => setDraft((d) => ({ ...d, scopedCapabilities }))}
+          />
+          <button
+            className="mt-2 rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white disabled:opacity-50"
+            disabled={create.isPending || !draft.name.trim()}
+            type="submit"
+          >
+            Create role
+          </button>
+          <button
+            className="mt-2 ml-2 text-sm text-gray-500 hover:underline"
+            type="button"
+            onClick={() => setCreating(false)}
+          >
+            Cancel
+          </button>
+          {create.isError && <p className="mt-1 text-xs text-red-600">{create.error.message}</p>}
+        </form>
+      )}
+    </SettingsSection>
   );
 
   function CapabilityGrid({

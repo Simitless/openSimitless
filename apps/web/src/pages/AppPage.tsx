@@ -383,7 +383,12 @@ export default function AppPage() {
                 subTables={subTablesOf(selectedTable.id)}
                 onEditSchema={() => setDrawer("schema")}
               />
-              <AskAiPanel workspaceId={workspaceId} appId={appId} table={selectedTable} />
+              <AskAiPanel
+                workspaceId={workspaceId}
+                appId={appId}
+                table={selectedTable}
+                fields={fieldsOf(selectedTable.id)}
+              />
             </div>
           ) : tables.length === 0 && !types.isLoading ? (
             <p className="text-gray-400">{t("app.noTables")}</p>

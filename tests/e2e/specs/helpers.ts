@@ -113,6 +113,20 @@ export async function openTable(
   await page.getByRole("button", { name: /^🗂/ }).first().click();
 }
 
+/**
+ * Open a collapsible section of the workspace settings screen.
+ *
+ * The sweep's second pass made every advanced section closed on arrival —
+ * the page used to be eleven expanded panels regardless of why anybody came
+ * — so a spec reaching into one now has to say which one it wants, exactly
+ * as a person does. Idempotent by design is deliberately NOT the contract
+ * here: clicking a heading twice closes it again, and a spec that opened the
+ * wrong thing should fail rather than quietly toggle.
+ */
+export async function openSettingsSection(page: Page, title: RegExp): Promise<void> {
+  await page.getByRole("heading", { name: title }).first().click();
+}
+
 /** The address `playwright.config.ts` puts in ADMIN_EMAILS. */
 export const ADMIN_EMAIL = "platform-admin@example.test";
 
