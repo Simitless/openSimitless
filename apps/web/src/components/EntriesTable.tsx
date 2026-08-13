@@ -28,6 +28,7 @@ import {
 } from "../api";
 import { buildCellContext, buildInputContext } from "../fieldContext";
 import { singleValueError } from "../fieldValidation";
+import { type TranslationKey, useT } from "../i18n";
 import { clientRegistry } from "../plugins";
 import { toggleSelected } from "../selection";
 import { useEntryFieldLocks } from "../useEntryFieldLocks";
@@ -126,6 +127,7 @@ function InlineCell({
   /** B44 (#12): when set, editing takes the (record × field) lock first. */
   lockScope?: { workspaceId: string; appId: string; typeId: string; entryId: string };
 }) {
+  const t = useT();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<unknown>(value);
   // B44 — who refused us, shown as a transient chip. Inline cells take the
@@ -142,7 +144,7 @@ function InlineCell({
   });
   const nameOf = (userId: string): string => {
     const member = members.data?.find((candidate) => candidate.userId === userId);
-    return member?.name || member?.email || "Someone else";
+    return member?.name || member?.email || t("data.someoneElse");
   };
   const startEdit = () => {
     if (!lockScope) {
@@ -222,7 +224,7 @@ function InlineCell({
       <button
         type="button"
         className="block w-full cursor-text rounded px-0.5 text-left hover:bg-amber-50 dark:hover:bg-amber-950/30"
-        title="Click to edit in place"
+        title={t("data.clickToEdit")}
         onClick={startEdit}
       >
         {heldBy && (
@@ -292,6 +294,7 @@ function CodeLookup({
   typeId: string;
   fields: TypeNode[];
 }) {
+  const t = useT();
   const [code, setCode] = useState("");
   const [missing, setMissing] = useState(false);
   const navigate = useNavigate();
@@ -316,8 +319,8 @@ function CodeLookup({
     <span className="flex items-center gap-1">
       <input
         className="w-32 rounded-lg border px-2 py-1.5 text-sm"
-        placeholder="Code…"
-        aria-label="Find a record by its code"
+        placeholder={t("data.codePlaceholder")}
+        aria-label={t("data.findByCode")}
         data-testid="code-lookup"
         value={code}
         onChange={(event) => {
@@ -336,7 +339,7 @@ function CodeLookup({
       />
       {missing && (
         <span className="text-red-600 text-xs" data-testid="code-lookup-missing">
-          No match
+          {t("data.noMatch")}
         </span>
       )}
     </span>
@@ -379,6 +382,7 @@ function EntryEditorRow({
   /** Pad for the checkbox column (B15 `noBulk` hides it, and this row too). */
   leadingCheckboxCol?: boolean;
 }) {
+  const t = useT();
   const [data, setData] = useState<Record<string, unknown>>(initial);
   // B44 (#12) — same dirty-field discipline as EntryFormPanel: save only what
   // this row's session touched (the server merges per field, so a colleague's
@@ -487,10 +491,10 @@ function EntryEditorRow({
           type="button"
           onClick={() => onSave(savePayload())}
         >
-          Save
+          {t("data.save")}
         </button>
         <button className="text-sm text-gray-500 hover:underline" type="button" onClick={onCancel}>
-          Cancel
+          {t("data.cancel")}
         </button>
         {error && fieldErrors.length === 0 && (
           <p className="mt-1 text-xs text-red-600">{error.message}</p>
@@ -512,26 +516,28 @@ type DateFormatter = (instant: Date, options?: { withTime?: boolean; timeZone?: 
  * zone and B34's date format exactly as a `datetime` field does — a reader who
  * has asked for year-first everywhere should not find these two columns
  * exempt. The formatter arrives as an argument because this list is built once
- * at module scope, where a hook cannot be called.
+ * at module scope, where a hook cannot be called — and for the same reason the
+ * header carries a translation KEY rather than a label: `t` is a hook too, so
+ * the word is chosen where the column is drawn.
  */
 const META_COLUMNS: {
   key: string;
-  label: string;
+  labelKey: TranslationKey;
   render: (entry: Entry, format: DateFormatter, zone: string) => string;
 }[] = [
   {
     key: "created",
-    label: "Created",
+    labelKey: "data.metaCreated",
     render: (entry, format, zone) =>
       format(new Date(entry.createdAt), { withTime: true, timeZone: zone }),
   },
   {
     key: "modified",
-    label: "Modified",
+    labelKey: "data.metaModified",
     render: (entry, format, zone) =>
       format(new Date(entry.updatedAt), { withTime: true, timeZone: zone }),
   },
-  { key: "id", label: "ID", render: (entry) => entry.id },
+  { key: "id", labelKey: "data.metaId", render: (entry) => entry.id },
 ];
 
 /**
@@ -556,6 +562,7 @@ function ColumnMenu({
   onHide: () => void;
   onEdit?: () => void;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -601,7 +608,7 @@ function ColumnMenu({
         className="flex items-center gap-1 font-medium hover:text-blue-600"
         type="button"
         onClick={() => (open ? setOpen(false) : openAt())}
-        title="Column options"
+        title={t("data.columnOptions")}
       >
         {field.name}
         {field.config.required === true && <span className="text-red-500">*</span>}
@@ -621,28 +628,28 @@ function ColumnMenu({
             onClick={() => setOpen(false)}
           >
             <button className={item} type="button" onClick={() => onSort(1)}>
-              ↑ Sort ascending
+              ↑ {t("data.sortAscending")}
             </button>
             <button className={item} type="button" onClick={() => onSort(-1)}>
-              ↓ Sort descending
+              ↓ {t("data.sortDescending")}
             </button>
             {sortDir !== null && (
               <button className={item} type="button" onClick={() => onSort(null)}>
-                ✕ Clear sort
+                ✕ {t("data.sortClear")}
               </button>
             )}
             <hr className="my-1 border-gray-100 dark:border-gray-800" />
             <button className={item} type="button" onClick={() => onGroup(!grouped)}>
-              {grouped ? "▦ Ungroup" : "▦ Group by this field"}
+              ▦ {grouped ? t("data.ungroup") : t("data.groupByThisField")}
             </button>
             <button className={item} type="button" onClick={onHide}>
-              🙈 Hide column
+              🙈 {t("data.hideColumn")}
             </button>
             {onEdit && (
               <>
                 <hr className="my-1 border-gray-100 dark:border-gray-800" />
                 <button className={item} type="button" onClick={onEdit}>
-                  🛠 Edit field
+                  🛠 {t("data.editField")}
                 </button>
               </>
             )}
@@ -681,6 +688,7 @@ function Pagination({
   /** B15: hide the "N records · a–b" count (legacy per-type toggle). */
   noRsltCount?: boolean;
 }) {
+  const t = useT();
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const [draft, setDraft] = useState(String(page + 1));
   // Keep the input in sync when the page changes elsewhere (prev/next, reset).
@@ -702,14 +710,20 @@ function Pagination({
     <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-gray-500">
       <span>
         {noRsltCount ? null : loading ? (
-          "Loading…"
+          t("shell.loading")
         ) : (
           <>
             <span className="font-medium text-gray-700 dark:text-gray-300">
               {total.toLocaleString()}
               {totalIsExact ? "" : "+"}
             </span>{" "}
-            {filtered ? (total === 1 ? "result" : "results") : total === 1 ? "record" : "records"}
+            {filtered
+              ? total === 1
+                ? t("data.countResult")
+                : t("data.countResults")
+              : total === 1
+                ? t("data.countRecord")
+                : t("data.countRecords")}
             {total > 0 && (
               <span className="text-gray-400">
                 {" · "}
@@ -723,7 +737,7 @@ function Pagination({
         <button
           type="button"
           className={btn}
-          title="First page"
+          title={t("data.pageFirst")}
           disabled={page === 0}
           onClick={() => onPage(0)}
         >
@@ -732,20 +746,20 @@ function Pagination({
         <button
           type="button"
           className={btn}
-          title="Previous page"
+          title={t("data.pagePrevious")}
           disabled={page === 0}
           onClick={() => onPage(clamp(page - 1))}
         >
           ‹
         </button>
         <span className="flex items-center gap-1">
-          Page
+          {t("data.pagePrefix")}
           <input
             type="text"
             inputMode="numeric"
             className="w-12 rounded-lg border px-2 py-1 text-center"
             value={draft}
-            aria-label="Page number"
+            aria-label={t("data.pageNumber")}
             onChange={(event) => setDraft(event.target.value.replace(/[^0-9]/g, ""))}
             onFocus={(event) => event.target.select()}
             onBlur={commit}
@@ -756,12 +770,12 @@ function Pagination({
               }
             }}
           />
-          of {totalPages.toLocaleString()}
+          {t("data.pageOfTotal", { total: totalPages.toLocaleString() })}
         </span>
         <button
           type="button"
           className={btn}
-          title="Next page"
+          title={t("data.pageNext")}
           disabled={page >= totalPages - 1}
           onClick={() => onPage(clamp(page + 1))}
         >
@@ -770,7 +784,7 @@ function Pagination({
         <button
           type="button"
           className={btn}
-          title="Last page"
+          title={t("data.pageLast")}
           disabled={page >= totalPages - 1}
           onClick={() => onPage(totalPages - 1)}
         >
@@ -831,6 +845,7 @@ export default function EntriesTable({
   selected?: string[];
   onSelectedChange?: Dispatch<SetStateAction<string[]>>;
 }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -1076,7 +1091,7 @@ export default function EntriesTable({
     // the reader already is.
     return (
       <div className="flex flex-col items-start gap-2">
-        <p className="text-sm text-gray-500">This table has no fields yet.</p>
+        <p className="text-sm text-gray-500">{t("data.noFieldsYet")}</p>
         {onEditSchema ? (
           <button
             type="button"
@@ -1084,12 +1099,10 @@ export default function EntriesTable({
             onClick={onEditSchema}
             data-testid="empty-table-add-field"
           >
-            🛠 Add the first field
+            🛠 {t("data.addFirstField")}
           </button>
         ) : (
-          <p className="text-sm text-gray-400">
-            Somebody with schema access needs to add one before data can go in.
-          </p>
+          <p className="text-sm text-gray-400">{t("data.needsSchemaAccess")}</p>
         )}
       </div>
     );
@@ -1145,17 +1158,25 @@ export default function EntriesTable({
       )}
       {!noBulk && wholePageSelected && selected.length < total && (
         <p className="mb-3 rounded-lg border border-indigo-200 bg-indigo-50/50 px-3 py-1.5 text-sm">
-          The {selected.length} row{selected.length === 1 ? "" : "s"} on this page{" "}
-          {selected.length === 1 ? "is" : "are"} selected.{" "}
+          {selected.length === 1
+            ? t("data.rowOnPageSelected")
+            : t("data.rowsOnPageSelected", { count: String(selected.length) })}{" "}
           <button
             className="font-medium text-indigo-700 hover:underline"
             type="button"
             disabled={selectAllMatching.isPending}
             onClick={() => selectAllMatching.mutate()}
           >
-            Select all {total.toLocaleString()} matching record{total === 1 ? "" : "s"}
+            {total === 1
+              ? t("data.selectAllMatchingOne")
+              : t("data.selectAllMatching", { total: total.toLocaleString() })}
           </button>
-          {total > 2000 && <span className="text-gray-500"> (capped at the first 2,000)</span>}
+          {total > 2000 && (
+            <span className="text-gray-500">
+              {" "}
+              {t("data.selectAllCapped", { cap: (2000).toLocaleString() })}
+            </span>
+          )}
           {selectAllMatching.isError && (
             <span className="ml-2 text-red-600">{selectAllMatching.error.message}</span>
           )}
@@ -1173,12 +1194,12 @@ export default function EntriesTable({
             <>
               <input
                 className="rounded-lg border px-3 py-1.5"
-                placeholder="Search…"
+                placeholder={t("data.searchPlaceholder")}
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
               />
               <button className="rounded-lg border px-3 py-1.5 text-sm" type="submit">
-                Search
+                {t("data.search")}
               </button>
             </>
           )}
@@ -1190,22 +1211,25 @@ export default function EntriesTable({
           />
           <select
             className="rounded-lg border px-2 py-1.5 text-sm text-gray-600"
-            title="Group rows by a field"
+            title={t("data.groupBy")}
             value={groupBy}
             onChange={(event) => setGroupBy(event.target.value)}
           >
-            <option value="">No grouping</option>
+            <option value="">{t("data.groupNone")}</option>
             {fields.map((field) => (
               <option key={field.id} value={field.id}>
-                Group by {field.name}
+                {t("data.groupByField", { name: field.name })}
               </option>
             ))}
           </select>
           {!noColSelect && (
             <Dropdown
               label={
-                <span title="Show / hide columns">
-                  ▦ Columns{hidden.length > 0 ? ` · ${hidden.length} hidden` : ""}
+                <span title={t("data.toggleColumns")}>
+                  ▦ {t("data.columns")}
+                  {hidden.length > 0
+                    ? ` · ${t("data.columnsHidden", { count: String(hidden.length) })}`
+                    : ""}
                 </span>
               }
             >
@@ -1215,7 +1239,7 @@ export default function EntriesTable({
               <div className="min-w-56" onClick={(event) => event.stopPropagation()}>
                 <div className="flex items-center justify-between px-2 py-1">
                   <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-                    Data
+                    {t("data.columnsData")}
                   </span>
                   <span className="flex gap-2 text-xs">
                     <button
@@ -1223,14 +1247,14 @@ export default function EntriesTable({
                       className="text-blue-600 hover:underline"
                       onClick={() => setHidden([])}
                     >
-                      All
+                      {t("data.columnsAll")}
                     </button>
                     <button
                       type="button"
                       className="text-blue-600 hover:underline"
                       onClick={() => setHidden(fields.map((field) => field.id))}
                     >
-                      None
+                      {t("data.columnsNone")}
                     </button>
                   </span>
                 </div>
@@ -1253,7 +1277,7 @@ export default function EntriesTable({
                 <hr className="my-1 border-gray-100 dark:border-gray-800" />
                 <div className="flex items-center justify-between px-2 py-1">
                   <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-                    Metadata
+                    {t("data.columnsMetadata")}
                   </span>
                   <span className="flex gap-2 text-xs">
                     <button
@@ -1261,14 +1285,14 @@ export default function EntriesTable({
                       className="text-blue-600 hover:underline"
                       onClick={() => setMetaCols(META_COLUMNS.map((meta) => meta.key))}
                     >
-                      All
+                      {t("data.columnsAll")}
                     </button>
                     <button
                       type="button"
                       className="text-blue-600 hover:underline"
                       onClick={() => setMetaCols([])}
                     >
-                      None
+                      {t("data.columnsNone")}
                     </button>
                   </span>
                 </div>
@@ -1279,15 +1303,18 @@ export default function EntriesTable({
                       checked={metaCols.includes(meta.key)}
                       onChange={() => toggleMeta(meta.key)}
                     />
-                    <span className="truncate">{meta.label}</span>
+                    <span className="truncate">{t(meta.labelKey)}</span>
                   </label>
                 ))}
               </div>
             </Dropdown>
           )}
           {!noPageSize && (
-            <label className="flex items-center gap-1 text-sm text-gray-500" title="Rows per page">
-              Show
+            <label
+              className="flex items-center gap-1 text-sm text-gray-500"
+              title={t("data.rowsPerPage")}
+            >
+              {t("data.showRows")}
               <select
                 className="rounded-lg border px-2 py-1.5 text-sm"
                 value={pageSize}
@@ -1299,7 +1326,7 @@ export default function EntriesTable({
                   </option>
                 ))}
               </select>
-              per page
+              {t("data.perPage")}
             </label>
           )}
         </form>
@@ -1311,13 +1338,13 @@ export default function EntriesTable({
             setAdding(true);
           }}
         >
-          New entry
+          {t("data.newEntry")}
         </button>
       </div>
 
       {sort.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-gray-500">Sort by:</span>
+          <span className="text-gray-500">{t("data.sortBy")}</span>
           {sort.map((key) => {
             const field = fields.find((candidate) => candidate.id === key.fieldId);
             return (
@@ -1328,7 +1355,7 @@ export default function EntriesTable({
                 <button
                   type="button"
                   className="px-2 py-0.5 hover:bg-gray-50 dark:hover:bg-gray-800"
-                  title="Toggle direction"
+                  title={t("data.sortToggleDirection")}
                   onClick={() => setFieldSort(key.fieldId, key.dir === 1 ? -1 : 1)}
                 >
                   {field?.name ?? key.fieldId} {key.dir === 1 ? "↑" : "↓"}
@@ -1336,7 +1363,7 @@ export default function EntriesTable({
                 <button
                   type="button"
                   className="border-l px-1.5 py-0.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
-                  title="Remove"
+                  title={t("data.sortRemove")}
                   onClick={() => setFieldSort(key.fieldId, null)}
                 >
                   ✕
@@ -1347,12 +1374,12 @@ export default function EntriesTable({
           <select
             className="rounded-lg border px-2 py-0.5 text-gray-500"
             value=""
-            title="Add a sort field"
+            title={t("data.sortAdd")}
             onChange={(event) => {
               if (event.target.value) setFieldSort(event.target.value, 1);
             }}
           >
-            <option value="">＋ add sort…</option>
+            <option value="">{t("data.sortAddOption")}</option>
             {fields
               .filter((field) => !sort.some((key) => key.fieldId === field.id))
               .map((field) => (
@@ -1367,7 +1394,7 @@ export default function EntriesTable({
               className="text-gray-400 hover:underline"
               onClick={() => setSort([])}
             >
-              clear
+              {t("data.sortClearAll")}
             </button>
           )}
         </div>
@@ -1418,9 +1445,9 @@ export default function EntriesTable({
                 <th
                   key={meta.key}
                   className="px-3 py-2 font-medium text-gray-400"
-                  title="System column"
+                  title={t("data.systemColumn")}
                 >
-                  {meta.label}
+                  {t(meta.labelKey)}
                 </th>
               ))}
               <th className="w-40 px-3 py-2" />
@@ -1521,7 +1548,7 @@ export default function EntriesTable({
                           to="/w/$workspaceId/a/$appId/t/$typeId/e/$entryId"
                           params={{ workspaceId, appId, typeId: table.id, entryId: entry.id }}
                         >
-                          Open
+                          {t("data.openRecord")}
                         </Link>
                       ) : popMode === "edit" ? (
                         <button
@@ -1529,7 +1556,7 @@ export default function EntriesTable({
                           type="button"
                           onClick={() => openPopup(entry.id, "edit")}
                         >
-                          Open
+                          {t("data.openRecord")}
                         </button>
                       ) : popMode === "view" ? (
                         <button
@@ -1537,7 +1564,7 @@ export default function EntriesTable({
                           type="button"
                           onClick={() => openPopup(entry.id, "view")}
                         >
-                          Open
+                          {t("data.openRecord")}
                         </button>
                       ) : (
                         // legacy popMode "combined" split button, as two
@@ -1548,45 +1575,45 @@ export default function EntriesTable({
                             type="button"
                             onClick={() => openPopup(entry.id, "view")}
                           >
-                            View
+                            {t("data.viewRecord")}
                           </button>
                           <button
                             className="mr-3 text-sm text-blue-600 hover:underline"
                             type="button"
                             onClick={() => openPopup(entry.id, "edit")}
                           >
-                            Edit
+                            {t("data.editRecord")}
                           </button>
                         </>
                       )}
                       <button
                         className="mr-3 text-sm text-blue-600 hover:underline"
                         type="button"
-                        title="Edit this row's fields in place, without opening the record"
+                        title={t("data.editRowInPlace")}
                         onClick={() => {
                           update.reset();
                           setEditingId(entry.id);
                         }}
                       >
-                        Quick edit
+                        {t("data.quickEdit")}
                       </button>
                       <button
                         className="mr-3 text-sm text-blue-600 hover:underline"
                         type="button"
-                        title="Open the full edit form in an accordion below this row — every field, in context"
+                        title={t("data.formAccordionTitle")}
                         onClick={() => {
                           update.reset();
                           setExpandedId((previous) => (previous === entry.id ? null : entry.id));
                         }}
                       >
-                        {expandedId === entry.id ? "▴ Form" : "▾ Form"}
+                        {expandedId === entry.id ? "▴" : "▾"} {t("data.formAccordion")}
                       </button>
                       <button
                         className="text-sm text-red-500 hover:underline"
                         type="button"
                         onClick={() => remove.mutate(entry.id)}
                       >
-                        Delete
+                        {t("data.deleteRecord")}
                       </button>
                     </td>
                   </tr>
@@ -1620,7 +1647,7 @@ export default function EntriesTable({
             {entries.data?.length === 0 && !adding && (
               <tr>
                 <td className="px-3 py-4 text-gray-400" colSpan={colSpan}>
-                  {query ? `No results for “${query}”.` : "No entries yet."}
+                  {query ? t("data.noResultsFor", { query }) : t("data.noEntriesYet")}
                 </td>
               </tr>
             )}
