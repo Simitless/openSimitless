@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B49 | **The autofocus that claimed locks** (`useAutofocusRef`'s default) | ✅ | section below — every field Input focused itself on mount, so opening a record put the cursor in its *last* field and claimed that field's edit lock for somebody who typed nothing; the public portal form did it too. One default flipped to match native `autoFocus`. This was also what made `realtime-fanout.spec.ts` intermittently red for a month: the field the colleague's browser was holding was the one the spec tried to lock, and a refused claim is a 200 that publishes nothing |
 | B48 | **Translating the maker's screens** (all of them, in 12 locales) | ✅ P1+P2 | section below — `EntriesArea` and `EntriesTable` are through the dictionaries: 92 keys × 12 locales, with the assembled-sentence fragments rewritten as whole sentences (a count sits in a different place in half these languages) and every English value byte-identical, so the e2e suite proves nothing moved. **P2 shipped**: `SchemaPanel` too — 131 more keys, including the 18 HelpTip prose blocks P1 deferred, prose-with-markup split into fragments the JSX re-assembles rather than flattened. No English-only maker screen is left |
 | B47 | **Who is working** (the admin's live editing view, and force-release) | ✅ | section below — an app admin sees everybody in the app, the screen each is on with a link to it, and the fields they hold with the time left, and can take a field back. The counterweight to B44: a drafted field renews its claim for as long as its form stays open, so a form left open over lunch holds a field until that laptop closes. Releasing also *disarms the holder's draft* — locks are advisory, and freeing the field without telling the holder would let their pending Save land on the next editor's value |
 | B46 | **Presence stack** (#12 P2: who is on this screen) | ✅ | section below — an avatar stack of the colleagues on a table, from a TTL'd presence store (Redis when configured, so it is correct across instances now that B45 fans the events out). Presence grants and refuses nothing: it is what tells you somebody is here *before* you start typing, where B44's chip only speaks once two people are already in the same field |
@@ -1997,6 +1998,49 @@ the filter builder is for — build the rule's inverse as a view. Folding
 constraint violations into the M62 issue report is the natural next step and is
 one scan away.
 
+## B49 — The autofocus that claimed locks ✅ shipped (2026-08-13)
+
+`realtime-fanout.spec.ts` had been the suite's one intermittent failure since
+it was written, and every previous look at it treated it as a flaky *test*:
+the timeout went from 10s to 20s, a warm-up request was added for the second
+instance's cold start, and the pre-launch sweep listed it as the last red
+before launch. It was none of those things. It was reporting a real defect,
+in the one way it could.
+
+**What it was.** `useAutofocusRef(enabled = true)` in the plugin SDK defaulted
+to focusing. Every field plugin passes the prop straight through
+(`useAutofocusRef(autoFocus)`), so a field Input rendered *without* the prop
+got `undefined` → the default → focus. Three surfaces render field Inputs
+without it: the record form (`EntryFormPanel`), the record detail
+(`EntryDetail`) and the public portal form (`PortalPage`). Opening any of
+them therefore focused every field in turn as it mounted, and the last one to
+mount kept the cursor — which is the page-load focus jump the hook's own
+doc comment says never happens, and which `lint/a11y/noAutofocus` exists to
+prevent. The one call site that meant it (the formula builder's search box)
+now asks for it explicitly.
+
+**Why a lock spec was what caught it.** B44 claims a field's edit lock on
+focus. So opening a record to *read* it claimed a lock on its last field, for
+the full 30-second TTL, and colleagues saw a 🔒 on a field nobody was typing
+in. In the fan-out spec that field was Beta — the field the spec then tries
+to lock through the other instance. The route answers a refused claim with
+`200 {acquired:false}` (an advisory lock somebody else holds is an answer,
+not an error) and publishes nothing, correctly. The spec asserted only
+`ok()`, so the refusal passed, and the failure surfaced 20 seconds later as a
+missing chip — pointing at the fan-out, which had done nothing wrong. Whether
+it failed came down to which of the mount-time acquire/release calls landed
+last: three runs on an unmodified tree gave one pass and two failures.
+
+**The fix** is the default, flipped to match native `autoFocus`: an input
+that was not asked to take focus does not take it. The form deliberately does
+not then autofocus its first field instead — a record is opened to read at
+least as often as to edit, and claiming a lock on arrival is exactly the
+behaviour being removed.
+
+The spec keeps two new assertions, both about failing in the right place:
+that a record just opened holds *no* locks at all, and that the claim under
+test returns `acquired: true` rather than merely a 200.
+
 ## B47 — Who is working, and taking a field back ✅ shipped (2026-08-12)
 
 B44 bought a real guarantee — nobody's uncommitted work is lost, and no
@@ -2124,11 +2168,15 @@ down. Without `REDIS_URL` nothing changes; the bus stays purely in-process.
 did before), and `realtime-fanout.spec.ts` takes a field lock through the
 :3002 instance and watches it surface as B44's 🔒 chip in a browser whose
 websocket is on :3001 — with assertion timeouts well under the safety
-poll, so the push is what passed, not the poll. Writing the spec found a
-real subtlety worth recording: the colleague's form autofocuses its first
-field, which correctly claims that field's lock for THEM — so the spec
-locks the second field, and an acquire that loses the race publishes
-nothing, exactly as it should.
+poll, so the push is what passed, not the poll.
+
+**Correction (2026-08-13).** This section used to record a "real subtlety"
+here: that the colleague's form autofocuses its first field, correctly
+claiming that field's lock for them, so the spec locks the second field.
+Both halves were wrong, and the wrong explanation cost this spec a month of
+intermittent red. The form autofocused *every* field, the last one mounted
+won, and that was a bug rather than correct behaviour — the field it left
+locked was Beta, the one the spec claims. See B49.
 
 Presence queries (`onlineUserIds`, `isConnected`) still read local sockets
 only — cross-instance presence aggregation belongs to #12 P2's avatar

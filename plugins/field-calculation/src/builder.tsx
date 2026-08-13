@@ -119,7 +119,9 @@ function NodePicker({
   const [query, setQuery] = useState("");
   const [literal, setLiteral] = useState("");
   const lower = query.trim().toLowerCase();
-  const searchRef = useAutofocusRef<HTMLInputElement>();
+  // Explicitly true: this picker only exists because the maker just opened it,
+  // and the search box is where the next keystroke belongs.
+  const searchRef = useAutofocusRef<HTMLInputElement>(true);
 
   const matchingFields = fields.filter(
     (field) => lower === "" || field.name.toLowerCase().includes(lower),
