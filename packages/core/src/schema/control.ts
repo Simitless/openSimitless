@@ -777,3 +777,20 @@ export const guestClaims = pgTable("guest_claims", {
   redeemedAt: timestamp("redeemed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * B6 P3 — assertion ids already spent, so a captured assertion cannot be
+ * replayed into a second session.
+ *
+ * The primary key is the check rather than a lookup-then-insert: two requests
+ * racing the same assertion both attempt the insert and exactly one wins,
+ * which is the only shape that holds when the deployment runs more than one
+ * instance. No workspace, no user — an assertion is spent for the deployment,
+ * and the row must survive the account it was about being deleted.
+ */
+export const samlAssertions = pgTable("saml_assertions", {
+  /** The assertion's own ID attribute, verbatim. */
+  id: text("id").primaryKey(),
+  /** Its NotOnOrAfter — past this, the conditions refuse it anyway. */
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});

@@ -1021,7 +1021,8 @@ export const api = {
     request<Prospect[]>(`/api/workspaces/${workspaceId}/applications/${appId}/prospects`),
   /** B33 consent: what the signup form needs, before any session exists. */
   /** B6 — how this deployment signs makers in beyond email/password. */
-  authMeta: () => request<{ sso: { name: string } | null }>("/api/meta/auth"),
+  authMeta: () =>
+    request<{ sso: { name: string } | null; samlSso: { name: string } | null }>("/api/meta/auth"),
 
   termsMeta: () =>
     request<{

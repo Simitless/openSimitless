@@ -47,7 +47,7 @@ Rules of maintenance:
 | B46 | **Presence stack** (#12 P2: who is on this screen) | ✅ | section below — an avatar stack of the colleagues on a table, from a TTL'd presence store (Redis when configured, so it is correct across instances now that B45 fans the events out). Presence grants and refuses nothing: it is what tells you somebody is here *before* you start typing, where B44's chip only speaks once two people are already in the same field |
 | B45 | **Realtime fan-out** (the bus across instances) | ✅ | section below — with `REDIS_URL` set, every realtime event reaches every instance's websockets through one pub/sub channel, matching the lock stores that already share state through Redis; without it, single-node behaviour is unchanged. Proved by a two-instance e2e: a lock taken through one instance surfaces as B44's chip in a browser connected to the other, within push latency |
 | B44 | **Co-editing depth P1** (#12: merge + cell claims) | ✅ | section below — two sessions editing different fields of one record both survive: forms save only what their session touched and the server merges per field; a peer's save flows live into every untouched field of a still-open form; inline cells take the (record × field) lock at the click and refuse a second editor with a named chip |
-| B6 | **Self-host SSO + directory** (sign-in through your own IdP, and SCIM provisioning) | ✅ P1+P2 | section below — one OIDC provider per deployment from four env vars (Keycloak, Entra, Okta, Authelia…), complete-or-absent like the social providers; discovery does the endpoint work, the IdP is a trusted email authority for account linking, and the sign-in button carries the deployment's own name for it. per-workspace IdPs deliberately later. **P2 shipped**: SCIM 2.0 user provisioning — a per-workspace directory token that adds, renames and removes members, where deprovisioning ends the membership and never the account. SAML stays out on purpose, with its feasibility probed and recorded rather than assumed |
+| B6 | **Self-host SSO + directory** (sign-in through your own IdP, and SCIM provisioning) | ✅ P1+P2+P3 | section below — one OIDC provider per deployment from four env vars (Keycloak, Entra, Okta, Authelia…), complete-or-absent like the social providers; discovery does the endpoint work, the IdP is a trusted email authority for account linking, and the sign-in button carries the deployment's own name for it. per-workspace IdPs deliberately later. **P2 shipped**: SCIM 2.0 user provisioning — a per-workspace directory token that adds, renames and removes members, where deprovisioning ends the membership and never the account. **P3 shipped**: SAML 2.0 sign-in for the ADFS/Shibboleth-era directories OIDC cannot reach — the assertion is verified for signature, issuer, audience and time window, spent exactly once so a captured one cannot be replayed, and required to carry an actual address rather than a transient id |
 | B43 | **generateSeries workflow action** (schedules that add up) | ✅ | section below — one record fans out into a dated series: instalments under a loan, depreciation lines, recurring invoices; month steps clamp to short months without drifting, a divided total splits largest-remainder so the lines sum back exactly, and every line goes through the same guarded write pipeline (period locks, aggregate rules, quotas, cardinality) |
 | B42 | **Runtime plugin loading** (external views, writes, editors) | ✅ P1+P2 | section below — install a third-party plugin into a workspace by manifest URL, no rebuild: its views run in members' browsers inside a sandboxed iframe fed over a MessageChannel bridge; the server never fetches or executes anything (backlog #11's browser half — the server registry stays build-time, deliberately). **P2 shipped**: a view may declare `write` and edit records through the member's own authority; a plugin may replace a built-in kind's *editor* (a widget, not a new kind — the value stays the base kind's and stays valid after an uninstall); and `PLUGIN_CATALOGUE_URL` gives admins somewhere to discover plugins, as bookmarks rather than blessings |
 | B41 | **Period locking** (close the month) | ✅ | section below — `periodLock {fieldId, until}` on a table: records dated on or before `until` are settled (no edit, no delete, nothing new dated in, lines settle with their parent), read in the workspace zone, enforced on every write path; closing and reopening are config edits, so they land in the hash-chained config history |
@@ -2275,6 +2275,77 @@ so the spec is a statement about emptiness rather than about the feature.
 The e2e helper `openSettingsSection` is deliberately *not* idempotent: clicking
 a heading twice closes it, and a spec that opened the wrong thing should fail
 rather than quietly toggle.
+
+## B6 P3 — SAML sign-in ✅ shipped (2026-08-13)
+
+P2 left this out and said why: everything here turns bytes an
+unauthenticated caller posted into a session, so a mistake is an
+authentication bypass rather than a bug, and that deserved its own change.
+This is that change.
+
+Three endpoints, matching what an IdP administrator expects — `saml/metadata`
+to import, `saml/login` to leave with, `saml/acs` to come back to. It is a
+**Better Auth plugin** rather than Fastify routes beside one, specifically so
+the session at the end is minted by the same `internalAdapter.createSession`
+and `setSessionCookie` the magic-link plugin uses; hand-rolling a session
+cookie next to a framework that owns them is how the two drift apart.
+
+What the ACS checks, and why each one is load-bearing:
+
+| Check | Without it |
+| --- | --- |
+| Signature, against the configured certificate | the endpoint signs in anybody who can POST |
+| Issuer, against the configured IdP | a valid assertion from *another* IdP is accepted |
+| Audience | an assertion minted for another service provider works here |
+| NotBefore / NotOnOrAfter | an old assertion never stops working |
+| Assertion id spent once (`saml_assertions`) | a captured assertion is a reusable password |
+| An actual email address | a transient NameID becomes a new account per sign-in |
+
+The replay check is a primary key, not a select-then-insert: two requests
+racing the same assertion both attempt the insert and exactly one wins, which
+is the only shape that holds across instances.
+
+**Proved, not asserted.** `saml-idp.mjs` mints an RSA key at startup and
+signs for real, so the platform does genuine XML-DSIG verification against a
+certificate it was configured with. The spec signs in, then re-posts the same
+signed bytes (`/replay`) and watches the second one refused, then edits one
+address inside a genuine assertion and watches that refused too. The key is
+fetched out of the IdP by the API server's own command line rather than
+committed — a signing key in a repository is a signing key somebody
+eventually uses somewhere real.
+
+Four things cost real time and are worth writing down:
+
+- **samlify's types drag in the DOM.** Its declarations reach
+  `@xmldom/xmldom` and `xpath`, which open with
+  `/// <reference lib="dom" />` — not scoped to those packages, so the whole
+  DOM library lands in the *server's* program: `window` and `document` start
+  typechecking in Node code, and `BodyInit` changes meaning under every
+  `fetch` in the codebase. Two unrelated storage modules stopped compiling
+  the moment the dependency was added, which is how it was noticed.
+  `auth/samlifyModule.ts` never writes `from "samlify"`, so TypeScript never
+  resolves the package; the interface is a hand-written subset instead.
+- **A `paths` mapping is not the fix**, though it silences it. `tsx` honours
+  `paths` at RUNTIME too, so the server loaded the `.d.ts` as the module and
+  got an empty object — a boot failure that reads like a broken package.
+- **The XSD validator must be the WASM one.** samlify's usual
+  `@authenio/samlify-xsd-schema-validator` shells out to a Java class it
+  compiles at install; pnpm skips build scripts by default, so it installs
+  "fine" and then rejects every assertion with `ClassNotFoundException` —
+  an error indistinguishable from malformed XML. `samlify-node-xmllint`
+  needs no JVM, which also keeps a JRE out of the server image.
+- **Fastify answered the ACS with 415.** The SAML POST binding is
+  `application/x-www-form-urlencoded` and nothing had registered a parser, so
+  every real assertion bounced before any handler ran — the identical bug
+  B6 P2 hit with `application/scim+json`, and invisible the same way. The
+  parser is scoped to the auth routes, and the bridge now re-labels the body
+  it re-encodes, because a form forwarded as JSON-stringified content with
+  its original content type reaches Better Auth as a document with every
+  field missing.
+
+**Still out:** IdP-initiated logout (SLO), encrypted assertions, and
+per-workspace IdPs. The first two are additions to this shape rather than
+changes to it; the third is the multi-tenant surface B6 P1 already deferred.
 
 ## B48 — Translating the data surface ✅ P1 shipped (2026-08-13)
 

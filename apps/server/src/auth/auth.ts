@@ -6,6 +6,8 @@ import { controlSchema, newId } from "@simitless/core";
 import { env } from "../config";
 import { controlDb } from "../db/control";
 import { configuredOidcProvider } from "./oidcProvider";
+import { samlPlugin } from "./samlPlugin";
+import { configuredSamlProvider } from "./samlProvider";
 import { configuredSocialProviders, type OAuthCredentials } from "./socialProviders";
 
 /**
@@ -31,9 +33,29 @@ export function portalSocialProviders(): string[] {
 export const OIDC_PROVIDER_ID = "oidc";
 const oidcProvider = configuredOidcProvider(env as unknown as Record<string, string | undefined>);
 
-/** What the sign-in form should advertise — read by `/api/meta/auth`. */
+/**
+ * B6 P3 — the deployment's SAML IdP for maker sign-in, or null.
+ *
+ * Independent of the OIDC provider above rather than exclusive with it: they
+ * are configured from different variables, and a deployment migrating from one
+ * federation to the other wants both live for the length of the migration.
+ */
+const samlProvider = configuredSamlProvider(env as unknown as Record<string, string | undefined>);
+
+/**
+ * What the sign-in form should advertise — read by `/api/meta/auth`.
+ *
+ * Two shapes rather than one, because the button they draw differs: OIDC's
+ * goes through the client's `signIn.oauth2`, while SAML's is a plain link to
+ * a redirect endpoint (the browser must leave with a GET, and there is no
+ * client method for that).
+ */
 export function configuredSso(): { name: string } | null {
   return oidcProvider ? { name: oidcProvider.name } : null;
+}
+
+export function configuredSamlSso(): { name: string } | null {
+  return samlProvider ? { name: samlProvider.name } : null;
 }
 
 export const auth = betterAuth({
@@ -95,6 +117,11 @@ export const auth = betterAuth({
           }),
         ]
       : []),
+    // B6 P3 — SAML 2.0, for the ADFS/Shibboleth-era directories OIDC does not
+    // reach. Mounted only when configured, so an instance without it carries
+    // no endpoint that could only fail — and, more to the point, no ACS
+    // accepting posts it has no certificate to check them against.
+    ...(samlProvider ? [samlPlugin(samlProvider, env.BETTER_AUTH_URL)] : []),
   ],
   /**
    * B28 (M48 P3) — OAuth sign-in, offered to **portal end-users**.

@@ -41,6 +41,7 @@ export default function AuthForm({
   // deployment capability, like the terms metadata above.
   const authMeta = useQuery({ queryKey: ["auth-meta"], queryFn: api.authMeta });
   const sso = authMeta.data?.sso ?? null;
+  const samlSso = authMeta.data?.samlSso ?? null;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -200,6 +201,20 @@ export default function AuthForm({
         >
           {t("auth.continueWithSso", { name: sso.name })}
         </button>
+      )}
+
+      {/* B6 P3 — SAML. A link rather than a button with an onClick: the
+          browser has to LEAVE with a GET so the IdP can redirect it onward,
+          and `fetch` cannot do that. No pending state either, for the same
+          reason — the page is gone before one would render. */}
+      {samlSso && mode !== "forgot" && (
+        <a
+          className="mt-3 block w-full rounded-lg border px-4 py-2 text-center"
+          href="/api/auth/saml/login"
+          data-testid="saml-sso-button"
+        >
+          {t("auth.continueWithSso", { name: samlSso.name })}
+        </a>
       )}
 
       {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
