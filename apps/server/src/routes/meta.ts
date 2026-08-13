@@ -62,8 +62,11 @@ export default async function metaRoutes(app: FastifyInstance) {
    * nothing per-account.
    */
   app.get("/meta/auth", async () => {
-    const { configuredSso } = await import("../auth/auth");
-    return { sso: configuredSso() };
+    const { configuredSso, configuredSamlSso } = await import("../auth/auth");
+    // Two independent fields rather than one "sso": the buttons they draw are
+    // not the same gesture. OIDC goes through the client's `signIn.oauth2`;
+    // SAML is a plain link, because the browser has to leave with a GET.
+    return { sso: configuredSso(), samlSso: configuredSamlSso() };
   });
 
   /**

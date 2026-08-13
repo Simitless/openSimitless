@@ -1041,5 +1041,53 @@ linking**: a directory user whose email matches an existing account signs
 into that account — for enterprise SSO the directory being the authority
 on who someone is is the point, but it means the IdP's email claims must
 be ones you actually trust before you configure it. **One provider per
-deployment**: per-workspace IdPs, domain claims, SAML and SCIM are later
-phases, not variables you missed.
+deployment**: per-workspace IdPs and domain claims are later phases, not
+variables you missed.
+
+### SAML 2.0 (B6 P3)
+
+For the directories OIDC cannot reach — ADFS, Shibboleth, the older
+commercial IdPs. Independent of the OIDC block above rather than exclusive
+with it: configure both and both buttons appear, which is what a migration
+between the two needs.
+
+```sh
+SAML_IDP_ENTRY_POINT=https://adfs.example.com/adfs/ls/   # where the browser is sent
+SAML_IDP_ISSUER=http://adfs.example.com/adfs/services/trust
+SAML_IDP_CERT=MIIC…                                      # the IdP's signing certificate
+# SAML_SP_ENTITY_ID=…            # if the IdP knows us by something other than the ACS URL
+# SAML_EMAIL_ATTRIBUTE=…         # the claim holding the address, when it is not the NameID
+# SAML_NAME="Acme SSO"           # the sign-in button's label (default "SSO")
+```
+
+Entry point, issuer and certificate are complete-or-absent. **The
+certificate is not optional**, and that is deliberate: SAML's entire
+security model is the IdP's signature, so a deployment able to omit the key
+would be one that accepts unsigned assertions — an authentication bypass
+wearing a configuration flag.
+
+Give the IdP `<BETTER_AUTH_URL>/api/auth/saml/acs` as both the entity id and
+the assertion consumer service, or point it at
+`<BETTER_AUTH_URL>/api/auth/saml/metadata` and let it import. That metadata
+endpoint is public and unauthenticated on purpose — it is consumed by an
+administrator who by definition cannot yet sign in, and it contains nothing
+secret.
+
+**If people come back as a new account every time**, the IdP is sending a
+transient or persistent NameID rather than an address, and no
+`SAML_EMAIL_ATTRIBUTE` is set. ADFS usually wants
+`http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress`. The
+platform refuses a NameID that is not an address rather than turning it into
+one, so the symptom is a refused sign-in (`?sso=failed`, with the reason in
+the server log) and not a directory of duplicate accounts.
+
+Every refusal looks identical to the browser — one redirect to `?sso=failed`
+— because the caller is unauthenticated and the difference between "bad
+signature", "wrong audience" and "already used" is an oracle. The reason is
+in the server log, which is where the administrator debugging their IdP is
+looking anyway.
+
+**Assertions are single-use.** A signature proves the IdP said it, not that
+it is being said for the first time, so spent assertion ids are recorded in
+`saml_assertions` and a replay is refused. The row is kept only until the
+assertion's own `NotOnOrAfter` passes, and swept opportunistically.

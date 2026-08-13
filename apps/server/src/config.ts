@@ -178,6 +178,14 @@ const envSchema = z.object({
   OIDC_CLIENT_SECRET: z.string().default(""),
   OIDC_NAME: z.string().default(""),
   OIDC_SCOPES: z.string().default(""),
+  // B6 P3 — SAML 2.0 for the ADFS/Shibboleth-era directories OIDC does not
+  // reach. Complete-or-absent on the first three; see auth/samlProvider.ts.
+  SAML_IDP_ENTRY_POINT: z.string().default(""),
+  SAML_IDP_ISSUER: z.string().default(""),
+  SAML_IDP_CERT: z.string().default(""),
+  SAML_SP_ENTITY_ID: z.string().default(""),
+  SAML_EMAIL_ATTRIBUTE: z.string().default(""),
+  SAML_NAME: z.string().default(""),
   /**
    * B42 P2 — where admins discover installable plugins. A JSON document of
    * `{entries: [{name, displayName, description, manifestUrl}]}`, fetched by

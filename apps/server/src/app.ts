@@ -308,51 +308,79 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   // Better Auth: convert Fastify request -> web Request for auth.handler.
-  app.route({
-    method: ["GET", "POST"],
-    url: "/api/auth/*",
-    /**
-     * Account-minting endpoints are the platform's cheapest abuse surface:
-     * every call creates a real user row, and M32's public "try this template"
-     * button plus M48's portal sign-up both invite unauthenticated callers to
-     * use them. Better Auth has its own limiter, but it only arms itself in
-     * production and counts in per-process memory — so this one runs in every
-     * environment and shares Redis across instances when configured.
-     *
-     * Only the minting paths are limited; reads like `/get-session` fire on
-     * every page load and must not be throttled.
-     */
-    async preHandler(request, reply) {
-      const path = request.url.split("?")[0] ?? "";
-      const mints =
-        path.includes("/sign-up") ||
-        path.includes("/sign-in/anonymous") ||
-        path.includes("/sign-in/magic-link");
-      if (!mints) return;
-      const limited = await tooManyRequests(request, reply, {
-        bucket: "auth-mint",
-        windowMs: HOUR_MS,
-        max: env.RATE_LIMIT_SIGNUP_PER_HOUR,
-        message: "too many accounts created from this address — please try again later",
-      });
-      // Returning the reply tells Fastify the response is handled and stops
-      // the lifecycle before the auth handler runs.
-      if (limited) return reply;
-    },
-    async handler(request, reply) {
-      const url = new URL(request.url, env.BETTER_AUTH_URL);
-      const webRequest = new Request(url.toString(), {
-        method: request.method,
-        headers: fromNodeHeaders(request.headers),
-        ...(request.body ? { body: JSON.stringify(request.body) } : {}),
-      });
-      const response = await auth.handler(webRequest);
-      reply.status(response.status);
-      response.headers.forEach((value, key) => {
-        reply.header(key, value);
-      });
-      return reply.send(response.body ? await response.text() : null);
-    },
+  //
+  // Wrapped in its own plugin scope so the form parser below applies to the
+  // auth routes and nowhere else. B6 P3's SAML assertion consumer receives an
+  // `application/x-www-form-urlencoded` POST — that is what the SAML POST
+  // binding is — and Fastify answers 415 for a content type it has no parser
+  // for, before any handler runs. Exactly the shape of the bug B6 P2 hit with
+  // `application/scim+json`, and invisible in the same way: the endpoint looks
+  // wired up and every real request bounces off it.
+  await app.register(async (authScope) => {
+    authScope.addContentTypeParser(
+      "application/x-www-form-urlencoded",
+      { parseAs: "string" },
+      (_request, body, done) => {
+        try {
+          done(null, Object.fromEntries(new URLSearchParams(body as string)));
+        } catch (error) {
+          done(error as Error, undefined);
+        }
+      },
+    );
+    authScope.route({
+      method: ["GET", "POST"],
+      url: "/api/auth/*",
+      /**
+       * Account-minting endpoints are the platform's cheapest abuse surface:
+       * every call creates a real user row, and M32's public "try this template"
+       * button plus M48's portal sign-up both invite unauthenticated callers to
+       * use them. Better Auth has its own limiter, but it only arms itself in
+       * production and counts in per-process memory — so this one runs in every
+       * environment and shares Redis across instances when configured.
+       *
+       * Only the minting paths are limited; reads like `/get-session` fire on
+       * every page load and must not be throttled.
+       */
+      async preHandler(request, reply) {
+        const path = request.url.split("?")[0] ?? "";
+        const mints =
+          path.includes("/sign-up") ||
+          path.includes("/sign-in/anonymous") ||
+          path.includes("/sign-in/magic-link");
+        if (!mints) return;
+        const limited = await tooManyRequests(request, reply, {
+          bucket: "auth-mint",
+          windowMs: HOUR_MS,
+          max: env.RATE_LIMIT_SIGNUP_PER_HOUR,
+          message: "too many accounts created from this address — please try again later",
+        });
+        // Returning the reply tells Fastify the response is handled and stops
+        // the lifecycle before the auth handler runs.
+        if (limited) return reply;
+      },
+      async handler(request, reply) {
+        const url = new URL(request.url, env.BETTER_AUTH_URL);
+        const headers = fromNodeHeaders(request.headers);
+        // The body is re-encoded as JSON whatever it arrived as, so the header
+        // has to say so. A form POST forwarded with its original
+        // `x-www-form-urlencoded` type would reach Better Auth as a JSON string
+        // it then tries to read as a form, and every field would be absent —
+        // which presents as "the IdP sent nothing", not as an encoding bug.
+        if (request.body) headers.set("content-type", "application/json");
+        const webRequest = new Request(url.toString(), {
+          method: request.method,
+          headers,
+          ...(request.body ? { body: JSON.stringify(request.body) } : {}),
+        });
+        const response = await auth.handler(webRequest);
+        reply.status(response.status);
+        response.headers.forEach((value, key) => {
+          reply.header(key, value);
+        });
+        return reply.send(response.body ? await response.text() : null);
+      },
+    });
   });
 
   // Realtime invalidation stream — authenticated at upgrade, events scoped

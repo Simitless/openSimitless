@@ -40,6 +40,16 @@ export default defineConfig({
       timeout: 30_000,
     },
     {
+      // B6 P3 — a SAML IdP that really signs, so `saml-signin.spec.ts` is a
+      // crypto round-trip rather than an inspection. It must be up before the
+      // API instances below, which read its certificate out of it at boot;
+      // Playwright starts these in order and waits for each `url` to answer.
+      command: "node saml-idp.mjs",
+      url: "http://localhost:5557/health",
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+    },
+    {
       // A tiny in-memory S3, so the S3 driver and the direct-upload path are
       // actually exercised. Both were previously shipped on inspection alone —
       // every other file spec runs on the local-disk driver. See s3-double.mjs
@@ -93,7 +103,16 @@ export default defineConfig({
       },
     },
     {
-      command: "pnpm --filter @simitless/server dev",
+      // B6 P3 — the IdP above mints a fresh signing key per run, so its
+      // certificate cannot be a literal here: it does not exist until that
+      // process is up. Fetching it in the command is what lets the key stay
+      // uncommitted — a signing key in the repository is a signing key
+      // somebody eventually uses somewhere real. Playwright has already
+      // waited for :5557/health by the time this runs.
+      command:
+        "sh -c 'SAML_IDP_CERT=$(curl -sf http://localhost:5557/cert) " +
+        "SAML_IDP_ISSUER=$(curl -sf http://localhost:5557/entity-id) " +
+        "exec pnpm --filter @simitless/server dev'",
       url: "http://localhost:3001/api/health",
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
@@ -158,6 +177,12 @@ export default defineConfig({
         // Fixed rather than ephemeral precisely because this value has to be
         // known before the fixture exists.
         PLUGIN_CATALOGUE_URL: "http://127.0.0.1:5991/catalogue.json",
+        // B6 P3 — the rest of the SAML configuration. The certificate and
+        // issuer are NOT here: they come from the IdP through the command
+        // above, because they are minted at its startup.
+        SAML_IDP_ENTRY_POINT: "http://localhost:5557/sso",
+        SAML_SP_ENTITY_ID: "http://localhost:3001/api/auth/saml/acs",
+        SAML_NAME: "Acme SAML",
       },
     },
     {

@@ -8,10 +8,12 @@
     "e2e:ui": "playwright test --ui"
   },
   "devDependencies": {
+    "@authenio/samlify-node-xmllint": "^2.0.0",
     "@playwright/test": "^1.50.0",
     "@simitless/core": "workspace:*",
     "fflate": "^0.8.3",
     "postgres": "^3.4.5",
+    "samlify": "^2.13.1",
     "xlsx": "^0.18.5",
     "yaml": "^2.9.0",
     "zod": "^4.0.0"

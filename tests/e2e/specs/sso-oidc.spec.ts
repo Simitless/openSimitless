@@ -30,7 +30,16 @@ async function signInWithSso(page: Page): Promise<{ id: string; email: string }>
 test("the deployment advertises its IdP, unauthenticated", async ({ request }) => {
   const response = await request.get(`${API_BASE}/api/meta/auth`);
   expect(response.ok(), await response.text()).toBeTruthy();
-  expect(await response.json()).toEqual({ sso: { name: "Acme SSO" } });
+  // Exact, not partial: the sign-in page draws whatever is here, so a field
+  // appearing unannounced is a button appearing unannounced. B6 P3 added
+  // `samlSso` beside it — two fields rather than one, because the buttons
+  // they draw are not the same gesture (OIDC goes through the client's
+  // `signIn.oauth2`; SAML is a plain link, since the browser must leave with
+  // a GET). `saml-signin.spec.ts` asserts the SAML half.
+  expect(await response.json()).toEqual({
+    sso: { name: "Acme SSO" },
+    samlSso: { name: "Acme SAML" },
+  });
 });
 
 test("the SSO button signs a maker in through the IdP, and again onto the SAME account", async ({
