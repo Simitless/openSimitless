@@ -2223,7 +2223,8 @@ edit, so they are written down rather than half-done:
   is what an admin almost always came for. Custom roles is the largest thing
   on the page and renders its full 25-checkbox capability grid even when the
   workspace has no custom roles. The page wants sections that open on
-  demand, and an order led by frequency of use.
+  demand, and an order led by frequency of use. **Fixed (2026-08-13)** —
+  see the second pass below.
 - *The data surface is not translated.* The shell around it is: twelve
   locales, enforced by `i18n.test.ts`. But `EntriesTable` and `SchemaPanel`
   — the two screens a maker actually lives in — are hardcoded English. A
@@ -2235,7 +2236,45 @@ edit, so they are written down rather than half-done:
 - *An empty table leads with Ask AI.* On a table with no fields and no
   records, the most prominent element is a bordered panel inviting a
   question about records that do not exist. The prominence should follow
-  what there is to do.
+  what there is to do. **Fixed (2026-08-13)** — see below.
+
+### Second pass ✅ (2026-08-13)
+
+Both of the above, now that B48 P1 had been through the same screens.
+
+**Settings sections open on demand.** `components/SettingsSection.tsx` is one
+collapsible section — the `▾`/`▸` button pattern `WhoIsWorkingPanel` already
+used, rather than a second idiom — and all eleven panels render through it.
+Children mount only while open, so the collapsed page is genuinely small
+rather than merely looking it; each panel still runs its own queries from its
+own top level, above that boundary, so collapsing does not make the page
+fetch less and the comment in the component says so rather than implying
+otherwise.
+
+Two are open on arrival: **General** and **Members**, the latter being what an
+admin almost always came for and previously the *last* thing on the page.
+**Join requests** is open too and now leads — it is rendered only when
+somebody is actually waiting, and a person waiting is not something to make an
+admin go looking for behind a heading. Everything else is closed, ordered by
+how often it is the reason for the visit rather than by the order the features
+were built: Roles, Backups, AI, Credentials, Plugins, SCIM, Research, then the
+danger zone.
+
+**The capability grid is behind a button.** `RolesPanel`'s create form — 25
+checkboxes plus the scoped-grants editor — used to render on arrival in every
+workspace, including the overwhelming majority with no custom role at all. It
+is now a `＋ New role` button; one click, and it is a click somebody wanting a
+role will make.
+
+**Ask AI stays away from an empty table.** `AskAiPanel` returns null when the
+table has no fields: a table that cannot hold a record has nothing to ask
+about, and the panel was the most prominent element on the first screen every
+new table shows. It returns the moment there is a field — asserted separately,
+so the spec is a statement about emptiness rather than about the feature.
+
+The e2e helper `openSettingsSection` is deliberately *not* idempotent: clicking
+a heading twice closes it, and a spec that opened the wrong thing should fail
+rather than quietly toggle.
 
 ## B48 — Translating the data surface ✅ P1 shipped (2026-08-13)
 

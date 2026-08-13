@@ -9,10 +9,13 @@ export default function AskAiPanel({
   workspaceId,
   appId,
   table,
+  fields,
 }: {
   workspaceId: string;
   appId: string;
   table: TypeNode;
+  /** This table's fields — see the empty-table guard below. */
+  fields: TypeNode[];
 }) {
   const t = useT();
   const status = useQuery({
@@ -25,6 +28,14 @@ export default function AskAiPanel({
   });
 
   if (!status.data?.configured) return null;
+  /**
+   * A table with no fields cannot hold a record, so there is nothing here to
+   * ask about. The pre-launch sweep found this panel — bordered, headed, with
+   * an input — to be the most prominent thing on the first screen a new table
+   * ever shows, above a one-line empty state offering the thing that actually
+   * needs doing. Prominence should follow what there is to do.
+   */
+  if (fields.length === 0) return null;
 
   return (
     <section className="rounded-lg border p-4">

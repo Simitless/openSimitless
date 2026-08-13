@@ -9,6 +9,7 @@ import CredentialsPanel from "../components/CredentialsPanel";
 import MembersPanel from "../components/MembersPanel";
 import RolesPanel from "../components/RolesPanel";
 import ScimPanel from "../components/ScimPanel";
+import SettingsSection from "../components/SettingsSection";
 import { IconPicker, type IconValue } from "../icons";
 import { LOCALES, useT } from "../i18n";
 import { readPluginCatalogue } from "../pluginCatalogue";
@@ -27,10 +28,10 @@ function JoinRequestsPanel({ workspaceId }: { workspaceId: string }) {
   });
   if (!requests.data || requests.data.length === 0) return null;
   return (
-    <section className="mt-6 rounded-lg border border-amber-200 p-4">
-      <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-amber-600">
-        Join requests
-      </h3>
+    // Open by default, and first on the page: this section only exists when
+    // somebody is waiting on an answer, and a person waiting is not something
+    // to make an admin go looking for behind a heading.
+    <SettingsSection title="Join requests" defaultOpen>
       <ul className="divide-y text-sm">
         {requests.data.map((joinRequest) => (
           <li
@@ -63,7 +64,7 @@ function JoinRequestsPanel({ workspaceId }: { workspaceId: string }) {
           </li>
         ))}
       </ul>
-    </section>
+    </SettingsSection>
   );
 }
 
@@ -87,10 +88,7 @@ function ResearchSection({ workspaceId }: { workspaceId: string }) {
   });
   if (!collects.data?.schemaTelemetry) return null;
   return (
-    <section className="mt-6 rounded-lg border p-4">
-      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
-        {t("research.title")}
-      </h3>
+    <SettingsSection title={t("research.title")}>
       <div className="flex flex-col gap-2 text-sm">
         <label className="flex items-center gap-2">
           <input
@@ -105,7 +103,7 @@ function ResearchSection({ workspaceId }: { workspaceId: string }) {
         <p className="text-xs text-gray-400">{t("research.withdrawHint")}</p>
         {set.isError && <p className="text-sm text-red-600">{set.error.message}</p>}
       </div>
-    </section>
+    </SettingsSection>
   );
 }
 
@@ -196,10 +194,7 @@ function PluginsSection({ workspaceId }: { workspaceId: string }) {
   const installed = plugins.data?.plugins ?? [];
   const catalogue = catalogueQuery.data ?? [];
   return (
-    <section className="mt-6 rounded-lg border p-4">
-      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
-        {t("plugins.title")}
-      </h3>
+    <SettingsSection title={t("plugins.title")} testId="plugins-section">
       <p className="mb-3 text-xs text-gray-400">{t("plugins.hint")}</p>
       {catalogue.length > 0 && (
         <div className="mb-3" data-testid="plugin-catalogue">
@@ -304,7 +299,7 @@ function PluginsSection({ workspaceId }: { workspaceId: string }) {
           {error}
         </p>
       )}
-    </section>
+    </SettingsSection>
   );
 }
 
@@ -392,10 +387,9 @@ export function WorkspaceSettingsPanel({ workspaceId }: { workspaceId: string })
       </Link>
       <h2 className="mb-6 text-xl font-semibold">{t("wsSettings.title")}</h2>
 
-      <section className="mb-6 rounded-lg border p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
-          {t("wsSettings.general")}
-        </h3>
+      {isAdmin && <JoinRequestsPanel workspaceId={workspaceId} />}
+
+      <SettingsSection title={t("wsSettings.general")} defaultOpen>
         <form
           className="flex flex-col gap-3"
           onSubmit={(event) => {
@@ -449,12 +443,11 @@ export function WorkspaceSettingsPanel({ workspaceId }: { workspaceId: string })
         <p className="mt-2 text-xs text-gray-400">
           {t("wsSettings.yourRole")} <span className="font-medium">{myRole}</span>
         </p>
-      </section>
+      </SettingsSection>
 
-      <section className="mb-6 rounded-lg border p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
-          {t("wsSettings.profile")}
-        </h3>
+      <MembersPanel workspaceId={workspaceId} myRole={myRole} myUserId={session.data?.user.id} />
+
+      <SettingsSection title={t("wsSettings.profile")}>
         <form
           className="grid gap-3 sm:grid-cols-2"
           onSubmit={(event) => {
@@ -531,7 +524,20 @@ export function WorkspaceSettingsPanel({ workspaceId }: { workspaceId: string })
             )}
           </div>
         </form>
-      </section>
+      </SettingsSection>
+
+      {/* Below here, ordered by how often an admin comes for it rather than by
+          the order these features happened to be built in. Everything from
+          here down is closed until asked for: Roles, SCIM and Plugins each
+          open on a screenful of controls, and the sweep found the page
+          leading with two of them. */}
+      {isAdmin && <RolesPanel workspaceId={workspaceId} />}
+
+      {isAdmin && <BackupsPanel workspaceId={workspaceId} />}
+
+      {isAdmin && <AiProviderSection workspaceId={workspaceId} />}
+
+      {isAdmin && <CredentialsPanel workspaceId={workspaceId} />}
 
       {isAdmin && <PluginsSection workspaceId={workspaceId} />}
 
@@ -539,23 +545,8 @@ export function WorkspaceSettingsPanel({ workspaceId }: { workspaceId: string })
 
       {isAdmin && <ResearchSection workspaceId={workspaceId} />}
 
-      {isAdmin && <AiProviderSection workspaceId={workspaceId} />}
-
-      {isAdmin && <CredentialsPanel workspaceId={workspaceId} />}
-
-      {isAdmin && <JoinRequestsPanel workspaceId={workspaceId} />}
-
-      {isAdmin && <RolesPanel workspaceId={workspaceId} />}
-
-      {isAdmin && <BackupsPanel workspaceId={workspaceId} />}
-
-      <MembersPanel workspaceId={workspaceId} myRole={myRole} myUserId={session.data?.user.id} />
-
       {myRole === "owner" && (
-        <section className="mt-6 rounded-lg border border-red-200 p-4">
-          <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-red-500">
-            {t("wsSettings.danger")}
-          </h3>
+        <SettingsSection title={t("wsSettings.danger")} danger>
           <p className="mb-3 text-sm text-gray-500">{t("wsSettings.dangerBody")}</p>
           <button
             className="rounded-lg border border-red-300 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
@@ -569,7 +560,7 @@ export function WorkspaceSettingsPanel({ workspaceId }: { workspaceId: string })
             {t("wsSettings.delete")}
           </button>
           {remove.isError && <p className="mt-2 text-sm text-red-600">{remove.error.message}</p>}
-        </section>
+        </SettingsSection>
       )}
     </div>
   );

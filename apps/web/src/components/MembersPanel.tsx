@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api } from "../api";
 import { useT } from "../i18n";
 import { Avatar } from "./Avatar";
+import SettingsSection from "./SettingsSection";
 
 const ASSIGNABLE_ROLES = ["viewer", "member", "admin", "owner"] as const;
 
@@ -74,10 +75,7 @@ export default function MembersPanel({
   });
 
   return (
-    <div className="mt-8 rounded-lg border p-4">
-      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
-        {t("members.title")}
-      </h3>
+    <SettingsSection title={t("members.title")} defaultOpen>
       <ul className="mb-4 divide-y text-sm">
         {(members.data ?? []).map((member) => {
           const self = member.userId === myUserId;
@@ -225,6 +223,6 @@ export default function MembersPanel({
         </form>
       )}
       {invite.isError && <p className="mt-2 text-sm text-red-600">{invite.error.message}</p>}
-    </div>
+    </SettingsSection>
   );
 }

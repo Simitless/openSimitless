@@ -2,6 +2,7 @@ import { HelpTip } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api";
+import SettingsSection from "./SettingsSection";
 
 /**
  * Workspace API credentials (for enrichment fields and connectors).
@@ -72,10 +73,7 @@ export default function CredentialsPanel({ workspaceId }: { workspaceId: string 
   });
 
   return (
-    <section className="mt-6 rounded-lg border p-4">
-      <h3 className="mb-1 text-sm font-semibold uppercase tracking-wide text-gray-500">
-        API credentials
-      </h3>
+    <SettingsSection title="API credentials">
       <p className="mb-3 text-sm text-gray-500">
         Keys for enrichment fields and connectors. Stored encrypted, never shown again after saving;
         reference one from a field's URL or headers as{" "}
@@ -236,6 +234,6 @@ export default function CredentialsPanel({ workspaceId }: { workspaceId: string 
       </form>
       {create.isError && <p className="mt-1 text-sm text-red-600">{create.error.message}</p>}
       {rotate.isError && <p className="mt-1 text-sm text-red-600">{rotate.error.message}</p>}
-    </section>
+    </SettingsSection>
   );
 }

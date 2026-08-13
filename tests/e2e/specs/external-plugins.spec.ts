@@ -1,7 +1,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test } from "@playwright/test";
-import { API_BASE, createField, entryPath, freshApp } from "./helpers";
+import { API_BASE, createField, entryPath, freshApp, openSettingsSection } from "./helpers";
 
 /**
  * B42 — runtime plugin loading. The fixture below IS a third-party plugin: a
@@ -106,6 +106,7 @@ test("install through the settings UI, then the external view renders real recor
 
     // Install: the BROWSER fetches the manifest (CORS) and posts it.
     await page.goto(`/w/${workspaceId}/settings`);
+    await openSettingsSection(page, /plugins/i);
     await page.getByTestId("plugin-url").fill(`${host.origin}/manifest.json`);
     await page.getByRole("button", { name: /install/i }).click();
     const installed = page.getByTestId("installed-plugin");

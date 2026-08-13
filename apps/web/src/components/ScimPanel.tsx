@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api";
 import { useT } from "../i18n";
+import SettingsSection from "./SettingsSection";
 
 /**
  * B6 P2 — the workspace's SCIM directory connections.
@@ -50,10 +51,7 @@ export default function ScimPanel({ workspaceId }: { workspaceId: string }) {
   const scimUrl = `${window.location.origin}/api/scim/v2`;
 
   return (
-    <section className="mt-6 rounded-lg border p-4" data-testid="scim-panel">
-      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
-        {t("scim.title")}
-      </h3>
+    <SettingsSection title={t("scim.title")} testId="scim-panel">
       <p className="mb-3 text-xs text-gray-400">{t("scim.hint")}</p>
       <p className="mb-3 text-xs text-gray-500">
         {t("scim.endpoint")}{" "}
@@ -135,6 +133,6 @@ export default function ScimPanel({ workspaceId }: { workspaceId: string }) {
       </form>
       {create.isError && <p className="mt-2 text-sm text-red-600">{create.error.message}</p>}
       {revoke.isError && <p className="mt-2 text-sm text-red-600">{revoke.error.message}</p>}
-    </section>
+    </SettingsSection>
   );
 }

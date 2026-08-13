@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type WorkspaceBackup } from "../api";
 import { formatBytes } from "../formatBytes";
+import SettingsSection from "./SettingsSection";
 
 /** The apps inside one snapshot, each restorable as a new app. */
 function SnapshotApps({ workspaceId, backup }: { workspaceId: string; backup: WorkspaceBackup }) {
@@ -78,9 +79,8 @@ export default function BackupsPanel({ workspaceId }: { workspaceId: string }) {
   const [openId, setOpenId] = useState<string | null>(null);
 
   return (
-    <section className="mt-6 rounded-lg border p-4">
-      <div className="mb-2 flex items-center justify-between">
-        <h3 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Backups</h3>
+    <SettingsSection title="Backups">
+      <div className="mb-2 flex items-center justify-end">
         <button
           className="rounded-lg bg-gray-800 px-3 py-1.5 text-sm text-white disabled:opacity-50"
           type="button"
@@ -142,6 +142,6 @@ export default function BackupsPanel({ workspaceId }: { workspaceId: string }) {
           </li>
         ))}
       </ul>
-    </section>
+    </SettingsSection>
   );
 }
