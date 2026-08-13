@@ -284,4 +284,11 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "locks.onRecord": "en un registro de {table}",
   "locks.releaseConfirm":
     "¿Liberar {field}? Se descartará cualquier cambio sin guardar que {name} haya hecho en ese campo.",
+
+  // Runtime plugins P2 — writes, widgets and the curated catalogue (B42 P2)
+  "plugins.writes": "edita registros",
+  "plugins.catalogue": "Disponibles para instalar",
+  "plugins.choose": "Elegir",
+  "plugins.installed": "Instalado",
+  "plugins.about": "Más información",
 };

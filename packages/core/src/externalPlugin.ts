@@ -33,12 +33,54 @@ const urlSchema = z
     }
   }, "must be an absolute http(s) URL");
 
+const kindSchema = z
+  .string()
+  .regex(/^[a-z0-9][a-z0-9-]{0,31}$/, "lowercase letters, digits and dashes");
+
 /** One view the plugin offers; `kind` is namespaced by the manifest name. */
 export const externalViewSchema = z.object({
-  kind: z.string().regex(/^[a-z0-9][a-z0-9-]{0,31}$/, "lowercase letters, digits and dashes"),
+  kind: kindSchema,
   name: z.string().min(1).max(60),
   /** The page the host renders in a sandboxed iframe. */
   url: urlSchema,
+  /**
+   * P2 — this view asks to WRITE records, not only draw them.
+   *
+   * Declared per view rather than per plugin because a plugin usually has
+   * one editable surface and several read-only ones, and the narrower claim
+   * is the one an admin can actually weigh. It is a *request*: the host
+   * refuses a write from a view whose manifest entry did not declare it, so
+   * a page cannot quietly acquire the power by asking at runtime — the
+   * capability is checked at the boundary against the snapshot the admin
+   * reviewed, never taken from the message.
+   *
+   * A granted write still carries only the member's own authority: it goes
+   * through the same client call the built-in views use, so field ACL, data
+   * quality rules, period locks, aggregate invariants and quotas all apply
+   * exactly as they would to a hand edit.
+   */
+  write: z.boolean().optional(),
+});
+
+/**
+ * P2 — an alternative EDITOR for a built-in field kind, not a new kind.
+ *
+ * The distinction is the whole design. A genuinely new field kind would need
+ * server-side parsing and validation, and server-side extension stays
+ * build-time (see above) — so an "external field kind" could only ever be an
+ * unvalidated blob, which is worse than not having it. A widget instead
+ * replaces the *input* for a kind the server already understands: a colour
+ * wheel over `text`, a signature pad over `text`, a map picker over `json`.
+ * What is stored is the base kind's value, validated by the base kind's
+ * plugin, so the record stays readable by every other surface — exports,
+ * formulas, the API, and the platform after the plugin is uninstalled.
+ */
+export const externalWidgetSchema = z.object({
+  kind: kindSchema,
+  name: z.string().min(1).max(60),
+  url: urlSchema,
+  /** The built-in field kinds this widget can stand in for. */
+  for: z.array(kindSchema).min(1).max(20),
 });
 
 export const externalPluginManifestSchema = z.object({
@@ -53,11 +95,29 @@ export const externalPluginManifestSchema = z.object({
   version: z.string().min(1).max(32),
   displayName: z.string().min(1).max(60),
   description: z.string().max(500).optional(),
-  views: z.array(externalViewSchema).min(1).max(10),
+  /**
+   * P1 required at least one view. P2 added widgets, and a widgets-only
+   * plugin is a perfectly reasonable thing to ship — so the floor moved from
+   * "one view" to "one of anything". That cross-field rule lives in
+   * `manifestOffersSomething` rather than in a `.refine` here, because this
+   * schema is also rendered into the OpenAPI document and a ZodEffects
+   * wrapper would erase the object shape the document publishes.
+   */
+  views: z.array(externalViewSchema).max(10).default([]),
+  widgets: z.array(externalWidgetSchema).max(10).default([]),
 });
+
+/**
+ * A manifest that offers neither a view nor a widget installs nothing. It is
+ * inert rather than dangerous, but accepting it would put a row in the
+ * plugins list that can never do anything, which reads as a broken install.
+ */
+export const manifestOffersSomething = (manifest: ExternalPluginManifest): boolean =>
+  manifest.views.length > 0 || manifest.widgets.length > 0;
 
 export type ExternalPluginManifest = z.infer<typeof externalPluginManifestSchema>;
 export type ExternalView = z.infer<typeof externalViewSchema>;
+export type ExternalWidget = z.infer<typeof externalWidgetSchema>;
 
 /**
  * The view kind a perspective stores for an external view. Prefixed so the
@@ -79,3 +139,13 @@ export function parseExternalViewKind(
   if (separator <= 0 || separator === rest.length - 1) return null;
   return { manifestName: rest.slice(0, separator), viewKind: rest.slice(separator + 1) };
 }
+
+/**
+ * The same namespacing for widgets, stored in a field's config as
+ * `widget: "ext:<manifest>:<widget>"`. Deliberately the identical grammar:
+ * one parser, and a reader who has met one has met both. A field whose
+ * widget names an uninstalled plugin falls back to the base kind's own
+ * input — the value was always the base kind's, so nothing is unreadable.
+ */
+export const externalWidgetKind = externalViewKind;
+export const parseExternalWidgetKind = parseExternalViewKind;

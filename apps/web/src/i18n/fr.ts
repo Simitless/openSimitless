@@ -299,4 +299,11 @@ export const fr: Record<TranslationKey, string> = {
   "locks.onRecord": "sur un enregistrement de {table}",
   "locks.releaseConfirm":
     "Libérer {field} ? Toute modification non enregistrée de {name} sur ce champ sera abandonnée.",
+
+  // Runtime plugins P2 — writes, widgets and the curated catalogue (B42 P2)
+  "plugins.writes": "modifie des enregistrements",
+  "plugins.catalogue": "Disponibles à l'installation",
+  "plugins.choose": "Choisir",
+  "plugins.installed": "Installé",
+  "plugins.about": "En savoir plus",
 };

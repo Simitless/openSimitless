@@ -151,6 +151,13 @@ export default defineConfig({
         OIDC_CLIENT_ID: "simitless-e2e",
         OIDC_CLIENT_SECRET: "e2e-not-a-real-secret",
         OIDC_NAME: "Acme SSO",
+        // B42 P2 — this deployment points admins at a catalogue of
+        // installable plugins. The URL is all the server ever holds: the
+        // admin's BROWSER fetches it, so the port below is served by the
+        // spec's own fixture host rather than by anything started here.
+        // Fixed rather than ephemeral precisely because this value has to be
+        // known before the fixture exists.
+        PLUGIN_CATALOGUE_URL: "http://127.0.0.1:5991/catalogue.json",
       },
     },
     {

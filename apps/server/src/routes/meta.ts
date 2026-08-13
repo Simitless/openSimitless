@@ -66,6 +66,15 @@ export default async function metaRoutes(app: FastifyInstance) {
     return { sso: configuredSso() };
   });
 
+  /**
+   * B42 P2 — where this deployment's admins discover installable plugins.
+   * Only the URL: the browser fetches the catalogue itself, as it already
+   * does for a manifest, so the server stays out of the fetch path entirely.
+   */
+  app.get("/meta/plugin-catalogue", async () => ({
+    url: env.PLUGIN_CATALOGUE_URL || null,
+  }));
+
   app.get("/meta/field-types", async () => {
     return registry.listFieldTypes().map((fieldType) => ({
       kind: fieldType.kind,

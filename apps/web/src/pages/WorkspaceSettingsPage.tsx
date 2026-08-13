@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
-import { api } from "../api";
+import { api, type ExternalPluginManifest } from "../api";
 import { useSession } from "../auth-client";
 import AiProviderSection from "../components/AiProviderSection";
 import BackupsPanel from "../components/BackupsPanel";
@@ -10,6 +10,7 @@ import MembersPanel from "../components/MembersPanel";
 import RolesPanel from "../components/RolesPanel";
 import { IconPicker, type IconValue } from "../icons";
 import { LOCALES, useT } from "../i18n";
+import { readPluginCatalogue } from "../pluginCatalogue";
 
 /** Pending join requests with approve/reject (M26, legacy requestJoinWorkspace). */
 function JoinRequestsPanel({ workspaceId }: { workspaceId: string }) {
@@ -118,6 +119,18 @@ function ResearchSection({ workspaceId }: { workspaceId: string }) {
  * so a manifest must be served with open CORS to be installable, which is a
  * plugin author's explicit opt-in.
  */
+/**
+ * What an installed plugin actually offers, for the summary line. Views and
+ * widgets are listed together because from an admin's side they are the same
+ * question — "what did installing this put in front of my members".
+ */
+function offeringsOf(manifest: ExternalPluginManifest): string[] {
+  return [
+    ...(manifest.views ?? []).map((view) => view.name),
+    ...(manifest.widgets ?? []).map((widget) => widget.name),
+  ];
+}
+
 function PluginsSection({ workspaceId }: { workspaceId: string }) {
   const t = useT();
   const queryClient = useQueryClient();
@@ -126,6 +139,29 @@ function PluginsSection({ workspaceId }: { workspaceId: string }) {
   const plugins = useQuery({
     queryKey: ["workspace-plugins", workspaceId],
     queryFn: () => api.workspacePlugins(workspaceId),
+  });
+  /**
+   * B42 P2 — the deployment's catalogue, if it has one. Fetched by this
+   * browser rather than by the server, exactly like a manifest, so the
+   * server never makes an outbound request on an admin's behalf. A
+   * catalogue that is unreachable or malformed yields nothing and the
+   * section disappears: discovery is a convenience, and losing it must
+   * never take install-by-URL down with it.
+   */
+  const catalogueUrl = useQuery({
+    queryKey: ["plugin-catalogue-url"],
+    queryFn: api.pluginCatalogueUrl,
+  });
+  const catalogueQuery = useQuery({
+    queryKey: ["plugin-catalogue", catalogueUrl.data],
+    queryFn: async () => {
+      const response = await fetch(catalogueUrl.data ?? "");
+      if (!response.ok) return [];
+      return readPluginCatalogue(await response.json());
+    },
+    enabled: Boolean(catalogueUrl.data),
+    retry: false,
+    staleTime: 300_000,
   });
   const refresh = () =>
     void queryClient.invalidateQueries({ queryKey: ["workspace-plugins", workspaceId] });
@@ -157,12 +193,53 @@ function PluginsSection({ workspaceId }: { workspaceId: string }) {
     onSuccess: refresh,
   });
   const installed = plugins.data?.plugins ?? [];
+  const catalogue = catalogueQuery.data ?? [];
   return (
     <section className="mt-6 rounded-lg border p-4">
       <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
         {t("plugins.title")}
       </h3>
       <p className="mb-3 text-xs text-gray-400">{t("plugins.hint")}</p>
+      {catalogue.length > 0 && (
+        <div className="mb-3" data-testid="plugin-catalogue">
+          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-400">
+            {t("plugins.catalogue")}
+          </p>
+          <ul className="flex flex-col gap-1 text-sm">
+            {catalogue.map((entry) => {
+              const already = installed.some((plugin) => plugin.name === entry.name);
+              return (
+                <li key={entry.name} className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{entry.displayName}</span>
+                  <span className="text-xs text-gray-400">{entry.description}</span>
+                  {entry.homepage && (
+                    <a
+                      className="text-xs text-blue-600 hover:underline"
+                      href={entry.homepage}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                    >
+                      {t("plugins.about")}
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    className="ml-auto rounded-lg border px-2 py-0.5 text-xs disabled:opacity-50"
+                    disabled={already || install.isPending}
+                    // Choosing a catalogue entry only fills the box: the
+                    // install that follows is the same fetch-validate-snapshot
+                    // path as a URL typed by hand, and the admin still sees
+                    // what the manifest asked for before it is stored.
+                    onClick={() => setUrl(entry.manifestUrl)}
+                  >
+                    {already ? t("plugins.installed") : t("plugins.choose")}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
       {installed.length === 0 && <p className="text-sm text-gray-400">{t("plugins.empty")}</p>}
       <ul className="flex flex-col gap-2">
         {installed.map((plugin) => (
@@ -173,9 +250,20 @@ function PluginsSection({ workspaceId }: { workspaceId: string }) {
           >
             <span className="font-medium">{plugin.manifest.displayName}</span>
             <span className="text-xs text-gray-400">
-              {plugin.name} · v{plugin.manifest.version} ·{" "}
-              {plugin.manifest.views.map((view) => view.name).join(", ")}
+              {plugin.name} · v{plugin.manifest.version}
+              {offeringsOf(plugin.manifest).map((offering) => ` · ${offering}`)}
             </span>
+            {/* P2 — a view that writes is the one thing about an installed
+                plugin worth seeing without opening anything, so it is a chip
+                on the row rather than a detail behind a click. */}
+            {(plugin.manifest.views ?? []).some((view) => view.write) && (
+              <span
+                className="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+                data-testid="plugin-writes"
+              >
+                ✎ {t("plugins.writes")}
+              </span>
+            )}
             <button
               type="button"
               className="ml-auto text-xs text-gray-500 hover:text-red-600"

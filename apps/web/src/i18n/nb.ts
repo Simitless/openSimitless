@@ -283,4 +283,11 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "locks.onRecord": "på en post i {table}",
   "locks.releaseConfirm":
     "Frigjøre {field}? Enhver ulagret endring {name} har gjort i det feltet blir forkastet.",
+
+  // Runtime plugins P2 — writes, widgets and the curated catalogue (B42 P2)
+  "plugins.writes": "redigerer poster",
+  "plugins.catalogue": "Tilgjengelig for installasjon",
+  "plugins.choose": "Velg",
+  "plugins.installed": "Installert",
+  "plugins.about": "Les mer",
 };

@@ -288,4 +288,11 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "locks.onRecord": "auf einem Datensatz in {table}",
   "locks.releaseConfirm":
     "{field} freigeben? Eine ungespeicherte Änderung von {name} an diesem Feld geht dabei verloren.",
+
+  // Runtime plugins P2 — writes, widgets and the curated catalogue (B42 P2)
+  "plugins.writes": "bearbeitet Datensätze",
+  "plugins.catalogue": "Verfügbar zur Installation",
+  "plugins.choose": "Auswählen",
+  "plugins.installed": "Installiert",
+  "plugins.about": "Mehr erfahren",
 };

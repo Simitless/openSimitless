@@ -48,7 +48,7 @@ Rules of maintenance:
 | B44 | **Co-editing depth P1** (#12: merge + cell claims) | ✅ | section below — two sessions editing different fields of one record both survive: forms save only what their session touched and the server merges per field; a peer's save flows live into every untouched field of a still-open form; inline cells take the (record × field) lock at the click and refuse a second editor with a named chip |
 | B6 | **Self-host SSO** (maker sign-in through your own IdP, OIDC) | ✅ P1 | section below — one OIDC provider per deployment from four env vars (Keycloak, Entra, Okta, Authelia…), complete-or-absent like the social providers; discovery does the endpoint work, the IdP is a trusted email authority for account linking, and the sign-in button carries the deployment's own name for it. SAML and per-workspace IdPs deliberately later |
 | B43 | **generateSeries workflow action** (schedules that add up) | ✅ | section below — one record fans out into a dated series: instalments under a loan, depreciation lines, recurring invoices; month steps clamp to short months without drifting, a divided total splits largest-remainder so the lines sum back exactly, and every line goes through the same guarded write pipeline (period locks, aggregate rules, quotas, cardinality) |
-| B42 | **Runtime plugin loading P1** (external views) | ✅ | section below — install a third-party plugin into a workspace by manifest URL, no rebuild: its views run in members' browsers inside a sandboxed iframe fed over a MessageChannel bridge; the server never fetches or executes anything (backlog #11's browser half — the server registry stays build-time, deliberately) |
+| B42 | **Runtime plugin loading** (external views, writes, editors) | ✅ P1+P2 | section below — install a third-party plugin into a workspace by manifest URL, no rebuild: its views run in members' browsers inside a sandboxed iframe fed over a MessageChannel bridge; the server never fetches or executes anything (backlog #11's browser half — the server registry stays build-time, deliberately). **P2 shipped**: a view may declare `write` and edit records through the member's own authority; a plugin may replace a built-in kind's *editor* (a widget, not a new kind — the value stays the base kind's and stays valid after an uninstall); and `PLUGIN_CATALOGUE_URL` gives admins somewhere to discover plugins, as bookmarks rather than blessings |
 | B41 | **Period locking** (close the month) | ✅ | section below — `periodLock {fieldId, until}` on a table: records dated on or before `until` are settled (no edit, no delete, nothing new dated in, lines settle with their parent), read in the workspace zone, enforced on every write path; closing and reopening are config edits, so they land in the hash-chained config history |
 | B40 | **Aggregate invariants + the pivot view** (the accounting test) | ✅ | section below — write-time rules a GROUP of children must satisfy (double-entry's "debits equal credits", guarded by a parent condition so drafting stays free and posting is the moment of truth), enforced atomically on every write path; plus a `/entries/aggregate` endpoint (grouped sums in exact decimal, relation keys resolved to labels + a self-parent map) and a `pivot` view with subtotals that never touch float arithmetic — including a chart-of-accounts tree rollup over a self-referential relation |
 | B39 | **A marketplace for the skill** (Claude Code plugin) | ✅ | section below — this repository *is* the marketplace (`.claude-plugin/marketplace.json` at the root), listing a plugin that carries the skill *and* the MCP server, mirrored at `simitless.com/claude-plugin.json`. Installing it rather than reading it found two silent failures: the skill's frontmatter never parsed, and an inline `mcpServers` block is ignored |
@@ -2267,6 +2267,65 @@ period locks, so a series into a posted group or a closed period is refused
 line-by-line with the same words an API write would get. While there:
 workflow creates now meet the entry quota, which they had silently bypassed
 — tolerable when one run made one row, not when one action makes 120.
+## B42 P2 — Plugins that write, replace an editor, and can be found ✅ shipped (2026-08-12)
+
+P1's three deliberate omissions, closed. Each one turned out to have a
+design question underneath it that mattered more than the feature.
+
+**Writes.** A view can now ask to edit records, and the interesting half is
+the asking. The manifest declares `write` **per view** — a plugin usually
+has one editable surface and several read-only ones, and the narrower claim
+is the one an admin can weigh — and the host checks that declaration against
+the **installed snapshot**, never against the message. A page that simply
+sends a write without it gets a refusal; a plugin author who edits their
+hosted manifest after an install grants themselves nothing until an admin
+reinstalls and sees the change. What a granted write actually does is call
+the same client mutation a built-in view's own gestures call (the kanban
+drag's, exactly), so field ACL, data-quality rules, period locks, aggregate
+invariants and quotas all apply without a line of new enforcement — and the
+frame cannot name a table, an app or a workspace, because those come from
+the mount rather than the message. **Delete is deliberately absent**: an
+irreversible act should have an affordance the host drew, not one a third
+party can trigger silently.
+
+**Editors, not field kinds.** The obvious reading of "external field kinds"
+is the one to refuse. A genuinely new kind needs server-side parsing and
+validation, and server-side extension stays build-time — so an external kind
+could only ever store an unvalidated blob, which is worse than not having
+it. What ships instead is a **widget**: a third-party editor for a kind the
+server already understands, declared with the kinds it stands in for. A
+colour wheel over `text`, a signature pad over `text`, a map picker over
+`json`. The stored value is still the base kind's, validated by the base
+kind's own plugin, which means the record stays readable by exports,
+formulas, the API — and by the platform after the plugin is uninstalled,
+when the field quietly goes back to its built-in input. The `for` list is
+re-checked at render rather than only at configuration, because a field's
+kind can be converted (M59) long after a widget was chosen.
+
+One bug the design invites and the code has to answer: pushing the value
+down and taking it back up is a loop, and a widget with any internal state
+(a cursor, a drag in progress) experiences being pushed its own value as
+being reset mid-interaction. The host remembers the last value it received
+and does not send that one back. The e2e asserts it rather than trusting it.
+
+**The catalogue** is `PLUGIN_CATALOGUE_URL` — a document of bookmarks the
+admin's *browser* fetches, as it already does for a manifest, so the server
+still makes no outbound request on anybody's behalf and there is still no
+SSRF surface anywhere in this feature. Whose catalogue is a **deployment**
+decision, not ours: a company self-hosting curates for its own staff, the
+hosted product curates centrally, and a deployment that wants neither leaves
+it unset and the section does not appear. A hard-coded list in the repo
+would have shipped one operator's judgement to every other operator's
+admins. Choosing an entry pre-fills the install box and nothing more — the
+install that follows is the same fetch, validate and snapshot path as a URL
+typed by hand, so being listed grants no capability at all. One malformed
+row is dropped rather than taking the whole catalogue down, and a
+`javascript:` bookmark is dropped outright, since that is the one way a
+catalogue could do harm: it would be pre-filled into a form an admin then
+submits.
+
+Still deliberately absent: server-side execution, in any form, ever.
+
 ## B42 — Runtime plugin loading P1: external views ✅ shipped (2026-08-11)
 
 Backlog #11 asked for "a manifest format, sandbox policy, and a registry
@@ -3975,13 +4034,15 @@ artifact the API/MCP/LLM story needs — in progress next.
     would fight a caching SW for no benefit dev needs), so `pnpm --filter
     @simitless/web build` was used to confirm `sw.js`/`manifest.webmanifest`/
     icons land at the dist root instead.
-11. **Plugin marketplace / third-party plugin loading** — 🟡 P1 shipped as
-    B42 (section above): manifest format, sandbox policy and per-workspace
+11. **Plugin marketplace / third-party plugin loading** — ✅ shipped as
+    B42 P1+P2 (sections above): manifest format, sandbox policy and per-workspace
     registry for external **views**, loaded at runtime into a sandboxed
     iframe with a MessageChannel bridge; the server never executes plugin
-    code, and server-side extension stays build-time as policy. Still open:
-    writes from the frame, external field kinds/widgets, and a curated
-    catalogue on top of install-by-URL.
+    code, and server-side extension stays build-time as policy. **P2 shipped**
+    (section above): declared writes from the frame, third-party editors for
+    built-in field kinds, and a deployment-configured catalogue on top of
+    install-by-URL. Nothing is left open here — server-side execution stays
+    refused as policy rather than deferred.
 12. **Realtime co-editing depth** — 🟡 P1 shipped as B44 (section above):
     dirty-field merge saves, live draft reconciliation, and inline cells
     claiming the (record × field) lock at the click; multi-node bus fan-out

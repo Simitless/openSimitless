@@ -512,7 +512,10 @@ export interface ExternalPluginManifest {
   version: string;
   displayName: string;
   description?: string;
-  views: { kind: string; name: string; url: string }[];
+  /** `write` (P2) is the view's request to edit records, granted at install. */
+  views: { kind: string; name: string; url: string; write?: boolean }[];
+  /** P2 — third-party editors for built-in field kinds. Older rows lack it. */
+  widgets?: { kind: string; name: string; url: string; for: string[] }[];
 }
 
 export interface InstalledPlugin {
@@ -528,6 +531,21 @@ export const externalViewKind = (manifestName: string, viewKind: string): string
   `ext:${manifestName}:${viewKind}`;
 
 export const isExternalViewKind = (kind: string): boolean => kind.startsWith("ext:");
+
+/**
+ * Split `ext:<manifest>:<name>` back into its parts (mirrors core). Widgets
+ * use the identical grammar, so this parses both — one reader, one rule.
+ */
+export function parseExternalKind(kind: string): { manifestName: string; name: string } | null {
+  if (!kind.startsWith("ext:")) return null;
+  const rest = kind.slice(4);
+  const separator = rest.lastIndexOf(":");
+  if (separator <= 0 || separator === rest.length - 1) return null;
+  return { manifestName: rest.slice(0, separator), name: rest.slice(separator + 1) };
+}
+
+/** A field's config names its third-party editor with this (mirrors core). */
+export const externalWidgetKind = externalViewKind;
 
 /** Secondary email address (B22). */
 export interface MeEmail {
@@ -2067,6 +2085,13 @@ export const api = {
    */
   workspacePlugins: (workspaceId: string) =>
     request<{ plugins: InstalledPlugin[] }>(`/api/workspaces/${workspaceId}/plugins`),
+  /**
+   * B42 P2 — where this deployment points admins for installable plugins.
+   * Only the URL: the browser fetches the catalogue itself, so the server
+   * never makes an outbound request on an admin's behalf.
+   */
+  pluginCatalogueUrl: () =>
+    request<{ url: string | null }>("/api/meta/plugin-catalogue").then((result) => result.url),
   installPlugin: (workspaceId: string, url: string, manifest: unknown) =>
     request<InstalledPlugin>(`/api/workspaces/${workspaceId}/plugins`, json({ url, manifest })),
   uninstallPlugin: (workspaceId: string, pluginId: string) =>

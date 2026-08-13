@@ -221,10 +221,15 @@ export default function EntriesArea({
     queryFn: () => api.workspacePlugins(workspaceId),
   });
   const externalViews = (installedPlugins.data?.plugins ?? []).flatMap((plugin) =>
-    plugin.manifest.views.map((view) => ({
+    (plugin.manifest.views ?? []).map((view) => ({
       kind: externalViewKind(plugin.manifest.name, view.kind),
       name: view.name,
       url: view.url,
+      // P2 — the write capability comes from the INSTALLED snapshot, which
+      // is what the admin reviewed. Reading it from the manifest the page
+      // claims to ship would let an author grant themselves the power by
+      // editing a file on their own server after the install.
+      write: view.write === true,
     })),
   );
   const activeExternalView = externalViews.find((view) => view.kind === viewKind);
@@ -1198,6 +1203,19 @@ export default function EntriesArea({
                 entries={entries.data ?? []}
                 fields={fields}
                 config={viewConfig}
+                canWrite={activeExternalView.write}
+                // The same call the built-in views' own gestures make, so a
+                // plugin's write is indistinguishable from a kanban drag by
+                // the time it reaches the guards. `mutateAsync` because the
+                // frame is waiting on an answer: a refusal has to travel
+                // back across the port, not just paint a toast here.
+                onPatch={async (entryId, data) => {
+                  await patchEntry.mutateAsync({ entryId, data });
+                }}
+                onCreate={async (data) => {
+                  const created = await createEntry.mutateAsync(data);
+                  return { id: created.id };
+                }}
               />
             )}
             {!ViewComponent && !activeExternalView && isExternalViewKind(viewKind) && (
