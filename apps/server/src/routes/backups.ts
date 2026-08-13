@@ -90,7 +90,7 @@ export default async function backupRoutes(app: FastifyInstance) {
       backupId: string;
     };
     const backup = await backupOf(workspaceId, backupId);
-    if (!backup || backup.status !== "ok" || !backup.location)
+    if (backup?.status !== "ok" || !backup.location)
       return reply.code(404).send({ error: "backup not found" });
     const manifest = readSnapshotManifest(await backupStore.get(backup.location));
     if (!manifest) return reply.code(500).send({ error: "the archive has no manifest" });
@@ -104,7 +104,7 @@ export default async function backupRoutes(app: FastifyInstance) {
       backupId: string;
     };
     const backup = await backupOf(workspaceId, backupId);
-    if (!backup || backup.status !== "ok" || !backup.location)
+    if (backup?.status !== "ok" || !backup.location)
       return reply.code(404).send({ error: "backup not found" });
     const zip = await backupStore.get(backup.location);
     reply.header("Content-Type", "application/zip");
@@ -130,7 +130,7 @@ export default async function backupRoutes(app: FastifyInstance) {
       };
       const { appId } = restoreSchema.parse(request.body);
       const backup = await backupOf(workspaceId, backupId);
-      if (!backup || backup.status !== "ok" || !backup.location)
+      if (backup?.status !== "ok" || !backup.location)
         return reply.code(404).send({ error: "backup not found" });
 
       const zip = await backupStore.get(backup.location);

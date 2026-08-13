@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createTable, freshApp, signUp } from "./helpers";
+import { createTable, freshApp, type signUp } from "./helpers";
 
 /**
  * B32 — the last two legacy chrome flags: `greyhead` and `wl`.

@@ -410,7 +410,7 @@ async function staticIndexes(client: Client, typeId: string): Promise<void> {
  * invisible to the planner.
  */
 async function fieldIndexes(client: Client): Promise<void> {
-  await client.unsafe(`CREATE EXTENSION IF NOT EXISTS pg_trgm`).catch(() => {});
+  await client.unsafe("CREATE EXTENSION IF NOT EXISTS pg_trgm").catch(() => {});
   const opclass = await trigramOpclass(client);
   if (!opclass)
     console.log("  (pg_trgm not installed — the ILIKE case stays on its baseline plan)");
@@ -462,7 +462,7 @@ async function keyEncodingSizes(client: Client): Promise<void> {
   await client.unsafe(`ANALYZE "${SCHEMA}"."${tableNameForType(TYPE_ID_LONG_KEYS)}"`);
   const size = async (typeId: string) => {
     const [row] = await client.unsafe<{ bytes: string }[]>(
-      `SELECT pg_table_size($1)::text AS bytes`,
+      "SELECT pg_table_size($1)::text AS bytes",
       [`"${SCHEMA}"."${tableNameForType(typeId)}"`],
     );
     return Number(row?.bytes ?? 0);
@@ -499,7 +499,7 @@ async function keyEncodingSizes(client: Client): Promise<void> {
  */
 async function genericPlans(client: Client, db: Db, cursors: Cursors): Promise<void> {
   console.log("\n─── the same queries forced onto a generic plan ───");
-  await client.unsafe(`SET plan_cache_mode = force_generic_plan`);
+  await client.unsafe("SET plan_cache_mode = force_generic_plan");
   try {
     let index = 0;
     for (const testCase of CASES) {
@@ -535,7 +535,7 @@ async function genericPlans(client: Client, db: Db, cursors: Cursors): Promise<v
       // keyset.ts casts itself — and numbers arrive only as limit, offset and
       // numeric comparands.
       const types = params.map((param) => (typeof param === "number" ? "bigint" : "text"));
-      await client.unsafe(`DEALLOCATE ALL`);
+      await client.unsafe("DEALLOCATE ALL");
       await client.unsafe(`PREPARE ${name} (${types.join(", ")}) AS ${text}`);
       const rows = await client.unsafe<{ "QUERY PLAN": Record<string, unknown>[] }[]>(
         `EXPLAIN (ANALYZE, FORMAT JSON, BUFFERS) EXECUTE ${name}(${args})`,
@@ -555,8 +555,8 @@ async function genericPlans(client: Client, db: Db, cursors: Cursors): Promise<v
       );
     }
   } finally {
-    await client.unsafe(`DEALLOCATE ALL`).catch(() => {});
-    await client.unsafe(`RESET plan_cache_mode`);
+    await client.unsafe("DEALLOCATE ALL").catch(() => {});
+    await client.unsafe("RESET plan_cache_mode");
   }
 }
 

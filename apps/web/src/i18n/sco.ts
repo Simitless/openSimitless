@@ -291,4 +291,21 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "plugins.choose": "Wale",
   "plugins.installed": "Installt",
   "plugins.about": "Read mair",
+
+  // SCIM directory provisioning (B6 P2)
+  "scim.title": "Directory provisionin (SCIM)",
+  "scim.hint":
+    "Lat yer directory eik on an tak awa this warkspace's memmers automatical. Takkin somebody awa in the directory ends thair memmership here — no thair accoont, that micht belang tae ither warkspaces.",
+  "scim.endpoint": "Gie yer directory this URL:",
+  "scim.empty": "Nae directory connection yet.",
+  "scim.namePlaceholder": "Connection name (e.g. Entra, Okta)",
+  "scim.create": "Mak token",
+  "scim.tokenOnce":
+    "Token for {name}. This is the ae time it's shawn — copy it intae yer directory the nou.",
+  "scim.provisionsAs": "eiks on fowk as {role}",
+  "scim.lastUsed": "hindmaist uised {when}",
+  "scim.neverUsed": "no uised yet",
+  "scim.revoke": "Revoke",
+  "scim.revokeConfirm":
+    "Revoke {name}? Yer directory will nae langer be able tae eik on or tak awa memmers, an the memmers the nou bide.",
 };

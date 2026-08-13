@@ -40,7 +40,7 @@ test("createEntry writes a record into another table, with placeholders resolved
         actions: [
           {
             kind: "createEntry",
-            config: { typeId: log.id, data: { [note.id]: "created: {{" + name.id + "}}" } },
+            config: { typeId: log.id, data: { [note.id]: `created: {{${name.id}}}` } },
           },
         ],
       },

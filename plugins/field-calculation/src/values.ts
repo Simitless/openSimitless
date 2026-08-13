@@ -32,7 +32,9 @@ export const arr = (value: Value): Value[] =>
 
 /** Anything → a Date. Unparseable values become the epoch (never Invalid Date). */
 export const date = (value: Value): Date => {
-  const parsed = new Date(typeof value === "string" || typeof value === "number" ? value : NaN);
+  const parsed = new Date(
+    typeof value === "string" || typeof value === "number" ? value : Number.NaN,
+  );
   return Number.isNaN(parsed.getTime()) ? new Date(0) : parsed;
 };
 

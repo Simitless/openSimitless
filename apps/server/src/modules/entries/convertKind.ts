@@ -113,7 +113,7 @@ export function applyConvertArgs(text: string, args: ConvertArgs | undefined): s
     const negative = trimmed.startsWith("-");
     const digits = negative ? trimmed.slice(1) : trimmed;
     if (/^[0-9a-z]+$/.test(digits)) {
-      const parsed = parseInt(digits, args.radix);
+      const parsed = Number.parseInt(digits, args.radix);
       // parseInt tolerates out-of-base digits by truncating — round-trip to
       // be sure every digit belonged to the base before trusting the result.
       if (!Number.isNaN(parsed) && parsed.toString(args.radix) === digits.replace(/^0+(?=.)/, ""))

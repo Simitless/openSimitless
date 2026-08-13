@@ -46,7 +46,7 @@ Rules of maintenance:
 | B46 | **Presence stack** (#12 P2: who is on this screen) | ✅ | section below — an avatar stack of the colleagues on a table, from a TTL'd presence store (Redis when configured, so it is correct across instances now that B45 fans the events out). Presence grants and refuses nothing: it is what tells you somebody is here *before* you start typing, where B44's chip only speaks once two people are already in the same field |
 | B45 | **Realtime fan-out** (the bus across instances) | ✅ | section below — with `REDIS_URL` set, every realtime event reaches every instance's websockets through one pub/sub channel, matching the lock stores that already share state through Redis; without it, single-node behaviour is unchanged. Proved by a two-instance e2e: a lock taken through one instance surfaces as B44's chip in a browser connected to the other, within push latency |
 | B44 | **Co-editing depth P1** (#12: merge + cell claims) | ✅ | section below — two sessions editing different fields of one record both survive: forms save only what their session touched and the server merges per field; a peer's save flows live into every untouched field of a still-open form; inline cells take the (record × field) lock at the click and refuse a second editor with a named chip |
-| B6 | **Self-host SSO** (maker sign-in through your own IdP, OIDC) | ✅ P1 | section below — one OIDC provider per deployment from four env vars (Keycloak, Entra, Okta, Authelia…), complete-or-absent like the social providers; discovery does the endpoint work, the IdP is a trusted email authority for account linking, and the sign-in button carries the deployment's own name for it. SAML and per-workspace IdPs deliberately later |
+| B6 | **Self-host SSO + directory** (sign-in through your own IdP, and SCIM provisioning) | ✅ P1+P2 | section below — one OIDC provider per deployment from four env vars (Keycloak, Entra, Okta, Authelia…), complete-or-absent like the social providers; discovery does the endpoint work, the IdP is a trusted email authority for account linking, and the sign-in button carries the deployment's own name for it. per-workspace IdPs deliberately later. **P2 shipped**: SCIM 2.0 user provisioning — a per-workspace directory token that adds, renames and removes members, where deprovisioning ends the membership and never the account. SAML stays out on purpose, with its feasibility probed and recorded rather than assumed |
 | B43 | **generateSeries workflow action** (schedules that add up) | ✅ | section below — one record fans out into a dated series: instalments under a loan, depreciation lines, recurring invoices; month steps clamp to short months without drifting, a divided total splits largest-remainder so the lines sum back exactly, and every line goes through the same guarded write pipeline (period locks, aggregate rules, quotas, cardinality) |
 | B42 | **Runtime plugin loading** (external views, writes, editors) | ✅ P1+P2 | section below — install a third-party plugin into a workspace by manifest URL, no rebuild: its views run in members' browsers inside a sandboxed iframe fed over a MessageChannel bridge; the server never fetches or executes anything (backlog #11's browser half — the server registry stays build-time, deliberately). **P2 shipped**: a view may declare `write` and edit records through the member's own authority; a plugin may replace a built-in kind's *editor* (a widget, not a new kind — the value stays the base kind's and stays valid after an uninstall); and `PLUGIN_CATALOGUE_URL` gives admins somewhere to discover plugins, as bookmarks rather than blessings |
 | B41 | **Period locking** (close the month) | ✅ | section below — `periodLock {fieldId, until}` on a table: records dated on or before `until` are settled (no edit, no delete, nothing new dated in, lines settle with their parent), read in the workspace zone, enforced on every write path; closing and reopening are config edits, so they land in the hash-chained config history |
@@ -2192,6 +2192,109 @@ Redis), and inline cells release on commit rather than on PATCH
 acknowledgement — a ~100ms advisory window the per-field server merge
 makes harmless.
 
+## Pre-launch fresh-eyes sweep ✅ first pass (2026-08-13)
+
+Walking the product as somebody meeting it, rather than as somebody who
+built it: a new account, a new workspace, a new app, an empty table, and the
+operator's settings page. The two findings below were both on the first two
+screens a new account ever sees — which is where a dead end costs the most
+and where the people working on the code look the least.
+
+**A table with no fields was a dead end.** It read "Add a field above to
+start entering data", and the only thing above that adds a field is an
+unlabelled 🛠 at the far right of the toolbar with its meaning in a `title`
+attribute. The instruction was true and unfollowable. The empty state now
+carries the affordance itself, and says something different when the reader
+has no schema access — because "add a field" is not advice you can act on
+without the right to.
+
+**A brand-new account was shown an empty bordered box** where its workspaces
+would go: a rule across the page framing nothing, directly under the welcome
+card. The list earns its border once it has a row.
+
+Both are pinned by `onboarding.spec.ts` rather than left to be re-found.
+
+**Recorded, not fixed** — each is a real observation, and none is a small
+edit, so they are written down rather than half-done:
+
+- *Workspace settings is a wall.* Eleven panels, all expanded, in an order
+  that puts Plugins and SCIM — both rare and advanced — above Members, which
+  is what an admin almost always came for. Custom roles is the largest thing
+  on the page and renders its full 25-checkbox capability grid even when the
+  workspace has no custom roles. The page wants sections that open on
+  demand, and an order led by frequency of use.
+- *The data surface is not translated.* The shell around it is: twelve
+  locales, enforced by `i18n.test.ts`. But `EntriesTable` and `SchemaPanel`
+  — the two screens a maker actually lives in — are hardcoded English. A
+  Welsh or Finnish user gets a translated frame around an English product,
+  which is arguably worse than a consistently English one because it implies
+  a completeness that is not there.
+- *An empty table leads with Ask AI.* On a table with no fields and no
+  records, the most prominent element is a bordered panel inviting a
+  question about records that do not exist. The prominence should follow
+  what there is to do.
+
+## B6 P2 — SCIM: the directory decides who is a member ✅ shipped (2026-08-13)
+
+P1 answered "how does somebody sign in through our IdP". This answers the
+other half of running a directory, and it is the half with teeth: **who has
+stopped being a member.** Sign-in already fails the moment an account is
+disabled upstream, but the workspace membership does not notice — the person
+stays in the members list, in every colleague picker, and in everyone's
+mental model of who is on the team, until an admin remembers to remove them.
+An offboarding that depends on somebody remembering is the one that gets
+missed.
+
+`POST /api/scim/v2/Users` provisions, `PATCH …/Users/:id` with `active:
+false` deprovisions, and `GET …/Users?filter=userName eq "…"` answers the
+existence question every IdP asks first. `/ServiceProviderConfig` and
+`/ResourceTypes` are there because a client will not sync until it has read
+them.
+
+**Three decisions worth the words:**
+
+**A SCIM token is not an `api_tokens` row.** A personal token carries a
+person's whole authority; a directory needs to add and remove members and
+nothing else. It also cascades on the owner's account — so provisioning
+would die on the day that person left, which is exactly the day an IdP is
+most likely to be deprovisioning people. Its own table, its own tiny grant.
+
+**Deprovisioning removes the membership and never the account.** An account
+belongs to several workspaces and authors records, comments and history in
+each. Deleting it because one directory stopped listing somebody would
+destroy authorship in workspaces that directory has no relationship with.
+Ending the membership is the complete answer to "no longer with us" as far
+as one workspace is concerned — the same thing an admin clicking Remove
+does. Re-provisioning the same address lands back in the *same* account, and
+the e2e asserts that rather than assuming it.
+
+**Users, not Groups.** Group push would have to mean something here, and the
+only honest meaning is "a group maps to a workspace role", which needs an
+admin UI to declare the mapping before the endpoint can do anything but
+guess. A `/Groups` endpoint that accepted pushes and silently dropped them
+would be *worse* than its absence, because the IdP would report success.
+Both Entra and Okta support a users-only configuration, so this is a smaller
+feature rather than a broken one.
+
+Two bugs the tests caught that would otherwise have shipped silent: Entra
+sends `active` as the **string** `"False"`, and a strict boolean read makes
+deprovisioning quietly do nothing; and Fastify has no parser for
+`application/scim+json`, so every real create and patch was a 415 before any
+of this code ran. Both are pinned now, the first by a unit test and the
+second by the e2e.
+
+**SAML is not in this** — deliberately, and with the groundwork done rather
+than hand-waved. It was probed properly first: `samlify` plus a WASM schema
+validator installs cleanly here, and a signed assertion round-trips and
+verifies (IdP signs → SP validates → `nameID` extracted), so the feasibility
+question is answered and the e2e double is a known quantity. What is left is
+the part where being wrong is an authentication bypass rather than a bug:
+turning a verified assertion into a session. That deserves its own focused
+change. It is also the narrower gap — P1's OIDC already covers Keycloak,
+Entra, Okta, Authelia and Google, so SAML's remaining audience is the
+ADFS/Shibboleth-era deployments, while nothing at all covered provisioning
+before today.
+
 ## B6 — Self-host SSO: sign in with your own IdP ✅ shipped P1 (2026-08-11)
 
 The enterprise self-host ask, verbatim: "our people sign in with our IdP".
@@ -4050,8 +4153,24 @@ artifact the API/MCP/LLM story needs — in progress next.
     working" view with force-release as B47. Still open: presence on the
     record screen (the store already takes an entryId), and cursor-level
     presence outside rich text.
-13. **Enable the Biome linter** — 🟡 slice 1 and the accessibility slice
-    shipped, the rest deliberately deferred. The policy is an explicit
+13. **Enable the Biome linter** — ✅ the allow-list is now wide (2026-08-13):
+    **114 rules**, up from 16, across correctness, suspicious, complexity,
+    performance, security, style and a11y. The measurement that made it
+    cheap: running the whole `recommended` preset as a probe found findings
+    for **three rules only**, so almost everything in it was already at zero
+    and could be adopted at once rather than one slice at a time.
+    Four rules were tried and left OUT, each because it is not at zero and
+    fixing it would trade something real for the rule:
+    `noEmptyBlockStatements` (13 sites, and they are `.catch(() => {})` on
+    fire-and-forget work where swallowing IS the behaviour — the fix is 13
+    comments saying "yes, on purpose"), `noDelete` (`delete obj[key]` is not
+    interchangeable with `= undefined` where a key must be ABSENT, which the
+    touched-subset save and the form draft both rely on), `noArrayIndexKey`
+    (18 sites, each needing a per-site judgement about what a stable key is,
+    and several lists genuinely have no id), and `noNonNullAssertion` (19).
+    One `noPrecisionLoss` site is suppressed at the line with its reason: it
+    is the literal a real container reported, and rounding it would test a
+    number nobody ever saw. The policy is an explicit
     allow-list, never the recommended preset: a rule goes into `biome.json`
     only once it is at zero, so `pnpm lint` in CI fails on new findings
     rather than reporting a standing backlog. Enabled so far: unused

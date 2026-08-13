@@ -50,7 +50,12 @@ test("two forms on one record: different fields merge, and saves appear live in 
 
   // Live reconciliation: B's save reaches A's OPEN form — the untouched Beta
   // input updates; the touched Alpha keeps A's draft.
-  await expect(pageA.getByLabel("Beta")).toHaveValue("from-B", { timeout: 15_000 });
+  //
+  // Still under the 25s catch-up poll, so this is a claim about the realtime
+  // push; the extra headroom over the original 15s is for a loaded machine,
+  // where the dev server's websocket proxy delivers lumpily and this was the
+  // spec that failed first — reporting suite load rather than the merge.
+  await expect(pageA.getByLabel("Beta")).toHaveValue("from-B", { timeout: 20_000 });
   await expect(pageA.getByLabel("Alpha")).toHaveValue("from-A");
 
   // A saves. Under whole-object saves this is the moment Beta would have

@@ -290,4 +290,21 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "plugins.choose": "Valitse",
   "plugins.installed": "Asennettu",
   "plugins.about": "Lue lisää",
+
+  // SCIM directory provisioning (B6 P2)
+  "scim.title": "Hakemiston käyttäjähallinta (SCIM)",
+  "scim.hint":
+    "Anna hakemistosi lisätä ja poistaa tämän työtilan jäseniä automaattisesti. Hakemistosta poistaminen päättää jäsenyyden täällä — ei tiliä, joka voi kuulua muihin työtiloihin.",
+  "scim.endpoint": "Anna hakemistollesi tämä URL-osoite:",
+  "scim.empty": "Ei vielä hakemistoyhteyttä.",
+  "scim.namePlaceholder": "Yhteyden nimi (esim. Entra, Okta)",
+  "scim.create": "Luo tunniste",
+  "scim.tokenOnce":
+    "Tunniste yhteydelle {name}. Tämä on ainoa kerta, kun se näytetään — kopioi se nyt hakemistoosi.",
+  "scim.provisionsAs": "lisää käyttäjät roolilla {role}",
+  "scim.lastUsed": "viimeksi käytetty {when}",
+  "scim.neverUsed": "ei vielä käytetty",
+  "scim.revoke": "Kumoa",
+  "scim.revokeConfirm":
+    "Kumotaanko {name}? Hakemistosi ei enää voi lisätä tai poistaa jäseniä, ja nykyiset jäsenet jäävät.",
 };

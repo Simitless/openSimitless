@@ -37,7 +37,7 @@ describe("file URL signing", () => {
   it("rejects a tampered signature, file, or workspace", () => {
     const url = signFileUrl("ws1", "f.png", now, 600);
     const { exp, sig } = parse(url);
-    expect(verifyFileSig("ws1", "f.png", exp, "x" + sig.slice(1), now)).toBe(false);
+    expect(verifyFileSig("ws1", "f.png", exp, `x${sig.slice(1)}`, now)).toBe(false);
     expect(verifyFileSig("ws1", "other.png", exp, sig, now)).toBe(false);
     expect(verifyFileSig("ws2", "f.png", exp, sig, now)).toBe(false);
   });

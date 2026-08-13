@@ -34,9 +34,9 @@ describe("appColors (B16, legacy appColorsDefinition port)", () => {
     const luminance = (hex: string) => {
       const v = hex.replace("#", "");
       return (
-        parseInt(v.slice(0, 2), 16) * 299 +
-        parseInt(v.slice(2, 4), 16) * 587 +
-        parseInt(v.slice(4, 6), 16) * 114
+        Number.parseInt(v.slice(0, 2), 16) * 299 +
+        Number.parseInt(v.slice(2, 4), 16) * 587 +
+        Number.parseInt(v.slice(4, 6), 16) * 114
       );
     };
     for (let i = 1; i < 6; i++) {

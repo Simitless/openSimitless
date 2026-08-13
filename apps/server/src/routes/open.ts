@@ -139,7 +139,7 @@ export default async function openRoutes(app: FastifyInstance) {
       .from(applications)
       .where(and(eq(applications.workspaceId, workspaceId), eq(applications.id, appId)))
       .limit(1);
-    if (!application || !application.open) {
+    if (!application?.open) {
       void reply.code(404).send({ error: "app not found or not public" });
       return null;
     }

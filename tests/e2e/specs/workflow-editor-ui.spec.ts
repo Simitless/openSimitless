@@ -90,7 +90,7 @@ test("creating a workflow through the editor: fields render generically from con
   await actionEditor.getByTestId("config-field-typeId").selectOption(log.id);
   await actionEditor
     .getByTestId("config-field-data")
-    .fill(JSON.stringify({ [note.id]: "created: {{" + stage.id + "}}" }));
+    .fill(JSON.stringify({ [note.id]: `created: {{${stage.id}}}` }));
 
   await page.getByRole("button", { name: /create workflow/i }).click();
   await expect(page.getByText("Log created records")).toBeVisible();
@@ -103,7 +103,7 @@ test("creating a workflow through the editor: fields render generically from con
   expect(workflow.trigger.typeId).toBe(tableId);
   expect(workflow.actions[0]!.config).toEqual({
     typeId: log.id,
-    data: { [note.id]: "created: {{" + stage.id + "}}" },
+    data: { [note.id]: `created: {{${stage.id}}}` },
   });
 
   await context.close();

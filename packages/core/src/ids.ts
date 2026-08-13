@@ -54,6 +54,8 @@ export const ID_PREFIXES = {
   schemaEvent: "sev",
   /** B42 — a third-party plugin installed into a workspace at runtime. */
   workspacePlugin: "wpl",
+  /** B6 P2 — a workspace's SCIM directory connection. */
+  scimConnection: "scm",
   // data plane
   application: "app",
   type: "typ", // tables AND fields — both are nodes of the type tree

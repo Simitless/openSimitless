@@ -43,7 +43,7 @@ function isBlockedIpv6(ip: string): boolean {
   // IPv4-mapped (::ffff:a.b.c.d): unwrap and check the embedded v4.
   const mapped = ip.match(/::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
   if (mapped?.[1]) return isBlockedIpv4(mapped[1]);
-  const head = parseInt(ip.split(":")[0] || "0", 16);
+  const head = Number.parseInt(ip.split(":")[0] || "0", 16);
   if (Number.isNaN(head)) return true;
   if ((head & 0xfe00) === 0xfc00) return true; // fc00::/7 unique-local
   if ((head & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local

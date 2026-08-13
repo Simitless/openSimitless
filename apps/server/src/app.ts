@@ -57,6 +57,7 @@ import templateRoutes from "./routes/templates";
 import typeRoutes from "./routes/types";
 import wizardRoutes from "./routes/wizards";
 import workflowRoutes from "./routes/workflows";
+import scimRoutes from "./routes/scim";
 import workspacePluginRoutes from "./routes/workspacePlugins";
 import workspaceRoutes from "./routes/workspaces";
 
@@ -479,6 +480,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(metaRoutes, { prefix: "/api" });
   await app.register(workspaceRoutes, { prefix: "/api" });
   await app.register(workspacePluginRoutes, { prefix: "/api" });
+  await app.register(scimRoutes, { prefix: "/api" });
   await app.register(applicationRoutes, { prefix: "/api" });
   await app.register(legacyImportRoutes, { prefix: "/api" });
   await app.register(backupRoutes, { prefix: "/api" });

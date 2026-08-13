@@ -71,7 +71,7 @@ export const auth = betterAuth({
           subject: "Your sign-in link",
           text:
             `Follow this link to sign in:\n\n${url}\n\n` +
-            `The link expires in a few minutes and can be used once. ` +
+            "The link expires in a few minutes and can be used once. " +
             `If you didn't request it, you can ignore this email.`,
         });
       },

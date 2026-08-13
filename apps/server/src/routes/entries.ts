@@ -1359,7 +1359,7 @@ export default async function entryRoutes(app: FastifyInstance) {
 
       const fields = await fieldsOfType(db, workspaceId, typeId);
       const field = fields.find((candidate) => candidate.id === body.fieldId);
-      if (!field || field.kind !== "order")
+      if (field?.kind !== "order")
         return reply.code(400).send({ error: "fieldId must name an order field on this type" });
       // Read-only and role-restricted fields refuse a drag exactly as they
       // refuse a form save — the gesture is not a loophole.

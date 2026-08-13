@@ -43,7 +43,7 @@ describe("anything that is not one is removed, not repaired", () => {
   });
 
   it("drops an id that is not an id", () => {
-    for (const id of ["", "../../etc/passwd", "typ_short", "<script>", "typ_" + "z".repeat(26)]) {
+    for (const id of ["", "../../etc/passwd", "typ_short", "<script>", `typ_${"z".repeat(26)}`]) {
       expect(sanitize(`<div data-embed="table" data-embed-id="${id}"></div>`)).toBe("");
     }
   });

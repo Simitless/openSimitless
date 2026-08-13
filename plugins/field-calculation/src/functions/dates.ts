@@ -35,7 +35,9 @@ const atMidnight = (value: Date): Date =>
 /** True when a value parses as a real date (not the epoch fallback). */
 const parses = (value: Value): boolean => {
   if (value === null || value === undefined || value === "") return false;
-  const parsed = new Date(typeof value === "string" || typeof value === "number" ? value : NaN);
+  const parsed = new Date(
+    typeof value === "string" || typeof value === "number" ? value : Number.NaN,
+  );
   return !Number.isNaN(parsed.getTime());
 };
 

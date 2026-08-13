@@ -45,7 +45,7 @@ describe("formatSequential", () => {
   });
 
   it("clamps a hostile pad", () => {
-    expect(formatSequential({ pad: 9999 }, 1)).toBe("0".repeat(29) + "1");
+    expect(formatSequential({ pad: 9999 }, 1)).toBe(`${"0".repeat(29)}1`);
     expect(formatSequential({ pad: -5 }, 1)).toBe("1");
     expect(formatSequential({ pad: Number.NaN }, 1)).toBe("1");
   });

@@ -291,4 +291,21 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "plugins.choose": "Kiválasztás",
   "plugins.installed": "Telepítve",
   "plugins.about": "További információ",
+
+  // SCIM directory provisioning (B6 P2)
+  "scim.title": "Címtár-kiépítés (SCIM)",
+  "scim.hint":
+    "Hagyja, hogy a címtára automatikusan felvegye és eltávolítsa e munkaterület tagjait. A címtárból való eltávolítás itt a tagságot szünteti meg, nem a fiókot, amely más munkaterületekhez is tartozhat.",
+  "scim.endpoint": "Adja meg ezt az URL-t a címtárának:",
+  "scim.empty": "Még nincs címtárkapcsolat.",
+  "scim.namePlaceholder": "A kapcsolat neve (pl. Entra, Okta)",
+  "scim.create": "Token létrehozása",
+  "scim.tokenOnce":
+    "Token ehhez: {name}. Ez az egyetlen alkalom, amikor megjelenik — másolja most a címtárába.",
+  "scim.provisionsAs": "{role} szerepkörrel adja hozzá az embereket",
+  "scim.lastUsed": "utoljára használva: {when}",
+  "scim.neverUsed": "még nem használt",
+  "scim.revoke": "Visszavonás",
+  "scim.revokeConfirm":
+    "Visszavonja a(z) {name} kapcsolatot? A címtára többé nem tud tagokat felvenni vagy eltávolítani, a jelenlegi tagok pedig maradnak.",
 };

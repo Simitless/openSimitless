@@ -291,4 +291,21 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "plugins.choose": "Elegir",
   "plugins.installed": "Instalado",
   "plugins.about": "Más información",
+
+  // SCIM directory provisioning (B6 P2)
+  "scim.title": "Aprovisionamiento desde el directorio (SCIM)",
+  "scim.hint":
+    "Deja que tu directorio añada y quite miembros de este espacio automáticamente. Quitar a alguien en el directorio termina su pertenencia aquí, no su cuenta, que puede estar en otros espacios.",
+  "scim.endpoint": "Dale esta URL a tu directorio:",
+  "scim.empty": "Aún no hay ninguna conexión de directorio.",
+  "scim.namePlaceholder": "Nombre de la conexión (p. ej. Entra, Okta)",
+  "scim.create": "Crear token",
+  "scim.tokenOnce":
+    "Token para {name}. Esta es la única vez que se muestra: cópialo ahora en tu directorio.",
+  "scim.provisionsAs": "añade personas como {role}",
+  "scim.lastUsed": "usado por última vez {when}",
+  "scim.neverUsed": "aún sin usar",
+  "scim.revoke": "Revocar",
+  "scim.revokeConfirm":
+    "¿Revocar {name}? Tu directorio ya no podrá añadir ni quitar miembros, y los miembros actuales se quedan.",
 };

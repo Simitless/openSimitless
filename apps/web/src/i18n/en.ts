@@ -298,6 +298,23 @@ export const en = {
   "plugins.choose": "Choose",
   "plugins.installed": "Installed",
   "plugins.about": "Learn more",
+
+  // SCIM directory provisioning (B6 P2)
+  "scim.title": "Directory provisioning (SCIM)",
+  "scim.hint":
+    "Let your directory add and remove this workspace's members automatically. Removing somebody in the directory ends their membership here — not their account, which may belong to other workspaces.",
+  "scim.endpoint": "Give your directory this URL:",
+  "scim.empty": "No directory connection yet.",
+  "scim.namePlaceholder": "Connection name (e.g. Entra, Okta)",
+  "scim.create": "Create token",
+  "scim.tokenOnce":
+    "Token for {name}. This is the only time it is shown — copy it into your directory now.",
+  "scim.provisionsAs": "adds people as {role}",
+  "scim.lastUsed": "last used {when}",
+  "scim.neverUsed": "never used yet",
+  "scim.revoke": "Revoke",
+  "scim.revokeConfirm":
+    "Revoke {name}? Your directory will no longer be able to add or remove members, and the current members stay.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

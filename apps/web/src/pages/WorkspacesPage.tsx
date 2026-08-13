@@ -31,7 +31,12 @@ export default function WorkspacesPage() {
       ) : (
         <h2 className="mb-4 text-lg font-semibold">{t("workspaces.title")}</h2>
       )}
-      <ul className="mb-4 divide-y rounded-lg border">
+      {/* Pre-launch sweep: an empty bordered box under the welcome card was
+          the first thing a brand-new account saw — a rule across the page
+          framing nothing. The list earns its border once it has a row. */}
+      <ul
+        className={`mb-4 divide-y rounded-lg ${(workspaces.data ?? []).length > 0 ? "border" : ""}`}
+      >
         {(workspaces.data ?? []).map((workspace) => (
           <li key={workspace.id}>
             <Link

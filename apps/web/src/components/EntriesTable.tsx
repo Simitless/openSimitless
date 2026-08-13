@@ -1067,7 +1067,32 @@ export default function EntriesTable({
   });
 
   if (fields.length === 0) {
-    return <p className="text-sm text-gray-400">Add a field above to start entering data.</p>;
+    // Pre-launch sweep: this used to read "Add a field above to start
+    // entering data." and point at nothing a newcomer could find — the only
+    // way to add a field is the 🛠 button, which is an unlabelled emoji at
+    // the far right of the toolbar with its meaning in a `title`. A table
+    // with no fields is the first screen everybody meets after making one,
+    // and it was a dead end. The affordance belongs in the empty state, where
+    // the reader already is.
+    return (
+      <div className="flex flex-col items-start gap-2">
+        <p className="text-sm text-gray-500">This table has no fields yet.</p>
+        {onEditSchema ? (
+          <button
+            type="button"
+            className="rounded-lg border px-3 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-800"
+            onClick={onEditSchema}
+            data-testid="empty-table-add-field"
+          >
+            🛠 Add the first field
+          </button>
+        ) : (
+          <p className="text-sm text-gray-400">
+            Somebody with schema access needs to add one before data can go in.
+          </p>
+        )}
+      </div>
+    );
   }
 
   // Group-by (client-side over the loaded page): a readable key per row, then

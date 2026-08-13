@@ -292,4 +292,21 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "plugins.choose": "Dewis",
   "plugins.installed": "Wedi'i gosod",
   "plugins.about": "Rhagor o wybodaeth",
+
+  // SCIM directory provisioning (B6 P2)
+  "scim.title": "Darparu cyfeiriadur (SCIM)",
+  "scim.hint":
+    "Gadewch i'ch cyfeiriadur ychwanegu a thynnu aelodau'r gweithle hwn yn awtomatig. Mae tynnu rhywun yn y cyfeiriadur yn dileu ei aelodaeth yma — nid ei gyfrif, sydd efallai'n perthyn i weithleoedd eraill.",
+  "scim.endpoint": "Rhowch yr URL hwn i'ch cyfeiriadur:",
+  "scim.empty": "Dim cysylltiad cyfeiriadur eto.",
+  "scim.namePlaceholder": "Enw'r cysylltiad (e.e. Entra, Okta)",
+  "scim.create": "Creu tocyn",
+  "scim.tokenOnce":
+    "Tocyn ar gyfer {name}. Dyma'r unig dro y caiff ei ddangos — copïwch ef i'ch cyfeiriadur nawr.",
+  "scim.provisionsAs": "yn ychwanegu pobl fel {role}",
+  "scim.lastUsed": "defnyddiwyd ddiwethaf {when}",
+  "scim.neverUsed": "heb ei ddefnyddio eto",
+  "scim.revoke": "Dirymu",
+  "scim.revokeConfirm":
+    "Dirymu {name}? Bydd eich cyfeiriadur yn peidio â gallu ychwanegu na thynnu aelodau, ond bydd yr aelodau presennol yn aros.",
 };

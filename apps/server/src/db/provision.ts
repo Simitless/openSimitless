@@ -51,7 +51,7 @@ export async function migrateSchema(url: string, schema: string): Promise<void> 
       applied_at timestamptz NOT NULL DEFAULT now()
     )`);
     const applied = new Set(
-      (await sql.unsafe<{ name: string }[]>(`SELECT name FROM _migrations`)).map((row) => row.name),
+      (await sql.unsafe<{ name: string }[]>("SELECT name FROM _migrations")).map((row) => row.name),
     );
     for (const file of await dataMigrationFiles()) {
       if (applied.has(file)) continue;
@@ -62,7 +62,7 @@ export async function migrateSchema(url: string, schema: string): Promise<void> 
         // what makes the migration body land in the right schema.
         await tx.unsafe(`SET LOCAL search_path TO "${schema}", public`);
         await tx.unsafe(body);
-        await tx.unsafe(`INSERT INTO _migrations (name) VALUES ($1)`, [file]);
+        await tx.unsafe("INSERT INTO _migrations (name) VALUES ($1)", [file]);
       });
     }
   } finally {

@@ -295,4 +295,21 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "plugins.choose": "Auswählen",
   "plugins.installed": "Installiert",
   "plugins.about": "Mehr erfahren",
+
+  // SCIM directory provisioning (B6 P2)
+  "scim.title": "Verzeichnis-Bereitstellung (SCIM)",
+  "scim.hint":
+    "Lassen Sie Ihr Verzeichnis Mitglieder dieses Arbeitsbereichs automatisch hinzufügen und entfernen. Wer im Verzeichnis entfernt wird, verliert hier die Mitgliedschaft — nicht das Konto, das zu weiteren Arbeitsbereichen gehören kann.",
+  "scim.endpoint": "Geben Sie Ihrem Verzeichnis diese URL:",
+  "scim.empty": "Noch keine Verzeichnisverbindung.",
+  "scim.namePlaceholder": "Name der Verbindung (z. B. Entra, Okta)",
+  "scim.create": "Token erstellen",
+  "scim.tokenOnce":
+    "Token für {name}. Dies ist das einzige Mal, dass es angezeigt wird — kopieren Sie es jetzt in Ihr Verzeichnis.",
+  "scim.provisionsAs": "fügt Personen als {role} hinzu",
+  "scim.lastUsed": "zuletzt verwendet {when}",
+  "scim.neverUsed": "noch nie verwendet",
+  "scim.revoke": "Widerrufen",
+  "scim.revokeConfirm":
+    "{name} widerrufen? Ihr Verzeichnis kann dann keine Mitglieder mehr hinzufügen oder entfernen; die vorhandenen Mitglieder bleiben.",
 };

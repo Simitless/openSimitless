@@ -22,7 +22,7 @@
  * state of data being entered, not a type error.
  */
 
-import { type FormulaFn, type Value } from "./values";
+import type { FormulaFn, Value } from "./values";
 import { argTypeAt, arityOf, type FormulaSignature, type FormulaType } from "./signatures";
 
 /** Blank: nothing to check, for any declared type. */

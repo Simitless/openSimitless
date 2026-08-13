@@ -29,9 +29,9 @@ function parseHex(color: string): [number, number, number] | null {
       : hex;
   if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
   return [
-    parseInt(full.slice(0, 2), 16),
-    parseInt(full.slice(2, 4), 16),
-    parseInt(full.slice(4, 6), 16),
+    Number.parseInt(full.slice(0, 2), 16),
+    Number.parseInt(full.slice(2, 4), 16),
+    Number.parseInt(full.slice(4, 6), 16),
   ];
 }
 

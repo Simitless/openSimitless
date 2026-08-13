@@ -525,7 +525,7 @@ export function planLeaf(
   if (!field) return { error: `filter references unknown field ${filter.fieldId}` };
 
   const plugin = registry.getFieldType(field.kind);
-  if (!plugin || !plugin.operators.includes(filter.op as never))
+  if (!plugin?.operators.includes(filter.op as never))
     return { error: `field "${field.name}" does not support operator "${filter.op}"` };
 
   // The JSONB key, not the field id: values are stored under the field's
