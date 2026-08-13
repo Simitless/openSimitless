@@ -440,4 +440,174 @@ export const hu: Partial<Record<TranslationKey, string>> = {
 
   // The record-id metadata column header (B48 P1)
   "data.metaId": "Azonosító",
+
+  // SchemaPanel HelpTip labels (B48 P2)
+  "schema.helpSyncSchedule": "Súgó a szinkronizálási ütemtervről",
+  "schema.helpConnectorMatch": "Súgó a csatlakozó egyeztetőmezőjéről",
+  "schema.helpDeliveryMatch": "Súgó a kézbesítés egyeztetőmezőjéről",
+  "schema.helpCommaDecimals": "Súgó a tizedesvesszőről",
+  "schema.helpNumberBase": "Súgó a számrendszerről",
+  "schema.helpListSeparator": "Súgó a listaelválasztóról",
+  "schema.helpCreateLink": "Súgó a nyilvános létrehozási hivatkozásról",
+  "schema.helpReadOnly": "Súgó a csak olvasható beállításról",
+  "schema.helpHelperField": "Súgó a segédmezőkről",
+  "schema.helpIndexing": "Súgó az indexelésről",
+  "schema.helpInlineEdit": "Súgó a helyben szerkesztésről",
+  "schema.helpFieldEditor": "Súgó a mezőszerkesztőről",
+  "schema.helpTranslatable": "Súgó a fordíthatóságról",
+  "schema.helpValuePattern": "Súgó az érték mintájáról",
+  "schema.helpPortalVisibility": "Súgó a portál láthatóságáról",
+  "schema.helpClosedPeriods": "Súgó a lezárt időszakokról",
+  "schema.helpRecordLabel": "Súgó a rekord címkéjéről",
+  "schema.helpRecordColour": "Súgó a rekord színéről",
+
+  // SchemaPanel HelpTip prose (B48 P2)
+  "schema.proseSyncSchedule":
+    "Automatikus szinkronizálás ezen ütemterv szerint, cron formában – {example} óránként. Üresen hagyva csak kézzel.",
+  "schema.proseConnectorMatch":
+    "Az a szinkronizált sor, amelynek itteni értéke már létezik, frissíti azt a rekordot ahelyett, hogy újat szúrna be.",
+  "schema.proseDeliveryMatch":
+    "Az a kézbesítés, amelynek itteni értéke már létezik, frissíti azt a rekordot ahelyett, hogy újat hozna létre. Csak a fent hozzárendelt mezők választhatók.",
+  "schema.proseCommaDecimals": "A vessző tizedesjelként kezelése, így az „1 234,56” 1234.56 lesz.",
+  "schema.proseNumberBase":
+    "Egész számok értelmezése ebben a számrendszerben (2–36) – 16 a hexadecimálishoz, 2 a binárishoz. Üresen hagyva decimális.",
+  "schema.proseListSeparator":
+    "A lista elemeinek szétválasztása ezzel a karakterlánccal a vesszők helyett.",
+  "schema.proseCreateLink":
+    "Titkos URL, amellyel bárki beküldhet egy rekordot ebbe a táblába – fiók nélkül, és az alkalmazás többi részéhez való hozzáférés nélkül.",
+  "schema.proseReadOnly":
+    "Létrehozás után senki sem módosíthatja az értékeket – az adminisztrátorok sem. Gépi kezelésű vagy egyszer írható adatokhoz.",
+  "schema.proseHelperFieldA":
+    "Megtartja az értéket, elrejti a mezőt: nincs az űrlapon, nincs az oszloplistában. Egy számítás munkadarabjaihoz – egy részösszeghez, amelyre egy képletnek szüksége van, egy kódhoz, amelyet egy import hoz magával.",
+  "schema.proseHelperFieldStrong": "Ez nem adatvédelmi beállítás",
+  "schema.proseHelperFieldB":
+    ": az érték továbbra is szerepel az exportokban és az API-ban. Ha el akarja rejteni az emberek elől, állítsa be inkább a mező olvasási jogosultságát.",
+  "schema.proseIndexing":
+    "Index fenntartása ezen a mezőn, hogy a szűrés és a rendezés gyors maradjon, ahogy a tábla nő. A háttérben épül; közben dolgozhat tovább.",
+  "schema.proseInlineEdit":
+    "A mező értékének szerkesztése közvetlenül a táblában, a cellájára kattintva (a régi rendszer helyben szerkesztése). Csak olvasható és számított mezőknél nem érhető el.",
+  "schema.proseFieldEditor":
+    "Melyik vezérlőt használják az emberek e mező kitöltéséhez. Egy bővítmény szerkesztője csak ezt változtatja meg – a tárolt érték továbbra is e mezőtípus saját értéke, ugyanúgy ellenőrizve, és olvasható az exportok, a képletek és az API számára, akár telepítve van a bővítmény, akár nem.",
+  "schema.proseTranslatable":
+    "A rekordok hordozhatják e mező fordításait az alkalmazás tartalomnyelvein (M58); a tárolt érték az alapértelmezett nyelven marad.",
+  "schema.proseValuePattern":
+    "Az értékeknek meg kell felelniük ennek a reguláris kifejezésnek; gépelés közben és a rekord mentésekor is ellenőrizve.",
+  "schema.prosePortalVisibility":
+    "A külső portálfelhasználók – akiknek nincs helyük ebben a munkaterületben – beküldhetnek ide rekordokat, és láthatják a saját beküldéseiket, mást nem.",
+  "schema.proseClosedPeriods":
+    "A zárónapon vagy azt megelőzően keltezett rekordok lezártak: nincs szerkesztés, nincs törlés, és semmi új nem keltezhető az időszakba – az altábla sorai a szülőjükkel együtt zárulnak le. Egy hónap lezárása a nap előremozgatása; az újranyitás a visszamozgatása, és mindkettő bekerül az alkalmazás konfigurációs előzményeibe.",
+  "schema.proseRecordLabel":
+    "Azok a mezők, amelyekből az egyes rekordok megjelenítési címkéje áll – mindenütt, ahol egy rekordot megneveznek, nem pedig teljes egészében megjelenítenek. Kattintson rájuk abban a sorrendben, ahogy olvasni szeretné őket.",
+  "schema.proseRecordColour":
+    "Az a mező, amelynek értéke színezi az egyes rekordokat ott, ahol egy nézet színt mutat – például egy mappacsempe szegélyét. Vagy egy színmező, vagy bármely választómező, amelynek beállítottak színt az opcióihoz (a „blokkolva” piros). Minden megjelenítéskor a mezőből olvasva, így a mező módosítása azonnal módosítja a színt.",
+
+  // SchemaPanel controls, part 1: field row, flags, actions (B48 P2)
+  "schema.dataType": "Adattípus",
+  "schema.rename": "Átnevezés",
+  "schema.fieldName": "Mező neve",
+  "schema.required": "kötelező",
+  "schema.unique": "egyedi",
+  "schema.readOnly": "csak olvasható",
+  "schema.helperField": "segédmező",
+  "schema.indexed": "indexelt",
+  "schema.inlineEdit": "helyben szerkesztés",
+  "schema.builtInEditor": "beépített szerkesztő",
+  "schema.translatable": "fordítható",
+  "schema.editableBy": "szerkesztheti",
+  "schema.visibleTo": "látja",
+  "schema.viewableBy": "megtekintheti",
+  "schema.save": "Mentés",
+  "schema.cancel": "Mégse",
+  "schema.delete": "Törlés",
+  "schema.addField": "Mező hozzáadása",
+  "schema.editFieldTitle": "A mező beállításainak és hozzáférésének szerkesztése",
+  "schema.uniqueValues": "egyedi értékek",
+  "schema.requiredConditionally": "kötelező, feltételesen",
+  "schema.roleRestricted": "szerepkörhöz kötött mező",
+  "schema.valuePatternPlaceholder": "minta (regex)",
+  "schema.defaultPlaceholder": "alapértelmezett",
+  "schema.prefillsNewRecords": "Előre kitölti az új rekordokat",
+  "schema.strandedWarning":
+    "⚠ Ennek mentése {count}{more} rekordot hagyna olyan értékkel, amelyet ez a mező már nem fogadna el – például „{sample}”. Semmi sem törlődik: megmaradnak megjelölve, és megjelennek a tábla hibalistájában.",
+  "schema.subTypes": "Altípusok",
+  "schema.noSubTypes": "Nincs – egy altípus rekordjai egy szülőrekordon belül élnek.",
+  "schema.addSubType": "Altípus hozzáadása",
+  "schema.newSubTypeName": "Az új altípus neve",
+
+  // SchemaPanel controls, part 2: type settings, connectors, links (B48 P2)
+  "schema.colour": "szín",
+  "schema.reset": "visszaállítás",
+  "schema.pageSize": "oldalméret",
+  "schema.hideDisplayOnly": "Elrejtés (csak megjelenítés – nem hozzáférés-szabályozás)",
+  "schema.recordOpening": "Rekord megnyitása (a régi rendszer felugró szerkesztője)",
+  "schema.opensAs": "így nyílik meg",
+  "schema.popupMode": "felugró mód",
+  "schema.popupWidth": "felugró szélessége",
+  "schema.hideOnRecordView": "Elrejtés a rekordnézetben (felugró vagy teljes oldal)",
+  "schema.showAsTab": "megjelenítés fülként a szülőrekordon (egymásra rakott szakasz helyett)",
+  "schema.membersSeeOwn": "a tagok csak a saját rekordjaikat látják",
+  "schema.membersEditOwn": "a tagok csak a saját rekordjaikat szerkesztik",
+  "schema.portalVisible": "a portálon látható (külső felhasználók)",
+  "schema.closedPeriod": "Lezárt időszak",
+  "schema.closedThrough": "lezárva eddig",
+  "schema.recordsPerParent": "Rekordok szülőnként (a régi rendszer objektumkorlátai)",
+  "schema.childCountHint":
+    "A „legfeljebb” elutasítja azt a rekordot, amely túllépné; a „legalább” elutasítja azt a törlést, amely alá vinné – egy szülőnek a létrehozásakor nincsenek gyermekei, így alsó korlát csak lefelé haladva érvényesíthető.",
+  "schema.recordLabel": "Rekord címkéje",
+  "schema.recordLabelHint":
+    "Válassza ki a mezőket (sorrendben), amelyek mindenütt megnevezik az egyes rekordokat – kapcsolatok, keresés, morzsamenü. Beállítatlan = automatikus (az első értékkel bíró szövegmező).",
+  "schema.recordColour": "Rekord színe",
+  "schema.noColourSources":
+    "Adjon hozzá egy színmezőt ehhez a táblához, vagy állítson be színeket egy választómező opcióihoz ennek használatához.",
+  "schema.dataLicence": "Adatlicenc",
+  "schema.overrideForTable": "Felülbírálás ehhez a táblához",
+  "schema.dataConnectors": "Adatcsatlakozók",
+  "schema.connectorsHint":
+    "Sorok behúzása külső forrásból ebbe a táblába. A forrásoszlopok név szerint párosulnak a mezőkhöz. Egy egyeztetőmező az azonos érték ismételt szinkronizálását frissítéssé alakítja új sor helyett; egy ütemterv automatikusan szinkronizál, nem csak kérésre.",
+  "schema.syncNow": "Szinkronizálás most",
+  "schema.addConnector": "Csatlakozó hozzáadása",
+  "schema.matchOn": "egyeztetés",
+  "schema.syncSchedulePlaceholder": "cron (ki)",
+  "schema.syncSchedule": "Szinkronizálási ütemterv",
+  "schema.matchField": "Egyeztetőmező",
+  "schema.deliveryMatchField": "Kézbesítés egyeztetőmezője",
+  "schema.inboundWebhook": "Bejövő webhook",
+  "schema.webhookHint":
+    "Egy URL, amelyre egy külső rendszer (n8n, Zapier, Stripe…) JSON-t POSTol, létrehozva vagy frissítve itt egy rekordot – fiók nélkül, űrlap nélkül.",
+  "schema.incomingKeyPlaceholder": "bejövő JSON-kulcs (customer.email)",
+  "schema.revoke": "visszavonás",
+  "schema.rotate": "csere",
+  "schema.mintNewSecret": "Új titok létrehozása – a régi hivatkozás megszűnik működni",
+  "schema.publicCreateLink": "Nyilvános létrehozási hivatkozás",
+  "schema.createLink": "Hivatkozás létrehozása",
+  "schema.portalUsersSee": "a portál felhasználói ezt látják",
+  "schema.acceptSubmissions": "beküldések elfogadása",
+  "schema.remove": "eltávolítás",
+  "schema.valuePlaceholder": "érték",
+  "schema.valueOrMePlaceholder": "érték vagy {{me.email}}",
+  "schema.optionLabelsIn": "opciócímkék ezen a nyelven",
+  "schema.saveLabels": "Címkék mentése",
+  "schema.changeKindTo": "típus módosítása erre",
+  "schema.commaDecimals": "tizedesvessző",
+  "schema.radixPlaceholder": "alap",
+  "schema.numberBase": "Számrendszer",
+  "schema.separatorPlaceholder": "elválasztó",
+  "schema.listSeparator": "Listaelválasztó",
+  "schema.previewConversion": "Átalakítás előnézete",
+
+  // The value-pattern input's accessible name (B48 P2)
+  "schema.valuePatternLabel": "Érték mintája",
+
+  // SchemaPanel stragglers: match-on option, portal rule hint, add rule (B48 P2)
+  "schema.matchOnField": "egyeztetés: {name}",
+  "schema.addRule": "＋ szabály hozzáadása",
+  "schema.portalRulesA":
+    "A szabályok ÉS kapcsolattal állnak össze. Az értékek hivatkozhatnak a bejelentkezett felhasználóra:",
+  "schema.portalRulesB": "A klasszikus felállás: egy e-mail mező, amely",
+  "schema.portalRulesEquals": "egyenlő",
+  "schema.portalRulesC":
+    "minden ügyfélnek megmutatja azokat a sorokat, amelyeket egy készítő az ő címe alá iktatott.",
+
+  // The inline save link on the connector schedule (B48 P2)
+  "schema.saveLower": "mentés",
 };

@@ -43,7 +43,7 @@ Rules of maintenance:
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
 | B49 | **The autofocus that claimed locks** (`useAutofocusRef`'s default) | ✅ | section below — every field Input focused itself on mount, so opening a record put the cursor in its *last* field and claimed that field's edit lock for somebody who typed nothing; the public portal form did it too. One default flipped to match native `autoFocus`. This was also what made `realtime-fanout.spec.ts` intermittently red for a month: the field the colleague's browser was holding was the one the spec tried to lock, and a refused claim is a 200 that publishes nothing |
-| B48 | **Translating the data surface** (the maker's own screens, in 12 locales) | ✅ P1 | section below — `EntriesArea` and `EntriesTable` are through the dictionaries: 92 keys × 12 locales, with the assembled-sentence fragments rewritten as whole sentences (a count sits in a different place in half these languages) and every English value byte-identical, so the e2e suite proves nothing moved. `SchemaPanel` is P2 — its 43 HelpTip prose blocks are a different kind of work from a control label |
+| B48 | **Translating the maker's screens** (all of them, in 12 locales) | ✅ P1+P2 | section below — `EntriesArea` and `EntriesTable` are through the dictionaries: 92 keys × 12 locales, with the assembled-sentence fragments rewritten as whole sentences (a count sits in a different place in half these languages) and every English value byte-identical, so the e2e suite proves nothing moved. **P2 shipped**: `SchemaPanel` too — 131 more keys, including the 18 HelpTip prose blocks P1 deferred, prose-with-markup split into fragments the JSX re-assembles rather than flattened. No English-only maker screen is left |
 | B47 | **Who is working** (the admin's live editing view, and force-release) | ✅ | section below — an app admin sees everybody in the app, the screen each is on with a link to it, and the fields they hold with the time left, and can take a field back. The counterweight to B44: a drafted field renews its claim for as long as its form stays open, so a form left open over lunch holds a field until that laptop closes. Releasing also *disarms the holder's draft* — locks are advisory, and freeing the field without telling the holder would let their pending Save land on the next editor's value |
 | B46 | **Presence stack** (#12 P2: who is on this screen) | ✅ | section below — an avatar stack of the colleagues on a table, from a TTL'd presence store (Redis when configured, so it is correct across instances now that B45 fans the events out). Presence grants and refuses nothing: it is what tells you somebody is here *before* you start typing, where B44's chip only speaks once two people are already in the same field |
 | B45 | **Realtime fan-out** (the bus across instances) | ✅ | section below — with `REDIS_URL` set, every realtime event reaches every instance's websockets through one pub/sub channel, matching the lock stores that already share state through Redis; without it, single-node behaviour is unchanged. Proved by a two-instance e2e: a lock taken through one instance surfaces as B44's chip in a browser connected to the other, within push latency |
@@ -2278,9 +2278,9 @@ edit, so they are written down rather than half-done:
   — the two screens a maker actually lives in — are hardcoded English. A
   Welsh or Finnish user gets a translated frame around an English product,
   which is arguably worse than a consistently English one because it implies
-  a completeness that is not there. **Half-fixed by B48 (2026-08-13):**
-  `EntriesArea` and `EntriesTable` are through the dictionaries;
-  `SchemaPanel` is not, and its 43 HelpTip prose blocks are why.
+  a completeness that is not there. **Fixed by B48 (2026-08-13):** P1 took
+  `EntriesArea` and `EntriesTable`, P2 took `SchemaPanel` including its
+  HelpTip prose. No maker screen is English-only now.
 - *An empty table leads with Ask AI.* On a table with no fields and no
   records, the most prominent element is a bordered panel inviting a
   question about records that do not exist. The prominence should follow
@@ -2428,10 +2428,49 @@ Three things were decided rather than mechanically converted:
   edits.
 
 **Deliberately not in P1:** `SchemaPanel`. Its 33 controls are the same kind
-of work, but its **43 HelpTip prose blocks** are not — they are paragraphs of
+of work, but its HelpTip prose blocks are not — they are paragraphs of
 explanation, and translating them badly is worse than leaving them in a
-language the reader can at least recognise as untranslated. That is P2, and
-it wants more care per string than a control label does.
+language the reader can at least recognise as untranslated. That is P2 below,
+and it wanted more care per string than a control label does.
+
+## B48 P2 — the schema editor, in twelve languages ✅ shipped (2026-08-13)
+
+The other half, and the half P1 said it was leaving: `SchemaPanel` — the
+screen where a maker designs their data. **131 keys across 12 locales**, and
+with it the last English-only surface a maker meets is gone.
+
+The controls were the easy part. The **18 HelpTip prose blocks** are what P1
+deferred, and they are the reason this is a separate change: they are
+paragraphs, not labels, and several of them are the only explanation a maker
+ever gets of a mechanic that would otherwise be guessed at — what a helper
+field does to exports, what closing a period settles, why a floor on child
+records can only be enforced on the way down. A bad translation of those is
+worse than an untranslated one, because it reads as an answer.
+
+Three shapes needed more than a key:
+
+- **Prose with markup inside it.** The helper-field tip carries a
+  `<strong>Not a privacy setting</strong>` in the middle of a sentence, and
+  the portal-rules hint threads `<code>` and `<em>` through one. Both are
+  split into fragments the JSX re-assembles, rather than flattened — the
+  emphasis is the point in each case.
+- **The cron example.** `0 * * * *` was a `<code>` element inside the
+  sentence; it is now a `{example}` placeholder, so a translator moves the
+  clause without touching the expression.
+- **The stranded-records warning** was assembled from a count, a `+`, an
+  English plural `s` and a sample value. One key with three placeholders now,
+  in the same "(s)" style the rest of the dictionary uses.
+
+One comment came out with the strings. It read *"Untranslated, like every
+other label in this panel — the schema editor is English throughout, and one
+translated string beside eleven English ones reads as a bug rather than as
+progress."* That was true when it was written and is the argument for doing
+the whole screen at once; leaving it in place beside 131 translated strings
+would have made it the wrong kind of monument.
+
+`ConnectorConfigInput` deliberately keeps no `t`: every label it draws comes
+from a connector plugin's own config schema, which is the plugin author's
+text and not ours to translate.
 
 ## B6 P2 — SCIM: the directory decides who is a member ✅ shipped (2026-08-13)
 

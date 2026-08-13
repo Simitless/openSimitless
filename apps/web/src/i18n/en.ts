@@ -444,6 +444,174 @@ export const en = {
 
   // The record-id metadata column header (B48 P1)
   "data.metaId": "ID",
+
+  // SchemaPanel HelpTip labels (B48 P2)
+  "schema.helpSyncSchedule": "Help about the sync schedule",
+  "schema.helpConnectorMatch": "Help about the connector match field",
+  "schema.helpDeliveryMatch": "Help about the delivery match field",
+  "schema.helpCommaDecimals": "Help about comma decimals",
+  "schema.helpNumberBase": "Help about the number base",
+  "schema.helpListSeparator": "Help about the list separator",
+  "schema.helpCreateLink": "Help about the public create link",
+  "schema.helpReadOnly": "Help about read-only",
+  "schema.helpHelperField": "Help about helper fields",
+  "schema.helpIndexing": "Help about indexing",
+  "schema.helpInlineEdit": "Help about inline edit",
+  "schema.helpFieldEditor": "Help about the field editor",
+  "schema.helpTranslatable": "Help about translatable",
+  "schema.helpValuePattern": "Help about the value pattern",
+  "schema.helpPortalVisibility": "Help about portal visibility",
+  "schema.helpClosedPeriods": "Help about closed periods",
+  "schema.helpRecordLabel": "Help about the record label",
+  "schema.helpRecordColour": "Help about the record colour",
+
+  // SchemaPanel HelpTip prose (B48 P2)
+  "schema.proseSyncSchedule":
+    "Sync automatically on this schedule, written as cron — {example} for hourly. Blank means manual only.",
+  "schema.proseConnectorMatch":
+    "A synced row whose value here already exists updates that record instead of inserting another.",
+  "schema.proseDeliveryMatch":
+    "A delivery whose value here already exists updates that record instead of creating another. Only fields you map above can be picked.",
+  "schema.proseCommaDecimals":
+    "Treat the comma as the decimal separator, so “1 234,56” converts to 1234.56.",
+  "schema.proseNumberBase":
+    "Parse whole numbers in this base (2–36) — 16 for hexadecimal, 2 for binary. Blank means decimal.",
+  "schema.proseListSeparator": "Split list items on this string instead of on commas.",
+  "schema.proseCreateLink":
+    "A secret URL anyone can use to submit one record to this table — no account needed, and no access to the rest of the app.",
+  "schema.proseReadOnly":
+    "Nobody can change values after creation — including admins. For machine-managed or write-once data.",
+  "schema.proseHelperFieldA":
+    "Keeps the value, hides the field: off the form, out of the column list. For the working parts of a calculation — a subtotal a formula needs, a code an import carries.",
+  "schema.proseHelperFieldStrong": "Not a privacy setting",
+  "schema.proseHelperFieldB":
+    ": the value is still in exports and in the API. To withhold it from people, set the field's read permission instead.",
+  "schema.proseIndexing":
+    "Keep an index on this field so filtering and sorting stay fast as the table grows. Built in the background; you can keep working.",
+  "schema.proseInlineEdit":
+    "Edit this field's value directly in the table by clicking its cell (legacy inline edition). Not offered on read-only or calculated fields.",
+  "schema.proseFieldEditor":
+    "Which control people use to fill this field in. A plugin's editor changes only that — what gets stored is still this field kind's own value, validated the same way, and readable by exports, formulas and the API whether the plugin is installed or not.",
+  "schema.proseTranslatable":
+    "Records can carry translations of this field in the app's content languages (M58); the stored value stays the default language.",
+  "schema.proseValuePattern":
+    "Values must match this regular expression, checked as you type and again when the record is saved.",
+  "schema.prosePortalVisibility":
+    "External portal users — people with no seat in this workspace — can submit records here and see the ones they submitted, nothing more.",
+  "schema.proseClosedPeriods":
+    "Records dated on or before the closing day are settled: no edits, no deletes, and nothing new dated into the period — sub-table rows settle with their parent. Closing a month is moving the day forward; reopening is moving it back, and both land in the app's config history.",
+  "schema.proseRecordLabel":
+    "The fields that compose each record's display label — everywhere a record is named rather than shown in full. Click them in the order you want them read.",
+  "schema.proseRecordColour":
+    "The field whose value tints each record where a view shows one — a folder tile's border, for instance. Either a colour field, or any option field that has colours set on its options (“blocked” is red). Read from the field every time it is shown, so changing the field changes the colour immediately.",
+
+  // SchemaPanel controls, part 1: field row, flags, actions (B48 P2)
+  "schema.dataType": "Data type",
+  "schema.rename": "Rename",
+  "schema.fieldName": "Field name",
+  "schema.required": "required",
+  "schema.unique": "unique",
+  "schema.readOnly": "read-only",
+  "schema.helperField": "helper field",
+  "schema.indexed": "indexed",
+  "schema.inlineEdit": "inline edit",
+  "schema.builtInEditor": "built-in editor",
+  "schema.translatable": "translatable",
+  "schema.editableBy": "editable by",
+  "schema.visibleTo": "visible to",
+  "schema.viewableBy": "viewable by",
+  "schema.save": "Save",
+  "schema.cancel": "Cancel",
+  "schema.delete": "Delete",
+  "schema.addField": "Add field",
+  "schema.editFieldTitle": "Edit this field's settings & access",
+  "schema.uniqueValues": "unique values",
+  "schema.requiredConditionally": "required, conditionally",
+  "schema.roleRestricted": "role-restricted field",
+  "schema.valuePatternPlaceholder": "pattern (regex)",
+  "schema.defaultPlaceholder": "default",
+  "schema.prefillsNewRecords": "Pre-fills new records",
+  "schema.strandedWarning":
+    "⚠ Saving this would leave {count}{more} record(s) holding a value this field would no longer accept — for example “{sample}”. Nothing is deleted: they stay, flagged, and show in the table's issues list.",
+  "schema.subTypes": "Sub-types",
+  "schema.noSubTypes": "None — records of a sub-type live inside a parent record.",
+  "schema.addSubType": "Add sub-type",
+  "schema.newSubTypeName": "New sub-type name",
+
+  // SchemaPanel controls, part 2: type settings, connectors, links (B48 P2)
+  "schema.colour": "colour",
+  "schema.reset": "reset",
+  "schema.pageSize": "page size",
+  "schema.hideDisplayOnly": "Hide (display only — not access control)",
+  "schema.recordOpening": "Record opening (legacy popup editor)",
+  "schema.opensAs": "opens as",
+  "schema.popupMode": "popup mode",
+  "schema.popupWidth": "popup width",
+  "schema.hideOnRecordView": "Hide on the record view (popup or full-page)",
+  "schema.showAsTab": "show as a tab on the parent record (instead of a stacked section)",
+  "schema.membersSeeOwn": "members see only their own records",
+  "schema.membersEditOwn": "members edit only their own records",
+  "schema.portalVisible": "portal-visible (external users)",
+  "schema.closedPeriod": "Closed period",
+  "schema.closedThrough": "closed through",
+  "schema.recordsPerParent": "Records per parent (legacy object constraints)",
+  "schema.childCountHint":
+    "“At most” refuses the record that would exceed it; “at least” refuses the delete that would drop below it — a parent has no children when it is created, so a floor can only be enforced on the way down.",
+  "schema.recordLabel": "Record label",
+  "schema.recordLabelHint":
+    "Pick the fields (in order) that name each record everywhere — relations, search, breadcrumbs. Unset = automatic (first text field with a value).",
+  "schema.recordColour": "Record colour",
+  "schema.noColourSources":
+    "Add a colour field to this table, or set colours on an option field's options, to use this.",
+  "schema.dataLicence": "Data licence",
+  "schema.overrideForTable": "Override for this table",
+  "schema.dataConnectors": "Data connectors",
+  "schema.connectorsHint":
+    "Pull rows from an external source into this table. Source columns map to fields by name. A match field turns a repeat sync of the same value into an update instead of a new row; a schedule syncs automatically instead of only on demand.",
+  "schema.syncNow": "Sync now",
+  "schema.addConnector": "Add connector",
+  "schema.matchOn": "match on",
+  "schema.syncSchedulePlaceholder": "cron (off)",
+  "schema.syncSchedule": "Sync schedule",
+  "schema.matchField": "Match field",
+  "schema.deliveryMatchField": "Delivery match field",
+  "schema.inboundWebhook": "Inbound webhook",
+  "schema.webhookHint":
+    "A URL an external system (n8n, Zapier, Stripe…) POSTs JSON to, creating or updating one record here — no account, no form.",
+  "schema.incomingKeyPlaceholder": "incoming JSON key (customer.email)",
+  "schema.revoke": "revoke",
+  "schema.rotate": "rotate",
+  "schema.mintNewSecret": "Mint a new secret — the old link stops working",
+  "schema.publicCreateLink": "Public create link",
+  "schema.createLink": "Create link",
+  "schema.portalUsersSee": "portal users see",
+  "schema.acceptSubmissions": "accept submissions",
+  "schema.remove": "remove",
+  "schema.valuePlaceholder": "value",
+  "schema.valueOrMePlaceholder": "value or {{me.email}}",
+  "schema.optionLabelsIn": "option labels in",
+  "schema.saveLabels": "Save labels",
+  "schema.changeKindTo": "change kind to",
+  "schema.commaDecimals": "comma decimals",
+  "schema.radixPlaceholder": "radix",
+  "schema.numberBase": "Number base",
+  "schema.separatorPlaceholder": "separator",
+  "schema.listSeparator": "List separator",
+  "schema.previewConversion": "Preview conversion",
+
+  // The value-pattern input's accessible name (B48 P2)
+  "schema.valuePatternLabel": "Value pattern",
+
+  // SchemaPanel stragglers: match-on option, portal rule hint, add rule (B48 P2)
+  "schema.matchOnField": "match on {name}",
+  "schema.addRule": "+ add rule",
+  "schema.portalRulesA": "Rules combine with AND. Values may reference the signed-in user:",
+  "schema.portalRulesB": "The classic setup: an email field",
+  "schema.portalRulesEquals": "equals",
+  "schema.portalRulesC": "shows each customer the rows a maker filed under their address.",
+
+  // The inline save link on the connector schedule (B48 P2)
+  "schema.saveLower": "save",
 } as const;
 
 export type TranslationKey = keyof typeof en;

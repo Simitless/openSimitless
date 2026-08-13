@@ -436,4 +436,174 @@ export const sv: Partial<Record<TranslationKey, string>> = {
 
   // The record-id metadata column header (B48 P1)
   "data.metaId": "ID",
+
+  // SchemaPanel HelpTip labels (B48 P2)
+  "schema.helpSyncSchedule": "Hjälp om synkroniseringsschemat",
+  "schema.helpConnectorMatch": "Hjälp om kopplingens matchningsfält",
+  "schema.helpDeliveryMatch": "Hjälp om leveransens matchningsfält",
+  "schema.helpCommaDecimals": "Hjälp om kommadecimaler",
+  "schema.helpNumberBase": "Hjälp om talbasen",
+  "schema.helpListSeparator": "Hjälp om listavgränsaren",
+  "schema.helpCreateLink": "Hjälp om den offentliga skapandelänken",
+  "schema.helpReadOnly": "Hjälp om skrivskyddat",
+  "schema.helpHelperField": "Hjälp om hjälpfält",
+  "schema.helpIndexing": "Hjälp om indexering",
+  "schema.helpInlineEdit": "Hjälp om direktredigering",
+  "schema.helpFieldEditor": "Hjälp om fältredigeraren",
+  "schema.helpTranslatable": "Hjälp om översättningsbart",
+  "schema.helpValuePattern": "Hjälp om värdemönstret",
+  "schema.helpPortalVisibility": "Hjälp om portalsynlighet",
+  "schema.helpClosedPeriods": "Hjälp om stängda perioder",
+  "schema.helpRecordLabel": "Hjälp om postetiketten",
+  "schema.helpRecordColour": "Hjälp om postfärgen",
+
+  // SchemaPanel HelpTip prose (B48 P2)
+  "schema.proseSyncSchedule":
+    "Synkronisera automatiskt enligt detta schema, skrivet som cron — {example} för varje timme. Tomt betyder endast manuellt.",
+  "schema.proseConnectorMatch":
+    "En synkroniserad rad vars värde redan finns här uppdaterar den posten i stället för att lägga till en ny.",
+  "schema.proseDeliveryMatch":
+    "En leverans vars värde redan finns här uppdaterar den posten i stället för att skapa en ny. Endast fält du mappar ovan kan väljas.",
+  "schema.proseCommaDecimals":
+    "Behandla kommatecknet som decimaltecken, så att ”1 234,56” blir 1234.56.",
+  "schema.proseNumberBase":
+    "Tolka heltal i denna bas (2–36) — 16 för hexadecimal, 2 för binär. Tomt betyder decimal.",
+  "schema.proseListSeparator": "Dela listobjekt på den här strängen i stället för på kommatecken.",
+  "schema.proseCreateLink":
+    "En hemlig URL som vem som helst kan använda för att skicka in en post till den här tabellen — inget konto behövs, och ingen åtkomst till resten av appen.",
+  "schema.proseReadOnly":
+    "Ingen kan ändra värden efter skapandet — inte heller administratörer. För maskinhanterade data eller data som skrivs en gång.",
+  "schema.proseHelperFieldA":
+    "Behåller värdet, döljer fältet: bort från formuläret, ut ur kolumnlistan. För de arbetande delarna i en beräkning — en delsumma en formel behöver, en kod en import bär med sig.",
+  "schema.proseHelperFieldStrong": "Inte en integritetsinställning",
+  "schema.proseHelperFieldB":
+    ": värdet finns fortfarande i exporter och i API:et. För att undanhålla det från personer, ställ in fältets läsbehörighet i stället.",
+  "schema.proseIndexing":
+    "Behåll ett index på det här fältet så att filtrering och sortering förblir snabba när tabellen växer. Byggs i bakgrunden; du kan fortsätta arbeta.",
+  "schema.proseInlineEdit":
+    "Redigera fältets värde direkt i tabellen genom att klicka på cellen (äldre direktredigering). Erbjuds inte på skrivskyddade eller beräknade fält.",
+  "schema.proseFieldEditor":
+    "Vilken kontroll människor använder för att fylla i det här fältet. En tilläggsmodul ändrar bara det — det som lagras är fortfarande den här fälttypens eget värde, validerat på samma sätt och läsbart för exporter, formler och API:et vare sig tillägget är installerat eller inte.",
+  "schema.proseTranslatable":
+    "Poster kan bära översättningar av det här fältet i appens innehållsspråk (M58); det lagrade värdet stannar på standardspråket.",
+  "schema.proseValuePattern":
+    "Värden måste matcha detta reguljära uttryck, kontrollerat medan du skriver och igen när posten sparas.",
+  "schema.prosePortalVisibility":
+    "Externa portalanvändare — personer utan plats i den här arbetsytan — kan skicka in poster här och se dem de själva skickat in, inget mer.",
+  "schema.proseClosedPeriods":
+    "Poster daterade på eller före stängningsdagen är låsta: inga redigeringar, inga borttagningar och inget nytt daterat in i perioden — undertabellens rader låses tillsammans med sin förälder. Att stänga en månad är att flytta dagen framåt; att öppna igen är att flytta den bakåt, och båda hamnar i appens konfigurationshistorik.",
+  "schema.proseRecordLabel":
+    "Fälten som utgör varje posts visningsetikett — överallt där en post namnges i stället för att visas i sin helhet. Klicka på dem i den ordning du vill att de ska läsas.",
+  "schema.proseRecordColour":
+    "Fältet vars värde färgar varje post där en vy visar färg — kanten på en mappruta, till exempel. Antingen ett färgfält, eller ett valfält som har färger satta på sina alternativ (”blockerad” är röd). Läses från fältet varje gång det visas, så att ändra fältet ändrar färgen omedelbart.",
+
+  // SchemaPanel controls, part 1: field row, flags, actions (B48 P2)
+  "schema.dataType": "Datatyp",
+  "schema.rename": "Byt namn",
+  "schema.fieldName": "Fältnamn",
+  "schema.required": "obligatoriskt",
+  "schema.unique": "unikt",
+  "schema.readOnly": "skrivskyddat",
+  "schema.helperField": "hjälpfält",
+  "schema.indexed": "indexerat",
+  "schema.inlineEdit": "direktredigering",
+  "schema.builtInEditor": "inbyggd redigerare",
+  "schema.translatable": "översättningsbart",
+  "schema.editableBy": "redigerbart av",
+  "schema.visibleTo": "synligt för",
+  "schema.viewableBy": "kan visas av",
+  "schema.save": "Spara",
+  "schema.cancel": "Avbryt",
+  "schema.delete": "Ta bort",
+  "schema.addField": "Lägg till fält",
+  "schema.editFieldTitle": "Redigera fältets inställningar och åtkomst",
+  "schema.uniqueValues": "unika värden",
+  "schema.requiredConditionally": "obligatoriskt, villkorligt",
+  "schema.roleRestricted": "rollbegränsat fält",
+  "schema.valuePatternPlaceholder": "mönster (regex)",
+  "schema.defaultPlaceholder": "standard",
+  "schema.prefillsNewRecords": "Förifyller nya poster",
+  "schema.strandedWarning":
+    "⚠ Att spara detta skulle lämna {count}{more} post(er) med ett värde som det här fältet inte längre skulle godta — till exempel ”{sample}”. Inget tas bort: de blir kvar, flaggade, och visas i tabellens problemlista.",
+  "schema.subTypes": "Undertyper",
+  "schema.noSubTypes": "Inga — poster av en undertyp lever inuti en överordnad post.",
+  "schema.addSubType": "Lägg till undertyp",
+  "schema.newSubTypeName": "Namn på ny undertyp",
+
+  // SchemaPanel controls, part 2: type settings, connectors, links (B48 P2)
+  "schema.colour": "färg",
+  "schema.reset": "återställ",
+  "schema.pageSize": "sidstorlek",
+  "schema.hideDisplayOnly": "Dölj (endast visning — inte åtkomstkontroll)",
+  "schema.recordOpening": "Öppning av poster (äldre popup-redigerare)",
+  "schema.opensAs": "öppnas som",
+  "schema.popupMode": "popup-läge",
+  "schema.popupWidth": "popup-bredd",
+  "schema.hideOnRecordView": "Dölj i postvyn (popup eller helsida)",
+  "schema.showAsTab":
+    "visa som en flik på den överordnade posten (i stället för ett staplat avsnitt)",
+  "schema.membersSeeOwn": "medlemmar ser bara sina egna poster",
+  "schema.membersEditOwn": "medlemmar redigerar bara sina egna poster",
+  "schema.portalVisible": "synlig i portalen (externa användare)",
+  "schema.closedPeriod": "Stängd period",
+  "schema.closedThrough": "stängd till och med",
+  "schema.recordsPerParent": "Poster per förälder (äldre objektbegränsningar)",
+  "schema.childCountHint":
+    "”Högst” avvisar posten som skulle överskrida det; ”minst” avvisar borttagningen som skulle hamna under det — en förälder har inga barn när den skapas, så ett golv kan bara upprätthållas på vägen ned.",
+  "schema.recordLabel": "Postetikett",
+  "schema.recordLabelHint":
+    "Välj fälten (i ordning) som namnger varje post överallt — relationer, sökning, synliga sökvägar. Ej satt = automatiskt (första textfältet med ett värde).",
+  "schema.recordColour": "Postfärg",
+  "schema.noColourSources":
+    "Lägg till ett färgfält i den här tabellen, eller sätt färger på alternativen i ett valfält, för att använda detta.",
+  "schema.dataLicence": "Datalicens",
+  "schema.overrideForTable": "Åsidosätt för den här tabellen",
+  "schema.dataConnectors": "Datakopplingar",
+  "schema.connectorsHint":
+    "Hämta rader från en extern källa till den här tabellen. Källkolumner mappas till fält efter namn. Ett matchningsfält gör en upprepad synkronisering av samma värde till en uppdatering i stället för en ny rad; ett schema synkroniserar automatiskt i stället för bara på begäran.",
+  "schema.syncNow": "Synkronisera nu",
+  "schema.addConnector": "Lägg till koppling",
+  "schema.matchOn": "matcha på",
+  "schema.syncSchedulePlaceholder": "cron (av)",
+  "schema.syncSchedule": "Synkroniseringsschema",
+  "schema.matchField": "Matchningsfält",
+  "schema.deliveryMatchField": "Leveransens matchningsfält",
+  "schema.inboundWebhook": "Inkommande webhook",
+  "schema.webhookHint":
+    "En URL som ett externt system (n8n, Zapier, Stripe…) POSTar JSON till, och som skapar eller uppdaterar en post här — inget konto, inget formulär.",
+  "schema.incomingKeyPlaceholder": "inkommande JSON-nyckel (customer.email)",
+  "schema.revoke": "återkalla",
+  "schema.rotate": "rotera",
+  "schema.mintNewSecret": "Skapa en ny hemlighet — den gamla länken slutar fungera",
+  "schema.publicCreateLink": "Offentlig skapandelänk",
+  "schema.createLink": "Skapa länk",
+  "schema.portalUsersSee": "portalanvändare ser",
+  "schema.acceptSubmissions": "ta emot inskickningar",
+  "schema.remove": "ta bort",
+  "schema.valuePlaceholder": "värde",
+  "schema.valueOrMePlaceholder": "värde eller {{me.email}}",
+  "schema.optionLabelsIn": "alternativetiketter på",
+  "schema.saveLabels": "Spara etiketter",
+  "schema.changeKindTo": "ändra typ till",
+  "schema.commaDecimals": "kommadecimaler",
+  "schema.radixPlaceholder": "bas",
+  "schema.numberBase": "Talbas",
+  "schema.separatorPlaceholder": "avgränsare",
+  "schema.listSeparator": "Listavgränsare",
+  "schema.previewConversion": "Förhandsgranska konvertering",
+
+  // The value-pattern input's accessible name (B48 P2)
+  "schema.valuePatternLabel": "Värdemönster",
+
+  // SchemaPanel stragglers: match-on option, portal rule hint, add rule (B48 P2)
+  "schema.matchOnField": "matcha på {name}",
+  "schema.addRule": "＋ lägg till regel",
+  "schema.portalRulesA":
+    "Regler kombineras med OCH. Värden får referera till den inloggade användaren:",
+  "schema.portalRulesB": "Den klassiska uppsättningen: ett e-postfält som",
+  "schema.portalRulesEquals": "är lika med",
+  "schema.portalRulesC": "visar varje kund de rader en skapare har lagt in under deras adress.",
+
+  // The inline save link on the connector schedule (B48 P2)
+  "schema.saveLower": "spara",
 };

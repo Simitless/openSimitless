@@ -439,4 +439,173 @@ export const cy: Partial<Record<TranslationKey, string>> = {
 
   // The record-id metadata column header (B48 P1)
   "data.metaId": "ID",
+
+  // SchemaPanel HelpTip labels (B48 P2)
+  "schema.helpSyncSchedule": "Cymorth am yr amserlen gydweddu",
+  "schema.helpConnectorMatch": "Cymorth am faes cydweddu'r cysylltydd",
+  "schema.helpDeliveryMatch": "Cymorth am faes cydweddu'r danfoniad",
+  "schema.helpCommaDecimals": "Cymorth am ddegolion coma",
+  "schema.helpNumberBase": "Cymorth am sail y rhif",
+  "schema.helpListSeparator": "Cymorth am wahanydd y rhestr",
+  "schema.helpCreateLink": "Cymorth am y ddolen greu gyhoeddus",
+  "schema.helpReadOnly": "Cymorth am ddarllen-yn-unig",
+  "schema.helpHelperField": "Cymorth am feysydd cynorthwyol",
+  "schema.helpIndexing": "Cymorth am fynegeio",
+  "schema.helpInlineEdit": "Cymorth am olygu mewnol",
+  "schema.helpFieldEditor": "Cymorth am olygydd y maes",
+  "schema.helpTranslatable": "Cymorth am gyfieithadwy",
+  "schema.helpValuePattern": "Cymorth am batrwm y gwerth",
+  "schema.helpPortalVisibility": "Cymorth am welededd y porth",
+  "schema.helpClosedPeriods": "Cymorth am gyfnodau caeedig",
+  "schema.helpRecordLabel": "Cymorth am label y cofnod",
+  "schema.helpRecordColour": "Cymorth am liw'r cofnod",
+
+  // SchemaPanel HelpTip prose (B48 P2)
+  "schema.proseSyncSchedule":
+    "Cydweddu'n awtomatig ar yr amserlen hon, wedi'i hysgrifennu fel cron — {example} bob awr. Mae gwag yn golygu â llaw yn unig.",
+  "schema.proseConnectorMatch":
+    "Mae rhes a gydweddir y mae ei gwerth yma'n bodoli eisoes yn diweddaru'r cofnod hwnnw yn lle mewnosod un arall.",
+  "schema.proseDeliveryMatch":
+    "Mae danfoniad y mae ei werth yma'n bodoli eisoes yn diweddaru'r cofnod hwnnw yn lle creu un arall. Dim ond meysydd rydych chi'n eu mapio uchod y gellir eu dewis.",
+  "schema.proseCommaDecimals":
+    "Trin y coma fel y gwahanydd degol, fel bod “1 234,56” yn troi'n 1234.56.",
+  "schema.proseNumberBase":
+    "Dehongli rhifau cyfan yn y sail hon (2–36) — 16 ar gyfer hecsadegol, 2 ar gyfer deuaidd. Mae gwag yn golygu degol.",
+  "schema.proseListSeparator": "Hollti eitemau'r rhestr ar y llinyn hwn yn lle ar gomas.",
+  "schema.proseCreateLink":
+    "URL cyfrinachol y gall unrhyw un ei ddefnyddio i gyflwyno un cofnod i'r tabl hwn — heb gyfrif, a heb fynediad at weddill yr ap.",
+  "schema.proseReadOnly":
+    "Ni all neb newid gwerthoedd ar ôl eu creu — gan gynnwys gweinyddwyr. Ar gyfer data a reolir gan beiriant neu ddata ysgrifennu-unwaith.",
+  "schema.proseHelperFieldA":
+    "Cadw'r gwerth, cuddio'r maes: oddi ar y ffurflen, allan o'r rhestr golofnau. Ar gyfer rhannau gweithredol cyfrifiad — is-gyfanswm y mae fformiwla ei angen, cod y mae mewnforio'n ei gario.",
+  "schema.proseHelperFieldStrong": "Nid gosodiad preifatrwydd mohono",
+  "schema.proseHelperFieldB":
+    ": mae'r gwerth yn dal i fod yn yr allforion ac yn yr API. I'w atal rhag pobl, gosodwch hawl darllen y maes yn lle hynny.",
+  "schema.proseIndexing":
+    "Cadw mynegai ar y maes hwn fel bod hidlo a threfnu'n aros yn gyflym wrth i'r tabl dyfu. Fe'i hadeiledir yn y cefndir; gallwch ddal ati i weithio.",
+  "schema.proseInlineEdit":
+    "Golygu gwerth y maes hwn yn uniongyrchol yn y tabl drwy glicio ei gell (golygu mewnol y system flaenorol). Ni chynigir hyn ar feysydd darllen-yn-unig na meysydd cyfrifedig.",
+  "schema.proseFieldEditor":
+    "Pa reolydd y mae pobl yn ei ddefnyddio i lenwi'r maes hwn. Dim ond hynny y mae golygydd ategyn yn ei newid — mae'r hyn a gedwir yn dal i fod yn werth y math maes ei hun, wedi'i ddilysu yn yr un ffordd, ac yn ddarllenadwy gan allforion, fformiwlâu a'r API p'un a yw'r ategyn wedi'i osod ai peidio.",
+  "schema.proseTranslatable":
+    "Gall cofnodion gario cyfieithiadau o'r maes hwn yn ieithoedd cynnwys yr ap (M58); mae'r gwerth a gedwir yn aros yn yr iaith ragosodedig.",
+  "schema.proseValuePattern":
+    "Rhaid i werthoedd gyd-fynd â'r mynegiad rheolaidd hwn, a wirir wrth ichi deipio ac eto pan gedwir y cofnod.",
+  "schema.prosePortalVisibility":
+    "Gall defnyddwyr porth allanol — pobl heb sedd yn y gweithle hwn — gyflwyno cofnodion yma a gweld y rhai a gyflwynwyd ganddynt, dim mwy.",
+  "schema.proseClosedPeriods":
+    "Mae cofnodion sydd wedi'u dyddio ar neu cyn y diwrnod cau wedi'u setlo: dim golygu, dim dileu, a dim byd newydd wedi'i ddyddio i mewn i'r cyfnod — mae rhesi is-dabl yn setlo gyda'u rhiant. Cau mis yw symud y diwrnod ymlaen; ailagor yw ei symud yn ôl, ac mae'r ddau'n glanio yn hanes ffurfweddiad yr ap.",
+  "schema.proseRecordLabel":
+    "Y meysydd sy'n cyfansoddi label arddangos pob cofnod — ym mhob man lle enwir cofnod yn hytrach na'i ddangos yn llawn. Cliciwch nhw yn y drefn rydych am iddynt gael eu darllen.",
+  "schema.proseRecordColour":
+    "Y maes y mae ei werth yn lliwio pob cofnod lle mae golwg yn dangos un — ymyl teilsen ffolder, er enghraifft. Naill ai maes lliw, neu unrhyw faes dewisiadau sydd â lliwiau wedi'u gosod ar ei ddewisiadau (mae “wedi'i rwystro” yn goch). Fe'i darllenir o'r maes bob tro y'i dangosir, felly mae newid y maes yn newid y lliw ar unwaith.",
+
+  // SchemaPanel controls, part 1: field row, flags, actions (B48 P2)
+  "schema.dataType": "Math data",
+  "schema.rename": "Ailenwi",
+  "schema.fieldName": "Enw'r maes",
+  "schema.required": "gofynnol",
+  "schema.unique": "unigryw",
+  "schema.readOnly": "darllen-yn-unig",
+  "schema.helperField": "maes cynorthwyol",
+  "schema.indexed": "mynegeiedig",
+  "schema.inlineEdit": "golygu mewnol",
+  "schema.builtInEditor": "golygydd mewnol",
+  "schema.translatable": "cyfieithadwy",
+  "schema.editableBy": "golygadwy gan",
+  "schema.visibleTo": "gweladwy i",
+  "schema.viewableBy": "gweladwy gan",
+  "schema.save": "Cadw",
+  "schema.cancel": "Canslo",
+  "schema.delete": "Dileu",
+  "schema.addField": "Ychwanegu maes",
+  "schema.editFieldTitle": "Golygu gosodiadau a mynediad y maes hwn",
+  "schema.uniqueValues": "gwerthoedd unigryw",
+  "schema.requiredConditionally": "gofynnol, yn amodol",
+  "schema.roleRestricted": "maes cyfyngedig yn ôl rôl",
+  "schema.valuePatternPlaceholder": "patrwm (regex)",
+  "schema.defaultPlaceholder": "rhagosodiad",
+  "schema.prefillsNewRecords": "Rhaglenwi cofnodion newydd",
+  "schema.strandedWarning":
+    "⚠ Byddai cadw hyn yn gadael {count}{more} cofnod yn dal gwerth na fyddai'r maes hwn yn ei dderbyn mwyach — er enghraifft “{sample}”. Ni ddilëir dim: maent yn aros, wedi'u fflagio, ac yn ymddangos yn rhestr broblemau'r tabl.",
+  "schema.subTypes": "Is-fathau",
+  "schema.noSubTypes": "Dim — mae cofnodion is-fath yn byw y tu mewn i gofnod rhiant.",
+  "schema.addSubType": "Ychwanegu is-fath",
+  "schema.newSubTypeName": "Enw'r is-fath newydd",
+
+  // SchemaPanel controls, part 2: type settings, connectors, links (B48 P2)
+  "schema.colour": "lliw",
+  "schema.reset": "ailosod",
+  "schema.pageSize": "maint y dudalen",
+  "schema.hideDisplayOnly": "Cuddio (arddangos yn unig — nid rheoli mynediad)",
+  "schema.recordOpening": "Agor cofnodion (golygydd naid y system flaenorol)",
+  "schema.opensAs": "yn agor fel",
+  "schema.popupMode": "modd naid",
+  "schema.popupWidth": "lled y naid",
+  "schema.hideOnRecordView": "Cuddio ar olwg y cofnod (naid neu dudalen lawn)",
+  "schema.showAsTab": "dangos fel tab ar y cofnod rhiant (yn lle adran wedi'i phentyrru)",
+  "schema.membersSeeOwn": "mae aelodau'n gweld eu cofnodion eu hunain yn unig",
+  "schema.membersEditOwn": "mae aelodau'n golygu eu cofnodion eu hunain yn unig",
+  "schema.portalVisible": "gweladwy yn y porth (defnyddwyr allanol)",
+  "schema.closedPeriod": "Cyfnod caeedig",
+  "schema.closedThrough": "wedi cau hyd at",
+  "schema.recordsPerParent": "Cofnodion fesul rhiant (cyfyngiadau gwrthrych y system flaenorol)",
+  "schema.childCountHint":
+    "Mae “ar y mwyaf” yn gwrthod y cofnod a fyddai'n mynd y tu hwnt iddo; mae “o leiaf” yn gwrthod y dileu a fyddai'n gostwng islaw iddo — nid oes gan riant blant pan y'i crëir, felly dim ond ar y ffordd i lawr y gellir gorfodi llawr.",
+  "schema.recordLabel": "Label y cofnod",
+  "schema.recordLabelHint":
+    "Dewiswch y meysydd (yn nhrefn) sy'n enwi pob cofnod ym mhob man — perthnasoedd, chwilio, briwsion bara. Heb ei osod = awtomatig (y maes testun cyntaf sydd â gwerth).",
+  "schema.recordColour": "Lliw'r cofnod",
+  "schema.noColourSources":
+    "Ychwanegwch faes lliw at y tabl hwn, neu gosodwch liwiau ar ddewisiadau maes dewisiadau, i ddefnyddio hyn.",
+  "schema.dataLicence": "Trwydded ddata",
+  "schema.overrideForTable": "Diystyru ar gyfer y tabl hwn",
+  "schema.dataConnectors": "Cysylltyddion data",
+  "schema.connectorsHint":
+    "Tynnu rhesi o ffynhonnell allanol i'r tabl hwn. Mae colofnau'r ffynhonnell yn mapio i feysydd yn ôl enw. Mae maes cydweddu'n troi ailgydweddu'r un gwerth yn ddiweddariad yn lle rhes newydd; mae amserlen yn cydweddu'n awtomatig yn lle ar alw yn unig.",
+  "schema.syncNow": "Cydweddu nawr",
+  "schema.addConnector": "Ychwanegu cysylltydd",
+  "schema.matchOn": "cydweddu ar",
+  "schema.syncSchedulePlaceholder": "cron (i ffwrdd)",
+  "schema.syncSchedule": "Amserlen gydweddu",
+  "schema.matchField": "Maes cydweddu",
+  "schema.deliveryMatchField": "Maes cydweddu'r danfoniad",
+  "schema.inboundWebhook": "Bachyn gwe sy'n dod i mewn",
+  "schema.webhookHint":
+    "URL y mae system allanol (n8n, Zapier, Stripe…) yn POSTio JSON iddo, gan greu neu ddiweddaru un cofnod yma — dim cyfrif, dim ffurflen.",
+  "schema.incomingKeyPlaceholder": "allwedd JSON sy'n dod i mewn (customer.email)",
+  "schema.revoke": "dirymu",
+  "schema.rotate": "cylchdroi",
+  "schema.mintNewSecret": "Bathu cyfrinach newydd — mae'r hen ddolen yn peidio â gweithio",
+  "schema.publicCreateLink": "Dolen greu gyhoeddus",
+  "schema.createLink": "Creu dolen",
+  "schema.portalUsersSee": "mae defnyddwyr y porth yn gweld",
+  "schema.acceptSubmissions": "derbyn cyflwyniadau",
+  "schema.remove": "tynnu",
+  "schema.valuePlaceholder": "gwerth",
+  "schema.valueOrMePlaceholder": "gwerth neu {{me.email}}",
+  "schema.optionLabelsIn": "labeli dewisiadau yn",
+  "schema.saveLabels": "Cadw'r labeli",
+  "schema.changeKindTo": "newid y math i",
+  "schema.commaDecimals": "degolion coma",
+  "schema.radixPlaceholder": "sail",
+  "schema.numberBase": "Sail y rhif",
+  "schema.separatorPlaceholder": "gwahanydd",
+  "schema.listSeparator": "Gwahanydd y rhestr",
+  "schema.previewConversion": "Rhagolwg o'r trawsnewid",
+
+  // The value-pattern input's accessible name (B48 P2)
+  "schema.valuePatternLabel": "Patrwm y gwerth",
+
+  // SchemaPanel stragglers: match-on option, portal rule hint, add rule (B48 P2)
+  "schema.matchOnField": "cydweddu ar {name}",
+  "schema.addRule": "＋ ychwanegu rheol",
+  "schema.portalRulesA":
+    "Mae rheolau'n cyfuno ag AND. Gall gwerthoedd gyfeirio at y defnyddiwr sydd wedi mewngofnodi:",
+  "schema.portalRulesB": "Y gosodiad clasurol: mae maes e-bost sy'n",
+  "schema.portalRulesEquals": "yn hafal i",
+  "schema.portalRulesC": "yn dangos i bob cwsmer y rhesi a ffeiliodd crëwr o dan eu cyfeiriad.",
+
+  // The inline save link on the connector schedule (B48 P2)
+  "schema.saveLower": "cadw",
 };

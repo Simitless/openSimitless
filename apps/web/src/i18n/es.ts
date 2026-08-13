@@ -438,4 +438,175 @@ export const es: Partial<Record<TranslationKey, string>> = {
 
   // The record-id metadata column header (B48 P1)
   "data.metaId": "ID",
+
+  // SchemaPanel HelpTip labels (B48 P2)
+  "schema.helpSyncSchedule": "Ayuda sobre la programación de sincronización",
+  "schema.helpConnectorMatch": "Ayuda sobre el campo de coincidencia del conector",
+  "schema.helpDeliveryMatch": "Ayuda sobre el campo de coincidencia de la entrega",
+  "schema.helpCommaDecimals": "Ayuda sobre los decimales con coma",
+  "schema.helpNumberBase": "Ayuda sobre la base numérica",
+  "schema.helpListSeparator": "Ayuda sobre el separador de lista",
+  "schema.helpCreateLink": "Ayuda sobre el enlace público de creación",
+  "schema.helpReadOnly": "Ayuda sobre solo lectura",
+  "schema.helpHelperField": "Ayuda sobre los campos auxiliares",
+  "schema.helpIndexing": "Ayuda sobre la indexación",
+  "schema.helpInlineEdit": "Ayuda sobre la edición en línea",
+  "schema.helpFieldEditor": "Ayuda sobre el editor del campo",
+  "schema.helpTranslatable": "Ayuda sobre los campos traducibles",
+  "schema.helpValuePattern": "Ayuda sobre el patrón del valor",
+  "schema.helpPortalVisibility": "Ayuda sobre la visibilidad en el portal",
+  "schema.helpClosedPeriods": "Ayuda sobre los periodos cerrados",
+  "schema.helpRecordLabel": "Ayuda sobre la etiqueta del registro",
+  "schema.helpRecordColour": "Ayuda sobre el color del registro",
+
+  // SchemaPanel HelpTip prose (B48 P2)
+  "schema.proseSyncSchedule":
+    "Sincronizar automáticamente con esta programación, escrita como cron: {example} para cada hora. En blanco significa solo manual.",
+  "schema.proseConnectorMatch":
+    "Una fila sincronizada cuyo valor aquí ya existe actualiza ese registro en lugar de insertar otro.",
+  "schema.proseDeliveryMatch":
+    "Una entrega cuyo valor aquí ya existe actualiza ese registro en lugar de crear otro. Solo se pueden elegir los campos que asignes arriba.",
+  "schema.proseCommaDecimals":
+    "Tratar la coma como separador decimal, de modo que «1 234,56» se convierte en 1234.56.",
+  "schema.proseNumberBase":
+    "Interpretar los números enteros en esta base (2–36): 16 para hexadecimal, 2 para binario. En blanco significa decimal.",
+  "schema.proseListSeparator":
+    "Separar los elementos de la lista con esta cadena en lugar de con comas.",
+  "schema.proseCreateLink":
+    "Una URL secreta que cualquiera puede usar para enviar un registro a esta tabla: sin cuenta y sin acceso al resto de la aplicación.",
+  "schema.proseReadOnly":
+    "Nadie puede cambiar los valores después de crearlos, ni siquiera los administradores. Para datos gestionados por máquina o de escritura única.",
+  "schema.proseHelperFieldA":
+    "Conserva el valor y oculta el campo: fuera del formulario, fuera de la lista de columnas. Para las piezas de trabajo de un cálculo: un subtotal que necesita una fórmula, un código que trae una importación.",
+  "schema.proseHelperFieldStrong": "No es un ajuste de privacidad",
+  "schema.proseHelperFieldB":
+    ": el valor sigue estando en las exportaciones y en la API. Para ocultarlo a las personas, ajusta el permiso de lectura del campo.",
+  "schema.proseIndexing":
+    "Mantener un índice en este campo para que filtrar y ordenar sigan siendo rápidos a medida que crece la tabla. Se construye en segundo plano; puedes seguir trabajando.",
+  "schema.proseInlineEdit":
+    "Editar el valor de este campo directamente en la tabla haciendo clic en su celda (edición en línea del sistema anterior). No se ofrece en campos de solo lectura ni calculados.",
+  "schema.proseFieldEditor":
+    "Qué control usan las personas para rellenar este campo. El editor de un complemento solo cambia eso: lo que se almacena sigue siendo el valor propio de este tipo de campo, validado igual y legible por exportaciones, fórmulas y la API, esté instalado el complemento o no.",
+  "schema.proseTranslatable":
+    "Los registros pueden llevar traducciones de este campo en los idiomas de contenido de la aplicación (M58); el valor almacenado se queda en el idioma predeterminado.",
+  "schema.proseValuePattern":
+    "Los valores deben coincidir con esta expresión regular, comprobada mientras escribes y de nuevo al guardar el registro.",
+  "schema.prosePortalVisibility":
+    "Las personas usuarias externas del portal —sin plaza en este espacio— pueden enviar registros aquí y ver los que enviaron, nada más.",
+  "schema.proseClosedPeriods":
+    "Los registros fechados el día de cierre o antes quedan asentados: sin ediciones, sin borrados y sin nada nuevo fechado dentro del periodo; las filas de subtablas se asientan con su registro padre. Cerrar un mes es mover el día hacia delante; reabrirlo es moverlo hacia atrás, y ambas cosas quedan en el historial de configuración de la aplicación.",
+  "schema.proseRecordLabel":
+    "Los campos que componen la etiqueta de cada registro: en todos los sitios donde se nombra un registro en lugar de mostrarlo entero. Haz clic en ellos en el orden en que quieres que se lean.",
+  "schema.proseRecordColour":
+    "El campo cuyo valor tiñe cada registro allí donde una vista lo muestra: el borde de una carpeta, por ejemplo. Puede ser un campo de color o cualquier campo de opciones que tenga colores asignados a sus opciones («bloqueado» es rojo). Se lee del campo cada vez que se muestra, así que cambiar el campo cambia el color al instante.",
+
+  // SchemaPanel controls, part 1: field row, flags, actions (B48 P2)
+  "schema.dataType": "Tipo de datos",
+  "schema.rename": "Renombrar",
+  "schema.fieldName": "Nombre del campo",
+  "schema.required": "obligatorio",
+  "schema.unique": "único",
+  "schema.readOnly": "solo lectura",
+  "schema.helperField": "campo auxiliar",
+  "schema.indexed": "indexado",
+  "schema.inlineEdit": "edición en línea",
+  "schema.builtInEditor": "editor integrado",
+  "schema.translatable": "traducible",
+  "schema.editableBy": "editable por",
+  "schema.visibleTo": "visible para",
+  "schema.viewableBy": "visible por",
+  "schema.save": "Guardar",
+  "schema.cancel": "Cancelar",
+  "schema.delete": "Eliminar",
+  "schema.addField": "Añadir campo",
+  "schema.editFieldTitle": "Editar los ajustes y el acceso de este campo",
+  "schema.uniqueValues": "valores únicos",
+  "schema.requiredConditionally": "obligatorio, condicionalmente",
+  "schema.roleRestricted": "campo restringido por rol",
+  "schema.valuePatternPlaceholder": "patrón (regex)",
+  "schema.defaultPlaceholder": "predeterminado",
+  "schema.prefillsNewRecords": "Rellena previamente los registros nuevos",
+  "schema.strandedWarning":
+    "⚠ Guardar esto dejaría {count}{more} registro(s) con un valor que este campo ya no aceptaría, por ejemplo «{sample}». No se elimina nada: se quedan, marcados, y aparecen en la lista de problemas de la tabla.",
+  "schema.subTypes": "Subtipos",
+  "schema.noSubTypes": "Ninguno: los registros de un subtipo viven dentro de un registro padre.",
+  "schema.addSubType": "Añadir subtipo",
+  "schema.newSubTypeName": "Nombre del subtipo nuevo",
+
+  // SchemaPanel controls, part 2: type settings, connectors, links (B48 P2)
+  "schema.colour": "color",
+  "schema.reset": "restablecer",
+  "schema.pageSize": "tamaño de página",
+  "schema.hideDisplayOnly": "Ocultar (solo visualización, no control de acceso)",
+  "schema.recordOpening": "Apertura de registros (editor emergente del sistema anterior)",
+  "schema.opensAs": "se abre como",
+  "schema.popupMode": "modo emergente",
+  "schema.popupWidth": "ancho emergente",
+  "schema.hideOnRecordView": "Ocultar en la vista del registro (emergente o página completa)",
+  "schema.showAsTab": "mostrar como pestaña en el registro padre (en lugar de una sección apilada)",
+  "schema.membersSeeOwn": "los miembros solo ven sus propios registros",
+  "schema.membersEditOwn": "los miembros solo editan sus propios registros",
+  "schema.portalVisible": "visible en el portal (personas usuarias externas)",
+  "schema.closedPeriod": "Periodo cerrado",
+  "schema.closedThrough": "cerrado hasta",
+  "schema.recordsPerParent": "Registros por padre (restricciones de objeto del sistema anterior)",
+  "schema.childCountHint":
+    "«Como máximo» rechaza el registro que lo superaría; «como mínimo» rechaza el borrado que quedaría por debajo: un padre no tiene hijos cuando se crea, así que un mínimo solo puede exigirse al bajar.",
+  "schema.recordLabel": "Etiqueta del registro",
+  "schema.recordLabelHint":
+    "Elige los campos (en orden) que nombran cada registro en todas partes: relaciones, búsqueda, migas de pan. Sin definir = automático (primer campo de texto con valor).",
+  "schema.recordColour": "Color del registro",
+  "schema.noColourSources":
+    "Añade un campo de color a esta tabla, o asigna colores a las opciones de un campo de opciones, para usar esto.",
+  "schema.dataLicence": "Licencia de datos",
+  "schema.overrideForTable": "Anular para esta tabla",
+  "schema.dataConnectors": "Conectores de datos",
+  "schema.connectorsHint":
+    "Traer filas de una fuente externa a esta tabla. Las columnas de origen se asignan a los campos por nombre. Un campo de coincidencia convierte una sincronización repetida del mismo valor en una actualización en lugar de una fila nueva; una programación sincroniza automáticamente en lugar de solo bajo demanda.",
+  "schema.syncNow": "Sincronizar ahora",
+  "schema.addConnector": "Añadir conector",
+  "schema.matchOn": "coincidir por",
+  "schema.syncSchedulePlaceholder": "cron (desactivado)",
+  "schema.syncSchedule": "Programación de sincronización",
+  "schema.matchField": "Campo de coincidencia",
+  "schema.deliveryMatchField": "Campo de coincidencia de la entrega",
+  "schema.inboundWebhook": "Webhook entrante",
+  "schema.webhookHint":
+    "Una URL a la que un sistema externo (n8n, Zapier, Stripe…) envía JSON por POST, creando o actualizando un registro aquí: sin cuenta, sin formulario.",
+  "schema.incomingKeyPlaceholder": "clave JSON entrante (customer.email)",
+  "schema.revoke": "revocar",
+  "schema.rotate": "rotar",
+  "schema.mintNewSecret": "Generar un secreto nuevo: el enlace antiguo deja de funcionar",
+  "schema.publicCreateLink": "Enlace público de creación",
+  "schema.createLink": "Crear enlace",
+  "schema.portalUsersSee": "las personas usuarias del portal ven",
+  "schema.acceptSubmissions": "aceptar envíos",
+  "schema.remove": "quitar",
+  "schema.valuePlaceholder": "valor",
+  "schema.valueOrMePlaceholder": "valor o {{me.email}}",
+  "schema.optionLabelsIn": "etiquetas de opciones en",
+  "schema.saveLabels": "Guardar etiquetas",
+  "schema.changeKindTo": "cambiar el tipo a",
+  "schema.commaDecimals": "decimales con coma",
+  "schema.radixPlaceholder": "base",
+  "schema.numberBase": "Base numérica",
+  "schema.separatorPlaceholder": "separador",
+  "schema.listSeparator": "Separador de lista",
+  "schema.previewConversion": "Vista previa de la conversión",
+
+  // The value-pattern input's accessible name (B48 P2)
+  "schema.valuePatternLabel": "Patrón del valor",
+
+  // SchemaPanel stragglers: match-on option, portal rule hint, add rule (B48 P2)
+  "schema.matchOnField": "coincidir por {name}",
+  "schema.addRule": "＋ añadir regla",
+  "schema.portalRulesA":
+    "Las reglas se combinan con Y. Los valores pueden hacer referencia a la persona que ha iniciado sesión:",
+  "schema.portalRulesB": "La configuración clásica: un campo de correo que",
+  "schema.portalRulesEquals": "es igual a",
+  "schema.portalRulesC":
+    "muestra a cada cliente las filas que una persona creadora archivó bajo su dirección.",
+
+  // The inline save link on the connector schedule (B48 P2)
+  "schema.saveLower": "guardar",
 };
