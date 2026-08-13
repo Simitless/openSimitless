@@ -10,11 +10,13 @@ import { effectiveLicenceId } from "../licences";
 import { clientRegistry } from "../plugins";
 import { trackingCentrale, useBackgroundTracking } from "../tracking";
 import { useEntryLock } from "../useEntryLock";
+import { usePlacePresence } from "../usePlacePresence";
 import CommentsPanel from "./CommentsPanel";
 import EntriesTable from "./EntriesTable";
 import EntryFormPanel from "./EntryFormPanel";
 import { LicenceBadge } from "./LicenceControls";
 import LinkedFrom from "./LinkedFrom";
+import PresenceStack from "./PresenceStack";
 
 const VOTE_KINDS = new Set(["voting", "cumulvote"]);
 
@@ -366,6 +368,22 @@ export default function EntryDetail({
 
   const lock = useEntryLock(workspaceId, appId, typeId, editing ? entryId : null);
 
+  /**
+   * #12 P2 — who else has THIS record open.
+   *
+   * The record is its own place, not the table's: the store keys a record as
+   * `<typeId>:<entryId>` precisely so that being on one does not count as
+   * being on the other. Reading a record while ten colleagues browse the
+   * table is a different fact from two people opening the same record, and
+   * it is the second one that is worth interrupting for.
+   *
+   * Joined whether reading or editing. B44's chip only speaks once two people
+   * are in the same field, and B49 removed the accidental claim that made a
+   * mere reader look like an editor — so this is now the only thing that says
+   * "somebody else is looking at this" before anybody types.
+   */
+  const presence = usePlacePresence(workspaceId, appId, typeId, entryId);
+
   const docTemplates = useQuery({
     queryKey: ["doc-templates", workspaceId, appId, detail.data?.entry.typeId],
     queryFn: () => api.docTemplates(workspaceId, appId, detail.data!.entry.typeId),
@@ -522,6 +540,9 @@ export default function EntryDetail({
             )}
           </div>
           <div className="flex items-center gap-3 text-sm">
+            {/* People first, then the things to do to the record — the same
+              order the table toolbar uses. */}
+            <PresenceStack workspaceId={workspaceId} userIds={presence.others} />
             {!noPrintBtn &&
               (docTemplates.data ?? []).map((template) => (
                 <a
@@ -560,6 +581,17 @@ export default function EntryDetail({
             )}
             {!mvDelBtn && deleteButton}
           </div>
+        </div>
+      )}
+      {/* `noTitleMenu` takes the whole title row away, and with it the stack
+        above. Presence still shows — but only once somebody is actually
+        there, so a maker who asked for a chromeless record still gets one
+        when they are alone, which is nearly always. Who else has the record
+        open is a fact about people rather than chrome about the record, and
+        it is the one thing here that is worth a row appearing for. */}
+      {noTitleMenu && presence.others.length > 0 && (
+        <div className="mb-4 flex justify-end">
+          <PresenceStack workspaceId={workspaceId} userIds={presence.others} />
         </div>
       )}
 

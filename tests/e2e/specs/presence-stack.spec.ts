@@ -50,7 +50,14 @@ test("a colleague on the same table appears in the stack, and leaves it when the
   // than on the feature.
   const ownerStack = ownerPage.getByTestId("presence-stack");
   await expect(ownerStack).toBeVisible({ timeout: 35_000 });
-  await expect(ownerStack.locator("img, span[title], span")).not.toHaveCount(0);
+  // Same patience as the line above, and for the same reason: a heartbeat
+  // lost to the dev proxy expires the colleague after 45s, and the stack
+  // empties until the next one lands. On the default 5s this assertion was
+  // the one place in the file where that read as a failure — seen once on
+  // 2026-08-13, passing 3/3 on re-run.
+  await expect(ownerStack.locator("img, span[title], span")).not.toHaveCount(0, {
+    timeout: 35_000,
+  });
   await expect(memberPage.getByTestId("presence-stack")).toBeVisible({ timeout: 35_000 });
 
   // The colleague navigates away inside the app: the screen unmounts, the
@@ -59,6 +66,80 @@ test("a colleague on the same table appears in the stack, and leaves it when the
   // backstop, not asserted here because waiting it out plus a refetch would
   // make this a 75-second test for a path with no UI of its own.)
   await memberPage.getByRole("link", { name: /^WS-/ }).first().click();
+  await expect(ownerStack).toHaveCount(0, { timeout: 35_000 });
+
+  await memberContext.close();
+  await ownerContext.close();
+});
+
+test("two people on the SAME record see each other, and a different record is a different place", async ({
+  browser,
+}) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const title = await createField(api, workspaceId, appId, tableId, "text", "Title");
+  const ids: string[] = [];
+  for (const value of ["alpha", "beta"]) {
+    const created = await api.post(entryPath(workspaceId, appId), {
+      data: { typeId: tableId, data: { [title.id]: value } },
+    });
+    expect(created.ok(), await created.text()).toBeTruthy();
+    ids.push(((await created.json()) as { id: string }).id);
+  }
+  const [alphaId, betaId] = ids;
+  const colleague = await addMember(api, workspaceId, "member");
+  const recordUrl = (entryId: string) => `/w/${workspaceId}/a/${appId}/t/${tableId}/e/${entryId}`;
+
+  const ownerContext = await browser.newContext({ storageState: await api.storageState() });
+  const ownerPage = await ownerContext.newPage();
+  await ownerPage.goto(recordUrl(alphaId as string));
+  await expect(ownerPage.getByRole("heading", { name: "alpha" })).toBeVisible();
+  const ownerStack = ownerPage.getByTestId("presence-stack");
+  await expect(ownerStack).toHaveCount(0);
+
+  // The colleague opens the OTHER record of the same table — same workspace,
+  // same app, same type, different row.
+  const memberContext = await browser.newContext({
+    storageState: await colleague.api.storageState(),
+  });
+  const memberPage = await memberContext.newPage();
+  await memberPage.goto(recordUrl(betaId as string));
+  await expect(memberPage.getByRole("heading", { name: "beta" })).toBeVisible();
+
+  // Waited for server-side rather than asserted straight away: "no stack yet"
+  // is also what a colleague who has not arrived anywhere looks like, so the
+  // negative below would pass for the wrong reason. Once the store says they
+  // ARE somewhere, the owner's empty stack means the places are distinct —
+  // which is what the `<typeId>:<entryId>` key exists for. With a type-only
+  // key both records would be one room.
+  await expect
+    .poll(
+      async () => {
+        const here = await api.get(
+          `${API_BASE}/api/workspaces/${workspaceId}/applications/${appId}` +
+            `/presence?typeId=${tableId}&entryId=${betaId}`,
+        );
+        return ((await here.json()) as { viewers: string[] }).viewers.length;
+      },
+      { timeout: 35_000 },
+    )
+    .toBe(1);
+  await expect(ownerStack).toHaveCount(0);
+  await expect(memberPage.getByTestId("presence-stack")).toHaveCount(0);
+
+  // Now the same record, and they find each other. Timeouts as generous as
+  // the table test above, and for the same reason — the 30s poll is the
+  // backstop when the dev proxy drops a push, and asserting only the push
+  // tests the transport rather than the feature.
+  await memberPage.goto(recordUrl(alphaId as string));
+  await expect(memberPage.getByRole("heading", { name: "alpha" })).toBeVisible();
+  await expect(ownerStack).toBeVisible({ timeout: 35_000 });
+  await expect(memberPage.getByTestId("presence-stack")).toBeVisible({ timeout: 35_000 });
+
+  // And leaving empties it. The back link, not another `goto`: a full page
+  // load tears the document down without React unmounting, so the courtesy
+  // leave never fires and only the 45s TTL would clear it. In-app navigation
+  // is both the real path and the one that exercises the unmount.
+  await memberPage.getByRole("link", { name: /^←/ }).first().click();
   await expect(ownerStack).toHaveCount(0, { timeout: 35_000 });
 
   await memberContext.close();
