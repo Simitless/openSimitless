@@ -2192,6 +2192,48 @@ Redis), and inline cells release on commit rather than on PATCH
 acknowledgement — a ~100ms advisory window the per-field server merge
 makes harmless.
 
+## Pre-launch fresh-eyes sweep ✅ first pass (2026-08-13)
+
+Walking the product as somebody meeting it, rather than as somebody who
+built it: a new account, a new workspace, a new app, an empty table, and the
+operator's settings page. The two findings below were both on the first two
+screens a new account ever sees — which is where a dead end costs the most
+and where the people working on the code look the least.
+
+**A table with no fields was a dead end.** It read "Add a field above to
+start entering data", and the only thing above that adds a field is an
+unlabelled 🛠 at the far right of the toolbar with its meaning in a `title`
+attribute. The instruction was true and unfollowable. The empty state now
+carries the affordance itself, and says something different when the reader
+has no schema access — because "add a field" is not advice you can act on
+without the right to.
+
+**A brand-new account was shown an empty bordered box** where its workspaces
+would go: a rule across the page framing nothing, directly under the welcome
+card. The list earns its border once it has a row.
+
+Both are pinned by `onboarding.spec.ts` rather than left to be re-found.
+
+**Recorded, not fixed** — each is a real observation, and none is a small
+edit, so they are written down rather than half-done:
+
+- *Workspace settings is a wall.* Eleven panels, all expanded, in an order
+  that puts Plugins and SCIM — both rare and advanced — above Members, which
+  is what an admin almost always came for. Custom roles is the largest thing
+  on the page and renders its full 25-checkbox capability grid even when the
+  workspace has no custom roles. The page wants sections that open on
+  demand, and an order led by frequency of use.
+- *The data surface is not translated.* The shell around it is: twelve
+  locales, enforced by `i18n.test.ts`. But `EntriesTable` and `SchemaPanel`
+  — the two screens a maker actually lives in — are hardcoded English. A
+  Welsh or Finnish user gets a translated frame around an English product,
+  which is arguably worse than a consistently English one because it implies
+  a completeness that is not there.
+- *An empty table leads with Ask AI.* On a table with no fields and no
+  records, the most prominent element is a bordered panel inviting a
+  question about records that do not exist. The prominence should follow
+  what there is to do.
+
 ## B6 P2 — SCIM: the directory decides who is a member ✅ shipped (2026-08-13)
 
 P1 answered "how does somebody sign in through our IdP". This answers the
