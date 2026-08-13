@@ -436,4 +436,174 @@ export const pt: Partial<Record<TranslationKey, string>> = {
 
   // The record-id metadata column header (B48 P1)
   "data.metaId": "ID",
+
+  // SchemaPanel HelpTip labels (B48 P2)
+  "schema.helpSyncSchedule": "Ajuda sobre o agendamento de sincronização",
+  "schema.helpConnectorMatch": "Ajuda sobre o campo de correspondência do conector",
+  "schema.helpDeliveryMatch": "Ajuda sobre o campo de correspondência da entrega",
+  "schema.helpCommaDecimals": "Ajuda sobre as decimais com vírgula",
+  "schema.helpNumberBase": "Ajuda sobre a base numérica",
+  "schema.helpListSeparator": "Ajuda sobre o separador de lista",
+  "schema.helpCreateLink": "Ajuda sobre a ligação pública de criação",
+  "schema.helpReadOnly": "Ajuda sobre só de leitura",
+  "schema.helpHelperField": "Ajuda sobre os campos auxiliares",
+  "schema.helpIndexing": "Ajuda sobre a indexação",
+  "schema.helpInlineEdit": "Ajuda sobre a edição no lugar",
+  "schema.helpFieldEditor": "Ajuda sobre o editor do campo",
+  "schema.helpTranslatable": "Ajuda sobre os campos traduzíveis",
+  "schema.helpValuePattern": "Ajuda sobre o padrão do valor",
+  "schema.helpPortalVisibility": "Ajuda sobre a visibilidade no portal",
+  "schema.helpClosedPeriods": "Ajuda sobre os períodos fechados",
+  "schema.helpRecordLabel": "Ajuda sobre a etiqueta do registo",
+  "schema.helpRecordColour": "Ajuda sobre a cor do registo",
+
+  // SchemaPanel HelpTip prose (B48 P2)
+  "schema.proseSyncSchedule":
+    "Sincronizar automaticamente com este agendamento, escrito como cron — {example} para de hora a hora. Em branco significa apenas manual.",
+  "schema.proseConnectorMatch":
+    "Uma linha sincronizada cujo valor aqui já existe atualiza esse registo em vez de inserir outro.",
+  "schema.proseDeliveryMatch":
+    "Uma entrega cujo valor aqui já existe atualiza esse registo em vez de criar outro. Só podem ser escolhidos os campos que mapear acima.",
+  "schema.proseCommaDecimals":
+    "Tratar a vírgula como separador decimal, para que “1 234,56” se converta em 1234.56.",
+  "schema.proseNumberBase":
+    "Interpretar os números inteiros nesta base (2–36) — 16 para hexadecimal, 2 para binário. Em branco significa decimal.",
+  "schema.proseListSeparator": "Dividir os itens da lista por esta cadeia em vez de por vírgulas.",
+  "schema.proseCreateLink":
+    "Um URL secreto que qualquer pessoa pode usar para submeter um registo a esta tabela — sem conta e sem acesso ao resto da aplicação.",
+  "schema.proseReadOnly":
+    "Ninguém pode alterar os valores após a criação — nem os administradores. Para dados geridos por máquina ou de escrita única.",
+  "schema.proseHelperFieldA":
+    "Mantém o valor e oculta o campo: fora do formulário, fora da lista de colunas. Para as peças de trabalho de um cálculo — um subtotal de que uma fórmula precisa, um código que uma importação transporta.",
+  "schema.proseHelperFieldStrong": "Não é uma definição de privacidade",
+  "schema.proseHelperFieldB":
+    ": o valor continua a constar nas exportações e na API. Para o ocultar das pessoas, defina antes a permissão de leitura do campo.",
+  "schema.proseIndexing":
+    "Manter um índice neste campo para que filtrar e ordenar continuem rápidos à medida que a tabela cresce. Construído em segundo plano; pode continuar a trabalhar.",
+  "schema.proseInlineEdit":
+    "Editar o valor deste campo diretamente na tabela clicando na sua célula (edição no lugar do sistema anterior). Não é oferecido em campos só de leitura ou calculados.",
+  "schema.proseFieldEditor":
+    "Que controlo as pessoas usam para preencher este campo. O editor de uma extensão altera apenas isso — o que fica guardado continua a ser o valor próprio deste tipo de campo, validado da mesma forma e legível por exportações, fórmulas e pela API, esteja a extensão instalada ou não.",
+  "schema.proseTranslatable":
+    "Os registos podem conter traduções deste campo nos idiomas de conteúdo da aplicação (M58); o valor guardado permanece no idioma predefinido.",
+  "schema.proseValuePattern":
+    "Os valores têm de corresponder a esta expressão regular, verificada enquanto escreve e de novo ao guardar o registo.",
+  "schema.prosePortalVisibility":
+    "Os utilizadores externos do portal — pessoas sem lugar neste espaço — podem submeter registos aqui e ver os que submeteram, nada mais.",
+  "schema.proseClosedPeriods":
+    "Os registos datados no dia de fecho ou antes ficam assentes: sem edições, sem eliminações e sem nada de novo datado dentro do período — as linhas das subtabelas assentam com o seu registo pai. Fechar um mês é mover o dia para a frente; reabrir é movê-lo para trás, e ambos ficam no histórico de configuração da aplicação.",
+  "schema.proseRecordLabel":
+    "Os campos que compõem a etiqueta de apresentação de cada registo — em todo o lado onde um registo é nomeado em vez de mostrado por inteiro. Clique neles pela ordem em que quer que sejam lidos.",
+  "schema.proseRecordColour":
+    "O campo cujo valor tinge cada registo onde uma vista mostra cor — o contorno de um mosaico de pasta, por exemplo. Ou um campo de cor, ou qualquer campo de opções que tenha cores definidas nas suas opções (“bloqueado” é vermelho). Lido do campo sempre que é mostrado, pelo que alterar o campo altera a cor de imediato.",
+
+  // SchemaPanel controls, part 1: field row, flags, actions (B48 P2)
+  "schema.dataType": "Tipo de dados",
+  "schema.rename": "Mudar o nome",
+  "schema.fieldName": "Nome do campo",
+  "schema.required": "obrigatório",
+  "schema.unique": "único",
+  "schema.readOnly": "só de leitura",
+  "schema.helperField": "campo auxiliar",
+  "schema.indexed": "indexado",
+  "schema.inlineEdit": "edição no lugar",
+  "schema.builtInEditor": "editor incorporado",
+  "schema.translatable": "traduzível",
+  "schema.editableBy": "editável por",
+  "schema.visibleTo": "visível para",
+  "schema.viewableBy": "visualizável por",
+  "schema.save": "Guardar",
+  "schema.cancel": "Cancelar",
+  "schema.delete": "Eliminar",
+  "schema.addField": "Adicionar campo",
+  "schema.editFieldTitle": "Editar as definições e o acesso deste campo",
+  "schema.uniqueValues": "valores únicos",
+  "schema.requiredConditionally": "obrigatório, condicionalmente",
+  "schema.roleRestricted": "campo restrito por função",
+  "schema.valuePatternPlaceholder": "padrão (regex)",
+  "schema.defaultPlaceholder": "predefinição",
+  "schema.prefillsNewRecords": "Pré-preenche os registos novos",
+  "schema.strandedWarning":
+    "⚠ Guardar isto deixaria {count}{more} registo(s) com um valor que este campo já não aceitaria — por exemplo “{sample}”. Nada é eliminado: ficam, sinalizados, e aparecem na lista de problemas da tabela.",
+  "schema.subTypes": "Subtipos",
+  "schema.noSubTypes": "Nenhum — os registos de um subtipo vivem dentro de um registo pai.",
+  "schema.addSubType": "Adicionar subtipo",
+  "schema.newSubTypeName": "Nome do novo subtipo",
+
+  // SchemaPanel controls, part 2: type settings, connectors, links (B48 P2)
+  "schema.colour": "cor",
+  "schema.reset": "repor",
+  "schema.pageSize": "tamanho da página",
+  "schema.hideDisplayOnly": "Ocultar (apenas apresentação — não é controlo de acesso)",
+  "schema.recordOpening": "Abertura de registos (editor de pop-up do sistema anterior)",
+  "schema.opensAs": "abre como",
+  "schema.popupMode": "modo de pop-up",
+  "schema.popupWidth": "largura do pop-up",
+  "schema.hideOnRecordView": "Ocultar na vista do registo (pop-up ou página inteira)",
+  "schema.showAsTab": "mostrar como separador no registo pai (em vez de uma secção empilhada)",
+  "schema.membersSeeOwn": "os membros veem apenas os seus próprios registos",
+  "schema.membersEditOwn": "os membros editam apenas os seus próprios registos",
+  "schema.portalVisible": "visível no portal (utilizadores externos)",
+  "schema.closedPeriod": "Período fechado",
+  "schema.closedThrough": "fechado até",
+  "schema.recordsPerParent": "Registos por pai (restrições de objeto do sistema anterior)",
+  "schema.childCountHint":
+    "“No máximo” recusa o registo que o excederia; “no mínimo” recusa a eliminação que ficaria abaixo — um pai não tem filhos quando é criado, por isso um mínimo só pode ser imposto na descida.",
+  "schema.recordLabel": "Etiqueta do registo",
+  "schema.recordLabelHint":
+    "Escolha os campos (por ordem) que nomeiam cada registo em todo o lado — relações, pesquisa, migalhas. Não definido = automático (primeiro campo de texto com valor).",
+  "schema.recordColour": "Cor do registo",
+  "schema.noColourSources":
+    "Adicione um campo de cor a esta tabela, ou defina cores nas opções de um campo de opções, para usar isto.",
+  "schema.dataLicence": "Licença de dados",
+  "schema.overrideForTable": "Substituir para esta tabela",
+  "schema.dataConnectors": "Conectores de dados",
+  "schema.connectorsHint":
+    "Trazer linhas de uma fonte externa para esta tabela. As colunas de origem são mapeadas para campos pelo nome. Um campo de correspondência transforma uma sincronização repetida do mesmo valor numa atualização em vez de uma linha nova; um agendamento sincroniza automaticamente em vez de apenas a pedido.",
+  "schema.syncNow": "Sincronizar agora",
+  "schema.addConnector": "Adicionar conector",
+  "schema.matchOn": "corresponder por",
+  "schema.syncSchedulePlaceholder": "cron (desligado)",
+  "schema.syncSchedule": "Agendamento de sincronização",
+  "schema.matchField": "Campo de correspondência",
+  "schema.deliveryMatchField": "Campo de correspondência da entrega",
+  "schema.inboundWebhook": "Webhook de entrada",
+  "schema.webhookHint":
+    "Um URL para o qual um sistema externo (n8n, Zapier, Stripe…) envia JSON por POST, criando ou atualizando um registo aqui — sem conta, sem formulário.",
+  "schema.incomingKeyPlaceholder": "chave JSON de entrada (customer.email)",
+  "schema.revoke": "revogar",
+  "schema.rotate": "rodar",
+  "schema.mintNewSecret": "Gerar um segredo novo — a ligação antiga deixa de funcionar",
+  "schema.publicCreateLink": "Ligação pública de criação",
+  "schema.createLink": "Criar ligação",
+  "schema.portalUsersSee": "os utilizadores do portal veem",
+  "schema.acceptSubmissions": "aceitar submissões",
+  "schema.remove": "remover",
+  "schema.valuePlaceholder": "valor",
+  "schema.valueOrMePlaceholder": "valor ou {{me.email}}",
+  "schema.optionLabelsIn": "etiquetas das opções em",
+  "schema.saveLabels": "Guardar etiquetas",
+  "schema.changeKindTo": "mudar o tipo para",
+  "schema.commaDecimals": "decimais com vírgula",
+  "schema.radixPlaceholder": "base",
+  "schema.numberBase": "Base numérica",
+  "schema.separatorPlaceholder": "separador",
+  "schema.listSeparator": "Separador de lista",
+  "schema.previewConversion": "Pré-visualizar a conversão",
+
+  // The value-pattern input's accessible name (B48 P2)
+  "schema.valuePatternLabel": "Padrão do valor",
+
+  // SchemaPanel stragglers: match-on option, portal rule hint, add rule (B48 P2)
+  "schema.matchOnField": "corresponder por {name}",
+  "schema.addRule": "＋ adicionar regra",
+  "schema.portalRulesA":
+    "As regras combinam-se com E. Os valores podem referenciar a pessoa com sessão iniciada:",
+  "schema.portalRulesB": "A configuração clássica: um campo de e-mail que",
+  "schema.portalRulesEquals": "é igual a",
+  "schema.portalRulesC":
+    "mostra a cada cliente as linhas que um criador arquivou sob o seu endereço.",
+
+  // The inline save link on the connector schedule (B48 P2)
+  "schema.saveLower": "guardar",
 };

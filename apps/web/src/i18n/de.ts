@@ -443,4 +443,177 @@ export const de: Partial<Record<TranslationKey, string>> = {
 
   // The record-id metadata column header (B48 P1)
   "data.metaId": "ID",
+
+  // SchemaPanel HelpTip labels (B48 P2)
+  "schema.helpSyncSchedule": "Hilfe zum Synchronisierungsplan",
+  "schema.helpConnectorMatch": "Hilfe zum Abgleichfeld des Konnektors",
+  "schema.helpDeliveryMatch": "Hilfe zum Abgleichfeld der Zustellung",
+  "schema.helpCommaDecimals": "Hilfe zu Komma-Dezimalstellen",
+  "schema.helpNumberBase": "Hilfe zur Zahlenbasis",
+  "schema.helpListSeparator": "Hilfe zum Listentrennzeichen",
+  "schema.helpCreateLink": "Hilfe zum öffentlichen Erfassungslink",
+  "schema.helpReadOnly": "Hilfe zu „schreibgeschützt“",
+  "schema.helpHelperField": "Hilfe zu Hilfsfeldern",
+  "schema.helpIndexing": "Hilfe zur Indizierung",
+  "schema.helpInlineEdit": "Hilfe zur Bearbeitung an Ort und Stelle",
+  "schema.helpFieldEditor": "Hilfe zum Feld-Editor",
+  "schema.helpTranslatable": "Hilfe zu „übersetzbar“",
+  "schema.helpValuePattern": "Hilfe zum Wertemuster",
+  "schema.helpPortalVisibility": "Hilfe zur Portal-Sichtbarkeit",
+  "schema.helpClosedPeriods": "Hilfe zu abgeschlossenen Perioden",
+  "schema.helpRecordLabel": "Hilfe zur Datensatzbezeichnung",
+  "schema.helpRecordColour": "Hilfe zur Datensatzfarbe",
+
+  // SchemaPanel HelpTip prose (B48 P2)
+  "schema.proseSyncSchedule":
+    "Auf diesen Plan hin automatisch synchronisieren, als Cron geschrieben — {example} für stündlich. Leer heißt: nur manuell.",
+  "schema.proseConnectorMatch":
+    "Eine synchronisierte Zeile, deren Wert hier bereits vorhanden ist, aktualisiert diesen Datensatz, statt einen weiteren einzufügen.",
+  "schema.proseDeliveryMatch":
+    "Eine Zustellung, deren Wert hier bereits vorhanden ist, aktualisiert diesen Datensatz, statt einen weiteren anzulegen. Wählbar sind nur oben zugeordnete Felder.",
+  "schema.proseCommaDecimals":
+    "Das Komma als Dezimaltrennzeichen behandeln, sodass „1 234,56“ zu 1234.56 wird.",
+  "schema.proseNumberBase":
+    "Ganze Zahlen in dieser Basis lesen (2–36) — 16 für hexadezimal, 2 für binär. Leer heißt dezimal.",
+  "schema.proseListSeparator": "Listenelemente an dieser Zeichenfolge trennen statt an Kommas.",
+  "schema.proseCreateLink":
+    "Eine geheime URL, über die jede Person genau einen Datensatz in diese Tabelle einreichen kann — ohne Konto und ohne Zugriff auf den Rest der App.",
+  "schema.proseReadOnly":
+    "Nach dem Anlegen kann niemand die Werte ändern — auch keine Admins. Für maschinell verwaltete oder einmalig geschriebene Daten.",
+  "schema.proseHelperFieldA":
+    "Behält den Wert, blendet das Feld aus: nicht im Formular, nicht in der Spaltenliste. Für die Arbeitsteile einer Berechnung — eine Zwischensumme, die eine Formel braucht, ein Code, den ein Import mitbringt.",
+  "schema.proseHelperFieldStrong": "Keine Datenschutzeinstellung",
+  "schema.proseHelperFieldB":
+    ": Der Wert steht weiterhin in Exporten und in der API. Um ihn Personen vorzuenthalten, setzen Sie stattdessen das Leserecht des Feldes.",
+  "schema.proseIndexing":
+    "Einen Index auf diesem Feld halten, damit Filtern und Sortieren schnell bleiben, während die Tabelle wächst. Wird im Hintergrund aufgebaut; Sie können weiterarbeiten.",
+  "schema.proseInlineEdit":
+    "Den Wert dieses Feldes direkt in der Tabelle bearbeiten, per Klick auf die Zelle (die Inline-Bearbeitung des Altsystems). Bei schreibgeschützten oder berechneten Feldern nicht angeboten.",
+  "schema.proseFieldEditor":
+    "Welches Bedienelement Personen zum Ausfüllen dieses Feldes benutzen. Der Editor eines Plugins ändert nur das — gespeichert wird weiterhin der Wert dieser Feldart, gleich validiert und lesbar für Exporte, Formeln und die API, ob das Plugin installiert ist oder nicht.",
+  "schema.proseTranslatable":
+    "Datensätze können Übersetzungen dieses Feldes in den Inhaltssprachen der App tragen (M58); der gespeicherte Wert bleibt in der Standardsprache.",
+  "schema.proseValuePattern":
+    "Werte müssen diesem regulären Ausdruck entsprechen; geprüft beim Tippen und noch einmal beim Speichern des Datensatzes.",
+  "schema.prosePortalVisibility":
+    "Externe Portalnutzer — Personen ohne Platz in diesem Arbeitsbereich — können hier Datensätze einreichen und die selbst eingereichten sehen, mehr nicht.",
+  "schema.proseClosedPeriods":
+    "Datensätze mit einem Datum am oder vor dem Abschlusstag sind festgeschrieben: keine Änderungen, keine Löschungen, und nichts Neues mit einem Datum in der Periode — Untertabellenzeilen werden mit ihrem übergeordneten Datensatz festgeschrieben. Einen Monat abzuschließen heißt, den Tag vorzurücken; ihn wieder zu öffnen heißt, ihn zurückzusetzen, und beides landet in der Konfigurationshistorie der App.",
+  "schema.proseRecordLabel":
+    "Die Felder, aus denen sich die Anzeigebezeichnung jedes Datensatzes zusammensetzt — überall dort, wo ein Datensatz benannt statt vollständig gezeigt wird. Klicken Sie sie in der Reihenfolge an, in der sie gelesen werden sollen.",
+  "schema.proseRecordColour":
+    "Das Feld, dessen Wert jeden Datensatz einfärbt, wo eine Ansicht Farbe zeigt — etwa den Rand einer Ordnerkachel. Entweder ein Farbfeld oder ein beliebiges Auswahlfeld, dessen Optionen Farben tragen („blockiert“ ist rot). Wird bei jeder Anzeige neu aus dem Feld gelesen, sodass eine Änderung am Feld die Farbe sofort ändert.",
+
+  // SchemaPanel controls, part 1: field row, flags, actions (B48 P2)
+  "schema.dataType": "Datentyp",
+  "schema.rename": "Umbenennen",
+  "schema.fieldName": "Feldname",
+  "schema.required": "erforderlich",
+  "schema.unique": "eindeutig",
+  "schema.readOnly": "schreibgeschützt",
+  "schema.helperField": "Hilfsfeld",
+  "schema.indexed": "indiziert",
+  "schema.inlineEdit": "Inline-Bearbeitung",
+  "schema.builtInEditor": "eingebauter Editor",
+  "schema.translatable": "übersetzbar",
+  "schema.editableBy": "bearbeitbar von",
+  "schema.visibleTo": "sichtbar für",
+  "schema.viewableBy": "einsehbar von",
+  "schema.save": "Speichern",
+  "schema.cancel": "Abbrechen",
+  "schema.delete": "Löschen",
+  "schema.addField": "Feld hinzufügen",
+  "schema.editFieldTitle": "Einstellungen und Zugriff dieses Feldes bearbeiten",
+  "schema.uniqueValues": "eindeutige Werte",
+  "schema.requiredConditionally": "erforderlich, bedingt",
+  "schema.roleRestricted": "rollenbeschränktes Feld",
+  "schema.valuePatternPlaceholder": "Muster (Regex)",
+  "schema.defaultPlaceholder": "Vorgabe",
+  "schema.prefillsNewRecords": "Füllt neue Datensätze vor",
+  "schema.strandedWarning":
+    "⚠ Dieses Speichern würde {count}{more} Datensätze mit einem Wert zurücklassen, den dieses Feld nicht mehr akzeptiert — zum Beispiel „{sample}“. Nichts wird gelöscht: sie bleiben, markiert, und erscheinen in der Problemliste der Tabelle.",
+  "schema.subTypes": "Untertypen",
+  "schema.noSubTypes":
+    "Keine — Datensätze eines Untertyps leben in einem übergeordneten Datensatz.",
+  "schema.addSubType": "Untertyp hinzufügen",
+  "schema.newSubTypeName": "Name des neuen Untertyps",
+
+  // SchemaPanel controls, part 2: type settings, connectors, links (B48 P2)
+  "schema.colour": "Farbe",
+  "schema.reset": "zurücksetzen",
+  "schema.pageSize": "Seitengröße",
+  "schema.hideDisplayOnly": "Ausblenden (nur Darstellung — keine Zugriffskontrolle)",
+  "schema.recordOpening": "Datensatz öffnen (Popup-Editor des Altsystems)",
+  "schema.opensAs": "öffnet als",
+  "schema.popupMode": "Popup-Modus",
+  "schema.popupWidth": "Popup-Breite",
+  "schema.hideOnRecordView": "In der Datensatzansicht ausblenden (Popup oder ganze Seite)",
+  "schema.showAsTab":
+    "als Reiter am übergeordneten Datensatz zeigen (statt als gestapelter Abschnitt)",
+  "schema.membersSeeOwn": "Mitglieder sehen nur ihre eigenen Datensätze",
+  "schema.membersEditOwn": "Mitglieder bearbeiten nur ihre eigenen Datensätze",
+  "schema.portalVisible": "im Portal sichtbar (externe Nutzer)",
+  "schema.closedPeriod": "Abgeschlossene Periode",
+  "schema.closedThrough": "abgeschlossen bis",
+  "schema.recordsPerParent":
+    "Datensätze je übergeordnetem Datensatz (Objektbeschränkungen des Altsystems)",
+  "schema.childCountHint":
+    "„Höchstens“ weist den Datensatz ab, der es überschreiten würde; „mindestens“ weist das Löschen ab, das darunter fallen würde — ein übergeordneter Datensatz hat bei seiner Anlage keine Kinder, eine Untergrenze lässt sich also nur beim Verringern durchsetzen.",
+  "schema.recordLabel": "Datensatzbezeichnung",
+  "schema.recordLabelHint":
+    "Wählen Sie die Felder (in der Reihenfolge), die jeden Datensatz überall benennen — Beziehungen, Suche, Brotkrumen. Nicht gesetzt = automatisch (erstes Textfeld mit einem Wert).",
+  "schema.recordColour": "Datensatzfarbe",
+  "schema.noColourSources":
+    "Fügen Sie dieser Tabelle ein Farbfeld hinzu oder setzen Sie Farben auf die Optionen eines Auswahlfeldes, um dies zu nutzen.",
+  "schema.dataLicence": "Datenlizenz",
+  "schema.overrideForTable": "Für diese Tabelle überschreiben",
+  "schema.dataConnectors": "Datenkonnektoren",
+  "schema.connectorsHint":
+    "Zeilen aus einer externen Quelle in diese Tabelle holen. Quellspalten werden über den Namen auf Felder abgebildet. Ein Abgleichfeld macht aus einer erneuten Synchronisierung desselben Wertes eine Aktualisierung statt einer neuen Zeile; ein Plan synchronisiert automatisch statt nur auf Abruf.",
+  "schema.syncNow": "Jetzt synchronisieren",
+  "schema.addConnector": "Konnektor hinzufügen",
+  "schema.matchOn": "abgleichen über",
+  "schema.syncSchedulePlaceholder": "Cron (aus)",
+  "schema.syncSchedule": "Synchronisierungsplan",
+  "schema.matchField": "Abgleichfeld",
+  "schema.deliveryMatchField": "Abgleichfeld der Zustellung",
+  "schema.inboundWebhook": "Eingehender Webhook",
+  "schema.webhookHint":
+    "Eine URL, an die ein externes System (n8n, Zapier, Stripe…) JSON POSTet und damit hier einen Datensatz anlegt oder aktualisiert — ohne Konto, ohne Formular.",
+  "schema.incomingKeyPlaceholder": "eingehender JSON-Schlüssel (customer.email)",
+  "schema.revoke": "widerrufen",
+  "schema.rotate": "erneuern",
+  "schema.mintNewSecret": "Neues Geheimnis erzeugen — der alte Link hört auf zu funktionieren",
+  "schema.publicCreateLink": "Öffentlicher Erfassungslink",
+  "schema.createLink": "Link erstellen",
+  "schema.portalUsersSee": "Portalnutzer sehen",
+  "schema.acceptSubmissions": "Einreichungen annehmen",
+  "schema.remove": "entfernen",
+  "schema.valuePlaceholder": "Wert",
+  "schema.valueOrMePlaceholder": "Wert oder {{me.email}}",
+  "schema.optionLabelsIn": "Optionsbezeichnungen in",
+  "schema.saveLabels": "Bezeichnungen speichern",
+  "schema.changeKindTo": "Art ändern in",
+  "schema.commaDecimals": "Komma-Dezimalstellen",
+  "schema.radixPlaceholder": "Basis",
+  "schema.numberBase": "Zahlenbasis",
+  "schema.separatorPlaceholder": "Trennzeichen",
+  "schema.listSeparator": "Listentrennzeichen",
+  "schema.previewConversion": "Umwandlung vorschauen",
+
+  // The value-pattern input's accessible name (B48 P2)
+  "schema.valuePatternLabel": "Wertemuster",
+
+  // SchemaPanel stragglers: match-on option, portal rule hint, add rule (B48 P2)
+  "schema.matchOnField": "abgleichen über {name}",
+  "schema.addRule": "＋ Regel hinzufügen",
+  "schema.portalRulesA":
+    "Regeln werden mit UND verknüpft. Werte dürfen die angemeldete Person referenzieren:",
+  "schema.portalRulesB": "Der klassische Aufbau: ein E-Mail-Feld, das",
+  "schema.portalRulesEquals": "gleich",
+  "schema.portalRulesC":
+    "zeigt jedem Kunden die Zeilen, die ein Ersteller unter seiner Adresse abgelegt hat.",
+
+  // The inline save link on the connector schedule (B48 P2)
+  "schema.saveLower": "speichern",
 };
