@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { api, type Entry, type TypeNode } from "../api";
 import { authClient, useSession } from "../auth-client";
 import { buildInputContext } from "../fieldContext";
+import { useT } from "../i18n";
 import { clientRegistry } from "../plugins";
 import PublicNotice from "../components/PublicNotice";
 import PublishedPageBody from "../components/PublishedPageBody";
@@ -24,6 +25,7 @@ import { clearServiceWorkerCaches } from "../registerServiceWorker";
  * exactly the page an unverified reader needs.
  */
 function PortalPages({ workspaceId, appId }: { workspaceId: string; appId: string }) {
+  const t = useT();
   const pages = useQuery({
     queryKey: ["portal", workspaceId, appId, "pages"],
     queryFn: () => api.portalPages(workspaceId, appId),
@@ -46,9 +48,9 @@ function PortalPages({ workspaceId, appId }: { workspaceId: string; appId: strin
           className="mb-4 text-sm text-blue-600 hover:underline"
           onClick={() => setOpenId(null)}
         >
-          ← All pages
+          {t("portal.allPages")}
         </button>
-        {page.isLoading && <p className="text-gray-400">Loading…</p>}
+        {page.isLoading && <p className="text-gray-400">{t("portal.loading")}</p>}
         {page.data && (
           <>
             <h2 className="mb-4 font-bold text-xl">{page.data.title}</h2>
@@ -61,7 +63,9 @@ function PortalPages({ workspaceId, appId }: { workspaceId: string; appId: strin
 
   return (
     <section className="mb-8" data-testid="portal-pages">
-      <h2 className="mb-2 font-semibold text-gray-400 text-xs uppercase tracking-wide">Pages</h2>
+      <h2 className="mb-2 font-semibold text-gray-400 text-xs uppercase tracking-wide">
+        {t("portal.pages")}
+      </h2>
       <ul className="flex flex-col gap-0.5">
         {listed.map((one) => (
           <li key={one.id}>
@@ -94,6 +98,7 @@ function PortalAuth({
 }) {
   // Log in first when sign-up is refused here: the tab that cannot work must
   // not be the one the visitor lands on.
+  const t = useT();
   const [mode, setMode] = useState<"signup" | "login" | "magic">(canSignUp ? "signup" : "login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -146,10 +151,9 @@ function PortalAuth({
     return (
       <div className="mx-auto mt-16 max-w-sm rounded-lg border p-6 text-center">
         <div className="mb-2 text-3xl">📬</div>
-        <h2 className="mb-2 text-lg font-medium">Check your inbox</h2>
+        <h2 className="mb-2 text-lg font-medium">{t("portal.checkInbox")}</h2>
         <p className="text-sm text-gray-600 dark:text-gray-300">
-          If <span className="font-medium">{email}</span> can be used here, we have sent it a link.
-          Follow the link to log in.
+          {t("portal.checkInboxBody", { email })}
         </p>
         <button
           type="button"
@@ -159,7 +163,7 @@ function PortalAuth({
             setMode("login");
           }}
         >
-          Back to log in
+          {t("portal.backToLogin")}
         </button>
       </div>
     );
@@ -175,7 +179,7 @@ function PortalAuth({
         {appName}
       </h1>
       <p className="mb-4 text-sm text-gray-500">
-        {canSignUp ? "Sign in, or create an account to get started." : "Sign in to continue."}
+        {canSignUp ? t("portal.signInOrCreate") : t("portal.signInOnly")}
       </p>
       <div className="mb-4 flex gap-4 text-sm font-medium" data-testid="portal-tabs">
         {/* Offered only where it can work: sign-up is per-app, and the server
@@ -186,7 +190,7 @@ function PortalAuth({
             className={mode === "signup" ? "text-blue-600" : "text-gray-400"}
             onClick={() => setMode("signup")}
           >
-            Create account
+            {t("portal.createAccount")}
           </button>
         )}
         <button
@@ -194,14 +198,14 @@ function PortalAuth({
           className={mode === "login" ? "text-blue-600" : "text-gray-400"}
           onClick={() => setMode("login")}
         >
-          Log in
+          {t("portal.logIn")}
         </button>
       </div>
       <form className="flex flex-col gap-2" onSubmit={submit}>
         {(mode === "signup" || mode === "magic") && (
           <input
             className="rounded-lg border px-3 py-1.5 text-sm"
-            placeholder="Your name"
+            placeholder={t("portal.yourName")}
             value={name}
             onChange={(event) => setName(event.target.value)}
             required={mode === "signup"}
@@ -210,7 +214,7 @@ function PortalAuth({
         <input
           className="rounded-lg border px-3 py-1.5 text-sm"
           type="email"
-          placeholder="Email"
+          placeholder={t("portal.email")}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           required
@@ -219,7 +223,7 @@ function PortalAuth({
           <input
             className="rounded-lg border px-3 py-1.5 text-sm"
             type="password"
-            placeholder="Password (8+ characters)"
+            placeholder={t("portal.password")}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             required
@@ -230,7 +234,11 @@ function PortalAuth({
           type="submit"
           disabled={pending}
         >
-          {mode === "signup" ? "Create account" : mode === "magic" ? "Email me a link" : "Log in"}
+          {mode === "signup"
+            ? t("portal.createAccount")
+            : mode === "magic"
+              ? t("portal.emailMeALink")
+              : t("portal.logIn")}
         </button>
         {signupMode.data?.magicLink && mode !== "magic" && (
           <button
@@ -238,7 +246,7 @@ function PortalAuth({
             className="text-left text-xs text-blue-600 hover:underline"
             onClick={() => setMode("magic")}
           >
-            No password? Email me a sign-in link instead
+            {t("portal.noPassword")}
           </button>
         )}
         {mode === "magic" && (
@@ -247,7 +255,7 @@ function PortalAuth({
             className="text-left text-xs text-gray-500 hover:underline"
             onClick={() => setMode("login")}
           >
-            Use a password instead
+            {t("portal.usePassword")}
           </button>
         )}
         {error && <p className="text-sm text-red-600">{error}</p>}
@@ -321,6 +329,7 @@ function PortalTable({
     fields: TypeNode[];
   };
 }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState<Record<string, unknown>>({});
@@ -413,7 +422,7 @@ function PortalTable({
               disabled={create.isPending}
               onClick={() => create.mutate()}
             >
-              Submit
+              {t("portal.submit")}
             </button>
             {create.isError && (
               <span className="ml-2 text-sm text-red-600">{create.error.message}</span>
@@ -467,14 +476,14 @@ function PortalTable({
                       disabled={update.isPending}
                       onClick={() => update.mutate()}
                     >
-                      Save
+                      {t("portal.save")}
                     </button>
                     <button
                       className="text-xs text-gray-500 hover:underline"
                       type="button"
                       onClick={() => setEditingId(null)}
                     >
-                      Cancel
+                      {t("portal.cancel")}
                     </button>
                     {update.isError && (
                       <p className="mt-1 text-xs text-red-600">{update.error.message}</p>
@@ -501,7 +510,7 @@ function PortalTable({
                           setEditingId(entry.id);
                         }}
                       >
-                        Edit
+                        {t("portal.edit")}
                       </button>
                     )}
                   </td>
@@ -511,7 +520,7 @@ function PortalTable({
             {(entries.data ?? []).length === 0 && (
               <tr>
                 <td className="px-3 py-4 text-gray-400" colSpan={table.fields.length + 1}>
-                  {table.access === "own" ? "You haven't added anything yet." : "Nothing here yet."}
+                  {table.access === "own" ? t("portal.emptyOwn") : t("portal.emptyAll")}
                 </td>
               </tr>
             )}
@@ -525,6 +534,7 @@ function PortalTable({
 /** Public external-user portal for one app (M48). */
 export default function PortalPage() {
   const { workspaceId, appId } = useParams({ from: "/portal/$workspaceId/$appId" });
+  const t = useT();
   const session = useSession();
   const queryClient = useQueryClient();
 
@@ -555,7 +565,8 @@ export default function PortalPage() {
       .catch(() => {});
   }, [session.data, me.isError, claimAttempted, workspaceId, appId, queryClient]);
 
-  if (session.isPending || meta.isLoading) return <p className="p-8 text-gray-400">Loading…</p>;
+  if (session.isPending || meta.isLoading)
+    return <p className="p-8 text-gray-400">{t("portal.loading")}</p>;
 
   // Not signed in, or signed in but without portal access → show the auth card.
   if (!session.data || me.isError) {
@@ -566,12 +577,7 @@ export default function PortalPage() {
     // somebody holding the link, and telling them apart would answer a
     // question they were not asked.
     if (meta.data && !meta.data.portal)
-      return (
-        <PublicNotice>
-          This portal is not available. The link may have been taken down, or the address may be
-          incomplete.
-        </PublicNotice>
-      );
+      return <PublicNotice>{t("portal.unavailable")}</PublicNotice>;
     return (
       <div className="mx-auto max-w-4xl px-4 py-8 font-sans">
         <PortalAuth
@@ -583,7 +589,7 @@ export default function PortalPage() {
       </div>
     );
   }
-  if (!me.data) return <p className="p-8 text-gray-400">Loading…</p>;
+  if (!me.data) return <p className="p-8 text-gray-400">{t("portal.loading")}</p>;
 
   const brand = me.data.appConfig?.brandColor ?? null;
   return (
@@ -604,7 +610,7 @@ export default function PortalPage() {
               .then(() => window.location.reload())
           }
         >
-          Log out
+          {t("portal.logOut")}
         </button>
       </div>
       {me.data.appConfig?.welcomeMessage && (
@@ -613,14 +619,11 @@ export default function PortalPage() {
       <PortalPages workspaceId={workspaceId} appId={appId} />
       {!me.data.verified ? (
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800">
-          <p className="font-medium">Please verify your email address.</p>
-          <p className="mt-1">
-            We've sent a verification link to your inbox. Once you confirm it, your records will
-            appear here.
-          </p>
+          <p className="font-medium">{t("portal.verifyTitle")}</p>
+          <p className="mt-1">{t("portal.verifyBody")}</p>
         </div>
       ) : me.data.tables.length === 0 ? (
-        <p className="text-gray-400">This portal has no data types yet.</p>
+        <p className="text-gray-400">{t("portal.noTables")}</p>
       ) : (
         me.data.tables.map((table) => (
           <PortalTable key={table.id} workspaceId={workspaceId} appId={appId} table={table} />

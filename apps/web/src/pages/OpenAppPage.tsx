@@ -7,7 +7,7 @@ import EntryFormPanel from "../components/EntryFormPanel";
 import PublishedPageBody from "../components/PublishedPageBody";
 import { authClient, useSession } from "../auth-client";
 import { effectiveContentLang } from "../contentLang";
-import { LOCALES, useI18n } from "../i18n";
+import { LOCALES, useI18n, useT } from "../i18n";
 import { clientRegistry } from "../plugins";
 import { buildCellContext } from "../fieldContext";
 import { usePageMeta } from "../seo";
@@ -36,6 +36,7 @@ export default function OpenAppPage() {
   const [showData, setShowData] = useState(false);
 
   const { language } = useI18n();
+  const t = useT();
 
   const app = useQuery({
     queryKey: ["open", workspaceId, appId, unlocked],
@@ -131,7 +132,7 @@ export default function OpenAppPage() {
   });
   const join = useMutation({
     mutationFn: () => api.requestJoin(workspaceId, "via public app page"),
-    onSuccess: () => setJoinNote("Request sent — an admin will review it."),
+    onSuccess: () => setJoinNote(t("openApp.joinSent")),
   });
 
   // A stale/revoked capture token comes back as 403 needsCapture on the
@@ -162,11 +163,11 @@ export default function OpenAppPage() {
             className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white"
             onClick={() => setShowData(true)}
           >
-            Open the app →
+            {t("openApp.openApp")}
           </button>
           {/* B32 (legacy `wl`): an app that asked to be unbranded drops the
               attribution on its own public pages too. */}
-          {!whiteLabel && <span className="text-gray-300 text-xs">Powered by Simitless</span>}
+          {!whiteLabel && <span className="text-gray-300 text-xs">{t("openApp.poweredBy")}</span>}
         </div>
       </div>
     );
@@ -181,7 +182,7 @@ export default function OpenAppPage() {
   ) {
     return (
       <div className="mx-auto mt-24 max-w-sm rounded-xl border p-8 font-sans">
-        <h1 className="mb-3 text-xl font-bold">This app is protected</h1>
+        <h1 className="mb-3 text-xl font-bold">{t("openApp.protected")}</h1>
         <form
           className="flex gap-2"
           onSubmit={(event) => {
@@ -192,12 +193,12 @@ export default function OpenAppPage() {
           <input
             className="flex-1 rounded-lg border px-3 py-2"
             type="password"
-            placeholder="Passphrase"
+            placeholder={t("openApp.passphrase")}
             value={passphrase}
             onChange={(event) => setPassphrase(event.target.value)}
           />
           <button className="rounded-lg bg-blue-600 px-4 py-2 text-white" type="submit">
-            Open
+            {t("openApp.open")}
           </button>
         </form>
       </div>
@@ -206,7 +207,9 @@ export default function OpenAppPage() {
   if (app.isError)
     return <p className="mx-auto mt-24 max-w-md text-center text-red-600">{app.error.message}</p>;
   if (!app.data)
-    return <p className="mx-auto mt-24 max-w-md text-center text-gray-400">Loading…</p>;
+    return (
+      <p className="mx-auto mt-24 max-w-md text-center text-gray-400">{t("openApp.loading")}</p>
+    );
 
   // B15 guest capture interstitial (legacy openAccessIntersticial): shown
   // once, before any data — required fields block, optional ones don't.
@@ -240,9 +243,7 @@ export default function OpenAppPage() {
           {app.data.icon && <span className="mr-1">{String(app.data.icon)}</span>}
           {app.data.name}
         </h1>
-        <p className="mb-4 text-sm text-gray-500">
-          The publisher of this app asks visitors to introduce themselves.
-        </p>
+        <p className="mb-4 text-sm text-gray-500">{t("openApp.introduceYourself")}</p>
         <form
           className="flex flex-col gap-3"
           onSubmit={(event) => {
@@ -250,15 +251,15 @@ export default function OpenAppPage() {
             access.mutate();
           }}
         >
-          {captureField("name", collect?.name, "Name", "text")}
-          {captureField("email", collect?.email, "Email", "email")}
-          {captureField("phone", collect?.phone, "Phone", "tel")}
+          {captureField("name", collect?.name, t("openApp.captureName"), "text")}
+          {captureField("email", collect?.email, t("openApp.captureEmail"), "email")}
+          {captureField("phone", collect?.phone, t("openApp.capturePhone"), "tel")}
           <button
             className="rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
             type="submit"
             disabled={access.isPending}
           >
-            Continue
+            {t("openApp.continue")}
           </button>
           {access.isError && <p className="text-sm text-red-600">{access.error.message}</p>}
         </form>
@@ -299,13 +300,13 @@ export default function OpenAppPage() {
                 type="button"
                 onClick={() => join.mutate()}
               >
-                Request to join this workspace
+                {t("openApp.requestJoin")}
               </button>
             )}
           </span>
         ) : (
           <a className="text-sm text-blue-600 hover:underline" href="/">
-            Sign in to request access
+            {t("openApp.signInToRequest")}
           </a>
         )}
       </div>
@@ -324,7 +325,7 @@ export default function OpenAppPage() {
 
       {contentLangs.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-1 text-sm">
-          <span className="mr-1 text-gray-400" title="Content language">
+          <span className="mr-1 text-gray-400" title={t("openApp.contentLanguage")}>
             🌐
           </span>
           <button
@@ -332,7 +333,7 @@ export default function OpenAppPage() {
             type="button"
             onClick={() => pickLang("")}
           >
-            default
+            {t("openApp.langDefault")}
           </button>
           {contentLangs.map((lang) => (
             <button
@@ -379,11 +380,11 @@ export default function OpenAppPage() {
               type="button"
               onClick={() => setSubmitting(true)}
             >
-              + Submit an entry
+              {t("openApp.submitEntry")}
             </button>
           )}
           {submit.isSuccess && !submitting && (
-            <span className="ml-3 text-sm text-green-700">Thanks — your entry was recorded.</span>
+            <span className="ml-3 text-sm text-green-700">{t("openApp.entryRecorded")}</span>
           )}
         </div>
       )}
@@ -421,7 +422,7 @@ export default function OpenAppPage() {
             {rows.data?.entries.length === 0 && (
               <tr>
                 <td className="px-3 py-3 text-gray-400" colSpan={visibleFields.length || 1}>
-                  No records yet.
+                  {t("openApp.noRecords")}
                 </td>
               </tr>
             )}
@@ -429,13 +430,13 @@ export default function OpenAppPage() {
         </table>
       </div>
       <p className="mt-3 text-xs text-gray-400">
-        Public read-only view · powered by Simitless ·{" "}
+        {t("openApp.footer")}{" "}
         <Link
           className="hover:underline"
           to="/open/$workspaceId/$appId/legal"
           params={{ workspaceId, appId }}
         >
-          Terms &amp; data licence
+          {t("openApp.termsLink")}
         </Link>
       </p>
     </div>

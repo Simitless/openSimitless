@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B52 | **The visitor surfaces, in the visitor's language** | ✅ | section below — B48 translated the maker's screens and stopped at the app's doors; the portal, the shared view, the published page, the public create form, an open app and its terms, and the invitation link were all still English. 94 keys × 12 locales, every English value byte-identical, proved by a browser context in `fr-FR` and one in `cy` with no session |
 | B51 | **The invitation link, before you have an account** | ✅ | section below — a signed-out invitee used to get the platform's ordinary sign-in card with no mention of the invitation, the workspace or the role, which is what every *new* colleague's first click looks like. The invitation is now read from a public endpoint (the token is the grant, as it is for a share) and the auth card renders under it — the shape B38's hand-over link already used |
 | B50 | **Presence on the record screen** (#12 P2's last piece) | ✅ | section below — two people opening the same record now see each other, on the full page and in the popup alike. The store, the access check and the avatar stack all shipped with B46; nothing ever passed an `entryId`, so this is the placement and nothing else. A record is its own place, not a corner of its table's — the e2e proves it by putting the colleague on the *other* record of the same table |
 | B49 | **The autofocus that claimed locks** (`useAutofocusRef`'s default) | ✅ | section below — every field Input focused itself on mount, so opening a record put the cursor in its *last* field and claimed that field's edit lock for somebody who typed nothing; the public portal form did it too. One default flipped to match native `autoFocus`. This was also what made `realtime-fanout.spec.ts` intermittently red for a month: the field the colleague's browser was holding was the one the spec tried to lock, and a refused claim is a 200 that publishes nothing |
@@ -2454,11 +2455,48 @@ question a guessed address should have answered.
   invitation journey there is — a new colleague, invited by email — and the
   page says nothing about why they are there. Fixing it needs a public
   `invitations/:token` read (the current one is behind `requireUser`), which
-  is a disclosure decision rather than a layout change.
+  is a disclosure decision rather than a layout change. **Fixed by B51
+  (2026-08-14).**
 - *The public surfaces are English-only.* The portal, the share reader, the
   create form and the notices above are hardcoded English while the maker's
   screens went through twelve locales in B48. The people on these pages are
-  the ones least likely to share the maker's language.
+  the ones least likely to share the maker's language. **Fixed by B52
+  (2026-08-14).** Both recorded items are now closed.
+
+## B52 — The visitor surfaces, in the visitor's language ✅ shipped (2026-08-14)
+
+The visitor sweep's second recorded item, and the last of the two. B48 took
+the *maker's* screens through the twelve dictionaries — `EntriesArea`,
+`EntriesTable`, then `SchemaPanel` — and stopped at the app's own doors. What
+was left in English was every page a **stranger** sees: the app portal, a
+shared view, a published page, the public create form, an open app and its
+auto-composed terms, and the invitation link.
+
+Those are the pages least likely to share the maker's language. A maker in
+Cardiff building for Welsh speakers had a translated schema editor and an
+English form for the people filling it in, which is the wrong way round.
+
+**94 keys × 12 locales**, under six prefixes named for the surface —
+`portal.`, `share.`, `createLink.`, `invite.`, `openApp.`, `legal.` — all
+through `/i18n-key`, so `i18n.test.ts`'s parity, placeholder and non-empty
+assertions hold. Every English value is byte-identical to what was there
+before, which is what lets the existing e2e assertions stand unchanged as
+proof that nothing moved.
+
+**The language was already resolving correctly**: `detectLanguage()` reads
+`navigator.languages` with an explicit choice in `localStorage` winning, so a
+signed-out visitor has always had a language — there was simply nothing
+translated for it to select. `public-locale.spec.ts` drives it the way a
+visitor does, with a browser context in `fr-FR` and one in `cy` and no session
+anywhere, and asserts that the maker's own words (table names, records) stay
+the maker's while the chrome around them changes.
+
+Two sentences kept their fragments deliberately, and say why in the code: the
+legal page's "composed from what *AppName* declares" wraps a link that has to
+BE the app's name, and the invite page's role sentence went the other way —
+it was assembled around a `<strong>` and is now one key with a `{role}`
+placeholder, because half these languages put the role somewhere else in the
+sentence. That is B48's lesson applied rather than re-learnt.
 
 ## B6 P3 — SAML sign-in ✅ shipped (2026-08-13)
 

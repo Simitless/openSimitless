@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { api } from "../api";
 import { LicenceBadge } from "../components/LicenceControls";
-import { useI18n } from "../i18n";
+import { useI18n, useT } from "../i18n";
 import { getLicence } from "../licences";
 import { usePageMeta } from "../seo";
 
@@ -14,6 +14,7 @@ import { usePageMeta } from "../seo";
 export default function OpenLegalPage() {
   const { workspaceId, appId } = useParams({ from: "/open/$workspaceId/$appId/legal" });
   const { language } = useI18n();
+  const t = useT();
   const legal = useQuery({
     queryKey: ["open", workspaceId, appId, "legal"],
     queryFn: () => api.openLegal(workspaceId, appId),
@@ -30,7 +31,7 @@ export default function OpenLegalPage() {
     return (
       <main className="mx-auto max-w-2xl p-8">
         <p className="text-gray-500">
-          This page is only available for public apps.{" "}
+          {t("legal.publicOnly")}{" "}
           <Link className="text-blue-600 hover:underline" to="/welcome">
             Simitless
           </Link>
@@ -43,68 +44,71 @@ export default function OpenLegalPage() {
 
   return (
     <main className="mx-auto max-w-2xl p-8">
-      <h1 className="mb-1 text-xl font-semibold">Terms of use &amp; data licence</h1>
+      <h1 className="mb-1 text-xl font-semibold">{t("legal.title")}</h1>
+      {/* The app's name is a LINK inside the sentence, so this one stays in
+        two halves — the alternative is a link that is not the app's name. */}
       <p className="mb-6 text-sm text-gray-500">
-        Automatically composed from what{" "}
+        {t("legal.composedA")}{" "}
         <Link
           className="text-blue-600 hover:underline"
           to="/open/$workspaceId/$appId"
           params={{ workspaceId, appId }}
         >
           {data.appName}
-        </Link>{" "}
-        declares.
+        </Link>
+        {t("legal.composedB")}
       </p>
 
       <dl className="space-y-4 text-sm">
         <div>
           <dt className="font-semibold uppercase tracking-wide text-xs text-gray-500">
-            The application
+            {t("legal.theApp")}
           </dt>
           <dd className="mt-1">
             {data.appName}
             {data.description ? ` — ${data.description}` : ""}
-            {!data.description && <span className="text-gray-400"> (no description set yet)</span>}
-          </dd>
-        </div>
-
-        <div>
-          <dt className="font-semibold uppercase tracking-wide text-xs text-gray-500">Operator</dt>
-          <dd className="mt-1">
-            {data.workspaceName ?? "A Simitless workspace"}
-            {data.operatorName ? `, administered by ${data.operatorName}` : ""}. Contact the
-            operator through the application itself.
-          </dd>
-        </div>
-
-        <div>
-          <dt className="font-semibold uppercase tracking-wide text-xs text-gray-500">Access</dt>
-          <dd className="mt-1">
-            This application is publicly readable.{" "}
-            {data.openSubmit
-              ? "Visitors may also submit new records; submissions go through the operator's data structure and may be moderated or removed."
-              : "Only workspace members can add or change records."}
+            {!data.description && (
+              <span className="text-gray-400"> {t("legal.noDescription")}</span>
+            )}
           </dd>
         </div>
 
         <div>
           <dt className="font-semibold uppercase tracking-wide text-xs text-gray-500">
-            Data licence
+            {t("legal.operator")}
+          </dt>
+          <dd className="mt-1">
+            {data.workspaceName ?? t("legal.aWorkspace")}
+            {data.operatorName ? t("legal.administeredBy", { name: data.operatorName }) : ""}
+            {t("legal.contactOperator")}
+          </dd>
+        </div>
+
+        <div>
+          <dt className="font-semibold uppercase tracking-wide text-xs text-gray-500">
+            {t("legal.access")}
+          </dt>
+          <dd className="mt-1">
+            {t("legal.publiclyReadable")}{" "}
+            {data.openSubmit ? t("legal.visitorsMaySubmit") : t("legal.membersOnlyWrite")}
+          </dd>
+        </div>
+
+        <div>
+          <dt className="font-semibold uppercase tracking-wide text-xs text-gray-500">
+            {t("legal.dataLicence")}
           </dt>
           <dd className="mt-1">
             {licence ? (
               <>
-                The data published here is provided under <LicenceBadge id={licence.id} />.
-                {licence.permissions.attribution && " Attribution is required."}
-                {!licence.permissions.commercial && " Commercial use is not permitted."}
-                {!licence.permissions.modifications && " Modified redistribution is not permitted."}
-                {licence.permissions.shareAlike && " Derived data must keep the same licence."}
+                {t("legal.providedUnder")} <LicenceBadge id={licence.id} />.
+                {licence.permissions.attribution && ` ${t("legal.attribution")}`}
+                {!licence.permissions.commercial && ` ${t("legal.noCommercial")}`}
+                {!licence.permissions.modifications && ` ${t("legal.noModified")}`}
+                {licence.permissions.shareAlike && ` ${t("legal.shareAlike")}`}
               </>
             ) : (
-              <span className="text-gray-500">
-                No explicit data licence is set — all rights reserved by the operator unless stated
-                otherwise.
-              </span>
+              <span className="text-gray-500">{t("legal.noLicence")}</span>
             )}
           </dd>
         </div>
@@ -112,10 +116,10 @@ export default function OpenLegalPage() {
         {data.termsUrl && (
           <div>
             <dt className="font-semibold uppercase tracking-wide text-xs text-gray-500">
-              Operator terms
+              {t("legal.operatorTerms")}
             </dt>
             <dd className="mt-1">
-              The operator publishes additional terms:{" "}
+              {t("legal.additionalTerms")}{" "}
               <a
                 className="text-blue-600 hover:underline"
                 href={data.termsUrl}
@@ -129,11 +133,10 @@ export default function OpenLegalPage() {
         )}
 
         <div>
-          <dt className="font-semibold uppercase tracking-wide text-xs text-gray-500">Platform</dt>
-          <dd className="mt-1 text-gray-500">
-            Hosted on Simitless. The platform stores the data on behalf of the operator and does not
-            claim rights over it.
-          </dd>
+          <dt className="font-semibold uppercase tracking-wide text-xs text-gray-500">
+            {t("legal.platform")}
+          </dt>
+          <dd className="mt-1 text-gray-500">{t("legal.hosted")}</dd>
         </div>
       </dl>
     </main>

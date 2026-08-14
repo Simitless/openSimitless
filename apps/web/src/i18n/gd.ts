@@ -623,4 +623,120 @@ export const gd: Partial<Record<TranslationKey, string>> = {
 
   // The inline save link on the connector schedule (B48 P2)
   "schema.saveLower": "sàbhail",
+
+  // B52 — the visitor surfaces: public create form, shared view, published page, invitation link
+  "createLink.title": "{table} ùr",
+  "createLink.intro":
+    "Lìon am foirm gu h-ìosal — thèid na chuireas tu a-steach dìreach dhan àite-obrach.",
+  "createLink.thanks": "Tapadh leat — chaidh na chuir thu a-steach a chlàradh.",
+  "createLink.again": "Cuir fear eile a-steach",
+  "createLink.loading": "'Ga luchdachadh…",
+  "createLink.gone":
+    "Chan eil am foirm seo ri fhaighinn. Dh'fhaodadh gun deach an ceangal a thoirt air falbh, no gu bheil an seòladh neo-choileanta.",
+  "share.loading": "'Ga luchdachadh…",
+  "share.poweredBy": "Air a chumhachdachadh le Simitless",
+  "share.readOnly": "{table} · leughadh a-mhàin",
+  "share.noEntries": "Gun chlàran.",
+  "share.viewGone":
+    "Chan eil an sealladh seo ri fhaighinn. Dh'fhaodadh gun deach fhoillseachadh a thoirt air ais, no gu bheil an seòladh neo-choileanta.",
+  "share.pageGone":
+    "Chan eil an duilleag seo ri fhaighinn. Dh'fhaodadh gun deach fhoillseachadh a thoirt air ais, no gu bheil an seòladh neo-choileanta.",
+  "invite.loading": "A' luchdachadh a' chuiridh…",
+  "invite.join": "Thig a-steach do {workspace}",
+  "invite.asRole": "Fhuair thu cuireadh mar {role}.",
+  "invite.accept": "Gabh ris a' chuireadh",
+  "invite.needsAccount": "Clàraich a-steach no cruthaich cunntas gu h-ìosal gus gabhail ris.",
+  "invite.spentAccepted":
+    "Chaidh an cuireadh seo a chleachdadh mu thràth. Clàraich a-steach agus bu chòir an t-àite-obrach a bhith a' feitheamh ort.",
+  "invite.spentDeclined":
+    "Chaidh an cuireadh seo a dhiùltadh. Iarr fear ùr air an neach a chuir thugad e.",
+  "invite.spentExpired":
+    "Dh'fhalbh an ùine air a' chuireadh seo. Iarr fear ùr air an neach a chuir thugad e.",
+  "invite.unknown":
+    "Chan eil an ceangal-cuiridh seo dligheach. Iarr fear ùr air an neach a chuir thugad e.",
+
+  // B52 — the app portal, as an external end user meets it
+  "portal.loading": "'Ga luchdachadh…",
+  "portal.pages": "Duilleagan",
+  "portal.allPages": "← Na duilleagan uile",
+  "portal.checkInbox": "Thoir sùil air a' bhogsa a-steach agad",
+  "portal.checkInboxBody":
+    "Ma ghabhas {email} a chleachdadh an seo, chuir sinn ceangal thuige. Lean an ceangal gus clàradh a-steach.",
+  "portal.backToLogin": "Air ais gu clàradh a-steach",
+  "portal.signInOrCreate": "Clàraich a-steach, no cruthaich cunntas gus tòiseachadh.",
+  "portal.signInOnly": "Clàraich a-steach gus leantainn air adhart.",
+  "portal.createAccount": "Cruthaich cunntas",
+  "portal.logIn": "Clàraich a-steach",
+  "portal.logOut": "Clàraich a-mach",
+  "portal.yourName": "D' ainm",
+  "portal.email": "Post-d",
+  "portal.password": "Facal-faire (8+ caractar)",
+  "portal.emailMeALink": "Cuir ceangal thugam air post-d",
+  "portal.noPassword": "Gun fhacal-faire? Cuir ceangal clàraidh thugam air post-d na àite",
+  "portal.usePassword": "Cleachd facal-faire na àite",
+  "portal.submit": "Cuir a-steach",
+  "portal.save": "Sàbhail",
+  "portal.cancel": "Sguir dheth",
+  "portal.edit": "Deasaich",
+  "portal.emptyOwn": "Cha do chuir thu dad ris fhathast.",
+  "portal.emptyAll": "Chan eil dad an seo fhathast.",
+  "portal.verifyTitle": "Dearbh an seòladh puist-d agad.",
+  "portal.verifyBody":
+    "Chuir sinn ceangal dearbhaidh dhan bhogsa a-steach agad. Cho luath 's a dhearbhas tu e, nochdaidh na clàran agad an seo.",
+  "portal.noTables": "Chan eil seòrsaichean dàta aig a' phort seo fhathast.",
+  "portal.unavailable":
+    "Chan eil am port seo ri fhaighinn. Dh'fhaodadh gun deach an ceangal a thoirt sìos, no gu bheil an seòladh neo-choileanta.",
+
+  // B52 — an open app and its auto-composed terms, as a visitor reads them
+  "openApp.loading": "'Ga luchdachadh…",
+  "openApp.poweredBy": "Air a chumhachdachadh le Simitless",
+  "openApp.openApp": "Fosgail an aplacaid →",
+  "openApp.protected": "Tha an aplacaid seo fo dhìon",
+  "openApp.passphrase": "Abairt-fhaire",
+  "openApp.open": "Fosgail",
+  "openApp.introduceYourself":
+    "Tha foillsichear na h-aplacaid seo ag iarraidh air luchd-tadhail iad fhèin a chur an aithne.",
+  "openApp.captureName": "Ainm",
+  "openApp.captureEmail": "Post-d",
+  "openApp.capturePhone": "Fòn",
+  "openApp.continue": "Lean air adhart",
+  "openApp.requestJoin": "Iarr a thighinn a-steach dhan àite-obrach seo",
+  "openApp.joinSent": "Chaidh an t-iarrtas a chur — nì rianaire lèirmheas air.",
+  "openApp.signInToRequest": "Clàraich a-steach gus inntrigeadh iarraidh",
+  "openApp.contentLanguage": "Cànan na susbaint",
+  "openApp.langDefault": "bunaiteach",
+  "openApp.submitEntry": "+ Cuir clàr a-steach",
+  "openApp.entryRecorded": "Tapadh leat — chaidh an clàr agad a chlàradh.",
+  "openApp.noRecords": "Gun chlàran fhathast.",
+  "openApp.footer": "Sealladh poblach leughaidh a-mhàin · air a chumhachdachadh le Simitless ·",
+  "openApp.termsLink": "Teirmichean is ceadachas dàta",
+  "legal.publicOnly": "Chan eil an duilleag seo ri fhaighinn ach do dh'aplacaidean poblach.",
+  "legal.title": "Teirmichean cleachdaidh is ceadachas dàta",
+  "legal.composedA": "Air a chur ri chèile gu fèin-obrachail bhon na tha",
+  "legal.composedB": " ag innse.",
+  "legal.theApp": "An aplacaid",
+  "legal.noDescription": "(gun tuairisgeul air a shuidheachadh fhathast)",
+  "legal.operator": "Gnìomhaiche",
+  "legal.aWorkspace": "Àite-obrach Simitless",
+  "legal.administeredBy": ", 'ga rianachd le {name}",
+  "legal.contactOperator": ". Cuir fios chun a' ghnìomhaiche tron aplacaid fhèin.",
+  "legal.access": "Inntrigeadh",
+  "legal.publiclyReadable": "Gabhaidh an aplacaid seo a leughadh gu poblach.",
+  "legal.visitorsMaySubmit":
+    "Faodaidh luchd-tadhail cuideachd clàran ùra a chur a-steach; thèid na chuirear a-steach tro structar dàta a' ghnìomhaiche agus faodar a mheasadh no a thoirt air falbh.",
+  "legal.membersOnlyWrite":
+    "Chan urrainn ach do bhuill an àite-obrach clàran a chur ris no atharrachadh.",
+  "legal.dataLicence": "Ceadachas dàta",
+  "legal.providedUnder": "Tha an dàta a tha air fhoillseachadh an seo ri fhaighinn fo",
+  "legal.attribution": "Tha feum air urram-ùghdair.",
+  "legal.noCommercial": "Chan eil cleachdadh malairteach ceadaichte.",
+  "legal.noModified": "Chan eil ath-sgaoileadh atharraichte ceadaichte.",
+  "legal.shareAlike": "Feumaidh dàta a thig às an aon cheadachas a chumail.",
+  "legal.noLicence":
+    "Cha deach ceadachas dàta soilleir a shuidheachadh — tha a h-uile còir aig a' ghnìomhaiche mura h-eil e air innse a chaochladh.",
+  "legal.operatorTerms": "Teirmichean a' ghnìomhaiche",
+  "legal.additionalTerms": "Tha an gnìomhaiche a' foillseachadh teirmichean a bharrachd:",
+  "legal.platform": "Àrd-ùrlar",
+  "legal.hosted":
+    "'Ga òstadh air Simitless. Bidh an t-àrd-ùrlar a' stòradh an dàta às leth a' ghnìomhaiche agus chan eil e ag agairt chòraichean air.",
 };
