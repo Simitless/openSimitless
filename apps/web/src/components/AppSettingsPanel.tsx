@@ -993,8 +993,8 @@ function PortalSection({
   // can send mail; otherwise it falls back to instant sign-up, which lets an
   // attacker probe which email addresses already have an account.
   const signupMode = useQuery({
-    queryKey: ["portal-signup-mode", workspaceId, application.id],
-    queryFn: () => api.portalSignupMode(workspaceId, application.id),
+    queryKey: ["portal-meta", workspaceId, application.id],
+    queryFn: () => api.portalMeta(workspaceId, application.id),
     enabled: on,
   });
   return (

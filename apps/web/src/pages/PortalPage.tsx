@@ -6,6 +6,7 @@ import { api, type Entry, type TypeNode } from "../api";
 import { authClient, useSession } from "../auth-client";
 import { buildInputContext } from "../fieldContext";
 import { clientRegistry } from "../plugins";
+import PublicNotice from "../components/PublicNotice";
 import PublishedPageBody from "../components/PublishedPageBody";
 import { clearServiceWorkerCaches } from "../registerServiceWorker";
 
@@ -79,8 +80,21 @@ function PortalPages({ workspaceId, appId }: { workspaceId: string; appId: strin
 }
 
 /** Sign-up / log-in card for external portal users. */
-function PortalAuth({ workspaceId, appId }: { workspaceId: string; appId: string }) {
-  const [mode, setMode] = useState<"signup" | "login" | "magic">("signup");
+function PortalAuth({
+  workspaceId,
+  appId,
+  appName,
+  canSignUp,
+}: {
+  workspaceId: string;
+  appId: string;
+  /** The app this door belongs to — an unlabelled card is the bug this fixes. */
+  appName: string;
+  canSignUp: boolean;
+}) {
+  // Log in first when sign-up is refused here: the tab that cannot work must
+  // not be the one the visitor lands on.
+  const [mode, setMode] = useState<"signup" | "login" | "magic">(canSignUp ? "signup" : "login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -90,8 +104,8 @@ function PortalAuth({ workspaceId, appId }: { workspaceId: string; appId: string
   const [checkInbox, setCheckInbox] = useState(false);
   // Passwordless is offered only when the deployment can actually send email.
   const signupMode = useQuery({
-    queryKey: ["portal", workspaceId, appId, "signup-mode"],
-    queryFn: () => api.portalSignupMode(workspaceId, appId),
+    queryKey: ["portal", workspaceId, appId, "meta"],
+    queryFn: () => api.portalMeta(workspaceId, appId),
   });
 
   const submit = async (event: React.FormEvent) => {
@@ -153,14 +167,28 @@ function PortalAuth({ workspaceId, appId }: { workspaceId: string; appId: string
 
   return (
     <div className="mx-auto mt-16 max-w-sm rounded-lg border p-6">
-      <div className="mb-4 flex gap-4 text-sm font-medium">
-        <button
-          type="button"
-          className={mode === "signup" ? "text-blue-600" : "text-gray-400"}
-          onClick={() => setMode("signup")}
-        >
-          Create account
-        </button>
+      {/* Whose door this is. The platform's own sign-in card has said so from
+        the start; this one did not, so an end user arriving from their
+        supplier's email met a "Create account" box for nothing in
+        particular. */}
+      <h1 className="mb-1 text-xl font-bold" data-testid="portal-app-name">
+        {appName}
+      </h1>
+      <p className="mb-4 text-sm text-gray-500">
+        {canSignUp ? "Sign in, or create an account to get started." : "Sign in to continue."}
+      </p>
+      <div className="mb-4 flex gap-4 text-sm font-medium" data-testid="portal-tabs">
+        {/* Offered only where it can work: sign-up is per-app, and the server
+          refuses it outright for an app that has not enabled it. */}
+        {canSignUp && (
+          <button
+            type="button"
+            className={mode === "signup" ? "text-blue-600" : "text-gray-400"}
+            onClick={() => setMode("signup")}
+          >
+            Create account
+          </button>
+        )}
         <button
           type="button"
           className={mode === "login" ? "text-blue-600" : "text-gray-400"}
@@ -507,6 +535,14 @@ export default function PortalPage() {
     retry: false,
   });
 
+  // Public, and fetched before any session: it is what the sign-in card needs
+  // to name the app it belongs to and to offer only the doors this app opens.
+  const meta = useQuery({
+    queryKey: ["portal", workspaceId, appId, "meta"],
+    queryFn: () => api.portalMeta(workspaceId, appId),
+    retry: false,
+  });
+
   // A magic-link sign-in lands here with a session but no grant yet: claim it
   // once (succeeds only for signup-enabled apps), then reload the portal.
   const [claimAttempted, setClaimAttempted] = useState(false);
@@ -519,13 +555,31 @@ export default function PortalPage() {
       .catch(() => {});
   }, [session.data, me.isError, claimAttempted, workspaceId, appId, queryClient]);
 
-  if (session.isPending) return <p className="p-8 text-gray-400">Loading…</p>;
+  if (session.isPending || meta.isLoading) return <p className="p-8 text-gray-400">Loading…</p>;
 
   // Not signed in, or signed in but without portal access → show the auth card.
   if (!session.data || me.isError) {
+    // Nothing published here, or no such app: say so, rather than asking a
+    // stranger to make an account for something that does not exist. The
+    // wording is the same either way on purpose — a portal that has been
+    // taken down and an app id that was never real are the same fact to
+    // somebody holding the link, and telling them apart would answer a
+    // question they were not asked.
+    if (meta.data && !meta.data.portal)
+      return (
+        <PublicNotice>
+          This portal is not available. The link may have been taken down, or the address may be
+          incomplete.
+        </PublicNotice>
+      );
     return (
       <div className="mx-auto max-w-4xl px-4 py-8 font-sans">
-        <PortalAuth workspaceId={workspaceId} appId={appId} />
+        <PortalAuth
+          workspaceId={workspaceId}
+          appId={appId}
+          appName={meta.data?.name ?? ""}
+          canSignUp={meta.data?.signup ?? false}
+        />
       </div>
     );
   }

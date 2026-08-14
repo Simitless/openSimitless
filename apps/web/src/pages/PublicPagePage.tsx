@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { api } from "../api";
+import PublicNotice from "../components/PublicNotice";
 import PublishedPageBody from "../components/PublishedPageBody";
 import { useI18n } from "../i18n";
 import { usePageMeta } from "../seo";
@@ -30,7 +31,12 @@ export default function PublicPagePage() {
 
   if (page.isLoading) return <p className="p-8 text-gray-400">Loading…</p>;
   if (page.isError || !page.data)
-    return <p className="p-8 text-red-600">{page.error?.message ?? "Page not found."}</p>;
+    return (
+      <PublicNotice>
+        This page is not available. The link may have been unpublished, or the address may be
+        incomplete.
+      </PublicNotice>
+    );
 
   const { title, body, embeds } = page.data;
 

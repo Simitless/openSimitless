@@ -54,14 +54,27 @@ test("labels are saved, de-duplicated and survive export/import", async () => {
   expect(cloned?.labels).toEqual(["HR", "Client work"]);
 });
 
-test("portal signup-mode reports which flow is active", async () => {
+test("portal meta reports which flow is active, and withholds an app with no portal", async () => {
   const { api } = await signUp();
   const ws = await createWorkspace(api);
   const app = await createApp(api, ws.id);
 
-  const res = await api.get(`/api/portal/${ws.id}/${app.id}/signup-mode`);
+  const res = await api.get(`/api/portal/${ws.id}/${app.id}/meta`);
   expect(res.ok()).toBeTruthy();
-  const { mode, social } = (await res.json()) as { mode: string; social: string[] };
+  const { mode, social, portal, signup, name } = (await res.json()) as {
+    mode: string;
+    social: string[];
+    portal: boolean;
+    signup: boolean;
+    name?: string;
+  };
+  // This app publishes no portal — no sign-up, no exposed table — so it says
+  // so and stops there. The name is withheld deliberately: the endpoint is
+  // public, and an app nobody was invited to is not something to describe to
+  // whoever guessed its id.
+  expect(portal, "an app with no portal has no front door").toBe(false);
+  expect(signup).toBe(false);
+  expect(name, "no name for an app with no portal").toBeUndefined();
   // "verify-email" once SMTP_URL is configured; "instant" (with a UI warning)
   // when it is not — the dev stack has no SMTP, so this is normally "instant".
   expect(["verify-email", "instant"]).toContain(mode);

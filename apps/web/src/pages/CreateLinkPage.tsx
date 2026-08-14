@@ -3,6 +3,7 @@ import { useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api } from "../api";
 import EntryFormPanel from "../components/EntryFormPanel";
+import PublicNotice from "../components/PublicNotice";
 
 /**
  * B15 — public record-creation page (legacy `?createRecord=<secret>`):
@@ -33,9 +34,10 @@ export default function CreateLinkPage() {
 
   if (meta.isError)
     return (
-      <p className="mx-auto mt-24 max-w-md text-center text-gray-500">
-        This link is not valid any more.
-      </p>
+      <PublicNotice>
+        This form is not available. The link may have been revoked, or the address may be
+        incomplete.
+      </PublicNotice>
     );
   if (!meta.data)
     return <p className="mx-auto mt-24 max-w-md text-center text-gray-400">Loading…</p>;

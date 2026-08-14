@@ -2295,19 +2295,29 @@ export const api = {
     input: { name: string; email: string; password: string },
   ) =>
     // `pending: true` = the out-of-band flow ran: no session was created and a
-    // verification link was emailed instead (see portalSignupMode).
+    // verification link was emailed instead (see portalMeta).
     request<{ ok: boolean; name: string; pending?: boolean }>(
       `/api/portal/${workspaceId}/${appId}/signup`,
       json(input),
     ),
-  /** How sign-up behaves on this deployment: "verify-email" (secure) or "instant". */
-  portalSignupMode: (workspaceId: string, appId: string) =>
+  /**
+   * What the portal's front door needs before there is a session: how sign-up
+   * behaves on this deployment ("verify-email" is the secure flow), and which
+   * app this is. `portal: false` means there is nothing here to sign in to,
+   * and then the app's own details are withheld.
+   */
+  portalMeta: (workspaceId: string, appId: string) =>
     request<{
       mode: "verify-email" | "instant";
       magicLink: boolean;
       /** B28: the OAuth providers this deployment offers portal end-users. */
       social: string[];
-    }>(`/api/portal/${workspaceId}/${appId}/signup-mode`),
+      portal: boolean;
+      /** Whether this app accepts sign-ups — false means log-in only. */
+      signup: boolean;
+      name?: string;
+      brandColor?: string | null;
+    }>(`/api/portal/${workspaceId}/${appId}/meta`),
   /** Passwordless sign-in: always a neutral 202 ("check your inbox"). */
   portalMagicLink: (workspaceId: string, appId: string, input: { email: string; name?: string }) =>
     request<{ ok: boolean; pending: boolean }>(
