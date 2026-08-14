@@ -243,10 +243,14 @@ Live #21 · Unit `configHistory.test.ts`, `certify.test.ts` · e2e
 `config-history.spec.ts`.
 
 ## 16. Polish (M19, M29) — i18n in **12 locales** (en, fr, de, es, pt, sco, gd,
-cy, hu, sv, nb, fi; ~490 typed keys covering every maker screen — the records
+cy, hu, sv, nb, fi; ~585 typed keys covering every maker screen — the records
 table and its toolbar (B48 P1) and the schema editor including its HelpTip
-prose (B48 P2) — full-dictionary lock tests, auto-detect, switcher,
-account-locale sync — Unit `i18n.test.ts`), dark theme
+prose (B48 P2) — **and every screen a visitor sees**: the app portal, a shared
+view, a published page, the public create form, an open app with its
+auto-composed terms, and the invitation link (B52), which the browser's own
+language selects with no session anywhere — full-dictionary lock tests,
+auto-detect, switcher, account-locale sync — Unit `i18n.test.ts` · e2e
+`public-locale.spec.ts`), dark theme
 (light/dark/system), onboarding welcome + quick tour, responsive/mobile pass
 — the records screen, the breadcrumb trail, the app header and the public
 marketing header all fit a 390px phone without the page scrolling sideways,

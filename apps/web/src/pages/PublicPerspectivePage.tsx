@@ -3,7 +3,7 @@ import { useParams } from "@tanstack/react-router";
 import { api, type TypeNode } from "../api";
 import PublicNotice from "../components/PublicNotice";
 import { buildCellContext } from "../fieldContext";
-import { useI18n } from "../i18n";
+import { useI18n, useT } from "../i18n";
 import { clientRegistry } from "../plugins";
 import { usePageMeta } from "../seo";
 
@@ -19,6 +19,7 @@ import { usePageMeta } from "../seo";
 export default function PublicPerspectivePage() {
   const { token } = useParams({ from: "/p/$token" });
   const { language } = useI18n();
+  const t = useT();
   const embed =
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("embed") === "1";
@@ -33,14 +34,8 @@ export default function PublicPerspectivePage() {
     language,
   );
 
-  if (bundle.isLoading) return <p className="p-8 text-gray-400">Loading…</p>;
-  if (bundle.isError || !bundle.data)
-    return (
-      <PublicNotice>
-        This view is not available. The link may have been unpublished, or the address may be
-        incomplete.
-      </PublicNotice>
-    );
+  if (bundle.isLoading) return <p className="p-8 text-gray-400">{t("share.loading")}</p>;
+  if (bundle.isError || !bundle.data) return <PublicNotice>{t("share.viewGone")}</PublicNotice>;
 
   const { name, tableName, viewKind, whiteLabel, config, fields, entries, refs, users } =
     bundle.data;
@@ -59,12 +54,12 @@ export default function PublicPerspectivePage() {
       <header className="mb-6 flex items-baseline justify-between">
         <div>
           <h1 className="text-xl font-semibold">{name}</h1>
-          <p className="text-sm text-gray-400">{tableName} · read-only</p>
+          <p className="text-sm text-gray-400">{t("share.readOnly", { table: tableName })}</p>
         </div>
         {/* B32 (legacy `wl`): embeds already drop this, and an app that has
             asked to be unbranded drops it on its own public pages too. */}
         {!embed && !whiteLabel && (
-          <span className="text-xs text-gray-300">Powered by Simitless</span>
+          <span className="text-xs text-gray-300">{t("share.poweredBy")}</span>
         )}
       </header>
 
@@ -93,7 +88,7 @@ export default function PublicPerspectivePage() {
               {entries.length === 0 && (
                 <tr>
                   <td className="px-3 py-4 text-gray-400" colSpan={fields.length || 1}>
-                    No entries.
+                    {t("share.noEntries")}
                   </td>
                 </tr>
               )}

@@ -3,7 +3,7 @@ import { useParams } from "@tanstack/react-router";
 import { api } from "../api";
 import PublicNotice from "../components/PublicNotice";
 import PublishedPageBody from "../components/PublishedPageBody";
-import { useI18n } from "../i18n";
+import { useI18n, useT } from "../i18n";
 import { usePageMeta } from "../seo";
 
 /**
@@ -18,6 +18,7 @@ import { usePageMeta } from "../seo";
 export default function PublicPagePage() {
   const { token } = useParams({ from: "/p/page/$token" });
   const { language } = useI18n();
+  const t = useT();
   const page = useQuery({
     queryKey: ["public-page", token],
     queryFn: () => api.publicPage(token),
@@ -29,14 +30,8 @@ export default function PublicPagePage() {
     language,
   );
 
-  if (page.isLoading) return <p className="p-8 text-gray-400">Loading…</p>;
-  if (page.isError || !page.data)
-    return (
-      <PublicNotice>
-        This page is not available. The link may have been unpublished, or the address may be
-        incomplete.
-      </PublicNotice>
-    );
+  if (page.isLoading) return <p className="p-8 text-gray-400">{t("share.loading")}</p>;
+  if (page.isError || !page.data) return <PublicNotice>{t("share.pageGone")}</PublicNotice>;
 
   const { title, body, embeds } = page.data;
 
@@ -44,7 +39,7 @@ export default function PublicPagePage() {
     <div className="mx-auto max-w-3xl px-6 py-10 font-sans" data-testid="public-page">
       <h1 className="mb-6 font-bold text-3xl">{title}</h1>
       <PublishedPageBody body={body} embeds={embeds} />
-      <p className="mt-10 text-gray-300 text-xs">Powered by Simitless</p>
+      <p className="mt-10 text-gray-300 text-xs">{t("share.poweredBy")}</p>
     </div>
   );
 }
