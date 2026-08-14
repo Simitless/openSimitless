@@ -718,6 +718,9 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "legal.hosted":
     "Isännöity Simitlessissä. Alusta säilyttää datan ylläpitäjän puolesta eikä vaadi siihen oikeuksia.",
 
+  // M43 item 7 — the global nav drawer on small screens
+  "shell.menu": "Valikko",
+  "shell.closeMenu": "Sulje valikko",
   // #12 last item - the presence stack says where each person is, not only that they are here
   "presence.inField": "{name} (kentässä {field})",
   "presence.reading": "{name} (lukee)",

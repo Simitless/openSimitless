@@ -723,6 +723,9 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "legal.hosted":
     "A Simitless ad neki otthont. A platform az üzemeltető nevében tárolja az adatokat, és nem támaszt rájuk jogigényt.",
 
+  // M43 item 7 — the global nav drawer on small screens
+  "shell.menu": "Menü",
+  "shell.closeMenu": "Menü bezárása",
   // #12 last item - the presence stack says where each person is, not only that they are here
   "presence.inField": "{name} ({field} mezőben)",
   "presence.reading": "{name} (olvas)",

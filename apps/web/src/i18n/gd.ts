@@ -740,6 +740,9 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "legal.hosted":
     "'Ga òstadh air Simitless. Bidh an t-àrd-ùrlar a' stòradh an dàta às leth a' ghnìomhaiche agus chan eil e ag agairt chòraichean air.",
 
+  // M43 item 7 — the global nav drawer on small screens
+  "shell.menu": "Clàr-taice",
+  "shell.closeMenu": "Dùin an clàr-taice",
   // #12 last item - the presence stack says where each person is, not only that they are here
   "presence.inField": "{name} (ann an {field})",
   "presence.reading": "{name} (a’ leughadh)",

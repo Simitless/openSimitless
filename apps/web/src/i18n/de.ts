@@ -734,6 +734,9 @@ export const de: Partial<Record<TranslationKey, string>> = {
   "legal.hosted":
     "Gehostet auf Simitless. Die Plattform speichert die Daten im Auftrag des Betreibers und erhebt keine Rechte daran.",
 
+  // M43 item 7 — the global nav drawer on small screens
+  "shell.menu": "Menü",
+  "shell.closeMenu": "Menü schließen",
   // #12 last item - the presence stack says where each person is, not only that they are here
   "presence.inField": "{name} (in {field})",
   "presence.reading": "{name} (liest)",

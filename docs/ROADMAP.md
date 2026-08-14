@@ -577,8 +577,22 @@ ticks:
    the URL while the drawer stayed shut. `urlState.ts` is therefore a
    subscribed store: every write announces, and `popstate` feeds the same
    channel, so Back is indistinguishable from a write.
-7. Global left drawer for account/workspace nav (legacy headerContent)
-   if the header row gets crowded.
+7. ✅ **Global left drawer** (2026-08-14) — the condition ("if the header
+   row gets crowded") was settled by B53's phone walk: search, theme,
+   language, feedback, invitations, the bell, the account name and sign-out
+   wrapped into three rows on a 390px screen, so roughly a hundred pixels of
+   every phone screen was chrome before any of the app appeared. Below `sm`
+   the header now keeps the menu button, the wordmark and the bell, and the
+   rest lives in `NavDrawer`; at `sm` and above nothing changed.
+
+   Two decisions worth the words. The **bell stays out of the drawer**: its
+   whole job is to carry a badge, and a badge nobody sees until they open a
+   menu is not a badge. And the controls are **rendered twice** — once in the
+   drawer, once in the header — rather than once and moved: a drawer that is
+   merely CSS-hidden still holds focusable controls and a second ⌘K handler,
+   which is a worse bug than a duplicated list of five elements. Escape
+   closes it in the capture phase and stops there, the way `HelpTip` does,
+   so dismissing the menu never also discards the form behind it.
 8. **UI fidelity pass** (user directive 2026-07-18): reproduce legacy
    control choices — dropdowns where legacy used dropdowns, the
    display-options selector for types, button order/grouping in

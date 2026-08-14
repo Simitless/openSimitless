@@ -723,6 +723,9 @@ export const en = {
   "legal.hosted":
     "Hosted on Simitless. The platform stores the data on behalf of the operator and does not claim rights over it.",
 
+  // M43 item 7 — the global nav drawer on small screens
+  "shell.menu": "Menu",
+  "shell.closeMenu": "Close menu",
   // #12 last item - the presence stack says where each person is, not only that they are here
   "presence.inField": "{name} (in {field})",
   "presence.reading": "{name} (reading)",

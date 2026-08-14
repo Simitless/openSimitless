@@ -128,3 +128,64 @@ test("the public pages fit a phone", async ({ browser }) => {
   }
   await context.close();
 });
+
+/**
+ * M43 item 7 — the global drawer, and the header it emptied.
+ *
+ * The item was written conditionally ("if the header row gets crowded") and
+ * B53's walk settled it: eight controls wrapped into three rows on a phone,
+ * so a hundred pixels of every screen was chrome before the app appeared.
+ */
+test("on a phone the header keeps one row and the rest lives in a drawer", async ({ browser }) => {
+  const { api, workspaceId, appId } = await freshApp();
+  const context = await browser.newContext({
+    viewport: PHONE,
+    isMobile: true,
+    hasTouch: true,
+    storageState: await api.storageState(),
+  });
+  const page = await context.newPage();
+  await page.goto(`/w/${workspaceId}/a/${appId}`);
+  const tour = page.getByRole("button", { name: /got it/i });
+  if (await tour.isVisible().catch(() => false)) await tour.click();
+
+  // Closed: the drawer's contents are not on the screen at all…
+  await expect(page.getByTestId("nav-drawer")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /sign out/i })).toHaveCount(0);
+  // …and the header is one row rather than three. Measured, not eyeballed:
+  // a wrapped row is taller than the line it holds.
+  const header = page.locator("header").first();
+  const height = (await header.boundingBox())?.height ?? 0;
+  expect(height, "the phone header should be a single row").toBeLessThan(80);
+
+  // The bell stays out of the drawer on purpose — a badge nobody sees until
+  // they open a menu is not a badge.
+  await expect(page.getByRole("button", { name: /notification/i })).toBeVisible();
+
+  await page.getByTestId("nav-drawer-button").click();
+  const drawer = page.getByTestId("nav-drawer");
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("button", { name: /sign out/i })).toBeVisible();
+
+  // Escape closes it, and does not also reach whatever is behind.
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+  await expect(page.getByText("Acme")).toHaveCount(0); // nothing else changed
+
+  await context.close();
+});
+
+test("on a desktop the header is unchanged and there is no drawer button", async ({ browser }) => {
+  const { api, workspaceId, appId } = await freshApp();
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 900 },
+    storageState: await api.storageState(),
+  });
+  const page = await context.newPage();
+  await page.goto(`/w/${workspaceId}/a/${appId}`);
+  const tour = page.getByRole("button", { name: /got it/i });
+  if (await tour.isVisible().catch(() => false)) await tour.click();
+  await expect(page.getByRole("button", { name: /sign out/i })).toBeVisible();
+  await expect(page.getByTestId("nav-drawer-button")).toBeHidden();
+  await context.close();
+});
