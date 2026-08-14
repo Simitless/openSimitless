@@ -722,4 +722,8 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "legal.platform": "Platform",
   "legal.hosted":
     "A Simitless ad neki otthont. A platform az üzemeltető nevében tárolja az adatokat, és nem támaszt rájuk jogigényt.",
+
+  // M43 item 7 — the global nav drawer on small screens
+  "shell.menu": "Menü",
+  "shell.closeMenu": "Menü bezárása",
 };

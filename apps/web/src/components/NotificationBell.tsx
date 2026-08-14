@@ -33,6 +33,10 @@ export default function NotificationBell() {
         className="relative text-lg"
         type="button"
         title={t("shell.notifications")}
+        /* The label, not just the tooltip: the button's only content is an
+           emoji, so without this a screen reader announces "bell" and a test
+           can only find it by the glyph. */
+        aria-label={t("shell.notifications")}
         onClick={() => setOpen((previous) => !previous)}
       >
         🔔

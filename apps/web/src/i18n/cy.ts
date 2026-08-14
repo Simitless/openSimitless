@@ -721,4 +721,8 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "legal.platform": "Platfform",
   "legal.hosted":
     "Wedi'i gynnal ar Simitless. Mae'r platfform yn storio'r data ar ran y gweithredwr ac nid yw'n hawlio hawliau drosto.",
+
+  // M43 item 7 — the global nav drawer on small screens
+  "shell.menu": "Dewislen",
+  "shell.closeMenu": "Cau'r ddewislen",
 };

@@ -18,6 +18,7 @@ import Breadcrumbs from "./components/Breadcrumbs";
 import FeedbackWidget from "./components/FeedbackWidget";
 import FilePreviewHost from "./components/FilePreview";
 import InvitationsLink from "./components/InvitationsLink";
+import NavDrawer from "./components/NavDrawer";
 import NotificationBell from "./components/NotificationBell";
 import SearchPalette from "./components/SearchPalette";
 import TermsBanner from "./components/TermsBanner";
@@ -304,19 +305,55 @@ function Shell({ userName, onSignOut }: { userName: string; onSignOut: () => voi
       <TrackingPill />
       <header className="mb-6 border-b">
         <div className="mx-auto flex max-w-5xl flex-wrap items-baseline justify-between gap-y-2 px-4 py-4 sm:px-6">
-          <Link to="/" className="text-xl font-bold">
-            Simitless
-          </Link>
+          <span className="flex items-center gap-2">
+            {/* M43 item 7 — below `sm` the row's tail lives in a drawer, so a
+              phone spends one line on chrome instead of three. */}
+            <NavDrawer>
+              <SearchPalette />
+              <ThemeAndLanguage />
+              <FeedbackWidget />
+              <InvitationsLink />
+              <Link to="/account" className="truncate text-gray-500 hover:underline">
+                {userName}
+              </Link>
+              <button
+                className="text-left text-blue-600 hover:underline"
+                type="button"
+                onClick={onSignOut}
+              >
+                {t("shell.signOut")}
+              </button>
+            </NavDrawer>
+            <Link to="/" className="text-xl font-bold">
+              Simitless
+            </Link>
+          </span>
           <div className="flex flex-wrap items-baseline gap-3 text-sm">
-            <SearchPalette />
-            <ThemeAndLanguage />
-            <FeedbackWidget />
-            <InvitationsLink />
+            {/* The same controls at `sm` and above, unchanged. Two renders of
+              one list rather than one that moves: a drawer that is merely
+              CSS-hidden still holds focusable controls and a duplicate ⌘K
+              handler, and the bell below must stay outside either way. */}
+            <span className="hidden items-baseline gap-3 sm:flex">
+              <SearchPalette />
+              <ThemeAndLanguage />
+              <FeedbackWidget />
+              <InvitationsLink />
+            </span>
+            {/* Always in the header, phone included: its job is to carry a
+              badge, and a badge nobody sees until they open a drawer is not
+              a badge. */}
             <NotificationBell />
-            <Link to="/account" className="max-w-40 truncate text-gray-500 hover:underline">
+            <Link
+              to="/account"
+              className="hidden max-w-40 truncate text-gray-500 hover:underline sm:inline"
+            >
               {userName}
             </Link>
-            <button className="text-blue-600 hover:underline" type="button" onClick={onSignOut}>
+            <button
+              className="hidden text-blue-600 hover:underline sm:inline"
+              type="button"
+              onClick={onSignOut}
+            >
               {t("shell.signOut")}
             </button>
           </div>

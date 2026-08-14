@@ -717,4 +717,8 @@ export const nb: Partial<Record<TranslationKey, string>> = {
   "legal.platform": "Plattform",
   "legal.hosted":
     "Driftes på Simitless. Plattformen lagrer dataene på vegne av operatøren og gjør ingen rettigheter gjeldende over dem.",
+
+  // M43 item 7 — the global nav drawer on small screens
+  "shell.menu": "Meny",
+  "shell.closeMenu": "Lukk menyen",
 };
