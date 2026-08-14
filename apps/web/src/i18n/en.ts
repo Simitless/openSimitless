@@ -722,6 +722,10 @@ export const en = {
   "legal.platform": "Platform",
   "legal.hosted":
     "Hosted on Simitless. The platform stores the data on behalf of the operator and does not claim rights over it.",
+
+  // #12 last item - the presence stack says where each person is, not only that they are here
+  "presence.inField": "{name} (in {field})",
+  "presence.reading": "{name} (reading)",
 } as const;
 
 export type TranslationKey = keyof typeof en;

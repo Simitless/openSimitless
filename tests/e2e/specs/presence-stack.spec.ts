@@ -146,6 +146,59 @@ test("two people on the SAME record see each other, and a different record is a 
   await ownerContext.close();
 });
 
+/**
+ * B54 (#12's last item) — the stack says WHERE, not only WHO.
+ *
+ * Two claims, and the first is the one that decays quietly: somebody merely
+ * reading must read as reading. B49's autofocus bug made every opened form
+ * claim its last field, and if that ever comes back this assertion is what
+ * catches it — the label would say "in <field>" for a person who typed
+ * nothing.
+ */
+test("the stack says where a colleague is, and reading is not editing", async ({ browser }) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const customer = await createField(api, workspaceId, appId, tableId, "text", "Customer");
+  const notes = await createField(api, workspaceId, appId, tableId, "text", "Notes");
+  const created = await api.post(entryPath(workspaceId, appId), {
+    data: { typeId: tableId, data: { [customer.id]: "alpha", [notes.id]: "n0" } },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const entryId = ((await created.json()) as { id: string }).id;
+  const colleague = await addMember(api, workspaceId, "member");
+  const recordUrl = `/w/${workspaceId}/a/${appId}/t/${tableId}/e/${entryId}`;
+
+  const ownerContext = await browser.newContext({ storageState: await api.storageState() });
+  const ownerPage = await ownerContext.newPage();
+  await ownerPage.goto(recordUrl);
+  await expect(ownerPage.getByRole("heading", { name: "alpha" })).toBeVisible();
+
+  const memberContext = await browser.newContext({
+    storageState: await colleague.api.storageState(),
+  });
+  const memberPage = await memberContext.newPage();
+  await memberPage.goto(recordUrl);
+  await expect(memberPage.getByRole("heading", { name: "alpha" })).toBeVisible();
+
+  // Arrived, holding nothing: named as reading, and no dot on the avatar.
+  // Timeouts as generous as the tests above — same push, same 30s backstop.
+  const ownerStack = ownerPage.getByTestId("presence-stack");
+  await expect(ownerStack).toBeVisible({ timeout: 35_000 });
+  await expect(ownerStack).toHaveAttribute("title", /\(reading\)/, { timeout: 35_000 });
+  await expect(ownerStack.getByTestId("presence-editing")).toHaveCount(0);
+
+  // Now the colleague puts the cursor in Notes, which claims that field's
+  // lock. B44 already showed the claim as a chip beside the field; the same
+  // fact now reaches the person who is looking at the top of the record.
+  await memberPage.getByRole("button", { name: "Edit" }).click();
+  await memberPage.getByLabel("Notes").click();
+
+  await expect(ownerStack.getByTestId("presence-editing")).toHaveCount(1, { timeout: 35_000 });
+  await expect(ownerStack).toHaveAttribute("title", /\(in Notes\)/);
+
+  await memberContext.close();
+  await ownerContext.close();
+});
+
 test("presence is scoped to the place, and refuses a table from another workspace", async () => {
   const mine = await freshApp();
   const theirs = await freshApp();

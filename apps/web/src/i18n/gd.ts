@@ -739,4 +739,8 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "legal.platform": "Àrd-ùrlar",
   "legal.hosted":
     "'Ga òstadh air Simitless. Bidh an t-àrd-ùrlar a' stòradh an dàta às leth a' ghnìomhaiche agus chan eil e ag agairt chòraichean air.",
+
+  // #12 last item - the presence stack says where each person is, not only that they are here
+  "presence.inField": "{name} (ann an {field})",
+  "presence.reading": "{name} (a’ leughadh)",
 };

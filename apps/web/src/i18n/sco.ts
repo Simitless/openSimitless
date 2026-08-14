@@ -716,4 +716,8 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "legal.platform": "Platform",
   "legal.hosted":
     "Hostit on Simitless. The platform hauds the data for the operator an disnae claim richts ower it.",
+
+  // #12 last item - the presence stack says where each person is, not only that they are here
+  "presence.inField": "{name} (in {field})",
+  "presence.reading": "{name} (readin)",
 };

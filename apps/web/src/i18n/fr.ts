@@ -744,4 +744,8 @@ export const fr: Record<TranslationKey, string> = {
   "legal.platform": "Plateforme",
   "legal.hosted":
     "Hébergé sur Simitless. La plateforme stocke les données pour le compte de l'exploitant et ne revendique aucun droit dessus.",
+
+  // #12 last item - the presence stack says where each person is, not only that they are here
+  "presence.inField": "{name} (dans {field})",
+  "presence.reading": "{name} (lecture)",
 };

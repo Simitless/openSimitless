@@ -722,4 +722,8 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "legal.platform": "Plataforma",
   "legal.hosted":
     "Alojado en Simitless. La plataforma almacena los datos en nombre de quien opera y no reclama derechos sobre ellos.",
+
+  // #12 last item - the presence stack says where each person is, not only that they are here
+  "presence.inField": "{name} (en {field})",
+  "presence.reading": "{name} (leyendo)",
 };

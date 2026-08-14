@@ -717,4 +717,8 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "legal.platform": "Alusta",
   "legal.hosted":
     "Isännöity Simitlessissä. Alusta säilyttää datan ylläpitäjän puolesta eikä vaadi siihen oikeuksia.",
+
+  // #12 last item - the presence stack says where each person is, not only that they are here
+  "presence.inField": "{name} (kentässä {field})",
+  "presence.reading": "{name} (lukee)",
 };
