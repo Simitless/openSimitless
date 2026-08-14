@@ -722,4 +722,7 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   // M43 item 7 — the global nav drawer on small screens
   "shell.menu": "Menu",
   "shell.closeMenu": "Fechar o menu",
+  // #12 last item - the presence stack says where each person is, not only that they are here
+  "presence.inField": "{name} (em {field})",
+  "presence.reading": "{name} (a ler)",
 };

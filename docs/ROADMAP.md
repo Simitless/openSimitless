@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B54 | **Presence that says where** (#12's last line, and the caret that would not) | ✅ | section below — the stack knew *who* was on a record and B44's 🔒 chips knew *which fields were held*, at opposite ends of a long form. The locks now read back as the stack's own labels — "Ana (in Notes)", "Bob (reading)", with a dot on the avatars of the people actually typing. The literal backlog line, cursor-level presence outside rich text, is **refused rather than deferred**: outside a concurrent document B44 has already made the field read-only for whoever would see the caret, so it would mark a spot nobody can type in |
 | B53 | **The screens fit on a phone** | ✅ | section below — a 390-wide walk over both halves of the product found the records screen scrolling **463px sideways**, which put "New entry" off-screen and opened the schema panel into dead space; three flex rows that could not shrink (the records toolbar, the breadcrumb trail, the app header's title) plus the marketing header on every public page. `mobile-fit.spec.ts` is the guard, and it asserts the data table still scrolls inside its own box |
 | B52 | **The visitor surfaces, in the visitor's language** | ✅ | section below — B48 translated the maker's screens and stopped at the app's doors; the portal, the shared view, the published page, the public create form, an open app and its terms, and the invitation link were all still English. 94 keys × 12 locales, every English value byte-identical, proved by a browser context in `fr-FR` and one in `cy` with no session |
 | B51 | **The invitation link, before you have an account** | ✅ | section below — a signed-out invitee used to get the platform's ordinary sign-in card with no mention of the invitation, the workspace or the role, which is what every *new* colleague's first click looks like. The invitation is now read from a public endpoint (the token is the grant, as it is for a share) and the auth card renders under it — the shape B38's hand-over link already used |
@@ -2156,7 +2157,68 @@ transport artefact rather than on the feature, which is exactly the kind of
 flake that teaches people to re-run a suite instead of reading it.
 
 Deliberately not yet: cursor-level presence outside rich text. (Presence on
-the record screen was the other one — see B50, below.)
+the record screen was the other one — see B50, below.) **Both are now
+settled: B50 built the record screen, and B54 refused the caret and built
+what the line was reaching for instead.**
+
+## B54 — Presence that says where, and the caret that would not ✅ shipped (2026-08-14)
+
+The last line open under #12 was "cursor-level presence outside rich text" —
+other people's carets on an ordinary form, the way a shared document shows
+them. This is the argument for **not** building that, and for what was built
+in its place.
+
+**A caret outside rich text would mark a spot its reader cannot type in.**
+Rich text is genuinely concurrent: two people work the same paragraph at
+once, the Yjs document merges them, and the caret is what keeps them out of
+each other's way — nothing else can, because there is no moment at which the
+field belongs to one of them. Every other field kind here is the opposite by
+construction. B44 gives the (record × field) lock to whoever arrives first
+and refuses the second editor with a named chip, so by the time a colleague's
+caret could be drawn inside a text input, that input is already read-only for
+the person who would see it. Character-resolution detail about a control you
+cannot enter is precision with no decision hanging off it.
+
+What *was* missing is the plainer half of the same question. The stack (B46,
+B50) answers **who is on this record**; B44's 🔒 chips answer **which fields
+are held** — and on a twenty-field form those two answers sit at opposite
+ends of a scroll. You could see two colleagues at the top of a record and
+still have to travel the whole form to learn whether either of them was
+typing. Both facts were already on the screen; neither was next to the other.
+
+**So the locks now read back as the stack's own labels.** Hovering names
+everybody with what they are doing — "Ana (in Notes)", "Bob (reading)" —
+and each avatar whose owner holds a field wears a small amber dot. The dot
+carries no label of its own: the field name is in the title the stack
+already has, and a second tooltip nested in the first would win the pointer
+and say less. It exists because reading and typing are different risks and a
+phone has no hover to give.
+
+Three details worth keeping:
+
+**Reading has to read as reading.** The label for somebody holding nothing is
+not an absence — everyone in the list gets a phrase, because "Ana, Bob —
+Notes" would suggest Ana was in Notes too. This is also the assertion that
+guards B49: when every mounted Input focused itself, merely opening a record
+claimed its last field, and under this feature that bug would have printed
+"in <field>" against a person who had typed nothing. The e2e asserts the
+reading label *before* anybody focuses anything, so the regression would
+fail a test rather than quietly mislead a colleague.
+
+**One person can honestly hold two fields.** A lock outlives its holder's
+blur by up to its 30s TTL — that expiry is what frees a field when a tab dies
+mid-edit — so the map can see the same holder twice. `presenceActivity`
+resolves it by naming the first field in **form order**, which is both what a
+reader scanning the form would find first and, unlike "whichever key the
+object enumerated first", the same answer on every render.
+
+**It costs a request for readers, deliberately.** The lock query lives in
+`EntryDetail` rather than in the form panel, so a record that is merely open
+runs one GET plus the hook's 25s poll; the panel shares the same
+`["locks", …]` cache the moment somebody clicks Edit, and the members lookup
+is already being made by the stack underneath. Paying it for a reader is the
+whole point — the person who most needs to know a colleague is mid-edit is
+the one who has not started typing yet.
 
 ## B53 — The screens fit on a phone ✅ shipped (2026-08-14)
 
@@ -4616,13 +4678,16 @@ artifact the API/MCP/LLM story needs — in progress next.
     built-in field kinds, and a deployment-configured catalogue on top of
     install-by-URL. Nothing is left open here — server-side execution stays
     refused as policy rather than deferred.
-12. **Realtime co-editing depth** — 🟡 P1 shipped as B44 (section above):
+12. **Realtime co-editing depth** — ✅ P1 shipped as B44 (section above):
     dirty-field merge saves, live draft reconciliation, and inline cells
     claiming the (record × field) lock at the click; multi-node bus fan-out
     then shipped as B45, the presence stack as B46, and the admin's "who is
-    working" view with force-release as B47. Still open: presence on the
-    record screen (the store already takes an entryId), and cursor-level
-    presence outside rich text.
+    working" view with force-release as B47. Presence on the record screen
+    shipped as B50, and B54 finished the line by making the record's stack
+    say *where* each colleague is rather than only that they are here.
+    Nothing is left open: cursor-level presence outside rich text stays
+    refused as policy rather than deferred — B44 hands the field to one
+    editor, so a caret would mark a spot its reader cannot type in. See B54.
 13. **Enable the Biome linter** — ✅ the allow-list is now wide (2026-08-13):
     **114 rules**, up from 16, across correctness, suspicious, complexity,
     performance, security, style and a11y. The measurement that made it

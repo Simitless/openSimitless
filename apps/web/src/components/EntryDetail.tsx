@@ -8,7 +8,9 @@ import { buildCellContext, buildInputContext } from "../fieldContext";
 import { useT } from "../i18n";
 import { effectiveLicenceId } from "../licences";
 import { clientRegistry } from "../plugins";
+import { presenceActivity } from "../presenceActivity";
 import { trackingCentrale, useBackgroundTracking } from "../tracking";
+import { useEntryFieldLocks } from "../useEntryFieldLocks";
 import { useEntryLock } from "../useEntryLock";
 import { usePlacePresence } from "../usePlacePresence";
 import CommentsPanel from "./CommentsPanel";
@@ -384,6 +386,21 @@ export default function EntryDetail({
    */
   const presence = usePlacePresence(workspaceId, appId, typeId, entryId);
 
+  /**
+   * #12's last piece — not just who is here, but where.
+   *
+   * The stack answered "who" and B44's 🔒 chips answered "where", and on a
+   * form with twenty fields the reader had to hunt between the two.
+   *
+   * Held here rather than inside the form panel deliberately, and it costs
+   * one GET plus the hook's 25s poll while the form is shut — the panel
+   * shares this exact `["locks", …]` cache the moment it opens. Paying it for
+   * a reader is the point: the person who most needs to know somebody else is
+   * mid-edit is the one who has not started typing yet. The members lookup
+   * inside comes free, since the stack below is already running it.
+   */
+  const fieldLocks = useEntryFieldLocks(workspaceId, appId, typeId, entryId);
+
   const docTemplates = useQuery({
     queryKey: ["doc-templates", workspaceId, appId, detail.data?.entry.typeId],
     queryFn: () => api.docTemplates(workspaceId, appId, detail.data!.entry.typeId),
@@ -421,6 +438,10 @@ export default function EntryDetail({
   const subTables = (types.data ?? []).filter(
     (node) => node.parentId === entry?.typeId && node.kind === OBJECT_KIND,
   );
+  // "Who is here" joined to "where", from the two queries this screen already
+  // runs. Sub-tables are excluded above and should be: their locks belong to
+  // their own rows, which are different records in the same sense B50 meant.
+  const activity = presenceActivity(fieldLocks.locks, fields);
   const cellContext = buildCellContext(detail.data?.refs, detail.data?.users);
 
   // B15 sub-table-as-tab (legacy `tab`): flagged sub-tables move out of the
@@ -542,7 +563,11 @@ export default function EntryDetail({
           <div className="flex items-center gap-3 text-sm">
             {/* People first, then the things to do to the record — the same
               order the table toolbar uses. */}
-            <PresenceStack workspaceId={workspaceId} userIds={presence.others} />
+            <PresenceStack
+              workspaceId={workspaceId}
+              userIds={presence.others}
+              activity={activity}
+            />
             {!noPrintBtn &&
               (docTemplates.data ?? []).map((template) => (
                 <a
@@ -591,7 +616,7 @@ export default function EntryDetail({
         it is the one thing here that is worth a row appearing for. */}
       {noTitleMenu && presence.others.length > 0 && (
         <div className="mb-4 flex justify-end">
-          <PresenceStack workspaceId={workspaceId} userIds={presence.others} />
+          <PresenceStack workspaceId={workspaceId} userIds={presence.others} activity={activity} />
         </div>
       )}
 

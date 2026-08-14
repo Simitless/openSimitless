@@ -725,4 +725,7 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   // M43 item 7 — the global nav drawer on small screens
   "shell.menu": "Dewislen",
   "shell.closeMenu": "Cau'r ddewislen",
+  // #12 last item - the presence stack says where each person is, not only that they are here
+  "presence.inField": "{name} (yn {field})",
+  "presence.reading": "{name} (yn darllen)",
 };

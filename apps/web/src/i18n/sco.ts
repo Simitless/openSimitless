@@ -720,4 +720,7 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   // M43 item 7 — the global nav drawer on small screens
   "shell.menu": "Menu",
   "shell.closeMenu": "Steek the menu",
+  // #12 last item - the presence stack says where each person is, not only that they are here
+  "presence.inField": "{name} (in {field})",
+  "presence.reading": "{name} (readin)",
 };

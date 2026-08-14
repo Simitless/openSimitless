@@ -726,6 +726,9 @@ export const en = {
   // M43 item 7 — the global nav drawer on small screens
   "shell.menu": "Menu",
   "shell.closeMenu": "Close menu",
+  // #12 last item - the presence stack says where each person is, not only that they are here
+  "presence.inField": "{name} (in {field})",
+  "presence.reading": "{name} (reading)",
 } as const;
 
 export type TranslationKey = keyof typeof en;

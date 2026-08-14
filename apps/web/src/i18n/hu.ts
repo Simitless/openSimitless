@@ -726,4 +726,7 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   // M43 item 7 — the global nav drawer on small screens
   "shell.menu": "Menü",
   "shell.closeMenu": "Menü bezárása",
+  // #12 last item - the presence stack says where each person is, not only that they are here
+  "presence.inField": "{name} ({field} mezőben)",
+  "presence.reading": "{name} (olvas)",
 };
