@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B50 | **Presence on the record screen** (#12 P2's last piece) | ✅ | section below — two people opening the same record now see each other, on the full page and in the popup alike. The store, the access check and the avatar stack all shipped with B46; nothing ever passed an `entryId`, so this is the placement and nothing else. A record is its own place, not a corner of its table's — the e2e proves it by putting the colleague on the *other* record of the same table |
 | B49 | **The autofocus that claimed locks** (`useAutofocusRef`'s default) | ✅ | section below — every field Input focused itself on mount, so opening a record put the cursor in its *last* field and claimed that field's edit lock for somebody who typed nothing; the public portal form did it too. One default flipped to match native `autoFocus`. This was also what made `realtime-fanout.spec.ts` intermittently red for a month: the field the colleague's browser was holding was the one the spec tried to lock, and a refused claim is a 200 that publishes nothing |
 | B48 | **Translating the maker's screens** (all of them, in 12 locales) | ✅ P1+P2 | section below — `EntriesArea` and `EntriesTable` are through the dictionaries: 92 keys × 12 locales, with the assembled-sentence fragments rewritten as whole sentences (a count sits in a different place in half these languages) and every English value byte-identical, so the e2e suite proves nothing moved. **P2 shipped**: `SchemaPanel` too — 131 more keys, including the 18 HelpTip prose blocks P1 deferred, prose-with-markup split into fragments the JSX re-assembles rather than flattened. No English-only maker screen is left |
 | B47 | **Who is working** (the admin's live editing view, and force-release) | ✅ | section below — an app admin sees everybody in the app, the screen each is on with a link to it, and the fields they hold with the time left, and can take a field back. The counterweight to B44: a drafted field renews its claim for as long as its form stays open, so a form left open over lunch holds a field until that laptop closes. Releasing also *disarms the holder's draft* — locks are advisory, and freeing the field without telling the holder would let their pending Save land on the next editor's value |
@@ -2137,9 +2138,46 @@ real deployment can too) — asserting only the push made the spec fail on a
 transport artefact rather than on the feature, which is exactly the kind of
 flake that teaches people to re-run a suite instead of reading it.
 
-Deliberately not yet: presence on the record screen (the store and the hook
-already take an `entryId`; only the placement is unbuilt), and cursor-level
-presence outside rich text.
+Deliberately not yet: cursor-level presence outside rich text. (Presence on
+the record screen was the other one — see B50, below.)
+
+## B50 — Presence on the record screen ✅ shipped (2026-08-13)
+
+B46 left this as the one piece of #12 P2 that was *described* rather than
+built: "the store and the hook already take an `entryId`; only the placement
+is unbuilt". It was true — the record place, its access check, its unit test
+and the avatar stack all shipped with B46, and nothing in the web app ever
+passed an `entryId`. So this is 20 lines in `EntryDetail`, not a subsystem.
+
+**A record is its own place**, not a corner of its table's. The store keys it
+`<typeId>:<entryId>` for exactly that reason, and the distinction is the
+point: ten colleagues browsing a table is ordinary, two people opening the
+same record is the thing worth knowing. The e2e proves the two places are
+distinct by putting the colleague on the *other* record of the *same* table
+and asserting the stack stays empty — after waiting for the store to confirm
+they have arrived somewhere, because "nobody here yet" and "here but
+elsewhere" look identical from the owner's screen otherwise.
+
+Both surfaces get it for free: `EntryPage` and `EntryPopup` are thin shells
+around `EntryDetail`. It joins whether reading or editing — B44's chip only
+speaks once two people are in the same field, and **B49** removed the
+accidental claim that used to make a mere reader look like an editor, so
+without this a reader was invisible to everybody.
+
+**Where it renders** is the one judgement here. Normally it leads the record's
+button row, the same order the table toolbar uses — people first, then the
+things to do to the record. B15's `noTitleMenu` takes that whole row away,
+and rather than losing presence with it, the stack then gets a row of its own
+— but only when somebody is actually there. A maker who asked for a
+chromeless record still gets one every time they are alone, which is nearly
+always; a colleague arriving is the one fact worth a row appearing for.
+
+An unrelated flake in `presence-stack.spec.ts` was fixed in passing: the
+assertion that the visible stack has an avatar in it ran on the default 5s
+while everything around it allowed 35s, so a heartbeat lost to the dev
+proxy — which expires a viewer after 45s until the next one lands — read as
+a failure. Seen once, passing 3/3 on re-run, now on the same patience as its
+neighbours.
 
 ## B45 — Realtime fan-out: the bus across instances ✅ shipped (2026-08-11)
 
