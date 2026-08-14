@@ -131,6 +131,18 @@ function AuthedShell() {
     return <div className="p-8 text-gray-400">{t("shell.loading")}</div>;
   }
   if (!session.data) {
+    /**
+     * An emailed invitation is the one signed-out arrival with something to
+     * say before the sign-in form: which workspace, and as what. It renders
+     * its own auth card underneath, so the page keeps its context instead of
+     * being replaced by a generic "Sign in to your account" that mentions
+     * neither — which is what a new colleague clicking their first link used
+     * to get (2026-08-14 visitor sweep).
+     *
+     * Signed IN, it stays inside the app chrome below: accepting lands you in
+     * the workspace, and the nav on the way there is not in the way.
+     */
+    if (pathname.startsWith("/invite/")) return <Outlet />;
     return <AuthForm />;
   }
   return (

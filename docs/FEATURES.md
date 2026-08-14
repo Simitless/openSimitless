@@ -31,7 +31,7 @@ whole suite runs on every push (GitHub Actions).
 | Workspace CRUD | create, rename (admin+), delete w/ data purge (owner) | Live #22 |
 | Role hierarchy | viewer < member < admin < owner; viewers read-only for data and schema, but may comment ("can comment, cannot edit"); last-owner protection | Unit `acl.test.ts` · e2e `comments.spec.ts` · Live #22 |
 | Member management | role changes, remove, self-leave; owner-only owner grants | Live #22 |
-| Invitations | email invite w/ token + TTL, accept/revoke, roles | Unit `email.test.ts` · Live #8 |
+| Invitations | email invite w/ token + TTL, accept/revoke, roles. The link names the workspace and role **before** there is an account — a public read of the token (the same capability posture as a share) with the sign-up card under it, since a new colleague's first click is always signed out; used / declined / expired each give their own advice, and a token that does not resolve gives none | Unit `email.test.ts`, `invitations.test.ts` · e2e `invite-link.spec.ts` (signed-out invitee signs up and accepts on the one page) · Live #8 |
 | Per-field ACL (fieldLocker) | `config.acl.read/write`; scrubbed reads, rejected writes on every path | Unit `acl.test.ts` · Live #22 |
 | Data-plane routing | per-workspace Postgres via `workspace_databases` ("bring your own DB") | Live (all) |
 | Named custom roles (M56) | a base role + **additive** capability grants; 18 capabilities across workspace/app/data scopes, privilege-escalation guarded | Unit `capabilities.test.ts` · e2e `authorization.spec.ts` |
