@@ -2,11 +2,20 @@ import {
   BarChart,
   FunnelChart,
   GaugeChart,
+  HeatmapChart,
   LineChart,
   PieChart,
+  SankeyChart,
   TreemapChart,
 } from "echarts/charts";
-import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
+import {
+  DataZoomComponent,
+  GridComponent,
+  LegendComponent,
+  ToolboxComponent,
+  TooltipComponent,
+  VisualMapComponent,
+} from "echarts/components";
 import type { EChartsCoreOption } from "echarts/core";
 import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
@@ -19,9 +28,16 @@ echarts.use([
   FunnelChart,
   GaugeChart,
   TreemapChart,
+  // M40 P2 — the 2-D types, and what the toolbox needs: zoom wants
+  // DataZoomComponent, the heatmap's colour ramp wants VisualMapComponent.
+  HeatmapChart,
+  SankeyChart,
   GridComponent,
   TooltipComponent,
   LegendComponent,
+  ToolboxComponent,
+  DataZoomComponent,
+  VisualMapComponent,
   CanvasRenderer,
 ]);
 

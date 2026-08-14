@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, type Dashboard, type DashboardWidget, OBJECT_KIND, type TypeNode } from "../api";
-import { Widget } from "../components/dashboardRender";
+import { Widget, widgetSpanClass } from "../components/dashboardRender";
 import { clientRegistry } from "../plugins";
 import "../widgetsPlugin";
 
@@ -85,6 +85,25 @@ function WidgetForm({
           ))}
         </select>
       )}
+      {/* M40 P2 — a size is a concern every widget shares, like its title,
+          so it lives here rather than in each kind's own ConfigEditor. */}
+      <select
+        className="rounded border px-2 py-1"
+        data-testid="widget-size"
+        title="Widget size"
+        value={typeof config.size === "string" ? config.size : "m"}
+        onChange={(event) =>
+          setConfig({
+            ...config,
+            size: event.target.value === "m" ? undefined : event.target.value,
+          })
+        }
+      >
+        <option value="s">small</option>
+        <option value="m">medium</option>
+        <option value="l">tall</option>
+        <option value="xl">wide</option>
+      </select>
       {ConfigEditor && <ConfigEditor config={config} onChange={setConfig} fields={fields} />}
       <button className="rounded bg-gray-800 px-3 py-1 text-white" type="submit">
         Add widget
@@ -188,7 +207,9 @@ export default function DashboardsPage() {
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {dashboard.widgets.map((widget) => (
-              <div key={widget.id} className="relative">
+              // The span rides on the grid child — here that is this wrapper,
+              // not the Widget card it decorates. Same rule as dashboardRender.
+              <div key={widget.id} className={`relative ${widgetSpanClass(widget)}`}>
                 <button
                   className="absolute right-2 top-2 z-10 text-sm text-gray-300 hover:text-red-500"
                   type="button"

@@ -460,11 +460,20 @@ export interface WidgetStatsRequest {
   fieldId?: string;
   groupBy?: string;
   /**
+   * M40 P2: a second grouping dimension. Rows come back as cells — `{key,
+   * key2, value}` — key-ordered on both axes (`sort`/`dir` are ignored: a
+   * grid's axes have exactly one honest order), capped at 200 cells by
+   * default with a 400 ceiling.
+   */
+  groupBy2?: string;
+  /**
    * B35 P3: how far to round a `datetime` group down — "day" (default),
    * "month" or "year". Ignored for every other kind, which has no
    * granularity to choose.
    */
   groupUnit?: "day" | "month" | "year";
+  /** The same, for the second dimension. */
+  groupUnit2?: "day" | "month" | "year";
   /** B31: scope the aggregation without a saved perspective. */
   filters?: WidgetFilter[];
   /** B31: order grouped buckets by their key or their value (default value desc). */
@@ -474,8 +483,11 @@ export interface WidgetStatsRequest {
   limit?: number;
 }
 
-/** A scalar (stat cards) or grouped rows (graphs), from the same endpoint. */
-export type WidgetStatsResult = { value: number } | { key: string; value: number }[];
+/**
+ * A scalar (stat cards) or grouped rows (graphs), from the same endpoint.
+ * With `groupBy2` each row also carries `key2` (M40 P2).
+ */
+export type WidgetStatsResult = { value: number } | { key: string; key2?: string; value: number }[];
 
 /**
  * B31 — an x/y series request (legacy graph mechanics): raw points of up to

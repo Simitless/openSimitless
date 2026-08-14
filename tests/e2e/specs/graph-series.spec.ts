@@ -133,3 +133,56 @@ test("grouped mode: filters, sort by key, and limit", async () => {
     { key: "c", value: 1 },
   ]);
 });
+
+/**
+ * M40 P2 — two-field grouping: `{key, key2, value}` cells for the heatmap
+ * and sankey types. Key-ordered on both axes regardless of sort/dir, which
+ * the endpoint deliberately ignores in this mode: a grid's axes have one
+ * honest order, and "largest first" would shuffle both per cell.
+ */
+test("two-field grouping: cells come back key-ordered, and sort is ignored", async () => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const status = await createField(api, workspaceId, appId, tableId, "text", "Status");
+  const channel = await createField(api, workspaceId, appId, tableId, "text", "Channel");
+  const amount = await createField(api, workspaceId, appId, tableId, "number", "Amount");
+
+  for (const [statusValue, channelValue, amountValue] of [
+    ["won", "web", 5],
+    ["won", "web", 3],
+    ["lost", "web", 1],
+    ["won", "referral", 10],
+  ] as const) {
+    const created = await api.post(entryPath(workspaceId, appId), {
+      data: {
+        typeId: tableId,
+        data: { [status.id]: statusValue, [channel.id]: channelValue, [amount.id]: amountValue },
+      },
+    });
+    expect(created.status()).toBe(201);
+  }
+
+  // sort=value is sent and must change nothing — the axes stay key-ordered.
+  const response = await api.get(
+    `${statsPath(workspaceId, appId)}?typeId=${tableId}&agg=sum&fieldId=${amount.id}` +
+      `&groupBy=${status.id}&groupBy2=${channel.id}&sort=value&dir=desc`,
+  );
+  expect(response.ok(), await response.text()).toBeTruthy();
+  expect((await response.json()) as unknown).toEqual([
+    { key: "lost", key2: "web", value: 1 },
+    { key: "won", key2: "referral", value: 10 },
+    { key: "won", key2: "web", value: 8 },
+  ]);
+
+  // A record missing either dimension lands in the '—' bucket, not nowhere:
+  // dropping it would make the heatmap's total disagree with the table's.
+  const blank = await api.post(entryPath(workspaceId, appId), {
+    data: { typeId: tableId, data: { [status.id]: "won", [amount.id]: 2 } },
+  });
+  expect(blank.status()).toBe(201);
+  const withBlank = await api.get(
+    `${statsPath(workspaceId, appId)}?typeId=${tableId}&agg=count` +
+      `&groupBy=${status.id}&groupBy2=${channel.id}`,
+  );
+  const rows = (await withBlank.json()) as { key: string; key2: string; value: number }[];
+  expect(rows.find((row) => row.key === "won" && row.key2 === "—")?.value).toBe(1);
+});

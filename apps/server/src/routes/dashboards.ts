@@ -52,6 +52,18 @@ function clampLimit(raw: string | undefined): number {
 }
 
 /**
+ * M40 P2 — the cap when grouping by TWO fields, where a row is a cell rather
+ * than a bar. 50 cells is a 7×7 grid, too coarse to be the default for a
+ * heatmap; 400 (20×20) is where a dashboard card stops being readable
+ * anyway, so the ceiling refuses precision nobody could see.
+ */
+function clampCellLimit(raw: string | undefined): number {
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) return 200;
+  return Math.min(Math.trunc(parsed), 400);
+}
+
+/**
  * B31 x/y series (legacy graph mechanics, adapted):
  *
  * Legacy plotted raw points — no aggregation — of up to ten (x, y) field
@@ -219,6 +231,7 @@ export default async function dashboardRoutes(app: FastifyInstance) {
       agg?: string;
       fieldId?: string;
       groupBy?: string;
+      groupBy2?: string;
       filters?: string;
       sort?: string;
       dir?: string;
@@ -226,6 +239,7 @@ export default async function dashboardRoutes(app: FastifyInstance) {
       x?: string;
       y?: string;
       groupUnit?: string;
+      groupUnit2?: string;
     };
     const agg = query.agg ?? "count";
     const xyMode = typeof query.x === "string" && query.x !== "";
@@ -328,7 +342,6 @@ export default async function dashboardRoutes(app: FastifyInstance) {
       const sortByKey = query.sort === "key";
       const descending = query.dir === undefined ? !sortByKey : query.dir === "desc";
       const orderExpr = sortByKey ? sql`1` : sql`2`;
-      const limit = clampLimit(query.limit);
       /**
        * B35 P3 — grouping a `datetime` groups by a calendar bucket, not by the
        * stored string.
@@ -340,16 +353,38 @@ export default async function dashboardRoutes(app: FastifyInstance) {
        * instant belongs to depends on the reader, so the truncation happens in
        * the same zone the rest of the request is answered in.
        */
-      const groupField = dashFields.find((candidate) => candidate.id === query.groupBy);
-      const groupKey = keyOfFieldId(query.groupBy);
-      const keyExpr =
-        groupField?.kind === "datetime"
-          ? dateBucketExpr(
-              groupKey,
-              zoneForField(groupField, await resolveRequestZone(request, workspaceId)),
-              bucketOf(query.groupUnit),
-            )
-          : sql`data->>${keyLiteral(groupKey)}`;
+      const zone = await resolveRequestZone(request, workspaceId);
+      const keyExprFor = (fieldId: string, unit: string | undefined) => {
+        const groupField = dashFields.find((candidate) => candidate.id === fieldId);
+        return groupField?.kind === "datetime"
+          ? dateBucketExpr(keyOfFieldId(fieldId), zoneForField(groupField, zone), bucketOf(unit))
+          : sql`data->>${keyLiteral(keyOfFieldId(fieldId))}`;
+      };
+      const keyExpr = keyExprFor(query.groupBy, query.groupUnit);
+
+      /**
+       * M40 P2 — a second dimension turns buckets into cells: `{key, key2,
+       * value}` rows for heatmaps and sankeys. `sort`/`dir` are deliberately
+       * ignored here — they order a bar list, and a grid's axes have exactly
+       * one honest order, the keys' own (which for date buckets is
+       * chronological). "Largest first" on a heatmap would shuffle both axes
+       * per cell value and draw noise.
+       */
+      if (query.groupBy2) {
+        const key2Expr = keyExprFor(query.groupBy2, query.groupUnit2);
+        return db
+          .select({
+            key: sql<string>`coalesce(${keyExpr}, '—')`,
+            key2: sql<string>`coalesce(${key2Expr}, '—')`,
+            value: aggExpr,
+          })
+          .from(table)
+          .where(scope)
+          .groupBy(sql`1, 2`)
+          .orderBy(sql`1 ASC`, sql`2 ASC`)
+          .limit(clampCellLimit(query.limit));
+      }
+
       const rows = await db
         .select({
           key: sql<string>`coalesce(${keyExpr}, '—')`,
@@ -359,7 +394,7 @@ export default async function dashboardRoutes(app: FastifyInstance) {
         .where(scope)
         .groupBy(sql`1`)
         .orderBy(descending ? sql`${orderExpr} DESC` : sql`${orderExpr} ASC`)
-        .limit(limit);
+        .limit(clampLimit(query.limit));
       return rows;
     }
     const [row] = await db.select({ value: aggExpr }).from(table).where(scope);

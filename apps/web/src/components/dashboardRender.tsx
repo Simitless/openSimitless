@@ -25,7 +25,9 @@ function widgetContext(workspaceId: string, appId: string) {
       agg: string;
       fieldId?: string;
       groupBy?: string;
+      groupBy2?: string;
       groupUnit?: string;
+      groupUnit2?: string;
       filters?: { fieldId: string; op: string; value?: unknown }[];
       sort?: "key" | "value";
       dir?: "asc" | "desc";
@@ -41,6 +43,16 @@ function widgetContext(workspaceId: string, appId: string) {
   };
 }
 
+/**
+ * M40 P2 — the host's half of the size preset: `xl` spans the grid's full
+ * row. The chart's *height* is the plugin's half (`chartHeight` in
+ * `@simitless/widgets`), because the grid is the host's layout and the
+ * canvas is the widget's — one stored knob, read once on each side.
+ */
+export function widgetSpanClass(widget: DashboardWidget): string {
+  return widget.config.size === "xl" ? "sm:col-span-2" : "";
+}
+
 export function Widget({
   workspaceId,
   appId,
@@ -52,7 +64,7 @@ export function Widget({
 }) {
   const plugin = clientRegistry.getWidget(widget.kind);
   return (
-    <div className="rounded-lg border p-4">
+    <div className={`rounded-lg border p-4 ${widgetSpanClass(widget)}`}>
       <h4 className="mb-2 text-sm font-semibold text-gray-600">{widget.title || "Untitled"}</h4>
       {plugin ? (
         <plugin.Widget
