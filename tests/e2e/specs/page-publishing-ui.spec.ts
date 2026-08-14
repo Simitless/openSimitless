@@ -84,7 +84,10 @@ test("a maker publishes a page, a stranger reads it, and unpublishing takes it b
 
   await visitor.reload();
   await expect(visitor.getByTestId("public-page")).toHaveCount(0);
-  await expect(visitor.getByText(/not found/i)).toBeVisible();
+  // A written notice, not the server's own error string: the 2026-08-14
+  // visitor sweep found this printing "share not found" in red in the corner.
+  await expect(visitor.getByTestId("public-notice")).toBeVisible();
+  await expect(visitor.getByTestId("public-notice")).toContainText("not available");
 
   await stranger.close();
   await authored.close();

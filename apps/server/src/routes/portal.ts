@@ -259,21 +259,61 @@ export default async function portalRoutes(app: FastifyInstance) {
   );
 
   /**
-   * How sign-up behaves here — read by the portal page (to show "check your
-   * inbox" vs. log straight in) and by the maker's app settings (to warn that
-   * portal sign-up is running in the less-secure instant mode). Public: it
-   * reveals only a deployment-wide capability, never anything per-account.
-   * `magicLink` says whether passwordless sign-in is offered (needs SMTP —
-   * without it the link would only ever reach the server log).
+   * What the portal's front door needs before anybody is signed in.
+   *
+   * Read by the portal page and by the maker's app settings (to warn that
+   * portal sign-up is running in the less-secure instant mode). It was
+   * `/signup-mode` and answered deployment-wide flags only, which left the
+   * sign-in card with no idea which app it belonged to: an end user arriving
+   * from their supplier's email met an unlabelled "Create account" box on a
+   * white page, and was offered a sign-up that half of all apps refuse.
+   *
+   * `mode` and `magicLink` and `social` stay deployment-wide facts — the card
+   * cannot offer a way in this server has not been configured to answer.
+   * `name`/`brandColor`/`signup` are this app's, and are answered ONLY for an
+   * app that actually has a portal: somebody holding the URL is being invited
+   * to sign in to it, so its name is exactly what they need, but an app that
+   * publishes no portal tells a stranger nothing at all.
    */
-  app.get("/portal/:workspaceId/:appId/signup-mode", async () => ({
-    mode: outOfBandSignup() ? "verify-email" : "instant",
-    magicLink: registry.emailTransport()?.isConfigured() ?? false,
-    // B28: which OAuth buttons to draw. Deployment-wide, like the two flags
-    // above, and revealed for the same reason — the portal page cannot offer a
-    // way in that this server has not been configured to answer.
-    social: portalSocialProviders(),
-  }));
+  app.get("/portal/:workspaceId/:appId/meta", async (request) => {
+    const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+    const deployment = {
+      mode: outOfBandSignup() ? "verify-email" : "instant",
+      magicLink: registry.emailTransport()?.isConfigured() ?? false,
+      social: portalSocialProviders(),
+    };
+    const { db, app: application } = await loadApp(workspaceId, appId).catch(() => ({
+      db: null,
+      app: null,
+    }));
+    const config = (application?.config ?? {}) as {
+      portalSignup?: boolean;
+      brandColor?: unknown;
+    };
+    const signup = config.portalSignup === true;
+    // A portal exists if somebody can sign up for it OR there is something to
+    // read once inside. Sign-up alone is a portal (the tables may come later);
+    // an exposed table alone is a portal for the people already granted.
+    let exposed = false;
+    if (db && application) {
+      const rows = await db
+        .select({ parentId: types.parentId, config: types.config })
+        .from(types)
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId)));
+      exposed = rows.some(
+        (row) => row.parentId === null && (row.config as { portal?: boolean }).portal === true,
+      );
+    }
+    const portal = Boolean(application) && (signup || exposed);
+    if (!portal) return { ...deployment, portal: false, signup: false };
+    return {
+      ...deployment,
+      portal: true,
+      signup,
+      name: application?.name ?? "",
+      brandColor: typeof config.brandColor === "string" ? config.brandColor : null,
+    };
+  });
 
   /**
    * M48 P2 — passwordless sign-in. Always answers the SAME neutral 202 (no

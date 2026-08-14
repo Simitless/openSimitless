@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { api, type TypeNode } from "../api";
+import PublicNotice from "../components/PublicNotice";
 import { buildCellContext } from "../fieldContext";
 import { useI18n } from "../i18n";
 import { clientRegistry } from "../plugins";
@@ -34,7 +35,12 @@ export default function PublicPerspectivePage() {
 
   if (bundle.isLoading) return <p className="p-8 text-gray-400">Loading…</p>;
   if (bundle.isError || !bundle.data)
-    return <p className="p-8 text-red-600">{bundle.error?.message ?? "Share not found."}</p>;
+    return (
+      <PublicNotice>
+        This view is not available. The link may have been unpublished, or the address may be
+        incomplete.
+      </PublicNotice>
+    );
 
   const { name, tableName, viewKind, whiteLabel, config, fields, entries, refs, users } =
     bundle.data;

@@ -216,3 +216,57 @@ test("magic-link requests always answer the same neutral 202", async () => {
     (await visitor.api.post(`/api${portalPath(workspaceId, appId)}/claim`, { data: {} })).status(),
   ).toBe(403);
 });
+
+/**
+ * The 2026-08-14 visitor sweep: what the portal's front door says.
+ *
+ * An end user meets this page from their supplier's email, and until the
+ * sweep it was an unlabelled "Create account" box on a white page — no app
+ * name, no heading, nothing saying what was being joined — with a sign-up tab
+ * open by default even on the apps whose server refuses sign-ups outright.
+ */
+test("the portal names the app, and offers sign-up only where it works", async ({ browser }) => {
+  const maker = await portalApp(); // portalSignup: true
+  const named = await maker.api.patch(
+    `/api/workspaces/${maker.workspaceId}/applications/${maker.appId}`,
+    { data: { name: "Bluebird Deliveries" } },
+  );
+  expect(named.ok(), await named.text()).toBeTruthy();
+
+  const stranger = await browser.newContext(); // no session: the real audience
+  const page = await stranger.newPage();
+  await page.goto(portalPath(maker.workspaceId, maker.appId));
+  await expect(page.getByTestId("portal-app-name")).toHaveText("Bluebird Deliveries");
+  // Scoped to the tab row: "Create account" is also the form's submit button,
+  // and the question here is which doors are offered, not what the open form
+  // says on its button.
+  const tabs = page.getByTestId("portal-tabs");
+  await expect(tabs.getByRole("button", { name: "Create account" })).toBeVisible();
+
+  // Sign-ups off, but a table still exposed: a portal people are invited to
+  // one at a time, which is the ordinary shape for a supplier or client list.
+  // The tab that cannot work is gone, and log-in is what the visitor lands on
+  // rather than a form the server would refuse.
+  await setPortalConfig(maker, undefined);
+  await maker.api.patch(`/api/workspaces/${maker.workspaceId}/applications/${maker.appId}`, {
+    data: { config: { portalSignup: false } },
+  });
+  await page.reload();
+  await expect(page.getByTestId("portal-app-name")).toHaveText("Bluebird Deliveries");
+  await expect(tabs.getByRole("button", { name: "Create account" })).toHaveCount(0);
+  await expect(tabs.getByRole("button", { name: "Log in" })).toBeVisible();
+
+  await stranger.close();
+});
+
+test("an app with no portal says so instead of asking for an account", async ({ browser }) => {
+  // No sign-up, no exposed table: there is nothing here to sign in to, and
+  // asking a stranger to make an account for it would be a dead end.
+  const plain = await freshApp();
+  const stranger = await browser.newContext();
+  const page = await stranger.newPage();
+  await page.goto(portalPath(plain.workspaceId, plain.appId));
+  await expect(page.getByTestId("public-notice")).toBeVisible();
+  await expect(page.getByTestId("portal-app-name")).toHaveCount(0);
+  await stranger.close();
+});

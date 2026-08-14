@@ -2324,6 +2324,68 @@ The e2e helper `openSettingsSection` is deliberately *not* idempotent: clicking
 a heading twice closes it, and a spec that opened the wrong thing should fail
 rather than quietly toggle.
 
+### Third pass — the surfaces a *visitor* sees ✅ (2026-08-14)
+
+The first two passes walked the product as a new maker. This one walks it as
+somebody who has never heard of the platform and is holding a link somebody
+else sent them: the app portal, a shared view, a published page, a public
+create form, an open app, the legal pages — and, deliberately, each of those
+links **after it has stopped working**. Sixteen stops, screenshotted from a
+browser with no session at all, plus the console errors each one raised.
+
+Most of it held up. The three findings below did not, and two of them are on
+the M48 portal, which is the surface an app's *customers* meet.
+
+**The portal's front door did not say whose it was.** A card with "Create
+account / Log in", three inputs and a button, floating on white — no app
+name, no heading, no h1 or h2 on the page at all. The platform's own sign-in
+card has named itself from the start ("Simitless · Sign in to your account");
+this one, the one strangers actually meet, named nothing. The page had the
+app's name available only *after* sign-in, from the authenticated `portal/me`.
+
+**And it offered a door that half of all apps keep shut.** Sign-up is
+per-app (`config.portalSignup`), the server refuses it outright otherwise —
+and "Create account" was not only offered regardless, it was the tab open by
+default. On an invite-only portal the front door's first action was one the
+server would refuse.
+
+Both come from the same gap: nothing public told the page which app it
+belonged to. `GET /portal/:ws/:app/signup-mode` answered deployment-wide
+flags only, so it became `…/meta` and now also carries the app's name, brand
+colour and whether it accepts sign-ups. That is per-app data on a public
+endpoint, so it is answered **only for an app that actually has a portal** —
+sign-up enabled, or at least one table exposed. An app with neither now says
+"This portal is not available" instead of asking a stranger to make an
+account for something that does not exist, and tells whoever guessed the id
+nothing else. A portal taken down and an id that was never real read
+identically, on purpose.
+
+**A dead public link printed the server's error string.** Four readers end
+the same way when a token is revoked, mistyped or never existed. The create
+form said a sentence, centred. The shared view and the published page printed
+`share not found` — lower case, red, top-left corner of an otherwise blank
+page, no page around it and nowhere to go. That is an implementation detail
+on a customer's screen, and it reads as a broken product rather than as a
+link somebody took down. `components/PublicNotice.tsx` is the one voice all
+four now share, saying what happened and what might have caused it without
+distinguishing revoked from mistyped — the same fact to the reader, and not a
+question a guessed address should have answered.
+
+**Recorded, not fixed.** Both are real, neither is a small edit:
+
+- *A signed-out invitee is not told there is an invitation.* `/invite/:token`
+  is not in the shell's public list, so somebody clicking an emailed invite
+  without a session gets the ordinary platform sign-in card with no mention
+  of the invitation, the workspace, or the role. It is the most common
+  invitation journey there is — a new colleague, invited by email — and the
+  page says nothing about why they are there. Fixing it needs a public
+  `invitations/:token` read (the current one is behind `requireUser`), which
+  is a disclosure decision rather than a layout change.
+- *The public surfaces are English-only.* The portal, the share reader, the
+  create form and the notices above are hardcoded English while the maker's
+  screens went through twelve locales in B48. The people on these pages are
+  the ones least likely to share the maker's language.
+
 ## B6 P3 — SAML sign-in ✅ shipped (2026-08-13)
 
 P2 left this out and said why: everything here turns bytes an
