@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { api } from "../api";
 import AuthForm from "../AuthForm";
 import { useSession } from "../auth-client";
+import { useT } from "../i18n";
 
 /**
  * An emailed invitation, opened by whoever was sent it.
@@ -30,6 +31,7 @@ export default function InvitePage() {
   const { token } = useParams({ from: "/invite/$token" });
   const navigate = useNavigate();
   const session = useSession();
+  const t = useT();
 
   const info = useQuery({
     queryKey: ["invitations", token],
@@ -52,28 +54,31 @@ export default function InvitePage() {
    * learn nothing about whether it was close.
    */
   const reasons: Record<string, string> = {
-    accepted:
-      "This invitation has already been used. Sign in and you should find the workspace waiting.",
-    declined: "This invitation was declined. Ask whoever sent it for a new one.",
-    expired: "This invitation has expired. Ask whoever sent it for a new one.",
+    accepted: t("invite.spentAccepted"),
+    declined: t("invite.spentDeclined"),
+    expired: t("invite.spentExpired"),
   };
   const failure = info.error?.message ?? "";
 
   return (
     <div className="mx-auto mt-24 max-w-sm font-sans">
       <div className="rounded-xl border p-8 text-center" data-testid="invite-card">
-        {info.isLoading && <p className="text-gray-400">Loading invitation…</p>}
+        {info.isLoading && <p className="text-gray-400">{t("invite.loading")}</p>}
         {info.isError && (
           <p className="text-gray-600" data-testid="invite-problem">
-            {reasons[failure] ??
-              "This invitation link is not valid. Ask whoever sent it for a new one."}
+            {reasons[failure] ?? t("invite.unknown")}
           </p>
         )}
         {info.data && (
           <>
-            <h2 className="mb-2 text-xl font-bold">Join {info.data.workspaceName}</h2>
+            <h2 className="mb-2 text-xl font-bold">
+              {t("invite.join", { workspace: info.data.workspaceName })}
+            </h2>
+            {/* One key with the role inside it, not a sentence assembled
+              around a <strong>: half these languages put the role somewhere
+              else in the sentence, and B48 learnt that the hard way. */}
             <p className="mb-6 text-sm text-gray-500">
-              You've been invited as <strong>{info.data.role}</strong>.
+              {t("invite.asRole", { role: info.data.role })}
             </p>
             {session.data ? (
               <>
@@ -83,7 +88,7 @@ export default function InvitePage() {
                   type="button"
                   onClick={() => accept.mutate()}
                 >
-                  Accept invitation
+                  {t("invite.accept")}
                 </button>
                 {accept.isError && (
                   <p className="mt-3 text-sm text-red-600">{accept.error.message}</p>
@@ -91,7 +96,7 @@ export default function InvitePage() {
               </>
             ) : (
               <p className="text-sm text-gray-500" data-testid="invite-needs-account">
-                Sign in or create an account below to accept it.
+                {t("invite.needsAccount")}
               </p>
             )}
           </>

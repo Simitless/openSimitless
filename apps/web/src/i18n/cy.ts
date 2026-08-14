@@ -608,4 +608,117 @@ export const cy: Partial<Record<TranslationKey, string>> = {
 
   // The inline save link on the connector schedule (B48 P2)
   "schema.saveLower": "cadw",
+
+  // B52 — the visitor surfaces: public create form, shared view, published page, invitation link
+  "createLink.title": "{table} newydd",
+  "createLink.intro": "Llenwch y ffurflen isod — mae eich cyflwyniad yn mynd yn syth i'r gweithle.",
+  "createLink.thanks": "Diolch — cofnodwyd eich cyflwyniad.",
+  "createLink.again": "Cyflwyno un arall",
+  "createLink.loading": "Wrthi'n llwytho…",
+  "createLink.gone":
+    "Nid yw'r ffurflen hon ar gael. Efallai bod y ddolen wedi'i dirymu, neu fod y cyfeiriad yn anghyflawn.",
+  "share.loading": "Wrthi'n llwytho…",
+  "share.poweredBy": "Wedi'i bweru gan Simitless",
+  "share.readOnly": "{table} · darllen yn unig",
+  "share.noEntries": "Dim cofnodion.",
+  "share.viewGone":
+    "Nid yw'r olwg hon ar gael. Efallai bod y ddolen wedi'i thynnu'n ôl, neu fod y cyfeiriad yn anghyflawn.",
+  "share.pageGone":
+    "Nid yw'r dudalen hon ar gael. Efallai bod y ddolen wedi'i thynnu'n ôl, neu fod y cyfeiriad yn anghyflawn.",
+  "invite.loading": "Wrthi'n llwytho'r gwahoddiad…",
+  "invite.join": "Ymuno â {workspace}",
+  "invite.asRole": "Rydych wedi'ch gwahodd fel {role}.",
+  "invite.accept": "Derbyn y gwahoddiad",
+  "invite.needsAccount": "Mewngofnodwch neu grëwch gyfrif isod i'w dderbyn.",
+  "invite.spentAccepted":
+    "Mae'r gwahoddiad hwn eisoes wedi'i ddefnyddio. Mewngofnodwch a dylai'r gweithle fod yno'n aros amdanoch.",
+  "invite.spentDeclined":
+    "Gwrthodwyd y gwahoddiad hwn. Gofynnwch i bwy bynnag a'i hanfonodd am un newydd.",
+  "invite.spentExpired":
+    "Mae'r gwahoddiad hwn wedi dod i ben. Gofynnwch i bwy bynnag a'i hanfonodd am un newydd.",
+  "invite.unknown":
+    "Nid yw'r ddolen wahodd hon yn ddilys. Gofynnwch i bwy bynnag a'i hanfonodd am un newydd.",
+
+  // B52 — the app portal, as an external end user meets it
+  "portal.loading": "Wrthi'n llwytho…",
+  "portal.pages": "Tudalennau",
+  "portal.allPages": "← Pob tudalen",
+  "portal.checkInbox": "Edrychwch yn eich mewnflwch",
+  "portal.checkInboxBody":
+    "Os gellir defnyddio {email} yma, rydym wedi anfon dolen ato. Dilynwch y ddolen i fewngofnodi.",
+  "portal.backToLogin": "Yn ôl i fewngofnodi",
+  "portal.signInOrCreate": "Mewngofnodwch, neu grëwch gyfrif i ddechrau.",
+  "portal.signInOnly": "Mewngofnodwch i barhau.",
+  "portal.createAccount": "Creu cyfrif",
+  "portal.logIn": "Mewngofnodi",
+  "portal.logOut": "Allgofnodi",
+  "portal.yourName": "Eich enw",
+  "portal.email": "E-bost",
+  "portal.password": "Cyfrinair (8+ nod)",
+  "portal.emailMeALink": "E-bostiwch ddolen ataf",
+  "portal.noPassword": "Dim cyfrinair? E-bostiwch ddolen fewngofnodi ataf yn lle hynny",
+  "portal.usePassword": "Defnyddio cyfrinair yn lle hynny",
+  "portal.submit": "Cyflwyno",
+  "portal.save": "Cadw",
+  "portal.cancel": "Canslo",
+  "portal.edit": "Golygu",
+  "portal.emptyOwn": "Nid ydych wedi ychwanegu dim eto.",
+  "portal.emptyAll": "Dim byd yma eto.",
+  "portal.verifyTitle": "Dilyswch eich cyfeiriad e-bost.",
+  "portal.verifyBody":
+    "Rydym wedi anfon dolen ddilysu i'ch mewnflwch. Unwaith y byddwch yn ei chadarnhau, bydd eich cofnodion yn ymddangos yma.",
+  "portal.noTables": "Nid oes gan y porth hwn unrhyw fathau o ddata eto.",
+  "portal.unavailable":
+    "Nid yw'r porth hwn ar gael. Efallai bod y ddolen wedi'i thynnu i lawr, neu fod y cyfeiriad yn anghyflawn.",
+
+  // B52 — an open app and its auto-composed terms, as a visitor reads them
+  "openApp.loading": "Wrthi'n llwytho…",
+  "openApp.poweredBy": "Wedi'i bweru gan Simitless",
+  "openApp.openApp": "Agor yr ap →",
+  "openApp.protected": "Mae'r ap hwn wedi'i ddiogelu",
+  "openApp.passphrase": "Cyfrinymadrodd",
+  "openApp.open": "Agor",
+  "openApp.introduceYourself": "Mae cyhoeddwr yr ap hwn yn gofyn i ymwelwyr gyflwyno eu hunain.",
+  "openApp.captureName": "Enw",
+  "openApp.captureEmail": "E-bost",
+  "openApp.capturePhone": "Ffôn",
+  "openApp.continue": "Parhau",
+  "openApp.requestJoin": "Gofyn am ymuno â'r gweithle hwn",
+  "openApp.joinSent": "Anfonwyd y cais — bydd gweinyddwr yn ei adolygu.",
+  "openApp.signInToRequest": "Mewngofnodwch i ofyn am fynediad",
+  "openApp.contentLanguage": "Iaith y cynnwys",
+  "openApp.langDefault": "rhagosodedig",
+  "openApp.submitEntry": "+ Cyflwyno cofnod",
+  "openApp.entryRecorded": "Diolch — cofnodwyd eich cofnod.",
+  "openApp.noRecords": "Dim cofnodion eto.",
+  "openApp.footer": "Golwg gyhoeddus, darllen yn unig · wedi'i bweru gan Simitless ·",
+  "openApp.termsLink": "Telerau a thrwydded data",
+  "legal.publicOnly": "Dim ond ar gyfer apiau cyhoeddus y mae'r dudalen hon ar gael.",
+  "legal.title": "Telerau defnyddio a thrwydded data",
+  "legal.composedA": "Wedi'i lunio'n awtomatig o'r hyn y mae",
+  "legal.composedB": " yn ei ddatgan.",
+  "legal.theApp": "Y rhaglen",
+  "legal.noDescription": "(dim disgrifiad wedi'i osod eto)",
+  "legal.operator": "Gweithredwr",
+  "legal.aWorkspace": "Gweithle Simitless",
+  "legal.administeredBy": ", a weinyddir gan {name}",
+  "legal.contactOperator": ". Cysylltwch â'r gweithredwr drwy'r rhaglen ei hun.",
+  "legal.access": "Mynediad",
+  "legal.publiclyReadable": "Mae'r rhaglen hon yn ddarllenadwy'n gyhoeddus.",
+  "legal.visitorsMaySubmit":
+    "Caiff ymwelwyr hefyd gyflwyno cofnodion newydd; mae cyflwyniadau'n mynd drwy strwythur data'r gweithredwr a gellir eu cymedroli neu eu tynnu.",
+  "legal.membersOnlyWrite": "Dim ond aelodau'r gweithle sy'n gallu ychwanegu neu newid cofnodion.",
+  "legal.dataLicence": "Trwydded data",
+  "legal.providedUnder": "Darperir y data a gyhoeddir yma o dan",
+  "legal.attribution": "Mae angen priodoli.",
+  "legal.noCommercial": "Ni chaniateir defnydd masnachol.",
+  "legal.noModified": "Ni chaniateir ailddosbarthu wedi'i addasu.",
+  "legal.shareAlike": "Rhaid i ddata deilliadol gadw'r un drwydded.",
+  "legal.noLicence":
+    "Nid oes trwydded data benodol wedi'i gosod — cedwir pob hawl gan y gweithredwr oni nodir yn wahanol.",
+  "legal.operatorTerms": "Telerau'r gweithredwr",
+  "legal.additionalTerms": "Mae'r gweithredwr yn cyhoeddi telerau ychwanegol:",
+  "legal.platform": "Platfform",
+  "legal.hosted":
+    "Wedi'i gynnal ar Simitless. Mae'r platfform yn storio'r data ar ran y gweithredwr ac nid yw'n hawlio hawliau drosto.",
 };

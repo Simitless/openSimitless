@@ -616,4 +616,121 @@ export const de: Partial<Record<TranslationKey, string>> = {
 
   // The inline save link on the connector schedule (B48 P2)
   "schema.saveLower": "speichern",
+
+  // B52 — the visitor surfaces: public create form, shared view, published page, invitation link
+  "createLink.title": "Neu: {table}",
+  "createLink.intro":
+    "Füllen Sie das Formular unten aus — Ihre Eingabe geht direkt in den Arbeitsbereich.",
+  "createLink.thanks": "Vielen Dank — Ihre Eingabe wurde gespeichert.",
+  "createLink.again": "Weiteren Eintrag senden",
+  "createLink.loading": "Wird geladen…",
+  "createLink.gone":
+    "Dieses Formular ist nicht verfügbar. Der Link wurde möglicherweise widerrufen oder die Adresse ist unvollständig.",
+  "share.loading": "Wird geladen…",
+  "share.poweredBy": "Bereitgestellt mit Simitless",
+  "share.readOnly": "{table} · schreibgeschützt",
+  "share.noEntries": "Keine Einträge.",
+  "share.viewGone":
+    "Diese Ansicht ist nicht verfügbar. Die Veröffentlichung wurde möglicherweise zurückgezogen oder die Adresse ist unvollständig.",
+  "share.pageGone":
+    "Diese Seite ist nicht verfügbar. Die Veröffentlichung wurde möglicherweise zurückgezogen oder die Adresse ist unvollständig.",
+  "invite.loading": "Einladung wird geladen…",
+  "invite.join": "{workspace} beitreten",
+  "invite.asRole": "Sie wurden als {role} eingeladen.",
+  "invite.accept": "Einladung annehmen",
+  "invite.needsAccount":
+    "Melden Sie sich unten an oder erstellen Sie ein Konto, um sie anzunehmen.",
+  "invite.spentAccepted":
+    "Diese Einladung wurde bereits verwendet. Melden Sie sich an — der Arbeitsbereich sollte dort auf Sie warten.",
+  "invite.spentDeclined":
+    "Diese Einladung wurde abgelehnt. Bitten Sie die absendende Person um eine neue.",
+  "invite.spentExpired":
+    "Diese Einladung ist abgelaufen. Bitten Sie die absendende Person um eine neue.",
+  "invite.unknown":
+    "Dieser Einladungslink ist ungültig. Bitten Sie die absendende Person um einen neuen.",
+
+  // B52 — the app portal, as an external end user meets it
+  "portal.loading": "Wird geladen…",
+  "portal.pages": "Seiten",
+  "portal.allPages": "← Alle Seiten",
+  "portal.checkInbox": "Sehen Sie in Ihrem Posteingang nach",
+  "portal.checkInboxBody":
+    "Falls {email} hier verwendet werden kann, haben wir einen Link dorthin geschickt. Folgen Sie dem Link, um sich anzumelden.",
+  "portal.backToLogin": "Zurück zur Anmeldung",
+  "portal.signInOrCreate": "Melden Sie sich an oder erstellen Sie ein Konto, um loszulegen.",
+  "portal.signInOnly": "Melden Sie sich an, um fortzufahren.",
+  "portal.createAccount": "Konto erstellen",
+  "portal.logIn": "Anmelden",
+  "portal.logOut": "Abmelden",
+  "portal.yourName": "Ihr Name",
+  "portal.email": "E-Mail",
+  "portal.password": "Passwort (8+ Zeichen)",
+  "portal.emailMeALink": "Link per E-Mail senden",
+  "portal.noPassword": "Kein Passwort? Senden Sie mir stattdessen einen Anmeldelink per E-Mail",
+  "portal.usePassword": "Stattdessen ein Passwort verwenden",
+  "portal.submit": "Absenden",
+  "portal.save": "Speichern",
+  "portal.cancel": "Abbrechen",
+  "portal.edit": "Bearbeiten",
+  "portal.emptyOwn": "Sie haben noch nichts hinzugefügt.",
+  "portal.emptyAll": "Hier ist noch nichts.",
+  "portal.verifyTitle": "Bitte bestätigen Sie Ihre E-Mail-Adresse.",
+  "portal.verifyBody":
+    "Wir haben einen Bestätigungslink an Ihren Posteingang gesendet. Sobald Sie ihn bestätigen, erscheinen Ihre Datensätze hier.",
+  "portal.noTables": "Dieses Portal hat noch keine Datentypen.",
+  "portal.unavailable":
+    "Dieses Portal ist nicht verfügbar. Der Link wurde möglicherweise entfernt oder die Adresse ist unvollständig.",
+
+  // B52 — an open app and its auto-composed terms, as a visitor reads them
+  "openApp.loading": "Wird geladen…",
+  "openApp.poweredBy": "Bereitgestellt mit Simitless",
+  "openApp.openApp": "App öffnen →",
+  "openApp.protected": "Diese App ist geschützt",
+  "openApp.passphrase": "Passphrase",
+  "openApp.open": "Öffnen",
+  "openApp.introduceYourself":
+    "Die herausgebende Stelle dieser App bittet Besucher, sich vorzustellen.",
+  "openApp.captureName": "Name",
+  "openApp.captureEmail": "E-Mail",
+  "openApp.capturePhone": "Telefon",
+  "openApp.continue": "Weiter",
+  "openApp.requestJoin": "Beitritt zu diesem Arbeitsbereich anfragen",
+  "openApp.joinSent": "Anfrage gesendet — eine Administratorin oder ein Administrator prüft sie.",
+  "openApp.signInToRequest": "Anmelden, um Zugriff anzufragen",
+  "openApp.contentLanguage": "Inhaltssprache",
+  "openApp.langDefault": "Standard",
+  "openApp.submitEntry": "+ Eintrag senden",
+  "openApp.entryRecorded": "Danke — Ihr Eintrag wurde gespeichert.",
+  "openApp.noRecords": "Noch keine Datensätze.",
+  "openApp.footer": "Öffentliche, schreibgeschützte Ansicht · bereitgestellt mit Simitless ·",
+  "openApp.termsLink": "Nutzungsbedingungen & Datenlizenz",
+  "legal.publicOnly": "Diese Seite gibt es nur für öffentliche Apps.",
+  "legal.title": "Nutzungsbedingungen & Datenlizenz",
+  "legal.composedA": "Automatisch zusammengestellt aus dem, was",
+  "legal.composedB": " angibt.",
+  "legal.theApp": "Die Anwendung",
+  "legal.noDescription": "(noch keine Beschreibung festgelegt)",
+  "legal.operator": "Betreiber",
+  "legal.aWorkspace": "Ein Simitless-Arbeitsbereich",
+  "legal.administeredBy": ", verwaltet von {name}",
+  "legal.contactOperator": ". Kontaktieren Sie den Betreiber über die Anwendung selbst.",
+  "legal.access": "Zugriff",
+  "legal.publiclyReadable": "Diese Anwendung ist öffentlich lesbar.",
+  "legal.visitorsMaySubmit":
+    "Besucher können auch neue Datensätze einsenden; Einsendungen laufen durch die Datenstruktur des Betreibers und können moderiert oder entfernt werden.",
+  "legal.membersOnlyWrite":
+    "Nur Mitglieder des Arbeitsbereichs können Datensätze hinzufügen oder ändern.",
+  "legal.dataLicence": "Datenlizenz",
+  "legal.providedUnder": "Die hier veröffentlichten Daten stehen unter",
+  "legal.attribution": "Namensnennung ist erforderlich.",
+  "legal.noCommercial": "Kommerzielle Nutzung ist nicht gestattet.",
+  "legal.noModified": "Die Weitergabe in veränderter Form ist nicht gestattet.",
+  "legal.shareAlike": "Abgeleitete Daten müssen unter derselben Lizenz stehen.",
+  "legal.noLicence":
+    "Es ist keine ausdrückliche Datenlizenz festgelegt — alle Rechte liegen beim Betreiber, sofern nicht anders angegeben.",
+  "legal.operatorTerms": "Bedingungen des Betreibers",
+  "legal.additionalTerms": "Der Betreiber veröffentlicht zusätzliche Bedingungen:",
+  "legal.platform": "Plattform",
+  "legal.hosted":
+    "Gehostet auf Simitless. Die Plattform speichert die Daten im Auftrag des Betreibers und erhebt keine Rechte daran.",
 };

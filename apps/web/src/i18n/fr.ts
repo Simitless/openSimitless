@@ -628,4 +628,120 @@ export const fr: Record<TranslationKey, string> = {
 
   // The inline save link on the connector schedule (B48 P2)
   "schema.saveLower": "enregistrer",
+
+  // B52 — the visitor surfaces: public create form, shared view, published page, invitation link
+  "createLink.title": "Nouveau : {table}",
+  "createLink.intro":
+    "Remplissez le formulaire ci-dessous : votre envoi arrive directement dans l'espace de travail.",
+  "createLink.thanks": "Merci : votre envoi a bien été enregistré.",
+  "createLink.again": "Envoyer un autre",
+  "createLink.loading": "Chargement…",
+  "createLink.gone":
+    "Ce formulaire n'est pas disponible. Le lien a peut-être été révoqué, ou l'adresse est incomplète.",
+  "share.loading": "Chargement…",
+  "share.poweredBy": "Propulsé par Simitless",
+  "share.readOnly": "{table} · lecture seule",
+  "share.noEntries": "Aucune entrée.",
+  "share.viewGone":
+    "Cette vue n'est pas disponible. La publication a peut-être été retirée, ou l'adresse est incomplète.",
+  "share.pageGone":
+    "Cette page n'est pas disponible. La publication a peut-être été retirée, ou l'adresse est incomplète.",
+  "invite.loading": "Chargement de l'invitation…",
+  "invite.join": "Rejoindre {workspace}",
+  "invite.asRole": "Vous avez été invité en tant que {role}.",
+  "invite.accept": "Accepter l'invitation",
+  "invite.needsAccount": "Connectez-vous ou créez un compte ci-dessous pour l'accepter.",
+  "invite.spentAccepted":
+    "Cette invitation a déjà été utilisée. Connectez-vous : l'espace de travail devrait vous y attendre.",
+  "invite.spentDeclined":
+    "Cette invitation a été refusée. Demandez-en une nouvelle à la personne qui vous l'a envoyée.",
+  "invite.spentExpired":
+    "Cette invitation a expiré. Demandez-en une nouvelle à la personne qui vous l'a envoyée.",
+  "invite.unknown":
+    "Ce lien d'invitation n'est pas valide. Demandez-en un nouveau à la personne qui vous l'a envoyé.",
+
+  // B52 — the app portal, as an external end user meets it
+  "portal.loading": "Chargement…",
+  "portal.pages": "Pages",
+  "portal.allPages": "← Toutes les pages",
+  "portal.checkInbox": "Consultez votre boîte de réception",
+  "portal.checkInboxBody":
+    "Si {email} peut être utilisée ici, nous y avons envoyé un lien. Suivez-le pour vous connecter.",
+  "portal.backToLogin": "Retour à la connexion",
+  "portal.signInOrCreate": "Connectez-vous, ou créez un compte pour commencer.",
+  "portal.signInOnly": "Connectez-vous pour continuer.",
+  "portal.createAccount": "Créer un compte",
+  "portal.logIn": "Se connecter",
+  "portal.logOut": "Se déconnecter",
+  "portal.yourName": "Votre nom",
+  "portal.email": "E-mail",
+  "portal.password": "Mot de passe (8+ caractères)",
+  "portal.emailMeALink": "M'envoyer un lien par e-mail",
+  "portal.noPassword": "Pas de mot de passe ? Envoyez-moi plutôt un lien de connexion",
+  "portal.usePassword": "Utiliser plutôt un mot de passe",
+  "portal.submit": "Envoyer",
+  "portal.save": "Enregistrer",
+  "portal.cancel": "Annuler",
+  "portal.edit": "Modifier",
+  "portal.emptyOwn": "Vous n'avez encore rien ajouté.",
+  "portal.emptyAll": "Rien ici pour l'instant.",
+  "portal.verifyTitle": "Veuillez vérifier votre adresse e-mail.",
+  "portal.verifyBody":
+    "Nous avons envoyé un lien de vérification dans votre boîte de réception. Dès que vous l'aurez confirmé, vos enregistrements apparaîtront ici.",
+  "portal.noTables": "Ce portail n'a pas encore de types de données.",
+  "portal.unavailable":
+    "Ce portail n'est pas disponible. Le lien a peut-être été retiré, ou l'adresse est incomplète.",
+
+  // B52 — an open app and its auto-composed terms, as a visitor reads them
+  "openApp.loading": "Chargement…",
+  "openApp.poweredBy": "Propulsé par Simitless",
+  "openApp.openApp": "Ouvrir l'application →",
+  "openApp.protected": "Cette application est protégée",
+  "openApp.passphrase": "Phrase secrète",
+  "openApp.open": "Ouvrir",
+  "openApp.introduceYourself":
+    "L'éditeur de cette application demande aux visiteurs de se présenter.",
+  "openApp.captureName": "Nom",
+  "openApp.captureEmail": "E-mail",
+  "openApp.capturePhone": "Téléphone",
+  "openApp.continue": "Continuer",
+  "openApp.requestJoin": "Demander à rejoindre cet espace de travail",
+  "openApp.joinSent": "Demande envoyée : une personne administratrice l'examinera.",
+  "openApp.signInToRequest": "Connectez-vous pour demander l'accès",
+  "openApp.contentLanguage": "Langue du contenu",
+  "openApp.langDefault": "par défaut",
+  "openApp.submitEntry": "+ Envoyer une entrée",
+  "openApp.entryRecorded": "Merci : votre entrée a bien été enregistrée.",
+  "openApp.noRecords": "Pas encore d'enregistrements.",
+  "openApp.footer": "Vue publique en lecture seule · propulsé par Simitless ·",
+  "openApp.termsLink": "Conditions et licence des données",
+  "legal.publicOnly": "Cette page n'existe que pour les applications publiques.",
+  "legal.title": "Conditions d'utilisation et licence des données",
+  "legal.composedA": "Composé automatiquement à partir de ce que déclare",
+  "legal.composedB": ".",
+  "legal.theApp": "L'application",
+  "legal.noDescription": "(aucune description définie pour l'instant)",
+  "legal.operator": "Exploitant",
+  "legal.aWorkspace": "Un espace de travail Simitless",
+  "legal.administeredBy": ", administré par {name}",
+  "legal.contactOperator": ". Contactez l'exploitant via l'application elle-même.",
+  "legal.access": "Accès",
+  "legal.publiclyReadable": "Cette application est publiquement consultable.",
+  "legal.visitorsMaySubmit":
+    "Les visiteurs peuvent aussi soumettre de nouveaux enregistrements ; les envois passent par la structure de données de l'exploitant et peuvent être modérés ou supprimés.",
+  "legal.membersOnlyWrite":
+    "Seuls les membres de l'espace de travail peuvent ajouter ou modifier des enregistrements.",
+  "legal.dataLicence": "Licence des données",
+  "legal.providedUnder": "Les données publiées ici sont fournies sous",
+  "legal.attribution": "L'attribution est obligatoire.",
+  "legal.noCommercial": "L'usage commercial n'est pas autorisé.",
+  "legal.noModified": "La redistribution modifiée n'est pas autorisée.",
+  "legal.shareAlike": "Les données dérivées doivent conserver la même licence.",
+  "legal.noLicence":
+    "Aucune licence de données explicite n'est définie : tous droits réservés à l'exploitant, sauf mention contraire.",
+  "legal.operatorTerms": "Conditions de l'exploitant",
+  "legal.additionalTerms": "L'exploitant publie des conditions supplémentaires :",
+  "legal.platform": "Plateforme",
+  "legal.hosted":
+    "Hébergé sur Simitless. La plateforme stocke les données pour le compte de l'exploitant et ne revendique aucun droit dessus.",
 };
