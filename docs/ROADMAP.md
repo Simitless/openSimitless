@@ -1561,9 +1561,24 @@ declared language (ACL-scrubbed; blanks stay blank); select-family
 fields may carry `config.optionLabels[lang][value]` (edited per
 language next to the field in the schema panel) and the public read path
 displays stored values as their translated labels — display-only, stored
-values and the submit form keep the default-language options. **Still
-open (P2):** translated tsvector (search stays default-language, as
-legacy); portal (M48) language preference.
+values and the submit form keep the default-language options. **The
+translated tsvector shipped 2026-08-14** — beyond legacy, which never
+searched translations: the per-row generated vector now concatenates
+`data`'s and `i18n`'s (`simple` config is already language-agnostic, so
+one combined column and one GIN index rather than a second of each), so
+⌘K, the in-table q and the relation picker all find a record by a word
+that exists only in its French title. Existing schemas are rebuilt by
+data migration 0038, rehearsed against a real database in
+`searchI18nMigration.test.ts` — including the before-state, since a
+fresh schema replays the migration over zero tables and would never
+exercise the drop-and-readd path production takes. The ACL rule keeps
+holding in both directions: ⌘K's oracle suppression now reads scrubbed
+translations too (a record found by its readable French title must not
+be suppressed as a false hidden-field match), and the in-table degraded
+path for roles with hidden fields matches each readable field's
+translations via a bound jsonpath — so a hidden field's translation is
+not a searchable side channel, pinned by `record-i18n.spec.ts`. **Still
+open (P2):** portal (M48) language preference.
 
 ## M59 — Field-kind conversion (data migration) — ✅ shipped
 

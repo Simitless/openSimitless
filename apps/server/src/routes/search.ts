@@ -1,4 +1,10 @@
-import { controlSchema, dataSchema, PAGE_KIND, type StoredData } from "@simitless/core";
+import {
+  controlSchema,
+  dataSchema,
+  PAGE_KIND,
+  type StoredData,
+  type StoredI18n,
+} from "@simitless/core";
 import { and, eq, ilike, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -9,7 +15,7 @@ import { dataDbForWorkspace } from "../db/routing";
 import { ownRowsOnly, scrubEntryData, typeAccessDenied } from "../modules/entries/acl";
 import { displayValueOf } from "../modules/entries/display";
 import { entryTableFor } from "../modules/entries/entryTable";
-import { fromStorage } from "../modules/entries/storageEncoding";
+import { fromStorage, i18nFromStorage } from "../modules/entries/storageEncoding";
 import { tableTypeIdsOfApps } from "../modules/entries/typeScope";
 import { prefixTsquery } from "../modules/entries/tsquery";
 import type { FieldRow } from "../modules/entries/validate";
@@ -126,6 +132,7 @@ export default async function searchRoutes(app: FastifyInstance) {
         appId: string;
         typeId: string;
         data: StoredData;
+        i18n: StoredI18n;
         createdBy: string | null;
       }[] = [];
       const entryBudget = Math.min(10, Math.max(limit - hits.length, 0));
@@ -137,6 +144,7 @@ export default async function searchRoutes(app: FastifyInstance) {
             id: table.id,
             appId: table.appId,
             data: table.data,
+            i18n: table.i18n,
             createdBy: table.createdBy,
           })
           .from(table)
@@ -192,7 +200,17 @@ export default async function searchRoutes(app: FastifyInstance) {
         // Oracle suppression: the full-row tsvector may have matched on a field
         // this role can't read. Keep the hit only if the query term appears in
         // the readable (scrubbed) values; otherwise the match was hidden-only.
-        const readableText = Object.values(scrubbed)
+        //
+        // The vector covers translations too (M58 P2), so the readable text
+        // must as well — scrubbed per language with the same field ACL, or a
+        // record found by its French title would be suppressed right here as
+        // a false hidden-field match. The inverse also holds: a HIDDEN
+        // field's translation stays out of this text, so it cannot resurrect
+        // a hit the scrub of `data` just killed.
+        const translations = Object.values(i18nFromStorage(fields, row.i18n)).flatMap((values) =>
+          Object.values(scrubEntryData(fields, values, membership.role)),
+        );
+        const readableText = [...Object.values(scrubbed), ...translations]
           .map((v) => (typeof v === "object" ? JSON.stringify(v) : String(v ?? "")))
           .join(" ")
           .toLowerCase();
