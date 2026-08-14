@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B51 | **The invitation link, before you have an account** | ✅ | section below — a signed-out invitee used to get the platform's ordinary sign-in card with no mention of the invitation, the workspace or the role, which is what every *new* colleague's first click looks like. The invitation is now read from a public endpoint (the token is the grant, as it is for a share) and the auth card renders under it — the shape B38's hand-over link already used |
 | B50 | **Presence on the record screen** (#12 P2's last piece) | ✅ | section below — two people opening the same record now see each other, on the full page and in the popup alike. The store, the access check and the avatar stack all shipped with B46; nothing ever passed an `entryId`, so this is the placement and nothing else. A record is its own place, not a corner of its table's — the e2e proves it by putting the colleague on the *other* record of the same table |
 | B49 | **The autofocus that claimed locks** (`useAutofocusRef`'s default) | ✅ | section below — every field Input focused itself on mount, so opening a record put the cursor in its *last* field and claimed that field's edit lock for somebody who typed nothing; the public portal form did it too. One default flipped to match native `autoFocus`. This was also what made `realtime-fanout.spec.ts` intermittently red for a month: the field the colleague's browser was holding was the one the spec tried to lock, and a refused claim is a 200 that publishes nothing |
 | B48 | **Translating the maker's screens** (all of them, in 12 locales) | ✅ P1+P2 | section below — `EntriesArea` and `EntriesTable` are through the dictionaries: 92 keys × 12 locales, with the assembled-sentence fragments rewritten as whole sentences (a count sits in a different place in half these languages) and every English value byte-identical, so the e2e suite proves nothing moved. **P2 shipped**: `SchemaPanel` too — 131 more keys, including the 18 HelpTip prose blocks P1 deferred, prose-with-markup split into fragments the JSX re-assembles rather than flattened. No English-only maker screen is left |
@@ -2140,6 +2141,41 @@ flake that teaches people to re-run a suite instead of reading it.
 
 Deliberately not yet: cursor-level presence outside rich text. (Presence on
 the record screen was the other one — see B50, below.)
+
+## B51 — The invitation link, before you have an account ✅ shipped (2026-08-14)
+
+The visitor sweep's first recorded-not-fixed item, closed. (If the sweep's
+"Recorded, not fixed" list below still names this one, this section is the
+answer to it — they were written against the same walk, a day apart.)
+
+**What it was.** `/invite/:token` sat behind the shell's session guard, so a
+signed-out invitee was shown the platform's ordinary sign-in card: no
+workspace name, no role, no mention that an invitation existed at all. That
+is not an edge case — it is what a *new* colleague's first click always looks
+like, and signing up from that card left them somewhere else entirely with
+the link, from their point of view, spent.
+
+**Why it had not been fixed.** The only reader was `GET /invitations/:token`
+behind `requireUser`, so the page genuinely could not say anything before
+there was a session. The fix is therefore a disclosure decision rather than a
+layout change: `GET /public/invitation/:token` answers the workspace name and
+the role to whoever holds the token — the same posture as every share in
+`routes/public.ts`, and the token arrived in an email addressed to them. It
+reveals strictly less than the invitation email already did.
+
+**The refusals are kept apart**, because they want different advice: already
+used means "sign in, you are in"; expired or declined means "ask for another".
+Only "not found" is silent about detail, and it has to be — a guessed token
+must learn nothing about whether it was close. `modules/invitations.ts` holds
+that as a pure function over a row and a clock (`invitationState`), unit
+tested, with a thin caller doing the query; both the public route and the page
+speak the same four outcomes.
+
+**The page is the shape `ClaimPage` already had**: what is on offer first,
+then the account it needs, on one screen. B38 got that right because its whole
+audience is people without an account — and this page has exactly the same
+audience, which is what made the omission easy to miss. Signed in, nothing
+changes: the page keeps the app chrome and shows Accept.
 
 ## B50 — Presence on the record screen ✅ shipped (2026-08-13)
 

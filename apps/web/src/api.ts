@@ -2205,8 +2205,13 @@ export const api = {
     request<void>(`/api/workspaces/${workspaceId}/invitations/${invitationId}`, {
       method: "DELETE",
     }),
+  /**
+   * What an invitation link says, readable WITHOUT a session — which is the
+   * state most people who click one are in. The token arrived in an email
+   * addressed to them and is the grant; accepting still needs an account.
+   */
   invitationInfo: (token: string) =>
-    request<{ workspaceName: string; role: string }>(`/api/invitations/${token}`),
+    request<{ workspaceName: string; role: string }>(`/api/public/invitation/${token}`),
   acceptInvitation: (token: string) =>
     request<{ workspaceId: string }>(`/api/invitations/${token}/accept`, json({})),
   /** B32: every invitation waiting on this account, across workspaces. */

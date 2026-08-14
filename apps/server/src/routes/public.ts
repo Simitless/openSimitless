@@ -9,6 +9,7 @@ import { collectRefIds, displayValueOf } from "../modules/entries/display";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { translateFilters, translateFilterTree } from "../modules/entries/filters";
 import { fromStorage } from "../modules/entries/storageEncoding";
+import { readInvitation } from "../modules/invitations";
 import { loadPublicPage } from "../modules/publicPage";
 import { loadReferencedEntries } from "../modules/entries/typeScope";
 import type { FieldRow } from "../modules/entries/validate";
@@ -29,6 +30,23 @@ const filterListSchema = z.array(filterSchema);
  * write endpoints.
  */
 export default async function publicRoutes(app: FastifyInstance) {
+  /**
+   * An invitation, read by the person holding its link — before they have an
+   * account. Same capability posture as the shares in this file: the token
+   * arrived in an email addressed to the invitee, and it is the grant.
+   *
+   * The workspace-scoped reader (`GET /invitations/:token`) stays where it is
+   * behind `requireUser`; this exists because the invite page has something
+   * to say to somebody who is NOT signed in, which is most of the people who
+   * ever click one.
+   */
+  app.get("/public/invitation/:token", async (request, reply) => {
+    const { token } = request.params as { token: string };
+    const state = await readInvitation(token);
+    if (!state.ok) return reply.code(state.status).send({ error: state.reason });
+    return { workspaceName: state.workspaceName, role: state.role };
+  });
+
   app.get("/public/p/:token", async (request, reply) => {
     const { token } = request.params as { token: string };
     const [share] = await controlDb
