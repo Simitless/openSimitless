@@ -718,4 +718,8 @@ export const pt: Partial<Record<TranslationKey, string>> = {
   "legal.platform": "Plataforma",
   "legal.hosted":
     "Alojado na Simitless. A plataforma armazena os dados em nome do operador e não reivindica direitos sobre eles.",
+
+  // M43 item 7 — the global nav drawer on small screens
+  "shell.menu": "Menu",
+  "shell.closeMenu": "Fechar o menu",
 };

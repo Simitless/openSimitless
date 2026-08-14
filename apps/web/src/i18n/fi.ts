@@ -717,4 +717,8 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "legal.platform": "Alusta",
   "legal.hosted":
     "Isännöity Simitlessissä. Alusta säilyttää datan ylläpitäjän puolesta eikä vaadi siihen oikeuksia.",
+
+  // M43 item 7 — the global nav drawer on small screens
+  "shell.menu": "Valikko",
+  "shell.closeMenu": "Sulje valikko",
 };

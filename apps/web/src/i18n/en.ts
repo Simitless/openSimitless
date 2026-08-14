@@ -722,6 +722,10 @@ export const en = {
   "legal.platform": "Platform",
   "legal.hosted":
     "Hosted on Simitless. The platform stores the data on behalf of the operator and does not claim rights over it.",
+
+  // M43 item 7 — the global nav drawer on small screens
+  "shell.menu": "Menu",
+  "shell.closeMenu": "Close menu",
 } as const;
 
 export type TranslationKey = keyof typeof en;

@@ -716,4 +716,8 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "legal.platform": "Platform",
   "legal.hosted":
     "Hostit on Simitless. The platform hauds the data for the operator an disnae claim richts ower it.",
+
+  // M43 item 7 — the global nav drawer on small screens
+  "shell.menu": "Menu",
+  "shell.closeMenu": "Steek the menu",
 };

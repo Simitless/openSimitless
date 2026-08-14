@@ -744,4 +744,8 @@ export const fr: Record<TranslationKey, string> = {
   "legal.platform": "Plateforme",
   "legal.hosted":
     "Hébergé sur Simitless. La plateforme stocke les données pour le compte de l'exploitant et ne revendique aucun droit dessus.",
+
+  // M43 item 7 — the global nav drawer on small screens
+  "shell.menu": "Menu",
+  "shell.closeMenu": "Fermer le menu",
 };

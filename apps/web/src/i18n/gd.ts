@@ -739,4 +739,8 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "legal.platform": "Àrd-ùrlar",
   "legal.hosted":
     "'Ga òstadh air Simitless. Bidh an t-àrd-ùrlar a' stòradh an dàta às leth a' ghnìomhaiche agus chan eil e ag agairt chòraichean air.",
+
+  // M43 item 7 — the global nav drawer on small screens
+  "shell.menu": "Clàr-taice",
+  "shell.closeMenu": "Dùin an clàr-taice",
 };
