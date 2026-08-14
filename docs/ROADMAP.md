@@ -42,6 +42,7 @@ Rules of maintenance:
 | M62 | **Typed field values** (`defineFieldType`) + data quality | ✅ | [DESIGN-FIELD-TYPES.md](DESIGN-FIELD-TYPES.md) decided; M61 is done so this is unblocked. `defineFieldType` shipped (fixed + config-derived forms) and **all 28 field plugins migrated** (56 kinds), replacing every one of the 41 hand-written narrowings. Parsing the config before every hook fixed a reachable 500 on malformed select configs. §3b's reference-derived form is deliberately unbuilt — see the design doc. The OpenAPI components have shipped: 117 named schemas where there was one. The `Cell` sweep is done: one wire boundary (`modules/entries/wire.ts`), which found **three reachable ACL leaks** including admin-only columns on anonymous public share links, and then the wrap itself — `data` carries `{kind, value}`, an unparseable value arrives as an invalid cell instead of an error, and the OpenAPI document gained the discriminated `Cell` §6 was waiting for (174 named components). P2's data quality is built: the bounded report, the quiet indicator, filter-to-the-issue, and a warning before a config edit strands records — which replaced "migrate where possible", measured to have no customers for a config change. **2026-08-03:** the guest/anonymous read (`routes/open.ts`) was found still returning bare values — the one call site `wire.ts` missed — and moved onto `toCells`, closing the sweep; `routes/io.ts`'s CSV/format export stays bare deliberately, since export formats need flat text via `toText` rather than a wire envelope |
 | — | Component-audit backlog | ideas | section below; promote items as needed |
 | — | Legacy-review backlog B13–B28 | ideas | section below; from [LEGACY-COVERAGE.md](LEGACY-COVERAGE.md) |
+| B53 | **The screens fit on a phone** | ✅ | section below — a 390-wide walk over both halves of the product found the records screen scrolling **463px sideways**, which put "New entry" off-screen and opened the schema panel into dead space; three flex rows that could not shrink (the records toolbar, the breadcrumb trail, the app header's title) plus the marketing header on every public page. `mobile-fit.spec.ts` is the guard, and it asserts the data table still scrolls inside its own box |
 | B51 | **The invitation link, before you have an account** | ✅ | section below — a signed-out invitee used to get the platform's ordinary sign-in card with no mention of the invitation, the workspace or the role, which is what every *new* colleague's first click looks like. The invitation is now read from a public endpoint (the token is the grant, as it is for a share) and the auth card renders under it — the shape B38's hand-over link already used |
 | B50 | **Presence on the record screen** (#12 P2's last piece) | ✅ | section below — two people opening the same record now see each other, on the full page and in the popup alike. The store, the access check and the avatar stack all shipped with B46; nothing ever passed an `entryId`, so this is the placement and nothing else. A record is its own place, not a corner of its table's — the e2e proves it by putting the colleague on the *other* record of the same table |
 | B49 | **The autofocus that claimed locks** (`useAutofocusRef`'s default) | ✅ | section below — every field Input focused itself on mount, so opening a record put the cursor in its *last* field and claimed that field's edit lock for somebody who typed nothing; the public portal form did it too. One default flipped to match native `autoFocus`. This was also what made `realtime-fanout.spec.ts` intermittently red for a month: the field the colleague's browser was holding was the one the spec tried to lock, and a refused claim is a 200 that publishes nothing |
@@ -2141,6 +2142,49 @@ flake that teaches people to re-run a suite instead of reading it.
 
 Deliberately not yet: cursor-level presence outside rich text. (Presence on
 the record screen was the other one — see B50, below.)
+
+## B53 — The screens fit on a phone ✅ shipped (2026-08-14)
+
+A fourth walk, on a 390-wide phone with touch, over both halves of the
+product: the maker's workspace list, app, records table, schema panel,
+settings and account; then the landing page, the templates catalogue, the
+public create form, a shared view, an open app and a portal. This one had a
+machine-checkable question to ask — does `documentElement.scrollWidth` exceed
+`clientWidth`? — so it found things an eye scrolling a screenshot would not.
+
+A page that scrolls sideways is the layout bug nobody reports and everybody
+feels: the content sits in a 390px column with dead space beside it, and
+whatever was at the right-hand end of a row is off-screen until you think to
+swipe. **The records table screen scrolled 463px sideways**, which put "New
+entry" — the button that screen exists for — past the edge, and made the
+schema panel open into the dead space rather than over the content.
+
+Three causes, all the same shape: a flex row that could not shrink.
+
+1. **The records toolbar** (`EntriesTable`) laid search, its button, the code
+   lookup, grouping, the column menu and the page size in one unwrapping row,
+   about 850px of it, with a fixed-width search input. It wraps now, and the
+   input shrinks to fill what is left.
+2. **The breadcrumb trail** put workspace, app and table names in one
+   unwrapping row. Three real names exceed a phone as soon as any of them is
+   more than a word.
+3. **The app header's title block** had `flex-wrap` on the row but no
+   `min-w-0` on the child, so the name could not shrink and pushed instead of
+   wrapping — the classic flex-item floor.
+
+And on every public page, **the marketing header** (wordmark · Templates ·
+Marketplace · Sign in) came to 418px, so `/welcome`, `/templates`,
+`/marketplace` and the template demo pages each scrolled 28px sideways.
+
+The data table itself still scrolls horizontally, inside its own box, and
+`mobile-fit.spec.ts` asserts that it does — the cheap way to make a page fit
+is to squash the table, which helps nobody. The guard checks the document,
+names the innermost visibly-overflowing element when it fails (an element
+with its own scroller is containing its content and does not count), and
+separately asserts that the new-entry button is within the viewport.
+
+This is M43 item 8 (UI fidelity) in the places it mattered most, not the whole
+of it: the global nav drawer (item 7) is still open by its own terms.
 
 ## B51 — The invitation link, before you have an account ✅ shipped (2026-08-14)
 

@@ -1182,9 +1182,15 @@ export default function EntriesTable({
           )}
         </p>
       )}
-      <div className="mb-3 flex items-center justify-between gap-2">
+      {/* Wraps, because on a phone this row is the whole screen and then
+        some: search, its button, the code lookup, grouping, the column menu
+        and the page size laid out in one line come to about 850px, which used
+        to drag the DOCUMENT to 850px — every other element then sat in a
+        390px column beside 460px of nothing, and "New entry" was off-screen
+        to the right. Found by the 2026-08-14 phone walk. */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <form
-          className="flex gap-2"
+          className="flex min-w-0 flex-wrap items-center gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             setQuery(search.trim());
@@ -1193,7 +1199,7 @@ export default function EntriesTable({
           {!noSearch && (
             <>
               <input
-                className="rounded-lg border px-3 py-1.5"
+                className="w-40 min-w-0 flex-1 rounded-lg border px-3 py-1.5 sm:w-auto sm:flex-none"
                 placeholder={t("data.searchPlaceholder")}
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}

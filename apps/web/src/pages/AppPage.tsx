@@ -339,17 +339,21 @@ export default function AppPage() {
         <div className="mb-3 h-1 rounded" style={{ backgroundColor: brandColor }} />
       )}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-y-1">
-        <span className="flex items-center gap-2">
+        {/* `min-w-0` and a wrapping title: the row already wrapped, but its
+          first child could not shrink, so an app called anything longer than
+          a word pushed the page sideways on a phone rather than the name
+          wrapping. Found by the 2026-08-14 phone walk. */}
+        <span className="flex min-w-0 items-center gap-2">
           <button
-            className="rounded-lg border px-2 py-1 text-sm lg:hidden"
+            className="shrink-0 rounded-lg border px-2 py-1 text-sm lg:hidden"
             type="button"
             onClick={() => setNavOpen((previous) => !previous)}
           >
             ☰
           </button>
-          <span>
+          <span className="min-w-0">
             <h2
-              className="flex items-center gap-2 text-lg font-semibold"
+              className="flex flex-wrap items-center gap-x-2 break-words text-lg font-semibold"
               style={brandColor ? { color: brandColor } : undefined}
             >
               <EntityIcon

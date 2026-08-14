@@ -239,7 +239,10 @@ export default function WelcomePage() {
 
   return (
     <div className="min-h-screen font-sans">
-      <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-5">
+      {/* Wraps, and the links stay on one line each: wordmark + Templates +
+        Marketplace + the sign-in button come to 418px, which pushed a phone
+        sideways by 28px on every public page. Found by the 2026-08-14 walk. */}
+      <header className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-y-2 px-6 py-5">
         <Wordmark />
         <div className="flex items-center gap-2 text-sm">
           <button

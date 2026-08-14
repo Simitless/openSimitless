@@ -247,7 +247,11 @@ cy, hu, sv, nb, fi; ~490 typed keys covering every maker screen — the records
 table and its toolbar (B48 P1) and the schema editor including its HelpTip
 prose (B48 P2) — full-dictionary lock tests, auto-detect, switcher,
 account-locale sync — Unit `i18n.test.ts`), dark theme
-(light/dark/system), onboarding welcome + quick tour, responsive/mobile pass.
+(light/dark/system), onboarding welcome + quick tour, responsive/mobile pass
+— the records screen, the breadcrumb trail, the app header and the public
+marketing header all fit a 390px phone without the page scrolling sideways,
+while the data table keeps its own horizontal scroller (B53, e2e
+`mobile-fit.spec.ts`).
 Live #23.
 
 ## 17. Ops & admin (M20)
