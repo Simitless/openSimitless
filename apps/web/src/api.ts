@@ -1836,7 +1836,9 @@ export const api = {
       agg: string;
       fieldId?: string;
       groupBy?: string;
+      groupBy2?: string;
       groupUnit?: string;
+      groupUnit2?: string;
       filters?: { fieldId: string; op: string; value?: unknown }[];
       sort?: "key" | "value";
       dir?: "asc" | "desc";
@@ -1846,13 +1848,15 @@ export const api = {
     const search = new URLSearchParams({ typeId: params.typeId, agg: params.agg });
     if (params.fieldId) search.set("fieldId", params.fieldId);
     if (params.groupBy) search.set("groupBy", params.groupBy);
+    if (params.groupBy2) search.set("groupBy2", params.groupBy2);
     if (params.groupUnit) search.set("groupUnit", params.groupUnit);
+    if (params.groupUnit2) search.set("groupUnit2", params.groupUnit2);
     if (params.filters && params.filters.length > 0)
       search.set("filters", JSON.stringify(params.filters));
     if (params.sort) search.set("sort", params.sort);
     if (params.dir) search.set("dir", params.dir);
     if (params.limit !== undefined) search.set("limit", String(params.limit));
-    return request<{ value: number } | { key: string; value: number }[]>(
+    return request<{ value: number } | { key: string; key2?: string; value: number }[]>(
       `/api/workspaces/${workspaceId}/applications/${appId}/stats?${search}`,
     );
   },

@@ -112,6 +112,78 @@ test("a graph widget groups by a field and renders one bar per group", async ({ 
 });
 
 /**
+ * M40 P2 — a heatmap is the first chart of TWO dimensions: choosing it
+ * reveals the "then by…" select, and the widget renders from `{key, key2,
+ * value}` cells. The size preset rides along: "wide" must actually widen
+ * the card, which is the host's half of the preset and the part a unit test
+ * cannot see.
+ */
+test("a heatmap widget takes a second dimension, and the wide preset spans the row", async ({
+  browser,
+}) => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  const stage = await createField(api, workspaceId, appId, tableId, "dropdownselect", "Stage", {
+    options: ["new", "won"],
+  });
+  const channel = await createField(api, workspaceId, appId, tableId, "dropdownselect", "Channel", {
+    options: ["web", "referral"],
+  });
+  for (const [stageValue, channelValue] of [
+    ["new", "web"],
+    ["new", "referral"],
+    ["won", "web"],
+  ] as const) {
+    await api.post(entryPath(workspaceId, appId), {
+      data: { typeId: tableId, data: { [stage.id]: stageValue, [channel.id]: channelValue } },
+    });
+  }
+
+  const { context, page } = await openDashboards(
+    browser,
+    api,
+    `/w/${workspaceId}/a/${appId}/dashboards`,
+  );
+  await page.getByPlaceholder("New dashboard").fill("Heat");
+  await page.getByRole("button", { name: "Create" }).click();
+
+  await page.getByTestId("widget-kind").selectOption("graph");
+  await page.getByTestId("widget-table").selectOption(tableId);
+  await page.getByTestId("widget-size").selectOption("xl");
+  await page.getByTestId("widget-groupby").selectOption(stage.id);
+  // The second dimension only exists once a 2-D type is chosen — and the
+  // sort select leaves, since the endpoint ignores it for cells.
+  await expect(page.getByTestId("widget-groupby2")).toHaveCount(0);
+  await page.getByTestId("widget-graphtype").selectOption("heatmap");
+  await expect(page.getByTestId("widget-sort")).toHaveCount(0);
+  await page.getByTestId("widget-groupby2").selectOption(channel.id);
+  await page.getByRole("button", { name: "Add widget" }).click();
+
+  await expect(page.locator("canvas")).toBeVisible();
+
+  // "Wide" is a grid fact: the card's box reaches (nearly) the grid's own
+  // width, which a medium widget in the two-column layout never does.
+  const card = page.locator("canvas").locator("xpath=ancestor::div[contains(@class,'border')][1]");
+  const cardBox = await card.boundingBox();
+  const gridBox = await page
+    .locator("div.grid", { has: page.locator("canvas") })
+    .first()
+    .boundingBox();
+  expect(cardBox, "widget card should render").not.toBeNull();
+  expect(gridBox, "widget grid should render").not.toBeNull();
+  expect((cardBox?.width ?? 0) / (gridBox?.width ?? 1)).toBeGreaterThan(0.9);
+
+  const stored = (await (
+    await api.get(`/api/workspaces/${workspaceId}/applications/${appId}/dashboards`)
+  ).json()) as { widgets: { kind: string; config: Record<string, unknown> }[] }[];
+  const widget = stored[0]!.widgets[0]!;
+  expect(widget.config.graphType).toBe("heatmap");
+  expect(widget.config.groupBy2FieldId).toBe(channel.id);
+  expect(widget.config.size).toBe("xl");
+
+  await context.close();
+});
+
+/**
  * The registry, not a fixed switch, is what makes a widget an extension
  * point — proven by a kind nothing here registers, saved directly through
  * the API (the way a maker's stored dashboard could hold one from a package

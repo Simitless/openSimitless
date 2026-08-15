@@ -149,15 +149,22 @@ mobile, data, type, dash, puzzle, tab, accordion, buttons) on the
 | Public sharing | capability tokens, `/p/:token` read-only page, unauthenticated API | Live #19 |
 
 ## 8. Dashboards & graphs (M4, M40, M44 Phase 2) — stat + graph widgets on
-Apache ECharts, 10 graph types (bar, hbar, line, area, pie, donut, rose,
-funnel, treemap, gauge), server-side aggregation. Widgets are
+Apache ECharts, 12 graph types (bar, hbar, line, area, pie, donut, rose,
+funnel, treemap, gauge, **heatmap, sankey**), server-side aggregation —
+including **two-field grouping** (M40 P2: `groupBy2` returns `{key, key2,
+value}` cells, key-ordered on both axes, capped at 200/400 cells) which is
+what the two 2-D types draw. Every chart carries a **toolbox** (export as
+image; axis charts also zoom/restore) and every widget takes a **size
+preset** (small/medium/tall/wide — wide spans the grid row). Widgets are
 `WidgetPlugin`s (`@simitless/widgets`) rather than a hard-coded `kind`
 switch — a widget fetches its own data via a `stats` capability (the host
 can't know a third party's data need in advance), so a markdown, iframe or
 pivot widget needing something other than an aggregation is now possible.
 echarts stays out of the main bundle: the plugin registers only from the
 already-lazy-loaded dashboard modules, not the eagerly-loaded registry every
-other client plugin uses. Live #9. e2e `dashboard-widgets.spec.ts`.
+other client plugin uses. Live #9. Unit `twoDee.test.ts` (dense heatmap
+axes, sankey node collision guard). e2e `dashboard-widgets.spec.ts` +
+`graph-series.spec.ts` (2-D cells key-ordered, `—` bucket for blanks).
 
 ## 9. Import & export (M5, M20)
 

@@ -23,7 +23,7 @@ Rules of maintenance:
 | M37 | **The learning system** (NN/Bayesian app builder) | ⬜ | section below — the long-term gem |
 | M38 | Agents as users (AI workflow step, scoped tokens) | ✅ #43 | [AI.md](AI.md) Phase 4 |
 | M39 | External data connectors (pull/sync for aggregation & analysis) | ✅ P1+P2+P3 | section below — http-json + csv-url, scheduled sync, upsert-by-key, credentialed sources (Airtable + Notion, `{secret:NAME}` resolution) and a generic per-kind config UI all shipped |
-| M40 | Charting engine upgrade (Apache ECharts) | ✅ #42 | section below |
+| M40 | Charting engine upgrade (Apache ECharts) | ✅ #42 + P2 | section below — P2 (2026-08-14) closed the leftovers: two-field stats grouping, heatmap + sankey, the zoom/export toolbox, per-widget size presets |
 | M41 | App locking, auditability & certification path | ✅ #44 | section below |
 | R1–R4 | AI risk workstreams (scoped tokens, injection, metering, bias) | 🟡 | section below — R1 ✅ (#43); R2 ✅ red-team pass done; R3 metering ✅ (budgets + usage), hosted credits 🔒; R4 with M37 |
 | M42 | Global search (⌘K palette + cross-workspace endpoint) | ✅ #45 | promoted from the backlog |
@@ -397,10 +397,57 @@ Bring outside data into normal Simitless tables so everything already built
 Shipped as designed: single-engine swap behind the unchanged widget
 config; `EChart` wrapper (modular imports, resize, dark-theme sync);
 dashboards route lazy-split; graph types grown 3→10 (bar, hbar, line,
-area, pie, donut, rose, funnel, treemap, gauge). Still open for later:
-per-widget size presets, zoom/brush/export toolbox, and 2-D types
-(heatmap, sankey, scatter) once the stats endpoint can group by two
-fields. Original rationale kept below.
+area, pie, donut, rose, funnel, treemap, gauge). The "still open for
+later" list has since closed — scatter shipped with B31's x/y mode, and
+the rest is **M40 P2 (2026-08-14)**, below. Original rationale kept
+below that.
+
+### M40 P2 — two dimensions, a toolbox, and sizes (2026-08-14)
+
+The leftover list was gated on one server fact: the stats endpoint could
+group by exactly one field. `groupBy2` (+ its own `groupUnit2` for
+datetime bucketing, sharing B35 P3's zone rules) turns buckets into cells
+— `{key, key2, value}` — and two decisions ride with it:
+
+- **`sort`/`dir` are ignored in cell mode, deliberately.** They order a
+  bar list; a grid's axes have exactly one honest order, the keys' own
+  (chronological for date buckets). "Largest first" on a heatmap would
+  shuffle both axes per cell value and draw noise. The e2e sends
+  `sort=value` and asserts it changed nothing.
+- **A blank dimension is the `—` bucket, not a dropped row** — same rule
+  as 1-D grouping, pinned by a test, because a heatmap whose total
+  disagrees with its table reads as corruption.
+- Cells cap at 200 by default, 400 ceiling (20×20) — the point where a
+  dashboard card stops being readable anyway.
+
+On top of that, the two 2-D types: **heatmap** (dense axes built
+client-side — the server sends only combinations that exist, and a
+sparse column must not collapse the grid) and **sankey** (flows between
+the two dimensions). The sankey carries one guard worth naming: the two
+fields can honestly produce the same label ("yes" flowing into "yes"
+between two booleans), ECharts keys nodes by name, and a self-loop makes
+its layout throw — so right-side node names carry a zero-width space.
+Both shapes are pure functions (`twoDee.ts`) with unit tests; the render
+path only draws.
+
+**The toolbox**: every chart can save itself as an image; axis charts
+(bars, lines, heatmap) also get rubber-band zoom with restore — a zoom
+you cannot leave is a trap, so restore rides with it. Pie-family, gauge
+and sankey get export only: dataZoom on a chart with no axes is a dead
+button.
+
+**Size presets**: one stored knob (`config.size` — s/m/l/xl) read twice.
+The plugin's half sets the canvas height; the host's half makes `xl`
+span the dashboard grid's full row, because the grid is the host's
+layout and the canvas is the widget's. The picker sits in the shared
+add-widget form beside title and table — a size is a concern every
+widget kind shares, not a per-kind option.
+
+Value-weighted cells need no extra machinery — `agg=sum` + `fieldId`
+weights a heatmap's cells or a sankey's flows by any numeric field, the
+same way it already weighted bars. Deliberately not built: heatmap or
+sankey on the x/y raw-points mode — B31's series shape has no second
+category axis, and the two modes answer different questions.
 
 Before: recharts 2.15, used in exactly one file (`DashboardsPage.tsx`),
 three chart types (bar/line/pie) at fixed size. The graphing system was

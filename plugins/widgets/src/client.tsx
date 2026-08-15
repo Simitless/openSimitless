@@ -14,6 +14,7 @@ import { defineClientPlugin } from "@simitless/plugin-sdk/client";
 import type { EChartsCoreOption } from "echarts/core";
 import { useEffect, useRef, useState } from "react";
 import EChart from "./EChart";
+import { heatmapData, sankeyData, type TwoDeeRow } from "./twoDee";
 
 /**
  * Dashboard widgets (M44 Phase 2): `stat` and `graph`, the two the platform
@@ -40,13 +41,53 @@ export const GRAPH_TYPES = [
   "funnel",
   "treemap",
   "gauge",
+  "heatmap",
+  "sankey",
 ] as const;
+
+/** M40 P2 — the types that need a second grouping dimension. */
+export const TWO_DEE_TYPES = new Set(["heatmap", "sankey"]);
+
+/**
+ * M40 P2 — per-widget size presets. The chart's height is the plugin's half
+ * of the preset; `xl` additionally spans the dashboard grid's full row,
+ * which is the host's half (the grid is its layout, not the widget's — see
+ * `dashboardRender.tsx`). One knob, read twice, rather than two knobs that
+ * can disagree.
+ */
+function chartHeight(config: Record<string, unknown>): number {
+  switch (config.size) {
+    case "s":
+      return 140;
+    case "l":
+      return 320;
+    case "xl":
+      return 360;
+    default:
+      return 220;
+  }
+}
 
 const COLORS = ["#2563eb", "#16a34a", "#f59e0b", "#dc2626", "#7c3aed", "#0891b2", "#be185d"];
 
-/** Every graph type renders from the same 1-D grouped stats rows (M40). */
+/**
+ * M40 P2 — the zoom/export toolbox. Every chart can save itself as an image;
+ * only a chart with axes has anything to zoom, and offering dataZoom on a
+ * pie draws dead buttons. `restore` rides with zoom because it is the undo —
+ * a zoom you cannot leave is a trap, not a tool.
+ */
+function toolboxFor(cartesian: boolean) {
+  return {
+    right: 4,
+    feature: cartesian
+      ? { dataZoom: { yAxisIndex: "none" }, restore: {}, saveAsImage: {} }
+      : { saveAsImage: {} },
+  };
+}
+
+/** Every graph type renders from the same grouped stats rows (M40). */
 function chartOption(
-  data: { key: string; value: number }[],
+  data: { key: string; key2?: string; value: number }[],
   graphType?: string,
 ): EChartsCoreOption {
   const keys = data.map((row) => row.key);
@@ -61,6 +102,7 @@ function chartOption(
     case "rose":
       return {
         ...base,
+        toolbox: toolboxFor(false),
         series: [
           {
             type: "pie",
@@ -72,13 +114,22 @@ function chartOption(
         ],
       };
     case "funnel":
-      return { ...base, series: [{ type: "funnel", data: named, label: { fontSize: 11 } }] };
+      return {
+        ...base,
+        toolbox: toolboxFor(false),
+        series: [{ type: "funnel", data: named, label: { fontSize: 11 } }],
+      };
     case "treemap":
-      return { ...base, series: [{ type: "treemap", data: named, breadcrumb: { show: false } }] };
+      return {
+        ...base,
+        toolbox: toolboxFor(false),
+        series: [{ type: "treemap", data: named, breadcrumb: { show: false } }],
+      };
     case "gauge": {
       const total = Math.round(values.reduce((sum, value) => sum + value, 0) * 100) / 100;
       return {
         ...base,
+        toolbox: toolboxFor(false),
         series: [
           {
             type: "gauge",
@@ -91,9 +142,54 @@ function chartOption(
         ],
       };
     }
+    // M40 P2 — the two-dimensional types, from `{key, key2, value}` cells.
+    case "heatmap": {
+      const map = heatmapData(data as TwoDeeRow[]);
+      return {
+        ...base,
+        toolbox: toolboxFor(true),
+        grid: { ...grid, bottom: 44 },
+        xAxis: { type: "category", data: map.xKeys, axisLabel: { fontSize: 11 } },
+        yAxis: { type: "category", data: map.yKeys, axisLabel: { fontSize: 11 } },
+        visualMap: {
+          min: 0,
+          max: Math.max(map.max, 1),
+          calculable: true,
+          orient: "horizontal",
+          left: "center",
+          bottom: 0,
+          itemHeight: 80,
+          textStyle: { fontSize: 10 },
+        },
+        series: [
+          {
+            type: "heatmap",
+            data: map.cells,
+            label: { show: true, fontSize: 10 },
+          },
+        ],
+      };
+    }
+    case "sankey": {
+      const flow = sankeyData(data as TwoDeeRow[]);
+      return {
+        ...base,
+        toolbox: toolboxFor(false),
+        series: [
+          {
+            type: "sankey",
+            data: flow.nodes,
+            links: flow.links,
+            label: { fontSize: 11 },
+            lineStyle: { color: "gradient", curveness: 0.5 },
+          },
+        ],
+      };
+    }
     case "hbar":
       return {
         ...base,
+        toolbox: toolboxFor(true),
         grid: { ...grid, left: 80 },
         xAxis: { type: "value", axisLabel: { fontSize: 11 } },
         yAxis: { type: "category", data: keys, axisLabel: { fontSize: 11 } },
@@ -103,6 +199,7 @@ function chartOption(
     case "area":
       return {
         ...base,
+        toolbox: toolboxFor(true),
         grid,
         xAxis: { type: "category", data: keys, axisLabel: { fontSize: 11 } },
         yAxis: { type: "value", axisLabel: { fontSize: 11 } },
@@ -118,6 +215,7 @@ function chartOption(
     default:
       return {
         ...base,
+        toolbox: toolboxFor(true),
         grid,
         xAxis: { type: "category", data: keys, axisLabel: { fontSize: 11 } },
         yAxis: { type: "value", axisLabel: { fontSize: 11 } },
@@ -170,6 +268,7 @@ function xyChartOption(result: WidgetSeriesResult, graphType?: string): EChartsC
   return {
     color: COLORS,
     backgroundColor: "transparent",
+    toolbox: toolboxFor(true),
     tooltip: { trigger: type === "scatter" ? "item" : "axis" },
     legend: result.series.length > 1 ? { top: 0, textStyle: { fontSize: 11 } } : undefined,
     grid: { left: 44, right: 16, top: result.series.length > 1 ? 32 : 24, bottom: 28 },
@@ -547,24 +646,65 @@ const graph: WidgetPlugin = {
                 </option>
               ))}
             </select>
-            <select
-              className="rounded border px-2 py-1"
-              data-testid="widget-sort"
-              value={`${config.sort === "key" ? "key" : "value"}-${config.dir === "asc" ? "asc" : "desc"}`}
-              onChange={(event) => {
-                const [sort, dir] = event.target.value.split("-");
-                onChange({
-                  ...config,
-                  sort: sort === "key" ? "key" : undefined,
-                  dir: dir === "asc" ? "asc" : undefined,
-                });
-              }}
-            >
-              <option value="value-desc">largest first</option>
-              <option value="value-asc">smallest first</option>
-              <option value="key-asc">by key A→Z</option>
-              <option value="key-desc">by key Z→A</option>
-            </select>
+            {/* M40 P2 — a heatmap or sankey is a chart of two dimensions, so
+                the second field appears exactly when a type that reads it is
+                chosen. The sort select disappears for the same reason it is
+                ignored server-side: a grid's axes have one honest order. */}
+            {TWO_DEE_TYPES.has(String(config.graphType)) && (
+              <>
+                <select
+                  className="rounded border px-2 py-1"
+                  data-testid="widget-groupby2"
+                  value={typeof config.groupBy2FieldId === "string" ? config.groupBy2FieldId : ""}
+                  onChange={(event) =>
+                    onChange({ ...config, groupBy2FieldId: event.target.value || undefined })
+                  }
+                >
+                  <option value="">then by…</option>
+                  {fields
+                    .filter((field) => field.id !== config.groupByFieldId)
+                    .map((field) => (
+                      <option key={field.id} value={field.id}>
+                        {field.name}
+                      </option>
+                    ))}
+                </select>
+                {fields.find((field) => field.id === config.groupBy2FieldId)?.kind ===
+                  "datetime" && (
+                  <select
+                    className="rounded border px-2 py-1"
+                    data-testid="widget-groupunit2"
+                    title="Group dates by"
+                    value={typeof config.groupUnit2 === "string" ? config.groupUnit2 : "day"}
+                    onChange={(event) => onChange({ ...config, groupUnit2: event.target.value })}
+                  >
+                    <option value="day">per day</option>
+                    <option value="month">per month</option>
+                    <option value="year">per year</option>
+                  </select>
+                )}
+              </>
+            )}
+            {!TWO_DEE_TYPES.has(String(config.graphType)) && (
+              <select
+                className="rounded border px-2 py-1"
+                data-testid="widget-sort"
+                value={`${config.sort === "key" ? "key" : "value"}-${config.dir === "asc" ? "asc" : "desc"}`}
+                onChange={(event) => {
+                  const [sort, dir] = event.target.value.split("-");
+                  onChange({
+                    ...config,
+                    sort: sort === "key" ? "key" : undefined,
+                    dir: dir === "asc" ? "asc" : undefined,
+                  });
+                }}
+              >
+                <option value="value-desc">largest first</option>
+                <option value="value-asc">smallest first</option>
+                <option value="key-asc">by key A→Z</option>
+                <option value="key-desc">by key Z→A</option>
+              </select>
+            )}
           </>
         )}
         <FiltersEditor {...props} />
@@ -579,13 +719,16 @@ const graph: WidgetPlugin = {
     const agg = (config.agg as WidgetAggregate | undefined) ?? "count";
     const fieldId = typeof config.fieldId === "string" ? config.fieldId : undefined;
     const groupBy = typeof config.groupByFieldId === "string" ? config.groupByFieldId : undefined;
+    const twoDee = TWO_DEE_TYPES.has(String(config.graphType));
+    const groupBy2 =
+      twoDee && typeof config.groupBy2FieldId === "string" ? config.groupBy2FieldId : undefined;
     // Narrowed to the union the request declares: a widget saved with a unit
     // a later build renamed falls back to the default rather than sending a
     // value the server would have to guess at.
-    const groupUnit =
-      config.groupUnit === "month" || config.groupUnit === "year" || config.groupUnit === "day"
-        ? config.groupUnit
-        : undefined;
+    const unitOf = (raw: unknown) =>
+      raw === "month" || raw === "year" || raw === "day" ? raw : undefined;
+    const groupUnit = unitOf(config.groupUnit);
+    const height = chartHeight(config);
 
     const xy = useSeries(
       context,
@@ -593,18 +736,23 @@ const graph: WidgetPlugin = {
         ? { typeId, xFieldId, yFieldIds, filters: filters.length > 0 ? filters : undefined }
         : undefined,
     );
+    // A 2-D type without its second field yet sends nothing: half a request
+    // would come back as ordinary buckets and draw a heatmap one row tall,
+    // which reads as data rather than as an unfinished configuration.
     const grouped = useStats(
       context,
-      mode === "grouped" && typeId
+      mode === "grouped" && typeId && !(twoDee && !groupBy2)
         ? {
             typeId,
             agg,
             fieldId,
             groupBy,
+            groupBy2,
             groupUnit,
+            groupUnit2: groupBy2 ? unitOf(config.groupUnit2) : undefined,
             filters: filters.length > 0 ? filters : undefined,
-            sort: config.sort === "key" ? "key" : undefined,
-            dir: config.dir === "asc" ? "asc" : undefined,
+            sort: config.sort === "key" && !twoDee ? "key" : undefined,
+            dir: config.dir === "asc" && !twoDee ? "asc" : undefined,
           }
         : undefined,
     );
@@ -614,13 +762,18 @@ const graph: WidgetPlugin = {
         return <p className="text-gray-400">Pick an x field and at least one series.</p>;
       if (!xy) return <p className="text-gray-400">…</p>;
       return (
-        <EChart option={xyChartOption(xy, config.graphType as string | undefined)} height={220} />
+        <EChart
+          option={xyChartOption(xy, config.graphType as string | undefined)}
+          height={height}
+        />
       );
     }
+    if (twoDee && !groupBy2)
+      return <p className="text-gray-400">Pick a second field ("then by…") for this chart.</p>;
     const rows = Array.isArray(grouped) ? grouped : undefined;
     if (!rows) return <p className="text-gray-400">…</p>;
     return (
-      <EChart option={chartOption(rows, config.graphType as string | undefined)} height={220} />
+      <EChart option={chartOption(rows, config.graphType as string | undefined)} height={height} />
     );
   },
 };

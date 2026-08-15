@@ -543,10 +543,33 @@ export const dashboardWidgetSchema = z.object({
       agg: z.enum(["count", "sum", "avg", "min", "max"]).default("count"),
       fieldId: idSchema("type").optional(),
       groupByFieldId: idSchema("type").optional(),
-      /** M40 (ECharts): all types render from the same 1-D grouped stats. */
+      /** M40 P2: the second grouping dimension the 2-D types read. */
+      groupBy2FieldId: idSchema("type").optional(),
+      /**
+       * M40 (ECharts): the 1-D types render from the same grouped stats;
+       * heatmap and sankey (M40 P2) read `{key, key2, value}` cells. This
+       * enum mirrors the plugin's GRAPH_TYPES — the e2e proved the cost of
+       * letting them drift: a type the plugin offered and this enum lacked
+       * made the whole widget silently unstorable.
+       */
       graphType: z
-        .enum(["bar", "hbar", "line", "area", "pie", "donut", "rose", "funnel", "treemap", "gauge"])
+        .enum([
+          "bar",
+          "hbar",
+          "line",
+          "area",
+          "pie",
+          "donut",
+          "rose",
+          "funnel",
+          "treemap",
+          "gauge",
+          "heatmap",
+          "sankey",
+        ])
         .optional(),
+      /** M40 P2: size preset — height in the plugin, row span in the host. */
+      size: z.enum(["s", "m", "l", "xl"]).optional(),
     })
     .loose()
     .default({ agg: "count" }),
