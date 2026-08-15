@@ -209,6 +209,13 @@ function CalendarView({ entries, fields, config, renderCell, onEdit }: ViewProps
 export default defineClientPlugin({
   name: "@simitless/view-calendar",
   views: [
-    { kind: "calendar", name: "Calendar", View: CalendarView, ConfigEditor: DateFieldEditor },
+    {
+      kind: "calendar",
+      name: "Calendar",
+      View: CalendarView,
+      ConfigEditor: DateFieldEditor,
+      // M43 item 8: a calendar without a date is an empty grid (legacy autofields.req).
+      requires: [{ kinds: ["date", "datetime", "startend"] }],
+    },
   ],
 });

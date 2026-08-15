@@ -220,7 +220,25 @@ function KanbanListView({ entries, fields, config, renderCell, onEdit }: ViewPro
 export default defineClientPlugin({
   name: "@simitless/view-kanban",
   views: [
-    { kind: "kanban", name: "Kanban", View: KanbanView, ConfigEditor: GroupByEditor },
-    { kind: "kanbanlist", name: "Grouped list", View: KanbanListView, ConfigEditor: GroupByEditor },
+    // M43 item 8: columns come from a groupable field — the same list
+    // GroupByEditor offers (legacy autofields.req named the select family).
+    {
+      kind: "kanban",
+      name: "Kanban",
+      View: KanbanView,
+      ConfigEditor: GroupByEditor,
+      requires: [
+        { kinds: ["dropdownselect", "valueselect", "checkbox", "toggle", "checkicon", "rating"] },
+      ],
+    },
+    {
+      kind: "kanbanlist",
+      name: "Grouped list",
+      View: KanbanListView,
+      ConfigEditor: GroupByEditor,
+      requires: [
+        { kinds: ["dropdownselect", "valueselect", "checkbox", "toggle", "checkicon", "rating"] },
+      ],
+    },
   ],
 });

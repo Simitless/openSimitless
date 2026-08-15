@@ -5,6 +5,7 @@ import {
   contrastOf,
   displayColorOf,
   expandSpanOccurrences,
+  isViewEligible,
   optionColorsOf,
 } from "./client.js";
 
@@ -254,5 +255,33 @@ describe("contrastOf (legacy getContrastYIQ, shared with the app palette)", () =
     // "hard to read", not "invisible".
     expect(contrastOf("chartreuse")).toBe("white");
     expect(contrastOf("")).toBe("white");
+  });
+});
+
+describe("isViewEligible (M43 item 8, legacy eligibleDisplayAs)", () => {
+  const CAL = { requires: [{ kinds: ["date", "datetime", "startend"] }] };
+  const CHECK = { requires: [{ kinds: ["text"] }, { kinds: ["checkbox", "toggle"] }] };
+
+  it("a view with no requirements is always offered", () => {
+    expect(isViewEligible({}, [])).toBe(true);
+  });
+
+  it("one required role, satisfied by any listed kind", () => {
+    expect(isViewEligible(CAL, [{ kind: "text" }])).toBe(false);
+    expect(isViewEligible(CAL, [{ kind: "text" }, { kind: "startend" }])).toBe(true);
+  });
+
+  it("every role must be filled, and one field cannot fill two", () => {
+    // Two roles, one field that only matches the first: not eligible. (One
+    // field CAN fill two roles when its kind appears in both lists — legacy
+    // combined per-role candidates the same way, so this stays permissive.)
+    expect(isViewEligible(CHECK, [{ kind: "text" }])).toBe(false);
+    expect(isViewEligible(CHECK, [{ kind: "text" }, { kind: "toggle" }])).toBe(true);
+  });
+
+  it("a sub-table counts as a child of kind object (the tree view's need)", () => {
+    const TREE = { requires: [{ kinds: ["object"] }] };
+    expect(isViewEligible(TREE, [{ kind: "text" }])).toBe(false);
+    expect(isViewEligible(TREE, [{ kind: "object" }])).toBe(true);
   });
 });

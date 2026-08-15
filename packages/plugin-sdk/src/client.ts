@@ -367,6 +367,32 @@ export interface ViewPlugin {
   View: ComponentType<ViewProps>;
   /** Optional editor for view-specific config (group-by field, date field…). */
   ConfigEditor?: ComponentType<ViewConfigEditorProps>;
+  /**
+   * M43 item 8 (legacy `autofields.req`) — what this view needs from the
+   * table to be worth offering. Each entry is one required role, fillable
+   * by ANY child of the listed kinds: a calendar without a date field is an
+   * empty grid, and legacy's switcher simply did not offer it. `"object"`
+   * names a sub-table (the tree view renders those). Absent = always
+   * eligible, which is most views and the safe default for a third-party
+   * package built before this field existed.
+   */
+  requires?: { kinds: string[] }[];
+}
+
+/**
+ * Whether a table can feed this view — every required role has at least one
+ * child of an accepted kind. `children` is everything under the table:
+ * fields AND sub-tables (kind "object"), because a requirement may name
+ * either. Pure, so the dropdown, the schema panel's default-view picker and
+ * the tests all give the same answer.
+ */
+export function isViewEligible(
+  view: Pick<ViewPlugin, "requires">,
+  children: { kind: string }[],
+): boolean {
+  return (view.requires ?? []).every((role) =>
+    children.some((child) => role.kinds.includes(child.kind)),
+  );
 }
 
 // ---------------------------------------------------------------------------

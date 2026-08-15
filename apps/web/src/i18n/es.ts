@@ -729,4 +729,7 @@ export const es: Partial<Record<TranslationKey, string>> = {
   // #12 last item - the presence stack says where each person is, not only that they are here
   "presence.inField": "{name} (en {field})",
   "presence.reading": "{name} (leyendo)",
+
+  // M43 item 8 - the per-type default view picker in the schema panel
+  "schema.defaultView": "Vista predeterminada",
 };

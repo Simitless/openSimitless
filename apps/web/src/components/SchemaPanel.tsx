@@ -1,5 +1,5 @@
 import type { Condition } from "@simitless/plugin-sdk";
-import { HelpTip, optionColorsOf } from "@simitless/plugin-sdk/client";
+import { HelpTip, isViewEligible, optionColorsOf } from "@simitless/plugin-sdk/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import {
@@ -2134,6 +2134,31 @@ export default function SchemaPanel({
                 patchTypeConfig.mutate({ pageSize: n >= 1 && n <= 200 ? n : undefined });
               }}
             />
+          </label>
+          {/* M43 item 8 (legacy per-type `as`) — how this table opens for
+              everyone, with the toolbar switcher a transient override on
+              top. Only views this table's fields can feed are offered —
+              the same eligibility rule the switcher itself applies. */}
+          <label className="flex items-center gap-1">
+            {t("schema.defaultView")}
+            <select
+              className="rounded-lg border px-2 py-1.5"
+              data-testid="schema-default-view"
+              value={(table.config.defaultView as string | undefined) ?? ""}
+              onChange={(event) =>
+                patchTypeConfig.mutate({ defaultView: event.target.value || undefined })
+              }
+            >
+              <option value="">{t("data.viewTable")}</option>
+              {clientRegistry
+                .listViews()
+                .filter((view) => isViewEligible(view, [...fields, ...subTables]))
+                .map((view) => (
+                  <option key={view.kind} value={view.kind}>
+                    {view.name}
+                  </option>
+                ))}
+            </select>
           </label>
         </div>
         <div className="mt-2 flex flex-wrap gap-3 text-sm text-gray-500">

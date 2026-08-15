@@ -121,5 +121,14 @@ function AgendaView({ entries, fields, config, renderCell, onEdit }: ViewProps) 
 
 export default defineClientPlugin({
   name: "@simitless/view-agenda",
-  views: [{ kind: "agenda", name: "Agenda", View: AgendaView, ConfigEditor: DateFieldEditor }],
+  views: [
+    {
+      kind: "agenda",
+      name: "Agenda",
+      View: AgendaView,
+      ConfigEditor: DateFieldEditor,
+      // M43 item 8: an agenda needs something dated to list (legacy autofields.req).
+      requires: [{ kinds: ["date", "datetime", "startend"] }],
+    },
+  ],
 });

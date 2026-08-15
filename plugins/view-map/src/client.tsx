@@ -176,5 +176,14 @@ function MapView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
 
 export default defineClientPlugin({
   name: "@simitless/view-map",
-  views: [{ kind: "map", name: "Map", View: MapView, ConfigEditor: GeoFieldEditor }],
+  views: [
+    {
+      kind: "map",
+      name: "Map",
+      View: MapView,
+      ConfigEditor: GeoFieldEditor,
+      // M43 item 8: no position field, no pins (legacy autofields.req).
+      requires: [{ kinds: ["latlng", "latlngmap"] }],
+    },
+  ],
 });

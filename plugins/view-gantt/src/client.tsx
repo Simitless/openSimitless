@@ -126,5 +126,14 @@ function GanttView({ entries, fields, config, renderCell, onEdit }: ViewProps) {
 
 export default defineClientPlugin({
   name: "@simitless/view-gantt",
-  views: [{ kind: "gant", name: "Gantt", View: GanttView, ConfigEditor: GanttConfigEditor }],
+  views: [
+    {
+      kind: "gant",
+      name: "Gantt",
+      View: GanttView,
+      ConfigEditor: GanttConfigEditor,
+      // M43 item 8: bars need at least one date to sit on.
+      requires: [{ kinds: ["date", "datetime"] }],
+    },
+  ],
 });

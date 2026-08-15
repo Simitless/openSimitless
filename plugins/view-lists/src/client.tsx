@@ -245,12 +245,21 @@ const views: ViewPlugin[] = [
   },
   {
     kind: "orderlist",
+    // M43 item 8: manual ordering is the kind's whole point (legacy req).
+    requires: [{ kinds: ["order"] }],
     name: "Ordered list",
     View: makeListView("orderlist", (index) => (
       <span className="w-6 text-right text-sm tabular-nums text-gray-400">{index + 1}</span>
     )),
   },
-  { kind: "checklist", name: "Checklist", View: ChecklistView, ConfigEditor: CheckFieldEditor },
+  {
+    kind: "checklist",
+    name: "Checklist",
+    View: ChecklistView,
+    ConfigEditor: CheckFieldEditor,
+    // M43 item 8: the box to tick — CheckFieldEditor's own candidate list.
+    requires: [{ kinds: ["checkbox", "toggle", "checkicon"] }],
+  },
 ];
 
 export default defineClientPlugin({ name: "@simitless/view-lists", views });

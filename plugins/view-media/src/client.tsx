@@ -86,12 +86,15 @@ function makeMediaView(kind: "audio" | "video"): (props: ViewProps) => React.Rea
 const views: ViewPlugin[] = [
   {
     kind: "audiolist",
+    // M43 item 8 (legacy autofields.req): the list is OF the media field.
+    requires: [{ kinds: ["audio"] }],
     name: "Audio list",
     View: makeMediaView("audio"),
     ConfigEditor: mediaFieldEditor("audio"),
   },
   {
     kind: "videolist",
+    requires: [{ kinds: ["video"] }],
     name: "Video list",
     View: makeMediaView("video"),
     ConfigEditor: mediaFieldEditor("video"),

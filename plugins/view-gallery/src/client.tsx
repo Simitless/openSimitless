@@ -162,6 +162,8 @@ function makeGalleryView(options: {
 const views: ViewPlugin[] = [
   {
     kind: "gallery",
+    // M43 item 8: no image field, no gallery (legacy autofields.req).
+    requires: [{ kinds: ["image"] }],
     name: "Gallery",
     View: makeGalleryView({
       columns: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4",
@@ -172,6 +174,7 @@ const views: ViewPlugin[] = [
   },
   {
     kind: "cardgallery",
+    requires: [{ kinds: ["image"] }],
     name: "Card gallery",
     View: makeGalleryView({
       columns: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
@@ -182,6 +185,7 @@ const views: ViewPlugin[] = [
   },
   {
     kind: "minicardgallery",
+    requires: [{ kinds: ["image"] }],
     name: "Mini cards",
     View: makeGalleryView({
       columns: "grid-cols-3 sm:grid-cols-4 lg:grid-cols-6",
@@ -208,6 +212,8 @@ const views: ViewPlugin[] = [
    */
   {
     kind: "folder",
+    // Anything downloadable makes a folder worth showing.
+    requires: [{ kinds: ["file", "image", "audio", "video"] }],
     name: "Folders",
     View: FolderView,
     ConfigEditor: FolderConfigEditor,

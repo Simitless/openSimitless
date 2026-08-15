@@ -640,13 +640,28 @@ ticks:
    which is a worse bug than a duplicated list of five elements. Escape
    closes it in the capture phase and stops there, the way `HelpTip` does,
    so dismissing the menu never also discards the form behind it.
-8. **UI fidelity pass** (user directive 2026-07-18): reproduce legacy
-   control choices — dropdowns where legacy used dropdowns, the
-   display-options selector for types, button order/grouping in
-   toolbars and menus. The legacy UI was deliberately crafted to keep
-   cognitive load low; treat its layouts as the spec (see
-   docs/ARCHITECTURE.md correspondence map). Started in M43b: view
-   picker strip → dropdown, data actions grouped under one menu.
+8. ✅ **UI fidelity pass** (user directive 2026-07-18, closed 2026-08-15):
+   reproduce legacy control choices, with the correspondence map as the
+   ledger. M43b did the view-picker dropdown and grouped the data actions;
+   what remained was the map's own named gaps on the `titledData` row —
+   **`eligibleDisplayAs` gating and the per-type default `as`** (the third,
+   `noViewSwitch`, had already shipped with B15's chrome toggles and the
+   note was stale). Both shipped: `ViewPlugin.requires` declares what a
+   view needs from a table (each required role fillable by any listed
+   child kind — `"object"` names a sub-table, which is what the NEW tree
+   view actually consumes, unlike legacy's self-relation), the pure
+   `isViewEligible` filters the picker and the schema panel's new
+   **"Default view"** select alike, and `table.config.defaultView` is how
+   the table opens for everyone — the switcher stays a transient override,
+   exactly legacy's split between configuration and whim. The menu is
+   gated, the render is not: a perspective naming a kind whose field was
+   later deleted still opens rather than crashes, legacy's own posture.
+   Requirements were read from each plugin's real field filters, not
+   legacy's narrower lists, where the plugin had deliberately widened
+   (calendar takes date|datetime|startend where legacy wanted startend
+   alone). 14 view kinds carry declarations; the rest are always eligible,
+   which is also the safe default for a third-party package built before
+   the field existed.
 
 ## M44 — Everything-is-a-plugin (SDK extension-point completion)
 
