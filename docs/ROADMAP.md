@@ -1624,8 +1624,24 @@ translations too (a record found by its readable French title must not
 be suppressed as a false hidden-field match), and the in-table degraded
 path for roles with hidden fields matches each readable field's
 translations via a bound jsonpath — so a hidden field's translation is
-not a searchable side channel, pinned by `record-i18n.spec.ts`. **Still
-open (P2):** portal (M48) language preference.
+not a searchable side channel, pinned by `record-i18n.spec.ts`. **The
+portal language preference shipped 2026-08-15, closing M58's last open
+line.** It lives on the app grant, not the account — content languages
+are declared per app, so "my language" is an answer per portal: the same
+person can read one supplier's portal in French and another's in Welsh.
+The server re-resolves it on every read (explicit `?lang=` > stored
+preference > default, with `""` meaning "the default, out loud" so a
+shared link shows what its sender saw), re-validated against what the
+app declares NOW — a maker withdrawing a language must not leave stale
+preferences half-applying it. `toWire` gained the `lang` option to do
+the resolving at the wire boundary, and its ordering test caught a live
+leak on the first run: `resolveEntryData` writes every translated key
+into the map, so handing it unscrubbed i18n **resurrected a hidden field
+out of its translation** — including on the open surface, where an
+anonymous `?lang=` read had been receiving admin-only fields' French
+values since the option-label follow-up shipped. Both call sites now
+scrub the translations with the same rule as the data, pinned by
+`wire.test.ts` and `portal.spec.ts`.
 
 ## M59 — Field-kind conversion (data migration) — ✅ shipped
 

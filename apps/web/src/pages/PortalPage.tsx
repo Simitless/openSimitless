@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { api, type Entry, type TypeNode } from "../api";
 import { authClient, useSession } from "../auth-client";
 import { buildInputContext } from "../fieldContext";
-import { useT } from "../i18n";
+import { LOCALES, useT } from "../i18n";
 import { clientRegistry } from "../plugins";
 import PublicNotice from "../components/PublicNotice";
 import PublishedPageBody from "../components/PublishedPageBody";
@@ -553,6 +553,15 @@ export default function PortalPage() {
     retry: false,
   });
 
+  // M58 P2 — the server re-reads the stored preference on every entries
+  // fetch, so a click needs nothing more than storing it and invalidating
+  // everything under this portal (the tables re-fetch in the new language).
+  const setLang = useMutation({
+    mutationFn: (lang: string | null) => api.setPortalLang(workspaceId, appId, lang),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["portal", workspaceId, appId] }),
+  });
+
   // A magic-link sign-in lands here with a session but no grant yet: claim it
   // once (succeeds only for signup-enabled apps), then reload the portal.
   const [claimAttempted, setClaimAttempted] = useState(false);
@@ -615,6 +624,35 @@ export default function PortalPage() {
       </div>
       {me.data.appConfig?.welcomeMessage && (
         <p className="mb-6 whitespace-pre-line text-gray-600">{me.data.appConfig.welcomeMessage}</p>
+      )}
+      {/* M58 P2 — the same pill row the open page offers, with one difference
+          that is the point: a choice here is STORED on my grant, so the
+          portal opens in my language next visit, on any device, with no
+          ?lang= carried around. The server re-reads the preference on every
+          entries fetch — invalidating the queries is all a click needs. */}
+      {me.data.contentLangs.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-1 text-sm">
+          <span className="mr-1 text-gray-400" title={t("openApp.contentLanguage")}>
+            🌐
+          </span>
+          <button
+            className={`rounded px-2 py-0.5 ${me.data.lang === null ? "bg-gray-800 text-white" : "text-gray-500 hover:underline"}`}
+            type="button"
+            onClick={() => setLang.mutate(null)}
+          >
+            {t("openApp.langDefault")}
+          </button>
+          {me.data.contentLangs.map((lang) => (
+            <button
+              key={lang}
+              className={`rounded px-2 py-0.5 ${me.data.lang === lang ? "bg-gray-800 text-white" : "text-gray-500 hover:underline"}`}
+              type="button"
+              onClick={() => setLang.mutate(lang)}
+            >
+              {(LOCALES as Record<string, string>)[lang] ?? lang}
+            </button>
+          ))}
+        </div>
       )}
       <PortalPages workspaceId={workspaceId} appId={appId} />
       {!me.data.verified ? (

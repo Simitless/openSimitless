@@ -21,7 +21,12 @@ import { type DataDb, dataDbForWorkspace } from "../db/routing";
 import { scrubEntryData } from "../modules/entries/acl";
 import { collectRefIds, displayValueOf } from "../modules/entries/display";
 import { entryTableFor } from "../modules/entries/entryTable";
-import { contentLangsOf, resolveEntryData, translateOptionLabels } from "../modules/entries/i18n";
+import {
+  contentLangsOf,
+  resolveEntryData,
+  scrubI18n,
+  translateOptionLabels,
+} from "../modules/entries/i18n";
 import { writeRulesOf } from "../modules/entries/constraints";
 import { aggregateRuleErrors } from "../modules/entries/childAggregates";
 import { periodLockErrors } from "../modules/entries/periodLock";
@@ -354,7 +359,13 @@ export default async function openRoutes(app: FastifyInstance) {
         translateOptionLabels(
           resolveEntryData(
             scrubEntryData(fields, fromStorage(fields, row.data), "viewer"),
-            i18nFromStorage(fields, row.i18n),
+            // Scrubbed with the same rule as the data, and for the same
+            // reason wire.ts spells out: `resolveEntryData` writes every
+            // translated key into the map, so the raw i18n would hand an
+            // anonymous visitor the TRANSLATION of a field whose default
+            // value the scrub just removed. Found by wire.test.ts's
+            // ordering pin while building the portal preference (M58 P2).
+            scrubI18n(i18nFromStorage(fields, row.i18n), fields, "viewer"),
             contentLang,
             fields,
           ),
