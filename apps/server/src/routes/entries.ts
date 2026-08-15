@@ -403,9 +403,17 @@ export default async function entryRoutes(app: FastifyInstance) {
           // hidden fields. Acceptable — correctness beats speed here — but if a
           // large table is searched often by such a role, add an expression index
           // for that field set.
-          const parts = readable.map(
-            (f) => sql`coalesce(data->>${keyLiteral(storageKeyOf(f))}, '')`,
-          );
+          //
+          // Each readable field contributes its translations too (M58 P2 put
+          // them in the generated vector, and the degraded path must match
+          // the same text or a role with one hidden column would lose
+          // translated search everywhere). `$.*."key"` reads that key across
+          // every language; bound as a parameter, so the key never touches
+          // the jsonpath literal.
+          const parts = readable.flatMap((f) => [
+            sql`coalesce(data->>${keyLiteral(storageKeyOf(f))}, '')`,
+            sql`coalesce(jsonb_path_query_array(i18n, ${`$.*."${storageKeyOf(f)}"`}::jsonpath)::text, '')`,
+          ]);
           const doc = sql.join(parts, sql`, `);
           conditions.push(
             sql`to_tsvector('simple', concat_ws(' ', ${doc})) @@ websearch_to_tsquery('simple', ${query.q})`,

@@ -164,6 +164,14 @@ export async function relationCount(sql: Sql, schema: string): Promise<number> {
  * — they are created on demand when a field is first filtered or sorted, which
  * is §10 Q1's "automatic for novices, controllable for technical users", and
  * they are what this whole change exists to make affordable.
+ *
+ * `search` concatenates the vectors of `data` AND `i18n` (M58 P2): a record
+ * whose French title is the only place a word appears must still be findable
+ * by it. One combined vector rather than a second column + second index
+ * because every consumer wants "match anywhere" — nothing searches only
+ * translations — and the `simple` config is already language-agnostic, so
+ * there is no per-language stemming to keep apart. Existing tables are
+ * rebuilt to this expression by data migration 0038.
  */
 export function createTypeTableStatements(schema: string, typeId: string): string[] {
   const table = tableNameForType(typeId);
@@ -175,7 +183,10 @@ export function createTypeTableStatements(schema: string, typeId: string): strin
       app_id text NOT NULL,
       parent_id text,
       data jsonb NOT NULL DEFAULT '{}',
-      search tsvector GENERATED ALWAYS AS (jsonb_to_tsvector('simple', data, '["string"]')) STORED,
+      search tsvector GENERATED ALWAYS AS (
+        jsonb_to_tsvector('simple', data, '["string"]')
+        || jsonb_to_tsvector('simple', i18n, '["string"]')
+      ) STORED,
       i18n jsonb NOT NULL DEFAULT '{}',
       created_by text,
       updated_by text,

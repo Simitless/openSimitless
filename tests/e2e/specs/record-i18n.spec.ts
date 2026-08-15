@@ -121,6 +121,92 @@ test("public open page resolves ?lang= with fallback to the default", async () =
   expect(plainNames, "no lang param = default language").toEqual(["Chair", "Table"]);
 });
 
+/**
+ * M58 P2 — search knows the translations. The vector was generated from
+ * `data` alone, so "Chaise" found nothing even though the record's French
+ * title said exactly that. Three surfaces read the same column and all
+ * three must agree: ⌘K's global search, the in-table q, and the ACL rule
+ * that a hidden field's translation is not a searchable side channel.
+ */
+test("a record is findable by a word that exists only in its translation", async () => {
+  const { api, workspaceId, appId, tableId, name } = await setup();
+  const created = await api.post(entryPath(workspaceId, appId), {
+    data: {
+      typeId: tableId,
+      data: { [name]: "Chair" },
+      i18n: { fr: { [name]: "Chaise" } },
+    },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const entryId = ((await created.json()) as { id: string }).id;
+
+  // ⌘K: "chaise" appears nowhere in `data`, only in the French translation.
+  const global = await api.get("/api/search?q=chaise");
+  expect(global.ok(), await global.text()).toBeTruthy();
+  const hits = ((await global.json()) as { hits: { kind: string; entryId?: string }[] }).hits;
+  expect(
+    hits.find((hit) => hit.entryId === entryId),
+    "global search should find the record by its translation",
+  ).toBeTruthy();
+
+  // The in-table q — the indexed branch of the same column.
+  const list = await api.get(`${entryPath(workspaceId, appId)}?typeId=${tableId}&q=chaise`);
+  expect(list.ok(), await list.text()).toBeTruthy();
+  const rows = (await list.json()) as { id: string }[];
+  expect(rows.some((row) => row.id === entryId)).toBe(true);
+});
+
+test("a hidden field's translation is not a search oracle", async () => {
+  const { api, workspaceId, appId, tableId } = await freshApp();
+  await api.patch(`/api/workspaces/${workspaceId}/applications/${appId}`, {
+    data: { config: { contentLangs: ["fr"] } },
+  });
+  // One admin-only field, one open field — so the member's degraded q path
+  // (per-readable-field matching) is the code that runs, not the indexed one.
+  const secret = await createField(api, workspaceId, appId, tableId, "text", "Internal", {
+    i18n: true,
+    acl: { read: "admin" },
+  });
+  const open = await createField(api, workspaceId, appId, tableId, "text", "Public", {
+    i18n: true,
+  });
+  const created = await api.post(entryPath(workspaceId, appId), {
+    data: {
+      typeId: tableId,
+      data: { [secret.id]: "meeting", [open.id]: "hello" },
+      i18n: { fr: { [secret.id]: "réunion", [open.id]: "bonjour" } },
+    },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const entryId = ((await created.json()) as { id: string }).id;
+  const member = await addMember(api, workspaceId, "member");
+
+  // The hidden field's translation matches for an admin…
+  const admin = await api.get(
+    `${entryPath(workspaceId, appId)}?typeId=${tableId}&q=${encodeURIComponent("réunion")}`,
+  );
+  expect(((await admin.json()) as { id: string }[]).some((row) => row.id === entryId)).toBe(true);
+
+  // …and is invisible to the member, in the table and in ⌘K alike — a
+  // search that answered would confirm the hidden value's existence.
+  const inTable = await member.api.get(
+    `${entryPath(workspaceId, appId)}?typeId=${tableId}&q=${encodeURIComponent("réunion")}`,
+  );
+  expect(((await inTable.json()) as { id: string }[]).length).toBe(0);
+  const global = await member.api.get(`/api/search?q=${encodeURIComponent("réunion")}`);
+  const hits = ((await global.json()) as { hits: { entryId?: string }[] }).hits;
+  expect(hits.find((hit) => hit.entryId === entryId)).toBeUndefined();
+
+  // The member's READABLE translation still matches — the degraded path
+  // must lose the hidden field only, not translated search wholesale.
+  const readable = await member.api.get(
+    `${entryPath(workspaceId, appId)}?typeId=${tableId}&q=bonjour`,
+  );
+  expect(((await readable.json()) as { id: string }[]).some((row) => row.id === entryId)).toBe(
+    true,
+  );
+});
+
 test("field ACL hides translations exactly like data", async () => {
   const { api, workspaceId, appId, tableId } = await freshApp();
   await api.patch(`/api/workspaces/${workspaceId}/applications/${appId}`, {
