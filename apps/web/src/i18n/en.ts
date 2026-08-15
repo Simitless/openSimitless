@@ -739,6 +739,10 @@ export const en = {
   "portal.eraseMe": "Remove my access",
   "portal.eraseConfirm":
     "Remove your access to this app? Records you submitted stay with the app's owner, no longer linked to your account.",
+
+  // M48 - the portal org roster an org admin sees
+  "portal.orgPeople": "People in {org}",
+  "portal.orgAdmin": "admin",
 } as const;
 
 export type TranslationKey = keyof typeof en;

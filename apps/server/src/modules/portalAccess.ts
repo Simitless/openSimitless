@@ -10,7 +10,10 @@ import { z } from "zod";
  *                                        whose values may reference the
  *                                        signed-in user via {{me.email}},
  *                                        {{me.id}} and {{me.name}}
- *   { mode: "all" }                    — every row (published shared data)
+ *   { mode: "org" }                    — rows created by anyone sharing my
+                                        organisation (M48 orgs; an end-user
+                                        with no org falls back to own rows)
+   { mode: "all" }                    — every row (published shared data)
  *
  * plus `submit` (default true): whether end-users may add/edit records.
  * Everything here is enforced SERVER-SIDE on every portal data route — the
@@ -24,14 +27,14 @@ export interface PortalIdentity {
 }
 
 export interface PortalAccess {
-  mode: "own" | "filter" | "all";
+  mode: "own" | "org" | "filter" | "all";
   filters: EntryFilter[];
   submit: boolean;
 }
 
 export const portalAccessSchema = z
   .object({
-    mode: z.enum(["own", "filter", "all"]).default("own"),
+    mode: z.enum(["own", "org", "filter", "all"]).default("own"),
     filters: z.array(filterSchema).max(20).default([]),
     submit: z.boolean().default(true),
   })

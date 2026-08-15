@@ -1020,6 +1020,10 @@ function PortalAccessEditor({
             onChange={(event) => patch({ mode: event.target.value as PortalAccessValue["mode"] })}
           >
             <option value="own">only their own records</option>
+            {/* M48 — the middle ground between one person and everybody: a
+              supplier's staff share their company's records. An end-user
+              in no organisation falls back to their own rows. */}
+            <option value="org">their organisation's records</option>
             <option value="filter">records matching rules…</option>
             <option value="all">all records</option>
           </select>

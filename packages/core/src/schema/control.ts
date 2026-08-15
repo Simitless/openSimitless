@@ -303,6 +303,30 @@ export const workspaceMembers = pgTable(
  * "portal" end-user (no workspace membership). Portal users reach data only via
  * the /portal routes, gated by this grant + row-level security (own rows only).
  */
+/**
+ * M48 — an organisation of portal end-users, scoped to one app's portal.
+ *
+ * Per app rather than per workspace on purpose: orgs are a portal concept,
+ * and the same company reaching two of a workspace's apps is two
+ * organisations — the same reasoning that put the content-language
+ * preference on the grant rather than on the account.
+ */
+export const portalOrgs = pgTable(
+  "portal_orgs",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => newId("portalOrg")),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    appId: text("app_id").notNull(),
+    name: text("name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("portal_orgs_scope").on(table.workspaceId, table.appId)],
+);
+
 export const appGrants = pgTable("app_grants", {
   id: text("id")
     .primaryKey()
@@ -325,6 +349,13 @@ export const appGrants = pgTable("app_grants", {
    * language does not leave stale preferences half-applying it.
    */
   lang: text("lang"),
+  /**
+   * M48 — the organisation this end-user belongs to, if any. Nullable
+   * because org-less is the ordinary case, and ON DELETE SET NULL in the
+   * migration because removing an organisation must leave its people with
+   * their access: losing the group is not losing the relationship.
+   */
+  orgId: text("org_id").references(() => portalOrgs.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

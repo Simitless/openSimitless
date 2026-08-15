@@ -1,5 +1,5 @@
 import { controlSchema, dataSchema, idSchema } from "@simitless/core";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { auth, portalSocialProviders } from "../auth/auth";
@@ -30,13 +30,14 @@ import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { toWire } from "../modules/entries/wire";
 import { signConfigFileUrls, signFileUrlsInRows } from "../modules/fileUrls";
 import { type PortalIdentity, portalAccessOf, substituteMeTokens } from "../modules/portalAccess";
+import { endUserRoleOf, ownerIdsForScope } from "../modules/portalOrgs";
 import { erasureModeOf } from "../modules/portalPrivacy";
 import { loadPublicPage, pageTitles, pageTypeIdOf } from "../modules/publicPage";
 import { rateLimit } from "../modules/rateLimit";
 import { registry } from "../plugins";
 import { bus } from "../realtime";
 
-const { appGrants, users } = controlSchema;
+const { appGrants, portalOrgs, users } = controlSchema;
 const { applications, types } = dataSchema;
 
 /**
@@ -106,6 +107,13 @@ const signupSchema = z.object({
 const magicLinkSchema = z.object({ email: z.email(), name: z.string().max(200).optional() });
 const entrySchema = z.object({ typeId: idSchema("type"), data: z.record(z.string(), z.unknown()) });
 const portalUpdateSchema = z.object({ data: z.record(z.string(), z.unknown()) });
+/** M48: an organisation of portal end-users. */
+const portalOrgSchema = z.object({ name: z.string().min(1).max(200) });
+/** M48: a grant's place in an organisation, and its role there. */
+const portalGrantSchema = z.object({
+  orgId: z.string().max(64).nullable().optional(),
+  role: z.enum(["admin", "member"]).optional(),
+});
 /** M58 P2: the stored content-language choice. Null = the app's default. */
 const portalLangSchema = z.object({ lang: z.string().min(2).max(10).nullable() });
 
@@ -591,6 +599,91 @@ export default async function portalRoutes(app: FastifyInstance) {
     };
 
     /**
+     * The user ids sharing my organisation in this app — me included, and
+     * empty when I belong to none. Two hops rather than a join across the
+     * planes: the grant says which org I am in, and the org says who else
+     * is in it, both in the control plane.
+     */
+    const orgMemberIdsFor = async (userId: string, workspaceId: string, appId: string) => {
+      const [mine] = await controlDb
+        .select({ orgId: appGrants.orgId })
+        .from(appGrants)
+        .where(
+          and(
+            eq(appGrants.userId, userId),
+            eq(appGrants.workspaceId, workspaceId),
+            eq(appGrants.appId, appId),
+          ),
+        )
+        .limit(1);
+      if (!mine?.orgId) return [];
+      const rows = await controlDb
+        .select({ userId: appGrants.userId })
+        .from(appGrants)
+        .where(
+          and(
+            eq(appGrants.workspaceId, workspaceId),
+            eq(appGrants.appId, appId),
+            eq(appGrants.orgId, mine.orgId),
+          ),
+        );
+      return rows.map((row) => row.userId);
+    };
+
+    /**
+     * M48 — who else is in my organisation, for an org ADMIN.
+     *
+     * This is what makes the role more than a column: once rows are shared
+     * inside an organisation, somebody has to be able to see who that
+     * includes. A plain member is refused — they can already see the org's
+     * records, and the roster of people is a different fact.
+     */
+    portal.get("/portal/:workspaceId/:appId/org", async (request, reply) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const [mine] = await controlDb
+        .select({ orgId: appGrants.orgId, role: appGrants.role })
+        .from(appGrants)
+        .where(
+          and(
+            eq(appGrants.userId, currentUserId(request)),
+            eq(appGrants.workspaceId, workspaceId),
+            eq(appGrants.appId, appId),
+          ),
+        )
+        .limit(1);
+      if (!mine?.orgId) return reply.code(404).send({ error: "you are not in an organisation" });
+      if (endUserRoleOf(mine.role) !== "admin")
+        return reply.code(403).send({ error: "only an organisation admin can see its people" });
+      const [org] = await controlDb
+        .select({ id: portalOrgs.id, name: portalOrgs.name })
+        .from(portalOrgs)
+        .where(eq(portalOrgs.id, mine.orgId))
+        .limit(1);
+      const members = await controlDb
+        .select({
+          userId: appGrants.userId,
+          name: users.name,
+          email: users.email,
+          role: appGrants.role,
+          joinedAt: appGrants.createdAt,
+        })
+        .from(appGrants)
+        .innerJoin(users, eq(users.id, appGrants.userId))
+        .where(
+          and(
+            eq(appGrants.workspaceId, workspaceId),
+            eq(appGrants.appId, appId),
+            eq(appGrants.orgId, mine.orgId),
+          ),
+        )
+        .orderBy(appGrants.createdAt);
+      return {
+        org: { id: org?.id ?? mine.orgId, name: org?.name ?? "" },
+        members: members.map((member) => ({ ...member, role: endUserRoleOf(member.role) })),
+      };
+    });
+
+    /**
      * M48 — everything this app holds about me, for me (GDPR art. 15/20).
      *
      * "Mine" is what I CREATED, not what I can see: a table published to the
@@ -795,8 +888,18 @@ export default async function portalRoutes(app: FastifyInstance) {
         const access = portalAccessOf(table.config);
         const entryTable = entryTableFor(typeId);
         const conditions = [eq(entryTable.workspaceId, workspaceId), eq(entryTable.appId, appId)];
-        if (access.mode === "own") {
-          conditions.push(eq(entryTable.createdBy, currentUserId(request)));
+        if (access.mode === "own" || access.mode === "org") {
+          // M48 — whose rows I may see. `ownerIdsForScope` is the pure
+          // decision (and the one place the org-less fallback is spelled
+          // out); this only supplies the org's membership to it.
+          const owners = ownerIdsForScope(
+            access,
+            currentUserId(request),
+            access.mode === "org"
+              ? await orgMemberIdsFor(currentUserId(request), workspaceId, appId)
+              : [],
+          );
+          if (owners) conditions.push(inArray(entryTable.createdBy, owners));
         } else if (access.mode === "filter") {
           const me = await portalIdentity(currentUserId(request));
           // B35 P2: an access rule is evaluated in the workspace's zone. The
@@ -1066,12 +1169,130 @@ export default async function portalRoutes(app: FastifyInstance) {
           email: users.email,
           emailVerified: users.emailVerified,
           grantedAt: appGrants.createdAt,
+          orgId: appGrants.orgId,
+          role: appGrants.role,
         })
         .from(appGrants)
         .innerJoin(users, eq(users.id, appGrants.userId))
         .where(and(eq(appGrants.workspaceId, workspaceId), eq(appGrants.appId, appId)))
         .orderBy(appGrants.createdAt);
     });
+
+    /** M48 — the organisations this app's portal knows. */
+    maker.get("/workspaces/:workspaceId/applications/:appId/portal-orgs", async (request) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      return controlDb
+        .select({ id: portalOrgs.id, name: portalOrgs.name, createdAt: portalOrgs.createdAt })
+        .from(portalOrgs)
+        .where(and(eq(portalOrgs.workspaceId, workspaceId), eq(portalOrgs.appId, appId)))
+        .orderBy(portalOrgs.name);
+    });
+
+    maker.post(
+      "/workspaces/:workspaceId/applications/:appId/portal-orgs",
+      { schema: { zodBody: portalOrgSchema } },
+      async (request, reply) => {
+        const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+        const { name } = portalOrgSchema.parse(request.body);
+        const [org] = await controlDb
+          .insert(portalOrgs)
+          .values({ workspaceId, appId, name })
+          .returning();
+        logAction({
+          userId: currentUserId(request),
+          workspaceId,
+          kind: "portal.orgCreated",
+          detail: { appId, orgId: org?.id },
+        });
+        return reply.code(201).send(org);
+      },
+    );
+
+    /**
+     * Deleting an organisation leaves its people with their access — the
+     * grant's `org_id` goes null (ON DELETE SET NULL). Losing the group is
+     * not losing the relationship, and an end-user must not be signed out
+     * of a supplier portal because somebody tidied up a list.
+     */
+    maker.delete(
+      "/workspaces/:workspaceId/applications/:appId/portal-orgs/:orgId",
+      async (request, reply) => {
+        const { workspaceId, appId, orgId } = request.params as {
+          workspaceId: string;
+          appId: string;
+          orgId: string;
+        };
+        const gone = await controlDb
+          .delete(portalOrgs)
+          .where(
+            and(
+              eq(portalOrgs.id, orgId),
+              eq(portalOrgs.workspaceId, workspaceId),
+              eq(portalOrgs.appId, appId),
+            ),
+          )
+          .returning({ id: portalOrgs.id });
+        if (gone.length === 0) return reply.code(404).send({ error: "no such organisation" });
+        return reply.code(204).send();
+      },
+    );
+
+    /**
+     * M48 — put an end-user in an organisation, and set their role in it.
+     *
+     * The org is re-checked against THIS app before it is stored: an id
+     * from another app's portal (or another workspace's) must not become a
+     * grant's org, or one maker's roster would leak through the other's
+     * member list.
+     */
+    maker.patch(
+      "/workspaces/:workspaceId/applications/:appId/portal-users/:userId",
+      { schema: { zodBody: portalGrantSchema } },
+      async (request, reply) => {
+        const { workspaceId, appId, userId } = request.params as {
+          workspaceId: string;
+          appId: string;
+          userId: string;
+        };
+        const body = portalGrantSchema.parse(request.body);
+        if (body.orgId) {
+          const [org] = await controlDb
+            .select({ id: portalOrgs.id })
+            .from(portalOrgs)
+            .where(
+              and(
+                eq(portalOrgs.id, body.orgId),
+                eq(portalOrgs.workspaceId, workspaceId),
+                eq(portalOrgs.appId, appId),
+              ),
+            )
+            .limit(1);
+          if (!org) return reply.code(422).send({ error: "no such organisation in this app" });
+        }
+        const [updated] = await controlDb
+          .update(appGrants)
+          .set({
+            ...(body.orgId !== undefined ? { orgId: body.orgId } : {}),
+            ...(body.role !== undefined ? { role: body.role } : {}),
+          })
+          .where(
+            and(
+              eq(appGrants.userId, userId),
+              eq(appGrants.workspaceId, workspaceId),
+              eq(appGrants.appId, appId),
+            ),
+          )
+          .returning({ id: appGrants.id, orgId: appGrants.orgId, role: appGrants.role });
+        if (!updated) return reply.code(404).send({ error: "no such portal user" });
+        logAction({
+          userId: currentUserId(request),
+          workspaceId,
+          kind: "portal.grantUpdated",
+          detail: { appId, portalUserId: userId, orgId: updated.orgId, role: updated.role },
+        });
+        return updated;
+      },
+    );
 
     /** Revoke a portal grant (the platform account itself is untouched). */
     maker.delete(

@@ -739,4 +739,8 @@ export const hu: Partial<Record<TranslationKey, string>> = {
   "portal.eraseMe": "Hozzáférésem törlése",
   "portal.eraseConfirm":
     "Eltávolítja a hozzáférését ehhez az alkalmazáshoz? Az Ön által beküldött rekordok az alkalmazás tulajdonosánál maradnak, de többé nem kapcsolódnak a fiókjához.",
+
+  // M48 - the portal org roster an org admin sees
+  "portal.orgPeople": "{org} tagjai",
+  "portal.orgAdmin": "rendszergazda",
 };
