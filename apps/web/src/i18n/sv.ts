@@ -723,4 +723,7 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   // #12 last item - the presence stack says where each person is, not only that they are here
   "presence.inField": "{name} (i {field})",
   "presence.reading": "{name} (läser)",
+
+  // M43 item 8 - the per-type default view picker in the schema panel
+  "schema.defaultView": "Standardvy",
 };

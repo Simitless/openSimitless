@@ -728,4 +728,7 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   // #12 last item - the presence stack says where each person is, not only that they are here
   "presence.inField": "{name} (yn {field})",
   "presence.reading": "{name} (yn darllen)",
+
+  // M43 item 8 - the per-type default view picker in the schema panel
+  "schema.defaultView": "Golwg ragosodedig",
 };

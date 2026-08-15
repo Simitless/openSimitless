@@ -145,6 +145,7 @@ mobile, data, type, dash, puzzle, tab, accordion, buttons) on the
 | Feature | Notes | Tests |
 | --- | --- | --- |
 | Perspectives | saved view + filters per table, view ConfigEditors | Live #9/#16/#17 |
+| View eligibility + default view (M43 item 8) | the display picker offers only views the table's children can feed — `ViewPlugin.requires` declares required roles (any listed kind fills one; `"object"` names a sub-table, the new tree view's need), the pure `isViewEligible` gates the picker and the schema panel's "Default view" select alike; `table.config.defaultView` (legacy per-type `as`) is how the table opens, with the switcher a transient override. Menu gated, render not: a perspective naming a kind whose field was deleted still opens | Unit SDK `client.test.ts` · e2e `view-eligibility.spec.ts` |
 | Recurrence expansion | shared `expandSpanOccurrences` SDK helper | Unit SDK `client.test.ts` |
 | Public sharing | capability tokens, `/p/:token` read-only page, unauthenticated API | Live #19 |
 

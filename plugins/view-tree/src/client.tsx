@@ -131,5 +131,14 @@ function makeHierarchyView(icon: string): (props: ViewProps) => React.ReactNode 
 
 export default defineClientPlugin({
   name: "@simitless/view-tree",
-  views: [{ kind: "tree", name: "Tree", View: makeHierarchyView("🌿") }],
+  views: [
+    {
+      kind: "tree",
+      name: "Tree",
+      View: makeHierarchyView("🌿"),
+      // M43 item 8: this tree renders SUB-TABLE children (not legacy's
+      // self-relation), so the thing it cannot do without is a sub-table.
+      requires: [{ kinds: ["object"] }],
+    },
+  ],
 });

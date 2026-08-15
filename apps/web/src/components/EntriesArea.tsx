@@ -1,6 +1,7 @@
 import {
   DisplayZoneProvider,
   type FieldCellContext,
+  isViewEligible,
   localZone,
   ZoneSwitcher,
 } from "@simitless/plugin-sdk/client";
@@ -122,7 +123,14 @@ export default function EntriesArea({
   // #12 P2 — presence for this table (the record-level stack lives on the
   // record screen; this one is "who is looking at this data").
   const presence = usePlacePresence(workspaceId, appId, table.id);
-  const [viewKind, setViewKind] = useState("table");
+  // M43 item 8 — the table opens in the maker's stored default (legacy
+  // per-type `as`), and the switcher stays a transient override on top of
+  // it, exactly legacy's split: the default is configuration, the switch is
+  // a whim. Read once at mount; the component remounts per table.
+  const [viewKind, setViewKind] = useState(() => {
+    const stored = (table.config as { defaultView?: unknown } | null)?.defaultView;
+    return typeof stored === "string" && stored !== "" ? stored : "table";
+  });
   const [viewConfig, setViewConfig] = useState<Record<string, unknown>>({});
   // Live table view state (sort / hidden columns / group / page size) reported
   // up from EntriesTable, so "Save as perspective" can persist it. A ref (not
@@ -212,6 +220,16 @@ export default function EntriesArea({
 
   const views = clientRegistry.listViews();
   const activeView = clientRegistry.getView(viewKind);
+  /**
+   * M43 item 8 (legacy `eligibleDisplayAs`) — offer only the views this
+   * table's children can feed: a calendar with no date field is an empty
+   * grid, and offering it teaches people the picker lies. Gating the MENU,
+   * not the render: a perspective may name an ineligible kind (its field
+   * was deleted after saving), and that must still open rather than crash —
+   * same posture as legacy, which filtered the dropdown and nothing else.
+   */
+  const eligibilityChildren = [...fields, ...subTables];
+  const eligibleViews = views.filter((view) => isViewEligible(view, eligibilityChildren));
 
   // B42 — runtime-installed plugins add view kinds beside the built-ins. The
   // kinds are namespaced (`ext:<manifest>:<view>`), so a stored perspective
@@ -705,7 +723,7 @@ export default function EntriesArea({
                   <span className="w-5 text-center text-base">{viewIcon("table")}</span>{" "}
                   {t("data.viewTable")}
                 </button>
-                {views.map((view) => (
+                {eligibleViews.map((view) => (
                   <button
                     key={view.kind}
                     type="button"
