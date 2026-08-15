@@ -726,4 +726,11 @@ export const sco: Partial<Record<TranslationKey, string>> = {
 
   // M43 item 8 - the per-type default view picker in the schema panel
   "schema.defaultView": "Default view",
+
+  // M48 - GDPR self-service export and erasure on the portal page
+  "portal.yourData": "Yer data",
+  "portal.download": "Doonload a copy",
+  "portal.eraseMe": "Tak awa ma access",
+  "portal.eraseConfirm":
+    "Tak awa yer access tae this app? Records ye pit in bide wi the app's awner, nae langer linkit tae yer accoont.",
 };

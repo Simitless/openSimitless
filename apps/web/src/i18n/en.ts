@@ -732,6 +732,13 @@ export const en = {
 
   // M43 item 8 - the per-type default view picker in the schema panel
   "schema.defaultView": "Default view",
+
+  // M48 - GDPR self-service export and erasure on the portal page
+  "portal.yourData": "Your data",
+  "portal.download": "Download a copy",
+  "portal.eraseMe": "Remove my access",
+  "portal.eraseConfirm":
+    "Remove your access to this app? Records you submitted stay with the app's owner, no longer linked to your account.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

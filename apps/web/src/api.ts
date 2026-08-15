@@ -2367,6 +2367,15 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ lang }),
     }),
+  /** M48 — everything this app holds about me (GDPR art. 15/20). */
+  portalExport: (workspaceId: string, appId: string) =>
+    request<Record<string, unknown>>(`/api/portal/${workspaceId}/${appId}/export`),
+  /** M48 — end my relationship with this app (GDPR art. 17). */
+  erasePortalMe: (workspaceId: string, appId: string) =>
+    request<{ mode: "detach" | "delete"; records: number; app: string; note: string }>(
+      `/api/portal/${workspaceId}/${appId}/me`,
+      { method: "DELETE" },
+    ),
   // Maker side (admin+): who holds portal access, and revoking it.
   portalUsers: (workspaceId: string, appId: string) =>
     request<

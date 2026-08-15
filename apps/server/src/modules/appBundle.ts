@@ -125,6 +125,18 @@ export const appConfigPatchSchema = z
     licence: z.string().max(64).nullable(),
     /** M48: allow external end-users to sign up for a portal to this app. */
     portalSignup: z.boolean(),
+    /**
+     * M48: what an end-user's self-service erasure does to the records they
+     * submitted. Absent/"detach" (the default) keeps them and severs
+     * `created_by`; "delete" removes them, and only a maker who knows their
+     * own retention obligations can ask for that. See `portalPrivacy.ts`.
+     *
+     * Declared here rather than left to travel in the loose bag because
+     * `.strip()` below drops what it does not know: an undeclared key is
+     * silently discarded on the way in, which is exactly how a maker's
+     * choice would have gone missing without the e2e that caught it.
+     */
+    portalErasure: z.enum(["detach", "delete"]),
     /** M58: content languages records can carry translations for. */
     contentLangs: z.array(z.string().min(2).max(10)).max(24),
   })

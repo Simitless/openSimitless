@@ -344,3 +344,100 @@ test("a stored language preference translates my portal reads until I clear it",
   });
   expect(await nameOf(await visitor.api.get(entriesUrl))).toBe("Chair");
 });
+
+/**
+ * M48 — the two data rights an end-user can exercise without asking.
+ *
+ * The judgement under test is the erasure one: the maker is the data
+ * controller, so ending my access must not let me take their records out of
+ * their books. Default is detach — the rows survive with `created_by`
+ * severed — and true deletion is the maker's opt-in.
+ */
+test("export carries my records and not somebody else's", async () => {
+  const maker = await portalApp();
+  const { workspaceId, appId, tableId, nameField } = maker;
+  await setPortalConfig(maker, { mode: "all" }); // I can SEE everything…
+
+  const mine = await signUp();
+  await markEmailVerified(mine.email);
+  await mine.api.post(`/api${portalPath(workspaceId, appId)}/claim`, { data: {} });
+  const submitted = await mine.api.post(`/api${portalPath(workspaceId, appId)}/entries`, {
+    data: { typeId: tableId, data: { [nameField]: "my submission" } },
+  });
+  expect(submitted.ok(), await submitted.text()).toBeTruthy();
+  // …including a record the maker filed, which is NOT mine to export.
+  await maker.api.post(entryPath(workspaceId, appId), {
+    data: { typeId: tableId, data: { [nameField]: "the maker's own" } },
+  });
+
+  const exported = await mine.api.get(`/api${portalPath(workspaceId, appId)}/export`);
+  expect(exported.ok(), await exported.text()).toBeTruthy();
+  const body = (await exported.json()) as {
+    account: { email: string };
+    tables: { id: string; records: { data: Record<string, unknown> }[] }[];
+  };
+  expect(body.account.email).toBe(mine.email);
+  const records = body.tables.find((table) => table.id === tableId)?.records ?? [];
+  const names = records.map((row) => dataOf(row)[nameField]);
+  expect(names, "only what I created — access mode 'all' is not ownership").toEqual([
+    "my submission",
+  ]);
+});
+
+test("erasing me ends my access and detaches my records by default", async () => {
+  const maker = await portalApp();
+  const { workspaceId, appId, tableId, nameField } = maker;
+  await setPortalConfig(maker, { mode: "all" });
+
+  const visitor = await signUp();
+  await markEmailVerified(visitor.email);
+  await visitor.api.post(`/api${portalPath(workspaceId, appId)}/claim`, { data: {} });
+  await visitor.api.post(`/api${portalPath(workspaceId, appId)}/entries`, {
+    data: { typeId: tableId, data: { [nameField]: "kept" } },
+  });
+
+  const erased = await visitor.api.delete(`/api${portalPath(workspaceId, appId)}/me`);
+  expect(erased.ok(), await erased.text()).toBeTruthy();
+  expect((await erased.json()) as { mode: string; records: number }).toMatchObject({
+    mode: "detach",
+    records: 1,
+  });
+
+  // The grant is gone: the portal refuses me now.
+  const after = await visitor.api.get(
+    `/api${portalPath(workspaceId, appId)}/entries?typeId=${tableId}`,
+  );
+  expect(after.status()).toBe(403);
+
+  // The maker still has the record — it is their book, not mine to burn.
+  const rows = (await (
+    await maker.api.get(`${entryPath(workspaceId, appId)}?typeId=${tableId}`)
+  ).json()) as { id: string; createdBy: string | null; data: Record<string, unknown> }[];
+  expect(rows).toHaveLength(1);
+  expect(dataOf(rows[0]!)[nameField]).toBe("kept");
+  expect(rows[0]?.createdBy, "no longer attributable to a person").toBeNull();
+});
+
+test("a maker who opts in gets true deletion instead", async () => {
+  const maker = await portalApp();
+  const { workspaceId, appId, tableId, nameField } = maker;
+  await setPortalConfig(maker, { mode: "all" });
+  const configured = await maker.api.patch(`/api/workspaces/${workspaceId}/applications/${appId}`, {
+    data: { config: { portalSignup: true, portalErasure: "delete" } },
+  });
+  expect(configured.ok(), await configured.text()).toBeTruthy();
+
+  const visitor = await signUp();
+  await markEmailVerified(visitor.email);
+  await visitor.api.post(`/api${portalPath(workspaceId, appId)}/claim`, { data: {} });
+  await visitor.api.post(`/api${portalPath(workspaceId, appId)}/entries`, {
+    data: { typeId: tableId, data: { [nameField]: "gone" } },
+  });
+
+  const erased = await visitor.api.delete(`/api${portalPath(workspaceId, appId)}/me`);
+  expect((await erased.json()) as { mode: string }).toMatchObject({ mode: "delete", records: 1 });
+  const rows = (await (
+    await maker.api.get(`${entryPath(workspaceId, appId)}?typeId=${tableId}`)
+  ).json()) as unknown[];
+  expect(rows).toHaveLength(0);
+});

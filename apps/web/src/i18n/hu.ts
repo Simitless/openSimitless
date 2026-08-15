@@ -732,4 +732,11 @@ export const hu: Partial<Record<TranslationKey, string>> = {
 
   // M43 item 8 - the per-type default view picker in the schema panel
   "schema.defaultView": "Alapértelmezett nézet",
+
+  // M48 - GDPR self-service export and erasure on the portal page
+  "portal.yourData": "Az Ön adatai",
+  "portal.download": "Másolat letöltése",
+  "portal.eraseMe": "Hozzáférésem törlése",
+  "portal.eraseConfirm":
+    "Eltávolítja a hozzáférését ehhez az alkalmazáshoz? Az Ön által beküldött rekordok az alkalmazás tulajdonosánál maradnak, de többé nem kapcsolódnak a fiókjához.",
 };

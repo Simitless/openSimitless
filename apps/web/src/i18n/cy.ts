@@ -731,4 +731,11 @@ export const cy: Partial<Record<TranslationKey, string>> = {
 
   // M43 item 8 - the per-type default view picker in the schema panel
   "schema.defaultView": "Golwg ragosodedig",
+
+  // M48 - GDPR self-service export and erasure on the portal page
+  "portal.yourData": "Eich data",
+  "portal.download": "Lawrlwytho copi",
+  "portal.eraseMe": "Dileu fy mynediad",
+  "portal.eraseConfirm":
+    "Dileu eich mynediad i'r ap hwn? Mae cofnodion a gyflwynwyd gennych yn aros gyda pherchennog yr ap, heb eu cysylltu â'ch cyfrif mwyach.",
 };
