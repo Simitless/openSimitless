@@ -754,4 +754,11 @@ export const fr: Record<TranslationKey, string> = {
 
   // M43 item 8 - the per-type default view picker in the schema panel
   "schema.defaultView": "Vue par défaut",
+
+  // M48 - GDPR self-service export and erasure on the portal page
+  "portal.yourData": "Vos données",
+  "portal.download": "Télécharger une copie",
+  "portal.eraseMe": "Supprimer mon accès",
+  "portal.eraseConfirm":
+    "Supprimer votre accès à cette application ? Les enregistrements que vous avez soumis restent chez le propriétaire de l'application, sans lien avec votre compte.",
 };

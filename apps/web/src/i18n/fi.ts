@@ -727,4 +727,11 @@ export const fi: Partial<Record<TranslationKey, string>> = {
 
   // M43 item 8 - the per-type default view picker in the schema panel
   "schema.defaultView": "Oletusnäkymä",
+
+  // M48 - GDPR self-service export and erasure on the portal page
+  "portal.yourData": "Omat tietosi",
+  "portal.download": "Lataa kopio",
+  "portal.eraseMe": "Poista käyttöoikeuteni",
+  "portal.eraseConfirm":
+    "Poistetaanko käyttöoikeutesi tähän sovellukseen? Lähettämäsi tietueet jäävät sovelluksen omistajalle, mutta niitä ei enää yhdistetä tiliisi.",
 };

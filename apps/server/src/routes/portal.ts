@@ -30,6 +30,7 @@ import { type FieldRow, validateEntryData } from "../modules/entries/validate";
 import { toWire } from "../modules/entries/wire";
 import { signConfigFileUrls, signFileUrlsInRows } from "../modules/fileUrls";
 import { type PortalIdentity, portalAccessOf, substituteMeTokens } from "../modules/portalAccess";
+import { erasureModeOf } from "../modules/portalPrivacy";
 import { loadPublicPage, pageTitles, pageTypeIdOf } from "../modules/publicPage";
 import { rateLimit } from "../modules/rateLimit";
 import { registry } from "../plugins";
@@ -559,6 +560,205 @@ export default async function portalRoutes(app: FastifyInstance) {
         .limit(1);
       return { id: userId, email: row?.email ?? "", name: row?.name ?? "" };
     };
+
+    /** The app's root portal-exposed tables, with their fields. */
+    const portalTablesOf = async (
+      db: Awaited<ReturnType<typeof dataDbForWorkspace>>["db"],
+      workspaceId: string,
+      appId: string,
+    ) => {
+      const rows = await db
+        .select({
+          id: types.id,
+          parentId: types.parentId,
+          kind: types.kind,
+          name: types.name,
+          config: types.config,
+          storageKey: types.storageKey,
+        })
+        .from(types)
+        .where(and(eq(types.workspaceId, workspaceId), eq(types.appId, appId)));
+      return rows
+        .filter(
+          (row) => row.parentId === null && (row.config as { portal?: boolean }).portal === true,
+        )
+        .map((table) => ({
+          table,
+          fields: rows.filter(
+            (field) => field.parentId === table.id && field.kind !== "object",
+          ) as FieldRow[],
+        }));
+    };
+
+    /**
+     * M48 — everything this app holds about me, for me (GDPR art. 15/20).
+     *
+     * "Mine" is what I CREATED, not what I can see: a table published to the
+     * portal with access "all" is the maker's data that I am allowed to
+     * read, and handing me a copy of it under the banner of my own subject
+     * access would be a leak dressed as a right. Scrubbed as a viewer for
+     * the same reason every other portal read is — I cannot export a field
+     * I cannot read — and translations come along, since a record's French
+     * title is as much my submission as its English one.
+     */
+    portal.get(
+      "/portal/:workspaceId/:appId/export",
+      { preHandler: requireVerified },
+      async (request, reply) => {
+        const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+        const userId = currentUserId(request);
+        // Assembling this reads every portal table; a modest per-user budget
+        // keeps a download button from becoming a way to spin the database.
+        const { limited } = await rateLimit(`portal-export:${userId}`, 60 * 60 * 1000, 20);
+        if (limited) return reply.code(429).send({ error: "too many exports, try again later" });
+
+        const { db, app: application } = await loadApp(workspaceId, appId);
+        const [me] = await controlDb
+          .select({
+            email: users.email,
+            name: users.name,
+            emailVerified: users.emailVerified,
+            locale: users.locale,
+          })
+          .from(users)
+          .where(eq(users.id, userId))
+          .limit(1);
+        const [grant] = await controlDb
+          .select({ grantedAt: appGrants.createdAt, lang: appGrants.lang })
+          .from(appGrants)
+          .where(
+            and(
+              eq(appGrants.userId, userId),
+              eq(appGrants.workspaceId, workspaceId),
+              eq(appGrants.appId, appId),
+            ),
+          )
+          .limit(1);
+
+        const tables = [];
+        for (const { table, fields } of await portalTablesOf(db, workspaceId, appId)) {
+          const entryTable = entryTableFor(table.id);
+          const rows = await db
+            .select()
+            .from(entryTable)
+            .where(
+              and(
+                eq(entryTable.workspaceId, workspaceId),
+                eq(entryTable.appId, appId),
+                eq(entryTable.createdBy, userId),
+              ),
+            );
+          tables.push({
+            id: table.id,
+            name: table.name,
+            records: signFileUrlsInRows(
+              rows.map((row) =>
+                toWire(row, {
+                  fields,
+                  registry,
+                  typeId: table.id,
+                  role: "viewer",
+                  withI18n: true,
+                }),
+              ),
+              Date.now() / 1000,
+            ),
+          });
+        }
+
+        return {
+          app: { id: appId, name: application?.name ?? "" },
+          account: {
+            email: me?.email ?? "",
+            name: me?.name ?? "",
+            emailVerified: me?.emailVerified ?? false,
+            locale: me?.locale ?? "en",
+            grantedAt: grant?.grantedAt ?? null,
+            contentLang: grant?.lang ?? null,
+          },
+          tables,
+        };
+      },
+    );
+
+    /**
+     * M48 — end my relationship with this app (GDPR art. 17).
+     *
+     * The grant always goes: access is mine to give up. What happens to the
+     * records I submitted is the CONTROLLER's call, not mine — the maker
+     * keeps the books, and a supplier must not be able to take the orders
+     * they placed out of them. So `erasureModeOf` decides: detach by
+     * default (the rows survive, `created_by` severed, so they stop
+     * pointing at a person), or delete where the maker has opted in
+     * knowing their own retention obligations.
+     *
+     * The platform ACCOUNT is deliberately untouched — it may hold other
+     * portals, or be somebody's maker account elsewhere. This erases a
+     * relationship with one app, which is exactly what it is asked for.
+     *
+     * Not gated on email verification, unlike the reads: verification
+     * protects the maker's data from a stranger, and there is no such risk
+     * in letting somebody end their own access.
+     */
+    portal.delete("/portal/:workspaceId/:appId/me", async (request) => {
+      const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+      const userId = currentUserId(request);
+      const { db, app: application } = await loadApp(workspaceId, appId);
+      const mode = erasureModeOf(application?.config);
+
+      let records = 0;
+      for (const { table } of await portalTablesOf(db, workspaceId, appId)) {
+        const entryTable = entryTableFor(table.id);
+        const scope = and(
+          eq(entryTable.workspaceId, workspaceId),
+          eq(entryTable.appId, appId),
+          eq(entryTable.createdBy, userId),
+        );
+        const touched =
+          mode === "delete"
+            ? await db.delete(entryTable).where(scope).returning({ id: entryTable.id })
+            : await db
+                .update(entryTable)
+                .set({ createdBy: null })
+                .where(scope)
+                .returning({ id: entryTable.id });
+        records += touched.length;
+      }
+
+      await controlDb
+        .delete(appGrants)
+        .where(
+          and(
+            eq(appGrants.userId, userId),
+            eq(appGrants.workspaceId, workspaceId),
+            eq(appGrants.appId, appId),
+          ),
+        );
+      logAction({
+        userId,
+        workspaceId,
+        kind: "portal.erased",
+        detail: { appId, mode, records },
+      });
+      bus.publish({ scope: "entries", action: "updated", workspaceId, appId });
+
+      return {
+        mode,
+        records,
+        app: application?.name ?? "",
+        /**
+         * Said out loud because it is the honest limit: severing
+         * `created_by` unlinks a record from the platform's idea of who
+         * made it, and reaches nothing the maker modelled INSIDE the row.
+         * An "email" column still holds an address, and only the maker can
+         * decide whether their records may lose it.
+         */
+        note:
+          mode === "delete"
+            ? "Your access and the records you submitted have been deleted."
+            : "Your access is removed. Records you submitted stay with the app's owner, no longer linked to your account — ask them directly about anything stored inside those records.",
+      };
+    });
 
     /**
      * My visible records in a portal table. Row-level security is decided by

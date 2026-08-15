@@ -146,8 +146,24 @@ is a natural Business/commercial gate.
    (`portalAccess`: own rows / filter with `{{me.email}}`/`{{me.id}}`/
    `{{me.name}}` substitution / all rows, plus a submissions toggle — all
    enforced server-side), and an **end-user management screen** (list +
-   revoke in app settings). Still open: OAuth social login; org/team
-   scoping; end-user roles; GDPR self-service export/delete.
+   revoke in app settings), and **GDPR self-service export/erasure**
+   (2026-08-15). The judgement that shaped the second: the **maker is the
+   data controller** and the platform is the processor, so an end-user must
+   not be able to take the maker's records out of their books. Export
+   (art. 15/20) is therefore unconditional and self-service — my account
+   facts plus the rows I *created*, ACL-scrubbed as a viewer, translations
+   included; rows I merely *see* under access mode "all" are the maker's
+   data and are deliberately excluded, since handing them over under the
+   banner of subject access would be a leak dressed as a right. Erasure
+   (art. 17) always ends the grant, and defaults to **detach**: the rows
+   survive with `created_by` severed, so they stop being attributable to a
+   person through the identity system. `config.portalErasure: "delete"` is
+   the maker's opt-in to true deletion. The response says the honest limit
+   out loud — detaching does not reach personal data the maker modelled
+   *inside* a row, and only they can decide whether their records may lose
+   it. The platform account is never touched: it may hold other portals.
+   Still open: org/team scoping; end-user roles. (OAuth social login
+   shipped as B28.)
 3. **Enterprise/white-label:** OIDC/SSO federation; **custom domains (M49)**;
    per-portal branding (commercial); webhooks on end-user events.
 

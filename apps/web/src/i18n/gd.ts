@@ -749,4 +749,11 @@ export const gd: Partial<Record<TranslationKey, string>> = {
 
   // M43 item 8 - the per-type default view picker in the schema panel
   "schema.defaultView": "Sealladh bunaiteach",
+
+  // M48 - GDPR self-service export and erasure on the portal page
+  "portal.yourData": "An dàta agad",
+  "portal.download": "Luchdaich a-nuas lethbhreac",
+  "portal.eraseMe": "Thoir air falbh mo chead-inntrigidh",
+  "portal.eraseConfirm":
+    "A bheil thu airson do chead-inntrigidh don aplacaid seo a thoirt air falbh? Fanaidh na clàran a chuir thu a-steach aig sealbhadair na aplacaid, gun cheangal ri do chunntas tuilleadh.",
 };

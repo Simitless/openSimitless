@@ -726,4 +726,11 @@ export const sv: Partial<Record<TranslationKey, string>> = {
 
   // M43 item 8 - the per-type default view picker in the schema panel
   "schema.defaultView": "Standardvy",
+
+  // M48 - GDPR self-service export and erasure on the portal page
+  "portal.yourData": "Dina uppgifter",
+  "portal.download": "Ladda ner en kopia",
+  "portal.eraseMe": "Ta bort min åtkomst",
+  "portal.eraseConfirm":
+    "Ta bort din åtkomst till den här appen? Poster du skickat in stannar hos appens ägare, men är inte längre kopplade till ditt konto.",
 };

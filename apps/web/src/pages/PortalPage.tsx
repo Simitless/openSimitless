@@ -667,6 +667,56 @@ export default function PortalPage() {
           <PortalTable key={table.id} workspaceId={workspaceId} appId={appId} table={table} />
         ))
       )}
+      {/* M48 — the two rights that are mine to exercise without asking:
+        a copy of what this app holds about me, and an end to the
+        relationship. Last on the page and quiet about it: it is a
+        settings-shaped thing, not a call to action. */}
+      <section className="mt-8 border-t pt-4 text-sm text-gray-500">
+        <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+          {t("portal.yourData")}
+        </h2>
+        <div className="flex flex-wrap items-center gap-4">
+          <button
+            type="button"
+            className="text-blue-600 hover:underline"
+            data-testid="portal-export"
+            onClick={() => {
+              void api.portalExport(workspaceId, appId).then((data) => {
+                // Built and revoked here rather than linking straight at the
+                // endpoint: the download has to carry the session cookie and
+                // land as a named file, and an <a href> to the API would open
+                // JSON in a tab instead.
+                const url = URL.createObjectURL(
+                  new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+                );
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = `${me.data?.appName || "portal"}-my-data.json`;
+                link.click();
+                URL.revokeObjectURL(url);
+              });
+            }}
+          >
+            {t("portal.download")}
+          </button>
+          <button
+            type="button"
+            className="text-red-600 hover:underline"
+            data-testid="portal-erase"
+            onClick={() => {
+              if (!window.confirm(t("portal.eraseConfirm"))) return;
+              void api.erasePortalMe(workspaceId, appId).then(() => {
+                // The grant is gone, so every portal query would now 403 —
+                // reload into the signed-in-without-access state, which is
+                // the auth card. Nothing is left to invalidate.
+                window.location.reload();
+              });
+            }}
+          >
+            {t("portal.eraseMe")}
+          </button>
+        </div>
+      </section>
     </div>
   );
 }
