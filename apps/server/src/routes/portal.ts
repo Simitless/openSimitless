@@ -15,6 +15,7 @@ import { dataDbForWorkspace } from "../db/routing";
 import { logAction } from "../modules/audit";
 import { sendMail } from "../modules/email";
 import { readOnlyFieldErrors } from "../modules/entries/acl";
+import { contentLangsOf } from "../modules/entries/i18n";
 import { entryTableFor } from "../modules/entries/entryTable";
 import { translateFilters } from "../modules/entries/filters";
 import { resolveScopeZone } from "../modules/requestZone";
@@ -104,6 +105,34 @@ const signupSchema = z.object({
 const magicLinkSchema = z.object({ email: z.email(), name: z.string().max(200).optional() });
 const entrySchema = z.object({ typeId: idSchema("type"), data: z.record(z.string(), z.unknown()) });
 const portalUpdateSchema = z.object({ data: z.record(z.string(), z.unknown()) });
+/** M58 P2: the stored content-language choice. Null = the app's default. */
+const portalLangSchema = z.object({ lang: z.string().min(2).max(10).nullable() });
+
+/**
+ * The grant's stored content language, re-validated against what the app
+ * declares NOW — a maker withdrawing a language must not leave stale
+ * preferences half-applying it through old grants.
+ */
+async function grantLangOf(
+  userId: string,
+  workspaceId: string,
+  appId: string,
+  appConfig: unknown,
+): Promise<string | null> {
+  const [grant] = await controlDb
+    .select({ lang: appGrants.lang })
+    .from(appGrants)
+    .where(
+      and(
+        eq(appGrants.userId, userId),
+        eq(appGrants.workspaceId, workspaceId),
+        eq(appGrants.appId, appId),
+      ),
+    )
+    .limit(1);
+  const lang = grant?.lang ?? null;
+  return lang && contentLangsOf(appConfig).includes(lang) ? lang : null;
+}
 
 /** The application row (data plane) if it exists in this workspace. */
 async function loadApp(workspaceId: string, appId: string) {
@@ -484,9 +513,42 @@ export default async function portalRoutes(app: FastifyInstance) {
         // Portal data access requires a verified email; the page shows a notice
         // and hides the tables until then.
         verified: await isEmailVerified(currentUserId(request)),
+        // M58 P2: what the language switcher offers, and where it last landed.
+        contentLangs: contentLangsOf(application?.config),
+        lang: await grantLangOf(currentUserId(request), workspaceId, appId, application?.config),
         tables,
       };
     });
+
+    /**
+     * M58 P2 — remember which content language this end-user reads this app
+     * in. Stored on the grant, not the account: languages are declared per
+     * app, so "my language" is an answer per portal. Null returns to the
+     * app's default; an undeclared language is refused rather than stored,
+     * so the preference can never name something the switcher does not offer.
+     */
+    portal.put(
+      "/portal/:workspaceId/:appId/lang",
+      { schema: { zodBody: portalLangSchema } },
+      async (request, reply) => {
+        const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
+        const { lang } = portalLangSchema.parse(request.body);
+        const { app: application } = await loadApp(workspaceId, appId);
+        if (lang !== null && !contentLangsOf(application?.config).includes(lang))
+          return reply.code(422).send({ error: `"${lang}" is not a declared content language` });
+        await controlDb
+          .update(appGrants)
+          .set({ lang })
+          .where(
+            and(
+              eq(appGrants.userId, currentUserId(request)),
+              eq(appGrants.workspaceId, workspaceId),
+              eq(appGrants.appId, appId),
+            ),
+          );
+        return { lang };
+      },
+    );
 
     /** The signed-in user's identity, for {{me.*}} filter substitution. */
     const portalIdentity = async (userId: string): Promise<PortalIdentity> => {
@@ -509,9 +571,24 @@ export default async function portalRoutes(app: FastifyInstance) {
       { preHandler: requireVerified },
       async (request, reply) => {
         const { workspaceId, appId } = request.params as { workspaceId: string; appId: string };
-        const { typeId } = request.query as { typeId?: string };
+        const { typeId, lang } = request.query as { typeId?: string; lang?: string };
         if (!typeId) return reply.code(400).send({ error: "typeId is required" });
-        const { db } = await loadApp(workspaceId, appId);
+        const { db, app: application } = await loadApp(workspaceId, appId);
+        // M58 P2: explicit ?lang= wins ("" says the default, out loud), else
+        // the grant's stored preference. Both only resolve to a declared
+        // language — a stray value is a no-op, same rule as the open page.
+        const declared = contentLangsOf(application?.config);
+        const contentLang =
+          lang !== undefined
+            ? declared.includes(lang)
+              ? lang
+              : undefined
+            : ((await grantLangOf(
+                currentUserId(request),
+                workspaceId,
+                appId,
+                application?.config,
+              )) ?? undefined);
         const table = await portalTable(db, workspaceId, appId, typeId);
         if (!table) return reply.code(403).send({ error: "not a portal table" });
         const fields = await fieldsOfType(db, workspaceId, typeId);
@@ -544,7 +621,7 @@ export default async function portalRoutes(app: FastifyInstance) {
         // Portal users are not members: they read as a viewer, so the field
         // ACL applies to them like anyone else.
         const scrubbed = rows.map((row) =>
-          toWire(row, { fields, registry, typeId, role: "viewer" }),
+          toWire(row, { fields, registry, typeId, role: "viewer", lang: contentLang }),
         );
         return signFileUrlsInRows(scrubbed, Date.now() / 1000);
       },

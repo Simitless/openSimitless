@@ -2350,6 +2350,9 @@ export const api = {
       appName: string;
       appConfig: AppConfig;
       verified: boolean;
+      /** M58 P2: the app's declared content languages, and my stored choice. */
+      contentLangs: string[];
+      lang: string | null;
       tables: {
         id: string;
         name: string;
@@ -2358,6 +2361,12 @@ export const api = {
         fields: TypeNode[];
       }[];
     }>(`/api/portal/${workspaceId}/${appId}/me`),
+  /** M58 P2: remember my content language for this portal (null = default). */
+  setPortalLang: (workspaceId: string, appId: string, lang: string | null) =>
+    request<{ lang: string | null }>(`/api/portal/${workspaceId}/${appId}/lang`, {
+      method: "PUT",
+      body: JSON.stringify({ lang }),
+    }),
   // Maker side (admin+): who holds portal access, and revoking it.
   portalUsers: (workspaceId: string, appId: string) =>
     request<

@@ -270,3 +270,77 @@ test("an app with no portal says so instead of asking for an account", async ({ 
   await expect(page.getByTestId("portal-app-name")).toHaveCount(0);
   await stranger.close();
 });
+
+/**
+ * M58 P2's last piece — the portal remembers my content language.
+ *
+ * On the grant, not the account (languages are declared per app), and
+ * server-resolved on every read: the preference follows the person across
+ * devices with no ?lang= carried around. Explicit ?lang= still wins for a
+ * shared link, and an undeclared language is refused rather than stored.
+ */
+test("a stored language preference translates my portal reads until I clear it", async () => {
+  const maker = await portalApp();
+  const { workspaceId, appId, tableId, nameField } = maker;
+  const declared = await maker.api.patch(`/api/workspaces/${workspaceId}/applications/${appId}`, {
+    data: { config: { portalSignup: true, contentLangs: ["fr"] } },
+  });
+  expect(declared.ok(), await declared.text()).toBeTruthy();
+  const translatable = await maker.api.patch(
+    `/api/workspaces/${workspaceId}/applications/${appId}/types/${nameField}`,
+    { data: { config: { i18n: true } } },
+  );
+  expect(translatable.ok(), await translatable.text()).toBeTruthy();
+  await setPortalConfig(maker, { mode: "all" });
+  await maker.api.post(entryPath(workspaceId, appId), {
+    data: {
+      typeId: tableId,
+      data: { [nameField]: "Chair" },
+      i18n: { fr: { [nameField]: "Chaise" } },
+    },
+  });
+
+  const visitor = await signUp();
+  await markEmailVerified(visitor.email);
+  const claimed = await visitor.api.post(`/api${portalPath(workspaceId, appId)}/claim`, {
+    data: {},
+  });
+  expect(claimed.status(), await claimed.text()).toBe(201);
+  const entriesUrl = `/api${portalPath(workspaceId, appId)}/entries?typeId=${tableId}`;
+  const nameOf = async (response: Awaited<ReturnType<typeof visitor.api.get>>) => {
+    const rows = (await response.json()) as { data: Record<string, unknown> }[];
+    return rows[0] && dataOf(rows[0])[nameField];
+  };
+
+  // Before any preference: the default language.
+  expect(await nameOf(await visitor.api.get(entriesUrl))).toBe("Chair");
+
+  // /me advertises what the switcher offers, and where it last landed.
+  const before = (await (
+    await visitor.api.get(`/api${portalPath(workspaceId, appId)}/me`)
+  ).json()) as { contentLangs: string[]; lang: string | null };
+  expect(before).toMatchObject({ contentLangs: ["fr"], lang: null });
+
+  // An undeclared language is refused, not stored.
+  const refused = await visitor.api.put(`/api${portalPath(workspaceId, appId)}/lang`, {
+    data: { lang: "de" },
+  });
+  expect(refused.status()).toBe(422);
+
+  // Stored once, applied to every read after — no ?lang= anywhere.
+  const stored = await visitor.api.put(`/api${portalPath(workspaceId, appId)}/lang`, {
+    data: { lang: "fr" },
+  });
+  expect(stored.ok(), await stored.text()).toBeTruthy();
+  expect(await nameOf(await visitor.api.get(entriesUrl))).toBe("Chaise");
+
+  // An explicit ?lang= still wins over the stored choice ("" = the default,
+  // out loud) — a shared link must show what its sender saw.
+  expect(await nameOf(await visitor.api.get(`${entriesUrl}&lang=`))).toBe("Chair");
+
+  // Null returns to the default.
+  await visitor.api.put(`/api${portalPath(workspaceId, appId)}/lang`, {
+    data: { lang: null },
+  });
+  expect(await nameOf(await visitor.api.get(entriesUrl))).toBe("Chair");
+});

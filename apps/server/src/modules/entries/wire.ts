@@ -1,7 +1,7 @@
 import type { StoredData, StoredI18n } from "@simitless/core";
 import { type Cell, cell, invalidCell, type PluginRegistry } from "@simitless/plugin-sdk";
 import { scrubEntryData } from "./acl";
-import { scrubI18n } from "./i18n";
+import { resolveEntryData, scrubI18n, translateOptionLabels } from "./i18n";
 import { fromStorage, i18nFromStorage } from "./storageEncoding";
 import type { FieldRow } from "./validate";
 
@@ -125,17 +125,44 @@ export interface WireOptions {
    * adding it silently would widen what a guest surface returns.
    */
   withI18n?: boolean;
+  /**
+   * M58 P2 — serve `data` already resolved to this content language:
+   * translated values replace defaults where they exist, and select-option
+   * labels display translated. The caller validates the language against the
+   * app's declared list; this only applies it. Resolution happens AFTER the
+   * ACL scrub on the same field set, so a translation can never widen what a
+   * role reads — and mutually exclusive in spirit with `withI18n`, which is
+   * for editors that want the languages side by side rather than merged.
+   */
+  lang?: string;
 }
 
 /** One stored row → the record a client sees. */
 export function toWire<Row extends StoredRow>(row: Row, options: WireOptions): WireEntry {
-  const { fields, typeId, role, registry, withI18n = false } = options;
+  const { fields, typeId, role, registry, withI18n = false, lang } = options;
   const { data, i18n, ...rest } = row;
+  const scrubbed = scrubEntryData(fields, fromStorage(fields, data), role);
+  // The translations are scrubbed with the SAME rule before resolving:
+  // `resolveEntryData` writes every translated key into the map, so handing
+  // it the raw i18n would resurrect a hidden field out of its translation —
+  // wire.test.ts pins exactly that, and caught it on the first run.
+  const resolved = lang
+    ? translateOptionLabels(
+        resolveEntryData(
+          scrubbed,
+          i18n ? scrubI18n(i18nFromStorage(fields, i18n), fields, role) : undefined,
+          lang,
+          fields,
+        ),
+        fields,
+        lang,
+      )
+    : scrubbed;
   const wire: WireEntry = {
     ...rest,
     id: row.id,
     typeId,
-    data: toCells(scrubEntryData(fields, fromStorage(fields, data), role), fields, registry),
+    data: toCells(resolved, fields, registry),
   };
   // `i18n` is a branded stored type, so an absent one cannot be spelled `{}`:
   // the empty answer is produced directly rather than round-tripped.

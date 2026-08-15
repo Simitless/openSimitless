@@ -315,6 +315,16 @@ export const appGrants = pgTable("app_grants", {
     .references(() => workspaces.id, { onDelete: "cascade" }),
   appId: text("app_id").notNull(),
   role: text("role").notNull().default("portal"),
+  /**
+   * M58 P2 — the end-user's chosen content language for this app. On the
+   * grant rather than the account: content languages are declared per app,
+   * so "my language" is an answer per portal, not per person — the same
+   * visitor can read one supplier's portal in French and another's in Welsh.
+   * Null means the app's default. Validated against the app's declared
+   * `contentLangs` on write, and re-checked on read so a maker withdrawing a
+   * language does not leave stale preferences half-applying it.
+   */
+  lang: text("lang"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
