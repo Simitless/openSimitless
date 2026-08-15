@@ -33,6 +33,7 @@ export const ID_PREFIXES = {
   customRole: "rol",
   orphanObject: "orp",
   appGrant: "grt",
+  portalOrg: "porg",
   invitation: "inv",
   notification: "ntf",
   userAction: "act",

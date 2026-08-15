@@ -733,4 +733,8 @@ export const sco: Partial<Record<TranslationKey, string>> = {
   "portal.eraseMe": "Tak awa ma access",
   "portal.eraseConfirm":
     "Tak awa yer access tae this app? Records ye pit in bide wi the app's awner, nae langer linkit tae yer accoont.",
+
+  // M48 - the portal org roster an org admin sees
+  "portal.orgPeople": "Fowk in {org}",
+  "portal.orgAdmin": "admin",
 };

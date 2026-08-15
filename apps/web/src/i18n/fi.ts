@@ -734,4 +734,8 @@ export const fi: Partial<Record<TranslationKey, string>> = {
   "portal.eraseMe": "Poista käyttöoikeuteni",
   "portal.eraseConfirm":
     "Poistetaanko käyttöoikeutesi tähän sovellukseen? Lähettämäsi tietueet jäävät sovelluksen omistajalle, mutta niitä ei enää yhdistetä tiliisi.",
+
+  // M48 - the portal org roster an org admin sees
+  "portal.orgPeople": "Henkilöt kohteessa {org}",
+  "portal.orgAdmin": "ylläpitäjä",
 };

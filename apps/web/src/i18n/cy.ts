@@ -738,4 +738,8 @@ export const cy: Partial<Record<TranslationKey, string>> = {
   "portal.eraseMe": "Dileu fy mynediad",
   "portal.eraseConfirm":
     "Dileu eich mynediad i'r ap hwn? Mae cofnodion a gyflwynwyd gennych yn aros gyda pherchennog yr ap, heb eu cysylltu â'ch cyfrif mwyach.",
+
+  // M48 - the portal org roster an org admin sees
+  "portal.orgPeople": "Pobl yn {org}",
+  "portal.orgAdmin": "gweinyddwr",
 };

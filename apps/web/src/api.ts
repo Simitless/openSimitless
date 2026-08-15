@@ -2379,8 +2379,48 @@ export const api = {
   // Maker side (admin+): who holds portal access, and revoking it.
   portalUsers: (workspaceId: string, appId: string) =>
     request<
-      { userId: string; name: string; email: string; emailVerified: boolean; grantedAt: string }[]
+      {
+        userId: string;
+        name: string;
+        email: string;
+        emailVerified: boolean;
+        grantedAt: string;
+        /** M48: the organisation this end-user is in, and their role in it. */
+        orgId: string | null;
+        role: string;
+      }[]
     >(`/api/workspaces/${workspaceId}/applications/${appId}/portal-users`),
+  /** M48 — the organisations this app's portal knows (maker side). */
+  portalOrgs: (workspaceId: string, appId: string) =>
+    request<{ id: string; name: string; createdAt: string }[]>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/portal-orgs`,
+    ),
+  createPortalOrg: (workspaceId: string, appId: string, name: string) =>
+    request<{ id: string; name: string }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/portal-orgs`,
+      json({ name }),
+    ),
+  deletePortalOrg: (workspaceId: string, appId: string, orgId: string) =>
+    request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/portal-orgs/${orgId}`, {
+      method: "DELETE",
+    }),
+  /** M48 — put an end-user in an organisation, and set their role in it. */
+  setPortalGrant: (
+    workspaceId: string,
+    appId: string,
+    userId: string,
+    patch: { orgId?: string | null; role?: "admin" | "member" },
+  ) =>
+    request<{ orgId: string | null; role: string }>(
+      `/api/workspaces/${workspaceId}/applications/${appId}/portal-users/${userId}`,
+      { method: "PATCH", body: JSON.stringify(patch) },
+    ),
+  /** M48 — my organisation's people (portal side, org admins only). */
+  portalOrgMembers: (workspaceId: string, appId: string) =>
+    request<{
+      org: { id: string; name: string };
+      members: { userId: string; name: string; email: string; role: string }[];
+    }>(`/api/portal/${workspaceId}/${appId}/org`),
   revokePortalUser: (workspaceId: string, appId: string, userId: string) =>
     request<void>(`/api/workspaces/${workspaceId}/applications/${appId}/portal-users/${userId}`, {
       method: "DELETE",

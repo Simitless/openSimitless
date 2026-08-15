@@ -162,8 +162,29 @@ is a natural Business/commercial gate.
    out loud — detaching does not reach personal data the maker modelled
    *inside* a row, and only they can decide whether their records may lose
    it. The platform account is never touched: it may hold other portals.
-   Still open: org/team scoping; end-user roles. (OAuth social login
-   shipped as B28.)
+   **Organisations and end-user roles shipped 2026-08-15**, which empties
+   this item. Until then every end-user was an island: a table was visible
+   as own-rows, a maker-written `{{me.*}}` filter, or all — so a supplier
+   company with three staff had no honest option, since own-rows hides
+   colleagues from each other and "all" publishes every other customer's
+   rows to them. `portal_orgs` is the missing middle, scoped to ONE app's
+   portal (the same company reaching two apps is two organisations — the
+   reasoning that put the language preference on the grant), and
+   `portalAccess.mode: "org"` shares records inside it. The rule that
+   matters is the fallback: **an end-user in "org" mode who belongs to no
+   organisation sees their OWN rows, never everybody's** — a missing org is
+   an absence of information, and absence must not widen access, which is
+   the direction this class of bug always goes. It is spelled out in
+   `ownerIdsForScope` rather than left to a `??` that would have read as
+   "no restriction" to the caller. Roles (`admin` | `member`) are read
+   defensively — only the exact string "admin" is admin, so the pre-feature
+   `"portal"` default needs no migration and an unknown value never grants
+   power — and the role's reason to exist is that an org **admin** can see
+   who is in their organisation: once records are shared inside a group,
+   somebody has to be able to see who that includes, and the roster is a
+   different fact from the records. Deleting an organisation leaves its
+   people their access (`ON DELETE SET NULL`): losing the group is not
+   losing the relationship. (OAuth social login shipped as B28.)
 3. **Enterprise/white-label:** OIDC/SSO federation; **custom domains (M49)**;
    per-portal branding (commercial); webhooks on end-user events.
 

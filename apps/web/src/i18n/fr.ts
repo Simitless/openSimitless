@@ -761,4 +761,8 @@ export const fr: Record<TranslationKey, string> = {
   "portal.eraseMe": "Supprimer mon accès",
   "portal.eraseConfirm":
     "Supprimer votre accès à cette application ? Les enregistrements que vous avez soumis restent chez le propriétaire de l'application, sans lien avec votre compte.",
+
+  // M48 - the portal org roster an org admin sees
+  "portal.orgPeople": "Personnes dans {org}",
+  "portal.orgAdmin": "administrateur",
 };

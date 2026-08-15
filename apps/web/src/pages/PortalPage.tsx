@@ -532,6 +532,46 @@ function PortalTable({
 }
 
 /** Public external-user portal for one app (M48). */
+/**
+ * M48 — who else is in my organisation, for an org admin.
+ *
+ * Renders nothing for a plain member or somebody in no organisation: the
+ * endpoint refuses both, and a heading over an error is worse than silence.
+ * It is the role's reason to exist — once an organisation shares records,
+ * somebody has to be able to see who that includes.
+ */
+function PortalOrgPeople({ workspaceId, appId }: { workspaceId: string; appId: string }) {
+  const t = useT();
+  const org = useQuery({
+    queryKey: ["portal", workspaceId, appId, "org"],
+    queryFn: () => api.portalOrgMembers(workspaceId, appId),
+    retry: false,
+  });
+  if (!org.data) return null;
+  return (
+    <section className="mb-6 rounded-lg border p-3 text-sm" data-testid="portal-org">
+      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+        {t("portal.orgPeople", { org: org.data.org.name })}
+      </h2>
+      <ul className="divide-y">
+        {org.data.members.map((member) => (
+          <li key={member.userId} className="flex items-center justify-between gap-2 py-1">
+            <span>
+              {member.name || member.email}
+              <span className="ml-2 text-gray-400">{member.email}</span>
+            </span>
+            {member.role === "admin" && (
+              <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-600">
+                {t("portal.orgAdmin")}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default function PortalPage() {
   const { workspaceId, appId } = useParams({ from: "/portal/$workspaceId/$appId" });
   const t = useT();
@@ -654,6 +694,7 @@ export default function PortalPage() {
           ))}
         </div>
       )}
+      <PortalOrgPeople workspaceId={workspaceId} appId={appId} />
       <PortalPages workspaceId={workspaceId} appId={appId} />
       {!me.data.verified ? (
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800">

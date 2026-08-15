@@ -1056,6 +1056,29 @@ function PortalUsersList({ workspaceId, appId }: { workspaceId: string; appId: s
     onSuccess: () =>
       void queryClient.invalidateQueries({ queryKey: ["portal-users", workspaceId, appId] }),
   });
+  // M48 — organisations, and each end-user's place in one. Loaded here
+  // rather than in a section of its own: an org exists to group these
+  // people, and a list of empty groups above a list of ungrouped people
+  // would be two screens for one idea.
+  const orgs = useQuery({
+    queryKey: ["portal-orgs", workspaceId, appId],
+    queryFn: () => api.portalOrgs(workspaceId, appId),
+  });
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ["portal-users", workspaceId, appId] });
+    void queryClient.invalidateQueries({ queryKey: ["portal-orgs", workspaceId, appId] });
+  };
+  const setGrant = useMutation({
+    mutationFn: (input: {
+      userId: string;
+      patch: { orgId?: string | null; role?: "admin" | "member" };
+    }) => api.setPortalGrant(workspaceId, appId, input.userId, input.patch),
+    onSuccess: refresh,
+  });
+  const addOrg = useMutation({
+    mutationFn: (name: string) => api.createPortalOrg(workspaceId, appId, name),
+    onSuccess: refresh,
+  });
   if (!portalUsers.data || portalUsers.data.length === 0) return null;
   return (
     <div className="mt-3">
@@ -1077,20 +1100,79 @@ function PortalUsersList({ workspaceId, appId }: { workspaceId: string; appId: s
                 </span>
               )}
             </span>
-            <button
-              type="button"
-              className="text-red-500 hover:underline"
-              onClick={() => {
-                if (window.confirm(`Revoke portal access for ${portalUser.email}?`))
-                  revoke.mutate(portalUser.userId);
-              }}
-            >
-              Revoke
-            </button>
+            <span className="flex items-center gap-2">
+              {/* M48 — the group whose records this person shares, and what
+                they may do in it. Both are the maker's call: an end-user
+                never chooses their own scope. */}
+              <select
+                className="rounded border px-1.5 py-0.5"
+                data-testid="portal-user-org"
+                value={portalUser.orgId ?? ""}
+                onChange={(event) =>
+                  setGrant.mutate({
+                    userId: portalUser.userId,
+                    patch: { orgId: event.target.value || null },
+                  })
+                }
+              >
+                <option value="">no organisation</option>
+                {(orgs.data ?? []).map((org) => (
+                  <option key={org.id} value={org.id}>
+                    {org.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="rounded border px-1.5 py-0.5"
+                data-testid="portal-user-role"
+                value={portalUser.role === "admin" ? "admin" : "member"}
+                onChange={(event) =>
+                  setGrant.mutate({
+                    userId: portalUser.userId,
+                    patch: { role: event.target.value as "admin" | "member" },
+                  })
+                }
+              >
+                <option value="member">member</option>
+                <option value="admin">org admin</option>
+              </select>
+              <button
+                type="button"
+                className="text-red-500 hover:underline"
+                onClick={() => {
+                  if (window.confirm(`Revoke portal access for ${portalUser.email}?`))
+                    revoke.mutate(portalUser.userId);
+                }}
+              >
+                Revoke
+              </button>
+            </span>
           </li>
         ))}
         {revoke.isError && <li className="px-3 py-1.5 text-red-600">{revoke.error.message}</li>}
+        {setGrant.isError && <li className="px-3 py-1.5 text-red-600">{setGrant.error.message}</li>}
       </ul>
+      <form
+        className="mt-2 flex items-center gap-2 text-xs"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const input = event.currentTarget.elements.namedItem("orgName") as HTMLInputElement;
+          if (input.value.trim()) {
+            addOrg.mutate(input.value.trim());
+            input.value = "";
+          }
+        }}
+      >
+        <input
+          name="orgName"
+          className="rounded border px-2 py-1"
+          placeholder="New organisation"
+          data-testid="portal-org-name"
+        />
+        <button type="submit" className="rounded border px-2 py-1 hover:bg-gray-50">
+          Add
+        </button>
+      </form>
     </div>
   );
 }

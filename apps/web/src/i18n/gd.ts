@@ -756,4 +756,8 @@ export const gd: Partial<Record<TranslationKey, string>> = {
   "portal.eraseMe": "Thoir air falbh mo chead-inntrigidh",
   "portal.eraseConfirm":
     "A bheil thu airson do chead-inntrigidh don aplacaid seo a thoirt air falbh? Fanaidh na clàran a chuir thu a-steach aig sealbhadair na aplacaid, gun cheangal ri do chunntas tuilleadh.",
+
+  // M48 - the portal org roster an org admin sees
+  "portal.orgPeople": "Daoine ann an {org}",
+  "portal.orgAdmin": "rianaire",
 };

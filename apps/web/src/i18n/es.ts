@@ -739,4 +739,8 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "portal.eraseMe": "Eliminar mi acceso",
   "portal.eraseConfirm":
     "¿Eliminar tu acceso a esta aplicación? Los registros que enviaste permanecen con el propietario de la aplicación, ya no vinculados a tu cuenta.",
+
+  // M48 - the portal org roster an org admin sees
+  "portal.orgPeople": "Personas en {org}",
+  "portal.orgAdmin": "administrador",
 };

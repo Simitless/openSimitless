@@ -733,4 +733,8 @@ export const sv: Partial<Record<TranslationKey, string>> = {
   "portal.eraseMe": "Ta bort min åtkomst",
   "portal.eraseConfirm":
     "Ta bort din åtkomst till den här appen? Poster du skickat in stannar hos appens ägare, men är inte längre kopplade till ditt konto.",
+
+  // M48 - the portal org roster an org admin sees
+  "portal.orgPeople": "Personer i {org}",
+  "portal.orgAdmin": "administratör",
 };
